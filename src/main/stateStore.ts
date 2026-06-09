@@ -174,7 +174,10 @@ function normalizeHistory(input: unknown): BrowseLocation[] {
     return [];
   }
   return input
-    .filter((item): item is Partial<BrowseLocation> => Boolean(item) && typeof item === "object")
+    .filter(
+      (item): item is Partial<BrowseLocation> =>
+        Boolean(item) && typeof item === "object" && !Array.isArray(item),
+    )
     .map((item) => ({
       connectionId: normalizeConnectionId(item.connectionId),
       bucket: normalizeOptionalString(item.bucket),

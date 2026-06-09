@@ -148,6 +148,7 @@ describe("StateStore", () => {
               loaded: true,
               historyBack: [
                 null,
+                ["array-shaped-history"],
                 { connectionId: "conn_1", bucket: 99, prefix: "logs/" },
                 { connectionId: 99, bucket: "bucket", prefix: 12 },
               ],
