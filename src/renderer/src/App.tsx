@@ -257,6 +257,7 @@ export default function App(): ReactElement {
   const [bucketListNotice, setBucketListNotice] = useState<BucketListNotice | undefined>();
   const [imports, setImports] = useState<ImportCandidate[]>([]);
   const [testingConnectionId, setTestingConnectionId] = useState<ConnectionId | undefined>();
+  const [startupError, setStartupError] = useState<string | undefined>();
   const [page, setPage] = useState<RowPageState>({
     rows: [],
     isTruncated: false,
@@ -312,12 +313,30 @@ export default function App(): ReactElement {
   }, [themeMode]);
 
   useEffect(() => {
-    void api.snapshot().then((next) => {
+    void loadInitialSnapshot();
+    const unsubscribeTransfers = api.onTransfersChanged(setTransfers);
+    const unsubscribeReports = api.onReportsChanged(setReports);
+    const unsubscribeSnapshot = api.onSnapshotChanged(setSnapshot);
+    return () => {
+      unsubscribeTransfers();
+      unsubscribeReports();
+      unsubscribeSnapshot();
+    };
+  }, []);
+
+  async function loadInitialSnapshot(): Promise<void> {
+    setStartupError(undefined);
+    try {
+      const next = await api.snapshot();
       setSnapshot(next);
       setTransfers(next.transfers);
       setReports((current) => (current.length > 0 ? current : next.state.recentReports));
       const active = next.state.tabs.find((tab) => tab.id === next.state.activeTabId);
-      if (active?.connectionId) {
+      if (active?.connectionId && active.bucket) {
+        void loadBucketsWithVisibleBucket(active.connectionId, active.bucket, "unverified", {
+          showErrorNotice: true,
+        });
+      } else if (active?.connectionId) {
         void loadBuckets(active.connectionId);
       }
       if (active?.connectionId && active.bucket) {
@@ -412,16 +431,15 @@ export default function App(): ReactElement {
           )
           .finally(() => finishPageListRequest(cancelState));
       }
-    });
-    const unsubscribeTransfers = api.onTransfersChanged(setTransfers);
-    const unsubscribeReports = api.onReportsChanged(setReports);
-    const unsubscribeSnapshot = api.onSnapshotChanged(setSnapshot);
-    return () => {
-      unsubscribeTransfers();
-      unsubscribeReports();
-      unsubscribeSnapshot();
-    };
-  }, []);
+    } catch (error) {
+      setStartupError(userActionErrorMessage(error));
+      setPage((current) => ({
+        ...current,
+        loading: false,
+        status: "Startup failed.",
+      }));
+    }
+  }
 
   useEffect(() => {
     const listener = (event: globalThis.KeyboardEvent) => {
@@ -530,6 +548,7 @@ export default function App(): ReactElement {
     connectionId: ConnectionId,
     bucket: string,
     status: BucketSummary["status"] = "verified",
+    options: { showErrorNotice?: boolean } = {},
   ): Promise<void> {
     const requestId = beginBucketListRequest();
     setBucketListNotice({ kind: "loading", message: "Loading buckets." });
@@ -539,10 +558,14 @@ export default function App(): ReactElement {
         setBuckets(nextBuckets);
         setBucketListNotice(undefined);
       }
-    } catch {
+    } catch (error) {
       if (isCurrentBucketListRequest(requestId)) {
         setBuckets((current) => upsertVisibleBucket(current, bucket, status));
-        setBucketListNotice(undefined);
+        setBucketListNotice(
+          options.showErrorNotice
+            ? { kind: "error", message: bucketDiscoveryErrorMessage(error) }
+            : undefined,
+        );
       }
     }
   }
@@ -2414,7 +2437,16 @@ export default function App(): ReactElement {
   if (!snapshot) {
     return (
       <main className="boot">
-        <Loader2 className="spin" />
+        {startupError ? (
+          <div className="boot-panel" role="alert">
+            <AlertTriangle />
+            <strong>Startup failed.</strong>
+            <p>{startupError}</p>
+            <button onClick={() => void loadInitialSnapshot()}>Retry</button>
+          </div>
+        ) : (
+          <Loader2 className="spin" aria-label="Loading Bucky" />
+        )}
       </main>
     );
   }

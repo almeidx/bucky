@@ -100,6 +100,38 @@ describe("Bucky renderer", () => {
     expect(writeText).toHaveBeenLastCalledWith("s3://example-backups/manifest.json");
   });
 
+  it("surfaces startup snapshot failures and retries without unhandled rejection", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const snapshot = makeSnapshot(makeState());
+    const snapshotRequest = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("Snapshot IPC failed."))
+      .mockResolvedValueOnce(snapshot);
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await renderWithMockApi({ api: { snapshot: snapshotRequest } });
+      const user = userEvent.setup();
+
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent("Startup failed.");
+      expect(alert).toHaveTextContent("Snapshot IPC failed.");
+      await nextTick();
+      expect(unhandled).toEqual([]);
+
+      await user.click(screen.getByRole("button", { name: "Retry" }));
+
+      expect(await screen.findByText("manifest.json")).toBeInTheDocument();
+      expect(snapshotRequest).toHaveBeenCalledTimes(2);
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
   it("surfaces clipboard failures for object identity copy actions", async () => {
     await renderWithMockApi();
     const user = userEvent.setup();
@@ -6131,6 +6163,39 @@ describe("Bucky renderer", () => {
     );
   });
 
+  it("keeps the restored active bucket visible when startup bucket discovery fails", async () => {
+    const listBuckets = vi.fn(async () => {
+      throw new Error("Bucket discovery denied.");
+    });
+    const listPrefix = vi.fn(async () => ({
+      bucket: "example-backups",
+      prefix: "",
+      rows: [
+        {
+          id: "object:manifest.json",
+          type: "object" as const,
+          key: "manifest.json",
+          displayName: "manifest.json",
+          size: 3481,
+        },
+      ],
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: "End of prefix.",
+    }));
+    const { api } = await renderWithMockApi({ api: { listBuckets, listPrefix } });
+
+    expect(await screen.findByText("manifest.json")).toBeInTheDocument();
+    await waitFor(() => expect(api.listBuckets).toHaveBeenCalledOnce());
+    const bucketButton = await screen.findByRole("button", {
+      name: "Open bucket example-backups",
+    });
+
+    expect(bucketButton).toHaveClass("active");
+    expect(within(bucketButton).getByText("pinned · unverified")).toBeInTheDocument();
+    expect(screen.getByText("Bucket discovery denied.")).toBeInTheDocument();
+  });
+
   it("loads a restored background tab when it is focused", async () => {
     const secondTab: BrowseTabState = {
       id: "tab_second" as TabId,
@@ -7089,6 +7154,10 @@ function deferred<T>(): {
     resolve: (value) => resolve?.(value),
     reject: (error) => reject?.(error),
   };
+}
+
+async function nextTick(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 function makeLocalStorage(): Storage {
