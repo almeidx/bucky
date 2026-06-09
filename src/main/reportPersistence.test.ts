@@ -201,6 +201,7 @@ describe("operation report persistence helpers", () => {
           category,
           title: category,
           message: `${category} detail`,
+          correctRegion: category === "region-mismatch" ? "eu-west-1" : undefined,
         },
       })),
     };
@@ -216,6 +217,10 @@ describe("operation report persistence helpers", () => {
       }),
     );
     expect(report?.details.map((detail) => detail.error?.category)).toEqual(categories);
+    expect(
+      report?.details.find((detail) => detail.error?.category === "region-mismatch")?.error
+        ?.correctRegion,
+    ).toBe("eu-west-1");
   });
 
   it("drops implausible restored provider error metadata", () => {
