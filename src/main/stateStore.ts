@@ -86,7 +86,7 @@ function normalizeState(input: Partial<AppState>): AppState {
   const base = defaultState();
   const tabs =
     Array.isArray(input.tabs) && input.tabs.length > 0
-      ? input.tabs.map((tab) => normalizeTab(tab, { restoreShell: true }))
+      ? normalizeRestoredTabs(input.tabs)
       : base.tabs;
   const activeTabId =
     typeof input.activeTabId === "string" && tabs.some((tab) => tab.id === input.activeTabId)
@@ -101,6 +101,26 @@ function normalizeState(input: Partial<AppState>): AppState {
       ? mergeRecentReports(input.recentReports, [])
       : [],
   };
+}
+
+function normalizeRestoredTabs(input: unknown[]): BrowseTabState[] {
+  const seen = new Set<string>();
+  return input.map((tab) => {
+    const normalized = normalizeTab(
+      (tab && typeof tab === "object" && !Array.isArray(tab) ? tab : {}) as Partial<BrowseTabState>,
+      { restoreShell: true },
+    );
+    if (!seen.has(normalized.id)) {
+      seen.add(normalized.id);
+      return normalized;
+    }
+    let id = normalizeTabId(undefined);
+    while (seen.has(id)) {
+      id = normalizeTabId(undefined);
+    }
+    seen.add(id);
+    return { ...normalized, id };
+  });
 }
 
 function normalizeTab(

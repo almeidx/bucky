@@ -291,6 +291,57 @@ describe("StateStore", () => {
     }
   });
 
+  it("deduplicates restored tab ids while preserving the first active shell", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      await writeFile(
+        paths.stateFile,
+        JSON.stringify({
+          activeTabId: "tab_duplicate" as TabId,
+          tabs: [
+            {
+              id: "tab_duplicate" as TabId,
+              bucket: "primary",
+              prefix: "current/",
+              loaded: true,
+            },
+            {
+              id: "tab_duplicate" as TabId,
+              bucket: "secondary",
+              prefix: "archive/",
+              loaded: true,
+            },
+          ],
+        }),
+      );
+
+      const store = new StateStore(paths);
+      const state = await store.load();
+
+      expect(state.activeTabId).toBe("tab_duplicate");
+      expect(state.tabs).toHaveLength(2);
+      expect(state.tabs[0]).toEqual(
+        expect.objectContaining({
+          id: "tab_duplicate",
+          bucket: "primary",
+          prefix: "current/",
+          loaded: false,
+        }),
+      );
+      expect(state.tabs[1]).toEqual(
+        expect.objectContaining({
+          bucket: "secondary",
+          prefix: "archive/",
+          loaded: false,
+        }),
+      );
+      expect(state.tabs[1]?.id).not.toBe("tab_duplicate");
+      expect(new Set(state.tabs.map((tab) => tab.id)).size).toBe(2);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("persists only terminal recent operation reports", async () => {
     const { root, paths } = await tempPaths();
     try {
