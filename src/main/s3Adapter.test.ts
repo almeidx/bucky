@@ -2089,6 +2089,80 @@ describe("S3Adapter", () => {
     );
   });
 
+  it("previews Buffer, ArrayBuffer, and async iterable provider bodies", async () => {
+    const adapter = await createAdapter();
+    const arrayBufferBytes = new TextEncoder().encode("array buffer text");
+    awsMock.send
+      .mockResolvedValueOnce({
+        ContentType: "text/plain",
+        Metadata: {},
+      })
+      .mockResolvedValueOnce({})
+      .mockResolvedValueOnce({
+        Body: Buffer.from("buffer text"),
+        ContentType: "text/plain",
+      })
+      .mockResolvedValueOnce({
+        ContentType: "text/plain",
+        Metadata: {},
+      })
+      .mockResolvedValueOnce({})
+      .mockResolvedValueOnce({
+        Body: arrayBufferBytes.buffer,
+        ContentType: "text/plain",
+      })
+      .mockResolvedValueOnce({
+        ContentType: "text/plain",
+        Metadata: {},
+      })
+      .mockResolvedValueOnce({})
+      .mockResolvedValueOnce({
+        Body: (async function* () {
+          yield Buffer.from("async ");
+          yield new Uint8Array([105, 116, 101, 114, 97, 98, 108, 101]);
+        })(),
+        ContentType: "text/plain",
+      });
+
+    const buffer = await adapter.preview({
+      connectionId: "conn" as ConnectionId,
+      bucket: "bucket",
+      key: "buffer.txt",
+    });
+    const arrayBuffer = await adapter.preview({
+      connectionId: "conn" as ConnectionId,
+      bucket: "bucket",
+      key: "array-buffer.txt",
+    });
+    const asyncIterable = await adapter.preview({
+      connectionId: "conn" as ConnectionId,
+      bucket: "bucket",
+      key: "async-iterable.txt",
+    });
+
+    expect(buffer).toEqual(
+      expect.objectContaining({
+        kind: "text",
+        text: "buffer text",
+        bytesFetched: 11,
+      }),
+    );
+    expect(arrayBuffer).toEqual(
+      expect.objectContaining({
+        kind: "text",
+        text: "array buffer text",
+        bytesFetched: 17,
+      }),
+    );
+    expect(asyncIterable).toEqual(
+      expect.objectContaining({
+        kind: "text",
+        text: "async iterable",
+        bytesFetched: 14,
+      }),
+    );
+  });
+
   it("previews sized Blob provider bodies without reading oversized blobs", async () => {
     const adapter = await createAdapter();
     const oversizeBlob = {
