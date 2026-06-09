@@ -2095,6 +2095,10 @@ describe("S3Adapter", () => {
       size: DEFAULT_PREVIEW_BYTE_LIMIT + 1,
       arrayBuffer: vi.fn(async () => new ArrayBuffer(0)),
     };
+    const misreportedBlob = {
+      size: 1,
+      arrayBuffer: vi.fn(async () => new Uint8Array(DEFAULT_PREVIEW_BYTE_LIMIT + 1).buffer),
+    };
     awsMock.send
       .mockResolvedValueOnce({
         ContentType: "text/plain",
@@ -2113,6 +2117,15 @@ describe("S3Adapter", () => {
       .mockResolvedValueOnce({
         Body: oversizeBlob,
         ContentType: "text/plain",
+      })
+      .mockResolvedValueOnce({
+        ContentType: "text/plain",
+        Metadata: {},
+      })
+      .mockResolvedValueOnce({})
+      .mockResolvedValueOnce({
+        Body: misreportedBlob,
+        ContentType: "text/plain",
       });
 
     const text = await adapter.preview({
@@ -2124,6 +2137,11 @@ describe("S3Adapter", () => {
       connectionId: "conn" as ConnectionId,
       bucket: "bucket",
       key: "large-blob.txt",
+    });
+    const misreportedTooLarge = await adapter.preview({
+      connectionId: "conn" as ConnectionId,
+      bucket: "bucket",
+      key: "misreported-blob.txt",
     });
 
     expect(text).toEqual(
@@ -2140,6 +2158,42 @@ describe("S3Adapter", () => {
       }),
     );
     expect(oversizeBlob.arrayBuffer).not.toHaveBeenCalled();
+    expect(misreportedTooLarge).toEqual(
+      expect.objectContaining({
+        kind: "too-large",
+        bytesFetched: DEFAULT_PREVIEW_BYTE_LIMIT,
+      }),
+    );
+    expect(misreportedBlob.arrayBuffer).toHaveBeenCalledOnce();
+  });
+
+  it("falls back when provider preview bodies are not readable", async () => {
+    const adapter = await createAdapter();
+    awsMock.send
+      .mockResolvedValueOnce({
+        ContentType: "text/plain",
+        Metadata: {},
+      })
+      .mockResolvedValueOnce({})
+      .mockResolvedValueOnce({
+        Body: { unexpected: true },
+        ContentType: "text/plain",
+      });
+
+    const preview = await adapter.preview({
+      connectionId: "conn" as ConnectionId,
+      bucket: "bucket",
+      key: "malformed-body.txt",
+    });
+
+    expect(preview).toEqual(
+      expect.objectContaining({
+        kind: "error",
+        bytesFetched: 0,
+        message:
+          "Preview could not read object bytes safely. Download the object to inspect the full content.",
+      }),
+    );
   });
 
   it("normalizes preview object identity before provider reads", async () => {
