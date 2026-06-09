@@ -110,16 +110,29 @@ start_minio() {
       "${image}" server /data --console-address ":9001" >/dev/null
   fi
 
-  local mc_insecure_flag=""
+  local mc_insecure=0
   if [[ "${tls_enabled}" == "1" ]]; then
-    mc_insecure_flag="--insecure"
+    mc_insecure=1
   fi
-  podman run --rm --network "container:${container}" --entrypoint /bin/sh "${mc_image}" -eu -c "
-    until mc ${mc_insecure_flag} alias set local ${scheme}://127.0.0.1:9000 '${access_key}' '${secret_key}' >/dev/null 2>&1; do
+  podman run --rm \
+    --network "container:${container}" \
+    --entrypoint /bin/sh \
+    -e "MC_ACCESS_KEY=${access_key}" \
+    -e "MC_SECRET_KEY=${secret_key}" \
+    -e "MC_BUCKET=${bucket}" \
+    -e "MC_SCHEME=${scheme}" \
+    -e "MC_INSECURE=${mc_insecure}" \
+    "${mc_image}" -eu -c '
+    if [ "${MC_INSECURE}" = "1" ]; then
+      set -- --insecure
+    else
+      set --
+    fi
+    until mc "$@" alias set local "${MC_SCHEME}://127.0.0.1:9000" "${MC_ACCESS_KEY}" "${MC_SECRET_KEY}" >/dev/null 2>&1; do
       sleep 1
     done
-    mc ${mc_insecure_flag} mb -p local/'${bucket}' >/dev/null 2>&1 || true
-  "
+    mc "$@" mb -p "local/${MC_BUCKET}" >/dev/null 2>&1 || true
+  '
 
   cat <<EOF
 MinIO is ready.
