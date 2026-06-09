@@ -3,7 +3,7 @@ import { createMainWindowOptions } from "./windowOptions.js";
 
 describe("main window options", () => {
   it("keeps the renderer context isolated with explicit Chromium security defaults", () => {
-    const options = createMainWindowOptions("/opt/bucky/preload/index.js");
+    const options = createMainWindowOptions("/opt/bucky/preload/index.cjs");
 
     expect(options).toEqual(
       expect.objectContaining({
@@ -17,10 +17,10 @@ describe("main window options", () => {
     );
     expect(options.webPreferences).toEqual(
       expect.objectContaining({
-        preload: "/opt/bucky/preload/index.js",
+        preload: "/opt/bucky/preload/index.cjs",
         contextIsolation: true,
         nodeIntegration: false,
-        sandbox: false,
+        sandbox: true,
         webSecurity: true,
         allowRunningInsecureContent: false,
       }),

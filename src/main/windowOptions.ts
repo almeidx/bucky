@@ -12,7 +12,7 @@ export function createMainWindowOptions(preloadPath: string): BrowserWindowConst
       preload: preloadPath,
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      sandbox: true,
       webSecurity: true,
       allowRunningInsecureContent: false,
     },

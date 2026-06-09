@@ -69,6 +69,7 @@ try {
 
 const requiredEntries = [
   "/dist/main/index.js",
+  "/dist/preload/index.cjs",
   "/dist/renderer/index.html",
   "/node_modules/keytar/build/Release/keytar.node",
   "/package.json",

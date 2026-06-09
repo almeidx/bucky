@@ -111,7 +111,7 @@ async function boot(): Promise<void> {
   });
   const rendererEntry = join(__dirname, "../renderer/index.html");
   const rendererUrl = process.env.VITE_DEV_SERVER_URL ?? pathToFileURL(rendererEntry).href;
-  mainWindow = new BrowserWindow(createMainWindowOptions(join(__dirname, "../preload/index.js")));
+  mainWindow = new BrowserWindow(createMainWindowOptions(join(__dirname, "../preload/index.cjs")));
   installWindowSecurity({
     webContents: mainWindow.webContents,
     shell,
