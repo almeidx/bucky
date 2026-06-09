@@ -1791,6 +1791,65 @@ describe("Bucky renderer", () => {
     expect(within(bucketButton).queryByText("The provider is offline.")).not.toBeInTheDocument();
   });
 
+  it("cancels an in-progress prefix refresh without replacing visible rows", async () => {
+    type ListPrefixResult = Awaited<ReturnType<BuckyApi["listPrefix"]>>;
+    const refreshResult = deferred<ListPrefixResult>();
+    const listPrefix = vi
+      .fn()
+      .mockResolvedValueOnce({
+        bucket: "example-backups",
+        prefix: "",
+        rows: [
+          {
+            id: "object:initial.log",
+            type: "object" as const,
+            key: "initial.log",
+            displayName: "initial.log",
+            size: 1,
+          },
+        ],
+        isTruncated: false,
+        loadedCount: 1,
+        statusMessage: "End of prefix.",
+      })
+      .mockImplementationOnce(() => refreshResult.promise);
+    const { api } = await renderWithMockApi({ api: { listPrefix } });
+    const user = userEvent.setup();
+
+    expect(await screen.findByText("initial.log")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+
+    await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(2));
+    const requestId = listPrefix.mock.calls[1]?.[0].requestId;
+    await user.click(await screen.findByLabelText("Cancel prefix load"));
+
+    expect(api.cancelListPrefixRequest).toHaveBeenCalledWith(requestId);
+    expect(await screen.findByText("Canceling prefix load.")).toBeInTheDocument();
+    expect(screen.getByText("initial.log")).toBeInTheDocument();
+
+    refreshResult.resolve({
+      bucket: "example-backups",
+      prefix: "",
+      rows: [
+        {
+          id: "object:late-refresh.log",
+          type: "object" as const,
+          key: "late-refresh.log",
+          displayName: "late-refresh.log",
+          size: 2,
+        },
+      ],
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: "End of prefix.",
+    });
+
+    expect(await screen.findByText("Prefix load canceled.")).toBeInTheDocument();
+    expect(screen.getByText("initial.log")).toBeInTheDocument();
+    expect(screen.queryByText("late-refresh.log")).not.toBeInTheDocument();
+  });
+
   it("shows the row soft-ceiling guard when manual refresh loads a large partial prefix", async () => {
     const listPrefix = vi
       .fn()
