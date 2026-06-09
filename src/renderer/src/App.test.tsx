@@ -5073,6 +5073,38 @@ describe("Bucky renderer", () => {
     expect(screen.getByLabelText("Confirm metadata rewrite")).toBeEnabled();
   });
 
+  it("treats reordered user metadata as unchanged before submit", async () => {
+    const { api } = await renderWithMockApi({
+      api: {
+        headObject: vi.fn(async () => ({
+          bucket: "example-backups",
+          key: "manifest.json",
+          escapedKey: "manifest.json",
+          s3Uri: "s3://example-backups/manifest.json",
+          size: 3481,
+          storageClass: "Standard",
+          contentType: "application/json",
+          contentDisposition: "",
+          contentEncoding: "",
+          cacheControl: "",
+          metadata: { owner: "ops", team: "platform" },
+        })),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Rewrite metadata"));
+    fireEvent.change(await screen.findByLabelText("User metadata"), {
+      target: { value: "team=platform\nowner=ops" },
+    });
+
+    expect(await screen.findByText("No metadata changes were provided.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Confirm metadata rewrite")).toBeDisabled();
+    await user.click(screen.getByLabelText("Confirm metadata rewrite"));
+    expect(api.startMetadataRewrite).not.toHaveBeenCalled();
+  });
+
   it("allows metadata rewrites that clear existing metadata fields", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
