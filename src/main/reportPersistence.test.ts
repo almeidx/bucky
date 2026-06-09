@@ -163,6 +163,8 @@ describe("operation report persistence helpers", () => {
         id: "op_restored",
         kind: "rename",
         status: "failed",
+        createdAt: "2026-06-06T00:00:00.000Z",
+        updatedAt: "2026-06-06T00:00:01.000Z",
         itemCount: 2,
         succeeded: 0,
         failed: 1,
@@ -500,8 +502,8 @@ describe("operation report persistence helpers", () => {
     expect(reports[1]).toEqual(
       expect.objectContaining({
         id: "op_malformed_details",
-        createdAt: "",
-        updatedAt: "",
+        createdAt: expect.any(String),
+        updatedAt: expect.any(String),
         summary: "",
         status: "failed",
         itemCount: 2,
@@ -526,6 +528,35 @@ describe("operation report persistence helpers", () => {
         error: undefined,
       },
     ]);
+    expect(Date.parse(reports[1]!.createdAt)).not.toBeNaN();
+    expect(Date.parse(reports[1]!.updatedAt)).not.toBeNaN();
+    expect(reports[1]?.createdAt).not.toBe("123");
+    expect(reports[1]?.updatedAt).not.toBe("");
+  });
+
+  it("repairs unparsable restored report timestamps", () => {
+    const [report] = mergeRecentReports(
+      [
+        {
+          ...makeReport("op_bad_timestamps", "succeeded"),
+          createdAt: "not-a-date",
+          updatedAt: " ",
+        },
+      ],
+      [],
+    );
+
+    expect(report).toEqual(
+      expect.objectContaining({
+        id: "op_bad_timestamps",
+        createdAt: expect.any(String),
+        updatedAt: expect.any(String),
+      }),
+    );
+    expect(Date.parse(report!.createdAt)).not.toBeNaN();
+    expect(Date.parse(report!.updatedAt)).not.toBeNaN();
+    expect(report?.createdAt).not.toBe("not-a-date");
+    expect(report?.updatedAt).not.toBe(" ");
   });
 
   it("drops malformed reports and active persisted reports", () => {

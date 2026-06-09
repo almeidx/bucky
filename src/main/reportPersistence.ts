@@ -89,8 +89,8 @@ function normalizeOperationReport(
     id,
     kind: report.kind,
     status,
-    createdAt: normalizeString(report.createdAt),
-    updatedAt: normalizeString(report.updatedAt),
+    createdAt: normalizeTimestamp(report.createdAt),
+    updatedAt: normalizeTimestamp(report.updatedAt),
     summary: redactString(report.summary),
     ...detailCounts,
     details,
@@ -256,8 +256,16 @@ function normalizeOperationId(value: unknown): OperationId | undefined {
   return typeof value === "string" && value.trim() ? (value.trim() as OperationId) : undefined;
 }
 
-function normalizeString(value: unknown): string {
-  return typeof value === "string" ? redact(value) : "";
+function normalizeTimestamp(value: unknown): string {
+  if (typeof value !== "string") {
+    return new Date().toISOString();
+  }
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return new Date().toISOString();
+  }
+  const parsed = Date.parse(trimmed);
+  return Number.isFinite(parsed) ? new Date(parsed).toISOString() : new Date().toISOString();
 }
 
 function redactString(value: unknown): string {
