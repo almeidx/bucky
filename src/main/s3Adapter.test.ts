@@ -2436,6 +2436,26 @@ describe("S3Adapter", () => {
     expect(previewCodecMock.decode).not.toHaveBeenCalled();
   });
 
+  it("infers textual preview content types when the provider omits them", async () => {
+    const adapter = await createAdapter();
+    mockPreviewObject(undefined, Buffer.from("plain text\n"));
+
+    const preview = await adapter.preview({
+      connectionId: "conn" as ConnectionId,
+      bucket: "bucket",
+      key: "notes.txt",
+    });
+
+    expect(preview).toEqual(
+      expect.objectContaining({
+        kind: "text",
+        contentType: "text/plain",
+        bytesFetched: 11,
+        text: "plain text\n",
+      }),
+    );
+  });
+
   it("treats missing preview bodies as bounded empty content", async () => {
     const adapter = await createAdapter();
     awsMock.send
