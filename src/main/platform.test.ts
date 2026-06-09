@@ -82,6 +82,7 @@ const dbusMock = vi.hoisted(() => {
   const requests = new Map<string, MockEmitter>();
   let failNext = false;
   let failNextRequest = false;
+  let suppressNextResponse = false;
   let returnArrayHandle = false;
   let returnMalformedHandle = false;
   let handleIndex = 0;
@@ -122,6 +123,8 @@ const dbusMock = vi.hoisted(() => {
       setTimeout(() => {
         bus.emit("error", "Portal request failed");
       }, 0);
+    } else if (suppressNextResponse) {
+      suppressNextResponse = false;
     } else {
       emitResponse(request);
     }
@@ -186,6 +189,9 @@ const dbusMock = vi.hoisted(() => {
     failNextRequest() {
       failNextRequest = true;
     },
+    suppressNextResponseOnce() {
+      suppressNextResponse = true;
+    },
     returnArrayHandleOnce() {
       returnArrayHandle = true;
     },
@@ -200,6 +206,7 @@ const dbusMock = vi.hoisted(() => {
       responses.length = 0;
       failNext = false;
       failNextRequest = false;
+      suppressNextResponse = false;
       returnArrayHandle = false;
       returnMalformedHandle = false;
       handleIndex = 0;
@@ -233,6 +240,7 @@ vi.mock("dbus-next", () => ({
 describe("platform integration helpers", () => {
   const originalPath = process.env.PATH;
   const originalPlatformLog = process.env.BUCKY_PLATFORM_LOG;
+  const originalPortalTimeout = process.env.BUCKY_PORTAL_RESPONSE_TIMEOUT_MS;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -240,11 +248,17 @@ describe("platform integration helpers", () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     process.env.PATH = originalPath;
     if (originalPlatformLog === undefined) {
       delete process.env.BUCKY_PLATFORM_LOG;
     } else {
       process.env.BUCKY_PLATFORM_LOG = originalPlatformLog;
+    }
+    if (originalPortalTimeout === undefined) {
+      delete process.env.BUCKY_PORTAL_RESPONSE_TIMEOUT_MS;
+    } else {
+      process.env.BUCKY_PORTAL_RESPONSE_TIMEOUT_MS = originalPortalTimeout;
     }
   });
 
@@ -533,6 +547,24 @@ describe("platform integration helpers", () => {
 
       await expect(chooseDirectory("/tmp")).resolves.toBe("/tmp/downloads");
 
+      expect(electronMock.showOpenDialog).toHaveBeenCalledWith({
+        defaultPath: "/tmp",
+        properties: ["openDirectory", "createDirectory"],
+      });
+    });
+  });
+
+  it("falls back to Electron pickers when the portal request times out", async () => {
+    await withCommandScripts({ gdbus: portalIntrospectionScript() }, async () => {
+      process.env.BUCKY_PORTAL_RESPONSE_TIMEOUT_MS = "1";
+      dbusMock.suppressNextResponseOnce();
+      electronMock.showOpenDialog.mockResolvedValueOnce({
+        canceled: false,
+        filePaths: ["/tmp/downloads"],
+      });
+      const { chooseDirectory } = await import("./platform.js");
+
+      await expect(chooseDirectory("/tmp")).resolves.toBe("/tmp/downloads");
       expect(electronMock.showOpenDialog).toHaveBeenCalledWith({
         defaultPath: "/tmp",
         properties: ["openDirectory", "createDirectory"],

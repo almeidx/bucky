@@ -13,7 +13,7 @@ const PORTAL_OBJECT_PATH = "/org/freedesktop/portal/desktop";
 const PORTAL_FILE_CHOOSER_INTERFACE = "org.freedesktop.portal.FileChooser";
 const PORTAL_OPEN_URI_INTERFACE = "org.freedesktop.portal.OpenURI";
 const PORTAL_REQUEST_INTERFACE = "org.freedesktop.portal.Request";
-const PORTAL_RESPONSE_TIMEOUT_MS = 120_000;
+const DEFAULT_PORTAL_RESPONSE_TIMEOUT_MS = 120_000;
 
 interface PortalFileChooser extends dbus.ClientInterface {
   OpenFile(parentWindow: string, title: string, options: PortalOptions): Promise<unknown>;
@@ -343,10 +343,15 @@ async function waitForPortalResponse(
     const timeout = setTimeout(() => {
       cleanup();
       reject(new Error("Portal request timed out."));
-    }, PORTAL_RESPONSE_TIMEOUT_MS);
+    }, portalResponseTimeoutMs());
     request.once("Response", onResponse);
     bus.once("error", onError);
   });
+}
+
+function portalResponseTimeoutMs(): number {
+  const value = Number(process.env.BUCKY_PORTAL_RESPONSE_TIMEOUT_MS);
+  return Number.isFinite(value) && value > 0 ? value : DEFAULT_PORTAL_RESPONSE_TIMEOUT_MS;
 }
 
 function portalHandlePath(handle: unknown): string {
