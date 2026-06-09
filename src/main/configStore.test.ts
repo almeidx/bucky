@@ -179,6 +179,35 @@ bucketRegions = { " logs " = " eu-west-1 ", reports = "us-east-1", empty = " ", 
     }
   });
 
+  it("trims restored connection metadata and repairs blank required labels", async () => {
+    const { root, paths } = await makePaths();
+    try {
+      await writeFile(
+        paths.configFile,
+        `
+schemaVersion = 1
+
+[[connections]]
+displayName = " "
+endpoint = " https://objects.example.test "
+region = " "
+maskedAccessKeyId = " AKIA...TEST "
+`,
+      );
+
+      const store = new ConfigStore(paths);
+      const loaded = await store.load();
+      const connection = loaded.connections[0]!;
+
+      expect(connection.displayName).toBe("Untitled connection");
+      expect(connection.endpoint).toBe("https://objects.example.test");
+      expect(connection.region).toBe("us-east-1");
+      expect(connection.maskedAccessKeyId).toBe("AKIA...TEST");
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("drops malformed restored row soft ceilings", async () => {
     const { root, paths } = await makePaths();
     try {

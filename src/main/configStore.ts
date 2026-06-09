@@ -291,7 +291,11 @@ function normalizeRestoredError(value: unknown): NormalizedError | undefined {
 }
 
 function normalizeString(value: unknown, fallback: string): string {
-  return typeof value === "string" ? value : fallback;
+  if (typeof value !== "string") {
+    return fallback;
+  }
+  const trimmed = value.trim();
+  return trimmed || fallback;
 }
 
 function normalizeOptionalString(value: unknown): string | undefined {
