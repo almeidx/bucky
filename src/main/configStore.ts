@@ -1,0 +1,316 @@
+import { chmod, readFile, rename, writeFile } from "node:fs/promises";
+import { parse, stringify } from "smol-toml";
+import { CONFIG_SCHEMA_VERSION } from "../shared/constants.js";
+import { defaultConfig, maskAccessKey, nowIso } from "../shared/model.js";
+import { CUSTOM_PROVIDER_TEMPLATE, PROVIDER_TEMPLATES } from "../shared/providers.js";
+import type {
+  AddressingMode,
+  AppConfig,
+  ConnectionId,
+  ConnectionMetadata,
+  ConnectionStatus,
+  CreateConnectionInput,
+  ProviderTemplateId,
+  SecretStorageKind,
+  StoredPlaintextSecret,
+  UpdateConnectionInput,
+} from "../shared/types.js";
+import type { AppPaths } from "./paths.js";
+
+export class ConfigStore {
+  private config: AppConfig = defaultConfig();
+
+  constructor(private readonly paths: AppPaths) {}
+
+  get snapshot(): AppConfig {
+    return structuredClone(this.config);
+  }
+
+  async load(): Promise<AppConfig> {
+    try {
+      const raw = await readFile(this.paths.configFile, "utf8");
+      this.config = normalizeConfig(parse(raw) as Partial<AppConfig>);
+    } catch {
+      this.config = defaultConfig();
+      await this.save();
+    }
+    return this.snapshot;
+  }
+
+  async save(): Promise<void> {
+    const tmp = `${this.paths.configFile}.tmp`;
+    await writeFile(tmp, stringify(this.config), { mode: 0o600 });
+    await chmod(tmp, 0o600);
+    await rename(tmp, this.paths.configFile);
+  }
+
+  async upsertConnection(
+    input: CreateConnectionInput | UpdateConnectionInput,
+  ): Promise<ConnectionMetadata> {
+    const update = "id" in input;
+    const at = nowIso();
+    let next: ConnectionMetadata;
+    if (update) {
+      const existing = this.config.connections.find((connection) => connection.id === input.id);
+      if (!existing) {
+        throw new Error("Connection not found.");
+      }
+      next = buildUpdatedConnection(existing, input as UpdateConnectionInput, at);
+    } else {
+      next = buildCreatedConnection(input as CreateConnectionInput, at);
+    }
+    const index = this.config.connections.findIndex((connection) => connection.id === next.id);
+    if (index >= 0) {
+      this.config.connections[index] = next;
+    } else {
+      this.config.connections.push(next);
+    }
+    await this.save();
+    return structuredClone(next);
+  }
+
+  async patchConnection(connection: ConnectionMetadata): Promise<void> {
+    const normalized = normalizeConnection(connection);
+    const index = this.config.connections.findIndex((item) => item.id === normalized.id);
+    if (index === -1) {
+      this.config.connections.push(normalized);
+    } else {
+      this.config.connections[index] = normalized;
+    }
+    await this.save();
+  }
+
+  async removeConnection(id: ConnectionId): Promise<void> {
+    this.config.connections = this.config.connections.filter((connection) => connection.id !== id);
+    await this.save();
+  }
+
+  findConnection(id: ConnectionId): ConnectionMetadata | undefined {
+    return this.config.connections.find((connection) => connection.id === id);
+  }
+
+  async setDefaultDownloadDirectory(directory: unknown, alwaysAsk: unknown): Promise<void> {
+    this.config.defaultDownloadDirectory = normalizeOptionalString(directory);
+    this.config.alwaysAskDownloadDirectory = normalizeBoolean(alwaysAsk);
+    await this.save();
+  }
+
+  async setRowSoftCeiling(ceiling: unknown): Promise<void> {
+    this.config.rowSoftCeiling = normalizePositiveInteger(ceiling, this.config.rowSoftCeiling);
+    await this.save();
+  }
+
+  async setVerboseLogging(verbose: unknown): Promise<boolean> {
+    const normalized = normalizeBoolean(verbose);
+    this.config.verboseLogging = normalized;
+    await this.save();
+    return normalized;
+  }
+}
+
+function buildCreatedConnection(input: CreateConnectionInput, at: string): ConnectionMetadata {
+  return {
+    id: crypto.randomUUID() as ConnectionId,
+    displayName: normalizeString(input.displayName, "Untitled connection"),
+    provider: normalizeProvider(input.provider),
+    endpoint: normalizeString(input.endpoint, ""),
+    region: normalizeString(input.region, "us-east-1"),
+    addressing: normalizeAddressing(input.addressing),
+    maskedAccessKeyId: maskAccessKey(normalizeString(input.secret.accessKeyId, "")),
+    customCaBundlePath: normalizeOptionalString(input.customCaBundlePath),
+    skipTlsVerify: normalizeBoolean(input.skipTlsVerify),
+    acceptedHttpWarning: normalizeBoolean(input.acceptedHttpWarning),
+    pinnedBuckets: normalizeStringList(input.pinnedBuckets),
+    bucketRegions: {},
+    status: "unverified",
+    secretStorage: "plaintext",
+    createdAt: at,
+    updatedAt: at,
+  };
+}
+
+function buildUpdatedConnection(
+  existing: ConnectionMetadata,
+  input: UpdateConnectionInput,
+  at: string,
+): ConnectionMetadata {
+  return {
+    ...existing,
+    ...cleanConnectionUpdate(input),
+    maskedAccessKeyId: input.secret
+      ? maskAccessKey(normalizeString(input.secret.accessKeyId, ""))
+      : existing.maskedAccessKeyId,
+    updatedAt: at,
+  };
+}
+
+function normalizeConfig(input: Partial<AppConfig>): AppConfig {
+  const base = defaultConfig();
+  return {
+    schemaVersion: CONFIG_SCHEMA_VERSION,
+    rowSoftCeiling: normalizePositiveInteger(input.rowSoftCeiling, base.rowSoftCeiling),
+    defaultDownloadDirectory: normalizeOptionalString(input.defaultDownloadDirectory),
+    alwaysAskDownloadDirectory: normalizeBoolean(input.alwaysAskDownloadDirectory),
+    verboseLogging: normalizeBoolean(input.verboseLogging),
+    connections: Array.isArray(input.connections)
+      ? input.connections.map((connection) =>
+          normalizeConnection(connection as Partial<ConnectionMetadata>),
+        )
+      : [],
+  };
+}
+
+function normalizePositiveInteger(value: unknown, fallback: number): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
+}
+
+function normalizeBoolean(value: unknown): boolean {
+  return value === true;
+}
+
+function normalizeConnection(input: Partial<ConnectionMetadata>): ConnectionMetadata {
+  const at = nowIso();
+  const plaintextSecret = normalizePlaintextSecret(input.plaintextSecret);
+  return {
+    id: (input.id ?? crypto.randomUUID()) as ConnectionId,
+    displayName: normalizeString(input.displayName, "Untitled connection"),
+    provider: normalizeProvider(input.provider),
+    endpoint: normalizeString(input.endpoint, ""),
+    region: normalizeString(input.region, "us-east-1"),
+    addressing: normalizeAddressing(input.addressing),
+    maskedAccessKeyId: normalizeString(input.maskedAccessKeyId, ""),
+    customCaBundlePath: normalizeOptionalString(input.customCaBundlePath),
+    skipTlsVerify: normalizeBoolean(input.skipTlsVerify),
+    acceptedHttpWarning: normalizeBoolean(input.acceptedHttpWarning),
+    pinnedBuckets: normalizeStringList(input.pinnedBuckets),
+    bucketRegions: normalizeStringRecord(input.bucketRegions),
+    status: normalizeConnectionStatus(input.status),
+    lastValidation: input.lastValidation,
+    secretStorage: plaintextSecret ? "plaintext" : normalizeSecretStorage(input.secretStorage),
+    plaintextSecret,
+    createdAt: input.createdAt ?? at,
+    updatedAt: input.updatedAt ?? at,
+  };
+}
+
+function normalizeProvider(value: unknown): ProviderTemplateId {
+  return typeof value === "string" && PROVIDER_TEMPLATES.some((template) => template.id === value)
+    ? (value as ProviderTemplateId)
+    : CUSTOM_PROVIDER_TEMPLATE.id;
+}
+
+function normalizeAddressing(value: unknown): AddressingMode {
+  return value === "virtual" ? "virtual" : "path";
+}
+
+function normalizeConnectionStatus(value: unknown): ConnectionStatus {
+  return value === "verified" || value === "loading" || value === "error" ? value : "unverified";
+}
+
+function normalizeSecretStorage(value: unknown): SecretStorageKind {
+  return value === "keyring" ? "keyring" : "plaintext";
+}
+
+function normalizeString(value: unknown, fallback: string): string {
+  return typeof value === "string" ? value : fallback;
+}
+
+function normalizeOptionalString(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() ? value : undefined;
+}
+
+function normalizeStringList(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const items: string[] = [];
+  const seen = new Set<string>();
+  for (const item of value) {
+    if (typeof item !== "string") {
+      continue;
+    }
+    const trimmed = item.trim();
+    if (!trimmed || seen.has(trimmed)) {
+      continue;
+    }
+    seen.add(trimmed);
+    items.push(trimmed);
+  }
+  return items;
+}
+
+function normalizeStringRecord(value: unknown): Record<string, string> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return {};
+  }
+  const entries: [string, string][] = [];
+  const seen = new Set<string>();
+  for (const [key, entryValue] of Object.entries(value)) {
+    if (typeof entryValue !== "string") {
+      continue;
+    }
+    const trimmedKey = key.trim();
+    const trimmedValue = entryValue.trim();
+    if (!trimmedKey || !trimmedValue || seen.has(trimmedKey)) {
+      continue;
+    }
+    seen.add(trimmedKey);
+    entries.push([trimmedKey, trimmedValue]);
+  }
+  return Object.fromEntries(entries);
+}
+
+function normalizePlaintextSecret(value: unknown): StoredPlaintextSecret | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return undefined;
+  }
+  const secret = value as Partial<StoredPlaintextSecret>;
+  const accessKeyId = normalizeOptionalString(secret.accessKeyId);
+  const secretAccessKey = normalizeOptionalString(secret.secretAccessKey);
+  const disclosureAcceptedAt = normalizeOptionalString(secret.disclosureAcceptedAt);
+  if (!accessKeyId || !secretAccessKey || !disclosureAcceptedAt) {
+    return undefined;
+  }
+  const sessionToken = normalizeOptionalString(secret.sessionToken);
+  const sessionExpiresAt = normalizeOptionalString(secret.sessionExpiresAt);
+  return {
+    accessKeyId,
+    secretAccessKey,
+    ...(sessionToken ? { sessionToken } : {}),
+    ...(sessionExpiresAt ? { sessionExpiresAt } : {}),
+    disclosureAcceptedAt,
+  };
+}
+
+function cleanConnectionUpdate(input: UpdateConnectionInput): Partial<ConnectionMetadata> {
+  const result: Partial<ConnectionMetadata> = {};
+  if (input.displayName !== undefined) {
+    result.displayName = normalizeString(input.displayName, "Untitled connection");
+  }
+  if (input.provider !== undefined) {
+    result.provider = normalizeProvider(input.provider);
+  }
+  if (input.endpoint !== undefined) {
+    result.endpoint = normalizeString(input.endpoint, "");
+  }
+  if (input.region !== undefined) {
+    result.region = normalizeString(input.region, "us-east-1");
+  }
+  if (input.addressing !== undefined) {
+    result.addressing = normalizeAddressing(input.addressing);
+  }
+  if (Object.hasOwn(input, "customCaBundlePath")) {
+    result.customCaBundlePath = normalizeOptionalString(input.customCaBundlePath);
+  }
+  if (input.skipTlsVerify !== undefined) {
+    result.skipTlsVerify = normalizeBoolean(input.skipTlsVerify);
+  }
+  if (input.acceptedHttpWarning !== undefined) {
+    result.acceptedHttpWarning = normalizeBoolean(input.acceptedHttpWarning);
+  }
+  if (input.pinnedBuckets !== undefined) {
+    result.pinnedBuckets = normalizeStringList(input.pinnedBuckets);
+  }
+  return result;
+}

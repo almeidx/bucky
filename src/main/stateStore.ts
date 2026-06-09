@@ -1,0 +1,206 @@
+import { chmod, readFile, rename, writeFile } from "node:fs/promises";
+import { STATE_SCHEMA_VERSION } from "../shared/constants.js";
+import { createDefaultTab, defaultState } from "../shared/model.js";
+import type {
+  AppState,
+  BrowseLocation,
+  BrowseTabState,
+  ConnectionId,
+  OperationReport,
+  SortColumn,
+  SortDirection,
+  TabId,
+} from "../shared/types.js";
+import type { AppPaths } from "./paths.js";
+import { mergeRecentReports, operationReportsEqual } from "./reportPersistence.js";
+
+export class StateStore {
+  private state: AppState = defaultState();
+
+  constructor(private readonly paths: AppPaths) {}
+
+  get snapshot(): AppState {
+    return structuredClone(this.state);
+  }
+
+  async load(): Promise<AppState> {
+    try {
+      const raw = await readFile(this.paths.stateFile, "utf8");
+      this.state = normalizeState(JSON.parse(raw) as Partial<AppState>);
+    } catch {
+      this.state = defaultState();
+      await this.save();
+    }
+    return this.snapshot;
+  }
+
+  async save(): Promise<void> {
+    const tmp = `${this.paths.stateFile}.tmp`;
+    await writeFile(tmp, JSON.stringify(this.state, null, 2), { mode: 0o600 });
+    await chmod(tmp, 0o600);
+    await rename(tmp, this.paths.stateFile);
+  }
+
+  async updateTab(tab: BrowseTabState): Promise<AppState> {
+    const next = normalizeTab(tab, { restoreShell: false });
+    const index = this.state.tabs.findIndex((candidate) => candidate.id === next.id);
+    if (index === -1) {
+      this.state.tabs.push(next);
+    } else {
+      this.state.tabs[index] = next;
+    }
+    this.state.activeTabId = next.id;
+    await this.save();
+    return this.snapshot;
+  }
+
+  async closeTab(tabId: TabId): Promise<AppState> {
+    this.state.tabs = this.state.tabs.filter((tab) => tab.id !== tabId);
+    if (this.state.tabs.length === 0) {
+      this.state.tabs = [createDefaultTab()];
+    }
+    if (this.state.activeTabId === tabId) {
+      this.state.activeTabId = this.state.tabs[0]!.id;
+    }
+    await this.save();
+    return this.snapshot;
+  }
+
+  async setLayout(layout: AppState["layout"]): Promise<AppState> {
+    this.state.layout = normalizeLayout(layout, this.state.layout);
+    await this.save();
+    return this.snapshot;
+  }
+
+  async setRecentReports(reports: OperationReport[]): Promise<AppState> {
+    const next = mergeRecentReports(reports, []);
+    if (!operationReportsEqual(this.state.recentReports, next)) {
+      this.state.recentReports = next;
+      await this.save();
+    }
+    return this.snapshot;
+  }
+}
+
+function normalizeState(input: Partial<AppState>): AppState {
+  const base = defaultState();
+  const tabs =
+    Array.isArray(input.tabs) && input.tabs.length > 0
+      ? input.tabs.map((tab) => normalizeTab(tab, { restoreShell: true }))
+      : base.tabs;
+  const activeTabId =
+    typeof input.activeTabId === "string" && tabs.some((tab) => tab.id === input.activeTabId)
+      ? (input.activeTabId as TabId)
+      : tabs[0]!.id;
+  return {
+    schemaVersion: STATE_SCHEMA_VERSION,
+    tabs,
+    activeTabId,
+    layout: normalizeLayout(input.layout, base.layout),
+    recentReports: Array.isArray(input.recentReports)
+      ? mergeRecentReports(input.recentReports, [])
+      : [],
+  };
+}
+
+function normalizeTab(
+  input: Partial<BrowseTabState>,
+  options: { restoreShell: boolean },
+): BrowseTabState {
+  return {
+    id: normalizeTabId(input.id),
+    connectionId: normalizeConnectionId(input.connectionId),
+    bucket: normalizeOptionalString(input.bucket),
+    prefix: normalizeString(input.prefix, ""),
+    filterText: normalizeString(input.filterText, ""),
+    sort: normalizeSort(input.sort),
+    selectedKeys: normalizeStringList(input.selectedKeys),
+    selectedRowIds: normalizeStringList(input.selectedRowIds),
+    loaded: options.restoreShell ? false : Boolean(input.loaded),
+    historyBack: normalizeHistory(input.historyBack),
+    historyForward: normalizeHistory(input.historyForward),
+  };
+}
+
+function normalizeLayout(input: unknown, fallback: AppState["layout"]): AppState["layout"] {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return fallback;
+  }
+  const layout = input as Partial<AppState["layout"]>;
+  return {
+    inspectorOpen: normalizeBoolean(layout.inspectorOpen, fallback.inspectorOpen),
+    transferDrawerOpen: normalizeBoolean(layout.transferDrawerOpen, fallback.transferDrawerOpen),
+    diagnosticsOpen: normalizeBoolean(layout.diagnosticsOpen, fallback.diagnosticsOpen),
+  };
+}
+
+function normalizeSort(input: unknown): BrowseTabState["sort"] {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return undefined;
+  }
+  const sort = input as Partial<NonNullable<BrowseTabState["sort"]>>;
+  if (!isSortColumn(sort.column) || !isSortDirection(sort.direction)) {
+    return undefined;
+  }
+  return {
+    column: sort.column,
+    direction: sort.direction,
+    complete: Boolean(sort.complete),
+  };
+}
+
+function normalizeHistory(input: unknown): BrowseLocation[] {
+  if (!Array.isArray(input)) {
+    return [];
+  }
+  return input
+    .filter((item): item is Partial<BrowseLocation> => Boolean(item) && typeof item === "object")
+    .map((item) => ({
+      connectionId: normalizeConnectionId(item.connectionId),
+      bucket: normalizeOptionalString(item.bucket),
+      prefix: normalizeString(item.prefix, ""),
+    }));
+}
+
+function normalizeTabId(value: unknown): TabId {
+  return (typeof value === "string" && value ? value : crypto.randomUUID()) as TabId;
+}
+
+function normalizeConnectionId(value: unknown): ConnectionId | undefined {
+  return typeof value === "string" && value ? (value as ConnectionId) : undefined;
+}
+
+function normalizeOptionalString(value: unknown): string | undefined {
+  return typeof value === "string" ? value : undefined;
+}
+
+function normalizeString(value: unknown, fallback: string): string {
+  return typeof value === "string" ? value : fallback;
+}
+
+function normalizeBoolean(value: unknown, fallback: boolean): boolean {
+  return typeof value === "boolean" ? value : fallback;
+}
+
+function normalizeStringList(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return [
+    ...new Set(value.filter((item): item is string => typeof item === "string" && item.length > 0)),
+  ];
+}
+
+function isSortColumn(value: unknown): value is SortColumn {
+  return (
+    value === "name" ||
+    value === "type" ||
+    value === "size" ||
+    value === "lastModified" ||
+    value === "storageClass"
+  );
+}
+
+function isSortDirection(value: unknown): value is SortDirection {
+  return value === "asc" || value === "desc";
+}

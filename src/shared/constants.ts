@@ -1,0 +1,15 @@
+export const APP_ID = "dev.bucky.browser";
+export const APP_NAME = "Bucky";
+export const CONFIG_SCHEMA_VERSION = 1;
+export const STATE_SCHEMA_VERSION = 1;
+export const MAX_LIST_KEYS = 1000;
+export const MAX_OBJECT_TAGS = 10;
+export const DEFAULT_CONNECTION_CONCURRENCY = 6;
+export const DEFAULT_ROW_SOFT_CEILING = 250_000;
+export const DEFAULT_PREVIEW_BYTE_LIMIT = 2 * 1024 * 1024;
+export const DEFAULT_PREVIEW_TIMEOUT_MS = 5_000;
+export const DEFAULT_IMAGE_PIXEL_LIMIT = 32_000_000;
+export const DEFAULT_PRESIGN_SECONDS = 60 * 60;
+export const MAX_SIGV4_PRESIGN_SECONDS = 7 * 24 * 60 * 60;
+export const SINGLE_COPY_LIMIT_BYTES = 5 * 1024 * 1024 * 1024;
+export const SERVICE_NAME = "Bucky S3 Browser";

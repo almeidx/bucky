@@ -1,0 +1,7390 @@
+/* @vitest-environment jsdom */
+/* oxlint-disable vitest/require-mock-type-parameters */
+import "@testing-library/jest-dom/vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  cleanup,
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+  act,
+} from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import type { BuckyApi } from "../../preload/api.js";
+import { DEFAULT_PRESIGN_SECONDS, MAX_SIGV4_PRESIGN_SECONDS } from "../../shared/constants.js";
+import {
+  escapeKeyForDisplay,
+  makeObjectRow,
+  objectDetailsToInspector,
+} from "../../shared/model.js";
+import type {
+  AppState,
+  BrowseTabState,
+  ConnectionId,
+  DiagnosticEntry,
+  NormalizedError,
+  OperationId,
+  OperationReport,
+  RendererSnapshot,
+  TabId,
+  TransferId,
+} from "../../shared/types.js";
+
+const connectionId = "conn_test" as ConnectionId;
+const tabId = "tab_test" as TabId;
+
+describe("Bucky renderer", () => {
+  beforeEach(() => {
+    vi.resetModules();
+    Object.defineProperty(window, "localStorage", {
+      configurable: true,
+      value: makeLocalStorage(),
+    });
+    document.documentElement.removeAttribute("data-theme");
+    document.documentElement.style.colorScheme = "";
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: vi.fn() },
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it("renders the light explorer chrome, buckets, rows, and inspector", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+
+    expect(await screen.findByText("Providers")).toBeInTheDocument();
+    expect(screen.getByText("AWS · verified")).toBeInTheDocument();
+    expect((await screen.findAllByText("example-backups")).length).toBeGreaterThan(0);
+    expect(await screen.findByText("manifest.json")).toBeInTheDocument();
+
+    await user.click(screen.getByText("manifest.json"));
+
+    await waitFor(() =>
+      expect(api.headObject).toHaveBeenCalledWith(
+        connectionId,
+        "example-backups",
+        "manifest.json",
+        false,
+      ),
+    );
+    expect(await screen.findByText("s3://example-backups/manifest.json")).toBeInTheDocument();
+    const inspectorPane = document.querySelector(".inspector");
+    expect(inspectorPane).toBeInstanceOf(HTMLElement);
+    const inspectorView = within(inspectorPane as HTMLElement);
+    expect(inspectorView.getByText("Raw key", { selector: "dt" })).toBeInTheDocument();
+    expect(inspectorView.getByText("Escaped key")).toBeInTheDocument();
+    expect(inspectorView.getByText("2026-06-05T03:15:00.000Z")).toBeInTheDocument();
+    expect(inspectorView.getByText("Standard")).toBeInTheDocument();
+    expect(inspectorView.getByText("SHA256=abc123")).toBeInTheDocument();
+    expect(
+      inspectorView.getByText("Multipart ETag; not a whole-file MD5 checksum."),
+    ).toBeInTheDocument();
+    expect(inspectorView.getByText("us-east-1")).toBeInTheDocument();
+    expect(inspectorView.getByText("owner=ops")).toBeInTheDocument();
+
+    await user.click(inspectorView.getByRole("button", { name: "Copy bucket name" }));
+    expect(writeText).toHaveBeenLastCalledWith("example-backups");
+
+    await user.click(inspectorView.getByRole("button", { name: "Copy raw key" }));
+    expect(writeText).toHaveBeenLastCalledWith("manifest.json");
+
+    await user.click(inspectorView.getByRole("button", { name: "Copy S3 URI" }));
+    expect(writeText).toHaveBeenLastCalledWith("s3://example-backups/manifest.json");
+  });
+
+  it("surfaces clipboard failures for object identity copy actions", async () => {
+    await renderWithMockApi();
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+
+    await user.click(await screen.findByText("manifest.json"));
+
+    const inspectorPane = document.querySelector(".inspector");
+    expect(inspectorPane).toBeInstanceOf(HTMLElement);
+    const inspectorView = within(inspectorPane as HTMLElement);
+    expect(await screen.findByRole("heading", { name: "manifest.json" })).toBeInTheDocument();
+
+    writeText.mockRejectedValueOnce(new Error("Clipboard denied."));
+    await user.click(inspectorView.getByRole("button", { name: "Copy raw key" }));
+    expect(await screen.findByText("Copy raw key failed: Clipboard denied.")).toBeInTheDocument();
+
+    writeText.mockRejectedValueOnce("Clipboard service unavailable.");
+    await user.click(inspectorView.getByRole("button", { name: "Copy S3 URI" }));
+    expect(
+      await screen.findByText("Copy S3 URI failed: Clipboard service unavailable."),
+    ).toBeInTheDocument();
+
+    writeText.mockRejectedValueOnce(new Error());
+    await user.keyboard("{Control>}a{/Control}");
+    await user.click(screen.getByRole("button", { name: "Copy selected keys" }));
+    expect(
+      await screen.findByText("Copy selected keys failed: Action failed."),
+    ).toBeInTheDocument();
+  });
+
+  it("clears stale inspector details when row detail loading fails", async () => {
+    const detailsError: NormalizedError = {
+      category: "access-denied",
+      title: "Permission denied",
+      message: "The provider denied head object.",
+      hint: "Check that the credentials allow s3:GetObject for the object key.",
+    };
+    const headObject = vi
+      .fn()
+      .mockResolvedValueOnce({
+        bucket: "example-backups",
+        key: "manifest.json",
+        escapedKey: "manifest.json",
+        s3Uri: "s3://example-backups/manifest.json",
+        size: 3481,
+        contentType: "application/json",
+        metadata: {},
+      })
+      .mockRejectedValueOnce(detailsError);
+    await renderWithMockApi({ api: { headObject } });
+    const user = userEvent.setup();
+
+    await screen.findByText("manifest.json");
+    await user.click(screen.getByText("manifest.json"));
+    expect(await screen.findByText("s3://example-backups/manifest.json")).toBeInTheDocument();
+
+    await user.click(screen.getByText("README.md"));
+
+    expect(await screen.findByText("The provider denied head object.")).toBeInTheDocument();
+    const bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
+    expect(within(bucketButton).getByText("verified")).toBeInTheDocument();
+    expect(
+      within(bucketButton).queryByText("The provider denied head object."),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText("s3://example-backups/manifest.json")).not.toBeInTheDocument();
+    expect(screen.getByText("s3://example-backups/README.md")).toBeInTheDocument();
+  });
+
+  it("marks the active bucket erroring when object detail loading fails from provider reachability", async () => {
+    const detailsError: NormalizedError = {
+      category: "network",
+      title: "Provider offline",
+      message: "The provider is offline.",
+      hint: "Check the endpoint or network connection.",
+    };
+    const headObject = vi.fn().mockRejectedValueOnce(detailsError).mockResolvedValueOnce({
+      bucket: "example-backups",
+      key: "README.md",
+      escapedKey: "README.md",
+      s3Uri: "s3://example-backups/README.md",
+      size: 1200,
+      contentType: "text/markdown",
+      metadata: {},
+    });
+    await renderWithMockApi({ api: { headObject } });
+    const user = userEvent.setup();
+
+    await screen.findByText("manifest.json");
+    await user.click(screen.getByText("manifest.json"));
+
+    expect(await screen.findAllByText("The provider is offline.")).toHaveLength(2);
+    let bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
+    expect(within(bucketButton).getByText("error")).toBeInTheDocument();
+    expect(within(bucketButton).getByText("The provider is offline.")).toBeInTheDocument();
+
+    await user.click(screen.getByText("README.md"));
+
+    expect(await screen.findByText("s3://example-backups/README.md")).toBeInTheDocument();
+    bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
+    expect(within(bucketButton).getByText("verified")).toBeInTheDocument();
+    expect(within(bucketButton).queryByText("The provider is offline.")).not.toBeInTheDocument();
+  });
+
+  it("ignores stale row detail responses from older selections", async () => {
+    type HeadObjectDetails = Awaited<ReturnType<BuckyApi["headObject"]>>;
+    const manifestDetails = deferred<HeadObjectDetails>();
+    const readmeDetails: HeadObjectDetails = {
+      bucket: "example-backups",
+      key: "README.md",
+      escapedKey: "README.md",
+      s3Uri: "s3://example-backups/README.md",
+      size: 1200,
+      contentType: "text/markdown",
+      metadata: {},
+    };
+    const headObject = vi.fn((_connection, _bucket, key) =>
+      key === "manifest.json" ? manifestDetails.promise : Promise.resolve(readmeDetails),
+    );
+    await renderWithMockApi({ api: { headObject } });
+    const user = userEvent.setup();
+
+    await screen.findByText("manifest.json");
+    await user.click(screen.getByText("manifest.json"));
+    await waitFor(() =>
+      expect(headObject).toHaveBeenCalledWith(
+        connectionId,
+        "example-backups",
+        "manifest.json",
+        false,
+      ),
+    );
+    await user.click(screen.getByText("README.md"));
+
+    expect(await screen.findByText("s3://example-backups/README.md")).toBeInTheDocument();
+    manifestDetails.resolve({
+      bucket: "example-backups",
+      key: "manifest.json",
+      escapedKey: "manifest.json",
+      s3Uri: "s3://example-backups/manifest.json",
+      size: 3481,
+      contentType: "application/json",
+      metadata: {},
+    });
+
+    await waitFor(() =>
+      expect(screen.queryByText("s3://example-backups/manifest.json")).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole("heading", { name: "README.md" })).toBeInTheDocument();
+  });
+
+  it("renders provider HEAD metadata headers in the inspector", async () => {
+    await renderWithMockApi({
+      api: {
+        headObject: vi.fn(async () => ({
+          bucket: "example-backups",
+          key: "manifest.json",
+          escapedKey: "manifest.json",
+          s3Uri: "s3://example-backups/manifest.json",
+          size: 3481,
+          lastModified: "2026-06-05T03:15:00.000Z",
+          etag: "3fb17d47-1",
+          checksum: {},
+          storageClass: "Standard",
+          contentType: "application/json",
+          contentDisposition: 'attachment; filename="manifest.json"',
+          contentEncoding: "gzip",
+          cacheControl: "max-age=3600",
+          metadata: { owner: "ops" },
+        })),
+      },
+    });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByText("manifest.json"));
+
+    const inspectorPane = document.querySelector(".inspector");
+    expect(inspectorPane).toBeInstanceOf(HTMLElement);
+    const inspectorView = within(inspectorPane as HTMLElement);
+    expect(inspectorView.getByText("Content disposition")).toBeInTheDocument();
+    expect(inspectorView.getByText('attachment; filename="manifest.json"')).toBeInTheDocument();
+    expect(inspectorView.getByText("Content encoding")).toBeInTheDocument();
+    expect(inspectorView.getByText("gzip")).toBeInTheDocument();
+    expect(inspectorView.getByText("Cache control")).toBeInTheDocument();
+    expect(inspectorView.getByText("max-age=3600")).toBeInTheDocument();
+  });
+
+  it("renders object versioning warnings in the inspector", async () => {
+    await renderWithMockApi({
+      api: {
+        headObject: vi.fn(async () => ({
+          bucket: "example-backups",
+          key: "manifest.json",
+          escapedKey: "manifest.json",
+          s3Uri: "s3://example-backups/manifest.json",
+          size: 3481,
+          lastModified: "2026-06-05T03:15:00.000Z",
+          etag: "3fb17d47-1",
+          checksum: {},
+          storageClass: "Standard",
+          contentType: "application/json",
+          metadata: {},
+          versioningWarning:
+            "This bucket is versioned. Deletes create delete markers and metadata rewrites create new versions.",
+        })),
+      },
+    });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByText("manifest.json"));
+
+    const inspectorPane = document.querySelector(".inspector");
+    expect(inspectorPane).toBeInstanceOf(HTMLElement);
+    const inspectorView = within(inspectorPane as HTMLElement);
+    expect(
+      inspectorView.getByText(
+        /Deletes create delete markers and metadata rewrites create new versions/u,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps object actions available on erroring connections until operations fail", async () => {
+    const connection = makeSnapshot(makeState()).config.connections[0]!;
+    await renderWithMockApi({
+      config: {
+        connections: [
+          {
+            ...connection,
+            status: "error",
+            lastValidation: {
+              ok: false,
+              checkedAt: "2026-06-06T00:00:00.000Z",
+              message: "Validation failed.",
+              error: {
+                category: "access-denied",
+                title: "Permission denied",
+                message: "List access was denied.",
+                hint: "Check the bucket policy.",
+              },
+            },
+          },
+        ],
+      },
+    });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByText("manifest.json"));
+
+    const inspectorPane = document.querySelector(".inspector");
+    expect(inspectorPane).toBeInstanceOf(HTMLElement);
+    const inspectorView = within(inspectorPane as HTMLElement);
+    expect(inspectorView.getByRole("button", { name: "Download" })).toBeEnabled();
+    expect(inspectorView.getByRole("button", { name: "Rename or move" })).toBeEnabled();
+    expect(inspectorView.getByRole("button", { name: "Delete" })).toBeEnabled();
+    expect(inspectorView.getByRole("button", { name: "Preview object" })).toBeEnabled();
+    expect(inspectorView.getByRole("button", { name: "Edit tags" })).toBeEnabled();
+    expect(inspectorView.getByRole("button", { name: "Rewrite metadata" })).toBeEnabled();
+    expect(inspectorView.getByRole("button", { name: "Create presigned URL" })).toBeEnabled();
+  });
+
+  it("renders connection and bucket health as visible labels", async () => {
+    const healthError: NormalizedError = {
+      category: "signature",
+      title: "Signature mismatch",
+      message: "The request signature did not match.",
+      hint: "Check the access key, secret key, region, and addressing mode.",
+    };
+    const connection = makeSnapshot(makeState()).config.connections[0]!;
+    const listBuckets = vi.fn(async () => [
+      {
+        name: "manual-archive",
+        status: "unverified" as const,
+        manuallyPinned: true,
+      },
+      {
+        name: "blocked-data",
+        status: "error" as const,
+        manuallyPinned: false,
+        error: {
+          category: "access-denied" as const,
+          title: "Access denied",
+          message: "Access denied while validating bucket.",
+          hint: "Check the bucket policy.",
+        },
+      },
+    ]);
+
+    await renderWithMockApi({
+      config: {
+        connections: [
+          {
+            ...connection,
+            status: "error",
+            lastValidation: {
+              ok: false,
+              checkedAt: "2026-06-06T00:00:00.000Z",
+              message: "Validation failed.",
+              error: healthError,
+            },
+          },
+        ],
+      },
+      api: { listBuckets },
+    });
+
+    const connectionRow = await screen.findByRole("button", { name: "Select connection AWS" });
+    expect(within(connectionRow).getByText("AKIA...TEST · error")).toBeInTheDocument();
+    expect(
+      within(connectionRow).getByText("The request signature did not match."),
+    ).toBeInTheDocument();
+
+    const pinnedBucket = await screen.findByRole("button", { name: "Open bucket manual-archive" });
+    expect(within(pinnedBucket).getByText("pinned · unverified")).toBeInTheDocument();
+
+    const errorBucket = await screen.findByRole("button", { name: "Open bucket blocked-data" });
+    expect(within(errorBucket).getByText("error")).toBeInTheDocument();
+    expect(
+      within(errorBucket).getByText("Access denied while validating bucket."),
+    ).toBeInTheDocument();
+  });
+
+  it("shows visible bucket discovery loading state", async () => {
+    type BucketListResult = Awaited<ReturnType<BuckyApi["listBuckets"]>>;
+    const bucketList = deferred<BucketListResult>();
+    const listBuckets = vi.fn(() => bucketList.promise);
+    await renderWithMockApi({ api: { listBuckets } });
+
+    expect(await screen.findByText("Loading buckets.")).toBeInTheDocument();
+
+    bucketList.resolve([
+      { name: "example-backups", status: "verified" as const, manuallyPinned: false },
+    ]);
+
+    await waitFor(() => expect(screen.queryByText("Loading buckets.")).not.toBeInTheDocument());
+    expect(await screen.findByLabelText("Open bucket example-backups")).toBeInTheDocument();
+  });
+
+  it("shows failed bucket discovery as a visible sidebar status", async () => {
+    const discoveryError: NormalizedError = {
+      category: "access-denied",
+      title: "Access denied",
+      message: "Bucket discovery was denied.",
+      hint: "Manually pin buckets when ListBuckets is unavailable.",
+    };
+    await renderWithMockApi({
+      api: {
+        listBuckets: vi.fn(async () => {
+          throw discoveryError;
+        }),
+      },
+    });
+
+    expect(await screen.findByText("Bucket discovery was denied.")).toBeInTheDocument();
+  });
+
+  it("uses the provider id when a connection has no masked access key", async () => {
+    const connection = makeSnapshot(makeState()).config.connections[0]!;
+
+    await renderWithMockApi({
+      config: {
+        connections: [
+          {
+            ...connection,
+            provider: "custom",
+            maskedAccessKeyId: "",
+            status: "unverified",
+          },
+        ],
+      },
+    });
+
+    const connectionRow = await screen.findByRole("button", { name: "Select connection AWS" });
+    expect(within(connectionRow).getByText("custom · unverified")).toBeInTheDocument();
+  });
+
+  it("falls back to validation messages for connection error details", async () => {
+    const connection = makeSnapshot(makeState()).config.connections[0]!;
+
+    await renderWithMockApi({
+      config: {
+        connections: [
+          {
+            ...connection,
+            status: "error",
+            lastValidation: {
+              ok: false,
+              checkedAt: "2026-06-06T00:00:00.000Z",
+              message: "Validation failed without provider detail.",
+            },
+          },
+        ],
+      },
+    });
+
+    const connectionRow = await screen.findByRole("button", { name: "Select connection AWS" });
+    expect(
+      within(connectionRow).getByText("Validation failed without provider detail."),
+    ).toBeInTheDocument();
+  });
+
+  it("cycles toolbar theme modes and persists the local renderer preference", async () => {
+    await renderWithMockApi();
+    const user = userEvent.setup();
+
+    const system = await screen.findByRole("button", { name: "Theme: System" });
+    expect(document.documentElement.dataset.theme).toBe("system");
+    expect(document.documentElement.style.colorScheme).toBe("light dark");
+    expect(window.localStorage.getItem("bucky.themeMode")).toBe("system");
+
+    await user.click(system);
+    expect(screen.getByRole("button", { name: "Theme: Light" })).toBeInTheDocument();
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(document.documentElement.style.colorScheme).toBe("light");
+    expect(window.localStorage.getItem("bucky.themeMode")).toBe("light");
+
+    await user.click(screen.getByRole("button", { name: "Theme: Light" }));
+    expect(screen.getByRole("button", { name: "Theme: Dark" })).toBeInTheDocument();
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(document.documentElement.style.colorScheme).toBe("dark");
+    expect(window.localStorage.getItem("bucky.themeMode")).toBe("dark");
+
+    await user.click(screen.getByRole("button", { name: "Theme: Dark" }));
+    expect(screen.getByRole("button", { name: "Theme: System" })).toBeInTheDocument();
+    expect(document.documentElement.dataset.theme).toBe("system");
+    expect(document.documentElement.style.colorScheme).toBe("light dark");
+    expect(window.localStorage.getItem("bucky.themeMode")).toBe("system");
+  });
+
+  it("falls back to the system theme when local storage is unavailable", async () => {
+    Object.defineProperty(window, "localStorage", {
+      configurable: true,
+      value: {
+        getItem: vi.fn(() => {
+          throw new Error("local storage unavailable");
+        }),
+        setItem: vi.fn(() => {
+          throw new Error("local storage unavailable");
+        }),
+      },
+    });
+
+    await renderWithMockApi();
+
+    expect(document.documentElement.dataset.theme).toBe("system");
+    expect(document.documentElement.style.colorScheme).toBe("light dark");
+  });
+
+  it("renders unusual S3 keys as safe row labels while preserving raw inspector keys", async () => {
+    const rawKey = " \u001b[31m\nreport.txt ";
+    const row = makeObjectRow({
+      key: rawKey,
+      prefix: "",
+      type: "object",
+      size: 9,
+    });
+    const { api } = await renderWithMockApi({
+      api: {
+        listPrefix: vi.fn(async () => ({
+          bucket: "example-backups",
+          prefix: "",
+          rows: [row],
+          isTruncated: false,
+          loadedCount: 1,
+          statusMessage: "End of prefix.",
+        })),
+        headObject: vi.fn(async (_connection, bucket, key) =>
+          objectDetailsToInspector({
+            bucket,
+            key,
+            size: 9,
+            lastModified: "2026-06-05T03:15:00.000Z",
+            contentType: "text/plain",
+          }),
+        ),
+      },
+    });
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+
+    expect(await screen.findByText("\\u0020\\u001b[31m\\nreport.txt\\u0020")).toBeInTheDocument();
+    await user.click(screen.getByText(row.displayName));
+
+    await waitFor(() =>
+      expect(api.headObject).toHaveBeenCalledWith(connectionId, "example-backups", rawKey, false),
+    );
+    const inspectorPane = document.querySelector(".inspector");
+    expect(inspectorPane).toBeInstanceOf(HTMLElement);
+    const inspectorView = within(inspectorPane as HTMLElement);
+    expect(inspectorView.getByText(escapeKeyForDisplay(rawKey))).toBeInTheDocument();
+    expect(
+      inspectorView.getByText(`s3://example-backups/${escapeKeyForDisplay(rawKey)}`),
+    ).toBeInTheDocument();
+
+    await user.click(inspectorView.getByRole("button", { name: "Copy S3 URI" }));
+    expect(writeText).toHaveBeenLastCalledWith(`s3://example-backups/${rawKey}`);
+  });
+
+  it("renders ambiguous object, prefix, and folder-marker rows with distinct type labels", async () => {
+    await renderWithMockApi({
+      api: {
+        listPrefix: vi.fn(async () => ({
+          bucket: "example-backups",
+          prefix: "",
+          rows: [
+            makeObjectRow({ key: "foo", prefix: "", type: "object", size: 12 }),
+            makeObjectRow({ key: "foo/", prefix: "", type: "prefix" }),
+            makeObjectRow({ key: "foo/", prefix: "", type: "folder-marker", size: 0 }),
+          ],
+          isTruncated: false,
+          loadedCount: 3,
+          statusMessage: "End of prefix.",
+        })),
+      },
+    });
+
+    const objectList = await screen.findByLabelText("Object list");
+    const rowViews = within(objectList).getAllByRole("row");
+
+    expect(rowViews.some((row) => within(row).queryByText("Object") !== null)).toBe(true);
+    expect(rowViews.some((row) => within(row).queryByText("Prefix") !== null)).toBe(true);
+    expect(rowViews.some((row) => within(row).queryByText("Folder marker") !== null)).toBe(true);
+    expect(within(objectList).getAllByText("foo")).toHaveLength(3);
+  });
+
+  it("renders row warning and error indicators without relying on color alone", async () => {
+    const rowError: NormalizedError = {
+      category: "unknown",
+      title: "Malformed row metadata",
+      message: "The provider returned malformed object metadata.",
+      hint: "Refresh the prefix or inspect the provider response in diagnostics.",
+    };
+    await renderWithMockApi({
+      api: {
+        listPrefix: vi.fn(async () => ({
+          bucket: "example-backups",
+          prefix: "",
+          rows: [
+            {
+              ...makeObjectRow({ key: "warned.log", prefix: "", type: "object", size: 12 }),
+              status: "warning" as const,
+            },
+            {
+              ...makeObjectRow({ key: "failed.log", prefix: "", type: "object", size: 18 }),
+              status: "error" as const,
+              error: rowError,
+            },
+          ],
+          isTruncated: false,
+          loadedCount: 2,
+          statusMessage: "End of prefix.",
+        })),
+      },
+    });
+
+    const objectList = await screen.findByLabelText("Object list");
+    expect(within(objectList).getByText("Warning")).toBeVisible();
+    expect(
+      within(objectList).getByText("Error: The provider returned malformed object metadata."),
+    ).toBeVisible();
+
+    const warningRow = within(objectList)
+      .getByRole("rowheader", { name: /warned\.log/u })
+      .closest("tr");
+    const errorRow = within(objectList)
+      .getByRole("rowheader", { name: /failed\.log/u })
+      .closest("tr");
+    expect(warningRow).toContainElement(within(objectList).getByText("Warning"));
+    expect(errorRow).toContainElement(
+      within(objectList).getByText("Error: The provider returned malformed object metadata."),
+    );
+  });
+
+  it("exposes every sortable table column as a human-labeled header control", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+
+    const objectList = await screen.findByLabelText("Object list");
+    expect(await within(objectList).findByText("manifest.json")).toBeInTheDocument();
+    expect(objectList).toHaveAttribute("aria-colcount", "5");
+    expect(objectList).toHaveAttribute("aria-rowcount", "4");
+
+    const headerRow = within(objectList).getAllByRole("row")[0]!;
+    expect(headerRow).toHaveAttribute("aria-rowindex", "1");
+    expect(
+      within(objectList)
+        .getAllByRole("columnheader")
+        .map((header) => header.getAttribute("aria-colindex")),
+    ).toEqual(["1", "2", "3", "4", "5"]);
+
+    for (const label of ["name", "type", "size", "last modified", "storage class"]) {
+      expect(within(objectList).getByRole("button", { name: `Sort by ${label}` })).toBeVisible();
+    }
+    expect(within(objectList).queryByRole("button", { name: "Sort by lastModified" })).toBeNull();
+    expect(within(objectList).queryByText("Modified")).not.toBeInTheDocument();
+    expect(within(objectList).queryByText("Storage")).not.toBeInTheDocument();
+
+    const storageHeader = within(objectList).getByText("Storage class").closest("th");
+    expect(storageHeader).toHaveAttribute("aria-sort", "none");
+
+    vi.mocked(api.updateTab).mockClear();
+    await user.click(within(objectList).getByRole("button", { name: "Sort by storage class" }));
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          sort: { column: "storageClass", direction: "asc", complete: true },
+        }),
+      ),
+    );
+    expect(within(objectList).getByText("Storage class").closest("th")).toHaveAttribute(
+      "aria-sort",
+      "ascending",
+    );
+  });
+
+  it("cancels an in-progress startup prefix listing", async () => {
+    type ListPrefixResult = Awaited<ReturnType<BuckyApi["listPrefix"]>>;
+    const firstPage = deferred<ListPrefixResult>();
+    const listPrefix = vi.fn(
+      (_request: Parameters<BuckyApi["listPrefix"]>[0]) => firstPage.promise,
+    );
+    const { api } = await renderWithMockApi({ api: { listPrefix } });
+    const user = userEvent.setup();
+
+    await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(1));
+    const requestId = listPrefix.mock.calls[0]?.[0].requestId;
+    await user.click(await screen.findByLabelText("Cancel prefix load"));
+
+    expect(api.cancelListPrefixRequest).toHaveBeenCalledWith(requestId);
+    expect((await screen.findAllByText("Canceling prefix load.")).length).toBeGreaterThan(0);
+
+    firstPage.resolve({
+      bucket: "example-backups",
+      prefix: "",
+      rows: [
+        {
+          id: "object:late.txt",
+          type: "object",
+          key: "late.txt",
+          displayName: "late.txt",
+          size: 12,
+        },
+      ],
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: "End of prefix.",
+    });
+
+    expect((await screen.findAllByText("Prefix load canceled.")).length).toBeGreaterThan(0);
+    expect(screen.queryByText("late.txt")).not.toBeInTheDocument();
+  });
+
+  it("filters loaded rows through loaded-row scoped filter fields", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+
+    expect(screen.queryByPlaceholderText("Search current bucket")).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText("Filter current bucket")).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Toolbar filter loaded rows"), "readme");
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({ filterText: "readme" }),
+      ),
+    );
+  });
+
+  it("gates partial-prefix filtering behind an explicit load-all action", async () => {
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => {
+      if (request.continuationToken) {
+        return {
+          bucket: "example-backups",
+          prefix: "",
+          rows: [
+            {
+              id: "object:readme-archive.md",
+              type: "object" as const,
+              key: "readme-archive.md",
+              displayName: "readme-archive.md",
+              size: 42,
+            },
+          ],
+          isTruncated: false,
+          loadedCount: 4,
+          statusMessage: "End of prefix.",
+        };
+      }
+      return {
+        bucket: "example-backups",
+        prefix: "",
+        rows: [
+          {
+            id: "prefix:configs/",
+            type: "prefix" as const,
+            key: "configs/",
+            displayName: "configs",
+          },
+          {
+            id: "object:manifest.json",
+            type: "object" as const,
+            key: "manifest.json",
+            displayName: "manifest.json",
+            size: 3481,
+          },
+          {
+            id: "object:README.md",
+            type: "object" as const,
+            key: "README.md",
+            displayName: "README.md",
+            size: 1200,
+          },
+        ],
+        continuationToken: "page-2",
+        isTruncated: true,
+        loadedCount: 3,
+        statusMessage: "Loaded first page.",
+      };
+    });
+    const { api } = await renderWithMockApi({ api: { listPrefix } });
+    const user = userEvent.setup();
+
+    await screen.findByText("manifest.json");
+    await user.type(screen.getByLabelText("Filter loaded rows"), "readme");
+
+    expect(
+      await screen.findByText("Filtering 3 loaded rows; possibly more rows exist."),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Load all and filter" }));
+    expect(await screen.findByText("Load All and Filter")).toBeInTheDocument();
+    expect(screen.getByText(/LIST requests/u)).toBeInTheDocument();
+    await user.click(screen.getAllByRole("button", { name: "Load all and filter" })[1]!);
+
+    await waitFor(() =>
+      expect(listPrefix).toHaveBeenLastCalledWith(
+        expect.objectContaining({ continuationToken: "page-2" }),
+      ),
+    );
+    expect(await screen.findByText("Filtering all 4 rows")).toBeInTheDocument();
+    expect(api.updateTab).toHaveBeenLastCalledWith(
+      expect.objectContaining({ filterText: "readme" }),
+    );
+  });
+
+  it("marks the active bucket erroring when load-all fails and clears it on recovery", async () => {
+    let continuationAttempts = 0;
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => {
+      if (request.continuationToken) {
+        continuationAttempts += 1;
+        if (continuationAttempts === 1) {
+          throw {
+            category: "network",
+            title: "Provider offline",
+            message: "The provider is offline.",
+            hint: "Check the endpoint or network connection.",
+          } satisfies NormalizedError;
+        }
+        return {
+          bucket: "example-backups",
+          prefix: "",
+          rows: [
+            {
+              id: "object:next-page.log",
+              type: "object" as const,
+              key: "next-page.log",
+              displayName: "next-page.log",
+              size: 2,
+            },
+          ],
+          isTruncated: false,
+          loadedCount: 2,
+          statusMessage: "End of prefix.",
+        };
+      }
+      return {
+        bucket: "example-backups",
+        prefix: "",
+        rows: [
+          {
+            id: "object:first-page.log",
+            type: "object" as const,
+            key: "first-page.log",
+            displayName: "first-page.log",
+            size: 1,
+          },
+        ],
+        continuationToken: "page-2",
+        isTruncated: true,
+        loadedCount: 1,
+        statusMessage: "Loaded first page.",
+      };
+    });
+    await renderWithMockApi({ api: { listPrefix } });
+    const user = userEvent.setup();
+
+    expect(await screen.findByText("first-page.log")).toBeInTheDocument();
+    let bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
+    expect(within(bucketButton).getByText("verified")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Load all rows" }));
+    await screen.findByText("Load All Rows");
+    await user.click(screen.getAllByRole("button", { name: "Load all rows" })[1]!);
+
+    expect(await screen.findAllByText("The provider is offline.")).toHaveLength(2);
+    bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
+    expect(within(bucketButton).getByText("error")).toBeInTheDocument();
+    expect(within(bucketButton).getByText("The provider is offline.")).toBeInTheDocument();
+    expect(screen.getByText("first-page.log")).toBeInTheDocument();
+    expect(screen.getByText("More available")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Load all rows" }));
+    await screen.findByText("Load All Rows");
+    await user.click(screen.getAllByRole("button", { name: "Load all rows" })[1]!);
+
+    expect(await screen.findByText("next-page.log")).toBeInTheDocument();
+    bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
+    expect(within(bucketButton).getByText("verified")).toBeInTheDocument();
+    expect(within(bucketButton).queryByText("The provider is offline.")).not.toBeInTheDocument();
+    expect(listPrefix).toHaveBeenCalledTimes(3);
+  });
+
+  it("loads every page before applying a complete sort on partial prefixes", async () => {
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => {
+      if (request.continuationToken) {
+        return {
+          bucket: "example-backups",
+          prefix: "",
+          rows: [
+            {
+              id: "object:z-final.bin",
+              type: "object" as const,
+              key: "z-final.bin",
+              displayName: "z-final.bin",
+              size: 10,
+            },
+          ],
+          isTruncated: false,
+          loadedCount: 4,
+          statusMessage: "End of prefix.",
+        };
+      }
+      return {
+        bucket: "example-backups",
+        prefix: "",
+        rows: [
+          {
+            id: "object:b.bin",
+            type: "object" as const,
+            key: "b.bin",
+            displayName: "b.bin",
+            size: 2,
+          },
+          {
+            id: "object:a.bin",
+            type: "object" as const,
+            key: "a.bin",
+            displayName: "a.bin",
+            size: 1,
+          },
+        ],
+        continuationToken: "page-2",
+        isTruncated: true,
+        loadedCount: 2,
+        statusMessage: "Loaded first page.",
+      };
+    });
+    const { api } = await renderWithMockApi({ api: { listPrefix } });
+    const user = userEvent.setup();
+
+    await screen.findByText("b.bin");
+    vi.mocked(api.updateTab).mockClear();
+
+    await user.click(screen.getByRole("button", { name: "Sort by size" }));
+    expect(await screen.findByText("Load All and Sort")).toBeInTheDocument();
+    expect(api.updateTab).not.toHaveBeenCalledWith(
+      expect.objectContaining({ sort: expect.anything() }),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Load all and sort" }));
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          sort: { column: "size", direction: "asc", complete: true },
+        }),
+      ),
+    );
+    expect(listPrefix).toHaveBeenLastCalledWith(
+      expect.objectContaining({ continuationToken: "page-2" }),
+    );
+  });
+
+  it("sorts complete prefixes immediately and toggles direction", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.listPrefix).mockClear();
+
+    await user.click(screen.getByRole("button", { name: "Sort by size" }));
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({ sort: { column: "size", direction: "asc", complete: true } }),
+      ),
+    );
+    expect(screen.queryByText("Load All and Sort")).not.toBeInTheDocument();
+    expect(api.listPrefix).not.toHaveBeenCalled();
+    const readme = screen.getByText("README.md");
+    const manifest = screen.getByText("manifest.json");
+    expect(
+      readme.compareDocumentPosition(manifest) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Sort by size" }));
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({ sort: { column: "size", direction: "desc", complete: true } }),
+      ),
+    );
+    const descendingManifest = screen.getByText("manifest.json");
+    const descendingReadme = screen.getByText("README.md");
+    expect(
+      descendingManifest.compareDocumentPosition(descendingReadme) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(api.listPrefix).not.toHaveBeenCalled();
+  });
+
+  it("clears restored sort when jumping to a different partial prefix", async () => {
+    const directJump = vi.fn(async () => ({
+      bucket: "example-backups",
+      prefix: "logs/",
+      treatedAs: "prefix" as const,
+      rows: {
+        bucket: "example-backups",
+        prefix: "logs/",
+        rows: [
+          {
+            id: "object:logs/small.bin",
+            type: "object" as const,
+            key: "logs/small.bin",
+            displayName: "small.bin",
+            size: 1,
+          },
+          {
+            id: "object:logs/large.bin",
+            type: "object" as const,
+            key: "logs/large.bin",
+            displayName: "large.bin",
+            size: 9,
+          },
+        ],
+        continuationToken: "page-2",
+        isTruncated: true,
+        loadedCount: 2,
+        statusMessage: "Loaded first page.",
+      },
+    }));
+    const { api } = await renderWithMockApi({
+      state: {
+        sort: { column: "size", direction: "desc", complete: true },
+      },
+      api: { directJump },
+    });
+    const user = userEvent.setup();
+
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+
+    await user.type(screen.getByLabelText("Path or S3 URI"), "logs/{Enter}");
+
+    await waitFor(() => {
+      const lastCall = vi.mocked(api.updateTab).mock.lastCall;
+      expect(lastCall?.[0]).toEqual(expect.objectContaining({ prefix: "logs/" }));
+      expect(lastCall?.[0].sort).toBeUndefined();
+    });
+    const small = await screen.findByText("small.bin");
+    const large = await screen.findByText("large.bin");
+    expect(small.compareDocumentPosition(large) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("shows the row soft-ceiling guard when direct jump loads a large partial prefix", async () => {
+    const directJump = vi.fn(async () => ({
+      bucket: "example-backups",
+      prefix: "logs/",
+      treatedAs: "prefix" as const,
+      rows: {
+        bucket: "example-backups",
+        prefix: "logs/",
+        rows: [
+          {
+            id: "object:logs/a.log",
+            type: "object" as const,
+            key: "logs/a.log",
+            displayName: "a.log",
+            size: 1,
+          },
+          {
+            id: "object:logs/b.log",
+            type: "object" as const,
+            key: "logs/b.log",
+            displayName: "b.log",
+            size: 2,
+          },
+        ],
+        continuationToken: "page-2",
+        isTruncated: true,
+        loadedCount: 2,
+        statusMessage: "Loaded first page.",
+      },
+    }));
+    await renderWithMockApi({
+      config: { rowSoftCeiling: 2 },
+      api: { directJump },
+    });
+    const user = userEvent.setup();
+
+    await screen.findByText("manifest.json");
+    await user.type(screen.getByLabelText("Path or S3 URI"), "logs/{Enter}");
+
+    expect(await screen.findByText("Row Soft Ceiling")).toBeInTheDocument();
+    expect(screen.getByText("Loaded 2 rows; row soft ceiling reached.")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "2 rows are loaded and more rows are available. Continuing may use substantial memory.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText("a.log")).toBeInTheDocument();
+    expect(screen.getByText("b.log")).toBeInTheDocument();
+    expect(screen.getByText("More available")).toBeInTheDocument();
+  });
+
+  it("stops load-all at the row soft ceiling until the user raises it", async () => {
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => {
+      if (request.continuationToken) {
+        return {
+          bucket: "example-backups",
+          prefix: "",
+          rows: [
+            {
+              id: "object:d.bin",
+              type: "object" as const,
+              key: "d.bin",
+              displayName: "d.bin",
+              size: 4,
+            },
+            {
+              id: "object:e.bin",
+              type: "object" as const,
+              key: "e.bin",
+              displayName: "e.bin",
+              size: 5,
+            },
+          ],
+          continuationToken: "page-3",
+          isTruncated: true,
+          loadedCount: 5,
+          statusMessage: "Loaded second page.",
+        };
+      }
+      return {
+        bucket: "example-backups",
+        prefix: "",
+        rows: [
+          {
+            id: "object:a.bin",
+            type: "object" as const,
+            key: "a.bin",
+            displayName: "a.bin",
+            size: 1,
+          },
+          {
+            id: "object:b.bin",
+            type: "object" as const,
+            key: "b.bin",
+            displayName: "b.bin",
+            size: 2,
+          },
+          {
+            id: "object:c.bin",
+            type: "object" as const,
+            key: "c.bin",
+            displayName: "c.bin",
+            size: 3,
+          },
+        ],
+        continuationToken: "page-2",
+        isTruncated: true,
+        loadedCount: 3,
+        statusMessage: "Loaded first page.",
+      };
+    });
+    const { api } = await renderWithMockApi({
+      config: { rowSoftCeiling: 4 },
+      api: { listPrefix },
+    });
+    const user = userEvent.setup();
+
+    await screen.findByText("a.bin");
+    await user.click(screen.getByRole("button", { name: "Load all rows" }));
+    await screen.findByText("Load All Rows");
+    await user.click(screen.getAllByRole("button", { name: "Load all rows" })[1]!);
+
+    expect(await screen.findByText("Row Soft Ceiling")).toBeInTheDocument();
+    expect(listPrefix).toHaveBeenCalledTimes(2);
+    expect(listPrefix).toHaveBeenLastCalledWith(
+      expect.objectContaining({ continuationToken: "page-2" }),
+    );
+
+    await user.clear(screen.getByLabelText("New row soft ceiling"));
+    await user.type(screen.getByLabelText("New row soft ceiling"), "6000");
+    await user.click(screen.getByRole("button", { name: "Raise row soft ceiling" }));
+
+    expect(api.setRowSoftCeiling).toHaveBeenCalledWith(6000);
+  });
+
+  it("cancels an in-progress load-all prefix listing", async () => {
+    type ListPrefixResult = Awaited<ReturnType<BuckyApi["listPrefix"]>>;
+    const nextPage = deferred<ListPrefixResult>();
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => {
+      if (request.continuationToken) {
+        return nextPage.promise;
+      }
+      return {
+        bucket: "example-backups",
+        prefix: "",
+        rows: [
+          {
+            id: "object:a.bin",
+            type: "object" as const,
+            key: "a.bin",
+            displayName: "a.bin",
+            size: 1,
+          },
+          {
+            id: "object:b.bin",
+            type: "object" as const,
+            key: "b.bin",
+            displayName: "b.bin",
+            size: 2,
+          },
+          {
+            id: "object:c.bin",
+            type: "object" as const,
+            key: "c.bin",
+            displayName: "c.bin",
+            size: 3,
+          },
+        ],
+        continuationToken: "page-2",
+        isTruncated: true,
+        loadedCount: 3,
+        statusMessage: "Loaded first page.",
+      };
+    });
+    const { api } = await renderWithMockApi({ api: { listPrefix } });
+    const user = userEvent.setup();
+
+    await screen.findByText("a.bin");
+    await user.click(screen.getByRole("button", { name: "Load all rows" }));
+    await screen.findByText("Load All Rows");
+    await user.click(screen.getAllByRole("button", { name: "Load all rows" })[1]!);
+    await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(2));
+    const requestId = listPrefix.mock.calls[1]?.[0].requestId;
+
+    await user.click(await screen.findByLabelText("Cancel load all rows"));
+
+    expect(api.cancelListPrefixRequest).toHaveBeenCalledWith(requestId);
+    expect(await screen.findByText("Canceling load all.")).toBeInTheDocument();
+
+    nextPage.resolve({
+      bucket: "example-backups",
+      prefix: "",
+      rows: [
+        {
+          id: "object:d.bin",
+          type: "object" as const,
+          key: "d.bin",
+          displayName: "d.bin",
+          size: 4,
+        },
+      ],
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: "End of prefix.",
+    });
+
+    expect(await screen.findByText("Load all canceled after 3 loaded.")).toBeInTheDocument();
+    expect(screen.queryByText("d.bin")).not.toBeInTheDocument();
+  });
+
+  it("ignores stale load-all responses after a direct path jump", async () => {
+    type ListPrefixResult = Awaited<ReturnType<BuckyApi["listPrefix"]>>;
+    const nextPage = deferred<ListPrefixResult>();
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => {
+      if (request.continuationToken) {
+        return nextPage.promise;
+      }
+      return {
+        bucket: "example-backups",
+        prefix: "",
+        rows: [
+          {
+            id: "object:a.bin",
+            type: "object" as const,
+            key: "a.bin",
+            displayName: "a.bin",
+            size: 1,
+          },
+        ],
+        continuationToken: "page-2",
+        isTruncated: true,
+        loadedCount: 1,
+        statusMessage: "Loaded first page.",
+      };
+    });
+    const directJump = vi.fn(async () => ({
+      bucket: "example-backups",
+      prefix: "logs/",
+      treatedAs: "prefix" as const,
+      rows: {
+        bucket: "example-backups",
+        prefix: "logs/",
+        rows: [
+          {
+            id: "object:logs/run.log",
+            type: "object" as const,
+            key: "logs/run.log",
+            displayName: "run.log",
+            size: 32,
+          },
+        ],
+        isTruncated: false,
+        loadedCount: 1,
+        statusMessage: "End of prefix.",
+      },
+    }));
+    const { api } = await renderWithMockApi({ api: { directJump, listPrefix } });
+    const user = userEvent.setup();
+
+    await screen.findByText("a.bin");
+    vi.mocked(api.updateTab).mockClear();
+    await user.click(screen.getByRole("button", { name: "Load all rows" }));
+    await screen.findByText("Load All Rows");
+    await user.click(screen.getAllByRole("button", { name: "Load all rows" })[1]!);
+    await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(2));
+    await user.type(screen.getByLabelText("Path or S3 URI"), "logs/{Enter}");
+
+    expect(await screen.findByText("run.log")).toBeInTheDocument();
+    nextPage.resolve({
+      bucket: "example-backups",
+      prefix: "",
+      rows: [
+        {
+          id: "object:d.bin",
+          type: "object" as const,
+          key: "d.bin",
+          displayName: "d.bin",
+          size: 4,
+        },
+      ],
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: "End of prefix.",
+    });
+    await Promise.resolve();
+
+    expect(screen.queryByText("d.bin")).not.toBeInTheDocument();
+    expect(screen.getByText("run.log")).toBeInTheDocument();
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("logs/");
+  });
+
+  it("prefetches the next page near the list end without duplicate continuation requests", async () => {
+    type ListPrefixResult = Awaited<ReturnType<BuckyApi["listPrefix"]>>;
+    const nextPage = deferred<ListPrefixResult>();
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => {
+      if (request.continuationToken) {
+        return nextPage.promise;
+      }
+      return {
+        bucket: "example-backups",
+        prefix: "",
+        rows: [
+          {
+            id: "object:first-page.log",
+            type: "object" as const,
+            key: "first-page.log",
+            displayName: "first-page.log",
+            size: 1,
+          },
+        ],
+        continuationToken: "page-2",
+        isTruncated: true,
+        loadedCount: 1,
+        statusMessage: "Loaded first page.",
+      };
+    });
+    await renderWithMockApi({ api: { listPrefix } });
+
+    await screen.findByText("first-page.log");
+    const objectList = screen.getByLabelText("Object list");
+    makeScrollableNearEnd(objectList);
+
+    fireEvent.scroll(objectList);
+    fireEvent.scroll(objectList);
+
+    await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(2));
+    expect(listPrefix).toHaveBeenLastCalledWith(
+      expect.objectContaining({ continuationToken: "page-2" }),
+    );
+
+    nextPage.resolve({
+      bucket: "example-backups",
+      prefix: "",
+      rows: [
+        {
+          id: "object:next-page.log",
+          type: "object" as const,
+          key: "next-page.log",
+          displayName: "next-page.log",
+          size: 2,
+        },
+      ],
+      isTruncated: false,
+      loadedCount: 2,
+      statusMessage: "End of prefix.",
+    });
+
+    expect(await screen.findByText("next-page.log")).toBeInTheDocument();
+    expect(listPrefix).toHaveBeenCalledTimes(2);
+  });
+
+  it("blocks automatic next-page prefetch at the row soft ceiling", async () => {
+    const listPrefix = vi.fn(async () => ({
+      bucket: "example-backups",
+      prefix: "",
+      rows: [
+        {
+          id: "object:a.log",
+          type: "object" as const,
+          key: "a.log",
+          displayName: "a.log",
+          size: 1,
+        },
+        {
+          id: "object:b.log",
+          type: "object" as const,
+          key: "b.log",
+          displayName: "b.log",
+          size: 2,
+        },
+      ],
+      continuationToken: "page-2",
+      isTruncated: true,
+      loadedCount: 2,
+      statusMessage: "Loaded first page.",
+    }));
+    await renderWithMockApi({
+      config: { rowSoftCeiling: 2 },
+      api: { listPrefix },
+    });
+    const user = userEvent.setup();
+
+    await screen.findByText("a.log");
+    expect(await screen.findByText("Row Soft Ceiling")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Keep row soft ceiling" }));
+    expect(screen.queryByText("Row Soft Ceiling")).not.toBeInTheDocument();
+    listPrefix.mockClear();
+
+    const objectList = screen.getByLabelText("Object list");
+    makeScrollableNearEnd(objectList);
+    fireEvent.scroll(objectList);
+
+    expect(await screen.findByText("Row Soft Ceiling")).toBeInTheDocument();
+    expect(listPrefix).not.toHaveBeenCalled();
+    expect(screen.getByText("More available")).toBeInTheDocument();
+  });
+
+  it("cancels an in-progress next-page prefetch without appending late rows", async () => {
+    type ListPrefixResult = Awaited<ReturnType<BuckyApi["listPrefix"]>>;
+    const nextPage = deferred<ListPrefixResult>();
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => {
+      if (request.continuationToken) {
+        return nextPage.promise;
+      }
+      return {
+        bucket: "example-backups",
+        prefix: "",
+        rows: [
+          {
+            id: "object:first-page.log",
+            type: "object" as const,
+            key: "first-page.log",
+            displayName: "first-page.log",
+            size: 1,
+          },
+        ],
+        continuationToken: "page-2",
+        isTruncated: true,
+        loadedCount: 1,
+        statusMessage: "Loaded first page.",
+      };
+    });
+    const { api } = await renderWithMockApi({ api: { listPrefix } });
+    const user = userEvent.setup();
+
+    await screen.findByText("first-page.log");
+    const objectList = screen.getByLabelText("Object list");
+    makeScrollableNearEnd(objectList);
+    fireEvent.scroll(objectList);
+
+    await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(2));
+    const requestId = listPrefix.mock.calls[1]?.[0].requestId;
+    await user.click(await screen.findByLabelText("Cancel next page load"));
+
+    expect(api.cancelListPrefixRequest).toHaveBeenCalledWith(requestId);
+    expect(await screen.findByText("Canceling next page load.")).toBeInTheDocument();
+
+    nextPage.resolve({
+      bucket: "example-backups",
+      prefix: "",
+      rows: [
+        {
+          id: "object:late-next-page.log",
+          type: "object" as const,
+          key: "late-next-page.log",
+          displayName: "late-next-page.log",
+          size: 2,
+        },
+      ],
+      isTruncated: false,
+      loadedCount: 2,
+      statusMessage: "End of prefix.",
+    });
+
+    expect(await screen.findByText("Next page load canceled.")).toBeInTheDocument();
+    expect(screen.getByText("first-page.log")).toBeInTheDocument();
+    expect(screen.queryByText("late-next-page.log")).not.toBeInTheDocument();
+    expect(screen.getByText("More available")).toBeInTheDocument();
+  });
+
+  it("clears the loading state when next-page prefetch fails", async () => {
+    let continuationAttempts = 0;
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => {
+      if (request.continuationToken) {
+        continuationAttempts += 1;
+        if (continuationAttempts === 1) {
+          throw {
+            category: "network",
+            title: "Provider offline",
+            message: "The provider is offline.",
+            hint: "Check the endpoint or network connection.",
+          } satisfies NormalizedError;
+        }
+        return {
+          bucket: "example-backups",
+          prefix: "",
+          rows: [
+            {
+              id: "object:next-page.log",
+              type: "object" as const,
+              key: "next-page.log",
+              displayName: "next-page.log",
+              size: 2,
+            },
+          ],
+          isTruncated: false,
+          loadedCount: 2,
+          statusMessage: "End of prefix.",
+        };
+      }
+      return {
+        bucket: "example-backups",
+        prefix: "",
+        rows: [
+          {
+            id: "object:first-page.log",
+            type: "object" as const,
+            key: "first-page.log",
+            displayName: "first-page.log",
+            size: 1,
+          },
+        ],
+        continuationToken: "page-2",
+        isTruncated: true,
+        loadedCount: 1,
+        statusMessage: "Loaded first page.",
+      };
+    });
+    await renderWithMockApi({ api: { listPrefix } });
+
+    await screen.findByText("first-page.log");
+    let bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
+    expect(within(bucketButton).getByText("verified")).toBeInTheDocument();
+    const objectList = screen.getByLabelText("Object list");
+    makeScrollableNearEnd(objectList);
+    fireEvent.scroll(objectList);
+
+    expect(await screen.findAllByText("The provider is offline.")).toHaveLength(2);
+    bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
+    expect(within(bucketButton).getByText("error")).toBeInTheDocument();
+    expect(within(bucketButton).getByText("The provider is offline.")).toBeInTheDocument();
+    expect(screen.getByText("More available")).toBeInTheDocument();
+    expect(listPrefix).toHaveBeenCalledTimes(2);
+
+    fireEvent.scroll(objectList);
+
+    expect(await screen.findByText("next-page.log")).toBeInTheDocument();
+    bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
+    expect(within(bucketButton).getByText("verified")).toBeInTheDocument();
+    expect(within(bucketButton).queryByText("The provider is offline.")).not.toBeInTheDocument();
+    expect(listPrefix).toHaveBeenCalledTimes(3);
+  });
+
+  it("uses a generic fallback when next-page prefetch fails with an unstructured error", async () => {
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => {
+      if (request.continuationToken) {
+        return Promise.reject("provider failed");
+      }
+      return {
+        bucket: "example-backups",
+        prefix: "",
+        rows: [
+          {
+            id: "object:first-page.log",
+            type: "object" as const,
+            key: "first-page.log",
+            displayName: "first-page.log",
+            size: 1,
+          },
+        ],
+        continuationToken: "page-2",
+        isTruncated: true,
+        loadedCount: 1,
+        statusMessage: "Loaded first page.",
+      };
+    });
+    await renderWithMockApi({ api: { listPrefix } });
+
+    await screen.findByText("first-page.log");
+    const objectList = screen.getByLabelText("Object list");
+    makeScrollableNearEnd(objectList);
+    fireEvent.scroll(objectList);
+
+    expect(await screen.findByText("Next page load failed.")).toBeInTheDocument();
+    expect(screen.getByText("first-page.log")).toBeInTheDocument();
+    expect(screen.getByText("More available")).toBeInTheDocument();
+    expect(listPrefix).toHaveBeenCalledTimes(2);
+  });
+
+  it("uses a generic fallback when prefix loading fails with an unstructured error", async () => {
+    const listPrefix = vi.fn(() => Promise.reject("provider failed"));
+    await renderWithMockApi({ api: { listPrefix } });
+    const user = userEvent.setup();
+
+    expect(await screen.findByRole("button", { name: "Refresh to load" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Refresh to load" }));
+    expect(await screen.findAllByText("Prefix load failed.")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Retry refresh" })).toBeInTheDocument();
+    expect(listPrefix).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps loaded rows visible when manual refresh fails", async () => {
+    const listPrefix = vi
+      .fn()
+      .mockResolvedValueOnce({
+        bucket: "example-backups",
+        prefix: "",
+        rows: [
+          {
+            id: "object:manifest.json",
+            type: "object" as const,
+            key: "manifest.json",
+            displayName: "manifest.json",
+            size: 3481,
+          },
+          {
+            id: "object:README.md",
+            type: "object" as const,
+            key: "README.md",
+            displayName: "README.md",
+            size: 1200,
+          },
+        ],
+        isTruncated: false,
+        loadedCount: 2,
+        statusMessage: "End of prefix.",
+      })
+      .mockRejectedValueOnce(new Error("Provider offline"));
+    await renderWithMockApi({ api: { listPrefix } });
+    const user = userEvent.setup();
+
+    expect(await screen.findByText("manifest.json")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+
+    expect(await screen.findByText("Provider offline")).toBeInTheDocument();
+    expect(screen.getByText("manifest.json")).toBeInTheDocument();
+    expect(screen.getByText("README.md")).toBeInTheDocument();
+    expect(listPrefix).toHaveBeenCalledTimes(2);
+  });
+
+  it("marks the active bucket erroring when prefix refresh fails and clears it on recovery", async () => {
+    const prefixResult = {
+      bucket: "example-backups",
+      prefix: "",
+      rows: [
+        {
+          id: "object:manifest.json",
+          type: "object" as const,
+          key: "manifest.json",
+          displayName: "manifest.json",
+          size: 3481,
+        },
+      ],
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: "End of prefix.",
+    };
+    const listPrefix = vi
+      .fn()
+      .mockResolvedValueOnce(prefixResult)
+      .mockRejectedValueOnce({
+        category: "network",
+        title: "Provider offline",
+        message: "The provider is offline.",
+        hint: "Check the endpoint or network connection.",
+      } satisfies NormalizedError)
+      .mockResolvedValueOnce(prefixResult);
+    await renderWithMockApi({ api: { listPrefix } });
+    const user = userEvent.setup();
+
+    expect(await screen.findByText("manifest.json")).toBeInTheDocument();
+    let bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
+    expect(within(bucketButton).getByText("verified")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+
+    expect(await screen.findAllByText("The provider is offline.")).toHaveLength(2);
+    bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
+    expect(within(bucketButton).getByText("error")).toBeInTheDocument();
+    expect(within(bucketButton).getByText("The provider is offline.")).toBeInTheDocument();
+    expect(screen.getByText("manifest.json")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+
+    await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(3));
+    bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
+    expect(within(bucketButton).getByText("verified")).toBeInTheDocument();
+    expect(within(bucketButton).queryByText("The provider is offline.")).not.toBeInTheDocument();
+  });
+
+  it("shows the row soft-ceiling guard when manual refresh loads a large partial prefix", async () => {
+    const listPrefix = vi
+      .fn()
+      .mockResolvedValueOnce({
+        bucket: "example-backups",
+        prefix: "",
+        rows: [
+          {
+            id: "object:initial.log",
+            type: "object" as const,
+            key: "initial.log",
+            displayName: "initial.log",
+            size: 1,
+          },
+        ],
+        isTruncated: false,
+        loadedCount: 1,
+        statusMessage: "End of prefix.",
+      })
+      .mockResolvedValueOnce({
+        bucket: "example-backups",
+        prefix: "",
+        rows: [
+          {
+            id: "object:a.log",
+            type: "object" as const,
+            key: "a.log",
+            displayName: "a.log",
+            size: 1,
+          },
+          {
+            id: "object:b.log",
+            type: "object" as const,
+            key: "b.log",
+            displayName: "b.log",
+            size: 2,
+          },
+        ],
+        continuationToken: "page-2",
+        isTruncated: true,
+        loadedCount: 2,
+        statusMessage: "Loaded first page.",
+      });
+    await renderWithMockApi({
+      config: { rowSoftCeiling: 2 },
+      api: { listPrefix },
+    });
+    const user = userEvent.setup();
+
+    expect(await screen.findByText("initial.log")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+
+    expect(await screen.findByText("Row Soft Ceiling")).toBeInTheDocument();
+    expect(screen.getByText("Loaded 2 rows; row soft ceiling reached.")).toBeInTheDocument();
+    expect(screen.getByText("a.log")).toBeInTheDocument();
+    expect(screen.getByText("b.log")).toBeInTheDocument();
+    expect(screen.queryByText("initial.log")).not.toBeInTheDocument();
+    expect(screen.getByText("More available")).toBeInTheDocument();
+    expect(listPrefix).toHaveBeenCalledTimes(2);
+  });
+
+  it("offers an in-pane retry when manual refresh fails on an empty prefix", async () => {
+    const listPrefix = vi
+      .fn()
+      .mockResolvedValueOnce({
+        bucket: "example-backups",
+        prefix: "",
+        rows: [],
+        isTruncated: false,
+        loadedCount: 0,
+        statusMessage: "End of prefix.",
+      })
+      .mockRejectedValueOnce(new Error("Provider offline"))
+      .mockResolvedValueOnce({
+        bucket: "example-backups",
+        prefix: "",
+        rows: [
+          {
+            id: "object:manifest.json",
+            type: "object" as const,
+            key: "manifest.json",
+            displayName: "manifest.json",
+            size: 3481,
+          },
+        ],
+        isTruncated: false,
+        loadedCount: 1,
+        statusMessage: "End of prefix.",
+      });
+    await renderWithMockApi({ api: { listPrefix } });
+    const user = userEvent.setup();
+
+    expect(await screen.findAllByText("End of prefix.")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Refresh to load" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+
+    expect(await screen.findAllByText("Provider offline")).toHaveLength(2);
+    await user.click(screen.getByRole("button", { name: "Retry refresh" }));
+
+    expect(await screen.findByText("manifest.json")).toBeInTheDocument();
+    expect(listPrefix).toHaveBeenCalledTimes(3);
+  });
+
+  it("opens the command palette with Ctrl-K", async () => {
+    await renderWithMockApi();
+    const user = userEvent.setup();
+
+    await user.keyboard("{Control>}k{/Control}");
+
+    expect(await screen.findByText("Refresh")).toBeInTheDocument();
+    expect(screen.getByText("Edit Active Connection")).toBeInTheDocument();
+    expect(screen.getByText("Test Active Connection")).toBeInTheDocument();
+    expect(screen.getByText("Select All Loaded")).toBeInTheDocument();
+    expect(screen.queryByText("Download Selection")).not.toBeInTheDocument();
+    expect(screen.queryByText("Copy Keys")).not.toBeInTheDocument();
+  });
+
+  it("opens the command palette from the toolbar with a fresh query", async () => {
+    await renderWithMockApi({
+      state: {
+        bucket: undefined,
+        loaded: false,
+      },
+    });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Command palette" }));
+    const firstInput = await screen.findByRole("textbox", { name: "Command palette" });
+    await user.type(firstInput, "zzzzzz");
+    expect(screen.getByRole("status")).toHaveTextContent("No matching commands");
+
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("textbox", { name: "Command palette" })).not.toBeInTheDocument(),
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Command palette" }));
+    const reopenedInput = await screen.findByRole("textbox", { name: "Command palette" });
+    const results = document.querySelector(".palette-results");
+    expect(results).toBeInstanceOf(HTMLElement);
+    const paletteResults = within(results as HTMLElement);
+
+    expect(reopenedInput).toHaveValue("");
+    expect(paletteResults.getByRole("button", { name: "Refresh" })).toBeInTheDocument();
+    expect(paletteResults.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("navigates command palette results with arrow keys and runs the active result", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+
+    await user.keyboard("{Control>}k{/Control}");
+    const input = await screen.findByRole("textbox", { name: "Command palette" });
+    const results = document.querySelector(".palette-results");
+    expect(results).toBeInstanceOf(HTMLElement);
+    const paletteResults = within(results as HTMLElement);
+    const refresh = paletteResults.getByRole("button", { name: "Refresh" });
+    expect(input).toHaveAttribute("aria-activedescendant", refresh.id);
+    expect(refresh).toHaveAttribute("data-active", "true");
+
+    await user.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}");
+    const testConnection = paletteResults.getByRole("button", { name: "Test Active Connection" });
+    await waitFor(() => expect(input).toHaveAttribute("aria-activedescendant", testConnection.id));
+    expect(testConnection).toHaveAttribute("data-active", "true");
+
+    await user.keyboard("{Enter}");
+
+    await waitFor(() => expect(api.testConnection).toHaveBeenCalledWith(connectionId));
+  });
+
+  it("jumps command palette results with Home and End", async () => {
+    await renderWithMockApi();
+    const user = userEvent.setup();
+
+    await user.keyboard("{Control>}k{/Control}");
+    const input = await screen.findByRole("textbox", { name: "Command palette" });
+    const results = document.querySelector(".palette-results");
+    expect(results).toBeInstanceOf(HTMLElement);
+    const paletteButtons = within(results as HTMLElement).getAllByRole("button");
+    expect(paletteButtons.length).toBeGreaterThan(1);
+    const firstResult = paletteButtons[0]!;
+    const lastResult = paletteButtons[paletteButtons.length - 1]!;
+
+    await user.keyboard("{End}");
+
+    await waitFor(() => expect(input).toHaveAttribute("aria-activedescendant", lastResult.id));
+    expect(lastResult).toHaveAttribute("data-active", "true");
+
+    await user.keyboard("{Home}");
+
+    await waitFor(() => expect(input).toHaveAttribute("aria-activedescendant", firstResult.id));
+    expect(firstResult).toHaveAttribute("data-active", "true");
+
+    await user.keyboard("{ArrowUp}");
+
+    await waitFor(() => expect(input).toHaveAttribute("aria-activedescendant", lastResult.id));
+    expect(lastResult).toHaveAttribute("data-active", "true");
+  });
+
+  it("keeps command palette keyboard handling safe when no commands match", async () => {
+    await renderWithMockApi({
+      state: {
+        bucket: undefined,
+        loaded: false,
+      },
+    });
+    const user = userEvent.setup();
+
+    await user.keyboard("{Control>}k{/Control}");
+    const input = await screen.findByRole("textbox", { name: "Command palette" });
+    await user.type(input, "zzzzzz");
+    const results = document.querySelector(".palette-results");
+    expect(results).toBeInstanceOf(HTMLElement);
+    const paletteResults = within(results as HTMLElement);
+
+    expect(paletteResults.getByRole("status")).toHaveTextContent("No matching commands");
+    expect(paletteResults.queryAllByRole("button")).toHaveLength(0);
+    expect(input).not.toHaveAttribute("aria-activedescendant");
+
+    await user.keyboard("{ArrowDown}{ArrowUp}{Enter}");
+
+    expect(input).toHaveFocus();
+    expect(paletteResults.getByRole("status")).toHaveTextContent("No matching commands");
+  });
+
+  it("closes the command palette with Escape", async () => {
+    await renderWithMockApi();
+    const user = userEvent.setup();
+
+    await user.keyboard("{Control>}k{/Control}");
+    expect(await screen.findByRole("textbox", { name: "Command palette" })).toHaveFocus();
+
+    await user.keyboard("{Escape}");
+
+    await waitFor(() =>
+      expect(screen.queryByRole("textbox", { name: "Command palette" })).not.toBeInTheDocument(),
+    );
+  });
+
+  it("uses the command palette to switch connections, open buckets, and jump paths", async () => {
+    const backupConnectionId = "conn_backup" as ConnectionId;
+    const baseConnection = makeSnapshot(makeState()).config.connections[0]!;
+    const connections: RendererSnapshot["config"]["connections"] = [
+      baseConnection,
+      {
+        ...baseConnection,
+        id: backupConnectionId,
+        displayName: "Backblaze",
+        provider: "backblaze-b2",
+        endpoint: "https://s3.us-west-004.backblazeb2.com",
+        region: "us-west-004",
+        maskedAccessKeyId: "B2...TEST",
+      },
+    ];
+    const listBuckets = vi.fn(async (id: ConnectionId) =>
+      id === backupConnectionId
+        ? [{ name: "archive", status: "verified" as const, manuallyPinned: false }]
+        : [{ name: "example-backups", status: "verified" as const, manuallyPinned: false }],
+    );
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
+      bucket: request.bucket,
+      prefix: request.prefix,
+      rows: [
+        {
+          id: `object:${request.bucket}.json`,
+          type: "object" as const,
+          key: `${request.bucket}.json`,
+          displayName: `${request.bucket}.json`,
+          size: 10,
+        },
+      ],
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: "End of prefix.",
+    }));
+    const directJump = vi.fn(async (_connectionId: ConnectionId, bucket: string, path: string) => ({
+      bucket,
+      prefix: path,
+      treatedAs: "prefix" as const,
+      rows: {
+        bucket,
+        prefix: path,
+        rows: [
+          {
+            id: "object:logs/report.csv",
+            type: "object" as const,
+            key: "logs/report.csv",
+            displayName: "report.csv",
+            size: 42,
+          },
+        ],
+        isTruncated: false,
+        loadedCount: 1,
+        statusMessage: "End of prefix.",
+      },
+    }));
+    const { api } = await renderWithMockApi({
+      config: { connections },
+      api: { directJump, listBuckets, listPrefix },
+    });
+    const user = userEvent.setup();
+
+    await screen.findByText("example-backups.json");
+    await user.keyboard("{Control>}k{/Control}");
+    await user.click(screen.getByRole("button", { name: "Switch Connection: Backblaze" }));
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          bucket: undefined,
+          connectionId: backupConnectionId,
+          prefix: "",
+        }),
+      ),
+    );
+    await waitFor(() => expect(listBuckets).toHaveBeenLastCalledWith(backupConnectionId));
+    expect(await screen.findByLabelText("Open bucket archive")).toBeInTheDocument();
+
+    await user.keyboard("{Control>}k{/Control}");
+    await user.type(screen.getByRole("textbox", { name: "Command palette" }), "archive");
+    await user.click(screen.getByRole("button", { name: "Open Bucket: archive" }));
+
+    await waitFor(() =>
+      expect(listPrefix).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          connectionId: backupConnectionId,
+          bucket: "archive",
+          prefix: "",
+        }),
+      ),
+    );
+    expect(await screen.findByText("archive.json")).toBeInTheDocument();
+
+    await user.keyboard("{Control>}k{/Control}");
+    await user.type(screen.getByRole("textbox", { name: "Command palette" }), "logs/");
+    await user.keyboard("{Enter}");
+
+    await waitFor(() =>
+      expect(directJump).toHaveBeenCalledWith(backupConnectionId, "archive", "logs/"),
+    );
+    expect(await screen.findByText("report.csv")).toBeInTheDocument();
+  });
+
+  it("invokes selection actions from the command palette", async () => {
+    await renderWithMockApi();
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+    await selectManifest(user);
+
+    await user.keyboard("{Control>}k{/Control}");
+
+    expect(await screen.findByText("Download Selection")).toBeInTheDocument();
+    expect(screen.getByText("Download Options")).toBeInTheDocument();
+    expect(screen.getByText("Copy Keys")).toBeInTheDocument();
+    expect(screen.getByText("Copy S3 URIs")).toBeInTheDocument();
+    expect(await screen.findByText("Delete Selection")).toBeInTheDocument();
+    expect(screen.getByText("Rename or Move Selection")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Copy Keys" }));
+    expect(writeText).toHaveBeenLastCalledWith("manifest.json");
+
+    await user.keyboard("{Control>}k{/Control}");
+    await user.click(screen.getByRole("button", { name: "Download Options" }));
+
+    expect(await screen.findByRole("heading", { name: "Download" })).toBeInTheDocument();
+  });
+
+  it("invokes single-object actions from the command palette", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+    vi.mocked(api.headObject).mockClear();
+
+    await user.keyboard("{Control>}k{/Control}");
+
+    expect(await screen.findByText("Preview Object")).toBeInTheDocument();
+    expect(screen.getByText("Edit Tags")).toBeInTheDocument();
+    expect(screen.getByText("Edit Metadata")).toBeInTheDocument();
+    expect(screen.getByText("Create Presigned URL")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Create Presigned URL" }));
+
+    expect(await screen.findByRole("heading", { name: "Presigned GET" })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(api.headObject).toHaveBeenCalledWith(
+        connectionId,
+        "example-backups",
+        "manifest.json",
+        false,
+      ),
+    );
+  });
+
+  it("cancels an in-progress object preview", async () => {
+    type Preview = Awaited<ReturnType<BuckyApi["preview"]>>;
+    const previewResult = deferred<Preview>();
+    const { api } = await renderWithMockApi({
+      api: {
+        preview: vi.fn(() => previewResult.promise),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByRole("button", { name: "Preview object" }));
+    await waitFor(() => expect(api.preview).toHaveBeenCalled());
+    const requestId = vi.mocked(api.preview).mock.calls[0]?.[0].requestId;
+
+    await user.click(await screen.findByRole("button", { name: "Cancel preview" }));
+
+    expect(api.cancelPreviewRequest).toHaveBeenCalledWith(requestId);
+    expect(await screen.findByText("Preview canceled.")).toBeInTheDocument();
+
+    previewResult.resolve({
+      kind: "text",
+      title: "manifest.json",
+      bytesFetched: 4,
+      text: "late preview",
+    });
+
+    await waitFor(() => expect(screen.queryByText("late preview")).not.toBeInTheDocument());
+  });
+
+  it("ignores late object preview failures after cancellation", async () => {
+    type Preview = Awaited<ReturnType<BuckyApi["preview"]>>;
+    const previewResult = deferred<Preview>();
+    const { api } = await renderWithMockApi({
+      api: {
+        preview: vi.fn(() => previewResult.promise),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByRole("button", { name: "Preview object" }));
+    await waitFor(() => expect(api.preview).toHaveBeenCalled());
+    const requestId = vi.mocked(api.preview).mock.calls[0]?.[0].requestId;
+
+    await user.click(await screen.findByRole("button", { name: "Cancel preview" }));
+
+    expect(api.cancelPreviewRequest).toHaveBeenCalledWith(requestId);
+    expect(await screen.findByText("Preview canceled.")).toBeInTheDocument();
+
+    await act(async () => {
+      previewResult.reject(new Error("Late preview failure."));
+      await Promise.resolve();
+    });
+
+    expect(screen.queryByText("Late preview failure.")).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Cancel preview" })).not.toBeInTheDocument(),
+    );
+  });
+
+  it("stops object previews when the detail refresh fails", async () => {
+    const detailsError: NormalizedError = {
+      category: "access-denied",
+      title: "Permission denied",
+      message: "The provider denied head object.",
+      hint: "Check that the credentials allow s3:GetObject for the object key.",
+    };
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+    vi.mocked(api.headObject).mockClear();
+    vi.mocked(api.headObject).mockRejectedValueOnce(detailsError);
+    vi.mocked(api.preview).mockClear();
+
+    await user.click(screen.getByRole("button", { name: "Preview object" }));
+
+    expect(await screen.findByText("The provider denied head object.")).toBeInTheDocument();
+    expect(api.preview).not.toHaveBeenCalled();
+    const inspectorPane = document.querySelector(".inspector");
+    expect(inspectorPane).toBeInstanceOf(HTMLElement);
+    const inspectorView = within(inspectorPane as HTMLElement);
+    expect(inspectorView.queryByText("Raw key", { selector: "dt" })).not.toBeInTheDocument();
+    expect(inspectorView.getByText("s3://example-backups/manifest.json")).toBeInTheDocument();
+  });
+
+  it("offers download from unsupported preview fallbacks", async () => {
+    const { api } = await renderWithMockApi({
+      api: {
+        preview: vi.fn(async () => ({
+          kind: "unsupported" as const,
+          title: "manifest.json",
+          contentType: "application/octet-stream",
+          bytesFetched: 0,
+          message: "Unsupported preview type. Download the object to inspect it.",
+        })),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByRole("button", { name: "Preview object" }));
+
+    expect(
+      await screen.findByText("Unsupported preview type. Download the object to inspect it."),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Download object" }));
+
+    expect(await screen.findByLabelText("Download destination")).toBeInTheDocument();
+    expect(api.startDownload).not.toHaveBeenCalled();
+  });
+
+  it("renders empty text previews without falling back to the download panel", async () => {
+    const { api } = await renderWithMockApi({
+      api: {
+        preview: vi.fn(async () => ({
+          kind: "text" as const,
+          title: "empty.txt",
+          contentType: "text/plain",
+          bytesFetched: 0,
+          text: "",
+        })),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByRole("button", { name: "Preview object" }));
+
+    await waitFor(() => expect(api.preview).toHaveBeenCalled());
+    const previewText = document.querySelector(".preview-text");
+    expect(previewText).toBeInstanceOf(HTMLElement);
+    expect(previewText).toHaveTextContent("");
+    expect(screen.queryByText("Preview unavailable.")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Download object" })).not.toBeInTheDocument();
+  });
+
+  it("renders image previews with descriptive alt text", async () => {
+    const { api } = await renderWithMockApi({
+      api: {
+        preview: vi.fn(async () => ({
+          kind: "image" as const,
+          title: "diagram.png",
+          contentType: "image/png",
+          bytesFetched: 68,
+          dataUrl:
+            "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADElEQVR42mP8z8AARQAFAgH+AyZ6DwAAAABJRU5ErkJggg==",
+        })),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByRole("button", { name: "Preview object" }));
+
+    expect(await screen.findByRole("img", { name: "diagram.png" })).toHaveAttribute(
+      "src",
+      expect.stringContaining("data:image/png;base64,"),
+    );
+    expect(api.preview).toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Download object" })).not.toBeInTheDocument();
+  });
+
+  it("shows normalized provider errors from failed object previews", async () => {
+    await renderWithMockApi({
+      api: {
+        preview: vi.fn(() =>
+          Promise.reject({
+            category: "access-denied",
+            title: "Permission denied",
+            message: "Preview denied by bucket policy.",
+            hint: "Check that the credentials allow s3:GetObject for this key.",
+          } satisfies NormalizedError),
+        ),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByRole("button", { name: "Preview object" }));
+
+    expect(await screen.findByText("Preview denied by bucket policy.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Download object" })).toBeInTheDocument();
+  });
+
+  it("uses a generic fallback message for unstructured preview errors", async () => {
+    await renderWithMockApi({
+      api: {
+        preview: vi.fn(() => Promise.reject("provider failed")),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByRole("button", { name: "Preview object" }));
+
+    expect(await screen.findByText("Preview failed.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Download object" })).toBeInTheDocument();
+  });
+
+  it("shows thrown preview error messages", async () => {
+    await renderWithMockApi({
+      api: {
+        preview: vi.fn(() => Promise.reject(new Error("Preview stream timed out."))),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByRole("button", { name: "Preview object" }));
+
+    expect(await screen.findByText("Preview stream timed out.")).toBeInTheDocument();
+    expect(screen.queryByText("Preview failed.")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Download object" })).toBeInTheDocument();
+  });
+
+  it("pins a manual bucket from the sidebar and opens it", async () => {
+    const listBuckets = vi
+      .fn()
+      .mockResolvedValueOnce([
+        { name: "example-backups", status: "verified" as const, manuallyPinned: false },
+      ])
+      .mockResolvedValueOnce([
+        { name: "example-backups", status: "verified" as const, manuallyPinned: false },
+        { name: "reports", status: "verified" as const, manuallyPinned: true },
+      ]);
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
+      bucket: request.bucket,
+      prefix: request.prefix,
+      rows: [
+        {
+          id: `object:${request.bucket}/welcome.txt`,
+          type: "object" as const,
+          key: "welcome.txt",
+          displayName: "welcome.txt",
+          size: 18,
+        },
+      ],
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: "End of prefix.",
+    }));
+    const { api } = await renderWithMockApi({ api: { listBuckets, listPrefix } });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByLabelText("Add manual bucket"));
+    await user.type(screen.getByLabelText("Manual bucket name"), "s3://reports/archive/2026.csv");
+    await user.click(screen.getByRole("button", { name: "Save and open manual bucket" }));
+
+    await waitFor(() =>
+      expect(api.updateConnection).toHaveBeenCalledWith({
+        id: connectionId,
+        pinnedBuckets: ["example-backups", "reports"],
+      }),
+    );
+    expect(await screen.findByLabelText("Open bucket reports")).toBeInTheDocument();
+    await waitFor(() => expect(listBuckets).toHaveBeenLastCalledWith(connectionId));
+    await waitFor(() =>
+      expect(listPrefix).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          connectionId,
+          bucket: "reports",
+          prefix: "",
+        }),
+      ),
+    );
+    expect(await screen.findByText("welcome.txt")).toBeInTheDocument();
+  });
+
+  it("pins a manual bucket without opening it", async () => {
+    const { api } = await renderWithMockApi({
+      api: {
+        listBuckets: vi.fn(async () => [
+          { name: "example-backups", status: "verified" as const, manuallyPinned: false },
+          { name: "logs", status: "unverified" as const, manuallyPinned: true },
+        ]),
+      },
+    });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.listPrefix).mockClear();
+
+    await user.click(await screen.findByLabelText("Add manual bucket"));
+    expect(screen.getByRole("button", { name: "Save manual bucket" })).toBeDisabled();
+    await user.type(screen.getByLabelText("Manual bucket name"), "logs/archive/");
+    await user.click(screen.getByRole("button", { name: "Save manual bucket" }));
+
+    await waitFor(() =>
+      expect(api.updateConnection).toHaveBeenCalledWith({
+        id: connectionId,
+        pinnedBuckets: ["example-backups", "logs"],
+      }),
+    );
+    expect(await screen.findByLabelText("Open bucket logs")).toBeInTheDocument();
+    expect(api.listPrefix).not.toHaveBeenCalled();
+  });
+
+  it("opens an existing bucket from the sidebar switcher", async () => {
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
+      bucket: request.bucket,
+      prefix: request.prefix,
+      rows: [
+        {
+          id: `object:${request.bucket}/welcome.txt`,
+          type: "object" as const,
+          key: "welcome.txt",
+          displayName: `${request.bucket}-welcome.txt`,
+          size: 18,
+        },
+      ],
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: "End of prefix.",
+    }));
+    const { api } = await renderWithMockApi({
+      api: {
+        listBuckets: vi.fn(async () => [
+          { name: "example-backups", status: "verified" as const, manuallyPinned: false },
+          { name: "logs", status: "verified" as const, manuallyPinned: false },
+        ]),
+        listPrefix,
+      },
+    });
+    const user = userEvent.setup();
+
+    expect(await screen.findByLabelText("Open bucket logs")).toBeInTheDocument();
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.listPrefix).mockClear();
+
+    await user.click(screen.getByLabelText("Open bucket logs"));
+
+    await waitFor(() =>
+      expect(
+        vi
+          .mocked(api.updateTab)
+          .mock.calls.some(
+            ([tab]) =>
+              tab.bucket === "logs" &&
+              tab.prefix === "" &&
+              tab.filterText === "" &&
+              tab.sort === undefined &&
+              tab.loaded === false &&
+              tab.selectedKeys.length === 0 &&
+              (tab.selectedRowIds?.length ?? 0) === 0 &&
+              (tab.historyBack?.length ?? 0) === 0 &&
+              (tab.historyForward?.length ?? 0) === 0,
+          ),
+      ).toBe(true),
+    );
+    await waitFor(() =>
+      expect(listPrefix).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          connectionId,
+          bucket: "logs",
+          prefix: "",
+        }),
+      ),
+    );
+    expect(await screen.findByText("logs-welcome.txt")).toBeInTheDocument();
+  });
+
+  it("pins percent-encoded manual S3 URI bucket names", async () => {
+    const { api } = await renderWithMockApi({
+      api: {
+        listBuckets: vi.fn(async () => [
+          { name: "example-backups", status: "verified" as const, manuallyPinned: false },
+          { name: "reports-archive", status: "unverified" as const, manuallyPinned: true },
+        ]),
+      },
+    });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+
+    await user.click(await screen.findByLabelText("Add manual bucket"));
+    await user.type(screen.getByLabelText("Manual bucket name"), "s3://reports%2Darchive/path");
+    await user.click(screen.getByRole("button", { name: "Save manual bucket" }));
+
+    await waitFor(() =>
+      expect(api.updateConnection).toHaveBeenCalledWith({
+        id: connectionId,
+        pinnedBuckets: ["example-backups", "reports-archive"],
+      }),
+    );
+    expect(await screen.findByLabelText("Open bucket reports-archive")).toBeInTheDocument();
+  });
+
+  it("pins manual S3 URI bucket names with case-insensitive schemes", async () => {
+    const { api } = await renderWithMockApi({
+      api: {
+        listBuckets: vi.fn(async () => [
+          { name: "example-backups", status: "verified" as const, manuallyPinned: false },
+          { name: "reports", status: "unverified" as const, manuallyPinned: true },
+        ]),
+      },
+    });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+
+    await user.click(await screen.findByLabelText("Add manual bucket"));
+    await user.type(screen.getByLabelText("Manual bucket name"), "S3://reports/archive/2026.csv");
+    await user.click(screen.getByRole("button", { name: "Save manual bucket" }));
+
+    await waitFor(() =>
+      expect(api.updateConnection).toHaveBeenCalledWith({
+        id: connectionId,
+        pinnedBuckets: ["example-backups", "reports"],
+      }),
+    );
+    expect(await screen.findByLabelText("Open bucket reports")).toBeInTheDocument();
+  });
+
+  it("blocks manual bucket names that decode to path-shaped S3 URI segments", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+
+    await user.click(await screen.findByLabelText("Add manual bucket"));
+    await user.type(screen.getByLabelText("Manual bucket name"), "s3://reports%2Farchive/path");
+
+    expect(screen.getByRole("button", { name: "Save manual bucket" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save and open manual bucket" })).toBeDisabled();
+    expect(api.updateConnection).not.toHaveBeenCalled();
+  });
+
+  it("closes manual bucket dialogs without saving", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateConnection).mockClear();
+
+    await user.click(await screen.findByLabelText("Add manual bucket"));
+    await user.type(screen.getByLabelText("Manual bucket name"), "logs");
+    await user.click(screen.getByLabelText("Close dialog"));
+
+    expect(screen.queryByRole("heading", { name: "Manual Bucket" })).not.toBeInTheDocument();
+    expect(api.updateConnection).not.toHaveBeenCalled();
+  });
+
+  it("opens a manually pinned bucket from the keyboard", async () => {
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
+      bucket: request.bucket,
+      prefix: request.prefix,
+      rows: [
+        {
+          id: `object:${request.bucket}/readme.txt`,
+          type: "object" as const,
+          key: "readme.txt",
+          displayName: "readme.txt",
+          size: 6,
+        },
+      ],
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: "End of prefix.",
+    }));
+    const { api } = await renderWithMockApi({
+      api: {
+        listBuckets: vi.fn(async () => [
+          { name: "example-backups", status: "verified" as const, manuallyPinned: false },
+          { name: "datasets", status: "unverified" as const, manuallyPinned: true },
+        ]),
+        listPrefix,
+      },
+    });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByLabelText("Add manual bucket"));
+    await user.type(screen.getByLabelText("Manual bucket name"), "s3://datasets/folder/file.txt");
+    await user.keyboard("{Enter}");
+
+    await waitFor(() =>
+      expect(api.updateConnection).toHaveBeenCalledWith({
+        id: connectionId,
+        pinnedBuckets: ["example-backups", "datasets"],
+      }),
+    );
+    await waitFor(() =>
+      expect(listPrefix).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          connectionId,
+          bucket: "datasets",
+          prefix: "",
+        }),
+      ),
+    );
+    expect(await screen.findByText("readme.txt")).toBeInTheDocument();
+  });
+
+  it("routes standard keyboard accelerators for path, refresh, copy, inspector, and download", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+    await selectManifest(user);
+
+    await user.keyboard("{Control>}c{/Control}");
+    expect(writeText).toHaveBeenLastCalledWith("manifest.json");
+
+    await user.keyboard("{Control>}{Shift>}c{/Shift}{/Control}");
+    expect(writeText).toHaveBeenLastCalledWith("s3://example-backups/manifest.json");
+
+    await user.keyboard("{Control>}l{/Control}");
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveFocus();
+
+    await user.click(document.body);
+    await user.keyboard("{Control>}i{/Control}");
+    expect(api.setLayout).toHaveBeenLastCalledWith(
+      expect.objectContaining({ inspectorOpen: false }),
+    );
+
+    await user.keyboard("{Control>}d{/Control}");
+    expect(await screen.findByLabelText("Download destination")).toBeInTheDocument();
+
+    vi.mocked(api.listPrefix).mockClear();
+    await user.keyboard("{Control>}r{/Control}");
+
+    await waitFor(() =>
+      expect(api.listPrefix).toHaveBeenCalledWith(
+        expect.objectContaining({
+          connectionId,
+          bucket: "example-backups",
+          prefix: "",
+        }),
+      ),
+    );
+  });
+
+  it("toggles the inspector from the toolbar button", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Toggle inspector" }));
+
+    expect(api.setLayout).toHaveBeenLastCalledWith(
+      expect.objectContaining({ inspectorOpen: false }),
+    );
+  });
+
+  it("does not hijack text-editing shortcuts inside editable controls", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+
+    await selectManifest(user);
+    const filterInput = screen.getByLabelText("Filter loaded rows");
+    await user.type(filterInput, "manifest");
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.setLayout).mockClear();
+    vi.mocked(api.startDownload).mockClear();
+    vi.mocked(api.closeTab).mockClear();
+
+    fireEvent.keyDown(filterInput, { key: "c", ctrlKey: true });
+    fireEvent.keyDown(filterInput, { key: "a", ctrlKey: true });
+    fireEvent.keyDown(filterInput, { key: "i", ctrlKey: true });
+    fireEvent.keyDown(filterInput, { key: "d", ctrlKey: true });
+    fireEvent.keyDown(filterInput, { key: "w", ctrlKey: true });
+
+    expect(writeText).not.toHaveBeenCalled();
+    expect(api.updateTab).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        selectedKeys: expect.arrayContaining(["configs/", "manifest.json", "README.md"]),
+      }),
+    );
+    expect(api.setLayout).not.toHaveBeenCalled();
+    expect(api.startDownload).not.toHaveBeenCalled();
+    expect(api.closeTab).not.toHaveBeenCalled();
+    expect(filterInput).toHaveFocus();
+  });
+
+  it("routes global shortcuts from non-element event targets", async () => {
+    const { api } = await renderWithMockApi();
+    await screen.findByText("manifest.json");
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "i", ctrlKey: true }));
+
+    await waitFor(() =>
+      expect(api.setLayout).toHaveBeenLastCalledWith(
+        expect.objectContaining({ inspectorOpen: false }),
+      ),
+    );
+  });
+
+  it("supports keyboard row navigation and range selection in the object list", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.headObject).mockClear();
+
+    const objectList = screen.getByLabelText("Object list");
+    objectList.focus();
+    expect(objectList).toHaveFocus();
+
+    await user.keyboard("{ArrowDown}");
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({ selectedKeys: ["configs/"] }),
+      ),
+    );
+    const configsRow = within(objectList).getByRole("rowheader", { name: "configs" }).closest("tr");
+    expect(configsRow).toHaveAttribute("aria-rowindex", "2");
+    expect(configsRow).toHaveAttribute("aria-selected", "true");
+    expect(within(configsRow as HTMLElement).getByRole("cell", { name: "Prefix" })).toHaveAttribute(
+      "aria-colindex",
+      "2",
+    );
+    expect(objectList).toHaveAttribute("aria-activedescendant", configsRow?.id);
+    expect(await screen.findByRole("heading", { name: "configs/" })).toBeInTheDocument();
+
+    await user.keyboard("{ArrowDown}");
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({ selectedKeys: ["manifest.json"] }),
+      ),
+    );
+    const manifestRow = within(objectList)
+      .getByRole("rowheader", { name: "manifest.json" })
+      .closest("tr");
+    expect(manifestRow).toHaveAttribute("aria-rowindex", "3");
+    expect(manifestRow).toHaveAttribute("aria-selected", "true");
+    expect(objectList).toHaveAttribute("aria-activedescendant", manifestRow?.id);
+    await waitFor(() =>
+      expect(api.headObject).toHaveBeenCalledWith(
+        connectionId,
+        "example-backups",
+        "manifest.json",
+        false,
+      ),
+    );
+    expect(await screen.findByText("s3://example-backups/manifest.json")).toBeInTheDocument();
+
+    await user.keyboard("{Shift>}{ArrowDown}{/Shift}");
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({ selectedKeys: ["manifest.json", "README.md"] }),
+      ),
+    );
+    expect(await screen.findByRole("heading", { name: "2 selected" })).toBeInTheDocument();
+    expect(screen.getByText("2 objects")).toBeInTheDocument();
+    expect(api.headObject).toHaveBeenCalledTimes(1);
+  });
+
+  it("supports pointer range and toggle selection in the object list", async () => {
+    const { api } = await renderWithMockApi();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.headObject).mockClear();
+    const objectList = screen.getByLabelText("Object list");
+
+    fireEvent.click(within(objectList).getByText("configs"));
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({ selectedKeys: ["configs/"] }),
+      ),
+    );
+
+    fireEvent.click(within(objectList).getByText("README.md"), { shiftKey: true });
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({ selectedKeys: ["configs/", "manifest.json", "README.md"] }),
+      ),
+    );
+    expect(await screen.findByRole("heading", { name: "3 selected" })).toBeInTheDocument();
+    expect(screen.getByText("2 objects")).toBeInTheDocument();
+    expect(screen.getByText("1 prefix")).toBeInTheDocument();
+
+    fireEvent.click(within(objectList).getByText("manifest.json"), { ctrlKey: true });
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({ selectedKeys: ["configs/", "README.md"] }),
+      ),
+    );
+
+    fireEvent.click(within(objectList).getByText("manifest.json"), { ctrlKey: true });
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({ selectedKeys: ["configs/", "README.md", "manifest.json"] }),
+      ),
+    );
+    expect(api.headObject).not.toHaveBeenCalled();
+  });
+
+  it("indicates when additional selected rows are hidden in the inspector", async () => {
+    const rows = Array.from({ length: 9 }, (_item, index) => {
+      const key = `item-${index + 1}.txt`;
+      return {
+        id: `object:${key}`,
+        type: "object" as const,
+        key,
+        displayName: key,
+        size: index + 1,
+      };
+    });
+    const { api } = await renderWithMockApi({
+      api: {
+        listPrefix: vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
+          bucket: request.bucket,
+          prefix: request.prefix,
+          rows,
+          isTruncated: false,
+          loadedCount: rows.length,
+          statusMessage: "End of prefix.",
+        })),
+      },
+    });
+    const user = userEvent.setup();
+
+    await screen.findByText("item-9.txt");
+    vi.mocked(api.updateTab).mockClear();
+    screen.getByLabelText("Object list").focus();
+
+    await user.keyboard("{Control>}a{/Control}");
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({ selectedKeys: rows.map((row) => row.key) }),
+      ),
+    );
+    expect(await screen.findByRole("heading", { name: "9 selected" })).toBeInTheDocument();
+    const selectedRows = screen.getByLabelText("Selected rows");
+    expect(within(selectedRows).getByText("item-8.txt")).toBeInTheDocument();
+    expect(within(selectedRows).queryByText("item-9.txt")).not.toBeInTheDocument();
+    expect(within(selectedRows).getByText("1 more selected")).toBeInTheDocument();
+  });
+
+  it("supports reverse row navigation, space toggles, enter, and keyboard context menu", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.headObject).mockClear();
+
+    const objectList = screen.getByLabelText("Object list");
+    objectList.focus();
+
+    await user.keyboard("{ArrowUp}");
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({ selectedKeys: ["README.md"] }),
+      ),
+    );
+    await waitFor(() =>
+      expect(api.headObject).toHaveBeenCalledWith(
+        connectionId,
+        "example-backups",
+        "README.md",
+        false,
+      ),
+    );
+
+    await user.keyboard(" ");
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(expect.objectContaining({ selectedKeys: [] })),
+    );
+
+    await user.keyboard(" ");
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({ selectedKeys: ["README.md"] }),
+      ),
+    );
+
+    vi.mocked(api.headObject).mockClear();
+    await user.keyboard("{Enter}");
+
+    await waitFor(() =>
+      expect(api.headObject).toHaveBeenCalledWith(
+        connectionId,
+        "example-backups",
+        "README.md",
+        true,
+      ),
+    );
+
+    objectList.focus();
+    fireEvent.keyDown(objectList, { key: "ContextMenu" });
+
+    expect(await screen.findByRole("menu", { name: "Selection actions" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Preview" })).toBeInTheDocument();
+  });
+
+  it("opens the object-list context menu with Shift-F10 when no row is selected", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+
+    const objectList = screen.getByLabelText("Object list");
+    objectList.focus();
+    fireEvent.keyDown(objectList, { key: "F10", shiftKey: true });
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({ selectedKeys: ["configs/"] }),
+      ),
+    );
+    expect(await screen.findByRole("menu", { name: "Selection actions" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Copy S3 URIs" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Preview" })).not.toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+
+    await waitFor(() =>
+      expect(screen.queryByRole("menu", { name: "Selection actions" })).not.toBeInTheDocument(),
+    );
+  });
+
+  it("closes the active tab from the keyboard and loads the next tab", async () => {
+    const secondTab: BrowseTabState = {
+      id: "tab_second" as TabId,
+      connectionId,
+      bucket: "db-snapshots",
+      prefix: "",
+      filterText: "",
+      selectedKeys: [],
+      loaded: false,
+    };
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
+      bucket: request.bucket,
+      prefix: request.prefix,
+      rows: [
+        {
+          id: `object:${request.bucket}.txt`,
+          type: "object" as const,
+          key: `${request.bucket}.txt`,
+          displayName: `${request.bucket}.txt`,
+          size: 10,
+        },
+      ],
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: "End of prefix.",
+    }));
+    const state = makeState();
+    const active = state.tabs[0]!;
+    state.tabs = [active, secondTab];
+    const { api } = await renderWithMockApi({ appState: state, api: { listPrefix } });
+    const user = userEvent.setup();
+
+    expect(await screen.findByText("example-backups.txt")).toBeInTheDocument();
+    await user.keyboard("{Control>}w{/Control}");
+
+    await waitFor(() => expect(api.closeTab).toHaveBeenCalledWith(tabId));
+    await waitFor(() =>
+      expect(api.listPrefix).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          connectionId,
+          bucket: "db-snapshots",
+          prefix: "",
+        }),
+      ),
+    );
+    expect(await screen.findByText("db-snapshots.txt")).toBeInTheDocument();
+  });
+
+  it("closes into an empty shell tab without showing a refresh affordance", async () => {
+    const shellTab: BrowseTabState = {
+      id: "tab_shell" as TabId,
+      prefix: "",
+      filterText: "",
+      selectedKeys: [],
+      loaded: false,
+    };
+    const state = makeState();
+    const active = state.tabs[0]!;
+    state.tabs = [active, shellTab];
+    const { api } = await renderWithMockApi({ appState: state });
+    const user = userEvent.setup();
+
+    await screen.findByText("manifest.json");
+    vi.mocked(api.listPrefix).mockClear();
+
+    await user.keyboard("{Control>}w{/Control}");
+
+    await waitFor(() => expect(api.closeTab).toHaveBeenCalledWith(tabId));
+    const objectList = screen.getByLabelText("Object list");
+    expect(within(objectList).queryByText("manifest.json")).not.toBeInTheDocument();
+    expect(within(objectList).getByText("Choose a connection.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Refresh to load" })).not.toBeInTheDocument();
+    expect(api.listPrefix).not.toHaveBeenCalled();
+  });
+
+  it("opens a new tab without showing stale rows from the previous tab", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+
+    await screen.findByText("manifest.json");
+    expect(screen.getByLabelText("Open bucket example-backups")).toBeInTheDocument();
+
+    await user.click(screen.getByLabelText("New tab"));
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          prefix: "",
+          selectedKeys: [],
+          loaded: false,
+          historyBack: [],
+          historyForward: [],
+        }),
+      ),
+    );
+    const newTab = vi.mocked(api.updateTab).mock.lastCall?.[0];
+    expect(newTab).not.toHaveProperty("connectionId");
+    expect(newTab).not.toHaveProperty("bucket");
+    const objectList = screen.getByLabelText("Object list");
+    expect(within(objectList).queryByText("manifest.json")).not.toBeInTheDocument();
+    expect(within(objectList).getByText("Choose a connection.")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Open bucket example-backups")).not.toBeInTheDocument();
+    expect(screen.getByText("No connection")).toBeInTheDocument();
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("");
+    expect(screen.getByLabelText("Back")).toBeDisabled();
+    expect(screen.getByLabelText("Forward")).toBeDisabled();
+    expect(screen.getByLabelText("Up")).toBeDisabled();
+  });
+
+  it("ignores stale bucket discovery after switching connections", async () => {
+    type BucketListResult = Awaited<ReturnType<BuckyApi["listBuckets"]>>;
+    const backupConnectionId = "conn_archive" as ConnectionId;
+    const stalePrimaryBuckets = deferred<BucketListResult>();
+    const baseConnection = makeSnapshot(makeState()).config.connections[0]!;
+    const connections: RendererSnapshot["config"]["connections"] = [
+      baseConnection,
+      {
+        ...baseConnection,
+        id: backupConnectionId,
+        displayName: "Archive Account",
+        provider: "custom",
+        endpoint: "https://objects.example.test",
+        region: "us-west-2",
+        maskedAccessKeyId: "ARCH...TEST",
+      },
+    ];
+    let primaryBucketCalls = 0;
+    const listBuckets = vi.fn((id: ConnectionId) => {
+      if (id === backupConnectionId) {
+        return Promise.resolve([
+          { name: "archive", status: "verified" as const, manuallyPinned: false },
+        ]);
+      }
+      primaryBucketCalls += 1;
+      if (primaryBucketCalls === 1) {
+        return Promise.resolve([
+          { name: "example-backups", status: "verified" as const, manuallyPinned: false },
+        ]);
+      }
+      return stalePrimaryBuckets.promise;
+    });
+    const { api } = await renderWithMockApi({
+      config: { connections },
+      api: { listBuckets },
+    });
+    const user = userEvent.setup();
+
+    expect(await screen.findByLabelText("Open bucket example-backups")).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Refresh buckets"));
+    await waitFor(() => expect(listBuckets).toHaveBeenCalledTimes(2));
+    vi.mocked(api.updateTab).mockClear();
+
+    await user.click(screen.getByRole("button", { name: "Select connection Archive Account" }));
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          connectionId: backupConnectionId,
+          bucket: undefined,
+          prefix: "",
+          filterText: "",
+          sort: undefined,
+          selectedKeys: [],
+          selectedRowIds: [],
+          loaded: false,
+          historyBack: [],
+          historyForward: [],
+        }),
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.queryByLabelText("Open bucket example-backups")).not.toBeInTheDocument(),
+    );
+    expect(await screen.findByLabelText("Open bucket archive")).toBeInTheDocument();
+    await waitFor(() => expect(api.listBuckets).toHaveBeenLastCalledWith(backupConnectionId));
+
+    stalePrimaryBuckets.resolve([
+      { name: "example-backups", status: "verified" as const, manuallyPinned: false },
+    ]);
+
+    await waitFor(() =>
+      expect(screen.queryByLabelText("Open bucket example-backups")).not.toBeInTheDocument(),
+    );
+    expect(screen.getByLabelText("Open bucket archive")).toBeInTheDocument();
+  });
+
+  it("selects all loaded rows and starts batch downloads with prefixes", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+
+    await user.keyboard("{Control>}a{/Control}");
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          selectedKeys: ["configs/", "manifest.json", "README.md"],
+        }),
+      ),
+    );
+    await user.click(screen.getByLabelText("Download"));
+    expect(
+      await screen.findByText(/the total is still being discovered until enumeration finishes/u),
+    ).toBeInTheDocument();
+    await user.click(await screen.findByLabelText("Choose download destination"));
+    await user.click(screen.getByLabelText("Start download"));
+
+    await waitFor(() =>
+      expect(api.startDownload).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        keys: ["manifest.json", "README.md"],
+        prefixes: ["configs/"],
+        destination: "/tmp/bucky-downloads",
+        destinationKind: "directory",
+        conflictPolicy: "rename",
+      }),
+    );
+  });
+
+  it("opens a row context menu and copies the selected prefix S3 URI", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+    await screen.findByText("configs");
+    vi.mocked(api.updateTab).mockClear();
+
+    fireEvent.contextMenu(screen.getByText("configs"), { clientX: 96, clientY: 128 });
+
+    const menu = await screen.findByRole("menu", { name: "Selection actions" });
+    const nestedContextMenu = createEvent.contextMenu(menu);
+    fireEvent(menu, nestedContextMenu);
+    expect(nestedContextMenu.defaultPrevented).toBe(true);
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({ selectedKeys: ["configs/"] }),
+      ),
+    );
+    expect(within(menu).queryByRole("menuitem", { name: "Create Presigned URL" })).toBeNull();
+
+    await user.click(within(menu).getByRole("menuitem", { name: "Copy S3 URIs" }));
+
+    expect(writeText).toHaveBeenLastCalledWith("s3://example-backups/configs/");
+    expect(screen.queryByRole("menu", { name: "Selection actions" })).not.toBeInTheDocument();
+  });
+
+  it("copies keys and starts deletes from the row context menu", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+    const objectList = screen.getByLabelText("Object list");
+    const manifestRow = () => within(objectList).getByText("manifest.json");
+
+    fireEvent.contextMenu(manifestRow(), { clientX: 140, clientY: 150 });
+
+    let menu = await screen.findByRole("menu", { name: "Selection actions" });
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({ selectedKeys: ["manifest.json"] }),
+      ),
+    );
+    await user.click(within(menu).getByRole("menuitem", { name: "Copy Keys" }));
+
+    expect(writeText).toHaveBeenLastCalledWith("manifest.json");
+    expect(screen.queryByRole("menu", { name: "Selection actions" })).not.toBeInTheDocument();
+
+    fireEvent.contextMenu(manifestRow(), { clientX: 140, clientY: 150 });
+
+    menu = await screen.findByRole("menu", { name: "Selection actions" });
+    await user.click(within(menu).getByRole("menuitem", { name: "Delete" }));
+    expect(await screen.findByText("Delete manifest.json?")).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Confirm delete"));
+
+    await waitFor(() =>
+      expect(api.startDelete).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        keys: ["manifest.json"],
+        prefixes: [],
+      }),
+    );
+  });
+
+  it("starts downloads and opens download options from the row context menu", async () => {
+    const { api } = await renderWithMockApi({
+      config: { defaultDownloadDirectory: "/tmp/default-downloads" },
+    });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+    const objectList = screen.getByLabelText("Object list");
+    const manifestRow = () => within(objectList).getByText("manifest.json");
+
+    fireEvent.contextMenu(manifestRow(), { clientX: 140, clientY: 150 });
+
+    let menu = await screen.findByRole("menu", { name: "Selection actions" });
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({ selectedKeys: ["manifest.json"] }),
+      ),
+    );
+    await user.click(within(menu).getByRole("menuitem", { name: "Download" }));
+
+    await waitFor(() =>
+      expect(api.localPathExists).toHaveBeenCalledWith("/tmp/default-downloads/manifest.json"),
+    );
+    await waitFor(() =>
+      expect(api.startDownload).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        keys: ["manifest.json"],
+        prefixes: [],
+        destination: "/tmp/default-downloads",
+        destinationKind: "directory",
+        conflictPolicy: "ask",
+      }),
+    );
+    expect(screen.queryByRole("menu", { name: "Selection actions" })).not.toBeInTheDocument();
+
+    vi.mocked(api.localPathExists).mockClear();
+    vi.mocked(api.startDownload).mockClear();
+
+    fireEvent.contextMenu(manifestRow(), { clientX: 140, clientY: 150 });
+
+    menu = await screen.findByRole("menu", { name: "Selection actions" });
+    await user.click(within(menu).getByRole("menuitem", { name: "Download Options" }));
+
+    expect(await screen.findByLabelText("Download destination")).toHaveValue(
+      "/tmp/default-downloads",
+    );
+    expect(screen.getByLabelText("Local conflict policy")).toHaveValue("rename");
+    expect(api.localPathExists).not.toHaveBeenCalled();
+    expect(api.startDownload).not.toHaveBeenCalled();
+  });
+
+  it("starts recursive prefix rename plans from the row context menu", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await screen.findByText("configs");
+    vi.mocked(api.updateTab).mockClear();
+
+    fireEvent.contextMenu(screen.getByText("configs"), { clientX: 96, clientY: 128 });
+
+    const menu = await screen.findByRole("menu", { name: "Selection actions" });
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({ selectedKeys: ["configs/"] }),
+      ),
+    );
+    await user.click(within(menu).getByRole("menuitem", { name: "Rename or Move" }));
+
+    expect(await screen.findByRole("heading", { name: "Rename / Move" })).toBeInTheDocument();
+    expect(screen.getByText(/This is not atomic/u)).toBeInTheDocument();
+    expect(screen.getByText(/partial failure may leave data in both/u)).toBeInTheDocument();
+    await user.clear(screen.getByLabelText("Destination prefix"));
+    await user.type(screen.getByLabelText("Destination prefix"), "archive/");
+    await user.selectOptions(screen.getByLabelText("Remote conflict policy"), "overwrite");
+    expect(
+      screen.getByText(/Overwrite policy may replace existing destination objects/u),
+    ).toBeInTheDocument();
+    expect(screen.getByText("prefix archive/")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Recursive prefix moves enumerate objects as the operation runs/u),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Typed rename confirmation")).toHaveValue("");
+    expect(screen.getByLabelText("Start rename or move")).toBeDisabled();
+    await user.type(screen.getByLabelText("Typed rename confirmation"), "wrong/");
+    expect(screen.getByLabelText("Start rename or move")).toBeDisabled();
+    await user.clear(screen.getByLabelText("Typed rename confirmation"));
+    await user.type(screen.getByLabelText("Typed rename confirmation"), "configs/");
+    await user.click(screen.getByLabelText("Start rename or move"));
+
+    await waitFor(() =>
+      expect(api.startRename).toHaveBeenCalledWith(
+        connectionId,
+        expect.objectContaining({
+          sourceBucket: "example-backups",
+          destinationBucket: "example-backups",
+          sourcePrefix: "configs/",
+          destinationPrefix: "archive/",
+          remoteConflictPolicy: "overwrite",
+          items: [],
+          prefixItems: [{ sourcePrefix: "configs/", destinationPrefix: "archive/" }],
+        }),
+      ),
+    );
+  });
+
+  it("requires an empty typed bucket confirmation for multi-prefix rename plans", async () => {
+    const { api } = await renderWithMockApi({
+      api: {
+        listPrefix: vi.fn(async () => ({
+          bucket: "example-backups",
+          prefix: "",
+          rows: [
+            {
+              id: "prefix:configs/",
+              type: "prefix" as const,
+              key: "configs/",
+              displayName: "configs",
+            },
+            {
+              id: "prefix:database/",
+              type: "prefix" as const,
+              key: "database/",
+              displayName: "database",
+            },
+            {
+              id: "object:manifest.json",
+              type: "object" as const,
+              key: "manifest.json",
+              displayName: "manifest.json",
+              size: 3481,
+            },
+          ],
+          isTruncated: false,
+          loadedCount: 3,
+          statusMessage: "End of prefix.",
+        })),
+      },
+    });
+    const user = userEvent.setup();
+
+    await screen.findByText("database");
+    const objectList = screen.getByLabelText("Object list");
+    fireEvent.click(within(objectList).getByText("configs"));
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({ selectedKeys: ["configs/"] }),
+      ),
+    );
+
+    fireEvent.click(within(objectList).getByText("database"), { ctrlKey: true });
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({ selectedKeys: ["configs/", "database/"] }),
+      ),
+    );
+
+    fireEvent.contextMenu(within(objectList).getByText("database"), { clientX: 96, clientY: 128 });
+    const menu = await screen.findByRole("menu", { name: "Selection actions" });
+    await user.click(within(menu).getByRole("menuitem", { name: "Rename or Move" }));
+
+    expect(await screen.findByRole("heading", { name: "Rename / Move" })).toBeInTheDocument();
+    await user.clear(screen.getByLabelText("Destination prefix"));
+    await user.type(screen.getByLabelText("Destination prefix"), "archive/");
+    expect(screen.getByText(/Type the bucket name before starting/u)).toBeInTheDocument();
+    const typedConfirmation = screen.getByLabelText("Typed rename confirmation");
+    expect(typedConfirmation).toHaveValue("");
+    expect(screen.getByLabelText("Start rename or move")).toBeDisabled();
+
+    await user.type(typedConfirmation, "configs/");
+    expect(screen.getByLabelText("Start rename or move")).toBeDisabled();
+    await user.clear(typedConfirmation);
+    await user.type(typedConfirmation, "example-backups");
+    expect(screen.getByLabelText("Start rename or move")).toBeEnabled();
+    await user.click(screen.getByLabelText("Start rename or move"));
+
+    await waitFor(() =>
+      expect(api.startRename).toHaveBeenCalledWith(
+        connectionId,
+        expect.objectContaining({
+          sourceBucket: "example-backups",
+          destinationBucket: "example-backups",
+          sourcePrefix: "configs/",
+          destinationPrefix: "archive/",
+          remoteConflictPolicy: "cancel",
+          items: [],
+          prefixItems: [
+            { sourcePrefix: "configs/", destinationPrefix: "archive/" },
+            { sourcePrefix: "database/", destinationPrefix: "archive/" },
+          ],
+        }),
+      ),
+    );
+  });
+
+  it("opens the presign flow from a single-object context menu", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.headObject).mockClear();
+
+    fireEvent.contextMenu(screen.getByText("manifest.json"), { clientX: 140, clientY: 150 });
+
+    const menu = await screen.findByRole("menu", { name: "Selection actions" });
+    await user.click(within(menu).getByRole("menuitem", { name: "Create Presigned URL" }));
+
+    expect(await screen.findByRole("heading", { name: "Presigned GET" })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(api.headObject).toHaveBeenCalledWith(
+        connectionId,
+        "example-backups",
+        "manifest.json",
+        false,
+      ),
+    );
+    await user.click(screen.getByLabelText("Generate presigned URL"));
+
+    await waitFor(() =>
+      expect(api.presign).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        key: "manifest.json",
+        expiresInSeconds: 3600,
+        filename: undefined,
+      }),
+    );
+  });
+
+  it("opens the metadata rewrite flow from a single-object context menu", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.headObject).mockClear();
+
+    fireEvent.contextMenu(screen.getByText("manifest.json"), { clientX: 140, clientY: 150 });
+
+    const menu = await screen.findByRole("menu", { name: "Selection actions" });
+    await user.click(within(menu).getByRole("menuitem", { name: "Edit Metadata" }));
+
+    expect(await screen.findByRole("heading", { name: "Metadata Rewrite" })).toBeInTheDocument();
+    expect(screen.getByText(/CopyObject and MetadataDirective=REPLACE/u)).toBeInTheDocument();
+    expect(screen.getByLabelText("Content type")).toHaveValue("application/json");
+    expect(screen.getByLabelText("User metadata")).toHaveValue("owner=ops");
+    await waitFor(() =>
+      expect(api.headObject).toHaveBeenCalledWith(
+        connectionId,
+        "example-backups",
+        "manifest.json",
+        false,
+      ),
+    );
+  });
+
+  it("opens object previews from a single-object context menu", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.headObject).mockClear();
+
+    fireEvent.contextMenu(screen.getByText("manifest.json"), { clientX: 140, clientY: 150 });
+
+    const menu = await screen.findByRole("menu", { name: "Selection actions" });
+    await user.click(within(menu).getByRole("menuitem", { name: "Preview" }));
+
+    await waitFor(() =>
+      expect(api.headObject).toHaveBeenCalledWith(
+        connectionId,
+        "example-backups",
+        "manifest.json",
+        false,
+      ),
+    );
+    await waitFor(() =>
+      expect(api.preview).toHaveBeenCalledWith(
+        expect.objectContaining({
+          connectionId,
+          bucket: "example-backups",
+          key: "manifest.json",
+          requestId: expect.stringMatching(/^preview-/u),
+        }),
+      ),
+    );
+    expect(screen.queryByRole("menu", { name: "Selection actions" })).not.toBeInTheDocument();
+    expect(document.querySelector(".preview-text")).toHaveTextContent('"ok": true');
+  });
+
+  it("opens tag edits from a single-object context menu", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.headObject).mockClear();
+
+    fireEvent.contextMenu(screen.getByText("manifest.json"), { clientX: 140, clientY: 150 });
+
+    const menu = await screen.findByRole("menu", { name: "Selection actions" });
+    await user.click(within(menu).getByRole("menuitem", { name: "Edit Tags" }));
+
+    expect(await screen.findByText(/Tags are written in place/u)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(api.headObject).toHaveBeenCalledWith(
+        connectionId,
+        "example-backups",
+        "manifest.json",
+        true,
+      ),
+    );
+    expect(screen.getByLabelText("Tags")).toHaveValue("env=prod\nteam=platform");
+
+    await user.clear(screen.getByLabelText("Tags"));
+    await user.type(screen.getByLabelText("Tags"), "env=dev");
+    await user.click(screen.getByLabelText("Save Tags"));
+
+    await waitFor(() =>
+      expect(api.startTagEdit).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        key: "manifest.json",
+        tags: { env: "dev" },
+      }),
+    );
+  });
+
+  it("confirms object deletes from the inspector", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Delete"));
+    expect(await screen.findByText("Delete manifest.json?")).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Confirm delete"));
+
+    await waitFor(() =>
+      expect(api.startDelete).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        keys: ["manifest.json"],
+        prefixes: [],
+      }),
+    );
+  });
+
+  it("exposes app dialogs as modal dialogs and closes them with Escape", async () => {
+    await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Delete"));
+
+    const dialog = await screen.findByRole("dialog", { name: "Delete dialog" });
+    expect(within(dialog).getByText("Delete manifest.json?")).toBeInTheDocument();
+    expect(within(dialog).getByLabelText("Confirm delete")).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Delete dialog" })).not.toBeInTheDocument(),
+    );
+  });
+
+  it("shows delete-marker warnings for versioned single-object deletes", async () => {
+    const { api } = await renderWithMockApi({
+      api: { bucketVersioning: vi.fn(async () => "Enabled") },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Delete"));
+
+    expect(api.bucketVersioning).toHaveBeenCalledWith(connectionId, "example-backups");
+    expect(await screen.findByText(/Delete creates a delete marker/u)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Typed delete confirmation")).not.toBeInTheDocument();
+    await user.click(screen.getByLabelText("Confirm delete"));
+
+    await waitFor(() =>
+      expect(api.startDelete).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        keys: ["manifest.json"],
+        prefixes: [],
+      }),
+    );
+  });
+
+  it("confirms versioned multi-object deletes with a visible sample", async () => {
+    const { api } = await renderWithMockApi({
+      api: { bucketVersioning: vi.fn(async () => "Enabled") },
+    });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+
+    const objectList = screen.getByLabelText("Object list");
+    objectList.focus();
+    await user.keyboard("{ArrowDown}");
+    await user.keyboard("{ArrowDown}");
+    await user.keyboard("{Shift>}{ArrowDown}{/Shift}");
+    expect(await screen.findByRole("heading", { name: "2 selected" })).toBeInTheDocument();
+
+    await user.click(screen.getByLabelText("Delete"));
+
+    expect(await screen.findByText(/Delete creates a delete marker/u)).toBeInTheDocument();
+    const deleteDialog = screen.getByRole("heading", { name: "Delete" }).closest(".dialog-stack");
+    expect(deleteDialog).toBeInstanceOf(HTMLElement);
+    const deleteDialogView = within(deleteDialog as HTMLElement);
+    expect(deleteDialogView.getByText("Delete 2 selected objects?")).toBeInTheDocument();
+    expect(deleteDialogView.getByText("manifest.json")).toBeInTheDocument();
+    expect(deleteDialogView.getByText("README.md")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Typed delete confirmation")).not.toBeInTheDocument();
+    await user.click(screen.getByLabelText("Confirm delete"));
+
+    await waitFor(() =>
+      expect(api.startDelete).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        keys: ["manifest.json", "README.md"],
+        prefixes: [],
+      }),
+    );
+  });
+
+  it("deletes selected folder-marker rows as object keys when an implied prefix shares the key", async () => {
+    const { api } = await renderWithMockApi({
+      api: {
+        listPrefix: vi.fn(async () => ({
+          bucket: "example-backups",
+          prefix: "",
+          rows: [
+            makeObjectRow({ key: "logs/", prefix: "", type: "prefix" }),
+            makeObjectRow({ key: "logs/", prefix: "", type: "folder-marker", size: 0 }),
+            makeObjectRow({ key: "report.txt", prefix: "", type: "object", size: 512 }),
+          ],
+          isTruncated: false,
+          loadedCount: 3,
+          statusMessage: "End of prefix.",
+        })),
+      },
+    });
+    const user = userEvent.setup();
+    await screen.findByText("report.txt");
+    const objectList = screen.getByLabelText("Object list");
+
+    const prefixRow = within(objectList).getByText("Prefix").closest("tr");
+    const markerRow = within(objectList).getByText("Folder marker").closest("tr");
+    expect(prefixRow).toBeInstanceOf(HTMLElement);
+    expect(markerRow).toBeInstanceOf(HTMLElement);
+
+    fireEvent.click(markerRow as HTMLElement);
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          selectedKeys: ["logs/"],
+          selectedRowIds: ["folder-marker:logs/"],
+        }),
+      ),
+    );
+    expect(prefixRow).toHaveAttribute("aria-selected", "false");
+    expect(markerRow).toHaveAttribute("aria-selected", "true");
+
+    await user.click(screen.getByLabelText("Delete"));
+
+    expect(await screen.findByText("Delete logs/?")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Typed delete confirmation")).not.toBeInTheDocument();
+    await user.click(screen.getByLabelText("Confirm delete"));
+
+    await waitFor(() =>
+      expect(api.startDelete).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        keys: ["logs/"],
+        prefixes: [],
+      }),
+    );
+  });
+
+  it("moves selected folder-marker rows as object keys when an implied prefix shares the key", async () => {
+    const { api } = await renderWithMockApi({
+      api: {
+        listPrefix: vi.fn(async () => ({
+          bucket: "example-backups",
+          prefix: "",
+          rows: [
+            makeObjectRow({ key: "logs/", prefix: "", type: "prefix" }),
+            makeObjectRow({ key: "logs/", prefix: "", type: "folder-marker", size: 0 }),
+            makeObjectRow({ key: "report.txt", prefix: "", type: "object", size: 512 }),
+          ],
+          isTruncated: false,
+          loadedCount: 3,
+          statusMessage: "End of prefix.",
+        })),
+      },
+    });
+    const user = userEvent.setup();
+    await screen.findByText("report.txt");
+    const objectList = screen.getByLabelText("Object list");
+    const markerRow = within(objectList).getByText("Folder marker").closest("tr");
+    expect(markerRow).toBeInstanceOf(HTMLElement);
+
+    fireEvent.contextMenu(markerRow as HTMLElement, { clientX: 140, clientY: 150 });
+
+    const menu = await screen.findByRole("menu", { name: "Selection actions" });
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          selectedKeys: ["logs/"],
+          selectedRowIds: ["folder-marker:logs/"],
+        }),
+      ),
+    );
+    await user.click(within(menu).getByRole("menuitem", { name: "Rename or Move" }));
+
+    expect(screen.queryByLabelText("Typed rename confirmation")).not.toBeInTheDocument();
+    await user.clear(screen.getByLabelText("Destination prefix"));
+    await user.type(screen.getByLabelText("Destination prefix"), "archive/");
+    await user.selectOptions(screen.getByLabelText("Remote conflict policy"), "overwrite");
+    expect(screen.getByText("archive/logs/")).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Start rename or move"));
+
+    await waitFor(() =>
+      expect(api.startRename).toHaveBeenCalledWith(
+        connectionId,
+        expect.objectContaining({
+          sourceBucket: "example-backups",
+          destinationBucket: "example-backups",
+          destinationPrefix: "archive/",
+          items: [
+            expect.objectContaining({
+              sourceKey: "logs/",
+              destinationKey: "archive/logs/",
+            }),
+          ],
+          prefixItems: [],
+        }),
+      ),
+    );
+  });
+
+  it.each(["Enabled", "Suspended"])(
+    "shows delete-marker warnings for %s bucket prefix deletes",
+    async (versioningStatus) => {
+      const { api } = await renderWithMockApi({
+        api: { bucketVersioning: vi.fn(async () => versioningStatus) },
+      });
+      const user = userEvent.setup();
+
+      await user.click(await screen.findByText("configs"));
+      await user.click(screen.getByLabelText("Delete"));
+
+      expect(api.bucketVersioning).toHaveBeenCalledWith(connectionId, "example-backups");
+      expect(await screen.findByText(/Delete creates a delete marker/u)).toBeInTheDocument();
+      expect(screen.getByText(/the total is still being discovered/u)).toBeInTheDocument();
+      expect(screen.getByLabelText("Confirm delete")).toBeDisabled();
+      await user.type(screen.getByLabelText("Typed delete confirmation"), "wrong/");
+      expect(screen.getByLabelText("Confirm delete")).toBeDisabled();
+      await user.clear(screen.getByLabelText("Typed delete confirmation"));
+      await user.type(screen.getByLabelText("Typed delete confirmation"), "configs/");
+      expect(screen.getByLabelText("Confirm delete")).toBeEnabled();
+      await user.click(screen.getByLabelText("Confirm delete"));
+
+      await waitFor(() =>
+        expect(api.startDelete).toHaveBeenCalledWith({
+          connectionId,
+          bucket: "example-backups",
+          keys: [],
+          prefixes: ["configs/"],
+        }),
+      );
+    },
+  );
+
+  it("keeps recursive delete typed confirmation empty when versioning detection fails", async () => {
+    const { api } = await renderWithMockApi({
+      api: { bucketVersioning: vi.fn(async () => Promise.reject(new Error("Versioning denied"))) },
+    });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByText("configs"));
+    await user.click(screen.getByLabelText("Delete"));
+
+    expect(api.bucketVersioning).toHaveBeenCalledWith(connectionId, "example-backups");
+    expect(await screen.findByText(/Type the exact prefix before deleting/u)).toBeInTheDocument();
+    expect(screen.queryByText(/Delete creates a delete marker/u)).not.toBeInTheDocument();
+    const typedConfirmation = screen.getByLabelText("Typed delete confirmation");
+    expect(typedConfirmation).toHaveValue("");
+    expect(screen.getByLabelText("Confirm delete")).toBeDisabled();
+
+    await user.type(typedConfirmation, "configs/");
+    expect(screen.getByLabelText("Confirm delete")).toBeEnabled();
+    await user.click(screen.getByLabelText("Confirm delete"));
+
+    await waitFor(() =>
+      expect(api.startDelete).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        keys: [],
+        prefixes: ["configs/"],
+      }),
+    );
+  });
+
+  it("requires an empty typed bucket confirmation for multi-prefix deletes", async () => {
+    const { api } = await renderWithMockApi({
+      api: {
+        bucketVersioning: vi.fn(async () => undefined),
+        listPrefix: vi.fn(async () => ({
+          bucket: "example-backups",
+          prefix: "",
+          rows: [
+            {
+              id: "prefix:configs/",
+              type: "prefix" as const,
+              key: "configs/",
+              displayName: "configs",
+            },
+            {
+              id: "prefix:database/",
+              type: "prefix" as const,
+              key: "database/",
+              displayName: "database",
+            },
+            {
+              id: "object:manifest.json",
+              type: "object" as const,
+              key: "manifest.json",
+              displayName: "manifest.json",
+              size: 3481,
+            },
+          ],
+          isTruncated: false,
+          loadedCount: 3,
+          statusMessage: "End of prefix.",
+        })),
+      },
+    });
+    const user = userEvent.setup();
+
+    await screen.findByText("database");
+    const objectList = screen.getByLabelText("Object list");
+    fireEvent.click(within(objectList).getByText("configs"));
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({ selectedKeys: ["configs/"] }),
+      ),
+    );
+
+    fireEvent.click(within(objectList).getByText("database"), { ctrlKey: true });
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({ selectedKeys: ["configs/", "database/"] }),
+      ),
+    );
+
+    await user.click(screen.getByLabelText("Delete"));
+
+    expect(await screen.findByText(/Type the bucket name before deleting/u)).toBeInTheDocument();
+    const typedConfirmation = screen.getByLabelText("Typed delete confirmation");
+    expect(typedConfirmation).toHaveValue("");
+    expect(screen.getByLabelText("Confirm delete")).toBeDisabled();
+
+    await user.type(typedConfirmation, "configs/");
+    expect(screen.getByLabelText("Confirm delete")).toBeDisabled();
+    await user.clear(typedConfirmation);
+    await user.type(typedConfirmation, "example-backups");
+    expect(screen.getByLabelText("Confirm delete")).toBeEnabled();
+    await user.click(screen.getByLabelText("Confirm delete"));
+
+    await waitFor(() =>
+      expect(api.startDelete).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        keys: [],
+        prefixes: ["configs/", "database/"],
+      }),
+    );
+  });
+
+  it("inspects prefix selections and copies bucket, key, and S3 URI fields", async () => {
+    await renderWithMockApi();
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+
+    await user.click(await screen.findByText("configs"));
+
+    expect(await screen.findByRole("heading", { name: "configs/" })).toBeInTheDocument();
+    expect(screen.getByText("s3://example-backups/configs/")).toBeInTheDocument();
+    expect(screen.getByText("1 prefix")).toBeInTheDocument();
+    expect(screen.getByText("0 objects")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Copy bucket name" }));
+    expect(writeText).toHaveBeenLastCalledWith("example-backups");
+
+    await user.click(screen.getByRole("button", { name: "Copy selected keys" }));
+    expect(writeText).toHaveBeenLastCalledWith("configs/");
+
+    await user.click(screen.getByRole("button", { name: "Copy selected S3 URIs" }));
+    expect(writeText).toHaveBeenLastCalledWith("s3://example-backups/configs/");
+  });
+
+  it("summarizes mixed batch selections and copies multi-line identity fields", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+    await screen.findByText("manifest.json");
+    vi.mocked(api.headObject).mockClear();
+
+    await user.keyboard("{Control>}a{/Control}");
+
+    expect(await screen.findByRole("heading", { name: "3 selected" })).toBeInTheDocument();
+    expect(screen.getByText("2 objects")).toBeInTheDocument();
+    expect(screen.getByText("1 prefix")).toBeInTheDocument();
+    expect(screen.getByText("configs/")).toBeInTheDocument();
+    expect(api.headObject).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Copy selected keys" }));
+    expect(writeText).toHaveBeenLastCalledWith("configs/\nmanifest.json\nREADME.md");
+
+    await user.click(screen.getByRole("button", { name: "Copy selected S3 URIs" }));
+    expect(writeText).toHaveBeenLastCalledWith(
+      "s3://example-backups/configs/\ns3://example-backups/manifest.json\ns3://example-backups/README.md",
+    );
+  });
+
+  it("summarizes folder markers separately from object counts", async () => {
+    await renderWithMockApi({
+      api: {
+        listPrefix: vi.fn(async () => ({
+          bucket: "example-backups",
+          prefix: "",
+          rows: [
+            makeObjectRow({ key: "configs/", prefix: "", type: "prefix" }),
+            makeObjectRow({ key: "logs/", prefix: "", type: "folder-marker", size: 0 }),
+            makeObjectRow({ key: "manifest.json", prefix: "", type: "object", size: 3481 }),
+          ],
+          isTruncated: false,
+          loadedCount: 3,
+          statusMessage: "End of prefix.",
+        })),
+      },
+    });
+    const user = userEvent.setup();
+
+    await screen.findByText("manifest.json");
+    await user.keyboard("{Control>}a{/Control}");
+
+    const inspectorPane = document.querySelector(".inspector");
+    expect(inspectorPane).toBeInstanceOf(HTMLElement);
+    const inspectorView = within(inspectorPane as HTMLElement);
+    expect(inspectorView.getByRole("heading", { name: "3 selected" })).toBeInTheDocument();
+    expect(inspectorView.getByText("1 object")).toBeInTheDocument();
+    expect(inspectorView.getByText("1 prefix")).toBeInTheDocument();
+    expect(inspectorView.getByText("1 marker")).toBeInTheDocument();
+    expect(inspectorView.getByText("logs/")).toBeInTheDocument();
+    expect(inspectorView.getByText("Folder marker")).toBeInTheDocument();
+  });
+
+  it("generates presigned URLs from the inspector", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+    vi.mocked(api.presign).mockResolvedValueOnce({
+      url: "https://signed.example.test",
+      expiresInSeconds: 120,
+      warnings: [
+        "This connection uses temporary credentials; the URL expires when the session token expires.",
+      ],
+    });
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Create presigned URL"));
+    await user.clear(screen.getByLabelText("Expiration seconds"));
+    await user.type(screen.getByLabelText("Expiration seconds"), "900");
+    await user.type(screen.getByLabelText("Download filename"), "manifest.json");
+    await user.click(screen.getByLabelText("Generate presigned URL"));
+
+    await waitFor(() =>
+      expect(api.presign).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        key: "manifest.json",
+        expiresInSeconds: 900,
+        filename: "manifest.json",
+      }),
+    );
+    expect(await screen.findByLabelText("Presigned URL")).toHaveValue(
+      "https://signed.example.test",
+    );
+    expect(await screen.findByText("Effective expiry")).toBeInTheDocument();
+    expect(screen.getByText("120 seconds")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "This connection uses temporary credentials; the URL expires when the session token expires.",
+      ),
+    ).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Copy presigned URL"));
+
+    expect(writeText).toHaveBeenCalledWith("https://signed.example.test");
+
+    writeText.mockRejectedValueOnce(new Error("Clipboard locked."));
+    await user.click(screen.getByLabelText("Copy presigned URL"));
+    expect(
+      await screen.findByText("Copy presigned URL failed: Clipboard locked."),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps presign closed when the detail refresh fails", async () => {
+    const detailsError: NormalizedError = {
+      category: "access-denied",
+      title: "Permission denied",
+      message: "The provider denied head object.",
+      hint: "Check that the credentials allow s3:GetObject for the object key.",
+    };
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+    vi.mocked(api.headObject).mockClear();
+    vi.mocked(api.headObject).mockRejectedValueOnce(detailsError);
+
+    await user.click(screen.getByLabelText("Create presigned URL"));
+
+    expect(await screen.findByText("The provider denied head object.")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Presigned GET" })).not.toBeInTheDocument();
+    expect(api.presign).not.toHaveBeenCalled();
+  });
+
+  it("surfaces presigned URL generation failures without closing the dialog", async () => {
+    const presignError: NormalizedError = {
+      category: "session-expired",
+      title: "Session expired",
+      message: "The session token is expired.",
+      hint: "Refresh credentials and try again.",
+    };
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    vi.mocked(api.presign).mockRejectedValueOnce(presignError);
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Create presigned URL"));
+    await user.clear(screen.getByLabelText("Expiration seconds"));
+    await user.type(screen.getByLabelText("Expiration seconds"), "0");
+    await user.click(screen.getByLabelText("Generate presigned URL"));
+
+    await waitFor(() =>
+      expect(api.presign).toHaveBeenCalledWith(
+        expect.objectContaining({
+          expiresInSeconds: 1,
+        }),
+      ),
+    );
+    expect(await screen.findByText("The session token is expired.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Presigned GET" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Expiration seconds")).toHaveValue(1);
+    expect(screen.queryByLabelText("Presigned URL")).not.toBeInTheDocument();
+  });
+
+  it("bounds presigned URL expiration before submitting to IPC", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Create presigned URL"));
+    const expirationInput = await screen.findByLabelText("Expiration seconds");
+    expect(expirationInput).toHaveAttribute("min", "1");
+    expect(expirationInput).toHaveAttribute("max", String(MAX_SIGV4_PRESIGN_SECONDS));
+    await user.clear(expirationInput);
+    await user.type(expirationInput, String(MAX_SIGV4_PRESIGN_SECONDS + 120));
+    await user.click(screen.getByLabelText("Generate presigned URL"));
+
+    await waitFor(() =>
+      expect(api.presign).toHaveBeenCalledWith(
+        expect.objectContaining({
+          expiresInSeconds: MAX_SIGV4_PRESIGN_SECONDS,
+        }),
+      ),
+    );
+  });
+
+  it("defaults empty presigned URL expiration before submitting to IPC", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Create presigned URL"));
+    const expirationInput = await screen.findByLabelText("Expiration seconds");
+    await user.clear(expirationInput);
+    await user.click(screen.getByLabelText("Generate presigned URL"));
+
+    await waitFor(() =>
+      expect(api.presign).toHaveBeenCalledWith(
+        expect.objectContaining({
+          expiresInSeconds: DEFAULT_PRESIGN_SECONDS,
+        }),
+      ),
+    );
+    expect(expirationInput).toHaveValue(DEFAULT_PRESIGN_SECONDS);
+  });
+
+  it("submits new connections through the connection dialog", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "New connection" }));
+    expect(await screen.findByRole("heading", { name: "New Connection" })).toBeInTheDocument();
+    await user.clear(screen.getByLabelText("Display name"));
+    await user.type(screen.getByLabelText("Display name"), "Local MinIO");
+    await user.clear(screen.getByLabelText("Endpoint URL"));
+    await user.type(screen.getByLabelText("Endpoint URL"), "HTTP://127.0.0.1:9000");
+    await user.clear(screen.getByLabelText("Region"));
+    await user.type(screen.getByLabelText("Region"), "us-east-1");
+    await user.type(screen.getByLabelText("Access key ID"), "minioadmin");
+    await user.type(screen.getByLabelText("Secret access key"), "minioadmin");
+
+    expect(
+      await screen.findByText("Credentials will be sent over unencrypted HTTP."),
+    ).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Save connection"));
+    expect(api.createConnection).not.toHaveBeenCalled();
+
+    await user.click(screen.getByLabelText("Accept HTTP credential warning"));
+    await user.click(screen.getByLabelText("Save connection"));
+
+    await waitFor(() =>
+      expect(api.createConnection).toHaveBeenCalledWith(
+        expect.objectContaining({
+          displayName: "Local MinIO",
+          endpoint: "HTTP://127.0.0.1:9000",
+          region: "us-east-1",
+          acceptedHttpWarning: true,
+          secret: {
+            accessKeyId: "minioadmin",
+            secretAccessKey: "minioadmin",
+            sessionToken: undefined,
+          },
+        }),
+      ),
+    );
+    expect(await screen.findByLabelText("Select connection AWS")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Select connection Local MinIO")).toBeInTheDocument();
+  });
+
+  it("warns inline when skip TLS verification is enabled", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "New connection" }));
+    await user.clear(screen.getByLabelText("Display name"));
+    await user.type(screen.getByLabelText("Display name"), "Internal endpoint");
+    await user.clear(screen.getByLabelText("Endpoint URL"));
+    await user.type(screen.getByLabelText("Endpoint URL"), "https://objects.internal.test");
+    await user.clear(screen.getByLabelText("Region"));
+    await user.type(screen.getByLabelText("Region"), "us-east-1");
+    await user.type(screen.getByLabelText("Access key ID"), "access-key");
+    await user.type(screen.getByLabelText("Secret access key"), "secret-key");
+
+    expect(
+      screen.queryByText(
+        "TLS certificate verification is disabled. Prefer a custom CA bundle whenever possible.",
+      ),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByLabelText("Skip TLS verification"));
+
+    expect(
+      await screen.findByText(
+        "TLS certificate verification is disabled. Prefer a custom CA bundle whenever possible.",
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByLabelText("Save connection"));
+
+    await waitFor(() =>
+      expect(api.createConnection).toHaveBeenCalledWith(
+        expect.objectContaining({
+          endpoint: "https://objects.internal.test",
+          skipTlsVerify: true,
+        }),
+      ),
+    );
+  });
+
+  it("saves custom CA bundle paths while leaving skip TLS verification off", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "New connection" }));
+    await user.selectOptions(screen.getByLabelText("Provider"), "minio");
+    await user.clear(screen.getByLabelText("Display name"));
+    await user.type(screen.getByLabelText("Display name"), "MinIO Lab");
+    await user.clear(screen.getByLabelText("Endpoint URL"));
+    await user.type(screen.getByLabelText("Endpoint URL"), "https://minio.internal.test");
+    await user.type(screen.getByLabelText("Access key ID"), "MINIO_ACCESS");
+    await user.type(screen.getByLabelText("Secret access key"), "MINIO_SECRET");
+    await user.type(screen.getByLabelText("Custom CA bundle path"), "/etc/ssl/minio-ca.pem");
+    await user.type(screen.getByLabelText("Pinned buckets"), "backups\nmedia");
+
+    expect(screen.getByLabelText("Skip TLS verification")).not.toBeChecked();
+    await user.click(screen.getByLabelText("Save connection"));
+
+    await waitFor(() =>
+      expect(api.createConnection).toHaveBeenCalledWith(
+        expect.objectContaining({
+          displayName: "MinIO Lab",
+          provider: "minio",
+          endpoint: "https://minio.internal.test",
+          region: "us-east-1",
+          addressing: "path",
+          customCaBundlePath: "/etc/ssl/minio-ca.pem",
+          skipTlsVerify: false,
+          pinnedBuckets: ["backups", "media"],
+          secret: expect.objectContaining({
+            accessKeyId: "MINIO_ACCESS",
+            secretAccessKey: "MINIO_SECRET",
+          }),
+        }),
+      ),
+    );
+  });
+
+  it("renders every persistent connection warning at once", async () => {
+    const connection = makeSnapshot(makeState()).config.connections[0]!;
+
+    await renderWithMockApi({
+      capabilities: {
+        warnings: ["Import sources are unavailable in this runtime."],
+      },
+      config: {
+        connections: [
+          {
+            ...connection,
+            endpoint: "http://127.0.0.1:9000",
+            acceptedHttpWarning: false,
+            skipTlsVerify: true,
+            secretStorage: "plaintext",
+          },
+        ],
+      },
+    });
+
+    expect(
+      await screen.findByText("Import sources are unavailable in this runtime."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("TLS verification is disabled for this connection."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("This endpoint sends credentials over unencrypted HTTP."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("This connection stores its secret unencrypted in the local config file."),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the plaintext fallback capability when the keyring is unavailable", async () => {
+    await renderWithMockApi({
+      capabilities: {
+        keyringAvailable: false,
+      },
+    });
+
+    await screen.findByText("plaintext fallback");
+    const sidebar = document.querySelector(".sidebar");
+    expect(sidebar).toBeInstanceOf(HTMLElement);
+    expect(within(sidebar as HTMLElement).getByText("plaintext fallback")).toBeInTheDocument();
+  });
+
+  it("submits temporary credential expiration for presign clamping", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "New connection" }));
+    await user.clear(screen.getByLabelText("Display name"));
+    await user.type(screen.getByLabelText("Display name"), "Temporary credentials");
+    await user.clear(screen.getByLabelText("Endpoint URL"));
+    await user.type(screen.getByLabelText("Endpoint URL"), "https://objects.example.test");
+    await user.clear(screen.getByLabelText("Region"));
+    await user.type(screen.getByLabelText("Region"), "us-east-1");
+    await user.type(screen.getByLabelText("Access key ID"), "AKIA_TEMP");
+    await user.type(screen.getByLabelText("Secret access key"), "secret-temp");
+    await user.type(screen.getByLabelText("Session token"), "session-token");
+    await user.type(screen.getByLabelText("Session expires at"), "2026-06-06T12:30:00.000Z");
+
+    await user.click(screen.getByLabelText("Save connection"));
+
+    await waitFor(() =>
+      expect(api.createConnection).toHaveBeenCalledWith(
+        expect.objectContaining({
+          displayName: "Temporary credentials",
+          endpoint: "https://objects.example.test",
+          secret: expect.objectContaining({
+            accessKeyId: "AKIA_TEMP",
+            secretAccessKey: "secret-temp",
+            sessionToken: "session-token",
+            sessionExpiresAt: "2026-06-06T12:30:00.000Z",
+          }),
+        }),
+      ),
+    );
+  });
+
+  it("tests an existing connection from the connection editor", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Edit active connection" }));
+    expect(await screen.findByRole("heading", { name: "Connection" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Test connection" }));
+
+    await waitFor(() => expect(api.testConnection).toHaveBeenCalledWith(connectionId));
+    expect(await screen.findByText("Verified")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Connected. 1 bucket(s) visible or pinned."),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(api.snapshot).toHaveBeenCalled());
+    await waitFor(() => expect(api.listBuckets).toHaveBeenLastCalledWith(connectionId));
+  });
+
+  it("shows the active connection row as loading while validation is running", async () => {
+    type Validation = Awaited<ReturnType<BuckyApi["testConnection"]>>;
+    const validation = deferred<Validation>();
+    const testConnection = vi.fn(async () => validation.promise);
+    await renderWithMockApi({ api: { testConnection } });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Edit active connection" }));
+    await user.click(screen.getByRole("button", { name: "Test connection" }));
+
+    await waitFor(() => expect(testConnection).toHaveBeenCalledWith(connectionId));
+    const connectionRow = screen.getByRole("button", { name: "Select connection AWS" });
+    expect(within(connectionRow).getByText("AKIA...TEST · loading")).toBeInTheDocument();
+
+    validation.resolve({
+      ok: true,
+      checkedAt: "2026-06-06T00:00:00.000Z",
+      message: "Connected.",
+    });
+
+    expect(await screen.findByText("Verified")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(within(connectionRow).getByText("AKIA...TEST · verified")).toBeInTheDocument(),
+    );
+  });
+
+  it("preserves existing credentials when saving connection edits with blank credential fields", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Edit active connection" }));
+    await user.clear(await screen.findByLabelText("Display name"));
+    await user.type(screen.getByLabelText("Display name"), "AWS Work");
+    await user.clear(screen.getByLabelText("Endpoint URL"));
+    await user.type(screen.getByLabelText("Endpoint URL"), "https://s3.us-east-1.amazonaws.com");
+    await user.click(screen.getByLabelText("Save connection"));
+
+    await waitFor(() => expect(api.updateConnection).toHaveBeenCalled());
+    const update = vi.mocked(api.updateConnection).mock.calls[0]?.[0];
+    expect(update).toEqual(
+      expect.objectContaining({
+        id: connectionId,
+        displayName: "AWS Work",
+        endpoint: "https://s3.us-east-1.amazonaws.com",
+      }),
+    );
+    expect(update).not.toHaveProperty("secret");
+  });
+
+  it("clears custom CA and updates pinned buckets when editing a connection", async () => {
+    const base = makeSnapshot(makeState()).config.connections[0]!;
+    const { api } = await renderWithMockApi({
+      config: {
+        connections: [
+          {
+            ...base,
+            customCaBundlePath: "/etc/ssl/minio-ca.pem",
+            pinnedBuckets: ["example-backups", "media"],
+          },
+        ],
+      },
+    });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Edit active connection" }));
+    await user.clear(await screen.findByLabelText("Custom CA bundle path"));
+    await user.clear(screen.getByLabelText("Pinned buckets"));
+    await user.type(screen.getByLabelText("Pinned buckets"), "logs\nreports");
+    await user.click(screen.getByLabelText("Save connection"));
+
+    await waitFor(() => expect(api.updateConnection).toHaveBeenCalled());
+    const update = vi.mocked(api.updateConnection).mock.calls[0]?.[0];
+    expect(update).toEqual(
+      expect.objectContaining({
+        id: connectionId,
+        customCaBundlePath: undefined,
+        pinnedBuckets: ["logs", "reports"],
+      }),
+    );
+    expect(update).not.toHaveProperty("secret");
+  });
+
+  it("requires HTTP warning acceptance when editing a stored-credential connection to HTTP", async () => {
+    const base = makeSnapshot(makeState()).config.connections[0]!;
+    const { api } = await renderWithMockApi({
+      config: {
+        connections: [
+          {
+            ...base,
+            endpoint: "https://objects.example.test",
+            acceptedHttpWarning: false,
+            secretStorage: "keyring",
+          },
+        ],
+      },
+    });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Edit active connection" }));
+    await user.clear(await screen.findByLabelText("Endpoint URL"));
+    await user.type(screen.getByLabelText("Endpoint URL"), "http://127.0.0.1:9000");
+
+    expect(
+      await screen.findByText("Credentials will be sent over unencrypted HTTP."),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByLabelText("Save connection"));
+    expect(api.updateConnection).not.toHaveBeenCalled();
+
+    await user.click(screen.getByLabelText("Accept HTTP credential warning"));
+    await user.click(screen.getByLabelText("Save connection"));
+
+    await waitFor(() =>
+      expect(api.updateConnection).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: connectionId,
+          endpoint: "http://127.0.0.1:9000",
+          acceptedHttpWarning: true,
+        }),
+      ),
+    );
+  });
+
+  it("allows existing connections to disable skip TLS verification", async () => {
+    const base = makeSnapshot(makeState()).config.connections[0]!;
+    const { api } = await renderWithMockApi({
+      config: {
+        connections: [
+          {
+            ...base,
+            skipTlsVerify: true,
+          },
+        ],
+      },
+    });
+    const user = userEvent.setup();
+
+    expect(
+      await screen.findByText("TLS verification is disabled for this connection."),
+    ).toBeInTheDocument();
+
+    await user.click(await screen.findByRole("button", { name: "Edit active connection" }));
+    expect(screen.getByLabelText("Skip TLS verification")).toBeChecked();
+    expect(
+      await screen.findByText(
+        "TLS certificate verification is disabled. Prefer a custom CA bundle whenever possible.",
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByLabelText("Skip TLS verification"));
+    await user.click(screen.getByLabelText("Save connection"));
+
+    await waitFor(() =>
+      expect(api.updateConnection).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: connectionId,
+          skipTlsVerify: false,
+        }),
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText("TLS verification is disabled for this connection.")).toBeNull(),
+    );
+  });
+
+  it("blocks partial replacement credentials in the connection editor", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Edit active connection" }));
+    await user.type(screen.getByLabelText("Access key ID"), "AKIA_PARTIAL");
+
+    expect(
+      await screen.findByText(
+        "Enter both access key ID and secret access key to replace stored credentials.",
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByLabelText("Save connection"));
+
+    expect(api.updateConnection).not.toHaveBeenCalled();
+  });
+
+  it("sends replacement credentials when credential fields are filled in the editor", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Edit active connection" }));
+    await user.type(screen.getByLabelText("Access key ID"), "AKIA_REPLACED");
+    await user.type(screen.getByLabelText("Secret access key"), "replacement-secret");
+    await user.click(screen.getByLabelText("Save connection"));
+
+    await waitFor(() =>
+      expect(api.updateConnection).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: connectionId,
+          secret: {
+            accessKeyId: "AKIA_REPLACED",
+            secretAccessKey: "replacement-secret",
+            sessionToken: undefined,
+            sessionExpiresAt: undefined,
+          },
+        }),
+      ),
+    );
+  });
+
+  it("applies provider template hints without overwriting edited endpoint values", async () => {
+    await renderWithMockApi();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "New connection" }));
+
+    await user.selectOptions(screen.getByLabelText("Provider"), "cloudflare-r2");
+    expect(screen.getByLabelText("Endpoint URL")).toHaveValue(
+      "https://<account-id>.r2.cloudflarestorage.com",
+    );
+    expect(screen.getByLabelText("Region")).toHaveValue("auto");
+    expect(screen.getByLabelText("Addressing style")).toHaveValue("path");
+
+    await user.clear(screen.getByLabelText("Endpoint URL"));
+    await user.type(screen.getByLabelText("Endpoint URL"), "https://objects.example.test");
+    await user.selectOptions(screen.getByLabelText("Provider"), "aws-s3");
+
+    expect(screen.getByLabelText("Endpoint URL")).toHaveValue("https://objects.example.test");
+    expect(screen.getByLabelText("Region")).toHaveValue("us-east-1");
+    expect(screen.getByLabelText("Addressing style")).toHaveValue("virtual");
+  });
+
+  it("does not overwrite edited region or addressing values when provider changes", async () => {
+    await renderWithMockApi();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "New connection" }));
+    await user.selectOptions(screen.getByLabelText("Provider"), "cloudflare-r2");
+    await user.clear(screen.getByLabelText("Region"));
+    await user.type(screen.getByLabelText("Region"), "eu-custom-1");
+    await user.selectOptions(screen.getByLabelText("Addressing style"), "virtual");
+
+    await user.selectOptions(screen.getByLabelText("Provider"), "minio");
+
+    expect(screen.getByLabelText("Endpoint URL")).toHaveValue("https://minio.example.local");
+    expect(screen.getByLabelText("Region")).toHaveValue("eu-custom-1");
+    expect(screen.getByLabelText("Addressing style")).toHaveValue("virtual");
+  });
+
+  it("starts downloads and rename plans from the inspector", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Download"));
+    expect(await screen.findByText("Download")).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Choose download destination"));
+    await user.selectOptions(screen.getByLabelText("Local conflict policy"), "overwrite");
+    await user.click(screen.getByLabelText("Start download"));
+
+    await waitFor(() =>
+      expect(api.setDownloadPreferences).toHaveBeenCalledWith("/tmp/bucky-downloads", false),
+    );
+    await waitFor(() =>
+      expect(api.startDownload).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        keys: ["manifest.json"],
+        prefixes: [],
+        destination: "/tmp/bucky-downloads",
+        destinationKind: "directory",
+        conflictPolicy: "overwrite",
+      }),
+    );
+
+    await user.click(screen.getByLabelText("Rename or move"));
+    expect(screen.queryByLabelText("Typed rename confirmation")).not.toBeInTheDocument();
+    expect(screen.getByText(/This is not atomic/u)).toBeInTheDocument();
+    expect(screen.getByText(/partial failure may leave data in both/u)).toBeInTheDocument();
+    await user.clear(screen.getByLabelText("Destination prefix"));
+    await user.type(screen.getByLabelText("Destination prefix"), "archive/");
+    await user.selectOptions(screen.getByLabelText("Remote conflict policy"), "overwrite");
+    expect(
+      screen.getByText(/Overwrite policy may replace existing destination objects/u),
+    ).toBeInTheDocument();
+    expect(screen.getByText("archive/manifest.json")).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Remote conflict policy"), "skip");
+    expect(
+      screen.queryByText(/Overwrite policy may replace existing destination objects/u),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByLabelText("Start rename or move"));
+
+    await waitFor(() =>
+      expect(api.startRename).toHaveBeenCalledWith(
+        connectionId,
+        expect.objectContaining({
+          destinationBucket: "example-backups",
+          destinationPrefix: "archive/",
+          remoteConflictPolicy: "skip",
+          items: [
+            expect.objectContaining({
+              sourceKey: "manifest.json",
+              destinationKey: "archive/manifest.json",
+            }),
+          ],
+        }),
+      ),
+    );
+  });
+
+  it("starts cross-bucket rename plans from the inspector", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Rename or move"));
+    await user.clear(screen.getByLabelText("Destination bucket"));
+    await user.type(screen.getByLabelText("Destination bucket"), "archive-bucket");
+    await user.clear(screen.getByLabelText("Destination prefix"));
+    await user.type(screen.getByLabelText("Destination prefix"), "archive/");
+    await user.selectOptions(screen.getByLabelText("Remote conflict policy"), "overwrite");
+
+    expect(screen.getByText(/archive-bucket/u)).toBeInTheDocument();
+    expect(screen.getByText("archive/manifest.json")).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Start rename or move"));
+
+    await waitFor(() =>
+      expect(api.startRename).toHaveBeenCalledWith(
+        connectionId,
+        expect.objectContaining({
+          sourceBucket: "example-backups",
+          destinationBucket: "archive-bucket",
+          destinationPrefix: "archive/",
+          remoteConflictPolicy: "overwrite",
+          items: [
+            expect.objectContaining({
+              sourceKey: "manifest.json",
+              destinationKey: "archive/manifest.json",
+            }),
+          ],
+        }),
+      ),
+    );
+  });
+
+  it("starts single-object downloads to an exact file path", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Download"));
+    await user.click(await screen.findByLabelText("Choose exact download file"));
+    expect(api.chooseSavePath).toHaveBeenCalledWith("manifest.json");
+    expect(screen.getByLabelText("Download destination")).toHaveValue(
+      "/tmp/bucky-downloads/custom-manifest.json",
+    );
+    expect(screen.getByText("Exact file path selected.")).toBeInTheDocument();
+    expect(
+      screen.queryByLabelText("Remember as default download directory"),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByLabelText("Start download"));
+
+    await waitFor(() =>
+      expect(api.startDownload).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        keys: ["manifest.json"],
+        prefixes: [],
+        destination: "/tmp/bucky-downloads/custom-manifest.json",
+        destinationKind: "file",
+        conflictPolicy: "rename",
+      }),
+    );
+    expect(api.setDownloadPreferences).not.toHaveBeenCalled();
+  });
+
+  it("uses a manually typed one-off download destination without storing it", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Download"));
+    await user.clear(await screen.findByLabelText("Download destination"));
+    await user.type(screen.getByLabelText("Download destination"), "/tmp/one-off-downloads");
+    await user.click(screen.getByLabelText("Remember as default download directory"));
+    await user.selectOptions(screen.getByLabelText("Local conflict policy"), "overwrite");
+    await user.click(screen.getByLabelText("Start download"));
+
+    await waitFor(() =>
+      expect(api.startDownload).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        keys: ["manifest.json"],
+        prefixes: [],
+        destination: "/tmp/one-off-downloads",
+        destinationKind: "directory",
+        conflictPolicy: "overwrite",
+      }),
+    );
+    expect(api.setDownloadPreferences).not.toHaveBeenCalled();
+  });
+
+  it("suggests exact-file downloads under the configured default directory", async () => {
+    const { api } = await renderWithMockApi({
+      config: {
+        defaultDownloadDirectory: "/tmp/default-downloads/",
+        alwaysAskDownloadDirectory: true,
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Download"));
+    await user.click(await screen.findByLabelText("Choose exact download file"));
+
+    expect(api.chooseSavePath).toHaveBeenCalledWith("/tmp/default-downloads/manifest.json");
+    expect(screen.getByLabelText("Download destination")).toHaveValue(
+      "/tmp/bucky-downloads/custom-manifest.json",
+    );
+  });
+
+  it("reopens exact-file download picking from the selected file path", async () => {
+    const chooseSavePath = vi
+      .fn()
+      .mockResolvedValueOnce("/tmp/downloads/manifest.json")
+      .mockResolvedValueOnce("/tmp/downloads/manifest-copy.json");
+    const { api } = await renderWithMockApi({ api: { chooseSavePath } });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Download"));
+    await user.click(await screen.findByLabelText("Choose exact download file"));
+    expect(screen.getByLabelText("Download destination")).toHaveValue(
+      "/tmp/downloads/manifest.json",
+    );
+
+    await user.click(screen.getByLabelText("Choose exact download file"));
+
+    expect(api.chooseSavePath).toHaveBeenNthCalledWith(1, "manifest.json");
+    expect(api.chooseSavePath).toHaveBeenNthCalledWith(2, "/tmp/downloads/manifest.json");
+    expect(screen.getByLabelText("Download destination")).toHaveValue(
+      "/tmp/downloads/manifest-copy.json",
+    );
+  });
+
+  it("uses the stored default download directory without prompting", async () => {
+    const { api } = await renderWithMockApi({
+      config: { defaultDownloadDirectory: "/tmp/default-downloads" },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Download"));
+
+    await waitFor(() =>
+      expect(api.localPathExists).toHaveBeenCalledWith("/tmp/default-downloads/manifest.json"),
+    );
+    await waitFor(() =>
+      expect(api.startDownload).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        keys: ["manifest.json"],
+        prefixes: [],
+        destination: "/tmp/default-downloads",
+        destinationKind: "directory",
+        conflictPolicy: "ask",
+      }),
+    );
+    expect(api.chooseDirectory).not.toHaveBeenCalled();
+  });
+
+  it("probes stored root-directory downloads without a double slash", async () => {
+    const { api } = await renderWithMockApi({
+      config: { defaultDownloadDirectory: "/" },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Download"));
+
+    await waitFor(() => expect(api.localPathExists).toHaveBeenCalledWith("/manifest.json"));
+    await waitFor(() =>
+      expect(api.startDownload).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        keys: ["manifest.json"],
+        prefixes: [],
+        destination: "/",
+        destinationKind: "directory",
+        conflictPolicy: "ask",
+      }),
+    );
+  });
+
+  it("opens download options when a stored-default single-object target exists", async () => {
+    const { api } = await renderWithMockApi({
+      config: { defaultDownloadDirectory: "/tmp/default-downloads" },
+      api: { localPathExists: vi.fn(async () => true) },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Download"));
+
+    expect(await screen.findByLabelText("Download destination")).toHaveValue(
+      "/tmp/default-downloads",
+    );
+    expect(screen.getByLabelText("Local conflict policy")).toHaveValue("rename");
+    expect(api.startDownload).not.toHaveBeenCalled();
+
+    await user.selectOptions(screen.getByLabelText("Local conflict policy"), "skip");
+    await user.click(screen.getByLabelText("Start download"));
+
+    await waitFor(() =>
+      expect(api.startDownload).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        keys: ["manifest.json"],
+        prefixes: [],
+        destination: "/tmp/default-downloads",
+        destinationKind: "directory",
+        conflictPolicy: "skip",
+      }),
+    );
+  });
+
+  it("opens download options for stored-default batch downloads before choosing a policy", async () => {
+    const { api } = await renderWithMockApi({
+      config: { defaultDownloadDirectory: "/tmp/default-downloads" },
+    });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+
+    await user.keyboard("{Control>}a{/Control}");
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          selectedKeys: ["configs/", "manifest.json", "README.md"],
+        }),
+      ),
+    );
+    await user.click(screen.getByLabelText("Download"));
+
+    expect(await screen.findByLabelText("Download destination")).toHaveValue(
+      "/tmp/default-downloads",
+    );
+    expect(
+      screen.getByText(/the total is still being discovered until enumeration finishes/u),
+    ).toBeInTheDocument();
+    expect(api.localPathExists).not.toHaveBeenCalled();
+    expect(api.startDownload).not.toHaveBeenCalled();
+
+    await user.selectOptions(screen.getByLabelText("Local conflict policy"), "skip");
+    await user.click(screen.getByLabelText("Start download"));
+
+    await waitFor(() =>
+      expect(api.startDownload).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        keys: ["manifest.json", "README.md"],
+        prefixes: ["configs/"],
+        destination: "/tmp/default-downloads",
+        destinationKind: "directory",
+        conflictPolicy: "skip",
+      }),
+    );
+  });
+
+  it("opens download options when always-ask is enabled despite a stored default", async () => {
+    const { api } = await renderWithMockApi({
+      config: {
+        defaultDownloadDirectory: "/tmp/default-downloads",
+        alwaysAskDownloadDirectory: true,
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Download"));
+
+    expect(await screen.findByLabelText("Download destination")).toHaveValue(
+      "/tmp/default-downloads",
+    );
+    expect(screen.getByLabelText("Always ask for download destination")).toBeChecked();
+    expect(api.startDownload).not.toHaveBeenCalled();
+
+    await user.click(screen.getByLabelText("Always ask for download destination"));
+    await user.selectOptions(screen.getByLabelText("Local conflict policy"), "skip");
+    await user.click(screen.getByLabelText("Start download"));
+
+    await waitFor(() =>
+      expect(api.setDownloadPreferences).toHaveBeenCalledWith("/tmp/default-downloads", false),
+    );
+    await waitFor(() =>
+      expect(api.startDownload).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        keys: ["manifest.json"],
+        prefixes: [],
+        destination: "/tmp/default-downloads",
+        destinationKind: "directory",
+        conflictPolicy: "skip",
+      }),
+    );
+  });
+
+  it("edits tags and metadata from inspector dialogs", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Edit tags"));
+    expect(await screen.findByText(/Tags are written in place/u)).toBeInTheDocument();
+    expect(screen.getByText(/does not rewrite the object or change the ETag/u)).toBeInTheDocument();
+    await user.clear(await screen.findByLabelText("Tags"));
+    await user.type(screen.getByLabelText("Tags"), "env=stage\nteam=platform");
+    await user.click(screen.getByLabelText("Save Tags"));
+
+    await waitFor(() =>
+      expect(api.startTagEdit).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        key: "manifest.json",
+        tags: { env: "stage", team: "platform" },
+      }),
+    );
+
+    await user.click(screen.getByLabelText("Rewrite metadata"));
+    expect(await screen.findByText(/no in-place API/u)).toBeInTheDocument();
+    expect(screen.getByText(/CopyObject and MetadataDirective=REPLACE/u)).toBeInTheDocument();
+    expect(screen.getByText(/creates a new version on versioned buckets/u)).toBeInTheDocument();
+    await user.clear(screen.getByLabelText("Content type"));
+    await user.type(screen.getByLabelText("Content type"), "application/vnd.bucky+json");
+    await user.type(
+      screen.getByLabelText("Content disposition"),
+      'attachment; filename="manifest.json"',
+    );
+    await user.type(screen.getByLabelText("Content encoding"), "gzip");
+    await user.type(screen.getByLabelText("Cache control"), "max-age=3600");
+    await user.clear(screen.getByLabelText("User metadata"));
+    await user.type(screen.getByLabelText("User metadata"), "x-amz-meta-owner=ops");
+    await user.click(screen.getByLabelText("Confirm metadata rewrite"));
+
+    await waitFor(() =>
+      expect(api.startMetadataRewrite).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        key: "manifest.json",
+        storageClass: "Standard",
+        contentType: "application/vnd.bucky+json",
+        contentDisposition: 'attachment; filename="manifest.json"',
+        contentEncoding: "gzip",
+        cacheControl: "max-age=3600",
+        userMetadata: { owner: "ops" },
+      }),
+    );
+  });
+
+  it("blocks unchanged metadata rewrites before submit", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Rewrite metadata"));
+
+    expect(await screen.findByText("No metadata changes were provided.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Confirm metadata rewrite")).toBeDisabled();
+    await user.click(screen.getByLabelText("Confirm metadata rewrite"));
+    expect(api.startMetadataRewrite).not.toHaveBeenCalled();
+
+    await user.clear(screen.getByLabelText("Content type"));
+    await user.type(screen.getByLabelText("Content type"), "application/vnd.bucky+json");
+
+    expect(screen.queryByText("No metadata changes were provided.")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Confirm metadata rewrite")).toBeEnabled();
+  });
+
+  it("allows metadata rewrites that clear existing metadata fields", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Rewrite metadata"));
+    expect(await screen.findByText("No metadata changes were provided.")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Content type"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("User metadata"), { target: { value: "" } });
+
+    expect(screen.queryByText("No metadata changes were provided.")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Confirm metadata rewrite")).toBeEnabled();
+    await user.click(screen.getByLabelText("Confirm metadata rewrite"));
+
+    await waitFor(() =>
+      expect(api.startMetadataRewrite).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        key: "manifest.json",
+        storageClass: "Standard",
+        contentType: undefined,
+        contentDisposition: undefined,
+        contentEncoding: undefined,
+        cacheControl: undefined,
+        userMetadata: {},
+      }),
+    );
+  });
+
+  it("blocks metadata rewrites with empty user metadata keys before submit", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Rewrite metadata"));
+    fireEvent.change(await screen.findByLabelText("User metadata"), {
+      target: { value: "=ops" },
+    });
+
+    expect(await screen.findByText("User metadata keys cannot be empty.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Confirm metadata rewrite")).toBeDisabled();
+    await user.click(screen.getByLabelText("Confirm metadata rewrite"));
+    expect(api.startMetadataRewrite).not.toHaveBeenCalled();
+  });
+
+  it("blocks metadata rewrites with duplicate user metadata keys before submit", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Rewrite metadata"));
+    fireEvent.change(await screen.findByLabelText("User metadata"), {
+      target: { value: "x-amz-meta-owner=ops\nOwner=platform" },
+    });
+
+    expect(
+      await screen.findByText("User metadata keys are case-insensitive and must be unique."),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Confirm metadata rewrite")).toBeDisabled();
+    await user.click(screen.getByLabelText("Confirm metadata rewrite"));
+    expect(api.startMetadataRewrite).not.toHaveBeenCalled();
+  });
+
+  it("blocks tag edits that exceed the S3 object tag limit", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Edit tags"));
+    fireEvent.change(await screen.findByLabelText("Tags"), {
+      target: {
+        value: Array.from({ length: 11 }, (_, index) => `key${index}=value`).join("\n"),
+      },
+    });
+
+    expect(await screen.findByText(/at most 10 tags/u)).toBeInTheDocument();
+    expect(screen.getByLabelText("Save Tags")).toBeDisabled();
+    await user.click(screen.getByLabelText("Save Tags"));
+    expect(api.startTagEdit).not.toHaveBeenCalled();
+  });
+
+  it("blocks tag edits with duplicate tag keys before submit", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Edit tags"));
+    fireEvent.change(await screen.findByLabelText("Tags"), {
+      target: { value: "Env=stage\nenv=prod" },
+    });
+
+    expect(
+      await screen.findByText("Tag keys are case-insensitive and must be unique."),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Save Tags")).toBeDisabled();
+    await user.click(screen.getByLabelText("Save Tags"));
+    expect(api.startTagEdit).not.toHaveBeenCalled();
+  });
+
+  it("blocks metadata rewrite for archive objects that require restore first", async () => {
+    const { api } = await renderWithMockApi({
+      api: {
+        headObject: vi.fn(async () => ({
+          bucket: "example-backups",
+          key: "manifest.json",
+          escapedKey: "manifest.json",
+          s3Uri: "s3://example-backups/manifest.json",
+          size: 3481,
+          lastModified: "2026-06-05T03:15:00.000Z",
+          etag: "3fb17d47-1",
+          storageClass: "DEEP_ARCHIVE",
+          contentType: "application/json",
+          metadata: { owner: "ops" },
+          detectedRegion: "us-east-1",
+        })),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Rewrite metadata"));
+
+    expect(await screen.findByText(/restored first/u)).toBeInTheDocument();
+    expect(screen.getByLabelText("Confirm metadata rewrite")).toBeDisabled();
+    await user.click(screen.getByLabelText("Confirm metadata rewrite"));
+    expect(api.startMetadataRewrite).not.toHaveBeenCalled();
+  });
+
+  it("imports discovered connections and toggles diagnostics", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    vi.mocked(api.importCandidates).mockResolvedValueOnce([
+      {
+        id: "aws:prod",
+        source: "aws",
+        profileName: "prod",
+        displayName: "AWS prod",
+        region: "us-east-1",
+        hasSecret: true,
+      },
+    ]);
+
+    await user.click(await screen.findByLabelText("Import connections"));
+    await user.click(await screen.findByLabelText("Import AWS prod"));
+
+    expect(api.importConnection).toHaveBeenCalledWith("aws:prod");
+
+    await user.click(screen.getByLabelText("Open diagnostics"));
+    expect(api.setLayout).toHaveBeenLastCalledWith(
+      expect.objectContaining({ diagnosticsOpen: true }),
+    );
+    expect(await screen.findByText("Only warnings are written.")).toBeInTheDocument();
+
+    await user.click(screen.getByLabelText("Verbose logging"));
+
+    expect(api.setVerboseLogging).toHaveBeenCalledWith(true);
+    expect(await screen.findByText("Debug log lines are enabled.")).toBeInTheDocument();
+
+    await user.click(screen.getByLabelText("Close diagnostics"));
+
+    expect(api.setLayout).toHaveBeenLastCalledWith(
+      expect.objectContaining({ diagnosticsOpen: false }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("complementary", { name: "Diagnostics" })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByLabelText("Open diagnostics")).toBeInTheDocument();
+  });
+
+  it("shows only masked material in import previews", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    vi.mocked(api.importCandidates).mockResolvedValueOnce([
+      {
+        id: "aws:default",
+        source: "aws",
+        profileName: "default",
+        displayName: "AWS default",
+        endpoint: "https://s3.amazonaws.com/?X-Amz-Signature=RAW_IMPORT_SECRET",
+        region: "us-east-1",
+        maskedAccessKeyId: "AKIA...VIEW",
+        hasSecret: true,
+      },
+    ]);
+
+    await user.click(await screen.findByLabelText("Import connections"));
+
+    const candidateButton = await screen.findByRole("button", {
+      name: "Import AWS default",
+    });
+    expect(within(candidateButton).getByText("AWS default")).toBeInTheDocument();
+    expect(within(candidateButton).getByText("AKIA...VIEW")).toBeInTheDocument();
+    expect(within(candidateButton).queryByText("aws")).not.toBeInTheDocument();
+    expect(screen.queryByText(/RAW_IMPORT_SECRET/u)).not.toBeInTheDocument();
+    expect(screen.queryByText(/X-Amz-Signature/u)).not.toBeInTheDocument();
+  });
+
+  it("requires explicit acceptance before importing HTTP connections with secrets", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    vi.mocked(api.importCandidates).mockResolvedValueOnce([
+      {
+        id: "rclone:local",
+        source: "rclone",
+        profileName: "local",
+        displayName: "Local object store",
+        endpoint:
+          "HTTP://AKIA_IMPORT:RAW_IMPORT_SECRET@127.0.0.1:9000/private?X-Amz-Signature=RAW_IMPORT_SIGNATURE&safe=1",
+        hasSecret: true,
+      },
+    ]);
+
+    await user.click(await screen.findByLabelText("Import connections"));
+    await user.click(await screen.findByLabelText("Import Local object store"));
+
+    expect(
+      await screen.findByRole("heading", { name: "Import HTTP Connection" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/X-Amz-Signature=\[REDACTED\]/u)).toBeInTheDocument();
+    expect(screen.getByText(/safe=1/u)).toBeInTheDocument();
+    expect(screen.queryByText(/AKIA_IMPORT/u)).not.toBeInTheDocument();
+    expect(screen.queryByText(/RAW_IMPORT_SECRET/u)).not.toBeInTheDocument();
+    expect(screen.queryByText(/RAW_IMPORT_SIGNATURE/u)).not.toBeInTheDocument();
+    expect(api.importConnection).not.toHaveBeenCalled();
+
+    await user.click(screen.getByLabelText("Accept HTTP import warning"));
+
+    await waitFor(() => expect(api.importConnection).toHaveBeenCalledWith("rclone:local", true));
+  });
+
+  it("redacts malformed HTTP import warning endpoints", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    vi.mocked(api.importCandidates).mockResolvedValueOnce([
+      {
+        id: "aws:malformed",
+        source: "aws",
+        profileName: "malformed",
+        displayName: "Malformed import",
+        endpoint:
+          "http://AKIA_BAD:RAW_BAD_SECRET@bad host/path?access_key_id=AKIA_RAW&secret=RAW_QUERY_SECRET",
+        hasSecret: true,
+        requiresHttpWarning: true,
+      },
+    ]);
+
+    await user.click(await screen.findByLabelText("Import connections"));
+    await user.click(await screen.findByLabelText("Import Malformed import"));
+
+    expect(
+      await screen.findByRole("heading", { name: "Import HTTP Connection" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/http:\/\/\[REDACTED\]@bad host/u)).toBeInTheDocument();
+    expect(screen.getByText(/access_key_id=\[REDACTED\]/u)).toBeInTheDocument();
+    expect(screen.getByText(/secret=\[REDACTED\]/u)).toBeInTheDocument();
+    expect(screen.queryByText(/AKIA_BAD|RAW_BAD_SECRET|AKIA_RAW|RAW_QUERY_SECRET/u)).toBeNull();
+    expect(api.importConnection).not.toHaveBeenCalled();
+  });
+
+  it("shows redacted diagnostic transport details", async () => {
+    const diagnostic: DiagnosticEntry = {
+      id: "diag_1",
+      at: "2026-06-06T00:00:00.000Z",
+      connectionId,
+      bucket: "example-backups",
+      operation: "list-prefix",
+      endpoint: "https://s3.amazonaws.com",
+      region: "us-east-1",
+      httpStatus: 403,
+      providerRequestId: "REQ123",
+      retryCount: 2,
+      durationMs: 184,
+      message: "The provider denied list prefix.",
+      raw: '{"Authorization":"[REDACTED]","X-Amz-Signature":"[REDACTED]"}',
+    };
+    await renderWithMockApi({
+      appState: makeState({}, { diagnosticsOpen: true }),
+      diagnostics: [diagnostic],
+    });
+
+    const panel = await screen.findByRole("complementary", { name: "Diagnostics" });
+    const diagnostics = within(panel);
+    expect(diagnostics.getByText("list-prefix")).toBeInTheDocument();
+    expect(diagnostics.getByText("The provider denied list prefix.")).toBeInTheDocument();
+    expect(diagnostics.getByText("https://s3.amazonaws.com")).toBeInTheDocument();
+    expect(diagnostics.getByText("us-east-1")).toBeInTheDocument();
+    expect(diagnostics.getByText("403")).toBeInTheDocument();
+    expect(diagnostics.getByText("REQ123")).toBeInTheDocument();
+    expect(diagnostics.getByText("184 ms")).toBeInTheDocument();
+    expect(diagnostics.getByText("2")).toBeInTheDocument();
+    expect(diagnostics.getByText(/X-Amz-Signature/u)).toBeInTheDocument();
+    expect(diagnostics.queryByText(/super-secret/u)).not.toBeInTheDocument();
+  });
+
+  it("updates open diagnostics when snapshot events arrive", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const initialState = makeState({}, { diagnosticsOpen: true });
+    await renderWithMockApi({
+      appState: initialState,
+      api: {
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    await screen.findByRole("complementary", { name: "Diagnostics" });
+    expect(screen.queryByText("Live provider failure.")).not.toBeInTheDocument();
+
+    const nextSnapshot = makeSnapshot(initialState);
+    nextSnapshot.diagnostics = [
+      {
+        id: "diag_live",
+        at: "2026-06-06T00:00:01.000Z",
+        connectionId,
+        bucket: "example-backups",
+        operation: "head-object",
+        endpoint: "https://s3.amazonaws.com",
+        region: "us-east-1",
+        httpStatus: 404,
+        providerRequestId: "REQ456",
+        retryCount: 1,
+        durationMs: 72,
+        message: "Live provider failure.",
+        raw: '{"secretAccessKey":"[REDACTED]"}',
+      },
+    ];
+
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(nextSnapshot);
+    });
+
+    const panel = await screen.findByRole("complementary", { name: "Diagnostics" });
+    const diagnostics = within(panel);
+    expect(diagnostics.getByText("head-object")).toBeInTheDocument();
+    expect(diagnostics.getByText("Live provider failure.")).toBeInTheDocument();
+    expect(diagnostics.getByText("404")).toBeInTheDocument();
+    expect(diagnostics.getByText("REQ456")).toBeInTheDocument();
+    expect(diagnostics.getByText("72 ms")).toBeInTheDocument();
+    expect(diagnostics.queryByText(/RAW_SECRET/u)).not.toBeInTheDocument();
+  });
+
+  it("disables connection import when host config sources are unavailable", async () => {
+    const { api } = await renderWithMockApi({
+      capabilities: {
+        importAwsReadable: false,
+        importRcloneReadable: false,
+      },
+    });
+    const user = userEvent.setup();
+
+    const importButton = await screen.findByLabelText("Import connections");
+
+    expect(importButton).toBeDisabled();
+    expect(importButton).toHaveTextContent("Import unavailable");
+    expect(
+      screen.getByText("AWS CLI and rclone import files are unreadable or absent in this runtime."),
+    ).toBeInTheDocument();
+
+    await user.click(importButton);
+
+    expect(api.importCandidates).not.toHaveBeenCalled();
+  });
+
+  it("submits direct S3 path jumps through the path bar", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+
+    await user.type(screen.getByLabelText("Path or S3 URI"), "configs/{Enter}");
+
+    await waitFor(() =>
+      expect(api.directJump).toHaveBeenCalledWith(connectionId, "example-backups", "configs/"),
+    );
+    expect(api.updateTab).toHaveBeenLastCalledWith(
+      expect.objectContaining({ prefix: "configs/", selectedKeys: [] }),
+    );
+  });
+
+  it("shows a resolving status while direct path jumps are running", async () => {
+    const gate = deferred<Awaited<ReturnType<BuckyApi["directJump"]>>>();
+    const directJump = vi.fn(() => gate.promise);
+    const { api } = await renderWithMockApi({ api: { directJump } });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+
+    await user.type(screen.getByLabelText("Path or S3 URI"), "configs/{Enter}");
+
+    expect(await screen.findByText("Resolving path.")).toBeInTheDocument();
+
+    gate.resolve({
+      bucket: "example-backups",
+      prefix: "configs/",
+      treatedAs: "prefix",
+      rows: {
+        bucket: "example-backups",
+        prefix: "configs/",
+        rows: [
+          {
+            id: "object:configs/app.json",
+            type: "object" as const,
+            key: "configs/app.json",
+            displayName: "app.json",
+            size: 100,
+          },
+        ],
+        isTruncated: false,
+        loadedCount: 1,
+        statusMessage: "End of prefix.",
+      },
+    });
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({ prefix: "configs/" }),
+      ),
+    );
+    expect(await screen.findByText("app.json")).toBeInTheDocument();
+  });
+
+  it("ignores stale direct path jump responses from older submits", async () => {
+    type DirectJumpResult = Awaited<ReturnType<BuckyApi["directJump"]>>;
+    const configsJump = deferred<DirectJumpResult>();
+    const logsJump = deferred<DirectJumpResult>();
+    const directJump = vi.fn((_connection, _bucket, path) => {
+      if (path === "configs/") {
+        return configsJump.promise;
+      }
+      if (path === "logs/") {
+        return logsJump.promise;
+      }
+      throw new Error(`Unexpected path ${path}`);
+    });
+    const { api } = await renderWithMockApi({ api: { directJump } });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+
+    const pathInput = screen.getByLabelText("Path or S3 URI");
+    await user.type(pathInput, "configs/{Enter}");
+    await waitFor(() =>
+      expect(directJump).toHaveBeenCalledWith(connectionId, "example-backups", "configs/"),
+    );
+    await user.clear(pathInput);
+    await user.type(pathInput, "logs/{Enter}");
+
+    logsJump.resolve({
+      bucket: "example-backups",
+      prefix: "logs/",
+      treatedAs: "prefix",
+      rows: {
+        bucket: "example-backups",
+        prefix: "logs/",
+        rows: [
+          {
+            id: "object:logs/run.log",
+            type: "object" as const,
+            key: "logs/run.log",
+            displayName: "run.log",
+            size: 32,
+          },
+        ],
+        isTruncated: false,
+        loadedCount: 1,
+        statusMessage: "End of prefix.",
+      },
+    });
+
+    expect(await screen.findByText("run.log")).toBeInTheDocument();
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("logs/");
+    await waitFor(() => expect(api.updateTab).toHaveBeenCalledTimes(1));
+
+    configsJump.resolve({
+      bucket: "example-backups",
+      prefix: "configs/",
+      treatedAs: "prefix",
+      rows: {
+        bucket: "example-backups",
+        prefix: "configs/",
+        rows: [
+          {
+            id: "object:configs/app.json",
+            type: "object" as const,
+            key: "configs/app.json",
+            displayName: "app.json",
+            size: 100,
+          },
+        ],
+        isTruncated: false,
+        loadedCount: 1,
+        statusMessage: "End of prefix.",
+      },
+    });
+    await Promise.resolve();
+
+    expect(api.updateTab).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("app.json")).not.toBeInTheDocument();
+    expect(screen.getByText("run.log")).toBeInTheDocument();
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("logs/");
+  });
+
+  it("ignores stale prefix refresh responses after a direct path jump", async () => {
+    type ListPrefixResult = Awaited<ReturnType<BuckyApi["listPrefix"]>>;
+    const refreshGate = deferred<ListPrefixResult>();
+    const directJump = vi.fn(async () => ({
+      bucket: "example-backups",
+      prefix: "logs/",
+      treatedAs: "prefix" as const,
+      rows: {
+        bucket: "example-backups",
+        prefix: "logs/",
+        rows: [
+          {
+            id: "object:logs/run.log",
+            type: "object" as const,
+            key: "logs/run.log",
+            displayName: "run.log",
+            size: 32,
+          },
+        ],
+        isTruncated: false,
+        loadedCount: 1,
+        statusMessage: "End of prefix.",
+      },
+    }));
+    const { api } = await renderWithMockApi({ api: { directJump } });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.listPrefix).mockClear();
+    vi.mocked(api.listPrefix).mockImplementationOnce(() => refreshGate.promise);
+    vi.mocked(api.updateTab).mockClear();
+
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    await waitFor(() => expect(api.listPrefix).toHaveBeenCalledTimes(1));
+    await user.type(screen.getByLabelText("Path or S3 URI"), "logs/{Enter}");
+
+    expect(await screen.findByText("run.log")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(expect.objectContaining({ prefix: "logs/" })),
+    );
+    refreshGate.resolve({
+      bucket: "example-backups",
+      prefix: "",
+      rows: [
+        {
+          id: "object:stale-refresh.txt",
+          type: "object" as const,
+          key: "stale-refresh.txt",
+          displayName: "stale-refresh.txt",
+          size: 99,
+        },
+      ],
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: "Stale refresh complete.",
+    });
+    await Promise.resolve();
+
+    expect(screen.queryByText("stale-refresh.txt")).not.toBeInTheDocument();
+    expect(screen.getByText("run.log")).toBeInTheDocument();
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("logs/");
+  });
+
+  it("surfaces failed direct path jumps without clearing the current listing", async () => {
+    const pathError: NormalizedError = {
+      category: "access-denied",
+      title: "Permission denied",
+      message: "The provider denied direct jump.",
+      hint: "Check that the credentials allow this path.",
+    };
+    const directJump = vi
+      .fn()
+      .mockRejectedValueOnce(pathError)
+      .mockResolvedValueOnce({
+        bucket: "example-backups",
+        prefix: "configs/",
+        treatedAs: "prefix" as const,
+        rows: {
+          bucket: "example-backups",
+          prefix: "configs/",
+          rows: [
+            {
+              id: "object:configs/app.json",
+              type: "object" as const,
+              key: "configs/app.json",
+              displayName: "app.json",
+              size: 100,
+            },
+          ],
+          isTruncated: false,
+          loadedCount: 1,
+          statusMessage: "End of prefix.",
+        },
+      });
+    const { api } = await renderWithMockApi({
+      api: {
+        directJump,
+      },
+    });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+    const pathInput = screen.getByLabelText("Path or S3 URI");
+
+    await user.type(pathInput, "restricted/{Enter}");
+
+    expect(await screen.findAllByText("The provider denied direct jump.")).toHaveLength(2);
+    let bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
+    expect(within(bucketButton).getByText("error")).toBeInTheDocument();
+    expect(within(bucketButton).getByText("The provider denied direct jump.")).toBeInTheDocument();
+    expect(screen.getByText("manifest.json")).toBeInTheDocument();
+    expect(api.updateTab).not.toHaveBeenCalled();
+
+    await user.clear(pathInput);
+    await user.type(pathInput, "configs/{Enter}");
+
+    expect(await screen.findByText("app.json")).toBeInTheDocument();
+    bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
+    expect(within(bucketButton).getByText("verified")).toBeInTheDocument();
+    expect(
+      within(bucketButton).queryByText("The provider denied direct jump."),
+    ).not.toBeInTheDocument();
+    expect(directJump).toHaveBeenCalledTimes(2);
+  });
+
+  it("navigates to the parent prefix from the toolbar Up button", async () => {
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
+      bucket: request.bucket,
+      prefix: request.prefix,
+      rows: [
+        {
+          id: `object:${request.prefix}item.json`,
+          type: "object" as const,
+          key: `${request.prefix}item.json`,
+          displayName: "item.json",
+          size: 128,
+        },
+      ],
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: "End of prefix.",
+    }));
+    const state = makeState({
+      prefix: "configs/database/",
+      selectedKeys: ["configs/database/item.json"],
+      sort: { column: "name", direction: "desc", complete: true },
+      loaded: true,
+    });
+    const { api } = await renderWithMockApi({ appState: state, api: { listPrefix } });
+    const user = userEvent.setup();
+
+    await waitFor(() =>
+      expect(listPrefix).toHaveBeenCalledWith(
+        expect.objectContaining({ prefix: "configs/database/" }),
+      ),
+    );
+    const upButton = screen.getByLabelText("Up");
+    expect(upButton).toBeEnabled();
+
+    vi.mocked(api.updateTab).mockClear();
+    listPrefix.mockClear();
+    await user.click(upButton);
+
+    await waitFor(() =>
+      expect(listPrefix).toHaveBeenCalledWith(expect.objectContaining({ prefix: "configs/" })),
+    );
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          prefix: "configs/",
+          sort: undefined,
+          selectedKeys: [],
+          loaded: true,
+        }),
+      ),
+    );
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("configs/");
+  });
+
+  it("tracks prefix history for toolbar Back and Forward navigation", async () => {
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
+      bucket: request.bucket,
+      prefix: request.prefix,
+      rows:
+        request.prefix === ""
+          ? [
+              {
+                id: "prefix:configs/",
+                type: "prefix" as const,
+                key: "configs/",
+                displayName: "configs",
+              },
+            ]
+          : [
+              {
+                id: `object:${request.prefix}item.json`,
+                type: "object" as const,
+                key: `${request.prefix}item.json`,
+                displayName: "item.json",
+                size: 128,
+              },
+            ],
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: "End of prefix.",
+    }));
+    const { api } = await renderWithMockApi({ api: { listPrefix } });
+    const user = userEvent.setup();
+
+    await screen.findByText("configs");
+    expect(screen.getByLabelText("Back")).toBeDisabled();
+    expect(screen.getByLabelText("Forward")).toBeDisabled();
+
+    vi.mocked(api.updateTab).mockClear();
+    listPrefix.mockClear();
+    await user.dblClick(screen.getByText("configs"));
+
+    await waitFor(() =>
+      expect(listPrefix).toHaveBeenCalledWith(expect.objectContaining({ prefix: "configs/" })),
+    );
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          prefix: "configs/",
+          historyBack: [
+            expect.objectContaining({
+              connectionId,
+              bucket: "example-backups",
+              prefix: "",
+            }),
+          ],
+          historyForward: [],
+        }),
+      ),
+    );
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("configs/");
+    expect(screen.getByLabelText("Back")).toBeEnabled();
+    expect(screen.getByLabelText("Forward")).toBeDisabled();
+
+    vi.mocked(api.updateTab).mockClear();
+    listPrefix.mockClear();
+    await user.click(screen.getByLabelText("Back"));
+
+    await waitFor(() =>
+      expect(listPrefix).toHaveBeenCalledWith(expect.objectContaining({ prefix: "" })),
+    );
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          prefix: "",
+          historyBack: [],
+          historyForward: [
+            expect.objectContaining({
+              connectionId,
+              bucket: "example-backups",
+              prefix: "configs/",
+            }),
+          ],
+        }),
+      ),
+    );
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("");
+    expect(screen.getByLabelText("Back")).toBeDisabled();
+    expect(screen.getByLabelText("Forward")).toBeEnabled();
+
+    vi.mocked(api.updateTab).mockClear();
+    listPrefix.mockClear();
+    await user.click(screen.getByLabelText("Forward"));
+
+    await waitFor(() =>
+      expect(listPrefix).toHaveBeenCalledWith(expect.objectContaining({ prefix: "configs/" })),
+    );
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          prefix: "configs/",
+          historyBack: [
+            expect.objectContaining({
+              connectionId,
+              bucket: "example-backups",
+              prefix: "",
+            }),
+          ],
+          historyForward: [],
+        }),
+      ),
+    );
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("configs/");
+  });
+
+  it("keeps the toolbar Up button disabled at bucket root", async () => {
+    await renderWithMockApi();
+
+    await screen.findByText("manifest.json");
+
+    expect(screen.getByLabelText("Up")).toBeDisabled();
+  });
+
+  it("loads inspector details after an exact-object direct jump", async () => {
+    const directJump = vi.fn(async () => ({
+      bucket: "reports",
+      prefix: "archive/",
+      selectedKey: "archive/report.csv",
+      treatedAs: "object" as const,
+      rows: {
+        bucket: "reports",
+        prefix: "archive/",
+        rows: [
+          {
+            id: "object:archive/report.csv",
+            type: "object" as const,
+            key: "archive/report.csv",
+            displayName: "report.csv",
+            size: 256,
+          },
+        ],
+        isTruncated: false,
+        loadedCount: 1,
+        statusMessage: "End of prefix.",
+      },
+    }));
+    const headObject = vi.fn(async () => ({
+      bucket: "reports",
+      key: "archive/report.csv",
+      escapedKey: "archive/report.csv",
+      s3Uri: "s3://reports/archive/report.csv",
+      size: 256,
+      contentType: "text/csv",
+      metadata: {},
+    }));
+    const { api } = await renderWithMockApi({ api: { directJump, headObject } });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+
+    await user.type(
+      screen.getByLabelText("Path or S3 URI"),
+      "s3://reports/archive/report.csv{Enter}",
+    );
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          bucket: "reports",
+          prefix: "archive/",
+          selectedKeys: ["archive/report.csv"],
+        }),
+      ),
+    );
+    await waitFor(() =>
+      expect(headObject).toHaveBeenCalledWith(connectionId, "reports", "archive/report.csv", false),
+    );
+    const reportsBucket = await screen.findByRole("button", { name: "Open bucket reports" });
+    expect(reportsBucket).toHaveClass("active");
+    expect(within(reportsBucket).getByText("pinned · verified")).toBeInTheDocument();
+    expect(await screen.findByText("s3://reports/archive/report.csv")).toBeInTheDocument();
+  });
+
+  it("keeps a direct-jump bucket visible when bucket discovery fails", async () => {
+    const directJump = vi.fn(async () => ({
+      bucket: "reports",
+      prefix: "archive/",
+      selectedKey: "archive/report.csv",
+      treatedAs: "object" as const,
+      rows: {
+        bucket: "reports",
+        prefix: "archive/",
+        rows: [
+          {
+            id: "object:archive/report.csv",
+            type: "object" as const,
+            key: "archive/report.csv",
+            displayName: "report.csv",
+            size: 256,
+          },
+        ],
+        isTruncated: false,
+        loadedCount: 1,
+        statusMessage: "End of prefix.",
+      },
+    }));
+    const headObject = vi.fn(async () => ({
+      bucket: "reports",
+      key: "archive/report.csv",
+      escapedKey: "archive/report.csv",
+      s3Uri: "s3://reports/archive/report.csv",
+      size: 256,
+      contentType: "text/csv",
+      metadata: {},
+    }));
+    const listBuckets = vi.fn(async () => {
+      throw new Error("Bucket discovery denied.");
+    });
+    const { api } = await renderWithMockApi({ api: { directJump, headObject, listBuckets } });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+
+    await user.type(
+      screen.getByLabelText("Path or S3 URI"),
+      "s3://reports/archive/report.csv{Enter}",
+    );
+
+    await waitFor(() => expect(api.listBuckets).toHaveBeenCalledTimes(2));
+    const reportsBucket = await screen.findByRole("button", { name: "Open bucket reports" });
+    expect(reportsBucket).toHaveClass("active");
+    expect(within(reportsBucket).getByText("pinned · verified")).toBeInTheDocument();
+    expect(await screen.findByText("s3://reports/archive/report.csv")).toBeInTheDocument();
+    expect(screen.queryByText("Bucket discovery denied.")).not.toBeInTheDocument();
+  });
+
+  it("clears stale inspector details when exact-object direct jump details fail", async () => {
+    const directJump = vi.fn(async () => ({
+      bucket: "reports",
+      prefix: "archive/",
+      selectedKey: "archive/report.csv",
+      treatedAs: "object" as const,
+      rows: {
+        bucket: "reports",
+        prefix: "archive/",
+        rows: [
+          {
+            id: "object:archive/report.csv",
+            type: "object" as const,
+            key: "archive/report.csv",
+            displayName: "report.csv",
+            size: 256,
+          },
+        ],
+        isTruncated: false,
+        loadedCount: 1,
+        statusMessage: "End of prefix.",
+      },
+    }));
+    const detailsError: NormalizedError = {
+      category: "access-denied",
+      title: "Permission denied",
+      message: "The provider denied head object.",
+      hint: "Check that the credentials allow s3:GetObject for the object key.",
+    };
+    const headObject = vi
+      .fn()
+      .mockResolvedValueOnce({
+        bucket: "example-backups",
+        key: "manifest.json",
+        escapedKey: "manifest.json",
+        s3Uri: "s3://example-backups/manifest.json",
+        size: 3481,
+        contentType: "application/json",
+        metadata: {},
+      })
+      .mockRejectedValueOnce(detailsError);
+    const { api } = await renderWithMockApi({ api: { directJump, headObject } });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+
+    await user.click(screen.getByText("manifest.json"));
+    expect(await screen.findByText("s3://example-backups/manifest.json")).toBeInTheDocument();
+
+    await user.type(
+      screen.getByLabelText("Path or S3 URI"),
+      "s3://reports/archive/report.csv{Enter}",
+    );
+
+    expect(await screen.findByText("The provider denied head object.")).toBeInTheDocument();
+    expect(screen.queryByText("s3://example-backups/manifest.json")).not.toBeInTheDocument();
+    expect(screen.getByText("s3://reports/archive/report.csv")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          bucket: "reports",
+          prefix: "archive/",
+          selectedKeys: ["archive/report.csv"],
+        }),
+      ),
+    );
+  });
+
+  it("prompts to adopt a detected bucket region and retries direct S3 URI path jumps", async () => {
+    const user = userEvent.setup();
+    const regionError: NormalizedError = {
+      category: "region-mismatch",
+      title: "Bucket region mismatch",
+      message: "The bucket appears to live in a different region.",
+      hint: "Adopt the detected bucket region when prompted, then retry.",
+      correctRegion: "eu-west-1",
+    };
+    const directJump = vi
+      .fn()
+      .mockRejectedValueOnce(regionError)
+      .mockResolvedValueOnce({
+        bucket: "reports",
+        prefix: "archive/",
+        selectedKey: "archive/report.csv",
+        treatedAs: "object" as const,
+        rows: {
+          bucket: "reports",
+          prefix: "archive/",
+          rows: [
+            {
+              id: "object:archive/report.csv",
+              type: "object" as const,
+              key: "archive/report.csv",
+              displayName: "report.csv",
+              size: 256,
+            },
+          ],
+          isTruncated: false,
+          loadedCount: 1,
+          statusMessage: "End of prefix.",
+        },
+      });
+    const listBuckets = vi.fn(async () => [
+      { name: "example-backups", status: "verified" as const, manuallyPinned: false },
+      { name: "reports", status: "verified" as const, manuallyPinned: true },
+    ]);
+    const { api } = await renderWithMockApi({ api: { directJump, listBuckets } });
+    await screen.findByText("manifest.json");
+
+    await user.type(
+      screen.getByLabelText("Path or S3 URI"),
+      "s3://reports/archive/report.csv{Enter}",
+    );
+
+    expect(await screen.findByText(/provider reports eu-west-1/u)).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Use detected bucket region"));
+
+    await waitFor(() =>
+      expect(api.rememberBucketRegion).toHaveBeenCalledWith(connectionId, "reports", "eu-west-1"),
+    );
+    await waitFor(() => expect(directJump).toHaveBeenCalledTimes(2));
+    expect(directJump).toHaveBeenLastCalledWith(
+      connectionId,
+      "example-backups",
+      "s3://reports/archive/report.csv",
+    );
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          bucket: "reports",
+          prefix: "archive/",
+          selectedKeys: ["archive/report.csv"],
+        }),
+      ),
+    );
+    expect(await screen.findByText("report.csv")).toBeInTheDocument();
+  });
+
+  it("falls back to refresh affordance when active-tab startup load fails", async () => {
+    let attempts = 0;
+    const listPrefix = vi.fn(async () => {
+      attempts += 1;
+      if (attempts === 1) {
+        throw new Error("Provider offline");
+      }
+      return {
+        bucket: "example-backups",
+        prefix: "",
+        rows: [
+          {
+            id: "object:manifest.json",
+            type: "object" as const,
+            key: "manifest.json",
+            displayName: "manifest.json",
+            size: 3481,
+          },
+        ],
+        isTruncated: false,
+        loadedCount: 1,
+        statusMessage: "End of prefix.",
+      };
+    });
+    const { api } = await renderWithMockApi({ api: { listPrefix } });
+    const user = userEvent.setup();
+
+    expect(await screen.findAllByText("Refresh to load.")).toHaveLength(2);
+    const refreshButton = screen.getByRole("button", { name: "Refresh to load" });
+    expect(screen.queryByText("Provider offline")).not.toBeInTheDocument();
+    expect(listPrefix).toHaveBeenCalledTimes(1);
+    expect(api.updateTab).not.toHaveBeenCalled();
+
+    await user.click(refreshButton);
+
+    await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText("manifest.json")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenCalledWith(expect.objectContaining({ loaded: true })),
+    );
+  });
+
+  it("loads a restored background tab when it is focused", async () => {
+    const secondTab: BrowseTabState = {
+      id: "tab_second" as TabId,
+      connectionId,
+      bucket: "db-snapshots",
+      prefix: "nightly/",
+      filterText: "",
+      selectedKeys: [],
+      loaded: false,
+    };
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => {
+      if (request.bucket === "db-snapshots") {
+        return {
+          bucket: "db-snapshots",
+          prefix: "nightly/",
+          rows: [
+            {
+              id: "object:nightly/db.sql",
+              type: "object" as const,
+              key: "nightly/db.sql",
+              displayName: "db.sql",
+              size: 2048,
+            },
+          ],
+          isTruncated: false,
+          loadedCount: 1,
+          statusMessage: "End of prefix.",
+        };
+      }
+      return {
+        bucket: "example-backups",
+        prefix: "",
+        rows: [
+          {
+            id: "object:manifest.json",
+            type: "object" as const,
+            key: "manifest.json",
+            displayName: "manifest.json",
+            size: 3481,
+          },
+        ],
+        isTruncated: false,
+        loadedCount: 1,
+        statusMessage: "End of prefix.",
+      };
+    });
+    const state = makeState();
+    const active = state.tabs[0]!;
+    state.tabs = [active, secondTab];
+    const { api } = await renderWithMockApi({ appState: state, api: { listPrefix } });
+    const user = userEvent.setup();
+
+    expect(await screen.findByText("manifest.json")).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Activate tab db-snapshots"));
+
+    await waitFor(() =>
+      expect(api.listPrefix).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          connectionId,
+          bucket: "db-snapshots",
+          prefix: "nightly/",
+        }),
+      ),
+    );
+    expect(await screen.findByText("db.sql")).toBeInTheDocument();
+  });
+
+  it("focuses a restored connection shell without showing stale rows", async () => {
+    const shellTab: BrowseTabState = {
+      id: "tab_shell" as TabId,
+      connectionId,
+      prefix: "",
+      filterText: "",
+      selectedKeys: [],
+      loaded: false,
+    };
+    const state = makeState();
+    const active = state.tabs[0]!;
+    state.tabs = [active, shellTab];
+    const { api } = await renderWithMockApi({ appState: state });
+    const user = userEvent.setup();
+
+    expect(await screen.findByText("manifest.json")).toBeInTheDocument();
+    vi.mocked(api.listPrefix).mockClear();
+
+    await user.click(screen.getByLabelText("Activate tab New tab"));
+
+    const objectList = screen.getByLabelText("Object list");
+    expect(within(objectList).queryByText("manifest.json")).not.toBeInTheDocument();
+    expect(within(objectList).getByText("Choose a bucket.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Refresh to load" })).not.toBeInTheDocument();
+    expect(api.listPrefix).not.toHaveBeenCalled();
+    await waitFor(() => expect(api.listBuckets).toHaveBeenLastCalledWith(connectionId));
+  });
+
+  it("prompts to adopt a detected bucket region and retries the prefix load", async () => {
+    const user = userEvent.setup();
+    const regionError: NormalizedError = {
+      category: "region-mismatch",
+      title: "Bucket region mismatch",
+      message: "The bucket appears to live in a different region.",
+      hint: "Adopt the detected bucket region when prompted, then retry.",
+      correctRegion: "eu-west-1",
+    };
+    const listPrefix = vi
+      .fn()
+      .mockRejectedValueOnce(regionError)
+      .mockResolvedValueOnce({
+        bucket: "example-backups",
+        prefix: "",
+        rows: [
+          {
+            id: "object:manifest.json",
+            type: "object" as const,
+            key: "manifest.json",
+            displayName: "manifest.json",
+            size: 3481,
+          },
+        ],
+        isTruncated: false,
+        loadedCount: 1,
+        statusMessage: "End of prefix.",
+      });
+    const { api } = await renderWithMockApi({ api: { listPrefix } });
+
+    expect(await screen.findByText(/provider reports eu-west-1/u)).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Use detected bucket region"));
+
+    await waitFor(() =>
+      expect(api.rememberBucketRegion).toHaveBeenCalledWith(
+        connectionId,
+        "example-backups",
+        "eu-west-1",
+      ),
+    );
+    await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText("manifest.json")).toBeInTheDocument();
+  });
+
+  it("offers completed download open, reveal, and copy path actions", async () => {
+    const { api } = await renderWithMockApi({
+      transfers: [
+        {
+          id: "transfer_done" as TransferId,
+          operationId: "op_done" as OperationId,
+          kind: "download",
+          status: "succeeded",
+          connectionId,
+          bucket: "example-backups",
+          key: "manifest.json",
+          destination: "/tmp/default-downloads/manifest.json",
+          bytesDone: 3481,
+          bytesTotal: 3481,
+          attempts: 1,
+          message: "Download complete.",
+        },
+      ],
+    });
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+
+    await screen.findByLabelText("Reveal manifest.json");
+    await user.click(screen.getByLabelText("Reveal manifest.json"));
+    await user.click(screen.getByLabelText("Open manifest.json"));
+    await user.click(screen.getByLabelText("Copy local path for manifest.json"));
+
+    expect(api.revealPath).toHaveBeenCalledWith("/tmp/default-downloads/manifest.json");
+    expect(api.openPath).toHaveBeenCalledWith("/tmp/default-downloads/manifest.json");
+    expect(writeText).toHaveBeenCalledWith("/tmp/default-downloads/manifest.json");
+  });
+
+  it("surfaces completed download local action failures", async () => {
+    const openPath = vi.fn(async () => {
+      throw new Error("No handler for file type.");
+    });
+    const revealPath = vi.fn(async () => {
+      throw "Portal request failed.";
+    });
+    await renderWithMockApi({
+      api: {
+        openPath,
+        revealPath,
+      },
+      transfers: [
+        {
+          id: "transfer_done" as TransferId,
+          operationId: "op_done" as OperationId,
+          kind: "download",
+          status: "succeeded",
+          connectionId,
+          bucket: "example-backups",
+          key: "manifest.json",
+          destination: "/tmp/default-downloads/manifest.json",
+          bytesDone: 3481,
+          bytesTotal: 3481,
+          attempts: 1,
+          message: "Download complete.",
+        },
+      ],
+    });
+    const user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(
+      new Error("Clipboard denied."),
+    );
+
+    await screen.findByLabelText("Reveal manifest.json");
+    await user.click(screen.getByLabelText("Open manifest.json"));
+
+    expect(
+      await screen.findByText("Open local path failed: No handler for file type."),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByLabelText("Reveal manifest.json"));
+    expect(
+      await screen.findByText("Reveal local path failed: Portal request failed."),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByLabelText("Copy local path for manifest.json"));
+    expect(
+      await screen.findByText("Copy local path failed: Clipboard denied."),
+    ).toBeInTheDocument();
+  });
+
+  it("renders transfer statuses as visible labels", async () => {
+    await renderWithMockApi({
+      transfers: [
+        {
+          id: "transfer_running" as TransferId,
+          operationId: "op_running" as OperationId,
+          kind: "download",
+          status: "running",
+          connectionId,
+          bucket: "example-backups",
+          key: "running-object.bin",
+          bytesDone: 1024,
+          bytesTotal: 4096,
+          attempts: 1,
+          message: "Downloading.",
+        },
+        {
+          id: "transfer_unknown_size" as TransferId,
+          operationId: "op_unknown_size" as OperationId,
+          kind: "download",
+          status: "running",
+          connectionId,
+          bucket: "example-backups",
+          key: "unknown-size.bin",
+          bytesDone: 512,
+          attempts: 1,
+          message: "Resolving size.",
+        },
+        {
+          id: "transfer_failed" as TransferId,
+          operationId: "op_failed" as OperationId,
+          kind: "download",
+          status: "failed",
+          connectionId,
+          bucket: "example-backups",
+          key: "failed-object.bin",
+          destination: "/tmp/default-downloads/failed-object.bin",
+          bytesDone: 3,
+          bytesTotal: 5,
+          attempts: 1,
+          message: "Network dropped.",
+        },
+        {
+          id: "transfer_done" as TransferId,
+          operationId: "op_done" as OperationId,
+          kind: "download",
+          status: "succeeded",
+          connectionId,
+          bucket: "example-backups",
+          key: "done-object.bin",
+          destination: "/tmp/default-downloads/done-object.bin",
+          bytesDone: 2048,
+          bytesTotal: 2048,
+          attempts: 1,
+          message: "Download complete.",
+        },
+        {
+          id: "transfer_no_message" as TransferId,
+          operationId: "op_no_message" as OperationId,
+          kind: "download",
+          status: "queued",
+          connectionId,
+          bucket: "example-backups",
+          key: "no-message.bin",
+          bytesDone: 0,
+          attempts: 0,
+          message: "",
+        },
+      ],
+    });
+
+    await screen.findByText("running-object.bin");
+    const transferList = document.querySelector(".transfer-list");
+    expect(transferList).toBeInstanceOf(HTMLElement);
+    const transferView = within(transferList as HTMLElement);
+
+    expect(transferView.getByText(/Running .* Downloading\./u)).toBeInTheDocument();
+    expect(
+      transferView.getByText(/Running .* 512 B downloaded .* Resolving size\./u),
+    ).toBeInTheDocument();
+    expect(transferView.queryByText(/512 B \/ -/u)).not.toBeInTheDocument();
+    expect(transferView.getByText(/Failed .* Network dropped\./u)).toBeInTheDocument();
+    expect(transferView.getByText(/Succeeded .* Download complete\./u)).toBeInTheDocument();
+    expect(transferView.getByText("Queued · 0 B downloaded")).toBeInTheDocument();
+  });
+
+  it("offers cancel actions for queued and running transfers", async () => {
+    const { api } = await renderWithMockApi({
+      transfers: [
+        {
+          id: "transfer_queued" as TransferId,
+          operationId: "op_queued" as OperationId,
+          kind: "download",
+          status: "queued",
+          connectionId,
+          bucket: "example-backups",
+          key: "queued-object.bin",
+          bytesDone: 0,
+          attempts: 0,
+          message: "Queued.",
+        },
+        {
+          id: "transfer_running" as TransferId,
+          operationId: "op_running" as OperationId,
+          kind: "download",
+          status: "running",
+          connectionId,
+          bucket: "example-backups",
+          key: "running-object.bin",
+          bytesDone: 1024,
+          bytesTotal: 4096,
+          attempts: 1,
+          message: "Downloading.",
+        },
+      ],
+    });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByLabelText("Cancel transfer queued-object.bin"));
+    await user.click(screen.getByLabelText("Cancel transfer running-object.bin"));
+
+    expect(api.cancelTransfer).toHaveBeenCalledWith("transfer_queued");
+    expect(api.cancelTransfer).toHaveBeenCalledWith("transfer_running");
+  });
+
+  it("indicates when additional transfers are hidden", async () => {
+    const transfers: RendererSnapshot["transfers"] = Array.from({ length: 10 }, (_, index) => ({
+      id: `transfer_overflow_${index}` as TransferId,
+      operationId: "op_overflow" as OperationId,
+      kind: "download",
+      status: "queued",
+      connectionId,
+      bucket: "example-backups",
+      key: `queued-object-${index + 1}.bin`,
+      bytesDone: 0,
+      attempts: 0,
+      message: "Queued.",
+    }));
+    await renderWithMockApi({ transfers });
+
+    expect(await screen.findByText("queued-object-1.bin")).toBeInTheDocument();
+    const transferList = document.querySelector(".transfer-list");
+    expect(transferList).toBeInstanceOf(HTMLElement);
+    const transferView = within(transferList as HTMLElement);
+
+    expect(transferView.getByText("queued-object-1.bin")).toBeInTheDocument();
+    expect(transferView.getByText("queued-object-8.bin")).toBeInTheDocument();
+    expect(transferView.queryByText("queued-object-9.bin")).not.toBeInTheDocument();
+    expect(transferView.queryByText("queued-object-10.bin")).not.toBeInTheDocument();
+    expect(transferView.getByText("2 more transfer(s)")).toBeInTheDocument();
+  });
+
+  it("offers failed download retry actions", async () => {
+    const { api } = await renderWithMockApi({
+      transfers: [
+        {
+          id: "transfer_failed" as TransferId,
+          operationId: "op_failed" as OperationId,
+          kind: "download",
+          status: "failed",
+          connectionId,
+          bucket: "example-backups",
+          key: "manifest.json",
+          destination: "/tmp/default-downloads/manifest.json",
+          bytesDone: 3,
+          bytesTotal: 5,
+          attempts: 1,
+          message: "Network dropped.",
+        },
+      ],
+    });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByLabelText("Retry manifest.json"));
+
+    expect(api.retryTransfer).toHaveBeenCalledWith("transfer_failed");
+  });
+
+  it("shows per-object operation report details in the transfer drawer", async () => {
+    const report: OperationReport = {
+      id: "op_report" as OperationId,
+      kind: "rename",
+      status: "failed",
+      createdAt: "2026-06-06T00:00:00.000Z",
+      updatedAt: "2026-06-06T00:00:01.000Z",
+      summary: "rename finished: 1 succeeded, 1 failed, 1 canceled, 1 skipped.",
+      itemCount: 4,
+      succeeded: 1,
+      failed: 1,
+      canceled: 1,
+      retryable: true,
+      details: [
+        {
+          key: "old/source.txt",
+          targetKey: "new/source.txt",
+          status: "failed",
+          message: "Copied destination, but original delete failed: The provider denied delete.",
+          error: {
+            category: "access-denied",
+            title: "Permission denied",
+            message: "The provider denied delete.",
+            hint: "Check that the credentials allow s3:DeleteObject for the selected key or prefix.",
+          },
+        },
+        {
+          key: "old/copied.txt",
+          targetKey: "new/copied.txt",
+          status: "succeeded",
+          message: "Copied destination and deleted original.",
+        },
+        {
+          key: "old/existing.txt",
+          targetKey: "new/existing.txt",
+          status: "skipped",
+          message: "Skipped existing destination.",
+        },
+        {
+          key: "old/canceled.txt",
+          targetKey: "new/canceled.txt",
+          status: "canceled",
+          message: "Canceled before copy.",
+        },
+      ],
+    };
+    const { api } = await renderWithMockApi({
+      api: {
+        onReportsChanged: vi.fn((callback) => {
+          callback([report]);
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+
+    expect(await screen.findByText("Rename · failed")).toBeInTheDocument();
+    const reportList = document.querySelector(".operation-report-list");
+    expect(reportList).toBeInstanceOf(HTMLElement);
+    const reportView = within(reportList as HTMLElement);
+    expect(reportView.getByText(report.summary)).toBeInTheDocument();
+    expect(reportView.getByText("old/source.txt -> new/source.txt")).toBeInTheDocument();
+    expect(reportView.getByText(/Failed .* original delete failed/u)).toBeInTheDocument();
+    expect(reportView.getByText(/Succeeded .* deleted original/u)).toBeInTheDocument();
+    expect(reportView.getByText(/Skipped .* existing destination/u)).toBeInTheDocument();
+    expect(reportView.getByText(/Canceled .* before copy/u)).toBeInTheDocument();
+    expect(reportView.getByText(/s3:DeleteObject/u)).toBeInTheDocument();
+    await user.click(reportView.getByLabelText("Retry rename operation"));
+    expect(api.retryOperation).toHaveBeenCalledWith("op_report");
+    expect(api.onReportsChanged).toHaveBeenCalled();
+  });
+
+  it("surfaces failed operation retry actions in the browser status", async () => {
+    const report: OperationReport = {
+      id: "op_retry_failed" as OperationId,
+      kind: "delete",
+      status: "failed",
+      retryable: true,
+      createdAt: "2026-06-06T00:00:00.000Z",
+      updatedAt: "2026-06-06T00:00:01.000Z",
+      summary: "delete finished: 0 succeeded, 1 failed, 0 canceled, 0 skipped.",
+      itemCount: 1,
+      succeeded: 0,
+      failed: 1,
+      canceled: 0,
+      details: [
+        {
+          key: "old/source.txt",
+          status: "failed",
+          message: "Delete failed.",
+        },
+      ],
+    };
+    const { api } = await renderWithMockApi({
+      api: {
+        onReportsChanged: vi.fn((callback) => {
+          callback([report]);
+          return () => undefined;
+        }),
+        retryOperation: vi.fn(async () => {
+          throw new Error("Retry context expired.");
+        }),
+      },
+    });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByLabelText("Retry delete operation"));
+
+    expect(api.retryOperation).toHaveBeenCalledWith("op_retry_failed");
+    expect(
+      await screen.findByText("Retry operation failed: Retry context expired."),
+    ).toBeInTheDocument();
+  });
+
+  it("does not offer operation retry for restored reports without live retry context", async () => {
+    const report: OperationReport = {
+      id: "op_restored_failed" as OperationId,
+      kind: "rename",
+      status: "failed",
+      createdAt: "2026-06-06T00:00:00.000Z",
+      updatedAt: "2026-06-06T00:00:01.000Z",
+      summary: "rename finished: 0 succeeded, 1 failed, 0 canceled, 0 skipped.",
+      itemCount: 1,
+      succeeded: 0,
+      failed: 1,
+      canceled: 0,
+      details: [
+        {
+          key: "old/source.txt",
+          targetKey: "new/source.txt",
+          status: "failed",
+          message: "Access denied.",
+        },
+      ],
+    };
+    const state = makeState();
+    state.recentReports = [report];
+
+    await renderWithMockApi({ appState: state });
+
+    expect(await screen.findByText("Rename · failed")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Retry rename operation")).not.toBeInTheDocument();
+  });
+
+  it("indicates when additional operation reports are hidden", async () => {
+    const reports: OperationReport[] = Array.from({ length: 4 }, (_, index) => ({
+      id: `op_overflow_${index}` as OperationId,
+      kind: "delete",
+      status: "succeeded",
+      createdAt: "2026-06-06T00:00:00.000Z",
+      updatedAt: "2026-06-06T00:00:01.000Z",
+      summary: `delete finished for batch ${index + 1}.`,
+      itemCount: 1,
+      succeeded: 1,
+      failed: 0,
+      canceled: 0,
+      details: [],
+    }));
+    await renderWithMockApi({
+      api: {
+        onReportsChanged: vi.fn((callback) => {
+          callback(reports);
+          return () => undefined;
+        }),
+      },
+    });
+
+    expect((await screen.findAllByText("delete finished for batch 1.")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("delete finished for batch 2.").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("delete finished for batch 3.").length).toBeGreaterThan(0);
+    expect(screen.queryByText("delete finished for batch 4.")).not.toBeInTheDocument();
+    expect(screen.getByText("1 more operation report(s)")).toBeInTheDocument();
+  });
+
+  it("indicates when additional operation report details are hidden", async () => {
+    const details = Array.from({ length: 9 }, (_item, index) => ({
+      key: `prefix/item-${index + 1}.txt`,
+      status: "succeeded" as const,
+      message: "Deleted current version.",
+    }));
+    const report: OperationReport = {
+      id: "op_detail_overflow" as OperationId,
+      kind: "delete",
+      status: "succeeded",
+      createdAt: "2026-06-06T00:00:00.000Z",
+      updatedAt: "2026-06-06T00:00:01.000Z",
+      summary: "delete finished: 9 succeeded, 0 failed, 0 canceled, 0 skipped.",
+      itemCount: details.length,
+      succeeded: details.length,
+      failed: 0,
+      canceled: 0,
+      details,
+    };
+    await renderWithMockApi({
+      api: {
+        onReportsChanged: vi.fn((callback) => {
+          callback([report]);
+          return () => undefined;
+        }),
+      },
+    });
+
+    expect(await screen.findByText("Delete · succeeded")).toBeInTheDocument();
+    const reportList = document.querySelector(".operation-report-list");
+    expect(reportList).toBeInstanceOf(HTMLElement);
+    const reportView = within(reportList as HTMLElement);
+    expect(reportView.getByText("prefix/item-8.txt")).toBeInTheDocument();
+    expect(reportView.queryByText("prefix/item-9.txt")).not.toBeInTheDocument();
+    expect(reportView.getByText("1 more report item(s)")).toBeInTheDocument();
+  });
+
+  it("restores recent operation reports from persisted state", async () => {
+    const report: OperationReport = {
+      id: "op_recent" as OperationId,
+      kind: "delete",
+      status: "succeeded",
+      createdAt: "2026-06-06T00:00:00.000Z",
+      updatedAt: "2026-06-06T00:00:01.000Z",
+      summary: "delete finished: 2 succeeded, 0 failed, 0 canceled, 0 skipped.",
+      itemCount: 2,
+      succeeded: 2,
+      failed: 0,
+      canceled: 0,
+      details: [
+        {
+          key: "old/a.txt",
+          status: "succeeded",
+          message: "Deleted current version.",
+        },
+      ],
+    };
+    const state = makeState();
+    state.recentReports = [report];
+
+    await renderWithMockApi({ appState: state });
+
+    expect(await screen.findByText("Delete · succeeded")).toBeInTheDocument();
+    expect(screen.getAllByText(report.summary).length).toBeGreaterThan(0);
+    expect(screen.getByText("old/a.txt")).toBeInTheDocument();
+  });
+
+  it("shows recursive download unknown-total summaries in the transfer drawer", async () => {
+    const report: OperationReport = {
+      id: "op_download_prefix" as OperationId,
+      kind: "download",
+      status: "running",
+      createdAt: "2026-06-06T00:00:00.000Z",
+      updatedAt: "2026-06-06T00:00:01.000Z",
+      summary:
+        "Download running: 3 queued, 3 discovered from prefixes, 1 complete, 2 KiB / 4 KiB downloaded. Prefix totals are still being discovered.",
+      itemCount: 3,
+      succeeded: 1,
+      failed: 0,
+      canceled: 0,
+      details: [],
+    };
+    await renderWithMockApi({
+      api: {
+        onReportsChanged: vi.fn((callback) => {
+          callback([report]);
+          return () => undefined;
+        }),
+      },
+    });
+
+    expect(await screen.findByText("Download · running")).toBeInTheDocument();
+    expect(screen.getAllByText(/Prefix totals are still being discovered/u)).toHaveLength(2);
+  });
+
+  it("does not show recursive unknown-total wording for direct download summaries", async () => {
+    const report: OperationReport = {
+      id: "op_download_direct" as OperationId,
+      kind: "download",
+      status: "running",
+      createdAt: "2026-06-06T00:00:00.000Z",
+      updatedAt: "2026-06-06T00:00:01.000Z",
+      summary: "Download running: 2 queued, 1 complete, 2 KiB / 4 KiB downloaded.",
+      itemCount: 2,
+      succeeded: 1,
+      failed: 0,
+      canceled: 0,
+      details: [],
+    };
+    await renderWithMockApi({
+      api: {
+        onReportsChanged: vi.fn((callback) => {
+          callback([report]);
+          return () => undefined;
+        }),
+      },
+    });
+
+    expect(await screen.findByText("Download · running")).toBeInTheDocument();
+    expect(screen.getAllByText(report.summary)).toHaveLength(2);
+    expect(screen.queryByText(/Prefix totals are still being discovered/u)).not.toBeInTheDocument();
+  });
+
+  it("cancels a running operation from the transfer drawer report", async () => {
+    const report: OperationReport = {
+      id: "op_cancel_batch" as OperationId,
+      kind: "delete",
+      status: "running",
+      createdAt: "2026-06-06T00:00:00.000Z",
+      updatedAt: "2026-06-06T00:00:01.000Z",
+      summary: "Delete running: deleting 2 of 10 discovered object(s).",
+      itemCount: 2,
+      succeeded: 2,
+      failed: 0,
+      canceled: 0,
+      details: [],
+    };
+    const { api } = await renderWithMockApi({
+      api: {
+        onReportsChanged: vi.fn((callback) => {
+          callback([report]);
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByLabelText("Cancel delete operation"));
+
+    expect(api.cancelOperation).toHaveBeenCalledWith("op_cancel_batch");
+  });
+
+  it("cancels a queued operation from the transfer drawer report", async () => {
+    const report: OperationReport = {
+      id: "op_cancel_queued" as OperationId,
+      kind: "tag-edit",
+      status: "queued",
+      createdAt: "2026-06-06T00:00:00.000Z",
+      updatedAt: "2026-06-06T00:00:01.000Z",
+      summary: "Tag edit queued.",
+      itemCount: 0,
+      succeeded: 0,
+      failed: 0,
+      canceled: 0,
+      details: [],
+    };
+    const { api } = await renderWithMockApi({
+      api: {
+        onReportsChanged: vi.fn((callback) => {
+          callback([report]);
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByLabelText("Cancel tag edit operation"));
+
+    expect(api.cancelOperation).toHaveBeenCalledWith("op_cancel_queued");
+  });
+
+  it("does not offer operation cancellation for canceling or terminal reports", async () => {
+    const reports: OperationReport[] = [
+      {
+        id: "op_canceling" as OperationId,
+        kind: "delete",
+        status: "canceling",
+        createdAt: "2026-06-06T00:00:00.000Z",
+        updatedAt: "2026-06-06T00:00:01.000Z",
+        summary: "Cancel requested.",
+        itemCount: 2,
+        succeeded: 1,
+        failed: 0,
+        canceled: 0,
+        details: [],
+      },
+      {
+        id: "op_succeeded" as OperationId,
+        kind: "rename",
+        status: "succeeded",
+        createdAt: "2026-06-06T00:00:00.000Z",
+        updatedAt: "2026-06-06T00:00:01.000Z",
+        summary: "rename finished: 1 succeeded, 0 failed, 0 canceled, 0 skipped.",
+        itemCount: 1,
+        succeeded: 1,
+        failed: 0,
+        canceled: 0,
+        details: [],
+      },
+      {
+        id: "op_failed" as OperationId,
+        kind: "metadata-rewrite",
+        status: "failed",
+        createdAt: "2026-06-06T00:00:00.000Z",
+        updatedAt: "2026-06-06T00:00:01.000Z",
+        summary: "metadata rewrite finished: 0 succeeded, 1 failed, 0 canceled, 0 skipped.",
+        itemCount: 1,
+        succeeded: 0,
+        failed: 1,
+        canceled: 0,
+        details: [],
+      },
+    ];
+    const { api } = await renderWithMockApi({
+      api: {
+        onReportsChanged: vi.fn((callback) => {
+          callback(reports);
+          return () => undefined;
+        }),
+      },
+    });
+
+    expect(await screen.findByText("Delete · canceling")).toBeInTheDocument();
+    expect(screen.getByText("Rename · succeeded")).toBeInTheDocument();
+    expect(screen.getByText("Metadata Rewrite · failed")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Cancel delete operation")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Cancel rename operation")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Cancel metadata rewrite operation")).not.toBeInTheDocument();
+    expect(api.cancelOperation).not.toHaveBeenCalled();
+  });
+});
+
+async function renderWithMockApi(
+  options: {
+    config?: Partial<RendererSnapshot["config"]>;
+    capabilities?: Partial<RendererSnapshot["capabilities"]>;
+    appState?: AppState;
+    state?: Partial<BrowseTabState>;
+    diagnostics?: RendererSnapshot["diagnostics"];
+    transfers?: RendererSnapshot["transfers"];
+    api?: Partial<BuckyApi>;
+  } = {},
+): Promise<{ api: BuckyApi }> {
+  const state = options.appState ?? makeState(options.state);
+  const snapshot = makeSnapshot(state);
+  snapshot.config = {
+    ...snapshot.config,
+    ...options.config,
+  };
+  snapshot.capabilities = {
+    ...snapshot.capabilities,
+    ...options.capabilities,
+  };
+  snapshot.diagnostics = options.diagnostics ?? snapshot.diagnostics;
+  snapshot.transfers = options.transfers ?? snapshot.transfers;
+  const api = {
+    ...makeApi(snapshot),
+    ...options.api,
+  } as BuckyApi;
+  Object.defineProperty(window, "bucky", {
+    configurable: true,
+    value: api,
+  });
+  const { default: App } = await import("./App.js");
+  render(<App />);
+  return { api };
+}
+
+async function selectManifest(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  await screen.findByText("manifest.json");
+  await user.click(screen.getByText("manifest.json"));
+  await screen.findByText("s3://example-backups/manifest.json");
+}
+
+function makeState(
+  patch: Partial<BrowseTabState> = {},
+  layoutPatch: Partial<AppState["layout"]> = {},
+): AppState {
+  const tab: BrowseTabState = {
+    id: tabId,
+    connectionId,
+    bucket: "example-backups",
+    prefix: "",
+    filterText: "",
+    selectedKeys: [],
+    loaded: false,
+    ...patch,
+  };
+  return {
+    schemaVersion: 1,
+    activeTabId: tab.id,
+    tabs: [tab],
+    layout: {
+      inspectorOpen: true,
+      transferDrawerOpen: true,
+      diagnosticsOpen: false,
+      ...layoutPatch,
+    },
+    recentReports: [],
+  };
+}
+
+function makeSnapshot(state: AppState): RendererSnapshot {
+  return {
+    config: {
+      schemaVersion: 1,
+      rowSoftCeiling: 250_000,
+      alwaysAskDownloadDirectory: false,
+      verboseLogging: false,
+      connections: [
+        {
+          id: connectionId,
+          displayName: "AWS",
+          provider: "aws-s3",
+          endpoint: "https://s3.amazonaws.com",
+          region: "us-east-1",
+          addressing: "virtual",
+          maskedAccessKeyId: "AKIA...TEST",
+          skipTlsVerify: false,
+          acceptedHttpWarning: true,
+          pinnedBuckets: ["example-backups"],
+          bucketRegions: {},
+          status: "verified",
+          secretStorage: "keyring",
+          createdAt: "2026-06-06T00:00:00.000Z",
+          updatedAt: "2026-06-06T00:00:00.000Z",
+        },
+      ],
+    },
+    state,
+    capabilities: {
+      keyringAvailable: true,
+      importAwsReadable: true,
+      importRcloneReadable: false,
+      desktopIntegration: "electron-shell",
+      warnings: [],
+    },
+    diagnostics: [],
+    transfers: [],
+  };
+}
+
+function makeScrollableNearEnd(element: HTMLElement): void {
+  Object.defineProperty(element, "clientHeight", {
+    configurable: true,
+    value: 500,
+  });
+  Object.defineProperty(element, "scrollHeight", {
+    configurable: true,
+    value: 900,
+  });
+  Object.defineProperty(element, "scrollTop", {
+    configurable: true,
+    value: 180,
+  });
+}
+
+function deferred<T>(): {
+  promise: Promise<T>;
+  resolve(value: T): void;
+  reject(error: unknown): void;
+} {
+  let resolve: ((value: T) => void) | undefined;
+  let reject: ((error: unknown) => void) | undefined;
+  const promise = new Promise<T>((innerResolve, innerReject) => {
+    resolve = innerResolve;
+    reject = innerReject;
+  });
+  return {
+    promise,
+    resolve: (value) => resolve?.(value),
+    reject: (error) => reject?.(error),
+  };
+}
+
+function makeLocalStorage(): Storage {
+  const values = new Map<string, string>();
+  return {
+    get length() {
+      return values.size;
+    },
+    clear: vi.fn(() => values.clear()),
+    getItem: vi.fn((key: string) => values.get(key) ?? null),
+    key: vi.fn((index: number) => Array.from(values.keys())[index] ?? null),
+    removeItem: vi.fn((key: string) => values.delete(key)),
+    setItem: vi.fn((key: string, value: string) => values.set(key, value)),
+  };
+}
+
+function makeApi(snapshot: RendererSnapshot): BuckyApi {
+  let currentState = snapshot.state;
+  const currentSnapshot = (): RendererSnapshot => ({
+    ...snapshot,
+    state: currentState,
+  });
+  return {
+    snapshot: vi.fn(async () => currentSnapshot()),
+    providers: vi.fn(async () => []),
+    capabilities: vi.fn(async () => snapshot.capabilities),
+    createConnection: vi.fn(async (input) => {
+      const createdAt = "2026-06-06T00:00:00.000Z";
+      snapshot.config = {
+        ...snapshot.config,
+        connections: [
+          ...snapshot.config.connections,
+          {
+            id: `conn_created_${snapshot.config.connections.length + 1}` as ConnectionId,
+            displayName: input.displayName,
+            provider: input.provider,
+            endpoint: input.endpoint,
+            region: input.region,
+            addressing: input.addressing,
+            maskedAccessKeyId: maskAccessKeyForTest(input.secret.accessKeyId),
+            customCaBundlePath: input.customCaBundlePath,
+            skipTlsVerify: input.skipTlsVerify,
+            acceptedHttpWarning: input.acceptedHttpWarning,
+            pinnedBuckets: input.pinnedBuckets,
+            bucketRegions: {},
+            status: "unverified" as const,
+            secretStorage: "keyring" as const,
+            createdAt,
+            updatedAt: createdAt,
+          },
+        ],
+      };
+      return currentSnapshot();
+    }),
+    updateConnection: vi.fn(async (input) => {
+      snapshot.config = {
+        ...snapshot.config,
+        connections: snapshot.config.connections.map((connection) =>
+          connection.id === input.id ? { ...connection, ...input } : connection,
+        ),
+      };
+      return currentSnapshot();
+    }),
+    removeConnection: vi.fn(async () => currentSnapshot()),
+    importCandidates: vi.fn(async () => []),
+    importConnection: vi.fn(async () => currentSnapshot()),
+    testConnection: vi.fn(async (id) => {
+      const result = {
+        ok: true,
+        checkedAt: "2026-06-06T00:00:00.000Z",
+        message: "Connected. 1 bucket(s) visible or pinned.",
+      };
+      snapshot.config = {
+        ...snapshot.config,
+        connections: snapshot.config.connections.map((connection) =>
+          connection.id === id
+            ? {
+                ...connection,
+                status: "verified" as const,
+                lastValidation: result,
+              }
+            : connection,
+        ),
+      };
+      return result;
+    }),
+    listBuckets: vi.fn(async () => [
+      {
+        name: "example-backups",
+        status: "verified" as const,
+        manuallyPinned: false,
+      },
+    ]),
+    rememberBucketRegion: vi.fn(async (rememberedConnectionId, bucket, region) => {
+      snapshot.config = {
+        ...snapshot.config,
+        connections: snapshot.config.connections.map((connection) =>
+          connection.id === rememberedConnectionId
+            ? {
+                ...connection,
+                bucketRegions: {
+                  ...connection.bucketRegions,
+                  [bucket]: region,
+                },
+              }
+            : connection,
+        ),
+      };
+      return currentSnapshot();
+    }),
+    bucketVersioning: vi.fn(async () => undefined),
+    listPrefix: vi.fn(async () => ({
+      bucket: "example-backups",
+      prefix: "",
+      rows: [
+        {
+          id: "prefix:configs/",
+          type: "prefix" as const,
+          key: "configs/",
+          displayName: "configs",
+        },
+        {
+          id: "object:manifest.json",
+          type: "object" as const,
+          key: "manifest.json",
+          displayName: "manifest.json",
+          size: 3481,
+          lastModified: "2026-06-05T03:15:00.000Z",
+          storageClass: "Standard",
+          contentType: "application/json",
+        },
+        {
+          id: "object:README.md",
+          type: "object" as const,
+          key: "README.md",
+          displayName: "README.md",
+          size: 1200,
+          lastModified: "2026-03-12T10:00:00.000Z",
+          storageClass: "Standard",
+          contentType: "text/markdown",
+        },
+      ],
+      isTruncated: false,
+      loadedCount: 3,
+      statusMessage: "End of prefix.",
+    })),
+    cancelListPrefixRequest: vi.fn(),
+    directJump: vi.fn(async () => ({
+      bucket: "example-backups",
+      prefix: "configs/",
+      treatedAs: "prefix" as const,
+      rows: {
+        bucket: "example-backups",
+        prefix: "configs/",
+        rows: [
+          {
+            id: "object:configs/app.json",
+            type: "object" as const,
+            key: "configs/app.json",
+            displayName: "app.json",
+            size: 100,
+          },
+        ],
+        isTruncated: false,
+        loadedCount: 1,
+        statusMessage: "End of prefix.",
+      },
+    })),
+    headObject: vi.fn(async () => ({
+      bucket: "example-backups",
+      key: "manifest.json",
+      escapedKey: "manifest.json",
+      s3Uri: "s3://example-backups/manifest.json",
+      size: 3481,
+      lastModified: "2026-06-05T03:15:00.000Z",
+      etag: "3fb17d47-1",
+      checksum: { sha256: "abc123" },
+      storageClass: "Standard",
+      contentType: "application/json",
+      contentDisposition: "",
+      contentEncoding: "",
+      cacheControl: "",
+      metadata: { owner: "ops" },
+      tags: { env: "prod", team: "platform" },
+      detectedRegion: "us-east-1",
+    })),
+    preview: vi.fn(async () => ({
+      kind: "json" as const,
+      title: "manifest.json",
+      contentType: "application/json",
+      bytesFetched: 18,
+      text: '{\n  "ok": true\n}',
+    })),
+    cancelPreviewRequest: vi.fn(),
+    presign: vi.fn(async () => ({
+      url: "https://signed.example.test",
+      expiresInSeconds: 900,
+      warnings: [],
+    })),
+    startDownload: vi.fn(),
+    startDelete: vi.fn(),
+    startRename: vi.fn(),
+    startTagEdit: vi.fn(),
+    startMetadataRewrite: vi.fn(),
+    cancelTransfer: vi.fn(),
+    retryTransfer: vi.fn(async () => ({
+      id: "op_retry" as OperationId,
+      kind: "download" as const,
+      status: "queued" as const,
+      createdAt: "2026-06-06T00:00:00.000Z",
+      updatedAt: "2026-06-06T00:00:00.000Z",
+      summary: "Retry queued.",
+      itemCount: 0,
+      succeeded: 0,
+      failed: 0,
+      canceled: 0,
+      details: [],
+    })),
+    cancelOperation: vi.fn(),
+    retryOperation: vi.fn(async () => ({
+      id: "op_retry_operation" as OperationId,
+      kind: "rename" as const,
+      status: "queued" as const,
+      createdAt: "2026-06-06T00:00:00.000Z",
+      updatedAt: "2026-06-06T00:00:00.000Z",
+      summary: "Retry queued.",
+      itemCount: 0,
+      succeeded: 0,
+      failed: 0,
+      canceled: 0,
+      details: [],
+    })),
+    setDownloadPreferences: vi.fn(async (directory, alwaysAsk) => {
+      snapshot.config = {
+        ...snapshot.config,
+        defaultDownloadDirectory: directory,
+        alwaysAskDownloadDirectory: alwaysAsk,
+      };
+      return currentSnapshot();
+    }),
+    setRowSoftCeiling: vi.fn(async (ceiling) => {
+      snapshot.config = {
+        ...snapshot.config,
+        rowSoftCeiling: ceiling,
+      };
+      return currentSnapshot();
+    }),
+    setVerboseLogging: vi.fn(async (verbose) => {
+      snapshot.config = {
+        ...snapshot.config,
+        verboseLogging: verbose,
+      };
+      return currentSnapshot();
+    }),
+    chooseDirectory: vi.fn(async () => "/tmp/bucky-downloads"),
+    chooseSavePath: vi.fn(async () => "/tmp/bucky-downloads/custom-manifest.json"),
+    localPathExists: vi.fn(async () => false),
+    revealPath: vi.fn(),
+    openPath: vi.fn(),
+    updateTab: vi.fn(async (tab) => {
+      const tabs = currentState.tabs.some((item) => item.id === tab.id)
+        ? currentState.tabs.map((item) => (item.id === tab.id ? tab : item))
+        : [...currentState.tabs, tab];
+      currentState = {
+        ...currentState,
+        activeTabId: tab.id,
+        tabs,
+      };
+      return currentState;
+    }),
+    closeTab: vi.fn(async (closedTabId) => {
+      const remaining = currentState.tabs.filter((tab) => tab.id !== closedTabId);
+      const tabs = remaining.length > 0 ? remaining : currentState.tabs;
+      currentState = {
+        ...currentState,
+        activeTabId:
+          currentState.activeTabId === closedTabId ? tabs[0]?.id : currentState.activeTabId,
+        tabs,
+      };
+      return currentState;
+    }),
+    setLayout: vi.fn(async (layout) => {
+      currentState = {
+        ...currentState,
+        layout,
+      };
+      return currentState;
+    }),
+    onTransfersChanged: vi.fn(() => () => undefined),
+    onReportsChanged: vi.fn(() => () => undefined),
+    onSnapshotChanged: vi.fn(() => () => undefined),
+  };
+}
+
+function maskAccessKeyForTest(accessKeyId: string): string {
+  return accessKeyId.length <= 8
+    ? "*".repeat(accessKeyId.length)
+    : `${accessKeyId.slice(0, 4)}...${accessKeyId.slice(-4)}`;
+}

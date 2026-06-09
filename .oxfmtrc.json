@@ -1,0 +1,4 @@
+{
+  "lineWidth": 100,
+  "ignore": ["dist", "release", "node_modules", "coverage"]
+}

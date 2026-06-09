@@ -1,0 +1,271 @@
+import type {
+  ErrorCategory,
+  NormalizedError,
+  OperationDetail,
+  OperationKind,
+  OperationReport,
+  OperationStatus,
+} from "../shared/types.js";
+import { redact } from "./redaction.js";
+
+export const RECENT_REPORT_LIMIT = 20;
+
+export function isTerminalOperationReport(report: OperationReport): boolean {
+  return (
+    report.status === "succeeded" ||
+    report.status === "failed" ||
+    report.status === "canceled" ||
+    report.status === "skipped"
+  );
+}
+
+export function mergeRecentReports(
+  liveReports: readonly unknown[],
+  persistedReports: readonly unknown[],
+  limit = RECENT_REPORT_LIMIT,
+): OperationReport[] {
+  const reportsById = new Map<string, OperationReport>();
+  for (const report of [...liveReports, ...persistedReports]) {
+    const normalized = normalizeOperationReport(report);
+    if (normalized && isTerminalOperationReport(normalized) && !reportsById.has(normalized.id)) {
+      reportsById.set(normalized.id, normalized);
+    }
+  }
+  return [...reportsById.values()].slice(0, limit);
+}
+
+export function reportDrawerItems(
+  liveReports: readonly unknown[],
+  persistedReports: readonly unknown[],
+  limit = RECENT_REPORT_LIMIT,
+): OperationReport[] {
+  const reportsById = new Map<string, OperationReport>();
+  for (const report of liveReports) {
+    const normalized = normalizeOperationReport(report, { preserveRetryable: true });
+    if (normalized) {
+      reportsById.set(normalized.id, normalized);
+    }
+  }
+  for (const report of persistedReports) {
+    const normalized = normalizeOperationReport(report);
+    if (normalized && isTerminalOperationReport(normalized) && !reportsById.has(normalized.id)) {
+      reportsById.set(normalized.id, normalized);
+    }
+  }
+  return [...reportsById.values()].slice(0, limit);
+}
+
+export function operationReportsEqual(left: OperationReport[], right: OperationReport[]): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+function normalizeOperationReport(
+  input: unknown,
+  options: { preserveRetryable?: boolean } = {},
+): OperationReport | undefined {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return undefined;
+  }
+  const report = input as Partial<OperationReport>;
+  if (
+    !isNonEmptyString(report.id) ||
+    !isOperationKind(report.kind) ||
+    !isOperationStatus(report.status)
+  ) {
+    return undefined;
+  }
+  const details = normalizeOperationDetails(report.details);
+  const aggregateCounts = {
+    itemCount: normalizeCount(report.itemCount),
+    succeeded: normalizeCount(report.succeeded),
+    failed: normalizeCount(report.failed),
+    canceled: normalizeCount(report.canceled),
+  };
+  const detailCounts =
+    details.length > 0 ? detailBackedCounts(details, aggregateCounts) : aggregateCounts;
+  const status =
+    details.length > 0
+      ? statusForDetails(report.status, details, detailCounts, aggregateCounts)
+      : report.status;
+  const normalized: OperationReport = {
+    id: report.id,
+    kind: report.kind,
+    status,
+    createdAt: normalizeString(report.createdAt),
+    updatedAt: normalizeString(report.updatedAt),
+    summary: redactString(report.summary),
+    ...detailCounts,
+    details,
+  };
+  if (
+    options.preserveRetryable &&
+    report.retryable === true &&
+    normalized.status === "failed" &&
+    normalized.details.some((detail) => detail.status === "failed")
+  ) {
+    normalized.retryable = true;
+  }
+  return normalized;
+}
+
+function statusForDetails(
+  restoredStatus: OperationStatus,
+  details: OperationDetail[],
+  counts: { succeeded: number; failed: number; canceled: number },
+  aggregateCounts: { itemCount: number },
+): OperationStatus {
+  if (!isTerminalOperationStatus(restoredStatus)) {
+    return restoredStatus;
+  }
+  const skipped = details.filter((detail) => detail.status === "skipped").length;
+  if (counts.failed > 0) {
+    return "failed";
+  }
+  if (
+    counts.canceled > 0 ||
+    (restoredStatus === "canceled" && aggregateCounts.itemCount === details.length)
+  ) {
+    return "canceled";
+  }
+  if (counts.succeeded === 0 && skipped > 0) {
+    return "skipped";
+  }
+  return "succeeded";
+}
+
+function isTerminalOperationStatus(status: OperationStatus): boolean {
+  return (
+    status === "succeeded" || status === "failed" || status === "canceled" || status === "skipped"
+  );
+}
+
+function detailBackedCounts(
+  details: OperationDetail[],
+  aggregateCounts: { itemCount: number; failed: number; canceled: number },
+): { itemCount: number; succeeded: number; failed: number; canceled: number } {
+  const detailFailed = details.filter((detail) => detail.status === "failed").length;
+  const detailCanceled = details.filter((detail) => detail.status === "canceled").length;
+  const preserveOperationLevelCounts = aggregateCounts.itemCount === details.length;
+  return {
+    itemCount: details.length,
+    succeeded: details.filter((detail) => detail.status === "succeeded").length,
+    failed: preserveOperationLevelCounts
+      ? Math.max(detailFailed, aggregateCounts.failed)
+      : detailFailed,
+    canceled: preserveOperationLevelCounts
+      ? Math.max(detailCanceled, aggregateCounts.canceled)
+      : detailCanceled,
+  };
+}
+
+function normalizeOperationDetails(input: unknown): OperationDetail[] {
+  if (!Array.isArray(input)) {
+    return [];
+  }
+  return input
+    .map(normalizeOperationDetail)
+    .filter((detail): detail is OperationDetail => Boolean(detail));
+}
+
+function normalizeOperationDetail(input: unknown): OperationDetail | undefined {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return undefined;
+  }
+  const detail = input as Partial<OperationDetail>;
+  if (!isOperationDetailStatus(detail.status) || !isNonEmptyString(detail.key)) {
+    return undefined;
+  }
+  return {
+    key: redactString(detail.key),
+    targetKey: isNonEmptyString(detail.targetKey) ? redactString(detail.targetKey) : undefined,
+    status: detail.status,
+    message: redactString(detail.message),
+    error: normalizeError(detail.error),
+  };
+}
+
+function normalizeError(input: unknown): NormalizedError | undefined {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return undefined;
+  }
+  const error = input as Partial<NormalizedError>;
+  if (!isErrorCategory(error.category)) {
+    return undefined;
+  }
+  return {
+    category: error.category,
+    title: redactString(error.title),
+    message: redactString(error.message),
+    hint: redactString(error.hint),
+    redactedDetail: error.redactedDetail ? redactString(error.redactedDetail) : undefined,
+    httpStatus: normalizeNumber(error.httpStatus),
+    providerRequestId: error.providerRequestId ? redactString(error.providerRequestId) : undefined,
+    retryCount: normalizeNumber(error.retryCount),
+    correctRegion: error.correctRegion ? redactString(error.correctRegion) : undefined,
+  };
+}
+
+function isOperationKind(value: unknown): value is OperationKind {
+  return (
+    value === "download" ||
+    value === "delete" ||
+    value === "rename" ||
+    value === "tag-edit" ||
+    value === "metadata-rewrite"
+  );
+}
+
+function isOperationStatus(value: unknown): value is OperationStatus {
+  return (
+    value === "queued" ||
+    value === "running" ||
+    value === "canceling" ||
+    value === "succeeded" ||
+    value === "failed" ||
+    value === "canceled" ||
+    value === "skipped"
+  );
+}
+
+function isOperationDetailStatus(value: unknown): value is OperationDetail["status"] {
+  return value === "succeeded" || value === "failed" || value === "skipped" || value === "canceled";
+}
+
+function isErrorCategory(value: unknown): value is ErrorCategory {
+  return (
+    value === "access-denied" ||
+    value === "not-found" ||
+    value === "signature" ||
+    value === "credentials-unavailable" ||
+    value === "session-expired" ||
+    value === "region-mismatch" ||
+    value === "throttling" ||
+    value === "clock-skew" ||
+    value === "network" ||
+    value === "tls" ||
+    value === "invalid-object-state" ||
+    value === "precondition-failed" ||
+    value === "partial-batch" ||
+    value === "unknown"
+  );
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0;
+}
+
+function normalizeString(value: unknown): string {
+  return typeof value === "string" ? redact(value) : "";
+}
+
+function redactString(value: unknown): string {
+  return typeof value === "string" ? redact(value) : "";
+}
+
+function normalizeNumber(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+function normalizeCount(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
+}

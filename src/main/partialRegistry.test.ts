@@ -1,0 +1,120 @@
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { PartialFileRegistry } from "./partialRegistry.js";
+import type { AppPaths } from "./paths.js";
+
+describe("PartialFileRegistry", () => {
+  it("persists registered part paths and sweeps them on startup", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      const first = join(root, "one.part");
+      const second = join(root, "two.part");
+      await writeFile(first, "one");
+      await writeFile(second, "two");
+      const registry = new PartialFileRegistry(paths);
+
+      await registry.register(first);
+      await registry.register(second);
+      await registry.unregister(second);
+
+      expect(JSON.parse(await readFile(paths.partialRegistryFile, "utf8"))).toEqual({
+        schemaVersion: 1,
+        partPaths: [first],
+      });
+
+      expect(await registry.sweep()).toBe(1);
+
+      await expect(stat(first)).rejects.toThrow("ENOENT");
+      await expect(stat(second)).resolves.toBeDefined();
+      expect(JSON.parse(await readFile(paths.partialRegistryFile, "utf8"))).toEqual({
+        schemaVersion: 1,
+        partPaths: [],
+      });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("tolerates missing or malformed registries", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      const registry = new PartialFileRegistry(paths);
+
+      expect(await registry.sweep()).toBe(0);
+
+      await writeFile(paths.partialRegistryFile, "{broken");
+      expect(await registry.sweep()).toBe(0);
+
+      await writeFile(
+        paths.partialRegistryFile,
+        JSON.stringify({ schemaVersion: 1, partPaths: "not-a-list" }),
+      );
+      expect(await registry.sweep()).toBe(0);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("sweeps only partial-file entries from mixed restored registries", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      const first = join(root, "first.part");
+      const second = join(root, "second.part");
+      const notPartial = join(root, "keep.txt");
+      const partialDirectory = join(root, "directory.part");
+      const relativePart = "relative.part";
+      await writeFile(first, "first");
+      await writeFile(second, "second");
+      await writeFile(notPartial, "keep");
+      await mkdir(partialDirectory);
+      await writeFile(
+        paths.partialRegistryFile,
+        JSON.stringify({
+          schemaVersion: 1,
+          partPaths: [
+            first,
+            12,
+            null,
+            { path: "ignored" },
+            second,
+            notPartial,
+            partialDirectory,
+            relativePart,
+          ],
+        }),
+      );
+      const registry = new PartialFileRegistry(paths);
+
+      expect(await registry.sweep()).toBe(2);
+
+      await expect(stat(first)).rejects.toThrow("ENOENT");
+      await expect(stat(second)).rejects.toThrow("ENOENT");
+      await expect(stat(notPartial)).resolves.toBeDefined();
+      await expect(stat(partialDirectory)).resolves.toBeDefined();
+      expect(JSON.parse(await readFile(paths.partialRegistryFile, "utf8"))).toEqual({
+        schemaVersion: 1,
+        partPaths: [],
+      });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});
+
+async function tempPaths(): Promise<{ root: string; paths: AppPaths }> {
+  const root = await mkdtemp(join(tmpdir(), "bucky-partials-"));
+  return {
+    root,
+    paths: {
+      configDir: root,
+      stateDir: root,
+      logDir: root,
+      tempDir: root,
+      configFile: join(root, "config.toml"),
+      stateFile: join(root, "state.json"),
+      partialRegistryFile: join(root, "partials.json"),
+    },
+  };
+}

@@ -1,0 +1,327 @@
+import { describe, expect, it } from "vitest";
+import { normalizeError } from "./errors.js";
+
+describe("normalizeError", () => {
+  it.each([
+    ["AccessDenied", 403, "access-denied"],
+    ["NoSuchKey", 404, "not-found"],
+    ["SignatureDoesNotMatch", 400, "signature"],
+    ["ExpiredToken", 400, "session-expired"],
+    ["No stored credentials", 0, "credentials-unavailable"],
+    ["PermanentRedirect", 301, "region-mismatch"],
+    ["Custom CA bundle could not be read", 0, "tls"],
+    ["SlowDown", 503, "throttling"],
+    ["RequestTimeTooSkewed", 403, "clock-skew"],
+    ["InvalidObjectState", 403, "invalid-object-state"],
+    ["PreconditionFailed", 412, "precondition-failed"],
+  ])("maps %s to %s", (name, httpStatusCode, category) => {
+    const result = normalizeError(
+      {
+        name,
+        message: name,
+        $metadata: {
+          httpStatusCode,
+          requestId: "req",
+          attempts: 3,
+        },
+      },
+      "test operation",
+    );
+
+    expect(result.category).toBe(category);
+    expect(result.providerRequestId).toBe("req");
+    expect(result.retryCount).toBe(3);
+  });
+
+  it("redacts raw details", () => {
+    const result = normalizeError({
+      name: "Unknown",
+      message: "aws_secret_access_key = super-secret",
+      headers: {
+        Authorization: "Bearer header-secret",
+      },
+      secret_access_key: "snake-secret",
+    });
+
+    expect(result.redactedDetail).not.toContain("super-secret");
+    expect(result.redactedDetail).not.toContain("header-secret");
+    expect(result.redactedDetail).not.toContain("snake-secret");
+  });
+
+  it("keeps already-normalized errors unchanged", () => {
+    const normalized = normalizeError(
+      {
+        name: "NoSuchKey",
+        message: "missing",
+        $metadata: { httpStatusCode: 404, requestId: "REQ-MISSING" },
+      },
+      "head object",
+    );
+
+    expect(normalizeError(normalized, "direct jump")).toBe(normalized);
+  });
+
+  it("extracts bucket region from AWS-style error fields and headers", () => {
+    expect(
+      normalizeError({
+        name: "AuthorizationHeaderMalformed",
+        message: "wrong region",
+        Region: "eu-west-1",
+      }).correctRegion,
+    ).toBe("eu-west-1");
+    expect(
+      normalizeError({
+        name: "PermanentRedirect",
+        message: "bucket is in another region",
+        $response: {
+          headers: {
+            "x-amz-bucket-region": "ap-southeast-2",
+          },
+        },
+      }).correctRegion,
+    ).toBe("ap-southeast-2");
+    const genericRegion = normalizeError({
+      name: "ProviderError",
+      message: "region mismatch",
+      $response: {
+        headers: {
+          "x-amz-bucket-region": ["eu-central-1"],
+        },
+      },
+    });
+    expect(genericRegion.category).toBe("region-mismatch");
+    expect(genericRegion.correctRegion).toBe("eu-central-1");
+  });
+
+  it("gives custom CA bundle failures a path-focused TLS hint", () => {
+    const result = normalizeError(new Error("Custom CA bundle could not be read: /tmp/ca.pem"));
+
+    expect(result).toEqual(
+      expect.objectContaining({
+        category: "tls",
+        message: "The configured custom CA bundle could not be read.",
+        hint: expect.stringContaining("custom CA bundle path"),
+      }),
+    );
+  });
+
+  it.each([
+    [{ name: "Error", code: "ECONNRESET", message: "socket hang up" }, "ECONNRESET"],
+    [{ name: "TimeoutError", message: "connect timed out" }, "connect timed out"],
+    [{ name: "Error", code: "EAI_AGAIN", message: "temporary DNS failure" }, "EAI_AGAIN"],
+    [{ name: "Error", code: "ETIMEDOUT", message: "provider did not respond" }, "ETIMEDOUT"],
+  ])("maps transport failure %s to endpoint guidance", (error, marker) => {
+    const result = normalizeError(error, "list prefix");
+
+    expect(result).toEqual(
+      expect.objectContaining({
+        category: "network",
+        title: "Endpoint unreachable",
+        hint: expect.stringContaining("proxy environment variables"),
+      }),
+    );
+    expect(result.redactedDetail).toContain(marker);
+  });
+
+  it("maps wrapped transport causes to endpoint guidance", () => {
+    const cause = Object.assign(new Error("connect ETIMEDOUT 10.0.0.1:9000"), {
+      code: "ETIMEDOUT",
+    });
+    const result = normalizeError(new Error("Provider request failed", { cause }), "download");
+
+    expect(result).toEqual(
+      expect.objectContaining({
+        category: "network",
+        message: "Bucky could not reach the endpoint.",
+      }),
+    );
+  });
+
+  it("maps non-Error wrapped transport causes to endpoint guidance", () => {
+    const result = normalizeError(
+      {
+        name: "ProviderError",
+        message: "request failed",
+        cause: {
+          code: "ENOTFOUND",
+          message: "DNS lookup failed",
+        },
+      },
+      "list prefix",
+    );
+
+    expect(result).toEqual(
+      expect.objectContaining({
+        category: "network",
+        hint: expect.stringContaining("endpoint URL"),
+      }),
+    );
+  });
+
+  it("maps primitive wrapped transport causes to endpoint guidance", () => {
+    const result = normalizeError(
+      {
+        name: "ProviderError",
+        message: "request failed",
+        cause: "connection refused by endpoint",
+      },
+      "list prefix",
+    );
+
+    expect(result).toEqual(
+      expect.objectContaining({
+        category: "network",
+        hint: expect.stringContaining("endpoint URL"),
+      }),
+    );
+  });
+
+  it.each([
+    [
+      { name: "Error", message: "self-signed certificate in certificate chain" },
+      "TLS certificate problem",
+    ],
+    [{ name: "Error", message: "TLS handshake failed" }, "TLS certificate problem"],
+  ])("maps certificate failures to CA guidance", (error, title) => {
+    const result = normalizeError(error, "test connection");
+
+    expect(result).toEqual(
+      expect.objectContaining({
+        category: "tls",
+        title,
+        hint: expect.stringContaining("custom CA bundle"),
+      }),
+    );
+  });
+
+  it("preserves unknown provider messages while keeping redacted diagnostics", () => {
+    const result = normalizeError({
+      name: "ProviderError",
+      message: "provider returned a custom failure",
+      $metadata: {
+        extendedRequestId: "EXT-REQ",
+      },
+    });
+
+    expect(result).toEqual(
+      expect.objectContaining({
+        category: "unknown",
+        message: "provider returned a custom failure",
+        providerRequestId: "EXT-REQ",
+        hint: "Open diagnostics for the redacted provider detail.",
+      }),
+    );
+  });
+
+  it("maps credential provider not-found failures to credential guidance", () => {
+    const result = normalizeError(
+      {
+        name: "CredentialsProviderError",
+        message: "Credential provider entry not found.",
+        $metadata: { requestId: "REQ-CREDS" },
+      },
+      "test connection",
+    );
+
+    expect(result).toEqual(
+      expect.objectContaining({
+        category: "credentials-unavailable",
+        providerRequestId: "REQ-CREDS",
+        message: "No stored credentials are available for this connection.",
+        hint: expect.stringContaining("Re-enter this connection's credentials"),
+      }),
+    );
+  });
+
+  it.each([
+    ["list prefix", "s3:ListBucket"],
+    ["list buckets", "s3:ListAllMyBuckets"],
+    ["head bucket", "s3:HeadBucket"],
+    ["download object", "s3:GetObject"],
+    ["delete", "s3:DeleteObject"],
+    ["tag-edit", "s3:PutObjectTagging"],
+    ["metadata-rewrite", "s3:PutObject"],
+    ["rename", "s3:DeleteObject"],
+    ["unclassified operation", "specific S3 action"],
+  ])("includes operation-specific IAM hints for %s", (operation, action) => {
+    const result = normalizeError(
+      {
+        name: "AccessDenied",
+        message: "Access denied",
+        $metadata: { httpStatusCode: 403 },
+      },
+      operation,
+    );
+
+    expect(result.hint).toContain(action);
+  });
+
+  it("includes copy and cleanup permissions for rename and move access denials", () => {
+    const result = normalizeError(
+      {
+        name: "AccessDenied",
+        message: "Access denied",
+        $metadata: { httpStatusCode: 403 },
+      },
+      "rename object",
+    );
+
+    expect(result.hint).toContain("CopyObject-style move permissions");
+    expect(result.hint).toContain("s3:GetObject");
+    expect(result.hint).toContain("s3:PutObject");
+    expect(result.hint).toContain("s3:DeleteObject");
+  });
+
+  it.each([
+    ["SignatureDoesNotMatch", "The calculated request signature did not match.", "signature"],
+    ["ExpiredToken", "The provided token has expired.", "session-expired"],
+    ["InvalidToken", "The provided session token is invalid.", "session-expired"],
+  ])(
+    "prefers explicit %s classification over generic 403 access denial",
+    (name, message, category) => {
+      const result = normalizeError({
+        name,
+        message,
+        $metadata: { httpStatusCode: 403 },
+      });
+
+      expect(result.category).toBe(category);
+    },
+  );
+
+  it("maps raw HTTP 412 responses to object-changed retry guidance", () => {
+    const result = normalizeError(
+      {
+        name: "ProviderError",
+        message: "Conditional request failed",
+        $metadata: {
+          httpStatusCode: 412,
+          requestId: "REQ-CONDITION",
+        },
+      },
+      "rename object",
+    );
+
+    expect(result).toEqual(
+      expect.objectContaining({
+        category: "precondition-failed",
+        title: "Object changed during operation",
+        providerRequestId: "REQ-CONDITION",
+      }),
+    );
+    expect(result.hint).toContain("Retry");
+    expect(result.hint).toContain("original untouched");
+  });
+
+  it("falls back to stringifying primitive unknown provider errors", () => {
+    const result = normalizeError("provider returned something unexpected");
+
+    expect(result).toEqual(
+      expect.objectContaining({
+        category: "unknown",
+        message: "provider returned something unexpected",
+        hint: "Open diagnostics for the redacted provider detail.",
+      }),
+    );
+  });
+});

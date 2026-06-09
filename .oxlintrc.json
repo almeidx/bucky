@@ -1,0 +1,7 @@
+{
+  "ignorePatterns": ["dist/**", "release/**", "node_modules/**", "coverage/**"],
+  "rules": {
+    "no-console": "off",
+    "react/jsx-no-useless-fragment": "warn"
+  }
+}

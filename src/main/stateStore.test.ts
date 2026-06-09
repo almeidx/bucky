@@ -1,0 +1,344 @@
+import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { StateStore } from "./stateStore.js";
+import type { AppPaths } from "./paths.js";
+import type { OperationId, OperationReport, TabId } from "../shared/types.js";
+
+describe("StateStore", () => {
+  it("creates default state and persists tab updates as unloaded shells", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      const store = new StateStore(paths);
+      const initial = await store.load();
+      expect(initial.tabs).toHaveLength(1);
+
+      const tab = {
+        ...initial.tabs[0]!,
+        bucket: "bucket",
+        prefix: "logs/",
+        loaded: true,
+      };
+      await store.updateTab(tab);
+
+      const reloaded = new StateStore(paths);
+      const state = await reloaded.load();
+      expect(state.tabs[0]?.bucket).toBe("bucket");
+      expect(state.tabs[0]?.prefix).toBe("logs/");
+      expect(state.tabs[0]?.loaded).toBe(false);
+      expect((await stat(paths.stateFile)).mode & 0o777).toBe(0o600);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps at least one tab when closing the active tab", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      const store = new StateStore(paths);
+      const initial = await store.load();
+      const state = await store.closeTab(initial.tabs[0]!.id);
+
+      expect(state.tabs).toHaveLength(1);
+      expect(state.activeTabId).toBe(state.tabs[0]?.id);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("normalizes update-tab and layout inputs while preserving runtime loaded state", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      const store = new StateStore(paths);
+      await store.load();
+
+      const updated = await store.updateTab({
+        id: "tab_boundary" as TabId,
+        connectionId: 42,
+        bucket: 42,
+        prefix: 42,
+        filterText: null,
+        selectedKeys: ["logs/a.txt", 7, "logs/a.txt", ""],
+        selectedRowIds: ["object:logs/a.txt", 7, "object:logs/a.txt", ""],
+        sort: { column: "owner", direction: "sideways", complete: true },
+        loaded: true,
+        historyBack: [{ connectionId: "conn_1", bucket: 99, prefix: "logs/" }],
+        historyForward: "bad",
+      } as unknown as Parameters<StateStore["updateTab"]>[0]);
+
+      expect(updated.activeTabId).toBe("tab_boundary");
+      expect(updated.tabs[1]).toEqual(
+        expect.objectContaining({
+          id: "tab_boundary",
+          connectionId: undefined,
+          bucket: undefined,
+          prefix: "",
+          filterText: "",
+          sort: undefined,
+          selectedKeys: ["logs/a.txt"],
+          selectedRowIds: ["object:logs/a.txt"],
+          loaded: true,
+          historyBack: [{ connectionId: "conn_1", bucket: undefined, prefix: "logs/" }],
+          historyForward: [],
+        }),
+      );
+
+      const relaidOut = await store.setLayout({
+        inspectorOpen: "bad",
+        transferDrawerOpen: false,
+        diagnosticsOpen: true,
+      } as unknown as Parameters<StateStore["setLayout"]>[0]);
+
+      expect(relaidOut.layout).toEqual({
+        inspectorOpen: true,
+        transferDrawerOpen: false,
+        diagnosticsOpen: true,
+      });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("normalizes old or partial state files", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      await writeFile(
+        paths.stateFile,
+        JSON.stringify({
+          tabs: [{ id: "tab_old" as TabId, bucket: "bucket", prefix: "tmp/", loaded: true }],
+          layout: { diagnosticsOpen: true },
+        }),
+      );
+      const store = new StateStore(paths);
+      const state = await store.load();
+
+      expect(state.schemaVersion).toBe(1);
+      expect(state.activeTabId).toBe("tab_old");
+      expect(state.tabs[0]?.loaded).toBe(false);
+      expect(state.tabs[0]?.historyBack).toEqual([]);
+      expect(state.tabs[0]?.historyForward).toEqual([]);
+      expect(state.layout.inspectorOpen).toBe(true);
+      expect(state.layout.diagnosticsOpen).toBe(true);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("normalizes malformed restored shells and drops transient fields", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      await writeFile(
+        paths.stateFile,
+        JSON.stringify({
+          activeTabId: "tab_dirty",
+          dialog: { kind: "download" },
+          preview: { key: "logs/raw.txt" },
+          activeTransfers: [{ id: "transfer_active" }],
+          tabs: [
+            {
+              id: "tab_dirty",
+              connectionId: 42,
+              bucket: 42,
+              prefix: 42,
+              filterText: null,
+              selectedKeys: ["logs/a.txt", 7, "logs/a.txt", ""],
+              selectedRowIds: ["object:logs/a.txt", 7, "object:logs/a.txt", ""],
+              sort: { column: "owner", direction: "sideways", complete: true },
+              loaded: true,
+              historyBack: [
+                null,
+                { connectionId: "conn_1", bucket: 99, prefix: "logs/" },
+                { connectionId: 99, bucket: "bucket", prefix: 12 },
+              ],
+              historyForward: "bad",
+            },
+          ],
+          layout: {
+            inspectorOpen: "yes",
+            transferDrawerOpen: false,
+            diagnosticsOpen: true,
+          },
+        }),
+      );
+
+      const store = new StateStore(paths);
+      const state = await store.load();
+
+      expect("dialog" in state).toBe(false);
+      expect("preview" in state).toBe(false);
+      expect("activeTransfers" in state).toBe(false);
+      expect(state.activeTabId).toBe("tab_dirty");
+      expect(state.tabs[0]).toEqual(
+        expect.objectContaining({
+          id: "tab_dirty",
+          connectionId: undefined,
+          bucket: undefined,
+          prefix: "",
+          filterText: "",
+          sort: undefined,
+          selectedKeys: ["logs/a.txt"],
+          selectedRowIds: ["object:logs/a.txt"],
+          loaded: false,
+          historyForward: [],
+        }),
+      );
+      expect(state.tabs[0]?.historyBack).toEqual([
+        { connectionId: "conn_1", bucket: undefined, prefix: "logs/" },
+        { connectionId: undefined, bucket: "bucket", prefix: "" },
+      ]);
+      expect(state.layout).toEqual({
+        inspectorOpen: true,
+        transferDrawerOpen: false,
+        diagnosticsOpen: true,
+      });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("preserves valid restored sort, selection, layout, and history shell state", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      await writeFile(
+        paths.stateFile,
+        JSON.stringify({
+          activeTabId: "tab_valid",
+          tabs: [
+            {
+              id: "tab_valid",
+              connectionId: "conn_1",
+              bucket: "bucket",
+              prefix: "reports/",
+              filterText: "error",
+              selectedKeys: ["reports/a.txt", "reports/b.txt"],
+              sort: { column: "lastModified", direction: "desc", complete: true },
+              loaded: true,
+              historyBack: [{ connectionId: "conn_1", bucket: "bucket", prefix: "" }],
+              historyForward: [{ connectionId: "conn_1", bucket: "bucket", prefix: "archive/" }],
+            },
+          ],
+          layout: {
+            inspectorOpen: false,
+            transferDrawerOpen: false,
+            diagnosticsOpen: true,
+          },
+        }),
+      );
+
+      const store = new StateStore(paths);
+      const state = await store.load();
+
+      expect(state.tabs[0]).toEqual(
+        expect.objectContaining({
+          id: "tab_valid",
+          connectionId: "conn_1",
+          bucket: "bucket",
+          prefix: "reports/",
+          filterText: "error",
+          selectedKeys: ["reports/a.txt", "reports/b.txt"],
+          sort: { column: "lastModified", direction: "desc", complete: true },
+          loaded: false,
+          historyBack: [{ connectionId: "conn_1", bucket: "bucket", prefix: "" }],
+          historyForward: [{ connectionId: "conn_1", bucket: "bucket", prefix: "archive/" }],
+        }),
+      );
+      expect(state.layout).toEqual({
+        inspectorOpen: false,
+        transferDrawerOpen: false,
+        diagnosticsOpen: true,
+      });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("falls back to the first restored tab when the saved active tab is missing", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      await writeFile(
+        paths.stateFile,
+        JSON.stringify({
+          activeTabId: "tab_missing" as TabId,
+          tabs: [
+            {
+              id: "tab_kept" as TabId,
+              bucket: "bucket",
+              prefix: "logs/",
+              filterText: "error",
+              selectedKeys: ["logs/error.txt"],
+              loaded: true,
+            },
+          ],
+        }),
+      );
+      const store = new StateStore(paths);
+      const state = await store.load();
+
+      expect(state.activeTabId).toBe("tab_kept");
+      expect(state.tabs[0]).toEqual(
+        expect.objectContaining({
+          id: "tab_kept",
+          bucket: "bucket",
+          prefix: "logs/",
+          filterText: "error",
+          selectedKeys: ["logs/error.txt"],
+          loaded: false,
+        }),
+      );
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("persists only terminal recent operation reports", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      const store = new StateStore(paths);
+      await store.load();
+      await store.setRecentReports([
+        makeReport("op_done", "succeeded"),
+        makeReport("op_running", "running"),
+        makeReport("op_failed", "failed"),
+      ]);
+
+      const reloaded = new StateStore(paths);
+      const state = await reloaded.load();
+
+      expect(state.recentReports.map((report) => report.id)).toEqual(["op_done", "op_failed"]);
+      expect(state.recentReports.map((report) => report.status)).toEqual(["succeeded", "failed"]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});
+
+async function tempPaths(): Promise<{ root: string; paths: AppPaths }> {
+  const root = await mkdtemp(join(tmpdir(), "bucky-state-"));
+  const paths: AppPaths = {
+    configDir: root,
+    stateDir: root,
+    logDir: root,
+    tempDir: root,
+    configFile: join(root, "config.toml"),
+    stateFile: join(root, "state.json"),
+    partialRegistryFile: join(root, "partials.json"),
+  };
+  return { root, paths };
+}
+
+function makeReport(id: string, status: OperationReport["status"]): OperationReport {
+  return {
+    id: id as OperationId,
+    kind: "download",
+    status,
+    createdAt: "2026-06-06T00:00:00.000Z",
+    updatedAt: "2026-06-06T00:00:01.000Z",
+    summary: `${id} ${status}`,
+    itemCount: 0,
+    succeeded: status === "succeeded" ? 1 : 0,
+    failed: status === "failed" ? 1 : 0,
+    canceled: status === "canceled" ? 1 : 0,
+    details: [],
+  };
+}

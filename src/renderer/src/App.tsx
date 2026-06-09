@@ -1,0 +1,5167 @@
+import {
+  AlertTriangle,
+  ArrowUp,
+  Archive,
+  Braces,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Edit3,
+  File,
+  Folder,
+  FolderOpen,
+  HardDriveDownload,
+  Info,
+  KeyRound,
+  Link,
+  ListFilter,
+  Loader2,
+  Monitor,
+  Moon,
+  PanelRight,
+  Plus,
+  RefreshCw,
+  Search,
+  ShieldAlert,
+  Sun,
+  Tags,
+  TerminalSquare,
+  Trash2,
+  X,
+} from "lucide-react";
+import {
+  FormEvent,
+  KeyboardEvent,
+  ReactElement,
+  RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import type { BuckyApi } from "../../preload/api.js";
+import { DEFAULT_PRESIGN_SECONDS, MAX_SIGV4_PRESIGN_SECONDS } from "../../shared/constants.js";
+import {
+  buildRenamePlan,
+  createDefaultTab,
+  deleteConfirmationPlan,
+  escapeKeyForDisplay,
+  estimateLoadAll,
+  filterRows,
+  formatBytes,
+  isBucketVersioningVisible,
+  localRelativePathForKey,
+  metadataRewriteRestoreWarning,
+  normalizeUserMetadataKey,
+  normalizeUserMetadataRecord,
+  parentPrefixFor,
+  renameDestinationKeyForRow,
+  sortRows,
+  validateMetadataRewrite,
+  validateObjectTags,
+} from "../../shared/model.js";
+import { getProviderTemplate, PROVIDER_TEMPLATES } from "../../shared/providers.js";
+import type {
+  AppState,
+  BrowseTabState,
+  BrowseLocation,
+  BucketSummary,
+  ConnectionId,
+  ConnectionMetadata,
+  CreateConnectionInput,
+  ConflictPolicy,
+  DownloadRequest,
+  HeadObjectDetails,
+  ImportCandidate,
+  NormalizedError,
+  ObjectRow,
+  OperationReport,
+  PresignResult,
+  PreviewResult,
+  RemoteConflictPolicy,
+  RendererSnapshot,
+  SortColumn,
+  SortDirection,
+  TransferItem,
+  UpdateConnectionInput,
+  ValidationResult,
+} from "../../shared/types.js";
+
+type DialogState =
+  | { kind: "none" }
+  | {
+      kind: "connection";
+      connection?: ConnectionMetadata;
+      testing?: boolean;
+      validation?: ValidationResult;
+    }
+  | { kind: "manual-bucket"; bucket: string }
+  | {
+      kind: "confirm-delete";
+      keys: string[];
+      prefixes: string[];
+      plan: ReturnType<typeof deleteConfirmationPlan>;
+      typed: string;
+    }
+  | {
+      kind: "rename";
+      destinationBucket: string;
+      destinationPrefix: string;
+      remoteConflictPolicy: RemoteConflictPolicy;
+      typed: string;
+      typedTarget?: "bucket" | "prefix";
+      typedValue?: string;
+    }
+  | { kind: "tags"; tags: string }
+  | {
+      kind: "metadata";
+      contentType: string;
+      contentDisposition: string;
+      contentEncoding: string;
+      cacheControl: string;
+      userMetadata: string;
+      storageClass?: string;
+      original: MetadataDialogValues;
+    }
+  | { kind: "presign"; expires: number; filename: string; result?: PresignResult }
+  | {
+      kind: "download";
+      keys: string[];
+      prefixes: string[];
+      destination: string;
+      destinationKind: NonNullable<DownloadRequest["destinationKind"]>;
+      conflictPolicy: Exclude<ConflictPolicy, "ask">;
+      rememberDefault: boolean;
+      alwaysAsk: boolean;
+    }
+  | {
+      kind: "load-all";
+      reason: "filter" | "manual" | "sort";
+      estimate: ReturnType<typeof estimateLoadAll>;
+      filterText: string;
+      loadedCount: number;
+      sort?: { column: SortColumn; direction: SortDirection };
+    }
+  | {
+      kind: "row-ceiling";
+      loadedCount: number;
+      ceiling: number;
+      nextCeiling: number;
+    }
+  | {
+      kind: "region-mismatch";
+      connectionId: ConnectionId;
+      bucket: string;
+      currentRegion?: string;
+      correctRegion: string;
+      retryTab?: BrowseTabState;
+      retryPath?: string;
+    }
+  | {
+      kind: "import-http-warning";
+      candidate: ImportCandidate;
+    };
+
+type MetadataDialogState = Extract<DialogState, { kind: "metadata" }>;
+
+interface MetadataDialogValues {
+  contentType?: string;
+  contentDisposition?: string;
+  contentEncoding?: string;
+  cacheControl?: string;
+  userMetadata: Record<string, string>;
+}
+
+interface RowPageState {
+  rows: ObjectRow[];
+  continuationToken?: string;
+  isTruncated: boolean;
+  loading: boolean;
+  status: string;
+  fullyLoaded: boolean;
+}
+
+const SORT_COLUMN_LABELS: Record<SortColumn, string> = {
+  name: "Name",
+  type: "Type",
+  size: "Size",
+  lastModified: "Last modified",
+  storageClass: "Storage class",
+};
+
+interface BucketListNotice {
+  kind: "loading" | "error";
+  message: string;
+}
+
+interface PaletteAction {
+  value: string;
+  label: string;
+}
+
+interface ContextMenuState {
+  x: number;
+  y: number;
+}
+
+interface LoadAllRequestState {
+  requestId: string;
+  loadedCount: number;
+  canceling: boolean;
+}
+
+interface LoadAllCancelState {
+  requestId?: string;
+  canceled: boolean;
+  rowsLoaded: number;
+}
+
+interface PreviewRequestState {
+  requestId: string;
+  key: string;
+  canceling: boolean;
+}
+
+interface PreviewCancelState {
+  requestId: string;
+  key: string;
+  canceled: boolean;
+}
+
+interface PageListRequestState {
+  requestId: string;
+  kind: "refresh" | "prefetch";
+  canceling: boolean;
+}
+
+interface PageListCancelState {
+  requestId: string;
+  kind: "refresh" | "prefetch";
+  canceled: boolean;
+}
+
+type ThemeMode = "system" | "light" | "dark";
+
+const api: BuckyApi = window.bucky;
+const THEME_MODE_STORAGE_KEY = "bucky.themeMode";
+const NO_METADATA_CHANGES_WARNING = "No metadata changes were provided.";
+const DUPLICATE_TAG_KEYS_WARNING = "Tag keys are case-insensitive and must be unique.";
+const DUPLICATE_USER_METADATA_KEYS_WARNING =
+  "User metadata keys are case-insensitive and must be unique.";
+const MAX_NAVIGATION_HISTORY = 50;
+
+export default function App(): ReactElement {
+  const [snapshot, setSnapshot] = useState<RendererSnapshot | undefined>();
+  const [buckets, setBuckets] = useState<BucketSummary[]>([]);
+  const [bucketListNotice, setBucketListNotice] = useState<BucketListNotice | undefined>();
+  const [imports, setImports] = useState<ImportCandidate[]>([]);
+  const [testingConnectionId, setTestingConnectionId] = useState<ConnectionId | undefined>();
+  const [page, setPage] = useState<RowPageState>({
+    rows: [],
+    isTruncated: false,
+    loading: false,
+    status: "No prefix loaded.",
+    fullyLoaded: false,
+  });
+  const [inspector, setInspector] = useState<HeadObjectDetails | undefined>();
+  const [preview, setPreview] = useState<PreviewResult | undefined>();
+  const [dialog, setDialog] = useState<DialogState>({ kind: "none" });
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [paletteQuery, setPaletteQuery] = useState("");
+  const [contextMenu, setContextMenu] = useState<ContextMenuState | undefined>();
+  const [themeMode, setThemeMode] = useState<ThemeMode>(() => loadThemeMode());
+  const [transfers, setTransfers] = useState<TransferItem[]>([]);
+  const [reports, setReports] = useState<OperationReport[]>([]);
+  const [selectedIndexAnchor, setSelectedIndexAnchor] = useState<number | undefined>();
+  const [focusedRowId, setFocusedRowId] = useState<string | undefined>();
+  const [pageListRequest, setPageListRequest] = useState<PageListRequestState | undefined>();
+  const [loadAllRequest, setLoadAllRequest] = useState<LoadAllRequestState | undefined>();
+  const [previewRequest, setPreviewRequest] = useState<PreviewRequestState | undefined>();
+  const tableRef = useRef<HTMLDivElement>(null);
+  const pathInputRef = useRef<HTMLInputElement>(null);
+  const prefetchContinuationRef = useRef<string | undefined>(undefined);
+  const requestSequenceRef = useRef(0);
+  const objectDetailsRequestRef = useRef(0);
+  const directJumpRequestRef = useRef(0);
+  const bucketListRequestRef = useRef(0);
+  const pageListCancelRef = useRef<PageListCancelState | undefined>(undefined);
+  const loadAllCancelRef = useRef<LoadAllCancelState | undefined>(undefined);
+  const previewCancelRef = useRef<PreviewCancelState | undefined>(undefined);
+  const activeTabValue = snapshot?.state.tabs.find((tab) => tab.id === snapshot.state.activeTabId);
+  const activeConnectionValue = snapshot?.config.connections.find(
+    (connection) => connection.id === activeTabValue?.connectionId,
+  );
+  const selectedRows = (() => {
+    if (!activeTabValue) {
+      return [];
+    }
+    const selected = new Set(selectedRowIdsForTab(activeTabValue));
+    return page.rows.filter((row) => selected.has(row.id));
+  })();
+  const visibleRows = (() => {
+    const filtered = filterRows(page.rows, activeTabValue?.filterText ?? "");
+    if (activeTabValue?.sort) {
+      return sortRows(filtered, activeTabValue.sort.column, activeTabValue.sort.direction);
+    }
+    return filtered;
+  })();
+
+  useEffect(() => {
+    applyThemeMode(themeMode);
+  }, [themeMode]);
+
+  useEffect(() => {
+    void api.snapshot().then((next) => {
+      setSnapshot(next);
+      setTransfers(next.transfers);
+      setReports((current) => (current.length > 0 ? current : next.state.recentReports));
+      const active = next.state.tabs.find((tab) => tab.id === next.state.activeTabId);
+      if (active?.connectionId) {
+        void loadBuckets(active.connectionId);
+      }
+      if (active?.connectionId && active.bucket) {
+        const cancelState = beginPageListRequest("refresh");
+        setPage((current) => ({
+          ...current,
+          loading: true,
+          status: "Loading prefix.",
+        }));
+        void api
+          .listPrefix({
+            connectionId: active.connectionId,
+            bucket: active.bucket,
+            prefix: active.prefix,
+            requestId: cancelState.requestId,
+          })
+          .then(
+            async (result) => {
+              if (!isCurrentPageListRequest(cancelState)) {
+                return;
+              }
+              if (cancelState.canceled) {
+                setCanceledPageList(cancelState);
+                return;
+              }
+              const reachedCeiling = isRowSoftCeilingReached(
+                result.rows.length,
+                result.isTruncated,
+                next.config.rowSoftCeiling,
+              );
+              setPage({
+                rows: result.rows,
+                continuationToken: result.continuationToken,
+                isTruncated: result.isTruncated,
+                loading: false,
+                status: reachedCeiling
+                  ? `Loaded ${result.rows.length.toLocaleString()} rows; row soft ceiling reached.`
+                  : result.statusMessage,
+                fullyLoaded: !result.isTruncated,
+              });
+              if (reachedCeiling) {
+                openRowSoftCeilingDialog(result.rows.length, next.config.rowSoftCeiling);
+              }
+              const nextTab = {
+                ...active,
+                loaded: true,
+                selectedKeys: [],
+                selectedRowIds: [],
+              };
+              if (!isCurrentPageListRequest(cancelState)) {
+                return;
+              }
+              const state = await api.updateTab(nextTab);
+              if (!isCurrentPageListRequest(cancelState)) {
+                return;
+              }
+              setSnapshot((previous) => (previous ? { ...previous, state } : previous));
+            },
+            (error: unknown) => {
+              if (!isCurrentPageListRequest(cancelState)) {
+                return;
+              }
+              if (cancelState.canceled) {
+                setCanceledPageList(cancelState);
+                return;
+              }
+              const normalized = normalizedProviderError(error);
+              if (
+                normalized?.category === "region-mismatch" &&
+                active.connectionId &&
+                normalized.correctRegion &&
+                active.bucket
+              ) {
+                const connection = next.config.connections.find(
+                  (item) => item.id === active.connectionId,
+                );
+                setDialog({
+                  kind: "region-mismatch",
+                  connectionId: active.connectionId,
+                  bucket: active.bucket,
+                  currentRegion: connection?.bucketRegions[active.bucket] ?? connection?.region,
+                  correctRegion: normalized.correctRegion,
+                  retryTab: active,
+                });
+              }
+              setPage((current) => ({
+                ...current,
+                loading: false,
+                status: "Refresh to load.",
+              }));
+            },
+          )
+          .finally(() => finishPageListRequest(cancelState));
+      }
+    });
+    const unsubscribeTransfers = api.onTransfersChanged(setTransfers);
+    const unsubscribeReports = api.onReportsChanged(setReports);
+    const unsubscribeSnapshot = api.onSnapshotChanged(setSnapshot);
+    return () => {
+      unsubscribeTransfers();
+      unsubscribeReports();
+      unsubscribeSnapshot();
+    };
+  }, []);
+
+  useEffect(() => {
+    const listener = (event: globalThis.KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        openCommandPalette();
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "l") {
+        event.preventDefault();
+        pathInputRef.current?.focus();
+        pathInputRef.current?.select();
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "r") {
+        event.preventDefault();
+        const tab = activeTabValue;
+        if (tab) {
+          void refreshPrefix(tab);
+        }
+      }
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        event.key.toLowerCase() === "w" &&
+        !isEditableTarget(event.target)
+      ) {
+        event.preventDefault();
+        void closeActiveTab();
+      }
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        event.key.toLowerCase() === "i" &&
+        !isEditableTarget(event.target)
+      ) {
+        event.preventDefault();
+        void toggleInspector();
+      }
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        event.key.toLowerCase() === "d" &&
+        !isEditableTarget(event.target)
+      ) {
+        event.preventDefault();
+        void requestDownload();
+      }
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        event.key.toLowerCase() === "c" &&
+        !isEditableTarget(event.target)
+      ) {
+        event.preventDefault();
+        void copySelection(event.shiftKey ? "uri" : "key");
+      }
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        event.key.toLowerCase() === "a" &&
+        !isEditableTarget(event.target)
+      ) {
+        event.preventDefault();
+        void selectAllLoaded();
+      }
+    };
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  });
+
+  function openCommandPalette(): void {
+    setPaletteQuery("");
+    setPaletteOpen(true);
+  }
+
+  useEffect(() => {
+    if (!contextMenu) {
+      return undefined;
+    }
+    const close = () => setContextMenu(undefined);
+    const closeOnEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") {
+        close();
+      }
+    };
+    window.addEventListener("click", close);
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      window.removeEventListener("click", close);
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [contextMenu]);
+
+  async function loadBuckets(connectionId: ConnectionId): Promise<void> {
+    const requestId = beginBucketListRequest();
+    setBucketListNotice({ kind: "loading", message: "Loading buckets." });
+    try {
+      const nextBuckets = await api.listBuckets(connectionId);
+      if (isCurrentBucketListRequest(requestId)) {
+        setBuckets(nextBuckets);
+        setBucketListNotice(undefined);
+      }
+    } catch (error) {
+      if (isCurrentBucketListRequest(requestId)) {
+        setBuckets([]);
+        setBucketListNotice({ kind: "error", message: bucketDiscoveryErrorMessage(error) });
+      }
+    }
+  }
+
+  async function loadBucketsWithVisibleBucket(
+    connectionId: ConnectionId,
+    bucket: string,
+    status: BucketSummary["status"] = "verified",
+  ): Promise<void> {
+    const requestId = beginBucketListRequest();
+    setBucketListNotice({ kind: "loading", message: "Loading buckets." });
+    try {
+      const nextBuckets = upsertVisibleBucket(await api.listBuckets(connectionId), bucket, status);
+      if (isCurrentBucketListRequest(requestId)) {
+        setBuckets(nextBuckets);
+        setBucketListNotice(undefined);
+      }
+    } catch {
+      if (isCurrentBucketListRequest(requestId)) {
+        setBuckets((current) => upsertVisibleBucket(current, bucket, status));
+        setBucketListNotice(undefined);
+      }
+    }
+  }
+
+  function updateVisibleBucketStatus(
+    bucketName: string,
+    status: BucketSummary["status"],
+    error?: NormalizedError,
+  ): void {
+    setBuckets((current) => {
+      const index = current.findIndex((bucket) => bucket.name === bucketName);
+      if (index === -1) {
+        return [
+          ...current,
+          {
+            name: bucketName,
+            status,
+            error: status === "error" ? error : undefined,
+            manuallyPinned: true,
+          },
+        ];
+      }
+      const bucket = current[index]!;
+      const next = [...current];
+      next[index] = {
+        ...bucket,
+        status,
+        error: status === "error" ? error : undefined,
+      };
+      return next;
+    });
+  }
+
+  async function updateActiveTab(patch: Partial<BrowseTabState>): Promise<void> {
+    const current = activeTabValue ?? createDefaultTab();
+    const next = { ...current, ...patch };
+    const state = await api.updateTab(next);
+    setSnapshot((previous) => (previous ? { ...previous, state } : previous));
+  }
+
+  function clearBrowserSelection(): void {
+    invalidateDirectJumpRequest();
+    invalidatePageListRequest();
+    invalidateLoadAllRequest();
+    clearInspectorDetails();
+    setPreview(undefined);
+    setSelectedIndexAnchor(undefined);
+    setFocusedRowId(undefined);
+    setContextMenu(undefined);
+  }
+
+  function locationFromTab(tab: BrowseTabState): BrowseLocation {
+    return {
+      connectionId: tab.connectionId,
+      bucket: tab.bucket,
+      prefix: tab.prefix,
+    };
+  }
+
+  function historyForDestination(
+    tab: BrowseTabState,
+    destination: BrowseLocation,
+  ): Pick<BrowseTabState, "historyBack" | "historyForward"> {
+    const current = locationFromTab(tab);
+    const sameBucket =
+      current.connectionId === destination.connectionId && current.bucket === destination.bucket;
+    if (!sameBucket) {
+      return { historyBack: [], historyForward: [] };
+    }
+    if (current.prefix === destination.prefix) {
+      return {
+        historyBack: tab.historyBack ?? [],
+        historyForward: tab.historyForward ?? [],
+      };
+    }
+    return {
+      historyBack: trimNavigationHistory([...(tab.historyBack ?? []), current]),
+      historyForward: [],
+    };
+  }
+
+  function trimNavigationHistory(history: BrowseLocation[]): BrowseLocation[] {
+    return history.slice(-MAX_NAVIGATION_HISTORY);
+  }
+
+  function shellStatusForTab(tab?: BrowseTabState): string {
+    if (!tab?.connectionId) {
+      return "Choose a connection.";
+    }
+    if (!tab.bucket) {
+      return "Choose a bucket.";
+    }
+    return "Refresh to load.";
+  }
+
+  async function openNewTab(): Promise<void> {
+    const next = createDefaultTab();
+    invalidateBucketListRequest();
+    const state = await api.updateTab(next);
+    setSnapshot((previous) => (previous ? { ...previous, state } : previous));
+    setBuckets([]);
+    setImports([]);
+    clearBrowserSelection();
+    setPage({
+      rows: [],
+      isTruncated: false,
+      loading: false,
+      status: "Choose a connection.",
+      fullyLoaded: false,
+    });
+  }
+
+  async function closeActiveTab(): Promise<void> {
+    const tab = activeTabValue;
+    if (!tab) {
+      return;
+    }
+    invalidateBucketListRequest();
+    const state = await api.closeTab(tab.id);
+    setSnapshot((previous) => (previous ? { ...previous, state } : previous));
+    clearInspectorDetails();
+    setPreview(undefined);
+    setSelectedIndexAnchor(undefined);
+    setFocusedRowId(undefined);
+    setContextMenu(undefined);
+    const next = state.tabs.find((item) => item.id === state.activeTabId);
+    if (next?.connectionId) {
+      void loadBuckets(next.connectionId);
+    } else {
+      setBuckets([]);
+    }
+    if (next?.connectionId && next.bucket) {
+      await refreshPrefix(next);
+      return;
+    }
+    setPage({
+      rows: [],
+      isTruncated: false,
+      loading: false,
+      status: shellStatusForTab(next),
+      fullyLoaded: false,
+    });
+  }
+
+  async function toggleInspector(): Promise<void> {
+    if (!snapshot) {
+      return;
+    }
+    const state = await api.setLayout({
+      ...snapshot.state.layout,
+      inspectorOpen: !snapshot.state.layout.inspectorOpen,
+    });
+    setSnapshot({ ...snapshot, state });
+  }
+
+  async function activateTab(tab: BrowseTabState): Promise<void> {
+    invalidateBucketListRequest();
+    const state = await api.updateTab(tab);
+    setSnapshot((previous) => (previous ? { ...previous, state } : previous));
+    clearInspectorDetails();
+    setPreview(undefined);
+    setSelectedIndexAnchor(undefined);
+    setFocusedRowId(undefined);
+    setContextMenu(undefined);
+    if (tab.connectionId) {
+      void loadBuckets(tab.connectionId);
+    } else {
+      setBuckets([]);
+    }
+    if (tab.connectionId && tab.bucket) {
+      await refreshPrefix(tab);
+      return;
+    }
+    setPage({
+      rows: [],
+      isTruncated: false,
+      loading: false,
+      status: shellStatusForTab(tab),
+      fullyLoaded: false,
+    });
+  }
+
+  async function refreshPrefix(tab: BrowseTabState): Promise<void> {
+    if (!tab.connectionId || !tab.bucket) {
+      return;
+    }
+    invalidateDirectJumpRequest();
+    const cancelState = beginPageListRequest("refresh");
+    setPage((current) => ({
+      ...current,
+      loading: true,
+      status: "Loading prefix.",
+    }));
+    try {
+      const result = await api.listPrefix({
+        connectionId: tab.connectionId,
+        bucket: tab.bucket,
+        prefix: tab.prefix,
+        requestId: cancelState.requestId,
+      });
+      if (!isCurrentPageListRequest(cancelState)) {
+        return;
+      }
+      if (cancelState.canceled) {
+        setCanceledPageList(cancelState);
+        return;
+      }
+      const reachedCeiling = isRowSoftCeilingReached(result.rows.length, result.isTruncated);
+      setPage({
+        rows: result.rows,
+        continuationToken: result.continuationToken,
+        isTruncated: result.isTruncated,
+        loading: false,
+        status: reachedCeiling
+          ? `Loaded ${result.rows.length.toLocaleString()} rows; row soft ceiling reached.`
+          : result.statusMessage,
+        fullyLoaded: !result.isTruncated,
+      });
+      updateVisibleBucketStatus(tab.bucket, "verified");
+      if (reachedCeiling) {
+        openRowSoftCeilingDialog(result.rows.length);
+      }
+      const nextTab = { ...tab, loaded: true, selectedKeys: [], selectedRowIds: [] };
+      if (!isCurrentPageListRequest(cancelState)) {
+        return;
+      }
+      const state = await api.updateTab(nextTab);
+      if (!isCurrentPageListRequest(cancelState)) {
+        return;
+      }
+      setSnapshot((previous) => (previous ? { ...previous, state } : previous));
+    } catch (error) {
+      if (!isCurrentPageListRequest(cancelState)) {
+        return;
+      }
+      if (cancelState.canceled) {
+        setCanceledPageList(cancelState);
+        return;
+      }
+      if (promptForRegionAdoption(error, tab)) {
+        return;
+      }
+      const normalized = normalizedProviderError(error);
+      updateVisibleBucketStatus(tab.bucket, "error", normalized);
+      setPage((current) => ({
+        ...current,
+        loading: false,
+        status:
+          normalized?.message ?? (error instanceof Error ? error.message : "Prefix load failed."),
+      }));
+    } finally {
+      finishPageListRequest(cancelState);
+    }
+  }
+
+  function promptForRegionAdoption(
+    error: unknown,
+    retryTab: BrowseTabState,
+    options: { bucket?: string; retryPath?: string } = {},
+  ): boolean {
+    const normalized = normalizedProviderError(error);
+    const bucket = options.bucket ?? retryTab.bucket;
+    if (
+      normalized?.category !== "region-mismatch" ||
+      !normalized.correctRegion ||
+      !retryTab.connectionId ||
+      !bucket
+    ) {
+      return false;
+    }
+    const connectionForTab = snapshot?.config.connections.find(
+      (item) => item.id === retryTab.connectionId,
+    );
+    setPage((current) => ({
+      ...current,
+      loading: false,
+      status: normalized.message,
+    }));
+    setDialog({
+      kind: "region-mismatch",
+      connectionId: retryTab.connectionId,
+      bucket,
+      currentRegion: connectionForTab?.bucketRegions[bucket] ?? connectionForTab?.region,
+      correctRegion: normalized.correctRegion,
+      retryTab,
+      retryPath: options.retryPath,
+    });
+    return true;
+  }
+
+  async function prefetchNextPage(): Promise<void> {
+    const tab = activeTabValue;
+    if (!tab?.connectionId || !tab.bucket || !page.continuationToken || page.loading) {
+      return;
+    }
+    if (prefetchContinuationRef.current === page.continuationToken) {
+      return;
+    }
+    if (isRowSoftCeilingReached(page.rows.length, page.isTruncated)) {
+      openRowSoftCeilingDialog(page.rows.length);
+      return;
+    }
+    prefetchContinuationRef.current = page.continuationToken;
+    const cancelState = beginPageListRequest("prefetch");
+    setPage((current) => ({ ...current, loading: true, status: "Loading next page." }));
+    try {
+      const result = await api.listPrefix({
+        connectionId: tab.connectionId,
+        bucket: tab.bucket,
+        prefix: tab.prefix,
+        continuationToken: page.continuationToken,
+        requestId: cancelState.requestId,
+      });
+      if (!isCurrentPageListRequest(cancelState)) {
+        return;
+      }
+      if (cancelState.canceled) {
+        setCanceledPageList(cancelState);
+        return;
+      }
+      const rows = mergeRows(page.rows, result.rows);
+      const reachedCeiling = isRowSoftCeilingReached(rows.length, result.isTruncated);
+      setPage({
+        rows,
+        continuationToken: result.continuationToken,
+        isTruncated: result.isTruncated,
+        loading: false,
+        status: reachedCeiling
+          ? `Loaded ${rows.length.toLocaleString()} rows; row soft ceiling reached.`
+          : result.statusMessage,
+        fullyLoaded: !result.isTruncated,
+      });
+      updateVisibleBucketStatus(tab.bucket, "verified");
+      if (reachedCeiling) {
+        openRowSoftCeilingDialog(rows.length);
+      }
+    } catch (error) {
+      if (!isCurrentPageListRequest(cancelState)) {
+        return;
+      }
+      if (cancelState.canceled) {
+        setCanceledPageList(cancelState);
+        return;
+      }
+      const normalized = normalizedProviderError(error);
+      updateVisibleBucketStatus(tab.bucket, "error", normalized);
+      setPage((current) => ({
+        ...current,
+        loading: false,
+        status:
+          normalized?.message ??
+          (error instanceof Error ? error.message : "Next page load failed."),
+      }));
+    } finally {
+      prefetchContinuationRef.current = undefined;
+      finishPageListRequest(cancelState);
+    }
+  }
+
+  function cancelPageListRequest(): void {
+    const cancelState = pageListCancelRef.current;
+    if (!cancelState) {
+      return;
+    }
+    cancelState.canceled = true;
+    void api.cancelListPrefixRequest(cancelState.requestId);
+    setPageListRequest((current) => (current ? { ...current, canceling: true } : current));
+    setPage((current) => ({
+      ...current,
+      status:
+        cancelState.kind === "prefetch" ? "Canceling next page load." : "Canceling prefix load.",
+    }));
+  }
+
+  function setCanceledPageList(cancelState: PageListCancelState): void {
+    setPage((current) => ({
+      ...current,
+      loading: false,
+      status:
+        cancelState.kind === "prefetch" ? "Next page load canceled." : "Prefix load canceled.",
+    }));
+  }
+
+  function finishPageListRequest(cancelState: PageListCancelState): void {
+    if (pageListCancelRef.current === cancelState) {
+      pageListCancelRef.current = undefined;
+      setPageListRequest(undefined);
+    }
+  }
+
+  async function loadAllRows(): Promise<boolean> {
+    const tab = activeTabValue;
+    if (!tab?.connectionId || !tab.bucket) {
+      return false;
+    }
+    if (!page.continuationToken || page.loading) {
+      return !page.isTruncated;
+    }
+    let rows = page.rows;
+    let continuationToken: string | undefined = page.continuationToken;
+    let isTruncated = page.isTruncated;
+    let status = page.status;
+    const cancelState: LoadAllCancelState = {
+      canceled: false,
+      rowsLoaded: rows.length,
+    };
+    loadAllCancelRef.current = cancelState;
+    setPage((current) => ({ ...current, loading: true, status: "Loading all rows." }));
+    try {
+      while (continuationToken) {
+        if (!isCurrentLoadAllRequest(cancelState)) {
+          return false;
+        }
+        if (cancelState.canceled) {
+          setCanceledLoadAllPage(rows, continuationToken, isTruncated);
+          return false;
+        }
+        if (isRowSoftCeilingReached(rows.length, isTruncated)) {
+          setPage({
+            rows,
+            continuationToken,
+            isTruncated,
+            loading: false,
+            status: `Loaded ${rows.length.toLocaleString()} rows; row soft ceiling reached.`,
+            fullyLoaded: !isTruncated,
+          });
+          openRowSoftCeilingDialog(rows.length);
+          return false;
+        }
+        const requestId = nextRequestId("load-all");
+        cancelState.requestId = requestId;
+        cancelState.rowsLoaded = rows.length;
+        setLoadAllRequest({ requestId, loadedCount: rows.length, canceling: false });
+        const result = await api.listPrefix({
+          connectionId: tab.connectionId,
+          bucket: tab.bucket,
+          prefix: tab.prefix,
+          continuationToken,
+          requestId,
+        });
+        if (!isCurrentLoadAllRequest(cancelState)) {
+          return false;
+        }
+        if (cancelState.canceled) {
+          setCanceledLoadAllPage(rows, continuationToken, isTruncated);
+          return false;
+        }
+        rows = mergeRows(rows, result.rows);
+        continuationToken = result.continuationToken;
+        isTruncated = result.isTruncated;
+        status = result.statusMessage;
+        updateVisibleBucketStatus(tab.bucket, "verified");
+        if (isRowSoftCeilingReached(rows.length, isTruncated)) {
+          setPage({
+            rows,
+            continuationToken,
+            isTruncated,
+            loading: false,
+            status: `Loaded ${rows.length.toLocaleString()} rows; row soft ceiling reached.`,
+            fullyLoaded: !isTruncated,
+          });
+          openRowSoftCeilingDialog(rows.length);
+          return false;
+        }
+        setPage({
+          rows,
+          continuationToken,
+          isTruncated,
+          loading: Boolean(continuationToken),
+          status: continuationToken
+            ? `Loading all rows (${rows.length.toLocaleString()} loaded).`
+            : result.statusMessage,
+          fullyLoaded: !result.isTruncated,
+        });
+      }
+      return true;
+    } catch (error) {
+      if (!isCurrentLoadAllRequest(cancelState)) {
+        return false;
+      }
+      if (cancelState.canceled) {
+        setCanceledLoadAllPage(rows, continuationToken, isTruncated);
+        return false;
+      }
+      const normalized = normalizedProviderError(error);
+      updateVisibleBucketStatus(tab.bucket, "error", normalized);
+      setPage({
+        rows,
+        continuationToken,
+        isTruncated,
+        loading: false,
+        status:
+          normalized?.message ??
+          (error instanceof Error ? error.message : status || "Load all failed."),
+        fullyLoaded: !isTruncated,
+      });
+      return false;
+    } finally {
+      if (loadAllCancelRef.current === cancelState) {
+        loadAllCancelRef.current = undefined;
+        setLoadAllRequest(undefined);
+      }
+    }
+  }
+
+  function nextRequestId(reason: string): string {
+    requestSequenceRef.current += 1;
+    return `${reason}-${requestSequenceRef.current}`;
+  }
+
+  function beginDirectJumpRequest(): number {
+    invalidatePageListRequest();
+    invalidateLoadAllRequest();
+    directJumpRequestRef.current += 1;
+    invalidateObjectDetailsLoad();
+    return directJumpRequestRef.current;
+  }
+
+  function invalidateDirectJumpRequest(): void {
+    directJumpRequestRef.current += 1;
+  }
+
+  function isCurrentDirectJumpRequest(requestId: number): boolean {
+    return directJumpRequestRef.current === requestId;
+  }
+
+  function beginPageListRequest(kind: PageListCancelState["kind"]): PageListCancelState {
+    invalidateLoadAllRequest();
+    const requestId = nextRequestId(kind === "prefetch" ? "prefetch" : "prefix");
+    const cancelState: PageListCancelState = { requestId, kind, canceled: false };
+    pageListCancelRef.current = cancelState;
+    setPageListRequest({ requestId, kind, canceling: false });
+    return cancelState;
+  }
+
+  function invalidatePageListRequest(): void {
+    pageListCancelRef.current = undefined;
+    prefetchContinuationRef.current = undefined;
+    setPageListRequest(undefined);
+  }
+
+  function isCurrentPageListRequest(cancelState: PageListCancelState): boolean {
+    return pageListCancelRef.current === cancelState;
+  }
+
+  function invalidateLoadAllRequest(): void {
+    loadAllCancelRef.current = undefined;
+    setLoadAllRequest(undefined);
+  }
+
+  function isCurrentLoadAllRequest(cancelState: LoadAllCancelState): boolean {
+    return loadAllCancelRef.current === cancelState;
+  }
+
+  function beginBucketListRequest(): number {
+    bucketListRequestRef.current += 1;
+    return bucketListRequestRef.current;
+  }
+
+  function invalidateBucketListRequest(): void {
+    bucketListRequestRef.current += 1;
+    setBucketListNotice(undefined);
+  }
+
+  function isCurrentBucketListRequest(requestId: number): boolean {
+    return bucketListRequestRef.current === requestId;
+  }
+
+  function beginObjectDetailsLoad(): number {
+    objectDetailsRequestRef.current += 1;
+    setInspector(undefined);
+    return objectDetailsRequestRef.current;
+  }
+
+  function invalidateObjectDetailsLoad(): void {
+    objectDetailsRequestRef.current += 1;
+  }
+
+  function clearInspectorDetails(): void {
+    invalidateObjectDetailsLoad();
+    setInspector(undefined);
+  }
+
+  function isCurrentObjectDetailsLoad(requestId: number): boolean {
+    return objectDetailsRequestRef.current === requestId;
+  }
+
+  function cancelLoadAllRows(): void {
+    const cancelState = loadAllCancelRef.current;
+    if (!cancelState) {
+      return;
+    }
+    cancelState.canceled = true;
+    if (cancelState.requestId) {
+      void api.cancelListPrefixRequest(cancelState.requestId);
+    }
+    setLoadAllRequest((current) => (current ? { ...current, canceling: true } : current));
+    setPage((current) => ({ ...current, status: "Canceling load all." }));
+  }
+
+  function setCanceledLoadAllPage(
+    rows: ObjectRow[],
+    continuationToken: string | undefined,
+    isTruncated: boolean,
+  ): void {
+    setPage({
+      rows,
+      continuationToken,
+      isTruncated,
+      loading: false,
+      status: `Load all canceled after ${rows.length.toLocaleString()} loaded.`,
+      fullyLoaded: !isTruncated,
+    });
+  }
+
+  function isRowSoftCeilingReached(
+    loadedCount: number,
+    isTruncated: boolean,
+    ceiling = snapshot?.config.rowSoftCeiling ?? Number.POSITIVE_INFINITY,
+  ): boolean {
+    return isTruncated && loadedCount >= ceiling;
+  }
+
+  function openRowSoftCeilingDialog(
+    loadedCount: number,
+    ceiling = snapshot?.config.rowSoftCeiling ?? loadedCount,
+  ): void {
+    setDialog({
+      kind: "row-ceiling",
+      loadedCount,
+      ceiling,
+      nextCeiling: suggestedRowSoftCeiling(loadedCount, ceiling),
+    });
+  }
+
+  async function confirmRowSoftCeiling(): Promise<void> {
+    if (dialog.kind !== "row-ceiling" || !isValidRowSoftCeiling(dialog)) {
+      return;
+    }
+    const next = await api.setRowSoftCeiling(Math.floor(dialog.nextCeiling));
+    setSnapshot(next);
+    setDialog({ kind: "none" });
+    setPage((current) => ({
+      ...current,
+      status: `Row soft ceiling raised to ${Math.floor(dialog.nextCeiling).toLocaleString()} rows.`,
+    }));
+  }
+
+  function requestLoadAll(reason: "filter" | "manual" | "sort" = "manual"): void {
+    if (!page.isTruncated) {
+      return;
+    }
+    setDialog({
+      kind: "load-all",
+      reason,
+      estimate: estimateLoadAll(page.rows.length, page.isTruncated),
+      filterText: activeTabValue?.filterText ?? "",
+      loadedCount: page.rows.length,
+    });
+  }
+
+  async function confirmLoadAll(): Promise<void> {
+    if (dialog.kind !== "load-all") {
+      return;
+    }
+    const intent = dialog;
+    setDialog({ kind: "none" });
+    const loaded = await loadAllRows();
+    if (loaded && intent.sort) {
+      await updateActiveTab({ sort: { ...intent.sort, complete: true } });
+    }
+  }
+
+  async function requestSort(column: SortColumn): Promise<void> {
+    const tab = activeTabValue;
+    const active = tab?.sort?.column === column;
+    const direction: SortDirection = active && tab?.sort?.direction === "asc" ? "desc" : "asc";
+    if (page.isTruncated && !page.fullyLoaded) {
+      setDialog({
+        kind: "load-all",
+        reason: "sort",
+        estimate: estimateLoadAll(page.rows.length, page.isTruncated),
+        filterText: tab?.filterText ?? "",
+        loadedCount: page.rows.length,
+        sort: { column, direction },
+      });
+      return;
+    }
+    await updateActiveTab({ sort: { column, direction, complete: page.fullyLoaded } });
+  }
+
+  async function selectConnection(connectionId: ConnectionId): Promise<void> {
+    invalidateDirectJumpRequest();
+    invalidatePageListRequest();
+    invalidateLoadAllRequest();
+    invalidateBucketListRequest();
+    await updateActiveTab({
+      connectionId,
+      bucket: undefined,
+      prefix: "",
+      filterText: "",
+      sort: undefined,
+      selectedKeys: [],
+      selectedRowIds: [],
+      loaded: false,
+      historyBack: [],
+      historyForward: [],
+    });
+    clearInspectorDetails();
+    setPreview(undefined);
+    setSelectedIndexAnchor(undefined);
+    setFocusedRowId(undefined);
+    setContextMenu(undefined);
+    setBuckets([]);
+    setPage({
+      rows: [],
+      isTruncated: false,
+      loading: false,
+      status: "Choose a bucket.",
+      fullyLoaded: false,
+    });
+    await loadBuckets(connectionId);
+  }
+
+  async function chooseBucket(bucket: string): Promise<void> {
+    invalidateDirectJumpRequest();
+    invalidatePageListRequest();
+    invalidateLoadAllRequest();
+    await updateActiveTab({
+      bucket,
+      prefix: "",
+      filterText: "",
+      sort: undefined,
+      selectedKeys: [],
+      selectedRowIds: [],
+      loaded: false,
+      historyBack: [],
+      historyForward: [],
+    });
+    clearInspectorDetails();
+    setPreview(undefined);
+    setSelectedIndexAnchor(undefined);
+    setFocusedRowId(undefined);
+    setContextMenu(undefined);
+    const tab = activeTabValue;
+    if (tab?.connectionId) {
+      await refreshPrefix({
+        ...tab,
+        bucket,
+        prefix: "",
+        filterText: "",
+        sort: undefined,
+        selectedKeys: [],
+        selectedRowIds: [],
+        loaded: false,
+        historyBack: [],
+        historyForward: [],
+      });
+    }
+  }
+
+  async function navigateHistory(direction: "back" | "forward"): Promise<void> {
+    const tab = activeTabValue;
+    if (!tab?.connectionId || !tab.bucket) {
+      return;
+    }
+    const back = tab.historyBack ?? [];
+    const forward = tab.historyForward ?? [];
+    const destination = direction === "back" ? back.at(-1) : forward.at(-1);
+    if (!destination?.connectionId || !destination.bucket) {
+      return;
+    }
+    const current = locationFromTab(tab);
+    const nextTab: BrowseTabState = {
+      ...tab,
+      connectionId: destination.connectionId,
+      bucket: destination.bucket,
+      prefix: destination.prefix,
+      sort: undefined,
+      selectedKeys: [],
+      selectedRowIds: [],
+      loaded: false,
+      historyBack:
+        direction === "back" ? back.slice(0, -1) : trimNavigationHistory([...back, current]),
+      historyForward:
+        direction === "back" ? trimNavigationHistory([...forward, current]) : forward.slice(0, -1),
+    };
+    clearBrowserSelection();
+    if (destination.bucket !== tab.bucket) {
+      await loadBucketsWithVisibleBucket(destination.connectionId, destination.bucket);
+    }
+    await updateActiveTab(nextTab);
+    await refreshPrefix(nextTab);
+  }
+
+  async function navigateUp(): Promise<void> {
+    const tab = activeTabValue;
+    if (!tab?.connectionId || !tab.bucket || !tab.prefix) {
+      return;
+    }
+    const destination = {
+      connectionId: tab.connectionId,
+      bucket: tab.bucket,
+      prefix: parentPrefixFor(tab.prefix),
+    };
+    const nextTab = {
+      ...tab,
+      prefix: destination.prefix,
+      sort: undefined,
+      selectedKeys: [],
+      selectedRowIds: [],
+      loaded: false,
+      ...historyForDestination(tab, destination),
+    };
+    clearBrowserSelection();
+    await updateActiveTab(nextTab);
+    await refreshPrefix(nextTab);
+  }
+
+  async function jumpPath(path: string): Promise<void> {
+    const tab = activeTabValue;
+    if (!tab?.connectionId || !tab.bucket) {
+      return;
+    }
+    await jumpPathFromTab(tab, path);
+  }
+
+  async function jumpPathFromTab(tab: BrowseTabState, path: string): Promise<void> {
+    if (!tab.connectionId || !tab.bucket) {
+      return;
+    }
+    const requestId = beginDirectJumpRequest();
+    setPage((current) => ({
+      ...current,
+      loading: true,
+      status: "Resolving path.",
+    }));
+    let result: Awaited<ReturnType<BuckyApi["directJump"]>>;
+    try {
+      result = await api.directJump(tab.connectionId, tab.bucket, path);
+    } catch (error) {
+      if (!isCurrentDirectJumpRequest(requestId)) {
+        return;
+      }
+      if (
+        promptForRegionAdoption(error, tab, {
+          bucket: directJumpBucketForPath(tab.bucket, path),
+          retryPath: path,
+        })
+      ) {
+        return;
+      }
+      const normalized = normalizedProviderError(error);
+      const failedBucket = directJumpBucketForPath(tab.bucket, path) || tab.bucket;
+      updateVisibleBucketStatus(failedBucket, "error", normalized);
+      setPage((current) => ({
+        ...current,
+        loading: false,
+        status:
+          normalized?.message ?? (error instanceof Error ? error.message : "Path jump failed."),
+      }));
+      return;
+    }
+    if (!isCurrentDirectJumpRequest(requestId)) {
+      return;
+    }
+    if (result.bucket !== tab.bucket) {
+      await loadBucketsWithVisibleBucket(tab.connectionId, result.bucket);
+      if (!isCurrentDirectJumpRequest(requestId)) {
+        return;
+      }
+    }
+    updateVisibleBucketStatus(result.bucket, "verified");
+    const destination = {
+      connectionId: tab.connectionId,
+      bucket: result.bucket,
+      prefix: result.prefix,
+    };
+    const selectedRow =
+      result.selectedKey && result.rows
+        ? result.rows.rows.find((row) => row.key === result.selectedKey && row.type !== "prefix")
+        : undefined;
+    await updateActiveTab({
+      bucket: result.bucket,
+      prefix: result.prefix,
+      sort: undefined,
+      selectedKeys: result.selectedKey ? [result.selectedKey] : [],
+      selectedRowIds: selectedRow ? [selectedRow.id] : [],
+      loaded: true,
+      ...historyForDestination(tab, destination),
+    });
+    if (result.rows) {
+      const reachedCeiling = isRowSoftCeilingReached(
+        result.rows.rows.length,
+        result.rows.isTruncated,
+      );
+      setPage({
+        rows: result.rows.rows,
+        continuationToken: result.rows.continuationToken,
+        isTruncated: result.rows.isTruncated,
+        loading: false,
+        status: reachedCeiling
+          ? `Loaded ${result.rows.rows.length.toLocaleString()} rows; row soft ceiling reached.`
+          : result.rows.statusMessage,
+        fullyLoaded: !result.rows.isTruncated,
+      });
+      if (reachedCeiling) {
+        openRowSoftCeilingDialog(result.rows.rows.length);
+      }
+    } else {
+      setPage((current) => ({
+        ...current,
+        loading: false,
+        status: "Path resolved.",
+      }));
+    }
+    if (result.selectedKey) {
+      setFocusedRowId(selectedRow?.id);
+      setPreview(undefined);
+      await loadObjectDetailsForLocation(
+        tab.connectionId,
+        result.bucket,
+        result.selectedKey,
+        false,
+      );
+    } else {
+      setFocusedRowId(undefined);
+      clearInspectorDetails();
+      setPreview(undefined);
+    }
+  }
+
+  function selectedRowIdsForTab(tab: BrowseTabState): string[] {
+    const selectedRowIds = tab.selectedRowIds ?? [];
+    if (selectedRowIds.length > 0) {
+      return selectedRowIds;
+    }
+    const selectedKeys = new Set(tab.selectedKeys);
+    return page.rows.filter((row) => selectedKeys.has(row.key)).map((row) => row.id);
+  }
+
+  function uniqueStrings(values: string[]): string[] {
+    return [...new Set(values)];
+  }
+
+  function selectedRowsForIds(rowIds: string[]): ObjectRow[] {
+    const rowsById = new Map(page.rows.map((row) => [row.id, row]));
+    return rowIds.flatMap((id) => {
+      const row = rowsById.get(id);
+      return row ? [row] : [];
+    });
+  }
+
+  async function applySelectedRowsByIds(rowIds: string[]): Promise<void> {
+    const ids = uniqueStrings(rowIds);
+    const nextSelection = selectedRowsForIds(ids);
+    await updateActiveTab({
+      selectedKeys: uniqueStrings(nextSelection.map((row) => row.key)),
+      selectedRowIds: ids.filter((id) => nextSelection.some((row) => row.id === id)),
+    });
+    const singleSelection = nextSelection.length === 1 ? nextSelection[0] : undefined;
+    if (singleSelection && singleSelection.type !== "prefix") {
+      void loadInspector(singleSelection.key);
+    } else {
+      clearInspectorDetails();
+      setPreview(undefined);
+    }
+  }
+
+  async function applySelectedRows(rows: ObjectRow[]): Promise<void> {
+    await applySelectedRowsByIds(rows.map((row) => row.id));
+  }
+
+  async function selectRow(row: ObjectRow, index: number, event: React.MouseEvent): Promise<void> {
+    const tab = activeTabValue;
+    if (!tab) {
+      return;
+    }
+    setFocusedRowId(row.id);
+    const current = new Set(selectedRowIdsForTab(tab));
+    if (event.shiftKey && selectedIndexAnchor !== undefined) {
+      const [start, end] = [selectedIndexAnchor, index].sort((left, right) => left - right) as [
+        number,
+        number,
+      ];
+      for (const selected of visibleRows.slice(start, end + 1)) {
+        current.add(selected.id);
+      }
+    } else if (event.ctrlKey || event.metaKey) {
+      if (current.has(row.id)) {
+        current.delete(row.id);
+      } else {
+        current.add(row.id);
+      }
+      setSelectedIndexAnchor(index);
+    } else {
+      current.clear();
+      current.add(row.id);
+      setSelectedIndexAnchor(index);
+    }
+    await applySelectedRowsByIds([...current]);
+  }
+
+  async function openRowContextMenu(
+    row: ObjectRow,
+    index: number,
+    event: React.MouseEvent,
+  ): Promise<void> {
+    event.preventDefault();
+    event.stopPropagation();
+    await openContextMenuForRow(row, index, event.clientX || 24, event.clientY || 24);
+  }
+
+  async function openContextMenuForRow(
+    row: ObjectRow,
+    index: number,
+    x: number,
+    y: number,
+  ): Promise<void> {
+    const tab = activeTabValue;
+    if (!tab) {
+      return;
+    }
+    setFocusedRowId(row.id);
+    setSelectedIndexAnchor(index);
+    if (!selectedRowIdsForTab(tab).includes(row.id)) {
+      await applySelectedRows([row]);
+    }
+    setContextMenu({ x, y });
+  }
+
+  async function selectAllLoaded(): Promise<void> {
+    const tab = activeTabValue;
+    if (!tab || visibleRows.length === 0) {
+      return;
+    }
+    setSelectedIndexAnchor(0);
+    setFocusedRowId(visibleRows[0]?.id);
+    await applySelectedRows(visibleRows);
+  }
+
+  async function handleTableKeyDown(event: KeyboardEvent<HTMLDivElement>): Promise<void> {
+    const tab = activeTabValue;
+    if (!tab || visibleRows.length === 0) {
+      return;
+    }
+    if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+      event.preventDefault();
+      const index = currentKeyboardRowIndex(tab) ?? 0;
+      const row = visibleRows[index];
+      if (!row) {
+        return;
+      }
+      const bounds = tableRef.current?.getBoundingClientRect();
+      await openContextMenuForRow(
+        row,
+        index,
+        Math.round((bounds?.left ?? 0) + 24),
+        Math.round((bounds?.top ?? 0) + 48),
+      );
+      return;
+    }
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const direction = event.key === "ArrowDown" ? 1 : -1;
+      const currentIndex = currentKeyboardRowIndex(tab);
+      const baseIndex = currentIndex ?? (direction > 0 ? -1 : visibleRows.length);
+      const nextIndex = clampRowIndex(baseIndex + direction);
+      const nextRow = visibleRows[nextIndex];
+      if (!nextRow) {
+        return;
+      }
+      setFocusedRowId(nextRow.id);
+      if (event.shiftKey) {
+        const anchor = validRowIndex(selectedIndexAnchor) ? selectedIndexAnchor : nextIndex;
+        const [start, end] = [anchor, nextIndex].sort((left, right) => left - right) as [
+          number,
+          number,
+        ];
+        setSelectedIndexAnchor(anchor);
+        await applySelectedRows(visibleRows.slice(start, end + 1));
+        return;
+      }
+      setSelectedIndexAnchor(nextIndex);
+      await applySelectedRows([nextRow]);
+      return;
+    }
+    if (event.key === "Enter") {
+      const row = rowAtKeyboardFocus(tab);
+      if (row) {
+        event.preventDefault();
+        await openRow(row);
+      }
+      return;
+    }
+    if (event.key === " " || event.key === "Spacebar") {
+      const index = currentKeyboardRowIndex(tab) ?? 0;
+      const row = visibleRows[index];
+      if (!row) {
+        return;
+      }
+      event.preventDefault();
+      setFocusedRowId(row.id);
+      setSelectedIndexAnchor(index);
+      const current = new Set(selectedRowIdsForTab(tab));
+      if (current.has(row.id)) {
+        current.delete(row.id);
+      } else {
+        current.add(row.id);
+      }
+      await applySelectedRowsByIds([...current]);
+    }
+  }
+
+  function rowAtKeyboardFocus(tab: BrowseTabState): ObjectRow | undefined {
+    const index = currentKeyboardRowIndex(tab);
+    return index === undefined ? undefined : visibleRows[index];
+  }
+
+  function currentKeyboardRowIndex(tab: BrowseTabState): number | undefined {
+    const focusedIndex = focusedRowId
+      ? visibleRows.findIndex((row) => row.id === focusedRowId)
+      : -1;
+    if (focusedIndex >= 0) {
+      return focusedIndex;
+    }
+    if (validRowIndex(selectedIndexAnchor)) {
+      return selectedIndexAnchor;
+    }
+    const selected = new Set(selectedRowIdsForTab(tab));
+    const selectedIndex = visibleRows.findIndex((row) => selected.has(row.id));
+    return selectedIndex >= 0 ? selectedIndex : undefined;
+  }
+
+  function validRowIndex(index: number | undefined): index is number {
+    return index !== undefined && index >= 0 && index < visibleRows.length;
+  }
+
+  function clampRowIndex(index: number): number {
+    return Math.min(Math.max(index, 0), visibleRows.length - 1);
+  }
+
+  async function openRow(row: ObjectRow): Promise<void> {
+    const tab = activeTabValue;
+    if (!tab) {
+      return;
+    }
+    if (row.type === "prefix") {
+      const destination = { connectionId: tab.connectionId, bucket: tab.bucket, prefix: row.key };
+      const nextTab = {
+        ...tab,
+        prefix: row.key,
+        sort: undefined,
+        selectedKeys: [],
+        selectedRowIds: [],
+        loaded: false,
+        ...historyForDestination(tab, destination),
+      };
+      clearBrowserSelection();
+      await updateActiveTab(nextTab);
+      await refreshPrefix(nextTab);
+    } else {
+      await loadInspector(row.key, true);
+    }
+  }
+
+  async function loadInspector(key: string, includeTags = false): Promise<void> {
+    const tab = activeTabValue;
+    if (!tab?.connectionId || !tab.bucket) {
+      return;
+    }
+    await loadObjectDetailsForLocation(tab.connectionId, tab.bucket, key, includeTags);
+  }
+
+  async function loadObjectDetails(
+    key: string,
+    includeTags = false,
+  ): Promise<HeadObjectDetails | undefined> {
+    const tab = activeTabValue;
+    if (!tab?.connectionId || !tab.bucket) {
+      return undefined;
+    }
+    return loadObjectDetailsForLocation(tab.connectionId, tab.bucket, key, includeTags);
+  }
+
+  async function loadObjectDetailsForLocation(
+    connectionId: ConnectionId,
+    bucket: string,
+    key: string,
+    includeTags = false,
+  ): Promise<HeadObjectDetails | undefined> {
+    const requestId = beginObjectDetailsLoad();
+    try {
+      const details = await api.headObject(connectionId, bucket, key, includeTags);
+      if (!isCurrentObjectDetailsLoad(requestId)) {
+        return undefined;
+      }
+      setInspector(details);
+      updateVisibleBucketStatus(bucket, "verified");
+      return details;
+    } catch (error) {
+      if (isCurrentObjectDetailsLoad(requestId)) {
+        const normalized = normalizedProviderError(error);
+        if (normalized && objectDetailsErrorMarksBucketError(normalized)) {
+          updateVisibleBucketStatus(bucket, "error", normalized);
+        }
+        showObjectDetailsError(error);
+      }
+      return undefined;
+    }
+  }
+
+  function showObjectDetailsError(error: unknown): void {
+    setPage((current) => ({
+      ...current,
+      loading: false,
+      status:
+        normalizedProviderError(error)?.message ??
+        (error instanceof Error ? error.message : "Object details failed."),
+    }));
+  }
+
+  async function previewObject(key: string): Promise<void> {
+    const tab = activeTabValue;
+    if (!tab?.connectionId || !tab.bucket) {
+      return;
+    }
+    const details = await loadObjectDetails(key);
+    if (!details) {
+      return;
+    }
+    const requestId = nextRequestId("preview");
+    const cancelState: PreviewCancelState = { requestId, key, canceled: false };
+    previewCancelRef.current = cancelState;
+    setPreview(undefined);
+    setPreviewRequest({ requestId, key, canceling: false });
+    try {
+      const result = await api.preview({
+        connectionId: tab.connectionId,
+        bucket: tab.bucket,
+        key,
+        requestId,
+      });
+      if (!cancelState.canceled) {
+        setPreview(result);
+      }
+    } catch (error) {
+      if (!cancelState.canceled) {
+        setPreview({
+          kind: "error",
+          title: key,
+          bytesFetched: 0,
+          message:
+            normalizedProviderError(error)?.message ??
+            (error instanceof Error ? error.message : "Preview failed."),
+        });
+      }
+    } finally {
+      if (previewCancelRef.current === cancelState) {
+        previewCancelRef.current = undefined;
+        setPreviewRequest(undefined);
+      }
+    }
+  }
+
+  function cancelPreview(): void {
+    const cancelState = previewCancelRef.current;
+    if (!cancelState) {
+      return;
+    }
+    cancelState.canceled = true;
+    void api.cancelPreviewRequest(cancelState.requestId);
+    setPreviewRequest((current) => (current ? { ...current, canceling: true } : current));
+    setPreview({
+      kind: "error",
+      title: cancelState.key,
+      bytesFetched: 0,
+      message: "Preview canceled.",
+    });
+  }
+
+  async function openTagsDialog(key: string): Promise<void> {
+    const details = await loadObjectDetails(key, true);
+    if (!details) {
+      return;
+    }
+    setPreview(undefined);
+    setDialog({ kind: "tags", tags: formatKeyValueLines(details.tags ?? {}) });
+  }
+
+  async function openMetadataDialog(key: string): Promise<void> {
+    const details = await loadObjectDetails(key);
+    if (!details) {
+      return;
+    }
+    setPreview(undefined);
+    setDialog({
+      kind: "metadata",
+      contentType: details.contentType ?? "",
+      contentDisposition: details.contentDisposition ?? "",
+      contentEncoding: details.contentEncoding ?? "",
+      cacheControl: details.cacheControl ?? "",
+      userMetadata: formatKeyValueLines(details.metadata),
+      storageClass: details.storageClass,
+      original: metadataValuesFromDetails(details),
+    });
+  }
+
+  async function openPresignDialog(key: string): Promise<void> {
+    const details = await loadObjectDetails(key);
+    if (!details) {
+      return;
+    }
+    setPreview(undefined);
+    setDialog({ kind: "presign", expires: DEFAULT_PRESIGN_SECONDS, filename: "" });
+  }
+
+  async function requestDownload(forceOptions = false): Promise<void> {
+    const tab = activeTabValue;
+    if (!tab?.connectionId || !tab.bucket) {
+      return;
+    }
+    const keys = selectedRows.filter((row) => row.type !== "prefix").map((row) => row.key);
+    const prefixes = selectedRows.filter((row) => row.type === "prefix").map((row) => row.key);
+    if (keys.length === 0 && prefixes.length === 0) {
+      return;
+    }
+    const defaultDestination = snapshot?.config.defaultDownloadDirectory ?? "";
+    if (defaultDestination && !snapshot?.config.alwaysAskDownloadDirectory && !forceOptions) {
+      if (keys.length !== 1 || prefixes.length > 0) {
+        setDialog({
+          kind: "download",
+          keys,
+          prefixes,
+          destination: defaultDestination,
+          destinationKind: "directory",
+          conflictPolicy: "rename",
+          rememberDefault: false,
+          alwaysAsk: false,
+        });
+        return;
+      }
+      const [singleKey] = keys;
+      if (!singleKey) {
+        return;
+      }
+      const targetPath = localDownloadPath(defaultDestination, singleKey);
+      if (await api.localPathExists(targetPath)) {
+        setDialog({
+          kind: "download",
+          keys,
+          prefixes,
+          destination: defaultDestination,
+          destinationKind: "directory",
+          conflictPolicy: "rename",
+          rememberDefault: false,
+          alwaysAsk: false,
+        });
+        return;
+      }
+      await api.startDownload({
+        connectionId: tab.connectionId,
+        bucket: tab.bucket,
+        keys,
+        prefixes,
+        destination: defaultDestination,
+        destinationKind: "directory",
+        conflictPolicy: "ask",
+      });
+      return;
+    }
+    setDialog({
+      kind: "download",
+      keys,
+      prefixes,
+      destination: defaultDestination,
+      destinationKind: "directory",
+      conflictPolicy: "rename",
+      rememberDefault: !defaultDestination,
+      alwaysAsk: snapshot?.config.alwaysAskDownloadDirectory ?? false,
+    });
+  }
+
+  async function chooseDownloadDestination(): Promise<void> {
+    if (dialog.kind !== "download") {
+      return;
+    }
+    const destination = await api.chooseDirectory(
+      dialog.destination || snapshot?.config.defaultDownloadDirectory,
+    );
+    if (destination) {
+      setDialog({ ...dialog, destination, destinationKind: "directory" });
+    }
+  }
+
+  async function chooseDownloadFileDestination(): Promise<void> {
+    if (dialog.kind !== "download" || dialog.keys.length !== 1 || dialog.prefixes.length > 0) {
+      return;
+    }
+    const destination = await api.chooseSavePath(
+      suggestedDownloadFilePath(
+        dialog.destinationKind === "file"
+          ? dialog.destination
+          : dialog.destination || snapshot?.config.defaultDownloadDirectory || "",
+        dialog.keys[0] ?? "download",
+        dialog.destinationKind,
+      ),
+    );
+    if (destination) {
+      setDialog({ ...dialog, destination, destinationKind: "file", rememberDefault: false });
+    }
+  }
+
+  async function confirmDownload(): Promise<void> {
+    const tab = activeTabValue;
+    if (!tab?.connectionId || !tab.bucket || dialog.kind !== "download") {
+      return;
+    }
+    let destination = dialog.destination.trim();
+    if (!destination) {
+      const selected =
+        dialog.destinationKind === "file"
+          ? await api.chooseSavePath(
+              suggestedDownloadFilePath(
+                snapshot?.config.defaultDownloadDirectory ?? "",
+                dialog.keys[0] ?? "download",
+                "directory",
+              ),
+            )
+          : await api.chooseDirectory(snapshot?.config.defaultDownloadDirectory);
+      if (!selected) {
+        return;
+      }
+      destination = selected;
+    }
+    const shouldStoreDownloadPreferences = dialog.destinationKind === "directory";
+    if (
+      (shouldStoreDownloadPreferences && dialog.rememberDefault) ||
+      dialog.alwaysAsk !== (snapshot?.config.alwaysAskDownloadDirectory ?? false)
+    ) {
+      const next = await api.setDownloadPreferences(
+        shouldStoreDownloadPreferences && dialog.rememberDefault
+          ? destination
+          : snapshot?.config.defaultDownloadDirectory,
+        dialog.alwaysAsk,
+      );
+      setSnapshot(next);
+    }
+    await api.startDownload({
+      connectionId: tab.connectionId,
+      bucket: tab.bucket,
+      keys: dialog.keys,
+      prefixes: dialog.prefixes,
+      destination,
+      destinationKind: dialog.destinationKind,
+      conflictPolicy: dialog.conflictPolicy,
+    });
+    setDialog({ kind: "none" });
+  }
+
+  async function confirmRegionAdoption(): Promise<void> {
+    if (dialog.kind !== "region-mismatch") {
+      return;
+    }
+    const next = await api.rememberBucketRegion(
+      dialog.connectionId,
+      dialog.bucket,
+      dialog.correctRegion,
+    );
+    const retryTab = dialog.retryTab;
+    const retryPath = dialog.retryPath;
+    setSnapshot(next);
+    setDialog({ kind: "none" });
+    if (retryTab && retryPath !== undefined) {
+      await jumpPathFromTab(retryTab, retryPath);
+      return;
+    }
+    if (retryTab) {
+      await refreshPrefix(retryTab);
+    }
+  }
+
+  async function requestDelete(): Promise<void> {
+    const tab = activeTabValue;
+    if (!tab?.connectionId || !tab.bucket) {
+      return;
+    }
+    const keys = selectedRows.filter((row) => row.type !== "prefix").map((row) => row.key);
+    const prefixes = selectedRows.filter((row) => row.type === "prefix").map((row) => row.key);
+    if (keys.length === 0 && prefixes.length === 0) {
+      return;
+    }
+    const versioned =
+      Boolean(inspector?.versioningWarning) ||
+      (await api
+        .bucketVersioning(tab.connectionId, tab.bucket)
+        .then(isBucketVersioningVisible)
+        .catch(() => false));
+    setDialog({
+      kind: "confirm-delete",
+      keys,
+      prefixes,
+      plan: deleteConfirmationPlan({
+        keys,
+        prefixes,
+        bucket: tab.bucket,
+        versioned,
+      }),
+      typed: "",
+    });
+  }
+
+  async function confirmDelete(): Promise<void> {
+    const tab = activeTabValue;
+    if (!tab?.connectionId || !tab.bucket || dialog.kind !== "confirm-delete") {
+      return;
+    }
+    if (dialog.plan.level === "typed" && dialog.typed !== dialog.plan.typedValue) {
+      return;
+    }
+    await api.startDelete({
+      connectionId: tab.connectionId,
+      bucket: tab.bucket,
+      keys: dialog.keys,
+      prefixes: dialog.prefixes,
+    });
+    setDialog({ kind: "none" });
+  }
+
+  function openRenameDialog(): void {
+    const tab = activeTabValue;
+    const prefixes = selectedRows.filter((row) => row.type === "prefix").map((row) => row.key);
+    const typedTarget =
+      prefixes.length === 0 ? undefined : prefixes.length === 1 ? "prefix" : "bucket";
+    const typedValue =
+      typedTarget === "prefix" ? prefixes[0] : typedTarget === "bucket" ? tab?.bucket : undefined;
+    setDialog({
+      kind: "rename",
+      destinationBucket: tab?.bucket ?? "",
+      destinationPrefix: tab?.prefix ?? "",
+      remoteConflictPolicy: "cancel",
+      typed: "",
+      typedTarget,
+      typedValue,
+    });
+  }
+
+  async function confirmRename(): Promise<void> {
+    const tab = activeTabValue;
+    if (!tab?.connectionId || !tab.bucket || dialog.kind !== "rename") {
+      return;
+    }
+    if (dialog.typedValue && dialog.typed !== dialog.typedValue) {
+      return;
+    }
+    const plan = buildRenamePlan({
+      sourceBucket: tab.bucket,
+      destinationBucket: dialog.destinationBucket || tab.bucket,
+      sourcePrefix: selectedRows.some((row) => row.type === "prefix")
+        ? selectedRows.find((row) => row.type === "prefix")?.key
+        : undefined,
+      currentPrefix: tab.prefix,
+      destinationPrefix: dialog.destinationPrefix,
+      remoteConflictPolicy: dialog.remoteConflictPolicy,
+      rows: selectedRows,
+    });
+    await api.startRename(tab.connectionId, plan);
+    setDialog({ kind: "none" });
+  }
+
+  async function confirmTags(): Promise<void> {
+    const tab = activeTabValue;
+    if (!tab?.connectionId || !tab.bucket || !inspector || dialog.kind !== "tags") {
+      return;
+    }
+    const tags = parseKeyValueLines(dialog.tags);
+    if (tagDialogWarnings(dialog.tags).length > 0) {
+      return;
+    }
+    await api.startTagEdit({
+      connectionId: tab.connectionId,
+      bucket: tab.bucket,
+      key: inspector.key,
+      tags,
+    });
+    setDialog({ kind: "none" });
+  }
+
+  async function confirmMetadata(): Promise<void> {
+    const tab = activeTabValue;
+    if (!tab?.connectionId || !tab.bucket || !inspector || dialog.kind !== "metadata") {
+      return;
+    }
+    if (
+      metadataRewriteRestoreWarning(dialog.storageClass) ||
+      metadataDialogHasInvalidUserMetadata(dialog) ||
+      metadataDialogHasDuplicateUserMetadata(dialog) ||
+      !metadataDialogHasChanges(dialog)
+    ) {
+      return;
+    }
+    const metadata = metadataValuesFromDialog(dialog);
+    await api.startMetadataRewrite({
+      connectionId: tab.connectionId,
+      bucket: tab.bucket,
+      key: inspector.key,
+      ...(dialog.storageClass ? { storageClass: dialog.storageClass } : {}),
+      contentType: metadata.contentType,
+      contentDisposition: metadata.contentDisposition,
+      contentEncoding: metadata.contentEncoding,
+      cacheControl: metadata.cacheControl,
+      userMetadata: metadata.userMetadata,
+    });
+    setDialog({ kind: "none" });
+  }
+
+  async function confirmPresign(): Promise<void> {
+    const tab = activeTabValue;
+    if (!tab?.connectionId || !tab.bucket || !inspector || dialog.kind !== "presign") {
+      return;
+    }
+    const expires = boundedPresignExpiry(dialog.expires);
+    try {
+      const result = await api.presign({
+        connectionId: tab.connectionId,
+        bucket: tab.bucket,
+        key: inspector.key,
+        expiresInSeconds: expires,
+        filename: dialog.filename || undefined,
+      });
+      setDialog({ ...dialog, expires, result });
+    } catch (error) {
+      setDialog({ ...dialog, expires });
+      setPage((current) => ({
+        ...current,
+        status:
+          normalizedProviderError(error)?.message ??
+          (error instanceof Error ? error.message : "Presigned URL generation failed."),
+      }));
+    }
+  }
+
+  async function copySelection(kind: "key" | "uri"): Promise<void> {
+    const tab = activeTabValue;
+    if (selectedRows.length === 0) {
+      return;
+    }
+    const text =
+      kind === "uri" && tab?.bucket
+        ? selectedRows.map((row) => `s3://${tab.bucket}/${row.key}`).join("\n")
+        : selectedRows.map((row) => row.key).join("\n");
+    await copyText(kind === "uri" ? "Copy selected S3 URIs" : "Copy selected keys", text);
+  }
+
+  async function copyBucketName(): Promise<void> {
+    const bucket = activeTabValue?.bucket;
+    if (bucket) {
+      await copyText("Copy bucket name", bucket);
+    }
+  }
+
+  async function copyInspectorRawKey(): Promise<void> {
+    if (inspector?.key) {
+      await copyText("Copy raw key", inspector.key);
+    }
+  }
+
+  async function copyInspectorS3Uri(): Promise<void> {
+    if (inspector?.s3Uri) {
+      await copyText("Copy S3 URI", inspector.s3Uri);
+    }
+  }
+
+  async function runLocalTransferAction(label: string, action: () => Promise<void>): Promise<void> {
+    try {
+      await action();
+    } catch (error) {
+      setPage((current) => ({
+        ...current,
+        status: `${label} failed: ${userActionErrorMessage(error)}`,
+      }));
+    }
+  }
+
+  async function copyText(label: string, text: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (error) {
+      setPage((current) => ({
+        ...current,
+        status: `${label} failed: ${userActionErrorMessage(error)}`,
+      }));
+    }
+  }
+
+  async function saveManualBucket(openAfterSave = false): Promise<void> {
+    const connection = activeConnectionValue;
+    if (!connection || dialog.kind !== "manual-bucket") {
+      return;
+    }
+    const bucket = normalizeManualBucketName(dialog.bucket);
+    if (!bucket) {
+      return;
+    }
+    const pinnedBuckets = uniqueStrings([...connection.pinnedBuckets, bucket]);
+    const next = await api.updateConnection({
+      id: connection.id,
+      pinnedBuckets,
+    });
+    setSnapshot(next);
+    await loadBucketsWithVisibleBucket(connection.id, bucket, "unverified");
+    setDialog({ kind: "none" });
+    if (openAfterSave) {
+      await chooseBucket(bucket);
+    }
+  }
+
+  async function importCandidate(
+    candidate: ImportCandidate,
+    acceptedHttpWarning = false,
+  ): Promise<void> {
+    const requiresHttpWarning =
+      candidate.requiresHttpWarning ??
+      Boolean(isHttpEndpoint(candidate.endpoint) && candidate.hasSecret);
+    if (requiresHttpWarning && !acceptedHttpWarning) {
+      setDialog({ kind: "import-http-warning", candidate });
+      return;
+    }
+    setSnapshot(
+      acceptedHttpWarning
+        ? await api.importConnection(candidate.id, true)
+        : await api.importConnection(candidate.id),
+    );
+    setImports([]);
+    setDialog({ kind: "none" });
+  }
+
+  function openConnectionEditor(connectionToEdit: ConnectionMetadata): void {
+    setDialog({
+      kind: "connection",
+      connection: connectionToEdit,
+      validation: connectionToEdit.lastValidation,
+    });
+  }
+
+  async function testConnectionFromEditor(connectionToTest?: ConnectionMetadata): Promise<void> {
+    const connection =
+      connectionToTest ?? (dialog.kind === "connection" ? dialog.connection : undefined);
+    if (!connection) {
+      return;
+    }
+    setDialog({
+      kind: "connection",
+      connection,
+      validation: dialog.kind === "connection" ? dialog.validation : connection.lastValidation,
+      testing: true,
+    });
+    setTestingConnectionId(connection.id);
+    try {
+      const validation = await api.testConnection(connection.id);
+      const next = await api.snapshot();
+      const refreshedConnection =
+        next.config.connections.find((item) => item.id === connection.id) ?? connection;
+      setSnapshot(next);
+      setDialog({
+        kind: "connection",
+        connection: refreshedConnection,
+        validation,
+        testing: false,
+      });
+      if (activeTabValue?.connectionId === connection.id) {
+        void loadBuckets(connection.id);
+      }
+    } finally {
+      setTestingConnectionId(undefined);
+    }
+  }
+
+  async function saveConnection(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const input = {
+      displayName: String(form.get("displayName") ?? ""),
+      provider: String(form.get("provider") ?? "custom") as CreateConnectionInput["provider"],
+      endpoint: String(form.get("endpoint") ?? ""),
+      region: String(form.get("region") ?? "us-east-1"),
+      addressing: String(form.get("addressing") ?? "path") as CreateConnectionInput["addressing"],
+      customCaBundlePath: stringOrUndefined(form.get("customCaBundlePath")),
+      skipTlsVerify: form.get("skipTlsVerify") === "on",
+      acceptedHttpWarning: form.get("acceptedHttpWarning") === "on",
+      pinnedBuckets: String(form.get("pinnedBuckets") ?? "")
+        .split(/[,\n]/u)
+        .map((bucket) => bucket.trim())
+        .filter(Boolean),
+    } satisfies Omit<CreateConnectionInput, "secret">;
+    const secret = {
+      accessKeyId: String(form.get("accessKeyId") ?? ""),
+      secretAccessKey: String(form.get("secretAccessKey") ?? ""),
+      sessionToken: stringOrUndefined(form.get("sessionToken")),
+      sessionExpiresAt: stringOrUndefined(form.get("sessionExpiresAt")),
+    };
+    const editingConnection =
+      dialog.kind === "connection" && dialog.connection ? dialog.connection : undefined;
+    const next = editingConnection
+      ? await api.updateConnection({
+          ...input,
+          id: editingConnection.id,
+          ...(secret.accessKeyId && secret.secretAccessKey ? { secret } : {}),
+        } satisfies UpdateConnectionInput)
+      : await api.createConnection({ ...input, secret });
+    setSnapshot(next);
+    setDialog({ kind: "none" });
+  }
+
+  async function runPaletteAction(value: string): Promise<void> {
+    const tab = activeTabValue;
+    setPaletteOpen(false);
+    setPaletteQuery("");
+    if (value === "refresh" && tab) {
+      await refreshPrefix(tab);
+    } else if (value === "new-connection") {
+      setDialog({ kind: "connection" });
+    } else if (value === "edit-active-connection" && activeConnectionValue) {
+      openConnectionEditor(activeConnectionValue);
+    } else if (value === "test-active-connection" && activeConnectionValue) {
+      openConnectionEditor(activeConnectionValue);
+      await testConnectionFromEditor(activeConnectionValue);
+    } else if (value === "download") {
+      await requestDownload();
+    } else if (value === "download-options") {
+      await requestDownload(true);
+    } else if (value === "delete-selection") {
+      await requestDelete();
+    } else if (value === "rename-selection") {
+      openRenameDialog();
+    } else if (value === "preview-object" && selectedRows[0]) {
+      await previewObject(selectedRows[0].key);
+    } else if (value === "edit-tags" && selectedRows[0]) {
+      await openTagsDialog(selectedRows[0].key);
+    } else if (value === "edit-metadata" && selectedRows[0]) {
+      await openMetadataDialog(selectedRows[0].key);
+    } else if (value === "presign-object" && selectedRows[0]) {
+      await openPresignDialog(selectedRows[0].key);
+    } else if (value === "select-all") {
+      await selectAllLoaded();
+    } else if (value === "copy-key" && selectedRows[0]) {
+      await copySelection("key");
+    } else if (value === "copy-uri" && tab?.bucket) {
+      await copySelection("uri");
+    } else if (value.startsWith("connection:")) {
+      await selectConnection(value.slice("connection:".length) as ConnectionId);
+    } else if (value.startsWith("bucket:")) {
+      await chooseBucket(value.slice("bucket:".length));
+    } else if (value.startsWith("jump:")) {
+      await jumpPath(value.slice("jump:".length));
+    }
+  }
+
+  function onTableScroll(): void {
+    const element = tableRef.current;
+    if (!element || !page.isTruncated || page.loading) {
+      return;
+    }
+    if (element.scrollTop + element.clientHeight > element.scrollHeight - 320) {
+      void prefetchNextPage();
+    }
+  }
+
+  if (!snapshot) {
+    return (
+      <main className="boot">
+        <Loader2 className="spin" />
+      </main>
+    );
+  }
+
+  const tab = activeTabValue;
+  const connection = activeConnectionValue;
+  const activeRowElementId =
+    focusedRowId && visibleRows.some((row) => row.id === focusedRowId)
+      ? objectRowElementId(focusedRowId)
+      : undefined;
+  const canRefreshEmptyState =
+    Boolean(tab?.connectionId && tab.bucket) &&
+    !page.loading &&
+    page.rows.length === 0 &&
+    page.status !== "End of prefix.";
+  const emptyRefreshLabel =
+    page.status === "Refresh to load." ? "Refresh to load" : "Retry refresh";
+  const paletteActions = buildPaletteActions({
+    buckets,
+    query: paletteQuery,
+    selectedRows,
+    snapshot,
+    tab,
+  });
+  const statusWarnings = [
+    ...snapshot.capabilities.warnings,
+    ...(connection?.skipTlsVerify ? ["TLS verification is disabled for this connection."] : []),
+    ...(connection && isHttpEndpoint(connection.endpoint) && !connection.acceptedHttpWarning
+      ? ["This endpoint sends credentials over unencrypted HTTP."]
+      : []),
+    ...(connection?.secretStorage === "plaintext"
+      ? ["This connection stores its secret unencrypted in the local config file."]
+      : []),
+  ];
+  const importAvailable =
+    snapshot.capabilities.importAwsReadable || snapshot.capabilities.importRcloneReadable;
+  const importUnavailableMessage =
+    "AWS CLI and rclone import files are unreadable or absent in this runtime.";
+
+  return (
+    <main className="app-shell">
+      <aside className="sidebar">
+        <div className="brand">
+          <HardDriveDownload />
+          <strong>Bucky</strong>
+        </div>
+        <div className="section-title">
+          <span>Connections</span>
+          <div className="section-actions">
+            {connection && (
+              <button
+                aria-label="Edit active connection"
+                className="icon-button"
+                onClick={() => openConnectionEditor(connection)}
+                title="Edit active connection"
+              >
+                <Edit3 />
+              </button>
+            )}
+            <button
+              aria-label="New connection"
+              className="icon-button"
+              onClick={() => setDialog({ kind: "connection" })}
+              title="New connection"
+            >
+              <Plus />
+            </button>
+          </div>
+        </div>
+        <div className="connection-list">
+          {snapshot.config.connections.map((item) => {
+            const status = item.id === testingConnectionId ? "loading" : item.status;
+            const errorDetail = connectionErrorDetail(item, status);
+            return (
+              <button
+                aria-label={`Select connection ${item.displayName}`}
+                className={item.id === connection?.id ? "connection active" : "connection"}
+                key={item.id}
+                onClick={() => void selectConnection(item.id)}
+              >
+                <span className={`status-dot ${status}`} />
+                <span>
+                  <strong>{item.displayName}</strong>
+                  <small>{connectionStatusSummary(item, status)}</small>
+                  {errorDetail && <small className="status-detail">{errorDetail}</small>}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <button
+          aria-label="Import connections"
+          className="secondary-button"
+          disabled={!importAvailable}
+          onClick={async () => {
+            if (!importAvailable) {
+              return;
+            }
+            const candidates = await api.importCandidates();
+            setImports(candidates);
+          }}
+          title={importAvailable ? "Import connections" : importUnavailableMessage}
+        >
+          <Archive />
+          {importAvailable ? "Import" : "Import unavailable"}
+        </button>
+        {!importAvailable && <p className="import-unavailable">{importUnavailableMessage}</p>}
+        {imports.length > 0 && (
+          <div className="import-list">
+            {imports.map((candidate) => (
+              <button
+                aria-label={`Import ${candidate.displayName}`}
+                key={candidate.id}
+                onClick={() => void importCandidate(candidate)}
+              >
+                {candidate.displayName}
+                <small>{candidate.maskedAccessKeyId ?? candidate.source}</small>
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="section-title">
+          <span>Buckets</span>
+          {connection && (
+            <div className="section-actions">
+              <button
+                aria-label="Add manual bucket"
+                className="icon-button"
+                onClick={() => setDialog({ kind: "manual-bucket", bucket: "" })}
+                title="Add manual bucket"
+              >
+                <Plus />
+              </button>
+              <button
+                aria-label="Refresh buckets"
+                className="icon-button"
+                onClick={() => void loadBuckets(connection.id)}
+                title="Refresh buckets"
+              >
+                <RefreshCw />
+              </button>
+            </div>
+          )}
+        </div>
+        <div className="bucket-list">
+          {bucketListNotice && (
+            <output aria-live="polite" className={`bucket-status ${bucketListNotice.kind}`}>
+              {bucketListNotice.kind === "loading" ? (
+                <Loader2 className="spin" />
+              ) : (
+                <AlertTriangle />
+              )}
+              <span>{bucketListNotice.message}</span>
+            </output>
+          )}
+          {buckets.map((bucket) => {
+            const errorDetail = bucketErrorDetail(bucket);
+            return (
+              <button
+                aria-label={`Open bucket ${bucket.name}`}
+                className={bucket.name === tab?.bucket ? "bucket active" : "bucket"}
+                key={bucket.name}
+                onClick={() => void chooseBucket(bucket.name)}
+              >
+                <Folder />
+                <span>
+                  <span>{bucket.name}</span>
+                  <small>{bucketStatusSummary(bucket)}</small>
+                  {errorDetail && <small className="status-detail">{errorDetail}</small>}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="capabilities">
+          <span>{snapshot.capabilities.desktopIntegration}</span>
+          <span>{snapshot.capabilities.keyringAvailable ? "keyring" : "plaintext fallback"}</span>
+        </div>
+      </aside>
+
+      <section className="workspace">
+        <header className="topbar">
+          <div className="menu-row">
+            <nav>
+              {["Providers", "File", "Edit", "View", "Go", "Help"].map((item) => (
+                <button aria-label={`${item} menu`} key={item}>
+                  {item}
+                </button>
+              ))}
+            </nav>
+            <div className="connection-pill">
+              <span className={`status-dot ${connection?.status ?? "unverified"}`} />
+              {connection ? `${connection.displayName} · ${connection.status}` : "No connection"}
+            </div>
+          </div>
+          <div className="tabs">
+            {snapshot.state.tabs.map((item) => (
+              <button
+                aria-label={`Activate tab ${item.bucket ?? "New tab"}`}
+                className={item.id === tab?.id ? "tab active" : "tab"}
+                key={item.id}
+                onClick={() => void activateTab(item)}
+              >
+                {item.bucket ?? "New tab"}
+                <small>{item.prefix || "/"}</small>
+              </button>
+            ))}
+            <button
+              aria-label="New tab"
+              className="icon-button"
+              onClick={() => void openNewTab()}
+              title="New tab"
+            >
+              <Plus />
+            </button>
+          </div>
+          <div className="toolbar">
+            <button
+              aria-label="Back"
+              className="icon-button subtle"
+              disabled={!tab?.historyBack?.length}
+              onClick={() => void navigateHistory("back")}
+              title="Back"
+            >
+              <ChevronLeft />
+            </button>
+            <button
+              aria-label="Forward"
+              className="icon-button subtle"
+              disabled={!tab?.historyForward?.length}
+              onClick={() => void navigateHistory("forward")}
+              title="Forward"
+            >
+              <ChevronRight />
+            </button>
+            <button
+              aria-label="Up"
+              className="icon-button subtle"
+              disabled={!tab?.prefix}
+              onClick={() => void navigateUp()}
+              title="Up"
+            >
+              <ArrowUp />
+            </button>
+            <button
+              aria-label="Refresh"
+              className="icon-button"
+              onClick={() => tab && void refreshPrefix(tab)}
+              title="Refresh"
+            >
+              <RefreshCw />
+            </button>
+            <PathBar inputRef={pathInputRef} value={tab?.prefix ?? ""} onSubmit={jumpPath} />
+            <label className="bucket-filter">
+              <ListFilter />
+              <input
+                aria-label="Toolbar filter loaded rows"
+                value={tab?.filterText ?? ""}
+                onChange={(event) =>
+                  void updateActiveTab({ filterText: event.currentTarget.value })
+                }
+                placeholder="Filter loaded rows"
+              />
+            </label>
+            <button
+              aria-label="Toggle inspector"
+              className="icon-button active-tool"
+              onClick={() => void toggleInspector()}
+              title="Toggle inspector"
+            >
+              <PanelRight />
+            </button>
+            <button
+              aria-label={`Theme: ${themeModeLabel(themeMode)}`}
+              className="icon-button subtle"
+              onClick={() => setThemeMode(nextThemeMode(themeMode))}
+              title={`Theme: ${themeModeLabel(themeMode)}`}
+            >
+              <ThemeIcon mode={themeMode} />
+            </button>
+            <button
+              aria-label="Command palette"
+              className="icon-button"
+              onClick={openCommandPalette}
+              title="Command palette"
+            >
+              <Search />
+            </button>
+          </div>
+        </header>
+
+        {statusWarnings.length > 0 && (
+          <div className="warning-stack">
+            {statusWarnings.map((warning) => (
+              <div className="warning-strip" key={warning}>
+                <ShieldAlert />
+                {warning}
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="content-grid">
+          <section className="browser-panel">
+            <div className="browser-actions">
+              <div className="filter-box">
+                <ListFilter />
+                <input
+                  aria-label="Filter loaded rows"
+                  value={tab?.filterText ?? ""}
+                  onChange={(event) =>
+                    void updateActiveTab({ filterText: event.currentTarget.value })
+                  }
+                  placeholder={
+                    page.fullyLoaded
+                      ? "Filter loaded rows"
+                      : `Filter ${page.rows.length.toLocaleString()} loaded rows`
+                  }
+                />
+                {page.isTruncated && !page.fullyLoaded && (
+                  <>
+                    <span className="filter-scope">
+                      Filtering {page.rows.length.toLocaleString()} loaded rows; possibly more rows
+                      exist.
+                    </span>
+                    <button
+                      aria-label={tab?.filterText ? "Load all and filter" : "Load all rows"}
+                      title={estimateLoadAll(page.rows.length, page.isTruncated).message}
+                      onClick={() => requestLoadAll(tab?.filterText ? "filter" : "manual")}
+                    >
+                      {tab?.filterText ? "Load all and filter" : "Load all"}
+                    </button>
+                  </>
+                )}
+                {page.fullyLoaded && tab?.filterText && (
+                  <span className="filter-scope">
+                    Filtering all {page.rows.length.toLocaleString()} rows
+                  </span>
+                )}
+              </div>
+              <span className="loaded-count">
+                {page.loading && <Loader2 className="spin" />}
+                {visibleRows.length.toLocaleString()} / {page.rows.length.toLocaleString()}
+              </span>
+            </div>
+            <div
+              aria-activedescendant={activeRowElementId}
+              aria-colcount={5}
+              aria-label="Object list"
+              aria-rowcount={visibleRows.length + 1}
+              className="object-table"
+              ref={tableRef}
+              onKeyDown={(event) => void handleTableKeyDown(event)}
+              onScroll={onTableScroll}
+              role="grid"
+              tabIndex={0}
+            >
+              <table>
+                <thead>
+                  <tr aria-rowindex={1}>
+                    <SortHeader column="name" columnIndex={1} tab={tab} onSort={requestSort} />
+                    <SortHeader column="type" columnIndex={2} tab={tab} onSort={requestSort} />
+                    <SortHeader column="size" columnIndex={3} tab={tab} onSort={requestSort} />
+                    <SortHeader
+                      column="lastModified"
+                      columnIndex={4}
+                      tab={tab}
+                      onSort={requestSort}
+                    />
+                    <SortHeader
+                      column="storageClass"
+                      columnIndex={5}
+                      tab={tab}
+                      onSort={requestSort}
+                    />
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleRows.map((row, index) => {
+                    const selected = tab ? selectedRowIdsForTab(tab).includes(row.id) : false;
+                    return (
+                      <tr
+                        aria-rowindex={index + 2}
+                        aria-selected={selected}
+                        className={selected ? "selected" : ""}
+                        id={objectRowElementId(row.id)}
+                        key={row.id}
+                        onClick={(event) => void selectRow(row, index, event)}
+                        onContextMenu={(event) => void openRowContextMenu(row, index, event)}
+                        onDoubleClick={() => void openRow(row)}
+                      >
+                        <th aria-colindex={1} scope="row">
+                          {row.type === "prefix" ? (
+                            <FolderOpen />
+                          ) : row.type === "folder-marker" ? (
+                            <Folder />
+                          ) : (
+                            <File />
+                          )}
+                          <span className="row-name">{row.displayName}</span>
+                          {row.status && row.status !== "normal" && (
+                            <span className={`row-status ${row.status}`}>
+                              {formatRowStatus(row)}
+                            </span>
+                          )}
+                        </th>
+                        <td aria-colindex={2}>{formatRowType(row.type)}</td>
+                        <td aria-colindex={3}>{formatBytes(row.size)}</td>
+                        <td aria-colindex={4}>
+                          {row.lastModified ? new Date(row.lastModified).toLocaleString() : ""}
+                        </td>
+                        <td aria-colindex={5}>{row.storageClass ?? ""}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              {visibleRows.length === 0 && (
+                <div className="empty-state">
+                  <span>{page.status}</span>
+                  {canRefreshEmptyState && (
+                    <button
+                      aria-label={emptyRefreshLabel}
+                      className="empty-state-action"
+                      onClick={() => tab && void refreshPrefix(tab)}
+                      type="button"
+                    >
+                      <RefreshCw />
+                      {emptyRefreshLabel}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+            <footer className="statusbar">
+              <span>{page.status}</span>
+              {pageListRequest && (
+                <button
+                  aria-label={
+                    pageListRequest.kind === "prefetch"
+                      ? "Cancel next page load"
+                      : "Cancel prefix load"
+                  }
+                  disabled={pageListRequest.canceling}
+                  onClick={cancelPageListRequest}
+                  type="button"
+                >
+                  {pageListRequest.canceling ? "Canceling" : "Cancel load"}
+                </button>
+              )}
+              {loadAllRequest && (
+                <button
+                  aria-label="Cancel load all rows"
+                  disabled={loadAllRequest.canceling}
+                  onClick={cancelLoadAllRows}
+                  type="button"
+                >
+                  {loadAllRequest.canceling ? "Canceling" : "Cancel load all"}
+                </button>
+              )}
+              <span>{page.isTruncated ? "More available" : "Complete"}</span>
+            </footer>
+          </section>
+
+          <aside
+            className={snapshot.state.layout.inspectorOpen ? "inspector" : "inspector collapsed"}
+          >
+            <Inspector
+              bucket={tab?.bucket}
+              details={inspector}
+              preview={preview}
+              previewRequest={previewRequest}
+              selectedRows={selectedRows}
+              onPreview={async () => {
+                if (inspector) {
+                  await previewObject(inspector.key);
+                }
+              }}
+              onCancelPreview={cancelPreview}
+              onDownload={() => void requestDownload()}
+              onDelete={() => void requestDelete()}
+              onRename={openRenameDialog}
+              onTags={async () => {
+                if (inspector) {
+                  await openTagsDialog(inspector.key);
+                }
+              }}
+              onMetadata={() => inspector && void openMetadataDialog(inspector.key)}
+              onPresign={() => inspector && void openPresignDialog(inspector.key)}
+              onCopyBucket={() => void copyBucketName()}
+              onCopyRawKey={() => void copyInspectorRawKey()}
+              onCopyS3Uri={() => void copyInspectorS3Uri()}
+              onCopyKeys={() => void copySelection("key")}
+              onCopyUris={() => void copySelection("uri")}
+            />
+          </aside>
+        </div>
+
+        <TransferDrawer
+          transfers={transfers}
+          reports={reports}
+          onCancel={(id) => void api.cancelTransfer(id)}
+          onCancelOperation={(id) => void api.cancelOperation(id)}
+          onCopyPath={(path) =>
+            void runLocalTransferAction("Copy local path", () =>
+              navigator.clipboard.writeText(path),
+            )
+          }
+          onOpen={(path) =>
+            void runLocalTransferAction("Open local path", () => api.openPath(path))
+          }
+          onReveal={(path) =>
+            void runLocalTransferAction("Reveal local path", () => api.revealPath(path))
+          }
+          onRetry={(id) => void api.retryTransfer(id)}
+          onRetryOperation={(id) =>
+            void api.retryOperation(id).catch((error) =>
+              setPage((current) => ({
+                ...current,
+                status: `Retry operation failed: ${userActionErrorMessage(error)}`,
+              })),
+            )
+          }
+        />
+      </section>
+
+      <DiagnosticsPanel state={snapshot.state} snapshot={snapshot} setSnapshot={setSnapshot} />
+      {paletteOpen && (
+        <CommandPalette
+          actions={paletteActions}
+          query={paletteQuery}
+          setQuery={setPaletteQuery}
+          onClose={() => setPaletteOpen(false)}
+          onAction={runPaletteAction}
+        />
+      )}
+      {contextMenu && (
+        <SelectionContextMenu
+          position={contextMenu}
+          selectedRows={selectedRows}
+          onClose={() => setContextMenu(undefined)}
+          onDownload={() => void requestDownload()}
+          onDownloadOptions={() => void requestDownload(true)}
+          onRename={openRenameDialog}
+          onDelete={() => void requestDelete()}
+          onCopyKeys={() => void copySelection("key")}
+          onCopyUris={() => void copySelection("uri")}
+          onPreview={(key) => void previewObject(key)}
+          onTags={(key) => void openTagsDialog(key)}
+          onMetadata={(key) => void openMetadataDialog(key)}
+          onPresign={(key) => void openPresignDialog(key)}
+        />
+      )}
+      <DialogRenderer
+        dialog={dialog}
+        setDialog={setDialog}
+        selectedRows={selectedRows}
+        currentPrefix={tab?.prefix ?? ""}
+        connection={connection}
+        saveConnection={saveConnection}
+        confirmDelete={confirmDelete}
+        confirmRename={confirmRename}
+        confirmTags={confirmTags}
+        confirmMetadata={confirmMetadata}
+        confirmPresign={confirmPresign}
+        copyPresignedUrl={(url) => void copyText("Copy presigned URL", url)}
+        chooseDownloadFileDestination={chooseDownloadFileDestination}
+        chooseDownloadDestination={chooseDownloadDestination}
+        confirmDownload={confirmDownload}
+        confirmLoadAll={confirmLoadAll}
+        confirmRowSoftCeiling={confirmRowSoftCeiling}
+        confirmRegionAdoption={confirmRegionAdoption}
+        confirmImportHttpWarning={() =>
+          dialog.kind === "import-http-warning"
+            ? importCandidate(dialog.candidate, true)
+            : Promise.resolve()
+        }
+        saveManualBucket={saveManualBucket}
+        testConnection={testConnectionFromEditor}
+      />
+    </main>
+  );
+}
+
+function loadThemeMode(): ThemeMode {
+  try {
+    const value = window.localStorage.getItem(THEME_MODE_STORAGE_KEY);
+    return isThemeMode(value) ? value : "system";
+  } catch {
+    return "system";
+  }
+}
+
+function applyThemeMode(mode: ThemeMode): void {
+  document.documentElement.dataset.theme = mode;
+  document.documentElement.style.colorScheme = mode === "system" ? "light dark" : mode;
+  try {
+    window.localStorage.setItem(THEME_MODE_STORAGE_KEY, mode);
+  } catch {
+    // Local storage can be unavailable in restricted renderers; the in-memory mode still applies.
+  }
+}
+
+function isThemeMode(value: string | null): value is ThemeMode {
+  return value === "system" || value === "light" || value === "dark";
+}
+
+function nextThemeMode(mode: ThemeMode): ThemeMode {
+  if (mode === "system") {
+    return "light";
+  }
+  if (mode === "light") {
+    return "dark";
+  }
+  return "system";
+}
+
+function themeModeLabel(mode: ThemeMode): string {
+  if (mode === "system") {
+    return "System";
+  }
+  if (mode === "light") {
+    return "Light";
+  }
+  return "Dark";
+}
+
+function ThemeIcon({ mode }: { mode: ThemeMode }): ReactElement {
+  if (mode === "system") {
+    return <Monitor />;
+  }
+  if (mode === "light") {
+    return <Sun />;
+  }
+  return <Moon />;
+}
+
+function PathBar({
+  inputRef,
+  value,
+  onSubmit,
+}: {
+  inputRef?: RefObject<HTMLInputElement | null>;
+  value: string;
+  onSubmit(value: string): Promise<void>;
+}): ReactElement {
+  const [draft, setDraft] = useState(value);
+  useEffect(() => setDraft(value), [value]);
+  return (
+    <form
+      className="pathbar"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void onSubmit(draft);
+      }}
+    >
+      <span>/</span>
+      <input
+        aria-label="Path or S3 URI"
+        ref={inputRef}
+        value={draft}
+        onChange={(event) => setDraft(event.currentTarget.value)}
+      />
+    </form>
+  );
+}
+
+function SortHeader({
+  column,
+  columnIndex,
+  tab,
+  onSort,
+}: {
+  column: SortColumn;
+  columnIndex: number;
+  tab?: BrowseTabState;
+  onSort(column: SortColumn): Promise<void>;
+}): ReactElement {
+  const active = tab?.sort?.column === column;
+  const label = SORT_COLUMN_LABELS[column];
+  const ariaSort = active ? (tab?.sort?.direction === "desc" ? "descending" : "ascending") : "none";
+  return (
+    <th aria-colindex={columnIndex} aria-sort={ariaSort} scope="col">
+      <button
+        aria-label={`Sort by ${label.toLowerCase()}`}
+        className={active ? "sort active" : "sort"}
+        onClick={() => void onSort(column)}
+      >
+        <span>{label}</span>
+        <ChevronDown
+          aria-hidden="true"
+          className={active && tab?.sort?.direction === "desc" ? "flip" : ""}
+        />
+      </button>
+    </th>
+  );
+}
+
+function objectRowElementId(rowId: string): string {
+  const encoded = Array.from(rowId, (character) =>
+    character.codePointAt(0)?.toString(16).padStart(2, "0"),
+  ).join("-");
+  return `object-row-${encoded}`;
+}
+
+function Inspector(props: {
+  bucket?: string;
+  details?: HeadObjectDetails;
+  preview?: PreviewResult;
+  previewRequest?: PreviewRequestState;
+  selectedRows: ObjectRow[];
+  onPreview(): void;
+  onCancelPreview(): void;
+  onDownload(): void;
+  onDelete(): void;
+  onRename(): void;
+  onTags(): void;
+  onMetadata(): void;
+  onPresign(): void;
+  onCopyBucket(): void;
+  onCopyRawKey(): void;
+  onCopyS3Uri(): void;
+  onCopyKeys(): void;
+  onCopyUris(): void;
+}): ReactElement {
+  if (!props.details && props.selectedRows.length === 0) {
+    return (
+      <div className="empty-inspector">
+        <Info />
+      </div>
+    );
+  }
+  const details = props.selectedRows.length <= 1 ? props.details : undefined;
+  return (
+    <div className="inspector-body">
+      <div className="inspector-actions">
+        <button aria-label="Download" onClick={props.onDownload} title="Download">
+          <Download />
+        </button>
+        <button aria-label="Rename or move" onClick={props.onRename} title="Rename or move">
+          <Edit3 />
+        </button>
+        <button aria-label="Delete" onClick={props.onDelete} title="Delete">
+          <Trash2 />
+        </button>
+      </div>
+      {details ? (
+        <>
+          <h2>{details.key}</h2>
+          <dl>
+            <dt>Bucket</dt>
+            <dd>{details.bucket}</dd>
+            <dt>Raw key</dt>
+            <dd>{details.key}</dd>
+            <dt>S3 URI</dt>
+            <dd>{formatS3UriForDisplay(details.bucket, details.key)}</dd>
+            <dt>Escaped key</dt>
+            <dd>{details.escapedKey}</dd>
+            <dt>Size</dt>
+            <dd>{formatBytes(details.size)}</dd>
+            <dt>Last modified</dt>
+            <dd>{details.lastModified ?? ""}</dd>
+            <dt>Storage class</dt>
+            <dd>{details.storageClass ?? ""}</dd>
+            <dt>Content type</dt>
+            <dd>{details.contentType ?? ""}</dd>
+            {details.contentDisposition && (
+              <>
+                <dt>Content disposition</dt>
+                <dd>{details.contentDisposition}</dd>
+              </>
+            )}
+            {details.contentEncoding && (
+              <>
+                <dt>Content encoding</dt>
+                <dd>{details.contentEncoding}</dd>
+              </>
+            )}
+            {details.cacheControl && (
+              <>
+                <dt>Cache control</dt>
+                <dd>{details.cacheControl}</dd>
+              </>
+            )}
+            <dt>ETag</dt>
+            <dd>{details.etag ?? ""}</dd>
+            {isMultipartEtag(details.etag) && (
+              <>
+                <dt>ETag note</dt>
+                <dd>Multipart ETag; not a whole-file MD5 checksum.</dd>
+              </>
+            )}
+            <dt>Checksums</dt>
+            <dd>{formatChecksums(details.checksum)}</dd>
+            <dt>Bucket region</dt>
+            <dd>{details.detectedRegion ?? ""}</dd>
+            <dt>User metadata</dt>
+            <dd>{formatMetadata(details.metadata)}</dd>
+          </dl>
+          {details.versioningWarning && (
+            <div className="inline-warning">
+              <AlertTriangle />
+              {details.versioningWarning}
+            </div>
+          )}
+          <div className="inspector-actions selection-copy-actions">
+            <button aria-label="Copy bucket name" onClick={props.onCopyBucket}>
+              <Folder />
+              Bucket
+            </button>
+            <button aria-label="Copy raw key" onClick={props.onCopyRawKey}>
+              <KeyRound />
+              Raw key
+            </button>
+            <button aria-label="Copy S3 URI" onClick={props.onCopyS3Uri}>
+              <Link />
+              S3 URI
+            </button>
+          </div>
+          <div className="inspector-actions">
+            <button
+              aria-label="Preview object"
+              disabled={Boolean(props.previewRequest)}
+              onClick={props.onPreview}
+            >
+              {props.previewRequest ? <Loader2 className="spin" /> : <File />}
+              {props.previewRequest ? "Previewing" : "Preview"}
+            </button>
+            {props.previewRequest && (
+              <button
+                aria-label="Cancel preview"
+                disabled={props.previewRequest.canceling}
+                onClick={props.onCancelPreview}
+              >
+                <X />
+                {props.previewRequest.canceling ? "Canceling" : "Cancel"}
+              </button>
+            )}
+            <button aria-label="Edit tags" onClick={props.onTags}>
+              <Tags />
+              Tags
+            </button>
+            <button aria-label="Rewrite metadata" onClick={props.onMetadata}>
+              <Braces />
+              Metadata
+            </button>
+            <button aria-label="Create presigned URL" onClick={props.onPresign}>
+              <Link />
+              Presign
+            </button>
+          </div>
+          {props.preview && <PreviewPane preview={props.preview} onDownload={props.onDownload} />}
+        </>
+      ) : (
+        <SelectionInspector
+          bucket={props.bucket}
+          rows={props.selectedRows}
+          onCopyBucket={props.onCopyBucket}
+          onCopyKeys={props.onCopyKeys}
+          onCopyUris={props.onCopyUris}
+        />
+      )}
+    </div>
+  );
+}
+
+function SelectionInspector({
+  bucket,
+  rows,
+  onCopyBucket,
+  onCopyKeys,
+  onCopyUris,
+}: {
+  bucket?: string;
+  rows: ObjectRow[];
+  onCopyBucket(): void;
+  onCopyKeys(): void;
+  onCopyUris(): void;
+}): ReactElement {
+  const singleRow = rows.length === 1 ? rows[0] : undefined;
+  const prefixCount = rows.filter((row) => row.type === "prefix").length;
+  const folderMarkerCount = rows.filter((row) => row.type === "folder-marker").length;
+  const objectCount = rows.filter((row) => row.type === "object").length;
+  const loadedBytes = rows.reduce((total, row) => total + (row.size ?? 0), 0);
+  const title = singleRow ? singleRow.key : `${rows.length.toLocaleString()} selected`;
+  return (
+    <>
+      <h2>{title}</h2>
+      <dl>
+        <dt>Bucket</dt>
+        <dd>{bucket ?? ""}</dd>
+        <dt>Selected</dt>
+        <dd>{pluralize(rows.length, "item")}</dd>
+        <dt>Objects</dt>
+        <dd>{pluralize(objectCount, "object")}</dd>
+        <dt>Prefixes</dt>
+        <dd>{pluralize(prefixCount, "prefix", "prefixes")}</dd>
+        {folderMarkerCount > 0 && (
+          <>
+            <dt>Folder markers</dt>
+            <dd>{pluralize(folderMarkerCount, "marker")}</dd>
+          </>
+        )}
+        {objectCount > 0 && (
+          <>
+            <dt>Loaded size</dt>
+            <dd>{formatBytes(loadedBytes)}</dd>
+          </>
+        )}
+        {singleRow && (
+          <>
+            <dt>Type</dt>
+            <dd>{formatRowType(singleRow.type)}</dd>
+            <dt>Key</dt>
+            <dd>{singleRow.key}</dd>
+            <dt>S3 URI</dt>
+            <dd>{formatS3UriForDisplay(bucket, singleRow.key)}</dd>
+            <dt>Storage class</dt>
+            <dd>{singleRow.storageClass ?? ""}</dd>
+            <dt>Last modified</dt>
+            <dd>
+              {singleRow.lastModified ? new Date(singleRow.lastModified).toLocaleString() : ""}
+            </dd>
+          </>
+        )}
+      </dl>
+      <div className="inspector-actions selection-copy-actions">
+        <button aria-label="Copy bucket name" disabled={!bucket} onClick={onCopyBucket}>
+          <Folder />
+          Bucket
+        </button>
+        <button aria-label="Copy selected keys" onClick={onCopyKeys}>
+          <KeyRound />
+          Keys
+        </button>
+        <button aria-label="Copy selected S3 URIs" disabled={!bucket} onClick={onCopyUris}>
+          <Link />
+          S3 URIs
+        </button>
+      </div>
+      {rows.length > 1 && (
+        <div className="selection-list" aria-label="Selected rows">
+          {rows.slice(0, 8).map((row) => (
+            <div key={row.id}>
+              {row.type === "prefix" ? <FolderOpen /> : <File />}
+              <code>{row.key}</code>
+              <span>{formatRowType(row.type)}</span>
+            </div>
+          ))}
+          {rows.length > 8 && <small>{rows.length - 8} more selected</small>}
+        </div>
+      )}
+    </>
+  );
+}
+
+function formatRowType(type: ObjectRow["type"]): string {
+  if (type === "folder-marker") {
+    return "Folder marker";
+  }
+  return type === "prefix" ? "Prefix" : "Object";
+}
+
+function formatRowStatus(row: ObjectRow): string {
+  const label = row.status === "error" ? "Error" : "Warning";
+  return row.error?.message ? `${label}: ${row.error.message}` : label;
+}
+
+function formatS3UriForDisplay(bucket: string | undefined, key: string): string {
+  return bucket ? `s3://${bucket}/${escapeKeyForDisplay(key)}` : "";
+}
+
+function pluralize(count: number, singular: string, plural = `${singular}s`): string {
+  return `${count.toLocaleString()} ${count === 1 ? singular : plural}`;
+}
+
+function formatOperationKind(kind: OperationReport["kind"]): string {
+  return kind
+    .split("-")
+    .map((part) => part.slice(0, 1).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+function formatStatusLabel(status: TransferItem["status"]): string {
+  return status.slice(0, 1).toUpperCase() + status.slice(1);
+}
+
+function PreviewPane({
+  preview,
+  onDownload,
+}: {
+  preview: PreviewResult;
+  onDownload(): void;
+}): ReactElement {
+  if (preview.kind === "image" && preview.dataUrl) {
+    return <img className="preview-image" src={preview.dataUrl} alt={preview.title} />;
+  }
+  if (preview.text !== undefined) {
+    return <pre className="preview-text">{preview.text}</pre>;
+  }
+  return (
+    <div className="preview-message">
+      <span>{preview.message ?? "Preview unavailable."}</span>
+      <button aria-label="Download object" onClick={onDownload} type="button">
+        <Download />
+        Download
+      </button>
+    </div>
+  );
+}
+
+function TransferDrawer({
+  transfers,
+  reports,
+  onCancel,
+  onCancelOperation,
+  onCopyPath,
+  onOpen,
+  onReveal,
+  onRetry,
+  onRetryOperation,
+}: {
+  transfers: TransferItem[];
+  reports: OperationReport[];
+  onCancel(id: TransferItem["id"]): void;
+  onCancelOperation(id: OperationReport["id"]): void;
+  onCopyPath(path: string): void;
+  onOpen(path: string): void;
+  onReveal(path: string): void;
+  onRetry(id: TransferItem["id"]): void;
+  onRetryOperation(id: OperationReport["id"]): void;
+}): ReactElement {
+  return (
+    <section className="transfer-drawer">
+      <div className="drawer-header">
+        <span>Transfers</span>
+        <small>{reports[0]?.summary ?? ""}</small>
+      </div>
+      <div className="transfer-list">
+        {transfers.slice(0, 8).map((transfer) => (
+          <div className="transfer-item" key={transfer.id}>
+            <span className={`status-dot ${transfer.status}`} />
+            <span className="transfer-summary">
+              <strong>{transfer.key}</strong>
+              <small>
+                {formatStatusLabel(transfer.status)} · {formatTransferByteProgress(transfer)}
+                {transfer.message ? ` · ${transfer.message}` : ""}
+              </small>
+            </span>
+            {isCancelableTransfer(transfer) && (
+              <button
+                aria-label={`Cancel transfer ${transfer.key}`}
+                onClick={() => onCancel(transfer.id)}
+              >
+                <X />
+              </button>
+            )}
+            {transfer.destination && transfer.status === "succeeded" && (
+              <>
+                <button
+                  aria-label={`Reveal ${transfer.key}`}
+                  onClick={() => onReveal(transfer.destination!)}
+                >
+                  Reveal
+                </button>
+                <button
+                  aria-label={`Open ${transfer.key}`}
+                  onClick={() => onOpen(transfer.destination!)}
+                >
+                  Open
+                </button>
+                <button
+                  aria-label={`Copy local path for ${transfer.key}`}
+                  onClick={() => onCopyPath(transfer.destination!)}
+                >
+                  Copy
+                </button>
+              </>
+            )}
+            {transfer.status === "failed" && (
+              <button aria-label={`Retry ${transfer.key}`} onClick={() => onRetry(transfer.id)}>
+                Retry
+              </button>
+            )}
+          </div>
+        ))}
+        {transfers.length > 8 && <small>{transfers.length - 8} more transfer(s)</small>}
+      </div>
+      {reports.length > 0 && (
+        <div className="operation-report-list">
+          {reports.slice(0, 3).map((report) => (
+            <article className="operation-report" key={report.id}>
+              <header>
+                <span className={`status-dot ${report.status}`} />
+                <strong>
+                  {formatOperationKind(report.kind)} · {report.status}
+                </strong>
+                {isCancelableReport(report) && (
+                  <button
+                    className="icon-button subtle"
+                    aria-label={`Cancel ${formatOperationKind(report.kind).toLowerCase()} operation`}
+                    onClick={() => onCancelOperation(report.id)}
+                    title="Cancel operation"
+                  >
+                    <X />
+                  </button>
+                )}
+                {isRetryableReport(report) && (
+                  <button
+                    className="icon-button subtle"
+                    aria-label={`Retry ${formatOperationKind(report.kind).toLowerCase()} operation`}
+                    onClick={() => onRetryOperation(report.id)}
+                    title="Retry failed operation items"
+                  >
+                    <RefreshCw />
+                  </button>
+                )}
+                <small>{report.summary}</small>
+              </header>
+              {report.details.length > 0 && (
+                <ul>
+                  {report.details.slice(0, 8).map((detail) => (
+                    <li key={`${report.id}:${detail.key}:${detail.targetKey ?? ""}`}>
+                      <span className={`status-dot ${detail.status}`} />
+                      <span>
+                        {detail.key}
+                        {detail.targetKey ? ` -> ${detail.targetKey}` : ""}
+                      </span>
+                      <small>
+                        {formatStatusLabel(detail.status)} · {detail.message}
+                      </small>
+                      {detail.error?.hint && <small>{detail.error.hint}</small>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {report.details.length > 8 && (
+                <small>{report.details.length - 8} more report item(s)</small>
+              )}
+            </article>
+          ))}
+          {reports.length > 3 && <small>{reports.length - 3} more operation report(s)</small>}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function isCancelableReport(report: OperationReport): boolean {
+  return report.status === "queued" || report.status === "running";
+}
+
+function isRetryableReport(report: OperationReport): boolean {
+  return report.retryable === true;
+}
+
+function isCancelableTransfer(transfer: TransferItem): boolean {
+  return transfer.status === "queued" || transfer.status === "running";
+}
+
+function formatTransferByteProgress(transfer: TransferItem): string {
+  if (transfer.bytesTotal === undefined) {
+    return `${formatBytes(transfer.bytesDone)} downloaded`;
+  }
+  return `${formatBytes(transfer.bytesDone)} / ${formatBytes(transfer.bytesTotal)}`;
+}
+
+function DiagnosticsPanel({
+  state,
+  snapshot,
+  setSnapshot,
+}: {
+  state: AppState;
+  snapshot: RendererSnapshot;
+  setSnapshot(value: RendererSnapshot): void;
+}): ReactElement {
+  if (!state.layout.diagnosticsOpen) {
+    return (
+      <button
+        aria-label="Open diagnostics"
+        className="diagnostics-toggle"
+        onClick={() => {
+          void api
+            .setLayout({ ...state.layout, diagnosticsOpen: true })
+            .then((layoutState) => setSnapshot({ ...snapshot, state: layoutState }));
+        }}
+      >
+        <TerminalSquare />
+      </button>
+    );
+  }
+  return (
+    <aside aria-label="Diagnostics" className="diagnostics-panel">
+      <header>
+        <strong>Diagnostics</strong>
+        <button
+          aria-label="Close diagnostics"
+          onClick={() => {
+            void api
+              .setLayout({ ...state.layout, diagnosticsOpen: false })
+              .then((layoutState) => setSnapshot({ ...snapshot, state: layoutState }));
+          }}
+        >
+          <X />
+        </button>
+      </header>
+      <div className="diagnostics-controls">
+        <label>
+          <input
+            aria-label="Verbose logging"
+            checked={snapshot.config.verboseLogging}
+            type="checkbox"
+            onChange={async (event) => {
+              const next = await api.setVerboseLogging(event.currentTarget.checked);
+              setSnapshot(next);
+            }}
+          />
+          Verbose logging
+        </label>
+        <small>
+          {snapshot.config.verboseLogging
+            ? "Debug log lines are enabled."
+            : "Only warnings are written."}
+        </small>
+      </div>
+      {snapshot.diagnostics.map((entry) => (
+        <article key={entry.id}>
+          <strong>{entry.operation}</strong>
+          <span>{entry.message}</span>
+          <dl>
+            {entry.endpoint && (
+              <>
+                <dt>Endpoint</dt>
+                <dd>{entry.endpoint}</dd>
+              </>
+            )}
+            {entry.region && (
+              <>
+                <dt>Region</dt>
+                <dd>{entry.region}</dd>
+              </>
+            )}
+            {entry.httpStatus !== undefined && (
+              <>
+                <dt>Status</dt>
+                <dd>{entry.httpStatus}</dd>
+              </>
+            )}
+            {entry.providerRequestId && (
+              <>
+                <dt>Request ID</dt>
+                <dd>{entry.providerRequestId}</dd>
+              </>
+            )}
+            {entry.durationMs !== undefined && (
+              <>
+                <dt>Duration</dt>
+                <dd>{entry.durationMs} ms</dd>
+              </>
+            )}
+            {entry.retryCount !== undefined && (
+              <>
+                <dt>Retries</dt>
+                <dd>{entry.retryCount}</dd>
+              </>
+            )}
+          </dl>
+          {entry.raw && <pre>{entry.raw}</pre>}
+        </article>
+      ))}
+    </aside>
+  );
+}
+
+function CommandPalette({
+  actions,
+  query,
+  setQuery,
+  onClose,
+  onAction,
+}: {
+  actions: PaletteAction[];
+  query: string;
+  setQuery(value: string): void;
+  onClose(): void;
+  onAction(value: string): Promise<void>;
+}): ReactElement {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [query, actions.length]);
+  const clampedActiveIndex = actions.length > 0 ? Math.min(activeIndex, actions.length - 1) : 0;
+  const activeAction = actions[clampedActiveIndex];
+  const resultsId = "command-palette-results";
+  const activeActionId = activeAction
+    ? `command-palette-result-${clampedActiveIndex.toString()}`
+    : undefined;
+  function moveActiveResult(direction: 1 | -1): void {
+    if (actions.length === 0) {
+      return;
+    }
+    setActiveIndex((current) => (current + direction + actions.length) % actions.length);
+  }
+  return (
+    <div className="modal-backdrop" onMouseDown={onClose} role="presentation">
+      <div className="palette" onMouseDown={(event) => event.stopPropagation()} role="presentation">
+        <input
+          aria-activedescendant={activeActionId}
+          aria-controls={resultsId}
+          aria-label="Command palette"
+          aria-autocomplete="list"
+          ref={inputRef}
+          value={query}
+          onChange={(event) => setQuery(event.currentTarget.value)}
+          onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              onClose();
+            }
+            if (event.key === "ArrowDown") {
+              event.preventDefault();
+              moveActiveResult(1);
+            }
+            if (event.key === "ArrowUp") {
+              event.preventDefault();
+              moveActiveResult(-1);
+            }
+            if (event.key === "Home" && actions.length > 0) {
+              event.preventDefault();
+              setActiveIndex(0);
+            }
+            if (event.key === "End" && actions.length > 0) {
+              event.preventDefault();
+              setActiveIndex(actions.length - 1);
+            }
+            if (event.key === "Enter" && activeAction) {
+              event.preventDefault();
+              void onAction(activeAction.value);
+            }
+          }}
+        />
+        <div className="palette-results" id={resultsId} aria-live="polite">
+          {actions.length === 0 ? (
+            <output className="palette-empty">No matching commands</output>
+          ) : (
+            actions.map((action, index) => (
+              <button
+                aria-label={action.label}
+                data-active={index === clampedActiveIndex ? "true" : undefined}
+                id={`command-palette-result-${index.toString()}`}
+                key={action.value}
+                onClick={() => void onAction(action.value)}
+              >
+                {action.label}
+              </button>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SelectionContextMenu({
+  position,
+  selectedRows,
+  onClose,
+  onDownload,
+  onDownloadOptions,
+  onRename,
+  onDelete,
+  onCopyKeys,
+  onCopyUris,
+  onPreview,
+  onTags,
+  onMetadata,
+  onPresign,
+}: {
+  position: ContextMenuState;
+  selectedRows: ObjectRow[];
+  onClose(): void;
+  onDownload(): void;
+  onDownloadOptions(): void;
+  onRename(): void;
+  onDelete(): void;
+  onCopyKeys(): void;
+  onCopyUris(): void;
+  onPreview(key: string): void;
+  onTags(key: string): void;
+  onMetadata(key: string): void;
+  onPresign(key: string): void;
+}): ReactElement {
+  const singleObject =
+    selectedRows.length === 1 && selectedRows[0]?.type !== "prefix" ? selectedRows[0] : undefined;
+  const run = (action: () => void) => {
+    onClose();
+    action();
+  };
+  return (
+    <div
+      aria-label="Selection actions"
+      className="context-menu"
+      onContextMenu={(event) => event.preventDefault()}
+      onMouseDown={(event) => event.stopPropagation()}
+      role="menu"
+      style={{ left: position.x, top: position.y }}
+      tabIndex={-1}
+    >
+      <button role="menuitem" onClick={() => run(onDownload)}>
+        <Download />
+        Download
+      </button>
+      <button role="menuitem" onClick={() => run(onDownloadOptions)}>
+        <Download />
+        Download Options
+      </button>
+      <button role="menuitem" onClick={() => run(onRename)}>
+        <Edit3 />
+        Rename or Move
+      </button>
+      <button role="menuitem" onClick={() => run(onDelete)}>
+        <Trash2 />
+        Delete
+      </button>
+      <hr />
+      <button role="menuitem" onClick={() => run(onCopyKeys)}>
+        <KeyRound />
+        Copy Keys
+      </button>
+      <button role="menuitem" onClick={() => run(onCopyUris)}>
+        <Link />
+        Copy S3 URIs
+      </button>
+      {singleObject && (
+        <>
+          <hr />
+          <button role="menuitem" onClick={() => run(() => onPreview(singleObject.key))}>
+            <File />
+            Preview
+          </button>
+          <button role="menuitem" onClick={() => run(() => onTags(singleObject.key))}>
+            <Tags />
+            Edit Tags
+          </button>
+          <button role="menuitem" onClick={() => run(() => onMetadata(singleObject.key))}>
+            <Braces />
+            Edit Metadata
+          </button>
+          <button role="menuitem" onClick={() => run(() => onPresign(singleObject.key))}>
+            <Link />
+            Create Presigned URL
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
+function buildPaletteActions(input: {
+  buckets: BucketSummary[];
+  query: string;
+  selectedRows: ObjectRow[];
+  snapshot: RendererSnapshot;
+  tab?: BrowseTabState;
+}): PaletteAction[] {
+  const staticActions: PaletteAction[] = [
+    { value: "refresh", label: "Refresh" },
+    { value: "new-connection", label: "New Connection" },
+    ...(input.tab?.connectionId
+      ? [
+          { value: "edit-active-connection", label: "Edit Active Connection" },
+          { value: "test-active-connection", label: "Test Active Connection" },
+        ]
+      : []),
+    { value: "select-all", label: "Select All Loaded" },
+  ];
+  const singleObject =
+    input.selectedRows.length === 1 && input.selectedRows[0]?.type !== "prefix"
+      ? input.selectedRows[0]
+      : undefined;
+  const selectionActions: PaletteAction[] =
+    input.selectedRows.length > 0
+      ? [
+          { value: "download", label: "Download Selection" },
+          { value: "download-options", label: "Download Options" },
+          { value: "copy-key", label: "Copy Keys" },
+          { value: "copy-uri", label: "Copy S3 URIs" },
+          { value: "delete-selection", label: "Delete Selection" },
+          { value: "rename-selection", label: "Rename or Move Selection" },
+          ...(singleObject
+            ? [
+                { value: "preview-object", label: "Preview Object" },
+                { value: "edit-tags", label: "Edit Tags" },
+                { value: "edit-metadata", label: "Edit Metadata" },
+                { value: "presign-object", label: "Create Presigned URL" },
+              ]
+            : []),
+        ]
+      : [];
+  const connectionActions = input.snapshot.config.connections.map((connection) => ({
+    value: `connection:${connection.id}`,
+    label: `Switch Connection: ${connection.displayName}`,
+  }));
+  const bucketActions = input.buckets.map((bucket) => ({
+    value: `bucket:${bucket.name}`,
+    label: `Open Bucket: ${bucket.name}`,
+  }));
+  const query = input.query.trim();
+  const queryLower = query.toLowerCase();
+  const filtered = [
+    ...staticActions,
+    ...selectionActions,
+    ...connectionActions,
+    ...bucketActions,
+  ].filter((action) => action.label.toLowerCase().includes(queryLower));
+  const actions = queryLower
+    ? filtered
+    : [...staticActions, ...selectionActions, ...connectionActions, ...bucketActions];
+  if (query && input.tab?.connectionId && input.tab.bucket) {
+    actions.push({ value: `jump:${query}`, label: `Jump to Path: ${query}` });
+  }
+  return actions;
+}
+
+function connectionStatusSummary(
+  connection: ConnectionMetadata,
+  status: ConnectionMetadata["status"] = connection.status,
+): string {
+  return `${connection.maskedAccessKeyId || connection.provider} · ${status}`;
+}
+
+function connectionErrorDetail(
+  connection: ConnectionMetadata,
+  status: ConnectionMetadata["status"] = connection.status,
+): string | undefined {
+  if (status !== "error") {
+    return undefined;
+  }
+  return connection.lastValidation?.error?.message ?? connection.lastValidation?.message;
+}
+
+function bucketStatusSummary(bucket: BucketSummary): string {
+  const parts = [bucket.manuallyPinned ? "pinned" : undefined, bucket.status, bucket.region].filter(
+    Boolean,
+  );
+  return parts.join(" · ");
+}
+
+function bucketErrorDetail(bucket: BucketSummary): string | undefined {
+  if (bucket.status !== "error") {
+    return undefined;
+  }
+  return bucket.error?.message;
+}
+
+function bucketDiscoveryErrorMessage(error: unknown): string {
+  return (
+    normalizedProviderError(error)?.message ??
+    (error instanceof Error ? error.message : "Bucket discovery failed.")
+  );
+}
+
+function boundedPresignExpiry(value: number): number {
+  if (!Number.isFinite(value)) {
+    return DEFAULT_PRESIGN_SECONDS;
+  }
+  return Math.max(1, Math.min(Math.floor(value), MAX_SIGV4_PRESIGN_SECONDS));
+}
+
+function DialogRenderer(props: {
+  dialog: DialogState;
+  setDialog(value: DialogState): void;
+  selectedRows: ObjectRow[];
+  currentPrefix: string;
+  connection?: ConnectionMetadata;
+  saveConnection(event: FormEvent<HTMLFormElement>): Promise<void>;
+  confirmDelete(): Promise<void>;
+  confirmRename(): Promise<void>;
+  confirmTags(): Promise<void>;
+  confirmMetadata(): Promise<void>;
+  confirmPresign(): Promise<void>;
+  copyPresignedUrl(url: string): void;
+  chooseDownloadFileDestination(): Promise<void>;
+  chooseDownloadDestination(): Promise<void>;
+  confirmDownload(): Promise<void>;
+  confirmLoadAll(): Promise<void>;
+  confirmRowSoftCeiling(): Promise<void>;
+  confirmRegionAdoption(): Promise<void>;
+  confirmImportHttpWarning(): Promise<void>;
+  saveManualBucket(openAfterSave?: boolean): Promise<void>;
+  testConnection(connection?: ConnectionMetadata): Promise<void>;
+}): ReactElement | null {
+  const { dialog, setDialog } = props;
+  useEffect(() => {
+    if (dialog.kind === "none") {
+      return undefined;
+    }
+    const closeOnEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setDialog({ kind: "none" });
+      }
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [dialog.kind, setDialog]);
+  if (dialog.kind === "none") {
+    return null;
+  }
+  const dialogLabel = dialogAccessibleName(dialog);
+  return (
+    <div className="modal-backdrop" role="presentation">
+      <dialog aria-label={`${dialogLabel} dialog`} aria-modal="true" className="modal" open>
+        <button
+          aria-label="Close dialog"
+          className="modal-close"
+          onClick={() => setDialog({ kind: "none" })}
+        >
+          <X />
+        </button>
+        {dialog.kind === "connection" && (
+          <ConnectionForm
+            connection={dialog.connection}
+            testing={dialog.testing ?? false}
+            validation={dialog.validation}
+            onSubmit={props.saveConnection}
+            onTest={() => props.testConnection(dialog.connection)}
+          />
+        )}
+        {dialog.kind === "manual-bucket" && (
+          <div className="dialog-stack">
+            <h2>Manual Bucket</h2>
+            <p>Pin a bucket when bucket discovery is blocked or incomplete.</p>
+            <input
+              aria-label="Manual bucket name"
+              value={dialog.bucket}
+              onChange={(event) => setDialog({ ...dialog, bucket: event.currentTarget.value })}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  void props.saveManualBucket(true);
+                }
+              }}
+              placeholder="bucket-name"
+            />
+            <div className="dialog-actions">
+              <button
+                aria-label="Save manual bucket"
+                disabled={!normalizeManualBucketName(dialog.bucket)}
+                onClick={() => void props.saveManualBucket(false)}
+              >
+                <Check />
+                Save
+              </button>
+              <button
+                aria-label="Save and open manual bucket"
+                disabled={!normalizeManualBucketName(dialog.bucket)}
+                onClick={() => void props.saveManualBucket(true)}
+              >
+                <FolderOpen />
+                Save and Open
+              </button>
+            </div>
+          </div>
+        )}
+        {dialog.kind === "import-http-warning" && (
+          <div className="dialog-stack">
+            <h2>Import HTTP Connection</h2>
+            <p>
+              {dialog.candidate.displayName} uses an unencrypted HTTP endpoint. Imported credentials
+              may be sent without TLS when this connection is used.
+            </p>
+            <dl className="result-summary">
+              <dt>Endpoint</dt>
+              <dd>{redactedEndpointPreview(dialog.candidate.endpoint)}</dd>
+            </dl>
+            <button
+              aria-label="Accept HTTP import warning"
+              onClick={() => void props.confirmImportHttpWarning()}
+            >
+              <ShieldAlert />
+              Accept and Import
+            </button>
+          </div>
+        )}
+        {dialog.kind === "confirm-delete" && (
+          <div className="dialog-stack">
+            <h2>Delete</h2>
+            <p>{dialog.plan.message}</p>
+            {dialog.plan.versioningWarning && (
+              <p className="danger">{dialog.plan.versioningWarning}</p>
+            )}
+            <ul>
+              {dialog.plan.examples.map((key) => (
+                <li key={key}>{key}</li>
+              ))}
+            </ul>
+            {dialog.plan.level === "typed" && (
+              <input
+                aria-label="Typed delete confirmation"
+                value={dialog.typed}
+                onChange={(event) => setDialog({ ...dialog, typed: event.currentTarget.value })}
+              />
+            )}
+            <button
+              aria-label="Confirm delete"
+              className="danger-button"
+              disabled={dialog.plan.level === "typed" && dialog.typed !== dialog.plan.typedValue}
+              onClick={() => void props.confirmDelete()}
+            >
+              <Trash2 />
+              Delete
+            </button>
+          </div>
+        )}
+        {dialog.kind === "download" && (
+          <div className="dialog-stack">
+            <h2>Download</h2>
+            <p>
+              {dialog.keys.length + dialog.prefixes.length} selected item(s). Prefix downloads
+              preserve the directory tree under the destination.
+            </p>
+            {dialog.prefixes.length > 0 && (
+              <p>
+                Prefix objects are discovered as the download runs; the total is still being
+                discovered until enumeration finishes.
+              </p>
+            )}
+            <div className="download-path-row">
+              <input
+                aria-label="Download destination"
+                value={dialog.destination}
+                onChange={(event) =>
+                  setDialog({ ...dialog, destination: event.currentTarget.value })
+                }
+                placeholder="Choose a download directory"
+              />
+              <button
+                aria-label="Choose download destination"
+                onClick={() => void props.chooseDownloadDestination()}
+              >
+                Browse
+              </button>
+              {dialog.keys.length === 1 && dialog.prefixes.length === 0 && (
+                <button
+                  aria-label="Choose exact download file"
+                  onClick={() => void props.chooseDownloadFileDestination()}
+                >
+                  Save as file
+                </button>
+              )}
+            </div>
+            {dialog.destinationKind === "file" && <small>Exact file path selected.</small>}
+            <select
+              aria-label="Local conflict policy"
+              value={dialog.conflictPolicy}
+              onChange={(event) =>
+                setDialog({
+                  ...dialog,
+                  conflictPolicy: event.currentTarget.value as Exclude<ConflictPolicy, "ask">,
+                })
+              }
+            >
+              <option value="rename">Rename conflicting files</option>
+              <option value="overwrite">Overwrite conflicting files</option>
+              <option value="skip">Skip conflicting files</option>
+              <option value="cancel">Cancel conflicting files</option>
+            </select>
+            {dialog.destinationKind === "directory" && (
+              <label>
+                <input
+                  aria-label="Remember as default download directory"
+                  checked={dialog.rememberDefault}
+                  type="checkbox"
+                  onChange={(event) =>
+                    setDialog({ ...dialog, rememberDefault: event.currentTarget.checked })
+                  }
+                />
+                Remember as default download directory
+              </label>
+            )}
+            <label>
+              <input
+                aria-label="Always ask for download destination"
+                checked={dialog.alwaysAsk}
+                type="checkbox"
+                onChange={(event) =>
+                  setDialog({ ...dialog, alwaysAsk: event.currentTarget.checked })
+                }
+              />
+              Always ask before downloads
+            </label>
+            <button aria-label="Start download" onClick={() => void props.confirmDownload()}>
+              <Download />
+              Start
+            </button>
+          </div>
+        )}
+        {dialog.kind === "load-all" && (
+          <div className="dialog-stack">
+            <h2>{loadAllDialogTitle(dialog.reason)}</h2>
+            <p>
+              {dialog.loadedCount.toLocaleString()} rows are loaded, and this prefix may contain
+              more. {dialog.estimate.message}
+            </p>
+            {dialog.filterText && (
+              <p>
+                Current filter: <strong>{dialog.filterText}</strong>
+              </p>
+            )}
+            <button
+              aria-label={loadAllConfirmLabel(dialog.reason)}
+              onClick={() => void props.confirmLoadAll()}
+            >
+              <ListFilter />
+              {loadAllConfirmLabel(dialog.reason)}
+            </button>
+          </div>
+        )}
+        {dialog.kind === "row-ceiling" && (
+          <div className="dialog-stack">
+            <h2>Row Soft Ceiling</h2>
+            <p>
+              {dialog.loadedCount.toLocaleString()} rows are loaded and more rows are available.
+              Continuing may use substantial memory.
+            </p>
+            <label>
+              New row ceiling
+              <input
+                aria-label="New row soft ceiling"
+                min={dialog.loadedCount}
+                type="number"
+                value={dialog.nextCeiling}
+                onChange={(event) =>
+                  setDialog({ ...dialog, nextCeiling: Number(event.currentTarget.value) })
+                }
+              />
+            </label>
+            <button
+              aria-label="Raise row soft ceiling"
+              disabled={!isValidRowSoftCeiling(dialog)}
+              onClick={() => void props.confirmRowSoftCeiling()}
+            >
+              <Check />
+              Raise ceiling
+            </button>
+            <button aria-label="Keep row soft ceiling" onClick={() => setDialog({ kind: "none" })}>
+              Stop
+            </button>
+          </div>
+        )}
+        {dialog.kind === "region-mismatch" && (
+          <div className="dialog-stack">
+            <h2>Bucket Region</h2>
+            <p>
+              {dialog.bucket} is configured for {dialog.currentRegion ?? "the current region"}, but
+              the provider reports {dialog.correctRegion}. Use and remember that region for this
+              bucket?
+            </p>
+            <button
+              aria-label="Use detected bucket region"
+              onClick={() => void props.confirmRegionAdoption()}
+            >
+              <Check />
+              Use {dialog.correctRegion}
+            </button>
+          </div>
+        )}
+        {dialog.kind === "rename" && (
+          <div className="dialog-stack">
+            <h2>Rename / Move</h2>
+            <input
+              aria-label="Destination bucket"
+              value={dialog.destinationBucket}
+              onChange={(event) =>
+                setDialog({ ...dialog, destinationBucket: event.currentTarget.value })
+              }
+            />
+            <input
+              aria-label="Destination prefix"
+              value={dialog.destinationPrefix}
+              onChange={(event) =>
+                setDialog({ ...dialog, destinationPrefix: event.currentTarget.value })
+              }
+            />
+            <select
+              aria-label="Remote conflict policy"
+              value={dialog.remoteConflictPolicy}
+              onChange={(event) =>
+                setDialog({
+                  ...dialog,
+                  remoteConflictPolicy: event.currentTarget.value as RemoteConflictPolicy,
+                })
+              }
+            >
+              <option value="cancel">Cancel if a destination exists</option>
+              <option value="skip">Skip existing destinations</option>
+              <option value="overwrite">Overwrite existing destinations</option>
+            </select>
+            <p>
+              S3 move is copy followed by delete. Originals are deleted only after their copy
+              succeeds. This is not atomic; partial failure may leave data in both the source and
+              destination. Destination conflicts use the batch policy above.
+            </p>
+            {dialog.remoteConflictPolicy === "overwrite" && (
+              <div className="danger">
+                <p>
+                  Overwrite policy may replace existing destination objects in{" "}
+                  {dialog.destinationBucket || "the current bucket"}.
+                </p>
+                <ul>
+                  {renameOverwriteExamples(
+                    props.selectedRows,
+                    dialog.destinationPrefix,
+                    props.currentPrefix,
+                  ).map((target) => (
+                    <li key={target}>{target}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {dialog.typedValue && (
+              <>
+                <p className="danger">
+                  Recursive prefix moves enumerate objects as the operation runs; the total is still
+                  being discovered. Type{" "}
+                  {dialog.typedTarget === "bucket" ? "the bucket name" : "the exact source prefix"}{" "}
+                  before starting.
+                </p>
+                <input
+                  aria-label="Typed rename confirmation"
+                  value={dialog.typed}
+                  onChange={(event) => setDialog({ ...dialog, typed: event.currentTarget.value })}
+                />
+              </>
+            )}
+            <button
+              aria-label="Start rename or move"
+              disabled={Boolean(dialog.typedValue && dialog.typed !== dialog.typedValue)}
+              onClick={() => void props.confirmRename()}
+            >
+              <Check />
+              Start
+            </button>
+          </div>
+        )}
+        {dialog.kind === "tags" && (
+          <TextAreaDialog
+            title="Tags"
+            description="Tags are written in place with S3 object tagging. This does not rewrite the object or change the ETag."
+            value={dialog.tags}
+            warnings={tagDialogWarnings(dialog.tags)}
+            onChange={(tags) => setDialog({ ...dialog, tags })}
+            onConfirm={props.confirmTags}
+          />
+        )}
+        {dialog.kind === "metadata" && (
+          <div className="dialog-stack">
+            <h2>Metadata Rewrite</h2>
+            <input
+              aria-label="Content type"
+              value={dialog.contentType}
+              onChange={(event) => setDialog({ ...dialog, contentType: event.currentTarget.value })}
+            />
+            <input
+              aria-label="Content disposition"
+              value={dialog.contentDisposition}
+              onChange={(event) =>
+                setDialog({ ...dialog, contentDisposition: event.currentTarget.value })
+              }
+            />
+            <input
+              aria-label="Content encoding"
+              value={dialog.contentEncoding}
+              onChange={(event) =>
+                setDialog({ ...dialog, contentEncoding: event.currentTarget.value })
+              }
+            />
+            <input
+              aria-label="Cache control"
+              value={dialog.cacheControl}
+              onChange={(event) =>
+                setDialog({ ...dialog, cacheControl: event.currentTarget.value })
+              }
+            />
+            <textarea
+              aria-label="User metadata"
+              value={dialog.userMetadata}
+              onChange={(event) =>
+                setDialog({ ...dialog, userMetadata: event.currentTarget.value })
+              }
+            />
+            {metadataDialogWarnings(dialog).map((warning) => (
+              <p className="danger" key={warning}>
+                {warning}
+              </p>
+            ))}
+            <button
+              aria-label="Confirm metadata rewrite"
+              disabled={
+                Boolean(metadataRewriteRestoreWarning(dialog.storageClass)) ||
+                metadataDialogHasInvalidUserMetadata(dialog) ||
+                metadataDialogHasDuplicateUserMetadata(dialog) ||
+                !metadataDialogHasChanges(dialog)
+              }
+              onClick={() => void props.confirmMetadata()}
+            >
+              <Check />
+              Rewrite
+            </button>
+          </div>
+        )}
+        {dialog.kind === "presign" && (
+          <div className="dialog-stack">
+            <h2>Presigned GET</h2>
+            <input
+              aria-label="Expiration seconds"
+              max={MAX_SIGV4_PRESIGN_SECONDS}
+              min={1}
+              step={1}
+              type="number"
+              value={Number.isFinite(dialog.expires) ? dialog.expires : ""}
+              onChange={(event) => {
+                const value = event.currentTarget.value;
+                setDialog({ ...dialog, expires: value === "" ? Number.NaN : Number(value) });
+              }}
+            />
+            <input
+              aria-label="Download filename"
+              value={dialog.filename}
+              onChange={(event) => setDialog({ ...dialog, filename: event.currentTarget.value })}
+            />
+            <button aria-label="Generate presigned URL" onClick={() => void props.confirmPresign()}>
+              <KeyRound />
+              Generate
+            </button>
+            {dialog.result && (
+              <>
+                <dl className="result-summary">
+                  <dt>Effective expiry</dt>
+                  <dd>{dialog.result.expiresInSeconds.toLocaleString()} seconds</dd>
+                </dl>
+                <textarea aria-label="Presigned URL" readOnly value={dialog.result.url} />
+                <button
+                  aria-label="Copy presigned URL"
+                  onClick={() => props.copyPresignedUrl(dialog.result?.url ?? "")}
+                >
+                  <Link />
+                  Copy URL
+                </button>
+                {dialog.result.warnings.map((warning) => (
+                  <p className="danger" key={warning}>
+                    {warning}
+                  </p>
+                ))}
+              </>
+            )}
+          </div>
+        )}
+      </dialog>
+    </div>
+  );
+}
+
+function dialogAccessibleName(dialog: Exclude<DialogState, { kind: "none" }>): string {
+  switch (dialog.kind) {
+    case "connection":
+      return dialog.connection ? "Connection" : "New Connection";
+    case "manual-bucket":
+      return "Manual Bucket";
+    case "confirm-delete":
+      return "Delete";
+    case "rename":
+      return "Rename / Move";
+    case "tags":
+      return "Tags";
+    case "metadata":
+      return "Metadata Rewrite";
+    case "presign":
+      return "Presigned GET";
+    case "download":
+      return "Download";
+    case "load-all":
+      return loadAllDialogTitle(dialog.reason);
+    case "row-ceiling":
+      return "Row Soft Ceiling";
+    case "region-mismatch":
+      return "Bucket Region";
+    case "import-http-warning":
+      return "Import HTTP Connection";
+  }
+}
+
+function loadAllDialogTitle(reason: "filter" | "manual" | "sort"): string {
+  if (reason === "filter") {
+    return "Load All and Filter";
+  }
+  if (reason === "sort") {
+    return "Load All and Sort";
+  }
+  return "Load All Rows";
+}
+
+function loadAllConfirmLabel(reason: "filter" | "manual" | "sort"): string {
+  if (reason === "filter") {
+    return "Load all and filter";
+  }
+  if (reason === "sort") {
+    return "Load all and sort";
+  }
+  return "Load all rows";
+}
+
+function suggestedRowSoftCeiling(loadedCount: number, ceiling: number): number {
+  return Math.max(loadedCount + 1000, ceiling + 1000, ceiling * 2);
+}
+
+function isValidRowSoftCeiling(dialog: Extract<DialogState, { kind: "row-ceiling" }>): boolean {
+  return (
+    Number.isFinite(dialog.nextCeiling) &&
+    dialog.nextCeiling > dialog.ceiling &&
+    dialog.nextCeiling >= dialog.loadedCount
+  );
+}
+
+function renameOverwriteExamples(
+  rows: ObjectRow[],
+  destinationPrefix: string,
+  currentPrefix: string,
+): string[] {
+  const examples = rows.slice(0, 3).map((row) => {
+    if (row.type === "prefix") {
+      return `prefix ${renameDestinationKeyForRow(row, destinationPrefix, currentPrefix)}`;
+    }
+    return renameDestinationKeyForRow(row, destinationPrefix, currentPrefix);
+  });
+  const hiddenCount = rows.length - examples.length;
+  return hiddenCount > 0
+    ? [...examples, `${hiddenCount.toLocaleString()} more target(s)`]
+    : examples;
+}
+
+function ConnectionForm({
+  connection,
+  testing,
+  validation,
+  onSubmit,
+  onTest,
+}: {
+  connection?: ConnectionMetadata;
+  testing: boolean;
+  validation?: ValidationResult;
+  onSubmit(event: FormEvent<HTMLFormElement>): Promise<void>;
+  onTest(): Promise<void>;
+}): ReactElement {
+  const initialProvider = connection?.provider ?? "custom";
+  const initialTemplate = getProviderTemplate(initialProvider);
+  const [provider, setProvider] = useState(initialProvider);
+  const [endpoint, setEndpoint] = useState(connection?.endpoint ?? initialTemplate.endpointHint);
+  const [region, setRegion] = useState(connection?.region ?? initialTemplate.regionHint);
+  const [addressing, setAddressing] = useState(
+    connection?.addressing ?? initialTemplate.addressingHint,
+  );
+  const [endpointEdited, setEndpointEdited] = useState(Boolean(connection));
+  const [regionEdited, setRegionEdited] = useState(Boolean(connection));
+  const [addressingEdited, setAddressingEdited] = useState(Boolean(connection));
+  const [accessKeyId, setAccessKeyId] = useState("");
+  const [secretAccessKey, setSecretAccessKey] = useState("");
+  const [sessionToken, setSessionToken] = useState("");
+  const [sessionExpiresAt, setSessionExpiresAt] = useState("");
+  const [skipTlsVerify, setSkipTlsVerify] = useState(Boolean(connection?.skipTlsVerify));
+  const [acceptedHttpWarning, setAcceptedHttpWarning] = useState(
+    Boolean(connection?.acceptedHttpWarning),
+  );
+  const replacingCredentials = Boolean(
+    accessKeyId || secretAccessKey || sessionToken || sessionExpiresAt,
+  );
+  const requiresCredentialPair = !connection || replacingCredentials;
+  const missingCredentialPair =
+    Boolean(connection) && replacingCredentials && !(accessKeyId && secretAccessKey);
+  const requiresHttpWarning =
+    isHttpEndpoint(endpoint) && Boolean(accessKeyId || secretAccessKey || connection);
+  return (
+    <form className="connection-form" onSubmit={(event) => void onSubmit(event)}>
+      <h2>{connection ? "Connection" : "New Connection"}</h2>
+      <input
+        aria-label="Display name"
+        name="displayName"
+        defaultValue={connection?.displayName}
+        placeholder="Display name"
+        required
+      />
+      <select
+        aria-label="Provider"
+        name="provider"
+        value={provider}
+        onChange={(event) => {
+          const nextProvider = event.currentTarget.value as typeof provider;
+          const template = getProviderTemplate(nextProvider);
+          setProvider(nextProvider);
+          if (!endpointEdited) {
+            setEndpoint(template.endpointHint);
+          }
+          if (!regionEdited) {
+            setRegion(template.regionHint);
+          }
+          if (!addressingEdited) {
+            setAddressing(template.addressingHint);
+          }
+        }}
+      >
+        {PROVIDER_TEMPLATES.map((template) => (
+          <option key={template.id} value={template.id}>
+            {template.name}
+          </option>
+        ))}
+      </select>
+      <input
+        aria-label="Endpoint URL"
+        name="endpoint"
+        value={endpoint}
+        onChange={(event) => {
+          setEndpointEdited(true);
+          setEndpoint(event.currentTarget.value);
+        }}
+        placeholder="Endpoint URL"
+        required
+      />
+      <input
+        aria-label="Region"
+        name="region"
+        value={region}
+        onChange={(event) => {
+          setRegionEdited(true);
+          setRegion(event.currentTarget.value);
+        }}
+        placeholder="Region"
+        required
+      />
+      <select
+        aria-label="Addressing style"
+        name="addressing"
+        value={addressing}
+        onChange={(event) => {
+          setAddressingEdited(true);
+          setAddressing(event.currentTarget.value as typeof addressing);
+        }}
+      >
+        <option value="path">Path-style</option>
+        <option value="virtual">Virtual-hosted</option>
+      </select>
+      <input
+        aria-label="Access key ID"
+        name="accessKeyId"
+        value={accessKeyId}
+        onChange={(event) => setAccessKeyId(event.currentTarget.value)}
+        placeholder="Access key ID"
+        required={requiresCredentialPair}
+      />
+      <input
+        aria-label="Secret access key"
+        name="secretAccessKey"
+        type="password"
+        value={secretAccessKey}
+        onChange={(event) => setSecretAccessKey(event.currentTarget.value)}
+        placeholder="Secret access key"
+        required={requiresCredentialPair}
+      />
+      {missingCredentialPair && (
+        <div className="inline-warning">
+          <ShieldAlert />
+          Enter both access key ID and secret access key to replace stored credentials.
+        </div>
+      )}
+      <input
+        aria-label="Session token"
+        name="sessionToken"
+        type="password"
+        value={sessionToken}
+        onChange={(event) => setSessionToken(event.currentTarget.value)}
+        placeholder="Session token"
+      />
+      <input
+        aria-label="Session expires at"
+        name="sessionExpiresAt"
+        value={sessionExpiresAt}
+        onChange={(event) => setSessionExpiresAt(event.currentTarget.value)}
+        placeholder="Session expires at (ISO 8601)"
+      />
+      <input
+        aria-label="Custom CA bundle path"
+        name="customCaBundlePath"
+        defaultValue={connection?.customCaBundlePath}
+        placeholder="Custom CA bundle path"
+      />
+      <textarea
+        aria-label="Pinned buckets"
+        name="pinnedBuckets"
+        defaultValue={connection?.pinnedBuckets.join("\n")}
+        placeholder="Pinned buckets"
+      />
+      <label>
+        <input
+          aria-label="Skip TLS verification"
+          name="skipTlsVerify"
+          type="checkbox"
+          checked={skipTlsVerify}
+          onChange={(event) => setSkipTlsVerify(event.currentTarget.checked)}
+        />
+        Skip TLS verification
+      </label>
+      {skipTlsVerify && (
+        <div className="inline-warning">
+          <ShieldAlert />
+          TLS certificate verification is disabled. Prefer a custom CA bundle whenever possible.
+        </div>
+      )}
+      <label>
+        <input
+          aria-label="Accept HTTP credential warning"
+          name="acceptedHttpWarning"
+          type="checkbox"
+          checked={acceptedHttpWarning}
+          required={requiresHttpWarning}
+          onChange={(event) => setAcceptedHttpWarning(event.currentTarget.checked)}
+        />
+        Accept HTTP credential warning
+      </label>
+      {requiresHttpWarning && !acceptedHttpWarning && (
+        <div className="inline-warning">
+          <ShieldAlert />
+          Credentials will be sent over unencrypted HTTP.
+        </div>
+      )}
+      {connection && (
+        <>
+          <button
+            aria-label="Test connection"
+            disabled={testing}
+            onClick={() => void onTest()}
+            type="button"
+          >
+            {testing ? <Loader2 className="spin" /> : <RefreshCw />}
+            {testing ? "Testing" : "Test"}
+          </button>
+          {validation && (
+            <div
+              className={validation.ok ? "validation-result success" : "validation-result error"}
+            >
+              <span className={`status-dot ${validation.ok ? "verified" : "error"}`} />
+              <strong>{validation.ok ? "Verified" : "Error"}</strong>
+              <span>{validation.message}</span>
+              <small>{validation.checkedAt}</small>
+            </div>
+          )}
+        </>
+      )}
+      <div className="dialog-actions">
+        <button aria-label="Save connection" type="submit">
+          <Check />
+          Save
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function TextAreaDialog({
+  description,
+  title,
+  value,
+  warnings = [],
+  onChange,
+  onConfirm,
+}: {
+  description?: string;
+  title: string;
+  value: string;
+  warnings?: string[];
+  onChange(value: string): void;
+  onConfirm(): Promise<void>;
+}): ReactElement {
+  const blocked = warnings.length > 0;
+  return (
+    <div className="dialog-stack">
+      <h2>{title}</h2>
+      {description && <p>{description}</p>}
+      <textarea
+        aria-label={title}
+        value={value}
+        onChange={(event) => onChange(event.currentTarget.value)}
+      />
+      {warnings.map((warning) => (
+        <p className="danger" key={warning}>
+          {warning}
+        </p>
+      ))}
+      <button aria-label={`Save ${title}`} disabled={blocked} onClick={() => void onConfirm()}>
+        <Check />
+        Save
+      </button>
+    </div>
+  );
+}
+
+function mergeRows(existing: ObjectRow[], incoming: ObjectRow[]): ObjectRow[] {
+  const byId = new Map(existing.map((row) => [row.id, row]));
+  for (const row of incoming) {
+    byId.set(row.id, row);
+  }
+  return [...byId.values()];
+}
+
+function parseKeyValueLines(
+  input: string,
+  options: { normalizeKey?(key: string): string } = {},
+): Record<string, string> {
+  return Object.fromEntries(
+    input
+      .split(/\r?\n/u)
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => {
+        const delimiter = line.indexOf("=");
+        const key = delimiter === -1 ? line : line.slice(0, delimiter).trim();
+        const value = delimiter === -1 ? "" : line.slice(delimiter + 1).trim();
+        return [options.normalizeKey ? options.normalizeKey(key) : key, value];
+      }),
+  );
+}
+
+function tagDialogWarnings(input: string): string[] {
+  return uniqueStrings([
+    ...validateObjectTags(parseKeyValueLines(input)),
+    ...(hasDuplicateKeyValueKeys(input, { caseInsensitive: true })
+      ? [DUPLICATE_TAG_KEYS_WARNING]
+      : []),
+  ]);
+}
+
+function hasDuplicateKeyValueKeys(
+  input: string,
+  options: { caseInsensitive?: boolean; normalizeKey?(key: string): string } = {},
+): boolean {
+  const seen = new Set<string>();
+  for (const key of keyValueLineKeys(input)) {
+    if (!key) {
+      continue;
+    }
+    const normalizedKey = options.normalizeKey ? options.normalizeKey(key) : key;
+    const normalized = options.caseInsensitive ? normalizedKey.toLowerCase() : normalizedKey;
+    if (seen.has(normalized)) {
+      return true;
+    }
+    seen.add(normalized);
+  }
+  return false;
+}
+
+function keyValueLineKeys(input: string): string[] {
+  return input
+    .split(/\r?\n/u)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const delimiter = line.indexOf("=");
+      return delimiter === -1 ? line : line.slice(0, delimiter).trim();
+    });
+}
+
+function metadataValuesFromDetails(details: HeadObjectDetails): MetadataDialogValues {
+  return {
+    contentType: normalizeOptionalMetadataValue(details.contentType),
+    contentDisposition: normalizeOptionalMetadataValue(details.contentDisposition),
+    contentEncoding: normalizeOptionalMetadataValue(details.contentEncoding),
+    cacheControl: normalizeOptionalMetadataValue(details.cacheControl),
+    userMetadata: normalizeUserMetadataRecord(details.metadata),
+  };
+}
+
+function metadataValuesFromDialog(dialog: MetadataDialogState): MetadataDialogValues {
+  return {
+    contentType: normalizeOptionalMetadataValue(dialog.contentType),
+    contentDisposition: normalizeOptionalMetadataValue(dialog.contentDisposition),
+    contentEncoding: normalizeOptionalMetadataValue(dialog.contentEncoding),
+    cacheControl: normalizeOptionalMetadataValue(dialog.cacheControl),
+    userMetadata: parseKeyValueLines(dialog.userMetadata, {
+      normalizeKey: normalizeUserMetadataKey,
+    }),
+  };
+}
+
+function metadataDialogWarnings(dialog: MetadataDialogState): string[] {
+  const metadata = metadataValuesFromDialog(dialog);
+  const validationWarnings = validateMetadataRewrite({
+    connectionId: "" as ConnectionId,
+    bucket: "",
+    key: "",
+    contentType: metadata.contentType,
+    contentDisposition: metadata.contentDisposition,
+    contentEncoding: metadata.contentEncoding,
+    cacheControl: metadata.cacheControl,
+    userMetadata: metadata.userMetadata,
+  }).filter((warning) => warning !== NO_METADATA_CHANGES_WARNING);
+  return uniqueStrings(
+    [
+      ...validationWarnings,
+      metadataDialogHasDuplicateUserMetadata(dialog)
+        ? DUPLICATE_USER_METADATA_KEYS_WARNING
+        : undefined,
+      metadataRewriteRestoreWarning(dialog.storageClass),
+      metadataDialogHasChanges(dialog) ? undefined : NO_METADATA_CHANGES_WARNING,
+    ].filter((warning): warning is string => Boolean(warning)),
+  );
+}
+
+function metadataDialogHasChanges(dialog: MetadataDialogState): boolean {
+  const current = metadataValuesFromDialog(dialog);
+  const original = dialog.original;
+  return (
+    current.contentType !== original.contentType ||
+    current.contentDisposition !== original.contentDisposition ||
+    current.contentEncoding !== original.contentEncoding ||
+    current.cacheControl !== original.cacheControl ||
+    !stringRecordsEqual(current.userMetadata, original.userMetadata)
+  );
+}
+
+function metadataDialogHasInvalidUserMetadata(dialog: MetadataDialogState): boolean {
+  return Object.keys(metadataValuesFromDialog(dialog).userMetadata).some(
+    (key) => key.trim() === "",
+  );
+}
+
+function metadataDialogHasDuplicateUserMetadata(dialog: MetadataDialogState): boolean {
+  return hasDuplicateKeyValueKeys(dialog.userMetadata, {
+    caseInsensitive: true,
+    normalizeKey: normalizeUserMetadataKey,
+  });
+}
+
+function normalizeOptionalMetadataValue(value: string | undefined): string | undefined {
+  const trimmed = value?.trim() ?? "";
+  return trimmed ? trimmed : undefined;
+}
+
+function stringRecordsEqual(left: Record<string, string>, right: Record<string, string>): boolean {
+  const leftEntries = Object.entries(left).sort(([leftKey], [rightKey]) =>
+    leftKey.localeCompare(rightKey),
+  );
+  const rightEntries = Object.entries(right).sort(([leftKey], [rightKey]) =>
+    leftKey.localeCompare(rightKey),
+  );
+  return (
+    leftEntries.length === rightEntries.length &&
+    leftEntries.every(
+      ([key, value], index) =>
+        key === rightEntries[index]?.[0] && value === rightEntries[index]?.[1],
+    )
+  );
+}
+
+function formatKeyValueLines(input: Record<string, string>): string {
+  return Object.entries(input)
+    .map(([key, value]) => `${key}=${value}`)
+    .join("\n");
+}
+
+function formatMetadata(input: Record<string, string>): string {
+  const entries = Object.entries(input);
+  return entries.length === 0 ? "" : entries.map(([key, value]) => `${key}=${value}`).join(", ");
+}
+
+function redactedEndpointPreview(endpoint: string | undefined): string {
+  const trimmed = endpoint?.trim() ?? "";
+  if (!trimmed) {
+    return "";
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.username) {
+      parsed.username = "[REDACTED]";
+    }
+    if (parsed.password) {
+      parsed.password = "[REDACTED]";
+    }
+    for (const key of parsed.searchParams.keys()) {
+      if (isSensitiveEndpointParam(key)) {
+        parsed.searchParams.set(key, "[REDACTED]");
+      }
+    }
+    return parsed.toString().replaceAll("%5BREDACTED%5D", "[REDACTED]");
+  } catch {
+    return redactedEndpointFallback(trimmed);
+  }
+}
+
+function redactedEndpointFallback(endpoint: string): string {
+  return endpoint
+    .replace(/\/\/[^/@\s]+@/gu, "//[REDACTED]@")
+    .replace(
+      /((?:^|[?&#\s])[^=&\s]*(?:signature|credential|token|authorization|access.?key|secret|password)[^=&\s]*=)[^&\s]+/giu,
+      "$1[REDACTED]",
+    );
+}
+
+function isSensitiveEndpointParam(key: string): boolean {
+  return /signature|credential|token|authorization|access.?key|secret|password/iu.test(key);
+}
+
+function isHttpEndpoint(endpoint: string | undefined): boolean {
+  return endpoint?.trim().toLowerCase().startsWith("http://") ?? false;
+}
+
+function formatChecksums(input?: Record<string, string>): string {
+  if (!input) {
+    return "";
+  }
+  return Object.entries(input)
+    .filter(([, value]) => Boolean(value))
+    .map(([key, value]) => `${key.toUpperCase()}=${value}`)
+    .join(", ");
+}
+
+function isMultipartEtag(etag?: string): boolean {
+  return Boolean(etag && /-[1-9]\d*"?$/u.test(etag));
+}
+
+function stringOrUndefined(value: FormDataEntryValue | null): string | undefined {
+  const stringValue = typeof value === "string" ? value.trim() : "";
+  return stringValue ? stringValue : undefined;
+}
+
+function normalizeManualBucketName(input: string): string {
+  const trimmed = input.trim();
+  if (!trimmed) {
+    return "";
+  }
+  if (startsWithS3UriScheme(trimmed)) {
+    return normalizeManualBucketSegment(trimmed.slice("s3://".length).split("/")[0] ?? "");
+  }
+  return normalizeManualBucketSegment(trimmed.split("/")[0] ?? "");
+}
+
+function directJumpBucketForPath(currentBucket: string, path: string): string {
+  const trimmed = path.trim();
+  if (!startsWithS3UriScheme(trimmed)) {
+    return currentBucket;
+  }
+  return normalizeManualBucketSegment(trimmed.slice("s3://".length).split("/")[0] ?? "");
+}
+
+function startsWithS3UriScheme(value: string): boolean {
+  return value.slice(0, "s3://".length).toLowerCase() === "s3://";
+}
+
+function normalizeManualBucketSegment(segment: string): string {
+  const trimmed = segment.trim();
+  if (!trimmed) {
+    return "";
+  }
+  try {
+    const decoded = decodeURIComponent(trimmed).trim();
+    return decoded.includes("/") ? "" : decoded;
+  } catch {
+    return trimmed;
+  }
+}
+
+function suggestedDownloadFilePath(
+  currentDestination: string,
+  key: string,
+  destinationKind: NonNullable<DownloadRequest["destinationKind"]>,
+): string {
+  if (destinationKind === "file" && currentDestination.trim()) {
+    return currentDestination.trim();
+  }
+  const filename = key.split("/").filter(Boolean).at(-1) ?? "download";
+  const directory = currentDestination.trim().replace(/\/+$/u, "");
+  return directory ? `${directory}/${filename}` : filename;
+}
+
+function localDownloadPath(destination: string, key: string): string {
+  const trimmed = destination.trim();
+  const root = trimmed === "/" ? "/" : trimmed.replace(/\/+$/u, "");
+  const relative = localRelativePathForKey(key).join("/");
+  if (root === "/") {
+    return `/${relative}`;
+  }
+  return root ? `${root}/${relative}` : relative;
+}
+
+function uniqueStrings(values: string[]): string[] {
+  return [...new Set(values.map((value) => value.trim()).filter(Boolean))];
+}
+
+function upsertVisibleBucket(
+  buckets: BucketSummary[],
+  name: string,
+  status: BucketSummary["status"] = "unverified",
+): BucketSummary[] {
+  if (buckets.some((bucket) => bucket.name === name)) {
+    return buckets;
+  }
+  return [...buckets, { name, status, manuallyPinned: true }];
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+  const tag = target.tagName.toLowerCase();
+  return target.isContentEditable || tag === "input" || tag === "textarea" || tag === "select";
+}
+
+function normalizedProviderError(error: unknown): NormalizedError | undefined {
+  if (!error || typeof error !== "object") {
+    return undefined;
+  }
+  const candidate = error as Partial<NormalizedError>;
+  return typeof candidate.category === "string" && typeof candidate.message === "string"
+    ? (candidate as NormalizedError)
+    : undefined;
+}
+
+function objectDetailsErrorMarksBucketError(error: NormalizedError): boolean {
+  return [
+    "clock-skew",
+    "credentials-unavailable",
+    "network",
+    "region-mismatch",
+    "session-expired",
+    "signature",
+    "throttling",
+    "tls",
+  ].includes(error.category);
+}
+
+function userActionErrorMessage(error: unknown): string {
+  if (error instanceof Error && error.message.trim()) {
+    return error.message.trim();
+  }
+  if (typeof error === "string" && error.trim()) {
+    return error.trim();
+  }
+  return "Action failed.";
+}

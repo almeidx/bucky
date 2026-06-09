@@ -1,0 +1,276 @@
+/* oxlint-disable vitest/require-mock-type-parameters */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { BuckyApi } from "./api.js";
+import type { IpcEvents } from "../shared/types.js";
+
+const electronMock = vi.hoisted(() => ({
+  exposed: new Map<string, unknown>(),
+  listeners: new Map<string, Set<(...args: unknown[]) => void>>(),
+  contextBridge: {
+    exposeInMainWorld: vi.fn((name: string, api: unknown) => {
+      electronMock.exposed.set(name, api);
+    }),
+  },
+  ipcRenderer: {
+    invoke: vi.fn(
+      async (channel: string, ...args: unknown[]): Promise<unknown> => ({
+        channel,
+        args,
+      }),
+    ),
+    on: vi.fn((channel: string, listener: (...args: unknown[]) => void) => {
+      const listeners = electronMock.listeners.get(channel) ?? new Set();
+      listeners.add(listener);
+      electronMock.listeners.set(channel, listeners);
+    }),
+    off: vi.fn((channel: string, listener: (...args: unknown[]) => void) => {
+      electronMock.listeners.get(channel)?.delete(listener);
+    }),
+  },
+}));
+
+const e2eMock = vi.hoisted(() => ({
+  createE2eMockApi: vi.fn(() => ({})),
+}));
+
+vi.mock("electron", () => ({
+  contextBridge: electronMock.contextBridge,
+  ipcRenderer: electronMock.ipcRenderer,
+}));
+
+vi.mock("./e2eMock.js", () => ({
+  createE2eMockApi: e2eMock.createE2eMockApi,
+}));
+
+describe("preload bridge", () => {
+  const originalE2eMock = process.env.BUCKY_E2E_MOCK;
+  const originalNodeEnv = process.env.NODE_ENV;
+
+  beforeEach(() => {
+    vi.resetModules();
+    electronMock.exposed.clear();
+    electronMock.listeners.clear();
+    electronMock.contextBridge.exposeInMainWorld.mockClear();
+    electronMock.ipcRenderer.invoke.mockClear();
+    electronMock.ipcRenderer.on.mockClear();
+    electronMock.ipcRenderer.off.mockClear();
+    e2eMock.createE2eMockApi.mockClear();
+    process.env.BUCKY_E2E_MOCK = "";
+    process.env.NODE_ENV = "test";
+  });
+
+  afterEach(() => {
+    process.env.BUCKY_E2E_MOCK = originalE2eMock;
+    process.env.NODE_ENV = originalNodeEnv;
+  });
+
+  it("exposes the IPC-backed API through context isolation", async () => {
+    const api = await loadPreloadApi();
+
+    await api.snapshot();
+    await api.providers();
+    await api.capabilities();
+    await api.createConnection({ displayName: "New" } as Parameters<
+      BuckyApi["createConnection"]
+    >[0]);
+    await api.updateConnection({ id: "conn" } as Parameters<BuckyApi["updateConnection"]>[0]);
+    await api.removeConnection("conn" as Parameters<BuckyApi["removeConnection"]>[0]);
+    await api.importCandidates();
+    await api.importConnection("aws:default", true);
+    await api.testConnection("conn" as Parameters<BuckyApi["testConnection"]>[0]);
+    await api.listBuckets("conn" as Parameters<BuckyApi["listBuckets"]>[0]);
+    await api.rememberBucketRegion(
+      "conn" as Parameters<BuckyApi["rememberBucketRegion"]>[0],
+      "bucket",
+      "eu-west-1",
+    );
+    await api.bucketVersioning("conn" as Parameters<BuckyApi["bucketVersioning"]>[0], "bucket");
+    await api.listPrefix({ prefix: "" } as Parameters<BuckyApi["listPrefix"]>[0]);
+    await api.cancelListPrefixRequest("list-1");
+    await api.directJump("conn" as Parameters<BuckyApi["directJump"]>[0], "bucket", "logs/");
+    await api.headObject(
+      "conn" as Parameters<BuckyApi["headObject"]>[0],
+      "bucket",
+      "object.txt",
+      true,
+    );
+    await api.preview({ key: "object.txt" } as Parameters<BuckyApi["preview"]>[0]);
+    await api.cancelPreviewRequest("preview-1");
+    await api.presign({ key: "object.txt" } as Parameters<BuckyApi["presign"]>[0]);
+    await api.startDownload({ bucket: "bucket" } as Parameters<BuckyApi["startDownload"]>[0]);
+    await api.startDelete({
+      connectionId: "conn",
+      bucket: "bucket",
+      keys: [],
+      prefixes: [],
+    } as unknown as Parameters<BuckyApi["startDelete"]>[0]);
+    await api.startRename(
+      "conn" as Parameters<BuckyApi["startRename"]>[0],
+      { items: [] } as unknown as Parameters<BuckyApi["startRename"]>[1],
+    );
+    await api.startTagEdit({ key: "object.txt", tags: {} } as Parameters<
+      BuckyApi["startTagEdit"]
+    >[0]);
+    await api.startMetadataRewrite({ key: "object.txt", userMetadata: {} } as Parameters<
+      BuckyApi["startMetadataRewrite"]
+    >[0]);
+    await api.cancelTransfer("transfer-1" as Parameters<BuckyApi["cancelTransfer"]>[0]);
+    await api.retryTransfer("transfer-2" as Parameters<BuckyApi["retryTransfer"]>[0]);
+    await api.cancelOperation("operation-1" as Parameters<BuckyApi["cancelOperation"]>[0]);
+    await api.retryOperation("operation-2" as Parameters<BuckyApi["retryOperation"]>[0]);
+    await api.setDownloadPreferences("/tmp/downloads", false);
+    await api.setRowSoftCeiling(500_000);
+    await api.setVerboseLogging(true);
+    await api.chooseDirectory("/tmp");
+    await api.chooseSavePath("/tmp/object.txt");
+    await api.localPathExists("/tmp/object.txt");
+    await api.revealPath("/tmp/object.txt");
+    await api.openPath("/tmp/object.txt");
+    await api.updateTab({ id: "tab" } as Parameters<BuckyApi["updateTab"]>[0]);
+    await api.closeTab("tab" as Parameters<BuckyApi["closeTab"]>[0]);
+    await api.setLayout({ diagnosticsOpen: true } as Parameters<BuckyApi["setLayout"]>[0]);
+
+    expect(e2eMock.createE2eMockApi).not.toHaveBeenCalled();
+    expect(electronMock.contextBridge.exposeInMainWorld).toHaveBeenCalledWith("bucky", api);
+    expect(electronMock.ipcRenderer.invoke.mock.calls.map((call) => call[0])).toEqual([
+      "snapshot",
+      "providers",
+      "capabilities",
+      "connection:create",
+      "connection:update",
+      "connection:remove",
+      "import:candidates",
+      "import:connection",
+      "connection:test",
+      "bucket:list",
+      "bucket:remember-region",
+      "bucket:versioning",
+      "prefix:list",
+      "prefix:list:cancel",
+      "path:jump",
+      "object:head",
+      "object:preview",
+      "object:preview:cancel",
+      "object:presign",
+      "operation:download",
+      "operation:delete",
+      "operation:rename",
+      "operation:tag-edit",
+      "operation:metadata-rewrite",
+      "transfer:cancel",
+      "transfer:retry",
+      "operation:cancel",
+      "operation:retry",
+      "config:set-download-preferences",
+      "config:set-row-soft-ceiling",
+      "config:set-verbose-logging",
+      "platform:choose-directory",
+      "platform:choose-save-path",
+      "platform:path-exists",
+      "platform:reveal",
+      "platform:open",
+      "state:update-tab",
+      "state:close-tab",
+      "state:set-layout",
+    ]);
+    expect(electronMock.ipcRenderer.invoke).toHaveBeenCalledWith(
+      "bucket:remember-region",
+      "conn",
+      "bucket",
+      "eu-west-1",
+    );
+    expect(electronMock.ipcRenderer.invoke).toHaveBeenCalledWith("operation:rename", "conn", {
+      items: [],
+    });
+  });
+
+  it("uses the E2E mock API only when explicitly enabled under test", async () => {
+    process.env.BUCKY_E2E_MOCK = "1";
+    const api = await loadPreloadApi();
+
+    expect(e2eMock.createE2eMockApi).toHaveBeenCalledOnce();
+    expect(electronMock.contextBridge.exposeInMainWorld).toHaveBeenCalledWith("bucky", api);
+    expect(electronMock.ipcRenderer.invoke).not.toHaveBeenCalled();
+  });
+
+  it("forwards main-process events and unsubscribes renderer listeners", async () => {
+    const api = await loadPreloadApi();
+    const transferPayload = [{ id: "transfer-1" }];
+    const reportPayload = [{ id: "operation-1" }];
+    const transferCallback = vi.fn();
+    const reportCallback = vi.fn();
+
+    const unsubscribeTransfers = api.onTransfersChanged(transferCallback);
+    const unsubscribeReports = api.onReportsChanged(reportCallback);
+
+    await emitPreloadEvent("transfers:changed", transferPayload);
+    await emitPreloadEvent("reports:changed", reportPayload);
+    unsubscribeTransfers();
+    unsubscribeReports();
+    await emitPreloadEvent("transfers:changed", [{ id: "transfer-2" }]);
+    await emitPreloadEvent("reports:changed", [{ id: "operation-2" }]);
+
+    expect(transferCallback).toHaveBeenCalledOnce();
+    expect(transferCallback).toHaveBeenCalledWith(transferPayload);
+    expect(reportCallback).toHaveBeenCalledOnce();
+    expect(reportCallback).toHaveBeenCalledWith(reportPayload);
+    expect(electronMock.ipcRenderer.off).toHaveBeenCalledWith(
+      "transfers:changed",
+      expect.any(Function),
+    );
+    expect(electronMock.ipcRenderer.off).toHaveBeenCalledWith(
+      "reports:changed",
+      expect.any(Function),
+    );
+  });
+
+  it("refreshes snapshots for config, state, and diagnostics events", async () => {
+    const api = await loadPreloadApi();
+    const snapshot = { state: { tabs: [] } };
+    electronMock.ipcRenderer.invoke.mockResolvedValue(snapshot);
+    const callback = vi.fn();
+
+    const unsubscribe = api.onSnapshotChanged(callback);
+
+    await emitPreloadEvent("config:changed", {});
+    await emitPreloadEvent("state:changed", {});
+    await emitPreloadEvent("diagnostics:changed", {});
+    unsubscribe();
+
+    expect(electronMock.ipcRenderer.invoke).toHaveBeenCalledTimes(3);
+    expect(electronMock.ipcRenderer.invoke).toHaveBeenCalledWith("snapshot");
+    expect(callback).toHaveBeenCalledTimes(3);
+    expect(callback).toHaveBeenCalledWith(snapshot);
+    expect(electronMock.ipcRenderer.off).toHaveBeenCalledWith(
+      "config:changed",
+      expect.any(Function),
+    );
+    expect(electronMock.ipcRenderer.off).toHaveBeenCalledWith(
+      "state:changed",
+      expect.any(Function),
+    );
+    expect(electronMock.ipcRenderer.off).toHaveBeenCalledWith(
+      "diagnostics:changed",
+      expect.any(Function),
+    );
+  });
+});
+
+async function loadPreloadApi(): Promise<BuckyApi> {
+  await import("./index.js");
+  const api = electronMock.exposed.get("bucky");
+  if (!api) {
+    throw new Error("Preload did not expose window.bucky.");
+  }
+  return api as BuckyApi;
+}
+
+async function emitPreloadEvent<TName extends keyof IpcEvents>(
+  channel: TName,
+  payload: IpcEvents[TName] | unknown,
+): Promise<void> {
+  for (const listener of electronMock.listeners.get(channel) ?? []) {
+    listener({}, payload);
+  }
+  await Promise.resolve();
+}
