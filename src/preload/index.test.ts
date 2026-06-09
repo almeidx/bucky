@@ -254,6 +254,49 @@ describe("preload bridge", () => {
       expect.any(Function),
     );
   });
+
+  it("contains failed snapshot refreshes from main-process events", async () => {
+    const api = await loadPreloadApi();
+    const callback = vi.fn();
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    electronMock.ipcRenderer.invoke.mockRejectedValueOnce(new Error("snapshot unavailable"));
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      api.onSnapshotChanged(callback);
+
+      await emitPreloadEvent("config:changed", {});
+      await nextTick();
+
+      expect(electronMock.ipcRenderer.invoke).toHaveBeenCalledWith("snapshot");
+      expect(callback).not.toHaveBeenCalled();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
+  it("does not deliver in-flight snapshot refreshes after unsubscribe", async () => {
+    const api = await loadPreloadApi();
+    const callback = vi.fn();
+    const snapshot = { state: { tabs: [] } };
+    const snapshotRefresh = deferred<unknown>();
+    electronMock.ipcRenderer.invoke.mockReturnValueOnce(snapshotRefresh.promise);
+
+    const unsubscribe = api.onSnapshotChanged(callback);
+    await emitPreloadEvent("state:changed", {});
+    unsubscribe();
+    snapshotRefresh.resolve(snapshot);
+    await nextTick();
+
+    expect(callback).not.toHaveBeenCalled();
+    expect(electronMock.ipcRenderer.off).toHaveBeenCalledWith(
+      "state:changed",
+      expect.any(Function),
+    );
+  });
 });
 
 async function loadPreloadApi(): Promise<BuckyApi> {
@@ -273,4 +316,22 @@ async function emitPreloadEvent<TName extends keyof IpcEvents>(
     listener({}, payload);
   }
   await Promise.resolve();
+}
+
+function deferred<T>(): {
+  promise: Promise<T>;
+  resolve(value: T): void;
+} {
+  let resolve: ((value: T) => void) | undefined;
+  const promise = new Promise<T>((innerResolve) => {
+    resolve = innerResolve;
+  });
+  return {
+    promise,
+    resolve: (value) => resolve?.(value),
+  };
+}
+
+async function nextTick(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 0));
 }

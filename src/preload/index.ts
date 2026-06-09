@@ -63,18 +63,26 @@ function createIpcApi(): BuckyApi {
     onTransfersChanged: (callback) => onEvent("transfers:changed", callback),
     onReportsChanged: (callback) => onEvent("reports:changed", callback),
     onSnapshotChanged: (callback) => {
+      let subscribed = true;
+      const refreshSnapshot = (): void => {
+        void ipcRenderer
+          .invoke("snapshot")
+          .then((snapshot) => {
+            if (subscribed) {
+              callback(snapshot);
+            }
+          })
+          .catch(() => undefined);
+      };
       const unsubs = [
-        onEvent("config:changed", () => {
-          void ipcRenderer.invoke("snapshot").then(callback);
-        }),
-        onEvent("state:changed", () => {
-          void ipcRenderer.invoke("snapshot").then(callback);
-        }),
-        onEvent("diagnostics:changed", () => {
-          void ipcRenderer.invoke("snapshot").then(callback);
-        }),
+        onEvent("config:changed", refreshSnapshot),
+        onEvent("state:changed", refreshSnapshot),
+        onEvent("diagnostics:changed", refreshSnapshot),
       ];
-      return () => unsubs.forEach((unsubscribe) => unsubscribe());
+      return () => {
+        subscribed = false;
+        unsubs.forEach((unsubscribe) => unsubscribe());
+      };
     },
   };
 }
