@@ -84,6 +84,7 @@ describe("OperationQueue directory sync fallback", () => {
       );
     } finally {
       fsMock.closeFailPaths.delete(root);
+      await rm(join(root, "file.txt"), { force: true });
       await rm(root, { recursive: true, force: true });
     }
   });
