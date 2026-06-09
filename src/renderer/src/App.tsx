@@ -182,6 +182,10 @@ interface RowPageState {
   fullyLoaded: boolean;
 }
 
+interface RegionRetryOptions {
+  regionAdoptionAttempted?: boolean;
+}
+
 const SORT_COLUMN_LABELS: Record<SortColumn, string> = {
   name: "Name",
   type: "Type",
@@ -752,7 +756,10 @@ export default function App(): ReactElement {
     });
   }
 
-  async function refreshPrefix(tab: BrowseTabState): Promise<void> {
+  async function refreshPrefix(
+    tab: BrowseTabState,
+    options: RegionRetryOptions = {},
+  ): Promise<void> {
     if (!tab.connectionId || !tab.bucket) {
       return;
     }
@@ -809,7 +816,11 @@ export default function App(): ReactElement {
         setCanceledPageList(cancelState);
         return;
       }
-      if (promptForRegionAdoption(error, tab)) {
+      if (
+        promptForRegionAdoption(error, tab, {
+          regionAdoptionAttempted: options.regionAdoptionAttempted,
+        })
+      ) {
         return;
       }
       const normalized = normalizedProviderError(error);
@@ -828,11 +839,12 @@ export default function App(): ReactElement {
   function promptForRegionAdoption(
     error: unknown,
     retryTab: BrowseTabState,
-    options: { bucket?: string; retryPath?: string } = {},
+    options: { bucket?: string; retryPath?: string; regionAdoptionAttempted?: boolean } = {},
   ): boolean {
     const normalized = normalizedProviderError(error);
     const bucket = options.bucket ?? retryTab.bucket;
     if (
+      options.regionAdoptionAttempted ||
       normalized?.category !== "region-mismatch" ||
       !normalized.correctRegion ||
       !retryTab.connectionId ||
@@ -1400,7 +1412,11 @@ export default function App(): ReactElement {
     await jumpPathFromTab(tab, path);
   }
 
-  async function jumpPathFromTab(tab: BrowseTabState, path: string): Promise<void> {
+  async function jumpPathFromTab(
+    tab: BrowseTabState,
+    path: string,
+    options: RegionRetryOptions = {},
+  ): Promise<void> {
     if (!tab.connectionId || !tab.bucket) {
       return;
     }
@@ -1421,6 +1437,7 @@ export default function App(): ReactElement {
         promptForRegionAdoption(error, tab, {
           bucket: directJumpBucketForPath(tab.bucket, path),
           retryPath: path,
+          regionAdoptionAttempted: options.regionAdoptionAttempted,
         })
       ) {
         return;
@@ -2046,12 +2063,13 @@ export default function App(): ReactElement {
     const retryPath = dialog.retryPath;
     setSnapshot(next);
     setDialog({ kind: "none" });
+    const retryOptions = { regionAdoptionAttempted: true };
     if (retryTab && retryPath !== undefined) {
-      await jumpPathFromTab(retryTab, retryPath);
+      await jumpPathFromTab(retryTab, retryPath, retryOptions);
       return;
     }
     if (retryTab) {
-      await refreshPrefix(retryTab);
+      await refreshPrefix(retryTab, retryOptions);
     }
   }
 

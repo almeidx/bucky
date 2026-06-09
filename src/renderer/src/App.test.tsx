@@ -6239,6 +6239,40 @@ describe("Bucky renderer", () => {
     expect(await screen.findByText("report.csv")).toBeInTheDocument();
   });
 
+  it("does not repeat region adoption when a direct path retry reports another region", async () => {
+    const user = userEvent.setup();
+    const firstRegionError: NormalizedError = {
+      category: "region-mismatch",
+      title: "Bucket region mismatch",
+      message: "The bucket appears to live in a different region.",
+      hint: "Adopt the detected bucket region when prompted, then retry.",
+      correctRegion: "eu-west-1",
+    };
+    const secondRegionError: NormalizedError = {
+      ...firstRegionError,
+      correctRegion: "ap-southeast-2",
+    };
+    const directJump = vi
+      .fn()
+      .mockRejectedValueOnce(firstRegionError)
+      .mockRejectedValueOnce(secondRegionError);
+    const { api } = await renderWithMockApi({ api: { directJump } });
+    await screen.findByText("manifest.json");
+
+    await user.type(
+      screen.getByLabelText("Path or S3 URI"),
+      "s3://reports/archive/report.csv{Enter}",
+    );
+
+    expect(await screen.findByText(/provider reports eu-west-1/u)).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Use detected bucket region"));
+
+    await waitFor(() => expect(directJump).toHaveBeenCalledTimes(2));
+    expect(api.rememberBucketRegion).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/provider reports ap-southeast-2/u)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Use detected bucket region")).not.toBeInTheDocument();
+  });
+
   it("keeps region adoption inert for R2 path jumps", async () => {
     const user = userEvent.setup();
     const regionError: NormalizedError = {
@@ -6500,6 +6534,34 @@ describe("Bucky renderer", () => {
     );
     await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(2));
     expect(await screen.findByText("manifest.json")).toBeInTheDocument();
+  });
+
+  it("does not repeat region adoption when a prefix retry reports another region", async () => {
+    const user = userEvent.setup();
+    const firstRegionError: NormalizedError = {
+      category: "region-mismatch",
+      title: "Bucket region mismatch",
+      message: "The bucket appears to live in a different region.",
+      hint: "Adopt the detected bucket region when prompted, then retry.",
+      correctRegion: "eu-west-1",
+    };
+    const secondRegionError: NormalizedError = {
+      ...firstRegionError,
+      correctRegion: "ap-southeast-2",
+    };
+    const listPrefix = vi
+      .fn()
+      .mockRejectedValueOnce(firstRegionError)
+      .mockRejectedValueOnce(secondRegionError);
+    const { api } = await renderWithMockApi({ api: { listPrefix } });
+
+    expect(await screen.findByText(/provider reports eu-west-1/u)).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Use detected bucket region"));
+
+    await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(2));
+    expect(api.rememberBucketRegion).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/provider reports ap-southeast-2/u)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Use detected bucket region")).not.toBeInTheDocument();
   });
 
   it("does not prompt when a detected bucket region is already remembered", async () => {
