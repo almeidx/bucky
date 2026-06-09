@@ -63,7 +63,12 @@ describe("StateStore", () => {
         selectedRowIds: ["object:logs/a.txt", 7, "object:logs/a.txt", ""],
         sort: { column: "name", direction: "asc", complete: "yes" },
         loaded: true,
-        historyBack: [{ connectionId: "conn_1", bucket: 99, prefix: "logs/" }],
+        historyBack: [
+          { connectionId: "conn_1", bucket: "bucket", prefix: "" },
+          { connectionId: "conn_1", bucket: 99, prefix: "logs/" },
+          { connectionId: 99, bucket: "bucket", prefix: "lost-connection/" },
+          { connectionId: " ", bucket: " ", prefix: "blank/" },
+        ],
         historyForward: "bad",
       } as unknown as Parameters<StateStore["updateTab"]>[0]);
 
@@ -79,7 +84,7 @@ describe("StateStore", () => {
           selectedKeys: ["logs/a.txt"],
           selectedRowIds: ["object:logs/a.txt"],
           loaded: true,
-          historyBack: [{ connectionId: "conn_1", bucket: undefined, prefix: "logs/" }],
+          historyBack: [{ connectionId: "conn_1", bucket: "bucket", prefix: "" }],
           historyForward: [],
         }),
       );
@@ -175,8 +180,10 @@ describe("StateStore", () => {
               historyBack: [
                 null,
                 ["array-shaped-history"],
+                { connectionId: "conn_1", bucket: "bucket", prefix: "" },
                 { connectionId: "conn_1", bucket: 99, prefix: "logs/" },
                 { connectionId: 99, bucket: "bucket", prefix: 12 },
+                { connectionId: " ", bucket: " ", prefix: "blank/" },
               ],
               historyForward: "bad",
             },
@@ -211,8 +218,7 @@ describe("StateStore", () => {
         }),
       );
       expect(state.tabs[0]?.historyBack).toEqual([
-        { connectionId: "conn_1", bucket: undefined, prefix: "logs/" },
-        { connectionId: undefined, bucket: "bucket", prefix: "" },
+        { connectionId: "conn_1", bucket: "bucket", prefix: "" },
       ]);
       expect(state.layout).toEqual({
         inspectorOpen: true,

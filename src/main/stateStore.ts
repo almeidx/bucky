@@ -179,11 +179,21 @@ function normalizeHistory(input: unknown): BrowseLocation[] {
       (item): item is Partial<BrowseLocation> =>
         Boolean(item) && typeof item === "object" && !Array.isArray(item),
     )
-    .map((item) => ({
-      connectionId: normalizeConnectionId(item.connectionId),
-      bucket: normalizeOptionalString(item.bucket),
-      prefix: normalizeString(item.prefix, ""),
-    }));
+    .map(normalizeHistoryLocation)
+    .filter((item): item is BrowseLocation => Boolean(item));
+}
+
+function normalizeHistoryLocation(item: Partial<BrowseLocation>): BrowseLocation | undefined {
+  const connectionId = normalizeConnectionId(item.connectionId);
+  const bucket = normalizeOptionalString(item.bucket);
+  if (!connectionId || !bucket) {
+    return undefined;
+  }
+  return {
+    connectionId,
+    bucket,
+    prefix: normalizeString(item.prefix, ""),
+  };
 }
 
 function normalizeTabId(value: unknown): TabId {
