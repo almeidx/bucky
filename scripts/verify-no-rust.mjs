@@ -48,6 +48,7 @@ export async function verifyNoRust(root = process.cwd()) {
   return matches;
 }
 
+/* v8 ignore start */
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   try {
     await verifyNoRust();
@@ -57,3 +58,4 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     process.exit(1);
   }
 }
+/* v8 ignore stop */
