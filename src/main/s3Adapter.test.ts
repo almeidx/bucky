@@ -536,6 +536,40 @@ describe("S3Adapter", () => {
     ]);
   });
 
+  it("normalizes bucket list connection ids before provider reads", async () => {
+    const adapter = await createAdapter({}, { pinnedBuckets: [] });
+    awsMock.send.mockResolvedValueOnce({ Buckets: [{ Name: "visible" }] });
+
+    const result = await adapter.listBuckets(" conn " as ConnectionId);
+
+    expect(result).toEqual([
+      {
+        name: "visible",
+        status: "verified",
+        creationDate: undefined,
+        manuallyPinned: false,
+      },
+    ]);
+    expect(adapter.configStoreMock.findConnection).toHaveBeenCalledWith("conn");
+    expect(adapter.secretStoreMock.loadSecret).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "conn" }),
+    );
+    expect(awsMock.send.mock.calls[0]?.[0]?.constructor.name).toBe("ListBucketsCommand");
+  });
+
+  it("rejects malformed bucket list connection ids before provider reads", async () => {
+    const adapter = await createAdapter();
+
+    await expect(adapter.listBuckets(" " as ConnectionId)).rejects.toThrow(
+      "Connection id must not be empty.",
+    );
+
+    expect(adapter.configStoreMock.findConnection).not.toHaveBeenCalled();
+    expect(adapter.secretStoreMock.loadSecret).not.toHaveBeenCalled();
+    expect(awsMock.clientConfigs).toEqual([]);
+    expect(awsMock.send).not.toHaveBeenCalled();
+  });
+
   it("validates manually pinned buckets when bucket discovery is denied", async () => {
     const adapter = await createAdapter({}, { pinnedBuckets: ["manual"] });
     awsMock.send
@@ -759,6 +793,51 @@ describe("S3Adapter", () => {
 
     expect(result.ok).toBe(true);
     expect(result.buckets?.map((bucket) => bucket.name)).toEqual(["visible", "manual"]);
+  });
+
+  it("normalizes validation connection ids before provider reads and diagnostics", async () => {
+    const adapter = await createAdapter({}, { pinnedBuckets: [] });
+    awsMock.send.mockResolvedValueOnce({ Buckets: [] });
+
+    const result = await adapter.testConnection(" conn " as ConnectionId);
+
+    expect(result).toEqual(
+      expect.objectContaining({
+        ok: true,
+        message: "Connected. 0 bucket(s) visible or pinned.",
+      }),
+    );
+    expect(adapter.configStoreMock.findConnection).toHaveBeenCalledWith("conn");
+    expect(adapter.loggerMock.addDiagnostic).toHaveBeenCalledWith(
+      expect.objectContaining({
+        connectionId: "conn",
+        operation: "test-connection",
+      }),
+    );
+  });
+
+  it("records malformed validation ids without touching stores or provider clients", async () => {
+    const adapter = await createAdapter();
+
+    const result = await adapter.testConnection(" " as ConnectionId);
+
+    expect(result).toEqual(
+      expect.objectContaining({
+        ok: false,
+        message: "Connection id must not be empty.",
+        error: expect.objectContaining({ category: "unknown" }),
+      }),
+    );
+    expect(adapter.configStoreMock.findConnection).not.toHaveBeenCalled();
+    expect(adapter.secretStoreMock.loadSecret).not.toHaveBeenCalled();
+    expect(awsMock.clientConfigs).toEqual([]);
+    expect(awsMock.send).not.toHaveBeenCalled();
+    expect(adapter.loggerMock.addDiagnostic).toHaveBeenCalledWith(
+      expect.objectContaining({
+        operation: "test-connection",
+        message: "Connection id must not be empty.",
+      }),
+    );
   });
 
   it("keeps Test Connection pinned buckets verified through minimal-list fallback", async () => {
@@ -4207,8 +4286,9 @@ describe("S3Adapter", () => {
   it("normalizes remembered bucket regions before persistence", async () => {
     const adapter = await createAdapter({}, { region: "us-east-1" });
 
-    await adapter.rememberBucketRegion("conn" as ConnectionId, " bucket ", " eu-west-1 ");
+    await adapter.rememberBucketRegion(" conn " as ConnectionId, " bucket ", " eu-west-1 ");
 
+    expect(adapter.configStoreMock.findConnection).toHaveBeenCalledWith("conn");
     expect(adapter.configStoreMock.patchConnection).toHaveBeenCalledWith(
       expect.objectContaining({
         region: "us-east-1",
@@ -4222,6 +4302,9 @@ describe("S3Adapter", () => {
   it("rejects malformed remembered bucket regions before persistence", async () => {
     const adapter = await createAdapter({}, { region: "us-east-1" });
 
+    await expect(
+      adapter.rememberBucketRegion(" " as ConnectionId, "bucket", "eu-west-1"),
+    ).rejects.toThrow("Connection id must not be empty");
     await expect(
       adapter.rememberBucketRegion("conn" as ConnectionId, "", "eu-west-1"),
     ).rejects.toThrow("Bucket must not be empty");

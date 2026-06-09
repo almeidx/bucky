@@ -123,9 +123,11 @@ export class S3Adapter {
 
   async testConnection(connectionId: ConnectionId): Promise<ValidationResult> {
     const started = performance.now();
+    let normalizedConnectionId: ConnectionId | undefined;
     try {
-      const bundle = await this.bundle(connectionId);
-      const buckets = await this.listBuckets(connectionId);
+      normalizedConnectionId = normalizeAdapterConnectionId(connectionId);
+      const bundle = await this.bundle(normalizedConnectionId);
+      const buckets = await this.listBuckets(normalizedConnectionId);
       const result: ValidationResult = {
         ok: true,
         checkedAt: new Date().toISOString(),
@@ -136,7 +138,7 @@ export class S3Adapter {
       };
       await this.markValidation(bundle.connection, result);
       this.logger.addDiagnostic({
-        connectionId,
+        connectionId: normalizedConnectionId,
         operation: "test-connection",
         endpoint: bundle.connection.endpoint,
         region: bundle.connection.region,
@@ -146,7 +148,9 @@ export class S3Adapter {
       return result;
     } catch (error) {
       const normalized = normalizeError(error, "test connection");
-      const connection = this.configStore.findConnection(connectionId);
+      const connection = normalizedConnectionId
+        ? this.configStore.findConnection(normalizedConnectionId)
+        : undefined;
       if (connection) {
         await this.markValidation(connection, {
           ok: false,
@@ -156,7 +160,7 @@ export class S3Adapter {
         });
       }
       this.logger.addDiagnostic({
-        connectionId,
+        connectionId: normalizedConnectionId,
         operation: "test-connection",
         endpoint: connection?.endpoint,
         region: connection?.region,
@@ -177,14 +181,15 @@ export class S3Adapter {
   }
 
   async listBuckets(connectionId: ConnectionId): Promise<BucketSummary[]> {
-    const { client, connection } = await this.bundle(connectionId);
-    const response = await this.limitFor(connectionId)(() =>
+    const normalizedConnectionId = normalizeAdapterConnectionId(connectionId);
+    const { client, connection } = await this.bundle(normalizedConnectionId);
+    const response = await this.limitFor(normalizedConnectionId)(() =>
       client.send(new ListBucketsCommand({})),
     ).catch((error: unknown) => {
       const normalized = normalizeError(error, "list buckets");
       if (connection.pinnedBuckets.length > 0 && normalized.category === "access-denied") {
         this.logger.addDiagnostic({
-          connectionId,
+          connectionId: normalizedConnectionId,
           operation: "list-buckets",
           endpoint: connection.endpoint,
           region: connection.region,
@@ -210,7 +215,7 @@ export class S3Adapter {
         .filter((bucket) => !discovered.some((candidate) => candidate.name === bucket))
         .map(async (bucket) => ({
           name: bucket,
-          status: await this.validatePinnedBucket(connectionId, bucket),
+          status: await this.validatePinnedBucket(normalizedConnectionId, bucket),
           manuallyPinned: true,
         })),
     );
@@ -826,12 +831,13 @@ export class S3Adapter {
     bucket: unknown,
     region: unknown,
   ): Promise<ConnectionMetadata> {
-    const connection = this.configStore.findConnection(connectionId);
+    const normalizedConnectionId = normalizeAdapterConnectionId(connectionId);
+    const normalizedBucket = normalizeRememberedRegionPart(bucket, "Bucket");
+    const normalizedRegion = normalizeRememberedRegionPart(region, "Region");
+    const connection = this.configStore.findConnection(normalizedConnectionId);
     if (!connection) {
       throw new Error("Connection not found.");
     }
-    const normalizedBucket = normalizeRememberedRegionPart(bucket, "Bucket");
-    const normalizedRegion = normalizeRememberedRegionPart(region, "Region");
     const next: ConnectionMetadata = {
       ...connection,
       bucketRegions: {
@@ -845,13 +851,16 @@ export class S3Adapter {
   }
 
   async bundle(connectionId: ConnectionId, bucket?: string): Promise<ClientBundle> {
-    const connection = this.configStore.findConnection(connectionId);
+    const normalizedConnectionId = normalizeAdapterConnectionId(connectionId);
+    const normalizedBucket =
+      bucket === undefined ? undefined : normalizeAdapterRequiredString(bucket, "Bucket");
+    const connection = this.configStore.findConnection(normalizedConnectionId);
     if (!connection) {
       throw new Error("Connection not found.");
     }
     const region =
-      bucket && connection.bucketRegions[bucket]
-        ? connection.bucketRegions[bucket]
+      normalizedBucket && connection.bucketRegions[normalizedBucket]
+        ? connection.bucketRegions[normalizedBucket]
         : connection.region;
     const secret = await this.secretStore.loadSecret(connection);
     const client = new S3Client({
@@ -1126,15 +1135,16 @@ function normalizeAdapterDirectJumpInput(input: {
   };
 }
 
+function normalizeAdapterConnectionId(value: unknown): ConnectionId {
+  return normalizeAdapterRequiredString(value, "Connection id") as ConnectionId;
+}
+
 function normalizeAdapterBucketIdentity(input: {
   connectionId?: unknown;
   bucket?: unknown;
 }): AdapterBucketIdentity {
   return {
-    connectionId: normalizeAdapterRequiredString(
-      input.connectionId,
-      "Connection id",
-    ) as ConnectionId,
+    connectionId: normalizeAdapterConnectionId(input.connectionId),
     bucket: normalizeAdapterRequiredString(input.bucket, "Bucket"),
   };
 }
