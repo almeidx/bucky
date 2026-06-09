@@ -152,7 +152,7 @@ status = "verified"
 secretStorage = "keyring"
 customCaBundlePath = "/tmp/custom-ca.pem"
 pinnedBuckets = [" logs ", "logs", "reports", " "]
-bucketRegions = { " logs " = " eu-west-1 ", reports = "us-east-1", empty = " " }
+bucketRegions = { " logs " = " eu-west-1 ", reports = "us-east-1", empty = " ", badNumber = 123, badBoolean = true }
 `,
       );
 
