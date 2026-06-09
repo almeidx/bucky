@@ -346,6 +346,57 @@ describe("StateStore", () => {
     }
   });
 
+  it("drops malformed restored sort metadata while preserving literal view text", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      await writeFile(
+        paths.stateFile,
+        JSON.stringify({
+          tabs: [
+            {
+              id: "tab_bad_sort_column",
+              bucket: "bucket",
+              prefix: " logs/ ",
+              filterText: " error ",
+              sort: { column: "owner", direction: "asc", complete: true },
+              loaded: true,
+            },
+            {
+              id: "tab_bad_sort_direction",
+              bucket: "bucket",
+              prefix: " archive/ ",
+              filterText: " json ",
+              sort: { column: "name", direction: "sideways", complete: true },
+              loaded: true,
+            },
+          ],
+        }),
+      );
+
+      const store = new StateStore(paths);
+      const state = await store.load();
+
+      expect(state.tabs).toEqual([
+        expect.objectContaining({
+          id: "tab_bad_sort_column",
+          prefix: " logs/ ",
+          filterText: " error ",
+          sort: undefined,
+          loaded: false,
+        }),
+        expect.objectContaining({
+          id: "tab_bad_sort_direction",
+          prefix: " archive/ ",
+          filterText: " json ",
+          sort: undefined,
+          loaded: false,
+        }),
+      ]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("falls back to the first restored tab when the saved active tab is missing", async () => {
     const { root, paths } = await tempPaths();
     try {
