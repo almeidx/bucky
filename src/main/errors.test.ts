@@ -33,6 +33,62 @@ describe("normalizeError", () => {
     expect(result.retryCount).toBe(3);
   });
 
+  it("drops malformed provider request metadata", () => {
+    const malformed = normalizeError({
+      name: "ProviderError",
+      message: "provider returned malformed metadata",
+      $metadata: {
+        httpStatusCode: 42,
+        requestId: "",
+        extendedRequestId: 123,
+        attempts: 1.5,
+      },
+    });
+    const invalidNegativeRetry = normalizeError({
+      name: "ProviderError",
+      message: "provider returned negative attempts",
+      $metadata: {
+        httpStatusCode: 200.5,
+        requestId: "REQ-NEGATIVE",
+        attempts: -1,
+      },
+    });
+    const validZeroRetry = normalizeError({
+      name: "ProviderError",
+      message: "provider returned valid metadata",
+      $metadata: {
+        httpStatusCode: 503,
+        extendedRequestId: "EXT-VALID",
+        attempts: 0,
+      },
+    });
+
+    expect(malformed).toEqual(
+      expect.objectContaining({
+        category: "unknown",
+        httpStatus: undefined,
+        providerRequestId: undefined,
+        retryCount: undefined,
+      }),
+    );
+    expect(invalidNegativeRetry).toEqual(
+      expect.objectContaining({
+        category: "unknown",
+        httpStatus: undefined,
+        providerRequestId: "REQ-NEGATIVE",
+        retryCount: undefined,
+      }),
+    );
+    expect(validZeroRetry).toEqual(
+      expect.objectContaining({
+        category: "throttling",
+        httpStatus: 503,
+        providerRequestId: "EXT-VALID",
+        retryCount: 0,
+      }),
+    );
+  });
+
   it("redacts raw details", () => {
     const result = normalizeError({
       name: "Unknown",

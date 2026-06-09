@@ -8,10 +8,10 @@ interface AwsLikeError {
   message?: string;
   cause?: unknown;
   $metadata?: {
-    httpStatusCode?: number;
-    requestId?: string;
-    extendedRequestId?: string;
-    attempts?: number;
+    httpStatusCode?: unknown;
+    requestId?: unknown;
+    extendedRequestId?: unknown;
+    attempts?: unknown;
   };
   $response?: unknown;
   BucketRegion?: string;
@@ -26,13 +26,16 @@ export function normalizeError(error: unknown, operation = "operation"): Normali
   const code = [err.name, err.Code, err.code].filter(Boolean).join(" ");
   const message = err.message ?? String(error);
   const detail = redact(error);
-  const httpStatus = err.$metadata?.httpStatusCode;
-  const requestId = err.$metadata?.requestId ?? err.$metadata?.extendedRequestId;
+  const httpStatus = normalizeHttpStatus(err.$metadata?.httpStatusCode);
+  const requestId = normalizeRequestId(
+    err.$metadata?.requestId ?? err.$metadata?.extendedRequestId,
+  );
+  const retryCount = normalizeRetryCount(err.$metadata?.attempts);
   const common = {
     redactedDetail: detail,
     httpStatus,
     providerRequestId: requestId,
-    retryCount: err.$metadata?.attempts,
+    retryCount,
   };
   const lower = `${code} ${message} ${errorCauseText(err.cause)}`.toLowerCase();
   const correctRegion =
@@ -276,4 +279,22 @@ function responseHeader(response: unknown, name: string): string | undefined {
       : undefined;
   const value = headers?.[name] ?? headers?.[name.toLowerCase()] ?? headers?.[name.toUpperCase()];
   return Array.isArray(value) ? value[0] : value;
+}
+
+function normalizeHttpStatus(value: unknown): number | undefined {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 100 || value > 599) {
+    return undefined;
+  }
+  return value;
+}
+
+function normalizeRetryCount(value: unknown): number | undefined {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+    return undefined;
+  }
+  return value;
+}
+
+function normalizeRequestId(value: unknown): string | undefined {
+  return typeof value === "string" && value.length > 0 ? value : undefined;
 }
