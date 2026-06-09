@@ -218,6 +218,78 @@ describe("operation report persistence helpers", () => {
     expect(report?.details.map((detail) => detail.error?.category)).toEqual(categories);
   });
 
+  it("drops implausible restored provider error metadata", () => {
+    const restored = {
+      ...makeReport("op_bad_provider_metadata", "failed"),
+      details: [
+        {
+          key: "bad-status.txt",
+          status: "failed" as const,
+          message: "provider metadata was corrupt",
+          error: {
+            category: "unknown",
+            title: "Provider error",
+            message: "bad metadata",
+            hint: "Open diagnostics",
+            httpStatus: 42,
+            providerRequestId: "REQ_BAD_STATUS",
+            retryCount: -1,
+          },
+        },
+        {
+          key: "fractional-status.txt",
+          status: "failed" as const,
+          message: "provider metadata was fractional",
+          error: {
+            category: "unknown",
+            title: "Provider error",
+            message: "fractional metadata",
+            hint: "Open diagnostics",
+            httpStatus: 200.5,
+            retryCount: 1.5,
+          },
+        },
+        {
+          key: "good-status.txt",
+          status: "failed" as const,
+          message: "provider metadata was usable",
+          error: {
+            category: "unknown",
+            title: "Provider error",
+            message: "good metadata",
+            hint: "Open diagnostics",
+            httpStatus: 503,
+            providerRequestId: "REQ_OK",
+            retryCount: 0,
+          },
+        },
+      ],
+    };
+
+    const [report] = mergeRecentReports([restored], []);
+
+    expect(report?.details[0]?.error).toEqual(
+      expect.objectContaining({
+        providerRequestId: "REQ_BAD_STATUS",
+        httpStatus: undefined,
+        retryCount: undefined,
+      }),
+    );
+    expect(report?.details[1]?.error).toEqual(
+      expect.objectContaining({
+        httpStatus: undefined,
+        retryCount: undefined,
+      }),
+    );
+    expect(report?.details[2]?.error).toEqual(
+      expect.objectContaining({
+        httpStatus: 503,
+        providerRequestId: "REQ_OK",
+        retryCount: 0,
+      }),
+    );
+  });
+
   it("recalculates detail-backed report statuses when restored status is stale", () => {
     const staleFailed = {
       ...makeReport("op_stale_failed", "succeeded"),

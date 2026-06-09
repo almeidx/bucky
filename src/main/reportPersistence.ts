@@ -198,9 +198,9 @@ function normalizeError(input: unknown): NormalizedError | undefined {
     message: redactString(error.message),
     hint: redactString(error.hint),
     redactedDetail: error.redactedDetail ? redactString(error.redactedDetail) : undefined,
-    httpStatus: normalizeNumber(error.httpStatus),
+    httpStatus: normalizeHttpStatus(error.httpStatus),
     providerRequestId: error.providerRequestId ? redactString(error.providerRequestId) : undefined,
-    retryCount: normalizeNumber(error.retryCount),
+    retryCount: normalizeRetryCount(error.retryCount),
     correctRegion: error.correctRegion ? redactString(error.correctRegion) : undefined,
   };
 }
@@ -262,8 +262,18 @@ function redactString(value: unknown): string {
   return typeof value === "string" ? redact(value) : "";
 }
 
-function normalizeNumber(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+function normalizeHttpStatus(value: unknown): number | undefined {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 100 || value > 599) {
+    return undefined;
+  }
+  return value;
+}
+
+function normalizeRetryCount(value: unknown): number | undefined {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+    return undefined;
+  }
+  return value;
 }
 
 function normalizeCount(value: unknown): number {
