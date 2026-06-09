@@ -189,6 +189,33 @@ describe("Logger", () => {
     }
   });
 
+  it("drops blank and malformed optional diagnostic text fields", async () => {
+    const { root, paths } = await makePaths();
+    try {
+      const logger = new Logger(paths);
+
+      const diagnostic = logger.addDiagnostic({
+        operation: 42 as unknown as string,
+        bucket: "",
+        endpoint: 42 as unknown as string,
+        region: ["us-east-1"] as unknown as string,
+        providerRequestId: undefined,
+        message: 42 as unknown as string,
+        raw: "",
+      });
+
+      expect(diagnostic.operation).toBe("");
+      expect(diagnostic.message).toBe("");
+      expect(diagnostic.bucket).toBeUndefined();
+      expect(diagnostic.endpoint).toBeUndefined();
+      expect(diagnostic.region).toBeUndefined();
+      expect(diagnostic.providerRequestId).toBeUndefined();
+      expect(diagnostic.raw).toBeUndefined();
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("keeps diagnostics in memory when background log writes fail", async () => {
     const { root, paths } = await makePaths();
     const unhandled: unknown[] = [];
