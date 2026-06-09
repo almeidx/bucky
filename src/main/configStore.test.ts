@@ -362,6 +362,11 @@ createdAt = " "
 updatedAt = ""
 
 [[connections]]
+displayName = "Invalid Time"
+createdAt = "not-a-date"
+updatedAt = "still-not-a-date"
+
+[[connections]]
 displayName = "Valid Time"
 createdAt = "2026-06-06T00:00:00.000Z"
 updatedAt = "2026-06-06T00:01:00.000Z"
@@ -370,7 +375,7 @@ updatedAt = "2026-06-06T00:01:00.000Z"
 
       const store = new ConfigStore(paths);
       const loaded = await store.load();
-      const [malformed, blank, valid] = loaded.connections;
+      const [malformed, blank, invalid, valid] = loaded.connections;
 
       expect(malformed?.createdAt).toEqual(expect.any(String));
       expect(malformed?.updatedAt).toEqual(expect.any(String));
@@ -380,6 +385,10 @@ updatedAt = "2026-06-06T00:01:00.000Z"
       expect(blank?.updatedAt).toEqual(expect.any(String));
       expect(blank?.createdAt).not.toBe(" ");
       expect(blank?.updatedAt).not.toBe("");
+      expect(invalid?.createdAt).toEqual(expect.any(String));
+      expect(invalid?.updatedAt).toEqual(expect.any(String));
+      expect(invalid?.createdAt).not.toBe("not-a-date");
+      expect(invalid?.updatedAt).not.toBe("still-not-a-date");
       expect(valid?.createdAt).toBe("2026-06-06T00:00:00.000Z");
       expect(valid?.updatedAt).toBe("2026-06-06T00:01:00.000Z");
     } finally {
@@ -402,6 +411,10 @@ lastValidation = { ok = false, checkedAt = "2026-06-06T00:00:00.000Z", message =
 [[connections]]
 displayName = "Malformed Validation"
 lastValidation = { ok = false, checkedAt = "2026-06-06T00:00:00.000Z" }
+
+[[connections]]
+displayName = "Invalid Timestamp Validation"
+lastValidation = { ok = true, checkedAt = "not-a-date", message = "Connected" }
 
 [[connections]]
 displayName = "Array Error Validation"
@@ -436,12 +449,13 @@ lastValidation = { ok = false, checkedAt = "2026-06-06T00:00:00.000Z", message =
       expect(validation).not.toHaveProperty("diagnostics");
       expect(validation).not.toHaveProperty("buckets");
       expect(loaded.connections[1]?.lastValidation).toBeUndefined();
-      expect(loaded.connections[2]?.lastValidation).toEqual({
+      expect(loaded.connections[2]?.lastValidation).toBeUndefined();
+      expect(loaded.connections[3]?.lastValidation).toEqual({
         ok: true,
         checkedAt: "2026-06-06T00:00:00.000Z",
         message: "Connected",
       });
-      expect(loaded.connections[3]?.lastValidation).toEqual({
+      expect(loaded.connections[4]?.lastValidation).toEqual({
         ok: false,
         checkedAt: "2026-06-06T00:00:00.000Z",
         message: "Failed",

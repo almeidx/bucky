@@ -238,7 +238,7 @@ function normalizeConnectionId(value: unknown): ConnectionId {
 }
 
 function normalizeTimestamp(value: unknown, fallback: string): string {
-  return typeof value === "string" && value.trim() ? value : fallback;
+  return normalizeOptionalTimestamp(value) ?? fallback;
 }
 
 function normalizeValidationResult(value: unknown): ValidationResult | undefined {
@@ -246,7 +246,7 @@ function normalizeValidationResult(value: unknown): ValidationResult | undefined
     return undefined;
   }
   const validation = value as Partial<ValidationResult>;
-  const checkedAt = normalizeOptionalString(validation.checkedAt);
+  const checkedAt = normalizeOptionalTimestamp(validation.checkedAt);
   const message = normalizeOptionalString(validation.message);
   if (typeof validation.ok !== "boolean" || !checkedAt || !message) {
     return undefined;
@@ -293,6 +293,18 @@ function normalizeString(value: unknown, fallback: string): string {
 
 function normalizeOptionalString(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() ? value : undefined;
+}
+
+function normalizeOptionalTimestamp(value: unknown): string | undefined {
+  if (typeof value !== "string") {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+  const parsed = Date.parse(trimmed);
+  return Number.isFinite(parsed) ? new Date(parsed).toISOString() : undefined;
 }
 
 function normalizeOptionalRedactedString(value: unknown): string | undefined {
