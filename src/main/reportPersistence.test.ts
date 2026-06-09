@@ -27,6 +27,25 @@ describe("operation report persistence helpers", () => {
     ]);
   });
 
+  it("drops malformed live drawer reports and enforces the drawer limit", () => {
+    const running = makeReport("op_running_limited", "running");
+    const liveFinished = makeReport("op_live_limited", "succeeded");
+    const restored = makeReport("op_restored_limited", "failed");
+
+    expect(
+      reportDrawerItems(
+        [
+          { id: "", kind: "download", status: "running" },
+          { id: "op_bad_live_kind", kind: "upload", status: "running" },
+          running,
+          liveFinished,
+        ],
+        [restored],
+        2,
+      ).map((report) => report.id),
+    ).toEqual(["op_running_limited", "op_live_limited"]);
+  });
+
   it("does not repair live non-terminal detail-backed reports into recent terminal reports", () => {
     const runningWithDetails = {
       ...makeReport("op_running_with_details", "running"),
