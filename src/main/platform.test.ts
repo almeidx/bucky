@@ -12,6 +12,10 @@ const electronMock = vi.hoisted(() => ({
   showSaveDialog: vi.fn<(options: unknown) => Promise<{ canceled: boolean; filePath?: string }>>(),
 }));
 
+const fsMock = vi.hoisted(() => ({
+  closeFailPaths: new Set<string>(),
+}));
+
 const dbusMock = vi.hoisted(() => {
   type Listener = (...args: unknown[]) => void;
 
@@ -217,6 +221,32 @@ const dbusMock = vi.hoisted(() => {
   };
 });
 
+vi.mock("node:fs/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs/promises")>();
+  return {
+    ...actual,
+    open: vi.fn<typeof actual.open>(async (...args: Parameters<typeof actual.open>) => {
+      const handle = await actual.open(...args);
+      const [path] = args;
+      if (typeof path !== "string" || !fsMock.closeFailPaths.has(path)) {
+        return handle;
+      }
+      return new Proxy(handle, {
+        get(target, property, receiver) {
+          if (property === "close") {
+            return async () => {
+              await target.close();
+              throw new Error("portal file close failed");
+            };
+          }
+          const value = Reflect.get(target, property, receiver);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+    }),
+  };
+});
+
 vi.mock("electron", () => ({
   shell: {
     showItemInFolder: electronMock.showItemInFolder,
@@ -245,6 +275,7 @@ describe("platform integration helpers", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     dbusMock.reset();
+    fsMock.closeFailPaths.clear();
   });
 
   afterEach(() => {
@@ -358,6 +389,23 @@ describe("platform integration helpers", () => {
         "org.freedesktop.portal.OpenURI.OpenFile bytes=5",
       );
       expect(electronMock.showItemInFolder).not.toHaveBeenCalled();
+      expect(electronMock.openPath).not.toHaveBeenCalled();
+    });
+  });
+
+  it("keeps successful portal OpenURI handoff when local file close fails", async () => {
+    await withCommandScripts({ gdbus: portalOpenUriScript() }, async (root) => {
+      const path = join(root, "report.txt");
+      await writeFile(path, "hello");
+      fsMock.closeFailPaths.add(path);
+      process.env.BUCKY_PLATFORM_LOG = join(root, "portal-calls.log");
+      const { openPath } = await import("./platform.js");
+
+      await openPath(path);
+
+      await expect(readFile(process.env.BUCKY_PLATFORM_LOG, "utf8")).resolves.toContain(
+        "org.freedesktop.portal.OpenURI.OpenFile bytes=5",
+      );
       expect(electronMock.openPath).not.toHaveBeenCalled();
     });
   });
