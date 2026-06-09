@@ -464,7 +464,7 @@ schemaVersion = 1
 
 [[connections]]
 displayName = "Validation"
-lastValidation = { ok = false, checkedAt = "2026-06-06T00:00:00.000Z", message = "Authorization: secret-header", diagnostics = [{ raw = "aws_secret_access_key = raw-secret" }], buckets = [{ name = "logs" }], error = { category = "access-denied", title = "Denied", message = "AWSAccessKeyId=RAWKEY", hint = "Authorization: secret-header", redactedDetail = "X-Amz-Signature=rawsig", httpStatus = 999, providerRequestId = "REQ-1", retryCount = -1, correctRegion = "eu-west-1" } }
+lastValidation = { ok = false, checkedAt = "2026-06-06T00:00:00.000Z", message = "Authorization: secret-header", diagnostics = [{ raw = "aws_secret_access_key = raw-secret" }], buckets = [{ name = "logs" }], error = { category = "access-denied", title = " Denied ", message = " AWSAccessKeyId=RAWKEY ", hint = " Authorization: secret-header ", redactedDetail = " X-Amz-Signature=rawsig ", httpStatus = 999, providerRequestId = " REQ-1 ", retryCount = -1, correctRegion = " eu-west-1 " } }
 
 [[connections]]
 displayName = "Malformed Validation"

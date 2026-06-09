@@ -271,17 +271,17 @@ function normalizeRestoredError(value: unknown): NormalizedError | undefined {
     return undefined;
   }
   const error = value as Partial<NormalizedError>;
-  const title = normalizeOptionalString(error.title);
-  const message = normalizeOptionalString(error.message);
-  const hint = normalizeOptionalString(error.hint);
+  const title = normalizeRequiredRedactedString(error.title);
+  const message = normalizeRequiredRedactedString(error.message);
+  const hint = normalizeRequiredRedactedString(error.hint);
   if (!isErrorCategory(error.category) || !title || !message || !hint) {
     return undefined;
   }
   return {
     category: error.category,
-    title: redact(title),
-    message: redact(message),
-    hint: redact(hint),
+    title,
+    message,
+    hint,
     redactedDetail: normalizeOptionalRedactedString(error.redactedDetail),
     httpStatus: normalizeHttpStatus(error.httpStatus),
     providerRequestId: normalizeOptionalRedactedString(error.providerRequestId),
@@ -315,7 +315,11 @@ function normalizeOptionalTimestamp(value: unknown): string | undefined {
 }
 
 function normalizeOptionalRedactedString(value: unknown): string | undefined {
-  return typeof value === "string" && value.trim() ? redact(value) : undefined;
+  return typeof value === "string" && value.trim() ? redact(value.trim()) : undefined;
+}
+
+function normalizeRequiredRedactedString(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() ? redact(value.trim()) : undefined;
 }
 
 function normalizeStringList(value: unknown): string[] {

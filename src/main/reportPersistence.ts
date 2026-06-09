@@ -276,11 +276,11 @@ function redactString(value: unknown): string {
 }
 
 function normalizeRequiredRedactedString(value: unknown): string | undefined {
-  return typeof value === "string" && value.trim() ? redact(value) : undefined;
+  return typeof value === "string" && value.trim() ? redact(value.trim()) : undefined;
 }
 
 function normalizeOptionalRedactedString(value: unknown): string | undefined {
-  return typeof value === "string" && value.trim() ? redact(value) : undefined;
+  return typeof value === "string" && value.trim() ? redact(value.trim()) : undefined;
 }
 
 function normalizeHttpStatus(value: unknown): number | undefined {
