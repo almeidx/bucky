@@ -516,8 +516,8 @@ export class S3Adapter {
       };
     }
     if (contentType?.toLowerCase().startsWith("image/")) {
-      const dimensions = imageDimensions(bytes, contentType, normalized.key);
-      if (!dimensions) {
+      const image = imagePreviewInfo(bytes, contentType, normalized.key);
+      if (!image) {
         return {
           kind: "unsupported",
           title: normalized.key,
@@ -526,13 +526,13 @@ export class S3Adapter {
           message: "Unsupported image preview format. Download the object to inspect it.",
         };
       }
-      if (dimensions.width * dimensions.height > DEFAULT_IMAGE_PIXEL_LIMIT) {
+      if (image.width * image.height > DEFAULT_IMAGE_PIXEL_LIMIT) {
         return {
           kind: "too-large",
           title: normalized.key,
           contentType,
           bytesFetched: bytes.byteLength,
-          message: `Image dimensions ${dimensions.width.toLocaleString()} x ${dimensions.height.toLocaleString()} exceed the preview pixel cap. Download it to inspect the full content.`,
+          message: `Image dimensions ${image.width.toLocaleString()} x ${image.height.toLocaleString()} exceed the preview pixel cap. Download it to inspect the full content.`,
         };
       }
       return {
@@ -540,7 +540,7 @@ export class S3Adapter {
         title: normalized.key,
         contentType,
         bytesFetched: bytes.byteLength,
-        dataUrl: `data:${contentType};base64,${bytes.toString("base64")}`,
+        dataUrl: `data:${image.mediaType};base64,${bytes.toString("base64")}`,
       };
     }
     if (isTextual(contentType, normalized.key)) {
@@ -1557,11 +1557,17 @@ function decodePreviewText(bytes: Buffer): string | undefined {
   }
 }
 
-function imageDimensions(
+type ImagePreviewInfo = {
+  width: number;
+  height: number;
+  mediaType: "image/gif" | "image/jpeg" | "image/png" | "image/webp";
+};
+
+function imagePreviewInfo(
   bytes: Buffer,
   contentType: string | undefined,
   key: string,
-): { width: number; height: number } | undefined {
+): ImagePreviewInfo | undefined {
   const lowerType = contentType?.toLowerCase() ?? "";
   const lowerKey = key.toLowerCase();
   if (
@@ -1569,14 +1575,14 @@ function imageDimensions(
     lowerKey.endsWith(".png") ||
     bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
   ) {
-    return pngDimensions(bytes);
+    return imagePreviewInfoOrUndefined(pngDimensions(bytes), "image/png");
   }
   if (
     lowerType.includes("gif") ||
     lowerKey.endsWith(".gif") ||
     bytes.subarray(0, 3).equals(Buffer.from("GIF"))
   ) {
-    return gifDimensions(bytes);
+    return imagePreviewInfoOrUndefined(gifDimensions(bytes), "image/gif");
   }
   if (
     lowerType.includes("jpeg") ||
@@ -1584,7 +1590,7 @@ function imageDimensions(
     /\.jpe?g$/iu.test(lowerKey) ||
     (bytes[0] === 0xff && bytes[1] === 0xd8)
   ) {
-    return jpegDimensions(bytes);
+    return imagePreviewInfoOrUndefined(jpegDimensions(bytes), "image/jpeg");
   }
   if (
     lowerType.includes("webp") ||
@@ -1592,9 +1598,16 @@ function imageDimensions(
     bytes.subarray(0, 4).equals(Buffer.from("RIFF")) ||
     bytes.subarray(8, 12).equals(Buffer.from("WEBP"))
   ) {
-    return webpDimensions(bytes);
+    return imagePreviewInfoOrUndefined(webpDimensions(bytes), "image/webp");
   }
   return undefined;
+}
+
+function imagePreviewInfoOrUndefined(
+  dimensions: { width: number; height: number } | undefined,
+  mediaType: ImagePreviewInfo["mediaType"],
+): ImagePreviewInfo | undefined {
+  return dimensions ? { ...dimensions, mediaType } : undefined;
 }
 
 function pngDimensions(bytes: Buffer): { width: number; height: number } | undefined {

@@ -2919,6 +2919,26 @@ describe("S3Adapter", () => {
     expect(svg).toEqual(expect.objectContaining({ kind: "unsupported" }));
   });
 
+  it("uses the detected image media type for preview data URLs", async () => {
+    const adapter = await createAdapter();
+    mockPreviewObject("image/svg+xml", pngHeader(48, 32));
+
+    const preview = await adapter.preview({
+      connectionId: "conn" as ConnectionId,
+      bucket: "bucket",
+      key: "misleading-type.png",
+    });
+
+    expect(preview).toEqual(
+      expect.objectContaining({
+        kind: "image",
+        contentType: "image/svg+xml",
+        dataUrl: expect.stringMatching(/^data:image\/png;base64,/u),
+      }),
+    );
+    expect(preview.dataUrl).not.toContain("image/svg+xml");
+  });
+
   it("recognizes JPEG dimensions after bounded metadata segments", async () => {
     const adapter = await createAdapter();
     mockPreviewObject("image/jpeg", jpegHeaderWithMetadataSegment(72, 44));
