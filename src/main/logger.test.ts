@@ -159,11 +159,15 @@ describe("Logger", () => {
       });
       const valid = logger.addDiagnostic({
         operation: "head-object",
-        endpoint: "https://example.test",
+        bucket: " logs ",
+        endpoint: " https://example.test ",
+        region: " us-east-1 ",
         httpStatus: 599,
+        providerRequestId: " REQ_OK ",
         retryCount: 0,
         durationMs: 0,
         message: "valid metadata",
+        raw: " provider detail ",
       });
 
       expect(malformed.operation).not.toContain("OPERATION_SECRET");
@@ -179,9 +183,14 @@ describe("Logger", () => {
       expect(malformed.raw).not.toContain("RAW_RAW_SECRET");
       expect(valid).toEqual(
         expect.objectContaining({
+          bucket: "logs",
+          endpoint: "https://example.test/",
+          region: "us-east-1",
           httpStatus: 599,
+          providerRequestId: "REQ_OK",
           retryCount: 0,
           durationMs: 0,
+          raw: "provider detail",
         }),
       );
     } finally {
@@ -196,12 +205,12 @@ describe("Logger", () => {
 
       const diagnostic = logger.addDiagnostic({
         operation: 42 as unknown as string,
-        bucket: "",
-        endpoint: 42 as unknown as string,
+        bucket: " ",
+        endpoint: " ",
         region: ["us-east-1"] as unknown as string,
-        providerRequestId: undefined,
+        providerRequestId: " ",
         message: 42 as unknown as string,
-        raw: "",
+        raw: " ",
       });
 
       expect(diagnostic.operation).toBe("");

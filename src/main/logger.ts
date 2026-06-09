@@ -120,17 +120,25 @@ function redactString(value: unknown): string {
 }
 
 function redactOptionalString(value: unknown): string | undefined {
-  if (typeof value !== "string" || value.length === 0) {
+  if (typeof value !== "string") {
     return undefined;
   }
-  return redact(value);
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+  return redact(trimmed);
 }
 
 function redactOptionalUrl(value: unknown): string | undefined {
-  if (typeof value !== "string" || value.length === 0) {
+  if (typeof value !== "string") {
     return undefined;
   }
-  return redactUrl(value).replaceAll("%5BREDACTED%5D", "[REDACTED]");
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+  return redactUrl(trimmed).replaceAll("%5BREDACTED%5D", "[REDACTED]");
 }
 
 function normalizeHttpStatus(value: unknown): number | undefined {
