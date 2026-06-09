@@ -722,7 +722,11 @@ export class OperationQueue {
       await flushPending();
       this.finishReport(report, { canceled: signal.aborted });
     } catch (error) {
-      this.failReport(report, error);
+      if (signal.aborted) {
+        this.finishReport(report, { canceled: true });
+      } else {
+        this.failReport(report, error);
+      }
     }
   }
   private async deleteOriginalAfterRename(
@@ -962,7 +966,11 @@ export class OperationQueue {
       }
       this.finishReport(report, { canceled: signal.aborted || stopped });
     } catch (error) {
-      this.failReport(report, error);
+      if (signal.aborted) {
+        this.finishReport(report, { canceled: true });
+      } else {
+        this.failReport(report, error);
+      }
     }
   }
 

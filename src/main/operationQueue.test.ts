@@ -496,6 +496,53 @@ describe("OperationQueue", () => {
     );
   });
 
+  it("reports recursive delete listing abort errors as canceled after operation cancellation", async () => {
+    const continueListing = deferred();
+    const warn = vi.fn(async () => undefined);
+    const adapter = makeAdapter({
+      listObjectsRecursive: vi.fn(
+        () =>
+          ({
+            [Symbol.asyncIterator]() {
+              return this;
+            },
+            async next() {
+              await continueListing.promise;
+              throw new Error("provider observed delete abort");
+            },
+          }) as AsyncIterableIterator<{ key: string }>,
+      ) as unknown as S3Adapter["listObjectsRecursive"],
+      deleteObjects: vi.fn(async () => {
+        throw new Error("delete should not start after listing abort");
+      }),
+    });
+    const queue = new OperationQueue(adapter, { warn } as unknown as Logger);
+
+    const report = await queue.startDelete({
+      connectionId,
+      bucket: "bucket",
+      keys: [],
+      prefixes: ["prefix/"],
+    });
+
+    await waitForCondition(() => queue.reports[0]?.status === "running");
+    queue.cancelOperation(report.id);
+    continueListing.resolve();
+    await waitForReport(queue, report.id);
+
+    expect(queue.reports.find((item) => item.id === report.id)).toEqual(
+      expect.objectContaining({
+        status: "canceled",
+        failed: 0,
+        canceled: 0,
+        details: [],
+        summary: "delete canceled: 0 succeeded, 0 failed, 0 canceled, 0 skipped.",
+      }),
+    );
+    expect(adapter.deleteObjects).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it("records per-key delete failures returned by a partial S3 batch", async () => {
     const adapter = makeAdapter({
       deleteObjects: vi.fn(async (_connectionId, _bucket, keys: string[]) =>
@@ -1429,6 +1476,53 @@ describe("OperationQueue", () => {
         status: "succeeded",
       }),
     ]);
+  });
+
+  it("reports recursive rename listing abort errors as canceled after operation cancellation", async () => {
+    const continueListing = deferred();
+    const warn = vi.fn(async () => undefined);
+    const adapter = makeAdapter({
+      listObjectsRecursive: vi.fn(
+        () =>
+          ({
+            [Symbol.asyncIterator]() {
+              return this;
+            },
+            async next() {
+              await continueListing.promise;
+              throw new Error("provider observed rename abort");
+            },
+          }) as AsyncIterableIterator<{ key: string; size?: number }>,
+      ) as unknown as S3Adapter["listObjectsRecursive"],
+    });
+    const queue = new OperationQueue(adapter, { warn } as unknown as Logger);
+
+    const report = await queue.startRename(connectionId, {
+      sourceBucket: "source",
+      destinationBucket: "dest",
+      remoteConflictPolicy: "overwrite",
+      items: [],
+      prefixItems: [{ sourcePrefix: "old/", destinationPrefix: "new/" }],
+      requiresMultipartCopy: false,
+      warning: "copy then delete",
+    });
+
+    await waitForCondition(() => queue.reports[0]?.status === "running");
+    queue.cancelOperation(report.id);
+    continueListing.resolve();
+    await waitForReport(queue, report.id);
+
+    expect(queue.reports.find((item) => item.id === report.id)).toEqual(
+      expect.objectContaining({
+        status: "canceled",
+        failed: 0,
+        canceled: 0,
+        summary: "rename canceled: 0 succeeded, 0 failed, 0 canceled, 0 skipped.",
+      }),
+    );
+    expect(adapter.copyObject).not.toHaveBeenCalled();
+    expect(adapter.deleteObjects).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it("does not delete recursive prefix originals whose copy failed", async () => {
