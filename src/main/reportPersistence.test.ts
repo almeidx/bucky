@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { OperationId, OperationReport } from "../shared/types.js";
+import type { ErrorCategory, OperationId, OperationReport } from "../shared/types.js";
 import { mergeRecentReports, reportDrawerItems } from "./reportPersistence.js";
 
 describe("operation report persistence helpers", () => {
@@ -170,6 +170,52 @@ describe("operation report persistence helpers", () => {
       }),
     );
     expect(report?.details.map((detail) => detail.key)).toEqual(["source.txt", "skip.txt"]);
+  });
+
+  it("preserves every normalized diagnostic category in restored report details", () => {
+    const categories: ErrorCategory[] = [
+      "access-denied",
+      "not-found",
+      "signature",
+      "credentials-unavailable",
+      "session-expired",
+      "region-mismatch",
+      "throttling",
+      "clock-skew",
+      "network",
+      "tls",
+      "invalid-object-state",
+      "precondition-failed",
+      "partial-batch",
+      "unknown",
+    ];
+    const restored = {
+      ...makeReport("op_error_categories", "failed"),
+      itemCount: categories.length,
+      failed: categories.length,
+      details: categories.map((category) => ({
+        key: `${category}.txt`,
+        status: "failed" as const,
+        message: `${category} failed`,
+        error: {
+          category,
+          title: category,
+          message: `${category} detail`,
+        },
+      })),
+    };
+
+    const [report] = mergeRecentReports([restored], []);
+
+    expect(report).toEqual(
+      expect.objectContaining({
+        id: "op_error_categories",
+        status: "failed",
+        itemCount: categories.length,
+        failed: categories.length,
+      }),
+    );
+    expect(report?.details.map((detail) => detail.error?.category)).toEqual(categories);
   });
 
   it("recalculates detail-backed report statuses when restored status is stale", () => {
