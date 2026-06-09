@@ -187,14 +187,17 @@ function normalizeError(input: unknown): NormalizedError | undefined {
     return undefined;
   }
   const error = input as Partial<NormalizedError>;
-  if (!isErrorCategory(error.category)) {
+  const title = normalizeRequiredRedactedString(error.title);
+  const message = normalizeRequiredRedactedString(error.message);
+  const hint = normalizeRequiredRedactedString(error.hint);
+  if (!isErrorCategory(error.category) || !title || !message || !hint) {
     return undefined;
   }
   return {
     category: error.category,
-    title: redactString(error.title),
-    message: redactString(error.message),
-    hint: redactString(error.hint),
+    title,
+    message,
+    hint,
     redactedDetail: normalizeOptionalRedactedString(error.redactedDetail),
     httpStatus: normalizeHttpStatus(error.httpStatus),
     providerRequestId: normalizeOptionalRedactedString(error.providerRequestId),
@@ -270,6 +273,10 @@ function normalizeTimestamp(value: unknown): string {
 
 function redactString(value: unknown): string {
   return typeof value === "string" ? redact(value) : "";
+}
+
+function normalizeRequiredRedactedString(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() ? redact(value) : undefined;
 }
 
 function normalizeOptionalRedactedString(value: unknown): string | undefined {

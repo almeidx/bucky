@@ -223,6 +223,7 @@ describe("operation report persistence helpers", () => {
           category,
           title: category,
           message: `${category} detail`,
+          hint: `${category} hint`,
           correctRegion: category === "region-mismatch" ? "eu-west-1" : undefined,
         },
       })),
@@ -325,6 +326,59 @@ describe("operation report persistence helpers", () => {
         correctRegion: undefined,
       }),
     );
+  });
+
+  it("drops restored report errors with incomplete user-facing text", () => {
+    const restored = {
+      ...makeReport("op_incomplete_errors", "failed"),
+      details: [
+        {
+          key: "missing-title.txt",
+          status: "failed" as const,
+          message: "failed with missing title",
+          error: {
+            category: "unknown",
+            message: "Provider failed",
+            hint: "Open diagnostics",
+          },
+        },
+        {
+          key: "blank-message.txt",
+          status: "failed" as const,
+          message: "failed with blank message",
+          error: {
+            category: "unknown",
+            title: "Provider error",
+            message: " ",
+            hint: "Open diagnostics",
+          },
+        },
+        {
+          key: "valid.txt",
+          status: "failed" as const,
+          message: "failed with complete error",
+          error: {
+            category: "unknown",
+            title: "Provider error",
+            message: "Authorization: secret-header",
+            hint: "Open diagnostics",
+          },
+        },
+      ],
+    };
+
+    const [report] = mergeRecentReports([restored], []);
+
+    expect(report?.details.map((detail) => detail.error)).toEqual([
+      undefined,
+      undefined,
+      expect.objectContaining({
+        category: "unknown",
+        title: "Provider error",
+        message: "Authorization: [REDACTED]",
+        hint: "Open diagnostics",
+      }),
+    ]);
   });
 
   it("recalculates detail-backed report statuses when restored status is stale", () => {
