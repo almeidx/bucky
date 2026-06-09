@@ -396,10 +396,11 @@ export class S3Adapter {
     bucket: string,
     input: string,
   ): Promise<DirectJumpResult> {
-    const parsed = parseJumpInput(bucket, input);
+    const normalizedInput = normalizeAdapterDirectJumpInput({ connectionId, bucket, input });
+    const parsed = parseJumpInput(normalizedInput.bucket, normalizedInput.input);
     if (parsed.key === "") {
       const rows = await this.listPrefix({
-        connectionId,
+        connectionId: normalizedInput.connectionId,
         bucket: parsed.bucket,
         prefix: "",
       });
@@ -407,16 +408,20 @@ export class S3Adapter {
     }
     if (parsed.key.endsWith("/")) {
       const rows = await this.listPrefix({
-        connectionId,
+        connectionId: normalizedInput.connectionId,
         bucket: parsed.bucket,
         prefix: parsed.key,
       });
       return { bucket: parsed.bucket, prefix: parsed.key, treatedAs: "prefix", rows };
     }
     try {
-      await this.headObject(connectionId, parsed.bucket, parsed.key);
+      await this.headObject(normalizedInput.connectionId, parsed.bucket, parsed.key);
       const prefix = parentPrefix(parsed.key);
-      const rows = await this.listPrefix({ connectionId, bucket: parsed.bucket, prefix });
+      const rows = await this.listPrefix({
+        connectionId: normalizedInput.connectionId,
+        bucket: parsed.bucket,
+        prefix,
+      });
       return {
         bucket: parsed.bucket,
         prefix,
@@ -430,7 +435,11 @@ export class S3Adapter {
         throw normalized;
       }
       const prefix = parsed.key.endsWith("/") ? parsed.key : `${parsed.key}/`;
-      const rows = await this.listPrefix({ connectionId, bucket: parsed.bucket, prefix });
+      const rows = await this.listPrefix({
+        connectionId: normalizedInput.connectionId,
+        bucket: parsed.bucket,
+        prefix,
+      });
       return { bucket: parsed.bucket, prefix, treatedAs: "prefix", rows };
     }
   }
@@ -1096,6 +1105,24 @@ function normalizeAdapterRecursiveListInput(input: {
     ) as ConnectionId,
     bucket: normalizeAdapterRequiredString(input.bucket, "Bucket"),
     prefix: normalizeAdapterPrefix(input.prefix),
+  };
+}
+
+function normalizeAdapterDirectJumpInput(input: {
+  connectionId?: unknown;
+  bucket?: unknown;
+  input?: unknown;
+}): { connectionId: ConnectionId; bucket: string; input: string } {
+  if (typeof input.input !== "string") {
+    throw new Error("Path must be a string.");
+  }
+  return {
+    connectionId: normalizeAdapterRequiredString(
+      input.connectionId,
+      "Connection id",
+    ) as ConnectionId,
+    bucket: normalizeAdapterRequiredString(input.bucket, "Bucket"),
+    input: input.input,
   };
 }
 
