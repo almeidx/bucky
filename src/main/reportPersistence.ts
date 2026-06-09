@@ -195,11 +195,11 @@ function normalizeError(input: unknown): NormalizedError | undefined {
     title: redactString(error.title),
     message: redactString(error.message),
     hint: redactString(error.hint),
-    redactedDetail: error.redactedDetail ? redactString(error.redactedDetail) : undefined,
+    redactedDetail: normalizeOptionalRedactedString(error.redactedDetail),
     httpStatus: normalizeHttpStatus(error.httpStatus),
-    providerRequestId: error.providerRequestId ? redactString(error.providerRequestId) : undefined,
+    providerRequestId: normalizeOptionalRedactedString(error.providerRequestId),
     retryCount: normalizeRetryCount(error.retryCount),
-    correctRegion: error.correctRegion ? redactString(error.correctRegion) : undefined,
+    correctRegion: normalizeOptionalRedactedString(error.correctRegion),
   };
 }
 
@@ -262,6 +262,10 @@ function normalizeString(value: unknown): string {
 
 function redactString(value: unknown): string {
   return typeof value === "string" ? redact(value) : "";
+}
+
+function normalizeOptionalRedactedString(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() ? redact(value) : undefined;
 }
 
 function normalizeHttpStatus(value: unknown): number | undefined {

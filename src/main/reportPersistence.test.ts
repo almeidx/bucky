@@ -271,7 +271,10 @@ describe("operation report persistence helpers", () => {
             message: "fractional metadata",
             hint: "Open diagnostics",
             httpStatus: 200.5,
+            redactedDetail: 123,
+            providerRequestId: 456,
             retryCount: 1.5,
+            correctRegion: [],
           },
         },
         {
@@ -283,9 +286,11 @@ describe("operation report persistence helpers", () => {
             title: "Provider error",
             message: "good metadata",
             hint: "Open diagnostics",
+            redactedDetail: "X-Amz-Signature=rawsig",
             httpStatus: 503,
             providerRequestId: "REQ_OK",
             retryCount: 0,
+            correctRegion: " ",
           },
         },
       ],
@@ -303,14 +308,19 @@ describe("operation report persistence helpers", () => {
     expect(report?.details[1]?.error).toEqual(
       expect.objectContaining({
         httpStatus: undefined,
+        redactedDetail: undefined,
+        providerRequestId: undefined,
         retryCount: undefined,
+        correctRegion: undefined,
       }),
     );
     expect(report?.details[2]?.error).toEqual(
       expect.objectContaining({
+        redactedDetail: "X-Amz-Signature=[REDACTED]",
         httpStatus: 503,
         providerRequestId: "REQ_OK",
         retryCount: 0,
+        correctRegion: undefined,
       }),
     );
   });
