@@ -431,6 +431,15 @@ describe("operation report persistence helpers", () => {
         },
         { status: "failed", key: "", message: "empty key should be dropped" },
         {
+          status: "failed",
+          key: "bad-error-category.txt",
+          message: "failed with malformed error metadata",
+          error: {
+            category: "not-a-category",
+            message: "should be dropped",
+          },
+        },
+        {
           status: "canceled",
           key: "cancel.txt",
           targetKey: "",
@@ -459,14 +468,21 @@ describe("operation report persistence helpers", () => {
         createdAt: "",
         updatedAt: "",
         summary: "",
-        status: "canceled",
-        itemCount: 1,
+        status: "failed",
+        itemCount: 2,
         succeeded: 0,
-        failed: 0,
+        failed: 1,
         canceled: 1,
       }),
     );
     expect(reports[1]?.details).toEqual([
+      {
+        key: "bad-error-category.txt",
+        targetKey: undefined,
+        status: "failed",
+        message: "failed with malformed error metadata",
+        error: undefined,
+      },
       {
         key: "cancel.txt",
         targetKey: undefined,
