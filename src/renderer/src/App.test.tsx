@@ -5271,6 +5271,60 @@ describe("Bucky renderer", () => {
     expect(screen.queryByText(/X-Amz-Signature/u)).not.toBeInTheDocument();
   });
 
+  it("surfaces import discovery failures without unhandled rejection", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    vi.mocked(api.importCandidates).mockRejectedValueOnce(new Error("Import scan failed."));
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await user.click(await screen.findByLabelText("Import connections"));
+
+      expect(
+        await screen.findByText("Import discovery failed: Import scan failed."),
+      ).toBeInTheDocument();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
+  it("surfaces import submission failures without clearing the candidate list", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    vi.mocked(api.importCandidates).mockResolvedValueOnce([
+      {
+        id: "aws:prod",
+        source: "aws",
+        profileName: "prod",
+        displayName: "AWS prod",
+        region: "us-east-1",
+        hasSecret: true,
+      },
+    ]);
+    vi.mocked(api.importConnection).mockRejectedValueOnce(new Error("Import write failed."));
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await user.click(await screen.findByLabelText("Import connections"));
+      await user.click(await screen.findByLabelText("Import AWS prod"));
+
+      expect(await screen.findByText("Import failed: Import write failed.")).toBeInTheDocument();
+      expect(screen.getByLabelText("Import AWS prod")).toBeInTheDocument();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
   it("requires explicit acceptance before importing HTTP connections with secrets", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();

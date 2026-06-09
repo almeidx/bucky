@@ -2294,13 +2294,32 @@ export default function App(): ReactElement {
       setDialog({ kind: "import-http-warning", candidate });
       return;
     }
-    setSnapshot(
-      acceptedHttpWarning
-        ? await api.importConnection(candidate.id, true)
-        : await api.importConnection(candidate.id),
-    );
-    setImports([]);
-    setDialog({ kind: "none" });
+    try {
+      setSnapshot(
+        acceptedHttpWarning
+          ? await api.importConnection(candidate.id, true)
+          : await api.importConnection(candidate.id),
+      );
+      setImports([]);
+      setDialog({ kind: "none" });
+    } catch (error) {
+      setPage((current) => ({
+        ...current,
+        status: `Import failed: ${userActionErrorMessage(error)}`,
+      }));
+    }
+  }
+
+  async function loadImportCandidates(): Promise<void> {
+    try {
+      setImports(await api.importCandidates());
+    } catch (error) {
+      setImports([]);
+      setPage((current) => ({
+        ...current,
+        status: `Import discovery failed: ${userActionErrorMessage(error)}`,
+      }));
+    }
   }
 
   function openConnectionEditor(connectionToEdit: ConnectionMetadata): void {
@@ -2541,12 +2560,11 @@ export default function App(): ReactElement {
           aria-label="Import connections"
           className="secondary-button"
           disabled={!importAvailable}
-          onClick={async () => {
+          onClick={() => {
             if (!importAvailable) {
               return;
             }
-            const candidates = await api.importCandidates();
-            setImports(candidates);
+            void loadImportCandidates();
           }}
           title={importAvailable ? "Import connections" : importUnavailableMessage}
         >
