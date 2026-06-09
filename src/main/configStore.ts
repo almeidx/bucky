@@ -162,6 +162,9 @@ function normalizeConfig(input: Partial<AppConfig>): AppConfig {
 }
 
 function normalizePositiveInteger(value: unknown, fallback: number): number {
+  if (typeof value !== "number" && typeof value !== "string") {
+    return fallback;
+  }
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
 }

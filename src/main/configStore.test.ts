@@ -179,6 +179,35 @@ bucketRegions = { " logs " = " eu-west-1 ", reports = "us-east-1", empty = " ", 
     }
   });
 
+  it("drops malformed restored row soft ceilings", async () => {
+    const { root, paths } = await makePaths();
+    try {
+      const samples = [
+        { source: "true", expected: 250_000 },
+        { source: "[12000]", expected: 250_000 },
+        { source: "{ value = 12000 }", expected: 250_000 },
+        { source: '"12000"', expected: 12_000 },
+      ];
+
+      for (const sample of samples) {
+        await writeFile(
+          paths.configFile,
+          `
+schemaVersion = 1
+rowSoftCeiling = ${sample.source}
+`,
+        );
+
+        const store = new ConfigStore(paths);
+        const loaded = await store.load();
+
+        expect(loaded.rowSoftCeiling).toBe(sample.expected);
+      }
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("drops non-object restored connection entries", async () => {
     const { root, paths } = await makePaths();
     try {
@@ -767,6 +796,15 @@ secretStorage = "vault"
       expect(store.snapshot.alwaysAskDownloadDirectory).toBe(true);
 
       await store.setRowSoftCeiling("9000");
+      expect(store.snapshot.rowSoftCeiling).toBe(9000);
+
+      await store.setRowSoftCeiling(true);
+      expect(store.snapshot.rowSoftCeiling).toBe(9000);
+
+      await store.setRowSoftCeiling(["12000"]);
+      expect(store.snapshot.rowSoftCeiling).toBe(9000);
+
+      await store.setRowSoftCeiling({ value: 12000 });
       expect(store.snapshot.rowSoftCeiling).toBe(9000);
 
       await expect(store.setVerboseLogging("enabled")).resolves.toBe(false);
