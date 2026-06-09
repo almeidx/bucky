@@ -28,15 +28,34 @@ export function redact(value: unknown): string {
 export function redactUrl(url: string): string {
   try {
     const parsed = new URL(url);
+    if (parsed.username) {
+      parsed.username = "[REDACTED]";
+    }
+    if (parsed.password) {
+      parsed.password = "[REDACTED]";
+    }
     for (const key of parsed.searchParams.keys()) {
-      if (/signature|credential|token|authorization|access.?key/iu.test(key)) {
+      if (isSensitiveUrlParam(key)) {
         parsed.searchParams.set(key, "[REDACTED]");
       }
     }
     return parsed.toString();
   } catch {
-    return redact(url);
+    return redactUrlFallback(url);
   }
+}
+
+function redactUrlFallback(url: string): string {
+  return redact(url)
+    .replace(/\/\/[^/@\s]+@/gu, "//[REDACTED]@")
+    .replace(
+      /((?:^|[?&#\s])[^=&\s]*(?:signature|credential|token|authorization|access.?key|secret|password)[^=&\s]*=)[^&\s]+/giu,
+      "$1[REDACTED]",
+    );
+}
+
+function isSensitiveUrlParam(key: string): boolean {
+  return /signature|credential|token|authorization|access.?key|secret|password/iu.test(key);
 }
 
 function safeJson(value: unknown): string {

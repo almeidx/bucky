@@ -139,6 +139,56 @@ describe("Logger", () => {
     }
   });
 
+  it("redacts diagnostic fields and drops implausible metadata", async () => {
+    const { root, paths } = await makePaths();
+    try {
+      const logger = new Logger(paths);
+
+      const malformed = logger.addDiagnostic({
+        operation: "list token = OPERATION_SECRET",
+        bucket: "bucket X-Amz-Credential=RAW_BUCKET_SCOPE",
+        endpoint:
+          "https://AKIA_ENDPOINT:RAW_PASSWORD@example.test/path?secret=RAW_QUERY&X-Amz-Signature=RAW_SIGNATURE&safe=1",
+        region: "us-east-1 sessionToken = REGION_TOKEN",
+        httpStatus: 42,
+        providerRequestId: "Authorization: Bearer REQUEST_SECRET",
+        retryCount: -1,
+        durationMs: Number.NaN,
+        message: "message accessKeyId=RAW_MESSAGE_KEY",
+        raw: "aws_secret_access_key = RAW_RAW_SECRET",
+      });
+      const valid = logger.addDiagnostic({
+        operation: "head-object",
+        endpoint: "https://example.test",
+        httpStatus: 599,
+        retryCount: 0,
+        durationMs: 0,
+        message: "valid metadata",
+      });
+
+      expect(malformed.operation).not.toContain("OPERATION_SECRET");
+      expect(malformed.bucket).not.toContain("RAW_BUCKET_SCOPE");
+      expect(malformed.endpoint).toContain("safe=1");
+      expect(malformed.endpoint).not.toMatch(/AKIA_ENDPOINT|RAW_PASSWORD|RAW_QUERY|RAW_SIGNATURE/u);
+      expect(malformed.region).not.toContain("REGION_TOKEN");
+      expect(malformed.providerRequestId).not.toContain("REQUEST_SECRET");
+      expect(malformed.httpStatus).toBeUndefined();
+      expect(malformed.retryCount).toBeUndefined();
+      expect(malformed.durationMs).toBeUndefined();
+      expect(malformed.message).not.toContain("RAW_MESSAGE_KEY");
+      expect(malformed.raw).not.toContain("RAW_RAW_SECRET");
+      expect(valid).toEqual(
+        expect.objectContaining({
+          httpStatus: 599,
+          retryCount: 0,
+          durationMs: 0,
+        }),
+      );
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("keeps diagnostics in memory when background log writes fail", async () => {
     const { root, paths } = await makePaths();
     const unhandled: unknown[] = [];

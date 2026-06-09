@@ -20,6 +20,11 @@ describe("redaction choke point", () => {
     expect(redactUrl("https://example.test/a?X-Amz-Signature=secret&x=1")).toContain(
       "X-Amz-Signature=%5BREDACTED%5D",
     );
+    const urlWithUserInfo = redactUrl(
+      "https://AKIA_IN_URL:RAW_PASSWORD@example.test/a?secret=RAW_QUERY&safe=1",
+    );
+    expect(urlWithUserInfo).not.toMatch(/AKIA_IN_URL|RAW_PASSWORD|RAW_QUERY/u);
+    expect(urlWithUserInfo).toContain("safe=1");
   });
 
   it("redacts raw access key identifiers while preserving masked labels", () => {
@@ -69,6 +74,11 @@ describe("redaction choke point", () => {
     circular.self = circular;
 
     expect(redactUrl("not a url X-Amz-Security-Token=token-secret")).not.toContain("token-secret");
+    expect(
+      redactUrl(
+        "http://AKIA_BAD:RAW_PASSWORD@bad host/path?secret=RAW_QUERY&password=RAW_PASSWORD_QUERY",
+      ),
+    ).not.toMatch(/AKIA_BAD|RAW_PASSWORD|RAW_QUERY|RAW_PASSWORD_QUERY/u);
     expect(redact(error)).toContain("fallback message");
     expect(redact(error)).not.toContain("token-secret");
     expect(redact(circular)).not.toContain("circular-secret");

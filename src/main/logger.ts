@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { nowIso } from "../shared/model.js";
 import type { DiagnosticEntry } from "../shared/types.js";
 import type { AppPaths } from "./paths.js";
-import { redact } from "./redaction.js";
+import { redact, redactUrl } from "./redaction.js";
 
 const MAX_LOG_BYTES = 2 * 1024 * 1024;
 const MAX_LOG_FILES = 5;
@@ -55,9 +55,17 @@ export class Logger {
     const diagnostic: DiagnosticEntry = {
       id: `diag_${Date.now().toString(36)}_${Math.random().toString(36).slice(2)}`,
       at: nowIso(),
-      ...entry,
-      message: redact(entry.message),
-      raw: entry.raw ? redact(entry.raw) : undefined,
+      connectionId: entry.connectionId,
+      bucket: redactOptionalString(entry.bucket),
+      operation: redactString(entry.operation),
+      endpoint: redactOptionalUrl(entry.endpoint),
+      region: redactOptionalString(entry.region),
+      httpStatus: normalizeHttpStatus(entry.httpStatus),
+      providerRequestId: redactOptionalString(entry.providerRequestId),
+      retryCount: normalizeNonNegativeInteger(entry.retryCount),
+      durationMs: normalizeNonNegativeNumber(entry.durationMs),
+      message: redactString(entry.message),
+      raw: redactOptionalString(entry.raw),
     };
     this.diagnostics.unshift(diagnostic);
     this.diagnostics.splice(200);
@@ -105,4 +113,43 @@ export class Logger {
 
 function rotatedLogIndex(file: string): number {
   return Number(file.match(/^bucky\.(\d+)\.log$/u)?.[1] ?? Number.MAX_SAFE_INTEGER);
+}
+
+function redactString(value: unknown): string {
+  return typeof value === "string" ? redact(value) : "";
+}
+
+function redactOptionalString(value: unknown): string | undefined {
+  if (typeof value !== "string" || value.length === 0) {
+    return undefined;
+  }
+  return redact(value);
+}
+
+function redactOptionalUrl(value: unknown): string | undefined {
+  if (typeof value !== "string" || value.length === 0) {
+    return undefined;
+  }
+  return redactUrl(value).replaceAll("%5BREDACTED%5D", "[REDACTED]");
+}
+
+function normalizeHttpStatus(value: unknown): number | undefined {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 100 || value > 599) {
+    return undefined;
+  }
+  return value;
+}
+
+function normalizeNonNegativeInteger(value: unknown): number | undefined {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+    return undefined;
+  }
+  return value;
+}
+
+function normalizeNonNegativeNumber(value: unknown): number | undefined {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+    return undefined;
+  }
+  return value;
 }
