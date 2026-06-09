@@ -123,7 +123,7 @@ function normalizePlaintextSecret(value: unknown): SecretPayload | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return undefined;
   }
-  const disclosure = normalizeNonEmptyString(
+  const disclosure = normalizeTimestamp(
     (value as Partial<StoredPlaintextSecret>).disclosureAcceptedAt,
   );
   if (!disclosure) {
@@ -158,4 +158,12 @@ function normalizeNonEmptyString(value: unknown): string | undefined {
   }
   const trimmed = value.trim();
   return trimmed ? trimmed : undefined;
+}
+
+function normalizeTimestamp(value: unknown): string | undefined {
+  const normalized = normalizeNonEmptyString(value);
+  if (!normalized) {
+    return undefined;
+  }
+  return Number.isFinite(Date.parse(normalized)) ? normalized : undefined;
 }

@@ -181,6 +181,17 @@ describe("SecretStore", () => {
         } as ConnectionMetadata["plaintextSecret"],
       }),
     ).rejects.toThrow("No stored credentials for this connection.");
+
+    await expect(
+      store.loadSecret({
+        ...makeConnection(),
+        secretStorage: "keyring",
+        plaintextSecret: {
+          ...makeSecret(),
+          disclosureAcceptedAt: "not-a-date",
+        },
+      }),
+    ).rejects.toThrow("No stored credentials for this connection.");
   });
 
   it("fails closed when no keyring or plaintext secret is available", async () => {

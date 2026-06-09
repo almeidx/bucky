@@ -482,6 +482,11 @@ plaintextSecret = { accessKeyId = "AKIA_VALID", secretAccessKey = "valid-secret"
 displayName = "Malformed"
 secretStorage = "plaintext"
 plaintextSecret = { accessKeyId = "AKIA_BAD", disclosureAcceptedAt = "2026-06-06T00:00:00.000Z" }
+
+[[connections]]
+displayName = "Invalid Disclosure"
+secretStorage = "plaintext"
+plaintextSecret = { accessKeyId = "AKIA_DISCLOSURE", secretAccessKey = "valid-secret", disclosureAcceptedAt = "not-a-date" }
 `,
       );
 
@@ -492,6 +497,9 @@ plaintextSecret = { accessKeyId = "AKIA_BAD", disclosureAcceptedAt = "2026-06-06
       );
       const malformed = loaded.connections.find(
         (connection) => connection.displayName === "Malformed",
+      );
+      const invalidDisclosure = loaded.connections.find(
+        (connection) => connection.displayName === "Invalid Disclosure",
       );
 
       expect(disclosed).toEqual(
@@ -507,6 +515,12 @@ plaintextSecret = { accessKeyId = "AKIA_BAD", disclosureAcceptedAt = "2026-06-06
         }),
       );
       expect(malformed).toEqual(
+        expect.objectContaining({
+          secretStorage: "keyring",
+          plaintextSecret: undefined,
+        }),
+      );
+      expect(invalidDisclosure).toEqual(
         expect.objectContaining({
           secretStorage: "keyring",
           plaintextSecret: undefined,

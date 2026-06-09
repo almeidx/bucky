@@ -388,7 +388,7 @@ function normalizePlaintextSecret(value: unknown): StoredPlaintextSecret | undef
   const secret = value as Partial<StoredPlaintextSecret>;
   const accessKeyId = normalizeOptionalString(secret.accessKeyId);
   const secretAccessKey = normalizeOptionalString(secret.secretAccessKey);
-  const disclosureAcceptedAt = normalizeOptionalString(secret.disclosureAcceptedAt);
+  const disclosureAcceptedAt = normalizeOptionalTimestamp(secret.disclosureAcceptedAt);
   if (!accessKeyId || !secretAccessKey || !disclosureAcceptedAt) {
     return undefined;
   }
