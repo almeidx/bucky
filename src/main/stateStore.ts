@@ -166,7 +166,7 @@ function normalizeSort(input: unknown): BrowseTabState["sort"] {
   return {
     column: sort.column,
     direction: sort.direction,
-    complete: Boolean(sort.complete),
+    complete: sort.complete === true,
   };
 }
 
