@@ -1225,6 +1225,12 @@ describe("OperationQueue", () => {
       }),
     ).rejects.toThrow("Source prefix must not be empty");
     await expect(
+      queue.startRename(connectionId, {
+        ...validPlan,
+        prefixItems: [{ sourcePrefix: "old/", destinationPrefix: 123 }],
+      }),
+    ).rejects.toThrow("Destination prefix must be a string");
+    await expect(
       queue.startRename(connectionId, { ...validPlan, requiresMultipartCopy: "false" }),
     ).rejects.toThrow("Requires multipart copy must be a boolean");
     await expect(queue.startRename(connectionId, { ...validPlan, warning: 123 })).rejects.toThrow(
