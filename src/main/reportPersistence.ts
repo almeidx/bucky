@@ -2,6 +2,7 @@ import type {
   ErrorCategory,
   NormalizedError,
   OperationDetail,
+  OperationId,
   OperationKind,
   OperationReport,
   OperationStatus,
@@ -67,11 +68,8 @@ function normalizeOperationReport(
     return undefined;
   }
   const report = input as Partial<OperationReport>;
-  if (
-    !isNonEmptyString(report.id) ||
-    !isOperationKind(report.kind) ||
-    !isOperationStatus(report.status)
-  ) {
+  const id = normalizeOperationId(report.id);
+  if (!id || !isOperationKind(report.kind) || !isOperationStatus(report.status)) {
     return undefined;
   }
   const details = normalizeOperationDetails(report.details);
@@ -88,7 +86,7 @@ function normalizeOperationReport(
       ? statusForDetails(report.status, details, detailCounts, aggregateCounts)
       : report.status;
   const normalized: OperationReport = {
-    id: report.id,
+    id,
     kind: report.kind,
     status,
     createdAt: normalizeString(report.createdAt),
@@ -252,6 +250,10 @@ function isErrorCategory(value: unknown): value is ErrorCategory {
 
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.length > 0;
+}
+
+function normalizeOperationId(value: unknown): OperationId | undefined {
+  return typeof value === "string" && value.trim() ? (value.trim() as OperationId) : undefined;
 }
 
 function normalizeString(value: unknown): string {
