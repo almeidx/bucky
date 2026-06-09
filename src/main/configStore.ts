@@ -212,7 +212,7 @@ function normalizeAddressing(value: unknown): AddressingMode {
 }
 
 function normalizeConnectionStatus(value: unknown): ConnectionStatus {
-  return value === "verified" || value === "loading" || value === "error" ? value : "unverified";
+  return value === "verified" || value === "error" ? value : "unverified";
 }
 
 function normalizeConnectionId(value: unknown): ConnectionId {

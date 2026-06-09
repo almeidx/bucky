@@ -253,6 +253,44 @@ displayName = "Valid"
     }
   });
 
+  it("drops restored loading connection status", async () => {
+    const { root, paths } = await makePaths();
+    try {
+      await writeFile(
+        paths.configFile,
+        `
+schemaVersion = 1
+
+[[connections]]
+displayName = "Was Loading"
+status = "loading"
+
+[[connections]]
+displayName = "Still Error"
+status = "error"
+`,
+      );
+
+      const store = new ConfigStore(paths);
+      const loaded = await store.load();
+
+      expect(loaded.connections[0]).toEqual(
+        expect.objectContaining({
+          displayName: "Was Loading",
+          status: "unverified",
+        }),
+      );
+      expect(loaded.connections[1]).toEqual(
+        expect.objectContaining({
+          displayName: "Still Error",
+          status: "error",
+        }),
+      );
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("normalizes restored validation results before renderer exposure", async () => {
     const { root, paths } = await makePaths();
     try {
