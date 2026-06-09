@@ -13,7 +13,6 @@ import type {
   ErrorCategory,
   NormalizedError,
   ProviderTemplateId,
-  SecretStorageKind,
   StoredPlaintextSecret,
   UpdateConnectionInput,
   ValidationResult,
@@ -127,7 +126,7 @@ function buildCreatedConnection(input: CreateConnectionInput, at: string): Conne
     pinnedBuckets: normalizeStringList(input.pinnedBuckets),
     bucketRegions: {},
     status: "unverified",
-    secretStorage: "plaintext",
+    secretStorage: "keyring",
     createdAt: at,
     updatedAt: at,
   };
@@ -194,7 +193,7 @@ function normalizeConnection(input: Partial<ConnectionMetadata>): ConnectionMeta
     bucketRegions: normalizeStringRecord(input.bucketRegions),
     status: normalizeConnectionStatus(input.status),
     lastValidation: normalizeValidationResult(input.lastValidation),
-    secretStorage: plaintextSecret ? "plaintext" : normalizeSecretStorage(input.secretStorage),
+    secretStorage: plaintextSecret ? "plaintext" : "keyring",
     plaintextSecret,
     createdAt: normalizeTimestamp(input.createdAt, at),
     updatedAt: normalizeTimestamp(input.updatedAt, at),
@@ -267,10 +266,6 @@ function normalizeRestoredError(value: unknown): NormalizedError | undefined {
     retryCount: normalizeRetryCount(error.retryCount),
     correctRegion: normalizeOptionalRedactedString(error.correctRegion),
   };
-}
-
-function normalizeSecretStorage(value: unknown): SecretStorageKind {
-  return value === "keyring" ? "keyring" : "plaintext";
 }
 
 function normalizeString(value: unknown, fallback: string): string {
