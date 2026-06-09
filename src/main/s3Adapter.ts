@@ -1568,33 +1568,38 @@ function imagePreviewInfo(
   contentType: string | undefined,
   key: string,
 ): ImagePreviewInfo | undefined {
+  const detected = imagePreviewInfoFromBytes(bytes);
+  if (detected) {
+    return detected;
+  }
   const lowerType = contentType?.toLowerCase() ?? "";
   const lowerKey = key.toLowerCase();
-  if (
-    lowerType.includes("png") ||
-    lowerKey.endsWith(".png") ||
-    bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
-  ) {
+  if (lowerType.includes("png") || lowerKey.endsWith(".png")) {
     return imagePreviewInfoOrUndefined(pngDimensions(bytes), "image/png");
   }
-  if (
-    lowerType.includes("gif") ||
-    lowerKey.endsWith(".gif") ||
-    bytes.subarray(0, 3).equals(Buffer.from("GIF"))
-  ) {
+  if (lowerType.includes("gif") || lowerKey.endsWith(".gif")) {
     return imagePreviewInfoOrUndefined(gifDimensions(bytes), "image/gif");
   }
-  if (
-    lowerType.includes("jpeg") ||
-    lowerType.includes("jpg") ||
-    /\.jpe?g$/iu.test(lowerKey) ||
-    (bytes[0] === 0xff && bytes[1] === 0xd8)
-  ) {
+  if (lowerType.includes("jpeg") || lowerType.includes("jpg") || /\.jpe?g$/iu.test(lowerKey)) {
+    return imagePreviewInfoOrUndefined(jpegDimensions(bytes), "image/jpeg");
+  }
+  if (lowerType.includes("webp") || lowerKey.endsWith(".webp")) {
+    return imagePreviewInfoOrUndefined(webpDimensions(bytes), "image/webp");
+  }
+  return undefined;
+}
+
+function imagePreviewInfoFromBytes(bytes: Buffer): ImagePreviewInfo | undefined {
+  if (bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+    return imagePreviewInfoOrUndefined(pngDimensions(bytes), "image/png");
+  }
+  if (bytes.subarray(0, 3).equals(Buffer.from("GIF"))) {
+    return imagePreviewInfoOrUndefined(gifDimensions(bytes), "image/gif");
+  }
+  if (bytes[0] === 0xff && bytes[1] === 0xd8) {
     return imagePreviewInfoOrUndefined(jpegDimensions(bytes), "image/jpeg");
   }
   if (
-    lowerType.includes("webp") ||
-    lowerKey.endsWith(".webp") ||
     bytes.subarray(0, 4).equals(Buffer.from("RIFF")) ||
     bytes.subarray(8, 12).equals(Buffer.from("WEBP"))
   ) {

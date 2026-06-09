@@ -2939,6 +2939,25 @@ describe("S3Adapter", () => {
     expect(preview.dataUrl).not.toContain("image/svg+xml");
   });
 
+  it("prefers image byte signatures over conflicting provider content types", async () => {
+    const adapter = await createAdapter();
+    mockPreviewObject("image/png", jpegHeader(48, 32));
+
+    const preview = await adapter.preview({
+      connectionId: "conn" as ConnectionId,
+      bucket: "bucket",
+      key: "extensionless",
+    });
+
+    expect(preview).toEqual(
+      expect.objectContaining({
+        kind: "image",
+        contentType: "image/png",
+        dataUrl: expect.stringMatching(/^data:image\/jpeg;base64,/u),
+      }),
+    );
+  });
+
   it("recognizes JPEG dimensions after bounded metadata segments", async () => {
     const adapter = await createAdapter();
     mockPreviewObject("image/jpeg", jpegHeaderWithMetadataSegment(72, 44));
