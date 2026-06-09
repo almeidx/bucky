@@ -311,6 +311,12 @@ export default function App(): ReactElement {
     }
     return filtered;
   })();
+  const activeConnectionRegion = activeTabValue?.bucket
+    ? (activeConnectionValue?.bucketRegions[activeTabValue.bucket] ?? activeConnectionValue?.region)
+    : activeConnectionValue?.region;
+  const browserStatusLocation = activeConnectionValue
+    ? `${activeConnectionValue.displayName}${activeConnectionRegion ? ` · ${activeConnectionRegion}` : ""}`
+    : undefined;
 
   useEffect(() => {
     applyThemeMode(themeMode);
@@ -2924,8 +2930,12 @@ export default function App(): ReactElement {
                 </div>
               )}
             </div>
-            <footer className="statusbar">
-              <span>{page.status}</span>
+            <footer aria-label="Browser status" className="statusbar">
+              <span className="statusbar-group">
+                <span>{formatItemCount(page.rows.length)}</span>
+                <span>{formatSelectionCount(selectedRows.length)}</span>
+                <span>{page.status}</span>
+              </span>
               {pageListRequest && (
                 <button
                   aria-label={
@@ -2950,7 +2960,10 @@ export default function App(): ReactElement {
                   {loadAllRequest.canceling ? "Canceling" : "Cancel load all"}
                 </button>
               )}
-              <span>{page.isTruncated ? "More available" : "Complete"}</span>
+              <span className="statusbar-group statusbar-context">
+                <span>{page.isTruncated ? "More available" : "Complete"}</span>
+                {browserStatusLocation && <span>{browserStatusLocation}</span>}
+              </span>
             </footer>
           </section>
 
@@ -3464,6 +3477,14 @@ function formatS3UriForDisplay(bucket: string | undefined, key: string): string 
 
 function pluralize(count: number, singular: string, plural = `${singular}s`): string {
   return `${count.toLocaleString()} ${count === 1 ? singular : plural}`;
+}
+
+function formatItemCount(count: number): string {
+  return pluralize(count, "item");
+}
+
+function formatSelectionCount(count: number): string {
+  return count === 0 ? "No selection" : `${count.toLocaleString()} selected`;
 }
 
 function formatOperationKind(kind: OperationReport["kind"]): string {

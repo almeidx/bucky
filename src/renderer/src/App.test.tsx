@@ -64,6 +64,10 @@ describe("Bucky renderer", () => {
     expect(screen.getByText("AWS · verified")).toBeInTheDocument();
     expect((await screen.findAllByText("example-backups")).length).toBeGreaterThan(0);
     expect(await screen.findByText("manifest.json")).toBeInTheDocument();
+    const browserStatus = screen.getByLabelText("Browser status");
+    expect(within(browserStatus).getByText("3 items")).toBeInTheDocument();
+    expect(within(browserStatus).getByText("No selection")).toBeInTheDocument();
+    expect(within(browserStatus).getByText("AWS · us-east-1")).toBeInTheDocument();
 
     await user.click(screen.getByText("manifest.json"));
 
@@ -75,6 +79,7 @@ describe("Bucky renderer", () => {
         false,
       ),
     );
+    expect(within(browserStatus).getByText("1 selected")).toBeInTheDocument();
     expect(await screen.findByText("s3://example-backups/manifest.json")).toBeInTheDocument();
     const inspectorPane = document.querySelector(".inspector");
     expect(inspectorPane).toBeInstanceOf(HTMLElement);

@@ -753,6 +753,29 @@ tr.selected th[scope="row"] {
   font-size: 12px;
 }
 
+.statusbar-group {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+}
+
+.statusbar-group:first-child {
+  flex: 1 1 auto;
+}
+
+.statusbar-group span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.statusbar-context {
+  flex: 0 1 auto;
+  justify-content: flex-end;
+}
+
 .statusbar button {
   min-height: 22px;
   padding: 2px 8px;
