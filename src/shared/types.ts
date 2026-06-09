@@ -98,6 +98,12 @@ export interface AppConfig {
   connections: ConnectionMetadata[];
 }
 
+export type RendererConnectionMetadata = Omit<ConnectionMetadata, "plaintextSecret">;
+
+export interface RendererConfig extends Omit<AppConfig, "connections"> {
+  connections: RendererConnectionMetadata[];
+}
+
 export interface BrowseTabState {
   id: TabId;
   connectionId?: ConnectionId;
@@ -405,7 +411,7 @@ export interface CapabilityStatus {
 }
 
 export interface RendererSnapshot {
-  config: AppConfig;
+  config: RendererConfig;
   state: AppState;
   capabilities: CapabilityStatus;
   diagnostics: DiagnosticEntry[];
@@ -448,6 +454,6 @@ export interface IpcEvents {
   "diagnostics:changed": DiagnosticEntry[];
   "transfers:changed": TransferItem[];
   "reports:changed": OperationReport[];
-  "config:changed": AppConfig;
+  "config:changed": RendererConfig;
   "state:changed": AppState;
 }

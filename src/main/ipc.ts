@@ -13,6 +13,7 @@ import type {
   OperationId,
   PresignRequest,
   PreviewRequest,
+  RendererConfig,
   RendererSnapshot,
   SecretPayload,
   TabId,
@@ -915,7 +916,7 @@ export async function snapshot(context: IpcContext): Promise<RendererSnapshot> {
   };
 }
 
-function rendererConfig(config: AppConfig): AppConfig {
+function rendererConfig(config: AppConfig): RendererConfig {
   return {
     ...config,
     connections: config.connections.map(({ plaintextSecret: _plaintextSecret, ...connection }) => ({
