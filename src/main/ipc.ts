@@ -2,6 +2,7 @@ import { ipcMain } from "electron";
 import { DEFAULT_PRESIGN_SECONDS, MAX_SIGV4_PRESIGN_SECONDS } from "../shared/constants.js";
 import { PROVIDER_TEMPLATES } from "../shared/providers.js";
 import type {
+  AppConfig,
   AppState,
   BrowseLocation,
   BrowseTabState,
@@ -906,10 +907,19 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export async function snapshot(context: IpcContext): Promise<RendererSnapshot> {
   return {
-    config: context.configStore.snapshot,
+    config: rendererConfig(context.configStore.snapshot),
     state: context.stateStore.snapshot,
     capabilities: await context.capabilities(),
     diagnostics: context.logger.diagnostics,
     transfers: context.queue.transfers,
+  };
+}
+
+function rendererConfig(config: AppConfig): AppConfig {
+  return {
+    ...config,
+    connections: config.connections.map(({ plaintextSecret: _plaintextSecret, ...connection }) => ({
+      ...connection,
+    })),
   };
 }
