@@ -137,7 +137,7 @@ function normalizeTab(
     sort: normalizeSort(input.sort),
     selectedKeys: normalizeStringList(input.selectedKeys),
     selectedRowIds: normalizeStringList(input.selectedRowIds),
-    loaded: options.restoreShell ? false : Boolean(input.loaded),
+    loaded: options.restoreShell ? false : normalizeBoolean(input.loaded, false),
     historyBack: normalizeHistory(input.historyBack),
     historyForward: normalizeHistory(input.historyForward),
   };

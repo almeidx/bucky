@@ -100,6 +100,32 @@ describe("StateStore", () => {
     }
   });
 
+  it("fails closed when update-tab receives a malformed loaded state", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      const store = new StateStore(paths);
+      await store.load();
+
+      const updated = await store.updateTab({
+        id: "tab_loaded_boundary" as TabId,
+        prefix: "",
+        filterText: "",
+        selectedKeys: [],
+        selectedRowIds: [],
+        loaded: "true",
+      } as unknown as Parameters<StateStore["updateTab"]>[0]);
+
+      expect(updated.tabs[1]).toEqual(
+        expect.objectContaining({
+          id: "tab_loaded_boundary",
+          loaded: false,
+        }),
+      );
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("normalizes old or partial state files", async () => {
     const { root, paths } = await tempPaths();
     try {
