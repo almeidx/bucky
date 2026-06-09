@@ -413,14 +413,18 @@ export default function App(): ReactElement {
                 const connection = next.config.connections.find(
                   (item) => item.id === active.connectionId,
                 );
-                setDialog({
-                  kind: "region-mismatch",
-                  connectionId: active.connectionId,
-                  bucket: active.bucket,
-                  currentRegion: connection?.bucketRegions[active.bucket] ?? connection?.region,
-                  correctRegion: normalized.correctRegion,
-                  retryTab: active,
-                });
+                if (
+                  shouldOfferRegionAdoption(connection, active.bucket, normalized.correctRegion)
+                ) {
+                  setDialog({
+                    kind: "region-mismatch",
+                    connectionId: active.connectionId,
+                    bucket: active.bucket,
+                    currentRegion: connection?.bucketRegions[active.bucket] ?? connection?.region,
+                    correctRegion: normalized.correctRegion,
+                    retryTab: active,
+                  });
+                }
               }
               setPage((current) => ({
                 ...current,
@@ -839,6 +843,9 @@ export default function App(): ReactElement {
     const connectionForTab = snapshot?.config.connections.find(
       (item) => item.id === retryTab.connectionId,
     );
+    if (!shouldOfferRegionAdoption(connectionForTab, bucket, normalized.correctRegion)) {
+      return false;
+    }
     setPage((current) => ({
       ...current,
       loading: false,
@@ -5118,6 +5125,24 @@ function directJumpBucketForPath(currentBucket: string, path: string): string {
     return currentBucket;
   }
   return normalizeManualBucketSegment(trimmed.slice("s3://".length).split("/")[0] ?? "");
+}
+
+function shouldOfferRegionAdoption(
+  connection: ConnectionMetadata | undefined,
+  bucket: string,
+  correctRegion: string,
+): boolean {
+  const reportedRegion = correctRegion.trim().toLowerCase();
+  if (!connection || !bucket || !reportedRegion) {
+    return false;
+  }
+  if (connection.provider === "cloudflare-r2" || connection.provider === "minio") {
+    return false;
+  }
+  const effectiveRegion = (connection.bucketRegions[bucket] ?? connection.region)
+    .trim()
+    .toLowerCase();
+  return effectiveRegion !== reportedRegion;
 }
 
 function startsWithS3UriScheme(value: string): boolean {

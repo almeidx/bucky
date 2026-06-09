@@ -6239,6 +6239,55 @@ describe("Bucky renderer", () => {
     expect(await screen.findByText("report.csv")).toBeInTheDocument();
   });
 
+  it("keeps region adoption inert for R2 path jumps", async () => {
+    const user = userEvent.setup();
+    const regionError: NormalizedError = {
+      category: "region-mismatch",
+      title: "Bucket region mismatch",
+      message: "The bucket appears to live in a different region.",
+      hint: "Adopt the detected bucket region when prompted, then retry.",
+      correctRegion: "us-east-1",
+    };
+    const directJump = vi.fn(async () => {
+      throw regionError;
+    });
+    const { api } = await renderWithMockApi({
+      config: {
+        connections: [
+          {
+            id: connectionId,
+            displayName: "R2",
+            provider: "cloudflare-r2",
+            endpoint: "https://account.r2.cloudflarestorage.com",
+            region: "auto",
+            addressing: "path",
+            maskedAccessKeyId: "R2...TEST",
+            skipTlsVerify: false,
+            acceptedHttpWarning: true,
+            pinnedBuckets: ["example-backups"],
+            bucketRegions: {},
+            status: "verified",
+            secretStorage: "keyring",
+            createdAt: "2026-06-06T00:00:00.000Z",
+            updatedAt: "2026-06-06T00:00:00.000Z",
+          },
+        ],
+      },
+      api: { directJump },
+    });
+    await screen.findByText("manifest.json");
+
+    await user.type(screen.getByLabelText("Path or S3 URI"), "reports/{Enter}");
+
+    expect(
+      await screen.findAllByText("The bucket appears to live in a different region."),
+    ).not.toHaveLength(0);
+    expect(screen.queryByText(/provider reports us-east-1/u)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Use detected bucket region")).not.toBeInTheDocument();
+    expect(api.rememberBucketRegion).not.toHaveBeenCalled();
+    expect(directJump).toHaveBeenCalledOnce();
+  });
+
   it("falls back to refresh affordance when active-tab startup load fails", async () => {
     let attempts = 0;
     const listPrefix = vi.fn(async () => {
@@ -6451,6 +6500,50 @@ describe("Bucky renderer", () => {
     );
     await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(2));
     expect(await screen.findByText("manifest.json")).toBeInTheDocument();
+  });
+
+  it("does not prompt when a detected bucket region is already remembered", async () => {
+    const regionError: NormalizedError = {
+      category: "region-mismatch",
+      title: "Bucket region mismatch",
+      message: "The bucket appears to live in a different region.",
+      hint: "Adopt the detected bucket region when prompted, then retry.",
+      correctRegion: "eu-west-1",
+    };
+    const listPrefix = vi.fn(async () => {
+      throw regionError;
+    });
+    const { api } = await renderWithMockApi({
+      config: {
+        connections: [
+          {
+            id: connectionId,
+            displayName: "AWS",
+            provider: "aws-s3",
+            endpoint: "https://s3.amazonaws.com",
+            region: "us-east-1",
+            addressing: "virtual",
+            maskedAccessKeyId: "AKIA...TEST",
+            skipTlsVerify: false,
+            acceptedHttpWarning: true,
+            pinnedBuckets: ["example-backups"],
+            bucketRegions: { "example-backups": "eu-west-1" },
+            status: "verified",
+            secretStorage: "keyring",
+            createdAt: "2026-06-06T00:00:00.000Z",
+            updatedAt: "2026-06-06T00:00:00.000Z",
+          },
+        ],
+      },
+      api: { listPrefix },
+    });
+
+    await waitFor(() => expect(listPrefix).toHaveBeenCalledOnce());
+    expect(await screen.findAllByText("Refresh to load.")).not.toHaveLength(0);
+    expect(screen.queryByText(/provider reports eu-west-1/u)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Use detected bucket region")).not.toBeInTheDocument();
+    expect(api.rememberBucketRegion).not.toHaveBeenCalled();
+    expect(listPrefix).toHaveBeenCalledOnce();
   });
 
   it("offers completed download open, reveal, and copy path actions", async () => {
