@@ -212,6 +212,47 @@ connections = [
     }
   });
 
+  it("repairs malformed restored connection ids", async () => {
+    const { root, paths } = await makePaths();
+    try {
+      await writeFile(
+        paths.configFile,
+        `
+schemaVersion = 1
+
+[[connections]]
+id = 123
+displayName = "Numeric"
+
+[[connections]]
+id = " "
+displayName = "Blank"
+
+[[connections]]
+id = "conn_valid"
+displayName = "Valid"
+`,
+      );
+
+      const store = new ConfigStore(paths);
+      const loaded = await store.load();
+      const [numeric, blank, valid] = loaded.connections;
+
+      expect(loaded.connections).toHaveLength(3);
+      expect(numeric?.displayName).toBe("Numeric");
+      expect(blank?.displayName).toBe("Blank");
+      expect(valid?.displayName).toBe("Valid");
+      expect(numeric?.id).toEqual(expect.any(String));
+      expect(blank?.id).toEqual(expect.any(String));
+      expect(numeric?.id).not.toBe("123");
+      expect(blank?.id).not.toBe(" ");
+      expect(valid?.id).toBe("conn_valid");
+      expect(new Set(loaded.connections.map((connection) => connection.id)).size).toBe(3);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("normalizes restored plaintext fallback secrets and drops malformed ones", async () => {
     const { root, paths } = await makePaths();
     try {

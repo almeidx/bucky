@@ -176,7 +176,7 @@ function normalizeConnection(input: Partial<ConnectionMetadata>): ConnectionMeta
   const at = nowIso();
   const plaintextSecret = normalizePlaintextSecret(input.plaintextSecret);
   return {
-    id: (input.id ?? crypto.randomUUID()) as ConnectionId,
+    id: normalizeConnectionId(input.id),
     displayName: normalizeString(input.displayName, "Untitled connection"),
     provider: normalizeProvider(input.provider),
     endpoint: normalizeString(input.endpoint, ""),
@@ -209,6 +209,10 @@ function normalizeAddressing(value: unknown): AddressingMode {
 
 function normalizeConnectionStatus(value: unknown): ConnectionStatus {
   return value === "verified" || value === "loading" || value === "error" ? value : "unverified";
+}
+
+function normalizeConnectionId(value: unknown): ConnectionId {
+  return (typeof value === "string" && value.trim() ? value : crypto.randomUUID()) as ConnectionId;
 }
 
 function normalizeSecretStorage(value: unknown): SecretStorageKind {
