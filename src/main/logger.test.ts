@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AppPaths } from "./paths.js";
-import { Logger } from "./logger.js";
+import { Logger, warnBestEffort, type WarningLogger } from "./logger.js";
 
 describe("Logger", () => {
   afterEach(() => {
@@ -163,6 +163,44 @@ describe("Logger", () => {
       process.off("unhandledRejection", onUnhandled);
       await rm(root, { recursive: true, force: true });
     }
+  });
+
+  it("contains rejected best-effort warning writes", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const detail = new Error("original failure");
+    const logger: WarningLogger = {
+      warn: vi.fn<WarningLogger["warn"]>(async () => {
+        throw new Error("log write failed");
+      }),
+    };
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      warnBestEffort(logger, "Failed to persist recent operation reports", detail);
+      await nextTick();
+
+      expect(logger.warn).toHaveBeenCalledWith(
+        "Failed to persist recent operation reports",
+        detail,
+      );
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
+  it("contains thrown best-effort warning writes", () => {
+    const detail = new Error("startup sweep failed");
+    const logger: WarningLogger = {
+      warn: vi.fn<WarningLogger["warn"]>(() => {
+        throw new Error("log path unavailable");
+      }),
+    };
+
+    expect(() => warnBestEffort(logger, "Failed to sweep partial files", detail)).not.toThrow();
+    expect(logger.warn).toHaveBeenCalledWith("Failed to sweep partial files", detail);
   });
 });
 

@@ -1,4 +1,4 @@
-import type { Logger } from "./logger.js";
+import { warnBestEffort, type Logger } from "./logger.js";
 
 export type CrashEvent = "uncaughtException" | "unhandledRejection";
 
@@ -26,7 +26,7 @@ export function installCrashHandlers(input: {
         );
       })
       .catch((crashError) => {
-        void input.logger.warn("Failed to write crash log", crashError).catch(() => undefined);
+        warnBestEffort(input.logger, "Failed to write crash log", crashError);
         showCrashDialog(
           input.dialog,
           "Bucky crashed",

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { CapabilityStatus, IpcEvents, RendererSnapshot } from "../shared/types.js";
 import { ConfigStore } from "./configStore.js";
-import { Logger } from "./logger.js";
+import { Logger, warnBestEffort } from "./logger.js";
 import { createAppPaths, sweepTemp } from "./paths.js";
 import { detectDesktopIntegration } from "./platform.js";
 import { S3Adapter } from "./s3Adapter.js";
@@ -42,9 +42,9 @@ async function boot(): Promise<void> {
   const logger = new Logger(paths);
   installCrashHandlers({ process, logger, dialog });
   const partialRegistry = new PartialFileRegistry(paths);
-  await partialRegistry
-    .sweep()
-    .catch((error) => logger.warn("Failed to sweep partial files", error));
+  await partialRegistry.sweep().catch((error) => {
+    warnBestEffort(logger, "Failed to sweep partial files", error);
+  });
   const configStore = new ConfigStore(paths);
   await configStore.load();
   logger.setVerbose(configStore.snapshot.verboseLogging);
@@ -105,7 +105,9 @@ async function boot(): Promise<void> {
         send("state:changed", state);
         send("reports:changed", reportDrawerItems(queue.reports, state.recentReports));
       })
-      .catch((error) => logger.warn("Failed to persist recent operation reports", error));
+      .catch((error) => {
+        warnBestEffort(logger, "Failed to persist recent operation reports", error);
+      });
   });
   const rendererEntry = join(__dirname, "../renderer/index.html");
   const rendererUrl = process.env.VITE_DEV_SERVER_URL ?? pathToFileURL(rendererEntry).href;

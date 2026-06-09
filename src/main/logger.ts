@@ -9,6 +9,18 @@ import { redact } from "./redaction.js";
 const MAX_LOG_BYTES = 2 * 1024 * 1024;
 const MAX_LOG_FILES = 5;
 
+export interface WarningLogger {
+  warn(message: string, detail?: unknown): Promise<void> | void;
+}
+
+export function warnBestEffort(logger: WarningLogger, message: string, detail?: unknown): void {
+  try {
+    void Promise.resolve(logger.warn(message, detail)).catch(() => undefined);
+  } catch {
+    // Logging must never create a second failure path.
+  }
+}
+
 export class Logger {
   readonly diagnostics: DiagnosticEntry[] = [];
   private readonly logFile: string;

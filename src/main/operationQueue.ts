@@ -36,7 +36,7 @@ import type {
   TransferItem,
 } from "../shared/types.js";
 import { normalizeError } from "./errors.js";
-import type { Logger } from "./logger.js";
+import { warnBestEffort, type Logger } from "./logger.js";
 import type { S3Adapter } from "./s3Adapter.js";
 
 type ChangeListener = () => void;
@@ -1182,9 +1182,7 @@ export class OperationQueue {
     report.summary = normalized.message;
     this.updateRetryableState(report);
     report.updatedAt = nowIso();
-    void Promise.resolve(this.logger.warn(`Operation failed: ${report.kind}`, normalized)).catch(
-      () => undefined,
-    );
+    warnBestEffort(this.logger, `Operation failed: ${report.kind}`, normalized);
     this.operationControllers.delete(report.id);
     this.emit();
   }
