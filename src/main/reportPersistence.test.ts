@@ -246,6 +246,38 @@ describe("operation report persistence helpers", () => {
     ).toBe("eu-west-1");
   });
 
+  it("trims restored report text without trimming object keys", () => {
+    const restored = {
+      ...makeReport("op_trimmed_report_text", "failed"),
+      summary:
+        "  Failed https://example.test/object?X-Amz-Signature=abcdef&X-Amz-Credential=AKIA  ",
+      details: [
+        {
+          key: "  literal key.txt  ",
+          targetKey: "  literal target.txt  ",
+          status: "failed" as const,
+          message: "  Authorization: secret-header  ",
+        },
+      ],
+    };
+
+    const [report] = mergeRecentReports([restored], []);
+
+    expect(report).toEqual(
+      expect.objectContaining({
+        summary:
+          "Failed https://example.test/object?X-Amz-Signature=[REDACTED]&X-Amz-Credential=[REDACTED]",
+      }),
+    );
+    expect(report?.details[0]).toEqual(
+      expect.objectContaining({
+        key: "  literal key.txt  ",
+        targetKey: "  literal target.txt  ",
+        message: "Authorization: [REDACTED]",
+      }),
+    );
+  });
+
   it("drops implausible restored provider error metadata", () => {
     const restored = {
       ...makeReport("op_bad_provider_metadata", "failed"),

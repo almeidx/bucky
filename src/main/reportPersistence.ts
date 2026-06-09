@@ -91,7 +91,7 @@ function normalizeOperationReport(
     status,
     createdAt: normalizeTimestamp(report.createdAt),
     updatedAt: normalizeTimestamp(report.updatedAt),
-    summary: redactString(report.summary),
+    summary: redactText(report.summary),
     ...detailCounts,
     details,
   };
@@ -177,7 +177,7 @@ function normalizeOperationDetail(input: unknown): OperationDetail | undefined {
     key: redactString(detail.key),
     targetKey: isNonEmptyString(detail.targetKey) ? redactString(detail.targetKey) : undefined,
     status: detail.status,
-    message: redactString(detail.message),
+    message: redactText(detail.message),
     error: normalizeError(detail.error),
   };
 }
@@ -273,6 +273,10 @@ function normalizeTimestamp(value: unknown): string {
 
 function redactString(value: unknown): string {
   return typeof value === "string" ? redact(value) : "";
+}
+
+function redactText(value: unknown): string {
+  return typeof value === "string" ? redact(value.trim()) : "";
 }
 
 function normalizeRequiredRedactedString(value: unknown): string | undefined {
