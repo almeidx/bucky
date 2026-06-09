@@ -86,9 +86,10 @@ function normalizeState(input: Partial<AppState>): AppState {
   const base = defaultState();
   const restoredTabs = Array.isArray(input.tabs) ? normalizeRestoredTabs(input.tabs) : [];
   const tabs = restoredTabs.length > 0 ? restoredTabs : base.tabs;
+  const restoredActiveTabId = normalizeOptionalTabId(input.activeTabId);
   const activeTabId =
-    typeof input.activeTabId === "string" && tabs.some((tab) => tab.id === input.activeTabId)
-      ? (input.activeTabId as TabId)
+    restoredActiveTabId && tabs.some((tab) => tab.id === restoredActiveTabId)
+      ? restoredActiveTabId
       : tabs[0]!.id;
   return {
     schemaVersion: STATE_SCHEMA_VERSION,
@@ -186,15 +187,19 @@ function normalizeHistory(input: unknown): BrowseLocation[] {
 }
 
 function normalizeTabId(value: unknown): TabId {
-  return (typeof value === "string" && value ? value : crypto.randomUUID()) as TabId;
+  return (typeof value === "string" && value.trim() ? value.trim() : crypto.randomUUID()) as TabId;
 }
 
 function normalizeConnectionId(value: unknown): ConnectionId | undefined {
-  return typeof value === "string" && value ? (value as ConnectionId) : undefined;
+  return typeof value === "string" && value.trim() ? (value.trim() as ConnectionId) : undefined;
+}
+
+function normalizeOptionalTabId(value: unknown): TabId | undefined {
+  return typeof value === "string" && value.trim() ? (value.trim() as TabId) : undefined;
 }
 
 function normalizeOptionalString(value: unknown): string | undefined {
-  return typeof value === "string" ? value : undefined;
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
 }
 
 function normalizeString(value: unknown, fallback: string): string {

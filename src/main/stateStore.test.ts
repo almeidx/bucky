@@ -198,6 +198,66 @@ describe("StateStore", () => {
     }
   });
 
+  it("normalizes restored internal ids without trimming literal key state", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      await writeFile(
+        paths.stateFile,
+        JSON.stringify({
+          activeTabId: " tab_spaced ",
+          tabs: [
+            {
+              id: " tab_spaced ",
+              connectionId: " conn_1 ",
+              bucket: " bucket ",
+              prefix: " logs/ ",
+              selectedKeys: ["  report.txt  ", " "],
+              selectedRowIds: ["object:  report.txt  ", "row: "],
+              loaded: true,
+              historyBack: [{ connectionId: " conn_back ", bucket: " archive ", prefix: " old/ " }],
+            },
+            {
+              id: " ",
+              connectionId: " ",
+              bucket: " ",
+              prefix: "blank-id/",
+              loaded: true,
+            },
+          ],
+        }),
+      );
+
+      const store = new StateStore(paths);
+      const state = await store.load();
+
+      expect(state.activeTabId).toBe("tab_spaced");
+      expect(state.tabs[0]).toEqual(
+        expect.objectContaining({
+          id: "tab_spaced",
+          connectionId: "conn_1",
+          bucket: "bucket",
+          prefix: " logs/ ",
+          selectedKeys: ["  report.txt  ", " "],
+          selectedRowIds: ["object:  report.txt  ", "row: "],
+          loaded: false,
+          historyBack: [{ connectionId: "conn_back", bucket: "archive", prefix: " old/ " }],
+        }),
+      );
+      expect(state.tabs[1]).toEqual(
+        expect.objectContaining({
+          connectionId: undefined,
+          bucket: undefined,
+          prefix: "blank-id/",
+          loaded: false,
+        }),
+      );
+      expect(state.tabs[1]?.id).toEqual(expect.any(String));
+      expect(state.tabs[1]?.id).not.toBe(" ");
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("preserves valid restored sort, selection, layout, and history shell state", async () => {
     const { root, paths } = await tempPaths();
     try {
