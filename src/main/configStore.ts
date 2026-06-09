@@ -156,12 +156,7 @@ function normalizeConfig(input: Partial<AppConfig>): AppConfig {
     alwaysAskDownloadDirectory: normalizeBoolean(input.alwaysAskDownloadDirectory),
     verboseLogging: normalizeBoolean(input.verboseLogging),
     connections: Array.isArray(input.connections)
-      ? (input.connections as unknown[])
-          .filter(
-            (connection): connection is Partial<ConnectionMetadata> =>
-              Boolean(connection) && typeof connection === "object" && !Array.isArray(connection),
-          )
-          .map((connection) => normalizeConnection(connection))
+      ? normalizeRestoredConnections(input.connections as unknown[])
       : [],
   };
 }
@@ -200,6 +195,28 @@ function normalizeConnection(input: Partial<ConnectionMetadata>): ConnectionMeta
   };
 }
 
+function normalizeRestoredConnections(input: unknown[]): ConnectionMetadata[] {
+  const seen = new Set<string>();
+  return input
+    .filter(
+      (connection): connection is Partial<ConnectionMetadata> =>
+        Boolean(connection) && typeof connection === "object" && !Array.isArray(connection),
+    )
+    .map((connection) => {
+      const normalized = normalizeConnection(connection);
+      if (!seen.has(normalized.id)) {
+        seen.add(normalized.id);
+        return normalized;
+      }
+      let id = normalizeConnectionId(undefined);
+      while (seen.has(id)) {
+        id = normalizeConnectionId(undefined);
+      }
+      seen.add(id);
+      return { ...normalized, id };
+    });
+}
+
 function normalizeProvider(value: unknown): ProviderTemplateId {
   return typeof value === "string" && PROVIDER_TEMPLATES.some((template) => template.id === value)
     ? (value as ProviderTemplateId)
@@ -215,7 +232,9 @@ function normalizeConnectionStatus(value: unknown): ConnectionStatus {
 }
 
 function normalizeConnectionId(value: unknown): ConnectionId {
-  return (typeof value === "string" && value.trim() ? value : crypto.randomUUID()) as ConnectionId;
+  return (
+    typeof value === "string" && value.trim() ? value.trim() : crypto.randomUUID()
+  ) as ConnectionId;
 }
 
 function normalizeTimestamp(value: unknown, fallback: string): string {

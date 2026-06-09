@@ -229,6 +229,10 @@ id = " "
 displayName = "Blank"
 
 [[connections]]
+id = " conn_spaced "
+displayName = "Spaced"
+
+[[connections]]
 id = "conn_valid"
 displayName = "Valid"
 `,
@@ -236,18 +240,66 @@ displayName = "Valid"
 
       const store = new ConfigStore(paths);
       const loaded = await store.load();
-      const [numeric, blank, valid] = loaded.connections;
+      const [numeric, blank, spaced, valid] = loaded.connections;
 
-      expect(loaded.connections).toHaveLength(3);
+      expect(loaded.connections).toHaveLength(4);
       expect(numeric?.displayName).toBe("Numeric");
       expect(blank?.displayName).toBe("Blank");
+      expect(spaced?.displayName).toBe("Spaced");
       expect(valid?.displayName).toBe("Valid");
       expect(numeric?.id).toEqual(expect.any(String));
       expect(blank?.id).toEqual(expect.any(String));
       expect(numeric?.id).not.toBe("123");
       expect(blank?.id).not.toBe(" ");
+      expect(spaced?.id).toBe("conn_spaced");
       expect(valid?.id).toBe("conn_valid");
-      expect(new Set(loaded.connections.map((connection) => connection.id)).size).toBe(3);
+      expect(new Set(loaded.connections.map((connection) => connection.id)).size).toBe(4);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("deduplicates restored connection ids while preserving the first connection", async () => {
+    const { root, paths } = await makePaths();
+    try {
+      await writeFile(
+        paths.configFile,
+        `
+schemaVersion = 1
+
+[[connections]]
+id = "conn_duplicate"
+displayName = "Primary"
+endpoint = "https://primary.example.test"
+
+[[connections]]
+id = " conn_duplicate "
+displayName = "Secondary"
+endpoint = "https://secondary.example.test"
+`,
+      );
+
+      const store = new ConfigStore(paths);
+      const loaded = await store.load();
+      const [primary, secondary] = loaded.connections;
+
+      expect(loaded.connections).toHaveLength(2);
+      expect(primary).toEqual(
+        expect.objectContaining({
+          id: "conn_duplicate",
+          displayName: "Primary",
+          endpoint: "https://primary.example.test",
+        }),
+      );
+      expect(secondary).toEqual(
+        expect.objectContaining({
+          displayName: "Secondary",
+          endpoint: "https://secondary.example.test",
+        }),
+      );
+      expect(secondary?.id).toEqual(expect.any(String));
+      expect(secondary?.id).not.toBe("conn_duplicate");
+      expect(new Set(loaded.connections.map((connection) => connection.id)).size).toBe(2);
     } finally {
       await rm(root, { recursive: true, force: true });
     }
