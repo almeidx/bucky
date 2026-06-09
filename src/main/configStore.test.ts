@@ -291,6 +291,50 @@ status = "error"
     }
   });
 
+  it("repairs malformed restored connection timestamps", async () => {
+    const { root, paths } = await makePaths();
+    try {
+      await writeFile(
+        paths.configFile,
+        `
+schemaVersion = 1
+
+[[connections]]
+displayName = "Malformed Time"
+createdAt = 123
+updatedAt = true
+
+[[connections]]
+displayName = "Blank Time"
+createdAt = " "
+updatedAt = ""
+
+[[connections]]
+displayName = "Valid Time"
+createdAt = "2026-06-06T00:00:00.000Z"
+updatedAt = "2026-06-06T00:01:00.000Z"
+`,
+      );
+
+      const store = new ConfigStore(paths);
+      const loaded = await store.load();
+      const [malformed, blank, valid] = loaded.connections;
+
+      expect(malformed?.createdAt).toEqual(expect.any(String));
+      expect(malformed?.updatedAt).toEqual(expect.any(String));
+      expect(malformed?.createdAt).not.toBe(123);
+      expect(malformed?.updatedAt).not.toBe(true);
+      expect(blank?.createdAt).toEqual(expect.any(String));
+      expect(blank?.updatedAt).toEqual(expect.any(String));
+      expect(blank?.createdAt).not.toBe(" ");
+      expect(blank?.updatedAt).not.toBe("");
+      expect(valid?.createdAt).toBe("2026-06-06T00:00:00.000Z");
+      expect(valid?.updatedAt).toBe("2026-06-06T00:01:00.000Z");
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("normalizes restored validation results before renderer exposure", async () => {
     const { root, paths } = await makePaths();
     try {

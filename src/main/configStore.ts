@@ -196,8 +196,8 @@ function normalizeConnection(input: Partial<ConnectionMetadata>): ConnectionMeta
     lastValidation: normalizeValidationResult(input.lastValidation),
     secretStorage: plaintextSecret ? "plaintext" : normalizeSecretStorage(input.secretStorage),
     plaintextSecret,
-    createdAt: input.createdAt ?? at,
-    updatedAt: input.updatedAt ?? at,
+    createdAt: normalizeTimestamp(input.createdAt, at),
+    updatedAt: normalizeTimestamp(input.updatedAt, at),
   };
 }
 
@@ -217,6 +217,10 @@ function normalizeConnectionStatus(value: unknown): ConnectionStatus {
 
 function normalizeConnectionId(value: unknown): ConnectionId {
   return (typeof value === "string" && value.trim() ? value : crypto.randomUUID()) as ConnectionId;
+}
+
+function normalizeTimestamp(value: unknown, fallback: string): string {
+  return typeof value === "string" && value.trim() ? value : fallback;
 }
 
 function normalizeValidationResult(value: unknown): ValidationResult | undefined {
