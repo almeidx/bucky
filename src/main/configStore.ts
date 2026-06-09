@@ -404,7 +404,7 @@ function normalizePlaintextSecret(value: unknown): StoredPlaintextSecret | undef
     return undefined;
   }
   const sessionToken = normalizeOptionalString(secret.sessionToken);
-  const sessionExpiresAt = normalizeOptionalString(secret.sessionExpiresAt);
+  const sessionExpiresAt = normalizeOptionalTimestamp(secret.sessionExpiresAt);
   return {
     accessKeyId,
     secretAccessKey,

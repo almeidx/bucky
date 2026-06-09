@@ -545,6 +545,11 @@ plaintextSecret = { accessKeyId = "AKIA_BAD", disclosureAcceptedAt = "2026-06-06
 displayName = "Invalid Disclosure"
 secretStorage = "plaintext"
 plaintextSecret = { accessKeyId = "AKIA_DISCLOSURE", secretAccessKey = "valid-secret", disclosureAcceptedAt = "not-a-date" }
+
+[[connections]]
+displayName = "Invalid Session Expiry"
+secretStorage = "plaintext"
+plaintextSecret = { accessKeyId = "AKIA_EXPIRY", secretAccessKey = "valid-secret", sessionToken = "valid-token", sessionExpiresAt = "not-a-date", disclosureAcceptedAt = "2026-06-06T00:00:00.000Z" }
 `,
       );
 
@@ -558,6 +563,9 @@ plaintextSecret = { accessKeyId = "AKIA_DISCLOSURE", secretAccessKey = "valid-se
       );
       const invalidDisclosure = loaded.connections.find(
         (connection) => connection.displayName === "Invalid Disclosure",
+      );
+      const invalidSessionExpiry = loaded.connections.find(
+        (connection) => connection.displayName === "Invalid Session Expiry",
       );
 
       expect(disclosed).toEqual(
@@ -582,6 +590,17 @@ plaintextSecret = { accessKeyId = "AKIA_DISCLOSURE", secretAccessKey = "valid-se
         expect.objectContaining({
           secretStorage: "keyring",
           plaintextSecret: undefined,
+        }),
+      );
+      expect(invalidSessionExpiry).toEqual(
+        expect.objectContaining({
+          secretStorage: "plaintext",
+          plaintextSecret: {
+            accessKeyId: "AKIA_EXPIRY",
+            secretAccessKey: "valid-secret",
+            sessionToken: "valid-token",
+            disclosureAcceptedAt: "2026-06-06T00:00:00.000Z",
+          },
         }),
       );
     } finally {
