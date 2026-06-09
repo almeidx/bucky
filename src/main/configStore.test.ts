@@ -179,6 +179,39 @@ bucketRegions = { " logs " = " eu-west-1 ", reports = "us-east-1", empty = " ", 
     }
   });
 
+  it("drops non-object restored connection entries", async () => {
+    const { root, paths } = await makePaths();
+    try {
+      await writeFile(
+        paths.configFile,
+        `
+schemaVersion = 1
+connections = [
+  "not-a-connection",
+  { displayName = "Inline", provider = "minio", endpoint = "http://127.0.0.1:9000", region = "us-east-1", addressing = "path", maskedAccessKeyId = "mini...dmin", skipTlsVerify = false, acceptedHttpWarning = true, pinnedBuckets = ["logs"], bucketRegions = { logs = "us-east-1" }, status = "verified", secretStorage = "keyring", createdAt = "2026-06-06T00:00:00.000Z", updatedAt = "2026-06-06T00:00:00.000Z" },
+  []
+]
+`,
+      );
+
+      const store = new ConfigStore(paths);
+      const loaded = await store.load();
+
+      expect(loaded.connections).toHaveLength(1);
+      expect(loaded.connections[0]).toEqual(
+        expect.objectContaining({
+          displayName: "Inline",
+          provider: "minio",
+          endpoint: "http://127.0.0.1:9000",
+          pinnedBuckets: ["logs"],
+          bucketRegions: { logs: "us-east-1" },
+        }),
+      );
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("normalizes restored plaintext fallback secrets and drops malformed ones", async () => {
     const { root, paths } = await makePaths();
     try {

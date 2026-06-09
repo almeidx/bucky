@@ -153,9 +153,12 @@ function normalizeConfig(input: Partial<AppConfig>): AppConfig {
     alwaysAskDownloadDirectory: normalizeBoolean(input.alwaysAskDownloadDirectory),
     verboseLogging: normalizeBoolean(input.verboseLogging),
     connections: Array.isArray(input.connections)
-      ? input.connections.map((connection) =>
-          normalizeConnection(connection as Partial<ConnectionMetadata>),
-        )
+      ? (input.connections as unknown[])
+          .filter(
+            (connection): connection is Partial<ConnectionMetadata> =>
+              Boolean(connection) && typeof connection === "object" && !Array.isArray(connection),
+          )
+          .map((connection) => normalizeConnection(connection))
       : [],
   };
 }
