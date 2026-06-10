@@ -64,6 +64,30 @@ describe("MVP scope verifier script", () => {
     ]);
   });
 
+  it("reports post-MVP package surfaces", async () => {
+    const verifier = await loadVerifier();
+    const failures: string[] = [];
+
+    verifier.inspectPackageMetadata(
+      {
+        dependencies: {
+          "@azure/storage-blob": "^12.0.0",
+          "@google-cloud/storage": "^8.0.0",
+        },
+        devDependencies: {
+          "electron-updater": "^6.0.0",
+        },
+      },
+      failures,
+    );
+
+    expect(failures).toEqual([
+      "dependencies.@azure/storage-blob is blocked: non-S3 object store SDK",
+      "dependencies.@google-cloud/storage is blocked: non-S3 object store SDK",
+      "devDependencies.electron-updater is blocked: self-update runtime",
+    ]);
+  });
+
   it("reports direct upload production source paths", async () => {
     const verifier = await loadVerifier();
     const failures: string[] = [];
@@ -137,6 +161,55 @@ describe("MVP scope verifier script", () => {
       "src/renderer/src/App.tsx is blocked: folder marker creation API",
       "src/renderer/src/App.tsx is blocked: folder marker creation IPC channel",
       "src/renderer/src/App.tsx is blocked: folder marker creation UI",
+    ]);
+  });
+
+  it("reports post-MVP workflow APIs and UI while allowing current single-object actions", async () => {
+    const verifier = await loadVerifier();
+    const allowedFailures: string[] = [];
+    const blockedFailures: string[] = [];
+
+    verifier.inspectProductionSource(
+      "src/renderer/src/App.tsx",
+      [
+        '<button aria-label="Create presigned URL">Create Presigned URL</button>',
+        '<button aria-label="Rewrite metadata">Rewrite metadata</button>',
+        'const warning = "Deletes create delete markers and previous versions are not purged.";',
+        "const storageClass = row.storageClass;",
+      ].join("\n"),
+      allowedFailures,
+    );
+    verifier.inspectProductionSource(
+      "src/renderer/src/App.tsx",
+      [
+        "export interface BulkPresignRequest { keys: string[] }",
+        "function bulkPresign(input: BulkPresignRequest) {",
+        "  return ipc.invoke('presign:bulk', input);",
+        "}",
+        '<button aria-label="Create presigned URLs">Create presigned URLs</button>',
+        "export interface BulkMetadataRewriteRequest { keys: string[] }",
+        '<button aria-label="Rewrite selected metadata">Rewrite selected metadata</button>',
+        "new ListObjectVersionsCommand({ Bucket, Prefix });",
+        "function listObjectVersions() { return undefined; }",
+        '<button aria-label="Version history">Version history</button>',
+        "new PutObjectAclCommand({ Bucket, Key });",
+        "new PutBucketLifecycleConfigurationCommand({ Bucket });",
+        '<button aria-label="Lifecycle rules">Lifecycle rules</button>',
+      ].join("\n"),
+      blockedFailures,
+    );
+
+    expect(allowedFailures).toEqual([]);
+    expect(blockedFailures).toEqual([
+      "src/renderer/src/App.tsx is blocked: bulk presign API",
+      "src/renderer/src/App.tsx is blocked: bulk presign IPC channel",
+      "src/renderer/src/App.tsx is blocked: bulk presign UI",
+      "src/renderer/src/App.tsx is blocked: bulk metadata rewrite API",
+      "src/renderer/src/App.tsx is blocked: bulk metadata rewrite UI",
+      "src/renderer/src/App.tsx is blocked: object version history workflow",
+      "src/renderer/src/App.tsx is blocked: object version history UI",
+      "src/renderer/src/App.tsx is blocked: ACL/object-lock/lifecycle editing API",
+      "src/renderer/src/App.tsx is blocked: ACL/object-lock/lifecycle editing UI",
     ]);
   });
 

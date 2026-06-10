@@ -12,6 +12,9 @@ const BLOCKED_DEPENDENCIES = [
   { pattern: /^uppy$/u, reason: "browser upload UI/runtime" },
   { pattern: /^@uppy\//u, reason: "browser upload UI/runtime" },
   { pattern: /^dropzone$/u, reason: "browser upload UI/runtime" },
+  { pattern: /^@azure\/storage-blob$/u, reason: "non-S3 object store SDK" },
+  { pattern: /^@google-cloud\/storage$/u, reason: "non-S3 object store SDK" },
+  { pattern: /^electron-updater$/u, reason: "self-update runtime" },
 ];
 const BLOCKED_SOURCE_PATTERNS = [
   {
@@ -51,6 +54,48 @@ const BLOCKED_SOURCE_PATTERNS = [
     pattern:
       /(?:["'`][^"'`]*(?:\b(?:Create|New)\s+(?:folder|prefix)\b|\bCreate\s+folder marker\b)[^"'`]*["'`]|aria-label=["'][^"']*\b(?:Create|New)\s+(?:folder|prefix)\b[^"']*["']|>\s*(?:Create|New)\s+(?:folder|prefix)\s*<)/iu,
     reason: "folder marker creation UI",
+  },
+  {
+    pattern: /\b(?:BulkPresign|BulkPresignRequest|bulkPresign|startBulkPresign)\b/u,
+    reason: "bulk presign API",
+  },
+  {
+    pattern: /["'](?:object:presign-bulk|presign:bulk|bulk-presign(?::[^"']*)?)["']/u,
+    reason: "bulk presign IPC channel",
+  },
+  {
+    pattern:
+      /(?:["'`][^"'`]*(?:\bBulk\s+presign\b|\bPresign\s+selected\b|\bCreate\s+presigned\s+URLs\b)[^"'`]*["'`]|aria-label=["'][^"']*(?:\bBulk\s+presign\b|\bPresign\s+selected\b|\bCreate\s+presigned\s+URLs\b)[^"']*["']|>\s*(?:Bulk\s+presign|Presign\s+selected|Create\s+presigned\s+URLs)\s*<)/iu,
+    reason: "bulk presign UI",
+  },
+  {
+    pattern:
+      /\b(?:BulkMetadataRewrite|BulkMetadataRewriteRequest|bulkMetadataRewrite|startBulkMetadataRewrite)\b/u,
+    reason: "bulk metadata rewrite API",
+  },
+  {
+    pattern:
+      /(?:["'`][^"'`]*(?:\bBulk\s+metadata\s+rewrite\b|\bRewrite\s+selected\s+metadata\b)[^"'`]*["'`]|aria-label=["'][^"']*(?:\bBulk\s+metadata\s+rewrite\b|\bRewrite\s+selected\s+metadata\b)[^"']*["']|>\s*(?:Bulk\s+metadata\s+rewrite|Rewrite\s+selected\s+metadata)\s*<)/iu,
+    reason: "bulk metadata rewrite UI",
+  },
+  {
+    pattern: /\b(?:ListObjectVersionsCommand|VersionHistory|listObjectVersions)\b/u,
+    reason: "object version history workflow",
+  },
+  {
+    pattern:
+      /(?:["'`][^"'`]*(?:\bVersion\s+history\b|\bManage\s+versions\b|\bList\s+object\s+versions\b)[^"'`]*["'`]|aria-label=["'][^"']*(?:\bVersion\s+history\b|\bManage\s+versions\b|\bList\s+object\s+versions\b)[^"']*["']|>\s*(?:Version\s+history|Manage\s+versions|List\s+object\s+versions)\s*<)/iu,
+    reason: "object version history UI",
+  },
+  {
+    pattern:
+      /\b(?:PutObjectAclCommand|PutObjectLegalHoldCommand|PutObjectRetentionCommand|PutObjectLockConfigurationCommand|PutBucketLifecycleConfigurationCommand)\b/u,
+    reason: "ACL/object-lock/lifecycle editing API",
+  },
+  {
+    pattern:
+      /(?:["'`][^"'`]*(?:\bEdit\s+ACL\b|\bObject\s+lock\b|\bLifecycle\s+rules\b)[^"'`]*["'`]|aria-label=["'][^"']*(?:\bEdit\s+ACL\b|\bObject\s+lock\b|\bLifecycle\s+rules\b)[^"']*["']|>\s*(?:Edit\s+ACL|Object\s+lock|Lifecycle\s+rules)\s*<)/iu,
+    reason: "ACL/object-lock/lifecycle editing UI",
   },
 ];
 
