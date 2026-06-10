@@ -1457,6 +1457,7 @@ describe("S3Adapter", () => {
         TagSet: [
           { Key: "env", Value: "prod" },
           { Key: "empty", Value: "" },
+          { Key: "flag" },
           { Value: "ignored" },
           { Key: "team", Value: "platform" },
           { Key: 123 as unknown as string, Value: "ignored" },
@@ -1471,7 +1472,7 @@ describe("S3Adapter", () => {
       true,
     );
 
-    expect(result.tags).toEqual({ empty: "", env: "prod", team: "platform" });
+    expect(result.tags).toEqual({ empty: "", env: "prod", flag: "", team: "platform" });
     expect(awsMock.send.mock.calls.map((call) => call[0]?.constructor.name)).toEqual([
       "HeadObjectCommand",
       "GetBucketVersioningCommand",
