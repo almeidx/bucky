@@ -2673,6 +2673,35 @@ describe("Bucky renderer", () => {
     );
     expect(await screen.findByLabelText("Diagnostics")).toBeInTheDocument();
 
+    await user.click(screen.getByRole("button", { name: "Help menu" }));
+    const closeDiagnosticsResults = document.querySelector(".palette-results");
+    expect(closeDiagnosticsResults).toBeInstanceOf(HTMLElement);
+    await user.click(
+      within(closeDiagnosticsResults as HTMLElement).getByRole("button", {
+        name: "Close Diagnostics",
+      }),
+    );
+
+    await waitFor(() =>
+      expect(api.setLayout).toHaveBeenLastCalledWith(
+        expect.objectContaining({ diagnosticsOpen: false }),
+      ),
+    );
+    expect(screen.queryByLabelText("Diagnostics")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "View menu" }));
+    const viewResults = document.querySelector(".palette-results");
+    expect(viewResults).toBeInstanceOf(HTMLElement);
+    await user.click(
+      within(viewResults as HTMLElement).getByRole("button", { name: "Toggle Inspector" }),
+    );
+
+    await waitFor(() =>
+      expect(api.setLayout).toHaveBeenLastCalledWith(
+        expect.objectContaining({ inspectorOpen: false }),
+      ),
+    );
+
     await user.click(screen.getByRole("button", { name: "File menu" }));
     const fileResults = document.querySelector(".palette-results");
     expect(fileResults).toBeInstanceOf(HTMLElement);
