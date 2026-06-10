@@ -2170,8 +2170,15 @@ export default function App(): ReactElement {
       remoteConflictPolicy: dialog.remoteConflictPolicy,
       rows: selectedRows,
     });
-    await api.startRename(tab.connectionId, plan);
-    setDialog({ kind: "none" });
+    try {
+      await api.startRename(tab.connectionId, plan);
+      setDialog({ kind: "none" });
+    } catch (error) {
+      setPage((current) => ({
+        ...current,
+        status: `Rename start failed: ${userActionErrorMessage(error)}`,
+      }));
+    }
   }
 
   async function confirmTags(): Promise<void> {

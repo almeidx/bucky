@@ -5316,6 +5316,55 @@ describe("Bucky renderer", () => {
     );
   });
 
+  it("surfaces rename start failures without closing the dialog", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const { api } = await renderWithMockApi({
+      api: {
+        startRename: vi.fn(async () => {
+          throw new Error("Rename queue unavailable.");
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await selectManifest(user);
+
+      await user.click(screen.getByLabelText("Rename or move"));
+      await user.clear(screen.getByLabelText("Destination prefix"));
+      await user.type(screen.getByLabelText("Destination prefix"), "archive/");
+      await user.click(screen.getByLabelText("Start rename or move"));
+
+      await waitFor(() =>
+        expect(api.startRename).toHaveBeenCalledWith(
+          connectionId,
+          expect.objectContaining({
+            destinationBucket: "example-backups",
+            destinationPrefix: "archive/",
+            items: [
+              expect.objectContaining({
+                sourceKey: "manifest.json",
+                destinationKey: "archive/manifest.json",
+              }),
+            ],
+          }),
+        ),
+      );
+      expect(
+        await screen.findByText("Rename start failed: Rename queue unavailable."),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("dialog", { name: "Rename / Move dialog" })).toBeInTheDocument();
+      expect(screen.getByLabelText("Start rename or move")).toBeEnabled();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
   it("starts single-object downloads to an exact file path", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
