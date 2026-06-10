@@ -5646,6 +5646,36 @@ describe("Bucky renderer", () => {
     expect(api.importConnection).not.toHaveBeenCalled();
   });
 
+  it("keeps HTTP import warning endpoints blank when import metadata omits them", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    vi.mocked(api.importCandidates).mockResolvedValueOnce([
+      {
+        id: "aws:blank",
+        source: "aws",
+        profileName: "blank",
+        displayName: "Blank endpoint import",
+        endpoint: "   ",
+        hasSecret: true,
+        requiresHttpWarning: true,
+      },
+    ]);
+
+    await user.click(await screen.findByLabelText("Import connections"));
+    await user.click(await screen.findByLabelText("Import Blank endpoint import"));
+
+    expect(
+      await screen.findByRole("heading", { name: "Import HTTP Connection" }),
+    ).toBeInTheDocument();
+    const summary = document.querySelector(".result-summary");
+    expect(summary).toBeInstanceOf(HTMLElement);
+    expect(
+      within(summary as HTMLElement).getByText("Endpoint").nextElementSibling,
+    ).toHaveTextContent("");
+    expect(screen.queryByText("undefined")).not.toBeInTheDocument();
+    expect(api.importConnection).not.toHaveBeenCalled();
+  });
+
   it("shows redacted diagnostic transport details", async () => {
     const diagnostic: DiagnosticEntry = {
       id: "diag_1",
