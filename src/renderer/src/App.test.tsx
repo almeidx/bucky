@@ -1208,6 +1208,75 @@ describe("Bucky renderer", () => {
     expect(screen.getByText("More available")).toBeInTheDocument();
   });
 
+  it("keeps the row soft-ceiling dialog open when persistence fails", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const directJump = vi.fn(async () => ({
+      bucket: "example-backups",
+      prefix: "logs/",
+      treatedAs: "prefix" as const,
+      rows: {
+        bucket: "example-backups",
+        prefix: "logs/",
+        rows: [
+          {
+            id: "object:logs/a.log",
+            type: "object" as const,
+            key: "logs/a.log",
+            displayName: "a.log",
+            size: 1,
+          },
+          {
+            id: "object:logs/b.log",
+            type: "object" as const,
+            key: "logs/b.log",
+            displayName: "b.log",
+            size: 2,
+          },
+        ],
+        continuationToken: "page-2",
+        isTruncated: true,
+        loadedCount: 2,
+        statusMessage: "Loaded first page.",
+      },
+    }));
+    const { api } = await renderWithMockApi({
+      config: { rowSoftCeiling: 2 },
+      api: {
+        directJump,
+        setRowSoftCeiling: vi.fn(async () => {
+          throw new Error("Config store unavailable.");
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await screen.findByText("manifest.json");
+      await user.type(screen.getByLabelText("Path or S3 URI"), "logs/{Enter}");
+      expect(await screen.findByText("Row Soft Ceiling")).toBeInTheDocument();
+
+      await user.clear(screen.getByLabelText("New row soft ceiling"));
+      await user.type(screen.getByLabelText("New row soft ceiling"), "6000");
+      await user.click(screen.getByRole("button", { name: "Raise row soft ceiling" }));
+
+      await waitFor(() => expect(api.setRowSoftCeiling).toHaveBeenCalledWith(6000));
+      await waitFor(() =>
+        expect(
+          screen.getAllByText("Row soft ceiling save failed: Config store unavailable.").length,
+        ).toBeGreaterThan(0),
+      );
+      expect(screen.getByRole("dialog", { name: "Row Soft Ceiling dialog" })).toBeInTheDocument();
+      expect(screen.getByLabelText("New row soft ceiling")).toHaveValue(6000);
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
   it("stops load-all at the row soft ceiling until the user raises it", async () => {
     const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => {
       if (request.continuationToken) {

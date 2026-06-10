@@ -1230,7 +1230,16 @@ export default function App(): ReactElement {
     if (dialog.kind !== "row-ceiling" || !isValidRowSoftCeiling(dialog)) {
       return;
     }
-    const next = await api.setRowSoftCeiling(Math.floor(dialog.nextCeiling));
+    let next: RendererSnapshot;
+    try {
+      next = await api.setRowSoftCeiling(Math.floor(dialog.nextCeiling));
+    } catch (error) {
+      setPage((current) => ({
+        ...current,
+        status: `Row soft ceiling save failed: ${userActionErrorMessage(error)}`,
+      }));
+      return;
+    }
     setSnapshot(next);
     setDialog({ kind: "none" });
     setPage((current) => ({
