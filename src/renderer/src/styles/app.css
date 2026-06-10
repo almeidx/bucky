@@ -991,11 +991,32 @@ dd {
   background: #f8f9fb;
 }
 
+.transfer-drawer.collapsed {
+  min-height: 36px;
+}
+
 .drawer-header {
   height: 36px;
   justify-content: space-between;
   padding: 0 14px;
   color: #374151;
+}
+
+.drawer-header span,
+.drawer-header small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drawer-header span {
+  flex: 0 0 auto;
+}
+
+.drawer-header small {
+  flex: 1 1 auto;
+  text-align: right;
 }
 
 .transfer-list {

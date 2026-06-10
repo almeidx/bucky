@@ -212,7 +212,7 @@ const TOP_MENU_ITEMS = [
   { label: "Providers", query: "Connection" },
   { label: "File", query: "Tab" },
   { label: "Edit", query: "Copy" },
-  { label: "View", query: "Inspector" },
+  { label: "View", query: "Toggle" },
   { label: "Go", query: "Bucket" },
   { label: "Help", query: "Diagnostics" },
 ] as const;
@@ -813,6 +813,24 @@ export default function App(): ReactElement {
       setPage((current) => ({
         ...current,
         status: `${diagnosticsOpen ? "Open" : "Close"} diagnostics failed: ${userActionErrorMessage(error)}`,
+      }));
+    }
+  }
+
+  async function toggleTransferDrawer(): Promise<void> {
+    if (!snapshot) {
+      return;
+    }
+    try {
+      const state = await api.setLayout({
+        ...snapshot.state.layout,
+        transferDrawerOpen: !snapshot.state.layout.transferDrawerOpen,
+      });
+      setSnapshot({ ...snapshot, state });
+    } catch (error) {
+      setPage((current) => ({
+        ...current,
+        status: `Transfer drawer layout update failed: ${userActionErrorMessage(error)}`,
       }));
     }
   }
@@ -2896,6 +2914,8 @@ export default function App(): ReactElement {
       await loadImportCandidates();
     } else if (value === "toggle-inspector") {
       await toggleInspector();
+    } else if (value === "toggle-transfers") {
+      await toggleTransferDrawer();
     } else if (value === "cycle-theme") {
       setThemeMode(nextThemeMode(themeMode));
     } else if (value === "refresh-buckets" && activeConnectionValue) {
@@ -3251,6 +3271,18 @@ export default function App(): ReactElement {
               <PanelRight />
             </button>
             <button
+              aria-label="Toggle transfers"
+              className={
+                snapshot.state.layout.transferDrawerOpen
+                  ? "icon-button active-tool"
+                  : "icon-button subtle"
+              }
+              onClick={() => void toggleTransferDrawer()}
+              title="Toggle transfers"
+            >
+              <Download />
+            </button>
+            <button
               aria-label={`Theme: ${themeModeLabel(themeMode)}`}
               className="icon-button subtle"
               onClick={() => setThemeMode(nextThemeMode(themeMode))}
@@ -3482,8 +3514,10 @@ export default function App(): ReactElement {
         </div>
 
         <TransferDrawer
+          open={snapshot.state.layout.transferDrawerOpen}
           transfers={transfers}
           reports={reports}
+          onToggle={() => void toggleTransferDrawer()}
           onCancel={(id) => void cancelTransfer(id)}
           onCancelOperation={(id) => void cancelOperation(id)}
           onCopyPath={(path) =>
@@ -4078,8 +4112,10 @@ function isSafeImagePreviewDataUrl(value: string | undefined): value is string {
 }
 
 function TransferDrawer({
+  open,
   transfers,
   reports,
+  onToggle,
   onCancel,
   onCancelOperation,
   onCopyPath,
@@ -4088,8 +4124,10 @@ function TransferDrawer({
   onRetry,
   onRetryOperation,
 }: {
+  open: boolean;
   transfers: TransferItem[];
   reports: OperationReport[];
+  onToggle(): void;
   onCancel(id: TransferItem["id"]): void;
   onCancelOperation(id: OperationReport["id"]): void;
   onCopyPath(path: string): void;
@@ -4099,116 +4137,133 @@ function TransferDrawer({
   onRetryOperation(id: OperationReport["id"]): void;
 }): ReactElement {
   return (
-    <section className="transfer-drawer">
+    <section
+      aria-label="Transfers"
+      className={open ? "transfer-drawer" : "transfer-drawer collapsed"}
+    >
       <div className="drawer-header">
         <span>Transfers</span>
         <small>{reports[0]?.summary ?? ""}</small>
+        <button
+          aria-expanded={open}
+          aria-label={open ? "Hide transfers" : "Show transfers"}
+          className="icon-button subtle"
+          onClick={onToggle}
+          title={open ? "Hide transfers" : "Show transfers"}
+          type="button"
+        >
+          <ChevronDown className={open ? "flip" : ""} />
+        </button>
       </div>
-      <div className="transfer-list">
-        {transfers.slice(0, 8).map((transfer) => (
-          <div className="transfer-item" key={transfer.id}>
-            <span className={`status-dot ${transfer.status}`} />
-            <span className="transfer-summary">
-              <strong>{transfer.key}</strong>
-              <small>
-                {formatStatusLabel(transfer.status)} · {formatTransferByteProgress(transfer)}
-                {transfer.message ? ` · ${transfer.message}` : ""}
-              </small>
-            </span>
-            {isCancelableTransfer(transfer) && (
-              <button
-                aria-label={`Cancel transfer ${transfer.key}`}
-                onClick={() => onCancel(transfer.id)}
-              >
-                <X />
-              </button>
-            )}
-            {transfer.destination && transfer.status === "succeeded" && (
-              <>
-                <button
-                  aria-label={`Reveal ${transfer.key}`}
-                  onClick={() => onReveal(transfer.destination!)}
-                >
-                  Reveal
-                </button>
-                <button
-                  aria-label={`Open ${transfer.key}`}
-                  onClick={() => onOpen(transfer.destination!)}
-                >
-                  Open
-                </button>
-                <button
-                  aria-label={`Copy local path for ${transfer.key}`}
-                  onClick={() => onCopyPath(transfer.destination!)}
-                >
-                  Copy
-                </button>
-              </>
-            )}
-            {transfer.status === "failed" && (
-              <button aria-label={`Retry ${transfer.key}`} onClick={() => onRetry(transfer.id)}>
-                Retry
-              </button>
-            )}
-          </div>
-        ))}
-        {transfers.length > 8 && <small>{transfers.length - 8} more transfer(s)</small>}
-      </div>
-      {reports.length > 0 && (
-        <div className="operation-report-list">
-          {reports.slice(0, 3).map((report) => (
-            <article className="operation-report" key={report.id}>
-              <header>
-                <span className={`status-dot ${report.status}`} />
-                <strong>
-                  {formatOperationKind(report.kind)} · {report.status}
-                </strong>
-                {isCancelableReport(report) && (
+      {open && (
+        <>
+          <div className="transfer-list">
+            {transfers.slice(0, 8).map((transfer) => (
+              <div className="transfer-item" key={transfer.id}>
+                <span className={`status-dot ${transfer.status}`} />
+                <span className="transfer-summary">
+                  <strong>{transfer.key}</strong>
+                  <small>
+                    {formatStatusLabel(transfer.status)} · {formatTransferByteProgress(transfer)}
+                    {transfer.message ? ` · ${transfer.message}` : ""}
+                  </small>
+                </span>
+                {isCancelableTransfer(transfer) && (
                   <button
-                    className="icon-button subtle"
-                    aria-label={`Cancel ${formatOperationKind(report.kind).toLowerCase()} operation`}
-                    onClick={() => onCancelOperation(report.id)}
-                    title="Cancel operation"
+                    aria-label={`Cancel transfer ${transfer.key}`}
+                    onClick={() => onCancel(transfer.id)}
                   >
                     <X />
                   </button>
                 )}
-                {isRetryableReport(report) && (
-                  <button
-                    className="icon-button subtle"
-                    aria-label={`Retry ${formatOperationKind(report.kind).toLowerCase()} operation`}
-                    onClick={() => onRetryOperation(report.id)}
-                    title="Retry failed operation items"
-                  >
-                    <RefreshCw />
+                {transfer.destination && transfer.status === "succeeded" && (
+                  <>
+                    <button
+                      aria-label={`Reveal ${transfer.key}`}
+                      onClick={() => onReveal(transfer.destination!)}
+                    >
+                      Reveal
+                    </button>
+                    <button
+                      aria-label={`Open ${transfer.key}`}
+                      onClick={() => onOpen(transfer.destination!)}
+                    >
+                      Open
+                    </button>
+                    <button
+                      aria-label={`Copy local path for ${transfer.key}`}
+                      onClick={() => onCopyPath(transfer.destination!)}
+                    >
+                      Copy
+                    </button>
+                  </>
+                )}
+                {transfer.status === "failed" && (
+                  <button aria-label={`Retry ${transfer.key}`} onClick={() => onRetry(transfer.id)}>
+                    Retry
                   </button>
                 )}
-                <small>{report.summary}</small>
-              </header>
-              {report.details.length > 0 && (
-                <ul>
-                  {report.details.slice(0, 8).map((detail) => (
-                    <li key={`${report.id}:${detail.key}:${detail.targetKey ?? ""}`}>
-                      <span className={`status-dot ${detail.status}`} />
-                      <span>
-                        {detail.key}
-                        {detail.targetKey ? ` -> ${detail.targetKey}` : ""}
-                      </span>
-                      <small>
-                        {formatStatusLabel(detail.status)} · {detail.message}
-                      </small>
-                      {detail.error?.hint && <small>{detail.error.hint}</small>}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {report.details.length > 8 && (
-                <small>{report.details.length - 8} more report item(s)</small>
-              )}
-            </article>
-          ))}
-          {reports.length > 3 && <small>{reports.length - 3} more operation report(s)</small>}
-        </div>
+              </div>
+            ))}
+            {transfers.length > 8 && <small>{transfers.length - 8} more transfer(s)</small>}
+          </div>
+          {reports.length > 0 && (
+            <div className="operation-report-list">
+              {reports.slice(0, 3).map((report) => (
+                <article className="operation-report" key={report.id}>
+                  <header>
+                    <span className={`status-dot ${report.status}`} />
+                    <strong>
+                      {formatOperationKind(report.kind)} · {report.status}
+                    </strong>
+                    {isCancelableReport(report) && (
+                      <button
+                        className="icon-button subtle"
+                        aria-label={`Cancel ${formatOperationKind(report.kind).toLowerCase()} operation`}
+                        onClick={() => onCancelOperation(report.id)}
+                        title="Cancel operation"
+                      >
+                        <X />
+                      </button>
+                    )}
+                    {isRetryableReport(report) && (
+                      <button
+                        className="icon-button subtle"
+                        aria-label={`Retry ${formatOperationKind(report.kind).toLowerCase()} operation`}
+                        onClick={() => onRetryOperation(report.id)}
+                        title="Retry failed operation items"
+                      >
+                        <RefreshCw />
+                      </button>
+                    )}
+                    <small>{report.summary}</small>
+                  </header>
+                  {report.details.length > 0 && (
+                    <ul>
+                      {report.details.slice(0, 8).map((detail) => (
+                        <li key={`${report.id}:${detail.key}:${detail.targetKey ?? ""}`}>
+                          <span className={`status-dot ${detail.status}`} />
+                          <span>
+                            {detail.key}
+                            {detail.targetKey ? ` -> ${detail.targetKey}` : ""}
+                          </span>
+                          <small>
+                            {formatStatusLabel(detail.status)} · {detail.message}
+                          </small>
+                          {detail.error?.hint && <small>{detail.error.hint}</small>}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {report.details.length > 8 && (
+                    <small>{report.details.length - 8} more report item(s)</small>
+                  )}
+                </article>
+              ))}
+              {reports.length > 3 && <small>{reports.length - 3} more operation report(s)</small>}
+            </div>
+          )}
+        </>
       )}
     </section>
   );
@@ -4552,6 +4607,7 @@ function buildPaletteActions(input: {
       ? [{ value: "import-connections", label: "Import Connections" }]
       : []),
     { value: "toggle-inspector", label: "Toggle Inspector" },
+    { value: "toggle-transfers", label: "Toggle Transfers" },
     { value: "cycle-theme", label: "Cycle Theme" },
     input.snapshot.state.layout.diagnosticsOpen
       ? { value: "close-diagnostics", label: "Close Diagnostics" }

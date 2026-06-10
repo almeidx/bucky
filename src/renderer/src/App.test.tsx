@@ -3922,6 +3922,117 @@ describe("Bucky renderer", () => {
     }
   });
 
+  it("restores the transfer drawer collapsed state", async () => {
+    await renderWithMockApi({
+      appState: makeState({}, { transferDrawerOpen: false }),
+      transfers: [
+        {
+          id: "transfer_1" as TransferId,
+          operationId: "op_1" as OperationId,
+          kind: "download",
+          status: "running",
+          connectionId,
+          bucket: "example-backups",
+          key: "manual.json",
+          bytesDone: 12,
+          bytesTotal: 120,
+          attempts: 1,
+          message: "Downloading",
+        },
+      ],
+    });
+
+    const drawer = await screen.findByRole("region", { name: "Transfers" });
+
+    expect(drawer).toHaveClass("collapsed");
+    expect(screen.getByRole("button", { name: "Show transfers" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    expect(screen.queryByText("manual.json")).not.toBeInTheDocument();
+  });
+
+  it("toggles the transfer drawer from the toolbar and drawer header", async () => {
+    const { api } = await renderWithMockApi({
+      transfers: [
+        {
+          id: "transfer_1" as TransferId,
+          operationId: "op_1" as OperationId,
+          kind: "download",
+          status: "running",
+          connectionId,
+          bucket: "example-backups",
+          key: "manual.json",
+          bytesDone: 12,
+          bytesTotal: 120,
+          attempts: 1,
+          message: "Downloading",
+        },
+      ],
+    });
+    const user = userEvent.setup();
+
+    const drawer = await screen.findByRole("region", { name: "Transfers" });
+    expect(await screen.findByText("manual.json")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Toggle transfers" }));
+
+    await waitFor(() =>
+      expect(api.setLayout).toHaveBeenLastCalledWith(
+        expect.objectContaining({ transferDrawerOpen: false }),
+      ),
+    );
+    expect(drawer).toHaveClass("collapsed");
+    expect(screen.queryByText("manual.json")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Show transfers" }));
+
+    await waitFor(() =>
+      expect(api.setLayout).toHaveBeenLastCalledWith(
+        expect.objectContaining({ transferDrawerOpen: true }),
+      ),
+    );
+    expect(drawer).not.toHaveClass("collapsed");
+    expect(await screen.findByText("manual.json")).toBeInTheDocument();
+  });
+
+  it("surfaces transfer drawer toggle failures without unhandled rejection", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const { api } = await renderWithMockApi({
+      api: {
+        setLayout: vi.fn(async () => {
+          throw new Error("Layout store unavailable.");
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      const drawer = await screen.findByRole("region", { name: "Transfers" });
+      expect(drawer).not.toHaveClass("collapsed");
+
+      await user.click(screen.getByRole("button", { name: "Toggle transfers" }));
+
+      expect(api.setLayout).toHaveBeenCalledWith(
+        expect.objectContaining({ transferDrawerOpen: false }),
+      );
+      await waitFor(() =>
+        expect(
+          screen.getAllByText("Transfer drawer layout update failed: Layout store unavailable.")
+            .length,
+        ).toBeGreaterThan(0),
+      );
+      expect(drawer).not.toHaveClass("collapsed");
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
   it("does not hijack text-editing shortcuts inside editable controls", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
