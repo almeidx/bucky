@@ -898,6 +898,37 @@ describe("Bucky renderer", () => {
     );
   });
 
+  it("surfaces filter persistence failures without unhandled rejection", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const { api } = await renderWithMockApi();
+
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      fireEvent.change(screen.getByLabelText("Toolbar filter loaded rows"), {
+        target: { value: "readme" },
+      });
+
+      await waitFor(() =>
+        expect(api.updateTab).toHaveBeenLastCalledWith(
+          expect.objectContaining({ filterText: "readme" }),
+        ),
+      );
+      expect(
+        screen.getAllByText("Filter update failed: State store unavailable.").length,
+      ).toBeGreaterThan(0);
+      expect(screen.getByText("manifest.json")).toBeInTheDocument();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
   it("gates partial-prefix filtering behind an explicit load-all action", async () => {
     const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => {
       if (request.continuationToken) {
@@ -1159,6 +1190,38 @@ describe("Bucky renderer", () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(api.listPrefix).not.toHaveBeenCalled();
+  });
+
+  it("surfaces sort persistence failures without unhandled rejection", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await user.click(screen.getByRole("button", { name: "Sort by size" }));
+
+      await waitFor(() =>
+        expect(api.updateTab).toHaveBeenLastCalledWith(
+          expect.objectContaining({ sort: { column: "size", direction: "asc", complete: true } }),
+        ),
+      );
+      expect(
+        screen.getAllByText("Sort update failed: State store unavailable.").length,
+      ).toBeGreaterThan(0);
+      const sizeHeader = screen.getByText("Size").closest("th");
+      expect(sizeHeader).toHaveAttribute("aria-sort", "none");
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
   });
 
   it("clears restored sort when jumping to a different partial prefix", async () => {

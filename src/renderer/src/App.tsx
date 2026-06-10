@@ -1316,7 +1316,7 @@ export default function App(): ReactElement {
     setDialog({ kind: "none" });
     const loaded = await loadAllRows();
     if (loaded && intent.sort) {
-      await updateActiveTab({ sort: { ...intent.sort, complete: true } });
+      await updateViewState({ sort: { ...intent.sort, complete: true } }, "Sort update failed");
     }
   }
 
@@ -1335,7 +1335,30 @@ export default function App(): ReactElement {
       });
       return;
     }
-    await updateActiveTab({ sort: { column, direction, complete: page.fullyLoaded } });
+    await updateViewState(
+      { sort: { column, direction, complete: page.fullyLoaded } },
+      "Sort update failed",
+    );
+  }
+
+  async function updateFilterText(filterText: string): Promise<void> {
+    await updateViewState({ filterText }, "Filter update failed");
+  }
+
+  async function updateViewState(
+    patch: Partial<BrowseTabState>,
+    failureLabel: string,
+  ): Promise<boolean> {
+    try {
+      await updateActiveTab(patch);
+      return true;
+    } catch (error) {
+      setPage((current) => ({
+        ...current,
+        status: `${failureLabel}: ${userActionErrorMessage(error)}`,
+      }));
+      return false;
+    }
   }
 
   async function selectConnection(connectionId: ConnectionId): Promise<void> {
@@ -3005,9 +3028,7 @@ export default function App(): ReactElement {
               <input
                 aria-label="Toolbar filter loaded rows"
                 value={tab?.filterText ?? ""}
-                onChange={(event) =>
-                  void updateActiveTab({ filterText: event.currentTarget.value })
-                }
+                onChange={(event) => void updateFilterText(event.currentTarget.value)}
                 placeholder="Filter loaded rows"
               />
             </label>
@@ -3057,9 +3078,7 @@ export default function App(): ReactElement {
                 <input
                   aria-label="Filter loaded rows"
                   value={tab?.filterText ?? ""}
-                  onChange={(event) =>
-                    void updateActiveTab({ filterText: event.currentTarget.value })
-                  }
+                  onChange={(event) => void updateFilterText(event.currentTarget.value)}
                   placeholder={
                     page.fullyLoaded
                       ? "Filter loaded rows"
