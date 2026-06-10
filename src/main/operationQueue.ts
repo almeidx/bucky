@@ -1071,12 +1071,7 @@ export class OperationQueue {
   }
 
   private operationSignal(report: OperationReport): AbortSignal {
-    let controller = this.operationControllers.get(report.id);
-    if (!controller) {
-      controller = new AbortController();
-      this.operationControllers.set(report.id, controller);
-    }
-    return controller.signal;
+    return this.operationControllers.get(report.id)!.signal;
   }
 
   private markReportRunning(report: OperationReport): void {
