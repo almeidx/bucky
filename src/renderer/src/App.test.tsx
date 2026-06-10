@@ -3996,6 +3996,60 @@ describe("Bucky renderer", () => {
     expect(await screen.findByText("manual.json")).toBeInTheDocument();
   });
 
+  it("toggles the transfer drawer from the view palette", async () => {
+    const { api } = await renderWithMockApi({
+      transfers: [
+        {
+          id: "transfer_1" as TransferId,
+          operationId: "op_1" as OperationId,
+          kind: "download",
+          status: "running",
+          connectionId,
+          bucket: "example-backups",
+          key: "manual.json",
+          bytesDone: 12,
+          bytesTotal: 120,
+          attempts: 1,
+          message: "Downloading",
+        },
+      ],
+    });
+    const user = userEvent.setup();
+
+    const drawer = await screen.findByRole("region", { name: "Transfers" });
+    expect(await screen.findByText("manual.json")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "View menu" }));
+    let viewResults = document.querySelector(".palette-results");
+    expect(viewResults).toBeInstanceOf(HTMLElement);
+    await user.click(
+      within(viewResults as HTMLElement).getByRole("button", { name: "Toggle Transfers" }),
+    );
+
+    await waitFor(() =>
+      expect(api.setLayout).toHaveBeenLastCalledWith(
+        expect.objectContaining({ transferDrawerOpen: false }),
+      ),
+    );
+    expect(drawer).toHaveClass("collapsed");
+    expect(screen.queryByText("manual.json")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "View menu" }));
+    viewResults = document.querySelector(".palette-results");
+    expect(viewResults).toBeInstanceOf(HTMLElement);
+    await user.click(
+      within(viewResults as HTMLElement).getByRole("button", { name: "Toggle Transfers" }),
+    );
+
+    await waitFor(() =>
+      expect(api.setLayout).toHaveBeenLastCalledWith(
+        expect.objectContaining({ transferDrawerOpen: true }),
+      ),
+    );
+    expect(drawer).not.toHaveClass("collapsed");
+    expect(await screen.findByText("manual.json")).toBeInTheDocument();
+  });
+
   it("surfaces transfer drawer toggle failures without unhandled rejection", async () => {
     const unhandled: unknown[] = [];
     const onUnhandled = (reason: unknown): void => {
