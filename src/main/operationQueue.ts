@@ -1822,20 +1822,18 @@ function progressTransform(onProgress: (bytes: number) => void): Transform {
   return new Transform({
     writableObjectMode: true,
     transform(chunk: unknown, _encoding, callback) {
-      try {
-        const buffer = downloadChunkToBuffer(chunk);
-        onProgress(buffer.byteLength);
-        callback(undefined, buffer);
-      } catch (error) {
-        callback(
-          error instanceof Error ? error : new Error("Provider returned invalid body chunk."),
-        );
+      const buffer = downloadChunkToBuffer(chunk);
+      if (!buffer) {
+        callback(new Error("Provider returned unsupported object body chunk."));
+        return;
       }
+      onProgress(buffer.byteLength);
+      callback(undefined, buffer);
     },
   });
 }
 
-function downloadChunkToBuffer(chunk: unknown): Buffer {
+function downloadChunkToBuffer(chunk: unknown): Buffer | undefined {
   if (Buffer.isBuffer(chunk)) {
     return chunk;
   }
@@ -1851,7 +1849,7 @@ function downloadChunkToBuffer(chunk: unknown): Buffer {
   if (ArrayBuffer.isView(chunk)) {
     return Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength);
   }
-  throw new Error("Provider returned unsupported object body chunk.");
+  return undefined;
 }
 
 async function fsyncFile(path: string): Promise<void> {
