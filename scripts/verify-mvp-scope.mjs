@@ -15,6 +15,12 @@ const BLOCKED_DEPENDENCIES = [
   { pattern: /^@azure\/storage-blob$/u, reason: "non-S3 object store SDK" },
   { pattern: /^@google-cloud\/storage$/u, reason: "non-S3 object store SDK" },
   { pattern: /^electron-updater$/u, reason: "self-update runtime" },
+  { pattern: /^pdfjs-dist$/u, reason: "PDF preview runtime" },
+  { pattern: /^react-pdf$/u, reason: "PDF preview runtime" },
+  { pattern: /^@react-pdf\/renderer$/u, reason: "PDF preview runtime" },
+  { pattern: /^hls\.js$/u, reason: "video preview runtime" },
+  { pattern: /^video\.js$/u, reason: "video preview runtime" },
+  { pattern: /^@videojs\//u, reason: "video preview runtime" },
 ];
 const BLOCKED_SOURCE_PATTERNS = [
   {
@@ -96,6 +102,20 @@ const BLOCKED_SOURCE_PATTERNS = [
     pattern:
       /(?:["'`][^"'`]*(?:\bEdit\s+ACL\b|\bObject\s+lock\b|\bLifecycle\s+rules\b)[^"'`]*["'`]|aria-label=["'][^"']*(?:\bEdit\s+ACL\b|\bObject\s+lock\b|\bLifecycle\s+rules\b)[^"']*["']|>\s*(?:Edit\s+ACL|Object\s+lock|Lifecycle\s+rules)\s*<)/iu,
     reason: "ACL/object-lock/lifecycle editing UI",
+  },
+  {
+    pattern:
+      /\b(?:PdfPreview\w*|PDFPreview\w*|previewPdf|startPdfPreview|VideoPreview\w*|previewVideo|startVideoPreview)\b/u,
+    reason: "PDF/video preview API",
+  },
+  {
+    pattern: /["'](?:object:preview-pdf|object:preview-video|preview:pdf|preview:video)["']/u,
+    reason: "PDF/video preview IPC channel",
+  },
+  {
+    pattern:
+      /(?:["'`][^"'`]*(?:\bPreview\s+PDF\b|\bOpen\s+PDF\s+preview\b|\bRender\s+PDF\b|\bPreview\s+video\b|\bOpen\s+video\s+preview\b|\bPlay\s+video\b|\bStream\s+video\b)[^"'`]*["'`]|aria-label=["'][^"']*(?:\bPreview\s+PDF\b|\bOpen\s+PDF\s+preview\b|\bRender\s+PDF\b|\bPreview\s+video\b|\bOpen\s+video\s+preview\b|\bPlay\s+video\b|\bStream\s+video\b)[^"']*["']|>\s*(?:Preview\s+PDF|Open\s+PDF\s+preview|Render\s+PDF|Preview\s+video|Open\s+video\s+preview|Play\s+video|Stream\s+video)\s*<)/iu,
+    reason: "PDF/video preview UI",
   },
 ];
 

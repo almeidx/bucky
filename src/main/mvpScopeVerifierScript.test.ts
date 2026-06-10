@@ -73,9 +73,14 @@ describe("MVP scope verifier script", () => {
         dependencies: {
           "@azure/storage-blob": "^12.0.0",
           "@google-cloud/storage": "^8.0.0",
+          "pdfjs-dist": "^5.0.0",
+          "hls.js": "^1.0.0",
         },
         devDependencies: {
           "electron-updater": "^6.0.0",
+        },
+        optionalDependencies: {
+          "video.js": "^8.0.0",
         },
       },
       failures,
@@ -84,7 +89,10 @@ describe("MVP scope verifier script", () => {
     expect(failures).toEqual([
       "dependencies.@azure/storage-blob is blocked: non-S3 object store SDK",
       "dependencies.@google-cloud/storage is blocked: non-S3 object store SDK",
+      "dependencies.pdfjs-dist is blocked: PDF preview runtime",
+      "dependencies.hls.js is blocked: video preview runtime",
       "devDependencies.electron-updater is blocked: self-update runtime",
+      "optionalDependencies.video.js is blocked: video preview runtime",
     ]);
   });
 
@@ -210,6 +218,42 @@ describe("MVP scope verifier script", () => {
       "src/renderer/src/App.tsx is blocked: object version history UI",
       "src/renderer/src/App.tsx is blocked: ACL/object-lock/lifecycle editing API",
       "src/renderer/src/App.tsx is blocked: ACL/object-lock/lifecycle editing UI",
+    ]);
+  });
+
+  it("reports post-MVP PDF and video preview paths while allowing generic preview fallback", async () => {
+    const verifier = await loadVerifier();
+    const allowedFailures: string[] = [];
+    const blockedFailures: string[] = [];
+
+    verifier.inspectProductionSource(
+      "src/renderer/src/App.tsx",
+      [
+        '<button aria-label="Preview object">Preview Object</button>',
+        'const fallback = "Unsupported preview type. Download the object to inspect it.";',
+        'const pdfFallback = "PDF files use the generic unsupported preview fallback.";',
+        'const videoFallback = "Video files use the generic unsupported preview fallback.";',
+      ].join("\n"),
+      allowedFailures,
+    );
+    verifier.inspectProductionSource(
+      "src/renderer/src/App.tsx",
+      [
+        "function PdfPreviewPane() { return null; }",
+        "function previewVideo(key: string) {",
+        "  return ipc.invoke('preview:video', key);",
+        "}",
+        '<button aria-label="Preview PDF">Preview PDF</button>',
+        '<button aria-label="Play video">Play video</button>',
+      ].join("\n"),
+      blockedFailures,
+    );
+
+    expect(allowedFailures).toEqual([]);
+    expect(blockedFailures).toEqual([
+      "src/renderer/src/App.tsx is blocked: PDF/video preview API",
+      "src/renderer/src/App.tsx is blocked: PDF/video preview IPC channel",
+      "src/renderer/src/App.tsx is blocked: PDF/video preview UI",
     ]);
   });
 
