@@ -210,10 +210,10 @@ function errorCauseText(cause: unknown): string {
     return `${cause.name} ${cause.message}${code} ${errorCauseText(cause.cause)}`;
   }
   if (typeof cause === "object") {
-    const code = "code" in cause ? String((cause as { code?: unknown }).code ?? "") : "";
-    const message =
-      "message" in cause ? String((cause as { message?: unknown }).message ?? "") : "";
-    return `${code} ${message}`;
+    const nestedCause = cause as { cause?: unknown; code?: unknown; message?: unknown };
+    const code = "code" in nestedCause ? String(nestedCause.code ?? "") : "";
+    const message = "message" in nestedCause ? String(nestedCause.message ?? "") : "";
+    return `${code} ${message} ${errorCauseText(nestedCause.cause)}`;
   }
   return String(cause);
 }

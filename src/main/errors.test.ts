@@ -214,6 +214,31 @@ describe("normalizeError", () => {
     );
   });
 
+  it("maps nested non-Error wrapped transport causes to endpoint guidance", () => {
+    const result = normalizeError(
+      {
+        name: "ProviderError",
+        message: "request failed",
+        cause: {
+          message: "outer provider wrapper",
+          cause: {
+            code: "ENOTFOUND",
+            message: "nested DNS lookup failed",
+          },
+        },
+      },
+      "list prefix",
+    );
+
+    expect(result).toEqual(
+      expect.objectContaining({
+        category: "network",
+        hint: expect.stringContaining("endpoint URL"),
+      }),
+    );
+    expect(result.redactedDetail).toContain("nested DNS lookup failed");
+  });
+
   it("maps primitive wrapped transport causes to endpoint guidance", () => {
     const result = normalizeError(
       {
