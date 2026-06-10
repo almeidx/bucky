@@ -173,6 +173,30 @@ describe("Bucky renderer", () => {
     }
   });
 
+  it("surfaces startup prefix state persistence failures without unhandled rejection", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const updateTab = vi.fn(async () => {
+      throw new Error("State store unavailable.");
+    });
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await renderWithMockApi({ api: { updateTab } });
+
+      expect(await screen.findByText("manifest.json")).toBeInTheDocument();
+      expect(
+        screen.getAllByText("Prefix state update failed: State store unavailable.").length,
+      ).toBeGreaterThan(0);
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
   it("surfaces clipboard failures for object identity copy actions", async () => {
     await renderWithMockApi();
     const user = userEvent.setup();
@@ -2140,6 +2164,45 @@ describe("Bucky renderer", () => {
     expect(screen.getByText("manifest.json")).toBeInTheDocument();
     expect(screen.getByText("README.md")).toBeInTheDocument();
     expect(listPrefix).toHaveBeenCalledTimes(2);
+  });
+
+  it("surfaces refresh state persistence failures without marking the bucket erroring", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+
+    expect(await screen.findByText("manifest.json")).toBeInTheDocument();
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await user.click(screen.getByRole("button", { name: "Refresh" }));
+
+      await waitFor(() =>
+        expect(api.updateTab).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            bucket: "example-backups",
+            loaded: true,
+            selectedKeys: [],
+            selectedRowIds: [],
+          }),
+        ),
+      );
+      expect(
+        screen.getAllByText("Prefix state update failed: State store unavailable.").length,
+      ).toBeGreaterThan(0);
+      expect(screen.getByText("manifest.json")).toBeInTheDocument();
+      const bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
+      expect(within(bucketButton).getByText("verified")).toBeInTheDocument();
+      expect(within(bucketButton).queryByText("State store unavailable.")).not.toBeInTheDocument();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
   });
 
   it("marks the active bucket erroring when prefix refresh fails and clears it on recovery", async () => {

@@ -399,7 +399,20 @@ export default function App(): ReactElement {
               if (!isCurrentPageListRequest(cancelState)) {
                 return;
               }
-              const state = await api.updateTab(nextTab);
+              let state: AppState;
+              try {
+                state = await api.updateTab(nextTab);
+              } catch (error) {
+                if (!isCurrentPageListRequest(cancelState)) {
+                  return;
+                }
+                setPage((current) => ({
+                  ...current,
+                  loading: false,
+                  status: `Prefix state update failed: ${userActionErrorMessage(error)}`,
+                }));
+                return;
+              }
               if (!isCurrentPageListRequest(cancelState)) {
                 return;
               }
@@ -843,7 +856,20 @@ export default function App(): ReactElement {
       if (!isCurrentPageListRequest(cancelState)) {
         return;
       }
-      const state = await api.updateTab(nextTab);
+      let state: AppState;
+      try {
+        state = await api.updateTab(nextTab);
+      } catch (error) {
+        if (!isCurrentPageListRequest(cancelState)) {
+          return;
+        }
+        setPage((current) => ({
+          ...current,
+          loading: false,
+          status: `Prefix state update failed: ${userActionErrorMessage(error)}`,
+        }));
+        return;
+      }
       if (!isCurrentPageListRequest(cancelState)) {
         return;
       }
