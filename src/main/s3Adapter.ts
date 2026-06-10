@@ -112,6 +112,10 @@ interface AdapterDeleteInput {
   keys: string[];
 }
 
+interface MultipartCopyOptions extends S3OperationOptions {
+  runSdk<T>(fn: () => Promise<T>): Promise<T>;
+}
+
 export class S3Adapter {
   private readonly limits = new Map<ConnectionId, LimitFunction>();
 
@@ -1280,9 +1284,9 @@ async function multipartCopyObject(
     destinationKey: string;
   },
   size: number,
-  options: S3OperationOptions & { runSdk?: <T>(fn: () => Promise<T>) => Promise<T> } = {},
+  options: MultipartCopyOptions,
 ): Promise<void> {
-  const runSdk = options.runSdk ?? ((fn) => fn());
+  const runSdk = options.runSdk;
   const source = encodeCopySource(input.sourceBucket, input.sourceKey);
   const [head, tags] = await Promise.all([
     runSdk(() =>
