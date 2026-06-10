@@ -4133,6 +4133,133 @@ describe("Bucky renderer", () => {
     }
   });
 
+  it("surfaces connection switch persistence failures without replacing the current listing", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const backupConnectionId = "conn_archive" as ConnectionId;
+    const baseConnection = makeSnapshot(makeState()).config.connections[0]!;
+    const connections: RendererSnapshot["config"]["connections"] = [
+      baseConnection,
+      {
+        ...baseConnection,
+        id: backupConnectionId,
+        displayName: "Archive Account",
+        provider: "custom",
+        endpoint: "https://objects.example.test",
+        region: "us-west-2",
+        maskedAccessKeyId: "ARCH...TEST",
+      },
+    ];
+    const listBuckets = vi.fn(async (id: ConnectionId) =>
+      id === backupConnectionId
+        ? [{ name: "archive", status: "verified" as const, manuallyPinned: false }]
+        : [{ name: "example-backups", status: "verified" as const, manuallyPinned: false }],
+    );
+    const { api } = await renderWithMockApi({
+      config: { connections },
+      api: { listBuckets },
+    });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+    listBuckets.mockClear();
+    vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await user.click(screen.getByRole("button", { name: "Select connection Archive Account" }));
+
+      await waitFor(() =>
+        expect(api.updateTab).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            connectionId: backupConnectionId,
+            bucket: undefined,
+            prefix: "",
+          }),
+        ),
+      );
+      expect(
+        screen.getAllByText("Connection switch failed: State store unavailable.").length,
+      ).toBeGreaterThan(0);
+      expect(screen.getByText("manifest.json")).toBeInTheDocument();
+      expect(screen.getByLabelText("Open bucket example-backups")).toBeInTheDocument();
+      expect(listBuckets).not.toHaveBeenCalled();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
+  it("surfaces bucket selection persistence failures without loading the new bucket", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const baseConnection = makeSnapshot(makeState()).config.connections[0]!;
+    const listBuckets = vi.fn(async () => [
+      { name: "example-backups", status: "verified" as const, manuallyPinned: false },
+      { name: "reports", status: "verified" as const, manuallyPinned: false },
+    ]);
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
+      bucket: request.bucket,
+      prefix: request.prefix,
+      rows: [
+        {
+          id: `object:${request.bucket}.json`,
+          type: "object" as const,
+          key: `${request.bucket}.json`,
+          displayName: `${request.bucket}.json`,
+          size: 10,
+        },
+      ],
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: "End of prefix.",
+    }));
+    const { api } = await renderWithMockApi({
+      config: {
+        connections: [
+          {
+            ...baseConnection,
+            pinnedBuckets: ["example-backups", "reports"],
+          },
+        ],
+      },
+      api: { listBuckets, listPrefix },
+    });
+    const user = userEvent.setup();
+    await screen.findByText("example-backups.json");
+    await screen.findByLabelText("Open bucket reports");
+    vi.mocked(api.updateTab).mockClear();
+    listPrefix.mockClear();
+    vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await user.click(screen.getByLabelText("Open bucket reports"));
+
+      await waitFor(() =>
+        expect(api.updateTab).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            bucket: "reports",
+            prefix: "",
+          }),
+        ),
+      );
+      expect(
+        screen.getAllByText("Bucket selection failed: State store unavailable.").length,
+      ).toBeGreaterThan(0);
+      expect(screen.getByText("example-backups.json")).toBeInTheDocument();
+      expect(screen.queryByText("reports.json")).not.toBeInTheDocument();
+      expect(listPrefix).not.toHaveBeenCalled();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
   it("ignores stale bucket discovery after switching connections", async () => {
     type BucketListResult = Awaited<ReturnType<BuckyApi["listBuckets"]>>;
     const backupConnectionId = "conn_archive" as ConnectionId;
@@ -7515,6 +7642,61 @@ describe("Bucky renderer", () => {
     expect(directJump).toHaveBeenCalledTimes(2);
   });
 
+  it("surfaces direct path persistence failures without applying resolved rows", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const directJump = vi.fn(async () => ({
+      bucket: "example-backups",
+      prefix: "logs/",
+      treatedAs: "prefix" as const,
+      rows: {
+        bucket: "example-backups",
+        prefix: "logs/",
+        rows: [
+          {
+            id: "object:logs/run.log",
+            type: "object" as const,
+            key: "logs/run.log",
+            displayName: "run.log",
+            size: 32,
+          },
+        ],
+        isTruncated: false,
+        loadedCount: 1,
+        statusMessage: "End of prefix.",
+      },
+    }));
+    const { api } = await renderWithMockApi({ api: { directJump } });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await user.type(screen.getByLabelText("Path or S3 URI"), "logs/{Enter}");
+
+      await waitFor(() =>
+        expect(api.updateTab).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            prefix: "logs/",
+            loaded: true,
+          }),
+        ),
+      );
+      expect(
+        screen.getAllByText("Path update failed: State store unavailable.").length,
+      ).toBeGreaterThan(0);
+      expect(screen.getByText("manifest.json")).toBeInTheDocument();
+      expect(screen.queryByText("run.log")).not.toBeInTheDocument();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
   it("navigates to the parent prefix from the toolbar Up button", async () => {
     const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
       bucket: request.bucket,
@@ -7567,6 +7749,68 @@ describe("Bucky renderer", () => {
       ),
     );
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("configs/");
+  });
+
+  it("surfaces toolbar Up persistence failures without loading the parent prefix", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
+      bucket: request.bucket,
+      prefix: request.prefix,
+      rows: [
+        {
+          id: `object:${request.prefix}item.json`,
+          type: "object" as const,
+          key: `${request.prefix}item.json`,
+          displayName: "item.json",
+          size: 128,
+        },
+      ],
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: "End of prefix.",
+    }));
+    const state = makeState({
+      prefix: "configs/database/",
+      selectedKeys: ["configs/database/item.json"],
+      sort: { column: "name", direction: "desc", complete: true },
+      loaded: true,
+    });
+    const { api } = await renderWithMockApi({ appState: state, api: { listPrefix } });
+    const user = userEvent.setup();
+    await waitFor(() =>
+      expect(listPrefix).toHaveBeenCalledWith(
+        expect.objectContaining({ prefix: "configs/database/" }),
+      ),
+    );
+    vi.mocked(api.updateTab).mockClear();
+    listPrefix.mockClear();
+    vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await user.click(screen.getByLabelText("Up"));
+
+      await waitFor(() =>
+        expect(api.updateTab).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            prefix: "configs/",
+            sort: undefined,
+            selectedKeys: [],
+          }),
+        ),
+      );
+      expect(
+        screen.getAllByText("Navigation update failed: State store unavailable.").length,
+      ).toBeGreaterThan(0);
+      expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("configs/database/");
+      expect(listPrefix).not.toHaveBeenCalled();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
   });
 
   it("tracks prefix history for toolbar Back and Forward navigation", async () => {
@@ -7678,6 +7922,47 @@ describe("Bucky renderer", () => {
       ),
     );
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("configs/");
+  });
+
+  it("surfaces prefix-open persistence failures without loading the child prefix", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const { api } = await renderWithMockApi();
+    await screen.findByText("configs");
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.listPrefix).mockClear();
+    vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      fireEvent.doubleClick(screen.getByText("configs"));
+
+      await waitFor(() =>
+        expect(api.updateTab).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            prefix: "configs/",
+            historyBack: [
+              expect.objectContaining({
+                connectionId,
+                bucket: "example-backups",
+                prefix: "",
+              }),
+            ],
+          }),
+        ),
+      );
+      expect(
+        screen.getAllByText("Navigation update failed: State store unavailable.").length,
+      ).toBeGreaterThan(0);
+      expect(screen.getByText("manifest.json")).toBeInTheDocument();
+      expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("");
+      expect(api.listPrefix).not.toHaveBeenCalled();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
   });
 
   it("keeps the toolbar Up button disabled at bucket root", async () => {

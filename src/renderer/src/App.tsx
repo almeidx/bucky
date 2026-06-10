@@ -1366,18 +1366,24 @@ export default function App(): ReactElement {
     invalidatePageListRequest();
     invalidateLoadAllRequest();
     invalidateBucketListRequest();
-    await updateActiveTab({
-      connectionId,
-      bucket: undefined,
-      prefix: "",
-      filterText: "",
-      sort: undefined,
-      selectedKeys: [],
-      selectedRowIds: [],
-      loaded: false,
-      historyBack: [],
-      historyForward: [],
-    });
+    const updated = await updateViewState(
+      {
+        connectionId,
+        bucket: undefined,
+        prefix: "",
+        filterText: "",
+        sort: undefined,
+        selectedKeys: [],
+        selectedRowIds: [],
+        loaded: false,
+        historyBack: [],
+        historyForward: [],
+      },
+      "Connection switch failed",
+    );
+    if (!updated) {
+      return;
+    }
     clearInspectorDetails();
     setPreview(undefined);
     setSelectedIndexAnchor(undefined);
@@ -1398,17 +1404,23 @@ export default function App(): ReactElement {
     invalidateDirectJumpRequest();
     invalidatePageListRequest();
     invalidateLoadAllRequest();
-    await updateActiveTab({
-      bucket,
-      prefix: "",
-      filterText: "",
-      sort: undefined,
-      selectedKeys: [],
-      selectedRowIds: [],
-      loaded: false,
-      historyBack: [],
-      historyForward: [],
-    });
+    const updated = await updateViewState(
+      {
+        bucket,
+        prefix: "",
+        filterText: "",
+        sort: undefined,
+        selectedKeys: [],
+        selectedRowIds: [],
+        loaded: false,
+        historyBack: [],
+        historyForward: [],
+      },
+      "Bucket selection failed",
+    );
+    if (!updated) {
+      return;
+    }
     clearInspectorDetails();
     setPreview(undefined);
     setSelectedIndexAnchor(undefined);
@@ -1457,11 +1469,14 @@ export default function App(): ReactElement {
       historyForward:
         direction === "back" ? trimNavigationHistory([...forward, current]) : forward.slice(0, -1),
     };
+    const updated = await updateViewState(nextTab, "Navigation update failed");
+    if (!updated) {
+      return;
+    }
     clearBrowserSelection();
     if (destination.bucket !== tab.bucket) {
       await loadBucketsWithVisibleBucket(destination.connectionId, destination.bucket);
     }
-    await updateActiveTab(nextTab);
     await refreshPrefix(nextTab);
   }
 
@@ -1484,8 +1499,11 @@ export default function App(): ReactElement {
       loaded: false,
       ...historyForDestination(tab, destination),
     };
+    const updated = await updateViewState(nextTab, "Navigation update failed");
+    if (!updated) {
+      return;
+    }
     clearBrowserSelection();
-    await updateActiveTab(nextTab);
     await refreshPrefix(nextTab);
   }
 
@@ -1557,15 +1575,22 @@ export default function App(): ReactElement {
       result.selectedKey && result.rows
         ? result.rows.rows.find((row) => row.key === result.selectedKey && row.type !== "prefix")
         : undefined;
-    await updateActiveTab({
-      bucket: result.bucket,
-      prefix: result.prefix,
-      sort: undefined,
-      selectedKeys: result.selectedKey ? [result.selectedKey] : [],
-      selectedRowIds: selectedRow ? [selectedRow.id] : [],
-      loaded: true,
-      ...historyForDestination(tab, destination),
-    });
+    const updated = await updateViewState(
+      {
+        bucket: result.bucket,
+        prefix: result.prefix,
+        sort: undefined,
+        selectedKeys: result.selectedKey ? [result.selectedKey] : [],
+        selectedRowIds: selectedRow ? [selectedRow.id] : [],
+        loaded: true,
+        ...historyForDestination(tab, destination),
+      },
+      "Path update failed",
+    );
+    if (!updated) {
+      setPage((current) => ({ ...current, loading: false }));
+      return;
+    }
     if (result.rows) {
       const reachedCeiling = isRowSoftCeilingReached(
         result.rows.rows.length,
@@ -1843,8 +1868,11 @@ export default function App(): ReactElement {
         loaded: false,
         ...historyForDestination(tab, destination),
       };
+      const updated = await updateViewState(nextTab, "Navigation update failed");
+      if (!updated) {
+        return;
+      }
       clearBrowserSelection();
-      await updateActiveTab(nextTab);
       await refreshPrefix(nextTab);
     } else {
       await loadInspector(row.key, true);
