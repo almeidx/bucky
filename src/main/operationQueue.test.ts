@@ -4484,6 +4484,53 @@ describe("OperationQueue", () => {
     }
   });
 
+  it("overwrites existing regular files when local conflict policy is overwrite", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bucky-conflict-overwrite-"));
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce({ ContentLength: 5 })
+      .mockResolvedValueOnce({ Body: Readable.from(["hello"]) });
+    const adapter = makeAdapter({
+      bundle: vi.fn(async () => ({
+        client: { send },
+        connection: {},
+        secret: {},
+      })) as unknown as S3Adapter["bundle"],
+    });
+    const queue = new OperationQueue(adapter, makeLogger());
+    try {
+      await writeFile(join(root, "file.txt"), "local");
+
+      const report = await queue.startDownload({
+        connectionId,
+        bucket: "bucket",
+        keys: ["file.txt"],
+        prefixes: [],
+        destination: root,
+        conflictPolicy: "overwrite",
+      });
+
+      await waitForReport(queue, report.id);
+
+      expect(await readFile(join(root, "file.txt"), "utf8")).toBe("hello");
+      expect(send).toHaveBeenCalledTimes(2);
+      expect(queue.transfers[0]).toEqual(
+        expect.objectContaining({
+          destination: join(root, "file.txt"),
+          status: "succeeded",
+        }),
+      );
+      expect(queue.reports[0]).toEqual(
+        expect.objectContaining({
+          status: "succeeded",
+          succeeded: 1,
+        }),
+      );
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("reports skipped downloads when local conflict policy is skip", async () => {
     const root = await mkdtemp(join(tmpdir(), "bucky-conflict-skip-"));
     const send = vi.fn().mockResolvedValueOnce({ ContentLength: 5 });
@@ -4529,6 +4576,57 @@ describe("OperationQueue", () => {
         }),
       );
       expect(send).toHaveBeenCalledTimes(1);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("fails safely when local conflict rename cannot find a free path", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bucky-conflict-rename-full-"));
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce({ ContentLength: 5 })
+      .mockResolvedValueOnce({ Body: Readable.from(["hello"]) });
+    const adapter = makeAdapter({
+      bundle: vi.fn(async () => ({
+        client: { send },
+        connection: {},
+        secret: {},
+      })) as unknown as S3Adapter["bundle"],
+    });
+    const queue = new OperationQueue(adapter, makeLogger());
+    try {
+      await writeFile(join(root, "file.txt"), "local");
+      for (let index = 1; index < 10_000; index += 1) {
+        await writeFile(join(root, `file (${index}).txt`), "existing");
+      }
+
+      const report = await queue.startDownload({
+        connectionId,
+        bucket: "bucket",
+        keys: ["file.txt"],
+        prefixes: [],
+        destination: root,
+        conflictPolicy: "rename",
+      });
+
+      await waitForReport(queue, report.id, 1_000);
+
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(queue.transfers[0]).toEqual(
+        expect.objectContaining({
+          status: "failed",
+          message: "Could not find a non-conflicting local file name.",
+        }),
+      );
+      expect(queue.reports[0]).toEqual(
+        expect.objectContaining({
+          status: "failed",
+          failed: 1,
+        }),
+      );
+      await expect(stat(join(root, "file.txt.part"))).rejects.toThrow("ENOENT");
+      expect(await readFile(join(root, "file.txt"), "utf8")).toBe("local");
     } finally {
       await rm(root, { recursive: true, force: true });
     }
@@ -6578,8 +6676,8 @@ function makePartialRegistry(): {
   };
 }
 
-async function waitForReport(queue: OperationQueue, id: string): Promise<void> {
-  for (let attempt = 0; attempt < 50; attempt += 1) {
+async function waitForReport(queue: OperationQueue, id: string, maxAttempts = 50): Promise<void> {
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     const report = queue.reports.find((item) => item.id === id);
     if (report && ["succeeded", "failed", "canceled", "skipped"].includes(report.status)) {
       return;
