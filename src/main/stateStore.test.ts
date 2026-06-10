@@ -47,6 +47,36 @@ describe("StateStore", () => {
     }
   });
 
+  it("normalizes close-tab ids before mutating state", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      const store = new StateStore(paths);
+      const initial = await store.load();
+      const primaryTabId = initial.tabs[0]!.id;
+      await store.updateTab({
+        ...initial.tabs[0]!,
+        prefix: "",
+      });
+      await store.updateTab({
+        id: "tab_secondary" as TabId,
+        prefix: "logs/",
+        filterText: "",
+        selectedKeys: [],
+        selectedRowIds: [],
+        loaded: false,
+        historyBack: [],
+        historyForward: [],
+      });
+
+      const state = await store.closeTab(" tab_secondary " as TabId);
+
+      expect(state.activeTabId).toBe(primaryTabId);
+      expect(state.tabs.map((tab) => tab.id)).toEqual([primaryTabId]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("normalizes update-tab and layout inputs while preserving runtime loaded state", async () => {
     const { root, paths } = await tempPaths();
     try {

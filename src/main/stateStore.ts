@@ -55,11 +55,15 @@ export class StateStore {
   }
 
   async closeTab(tabId: TabId): Promise<AppState> {
-    this.state.tabs = this.state.tabs.filter((tab) => tab.id !== tabId);
+    const normalizedTabId = normalizeOptionalTabId(tabId);
+    if (!normalizedTabId) {
+      return this.snapshot;
+    }
+    this.state.tabs = this.state.tabs.filter((tab) => tab.id !== normalizedTabId);
     if (this.state.tabs.length === 0) {
       this.state.tabs = [createDefaultTab()];
     }
-    if (this.state.activeTabId === tabId) {
+    if (this.state.activeTabId === normalizedTabId) {
       this.state.activeTabId = this.state.tabs[0]!.id;
     }
     await this.save();
