@@ -103,6 +103,22 @@ describe("Bucky renderer", () => {
     expect(inspectorView.getByText("us-east-1")).toBeInTheDocument();
     expect(inspectorView.getByText("owner=ops")).toBeInTheDocument();
     expect(inspectorView.queryByText("Tags", { selector: "dt" })).not.toBeInTheDocument();
+    const primaryActions = (inspectorPane as HTMLElement).querySelector(
+      ".inspector-primary-actions",
+    );
+    expect(primaryActions).toBeInstanceOf(HTMLElement);
+    const primaryActionView = within(primaryActions as HTMLElement);
+    expect(primaryActionView.getByRole("button", { name: "Download" })).toHaveTextContent(
+      "Download",
+    );
+    expect(primaryActionView.getByRole("button", { name: "Copy S3 URI" })).toHaveTextContent(
+      "S3 URI",
+    );
+    const identityActions = (inspectorPane as HTMLElement).querySelector(".selection-copy-actions");
+    expect(identityActions).toBeInstanceOf(HTMLElement);
+    expect(
+      within(identityActions as HTMLElement).queryByRole("button", { name: "Copy S3 URI" }),
+    ).not.toBeInTheDocument();
 
     await user.click(inspectorView.getByRole("button", { name: "Copy bucket name" }));
     expect(writeText).toHaveBeenLastCalledWith("example-backups");
@@ -6397,7 +6413,7 @@ describe("Bucky renderer", () => {
     await selectManifest(user);
 
     await user.click(screen.getByLabelText("Download"));
-    expect(await screen.findByText("Download")).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Download dialog" })).toBeInTheDocument();
     await user.click(screen.getByLabelText("Choose download destination"));
     await user.selectOptions(screen.getByLabelText("Local conflict policy"), "overwrite");
     await user.click(screen.getByLabelText("Start download"));

@@ -912,6 +912,12 @@ dd {
   background: #0b65c2;
 }
 
+.inspector-secondary-actions button:first-child {
+  border-color: var(--control-border);
+  color: var(--text);
+  background: var(--surface);
+}
+
 .selection-copy-actions button {
   flex: 1;
   min-width: 0;

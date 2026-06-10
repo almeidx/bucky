@@ -3659,17 +3659,6 @@ function Inspector(props: {
   const details = props.selectedRows.length <= 1 ? props.details : undefined;
   return (
     <div className="inspector-body">
-      <div className="inspector-actions">
-        <button aria-label="Download" onClick={props.onDownload} title="Download">
-          <Download />
-        </button>
-        <button aria-label="Rename or move" onClick={props.onRename} title="Rename or move">
-          <Edit3 />
-        </button>
-        <button aria-label="Delete" onClick={props.onDelete} title="Delete">
-          <Trash2 />
-        </button>
-      </div>
       {details ? (
         <>
           <div className="inspector-hero">
@@ -3678,6 +3667,16 @@ function Inspector(props: {
             </span>
             <h2>{details.key}</h2>
             <p>{formatObjectKindLabel(details.key, details.contentType)}</p>
+          </div>
+          <div className="inspector-actions inspector-primary-actions">
+            <button aria-label="Download" onClick={props.onDownload} title="Download">
+              <Download />
+              Download
+            </button>
+            <button aria-label="Copy S3 URI" onClick={props.onCopyS3Uri} title="Copy S3 URI">
+              <Link />
+              S3 URI
+            </button>
           </div>
           <dl>
             <dt>Bucket</dt>
@@ -3750,12 +3749,8 @@ function Inspector(props: {
               <KeyRound />
               Raw key
             </button>
-            <button aria-label="Copy S3 URI" onClick={props.onCopyS3Uri}>
-              <Link />
-              S3 URI
-            </button>
           </div>
-          <div className="inspector-actions">
+          <div className="inspector-actions inspector-secondary-actions">
             <button
               aria-label="Preview object"
               disabled={Boolean(props.previewRequest)}
@@ -3786,17 +3781,38 @@ function Inspector(props: {
               <Link />
               Presign
             </button>
+            <button aria-label="Rename or move" onClick={props.onRename} title="Rename or move">
+              <Edit3 />
+              Rename
+            </button>
+            <button aria-label="Delete" onClick={props.onDelete} title="Delete">
+              <Trash2 />
+              Delete
+            </button>
           </div>
           {props.preview && <PreviewPane preview={props.preview} onDownload={props.onDownload} />}
         </>
       ) : (
-        <SelectionInspector
-          bucket={props.bucket}
-          rows={props.selectedRows}
-          onCopyBucket={props.onCopyBucket}
-          onCopyKeys={props.onCopyKeys}
-          onCopyUris={props.onCopyUris}
-        />
+        <>
+          <div className="inspector-actions">
+            <button aria-label="Download" onClick={props.onDownload} title="Download">
+              <Download />
+            </button>
+            <button aria-label="Rename or move" onClick={props.onRename} title="Rename or move">
+              <Edit3 />
+            </button>
+            <button aria-label="Delete" onClick={props.onDelete} title="Delete">
+              <Trash2 />
+            </button>
+          </div>
+          <SelectionInspector
+            bucket={props.bucket}
+            rows={props.selectedRows}
+            onCopyBucket={props.onCopyBucket}
+            onCopyKeys={props.onCopyKeys}
+            onCopyUris={props.onCopyUris}
+          />
+        </>
       )}
     </div>
   );
