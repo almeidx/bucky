@@ -221,19 +221,20 @@ function errorCauseText(cause: unknown): string {
 }
 
 function isNetworkFailure(lower: string): boolean {
-  return [
+  const transportMarkers = [
     "econnrefused",
     "econnreset",
     "etimedout",
     "eai_again",
     "enotfound",
-    "dns",
     "connection refused",
     "connection reset",
     "connect timeout",
     "connect timed out",
     "socket hang up",
-  ].some((needle) => lower.includes(needle));
+  ];
+
+  return transportMarkers.some((needle) => lower.includes(needle)) || /\bdns\b/u.test(lower);
 }
 
 function accessDeniedHint(operation: string): string {

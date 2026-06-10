@@ -198,6 +198,22 @@ describe("normalizeError", () => {
     expect(result.redactedDetail).toContain(marker);
   });
 
+  it("does not treat incidental dns substrings in local paths as network failures", () => {
+    const error = Object.assign(
+      new Error("ENAMETOOLONG: name too long, lstat '/tmp/bucky-probe-error-slzdns/file'"),
+      { code: "ENAMETOOLONG" },
+    );
+    const result = normalizeError(error, "download object");
+
+    expect(result).toEqual(
+      expect.objectContaining({
+        category: "unknown",
+        title: "Provider error",
+        message: expect.stringContaining("ENAMETOOLONG"),
+      }),
+    );
+  });
+
   it("maps wrapped transport causes to endpoint guidance", () => {
     const cause = Object.assign(new Error("connect ETIMEDOUT 10.0.0.1:9000"), {
       code: "ETIMEDOUT",
