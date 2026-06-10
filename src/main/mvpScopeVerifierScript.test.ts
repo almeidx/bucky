@@ -96,6 +96,77 @@ describe("MVP scope verifier script", () => {
     ]);
   });
 
+  it("reports post-MVP package artifact targets while allowing AppImage packaging", async () => {
+    const verifier = await loadVerifier();
+    const allowedFailures: string[] = [];
+    const blockedFailures: string[] = [];
+
+    verifier.inspectPackageMetadata(
+      {
+        scripts: {
+          "package:appimage": "pnpm run build && pnpm run package:appimage:prepared",
+          "package:appimage:prepared": "electron-builder --linux AppImage --publish never",
+        },
+        build: {
+          linux: {
+            target: [
+              "AppImage",
+              {
+                target: "AppImage",
+                arch: ["x64"],
+              },
+            ],
+          },
+        },
+      },
+      allowedFailures,
+    );
+    verifier.inspectPackageMetadata(
+      {
+        scripts: {
+          "package:flatpak": "flatpak-builder build",
+          "package:portable": "electron-builder --linux AppImage --publish never",
+          "package:tarball": "tar -czf release/bucky.tar.gz dist",
+          "package:release": "electron-builder --linux zip",
+        },
+        build: {
+          mac: {
+            target: "dmg",
+          },
+          win: {
+            target: "nsis",
+          },
+          linux: {
+            target: [
+              "AppImage",
+              "deb",
+              {
+                target: "flatpak",
+              },
+              {
+                target: "tar.gz",
+              },
+            ],
+          },
+        },
+      },
+      blockedFailures,
+    );
+
+    expect(allowedFailures).toEqual([]);
+    expect(blockedFailures).toEqual([
+      "scripts.package:flatpak is blocked: post-MVP package artifact script",
+      "scripts.package:portable is blocked: post-MVP package artifact script",
+      "scripts.package:tarball is blocked: post-MVP package artifact script",
+      "scripts.package:release is blocked: post-MVP package artifact command",
+      "build.mac is blocked: macOS artifacts are post-MVP",
+      "build.win is blocked: Windows artifacts are post-MVP",
+      "build.linux.target deb is blocked: AppImage is the only MVP package target",
+      "build.linux.target flatpak is blocked: AppImage is the only MVP package target",
+      "build.linux.target tar.gz is blocked: AppImage is the only MVP package target",
+    ]);
+  });
+
   it("reports direct upload production source paths", async () => {
     const verifier = await loadVerifier();
     const failures: string[] = [];

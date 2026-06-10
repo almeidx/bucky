@@ -7,6 +7,36 @@ import { pathToFileURL } from "node:url";
 const SOURCE_DIRS = ["src/shared", "src/main", "src/preload", "src/renderer/src"];
 const SOURCE_EXTENSIONS = new Set([".cjs", ".js", ".jsx", ".mjs", ".ts", ".tsx"]);
 const DEPENDENCY_GROUPS = ["dependencies", "devDependencies", "optionalDependencies"];
+const POST_MVP_PACKAGE_TARGETS = new Set([
+  "7z",
+  "appx",
+  "deb",
+  "dmg",
+  "flatpak",
+  "mas",
+  "msi",
+  "nsis",
+  "pkg",
+  "portable",
+  "rpm",
+  "snap",
+  "tar",
+  "tar.gz",
+  "zip",
+]);
+const BLOCKED_PACKAGE_SCRIPT_NAME =
+  /^package:(?:7z|appx|deb|dmg|flatpak|mac|mas|msi|nsis|pkg|portable|rpm|snap|tar(?:ball)?|win(?:dows)?|zip)\b/iu;
+const BLOCKED_PACKAGE_SCRIPT_COMMANDS = [
+  {
+    pattern:
+      /\belectron-builder\b[\s\S]*\b(?:7z|appx|deb|dmg|flatpak|mac|mas|msi|nsis|pkg|portable|rpm|snap|tar\.gz|win|windows|zip)\b/iu,
+    reason: "post-MVP package artifact command",
+  },
+  {
+    pattern: /\bflatpak-builder\b/u,
+    reason: "post-MVP package artifact command",
+  },
+];
 const BLOCKED_DEPENDENCIES = [
   { pattern: /^@aws-sdk\/lib-storage$/u, reason: "direct object upload helper SDK" },
   { pattern: /^uppy$/u, reason: "browser upload UI/runtime" },
@@ -120,6 +150,8 @@ const BLOCKED_SOURCE_PATTERNS = [
 ];
 
 export function inspectPackageMetadata(packageMetadata, failures) {
+  inspectPackageScripts(packageMetadata, failures);
+  inspectPackageBuildTargets(packageMetadata, failures);
   for (const group of DEPENDENCY_GROUPS) {
     const dependencies = packageMetadata?.[group];
     if (!dependencies || typeof dependencies !== "object" || Array.isArray(dependencies)) {
@@ -132,6 +164,78 @@ export function inspectPackageMetadata(packageMetadata, failures) {
       }
     }
   }
+}
+
+function inspectPackageScripts(packageMetadata, failures) {
+  const scripts = packageMetadata?.scripts;
+  if (!scripts || typeof scripts !== "object" || Array.isArray(scripts)) {
+    return;
+  }
+  for (const [name, command] of Object.entries(scripts)) {
+    const blockedByName = BLOCKED_PACKAGE_SCRIPT_NAME.test(name);
+    if (blockedByName) {
+      failures.push(`scripts.${name} is blocked: post-MVP package artifact script`);
+    }
+    if (blockedByName || typeof command !== "string") {
+      continue;
+    }
+    for (const blocked of BLOCKED_PACKAGE_SCRIPT_COMMANDS) {
+      if (blocked.pattern.test(command)) {
+        failures.push(`scripts.${name} is blocked: ${blocked.reason}`);
+      }
+    }
+  }
+}
+
+function inspectPackageBuildTargets(packageMetadata, failures) {
+  const build = packageMetadata?.build;
+  if (!build || typeof build !== "object" || Array.isArray(build)) {
+    return;
+  }
+  if ("mac" in build) {
+    failures.push("build.mac is blocked: macOS artifacts are post-MVP");
+  }
+  if ("win" in build) {
+    failures.push("build.win is blocked: Windows artifacts are post-MVP");
+  }
+
+  const linux = build.linux;
+  if (!linux || typeof linux !== "object" || Array.isArray(linux)) {
+    return;
+  }
+  for (const target of normalizedPackageTargets(linux.target)) {
+    const targetName = packageTargetName(target);
+    if (!targetName || targetName.toLowerCase() === "appimage") {
+      continue;
+    }
+    if (POST_MVP_PACKAGE_TARGETS.has(targetName.toLowerCase())) {
+      failures.push(
+        `build.linux.target ${targetName} is blocked: AppImage is the only MVP package target`,
+      );
+    }
+  }
+}
+
+function normalizedPackageTargets(targets) {
+  if (targets === undefined) {
+    return [];
+  }
+  return Array.isArray(targets) ? targets : [targets];
+}
+
+function packageTargetName(target) {
+  if (typeof target === "string") {
+    return target.trim();
+  }
+  if (
+    target &&
+    typeof target === "object" &&
+    !Array.isArray(target) &&
+    typeof target.target === "string"
+  ) {
+    return target.target.trim();
+  }
+  return undefined;
 }
 
 export function inspectProductionSource(path, content, failures) {
