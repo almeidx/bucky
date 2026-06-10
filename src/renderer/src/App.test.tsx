@@ -2289,6 +2289,21 @@ describe("Bucky renderer", () => {
     expect(await screen.findByRole("heading", { name: "3 selected" })).toBeInTheDocument();
   });
 
+  it("opens the rename or move flow from the command palette", async () => {
+    await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.keyboard("{Control>}k{/Control}");
+    await user.click(screen.getByRole("button", { name: "Rename or Move Selection" }));
+
+    expect(await screen.findByRole("heading", { name: "Rename / Move" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Destination bucket")).toHaveValue("example-backups");
+    expect(screen.getByLabelText("Remote conflict policy")).toHaveValue("cancel");
+    expect(screen.getByText(/S3 move is copy followed by delete/u)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Typed rename confirmation")).not.toBeInTheDocument();
+  });
+
   it("invokes single-object actions from the command palette", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
