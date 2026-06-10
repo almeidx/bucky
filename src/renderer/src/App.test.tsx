@@ -1968,6 +1968,17 @@ describe("Bucky renderer", () => {
     expect(screen.queryByText("Copy Keys")).not.toBeInTheDocument();
   });
 
+  it("opens the command palette with Meta-K", async () => {
+    await renderWithMockApi();
+    const user = userEvent.setup();
+
+    await user.keyboard("{Meta>}k{/Meta}");
+
+    expect(await screen.findByRole("textbox", { name: "Command palette" })).toHaveFocus();
+    expect(screen.getByText("Refresh")).toBeInTheDocument();
+    expect(screen.getByText("Select All Loaded")).toBeInTheDocument();
+  });
+
   it("opens the command palette from the toolbar with a fresh query", async () => {
     await renderWithMockApi({
       state: {
