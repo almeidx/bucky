@@ -90,6 +90,25 @@ describe("MVP scope verifier script", () => {
     ]);
   });
 
+  it("reports common user-facing upload labels before UI paths ship", async () => {
+    const verifier = await loadVerifier();
+    const failures: string[] = [];
+
+    verifier.inspectProductionSource(
+      "src/renderer/src/App.tsx",
+      [
+        'const primary = "Upload files";',
+        "const dropCopy = `Drop files here`;",
+        '<button aria-label="Upload folder">Upload folder</button>',
+        "<button>Upload object</button>",
+        'const picker = "Select local folder to upload";',
+      ].join("\n"),
+      failures,
+    );
+
+    expect(failures).toEqual(["src/renderer/src/App.tsx is blocked: user-facing upload UI"]);
+  });
+
   it("scans production source while ignoring tests", async () => {
     const verifier = await loadVerifier();
     const root = await mkdtemp(join(tmpdir(), "bucky-mvp-scope-verifier-"));

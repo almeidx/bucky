@@ -36,7 +36,7 @@ const BLOCKED_SOURCE_PATTERNS = [
   },
   {
     pattern:
-      /(?:["']Upload["']|aria-label=["'][^"']*\bUpload\b[^"']*["']|>\s*Upload\s*<|\bChoose files to upload\b|\bDrop files\b)/u,
+      /(?:["'`][^"'`]*(?:\bUpload\s+(?:file|files|folder|folders|object|objects|prefix|prefixes)\b|\b(?:Choose|Select)\s+[^"'`]*\s+to upload\b|\bDrop files\b)[^"'`]*["'`]|aria-label=["'][^"']*\bUpload\b[^"']*["']|>\s*Upload(?:\s+(?:file|files|folder|folders|object|objects|prefix|prefixes))?\s*<)/iu,
     reason: "user-facing upload UI",
   },
 ];
