@@ -2796,6 +2796,51 @@ describe("Bucky renderer", () => {
     expect(screen.getByLabelText("Path or S3 URI")).toHaveFocus();
   });
 
+  it("routes Meta keyboard accelerators for refresh, inspector, download, select all, and close", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+
+    vi.mocked(api.updateTab).mockClear();
+    await user.keyboard("{Meta>}a{/Meta}");
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenCalledWith(
+        expect.objectContaining({
+          selectedKeys: ["configs/", "manifest.json", "README.md"],
+          selectedRowIds: ["prefix:configs/", "object:manifest.json", "object:README.md"],
+        }),
+      ),
+    );
+
+    await user.keyboard("{Meta>}d{/Meta}");
+    expect(await screen.findByLabelText("Download destination")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByLabelText("Download destination")).not.toBeInTheDocument(),
+    );
+
+    vi.mocked(api.listPrefix).mockClear();
+    await user.keyboard("{Meta>}r{/Meta}");
+    await waitFor(() =>
+      expect(api.listPrefix).toHaveBeenCalledWith(
+        expect.objectContaining({
+          connectionId,
+          bucket: "example-backups",
+          prefix: "",
+        }),
+      ),
+    );
+
+    await user.click(document.body);
+    await user.keyboard("{Meta>}i{/Meta}");
+    expect(api.setLayout).toHaveBeenLastCalledWith(
+      expect.objectContaining({ inspectorOpen: false }),
+    );
+
+    await user.keyboard("{Meta>}w{/Meta}");
+    await waitFor(() => expect(api.closeTab).toHaveBeenCalledWith(tabId));
+  });
+
   it("toggles the inspector from the toolbar button", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
