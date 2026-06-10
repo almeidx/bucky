@@ -295,6 +295,9 @@ export class OperationQueue {
     if (report.status !== "failed") {
       throw new Error("Only failed operation reports can be retried.");
     }
+    if (report.retryable !== true) {
+      throw new Error("Operation report is no longer retryable.");
+    }
     const failedDetails = report.details.filter((detail) => detail.status === "failed");
     if (failedDetails.length === 0) {
       throw new Error("Operation report has no failed items to retry.");

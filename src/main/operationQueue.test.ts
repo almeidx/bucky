@@ -811,6 +811,13 @@ describe("OperationQueue", () => {
     expect(failed).toEqual(expect.objectContaining({ status: "failed", retryable: true }));
     const deleteCallCount = vi.mocked(adapter.deleteObjects).mock.calls.length;
 
+    delete failed!.retryable;
+    await expect(queue.retryOperation(failedReport.id)).rejects.toThrow(
+      "Operation report is no longer retryable.",
+    );
+    expect(adapter.deleteObjects).toHaveBeenCalledTimes(deleteCallCount);
+    failed!.retryable = true;
+
     failed!.details = failed!.details.map((detail) => ({
       ...detail,
       status: "succeeded" as const,
