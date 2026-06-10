@@ -496,6 +496,49 @@ describe("OperationQueue", () => {
     );
   });
 
+  it("stops recursive delete before listing the next prefix after cancellation", async () => {
+    let queue: OperationQueue;
+    const adapter = makeAdapter({
+      listObjectsRecursive: vi.fn(async function* (_connectionId, _bucket, prefix) {
+        if (prefix === "second/") {
+          throw new Error("second prefix should not be listed after cancellation");
+        }
+        yield { key: "first/a.txt" };
+        const report = queue.reports.find((item) => item.kind === "delete");
+        queue.cancelOperation(report!.id);
+      }),
+      deleteObjects: vi.fn(async () => {
+        throw new Error("delete should not start after cancellation");
+      }),
+    });
+    queue = new OperationQueue(adapter, makeLogger());
+
+    const report = await queue.startDelete({
+      connectionId,
+      bucket: "bucket",
+      keys: [],
+      prefixes: ["first/", "second/"],
+    });
+    await waitForReport(queue, report.id);
+
+    expect(adapter.listObjectsRecursive).toHaveBeenCalledTimes(1);
+    expect(adapter.listObjectsRecursive).toHaveBeenCalledWith(
+      connectionId,
+      "bucket",
+      "first/",
+      expect.objectContaining({ abortSignal: expect.any(AbortSignal) }),
+    );
+    expect(adapter.deleteObjects).not.toHaveBeenCalled();
+    expect(queue.reports[0]).toEqual(
+      expect.objectContaining({
+        status: "canceled",
+        succeeded: 0,
+        failed: 0,
+        details: [],
+      }),
+    );
+  });
+
   it("reports recursive delete listing abort errors as canceled after operation cancellation", async () => {
     const continueListing = deferred();
     const warn = vi.fn(async () => undefined);
