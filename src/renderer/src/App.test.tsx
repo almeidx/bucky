@@ -4690,9 +4690,11 @@ describe("Bucky renderer", () => {
     expect(screen.getByLabelText("Start rename or move")).toBeDisabled();
     await user.type(screen.getByLabelText("Typed rename confirmation"), "wrong/");
     expect(screen.getByLabelText("Start rename or move")).toBeDisabled();
+    await user.keyboard("{Enter}");
+    expect(api.startRename).not.toHaveBeenCalled();
     await user.clear(screen.getByLabelText("Typed rename confirmation"));
     await user.type(screen.getByLabelText("Typed rename confirmation"), "configs/");
-    await user.click(screen.getByLabelText("Start rename or move"));
+    await user.keyboard("{Enter}");
 
     await waitFor(() =>
       expect(api.startRename).toHaveBeenCalledWith(
@@ -5237,7 +5239,7 @@ describe("Bucky renderer", () => {
 
     await user.type(typedConfirmation, "configs/");
     expect(screen.getByLabelText("Confirm delete")).toBeEnabled();
-    await user.click(screen.getByLabelText("Confirm delete"));
+    await user.keyboard("{Enter}");
 
     await waitFor(() =>
       expect(api.startDelete).toHaveBeenCalledWith({
@@ -5312,10 +5314,12 @@ describe("Bucky renderer", () => {
 
     await user.type(typedConfirmation, "configs/");
     expect(screen.getByLabelText("Confirm delete")).toBeDisabled();
+    await user.keyboard("{Enter}");
+    expect(api.startDelete).not.toHaveBeenCalled();
     await user.clear(typedConfirmation);
     await user.type(typedConfirmation, "example-backups");
     expect(screen.getByLabelText("Confirm delete")).toBeEnabled();
-    await user.click(screen.getByLabelText("Confirm delete"));
+    await user.keyboard("{Enter}");
 
     await waitFor(() =>
       expect(api.startDelete).toHaveBeenCalledWith({

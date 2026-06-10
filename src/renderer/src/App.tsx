@@ -4597,12 +4597,18 @@ function DialogRenderer(props: {
                 aria-label="Typed delete confirmation"
                 value={dialog.typed}
                 onChange={(event) => setDialog({ ...dialog, typed: event.currentTarget.value })}
+                onKeyDown={(event) => {
+                  if (isDialogSubmitEvent(event) && !isConfirmDeleteDisabled(dialog)) {
+                    event.preventDefault();
+                    void props.confirmDelete();
+                  }
+                }}
               />
             )}
             <button
               aria-label="Confirm delete"
               className="danger-button"
-              disabled={dialog.plan.level === "typed" && dialog.typed !== dialog.plan.typedValue}
+              disabled={isConfirmDeleteDisabled(dialog)}
               onClick={() => void props.confirmDelete()}
             >
               <Trash2 />
@@ -4828,12 +4834,18 @@ function DialogRenderer(props: {
                   aria-label="Typed rename confirmation"
                   value={dialog.typed}
                   onChange={(event) => setDialog({ ...dialog, typed: event.currentTarget.value })}
+                  onKeyDown={(event) => {
+                    if (isDialogSubmitEvent(event) && !isRenameDisabled(dialog)) {
+                      event.preventDefault();
+                      void props.confirmRename();
+                    }
+                  }}
                 />
               </>
             )}
             <button
               aria-label="Start rename or move"
-              disabled={Boolean(dialog.typedValue && dialog.typed !== dialog.typedValue)}
+              disabled={isRenameDisabled(dialog)}
               onClick={() => void props.confirmRename()}
             >
               <Check />
@@ -5017,6 +5029,22 @@ function isValidRowSoftCeiling(dialog: Extract<DialogState, { kind: "row-ceiling
     Number.isFinite(dialog.nextCeiling) &&
     dialog.nextCeiling > dialog.ceiling &&
     dialog.nextCeiling >= dialog.loadedCount
+  );
+}
+
+function isConfirmDeleteDisabled(
+  dialog: Extract<DialogState, { kind: "confirm-delete" }>,
+): boolean {
+  return dialog.plan.level === "typed" && dialog.typed !== dialog.plan.typedValue;
+}
+
+function isRenameDisabled(dialog: Extract<DialogState, { kind: "rename" }>): boolean {
+  return Boolean(dialog.typedValue && dialog.typed !== dialog.typedValue);
+}
+
+function isDialogSubmitEvent(event: KeyboardEvent<HTMLInputElement>): boolean {
+  return (
+    event.key === "Enter" && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
   );
 }
 
