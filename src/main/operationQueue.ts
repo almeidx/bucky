@@ -1,7 +1,7 @@
 import { GetObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
 import pLimit, { type LimitFunction } from "p-limit";
 import { createReadStream, createWriteStream } from "node:fs";
-import { mkdir, open, rename, rm, stat } from "node:fs/promises";
+import { lstat, mkdir, open, rename, rm, stat } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { basename, dirname, extname, join } from "node:path";
 import { pipeline } from "node:stream/promises";
@@ -1330,7 +1330,7 @@ async function resolveDownloadTarget(
   if (preferredPath && !(await pathExists(preferredPath))) {
     return { status: "download", path: preferredPath };
   }
-  const existing = await stat(basePath).then(
+  const existing = await lstat(basePath).then(
     (value) => value,
     () => undefined,
   );
@@ -1355,7 +1355,7 @@ async function resolveDownloadTarget(
   for (let index = 1; index < 10_000; index += 1) {
     const renamed = localConflictRenamePath(basePath, index);
     if (
-      !(await stat(renamed).then(
+      !(await lstat(renamed).then(
         () => true,
         () => false,
       ))
@@ -1367,7 +1367,7 @@ async function resolveDownloadTarget(
 }
 
 async function pathExists(path: string): Promise<boolean> {
-  return stat(path).then(
+  return lstat(path).then(
     () => true,
     () => false,
   );

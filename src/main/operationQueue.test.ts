@@ -1,5 +1,5 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
@@ -4624,6 +4624,49 @@ describe("OperationQueue", () => {
           isDirectory: expect.any(Function),
         }),
       );
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("treats dangling symlink download targets as existing local conflicts", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bucky-conflict-symlink-"));
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce({ ContentLength: 5 })
+      .mockResolvedValueOnce({ Body: Readable.from(["hello"]) });
+    const adapter = makeAdapter({
+      bundle: vi.fn(async () => ({
+        client: { send },
+        connection: {},
+        secret: {},
+      })) as unknown as S3Adapter["bundle"],
+    });
+    const queue = new OperationQueue(adapter, makeLogger());
+    try {
+      await symlink("missing-target.txt", join(root, "file.txt"));
+
+      const report = await queue.startDownload({
+        connectionId,
+        bucket: "bucket",
+        keys: ["file.txt"],
+        prefixes: [],
+        destination: root,
+        conflictPolicy: "ask",
+      });
+
+      await waitForReport(queue, report.id);
+
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(queue.transfers[0]).toEqual(
+        expect.objectContaining({
+          status: "failed",
+          message: "Local file already exists and no conflict policy was selected.",
+        }),
+      );
+      const entry = await lstat(join(root, "file.txt"));
+      expect(entry.isSymbolicLink()).toBe(true);
+      await expect(stat(join(root, "file.txt.part"))).rejects.toThrow("ENOENT");
     } finally {
       await rm(root, { recursive: true, force: true });
     }
