@@ -4834,6 +4834,49 @@ describe("Bucky renderer", () => {
     );
   });
 
+  it("surfaces failed connection tests from the editor without leaving loading state", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const testError: NormalizedError = {
+      category: "tls",
+      title: "TLS validation failed",
+      message: "Certificate rejected.",
+      hint: "Check the custom CA bundle path.",
+    };
+    const testConnection = vi.fn(async () => {
+      throw testError;
+    });
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      const { api } = await renderWithMockApi({ api: { testConnection } });
+      const user = userEvent.setup();
+
+      await screen.findByText("manifest.json");
+      vi.mocked(api.snapshot).mockClear();
+      vi.mocked(api.listBuckets).mockClear();
+
+      await user.click(await screen.findByRole("button", { name: "Edit active connection" }));
+      await user.click(screen.getByRole("button", { name: "Test connection" }));
+
+      await waitFor(() => expect(testConnection).toHaveBeenCalledWith(connectionId));
+      expect(await screen.findByText("Error")).toBeInTheDocument();
+      expect(screen.getByText("Certificate rejected.")).toBeInTheDocument();
+      expect(screen.getByText("Connection test failed: Certificate rejected.")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Test connection" })).toBeEnabled();
+      const connectionRow = screen.getByRole("button", { name: "Select connection AWS" });
+      expect(within(connectionRow).queryByText("AKIA...TEST · loading")).not.toBeInTheDocument();
+      expect(within(connectionRow).getByText("AKIA...TEST · verified")).toBeInTheDocument();
+      expect(api.snapshot).not.toHaveBeenCalled();
+      expect(api.listBuckets).not.toHaveBeenCalled();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
   it("preserves existing credentials when saving connection edits with blank credential fields", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();

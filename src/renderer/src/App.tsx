@@ -2389,6 +2389,24 @@ export default function App(): ReactElement {
       if (activeTabValue?.connectionId === connection.id) {
         void loadBuckets(connection.id);
       }
+    } catch (error) {
+      const normalizedError = normalizedProviderError(error);
+      const message = normalizedError?.message.trim() || userActionErrorMessage(error);
+      setDialog({
+        kind: "connection",
+        connection,
+        validation: {
+          ok: false,
+          checkedAt: new Date().toISOString(),
+          message,
+          ...(normalizedError ? { error: normalizedError } : {}),
+        },
+        testing: false,
+      });
+      setPage((current) => ({
+        ...current,
+        status: `Connection test failed: ${message}`,
+      }));
     } finally {
       setTestingConnectionId(undefined);
     }
@@ -5305,6 +5323,10 @@ function objectDetailsErrorMarksBucketError(error: NormalizedError): boolean {
 }
 
 function userActionErrorMessage(error: unknown): string {
+  const normalizedError = normalizedProviderError(error);
+  if (normalizedError?.message.trim()) {
+    return normalizedError.message.trim();
+  }
   if (error instanceof Error && error.message.trim()) {
     return error.message.trim();
   }
