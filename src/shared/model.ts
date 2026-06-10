@@ -247,7 +247,7 @@ export function localRelativePathForKey(key: string, stripPrefix = ""): string[]
 }
 
 function isReservedLocalPathName(name: string): boolean {
-  const baseName = name.split(".")[0]?.toUpperCase() ?? "";
+  const baseName = name.split(".")[0]!.toUpperCase();
   return (
     baseName === "" ||
     baseName === "CON" ||
