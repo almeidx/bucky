@@ -5,6 +5,11 @@ import { describe, expect, it } from "vitest";
 
 const execFileAsync = promisify(execFile);
 const scriptPath = "scripts/minio-podman.sh";
+const minioClientShellPattern = /"\$\{mc_image\}" -eu -c '\n(?<body>[\s\S]*?)\n  '\n\n  cat/u;
+
+function minioClientShell(script: string): string | undefined {
+  return script.match(minioClientShellPattern)?.groups?.body;
+}
 
 describe("MinIO Podman script", () => {
   it("keeps shell syntax valid", async () => {
@@ -13,8 +18,7 @@ describe("MinIO Podman script", () => {
 
   it("passes MinIO client credentials through environment variables", async () => {
     const script = await readFile(scriptPath, "utf8");
-    const innerShell = script.match(/"\$\{mc_image\}" -eu -c '\n(?<body>[\s\S]*?)\n  '\n\n  cat/u)
-      ?.groups?.body;
+    const innerShell = minioClientShell(script);
 
     expect(innerShell).toBeDefined();
     expect(script).toContain('-e "MC_ACCESS_KEY=${access_key}"');
@@ -24,5 +28,21 @@ describe("MinIO Podman script", () => {
     expect(innerShell).toContain('"${MC_SECRET_KEY}"');
     expect(innerShell).toContain('"local/${MC_BUCKET}"');
     expect(innerShell).not.toMatch(/\$\{(?:access_key|secret_key|bucket|scheme)\}/u);
+  });
+
+  it("wires TLS test settings through the integration environment", async () => {
+    const script = await readFile(scriptPath, "utf8");
+    const innerShell = minioClientShell(script);
+
+    expect(innerShell).toBeDefined();
+    expect(script).toContain('if [[ "${command_name}" == "test-tls" ]]; then');
+    expect(script).toContain('cert_dir="$(mktemp -d -t bucky-minio-certs.XXXXXX)"');
+    expect(script).toContain("cleanup_cert_dir=1");
+    expect(script).toContain('-e "MC_INSECURE=${mc_insecure}"');
+    expect(script).toContain('"BUCKY_TEST_S3_CUSTOM_CA_BUNDLE=${cert_dir}/ca.pem"');
+    expect(script).toContain('"BUCKY_TEST_S3_SKIP_TLS=1"');
+    expect(script).toContain('rm -rf "${cert_dir}"');
+    expect(innerShell).toContain('if [ "${MC_INSECURE}" = "1" ]; then');
+    expect(innerShell).toContain("set -- --insecure");
   });
 });
