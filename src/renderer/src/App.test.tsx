@@ -2453,6 +2453,29 @@ describe("Bucky renderer", () => {
     expect(screen.queryByRole("button", { name: "Download object" })).not.toBeInTheDocument();
   });
 
+  it("falls back when image preview payloads contain non-image data URLs", async () => {
+    const { api } = await renderWithMockApi({
+      api: {
+        preview: vi.fn(async () => ({
+          kind: "image" as const,
+          title: "diagram.png",
+          contentType: "image/png",
+          bytesFetched: 42,
+          dataUrl: "data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==",
+        })),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByRole("button", { name: "Preview object" }));
+
+    await waitFor(() => expect(api.preview).toHaveBeenCalled());
+    expect(screen.queryByRole("img", { name: "diagram.png" })).not.toBeInTheDocument();
+    expect(screen.getByText("Preview unavailable.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Download object" })).toBeInTheDocument();
+  });
+
   it("shows normalized provider errors from failed object previews", async () => {
     await renderWithMockApi({
       api: {

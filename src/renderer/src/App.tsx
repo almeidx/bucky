@@ -3519,7 +3519,7 @@ function PreviewPane({
   preview: PreviewResult;
   onDownload(): void;
 }): ReactElement {
-  if (preview.kind === "image" && preview.dataUrl) {
+  if (preview.kind === "image" && isSafeImagePreviewDataUrl(preview.dataUrl)) {
     return <img className="preview-image" src={preview.dataUrl} alt={preview.title} />;
   }
   if (preview.text !== undefined) {
@@ -3533,6 +3533,13 @@ function PreviewPane({
         Download
       </button>
     </div>
+  );
+}
+
+function isSafeImagePreviewDataUrl(value: string | undefined): value is string {
+  return (
+    typeof value === "string" &&
+    /^data:image\/(?:gif|jpeg|png|webp);base64,[a-z0-9+/]+=*$/iu.test(value)
   );
 }
 
