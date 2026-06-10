@@ -570,9 +570,11 @@ export class OperationQueue {
       await this.partialRegistry?.register(partPath).catch(() => undefined);
       let current = partEntry?.size ?? 0;
       const retryContext = this.downloadContexts.get(transfer.id);
+      const partCoversKnownObject = contentLength !== undefined && current >= contentLength;
       if (
         current > 0 &&
-        (!retryContext?.resumeIdentity ||
+        (partCoversKnownObject ||
+          !retryContext?.resumeIdentity ||
           downloadResumeIdentityChanged(retryContext.resumeIdentity, resumeIdentity))
       ) {
         await rm(partPath, { force: true });

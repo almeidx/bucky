@@ -5248,6 +5248,67 @@ describe("OperationQueue", () => {
     }
   });
 
+  it("restarts failed download retries when the partial already covers the known length", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bucky-retry-full-part-"));
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ContentLength: 5,
+        ETag: '"7d793037a0760186574b0282f2f435e7"',
+      })
+      .mockResolvedValueOnce({
+        Body: failingReadable(),
+      })
+      .mockResolvedValueOnce({
+        ContentLength: 5,
+        ETag: '"7d793037a0760186574b0282f2f435e7"',
+      })
+      .mockResolvedValueOnce({
+        Body: Readable.from(["world"]),
+      });
+    const adapter = makeAdapter({
+      bundle: vi.fn(async () => ({
+        client: { send },
+        connection: {},
+        secret: {},
+      })) as unknown as S3Adapter["bundle"],
+    });
+    const queue = new OperationQueue(adapter, makeLogger());
+    try {
+      const failedReport = await queue.startDownload({
+        connectionId,
+        bucket: "bucket",
+        keys: ["file.txt"],
+        prefixes: [],
+        destination: root,
+        conflictPolicy: "overwrite",
+      });
+      await waitForReport(queue, failedReport.id);
+      const transfer = queue.transfers[0]!;
+
+      expect(transfer.status).toBe("failed");
+      await writeFile(join(root, "file.txt.part"), "hello");
+
+      const retryReport = await queue.retryTransfer(transfer.id);
+      await waitForReport(queue, retryReport.id);
+
+      expect(await readFile(join(root, "file.txt"), "utf8")).toBe("world");
+      expect(send.mock.calls[3]?.[0]?.input.Range).toBeUndefined();
+      expect(send.mock.calls[3]?.[0]?.input.IfMatch).toBeUndefined();
+      await expect(stat(join(root, "file.txt.part"))).rejects.toThrow("ENOENT");
+      expect(queue.transfers[0]).toEqual(
+        expect.objectContaining({
+          status: "succeeded",
+          attempts: 2,
+          bytesDone: 5,
+          message: "Download complete.",
+        }),
+      );
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("restarts failed download retries when the remote object identity changes", async () => {
     const root = await mkdtemp(join(tmpdir(), "bucky-retry-changed-object-"));
     const send = vi
