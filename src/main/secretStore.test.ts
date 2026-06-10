@@ -83,6 +83,18 @@ describe("SecretStore", () => {
     expect(configStore.patchConnection).not.toHaveBeenCalled();
   });
 
+  it("rejects non-object secret payloads before storage writes", async () => {
+    const configStore = makeConfigStore();
+    const store = new SecretStore(configStore);
+
+    await expect(
+      store.saveSecret(makeConnection(), [] as unknown as SecretPayload),
+    ).rejects.toThrow("Stored credentials require string access key ID and secret access key.");
+
+    expect(keytarMock.setPassword).not.toHaveBeenCalled();
+    expect(configStore.patchConnection).not.toHaveBeenCalled();
+  });
+
   it("falls back to accepted plaintext when keyring writes fail", async () => {
     const configStore = makeConfigStore();
     const secret = makeSecret();
@@ -189,6 +201,17 @@ describe("SecretStore", () => {
         plaintextSecret: {
           ...makeSecret(),
           disclosureAcceptedAt: "not-a-date",
+        },
+      }),
+    ).rejects.toThrow("No stored credentials for this connection.");
+
+    await expect(
+      store.loadSecret({
+        ...makeConnection(),
+        secretStorage: "keyring",
+        plaintextSecret: {
+          ...makeSecret(),
+          disclosureAcceptedAt: "   ",
         },
       }),
     ).rejects.toThrow("No stored credentials for this connection.");
