@@ -2384,6 +2384,50 @@ export default function App(): ReactElement {
     }
   }
 
+  async function cancelTransfer(id: TransferItem["id"]): Promise<void> {
+    try {
+      await api.cancelTransfer(id);
+    } catch (error) {
+      setPage((current) => ({
+        ...current,
+        status: `Cancel transfer failed: ${userActionErrorMessage(error)}`,
+      }));
+    }
+  }
+
+  async function cancelOperation(id: OperationReport["id"]): Promise<void> {
+    try {
+      await api.cancelOperation(id);
+    } catch (error) {
+      setPage((current) => ({
+        ...current,
+        status: `Cancel operation failed: ${userActionErrorMessage(error)}`,
+      }));
+    }
+  }
+
+  async function retryTransfer(id: TransferItem["id"]): Promise<void> {
+    try {
+      await api.retryTransfer(id);
+    } catch (error) {
+      setPage((current) => ({
+        ...current,
+        status: `Retry transfer failed: ${userActionErrorMessage(error)}`,
+      }));
+    }
+  }
+
+  async function retryOperation(id: OperationReport["id"]): Promise<void> {
+    try {
+      await api.retryOperation(id);
+    } catch (error) {
+      setPage((current) => ({
+        ...current,
+        status: `Retry operation failed: ${userActionErrorMessage(error)}`,
+      }));
+    }
+  }
+
   async function copyText(label: string, text: string): Promise<void> {
     try {
       await navigator.clipboard.writeText(text);
@@ -3153,8 +3197,8 @@ export default function App(): ReactElement {
         <TransferDrawer
           transfers={transfers}
           reports={reports}
-          onCancel={(id) => void api.cancelTransfer(id)}
-          onCancelOperation={(id) => void api.cancelOperation(id)}
+          onCancel={(id) => void cancelTransfer(id)}
+          onCancelOperation={(id) => void cancelOperation(id)}
           onCopyPath={(path) =>
             void runLocalTransferAction("Copy local path", () =>
               navigator.clipboard.writeText(path),
@@ -3166,15 +3210,8 @@ export default function App(): ReactElement {
           onReveal={(path) =>
             void runLocalTransferAction("Reveal local path", () => api.revealPath(path))
           }
-          onRetry={(id) => void api.retryTransfer(id)}
-          onRetryOperation={(id) =>
-            void api.retryOperation(id).catch((error) =>
-              setPage((current) => ({
-                ...current,
-                status: `Retry operation failed: ${userActionErrorMessage(error)}`,
-              })),
-            )
-          }
+          onRetry={(id) => void retryTransfer(id)}
+          onRetryOperation={(id) => void retryOperation(id)}
         />
       </section>
 

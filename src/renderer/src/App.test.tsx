@@ -8093,6 +8093,49 @@ describe("Bucky renderer", () => {
     expect(api.cancelTransfer).toHaveBeenCalledWith("transfer_running");
   });
 
+  it("surfaces failed transfer cancellation actions in the browser status", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const { api } = await renderWithMockApi({
+      transfers: [
+        {
+          id: "transfer_cancel_failed" as TransferId,
+          operationId: "op_cancel_failed" as OperationId,
+          kind: "download",
+          status: "running",
+          connectionId,
+          bucket: "example-backups",
+          key: "running-object.bin",
+          bytesDone: 1024,
+          bytesTotal: 4096,
+          attempts: 1,
+          message: "Downloading.",
+        },
+      ],
+      api: {
+        cancelTransfer: vi.fn(async () => {
+          throw new Error("Cancel context expired.");
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await user.click(await screen.findByLabelText("Cancel transfer running-object.bin"));
+
+      expect(api.cancelTransfer).toHaveBeenCalledWith("transfer_cancel_failed");
+      expect(
+        await screen.findByText("Cancel transfer failed: Cancel context expired."),
+      ).toBeInTheDocument();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
   it("indicates when additional transfers are hidden", async () => {
     const transfers: RendererSnapshot["transfers"] = Array.from({ length: 10 }, (_, index) => ({
       id: `transfer_overflow_${index}` as TransferId,
@@ -8144,6 +8187,50 @@ describe("Bucky renderer", () => {
     await user.click(await screen.findByLabelText("Retry manifest.json"));
 
     expect(api.retryTransfer).toHaveBeenCalledWith("transfer_failed");
+  });
+
+  it("surfaces failed download retry actions in the browser status", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const { api } = await renderWithMockApi({
+      transfers: [
+        {
+          id: "transfer_retry_failed" as TransferId,
+          operationId: "op_retry_failed" as OperationId,
+          kind: "download",
+          status: "failed",
+          connectionId,
+          bucket: "example-backups",
+          key: "manifest.json",
+          destination: "/tmp/default-downloads/manifest.json",
+          bytesDone: 3,
+          bytesTotal: 5,
+          attempts: 1,
+          message: "Network dropped.",
+        },
+      ],
+      api: {
+        retryTransfer: vi.fn(async () => {
+          throw new Error("Partial file missing.");
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await user.click(await screen.findByLabelText("Retry manifest.json"));
+
+      expect(api.retryTransfer).toHaveBeenCalledWith("transfer_retry_failed");
+      expect(
+        await screen.findByText("Retry transfer failed: Partial file missing."),
+      ).toBeInTheDocument();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
   });
 
   it("shows per-object operation report details in the transfer drawer", async () => {
@@ -8499,6 +8586,51 @@ describe("Bucky renderer", () => {
     await user.click(await screen.findByLabelText("Cancel tag edit operation"));
 
     expect(api.cancelOperation).toHaveBeenCalledWith("op_cancel_queued");
+  });
+
+  it("surfaces failed operation cancellation actions in the browser status", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const report: OperationReport = {
+      id: "op_cancel_failed" as OperationId,
+      kind: "delete",
+      status: "running",
+      createdAt: "2026-06-06T00:00:00.000Z",
+      updatedAt: "2026-06-06T00:00:01.000Z",
+      summary: "Delete running: deleting 2 of 10 discovered object(s).",
+      itemCount: 2,
+      succeeded: 2,
+      failed: 0,
+      canceled: 0,
+      details: [],
+    };
+    const { api } = await renderWithMockApi({
+      api: {
+        onReportsChanged: vi.fn((callback) => {
+          callback([report]);
+          return () => undefined;
+        }),
+        cancelOperation: vi.fn(async () => {
+          throw new Error("Cancel request rejected.");
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await user.click(await screen.findByLabelText("Cancel delete operation"));
+
+      expect(api.cancelOperation).toHaveBeenCalledWith("op_cancel_failed");
+      expect(
+        await screen.findByText("Cancel operation failed: Cancel request rejected."),
+      ).toBeInTheDocument();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
   });
 
   it("does not offer operation cancellation for canceling or terminal reports", async () => {
