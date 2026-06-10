@@ -2738,6 +2738,17 @@ describe("Bucky renderer", () => {
         }),
       ),
     );
+    const newTab = vi.mocked(api.updateTab).mock.calls.at(-1)?.[0];
+    expect(newTab).toBeDefined();
+
+    await user.click(screen.getByRole("button", { name: "File menu" }));
+    const closeFileResults = document.querySelector(".palette-results");
+    expect(closeFileResults).toBeInstanceOf(HTMLElement);
+    await user.click(
+      within(closeFileResults as HTMLElement).getByRole("button", { name: "Close Tab" }),
+    );
+
+    await waitFor(() => expect(api.closeTab).toHaveBeenLastCalledWith(newTab!.id));
   });
 
   it("navigates command palette results with arrow keys and runs the active result", async () => {
