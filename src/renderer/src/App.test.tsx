@@ -5441,6 +5441,53 @@ describe("Bucky renderer", () => {
     expect(api.setDownloadPreferences).not.toHaveBeenCalled();
   });
 
+  it("surfaces download dialog start failures without closing the dialog", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const { api } = await renderWithMockApi({
+      api: {
+        startDownload: vi.fn(async () => {
+          throw new Error("Download queue unavailable.");
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await selectManifest(user);
+
+      await user.click(screen.getByLabelText("Download"));
+      expect(await screen.findByRole("dialog", { name: "Download dialog" })).toBeInTheDocument();
+      await user.click(screen.getByLabelText("Choose download destination"));
+      await user.selectOptions(screen.getByLabelText("Local conflict policy"), "overwrite");
+      await user.click(screen.getByLabelText("Start download"));
+
+      await waitFor(() =>
+        expect(api.startDownload).toHaveBeenCalledWith({
+          connectionId,
+          bucket: "example-backups",
+          keys: ["manifest.json"],
+          prefixes: [],
+          destination: "/tmp/bucky-downloads",
+          destinationKind: "directory",
+          conflictPolicy: "overwrite",
+        }),
+      );
+      expect(
+        await screen.findByText("Download start failed: Download queue unavailable."),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("dialog", { name: "Download dialog" })).toBeInTheDocument();
+      expect(screen.getByLabelText("Download destination")).toHaveValue("/tmp/bucky-downloads");
+      expect(screen.getByLabelText("Start download")).toBeEnabled();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
   it("uses a manually typed one-off download destination without storing it", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
@@ -5534,6 +5581,51 @@ describe("Bucky renderer", () => {
       }),
     );
     expect(api.chooseDirectory).not.toHaveBeenCalled();
+  });
+
+  it("surfaces stored-default download start failures without unhandled rejection", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const { api } = await renderWithMockApi({
+      config: { defaultDownloadDirectory: "/tmp/default-downloads" },
+      api: {
+        startDownload: vi.fn(async () => {
+          throw new Error("Download queue unavailable.");
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await selectManifest(user);
+
+      await user.click(screen.getByLabelText("Download"));
+
+      await waitFor(() =>
+        expect(api.localPathExists).toHaveBeenCalledWith("/tmp/default-downloads/manifest.json"),
+      );
+      await waitFor(() =>
+        expect(api.startDownload).toHaveBeenCalledWith({
+          connectionId,
+          bucket: "example-backups",
+          keys: ["manifest.json"],
+          prefixes: [],
+          destination: "/tmp/default-downloads",
+          destinationKind: "directory",
+          conflictPolicy: "ask",
+        }),
+      );
+      expect(
+        await screen.findByText("Download start failed: Download queue unavailable."),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("dialog", { name: "Download dialog" })).not.toBeInTheDocument();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
   });
 
   it("probes stored root-directory downloads without a double slash", async () => {

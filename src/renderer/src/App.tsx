@@ -1956,15 +1956,22 @@ export default function App(): ReactElement {
         });
         return;
       }
-      await api.startDownload({
-        connectionId: tab.connectionId,
-        bucket: tab.bucket,
-        keys,
-        prefixes,
-        destination: defaultDestination,
-        destinationKind: "directory",
-        conflictPolicy: "ask",
-      });
+      try {
+        await api.startDownload({
+          connectionId: tab.connectionId,
+          bucket: tab.bucket,
+          keys,
+          prefixes,
+          destination: defaultDestination,
+          destinationKind: "directory",
+          conflictPolicy: "ask",
+        });
+      } catch (error) {
+        setPage((current) => ({
+          ...current,
+          status: `Download start failed: ${userActionErrorMessage(error)}`,
+        }));
+      }
       return;
     }
     setDialog({
@@ -2031,29 +2038,36 @@ export default function App(): ReactElement {
       }
       destination = selected;
     }
-    const shouldStoreDownloadPreferences = dialog.destinationKind === "directory";
-    if (
-      (shouldStoreDownloadPreferences && dialog.rememberDefault) ||
-      dialog.alwaysAsk !== (snapshot?.config.alwaysAskDownloadDirectory ?? false)
-    ) {
-      const next = await api.setDownloadPreferences(
-        shouldStoreDownloadPreferences && dialog.rememberDefault
-          ? destination
-          : snapshot?.config.defaultDownloadDirectory,
-        dialog.alwaysAsk,
-      );
-      setSnapshot(next);
+    try {
+      const shouldStoreDownloadPreferences = dialog.destinationKind === "directory";
+      if (
+        (shouldStoreDownloadPreferences && dialog.rememberDefault) ||
+        dialog.alwaysAsk !== (snapshot?.config.alwaysAskDownloadDirectory ?? false)
+      ) {
+        const next = await api.setDownloadPreferences(
+          shouldStoreDownloadPreferences && dialog.rememberDefault
+            ? destination
+            : snapshot?.config.defaultDownloadDirectory,
+          dialog.alwaysAsk,
+        );
+        setSnapshot(next);
+      }
+      await api.startDownload({
+        connectionId: tab.connectionId,
+        bucket: tab.bucket,
+        keys: dialog.keys,
+        prefixes: dialog.prefixes,
+        destination,
+        destinationKind: dialog.destinationKind,
+        conflictPolicy: dialog.conflictPolicy,
+      });
+      setDialog({ kind: "none" });
+    } catch (error) {
+      setPage((current) => ({
+        ...current,
+        status: `Download start failed: ${userActionErrorMessage(error)}`,
+      }));
     }
-    await api.startDownload({
-      connectionId: tab.connectionId,
-      bucket: tab.bucket,
-      keys: dialog.keys,
-      prefixes: dialog.prefixes,
-      destination,
-      destinationKind: dialog.destinationKind,
-      conflictPolicy: dialog.conflictPolicy,
-    });
-    setDialog({ kind: "none" });
   }
 
   async function confirmRegionAdoption(): Promise<void> {
