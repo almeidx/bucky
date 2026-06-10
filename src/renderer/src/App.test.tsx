@@ -2269,6 +2269,26 @@ describe("Bucky renderer", () => {
     expect(await screen.findByRole("heading", { name: "Download" })).toBeInTheDocument();
   });
 
+  it("selects all loaded rows from the command palette", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+
+    await user.keyboard("{Control>}k{/Control}");
+    await user.click(screen.getByRole("button", { name: "Select All Loaded" }));
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenCalledWith(
+        expect.objectContaining({
+          selectedKeys: ["configs/", "manifest.json", "README.md"],
+          selectedRowIds: ["prefix:configs/", "object:manifest.json", "object:README.md"],
+        }),
+      ),
+    );
+    expect(await screen.findByRole("heading", { name: "3 selected" })).toBeInTheDocument();
+  });
+
   it("invokes single-object actions from the command palette", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
