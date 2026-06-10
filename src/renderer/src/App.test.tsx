@@ -4602,7 +4602,10 @@ describe("Bucky renderer", () => {
       ),
     );
     expect(await screen.findByLabelText("Select connection AWS")).toBeInTheDocument();
-    expect(await screen.findByLabelText("Select connection Local MinIO")).toBeInTheDocument();
+    const createdConnection = await screen.findByLabelText("Select connection Local MinIO");
+    expect(createdConnection).toBeInTheDocument();
+    expect(screen.getByText("2 connections")).toBeInTheDocument();
+    expect(within(createdConnection).getByText("mini...dmin · unverified")).toBeInTheDocument();
   });
 
   it("warns inline when skip TLS verification is enabled", async () => {
