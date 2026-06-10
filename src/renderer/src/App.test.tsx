@@ -2314,6 +2314,29 @@ describe("Bucky renderer", () => {
     );
   });
 
+  it("opens the metadata rewrite flow from the command palette", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+    vi.mocked(api.headObject).mockClear();
+
+    await user.keyboard("{Control>}k{/Control}");
+    await user.click(screen.getByRole("button", { name: "Edit Metadata" }));
+
+    expect(await screen.findByRole("heading", { name: "Metadata Rewrite" })).toBeInTheDocument();
+    expect(screen.getByText(/CopyObject and MetadataDirective=REPLACE/u)).toBeInTheDocument();
+    expect(screen.getByLabelText("Content type")).toHaveValue("application/json");
+    expect(screen.getByLabelText("User metadata")).toHaveValue("owner=ops");
+    await waitFor(() =>
+      expect(api.headObject).toHaveBeenCalledWith(
+        connectionId,
+        "example-backups",
+        "manifest.json",
+        false,
+      ),
+    );
+  });
+
   it("cancels an in-progress object preview", async () => {
     type Preview = Awaited<ReturnType<BuckyApi["preview"]>>;
     const previewResult = deferred<Preview>();
