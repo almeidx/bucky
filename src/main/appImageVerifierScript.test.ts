@@ -5,6 +5,10 @@ type PackageMetadata = {
   name?: unknown;
   version?: unknown;
   build?: {
+    artifactName?: unknown;
+    linux?: {
+      target?: unknown;
+    };
     productName?: unknown;
   };
 };
@@ -16,7 +20,11 @@ type PackagedPaths = {
 };
 
 type VerifierModule = {
-  resolvePackagedPaths(root: string, packageMetadata: PackageMetadata): PackagedPaths;
+  resolvePackagedPaths(
+    root: string,
+    packageMetadata: PackageMetadata,
+    options?: { arch?: string },
+  ): PackagedPaths;
 };
 
 describe("AppImage verifier script", () => {
@@ -28,12 +36,21 @@ describe("AppImage verifier script", () => {
       name: "bucky-electron",
       version: "2.3.4",
       build: {
+        artifactName: "${productName}-${version}-${arch}.${ext}",
+        linux: {
+          target: [
+            {
+              target: "AppImage",
+              arch: ["x64"],
+            },
+          ],
+        },
         productName: "Bucky",
       },
     });
 
     expect(paths).toEqual({
-      appImagePath: join(root, "release", "Bucky-2.3.4.AppImage"),
+      appImagePath: join(root, "release", "Bucky-2.3.4-x64.AppImage"),
       asarPath: join(root, "release/linux-unpacked/resources/app.asar"),
       licensePath: join(root, "LICENSE"),
     });
@@ -60,6 +77,43 @@ describe("AppImage verifier script", () => {
         version: "3.0.0",
       }),
     ).toThrow("package.json must define a package name or build.productName.");
+  });
+
+  it("falls back to the environment architecture when no AppImage target arch is configured", async () => {
+    const verifier = await loadVerifier();
+    const root = "/tmp/bucky-package";
+    const previousArch = process.env.npm_config_arch;
+    process.env.npm_config_arch = "arm64";
+    try {
+      expect(
+        verifier.resolvePackagedPaths(root, {
+          name: "bucky-electron",
+          version: "4.0.0",
+          build: {
+            artifactName: "${name}-${version}-${arch}.${ext}",
+            linux: {
+              target: [
+                "AppImage",
+                {
+                  target: "deb",
+                  arch: ["x64"],
+                },
+                {
+                  target: "AppImage",
+                  arch: [""],
+                },
+              ],
+            },
+          },
+        }).appImagePath,
+      ).toBe(join(root, "release", "bucky-electron-4.0.0-arm64.AppImage"));
+    } finally {
+      if (previousArch === undefined) {
+        delete process.env.npm_config_arch;
+      } else {
+        process.env.npm_config_arch = previousArch;
+      }
+    }
   });
 });
 

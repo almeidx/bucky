@@ -80,6 +80,7 @@
   "build": {
     "appId": "dev.bucky.browser",
     "productName": "Bucky",
+    "artifactName": "${productName}-${version}-${arch}.${ext}",
     "icon": "build/icon.png",
     "npmRebuild": false,
     "files": [
@@ -93,7 +94,12 @@
     },
     "linux": {
       "target": [
-        "AppImage"
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
       ],
       "category": "Utility"
     }
