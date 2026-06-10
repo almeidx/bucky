@@ -216,6 +216,7 @@ maskedAccessKeyId = " AKIA...TEST "
         { source: "[12000]", expected: 250_000 },
         { source: "{ value = 12000 }", expected: 250_000 },
         { source: '"12000"', expected: 12_000 },
+        { source: '"not-a-number"', expected: 250_000 },
       ];
 
       for (const sample of samples) {
