@@ -1318,7 +1318,7 @@ dd {
   display: block;
   margin: 0;
   padding: 10px;
-  color: var(--muted);
+  color: var(--text-muted);
   font-size: 13px;
 }
 

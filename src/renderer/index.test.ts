@@ -14,4 +14,17 @@ describe("renderer shell document", () => {
     expect(html).toContain("base-uri 'none'");
     expect(html).toContain("form-action 'none'");
   });
+
+  it("uses only defined stylesheet custom properties", async () => {
+    const css = await readFile(new URL("./src/styles/app.css", import.meta.url), "utf8");
+    const definitions = new Set(
+      Array.from(css.matchAll(/--([a-zA-Z0-9_-]+)\s*:/gu), (match) => match[1]),
+    );
+    const used = Array.from(
+      css.matchAll(/var\(--([a-zA-Z0-9_-]+)(?:,[^)]+)?\)/gu),
+      (match) => match[1],
+    );
+
+    expect([...new Set(used.filter((name) => !definitions.has(name)))].sort()).toEqual([]);
+  });
 });
