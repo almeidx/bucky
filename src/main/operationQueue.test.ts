@@ -4196,7 +4196,8 @@ describe("OperationQueue", () => {
 
   it("fails downloads without a destination and logs the normalized error", async () => {
     const logger = makeLogger();
-    const queue = new OperationQueue(makeAdapter(), logger);
+    const adapter = makeAdapter();
+    const queue = new OperationQueue(adapter, logger);
 
     const report = await queue.startDownload({
       connectionId,
@@ -4213,6 +4214,30 @@ describe("OperationQueue", () => {
       "Operation failed: download",
       expect.objectContaining({ message: "No download destination selected." }),
     );
+    vi.mocked(logger.warn).mockClear();
+
+    const blankDestinationReport = await queue.startDownload({
+      connectionId,
+      bucket: "bucket",
+      keys: ["blank.txt"],
+      prefixes: [],
+      destination: "   ",
+      conflictPolicy: "overwrite",
+    });
+
+    await waitForReport(queue, blankDestinationReport.id);
+
+    expect(queue.reports[0]).toEqual(
+      expect.objectContaining({
+        status: "failed",
+        summary: "No download destination selected.",
+      }),
+    );
+    expect(logger.warn).toHaveBeenCalledWith(
+      "Operation failed: download",
+      expect.objectContaining({ message: "No download destination selected." }),
+    );
+    expect(adapter.headObject).not.toHaveBeenCalled();
   });
 
   it("keeps failed reports terminal when operation failure logging fails", async () => {
