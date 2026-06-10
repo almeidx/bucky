@@ -1565,14 +1565,14 @@ type ImagePreviewInfo = {
 
 function imagePreviewInfo(
   bytes: Buffer,
-  contentType: string | undefined,
+  contentType: string,
   key: string,
 ): ImagePreviewInfo | undefined {
   const detected = imagePreviewInfoFromBytes(bytes);
   if (detected) {
     return detected;
   }
-  const lowerType = contentType?.toLowerCase() ?? "";
+  const lowerType = contentType.toLowerCase();
   const lowerKey = key.toLowerCase();
   if (lowerType.includes("png") || lowerKey.endsWith(".png")) {
     return imagePreviewInfoOrUndefined(pngDimensions(bytes), "image/png");
@@ -1693,10 +1693,10 @@ function webpDimensions(bytes: Buffer): { width: number; height: number } | unde
     return dimensionsOrUndefined(bytes.readUInt16LE(26) & 0x3fff, bytes.readUInt16LE(28) & 0x3fff);
   }
   if (chunk === "VP8L" && bytes.byteLength >= 25 && bytes[20] === 0x2f) {
-    const b0 = bytes[21] ?? 0;
-    const b1 = bytes[22] ?? 0;
-    const b2 = bytes[23] ?? 0;
-    const b3 = bytes[24] ?? 0;
+    const b0 = bytes[21]!;
+    const b1 = bytes[22]!;
+    const b2 = bytes[23]!;
+    const b3 = bytes[24]!;
     return dimensionsOrUndefined(
       1 + (((b1 & 0x3f) << 8) | b0),
       1 + ((b3 << 6) | (b2 << 2) | ((b1 & 0xc0) >> 6)),
