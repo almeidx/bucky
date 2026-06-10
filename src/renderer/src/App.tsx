@@ -554,7 +554,10 @@ export default function App(): ReactElement {
     };
   }, [contextMenu]);
 
-  async function loadBuckets(connectionId: ConnectionId): Promise<void> {
+  async function loadBuckets(
+    connectionId: ConnectionId,
+    options: { preserveOnError?: boolean } = {},
+  ): Promise<void> {
     const requestId = beginBucketListRequest();
     setBucketListNotice({ kind: "loading", message: "Loading buckets." });
     try {
@@ -565,7 +568,9 @@ export default function App(): ReactElement {
       }
     } catch (error) {
       if (isCurrentBucketListRequest(requestId)) {
-        setBuckets([]);
+        if (!options.preserveOnError) {
+          setBuckets([]);
+        }
         setBucketListNotice({ kind: "error", message: bucketDiscoveryErrorMessage(error) });
       }
     }
@@ -2970,7 +2975,7 @@ export default function App(): ReactElement {
               <button
                 aria-label="Refresh buckets"
                 className="icon-button"
-                onClick={() => void loadBuckets(connection.id)}
+                onClick={() => void loadBuckets(connection.id, { preserveOnError: true })}
                 title="Refresh buckets"
               >
                 <RefreshCw />

@@ -551,6 +551,38 @@ describe("Bucky renderer", () => {
     expect(await screen.findByText("Bucket discovery was denied.")).toBeInTheDocument();
   });
 
+  it("keeps visible buckets when explicit bucket refresh fails", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const listBuckets = vi
+      .fn()
+      .mockResolvedValueOnce([
+        { name: "example-backups", status: "verified" as const, manuallyPinned: false },
+        { name: "logs", status: "verified" as const, manuallyPinned: false },
+      ])
+      .mockRejectedValueOnce(new Error("Bucket discovery denied."));
+    const { api } = await renderWithMockApi({ api: { listBuckets } });
+    const user = userEvent.setup();
+
+    expect(await screen.findByLabelText("Open bucket example-backups")).toBeInTheDocument();
+    expect(screen.getByLabelText("Open bucket logs")).toBeInTheDocument();
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await user.click(screen.getByLabelText("Refresh buckets"));
+
+      expect(await screen.findByText("Bucket discovery denied.")).toBeInTheDocument();
+      expect(screen.getByLabelText("Open bucket example-backups")).toBeInTheDocument();
+      expect(screen.getByLabelText("Open bucket logs")).toBeInTheDocument();
+      expect(api.listBuckets).toHaveBeenCalledTimes(2);
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
   it("uses the provider id when a connection has no masked access key", async () => {
     const connection = makeSnapshot(makeState()).config.connections[0]!;
 
