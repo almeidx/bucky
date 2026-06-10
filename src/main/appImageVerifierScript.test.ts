@@ -115,6 +115,32 @@ describe("AppImage verifier script", () => {
       }
     }
   });
+
+  it("honors explicit and configured AppImage artifact architectures", async () => {
+    const verifier = await loadVerifier();
+    const root = "/tmp/bucky-package";
+    const metadata: PackageMetadata = {
+      name: "bucky-electron",
+      version: "5.0.0",
+      build: {
+        artifactName: "${productName}-${version}-${arch}.${ext}",
+        linux: {
+          target: {
+            target: "AppImage",
+            arch: "arm64",
+          },
+        },
+        productName: "Bucky",
+      },
+    };
+
+    expect(verifier.resolvePackagedPaths(root, metadata).appImagePath).toBe(
+      join(root, "release", "Bucky-5.0.0-arm64.AppImage"),
+    );
+    expect(verifier.resolvePackagedPaths(root, metadata, { arch: "x64" }).appImagePath).toBe(
+      join(root, "release", "Bucky-5.0.0-x64.AppImage"),
+    );
+  });
 });
 
 async function loadVerifier(): Promise<VerifierModule> {
