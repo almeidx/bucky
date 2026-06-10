@@ -1369,6 +1369,56 @@ describe("OperationQueue", () => {
     ]);
   });
 
+  it("stops recursive prefix rename when the remote destination cancel policy trips", async () => {
+    let yielded = 0;
+    const listObjectsRecursive = vi.fn(async function* () {
+      yielded += 1;
+      yield { key: "old/a.txt", size: 100 };
+      yielded += 1;
+      yield { key: "old/b.txt", size: 200 };
+    });
+    const adapter = makeAdapter({
+      listObjectsRecursive,
+      headObject: vi.fn(async () => ({
+        bucket: "dest",
+        key: "new/a.txt",
+        escapedKey: "new/a.txt",
+        s3Uri: "s3://dest/new/a.txt",
+        metadata: {},
+      })),
+    });
+    const queue = new OperationQueue(adapter, makeLogger());
+
+    const report = await queue.startRename(connectionId, {
+      sourceBucket: "source",
+      destinationBucket: "dest",
+      remoteConflictPolicy: "cancel",
+      items: [],
+      prefixItems: [{ sourcePrefix: "old/", destinationPrefix: "new/" }],
+      requiresMultipartCopy: false,
+      warning: "copy then delete",
+    });
+    await waitForReport(queue, report.id);
+
+    expect(yielded).toBe(1);
+    expect(adapter.copyObject).not.toHaveBeenCalled();
+    expect(adapter.deleteObjects).not.toHaveBeenCalled();
+    expect(queue.reports[0]).toEqual(
+      expect.objectContaining({
+        status: "canceled",
+        canceled: 1,
+      }),
+    );
+    expect(queue.reports[0]?.details).toEqual([
+      expect.objectContaining({
+        key: "old/a.txt",
+        targetKey: "new/a.txt",
+        status: "canceled",
+        message: "Destination already exists; move canceled before copy.",
+      }),
+    ]);
+  });
+
   it("skips recursive prefix rename objects outside the requested source prefix", async () => {
     const listObjectsRecursive = vi.fn(async function* () {
       yield { key: "old/a.txt", size: 100 };
@@ -1529,6 +1579,49 @@ describe("OperationQueue", () => {
     expect(adapter.copyObject).not.toHaveBeenCalled();
     expect(adapter.deleteObjects).not.toHaveBeenCalled();
     expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("fails recursive rename reports when prefix listing fails without cancellation", async () => {
+    const warn = vi.fn(async () => undefined);
+    const adapter = makeAdapter({
+      listObjectsRecursive: vi.fn(
+        () =>
+          ({
+            [Symbol.asyncIterator]() {
+              return this;
+            },
+            async next() {
+              throw new Error("listing failed");
+            },
+          }) as AsyncIterableIterator<{ key: string; size?: number }>,
+      ) as unknown as S3Adapter["listObjectsRecursive"],
+    });
+    const queue = new OperationQueue(adapter, { warn } as unknown as Logger);
+
+    const report = await queue.startRename(connectionId, {
+      sourceBucket: "source",
+      destinationBucket: "dest",
+      remoteConflictPolicy: "overwrite",
+      items: [],
+      prefixItems: [{ sourcePrefix: "old/", destinationPrefix: "new/" }],
+      requiresMultipartCopy: false,
+      warning: "copy then delete",
+    });
+    await waitForReport(queue, report.id);
+
+    expect(adapter.copyObject).not.toHaveBeenCalled();
+    expect(adapter.deleteObjects).not.toHaveBeenCalled();
+    expect(queue.reports.find((item) => item.id === report.id)).toEqual(
+      expect.objectContaining({
+        status: "failed",
+        failed: 1,
+        summary: "listing failed",
+      }),
+    );
+    expect(warn).toHaveBeenCalledWith(
+      "Operation failed: rename",
+      expect.objectContaining({ message: "listing failed" }),
+    );
   });
 
   it("does not delete recursive prefix originals whose copy failed", async () => {
