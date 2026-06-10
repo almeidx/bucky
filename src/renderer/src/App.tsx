@@ -3850,16 +3850,23 @@ function DiagnosticsPanel({
   setSnapshot(value: RendererSnapshot): void;
   onStatus(status: string): void;
 }): ReactElement {
+  async function setDiagnosticsOpen(diagnosticsOpen: boolean): Promise<void> {
+    try {
+      const layoutState = await api.setLayout({ ...state.layout, diagnosticsOpen });
+      setSnapshot({ ...snapshot, state: layoutState });
+    } catch (error) {
+      onStatus(
+        `${diagnosticsOpen ? "Open" : "Close"} diagnostics failed: ${userActionErrorMessage(error)}`,
+      );
+    }
+  }
+
   if (!state.layout.diagnosticsOpen) {
     return (
       <button
         aria-label="Open diagnostics"
         className="diagnostics-toggle"
-        onClick={() => {
-          void api
-            .setLayout({ ...state.layout, diagnosticsOpen: true })
-            .then((layoutState) => setSnapshot({ ...snapshot, state: layoutState }));
-        }}
+        onClick={() => void setDiagnosticsOpen(true)}
       >
         <TerminalSquare />
       </button>
@@ -3869,14 +3876,7 @@ function DiagnosticsPanel({
     <aside aria-label="Diagnostics" className="diagnostics-panel">
       <header>
         <strong>Diagnostics</strong>
-        <button
-          aria-label="Close diagnostics"
-          onClick={() => {
-            void api
-              .setLayout({ ...state.layout, diagnosticsOpen: false })
-              .then((layoutState) => setSnapshot({ ...snapshot, state: layoutState }));
-          }}
-        >
+        <button aria-label="Close diagnostics" onClick={() => void setDiagnosticsOpen(false)}>
           <X />
         </button>
       </header>
