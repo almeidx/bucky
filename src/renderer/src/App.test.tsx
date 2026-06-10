@@ -2015,6 +2015,30 @@ describe("Bucky renderer", () => {
     expect(screen.getByText("Select All Loaded")).toBeInTheDocument();
   });
 
+  it("refreshes the active prefix from the command palette", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.listPrefix).mockClear();
+
+    await user.keyboard("{Control>}k{/Control}");
+    const results = document.querySelector(".palette-results");
+    expect(results).toBeInstanceOf(HTMLElement);
+    await user.click(within(results as HTMLElement).getByRole("button", { name: "Refresh" }));
+
+    await waitFor(() =>
+      expect(api.listPrefix).toHaveBeenCalledWith(
+        expect.objectContaining({
+          connectionId,
+          bucket: "example-backups",
+          prefix: "",
+          requestId: expect.stringMatching(/^prefix-/u),
+        }),
+      ),
+    );
+    expect(screen.queryByRole("textbox", { name: "Command palette" })).not.toBeInTheDocument();
+  });
+
   it("opens the command palette from the toolbar with a fresh query", async () => {
     await renderWithMockApi({
       state: {
