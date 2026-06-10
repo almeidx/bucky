@@ -4577,6 +4577,58 @@ describe("OperationQueue", () => {
     }
   });
 
+  it("fails overwrite downloads before reading the body when the target is a directory", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bucky-conflict-directory-"));
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce({ ContentLength: 5 })
+      .mockResolvedValueOnce({ Body: Readable.from(["hello"]) });
+    const adapter = makeAdapter({
+      bundle: vi.fn(async () => ({
+        client: { send },
+        connection: {},
+        secret: {},
+      })) as unknown as S3Adapter["bundle"],
+    });
+    const queue = new OperationQueue(adapter, makeLogger());
+    try {
+      await mkdir(join(root, "file.txt"));
+
+      const report = await queue.startDownload({
+        connectionId,
+        bucket: "bucket",
+        keys: ["file.txt"],
+        prefixes: [],
+        destination: root,
+        conflictPolicy: "overwrite",
+      });
+
+      await waitForReport(queue, report.id);
+
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(queue.transfers[0]).toEqual(
+        expect.objectContaining({
+          status: "failed",
+          message: "Local destination already exists and is not a regular file.",
+        }),
+      );
+      expect(queue.reports[0]).toEqual(
+        expect.objectContaining({
+          status: "failed",
+          failed: 1,
+        }),
+      );
+      await expect(stat(join(root, "file.txt.part"))).rejects.toThrow("ENOENT");
+      await expect(stat(join(root, "file.txt"))).resolves.toEqual(
+        expect.objectContaining({
+          isDirectory: expect.any(Function),
+        }),
+      );
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("renames local conflicts with extension-preserving names", async () => {
     const root = await mkdtemp(join(tmpdir(), "bucky-conflict-rename-"));
     const send = vi

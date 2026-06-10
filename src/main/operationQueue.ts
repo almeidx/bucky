@@ -1330,11 +1330,17 @@ async function resolveDownloadTarget(
   if (preferredPath && !(await pathExists(preferredPath))) {
     return { status: "download", path: preferredPath };
   }
-  const exists = await stat(basePath).then(
-    () => true,
-    () => false,
+  const existing = await stat(basePath).then(
+    (value) => value,
+    () => undefined,
   );
-  if (!exists || policy === "overwrite") {
+  if (!existing) {
+    return { status: "download", path: basePath };
+  }
+  if (policy === "overwrite") {
+    if (!existing.isFile()) {
+      throw new Error("Local destination already exists and is not a regular file.");
+    }
     return { status: "download", path: basePath };
   }
   if (policy === "ask") {
