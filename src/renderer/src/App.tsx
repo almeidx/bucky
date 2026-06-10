@@ -2831,8 +2831,14 @@ export default function App(): ReactElement {
     } else if (value === "test-active-connection" && activeConnectionValue) {
       openConnectionEditor(activeConnectionValue);
       await testConnectionFromEditor(activeConnectionValue);
+    } else if (value === "import-connections" && importAvailable) {
+      await loadImportCandidates();
     } else if (value === "toggle-inspector") {
       await toggleInspector();
+    } else if (value === "cycle-theme") {
+      setThemeMode(nextThemeMode(themeMode));
+    } else if (value === "refresh-buckets" && activeConnectionValue) {
+      await loadBuckets(activeConnectionValue.id, { preserveOnError: true });
     } else if (value === "open-diagnostics") {
       await setDiagnosticsOpen(true);
     } else if (value === "close-diagnostics") {
@@ -2908,9 +2914,12 @@ export default function App(): ReactElement {
     page.status !== "End of prefix.";
   const emptyRefreshLabel =
     page.status === "Refresh to load." ? "Refresh to load" : "Retry refresh";
+  const importAvailable =
+    snapshot.capabilities.importAwsReadable || snapshot.capabilities.importRcloneReadable;
   const paletteActions = buildPaletteActions({
     buckets,
     includeJumpAction: !paletteQuerySeeded,
+    importAvailable,
     query: paletteQuery,
     selectedRows,
     snapshot,
@@ -2929,8 +2938,6 @@ export default function App(): ReactElement {
       ? ["This connection stores its secret unencrypted in the local config file."]
       : []),
   ];
-  const importAvailable =
-    snapshot.capabilities.importAwsReadable || snapshot.capabilities.importRcloneReadable;
   const importUnavailableMessage =
     "AWS CLI and rclone import files are unreadable or absent in this runtime.";
 
@@ -4443,6 +4450,7 @@ function SelectionContextMenu({
 function buildPaletteActions(input: {
   buckets: BucketSummary[];
   includeJumpAction: boolean;
+  importAvailable: boolean;
   query: string;
   selectedRows: ObjectRow[];
   snapshot: RendererSnapshot;
@@ -4459,9 +4467,14 @@ function buildPaletteActions(input: {
           { value: "edit-active-connection", label: "Edit Active Connection" },
           { value: "test-active-connection", label: "Test Active Connection" },
           { value: "add-manual-bucket", label: "Add Manual Bucket" },
+          { value: "refresh-buckets", label: "Refresh Buckets" },
         ]
       : []),
+    ...(input.importAvailable
+      ? [{ value: "import-connections", label: "Import Connections" }]
+      : []),
     { value: "toggle-inspector", label: "Toggle Inspector" },
+    { value: "cycle-theme", label: "Cycle Theme" },
     input.snapshot.state.layout.diagnosticsOpen
       ? { value: "close-diagnostics", label: "Close Diagnostics" }
       : { value: "open-diagnostics", label: "Open Diagnostics" },

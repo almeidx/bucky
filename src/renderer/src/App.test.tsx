@@ -2552,6 +2552,9 @@ describe("Bucky renderer", () => {
     expect(
       providerCommands.getByRole("button", { name: "Switch Connection: AWS" }),
     ).toBeInTheDocument();
+    expect(
+      providerCommands.getByRole("button", { name: "Import Connections" }),
+    ).toBeInTheDocument();
     expect(providerCommands.queryByRole("button", { name: "Jump to Path: Connection" })).toBeNull();
 
     await user.keyboard("{Escape}");
@@ -2568,6 +2571,52 @@ describe("Bucky renderer", () => {
     expect(editCommands.getByRole("button", { name: "Copy Keys" })).toBeInTheDocument();
     expect(editCommands.getByRole("button", { name: "Copy S3 URIs" })).toBeInTheDocument();
     expect(editCommands.queryByRole("button", { name: "Jump to Path: Copy" })).toBeNull();
+  });
+
+  it("runs provider import, bucket refresh, and theme commands from the palette", async () => {
+    const listBuckets = vi.fn(async () => [
+      { name: "example-backups", status: "verified" as const, manuallyPinned: false },
+      { name: "logs", status: "verified" as const, manuallyPinned: false },
+    ]);
+    const importCandidates = vi.fn(async () => []);
+    const { api } = await renderWithMockApi({ api: { importCandidates, listBuckets } });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.listBuckets).mockClear();
+
+    await user.click(screen.getByRole("button", { name: "Providers menu" }));
+    const providersResults = document.querySelector(".palette-results");
+    expect(providersResults).toBeInstanceOf(HTMLElement);
+    await user.click(
+      within(providersResults as HTMLElement).getByRole("button", { name: "Import Connections" }),
+    );
+
+    await waitFor(() => expect(api.importCandidates).toHaveBeenCalledOnce());
+
+    await user.click(screen.getByRole("button", { name: "Go menu" }));
+    const goInput = await screen.findByRole("textbox", { name: "Command palette" });
+    const goResults = document.querySelector(".palette-results");
+    expect(goResults).toBeInstanceOf(HTMLElement);
+    const goCommands = within(goResults as HTMLElement);
+    expect(goInput).toHaveValue("Bucket");
+    expect(goCommands.getByRole("button", { name: "Add Manual Bucket" })).toBeInTheDocument();
+    expect(goCommands.getByRole("button", { name: "Open Bucket: logs" })).toBeInTheDocument();
+    expect(goCommands.queryByRole("button", { name: "Jump to Path: Bucket" })).toBeNull();
+    await user.click(goCommands.getByRole("button", { name: "Refresh Buckets" }));
+
+    await waitFor(() => expect(api.listBuckets).toHaveBeenLastCalledWith(connectionId));
+
+    await user.keyboard("{Control>}k{/Control}");
+    const themeInput = await screen.findByRole("textbox", { name: "Command palette" });
+    await user.type(themeInput, "Theme");
+    const themeResults = document.querySelector(".palette-results");
+    expect(themeResults).toBeInstanceOf(HTMLElement);
+    await user.click(
+      within(themeResults as HTMLElement).getByRole("button", { name: "Cycle Theme" }),
+    );
+
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(window.localStorage.getItem("bucky.themeMode")).toBe("light");
   });
 
   it("runs tab, path, and diagnostics commands from the chrome palette", async () => {
