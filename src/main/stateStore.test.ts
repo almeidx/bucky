@@ -77,6 +77,32 @@ describe("StateStore", () => {
     }
   });
 
+  it("keeps the active tab stable when closing an inactive tab", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      const store = new StateStore(paths);
+      const initial = await store.load();
+      const primaryTabId = initial.tabs[0]!.id;
+      await store.updateTab({
+        id: "tab_secondary" as TabId,
+        prefix: "logs/",
+        filterText: "",
+        selectedKeys: [],
+        selectedRowIds: [],
+        loaded: false,
+        historyBack: [],
+        historyForward: [],
+      });
+
+      const state = await store.closeTab(primaryTabId);
+
+      expect(state.activeTabId).toBe("tab_secondary");
+      expect(state.tabs.map((tab) => tab.id)).toEqual(["tab_secondary"]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("ignores blank close-tab ids without rewriting state", async () => {
     const { root, paths } = await tempPaths();
     try {
@@ -634,6 +660,25 @@ describe("StateStore", () => {
 
       expect(state.recentReports.map((report) => report.id)).toEqual(["op_done", "op_failed"]);
       expect(state.recentReports.map((report) => report.status)).toEqual(["succeeded", "failed"]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("does not rewrite unchanged recent operation reports", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      const store = new StateStore(paths);
+      await store.load();
+      const reports = [makeReport("op_done", "succeeded")];
+      await store.setRecentReports(reports);
+      const rawBefore = await readFile(paths.stateFile, "utf8");
+
+      const state = await store.setRecentReports(reports);
+      const rawAfter = await readFile(paths.stateFile, "utf8");
+
+      expect(state.recentReports.map((report) => report.id)).toEqual(["op_done"]);
+      expect(rawAfter).toBe(rawBefore);
     } finally {
       await rm(root, { recursive: true, force: true });
     }
