@@ -4673,6 +4673,47 @@ describe("Bucky renderer", () => {
     expect(within(createdConnection).getByText("mini...dmin · unverified")).toBeInTheDocument();
   });
 
+  it("surfaces new connection save failures without closing the form", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const { api } = await renderWithMockApi({
+      api: {
+        createConnection: vi.fn(async () => {
+          throw new Error("Keyring is locked.");
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await user.click(await screen.findByRole("button", { name: "New connection" }));
+      await user.clear(screen.getByLabelText("Display name"));
+      await user.type(screen.getByLabelText("Display name"), "Locked account");
+      await user.clear(screen.getByLabelText("Endpoint URL"));
+      await user.type(screen.getByLabelText("Endpoint URL"), "https://objects.example.test");
+      await user.clear(screen.getByLabelText("Region"));
+      await user.type(screen.getByLabelText("Region"), "us-east-1");
+      await user.type(screen.getByLabelText("Access key ID"), "LOCKED_ACCESS");
+      await user.type(screen.getByLabelText("Secret access key"), "locked-secret");
+
+      await user.click(screen.getByLabelText("Save connection"));
+
+      await waitFor(() => expect(api.createConnection).toHaveBeenCalledOnce());
+      expect(
+        await screen.findByText("Connection save failed: Keyring is locked."),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "New Connection" })).toBeInTheDocument();
+      expect(screen.getByLabelText("Display name")).toHaveValue("Locked account");
+      expect(screen.queryByLabelText("Select connection Locked account")).not.toBeInTheDocument();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
   it("warns inline when skip TLS verification is enabled", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();

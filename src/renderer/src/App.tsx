@@ -2444,15 +2444,22 @@ export default function App(): ReactElement {
     };
     const editingConnection =
       dialog.kind === "connection" && dialog.connection ? dialog.connection : undefined;
-    const next = editingConnection
-      ? await api.updateConnection({
-          ...input,
-          id: editingConnection.id,
-          ...(secret.accessKeyId && secret.secretAccessKey ? { secret } : {}),
-        } satisfies UpdateConnectionInput)
-      : await api.createConnection({ ...input, secret });
-    setSnapshot(next);
-    setDialog({ kind: "none" });
+    try {
+      const next = editingConnection
+        ? await api.updateConnection({
+            ...input,
+            id: editingConnection.id,
+            ...(secret.accessKeyId && secret.secretAccessKey ? { secret } : {}),
+          } satisfies UpdateConnectionInput)
+        : await api.createConnection({ ...input, secret });
+      setSnapshot(next);
+      setDialog({ kind: "none" });
+    } catch (error) {
+      setPage((current) => ({
+        ...current,
+        status: `Connection save failed: ${userActionErrorMessage(error)}`,
+      }));
+    }
   }
 
   async function runPaletteAction(value: string): Promise<void> {
