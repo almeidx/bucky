@@ -1321,8 +1321,14 @@ describe("OperationQueue", () => {
       queue.startRename(connectionId, { ...validPlan, sourcePrefix: 123 }),
     ).rejects.toThrow("Source prefix must be a string");
     await expect(
+      queue.startRename(connectionId, { ...validPlan, sourcePrefix: " " }),
+    ).rejects.toThrow("Source prefix must not be empty");
+    await expect(
       queue.startRename(connectionId, { ...validPlan, destinationPrefix: 123 }),
     ).rejects.toThrow("Destination prefix must be a string");
+    await expect(
+      queue.startRename(connectionId, { ...validPlan, destinationPrefix: " " }),
+    ).rejects.toThrow("Destination prefix must not be empty");
     await expect(
       queue.startRename(connectionId, { ...validPlan, items: [], prefixItems: [] }),
     ).rejects.toThrow("Rename plan must include at least one object or prefix");

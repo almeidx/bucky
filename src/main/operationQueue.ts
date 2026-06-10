@@ -1624,6 +1624,9 @@ function normalizeOptionalPlanString(value: unknown, label: string): string | un
   if (typeof value !== "string") {
     throw new Error(`${label} must be a string.`);
   }
+  if (!value.trim()) {
+    throw new Error(`${label} must not be empty.`);
+  }
   return value;
 }
 
