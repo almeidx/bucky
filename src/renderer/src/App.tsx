@@ -1628,13 +1628,19 @@ export default function App(): ReactElement {
     });
   }
 
-  async function applySelectedRowsByIds(rowIds: string[]): Promise<void> {
+  async function applySelectedRowsByIds(rowIds: string[]): Promise<boolean> {
     const ids = uniqueStrings(rowIds);
     const nextSelection = selectedRowsForIds(ids);
-    await updateActiveTab({
-      selectedKeys: uniqueStrings(nextSelection.map((row) => row.key)),
-      selectedRowIds: ids.filter((id) => nextSelection.some((row) => row.id === id)),
-    });
+    const updated = await updateViewState(
+      {
+        selectedKeys: uniqueStrings(nextSelection.map((row) => row.key)),
+        selectedRowIds: ids.filter((id) => nextSelection.some((row) => row.id === id)),
+      },
+      "Selection update failed",
+    );
+    if (!updated) {
+      return false;
+    }
     const singleSelection = nextSelection.length === 1 ? nextSelection[0] : undefined;
     if (singleSelection && singleSelection.type !== "prefix") {
       void loadInspector(singleSelection.key);
@@ -1642,10 +1648,11 @@ export default function App(): ReactElement {
       clearInspectorDetails();
       setPreview(undefined);
     }
+    return true;
   }
 
-  async function applySelectedRows(rows: ObjectRow[]): Promise<void> {
-    await applySelectedRowsByIds(rows.map((row) => row.id));
+  async function applySelectedRows(rows: ObjectRow[]): Promise<boolean> {
+    return applySelectedRowsByIds(rows.map((row) => row.id));
   }
 
   async function selectRow(row: ObjectRow, index: number, event: React.MouseEvent): Promise<void> {
@@ -1701,7 +1708,10 @@ export default function App(): ReactElement {
     setFocusedRowId(row.id);
     setSelectedIndexAnchor(index);
     if (!selectedRowIdsForTab(tab).includes(row.id)) {
-      await applySelectedRows([row]);
+      const updated = await applySelectedRows([row]);
+      if (!updated) {
+        return;
+      }
     }
     setContextMenu({ x, y });
   }

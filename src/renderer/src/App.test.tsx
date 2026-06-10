@@ -3762,6 +3762,77 @@ describe("Bucky renderer", () => {
     expect(api.headObject).not.toHaveBeenCalled();
   });
 
+  it("surfaces row selection persistence failures without loading object details", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const { api } = await renderWithMockApi();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.headObject).mockClear();
+    vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      fireEvent.click(screen.getByText("manifest.json"));
+
+      await waitFor(() =>
+        expect(api.updateTab).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            selectedKeys: ["manifest.json"],
+            selectedRowIds: ["object:manifest.json"],
+          }),
+        ),
+      );
+      expect(
+        screen.getAllByText("Selection update failed: State store unavailable.").length,
+      ).toBeGreaterThan(0);
+      expect(screen.getByText("manifest.json")).toBeInTheDocument();
+      expect(screen.getByText("No selection")).toBeInTheDocument();
+      await nextTick();
+      expect(api.headObject).not.toHaveBeenCalled();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
+  it("surfaces select-all persistence failures without replacing the listing", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.headObject).mockClear();
+    vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await user.keyboard("{Control>}a{/Control}");
+
+      await waitFor(() =>
+        expect(api.updateTab).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            selectedKeys: ["configs/", "manifest.json", "README.md"],
+            selectedRowIds: ["prefix:configs/", "object:manifest.json", "object:README.md"],
+          }),
+        ),
+      );
+      expect(
+        screen.getAllByText("Selection update failed: State store unavailable.").length,
+      ).toBeGreaterThan(0);
+      expect(screen.getByText("manifest.json")).toBeInTheDocument();
+      expect(screen.getByText("No selection")).toBeInTheDocument();
+      await nextTick();
+      expect(api.headObject).not.toHaveBeenCalled();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
   it("indicates when additional selected rows are hidden in the inspector", async () => {
     const rows = Array.from({ length: 9 }, (_item, index) => {
       const key = `item-${index + 1}.txt`;
@@ -4198,6 +4269,38 @@ describe("Bucky renderer", () => {
 
     expect(writeText).toHaveBeenLastCalledWith("s3://example-backups/configs/");
     expect(screen.queryByRole("menu", { name: "Selection actions" })).not.toBeInTheDocument();
+  });
+
+  it("surfaces context-menu selection persistence failures without opening the menu", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const { api } = await renderWithMockApi();
+    await screen.findByText("configs");
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      fireEvent.contextMenu(screen.getByText("configs"), { clientX: 96, clientY: 128 });
+
+      await waitFor(() =>
+        expect(api.updateTab).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            selectedKeys: ["configs/"],
+            selectedRowIds: ["prefix:configs/"],
+          }),
+        ),
+      );
+      expect(
+        screen.getAllByText("Selection update failed: State store unavailable.").length,
+      ).toBeGreaterThan(0);
+      expect(screen.queryByRole("menu", { name: "Selection actions" })).not.toBeInTheDocument();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
   });
 
   it("copies keys and starts deletes from the row context menu", async () => {
