@@ -572,8 +572,8 @@ export class OperationQueue {
       const retryContext = this.downloadContexts.get(transfer.id);
       if (
         current > 0 &&
-        retryContext?.resumeIdentity &&
-        downloadResumeIdentityChanged(retryContext.resumeIdentity, resumeIdentity)
+        (!retryContext?.resumeIdentity ||
+          downloadResumeIdentityChanged(retryContext.resumeIdentity, resumeIdentity))
       ) {
         await rm(partPath, { force: true });
         current = 0;

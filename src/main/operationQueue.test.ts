@@ -5200,6 +5200,54 @@ describe("OperationQueue", () => {
     }
   });
 
+  it("restarts fresh downloads when a stale part file exists without retry identity", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bucky-stale-part-fresh-download-"));
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ContentLength: 5,
+      })
+      .mockResolvedValueOnce({
+        Body: Readable.from(["hello"]),
+      });
+    const adapter = makeAdapter({
+      bundle: vi.fn(async () => ({
+        client: { send },
+        connection: {},
+        secret: {},
+      })) as unknown as S3Adapter["bundle"],
+    });
+    const queue = new OperationQueue(adapter, makeLogger());
+    try {
+      await writeFile(join(root, "file.txt.part"), "stale");
+
+      const report = await queue.startDownload({
+        connectionId,
+        bucket: "bucket",
+        keys: ["file.txt"],
+        prefixes: [],
+        destination: root,
+        conflictPolicy: "overwrite",
+      });
+      await waitForReport(queue, report.id);
+
+      expect(await readFile(join(root, "file.txt"), "utf8")).toBe("hello");
+      expect(send.mock.calls[1]?.[0]?.input.Range).toBeUndefined();
+      expect(send.mock.calls[1]?.[0]?.input.IfMatch).toBeUndefined();
+      await expect(stat(join(root, "file.txt.part"))).rejects.toThrow("ENOENT");
+      expect(queue.transfers[0]).toEqual(
+        expect.objectContaining({
+          status: "succeeded",
+          attempts: 1,
+          bytesDone: 5,
+          message: "Download complete.",
+        }),
+      );
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("restarts failed download retries when the remote object identity changes", async () => {
     const root = await mkdtemp(join(tmpdir(), "bucky-retry-changed-object-"));
     const send = vi
