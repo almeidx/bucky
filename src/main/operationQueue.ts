@@ -1939,12 +1939,14 @@ async function hashFile(
 function definedDownloadChecksum(
   input: Record<string, unknown>,
 ): Record<string, string> | undefined {
-  const entries = Object.entries(input).filter((entry): entry is [string, string] =>
-    Boolean(providerString(entry[1])),
-  );
-  return entries.length > 0
-    ? Object.fromEntries(entries.map(([key, value]) => [key, providerString(value) ?? ""]))
-    : undefined;
+  const entries: [string, string][] = [];
+  for (const [key, value] of Object.entries(input)) {
+    const checksum = providerString(value);
+    if (checksum) {
+      entries.push([key, checksum]);
+    }
+  }
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
 }
 
 function makeCrcTable(polynomial: number): readonly number[] {
