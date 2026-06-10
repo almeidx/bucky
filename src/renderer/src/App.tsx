@@ -678,7 +678,16 @@ export default function App(): ReactElement {
   async function openNewTab(): Promise<void> {
     const next = createDefaultTab();
     invalidateBucketListRequest();
-    const state = await api.updateTab(next);
+    let state: AppState;
+    try {
+      state = await api.updateTab(next);
+    } catch (error) {
+      setPage((current) => ({
+        ...current,
+        status: `New tab failed: ${userActionErrorMessage(error)}`,
+      }));
+      return;
+    }
     setSnapshot((previous) => (previous ? { ...previous, state } : previous));
     setBuckets([]);
     setImports([]);
@@ -698,7 +707,16 @@ export default function App(): ReactElement {
       return;
     }
     invalidateBucketListRequest();
-    const state = await api.closeTab(tab.id);
+    let state: AppState;
+    try {
+      state = await api.closeTab(tab.id);
+    } catch (error) {
+      setPage((current) => ({
+        ...current,
+        status: `Close tab failed: ${userActionErrorMessage(error)}`,
+      }));
+      return;
+    }
     setSnapshot((previous) => (previous ? { ...previous, state } : previous));
     clearInspectorDetails();
     setPreview(undefined);
@@ -744,7 +762,16 @@ export default function App(): ReactElement {
 
   async function activateTab(tab: BrowseTabState): Promise<void> {
     invalidateBucketListRequest();
-    const state = await api.updateTab(tab);
+    let state: AppState;
+    try {
+      state = await api.updateTab(tab);
+    } catch (error) {
+      setPage((current) => ({
+        ...current,
+        status: `Activate tab failed: ${userActionErrorMessage(error)}`,
+      }));
+      return;
+    }
     setSnapshot((previous) => (previous ? { ...previous, state } : previous));
     clearInspectorDetails();
     setPreview(undefined);

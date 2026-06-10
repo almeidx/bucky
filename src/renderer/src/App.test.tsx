@@ -3875,6 +3875,32 @@ describe("Bucky renderer", () => {
     expect(await screen.findByText("db-snapshots.txt")).toBeInTheDocument();
   });
 
+  it("surfaces failed tab close without unhandled rejection", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+
+    expect(await screen.findByText("manifest.json")).toBeInTheDocument();
+    vi.mocked(api.closeTab).mockRejectedValueOnce(new Error("State store unavailable."));
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await user.keyboard("{Control>}w{/Control}");
+
+      await waitFor(() => expect(api.closeTab).toHaveBeenCalledWith(tabId));
+      expect(
+        screen.getAllByText("Close tab failed: State store unavailable.").length,
+      ).toBeGreaterThan(0);
+      expect(screen.getByText("manifest.json")).toBeInTheDocument();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
   it("closes into an empty shell tab without showing a refresh affordance", async () => {
     const shellTab: BrowseTabState = {
       id: "tab_shell" as TabId,
@@ -3934,6 +3960,43 @@ describe("Bucky renderer", () => {
     expect(screen.getByLabelText("Back")).toBeDisabled();
     expect(screen.getByLabelText("Forward")).toBeDisabled();
     expect(screen.getByLabelText("Up")).toBeDisabled();
+  });
+
+  it("surfaces failed new tab creation without unhandled rejection", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+
+    expect(await screen.findByText("manifest.json")).toBeInTheDocument();
+    vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await user.click(screen.getByLabelText("New tab"));
+
+      await waitFor(() =>
+        expect(api.updateTab).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            prefix: "",
+            selectedKeys: [],
+            loaded: false,
+            historyBack: [],
+            historyForward: [],
+          }),
+        ),
+      );
+      expect(
+        screen.getAllByText("New tab failed: State store unavailable.").length,
+      ).toBeGreaterThan(0);
+      expect(screen.getByText("manifest.json")).toBeInTheDocument();
+      expect(screen.getByLabelText("Open bucket example-backups")).toBeInTheDocument();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
   });
 
   it("ignores stale bucket discovery after switching connections", async () => {
@@ -7983,6 +8046,63 @@ describe("Bucky renderer", () => {
       ),
     );
     expect(await screen.findByText("db.sql")).toBeInTheDocument();
+  });
+
+  it("surfaces failed tab activation without unhandled rejection", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const secondTab: BrowseTabState = {
+      id: "tab_second" as TabId,
+      connectionId,
+      bucket: "db-snapshots",
+      prefix: "nightly/",
+      filterText: "",
+      selectedKeys: [],
+      loaded: false,
+    };
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
+      bucket: request.bucket,
+      prefix: request.prefix,
+      rows: [
+        {
+          id: `object:${request.bucket}.txt`,
+          type: "object" as const,
+          key: `${request.bucket}.txt`,
+          displayName: `${request.bucket}.txt`,
+          size: 10,
+        },
+      ],
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: "End of prefix.",
+    }));
+    const state = makeState();
+    const active = state.tabs[0]!;
+    state.tabs = [active, secondTab];
+    const { api } = await renderWithMockApi({ appState: state, api: { listPrefix } });
+    const user = userEvent.setup();
+
+    expect(await screen.findByText("example-backups.txt")).toBeInTheDocument();
+    vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
+    vi.mocked(api.listPrefix).mockClear();
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await user.click(screen.getByLabelText("Activate tab db-snapshots"));
+
+      await waitFor(() => expect(api.updateTab).toHaveBeenLastCalledWith(secondTab));
+      expect(
+        screen.getAllByText("Activate tab failed: State store unavailable.").length,
+      ).toBeGreaterThan(0);
+      expect(screen.getByText("example-backups.txt")).toBeInTheDocument();
+      expect(screen.queryByText("db-snapshots.txt")).not.toBeInTheDocument();
+      expect(api.listPrefix).not.toHaveBeenCalled();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
   });
 
   it("focuses a restored connection shell without showing stale rows", async () => {
