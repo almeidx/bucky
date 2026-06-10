@@ -109,6 +109,38 @@ describe("Bucky renderer", () => {
     expect(writeText).toHaveBeenLastCalledWith("s3://example-backups/manifest.json");
   });
 
+  it("renders plural sidebar counts for multiple connections and buckets", async () => {
+    const backupConnectionId = "conn_archive" as ConnectionId;
+    const baseConnection = makeSnapshot(makeState()).config.connections[0]!;
+    const connections: RendererSnapshot["config"]["connections"] = [
+      baseConnection,
+      {
+        ...baseConnection,
+        id: backupConnectionId,
+        displayName: "Archive Account",
+        provider: "backblaze-b2",
+        endpoint: "https://s3.us-west-004.backblazeb2.com",
+        region: "us-west-004",
+        maskedAccessKeyId: "B2...TEST",
+      },
+    ];
+
+    await renderWithMockApi({
+      config: { connections },
+      api: {
+        listBuckets: vi.fn(async () => [
+          { name: "example-backups", status: "verified" as const, manuallyPinned: false },
+          { name: "logs", status: "verified" as const, manuallyPinned: false },
+        ]),
+      },
+    });
+
+    expect(await screen.findByText("2 buckets")).toBeInTheDocument();
+    expect(screen.getByText("2 connections")).toBeInTheDocument();
+    expect(screen.getByText("Backblaze B2 S3 · us-west-004")).toBeInTheDocument();
+    expect(screen.getByLabelText("Open bucket logs")).toBeInTheDocument();
+  });
+
   it("surfaces startup snapshot failures and retries without unhandled rejection", async () => {
     const unhandled: unknown[] = [];
     const onUnhandled = (reason: unknown): void => {
