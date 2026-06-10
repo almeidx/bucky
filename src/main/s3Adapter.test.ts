@@ -1214,6 +1214,7 @@ describe("S3Adapter", () => {
     expect(result.contentEncoding).toBe("gzip");
     expect(result.cacheControl).toBe("max-age=3600");
     expect(result.versioningWarning).toContain("versioned");
+    expect(result.detectedRegion).toBe("us-east-1");
   });
 
   it("normalizes inspector object identity before provider reads", async () => {
@@ -1255,6 +1256,26 @@ describe("S3Adapter", () => {
         Key: " manifest.json ",
       }),
     );
+  });
+
+  it("reports remembered per-bucket regions in inspector details", async () => {
+    const adapter = await createAdapter(
+      {},
+      {
+        region: "us-east-1",
+        bucketRegions: {
+          bucket: "eu-west-1",
+        },
+      },
+    );
+    awsMock.send
+      .mockResolvedValueOnce({ ContentLength: 12, Metadata: {} })
+      .mockResolvedValueOnce({});
+
+    const result = await adapter.headObject("conn" as ConnectionId, "bucket", "manifest.json");
+
+    expect(result.detectedRegion).toBe("eu-west-1");
+    expect(awsMock.clientConfigs[0]).toEqual(expect.objectContaining({ region: "eu-west-1" }));
   });
 
   it("rejects malformed inspector object identity before provider reads", async () => {

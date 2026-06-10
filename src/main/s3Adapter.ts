@@ -351,7 +351,8 @@ export class S3Adapter {
     options: S3OperationOptions = {},
   ): Promise<HeadObjectDetails> {
     const identity = normalizeAdapterObjectIdentity({ connectionId, bucket, key });
-    const { client } = await this.bundle(identity.connectionId, identity.bucket);
+    const { client, connection } = await this.bundle(identity.connectionId, identity.bucket);
+    const effectiveRegion = connection.bucketRegions[identity.bucket] ?? connection.region;
     try {
       const [head, versioning] = await Promise.all([
         this.limitFor(identity.connectionId)(() =>
@@ -397,6 +398,7 @@ export class S3Adapter {
         versioningWarning: isBucketVersioningVisible(versioning)
           ? "This bucket is versioned. Deletes create delete markers and metadata rewrites create new versions."
           : undefined,
+        detectedRegion: effectiveRegion,
       });
     } catch (error) {
       throw normalizeError(error, "head object");
