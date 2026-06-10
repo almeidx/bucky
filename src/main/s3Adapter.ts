@@ -116,6 +116,11 @@ interface MultipartCopyOptions extends S3OperationOptions {
   runSdk<T>(fn: () => Promise<T>): Promise<T>;
 }
 
+interface NormalizedProviderTag {
+  Key: string;
+  Value: string;
+}
+
 export class S3Adapter {
   private readonly limits = new Map<ConnectionId, LimitFunction>();
 
@@ -1007,8 +1012,8 @@ function providerStringRecord(value: unknown): Record<string, string> {
   return Object.fromEntries(entries);
 }
 
-function providerTagSet(tags: Tag[] | undefined): Tag[] {
-  const normalized: Tag[] = [];
+function providerTagSet(tags: Tag[] | undefined): NormalizedProviderTag[] {
+  const normalized: NormalizedProviderTag[] = [];
   for (const tag of tags ?? []) {
     const key = providerString(tag.Key);
     if (!key) {
@@ -1380,12 +1385,10 @@ function multipartCopyPartSize(size: number): number {
   return Math.max(SINGLE_COPY_LIMIT_BYTES, Math.ceil(size / 10_000));
 }
 
-function encodeTagging(tags: Tag[]): string | undefined {
+function encodeTagging(tags: readonly NormalizedProviderTag[]): string | undefined {
   const params = new URLSearchParams();
   for (const tag of tags) {
-    if (tag.Key) {
-      params.set(tag.Key, tag.Value ?? "");
-    }
+    params.set(tag.Key, tag.Value);
   }
   const encoded = params.toString();
   return encoded || undefined;
