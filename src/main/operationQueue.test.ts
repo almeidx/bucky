@@ -3901,6 +3901,54 @@ describe("OperationQueue", () => {
     }
   });
 
+  it("fails downloads safely when Node stream bodies yield unsupported chunks", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bucky-download-bad-stream-chunk-"));
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ContentLength: 1,
+      })
+      .mockResolvedValueOnce({
+        Body: Readable.from([{ unexpected: true }], { objectMode: true }),
+      });
+    const adapter = makeAdapter({
+      bundle: vi.fn(async () => ({
+        client: { send },
+        connection: {},
+        secret: {},
+      })) as unknown as S3Adapter["bundle"],
+    });
+    const queue = new OperationQueue(adapter, makeLogger());
+    try {
+      const report = await queue.startDownload({
+        connectionId,
+        bucket: "bucket",
+        keys: ["bad-stream-chunk.txt"],
+        prefixes: [],
+        destination: root,
+        conflictPolicy: "overwrite",
+      });
+
+      await waitForReport(queue, report.id);
+
+      expect(queue.transfers[0]).toEqual(
+        expect.objectContaining({
+          status: "failed",
+          message: "Provider returned unsupported object body chunk.",
+        }),
+      );
+      expect(queue.reports[0]).toEqual(
+        expect.objectContaining({
+          status: "failed",
+          failed: 1,
+        }),
+      );
+      await expect(readFile(join(root, "bad-stream-chunk.txt"), "utf8")).rejects.toThrow("ENOENT");
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("sanitizes reserved local path names while preserving the prefix tree", async () => {
     const root = await mkdtemp(join(tmpdir(), "bucky-download-reserved-"));
     const send = vi
