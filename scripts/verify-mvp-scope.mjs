@@ -39,6 +39,19 @@ const BLOCKED_SOURCE_PATTERNS = [
       /(?:["'`][^"'`]*(?:\bUpload\s+(?:file|files|folder|folders|object|objects|prefix|prefixes)\b|\b(?:Choose|Select)\s+[^"'`]*\s+to upload\b|\bDrop files\b)[^"'`]*["'`]|aria-label=["'][^"']*\bUpload\b[^"']*["']|>\s*Upload(?:\s+(?:file|files|folder|folders|object|objects|prefix|prefixes))?\s*<)/iu,
     reason: "user-facing upload UI",
   },
+  {
+    pattern: /\b(?:CreateFolderMarker|FolderMarkerRequest|createFolderMarker|startFolderMarker)\b/u,
+    reason: "folder marker creation API",
+  },
+  {
+    pattern: /["'](?:folder:create|folder-marker:create|prefix:create)["']/u,
+    reason: "folder marker creation IPC channel",
+  },
+  {
+    pattern:
+      /(?:["'`][^"'`]*(?:\b(?:Create|New)\s+(?:folder|prefix)\b|\bCreate\s+folder marker\b)[^"'`]*["'`]|aria-label=["'][^"']*\b(?:Create|New)\s+(?:folder|prefix)\b[^"']*["']|>\s*(?:Create|New)\s+(?:folder|prefix)\s*<)/iu,
+    reason: "folder marker creation UI",
+  },
 ];
 
 export function inspectPackageMetadata(packageMetadata, failures) {

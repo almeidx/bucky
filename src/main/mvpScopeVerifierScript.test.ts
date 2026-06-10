@@ -109,6 +109,37 @@ describe("MVP scope verifier script", () => {
     expect(failures).toEqual(["src/renderer/src/App.tsx is blocked: user-facing upload UI"]);
   });
 
+  it("reports folder marker creation APIs and UI while allowing marker display labels", async () => {
+    const verifier = await loadVerifier();
+    const allowedFailures: string[] = [];
+    const blockedFailures: string[] = [];
+
+    verifier.inspectProductionSource(
+      "src/renderer/src/App.tsx",
+      ['const typeLabel = "Folder marker";', "<span>Folder markers</span>"].join("\n"),
+      allowedFailures,
+    );
+    verifier.inspectProductionSource(
+      "src/renderer/src/App.tsx",
+      [
+        "export interface FolderMarkerRequest { key: string }",
+        "function createFolderMarker(input: FolderMarkerRequest) {",
+        "  return ipc.invoke('folder-marker:create', input);",
+        "}",
+        'const label = "New folder";',
+        '<button aria-label="Create folder marker">Create folder</button>',
+      ].join("\n"),
+      blockedFailures,
+    );
+
+    expect(allowedFailures).toEqual([]);
+    expect(blockedFailures).toEqual([
+      "src/renderer/src/App.tsx is blocked: folder marker creation API",
+      "src/renderer/src/App.tsx is blocked: folder marker creation IPC channel",
+      "src/renderer/src/App.tsx is blocked: folder marker creation UI",
+    ]);
+  });
+
   it("scans production source while ignoring tests", async () => {
     const verifier = await loadVerifier();
     const root = await mkdtemp(join(tmpdir(), "bucky-mvp-scope-verifier-"));
