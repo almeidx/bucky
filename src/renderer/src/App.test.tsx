@@ -68,6 +68,9 @@ describe("Bucky renderer", () => {
     expect((await screen.findAllByText("example-backups")).length).toBeGreaterThan(0);
     expect(screen.getByText("1 bucket")).toBeInTheDocument();
     expect(await screen.findByText("manifest.json")).toBeInTheDocument();
+    const objectList = screen.getByRole("grid", { name: "Object list" });
+    expect(within(objectList).getByText("JSON file")).toBeInTheDocument();
+    expect(within(objectList).getByText("Markdown")).toBeInTheDocument();
     const browserStatus = screen.getByLabelText("Browser status");
     expect(within(browserStatus).getByText("3 items")).toBeInTheDocument();
     expect(within(browserStatus).getByText("No selection")).toBeInTheDocument();
@@ -89,6 +92,7 @@ describe("Bucky renderer", () => {
     expect(inspectorPane).toBeInstanceOf(HTMLElement);
     const inspectorView = within(inspectorPane as HTMLElement);
     expect(inspectorView.getByText("Raw key", { selector: "dt" })).toBeInTheDocument();
+    expect(inspectorView.getByText("JSON file")).toBeInTheDocument();
     expect(inspectorView.getByText("Escaped key")).toBeInTheDocument();
     expect(inspectorView.getByText("2026-06-05T03:15:00.000Z")).toBeInTheDocument();
     expect(inspectorView.getByText("Standard")).toBeInTheDocument();

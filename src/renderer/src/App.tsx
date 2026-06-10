@@ -3259,7 +3259,7 @@ export default function App(): ReactElement {
                             </span>
                           )}
                         </th>
-                        <td aria-colindex={2}>{formatRowType(row.type)}</td>
+                        <td aria-colindex={2}>{formatRowTypeForDisplay(row)}</td>
                         <td aria-colindex={3}>{formatBytes(row.size)}</td>
                         <td aria-colindex={4}>
                           {row.lastModified ? new Date(row.lastModified).toLocaleString() : ""}
@@ -3606,7 +3606,13 @@ function Inspector(props: {
       </div>
       {details ? (
         <>
-          <h2>{details.key}</h2>
+          <div className="inspector-hero">
+            <span className="inspector-hero-icon" aria-hidden="true">
+              <File />
+            </span>
+            <h2>{details.key}</h2>
+            <p>{formatObjectKindLabel(details.key, details.contentType)}</p>
+          </div>
           <dl>
             <dt>Bucket</dt>
             <dd>{details.bucket}</dd>
@@ -3770,7 +3776,7 @@ function SelectionInspector({
         {singleRow && (
           <>
             <dt>Type</dt>
-            <dd>{formatRowType(singleRow.type)}</dd>
+            <dd>{formatRowTypeForDisplay(singleRow)}</dd>
             <dt>Key</dt>
             <dd>{singleRow.key}</dd>
             <dt>S3 URI</dt>
@@ -3804,7 +3810,7 @@ function SelectionInspector({
             <div key={row.id}>
               {row.type === "prefix" ? <FolderOpen /> : <File />}
               <code>{row.key}</code>
-              <span>{formatRowType(row.type)}</span>
+              <span>{formatRowTypeForDisplay(row)}</span>
             </div>
           ))}
           {rows.length > 8 && <small>{rows.length - 8} more selected</small>}
@@ -3819,6 +3825,43 @@ function formatRowType(type: ObjectRow["type"]): string {
     return "Folder marker";
   }
   return type === "prefix" ? "Prefix" : "Object";
+}
+
+function formatRowTypeForDisplay(row: ObjectRow): string {
+  if (row.type !== "object") {
+    return formatRowType(row.type);
+  }
+  return formatObjectKindLabel(row.key, row.contentType);
+}
+
+function formatObjectKindLabel(key: string, contentType?: string): string {
+  const normalizedType = contentType?.split(";", 1)[0]?.trim().toLowerCase();
+  const normalizedKey = key.toLowerCase();
+  if (
+    normalizedType === "application/json" ||
+    normalizedType?.endsWith("+json") ||
+    normalizedKey.endsWith(".json")
+  ) {
+    return "JSON file";
+  }
+  if (normalizedType === "text/markdown" || normalizedKey.endsWith(".md")) {
+    return "Markdown";
+  }
+  if (normalizedType?.startsWith("image/")) {
+    return `${normalizedType.slice("image/".length).toUpperCase()} image`;
+  }
+  if (normalizedType?.startsWith("text/")) {
+    return `${titleCaseMimeSubtype(normalizedType.slice("text/".length))} text`;
+  }
+  return "Object";
+}
+
+function titleCaseMimeSubtype(value: string): string {
+  return value
+    .split(/[.+-]/u)
+    .filter(Boolean)
+    .map((part) => part.slice(0, 1).toUpperCase() + part.slice(1))
+    .join(" ");
 }
 
 function formatRowStatus(row: ObjectRow): string {

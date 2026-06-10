@@ -831,6 +831,31 @@ tr.selected th[scope="row"] {
   gap: 0;
 }
 
+.inspector-hero {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 16px 18px 12px;
+  text-align: center;
+}
+
+.inspector-hero-icon {
+  display: inline-flex;
+  width: 72px;
+  height: 72px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
+  color: #5f6caf;
+  background: var(--surface);
+}
+
+.inspector-hero-icon svg {
+  width: 34px;
+  height: 34px;
+}
+
 .inspector h2 {
   overflow-wrap: anywhere;
   margin: 0;
@@ -839,17 +864,13 @@ tr.selected th[scope="row"] {
   font-size: 18px;
 }
 
-.inspector h2::before {
-  content: "";
-  display: block;
-  width: 72px;
-  height: 72px;
-  margin: 0 auto 12px;
-  border: 1px solid #dfe3e9;
-  border-radius: 14px;
-  background:
-    linear-gradient(#ffffff, #ffffff) padding-box,
-    linear-gradient(135deg, #6f79bd, #0b65c2) border-box;
+.inspector-hero h2 {
+  padding: 0;
+}
+
+.inspector-hero p {
+  margin: 0;
+  color: var(--text-muted);
 }
 
 dl {
