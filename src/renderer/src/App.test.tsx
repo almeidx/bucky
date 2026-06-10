@@ -6291,6 +6291,25 @@ describe("Bucky renderer", () => {
     expect(listBuckets).toHaveBeenCalledWith(backupConnectionId);
   });
 
+  it("cancels connection removal from the confirmation dialog", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Edit active connection" }));
+    await user.click(screen.getByRole("button", { name: "Remove connection" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Remove Connection dialog" });
+    await user.click(within(dialog).getByRole("button", { name: "Cancel remove connection" }));
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Remove Connection dialog" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(api.removeConnection).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Select connection AWS")).toBeInTheDocument();
+  });
+
   it("surfaces connection removal failures without closing the confirmation", async () => {
     const unhandled: unknown[] = [];
     const onUnhandled = (reason: unknown): void => {
