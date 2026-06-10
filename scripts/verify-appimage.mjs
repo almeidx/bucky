@@ -73,6 +73,50 @@ function configuredAppImageArch(packageMetadata) {
   return undefined;
 }
 
+export function requireRendererSecurityPolicy(html, label, failures) {
+  const csp = rendererSecurityPolicy(html);
+  if (!csp) {
+    failures.push(`${label} is missing a Content-Security-Policy meta tag`);
+    return;
+  }
+  const requiredDirectives = [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:",
+    "object-src 'none'",
+    "frame-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
+  ];
+  for (const directive of requiredDirectives) {
+    if (!csp.includes(directive)) {
+      failures.push(`${label} CSP is missing directive: ${directive}`);
+    }
+  }
+  const scriptDirective = directiveValue(csp, "script-src");
+  if (scriptDirective?.includes("'unsafe-inline'") || scriptDirective?.includes("'unsafe-eval'")) {
+    failures.push(`${label} CSP allows unsafe script execution`);
+  }
+}
+
+function rendererSecurityPolicy(html) {
+  const meta = html.match(
+    /<meta\b(?=[^>]*http-equiv=["']Content-Security-Policy["'])[^>]*>/iu,
+  )?.[0];
+  if (!meta) {
+    return undefined;
+  }
+  return meta.match(/\bcontent=(["'])(.*?)\1/iu)?.[2];
+}
+
+function directiveValue(csp, directiveName) {
+  return csp
+    .split(";")
+    .map((directive) => directive.trim())
+    .find((directive) => directive.startsWith(`${directiveName} `));
+}
+
 /* v8 ignore start */
 async function requireFile(path, label, failures) {
   try {
@@ -164,11 +208,16 @@ export async function verifyPackagedApp(root = process.cwd()) {
       });
       const packagedLicense = await readFile(join(extractedAsarDir, "LICENSE"), "utf8");
       requireGplV3Text(packagedLicense, "packaged LICENSE", failures);
+      const rendererHtml = await readFile(
+        join(extractedAsarDir, "dist/renderer/index.html"),
+        "utf8",
+      );
+      requireRendererSecurityPolicy(rendererHtml, "packaged renderer index.html", failures);
     } finally {
       await rm(extractedAsarDir, { force: true, recursive: true });
     }
   } catch (error) {
-    failures.push(`Unable to inspect packaged LICENSE: ${error.message}`);
+    failures.push(`Unable to inspect packaged app.asar contents: ${error.message}`);
   }
 
   if (failures.length > 0) {

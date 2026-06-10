@@ -20,6 +20,7 @@ type PackagedPaths = {
 };
 
 type VerifierModule = {
+  requireRendererSecurityPolicy(html: string, label: string, failures: string[]): void;
   resolvePackagedPaths(
     root: string,
     packageMetadata: PackageMetadata,
@@ -140,6 +141,64 @@ describe("AppImage verifier script", () => {
     expect(verifier.resolvePackagedPaths(root, metadata, { arch: "x64" }).appImagePath).toBe(
       join(root, "release", "Bucky-5.0.0-x64.AppImage"),
     );
+  });
+
+  it("accepts the packaged renderer CSP used by the app shell", async () => {
+    const verifier = await loadVerifier();
+    const failures: string[] = [];
+
+    verifier.requireRendererSecurityPolicy(
+      [
+        "<!doctype html>",
+        '<meta http-equiv="Content-Security-Policy" content="',
+        "default-src 'self'; ",
+        "script-src 'self'; ",
+        "style-src 'self' 'unsafe-inline'; ",
+        "img-src 'self' data:; ",
+        "connect-src 'self'; ",
+        "object-src 'none'; ",
+        "frame-src 'none'; ",
+        "base-uri 'none'; ",
+        "form-action 'none'",
+        '">',
+      ].join(""),
+      "renderer",
+      failures,
+    );
+
+    expect(failures).toEqual([]);
+  });
+
+  it("reports missing and unsafe packaged renderer CSP directives", async () => {
+    const verifier = await loadVerifier();
+    const failures: string[] = [];
+
+    verifier.requireRendererSecurityPolicy(
+      [
+        '<meta http-equiv="Content-Security-Policy" content="',
+        "default-src 'self'; ",
+        "script-src 'self' 'unsafe-inline'; ",
+        "img-src 'self'; ",
+        "object-src 'none'",
+        '">',
+      ].join(""),
+      "renderer",
+      failures,
+    );
+
+    expect(failures).toEqual([
+      "renderer CSP is missing directive: style-src 'self' 'unsafe-inline'",
+      "renderer CSP is missing directive: img-src 'self' data:",
+      "renderer CSP is missing directive: frame-src 'none'",
+      "renderer CSP is missing directive: base-uri 'none'",
+      "renderer CSP is missing directive: form-action 'none'",
+      "renderer CSP allows unsafe script execution",
+    ]);
+
+    const noCspFailures: string[] = [];
+    verifier.requireRendererSecurityPolicy("<!doctype html>", "renderer", noCspFailures);
+
+    expect(noCspFailures).toEqual(["renderer is missing a Content-Security-Policy meta tag"]);
   });
 });
 
