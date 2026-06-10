@@ -1326,6 +1326,16 @@ describe("OperationQueue", () => {
     await expect(
       queue.startRename(connectionId, { ...validPlan, items: [], prefixItems: [] }),
     ).rejects.toThrow("Rename plan must include at least one object or prefix");
+    await expect(
+      queue.startRename(connectionId, {
+        sourceBucket: validPlan.sourceBucket,
+        destinationBucket: validPlan.destinationBucket,
+        remoteConflictPolicy: validPlan.remoteConflictPolicy,
+        items: [],
+        requiresMultipartCopy: validPlan.requiresMultipartCopy,
+        warning: validPlan.warning,
+      }),
+    ).rejects.toThrow("Rename plan must include at least one object or prefix");
 
     expect(queue.reports).toHaveLength(0);
     expect(adapter.headObject).not.toHaveBeenCalled();
