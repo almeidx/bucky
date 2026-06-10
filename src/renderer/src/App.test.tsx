@@ -5746,6 +5746,47 @@ describe("Bucky renderer", () => {
     ).toBeInTheDocument();
   });
 
+  it("does not warn for HTTP metadata-only connections without stored credential material", async () => {
+    const connection = makeSnapshot(makeState()).config.connections[0]!;
+    const { api } = await renderWithMockApi({
+      config: {
+        connections: [
+          {
+            ...connection,
+            endpoint: "http://127.0.0.1:9000",
+            acceptedHttpWarning: false,
+            maskedAccessKeyId: "",
+            secretStorage: "keyring",
+          },
+        ],
+      },
+    });
+    const user = userEvent.setup();
+
+    await screen.findByText("manifest.json");
+    expect(
+      screen.queryByText("This endpoint sends credentials over unencrypted HTTP."),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Edit active connection" }));
+
+    expect(
+      screen.queryByText("Credentials will be sent over unencrypted HTTP."),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByLabelText("Save connection"));
+
+    await waitFor(() =>
+      expect(api.updateConnection).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: connectionId,
+          endpoint: "http://127.0.0.1:9000",
+          acceptedHttpWarning: false,
+        }),
+      ),
+    );
+  });
+
   it("shows the plaintext fallback capability when the keyring is unavailable", async () => {
     await renderWithMockApi({
       capabilities: {

@@ -896,7 +896,6 @@ function hasSecretMaterial(secret: SecretPayload | undefined): boolean {
 
 function hasStoredSecret(connection: ConnectionMetadata): boolean {
   return Boolean(
-    connection.secretStorage === "keyring" ||
     connection.maskedAccessKeyId.trim() ||
     (connection.plaintextSecret && hasSecretMaterial(connection.plaintextSecret)),
   );

@@ -2868,7 +2868,10 @@ export default function App(): ReactElement {
   const statusWarnings = [
     ...snapshot.capabilities.warnings,
     ...(connection?.skipTlsVerify ? ["TLS verification is disabled for this connection."] : []),
-    ...(connection && isHttpEndpoint(connection.endpoint) && !connection.acceptedHttpWarning
+    ...(connection &&
+    isHttpEndpoint(connection.endpoint) &&
+    connectionHasStoredSecret(connection) &&
+    !connection.acceptedHttpWarning
       ? ["This endpoint sends credentials over unencrypted HTTP."]
       : []),
     ...(connection?.secretStorage === "plaintext"
@@ -5073,7 +5076,10 @@ function ConnectionForm({
   const missingCredentialPair =
     Boolean(connection) && replacingCredentials && !(accessKeyId && secretAccessKey);
   const requiresHttpWarning =
-    isHttpEndpoint(endpoint) && Boolean(accessKeyId || secretAccessKey || connection);
+    isHttpEndpoint(endpoint) &&
+    Boolean(
+      accessKeyId || secretAccessKey || sessionToken || connectionHasStoredSecret(connection),
+    );
   return (
     <form className="connection-form" onSubmit={(event) => void onSubmit(event)}>
       <h2>{connection ? "Connection" : "New Connection"}</h2>
@@ -5504,6 +5510,12 @@ function isSensitiveEndpointParam(key: string): boolean {
 
 function isHttpEndpoint(endpoint: string | undefined): boolean {
   return endpoint?.trim().toLowerCase().startsWith("http://") ?? false;
+}
+
+function connectionHasStoredSecret(connection: ConnectionMetadata | undefined): boolean {
+  return Boolean(
+    connection && (connection.maskedAccessKeyId.trim() || connection.secretStorage === "plaintext"),
+  );
 }
 
 function formatChecksums(input?: Record<string, string>): string {
