@@ -147,6 +147,16 @@ const BLOCKED_SOURCE_PATTERNS = [
       /(?:["'`][^"'`]*(?:\bPreview\s+PDF\b|\bOpen\s+PDF\s+preview\b|\bRender\s+PDF\b|\bPreview\s+video\b|\bOpen\s+video\s+preview\b|\bPlay\s+video\b|\bStream\s+video\b)[^"'`]*["'`]|aria-label=["'][^"']*(?:\bPreview\s+PDF\b|\bOpen\s+PDF\s+preview\b|\bRender\s+PDF\b|\bPreview\s+video\b|\bOpen\s+video\s+preview\b|\bPlay\s+video\b|\bStream\s+video\b)[^"']*["']|>\s*(?:Preview\s+PDF|Open\s+PDF\s+preview|Render\s+PDF|Preview\s+video|Open\s+video\s+preview|Play\s+video|Stream\s+video)\s*<)/iu,
     reason: "PDF/video preview UI",
   },
+  {
+    pattern:
+      /\b(?:ProxyConfiguration|ProxySettings|configureProxy|setProxy|proxyUrl|proxyEndpoint)\b/u,
+    reason: "proxy configuration API",
+  },
+  {
+    pattern:
+      /(?:["'`][^"'`]*(?:\b(?:Configure|Edit|Set)\s+proxy\b|\bProxy\s+(?:settings|configuration|URL|endpoint|host|port)\b)[^"'`]*["'`]|aria-label=["'][^"']*(?:\b(?:Configure|Edit|Set)\s+proxy\b|\bProxy\s+(?:settings|configuration|URL|endpoint|host|port)\b)[^"']*["']|>\s*(?:Configure\s+proxy|Proxy\s+(?:settings|configuration|URL|endpoint|host|port))\s*<)/iu,
+    reason: "proxy configuration UI",
+  },
 ];
 
 export function inspectPackageMetadata(packageMetadata, failures) {

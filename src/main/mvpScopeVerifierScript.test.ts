@@ -212,6 +212,38 @@ describe("MVP scope verifier script", () => {
     expect(failures).toEqual(["src/renderer/src/App.tsx is blocked: user-facing upload UI"]);
   });
 
+  it("blocks proxy configuration surfaces while allowing environment proxy support", async () => {
+    const verifier = await loadVerifier();
+    const allowedFailures: string[] = [];
+    const blockedFailures: string[] = [];
+
+    verifier.inspectProductionSource(
+      "src/main/s3Adapter.ts",
+      [
+        "const hint = 'Check proxy environment variables.';",
+        "const agent = new ProxyAgent({ getProxyForUrl });",
+        "const envNames = ['HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY'];",
+      ].join("\n"),
+      allowedFailures,
+    );
+    verifier.inspectProductionSource(
+      "src/renderer/src/App.tsx",
+      [
+        "interface ProxySettings { proxyUrl: string }",
+        "function setProxy(input: ProxySettings) { return input.proxyUrl; }",
+        "const label = 'Proxy settings';",
+        '<button aria-label="Configure proxy">Configure proxy</button>',
+      ].join("\n"),
+      blockedFailures,
+    );
+
+    expect(allowedFailures).toEqual([]);
+    expect(blockedFailures).toEqual([
+      "src/renderer/src/App.tsx is blocked: proxy configuration API",
+      "src/renderer/src/App.tsx is blocked: proxy configuration UI",
+    ]);
+  });
+
   it("reports folder marker creation APIs and UI while allowing marker display labels", async () => {
     const verifier = await loadVerifier();
     const allowedFailures: string[] = [];
