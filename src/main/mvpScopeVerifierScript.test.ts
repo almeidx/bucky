@@ -244,6 +244,38 @@ describe("MVP scope verifier script", () => {
     ]);
   });
 
+  it("blocks search/index UI wording while allowing loaded-row filter wording", async () => {
+    const verifier = await loadVerifier();
+    const allowedFailures: string[] = [];
+    const blockedFailures: string[] = [];
+
+    verifier.inspectProductionSource(
+      "src/renderer/src/App.tsx",
+      [
+        'const icon = "Search";',
+        'const filter = "Filter loaded rows";',
+        'const partial = "Load all and filter";',
+        "parsed.searchParams.set(key, '[REDACTED]');",
+      ].join("\n"),
+      allowedFailures,
+    );
+    verifier.inspectProductionSource(
+      "src/renderer/src/App.tsx",
+      [
+        'const placeholder = "Search current bucket";',
+        '<input aria-label="Search loaded rows" />',
+        "<button>Search all buckets</button>",
+        'const roadmap = "Persistent bucket index";',
+      ].join("\n"),
+      blockedFailures,
+    );
+
+    expect(allowedFailures).toEqual([]);
+    expect(blockedFailures).toEqual([
+      "src/renderer/src/App.tsx is blocked: whole-bucket search/index UI",
+    ]);
+  });
+
   it("reports folder marker creation APIs and UI while allowing marker display labels", async () => {
     const verifier = await loadVerifier();
     const allowedFailures: string[] = [];

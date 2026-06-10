@@ -157,6 +157,11 @@ const BLOCKED_SOURCE_PATTERNS = [
       /(?:["'`][^"'`]*(?:\b(?:Configure|Edit|Set)\s+proxy\b|\bProxy\s+(?:settings|configuration|URL|endpoint|host|port)\b)[^"'`]*["'`]|aria-label=["'][^"']*(?:\b(?:Configure|Edit|Set)\s+proxy\b|\bProxy\s+(?:settings|configuration|URL|endpoint|host|port)\b)[^"']*["']|>\s*(?:Configure\s+proxy|Proxy\s+(?:settings|configuration|URL|endpoint|host|port))\s*<)/iu,
     reason: "proxy configuration UI",
   },
+  {
+    pattern:
+      /(?:["'`][^"'`]*(?:\bSearch\s+(?:current\s+bucket|all\s+buckets|buckets?|objects?|prefix(?:es)?|loaded\s+rows)\b|\bPersistent\s+(?:bucket\s+)?index\b|\bCached\s+search\b)[^"'`]*["'`]|(?:aria-label|placeholder)=["'][^"']*\bSearch\s+(?:current\s+bucket|all\s+buckets|buckets?|objects?|prefix(?:es)?|loaded\s+rows)\b[^"']*["']|>\s*Search\s+(?:current\s+bucket|all\s+buckets|buckets?|objects?|prefix(?:es)?|loaded\s+rows)\s*<)/iu,
+    reason: "whole-bucket search/index UI",
+  },
 ];
 
 export function inspectPackageMetadata(packageMetadata, failures) {
