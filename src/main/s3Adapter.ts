@@ -1435,20 +1435,19 @@ async function streamToBuffer(
     return blob;
   }
   const stream = previewBodyToReadable(body);
-  let timeout: ReturnType<typeof setTimeout> | undefined;
+  let rejectTimeout: (error: PreviewTimeoutError) => void = () => undefined;
   const timeoutPromise = new Promise<never>((_resolve, reject) => {
-    timeout = setTimeout(() => {
-      const error = new PreviewTimeoutError();
-      stream.destroy(error);
-      reject(error);
-    }, timeoutMs);
+    rejectTimeout = reject;
   });
+  const timeout = setTimeout(() => {
+    const error = new PreviewTimeoutError();
+    stream.destroy(error);
+    rejectTimeout(error);
+  }, timeoutMs);
   try {
     return await Promise.race([readStreamToBuffer(stream, limit), timeoutPromise]);
   } finally {
-    if (timeout) {
-      clearTimeout(timeout);
-    }
+    clearTimeout(timeout);
   }
 }
 
