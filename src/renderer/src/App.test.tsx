@@ -146,6 +146,32 @@ describe("Bucky renderer", () => {
     expect(screen.getByLabelText("Open bucket logs")).toBeInTheDocument();
   });
 
+  it("labels image objects by detected image subtype", async () => {
+    await renderWithMockApi({
+      api: {
+        listPrefix: vi.fn(async () => ({
+          bucket: "example-backups",
+          prefix: "",
+          rows: [
+            makeObjectRow({
+              key: "diagrams/topology.png",
+              prefix: "",
+              type: "object",
+              size: 2048,
+              contentType: "image/png",
+            }),
+          ],
+          isTruncated: false,
+          loadedCount: 1,
+          statusMessage: "End of prefix.",
+        })),
+      },
+    });
+
+    const objectList = await screen.findByRole("grid", { name: "Object list" });
+    expect(within(objectList).getByText("PNG image")).toBeInTheDocument();
+  });
+
   it("surfaces startup snapshot failures and retries without unhandled rejection", async () => {
     const unhandled: unknown[] = [];
     const onUnhandled = (reason: unknown): void => {
@@ -9136,7 +9162,12 @@ describe("Bucky renderer", () => {
 
   it("surfaces completed download local action failures", async () => {
     const openPath = vi.fn(async () => {
-      throw new Error("No handler for file type.");
+      throw {
+        category: "access-denied",
+        title: "Open blocked",
+        message: "Portal denied local file access.",
+        hint: "Allow desktop portal access for the selected path.",
+      } satisfies NormalizedError;
     });
     const revealPath = vi.fn(async () => {
       throw "Portal request failed.";
@@ -9172,7 +9203,7 @@ describe("Bucky renderer", () => {
     await user.click(screen.getByLabelText("Open manifest.json"));
 
     expect(
-      await screen.findByText("Open local path failed: No handler for file type."),
+      await screen.findByText("Open local path failed: Portal denied local file access."),
     ).toBeInTheDocument();
 
     await user.click(screen.getByLabelText("Reveal manifest.json"));
