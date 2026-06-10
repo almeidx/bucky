@@ -2534,6 +2534,92 @@ describe("Bucky renderer", () => {
     expect(paletteResults.queryByRole("status")).not.toBeInTheDocument();
   });
 
+  it("opens scoped command palettes from the visible application menu", async () => {
+    await renderWithMockApi();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Providers menu" }));
+    const providersInput = await screen.findByRole("textbox", { name: "Command palette" });
+    const providersResults = document.querySelector(".palette-results");
+    expect(providersResults).toBeInstanceOf(HTMLElement);
+    const providerCommands = within(providersResults as HTMLElement);
+
+    expect(providersInput).toHaveValue("Connection");
+    expect(providerCommands.getByRole("button", { name: "New Connection" })).toBeInTheDocument();
+    expect(
+      providerCommands.getByRole("button", { name: "Edit Active Connection" }),
+    ).toBeInTheDocument();
+    expect(
+      providerCommands.getByRole("button", { name: "Switch Connection: AWS" }),
+    ).toBeInTheDocument();
+    expect(providerCommands.queryByRole("button", { name: "Jump to Path: Connection" })).toBeNull();
+
+    await user.keyboard("{Escape}");
+    await user.click(await screen.findByText("manifest.json"));
+    await screen.findByText("s3://example-backups/manifest.json");
+    await user.click(screen.getByRole("button", { name: "Edit menu" }));
+
+    const editInput = await screen.findByRole("textbox", { name: "Command palette" });
+    const editResults = document.querySelector(".palette-results");
+    expect(editResults).toBeInstanceOf(HTMLElement);
+    const editCommands = within(editResults as HTMLElement);
+
+    expect(editInput).toHaveValue("Copy");
+    expect(editCommands.getByRole("button", { name: "Copy Keys" })).toBeInTheDocument();
+    expect(editCommands.getByRole("button", { name: "Copy S3 URIs" })).toBeInTheDocument();
+    expect(editCommands.queryByRole("button", { name: "Jump to Path: Copy" })).toBeNull();
+  });
+
+  it("runs tab, path, and diagnostics commands from the chrome palette", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+
+    await user.keyboard("{Control>}k{/Control}");
+    const pathCommandInput = await screen.findByRole("textbox", { name: "Command palette" });
+    await user.type(pathCommandInput, "Path");
+    const pathResults = document.querySelector(".palette-results");
+    expect(pathResults).toBeInstanceOf(HTMLElement);
+    await user.click(
+      within(pathResults as HTMLElement).getByRole("button", { name: "Focus Path Bar" }),
+    );
+    expect(screen.getByRole("textbox", { name: "Path or S3 URI" })).toHaveFocus();
+
+    await user.click(screen.getByRole("button", { name: "Help menu" }));
+    const diagnosticsResults = document.querySelector(".palette-results");
+    expect(diagnosticsResults).toBeInstanceOf(HTMLElement);
+    await user.click(
+      within(diagnosticsResults as HTMLElement).getByRole("button", { name: "Open Diagnostics" }),
+    );
+
+    await waitFor(() =>
+      expect(api.setLayout).toHaveBeenLastCalledWith(
+        expect.objectContaining({ diagnosticsOpen: true }),
+      ),
+    );
+    expect(await screen.findByLabelText("Diagnostics")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "File menu" }));
+    const fileResults = document.querySelector(".palette-results");
+    expect(fileResults).toBeInstanceOf(HTMLElement);
+    const fileCommands = within(fileResults as HTMLElement);
+    expect(screen.getByRole("textbox", { name: "Command palette" })).toHaveValue("Tab");
+    expect(fileCommands.queryByRole("button", { name: "Jump to Path: Tab" })).toBeNull();
+    await user.click(fileCommands.getByRole("button", { name: "New Tab" }));
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          historyBack: [],
+          historyForward: [],
+          loaded: false,
+          prefix: "",
+          selectedKeys: [],
+          selectedRowIds: [],
+        }),
+      ),
+    );
+  });
+
   it("navigates command palette results with arrow keys and runs the active result", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
@@ -2547,7 +2633,7 @@ describe("Bucky renderer", () => {
     expect(input).toHaveAttribute("aria-activedescendant", refresh.id);
     expect(refresh).toHaveAttribute("data-active", "true");
 
-    await user.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}");
+    await user.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}");
     const testConnection = paletteResults.getByRole("button", { name: "Test Active Connection" });
     await waitFor(() => expect(input).toHaveAttribute("aria-activedescendant", testConnection.id));
     expect(testConnection).toHaveAttribute("data-active", "true");

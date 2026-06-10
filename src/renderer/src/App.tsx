@@ -204,6 +204,15 @@ interface PaletteAction {
   label: string;
 }
 
+const TOP_MENU_ITEMS = [
+  { label: "Providers", query: "Connection" },
+  { label: "File", query: "Tab" },
+  { label: "Edit", query: "Copy" },
+  { label: "View", query: "Inspector" },
+  { label: "Go", query: "Bucket" },
+  { label: "Help", query: "Diagnostics" },
+] as const;
+
 interface ContextMenuState {
   x: number;
   y: number;
@@ -274,6 +283,7 @@ export default function App(): ReactElement {
   const [dialog, setDialog] = useState<DialogState>({ kind: "none" });
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteQuery, setPaletteQuery] = useState("");
+  const [paletteQuerySeeded, setPaletteQuerySeeded] = useState(false);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | undefined>();
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => loadThemeMode());
   const [transfers, setTransfers] = useState<TransferItem[]>([]);
@@ -476,8 +486,7 @@ export default function App(): ReactElement {
       }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "l") {
         event.preventDefault();
-        pathInputRef.current?.focus();
-        pathInputRef.current?.select();
+        focusPathInput();
       }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "r") {
         event.preventDefault();
@@ -531,9 +540,20 @@ export default function App(): ReactElement {
     return () => window.removeEventListener("keydown", listener);
   });
 
-  function openCommandPalette(): void {
-    setPaletteQuery("");
+  function openCommandPalette(query = ""): void {
+    setPaletteQuery(query);
+    setPaletteQuerySeeded(Boolean(query));
     setPaletteOpen(true);
+  }
+
+  function updatePaletteQuery(value: string): void {
+    setPaletteQuery(value);
+    setPaletteQuerySeeded(false);
+  }
+
+  function focusPathInput(): void {
+    pathInputRef.current?.focus();
+    pathInputRef.current?.select();
   }
 
   useEffect(() => {
@@ -774,6 +794,21 @@ export default function App(): ReactElement {
       setPage((current) => ({
         ...current,
         status: `Inspector layout update failed: ${userActionErrorMessage(error)}`,
+      }));
+    }
+  }
+
+  async function setDiagnosticsOpen(diagnosticsOpen: boolean): Promise<void> {
+    if (!snapshot) {
+      return;
+    }
+    try {
+      const state = await api.setLayout({ ...snapshot.state.layout, diagnosticsOpen });
+      setSnapshot({ ...snapshot, state });
+    } catch (error) {
+      setPage((current) => ({
+        ...current,
+        status: `${diagnosticsOpen ? "Open" : "Close"} diagnostics failed: ${userActionErrorMessage(error)}`,
       }));
     }
   }
@@ -2778,15 +2813,30 @@ export default function App(): ReactElement {
     const tab = activeTabValue;
     setPaletteOpen(false);
     setPaletteQuery("");
+    setPaletteQuerySeeded(false);
     if (value === "refresh" && tab) {
       await refreshPrefix(tab);
+    } else if (value === "new-tab") {
+      await openNewTab();
+    } else if (value === "close-tab") {
+      await closeActiveTab();
+    } else if (value === "focus-path") {
+      focusPathInput();
     } else if (value === "new-connection") {
       setDialog({ kind: "connection" });
+    } else if (value === "add-manual-bucket") {
+      setDialog({ kind: "manual-bucket", bucket: "" });
     } else if (value === "edit-active-connection" && activeConnectionValue) {
       openConnectionEditor(activeConnectionValue);
     } else if (value === "test-active-connection" && activeConnectionValue) {
       openConnectionEditor(activeConnectionValue);
       await testConnectionFromEditor(activeConnectionValue);
+    } else if (value === "toggle-inspector") {
+      await toggleInspector();
+    } else if (value === "open-diagnostics") {
+      await setDiagnosticsOpen(true);
+    } else if (value === "close-diagnostics") {
+      await setDiagnosticsOpen(false);
     } else if (value === "download") {
       await requestDownload();
     } else if (value === "download-options") {
@@ -2860,6 +2910,7 @@ export default function App(): ReactElement {
     page.status === "Refresh to load." ? "Refresh to load" : "Retry refresh";
   const paletteActions = buildPaletteActions({
     buckets,
+    includeJumpAction: !paletteQuerySeeded,
     query: paletteQuery,
     selectedRows,
     snapshot,
@@ -3040,10 +3091,14 @@ export default function App(): ReactElement {
       <section className="workspace">
         <header className="topbar">
           <div className="menu-row">
-            <nav>
-              {["Providers", "File", "Edit", "View", "Go", "Help"].map((item) => (
-                <button aria-label={`${item} menu`} key={item}>
-                  {item}
+            <nav aria-label="Application menu">
+              {TOP_MENU_ITEMS.map((item) => (
+                <button
+                  aria-label={`${item.label} menu`}
+                  key={item.label}
+                  onClick={() => openCommandPalette(item.query)}
+                >
+                  {item.label}
                 </button>
               ))}
             </nav>
@@ -3138,7 +3193,7 @@ export default function App(): ReactElement {
             <button
               aria-label="Command palette"
               className="icon-button"
-              onClick={openCommandPalette}
+              onClick={() => openCommandPalette()}
               title="Command palette"
             >
               <Search />
@@ -3380,6 +3435,7 @@ export default function App(): ReactElement {
       </section>
 
       <DiagnosticsPanel
+        onSetOpen={setDiagnosticsOpen}
         state={snapshot.state}
         snapshot={snapshot}
         setSnapshot={setSnapshot}
@@ -3389,8 +3445,11 @@ export default function App(): ReactElement {
         <CommandPalette
           actions={paletteActions}
           query={paletteQuery}
-          setQuery={setPaletteQuery}
-          onClose={() => setPaletteOpen(false)}
+          setQuery={updatePaletteQuery}
+          onClose={() => {
+            setPaletteOpen(false);
+            setPaletteQuerySeeded(false);
+          }}
           onAction={runPaletteAction}
         />
       )}
@@ -4090,33 +4149,24 @@ function formatTransferByteProgress(transfer: TransferItem): string {
 }
 
 function DiagnosticsPanel({
+  onSetOpen,
   state,
   snapshot,
   setSnapshot,
   onStatus,
 }: {
+  onSetOpen(diagnosticsOpen: boolean): Promise<void>;
   state: AppState;
   snapshot: RendererSnapshot;
   setSnapshot(value: RendererSnapshot): void;
   onStatus(status: string): void;
 }): ReactElement {
-  async function setDiagnosticsOpen(diagnosticsOpen: boolean): Promise<void> {
-    try {
-      const layoutState = await api.setLayout({ ...state.layout, diagnosticsOpen });
-      setSnapshot({ ...snapshot, state: layoutState });
-    } catch (error) {
-      onStatus(
-        `${diagnosticsOpen ? "Open" : "Close"} diagnostics failed: ${userActionErrorMessage(error)}`,
-      );
-    }
-  }
-
   if (!state.layout.diagnosticsOpen) {
     return (
       <button
         aria-label="Open diagnostics"
         className="diagnostics-toggle"
-        onClick={() => void setDiagnosticsOpen(true)}
+        onClick={() => void onSetOpen(true)}
       >
         <TerminalSquare />
       </button>
@@ -4126,7 +4176,7 @@ function DiagnosticsPanel({
     <aside aria-label="Diagnostics" className="diagnostics-panel">
       <header>
         <strong>Diagnostics</strong>
-        <button aria-label="Close diagnostics" onClick={() => void setDiagnosticsOpen(false)}>
+        <button aria-label="Close diagnostics" onClick={() => void onSetOpen(false)}>
           <X />
         </button>
       </header>
@@ -4392,6 +4442,7 @@ function SelectionContextMenu({
 
 function buildPaletteActions(input: {
   buckets: BucketSummary[];
+  includeJumpAction: boolean;
   query: string;
   selectedRows: ObjectRow[];
   snapshot: RendererSnapshot;
@@ -4399,13 +4450,21 @@ function buildPaletteActions(input: {
 }): PaletteAction[] {
   const staticActions: PaletteAction[] = [
     { value: "refresh", label: "Refresh" },
+    { value: "new-tab", label: "New Tab" },
+    ...(input.tab ? [{ value: "close-tab", label: "Close Tab" }] : []),
+    ...(input.tab?.connectionId ? [{ value: "focus-path", label: "Focus Path Bar" }] : []),
     { value: "new-connection", label: "New Connection" },
     ...(input.tab?.connectionId
       ? [
           { value: "edit-active-connection", label: "Edit Active Connection" },
           { value: "test-active-connection", label: "Test Active Connection" },
+          { value: "add-manual-bucket", label: "Add Manual Bucket" },
         ]
       : []),
+    { value: "toggle-inspector", label: "Toggle Inspector" },
+    input.snapshot.state.layout.diagnosticsOpen
+      ? { value: "close-diagnostics", label: "Close Diagnostics" }
+      : { value: "open-diagnostics", label: "Open Diagnostics" },
     { value: "select-all", label: "Select All Loaded" },
   ];
   const singleObject =
@@ -4450,7 +4509,7 @@ function buildPaletteActions(input: {
   const actions = queryLower
     ? filtered
     : [...staticActions, ...selectionActions, ...connectionActions, ...bucketActions];
-  if (query && input.tab?.connectionId && input.tab.bucket) {
+  if (input.includeJumpAction && query && input.tab?.connectionId && input.tab.bucket) {
     actions.push({ value: `jump:${query}`, label: `Jump to Path: ${query}` });
   }
   return actions;
