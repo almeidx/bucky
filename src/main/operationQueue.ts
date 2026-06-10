@@ -242,7 +242,7 @@ export class OperationQueue {
     let removed = 0;
     for (const path of paths) {
       try {
-        const exists = await stat(path).then(
+        const exists = await lstat(path).then(
           () => true,
           (error) => !isMissingFileError(error),
         );
@@ -559,11 +559,15 @@ export class OperationQueue {
       transfer.destination = finalPath;
       await mkdir(dirname(finalPath), { recursive: true });
       const partPath = `${finalPath}.part`;
-      await this.partialRegistry?.register(partPath).catch(() => undefined);
-      let current = await stat(partPath).then(
-        (value) => value.size,
-        () => 0,
+      const partEntry = await lstat(partPath).then(
+        (value) => value,
+        () => undefined,
       );
+      if (partEntry && !partEntry.isFile()) {
+        throw new Error("Download part file already exists and is not a regular file.");
+      }
+      await this.partialRegistry?.register(partPath).catch(() => undefined);
+      let current = partEntry?.size ?? 0;
       const retryContext = this.downloadContexts.get(transfer.id);
       if (
         current > 0 &&
@@ -1236,7 +1240,7 @@ export class OperationQueue {
       return;
     }
     const partPath = partPathForDestination(transfer.destination);
-    const exists = await stat(partPath).then(
+    const exists = await lstat(partPath).then(
       () => true,
       (error) => !isMissingFileError(error),
     );

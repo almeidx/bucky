@@ -4672,6 +4672,50 @@ describe("OperationQueue", () => {
     }
   });
 
+  it("rejects existing symlink part files before reading the body", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bucky-part-symlink-"));
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce({ ContentLength: 5 })
+      .mockResolvedValueOnce({ Body: Readable.from(["hello"]) });
+    const adapter = makeAdapter({
+      bundle: vi.fn(async () => ({
+        client: { send },
+        connection: {},
+        secret: {},
+      })) as unknown as S3Adapter["bundle"],
+    });
+    const queue = new OperationQueue(adapter, makeLogger());
+    try {
+      await symlink("outside.txt", join(root, "file.txt.part"));
+
+      const report = await queue.startDownload({
+        connectionId,
+        bucket: "bucket",
+        keys: ["file.txt"],
+        prefixes: [],
+        destination: root,
+        conflictPolicy: "overwrite",
+      });
+
+      await waitForReport(queue, report.id);
+
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(queue.transfers[0]).toEqual(
+        expect.objectContaining({
+          status: "failed",
+          message: "Download part file already exists and is not a regular file.",
+        }),
+      );
+      const partEntry = await lstat(join(root, "file.txt.part"));
+      expect(partEntry.isSymbolicLink()).toBe(true);
+      await expect(stat(join(root, "outside.txt"))).rejects.toThrow("ENOENT");
+      await expect(stat(join(root, "file.txt"))).rejects.toThrow("ENOENT");
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("renames local conflicts with extension-preserving names", async () => {
     const root = await mkdtemp(join(tmpdir(), "bucky-conflict-rename-"));
     const send = vi
