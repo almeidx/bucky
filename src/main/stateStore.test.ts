@@ -94,6 +94,23 @@ describe("StateStore", () => {
     }
   });
 
+  it("ignores unknown close-tab ids without rewriting state", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      const store = new StateStore(paths);
+      const initial = await store.load();
+      const rawBefore = await readFile(paths.stateFile, "utf8");
+
+      const state = await store.closeTab("tab_missing" as TabId);
+      const rawAfter = await readFile(paths.stateFile, "utf8");
+
+      expect(state).toEqual(initial);
+      expect(rawAfter).toBe(rawBefore);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("normalizes update-tab and layout inputs while preserving runtime loaded state", async () => {
     const { root, paths } = await tempPaths();
     try {

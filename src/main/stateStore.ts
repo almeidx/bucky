@@ -59,6 +59,9 @@ export class StateStore {
     if (!normalizedTabId) {
       return this.snapshot;
     }
+    if (!this.state.tabs.some((tab) => tab.id === normalizedTabId)) {
+      return this.snapshot;
+    }
     this.state.tabs = this.state.tabs.filter((tab) => tab.id !== normalizedTabId);
     if (this.state.tabs.length === 0) {
       this.state.tabs = [createDefaultTab()];
