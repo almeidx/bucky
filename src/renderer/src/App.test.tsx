@@ -4093,6 +4093,50 @@ describe("Bucky renderer", () => {
     );
   });
 
+  it("surfaces tag edit start failures without closing the dialog", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const { api } = await renderWithMockApi({
+      api: {
+        startTagEdit: vi.fn(async () => {
+          throw new Error("Tag queue unavailable.");
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await selectManifest(user);
+
+      await user.click(screen.getByLabelText("Edit tags"));
+      expect(await screen.findByText(/Tags are written in place/u)).toBeInTheDocument();
+      await user.clear(screen.getByLabelText("Tags"));
+      await user.type(screen.getByLabelText("Tags"), "env=stage");
+      await user.click(screen.getByLabelText("Save Tags"));
+
+      await waitFor(() =>
+        expect(api.startTagEdit).toHaveBeenCalledWith({
+          connectionId,
+          bucket: "example-backups",
+          key: "manifest.json",
+          tags: { env: "stage" },
+        }),
+      );
+      expect(
+        await screen.findByText("Tag edit start failed: Tag queue unavailable."),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("dialog", { name: "Tags dialog" })).toBeInTheDocument();
+      expect(screen.getByLabelText("Tags")).toHaveValue("env=stage");
+      expect(screen.getByLabelText("Save Tags")).toBeEnabled();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
   it("confirms object deletes from the inspector", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();

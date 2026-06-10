@@ -2190,13 +2190,20 @@ export default function App(): ReactElement {
     if (tagDialogWarnings(dialog.tags).length > 0) {
       return;
     }
-    await api.startTagEdit({
-      connectionId: tab.connectionId,
-      bucket: tab.bucket,
-      key: inspector.key,
-      tags,
-    });
-    setDialog({ kind: "none" });
+    try {
+      await api.startTagEdit({
+        connectionId: tab.connectionId,
+        bucket: tab.bucket,
+        key: inspector.key,
+        tags,
+      });
+      setDialog({ kind: "none" });
+    } catch (error) {
+      setPage((current) => ({
+        ...current,
+        status: `Tag edit start failed: ${userActionErrorMessage(error)}`,
+      }));
+    }
   }
 
   async function confirmMetadata(): Promise<void> {
