@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -52,6 +52,52 @@ describe("PartialFileRegistry", () => {
         JSON.stringify({ schemaVersion: 1, partPaths: "not-a-list" }),
       );
       expect(await registry.sweep()).toBe(0);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("clears missing restored part paths without counting removals", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      const missing = join(root, "missing.part");
+      await writeFile(
+        paths.partialRegistryFile,
+        JSON.stringify({ schemaVersion: 1, partPaths: [missing] }),
+      );
+      const registry = new PartialFileRegistry(paths);
+
+      expect(await registry.sweep()).toBe(0);
+
+      expect(JSON.parse(await readFile(paths.partialRegistryFile, "utf8"))).toEqual({
+        schemaVersion: 1,
+        partPaths: [],
+      });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("sweeps dangling symlink part paths without following them", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      const link = join(root, "linked.part");
+      const target = join(root, "outside.txt");
+      await symlink(target, link);
+      await writeFile(
+        paths.partialRegistryFile,
+        JSON.stringify({ schemaVersion: 1, partPaths: [link] }),
+      );
+      const registry = new PartialFileRegistry(paths);
+
+      expect(await registry.sweep()).toBe(1);
+
+      await expect(lstat(link)).rejects.toThrow("ENOENT");
+      await expect(stat(target)).rejects.toThrow("ENOENT");
+      expect(JSON.parse(await readFile(paths.partialRegistryFile, "utf8"))).toEqual({
+        schemaVersion: 1,
+        partPaths: [],
+      });
     } finally {
       await rm(root, { recursive: true, force: true });
     }

@@ -1,4 +1,4 @@
-import { readFile, rename, rm, writeFile } from "node:fs/promises";
+import { lstat, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { isAbsolute } from "node:path";
 import type { AppPaths } from "./paths.js";
 
@@ -29,6 +29,13 @@ export class PartialFileRegistry {
     let removed = 0;
     for (const path of paths) {
       try {
+        const exists = await lstat(path).then(
+          () => true,
+          (error) => !isMissingFileError(error),
+        );
+        if (!exists) {
+          continue;
+        }
         await rm(path, { force: true });
         removed += 1;
       } catch {
@@ -65,4 +72,10 @@ export class PartialFileRegistry {
 
 function isPartialPath(path: unknown): path is string {
   return typeof path === "string" && isAbsolute(path) && path.endsWith(".part");
+}
+
+function isMissingFileError(error: unknown): boolean {
+  return Boolean(
+    error && typeof error === "object" && (error as { code?: unknown }).code === "ENOENT",
+  );
 }
