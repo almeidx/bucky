@@ -202,4 +202,32 @@ describe("E2E preload mock", () => {
       }),
     );
   });
+
+  it("keeps the active tab when closing a different tab", async () => {
+    const api = createE2eMockApi();
+    const snapshot = await api.snapshot();
+    const initialTab = snapshot.state.tabs[0];
+
+    if (!initialTab) {
+      throw new Error("E2E mock should include a default tab.");
+    }
+
+    const activeTab = {
+      ...initialTab,
+      id: "tab_secondary" as TabId,
+      prefix: "configs/",
+    };
+    await api.updateTab(activeTab);
+
+    const state = await api.closeTab(initialTab.id);
+
+    expect(state.activeTabId).toBe(activeTab.id);
+    expect(state.tabs).toEqual([activeTab]);
+    await expect(api.snapshot()).resolves.toMatchObject({
+      state: {
+        activeTabId: activeTab.id,
+        tabs: [activeTab],
+      },
+    });
+  });
 });
