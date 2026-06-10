@@ -1,18 +1,26 @@
-import { PROVIDER_TEMPLATES } from "../shared/providers.js";
+import { maskAccessKey } from "../shared/model.js";
+import { CUSTOM_PROVIDER_TEMPLATE, PROVIDER_TEMPLATES } from "../shared/providers.js";
 import type { BuckyApi } from "./api.js";
 import type {
+  AddressingMode,
   AppState,
   BucketSummary,
   ConnectionId,
+  CreateConnectionInput,
   OperationId,
   OperationReport,
+  ProviderTemplateId,
+  RendererConnectionMetadata,
   RendererSnapshot,
+  SecretPayload,
   TabId,
   TransferItem,
+  UpdateConnectionInput,
 } from "../shared/types.js";
 
 const connectionId = "conn_e2e" as ConnectionId;
 const tabId = "tab_e2e" as TabId;
+const e2eTimestamp = "2026-06-06T00:00:00.000Z";
 
 export function createE2eMockApi(): BuckyApi {
   let state = makeState();
@@ -20,6 +28,7 @@ export function createE2eMockApi(): BuckyApi {
   let transfers: TransferItem[] = [];
   let reports: OperationReport[] = [];
   let operationSequence = 0;
+  let connectionSequence = 1;
   const transferListeners = new Set<(items: TransferItem[]) => void>();
   const reportListeners = new Set<(items: OperationReport[]) => void>();
   const snapshotListeners = new Set<(snapshot: RendererSnapshot) => void>();
@@ -52,9 +61,51 @@ export function createE2eMockApi(): BuckyApi {
     snapshot: async () => currentSnapshot(),
     providers: async () => PROVIDER_TEMPLATES,
     capabilities: async () => snapshot.capabilities,
-    createConnection: async () => currentSnapshot(),
-    updateConnection: async () => currentSnapshot(),
-    removeConnection: async () => currentSnapshot(),
+    createConnection: async (input) => {
+      connectionSequence += 1;
+      snapshot = {
+        ...snapshot,
+        config: {
+          ...snapshot.config,
+          connections: [
+            ...snapshot.config.connections,
+            buildCreatedConnection(input, connectionSequence),
+          ],
+        },
+      };
+      emitSnapshot();
+      return currentSnapshot();
+    },
+    updateConnection: async (input) => {
+      const index = snapshot.config.connections.findIndex(
+        (connection) => connection.id === input.id,
+      );
+      if (index === -1) {
+        throw new Error("Connection not found.");
+      }
+      snapshot = {
+        ...snapshot,
+        config: {
+          ...snapshot.config,
+          connections: snapshot.config.connections.map((connection) =>
+            connection.id === input.id ? buildUpdatedConnection(connection, input) : connection,
+          ),
+        },
+      };
+      emitSnapshot();
+      return currentSnapshot();
+    },
+    removeConnection: async (id) => {
+      snapshot = {
+        ...snapshot,
+        config: {
+          ...snapshot.config,
+          connections: snapshot.config.connections.filter((connection) => connection.id !== id),
+        },
+      };
+      emitSnapshot();
+      return currentSnapshot();
+    },
     importCandidates: async () => [],
     importConnection: async (_candidateId, _acceptedHttpWarning) => currentSnapshot(),
     testConnection: async () => ({
@@ -63,13 +114,13 @@ export function createE2eMockApi(): BuckyApi {
       message: "Connected.",
     }),
     listBuckets: async () => makeBuckets(),
-    rememberBucketRegion: async (_rememberedConnectionId, bucket, region) => {
+    rememberBucketRegion: async (rememberedConnectionId, bucket, region) => {
       snapshot = {
         ...snapshot,
         config: {
           ...snapshot.config,
           connections: snapshot.config.connections.map((connection) =>
-            connection.id === connectionId
+            connection.id === rememberedConnectionId
               ? {
                   ...connection,
                   bucketRegions: {
@@ -273,6 +324,121 @@ export function createE2eMockApi(): BuckyApi {
   };
 }
 
+function buildCreatedConnection(
+  input: CreateConnectionInput,
+  sequence: number,
+): RendererConnectionMetadata {
+  return {
+    id: `conn_e2e_${sequence}` as ConnectionId,
+    displayName: normalizeString(input.displayName, "Untitled connection"),
+    provider: normalizeProvider(input.provider),
+    endpoint: normalizeString(input.endpoint, ""),
+    region: normalizeString(input.region, "us-east-1"),
+    addressing: normalizeAddressing(input.addressing),
+    maskedAccessKeyId: maskAccessKey(accessKeyIdFromSecret(input.secret)),
+    customCaBundlePath: normalizeOptionalString(input.customCaBundlePath),
+    skipTlsVerify: normalizeBoolean(input.skipTlsVerify),
+    acceptedHttpWarning: normalizeBoolean(input.acceptedHttpWarning),
+    pinnedBuckets: normalizeStringList(input.pinnedBuckets),
+    bucketRegions: {},
+    status: "unverified",
+    secretStorage: "keyring",
+    createdAt: e2eTimestamp,
+    updatedAt: e2eTimestamp,
+  };
+}
+
+function buildUpdatedConnection(
+  existing: RendererConnectionMetadata,
+  input: UpdateConnectionInput,
+): RendererConnectionMetadata {
+  const updated: RendererConnectionMetadata = {
+    ...existing,
+    updatedAt: e2eTimestamp,
+  };
+  if (input.displayName !== undefined) {
+    updated.displayName = normalizeString(input.displayName, "Untitled connection");
+  }
+  if (input.provider !== undefined) {
+    updated.provider = normalizeProvider(input.provider);
+  }
+  if (input.endpoint !== undefined) {
+    updated.endpoint = normalizeString(input.endpoint, "");
+  }
+  if (input.region !== undefined) {
+    updated.region = normalizeString(input.region, "us-east-1");
+  }
+  if (input.addressing !== undefined) {
+    updated.addressing = normalizeAddressing(input.addressing);
+  }
+  if (Object.hasOwn(input, "customCaBundlePath")) {
+    updated.customCaBundlePath = normalizeOptionalString(input.customCaBundlePath);
+  }
+  if (input.skipTlsVerify !== undefined) {
+    updated.skipTlsVerify = normalizeBoolean(input.skipTlsVerify);
+  }
+  if (input.acceptedHttpWarning !== undefined) {
+    updated.acceptedHttpWarning = normalizeBoolean(input.acceptedHttpWarning);
+  }
+  if (input.pinnedBuckets !== undefined) {
+    updated.pinnedBuckets = normalizeStringList(input.pinnedBuckets);
+  }
+  if (input.secret) {
+    updated.maskedAccessKeyId = maskAccessKey(accessKeyIdFromSecret(input.secret));
+  }
+  return updated;
+}
+
+function normalizeString(value: unknown, fallback: string): string {
+  if (typeof value !== "string") {
+    return fallback;
+  }
+  const trimmed = value.trim();
+  return trimmed || fallback;
+}
+
+function normalizeOptionalString(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() ? value : undefined;
+}
+
+function normalizeBoolean(value: unknown): boolean {
+  return value === true;
+}
+
+function normalizeAddressing(value: unknown): AddressingMode {
+  return value === "virtual" ? "virtual" : "path";
+}
+
+function normalizeProvider(value: unknown): ProviderTemplateId {
+  return typeof value === "string" && PROVIDER_TEMPLATES.some((template) => template.id === value)
+    ? (value as ProviderTemplateId)
+    : CUSTOM_PROVIDER_TEMPLATE.id;
+}
+
+function normalizeStringList(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const seen = new Set<string>();
+  const items: string[] = [];
+  for (const item of value) {
+    if (typeof item !== "string") {
+      continue;
+    }
+    const trimmed = item.trim();
+    if (!trimmed || seen.has(trimmed)) {
+      continue;
+    }
+    seen.add(trimmed);
+    items.push(trimmed);
+  }
+  return items;
+}
+
+function accessKeyIdFromSecret(secret: SecretPayload | undefined): string {
+  return normalizeString(secret?.accessKeyId, "");
+}
+
 function makeState(): AppState {
   return {
     schemaVersion: 1,
@@ -319,8 +485,8 @@ function makeSnapshot(state: AppState): RendererSnapshot {
           bucketRegions: {},
           status: "verified",
           secretStorage: "keyring",
-          createdAt: "2026-06-06T00:00:00.000Z",
-          updatedAt: "2026-06-06T00:00:00.000Z",
+          createdAt: e2eTimestamp,
+          updatedAt: e2eTimestamp,
         },
       ],
     },
@@ -357,8 +523,8 @@ function makeReport(
     id: `op_e2e_${kind}_${sequence}` as OperationId,
     kind,
     status: "queued",
-    createdAt: "2026-06-06T00:00:00.000Z",
-    updatedAt: "2026-06-06T00:00:00.000Z",
+    createdAt: e2eTimestamp,
+    updatedAt: e2eTimestamp,
     summary,
     itemCount: 1,
     succeeded: 0,
