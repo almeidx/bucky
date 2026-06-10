@@ -439,7 +439,7 @@ export class S3Adapter {
       if (normalized.category !== "not-found") {
         throw normalized;
       }
-      const prefix = parsed.key.endsWith("/") ? parsed.key : `${parsed.key}/`;
+      const prefix = `${parsed.key}/`;
       const rows = await this.listPrefix({
         connectionId: normalizedInput.connectionId,
         bucket: parsed.bucket,
