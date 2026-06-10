@@ -56,6 +56,22 @@ describe("window security", () => {
     expect(shell.openExternal).toHaveBeenCalledWith("https://example.invalid/docs");
   });
 
+  it("canonicalizes safe external URLs before handing them to the OS browser", () => {
+    const webContents = makeWebContents();
+    const shell = { openExternal: vi.fn(async () => undefined) };
+    installWindowSecurity({
+      webContents,
+      shell,
+      appUrl: "file:///opt/Bucky/resources/app.asar/dist/renderer/index.html",
+    });
+    const event = { preventDefault: vi.fn() };
+
+    webContents.navigate(event, "\nHTTPS://Example.Invalid/docs ");
+
+    expect(event.preventDefault).toHaveBeenCalledOnce();
+    expect(shell.openExternal).toHaveBeenCalledWith("https://example.invalid/docs");
+  });
+
   it("denies unsafe navigations and popup windows", () => {
     const webContents = makeWebContents();
     const shell = { openExternal: vi.fn(async () => undefined) };
@@ -105,6 +121,27 @@ describe("window security", () => {
 
     expect(decision).toEqual({ action: "deny" });
     expect(shell.openExternal).toHaveBeenCalledWith("https://example.invalid/help");
+  });
+
+  it("swallows failed external browser handoffs after blocking app navigation", async () => {
+    const webContents = makeWebContents();
+    const shell = {
+      openExternal: vi.fn(async () => {
+        throw new Error("No browser handler");
+      }),
+    };
+    installWindowSecurity({
+      webContents,
+      shell,
+      appUrl: "file:///opt/Bucky/resources/app.asar/dist/renderer/index.html",
+    });
+    const event = { preventDefault: vi.fn() };
+
+    expect(() => webContents.navigate(event, "https://example.invalid/docs")).not.toThrow();
+    await Promise.resolve();
+
+    expect(event.preventDefault).toHaveBeenCalledOnce();
+    expect(shell.openExternal).toHaveBeenCalledWith("https://example.invalid/docs");
   });
 
   it("denies external URLs with embedded userinfo", () => {

@@ -50,21 +50,25 @@ function isAllowedAppNavigation(url: string, appUrl: string): boolean {
 }
 
 function openSafeExternal(shell: ExternalShellLike, url: string): void {
-  if (!isSafeExternalUrl(url)) {
+  const safeUrl = safeExternalUrl(url);
+  if (!safeUrl) {
     return;
   }
-  void shell.openExternal(url).catch(() => undefined);
+  void shell.openExternal(safeUrl).catch(() => undefined);
 }
 
-function isSafeExternalUrl(url: string): boolean {
+function safeExternalUrl(url: string): string | undefined {
   try {
     const parsed = new URL(url);
-    return (
-      (parsed.protocol === "http:" || parsed.protocol === "https:") &&
-      !parsed.username &&
-      !parsed.password
-    );
+    if (
+      (parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
+      parsed.username ||
+      parsed.password
+    ) {
+      return undefined;
+    }
+    return parsed.href;
   } catch {
-    return false;
+    return undefined;
   }
 }
