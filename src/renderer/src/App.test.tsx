@@ -824,6 +824,63 @@ describe("Bucky renderer", () => {
     expect(screen.queryByText("late.txt")).not.toBeInTheDocument();
   });
 
+  it("surfaces prefix cancellation delivery failures without unhandled rejection", async () => {
+    type ListPrefixResult = Awaited<ReturnType<BuckyApi["listPrefix"]>>;
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const firstPage = deferred<ListPrefixResult>();
+    const listPrefix = vi.fn(
+      (_request: Parameters<BuckyApi["listPrefix"]>[0]) => firstPage.promise,
+    );
+    const { api } = await renderWithMockApi({
+      api: {
+        listPrefix,
+        cancelListPrefixRequest: vi.fn(async () => {
+          throw new Error("Cancel IPC unavailable.");
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(1));
+      const requestId = listPrefix.mock.calls[0]?.[0].requestId;
+
+      await user.click(await screen.findByLabelText("Cancel prefix load"));
+
+      expect(api.cancelListPrefixRequest).toHaveBeenCalledWith(requestId);
+      expect(
+        (await screen.findAllByText("Cancel prefix load failed: Cancel IPC unavailable.")).length,
+      ).toBeGreaterThan(0);
+      await nextTick();
+      expect(unhandled).toEqual([]);
+
+      firstPage.resolve({
+        bucket: "example-backups",
+        prefix: "",
+        rows: [
+          {
+            id: "object:late.txt",
+            type: "object",
+            key: "late.txt",
+            displayName: "late.txt",
+            size: 12,
+          },
+        ],
+        isTruncated: false,
+        loadedCount: 1,
+        statusMessage: "End of prefix.",
+      });
+
+      expect((await screen.findAllByText("Prefix load canceled.")).length).toBeGreaterThan(0);
+      expect(screen.queryByText("late.txt")).not.toBeInTheDocument();
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
   it("filters loaded rows through loaded-row scoped filter fields", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
@@ -1436,6 +1493,100 @@ describe("Bucky renderer", () => {
     expect(screen.queryByText("d.bin")).not.toBeInTheDocument();
   });
 
+  it("surfaces load-all cancellation delivery failures without unhandled rejection", async () => {
+    type ListPrefixResult = Awaited<ReturnType<BuckyApi["listPrefix"]>>;
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const nextPage = deferred<ListPrefixResult>();
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => {
+      if (request.continuationToken) {
+        return nextPage.promise;
+      }
+      return {
+        bucket: "example-backups",
+        prefix: "",
+        rows: [
+          {
+            id: "object:a.bin",
+            type: "object" as const,
+            key: "a.bin",
+            displayName: "a.bin",
+            size: 1,
+          },
+          {
+            id: "object:b.bin",
+            type: "object" as const,
+            key: "b.bin",
+            displayName: "b.bin",
+            size: 2,
+          },
+          {
+            id: "object:c.bin",
+            type: "object" as const,
+            key: "c.bin",
+            displayName: "c.bin",
+            size: 3,
+          },
+        ],
+        continuationToken: "page-2",
+        isTruncated: true,
+        loadedCount: 3,
+        statusMessage: "Loaded first page.",
+      };
+    });
+    const { api } = await renderWithMockApi({
+      api: {
+        listPrefix,
+        cancelListPrefixRequest: vi.fn(async () => {
+          throw new Error("Cancel IPC unavailable.");
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await screen.findByText("a.bin");
+      await user.click(screen.getByRole("button", { name: "Load all rows" }));
+      await screen.findByText("Load All Rows");
+      await user.click(screen.getAllByRole("button", { name: "Load all rows" })[1]!);
+      await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(2));
+      const requestId = listPrefix.mock.calls[1]?.[0].requestId;
+
+      await user.click(await screen.findByLabelText("Cancel load all rows"));
+
+      expect(api.cancelListPrefixRequest).toHaveBeenCalledWith(requestId);
+      expect(
+        (await screen.findAllByText("Cancel load all failed: Cancel IPC unavailable.")).length,
+      ).toBeGreaterThan(0);
+      await nextTick();
+      expect(unhandled).toEqual([]);
+
+      nextPage.resolve({
+        bucket: "example-backups",
+        prefix: "",
+        rows: [
+          {
+            id: "object:d.bin",
+            type: "object" as const,
+            key: "d.bin",
+            displayName: "d.bin",
+            size: 4,
+          },
+        ],
+        isTruncated: false,
+        loadedCount: 1,
+        statusMessage: "End of prefix.",
+      });
+
+      expect(await screen.findByText("Load all canceled after 3 loaded.")).toBeInTheDocument();
+      expect(screen.queryByText("d.bin")).not.toBeInTheDocument();
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
   it("ignores stale load-all responses after a direct path jump", async () => {
     type ListPrefixResult = Awaited<ReturnType<BuckyApi["listPrefix"]>>;
     const nextPage = deferred<ListPrefixResult>();
@@ -1684,6 +1835,88 @@ describe("Bucky renderer", () => {
     expect(screen.getByText("first-page.log")).toBeInTheDocument();
     expect(screen.queryByText("late-next-page.log")).not.toBeInTheDocument();
     expect(screen.getByText("More available")).toBeInTheDocument();
+  });
+
+  it("surfaces next-page cancellation delivery failures without unhandled rejection", async () => {
+    type ListPrefixResult = Awaited<ReturnType<BuckyApi["listPrefix"]>>;
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const nextPage = deferred<ListPrefixResult>();
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => {
+      if (request.continuationToken) {
+        return nextPage.promise;
+      }
+      return {
+        bucket: "example-backups",
+        prefix: "",
+        rows: [
+          {
+            id: "object:first-page.log",
+            type: "object" as const,
+            key: "first-page.log",
+            displayName: "first-page.log",
+            size: 1,
+          },
+        ],
+        continuationToken: "page-2",
+        isTruncated: true,
+        loadedCount: 1,
+        statusMessage: "Loaded first page.",
+      };
+    });
+    const { api } = await renderWithMockApi({
+      api: {
+        listPrefix,
+        cancelListPrefixRequest: vi.fn(async () => {
+          throw new Error("Cancel IPC unavailable.");
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await screen.findByText("first-page.log");
+      const objectList = screen.getByLabelText("Object list");
+      makeScrollableNearEnd(objectList);
+      fireEvent.scroll(objectList);
+
+      await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(2));
+      const requestId = listPrefix.mock.calls[1]?.[0].requestId;
+      await user.click(await screen.findByLabelText("Cancel next page load"));
+
+      expect(api.cancelListPrefixRequest).toHaveBeenCalledWith(requestId);
+      expect(
+        (await screen.findAllByText("Cancel next page load failed: Cancel IPC unavailable."))
+          .length,
+      ).toBeGreaterThan(0);
+      await nextTick();
+      expect(unhandled).toEqual([]);
+
+      nextPage.resolve({
+        bucket: "example-backups",
+        prefix: "",
+        rows: [
+          {
+            id: "object:late-next-page.log",
+            type: "object" as const,
+            key: "late-next-page.log",
+            displayName: "late-next-page.log",
+            size: 2,
+          },
+        ],
+        isTruncated: false,
+        loadedCount: 2,
+        statusMessage: "End of prefix.",
+      });
+
+      expect(await screen.findByText("Next page load canceled.")).toBeInTheDocument();
+      expect(screen.getByText("first-page.log")).toBeInTheDocument();
+      expect(screen.queryByText("late-next-page.log")).not.toBeInTheDocument();
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
   });
 
   it("clears the loading state when next-page prefetch fails", async () => {
@@ -2599,6 +2832,52 @@ describe("Bucky renderer", () => {
     });
 
     await waitFor(() => expect(screen.queryByText("late preview")).not.toBeInTheDocument());
+  });
+
+  it("surfaces preview cancellation delivery failures without unhandled rejection", async () => {
+    type Preview = Awaited<ReturnType<BuckyApi["preview"]>>;
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const previewResult = deferred<Preview>();
+    const { api } = await renderWithMockApi({
+      api: {
+        preview: vi.fn(() => previewResult.promise),
+        cancelPreviewRequest: vi.fn(async () => {
+          throw new Error("Preview cancel unavailable.");
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await selectManifest(user);
+      await user.click(screen.getByRole("button", { name: "Preview object" }));
+      await waitFor(() => expect(api.preview).toHaveBeenCalled());
+      const requestId = vi.mocked(api.preview).mock.calls[0]?.[0].requestId;
+
+      await user.click(await screen.findByRole("button", { name: "Cancel preview" }));
+
+      expect(api.cancelPreviewRequest).toHaveBeenCalledWith(requestId);
+      expect(
+        (await screen.findAllByText("Cancel preview failed: Preview cancel unavailable.")).length,
+      ).toBeGreaterThan(0);
+      expect(screen.getByText("Preview canceled.")).toBeInTheDocument();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+
+      previewResult.resolve({
+        kind: "text",
+        title: "manifest.json",
+        bytesFetched: 4,
+        text: "late preview",
+      });
+
+      await waitFor(() => expect(screen.queryByText("late preview")).not.toBeInTheDocument());
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
   });
 
   it("ignores late object preview failures after cancellation", async () => {

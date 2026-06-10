@@ -956,7 +956,9 @@ export default function App(): ReactElement {
       return;
     }
     cancelState.canceled = true;
-    void api.cancelListPrefixRequest(cancelState.requestId);
+    const statusLabel =
+      cancelState.kind === "prefetch" ? "Cancel next page load" : "Cancel prefix load";
+    void cancelListPrefixRequest(cancelState.requestId, statusLabel);
     setPageListRequest((current) => (current ? { ...current, canceling: true } : current));
     setPage((current) => ({
       ...current,
@@ -1185,10 +1187,21 @@ export default function App(): ReactElement {
     }
     cancelState.canceled = true;
     if (cancelState.requestId) {
-      void api.cancelListPrefixRequest(cancelState.requestId);
+      void cancelListPrefixRequest(cancelState.requestId, "Cancel load all");
     }
     setLoadAllRequest((current) => (current ? { ...current, canceling: true } : current));
     setPage((current) => ({ ...current, status: "Canceling load all." }));
+  }
+
+  async function cancelListPrefixRequest(requestId: string, label: string): Promise<void> {
+    try {
+      await api.cancelListPrefixRequest(requestId);
+    } catch (error) {
+      setPage((current) => ({
+        ...current,
+        status: `${label} failed: ${userActionErrorMessage(error)}`,
+      }));
+    }
   }
 
   function setCanceledLoadAllPage(
@@ -1876,7 +1889,7 @@ export default function App(): ReactElement {
       return;
     }
     cancelState.canceled = true;
-    void api.cancelPreviewRequest(cancelState.requestId);
+    void cancelPreviewRequest(cancelState.requestId);
     setPreviewRequest((current) => (current ? { ...current, canceling: true } : current));
     setPreview({
       kind: "error",
@@ -1884,6 +1897,17 @@ export default function App(): ReactElement {
       bytesFetched: 0,
       message: "Preview canceled.",
     });
+  }
+
+  async function cancelPreviewRequest(requestId: string): Promise<void> {
+    try {
+      await api.cancelPreviewRequest(requestId);
+    } catch (error) {
+      setPage((current) => ({
+        ...current,
+        status: `Cancel preview failed: ${userActionErrorMessage(error)}`,
+      }));
+    }
   }
 
   async function openTagsDialog(key: string): Promise<void> {
