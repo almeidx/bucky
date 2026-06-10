@@ -2117,13 +2117,20 @@ export default function App(): ReactElement {
     if (dialog.plan.level === "typed" && dialog.typed !== dialog.plan.typedValue) {
       return;
     }
-    await api.startDelete({
-      connectionId: tab.connectionId,
-      bucket: tab.bucket,
-      keys: dialog.keys,
-      prefixes: dialog.prefixes,
-    });
-    setDialog({ kind: "none" });
+    try {
+      await api.startDelete({
+        connectionId: tab.connectionId,
+        bucket: tab.bucket,
+        keys: dialog.keys,
+        prefixes: dialog.prefixes,
+      });
+      setDialog({ kind: "none" });
+    } catch (error) {
+      setPage((current) => ({
+        ...current,
+        status: `Delete start failed: ${userActionErrorMessage(error)}`,
+      }));
+    }
   }
 
   function openRenameDialog(): void {

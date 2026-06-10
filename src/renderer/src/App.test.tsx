@@ -3729,6 +3729,47 @@ describe("Bucky renderer", () => {
     );
   });
 
+  it("surfaces delete start failures without closing the confirmation", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const { api } = await renderWithMockApi({
+      api: {
+        startDelete: vi.fn(async () => {
+          throw new Error("Delete queue unavailable.");
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await selectManifest(user);
+
+      await user.click(screen.getByLabelText("Delete"));
+      expect(await screen.findByText("Delete manifest.json?")).toBeInTheDocument();
+      await user.click(screen.getByLabelText("Confirm delete"));
+
+      await waitFor(() =>
+        expect(api.startDelete).toHaveBeenCalledWith({
+          connectionId,
+          bucket: "example-backups",
+          keys: ["manifest.json"],
+          prefixes: [],
+        }),
+      );
+      expect(
+        await screen.findByText("Delete start failed: Delete queue unavailable."),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("dialog", { name: "Delete dialog" })).toBeInTheDocument();
+      expect(screen.getByLabelText("Confirm delete")).toBeEnabled();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
   it("starts downloads and opens download options from the row context menu", async () => {
     const { api } = await renderWithMockApi({
       config: { defaultDownloadDirectory: "/tmp/default-downloads" },
