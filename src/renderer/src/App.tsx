@@ -2220,18 +2220,25 @@ export default function App(): ReactElement {
       return;
     }
     const metadata = metadataValuesFromDialog(dialog);
-    await api.startMetadataRewrite({
-      connectionId: tab.connectionId,
-      bucket: tab.bucket,
-      key: inspector.key,
-      ...(dialog.storageClass ? { storageClass: dialog.storageClass } : {}),
-      contentType: metadata.contentType,
-      contentDisposition: metadata.contentDisposition,
-      contentEncoding: metadata.contentEncoding,
-      cacheControl: metadata.cacheControl,
-      userMetadata: metadata.userMetadata,
-    });
-    setDialog({ kind: "none" });
+    try {
+      await api.startMetadataRewrite({
+        connectionId: tab.connectionId,
+        bucket: tab.bucket,
+        key: inspector.key,
+        ...(dialog.storageClass ? { storageClass: dialog.storageClass } : {}),
+        contentType: metadata.contentType,
+        contentDisposition: metadata.contentDisposition,
+        contentEncoding: metadata.contentEncoding,
+        cacheControl: metadata.cacheControl,
+        userMetadata: metadata.userMetadata,
+      });
+      setDialog({ kind: "none" });
+    } catch (error) {
+      setPage((current) => ({
+        ...current,
+        status: `Metadata rewrite start failed: ${userActionErrorMessage(error)}`,
+      }));
+    }
   }
 
   async function confirmPresign(): Promise<void> {

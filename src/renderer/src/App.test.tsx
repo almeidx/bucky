@@ -5742,6 +5742,55 @@ describe("Bucky renderer", () => {
     expect(screen.getByLabelText("Confirm metadata rewrite")).toBeEnabled();
   });
 
+  it("surfaces metadata rewrite start failures without closing the dialog", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const { api } = await renderWithMockApi({
+      api: {
+        startMetadataRewrite: vi.fn(async () => {
+          throw new Error("Metadata queue unavailable.");
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await selectManifest(user);
+
+      await user.click(screen.getByLabelText("Rewrite metadata"));
+      expect(await screen.findByText(/no in-place API/u)).toBeInTheDocument();
+      await user.clear(screen.getByLabelText("Content type"));
+      await user.type(screen.getByLabelText("Content type"), "application/problem+json");
+      await user.click(screen.getByLabelText("Confirm metadata rewrite"));
+
+      await waitFor(() =>
+        expect(api.startMetadataRewrite).toHaveBeenCalledWith({
+          connectionId,
+          bucket: "example-backups",
+          key: "manifest.json",
+          storageClass: "Standard",
+          contentType: "application/problem+json",
+          contentDisposition: undefined,
+          contentEncoding: undefined,
+          cacheControl: undefined,
+          userMetadata: { owner: "ops" },
+        }),
+      );
+      expect(
+        await screen.findByText("Metadata rewrite start failed: Metadata queue unavailable."),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Metadata Rewrite" })).toBeInTheDocument();
+      expect(screen.getByLabelText("Content type")).toHaveValue("application/problem+json");
+      expect(screen.getByLabelText("Confirm metadata rewrite")).toBeEnabled();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
   it("treats reordered user metadata as unchanged before submit", async () => {
     const { api } = await renderWithMockApi({
       api: {
