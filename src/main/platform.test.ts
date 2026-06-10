@@ -566,6 +566,31 @@ describe("platform integration helpers", () => {
     });
   });
 
+  it("falls back to Electron pickers when portal responses contain malformed URIs", async () => {
+    await withCommandScripts({ gdbus: portalIntrospectionScript() }, async () => {
+      dbusMock.queueResponse(["not-a-file-uri"]);
+      dbusMock.queueResponse(["https://example.test/report.txt"]);
+      electronMock.showOpenDialog.mockResolvedValueOnce({
+        canceled: false,
+        filePaths: ["/tmp/downloads"],
+      });
+      electronMock.showSaveDialog.mockResolvedValueOnce({
+        canceled: false,
+        filePath: "/tmp/downloads/report.txt",
+      });
+      const { chooseDirectory, chooseSavePath } = await import("./platform.js");
+
+      await expect(chooseDirectory("/tmp")).resolves.toBe("/tmp/downloads");
+      await expect(chooseSavePath("/tmp/report.txt")).resolves.toBe("/tmp/downloads/report.txt");
+
+      expect(electronMock.showOpenDialog).toHaveBeenCalledWith({
+        defaultPath: "/tmp",
+        properties: ["openDirectory", "createDirectory"],
+      });
+      expect(electronMock.showSaveDialog).toHaveBeenCalledWith({ defaultPath: "/tmp/report.txt" });
+    });
+  });
+
   it("falls back to Electron pickers when a portal picker request fails", async () => {
     await withCommandScripts({ gdbus: portalIntrospectionScript() }, async () => {
       dbusMock.failNextCall();
