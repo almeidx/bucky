@@ -140,9 +140,7 @@ export class S3Adapter {
       const result: ValidationResult = {
         ok: true,
         checkedAt: new Date().toISOString(),
-        message: buckets
-          ? `Connected. ${buckets.length} bucket(s) visible or pinned.`
-          : "Connected.",
+        message: `Connected. ${buckets.length} bucket(s) visible or pinned.`,
         buckets,
       };
       await this.markValidation(bundle.connection, result);
