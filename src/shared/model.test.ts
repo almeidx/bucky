@@ -200,6 +200,7 @@ describe("shared model invariants", () => {
         type: "object",
       }),
     ];
+    const reversedRows = [...rows].reverse();
 
     expect(sortRows(rows, "size", "asc").map((row) => row.key)).toEqual([
       "logs/unknown.bin",
@@ -224,6 +225,14 @@ describe("shared model invariants", () => {
     expect(sortRows(rows, "storageClass", "desc").map((row) => row.key)).toEqual([
       "logs/known.bin",
       "logs/unknown.bin",
+    ]);
+    expect(sortRows(reversedRows, "lastModified", "asc").map((row) => row.key)).toEqual([
+      "logs/unknown.bin",
+      "logs/known.bin",
+    ]);
+    expect(sortRows(reversedRows, "storageClass", "asc").map((row) => row.key)).toEqual([
+      "logs/unknown.bin",
+      "logs/known.bin",
     ]);
   });
 
