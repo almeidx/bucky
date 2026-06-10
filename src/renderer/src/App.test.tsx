@@ -2260,6 +2260,10 @@ describe("Bucky renderer", () => {
     expect(writeText).toHaveBeenLastCalledWith("manifest.json");
 
     await user.keyboard("{Control>}k{/Control}");
+    await user.click(screen.getByRole("button", { name: "Copy S3 URIs" }));
+    expect(writeText).toHaveBeenLastCalledWith("s3://example-backups/manifest.json");
+
+    await user.keyboard("{Control>}k{/Control}");
     await user.click(screen.getByRole("button", { name: "Download Options" }));
 
     expect(await screen.findByRole("heading", { name: "Download" })).toBeInTheDocument();
