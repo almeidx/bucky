@@ -4598,6 +4598,47 @@ describe("OperationQueue", () => {
     }
   });
 
+  it("does not rewrite terminal operation summaries from late progress updates", async () => {
+    const queue = new OperationQueue(makeAdapter(), makeLogger());
+    const report = await queue.startDownload({
+      connectionId,
+      bucket: "bucket",
+      keys: ["file.txt"],
+      prefixes: [],
+      conflictPolicy: "overwrite",
+    });
+    await waitForReport(queue, report.id);
+    const terminalReport = queue.reports.find((item) => item.id === report.id)!;
+    const summary = terminalReport.summary;
+    const updatedAt = terminalReport.updatedAt;
+    const emissions: OperationReport[] = [];
+    queue.onChange(() => {
+      const current = queue.reports.find((item) => item.id === report.id);
+      if (current) {
+        emissions.push(structuredClone(current));
+      }
+    });
+
+    const updateReportSummary = (
+      queue as unknown as {
+        updateReportSummary(report: OperationReport, summary: string): void;
+      }
+    ).updateReportSummary.bind(queue);
+    updateReportSummary(
+      terminalReport,
+      "Late progress update should not replace terminal summary.",
+    );
+
+    expect(terminalReport).toEqual(
+      expect.objectContaining({
+        status: "failed",
+        summary,
+        updatedAt,
+      }),
+    );
+    expect(emissions).toEqual([]);
+  });
+
   it("does not mutate terminal transfer results when cancel is requested late", async () => {
     const root = await mkdtemp(join(tmpdir(), "bucky-terminal-transfer-cancel-"));
     const send = vi
