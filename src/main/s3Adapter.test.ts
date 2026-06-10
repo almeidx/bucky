@@ -2965,6 +2965,45 @@ describe("S3Adapter", () => {
     }
   });
 
+  it("falls back when Blob-like preview bodies time out", async () => {
+    vi.useFakeTimers();
+    try {
+      const adapter = await createAdapter();
+      const body = {
+        size: 5,
+        arrayBuffer: vi.fn(() => new Promise<ArrayBuffer>(() => undefined)),
+      };
+      awsMock.send
+        .mockResolvedValueOnce({
+          ContentLength: 5,
+          ContentType: "text/plain",
+          Metadata: {},
+        })
+        .mockResolvedValueOnce({})
+        .mockResolvedValueOnce({
+          Body: body,
+          ContentType: "text/plain",
+        });
+
+      const pending = adapter.preview({
+        connectionId: "conn" as ConnectionId,
+        bucket: "bucket",
+        key: "slow-blob.log",
+      });
+      await vi.advanceTimersByTimeAsync(DEFAULT_PREVIEW_TIMEOUT_MS + 1);
+
+      await expect(pending).resolves.toEqual(
+        expect.objectContaining({
+          kind: "error",
+          message: expect.stringContaining("timed out"),
+        }),
+      );
+      expect(body.arrayBuffer).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("returns a bounded preview error when object body reads fail", async () => {
     const adapter = await createAdapter();
     const body = new Readable({

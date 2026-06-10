@@ -1430,7 +1430,7 @@ async function streamToBuffer(
     }
     return inline;
   }
-  const blob = await blobPreviewBodyToBuffer(body, limit);
+  const blob = await blobPreviewBodyToBuffer(body, limit, timeoutMs);
   if (blob) {
     return blob;
   }
@@ -1470,18 +1470,37 @@ function inlinePreviewBodyToBuffer(body: unknown): Buffer | undefined {
   return undefined;
 }
 
-async function blobPreviewBodyToBuffer(body: unknown, limit: number): Promise<Buffer | undefined> {
+async function blobPreviewBodyToBuffer(
+  body: unknown,
+  limit: number,
+  timeoutMs: number,
+): Promise<Buffer | undefined> {
   if (!isSizedBlobLike(body)) {
     return undefined;
   }
   if (body.size > limit) {
     throw new PreviewByteLimitError();
   }
-  const buffer = Buffer.from(await body.arrayBuffer());
+  const buffer = Buffer.from(await previewTimeout(body.arrayBuffer(), timeoutMs));
   if (buffer.byteLength > limit) {
     throw new PreviewByteLimitError();
   }
   return buffer;
+}
+
+async function previewTimeout<T>(operation: Promise<T>, timeoutMs: number): Promise<T> {
+  let rejectTimeout: (error: PreviewTimeoutError) => void = () => undefined;
+  const timeoutPromise = new Promise<never>((_resolve, reject) => {
+    rejectTimeout = reject;
+  });
+  const timeout = setTimeout(() => {
+    rejectTimeout(new PreviewTimeoutError());
+  }, timeoutMs);
+  try {
+    return await Promise.race([operation, timeoutPromise]);
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 function isSizedBlobLike(body: unknown): body is {
