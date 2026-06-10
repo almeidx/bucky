@@ -1271,7 +1271,10 @@ function downloadResumeIdentityChanged(
   previous: DownloadResumeIdentity,
   current: DownloadResumeIdentity,
 ): boolean {
-  if (previous.etag && current.etag && previous.etag !== current.etag) {
+  if (!previous.etag || !current.etag) {
+    return true;
+  }
+  if (previous.etag !== current.etag) {
     return true;
   }
   return (

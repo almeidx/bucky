@@ -5261,6 +5261,65 @@ describe("OperationQueue", () => {
     }
   });
 
+  it("restarts failed download retries when the remote ETag is unavailable", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bucky-retry-missing-etag-"));
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ContentLength: 5,
+      })
+      .mockResolvedValueOnce({
+        Body: failingReadable(),
+      })
+      .mockResolvedValueOnce({
+        ContentLength: 5,
+      })
+      .mockResolvedValueOnce({
+        Body: Readable.from(["hello"]),
+      });
+    const adapter = makeAdapter({
+      bundle: vi.fn(async () => ({
+        client: { send },
+        connection: {},
+        secret: {},
+      })) as unknown as S3Adapter["bundle"],
+    });
+    const queue = new OperationQueue(adapter, makeLogger());
+    try {
+      const failedReport = await queue.startDownload({
+        connectionId,
+        bucket: "bucket",
+        keys: ["file.txt"],
+        prefixes: [],
+        destination: root,
+        conflictPolicy: "overwrite",
+      });
+      await waitForReport(queue, failedReport.id);
+      const transfer = queue.transfers[0]!;
+
+      expect(transfer.status).toBe("failed");
+      await writeFile(join(root, "file.txt.part"), "hel");
+
+      const retryReport = await queue.retryTransfer(transfer.id);
+      await waitForReport(queue, retryReport.id);
+
+      expect(await readFile(join(root, "file.txt"), "utf8")).toBe("hello");
+      expect(send.mock.calls[3]?.[0]?.input.Range).toBeUndefined();
+      expect(send.mock.calls[3]?.[0]?.input.IfMatch).toBeUndefined();
+      await expect(stat(join(root, "file.txt.part"))).rejects.toThrow("ENOENT");
+      expect(queue.transfers[0]).toEqual(
+        expect.objectContaining({
+          status: "succeeded",
+          attempts: 2,
+          bytesDone: 5,
+          message: "Download complete.",
+        }),
+      );
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("retries renamed local conflicts against the originally resolved target", async () => {
     const root = await mkdtemp(join(tmpdir(), "bucky-retry-renamed-conflict-"));
     const send = vi
