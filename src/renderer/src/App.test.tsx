@@ -2337,6 +2337,28 @@ describe("Bucky renderer", () => {
     );
   });
 
+  it("opens the tag edit flow from the command palette", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+    vi.mocked(api.headObject).mockClear();
+
+    await user.keyboard("{Control>}k{/Control}");
+    await user.click(screen.getByRole("button", { name: "Edit Tags" }));
+
+    expect(await screen.findByText(/Tags are written in place/u)).toBeInTheDocument();
+    expect(screen.getByText(/does not rewrite the object or change the ETag/u)).toBeInTheDocument();
+    expect(screen.getByLabelText("Tags")).toHaveValue("env=prod\nteam=platform");
+    await waitFor(() =>
+      expect(api.headObject).toHaveBeenCalledWith(
+        connectionId,
+        "example-backups",
+        "manifest.json",
+        true,
+      ),
+    );
+  });
+
   it("cancels an in-progress object preview", async () => {
     type Preview = Awaited<ReturnType<BuckyApi["preview"]>>;
     const previewResult = deferred<Preview>();
