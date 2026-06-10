@@ -106,6 +106,24 @@ describe("window security", () => {
     expect(decision).toEqual({ action: "deny" });
     expect(shell.openExternal).toHaveBeenCalledWith("https://example.invalid/help");
   });
+
+  it("denies external URLs with embedded userinfo", () => {
+    const webContents = makeWebContents();
+    const shell = { openExternal: vi.fn(async () => undefined) };
+    installWindowSecurity({
+      webContents,
+      shell,
+      appUrl: "file:///opt/Bucky/resources/app.asar/dist/renderer/index.html",
+    });
+    const event = { preventDefault: vi.fn() };
+
+    webContents.navigate(event, "https://user:secret@example.invalid/docs");
+    const popupDecision = webContents.openWindow("https://user@example.invalid/help");
+
+    expect(event.preventDefault).toHaveBeenCalledOnce();
+    expect(popupDecision).toEqual({ action: "deny" });
+    expect(shell.openExternal).not.toHaveBeenCalled();
+  });
 });
 
 function makeWebContents(): WebContentsSecurityLike & {
