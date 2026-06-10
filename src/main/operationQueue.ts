@@ -1,6 +1,7 @@
 import { GetObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
 import pLimit, { type LimitFunction } from "p-limit";
 import { createReadStream, createWriteStream } from "node:fs";
+import type { Stats } from "node:fs";
 import { lstat, mkdir, open, rename, rm, stat } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { basename, dirname, extname, join } from "node:path";
@@ -559,10 +560,7 @@ export class OperationQueue {
       transfer.destination = finalPath;
       await mkdir(dirname(finalPath), { recursive: true });
       const partPath = `${finalPath}.part`;
-      const partEntry = await lstat(partPath).then(
-        (value) => value,
-        () => undefined,
-      );
+      const partEntry = await lstatIfExists(partPath);
       if (partEntry && !partEntry.isFile()) {
         throw new Error("Download part file already exists and is not a regular file.");
       }
@@ -1334,10 +1332,7 @@ async function resolveDownloadTarget(
   if (preferredPath && !(await pathExists(preferredPath))) {
     return { status: "download", path: preferredPath };
   }
-  const existing = await lstat(basePath).then(
-    (value) => value,
-    () => undefined,
-  );
+  const existing = await lstatIfExists(basePath);
   if (!existing) {
     return { status: "download", path: basePath };
   }
@@ -1358,12 +1353,7 @@ async function resolveDownloadTarget(
   }
   for (let index = 1; index < 10_000; index += 1) {
     const renamed = localConflictRenamePath(basePath, index);
-    if (
-      !(await lstat(renamed).then(
-        () => true,
-        () => false,
-      ))
-    ) {
+    if (!(await pathExists(renamed))) {
       return { status: "download", path: renamed };
     }
   }
@@ -1371,10 +1361,16 @@ async function resolveDownloadTarget(
 }
 
 async function pathExists(path: string): Promise<boolean> {
-  return lstat(path).then(
-    () => true,
-    () => false,
-  );
+  return lstatIfExists(path).then((entry) => Boolean(entry));
+}
+
+async function lstatIfExists(path: string): Promise<Stats | undefined> {
+  return lstat(path).catch((error: unknown) => {
+    if (isMissingFileError(error)) {
+      return undefined;
+    }
+    throw error;
+  });
 }
 
 function localConflictRenamePath(basePath: string, index: number): string {

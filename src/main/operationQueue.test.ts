@@ -4716,6 +4716,46 @@ describe("OperationQueue", () => {
     }
   });
 
+  it("fails closed on local path probe errors before reading the body", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bucky-probe-error-"));
+    const longName = "a".repeat(300);
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce({ ContentLength: 5 })
+      .mockResolvedValueOnce({ Body: Readable.from(["hello"]) });
+    const adapter = makeAdapter({
+      bundle: vi.fn(async () => ({
+        client: { send },
+        connection: {},
+        secret: {},
+      })) as unknown as S3Adapter["bundle"],
+    });
+    const queue = new OperationQueue(adapter, makeLogger());
+    try {
+      const report = await queue.startDownload({
+        connectionId,
+        bucket: "bucket",
+        keys: [longName],
+        prefixes: [],
+        destination: root,
+        conflictPolicy: "overwrite",
+      });
+
+      await waitForReport(queue, report.id);
+
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(queue.transfers[0]).toEqual(
+        expect.objectContaining({
+          status: "failed",
+          message: expect.stringContaining("ENAMETOOLONG"),
+        }),
+      );
+      await expect(stat(join(root, `${longName}.part`))).rejects.toThrow("ENAMETOOLONG");
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("renames local conflicts with extension-preserving names", async () => {
     const root = await mkdtemp(join(tmpdir(), "bucky-conflict-rename-"));
     const send = vi
