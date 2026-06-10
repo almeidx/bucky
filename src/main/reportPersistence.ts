@@ -271,8 +271,8 @@ function normalizeTimestamp(value: unknown): string {
   return Number.isFinite(parsed) ? new Date(parsed).toISOString() : new Date().toISOString();
 }
 
-function redactString(value: unknown): string {
-  return typeof value === "string" ? redact(value) : "";
+function redactString(value: string): string {
+  return redact(value);
 }
 
 function redactText(value: unknown): string {
