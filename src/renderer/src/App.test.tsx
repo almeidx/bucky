@@ -2769,6 +2769,22 @@ describe("Bucky renderer", () => {
     );
   });
 
+  it("routes Meta keyboard accelerators for path focus and selection copy", async () => {
+    await renderWithMockApi();
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+    await selectManifest(user);
+
+    await user.keyboard("{Meta>}c{/Meta}");
+    expect(writeText).toHaveBeenLastCalledWith("manifest.json");
+
+    await user.keyboard("{Meta>}{Shift>}c{/Shift}{/Meta}");
+    expect(writeText).toHaveBeenLastCalledWith("s3://example-backups/manifest.json");
+
+    await user.keyboard("{Meta>}l{/Meta}");
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveFocus();
+  });
+
   it("toggles the inspector from the toolbar button", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
