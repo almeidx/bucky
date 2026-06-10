@@ -5583,6 +5583,43 @@ describe("Bucky renderer", () => {
     expect(api.chooseDirectory).not.toHaveBeenCalled();
   });
 
+  it("opens download options when the stored-default target check fails", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const { api } = await renderWithMockApi({
+      config: { defaultDownloadDirectory: "/tmp/default-downloads" },
+      api: {
+        localPathExists: vi.fn(async () => {
+          throw new Error("Path probe unavailable.");
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await selectManifest(user);
+
+      await user.click(screen.getByLabelText("Download"));
+
+      await waitFor(() =>
+        expect(api.localPathExists).toHaveBeenCalledWith("/tmp/default-downloads/manifest.json"),
+      );
+      expect(
+        await screen.findByText("Download target check failed: Path probe unavailable."),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("dialog", { name: "Download dialog" })).toBeInTheDocument();
+      expect(screen.getByLabelText("Download destination")).toHaveValue("/tmp/default-downloads");
+      expect(screen.getByLabelText("Local conflict policy")).toHaveValue("rename");
+      expect(api.startDownload).not.toHaveBeenCalled();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
   it("surfaces stored-default download start failures without unhandled rejection", async () => {
     const unhandled: unknown[] = [];
     const onUnhandled = (reason: unknown): void => {

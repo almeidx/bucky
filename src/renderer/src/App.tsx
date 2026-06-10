@@ -1943,7 +1943,27 @@ export default function App(): ReactElement {
         return;
       }
       const targetPath = localDownloadPath(defaultDestination, singleKey);
-      if (await api.localPathExists(targetPath)) {
+      let targetExists = false;
+      try {
+        targetExists = await api.localPathExists(targetPath);
+      } catch (error) {
+        setDialog({
+          kind: "download",
+          keys,
+          prefixes,
+          destination: defaultDestination,
+          destinationKind: "directory",
+          conflictPolicy: "rename",
+          rememberDefault: false,
+          alwaysAsk: false,
+        });
+        setPage((current) => ({
+          ...current,
+          status: `Download target check failed: ${userActionErrorMessage(error)}`,
+        }));
+        return;
+      }
+      if (targetExists) {
         setDialog({
           kind: "download",
           keys,
