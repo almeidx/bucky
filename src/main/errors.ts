@@ -39,7 +39,9 @@ export function normalizeError(error: unknown, operation = "operation"): Normali
   };
   const lower = `${code} ${message} ${errorCauseText(err.cause)}`.toLowerCase();
   const correctRegion =
-    err.BucketRegion ?? err.Region ?? responseHeader(err.$response, "x-amz-bucket-region");
+    normalizeOptionalString(err.BucketRegion) ??
+    normalizeOptionalString(err.Region) ??
+    responseHeader(err.$response, "x-amz-bucket-region");
 
   if (
     lower.includes("requesttimetooskewed") ||
@@ -278,7 +280,7 @@ function responseHeader(response: unknown, name: string): string | undefined {
       ? (response as { headers?: Record<string, string | string[] | undefined> }).headers
       : undefined;
   const value = headers?.[name] ?? headers?.[name.toLowerCase()] ?? headers?.[name.toUpperCase()];
-  return Array.isArray(value) ? value[0] : value;
+  return normalizeOptionalString(Array.isArray(value) ? value[0] : value);
 }
 
 function normalizeHttpStatus(value: unknown): number | undefined {
@@ -297,4 +299,8 @@ function normalizeRetryCount(value: unknown): number | undefined {
 
 function normalizeRequestId(value: unknown): string | undefined {
   return typeof value === "string" && value.length > 0 ? value : undefined;
+}
+
+function normalizeOptionalString(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
 }

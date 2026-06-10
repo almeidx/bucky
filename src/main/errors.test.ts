@@ -147,6 +147,25 @@ describe("normalizeError", () => {
     });
     expect(genericRegion.category).toBe("region-mismatch");
     expect(genericRegion.correctRegion).toBe("eu-central-1");
+    expect(
+      normalizeError({
+        name: "AuthorizationHeaderMalformed",
+        message: "wrong region",
+        BucketRegion: 123 as unknown as string,
+        Region: " ",
+      }).correctRegion,
+    ).toBeUndefined();
+    expect(
+      normalizeError({
+        name: "PermanentRedirect",
+        message: "bucket is in another region",
+        $response: {
+          headers: {
+            "x-amz-bucket-region": [" eu-west-3 "],
+          },
+        },
+      }).correctRegion,
+    ).toBe("eu-west-3");
   });
 
   it("gives custom CA bundle failures a path-focused TLS hint", () => {
