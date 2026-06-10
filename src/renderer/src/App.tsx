@@ -728,11 +728,18 @@ export default function App(): ReactElement {
     if (!snapshot) {
       return;
     }
-    const state = await api.setLayout({
-      ...snapshot.state.layout,
-      inspectorOpen: !snapshot.state.layout.inspectorOpen,
-    });
-    setSnapshot({ ...snapshot, state });
+    try {
+      const state = await api.setLayout({
+        ...snapshot.state.layout,
+        inspectorOpen: !snapshot.state.layout.inspectorOpen,
+      });
+      setSnapshot({ ...snapshot, state });
+    } catch (error) {
+      setPage((current) => ({
+        ...current,
+        status: `Inspector layout update failed: ${userActionErrorMessage(error)}`,
+      }));
+    }
   }
 
   async function activateTab(tab: BrowseTabState): Promise<void> {

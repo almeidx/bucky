@@ -3512,6 +3512,42 @@ describe("Bucky renderer", () => {
     );
   });
 
+  it("surfaces inspector toggle failures without unhandled rejection", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const { api } = await renderWithMockApi({
+      api: {
+        setLayout: vi.fn(async () => {
+          throw new Error("Layout store unavailable.");
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      const toggleButton = await screen.findByRole("button", { name: "Toggle inspector" });
+      const inspectorPane = document.querySelector(".inspector");
+      expect(inspectorPane).toBeInstanceOf(HTMLElement);
+      expect(inspectorPane).not.toHaveClass("collapsed");
+
+      await user.click(toggleButton);
+
+      expect(api.setLayout).toHaveBeenCalledWith(expect.objectContaining({ inspectorOpen: false }));
+      await waitFor(() =>
+        expect(
+          screen.getAllByText("Inspector layout update failed: Layout store unavailable.").length,
+        ).toBeGreaterThan(0),
+      );
+      expect(inspectorPane).not.toHaveClass("collapsed");
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
   it("does not hijack text-editing shortcuts inside editable controls", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
