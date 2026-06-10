@@ -2302,15 +2302,22 @@ export default function App(): ReactElement {
       return;
     }
     const pinnedBuckets = uniqueStrings([...connection.pinnedBuckets, bucket]);
-    const next = await api.updateConnection({
-      id: connection.id,
-      pinnedBuckets,
-    });
-    setSnapshot(next);
-    await loadBucketsWithVisibleBucket(connection.id, bucket, "unverified");
-    setDialog({ kind: "none" });
-    if (openAfterSave) {
-      await chooseBucket(bucket);
+    try {
+      const next = await api.updateConnection({
+        id: connection.id,
+        pinnedBuckets,
+      });
+      setSnapshot(next);
+      await loadBucketsWithVisibleBucket(connection.id, bucket, "unverified");
+      setDialog({ kind: "none" });
+      if (openAfterSave) {
+        await chooseBucket(bucket);
+      }
+    } catch (error) {
+      setPage((current) => ({
+        ...current,
+        status: `Manual bucket save failed: ${userActionErrorMessage(error)}`,
+      }));
     }
   }
 

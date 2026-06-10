@@ -2936,6 +2936,47 @@ describe("Bucky renderer", () => {
     expect(await screen.findByLabelText("Open bucket reports")).toBeInTheDocument();
   });
 
+  it("surfaces manual bucket save failures without closing the dialog", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const { api } = await renderWithMockApi({
+      api: {
+        updateConnection: vi.fn(async () => {
+          throw new Error("Config file is read-only.");
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await screen.findByText("manifest.json");
+      vi.mocked(api.listBuckets).mockClear();
+
+      await user.click(await screen.findByLabelText("Add manual bucket"));
+      await user.type(screen.getByLabelText("Manual bucket name"), "logs");
+      await user.click(screen.getByRole("button", { name: "Save manual bucket" }));
+
+      await waitFor(() =>
+        expect(api.updateConnection).toHaveBeenCalledWith({
+          id: connectionId,
+          pinnedBuckets: ["example-backups", "logs"],
+        }),
+      );
+      expect(
+        await screen.findByText("Manual bucket save failed: Config file is read-only."),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Manual Bucket" })).toBeInTheDocument();
+      expect(screen.getByLabelText("Manual bucket name")).toHaveValue("logs");
+      expect(api.listBuckets).not.toHaveBeenCalled();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
   it("blocks manual bucket names that decode to path-shaped S3 URI segments", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
