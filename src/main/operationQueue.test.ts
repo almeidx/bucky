@@ -5565,6 +5565,108 @@ describe("OperationQueue", () => {
     }
   });
 
+  it("cancels direct downloads from running notification before queueing keys", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bucky-cancel-running-direct-"));
+    const adapter = makeAdapter({
+      bundle: vi.fn(async () => {
+        throw new Error("provider bundle should not start after cancellation");
+      }),
+    });
+    const queue = new OperationQueue(adapter, makeLogger());
+    let canceled = false;
+    queue.onChange(() => {
+      const report = queue.reports.find((item) => item.kind === "download");
+      if (!canceled && report?.status === "running") {
+        canceled = true;
+        queue.cancelOperation(report.id);
+      }
+    });
+    try {
+      const report = await queue.startDownload({
+        connectionId,
+        bucket: "bucket",
+        keys: ["first.txt", "second.txt"],
+        prefixes: [],
+        destination: root,
+        conflictPolicy: "overwrite",
+      });
+      await waitForReport(queue, report.id);
+
+      expect(adapter.bundle).not.toHaveBeenCalled();
+      expect(queue.transfers).toEqual([]);
+      expect(queue.reports.find((item) => item.id === report.id)).toEqual(
+        expect.objectContaining({
+          status: "canceled",
+          succeeded: 0,
+          failed: 0,
+          canceled: 0,
+          details: [],
+        }),
+      );
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("skips recursive download prefix listing after direct key cancellation", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bucky-cancel-before-prefix-"));
+    const adapter = makeAdapter({
+      bundle: vi.fn(async () => {
+        throw new Error("provider bundle should not start after cancellation");
+      }),
+      listObjectsRecursive: vi.fn(() => {
+        throw new Error("prefix listing should not start after cancellation");
+      }),
+    });
+    const queue = new OperationQueue(adapter, makeLogger());
+    let canceled = false;
+    queue.onChange(() => {
+      const report = queue.reports.find((item) => item.kind === "download");
+      if (!canceled && report?.status === "running" && queue.transfers.length === 1) {
+        canceled = true;
+        queue.cancelOperation(report.id);
+      }
+    });
+    try {
+      const report = await queue.startDownload({
+        connectionId,
+        bucket: "bucket",
+        keys: ["direct.txt"],
+        prefixes: ["prefix/"],
+        destination: root,
+        conflictPolicy: "overwrite",
+      });
+      await waitForReport(queue, report.id);
+
+      expect(adapter.bundle).not.toHaveBeenCalled();
+      expect(adapter.listObjectsRecursive).not.toHaveBeenCalled();
+      expect(queue.transfers).toEqual([
+        expect.objectContaining({
+          key: "direct.txt",
+          status: "canceled",
+          message: "Canceled before download started.",
+        }),
+      ]);
+      expect(queue.reports.find((item) => item.id === report.id)).toEqual(
+        expect.objectContaining({
+          status: "canceled",
+          succeeded: 0,
+          failed: 0,
+          canceled: 1,
+          details: [
+            expect.objectContaining({
+              key: "direct.txt",
+              status: "canceled",
+              message: "Canceled before download started.",
+            }),
+          ],
+        }),
+      );
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("keeps download pools isolated per connection", async () => {
     const root = await mkdtemp(join(tmpdir(), "bucky-connection-pool-"));
     const primaryConnectionId = connectionId;
