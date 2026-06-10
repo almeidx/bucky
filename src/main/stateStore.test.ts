@@ -644,6 +644,35 @@ describe("StateStore", () => {
     }
   });
 
+  it("falls back to default state when restored tabs are not an array", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      await writeFile(
+        paths.stateFile,
+        JSON.stringify({
+          activeTabId: "tab_missing" as TabId,
+          tabs: { id: "tab_object", bucket: "bucket" },
+        }),
+      );
+
+      const store = new StateStore(paths);
+      const state = await store.load();
+
+      expect(state.tabs).toHaveLength(1);
+      expect(state.activeTabId).toBe(state.tabs[0]?.id);
+      expect(state.tabs[0]?.bucket).toBeUndefined();
+      expect(state.tabs[0]).toEqual(
+        expect.objectContaining({
+          prefix: "",
+          filterText: "",
+          loaded: false,
+        }),
+      );
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("persists only terminal recent operation reports", async () => {
     const { root, paths } = await tempPaths();
     try {
