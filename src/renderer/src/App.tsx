@@ -2117,11 +2117,20 @@ export default function App(): ReactElement {
     if (dialog.kind !== "region-mismatch") {
       return;
     }
-    const next = await api.rememberBucketRegion(
-      dialog.connectionId,
-      dialog.bucket,
-      dialog.correctRegion,
-    );
+    let next: RendererSnapshot;
+    try {
+      next = await api.rememberBucketRegion(
+        dialog.connectionId,
+        dialog.bucket,
+        dialog.correctRegion,
+      );
+    } catch (error) {
+      setPage((current) => ({
+        ...current,
+        status: `Bucket region save failed: ${userActionErrorMessage(error)}`,
+      }));
+      return;
+    }
     const retryTab = dialog.retryTab;
     const retryPath = dialog.retryPath;
     setSnapshot(next);

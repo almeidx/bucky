@@ -7570,6 +7570,55 @@ describe("Bucky renderer", () => {
     expect(await screen.findByText("manifest.json")).toBeInTheDocument();
   });
 
+  it("keeps region adoption prompt open when persistence fails", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const user = userEvent.setup();
+    const regionError: NormalizedError = {
+      category: "region-mismatch",
+      title: "Bucket region mismatch",
+      message: "The bucket appears to live in a different region.",
+      hint: "Adopt the detected bucket region when prompted, then retry.",
+      correctRegion: "eu-west-1",
+    };
+    const listPrefix = vi.fn().mockRejectedValueOnce(regionError);
+    const { api } = await renderWithMockApi({
+      api: {
+        listPrefix,
+        rememberBucketRegion: vi.fn(async () => {
+          throw new Error("Config store unavailable.");
+        }),
+      },
+    });
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      expect(await screen.findByText(/provider reports eu-west-1/u)).toBeInTheDocument();
+
+      await user.click(screen.getByLabelText("Use detected bucket region"));
+
+      await waitFor(() =>
+        expect(api.rememberBucketRegion).toHaveBeenCalledWith(
+          connectionId,
+          "example-backups",
+          "eu-west-1",
+        ),
+      );
+      await waitFor(() =>
+        expect(
+          screen.getAllByText("Bucket region save failed: Config store unavailable.").length,
+        ).toBeGreaterThan(0),
+      );
+      expect(screen.getByRole("dialog", { name: "Bucket Region dialog" })).toBeInTheDocument();
+      expect(listPrefix).toHaveBeenCalledTimes(1);
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
   it("does not repeat region adoption when a prefix retry reports another region", async () => {
     const user = userEvent.setup();
     const firstRegionError: NormalizedError = {
