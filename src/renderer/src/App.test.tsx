@@ -2359,6 +2359,36 @@ describe("Bucky renderer", () => {
     );
   });
 
+  it("opens object previews from the command palette", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+    vi.mocked(api.headObject).mockClear();
+
+    await user.keyboard("{Control>}k{/Control}");
+    await user.click(screen.getByRole("button", { name: "Preview Object" }));
+
+    await waitFor(() =>
+      expect(api.headObject).toHaveBeenCalledWith(
+        connectionId,
+        "example-backups",
+        "manifest.json",
+        false,
+      ),
+    );
+    await waitFor(() =>
+      expect(api.preview).toHaveBeenCalledWith(
+        expect.objectContaining({
+          bucket: "example-backups",
+          connectionId,
+          key: "manifest.json",
+          requestId: expect.stringMatching(/^preview-/u),
+        }),
+      ),
+    );
+    expect(document.querySelector(".preview-text")).toHaveTextContent('"ok": true');
+  });
+
   it("cancels an in-progress object preview", async () => {
     type Preview = Awaited<ReturnType<BuckyApi["preview"]>>;
     const previewResult = deferred<Preview>();
