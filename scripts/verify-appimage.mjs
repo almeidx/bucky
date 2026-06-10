@@ -84,6 +84,7 @@ export function requireRendererSecurityPolicy(html, label, failures) {
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:",
+    "connect-src 'self'",
     "object-src 'none'",
     "frame-src 'none'",
     "base-uri 'none'",
@@ -97,6 +98,10 @@ export function requireRendererSecurityPolicy(html, label, failures) {
   const scriptDirective = directiveValue(csp, "script-src");
   if (scriptDirective?.includes("'unsafe-inline'") || scriptDirective?.includes("'unsafe-eval'")) {
     failures.push(`${label} CSP allows unsafe script execution`);
+  }
+  const connectDirective = directiveValue(csp, "connect-src");
+  if (connectDirective && allowsDevServerConnection(connectDirective)) {
+    failures.push(`${label} CSP allows local dev-server connections`);
   }
 }
 
@@ -115,6 +120,12 @@ function directiveValue(csp, directiveName) {
     .split(";")
     .map((directive) => directive.trim())
     .find((directive) => directive.startsWith(`${directiveName} `));
+}
+
+function allowsDevServerConnection(directive) {
+  return /\b(?:https?|wss?):\/\/(?:127\.0\.0\.1|0\.0\.0\.0|localhost|\[::1\])(?::\d+)?(?=$|[\s;])/iu.test(
+    directive,
+  );
 }
 
 /* v8 ignore start */

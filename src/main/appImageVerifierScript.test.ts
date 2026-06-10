@@ -28,6 +28,13 @@ type VerifierModule = {
   ): PackagedPaths;
 };
 
+type RendererViteModule = {
+  packagedRendererCspPlugin(): {
+    apply?: unknown;
+    transformIndexHtml?: unknown;
+  };
+};
+
 describe("AppImage verifier script", () => {
   it("derives AppImage artifact paths from package metadata", async () => {
     const verifier = await loadVerifier();
@@ -189,6 +196,7 @@ describe("AppImage verifier script", () => {
     expect(failures).toEqual([
       "renderer CSP is missing directive: style-src 'self' 'unsafe-inline'",
       "renderer CSP is missing directive: img-src 'self' data:",
+      "renderer CSP is missing directive: connect-src 'self'",
       "renderer CSP is missing directive: frame-src 'none'",
       "renderer CSP is missing directive: base-uri 'none'",
       "renderer CSP is missing directive: form-action 'none'",
@@ -200,10 +208,64 @@ describe("AppImage verifier script", () => {
 
     expect(noCspFailures).toEqual(["renderer is missing a Content-Security-Policy meta tag"]);
   });
+
+  it("rejects packaged renderer CSPs that allow the local dev server", async () => {
+    const verifier = await loadVerifier();
+
+    for (const devEndpoint of ["ws://127.0.0.1:5173", "wss://[::1]"]) {
+      const failures: string[] = [];
+
+      verifier.requireRendererSecurityPolicy(
+        [
+          '<meta http-equiv="Content-Security-Policy" content="',
+          "default-src 'self'; ",
+          "script-src 'self'; ",
+          "style-src 'self' 'unsafe-inline'; ",
+          "img-src 'self' data:; ",
+          `connect-src 'self' ${devEndpoint}; `,
+          "object-src 'none'; ",
+          "frame-src 'none'; ",
+          "base-uri 'none'; ",
+          "form-action 'none'",
+          '">',
+        ].join(""),
+        "packaged renderer",
+        failures,
+      );
+
+      expect(failures).toEqual(["packaged renderer CSP allows local dev-server connections"]);
+    }
+  });
+
+  it("strips the dev-server CSP connection from production renderer builds", async () => {
+    const viteConfig = await loadRendererViteConfig();
+    const plugin = viteConfig.packagedRendererCspPlugin();
+    const transform = plugin.transformIndexHtml;
+
+    expect(plugin.apply).toBe("build");
+    expect(typeof transform).toBe("function");
+    const html = [
+      '<meta http-equiv="Content-Security-Policy" content="',
+      "default-src 'self'; ",
+      "connect-src 'self' ws://127.0.0.1:5173; ",
+      "object-src 'none'",
+      '">',
+    ].join("");
+    const transformed = await (transform as (html: string) => string | Promise<string>)(html);
+
+    expect(transformed).toContain("connect-src 'self';");
+    expect(transformed).not.toContain("ws://127.0.0.1:5173");
+  });
 });
 
 async function loadVerifier(): Promise<VerifierModule> {
   return (await import(
     new URL("../../scripts/verify-appimage.mjs", import.meta.url).href
   )) as VerifierModule;
+}
+
+async function loadRendererViteConfig(): Promise<RendererViteModule> {
+  return (await import(
+    new URL("../../vite.config.ts", import.meta.url).href
+  )) as RendererViteModule;
 }
