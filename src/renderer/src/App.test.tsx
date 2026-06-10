@@ -2085,6 +2085,22 @@ describe("Bucky renderer", () => {
     expect(api.testConnection).not.toHaveBeenCalled();
   });
 
+  it("opens the new connection form from the command palette", async () => {
+    await renderWithMockApi();
+    const user = userEvent.setup();
+
+    await user.keyboard("{Control>}k{/Control}");
+    await user.click(screen.getByRole("button", { name: "New Connection" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "New Connection dialog" });
+    const connectionDialog = within(dialog);
+    expect(connectionDialog.getByRole("heading", { name: "New Connection" })).toBeInTheDocument();
+    expect(connectionDialog.getByLabelText("Display name")).toHaveValue("");
+    expect(connectionDialog.getByLabelText("Provider")).toHaveValue("custom");
+    expect(connectionDialog.getByLabelText("Endpoint URL")).toHaveValue("");
+    expect(connectionDialog.getByLabelText("Region")).toHaveValue("us-east-1");
+  });
+
   it("jumps command palette results with Home and End", async () => {
     await renderWithMockApi();
     const user = userEvent.setup();

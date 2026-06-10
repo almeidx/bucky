@@ -4706,7 +4706,7 @@ function ConnectionForm({
   const initialProvider = connection?.provider ?? "custom";
   const initialTemplate = getProviderTemplate(initialProvider);
   const [provider, setProvider] = useState(initialProvider);
-  const [endpoint, setEndpoint] = useState(connection?.endpoint ?? initialTemplate.endpointHint);
+  const [endpoint, setEndpoint] = useState(connection?.endpoint ?? "");
   const [region, setRegion] = useState(connection?.region ?? initialTemplate.regionHint);
   const [addressing, setAddressing] = useState(
     connection?.addressing ?? initialTemplate.addressingHint,
