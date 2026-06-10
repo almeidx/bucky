@@ -2010,11 +2010,18 @@ export default function App(): ReactElement {
     if (dialog.kind !== "download") {
       return;
     }
-    const destination = await api.chooseDirectory(
-      dialog.destination || snapshot?.config.defaultDownloadDirectory,
-    );
-    if (destination) {
-      setDialog({ ...dialog, destination, destinationKind: "directory" });
+    try {
+      const destination = await api.chooseDirectory(
+        dialog.destination || snapshot?.config.defaultDownloadDirectory,
+      );
+      if (destination) {
+        setDialog({ ...dialog, destination, destinationKind: "directory" });
+      }
+    } catch (error) {
+      setPage((current) => ({
+        ...current,
+        status: `Download destination selection failed: ${userActionErrorMessage(error)}`,
+      }));
     }
   }
 
@@ -2022,17 +2029,24 @@ export default function App(): ReactElement {
     if (dialog.kind !== "download" || dialog.keys.length !== 1 || dialog.prefixes.length > 0) {
       return;
     }
-    const destination = await api.chooseSavePath(
-      suggestedDownloadFilePath(
-        dialog.destinationKind === "file"
-          ? dialog.destination
-          : dialog.destination || snapshot?.config.defaultDownloadDirectory || "",
-        dialog.keys[0] ?? "download",
-        dialog.destinationKind,
-      ),
-    );
-    if (destination) {
-      setDialog({ ...dialog, destination, destinationKind: "file", rememberDefault: false });
+    try {
+      const destination = await api.chooseSavePath(
+        suggestedDownloadFilePath(
+          dialog.destinationKind === "file"
+            ? dialog.destination
+            : dialog.destination || snapshot?.config.defaultDownloadDirectory || "",
+          dialog.keys[0] ?? "download",
+          dialog.destinationKind,
+        ),
+      );
+      if (destination) {
+        setDialog({ ...dialog, destination, destinationKind: "file", rememberDefault: false });
+      }
+    } catch (error) {
+      setPage((current) => ({
+        ...current,
+        status: `Download destination selection failed: ${userActionErrorMessage(error)}`,
+      }));
     }
   }
 
@@ -2043,16 +2057,25 @@ export default function App(): ReactElement {
     }
     let destination = dialog.destination.trim();
     if (!destination) {
-      const selected =
-        dialog.destinationKind === "file"
-          ? await api.chooseSavePath(
-              suggestedDownloadFilePath(
-                snapshot?.config.defaultDownloadDirectory ?? "",
-                dialog.keys[0] ?? "download",
-                "directory",
-              ),
-            )
-          : await api.chooseDirectory(snapshot?.config.defaultDownloadDirectory);
+      let selected: string | undefined;
+      try {
+        selected =
+          dialog.destinationKind === "file"
+            ? await api.chooseSavePath(
+                suggestedDownloadFilePath(
+                  snapshot?.config.defaultDownloadDirectory ?? "",
+                  dialog.keys[0] ?? "download",
+                  "directory",
+                ),
+              )
+            : await api.chooseDirectory(snapshot?.config.defaultDownloadDirectory);
+      } catch (error) {
+        setPage((current) => ({
+          ...current,
+          status: `Download destination selection failed: ${userActionErrorMessage(error)}`,
+        }));
+        return;
+      }
       if (!selected) {
         return;
       }

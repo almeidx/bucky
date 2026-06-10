@@ -5488,6 +5488,42 @@ describe("Bucky renderer", () => {
     }
   });
 
+  it("surfaces download directory picker failures without closing the dialog", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const { api } = await renderWithMockApi({
+      api: {
+        chooseDirectory: vi.fn(async () => {
+          throw new Error("Portal picker unavailable.");
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await selectManifest(user);
+
+      await user.click(screen.getByLabelText("Download"));
+      expect(await screen.findByRole("dialog", { name: "Download dialog" })).toBeInTheDocument();
+      await user.click(screen.getByLabelText("Choose download destination"));
+
+      expect(
+        await screen.findByText(
+          "Download destination selection failed: Portal picker unavailable.",
+        ),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("dialog", { name: "Download dialog" })).toBeInTheDocument();
+      expect(screen.getByLabelText("Download destination")).toHaveValue("");
+      expect(api.startDownload).not.toHaveBeenCalled();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
   it("uses a manually typed one-off download destination without storing it", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
@@ -5514,6 +5550,41 @@ describe("Bucky renderer", () => {
     expect(api.setDownloadPreferences).not.toHaveBeenCalled();
   });
 
+  it("surfaces start-time download picker failures without starting a transfer", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const { api } = await renderWithMockApi({
+      api: {
+        chooseDirectory: vi.fn(async () => {
+          throw new Error("Portal picker unavailable.");
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await selectManifest(user);
+
+      await user.click(screen.getByLabelText("Download"));
+      await user.click(screen.getByLabelText("Start download"));
+
+      expect(
+        await screen.findByText(
+          "Download destination selection failed: Portal picker unavailable.",
+        ),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("dialog", { name: "Download dialog" })).toBeInTheDocument();
+      expect(screen.getByLabelText("Download destination")).toHaveValue("");
+      expect(api.startDownload).not.toHaveBeenCalled();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
   it("suggests exact-file downloads under the configured default directory", async () => {
     const { api } = await renderWithMockApi({
       config: {
@@ -5531,6 +5602,39 @@ describe("Bucky renderer", () => {
     expect(screen.getByLabelText("Download destination")).toHaveValue(
       "/tmp/bucky-downloads/custom-manifest.json",
     );
+  });
+
+  it("surfaces exact-file picker failures without closing the dialog", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const { api } = await renderWithMockApi({
+      api: {
+        chooseSavePath: vi.fn(async () => {
+          throw new Error("Save picker unavailable.");
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await selectManifest(user);
+
+      await user.click(screen.getByLabelText("Download"));
+      await user.click(await screen.findByLabelText("Choose exact download file"));
+
+      expect(
+        await screen.findByText("Download destination selection failed: Save picker unavailable."),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("dialog", { name: "Download dialog" })).toBeInTheDocument();
+      expect(screen.getByLabelText("Download destination")).toHaveValue("");
+      expect(api.startDownload).not.toHaveBeenCalled();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
   });
 
   it("reopens exact-file download picking from the selected file path", async () => {
