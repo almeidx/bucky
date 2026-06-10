@@ -2544,7 +2544,12 @@ export default function App(): ReactElement {
           <strong>Bucky</strong>
         </div>
         <div className="section-title">
-          <span>Connections</span>
+          <span className="section-heading">
+            <span>Connections</span>
+            <span className="section-count">
+              {formatConnectionCount(snapshot.config.connections.length)}
+            </span>
+          </span>
           <div className="section-actions">
             {connection && (
               <button
@@ -2577,10 +2582,16 @@ export default function App(): ReactElement {
                 key={item.id}
                 onClick={() => void selectConnection(item.id)}
               >
-                <span className={`status-dot ${status}`} />
+                <span className="provider-icon">
+                  <HardDriveDownload />
+                </span>
                 <span>
                   <strong>{item.displayName}</strong>
-                  <small>{connectionStatusSummary(item, status)}</small>
+                  <small>{connectionProviderSummary(item)}</small>
+                  <small className="connection-status-line">
+                    <span className={`status-dot ${status}`} />
+                    {connectionStatusSummary(item, status)}
+                  </small>
                   {errorDetail && <small className="status-detail">{errorDetail}</small>}
                 </span>
               </button>
@@ -2618,7 +2629,10 @@ export default function App(): ReactElement {
           </div>
         )}
         <div className="section-title">
-          <span>Buckets</span>
+          <span className="section-heading">
+            <span>Buckets</span>
+            <span className="section-count">{formatBucketCount(buckets.length)}</span>
+          </span>
           {connection && (
             <div className="section-actions">
               <button
@@ -4044,6 +4058,19 @@ function connectionStatusSummary(
   status: ConnectionMetadata["status"] = connection.status,
 ): string {
   return `${connection.maskedAccessKeyId || connection.provider} · ${status}`;
+}
+
+function connectionProviderSummary(connection: ConnectionMetadata): string {
+  const providerName = getProviderTemplate(connection.provider).name;
+  return connection.region ? `${providerName} · ${connection.region}` : providerName;
+}
+
+function formatConnectionCount(count: number): string {
+  return count === 1 ? "1 connection" : `${count.toLocaleString()} connections`;
+}
+
+function formatBucketCount(count: number): string {
+  return count === 1 ? "1 bucket" : `${count.toLocaleString()} buckets`;
 }
 
 function connectionErrorDetail(

@@ -61,8 +61,12 @@ describe("Bucky renderer", () => {
     const writeText = vi.spyOn(navigator.clipboard, "writeText");
 
     expect(await screen.findByText("Providers")).toBeInTheDocument();
+    expect(screen.getByText("1 connection")).toBeInTheDocument();
+    expect(screen.getByText("AWS S3 · us-east-1")).toBeInTheDocument();
+    expect(screen.getByText("AKIA...TEST · verified")).toBeInTheDocument();
     expect(screen.getByText("AWS · verified")).toBeInTheDocument();
     expect((await screen.findAllByText("example-backups")).length).toBeGreaterThan(0);
+    expect(screen.getByText("1 bucket")).toBeInTheDocument();
     expect(await screen.findByText("manifest.json")).toBeInTheDocument();
     const browserStatus = screen.getByLabelText("Browser status");
     expect(within(browserStatus).getByText("3 items")).toBeInTheDocument();

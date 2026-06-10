@@ -227,6 +227,7 @@ svg {
 
 .brand,
 .section-title,
+.section-heading,
 .section-actions,
 .toolbar,
 .tabs,
@@ -255,6 +256,16 @@ svg {
   font-size: 12px;
   letter-spacing: 0;
   text-transform: uppercase;
+}
+
+.section-heading {
+  min-width: 0;
+}
+
+.section-count {
+  color: #7a8492;
+  font-weight: 600;
+  text-transform: none;
 }
 
 .connection-list,
@@ -291,9 +302,22 @@ svg {
 }
 
 .connection {
+  grid-template-columns: 32px minmax(0, 1fr);
   min-height: 58px;
+  border-radius: 8px;
   border-color: #dfe3e9;
   background: #ffffff;
+}
+
+.provider-icon {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  color: #0b65c2;
+  background: #e8f1ff;
 }
 
 .connection span,
@@ -314,6 +338,17 @@ svg {
 .connection small,
 .bucket small {
   color: #6b7280;
+}
+
+.connection .connection-status-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.connection .connection-status-line .status-dot {
+  width: 8px;
+  height: 8px;
 }
 
 .connection .status-detail,
