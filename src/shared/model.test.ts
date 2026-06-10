@@ -11,6 +11,7 @@ import {
   formatDuration,
   integrityDecision,
   isBucketVersioningVisible,
+  isMultipartEtag,
   isSinglePartMd5Etag,
   localRelativePathForKey,
   makeObjectRow,
@@ -62,7 +63,11 @@ describe("shared model invariants", () => {
 
   it("detects integrity modes without treating multipart ETags as MD5", () => {
     expect(isSinglePartMd5Etag('"d41d8cd98f00b204e9800998ecf8427e"')).toBe(true);
+    expect(isMultipartEtag('"abc-4"')).toBe(true);
+    expect(isMultipartEtag("")).toBe(false);
+    expect(isMultipartEtag()).toBe(false);
     expect(isSinglePartMd5Etag('"abc-4"')).toBe(false);
+    expect(isSinglePartMd5Etag("")).toBe(false);
     expect(isSinglePartMd5Etag()).toBe(false);
     expect(integrityDecision({})).toBe("length-only");
     expect(integrityDecision({ etag: '"abc-4"' })).toBe("length-only");
@@ -71,6 +76,7 @@ describe("shared model invariants", () => {
 
   it("treats enabled and suspended bucket versioning as visible", () => {
     expect(isBucketVersioningVisible("Enabled")).toBe(true);
+    expect(isBucketVersioningVisible(" suspended ")).toBe(true);
     expect(isBucketVersioningVisible("Suspended")).toBe(true);
     expect(isBucketVersioningVisible(undefined)).toBe(false);
     expect(isBucketVersioningVisible("")).toBe(false);

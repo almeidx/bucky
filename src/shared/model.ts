@@ -177,10 +177,7 @@ export function sanitizeControlText(value: string): string {
 }
 
 function escapeControlCharacter(character: string): string {
-  const codePoint = character.codePointAt(0);
-  if (codePoint === undefined) {
-    return character;
-  }
+  const codePoint = character.codePointAt(0)!;
   const isUnsafeControl = isUnsafeControlCodePoint(codePoint);
   return isUnsafeControl ? `\\u${codePoint.toString(16).padStart(4, "0")}` : character;
 }

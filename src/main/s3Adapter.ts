@@ -1706,7 +1706,7 @@ function webpDimensions(bytes: Buffer): { width: number; height: number } | unde
 }
 
 function readUInt24LE(bytes: Buffer, offset: number): number {
-  return (bytes[offset] ?? 0) | ((bytes[offset + 1] ?? 0) << 8) | ((bytes[offset + 2] ?? 0) << 16);
+  return bytes[offset]! | (bytes[offset + 1]! << 8) | (bytes[offset + 2]! << 16);
 }
 
 function dimensionsOrUndefined(
@@ -1717,12 +1717,11 @@ function dimensionsOrUndefined(
 }
 
 function definedChecksum(input: Record<string, unknown>): Record<string, string> | undefined {
-  const entries = Object.entries(input).filter((entry): entry is [string, string] =>
-    Boolean(providerString(entry[1])),
-  );
-  return entries.length > 0
-    ? Object.fromEntries(entries.map(([key, value]) => [key, providerString(value) ?? ""]))
-    : undefined;
+  const entries = Object.entries(input).flatMap(([key, value]) => {
+    const normalized = providerString(value);
+    return normalized ? [[key, normalized]] : [];
+  });
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
 }
 
 const COMMON_TEXT_BASENAMES = new Set([
@@ -1761,7 +1760,7 @@ function isTextual(contentType: string | undefined, key: string): boolean {
   if (/\.(txt|json|csv|log|md|xml|ya?ml|toml|ini|cfg|conf|properties|env|sh|sql)$/iu.test(key)) {
     return true;
   }
-  const lowerBasename = key.split("/").at(-1)?.toLowerCase() ?? "";
+  const lowerBasename = key.slice(key.lastIndexOf("/") + 1).toLowerCase();
   return COMMON_TEXT_BASENAMES.has(lowerBasename);
 }
 
