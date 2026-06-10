@@ -1,4 +1,4 @@
-import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -72,6 +72,23 @@ describe("StateStore", () => {
 
       expect(state.activeTabId).toBe(primaryTabId);
       expect(state.tabs.map((tab) => tab.id)).toEqual([primaryTabId]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("ignores blank close-tab ids without rewriting state", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      const store = new StateStore(paths);
+      const initial = await store.load();
+      const rawBefore = await readFile(paths.stateFile, "utf8");
+
+      const state = await store.closeTab(" " as TabId);
+      const rawAfter = await readFile(paths.stateFile, "utf8");
+
+      expect(state).toEqual(initial);
+      expect(rawAfter).toBe(rawBefore);
     } finally {
       await rm(root, { recursive: true, force: true });
     }
