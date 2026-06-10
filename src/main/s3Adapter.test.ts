@@ -1426,6 +1426,17 @@ describe("S3Adapter", () => {
     expect(awsMock.send.mock.calls[0]?.[1]).toEqual({ abortSignal: controller.signal });
   });
 
+  it("normalizes malformed bucket versioning status to unknown", async () => {
+    const adapter = await createAdapter();
+    awsMock.send.mockResolvedValueOnce({ Status: { malformed: true } });
+
+    const status = await adapter.bucketVersioning("conn" as ConnectionId, "bucket");
+
+    expect(status).toBeUndefined();
+    expect(awsMock.send.mock.calls[0]?.[0]?.constructor.name).toBe("GetBucketVersioningCommand");
+    expect(awsMock.send.mock.calls[0]?.[0]?.input).toEqual({ Bucket: "bucket" });
+  });
+
   it("rejects malformed bucket versioning identity before provider reads", async () => {
     const adapter = await createAdapter();
 
