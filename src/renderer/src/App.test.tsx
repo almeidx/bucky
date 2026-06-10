@@ -5810,6 +5810,53 @@ describe("Bucky renderer", () => {
     await waitFor(() => expect(api.listBuckets).toHaveBeenLastCalledWith(connectionId));
   });
 
+  it("surfaces snapshot refresh failures after successful connection tests", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const snapshot = makeSnapshot(makeState());
+    const snapshotRequest = vi
+      .fn()
+      .mockResolvedValueOnce(snapshot)
+      .mockRejectedValueOnce(new Error("Snapshot refresh failed."));
+    const testConnection = vi.fn(async () => ({
+      ok: true,
+      checkedAt: "2026-06-06T00:00:00.000Z",
+      message: "Connected.",
+    }));
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      const { api } = await renderWithMockApi({
+        api: {
+          snapshot: snapshotRequest,
+          testConnection,
+        },
+      });
+      const user = userEvent.setup();
+
+      await screen.findByText("manifest.json");
+      vi.mocked(api.listBuckets).mockClear();
+      await user.click(await screen.findByRole("button", { name: "Edit active connection" }));
+      await user.click(screen.getByRole("button", { name: "Test connection" }));
+
+      await waitFor(() => expect(testConnection).toHaveBeenCalledWith(connectionId));
+      expect(await screen.findByText("Verified")).toBeInTheDocument();
+      expect(screen.getByText("Connected.")).toBeInTheDocument();
+      expect(
+        screen.getByText("Connection snapshot refresh failed: Snapshot refresh failed."),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Test connection" })).toBeEnabled();
+      const connectionRow = screen.getByRole("button", { name: "Select connection AWS" });
+      expect(within(connectionRow).queryByText("AKIA...TEST · loading")).not.toBeInTheDocument();
+      expect(api.listBuckets).not.toHaveBeenCalled();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
   it("shows the active connection row as loading while validation is running", async () => {
     type Validation = Awaited<ReturnType<BuckyApi["testConnection"]>>;
     const validation = deferred<Validation>();

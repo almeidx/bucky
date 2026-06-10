@@ -2680,7 +2680,22 @@ export default function App(): ReactElement {
     setTestingConnectionId(connection.id);
     try {
       const validation = await api.testConnection(connection.id);
-      const next = await api.snapshot();
+      let next: RendererSnapshot;
+      try {
+        next = await api.snapshot();
+      } catch (error) {
+        setDialog({
+          kind: "connection",
+          connection,
+          validation,
+          testing: false,
+        });
+        setPage((current) => ({
+          ...current,
+          status: `Connection snapshot refresh failed: ${userActionErrorMessage(error)}`,
+        }));
+        return;
+      }
       const refreshedConnection =
         next.config.connections.find((item) => item.id === connection.id) ?? connection;
       setSnapshot(next);
