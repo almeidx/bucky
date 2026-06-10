@@ -2304,6 +2304,20 @@ describe("Bucky renderer", () => {
     expect(screen.queryByLabelText("Typed rename confirmation")).not.toBeInTheDocument();
   });
 
+  it("opens the delete confirmation from the command palette", async () => {
+    await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.keyboard("{Control>}k{/Control}");
+    await user.click(screen.getByRole("button", { name: "Delete Selection" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Delete dialog" });
+    expect(within(dialog).getByText("Delete manifest.json?")).toBeInTheDocument();
+    expect(within(dialog).getByText("manifest.json")).toBeInTheDocument();
+    expect(within(dialog).getByLabelText("Confirm delete")).toBeEnabled();
+  });
+
   it("invokes single-object actions from the command palette", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
