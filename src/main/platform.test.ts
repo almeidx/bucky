@@ -350,6 +350,13 @@ describe("platform integration helpers", () => {
     });
   });
 
+  it("uses Electron shell integration when PATH is unavailable", async () => {
+    delete process.env.PATH;
+    const { detectDesktopIntegration } = await import("./platform.js");
+
+    await expect(detectDesktopIntegration()).resolves.toBe("electron-shell");
+  });
+
   it("uses xdg-open for open and reveal when available", async () => {
     await withCommandScripts(
       {

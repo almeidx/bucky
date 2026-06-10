@@ -94,7 +94,11 @@ export async function chooseSavePath(defaultPath?: string): Promise<string | und
 }
 
 async function commandExists(command: string): Promise<boolean> {
-  const pathDirs = (process.env.PATH ?? "").split(":");
+  const pathEnv = process.env.PATH;
+  if (!pathEnv) {
+    return false;
+  }
+  const pathDirs = pathEnv.split(":");
   for (const directory of pathDirs) {
     try {
       await access(`${directory}/${command}`, fsConstants.X_OK);
