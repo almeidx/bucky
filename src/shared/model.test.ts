@@ -461,6 +461,9 @@ describe("shared model invariants", () => {
     expect(
       renameDestinationKeyForRow(makeObjectRow({ key: "logs/", prefix: "", type: "prefix" }), ""),
     ).toBe("logs/");
+    expect(
+      renameDestinationKeyForRow(makeObjectRow({ key: "/", prefix: "", type: "object" }), ""),
+    ).toBe("/");
   });
 
   it("treats system metadata fields as rewrite changes", () => {
