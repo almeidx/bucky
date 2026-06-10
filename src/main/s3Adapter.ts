@@ -1725,6 +1725,18 @@ function definedChecksum(input: Record<string, unknown>): Record<string, string>
     : undefined;
 }
 
+const COMMON_TEXT_BASENAMES = new Set([
+  "changelog",
+  "containerfile",
+  "copying",
+  "dockerfile",
+  "license",
+  "licence",
+  "makefile",
+  "notice",
+  "readme",
+]);
+
 function isTextual(contentType: string | undefined, key: string): boolean {
   const lowerType = contentType?.toLowerCase() ?? "";
   if (lowerType.startsWith("text/")) {
@@ -1733,7 +1745,11 @@ function isTextual(contentType: string | undefined, key: string): boolean {
   if (/(json|xml|csv|yaml|toml|log|javascript|typescript)/u.test(lowerType)) {
     return true;
   }
-  return /\.(txt|json|csv|log|md|xml|ya?ml|toml|ini)$/iu.test(key);
+  if (/\.(txt|json|csv|log|md|xml|ya?ml|toml|ini)$/iu.test(key)) {
+    return true;
+  }
+  const lowerBasename = key.split("/").at(-1)?.toLowerCase() ?? "";
+  return COMMON_TEXT_BASENAMES.has(lowerBasename);
 }
 
 function textualPreviewKind(

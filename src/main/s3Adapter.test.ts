@@ -2549,7 +2549,7 @@ describe("S3Adapter", () => {
     const preview = await adapter.preview({
       connectionId: "conn" as ConnectionId,
       bucket: "bucket",
-      key: "Makefile",
+      key: "binary-object",
     });
 
     expect(preview).toEqual(
@@ -2684,6 +2684,9 @@ describe("S3Adapter", () => {
     mockPreviewObject("application/toml", Buffer.from("enabled = true\n"));
     mockPreviewObject("application/octet-stream", Buffer.from("# Release notes\n"));
     mockPreviewObject("application/octet-stream", Buffer.from("[default]\nregion = us-east-1\n"));
+    mockPreviewObject(undefined, Buffer.from("all:\n\ttrue\n"));
+    mockPreviewObject(undefined, Buffer.from("FROM scratch\n"));
+    mockPreviewObject(undefined, Buffer.from("Copyright notice\n"));
 
     const yaml = await adapter.preview({
       connectionId: "conn" as ConnectionId,
@@ -2705,6 +2708,21 @@ describe("S3Adapter", () => {
       bucket: "bucket",
       key: "profile.ini",
     });
+    const makefile = await adapter.preview({
+      connectionId: "conn" as ConnectionId,
+      bucket: "bucket",
+      key: "Makefile",
+    });
+    const dockerfile = await adapter.preview({
+      connectionId: "conn" as ConnectionId,
+      bucket: "bucket",
+      key: "containers/Dockerfile",
+    });
+    const license = await adapter.preview({
+      connectionId: "conn" as ConnectionId,
+      bucket: "bucket",
+      key: "LICENSE",
+    });
 
     expect(yaml).toEqual(expect.objectContaining({ kind: "text", text: "enabled: true\n" }));
     expect(toml).toEqual(expect.objectContaining({ kind: "text", text: "enabled = true\n" }));
@@ -2712,6 +2730,9 @@ describe("S3Adapter", () => {
     expect(ini).toEqual(
       expect.objectContaining({ kind: "text", text: "[default]\nregion = us-east-1\n" }),
     );
+    expect(makefile).toEqual(expect.objectContaining({ kind: "text", text: "all:\n\ttrue\n" }));
+    expect(dockerfile).toEqual(expect.objectContaining({ kind: "text", text: "FROM scratch\n" }));
+    expect(license).toEqual(expect.objectContaining({ kind: "text", text: "Copyright notice\n" }));
   });
 
   it("previews XML and script-like provider content types as text", async () => {
