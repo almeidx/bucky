@@ -3178,7 +3178,12 @@ export default function App(): ReactElement {
         />
       </section>
 
-      <DiagnosticsPanel state={snapshot.state} snapshot={snapshot} setSnapshot={setSnapshot} />
+      <DiagnosticsPanel
+        state={snapshot.state}
+        snapshot={snapshot}
+        setSnapshot={setSnapshot}
+        onStatus={(status) => setPage((current) => ({ ...current, status }))}
+      />
       {paletteOpen && (
         <CommandPalette
           actions={paletteActions}
@@ -3838,10 +3843,12 @@ function DiagnosticsPanel({
   state,
   snapshot,
   setSnapshot,
+  onStatus,
 }: {
   state: AppState;
   snapshot: RendererSnapshot;
   setSnapshot(value: RendererSnapshot): void;
+  onStatus(status: string): void;
 }): ReactElement {
   if (!state.layout.diagnosticsOpen) {
     return (
@@ -3880,8 +3887,12 @@ function DiagnosticsPanel({
             checked={snapshot.config.verboseLogging}
             type="checkbox"
             onChange={async (event) => {
-              const next = await api.setVerboseLogging(event.currentTarget.checked);
-              setSnapshot(next);
+              try {
+                const next = await api.setVerboseLogging(event.currentTarget.checked);
+                setSnapshot(next);
+              } catch (error) {
+                onStatus(`Verbose logging update failed: ${userActionErrorMessage(error)}`);
+              }
             }}
           />
           Verbose logging

@@ -6327,6 +6327,39 @@ describe("Bucky renderer", () => {
     expect(screen.getByLabelText("Open diagnostics")).toBeInTheDocument();
   });
 
+  it("surfaces verbose logging toggle failures without unhandled rejection", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const { api } = await renderWithMockApi({
+      api: {
+        setVerboseLogging: vi.fn(async () => {
+          throw new Error("Logger settings unavailable.");
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await user.click(await screen.findByLabelText("Open diagnostics"));
+      expect(await screen.findByText("Only warnings are written.")).toBeInTheDocument();
+
+      await user.click(screen.getByLabelText("Verbose logging"));
+
+      expect(api.setVerboseLogging).toHaveBeenCalledWith(true);
+      expect(
+        await screen.findByText("Verbose logging update failed: Logger settings unavailable."),
+      ).toBeInTheDocument();
+      expect(screen.getByLabelText("Verbose logging")).not.toBeChecked();
+      expect(screen.getByText("Only warnings are written.")).toBeInTheDocument();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
   it("shows only masked material in import previews", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
