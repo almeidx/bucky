@@ -3182,6 +3182,47 @@ describe("OperationQueue", () => {
     );
   });
 
+  it("cancels simple write operations from the queued notification before running", async () => {
+    const adapter = makeAdapter({
+      putTags: vi.fn(async () => {
+        throw new Error("Provider write should not start after queued cancellation.");
+      }),
+    });
+    const queue = new OperationQueue(adapter, makeLogger());
+    let canceled = false;
+    queue.onChange(() => {
+      const report = queue.reports.find((item) => item.summary === "Tag edit queued.");
+      if (!canceled && report?.status === "queued") {
+        canceled = true;
+        queue.cancelOperation(report.id);
+      }
+    });
+
+    const report = await queue.startTagEdit({
+      connectionId,
+      bucket: "bucket",
+      key: "queued-notification-cancel.json",
+      tags: { env: "prod" },
+    });
+    await waitForReport(queue, report.id);
+
+    expect(adapter.putTags).not.toHaveBeenCalled();
+    expect(queue.reports.find((item) => item.id === report.id)).toEqual(
+      expect.objectContaining({
+        status: "canceled",
+        canceled: 1,
+        failed: 0,
+      }),
+    );
+    expect(queue.reports.find((item) => item.id === report.id)?.details[0]).toEqual(
+      expect.objectContaining({
+        key: "queued-notification-cancel.json",
+        status: "canceled",
+        message: "Canceled before operation started.",
+      }),
+    );
+  });
+
   it("cancels simple write operations from the running notification before provider calls", async () => {
     const adapter = makeAdapter({
       putTags: vi.fn(async () => {
