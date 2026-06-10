@@ -1323,7 +1323,7 @@ describe("S3Adapter", () => {
         ContentEncoding: false,
         CacheControl: ["bad"],
         ChecksumSHA256: 123,
-        Metadata: { " owner ": "ops", bad: 123, empty: "", " ": "ignored" },
+        Metadata: { " owner ": "ops", Owner: "platform", bad: 123, empty: "", " ": "ignored" },
       })
       .mockResolvedValueOnce({});
 
@@ -4006,7 +4006,7 @@ describe("S3Adapter", () => {
     awsMock.send
       .mockResolvedValueOnce({
         ContentType: "application/octet-stream",
-        Metadata: { " env ": "prod", bad: 123, empty: "", " ": "ignored" },
+        Metadata: { " env ": "prod", Env: "stage", bad: 123, empty: "", " ": "ignored" },
       })
       .mockResolvedValueOnce({
         TagSet: [

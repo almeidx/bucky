@@ -1002,9 +1002,12 @@ function providerStringRecord(value: unknown): Record<string, string> {
     return {};
   }
   const entries: [string, string][] = [];
+  const seen = new Set<string>();
   for (const [key, entryValue] of Object.entries(value as Record<string, unknown>)) {
     const normalizedKey = key.trim();
-    if (normalizedKey && typeof entryValue === "string") {
+    const duplicateKey = seen.has(normalizedKey.toLowerCase());
+    if (normalizedKey && !duplicateKey && typeof entryValue === "string") {
+      seen.add(normalizedKey.toLowerCase());
       entries.push([normalizedKey, entryValue]);
     }
   }
