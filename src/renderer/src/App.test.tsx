@@ -2269,6 +2269,33 @@ describe("Bucky renderer", () => {
     expect(await screen.findByRole("heading", { name: "Download" })).toBeInTheDocument();
   });
 
+  it("starts selected downloads from the command palette", async () => {
+    const { api } = await renderWithMockApi({
+      config: { defaultDownloadDirectory: "/tmp/default-downloads" },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.keyboard("{Control>}k{/Control}");
+    await user.click(screen.getByRole("button", { name: "Download Selection" }));
+
+    await waitFor(() =>
+      expect(api.localPathExists).toHaveBeenCalledWith("/tmp/default-downloads/manifest.json"),
+    );
+    await waitFor(() =>
+      expect(api.startDownload).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        keys: ["manifest.json"],
+        prefixes: [],
+        destination: "/tmp/default-downloads",
+        destinationKind: "directory",
+        conflictPolicy: "ask",
+      }),
+    );
+    expect(screen.queryByRole("dialog", { name: "Download dialog" })).not.toBeInTheDocument();
+  });
+
   it("selects all loaded rows from the command palette", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
