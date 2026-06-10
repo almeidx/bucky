@@ -3554,7 +3554,7 @@ describe("OperationQueue", () => {
     }
   });
 
-  it("downloads provider web streams, byte views, iterables, blobs, and raw bodies", async () => {
+  it("downloads provider web streams, byte views, iterable objects, blobs, and raw bodies", async () => {
     const root = await mkdtemp(join(tmpdir(), "bucky-download-body-shapes-"));
     const webBody = new ReadableStream<Uint8Array>({
       start(controller) {
@@ -3579,6 +3579,28 @@ describe("OperationQueue", () => {
       new DataView(syncBytes.buffer, syncBytes.byteOffset, syncBytes.byteLength),
       "llo",
     ];
+    const callableAsyncIterableBody = Object.assign(
+      function callableAsyncIterableBody() {
+        return undefined;
+      },
+      {
+        async *[Symbol.asyncIterator]() {
+          yield Buffer.from("he");
+          yield Buffer.from("llo");
+        },
+      },
+    );
+    const callableSyncIterableBody = Object.assign(
+      function callableSyncIterableBody() {
+        return undefined;
+      },
+      {
+        *[Symbol.iterator]() {
+          yield Buffer.from("he");
+          yield "llo";
+        },
+      },
+    );
     const send = vi
       .fn()
       .mockResolvedValueOnce({
@@ -3629,6 +3651,20 @@ describe("OperationQueue", () => {
       })
       .mockResolvedValueOnce({
         Body: syncIterableBody,
+      })
+      .mockResolvedValueOnce({
+        ContentLength: 5,
+        ETag: '"5d41402abc4b2a76b9719d911017c592"',
+      })
+      .mockResolvedValueOnce({
+        Body: callableAsyncIterableBody,
+      })
+      .mockResolvedValueOnce({
+        ContentLength: 5,
+        ETag: '"5d41402abc4b2a76b9719d911017c592"',
+      })
+      .mockResolvedValueOnce({
+        Body: callableSyncIterableBody,
       })
       .mockResolvedValueOnce({
         ContentLength: 5,
@@ -3724,6 +3760,26 @@ describe("OperationQueue", () => {
       });
       await waitForReport(queue, syncIterableReport.id);
 
+      const callableAsyncIterableReport = await queue.startDownload({
+        connectionId,
+        bucket: "bucket",
+        keys: ["callable-async-iterable.txt"],
+        prefixes: [],
+        destination: root,
+        conflictPolicy: "overwrite",
+      });
+      await waitForReport(queue, callableAsyncIterableReport.id);
+
+      const callableSyncIterableReport = await queue.startDownload({
+        connectionId,
+        bucket: "bucket",
+        keys: ["callable-sync-iterable.txt"],
+        prefixes: [],
+        destination: root,
+        conflictPolicy: "overwrite",
+      });
+      await waitForReport(queue, callableSyncIterableReport.id);
+
       const blobReport = await queue.startDownload({
         connectionId,
         bucket: "bucket",
@@ -3751,9 +3807,13 @@ describe("OperationQueue", () => {
       expect(await readFile(join(root, "data-view.txt"), "utf8")).toBe("hello");
       expect(await readFile(join(root, "async-iterable.txt"), "utf8")).toBe("hello");
       expect(await readFile(join(root, "sync-iterable.txt"), "utf8")).toBe("hello");
+      expect(await readFile(join(root, "callable-async-iterable.txt"), "utf8")).toBe("hello");
+      expect(await readFile(join(root, "callable-sync-iterable.txt"), "utf8")).toBe("hello");
       expect(await readFile(join(root, "blob.txt"), "utf8")).toBe("hello");
       expect(await readFile(join(root, "string.txt"), "utf8")).toBe("hello");
       expect(queue.transfers.map((transfer) => transfer.status)).toEqual([
+        "succeeded",
+        "succeeded",
         "succeeded",
         "succeeded",
         "succeeded",
