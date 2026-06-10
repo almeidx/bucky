@@ -411,6 +411,36 @@ describe("OperationQueue", () => {
     expect(calls).toBe(callsAfterUnsubscribe);
   });
 
+  it("isolates failing change listeners from later listeners and queue completion", async () => {
+    const adapter = makeAdapter();
+    const logger = makeLogger();
+    const queue = new OperationQueue(adapter, logger);
+    const listenerError = new Error("listener failed");
+    const laterListener = vi.fn();
+
+    queue.onChange(() => {
+      throw listenerError;
+    });
+    queue.onChange(laterListener);
+
+    const report = await queue.startDelete({
+      connectionId,
+      bucket: "bucket",
+      keys: ["one.txt"],
+      prefixes: [],
+    });
+    await waitForReport(queue, report.id);
+
+    expect(laterListener).toHaveBeenCalled();
+    expect(queue.reports[0]).toEqual(
+      expect.objectContaining({
+        status: "succeeded",
+        succeeded: 1,
+      }),
+    );
+    expect(logger.warn).toHaveBeenCalledWith("Operation queue listener failed", listenerError);
+  });
+
   it("streams recursive delete batches before enumeration completes", async () => {
     const continueListing = deferred();
     const adapter = makeAdapter({

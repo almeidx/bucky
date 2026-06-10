@@ -1215,7 +1215,11 @@ export class OperationQueue {
 
   private emit(): void {
     for (const listener of this.listeners) {
-      listener();
+      try {
+        listener();
+      } catch (error) {
+        warnBestEffort(this.logger, "Operation queue listener failed", error);
+      }
     }
   }
 
