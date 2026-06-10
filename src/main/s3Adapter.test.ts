@@ -2290,6 +2290,67 @@ describe("S3Adapter", () => {
     );
   });
 
+  it("previews callable async and sync iterable provider bodies", async () => {
+    const adapter = await createAdapter();
+    const callableAsyncIterable = Object.assign(() => undefined, {
+      async *[Symbol.asyncIterator]() {
+        yield Buffer.from("callable ");
+        yield "async";
+      },
+    });
+    const callableIterable = Object.assign(() => undefined, {
+      *[Symbol.iterator]() {
+        yield Buffer.from("callable ");
+        yield "sync";
+      },
+    });
+    awsMock.send
+      .mockResolvedValueOnce({
+        ContentType: "text/plain",
+        Metadata: {},
+      })
+      .mockResolvedValueOnce({})
+      .mockResolvedValueOnce({
+        Body: callableAsyncIterable,
+        ContentType: "text/plain",
+      })
+      .mockResolvedValueOnce({
+        ContentType: "text/plain",
+        Metadata: {},
+      })
+      .mockResolvedValueOnce({})
+      .mockResolvedValueOnce({
+        Body: callableIterable,
+        ContentType: "text/plain",
+      });
+
+    const asyncPreview = await adapter.preview({
+      connectionId: "conn" as ConnectionId,
+      bucket: "bucket",
+      key: "callable-async.txt",
+    });
+    const syncPreview = await adapter.preview({
+      connectionId: "conn" as ConnectionId,
+      bucket: "bucket",
+      key: "callable-sync.txt",
+    });
+
+    expect(asyncPreview).toEqual(
+      expect.objectContaining({
+        kind: "text",
+        text: "callable async",
+        bytesFetched: 14,
+      }),
+    );
+    expect(syncPreview).toEqual(
+      expect.objectContaining({
+        kind: "text",
+        text: "callable sync",
+        bytesFetched: 13,
+      }),
+    );
+  });
+
   it("previews sized Blob provider bodies without reading oversized blobs", async () => {
     const adapter = await createAdapter();
     const oversizeBlob = {
