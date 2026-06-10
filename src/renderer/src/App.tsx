@@ -96,6 +96,10 @@ type DialogState =
       testing?: boolean;
       validation?: ValidationResult;
     }
+  | {
+      kind: "confirm-remove-connection";
+      connection: ConnectionMetadata;
+    }
   | { kind: "manual-bucket"; bucket: string }
   | {
       kind: "confirm-delete";
@@ -2809,6 +2813,63 @@ export default function App(): ReactElement {
     }
   }
 
+  async function confirmRemoveConnection(): Promise<void> {
+    if (dialog.kind !== "confirm-remove-connection") {
+      return;
+    }
+    const connection = dialog.connection;
+    try {
+      const next = await api.removeConnection(connection.id);
+      setSnapshot(next);
+      setDialog({ kind: "none" });
+      if (activeTabValue?.connectionId !== connection.id) {
+        return;
+      }
+      const fallbackConnection = next.config.connections[0];
+      if (fallbackConnection) {
+        await selectConnection(fallbackConnection.id);
+        return;
+      }
+      await clearActiveConnectionSelection();
+    } catch (error) {
+      setPage((current) => ({
+        ...current,
+        status: `Connection removal failed: ${userActionErrorMessage(error)}`,
+      }));
+    }
+  }
+
+  async function clearActiveConnectionSelection(): Promise<void> {
+    const updated = await updateViewState(
+      {
+        connectionId: undefined,
+        bucket: undefined,
+        prefix: "",
+        filterText: "",
+        sort: undefined,
+        selectedKeys: [],
+        selectedRowIds: [],
+        loaded: false,
+        historyBack: [],
+        historyForward: [],
+      },
+      "Connection removal cleanup failed",
+    );
+    if (!updated) {
+      return;
+    }
+    invalidateBucketListRequest();
+    clearBrowserSelection();
+    setBuckets([]);
+    setPage({
+      rows: [],
+      isTruncated: false,
+      loading: false,
+      status: "Choose a connection.",
+      fullyLoaded: false,
+    });
+  }
+
   async function runPaletteAction(value: string): Promise<void> {
     const tab = activeTabValue;
     setPaletteOpen(false);
@@ -3496,6 +3557,7 @@ export default function App(): ReactElement {
         confirmLoadAll={confirmLoadAll}
         confirmRowSoftCeiling={confirmRowSoftCeiling}
         confirmRegionAdoption={confirmRegionAdoption}
+        confirmRemoveConnection={confirmRemoveConnection}
         confirmImportHttpWarning={() =>
           dialog.kind === "import-http-warning"
             ? importCandidate(dialog.candidate, true)
@@ -4621,6 +4683,7 @@ function DialogRenderer(props: {
   confirmLoadAll(): Promise<void>;
   confirmRowSoftCeiling(): Promise<void>;
   confirmRegionAdoption(): Promise<void>;
+  confirmRemoveConnection(): Promise<void>;
   confirmImportHttpWarning(): Promise<void>;
   saveManualBucket(openAfterSave?: boolean): Promise<void>;
   testConnection(connection?: ConnectionMetadata): Promise<void>;
@@ -4660,7 +4723,34 @@ function DialogRenderer(props: {
             validation={dialog.validation}
             onSubmit={props.saveConnection}
             onTest={() => props.testConnection(dialog.connection)}
+            onRemove={(connection) => setDialog({ kind: "confirm-remove-connection", connection })}
           />
+        )}
+        {dialog.kind === "confirm-remove-connection" && (
+          <div className="dialog-stack">
+            <h2>Remove Connection</h2>
+            <p>
+              Remove {dialog.connection.displayName}? Its stored secret will be deleted from this
+              app.
+            </p>
+            <div className="dialog-actions">
+              <button
+                aria-label="Cancel remove connection"
+                onClick={() => setDialog({ kind: "none" })}
+              >
+                <X />
+                Cancel
+              </button>
+              <button
+                aria-label="Confirm remove connection"
+                className="danger-button"
+                onClick={() => void props.confirmRemoveConnection()}
+              >
+                <Trash2 />
+                Remove
+              </button>
+            </div>
+          </div>
         )}
         {dialog.kind === "manual-bucket" && (
           <div className="dialog-stack">
@@ -5112,6 +5202,8 @@ function dialogAccessibleName(dialog: Exclude<DialogState, { kind: "none" }>): s
   switch (dialog.kind) {
     case "connection":
       return dialog.connection ? "Connection" : "New Connection";
+    case "confirm-remove-connection":
+      return "Remove Connection";
     case "manual-bucket":
       return "Manual Bucket";
     case "confirm-delete":
@@ -5208,12 +5300,14 @@ function ConnectionForm({
   validation,
   onSubmit,
   onTest,
+  onRemove,
 }: {
   connection?: ConnectionMetadata;
   testing: boolean;
   validation?: ValidationResult;
   onSubmit(event: FormEvent<HTMLFormElement>): Promise<void>;
   onTest(): Promise<void>;
+  onRemove(connection: ConnectionMetadata): void;
 }): ReactElement {
   const initialProvider = connection?.provider ?? "custom";
   const initialTemplate = getProviderTemplate(initialProvider);
@@ -5421,6 +5515,17 @@ function ConnectionForm({
         </>
       )}
       <div className="dialog-actions">
+        {connection && (
+          <button
+            aria-label="Remove connection"
+            className="danger-button"
+            onClick={() => onRemove(connection)}
+            type="button"
+          >
+            <Trash2 />
+            Remove
+          </button>
+        )}
         <button aria-label="Save connection" type="submit">
           <Check />
           Save
