@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { StateStore } from "./stateStore.js";
 import type { AppPaths } from "./paths.js";
 import type { OperationId, OperationReport, TabId } from "../shared/types.js";
@@ -572,6 +572,60 @@ describe("StateStore", () => {
       expect(state.tabs[1]?.id).not.toBe("tab_duplicate");
       expect(new Set(state.tabs.map((tab) => tab.id)).size).toBe(2);
     } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("retries generated tab ids when deduplicating restored collisions", async () => {
+    const duplicateUuid =
+      "00000000-0000-4000-8000-000000000001" satisfies `${string}-${string}-${string}-${string}-${string}`;
+    const generatedUuid =
+      "00000000-0000-4000-8000-000000000002" satisfies `${string}-${string}-${string}-${string}-${string}`;
+    const duplicateTabId = duplicateUuid as TabId;
+    const generatedTabId = generatedUuid as TabId;
+    const randomUUID = vi
+      .spyOn(crypto, "randomUUID")
+      .mockReturnValueOnce(duplicateUuid)
+      .mockReturnValueOnce(duplicateUuid)
+      .mockReturnValueOnce(generatedUuid);
+    const { root, paths } = await tempPaths();
+    try {
+      await writeFile(
+        paths.stateFile,
+        JSON.stringify({
+          activeTabId: duplicateTabId,
+          tabs: [
+            {
+              id: duplicateTabId,
+              bucket: "primary",
+              prefix: "current/",
+              loaded: true,
+            },
+            {
+              id: duplicateTabId,
+              bucket: "secondary",
+              prefix: "archive/",
+              loaded: true,
+            },
+          ],
+        }),
+      );
+
+      const store = new StateStore(paths);
+      const state = await store.load();
+
+      expect(state.activeTabId).toBe(duplicateTabId);
+      expect(state.tabs.map((tab) => tab.id)).toEqual([duplicateTabId, generatedTabId]);
+      expect(state.tabs[1]).toEqual(
+        expect.objectContaining({
+          bucket: "secondary",
+          prefix: "archive/",
+          loaded: false,
+        }),
+      );
+      expect(randomUUID).toHaveBeenCalledTimes(3);
+    } finally {
+      randomUUID.mockRestore();
       await rm(root, { recursive: true, force: true });
     }
   });
