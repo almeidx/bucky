@@ -5495,6 +5495,9 @@ describe("OperationQueue", () => {
       await waitForReport(queue, failedReport.id);
       const failedTransfer = queue.transfers.find((item) => item.key === "retry.txt")!;
       expect(failedTransfer.status).toBe("failed");
+      expect(failedTransfer.startedAt).toBeDefined();
+      expect(failedTransfer.bytesDone).toBeGreaterThan(0);
+      expect(failedTransfer.bytesTotal).toBe(5);
       expect(retryGetCalls).toBe(1);
 
       const blockingReport = await queue.startDownload({
@@ -5508,7 +5511,17 @@ describe("OperationQueue", () => {
       await waitForCondition(() => activeBlockingGets === connectionConcurrency());
 
       const retryReport = await queue.retryTransfer(failedTransfer.id);
-      expect(failedTransfer.status).toBe("queued");
+      expect(failedTransfer).toEqual(
+        expect.objectContaining({
+          status: "queued",
+          message: "Retry queued.",
+          error: undefined,
+          startedAt: undefined,
+          completedAt: undefined,
+          bytesDone: 0,
+          bytesTotal: undefined,
+        }),
+      );
       queue.cancelOperation(retryReport.id);
 
       gate.resolve();

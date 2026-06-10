@@ -277,7 +277,10 @@ export class OperationQueue {
     transfer.status = "queued";
     transfer.message = "Retry queued.";
     transfer.error = undefined;
+    transfer.startedAt = undefined;
     transfer.completedAt = undefined;
+    transfer.bytesDone = 0;
+    transfer.bytesTotal = undefined;
     this.emit();
     void this.runTransferRetry(report, transfer, context);
     return structuredClone(report);
