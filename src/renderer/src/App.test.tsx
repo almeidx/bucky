@@ -6762,6 +6762,59 @@ describe("Bucky renderer", () => {
     expect(directJump).toHaveBeenCalledOnce();
   });
 
+  it("keeps region adoption inert for MinIO prefix refreshes", async () => {
+    const user = userEvent.setup();
+    const prefixResult = {
+      bucket: "example-backups",
+      prefix: "",
+      rows: [
+        {
+          id: "object:manifest.json",
+          type: "object" as const,
+          key: "manifest.json",
+          displayName: "manifest.json",
+          size: 3481,
+        },
+      ],
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: "End of prefix.",
+    };
+    const regionError: NormalizedError = {
+      category: "region-mismatch",
+      title: "Bucket region mismatch",
+      message: "The bucket appears to live in a different region.",
+      hint: "Adopt the detected bucket region when prompted, then retry.",
+      correctRegion: "eu-west-1",
+    };
+    const listPrefix = vi
+      .fn()
+      .mockResolvedValueOnce(prefixResult)
+      .mockRejectedValueOnce(regionError);
+    const minioConnection = {
+      ...makeSnapshot(makeState()).config.connections[0]!,
+      displayName: "MinIO",
+      provider: "minio" as const,
+      endpoint: "https://minio.example.local",
+      addressing: "path" as const,
+    };
+    const { api } = await renderWithMockApi({
+      config: { connections: [minioConnection] },
+      api: { listPrefix },
+    });
+
+    expect(await screen.findByText("manifest.json")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+
+    expect(
+      await screen.findAllByText("The bucket appears to live in a different region."),
+    ).not.toHaveLength(0);
+    expect(screen.queryByText(/provider reports eu-west-1/u)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Use detected bucket region")).not.toBeInTheDocument();
+    expect(api.rememberBucketRegion).not.toHaveBeenCalled();
+    expect(listPrefix).toHaveBeenCalledTimes(2);
+  });
+
   it("falls back to refresh affordance when active-tab startup load fails", async () => {
     let attempts = 0;
     const listPrefix = vi.fn(async () => {
