@@ -1726,6 +1726,17 @@ function definedChecksum(input: Record<string, unknown>): Record<string, string>
 }
 
 const COMMON_TEXT_BASENAMES = new Set([
+  ".dockerignore",
+  ".editorconfig",
+  ".env",
+  ".eslintignore",
+  ".eslintrc",
+  ".gitattributes",
+  ".gitignore",
+  ".npmignore",
+  ".npmrc",
+  ".prettierrc",
+  ".yarnrc",
   "changelog",
   "containerfile",
   "copying",
@@ -1742,10 +1753,12 @@ function isTextual(contentType: string | undefined, key: string): boolean {
   if (lowerType.startsWith("text/")) {
     return true;
   }
-  if (/(json|xml|csv|yaml|toml|log|javascript|typescript)/u.test(lowerType)) {
+  if (
+    /(json|xml|csv|yaml|toml|log|javascript|typescript|shell|x-sh|sql|properties)/u.test(lowerType)
+  ) {
     return true;
   }
-  if (/\.(txt|json|csv|log|md|xml|ya?ml|toml|ini)$/iu.test(key)) {
+  if (/\.(txt|json|csv|log|md|xml|ya?ml|toml|ini|cfg|conf|properties|env|sh|sql)$/iu.test(key)) {
     return true;
   }
   const lowerBasename = key.split("/").at(-1)?.toLowerCase() ?? "";
