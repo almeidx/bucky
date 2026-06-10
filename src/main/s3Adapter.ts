@@ -1003,8 +1003,9 @@ function providerStringRecord(value: unknown): Record<string, string> {
   }
   const entries: [string, string][] = [];
   for (const [key, entryValue] of Object.entries(value as Record<string, unknown>)) {
-    if (key && typeof entryValue === "string") {
-      entries.push([key, entryValue]);
+    const normalizedKey = key.trim();
+    if (normalizedKey && typeof entryValue === "string") {
+      entries.push([normalizedKey, entryValue]);
     }
   }
   return Object.fromEntries(entries);
