@@ -1870,7 +1870,7 @@ async function verifyDownload(
   }
   const decision = integrityDecision({ etag, checksum });
   if (decision === "checksum") {
-    const result = await verifyAdditionalChecksum(path, checksum ?? {});
+    const result = await verifyAdditionalChecksum(path, checksum!);
     if (!result.ok) {
       await rm(path, { force: true });
       throw new Error("Downloaded file failed " + result.algorithm + " checksum verification.");
@@ -1916,7 +1916,7 @@ async function checksumFile(path: string, algorithm: DownloadChecksumAlgorithm):
   const table = algorithm === "crc32c" ? CRC32C_TABLE : CRC32_TABLE;
   let crc = 0xffffffff;
   for await (const chunk of createReadStream(path)) {
-    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    const buffer = chunk as Buffer;
     for (const byte of buffer) {
       crc = (crc >>> 8) ^ table[(crc ^ byte) & 0xff]!;
     }
