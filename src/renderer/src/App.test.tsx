@@ -7057,6 +7057,27 @@ describe("Bucky renderer", () => {
     expect(screen.queryByLabelText("Use detected bucket region")).not.toBeInTheDocument();
   });
 
+  it("does not prompt when a region mismatch omits a usable detected region", async () => {
+    const regionError: NormalizedError = {
+      category: "region-mismatch",
+      title: "Bucket region mismatch",
+      message: "The bucket appears to live in a different region.",
+      hint: "Retry after checking the bucket region.",
+      correctRegion: "   ",
+    };
+    const listPrefix = vi.fn(async () => {
+      throw regionError;
+    });
+    const { api } = await renderWithMockApi({ api: { listPrefix } });
+
+    await waitFor(() => expect(listPrefix).toHaveBeenCalledOnce());
+    expect(await screen.findAllByText("Refresh to load.")).not.toHaveLength(0);
+    expect(screen.queryByText(/provider reports/u)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Use detected bucket region")).not.toBeInTheDocument();
+    expect(api.rememberBucketRegion).not.toHaveBeenCalled();
+    expect(listPrefix).toHaveBeenCalledOnce();
+  });
+
   it("does not prompt when a detected bucket region is already remembered", async () => {
     const regionError: NormalizedError = {
       category: "region-mismatch",
