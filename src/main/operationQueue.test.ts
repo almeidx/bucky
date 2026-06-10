@@ -586,6 +586,44 @@ describe("OperationQueue", () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
+  it("fails recursive delete listing errors without flushing pending keys", async () => {
+    const warn = vi.fn(async () => undefined);
+    const adapter = makeAdapter({
+      listObjectsRecursive: vi.fn(async function* () {
+        yield { key: "prefix/a.txt" };
+        throw new Error("listing failed");
+      }),
+      deleteObjects: vi.fn(async () => {
+        throw new Error("delete should not start after listing failure");
+      }),
+    });
+    const queue = new OperationQueue(adapter, { warn } as unknown as Logger);
+
+    const report = await queue.startDelete({
+      connectionId,
+      bucket: "bucket",
+      keys: [],
+      prefixes: ["prefix/"],
+    });
+    await waitForReport(queue, report.id);
+
+    expect(adapter.deleteObjects).not.toHaveBeenCalled();
+    expect(queue.reports.find((item) => item.id === report.id)).toEqual(
+      expect.objectContaining({
+        status: "failed",
+        succeeded: 0,
+        failed: 1,
+        canceled: 0,
+        details: [],
+        summary: "listing failed",
+      }),
+    );
+    expect(warn).toHaveBeenCalledWith(
+      "Operation failed: delete",
+      expect.objectContaining({ message: "listing failed" }),
+    );
+  });
+
   it("records per-key delete failures returned by a partial S3 batch", async () => {
     const adapter = makeAdapter({
       deleteObjects: vi.fn(async (_connectionId, _bucket, keys: string[]) =>
