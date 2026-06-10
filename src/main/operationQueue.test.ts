@@ -5128,10 +5128,21 @@ describe("OperationQueue", () => {
       await waitForCondition(() => queue.transfers.some((item) => item.status === "queued"));
       const queued = queue.transfers.find((item) => item.status === "queued")!;
       queue.cancelTransfer(queued.id);
+      const canceledSnapshot = {
+        status: queued.status,
+        message: queued.message,
+        completedAt: queued.completedAt,
+      };
+      expect(canceledSnapshot.completedAt).toBeDefined();
+      await new Promise((resolve) => setTimeout(resolve, 5));
       gate.resolve();
       await waitForReport(queue, report.id);
 
-      expect(queued.status).toBe("canceled");
+      expect({
+        status: queued.status,
+        message: queued.message,
+        completedAt: queued.completedAt,
+      }).toEqual(canceledSnapshot);
       expect(queue.reports[0]).toEqual(
         expect.objectContaining({
           status: "canceled",

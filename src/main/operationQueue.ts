@@ -1091,6 +1091,7 @@ export class OperationQueue {
     if (
       transfer.status === "succeeded" ||
       transfer.status === "failed" ||
+      transfer.status === "canceled" ||
       transfer.status === "skipped"
     ) {
       return;
