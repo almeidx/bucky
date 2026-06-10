@@ -102,6 +102,7 @@ describe("Bucky renderer", () => {
     ).toBeInTheDocument();
     expect(inspectorView.getByText("us-east-1")).toBeInTheDocument();
     expect(inspectorView.getByText("owner=ops")).toBeInTheDocument();
+    expect(inspectorView.queryByText("Tags", { selector: "dt" })).not.toBeInTheDocument();
 
     await user.click(inspectorView.getByRole("button", { name: "Copy bucket name" }));
     expect(writeText).toHaveBeenLastCalledWith("example-backups");
@@ -2926,6 +2927,11 @@ describe("Bucky renderer", () => {
     expect(await screen.findByText(/Tags are written in place/u)).toBeInTheDocument();
     expect(screen.getByText(/does not rewrite the object or change the ETag/u)).toBeInTheDocument();
     expect(screen.getByLabelText("Tags")).toHaveValue("env=prod\nteam=platform");
+    const inspectorPane = document.querySelector(".inspector");
+    expect(inspectorPane).toBeInstanceOf(HTMLElement);
+    const inspectorView = within(inspectorPane as HTMLElement);
+    expect(inspectorView.getByText("Tags", { selector: "dt" })).toBeInTheDocument();
+    expect(inspectorView.getByText("env=prod, team=platform")).toBeInTheDocument();
     await waitFor(() =>
       expect(api.headObject).toHaveBeenCalledWith(
         connectionId,
@@ -10084,7 +10090,7 @@ function makeApi(snapshot: RendererSnapshot): BuckyApi {
         statusMessage: "End of prefix.",
       },
     })),
-    headObject: vi.fn(async () => ({
+    headObject: vi.fn(async (_connectionId, _bucket, _key, includeTags = false) => ({
       bucket: "example-backups",
       key: "manifest.json",
       escapedKey: "manifest.json",
@@ -10099,7 +10105,7 @@ function makeApi(snapshot: RendererSnapshot): BuckyApi {
       contentEncoding: "",
       cacheControl: "",
       metadata: { owner: "ops" },
-      tags: { env: "prod", team: "platform" },
+      tags: includeTags ? { env: "prod", team: "platform" } : undefined,
       detectedRegion: "us-east-1",
     })),
     preview: vi.fn(async () => ({

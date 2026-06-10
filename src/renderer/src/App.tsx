@@ -3662,6 +3662,12 @@ function Inspector(props: {
             <dd>{details.detectedRegion ?? ""}</dd>
             <dt>User metadata</dt>
             <dd>{formatMetadata(details.metadata)}</dd>
+            {details.tags !== undefined && (
+              <>
+                <dt>Tags</dt>
+                <dd>{formatMetadata(details.tags) || "None"}</dd>
+              </>
+            )}
           </dl>
           {details.versioningWarning && (
             <div className="inline-warning">
