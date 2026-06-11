@@ -6,6 +6,10 @@ import { describe, expect, it } from "vitest";
 type VerifierModule = {
   inspectPackageMetadata(packageMetadata: unknown, failures: string[]): void;
   inspectProductionSource(path: string, content: string, failures: string[]): void;
+  inspectWorkflowRequirements(
+    workflows: Array<{ path: string; content: string }>,
+    failures: string[],
+  ): void;
   inspectWorkflowSource(path: string, content: string, failures: string[]): void;
   verifyMvpScope(root?: string): Promise<{ inspectedFiles: number }>;
 };
@@ -236,6 +240,72 @@ describe("MVP scope verifier script", () => {
       ".github/workflows/ci.yml:7 is blocked: post-MVP package artifact command",
       ".github/workflows/ci.yml:9 is blocked: post-MVP package artifact command",
       ".github/workflows/ci.yml:10 is blocked: post-MVP package artifact command",
+    ]);
+  });
+
+  it("requires MVP CI workflow commands and AppImage artifact upload settings", async () => {
+    const verifier = await loadVerifier();
+    const allowedFailures: string[] = [];
+    const missingFailures: string[] = [];
+
+    verifier.inspectWorkflowRequirements(
+      [
+        {
+          path: ".github/workflows/ci.yml",
+          content: [
+            "name: CI",
+            "jobs:",
+            "  linux:",
+            "    steps:",
+            "      - run: pnpm install --frozen-lockfile",
+            "      - run: pnpm run check",
+            "      - run: pnpm run coverage",
+            "      - run: pnpm run test:minio",
+            "      - run: pnpm run test:minio:tls",
+            "      - run: pnpm run build",
+            "      - run: pnpm run package:appimage:prepared",
+            "      - run: pnpm run verify:appimage",
+            "      - uses: actions/upload-artifact@v4",
+            "        with:",
+            "          path: release/*.AppImage",
+            "          if-no-files-found: error",
+            "      - run: pnpm run test:e2e",
+            "      - run: pnpm run test:integration",
+          ].join("\n"),
+        },
+      ],
+      allowedFailures,
+    );
+    verifier.inspectWorkflowRequirements(
+      [
+        {
+          path: ".github/workflows/ci.yml",
+          content: [
+            "name: CI",
+            "jobs:",
+            "  linux:",
+            "    steps:",
+            "      - run: pnpm install --frozen-lockfile",
+            "      - run: pnpm run check",
+            "      - run: pnpm run package:appimage:prepared",
+          ].join("\n"),
+        },
+      ],
+      missingFailures,
+    );
+
+    expect(allowedFailures).toEqual([]);
+    expect(missingFailures).toEqual([
+      "CI workflow is missing required run command: pnpm run coverage",
+      "CI workflow is missing required run command: pnpm run test:minio",
+      "CI workflow is missing required run command: pnpm run test:minio:tls",
+      "CI workflow is missing required run command: pnpm run build",
+      "CI workflow is missing required run command: pnpm run verify:appimage",
+      "CI workflow is missing required run command: pnpm run test:e2e",
+      "CI workflow is missing required run command: pnpm run test:integration",
+      "CI workflow is missing AppImage artifact upload action",
+      "CI workflow is missing AppImage artifact upload path",
+      "CI workflow is missing AppImage artifact upload failure mode",
     ]);
   });
 

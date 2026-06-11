@@ -13,6 +13,26 @@ const BLOCKED_PACKAGE_SCRIPT_NAME =
   /^package:(?:7z|appx|deb|dmg|flatpak|mac|mas|msi|nsis|pkg|portable|rpm|snap|tar(?:ball)?|win(?:dows)?|zip)\b/iu;
 const BLOCKED_WORKFLOW_PACKAGE_SCRIPT_COMMAND =
   /(?:^|[\s;&|])pnpm\s+run\s+package:(?:7z|appx|deb|dmg|flatpak|mac|mas|msi|nsis|pkg|portable|rpm|snap|tar(?:ball)?|win(?:dows)?|zip)\b/iu;
+const REQUIRED_WORKFLOW_RUN_COMMANDS = [
+  { command: "pnpm install --frozen-lockfile", pattern: /^pnpm\s+install\s+--frozen-lockfile$/u },
+  { command: "pnpm run check", pattern: /^pnpm\s+run\s+check$/u },
+  { command: "pnpm run coverage", pattern: /^pnpm\s+run\s+coverage$/u },
+  { command: "pnpm run test:minio", pattern: /^pnpm\s+run\s+test:minio$/u },
+  { command: "pnpm run test:minio:tls", pattern: /^pnpm\s+run\s+test:minio:tls$/u },
+  { command: "pnpm run build", pattern: /^pnpm\s+run\s+build$/u },
+  {
+    command: "pnpm run package:appimage:prepared",
+    pattern: /^pnpm\s+run\s+package:appimage:prepared$/u,
+  },
+  { command: "pnpm run verify:appimage", pattern: /^pnpm\s+run\s+verify:appimage$/u },
+  { command: "pnpm run test:e2e", pattern: /^pnpm\s+run\s+test:e2e$/u },
+  { command: "pnpm run test:integration", pattern: /^pnpm\s+run\s+test:integration$/u },
+];
+const REQUIRED_WORKFLOW_SNIPPETS = [
+  { label: "AppImage artifact upload action", pattern: /uses:\s*actions\/upload-artifact@v4/u },
+  { label: "AppImage artifact upload path", pattern: /path:\s*release\/\*\.AppImage/u },
+  { label: "AppImage artifact upload failure mode", pattern: /if-no-files-found:\s*error/u },
+];
 const BLOCKED_PACKAGE_SCRIPT_COMMANDS = [
   {
     pattern:
@@ -356,6 +376,34 @@ export function inspectProductionSource(path, content, failures) {
 }
 
 export function inspectWorkflowSource(path, content, failures) {
+  for (const { lineNumber, command } of workflowRunCommands(content)) {
+    inspectWorkflowRunCommand(path, lineNumber, command, failures);
+  }
+}
+
+export function inspectWorkflowRequirements(workflows, failures) {
+  if (workflows.length === 0) {
+    return;
+  }
+  const runCommands = workflows.flatMap(({ content }) =>
+    workflowRunCommands(content).map(({ command }) => stripShellComment(command)),
+  );
+  const workflowText = workflows.map(({ content }) => content).join("\n");
+
+  for (const required of REQUIRED_WORKFLOW_RUN_COMMANDS) {
+    if (!runCommands.some((command) => required.pattern.test(command))) {
+      failures.push(`CI workflow is missing required run command: ${required.command}`);
+    }
+  }
+  for (const required of REQUIRED_WORKFLOW_SNIPPETS) {
+    if (!required.pattern.test(workflowText)) {
+      failures.push(`CI workflow is missing ${required.label}`);
+    }
+  }
+}
+
+function workflowRunCommands(content) {
+  const commands = [];
   const lines = content.split(/\r?\n/u);
   let runBlockIndent = null;
 
@@ -367,7 +415,7 @@ export function inspectWorkflowSource(path, content, failures) {
       const indent = countLeadingSpaces(line);
       if (trimmed === "" || indent > runBlockIndent) {
         if (trimmed !== "" && !trimmed.startsWith("#")) {
-          inspectWorkflowRunCommand(path, lineNumber, trimmed, failures);
+          commands.push({ lineNumber, command: trimmed });
         }
         continue;
       }
@@ -384,17 +432,22 @@ export function inspectWorkflowSource(path, content, failures) {
       runBlockIndent = runMatch.groups?.indent.length ?? 0;
       continue;
     }
-    inspectWorkflowRunCommand(path, lineNumber, command, failures);
+    commands.push({ lineNumber, command });
   }
+  return commands;
 }
 
 function inspectWorkflowRunCommand(path, lineNumber, command, failures) {
-  const shellCommand = command.replace(/\s+#.*$/u, "");
+  const shellCommand = stripShellComment(command);
   for (const blocked of BLOCKED_WORKFLOW_RUN_COMMANDS) {
     if (blocked.pattern.test(shellCommand)) {
       failures.push(`${path}:${lineNumber} is blocked: ${blocked.reason}`);
     }
   }
+}
+
+function stripShellComment(command) {
+  return command.replace(/\s+#.*$/u, "").trim();
 }
 
 function countLeadingSpaces(value) {
@@ -416,13 +469,14 @@ export async function verifyMvpScope(root = process.cwd()) {
       inspectProductionSource(relative(root, file), content, failures);
     }
   }
+  const workflows = [];
   for (const workflowPath of await collectWorkflowFiles(root)) {
-    inspectWorkflowSource(
-      relative(root, workflowPath),
-      await readFile(workflowPath, "utf8"),
-      failures,
-    );
+    const content = await readFile(workflowPath, "utf8");
+    const path = relative(root, workflowPath);
+    workflows.push({ path, content });
+    inspectWorkflowSource(path, content, failures);
   }
+  inspectWorkflowRequirements(workflows, failures);
 
   if (failures.length > 0) {
     throw new Error(failures.join("\n"));
