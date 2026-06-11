@@ -914,6 +914,7 @@ export default function App(): ReactElement {
   }
 
   async function openNewTab(): Promise<void> {
+    const source = connectionSelectionSourceFromTab(activeTabValue);
     const next = createDefaultTab();
     invalidateBucketListRequest();
     let state: AppState;
@@ -926,7 +927,21 @@ export default function App(): ReactElement {
       }));
       return;
     }
-    setSnapshot((previous) => (previous ? { ...previous, state } : previous));
+    if (
+      (source && !isActiveConnectionSelectionSource(latestActiveTab(), source)) ||
+      !isTabActivationTargetInState(state, next)
+    ) {
+      setPage((current) => ({
+        ...current,
+        loading: false,
+        status: STALE_TAB_LIFECYCLE_STATUS,
+      }));
+      return;
+    }
+    const currentSnapshot = snapshotRef.current ?? snapshot;
+    if (currentSnapshot) {
+      applySnapshot({ ...currentSnapshot, state });
+    }
     setBuckets([]);
     setImports([]);
     clearBrowserSelection();
