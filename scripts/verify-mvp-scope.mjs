@@ -135,6 +135,16 @@ const BLOCKED_SOURCE_PATTERNS = [
   },
   {
     pattern:
+      /\b(?:StorageClassUpdate|StorageClassEdit|StorageClassSettings|changeStorageClass|setStorageClass|startStorageClassEdit|PutBucketEncryptionCommand|ServerSideEncryption|SSECustomerKey|SSEKMSKeyId|EncryptionSettings|changeObjectEncryption|setObjectEncryption|startEncryptionEdit)\b/u,
+    reason: "storage-class/encryption editing API",
+  },
+  {
+    pattern:
+      /(?:["'`][^"'`]*(?:\b(?:Edit|Change|Set|Manage)\s+storage\s+class\b|\bStorage\s+class\s+(?:settings|policy)\b|\bServer-side\s+encryption\b|\bEncryption\s+(?:settings|key|mode)\b|\bSSE(?:-KMS|-C)?\b)[^"'`]*["'`]|aria-label=["'][^"']*(?:\b(?:Edit|Change|Set|Manage)\s+storage\s+class\b|\bStorage\s+class\s+(?:settings|policy)\b|\bServer-side\s+encryption\b|\bEncryption\s+(?:settings|key|mode)\b|\bSSE(?:-KMS|-C)?\b)[^"']*["']|>\s*(?:(?:Edit|Change|Set|Manage)\s+storage\s+class|Storage\s+class\s+(?:settings|policy)|Server-side\s+encryption|Encryption\s+(?:settings|key|mode)|SSE(?:-KMS|-C)?)\s*<)/iu,
+    reason: "storage-class/encryption editing UI",
+  },
+  {
+    pattern:
       /\b(?:PdfPreview\w*|PDFPreview\w*|previewPdf|startPdfPreview|VideoPreview\w*|previewVideo|startVideoPreview)\b/u,
     reason: "PDF/video preview API",
   },

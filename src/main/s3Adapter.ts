@@ -14,9 +14,11 @@ import {
   ListObjectsV2Command,
   PutObjectTaggingCommand,
   S3Client,
+  StorageClass as S3StorageClassValues,
   UploadPartCopyCommand,
   type _Object,
   type CommonPrefix,
+  type StorageClass as S3StorageClass,
   type Tag,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
@@ -814,6 +816,7 @@ export class S3Adapter {
           ContentEncoding: input.contentEncoding,
           CacheControl: input.cacheControl,
           Metadata: metadata,
+          StorageClass: sdkStorageClass(input.storageClass),
         }),
         { abortSignal: input.abortSignal },
       ),
@@ -1223,6 +1226,19 @@ function isBlockingMetadataRewriteWarning(warning: string): boolean {
     warning === "User metadata keys cannot be empty." ||
     warning === "User metadata keys are case-insensitive and must be unique." ||
     warning.startsWith("Metadata rewrite is unavailable for ")
+  );
+}
+
+function sdkStorageClass(value: string | undefined): S3StorageClass | undefined {
+  if (!value) {
+    return undefined;
+  }
+  const normalized = value
+    .trim()
+    .replace(/[\s-]+/gu, "_")
+    .toUpperCase();
+  return Object.values(S3StorageClassValues).find(
+    (storageClass): storageClass is S3StorageClass => storageClass === normalized,
   );
 }
 

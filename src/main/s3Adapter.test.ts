@@ -75,6 +75,21 @@ vi.mock("@aws-sdk/client-s3", () => {
   class GetObjectCommand extends Command {}
   class DeleteObjectsCommand extends Command {}
   class CopyObjectCommand extends Command {}
+  const StorageClass = {
+    DEEP_ARCHIVE: "DEEP_ARCHIVE",
+    EXPRESS_ONEZONE: "EXPRESS_ONEZONE",
+    FSX_ONTAP: "FSX_ONTAP",
+    FSX_OPENZFS: "FSX_OPENZFS",
+    GLACIER: "GLACIER",
+    GLACIER_IR: "GLACIER_IR",
+    INTELLIGENT_TIERING: "INTELLIGENT_TIERING",
+    ONEZONE_IA: "ONEZONE_IA",
+    OUTPOSTS: "OUTPOSTS",
+    REDUCED_REDUNDANCY: "REDUCED_REDUNDANCY",
+    SNOW: "SNOW",
+    STANDARD: "STANDARD",
+    STANDARD_IA: "STANDARD_IA",
+  };
   return {
     S3Client,
     CreateMultipartUploadCommand,
@@ -92,6 +107,7 @@ vi.mock("@aws-sdk/client-s3", () => {
     GetObjectCommand,
     DeleteObjectsCommand,
     CopyObjectCommand,
+    StorageClass,
   };
 });
 
@@ -3574,6 +3590,7 @@ describe("S3Adapter", () => {
       connectionId: "conn" as ConnectionId,
       bucket: "bucket",
       key: "manifest.json",
+      storageClass: "STANDARD",
       contentType: "application/json",
       contentDisposition: 'attachment; filename="manifest.json"',
       contentEncoding: "gzip",
@@ -3595,6 +3612,7 @@ describe("S3Adapter", () => {
     );
     expect(awsMock.send.mock.calls[3]?.[0]?.input.ContentEncoding).toBe("gzip");
     expect(awsMock.send.mock.calls[3]?.[0]?.input.CacheControl).toBe("max-age=3600");
+    expect(awsMock.send.mock.calls[3]?.[0]?.input.StorageClass).toBe("STANDARD");
   });
 
   it("normalizes metadata rewrite user metadata keys before SDK copy", async () => {
@@ -3605,6 +3623,7 @@ describe("S3Adapter", () => {
       connectionId: " conn " as ConnectionId,
       bucket: " bucket ",
       key: " manifest.json ",
+      storageClass: " Standard ",
       userMetadata: { " x-amz-meta-owner ": "ops" },
     });
 
@@ -3614,6 +3633,7 @@ describe("S3Adapter", () => {
         Bucket: "bucket",
         Key: " manifest.json ",
         CopySource: "bucket/%20manifest.json%20",
+        StorageClass: "STANDARD",
       }),
     );
     expect(awsMock.send.mock.calls[0]?.[0]?.input.Metadata).toEqual({ owner: "ops" });

@@ -319,6 +319,8 @@ describe("MVP scope verifier script", () => {
         '<button aria-label="Rewrite metadata">Rewrite metadata</button>',
         'const warning = "Deletes create delete markers and previous versions are not purged.";',
         "const storageClass = row.storageClass;",
+        'const storageColumn = "Storage class";',
+        'const rewrite = "Metadata changes use a server-side rewrite.";',
       ].join("\n"),
       allowedFailures,
     );
@@ -338,6 +340,12 @@ describe("MVP scope verifier script", () => {
         "new PutObjectAclCommand({ Bucket, Key });",
         "new PutBucketLifecycleConfigurationCommand({ Bucket });",
         '<button aria-label="Lifecycle rules">Lifecycle rules</button>',
+        "interface StorageClassUpdate { storageClass: string }",
+        "function setStorageClass(input: StorageClassUpdate) { return input.storageClass; }",
+        '<button aria-label="Change storage class">Change storage class</button>',
+        "interface EncryptionSettings { serverSideEncryption: string }",
+        "function setObjectEncryption(input: EncryptionSettings) { return input; }",
+        '<button aria-label="Server-side encryption">Encryption settings</button>',
       ].join("\n"),
       blockedFailures,
     );
@@ -353,6 +361,8 @@ describe("MVP scope verifier script", () => {
       "src/renderer/src/App.tsx is blocked: object version history UI",
       "src/renderer/src/App.tsx is blocked: ACL/object-lock/lifecycle editing API",
       "src/renderer/src/App.tsx is blocked: ACL/object-lock/lifecycle editing UI",
+      "src/renderer/src/App.tsx is blocked: storage-class/encryption editing API",
+      "src/renderer/src/App.tsx is blocked: storage-class/encryption editing UI",
     ]);
   });
 
