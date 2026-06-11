@@ -5621,6 +5621,53 @@ describe("Bucky renderer", () => {
     }
   });
 
+  it("does not start tag edits from stale dialogs after active tab changes", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const initialState = makeState();
+    const primaryTab = initialState.tabs[0]!;
+    const secondTab: BrowseTabState = {
+      ...primaryTab,
+      id: "tab_second" as TabId,
+      prefix: "archive/",
+      selectedKeys: [],
+      selectedRowIds: [],
+      loaded: false,
+    };
+    const switchedSnapshot = makeSnapshot({
+      ...initialState,
+      activeTabId: secondTab.id,
+      tabs: [primaryTab, secondTab],
+    });
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Edit tags"));
+    const dialog = await screen.findByRole("dialog", { name: "Tags dialog" });
+    await user.clear(within(dialog).getByLabelText("Tags"));
+    await user.type(within(dialog).getByLabelText("Tags"), "env=stage");
+
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await user.click(within(dialog).getByLabelText("Save Tags"));
+
+    expect(
+      await screen.findByText("Tag edit selection changed. Select the object again to edit tags."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Tags dialog" })).toBeNull();
+    expect(api.startTagEdit).not.toHaveBeenCalled();
+  });
+
   it("confirms object deletes from the inspector", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
@@ -8052,6 +8099,55 @@ describe("Bucky renderer", () => {
     } finally {
       process.off("unhandledRejection", onUnhandled);
     }
+  });
+
+  it("does not start metadata rewrites from stale dialogs after active tab changes", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const initialState = makeState();
+    const primaryTab = initialState.tabs[0]!;
+    const secondTab: BrowseTabState = {
+      ...primaryTab,
+      id: "tab_second" as TabId,
+      prefix: "archive/",
+      selectedKeys: [],
+      selectedRowIds: [],
+      loaded: false,
+    };
+    const switchedSnapshot = makeSnapshot({
+      ...initialState,
+      activeTabId: secondTab.id,
+      tabs: [primaryTab, secondTab],
+    });
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Rewrite metadata"));
+    const dialog = await screen.findByRole("dialog", { name: "Metadata Rewrite dialog" });
+    await user.clear(within(dialog).getByLabelText("Content type"));
+    await user.type(within(dialog).getByLabelText("Content type"), "application/problem+json");
+
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await user.click(within(dialog).getByLabelText("Confirm metadata rewrite"));
+
+    expect(
+      await screen.findByText(
+        "Metadata rewrite selection changed. Select the object again to rewrite metadata.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Metadata Rewrite dialog" })).toBeNull();
+    expect(api.startMetadataRewrite).not.toHaveBeenCalled();
   });
 
   it("treats reordered user metadata as unchanged before submit", async () => {

@@ -120,9 +120,11 @@ type DialogState =
       typedTarget?: "bucket" | "prefix";
       typedValue?: string;
     }
-  | { kind: "tags"; tags: string }
+  | { kind: "tags"; source: DialogSource; key: string; tags: string }
   | {
       kind: "metadata";
+      source: DialogSource;
+      key: string;
       contentType: string;
       contentDisposition: string;
       contentEncoding: string;
@@ -2017,6 +2019,7 @@ export default function App(): ReactElement {
     bucket: string,
     key: string,
     includeTags = false,
+    expectedSource?: DialogSource,
   ): Promise<HeadObjectDetails | undefined> {
     const requestId = beginObjectDetailsLoad();
     try {
@@ -2024,11 +2027,17 @@ export default function App(): ReactElement {
       if (!isCurrentObjectDetailsLoad(requestId)) {
         return undefined;
       }
+      if (expectedSource && !isActiveDialogSource(latestActiveTab(), expectedSource)) {
+        return undefined;
+      }
       setInspector(details);
       updateVisibleBucketStatus(bucket, "verified");
       return details;
     } catch (error) {
-      if (isCurrentObjectDetailsLoad(requestId)) {
+      if (
+        isCurrentObjectDetailsLoad(requestId) &&
+        (!expectedSource || isActiveDialogSource(latestActiveTab(), expectedSource))
+      ) {
         const normalized = normalizedProviderError(error);
         if (normalized && objectDetailsErrorMarksBucketError(normalized)) {
           updateVisibleBucketStatus(bucket, "error", normalized);
@@ -2120,22 +2129,62 @@ export default function App(): ReactElement {
   }
 
   async function openTagsDialog(key: string): Promise<void> {
-    const details = await loadObjectDetails(key, true);
+    const source = dialogSourceFromTab(activeTabValue);
+    if (!source) {
+      return;
+    }
+    const details = await loadObjectDetailsForLocation(
+      source.connectionId,
+      source.bucket,
+      key,
+      true,
+      source,
+    );
     if (!details) {
+      if (!isActiveDialogSource(latestActiveTab(), source)) {
+        setPage((current) => ({
+          ...current,
+          status: "Tag edit selection changed. Select the object again to edit tags.",
+        }));
+      }
       return;
     }
     setPreview(undefined);
-    setDialog({ kind: "tags", tags: formatKeyValueLines(details.tags ?? {}) });
+    setDialog({
+      kind: "tags",
+      source,
+      key: details.key,
+      tags: formatKeyValueLines(details.tags ?? {}),
+    });
   }
 
   async function openMetadataDialog(key: string): Promise<void> {
-    const details = await loadObjectDetails(key);
+    const source = dialogSourceFromTab(activeTabValue);
+    if (!source) {
+      return;
+    }
+    const details = await loadObjectDetailsForLocation(
+      source.connectionId,
+      source.bucket,
+      key,
+      false,
+      source,
+    );
     if (!details) {
+      if (!isActiveDialogSource(latestActiveTab(), source)) {
+        setPage((current) => ({
+          ...current,
+          status:
+            "Metadata rewrite selection changed. Select the object again to rewrite metadata.",
+        }));
+      }
       return;
     }
     setPreview(undefined);
     setDialog({
       kind: "metadata",
+      source,
+      key: details.key,
       contentType: details.contentType ?? "",
       contentDisposition: details.contentDisposition ?? "",
       contentEncoding: details.contentEncoding ?? "",
@@ -2548,8 +2597,15 @@ export default function App(): ReactElement {
   }
 
   async function confirmTags(): Promise<void> {
-    const tab = activeTabValue;
-    if (!tab?.connectionId || !tab.bucket || !inspector || dialog.kind !== "tags") {
+    if (dialog.kind !== "tags") {
+      return;
+    }
+    if (!isActiveDialogSource(latestActiveTab(), dialog.source)) {
+      setDialog({ kind: "none" });
+      setPage((current) => ({
+        ...current,
+        status: "Tag edit selection changed. Select the object again to edit tags.",
+      }));
       return;
     }
     const tags = parseKeyValueLines(dialog.tags);
@@ -2558,9 +2614,9 @@ export default function App(): ReactElement {
     }
     try {
       await api.startTagEdit({
-        connectionId: tab.connectionId,
-        bucket: tab.bucket,
-        key: inspector.key,
+        connectionId: dialog.source.connectionId,
+        bucket: dialog.source.bucket,
+        key: dialog.key,
         tags,
       });
       setDialog({ kind: "none" });
@@ -2573,8 +2629,15 @@ export default function App(): ReactElement {
   }
 
   async function confirmMetadata(): Promise<void> {
-    const tab = activeTabValue;
-    if (!tab?.connectionId || !tab.bucket || !inspector || dialog.kind !== "metadata") {
+    if (dialog.kind !== "metadata") {
+      return;
+    }
+    if (!isActiveDialogSource(latestActiveTab(), dialog.source)) {
+      setDialog({ kind: "none" });
+      setPage((current) => ({
+        ...current,
+        status: "Metadata rewrite selection changed. Select the object again to rewrite metadata.",
+      }));
       return;
     }
     if (
@@ -2588,9 +2651,9 @@ export default function App(): ReactElement {
     const metadata = metadataValuesFromDialog(dialog);
     try {
       await api.startMetadataRewrite({
-        connectionId: tab.connectionId,
-        bucket: tab.bucket,
-        key: inspector.key,
+        connectionId: dialog.source.connectionId,
+        bucket: dialog.source.bucket,
+        key: dialog.key,
         ...(dialog.storageClass ? { storageClass: dialog.storageClass } : {}),
         contentType: metadata.contentType,
         contentDisposition: metadata.contentDisposition,
