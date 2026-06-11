@@ -122,6 +122,16 @@ const BLOCKED_SOURCE_PATTERNS = [
     reason: "parallel/ranged multipart download UI",
   },
   {
+    pattern:
+      /\b(?:NewWindowRequest|WindowSpawnRequest|createAdditionalWindow|createSecondaryWindow|openNewWindow|startNewWindow|spawnWindow)\b/u,
+    reason: "multi-window workflow API",
+  },
+  {
+    pattern:
+      /(?:["'`][^"'`]*(?:\bNew\s+Window\b|\bOpen\s+in\s+(?:a\s+)?new\s+window\b|\bMove\s+tab\s+to\s+new\s+window\b)[^"'`]*["'`]|aria-label=["'][^"']*(?:\bNew\s+Window\b|\bOpen\s+in\s+(?:a\s+)?new\s+window\b|\bMove\s+tab\s+to\s+new\s+window\b)[^"']*["']|>\s*(?:New\s+Window|Open\s+in\s+(?:a\s+)?new\s+window|Move\s+tab\s+to\s+new\s+window)\s*<)/iu,
+    reason: "multi-window workflow UI",
+  },
+  {
     pattern: /\b(?:BulkPresign|BulkPresignRequest|bulkPresign|startBulkPresign)\b/u,
     reason: "bulk presign API",
   },

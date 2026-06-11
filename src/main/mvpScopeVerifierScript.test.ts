@@ -411,6 +411,40 @@ describe("MVP scope verifier script", () => {
     ]);
   });
 
+  it("reports multi-window APIs and UI while allowing the primary window and tabs", async () => {
+    const verifier = await loadVerifier();
+    const allowedFailures: string[] = [];
+    const blockedFailures: string[] = [];
+
+    verifier.inspectProductionSource(
+      "src/main/index.ts",
+      [
+        "mainWindow = new BrowserWindow(createMainWindowOptions(preloadPath));",
+        'const tabLabel = "New Tab";',
+        "function createMainWindowOptions(preload: string) { return { preload }; }",
+      ].join("\n"),
+      allowedFailures,
+    );
+    verifier.inspectProductionSource(
+      "src/renderer/src/App.tsx",
+      [
+        "interface NewWindowRequest { tabId: string }",
+        "function createAdditionalWindow(input: NewWindowRequest) { return input; }",
+        "function openNewWindow() { return undefined; }",
+        '<button aria-label="New Window">New Window</button>',
+        'const action = "Open in new window";',
+        'const move = "Move tab to new window";',
+      ].join("\n"),
+      blockedFailures,
+    );
+
+    expect(allowedFailures).toEqual([]);
+    expect(blockedFailures).toEqual([
+      "src/renderer/src/App.tsx is blocked: multi-window workflow API",
+      "src/renderer/src/App.tsx is blocked: multi-window workflow UI",
+    ]);
+  });
+
   it("reports post-MVP workflow APIs and UI while allowing current single-object actions", async () => {
     const verifier = await loadVerifier();
     const allowedFailures: string[] = [];
