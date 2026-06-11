@@ -3582,6 +3582,62 @@ describe("Bucky renderer", () => {
     expect(api.listPrefix).not.toHaveBeenCalled();
   });
 
+  it("opens an already pinned manual bucket without rewriting connection config", async () => {
+    const baseConnection = makeSnapshot(makeState()).config.connections[0]!;
+    const listBuckets = vi.fn(async () => [
+      { name: "example-backups", status: "verified" as const, manuallyPinned: false },
+    ]);
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
+      bucket: request.bucket,
+      prefix: request.prefix,
+      rows: [
+        {
+          id: `object:${request.bucket}/welcome.txt`,
+          type: "object" as const,
+          key: "welcome.txt",
+          displayName: `${request.bucket}-welcome.txt`,
+          size: 18,
+        },
+      ],
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: "End of prefix.",
+    }));
+    const { api } = await renderWithMockApi({
+      config: {
+        connections: [
+          {
+            ...baseConnection,
+            pinnedBuckets: ["example-backups", "logs"],
+          },
+        ],
+      },
+      api: { listBuckets, listPrefix },
+    });
+    const user = userEvent.setup();
+    await screen.findByText("example-backups-welcome.txt");
+    vi.mocked(api.updateConnection).mockClear();
+    vi.mocked(api.updateTab).mockClear();
+    listPrefix.mockClear();
+
+    await user.click(await screen.findByLabelText("Add manual bucket"));
+    await user.type(screen.getByLabelText("Manual bucket name"), "logs");
+    await user.click(screen.getByRole("button", { name: "Save and open manual bucket" }));
+
+    expect(api.updateConnection).not.toHaveBeenCalled();
+    expect(await screen.findByLabelText("Open bucket logs")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(listPrefix).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          connectionId,
+          bucket: "logs",
+          prefix: "",
+        }),
+      ),
+    );
+    expect(await screen.findByText("logs-welcome.txt")).toBeInTheDocument();
+  });
+
   it("keeps manual bucket saves when save-and-open navigation persistence fails", async () => {
     const unhandled: unknown[] = [];
     const onUnhandled = (reason: unknown): void => {

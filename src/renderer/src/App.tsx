@@ -2656,12 +2656,15 @@ export default function App(): ReactElement {
       return;
     }
     const pinnedBuckets = uniqueStrings([...connection.pinnedBuckets, bucket]);
+    const alreadyPinned = connection.pinnedBuckets.includes(bucket);
     try {
-      const next = await api.updateConnection({
-        id: connection.id,
-        pinnedBuckets,
-      });
-      setSnapshot(next);
+      if (!alreadyPinned) {
+        const next = await api.updateConnection({
+          id: connection.id,
+          pinnedBuckets,
+        });
+        setSnapshot(next);
+      }
       await loadBucketsWithVisibleBucket(connection.id, bucket, "unverified");
       setDialog({ kind: "none" });
     } catch (error) {
