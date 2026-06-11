@@ -5129,6 +5129,47 @@ describe("Bucky renderer", () => {
     expect(screen.queryByRole("menu", { name: "Selection actions" })).not.toBeInTheDocument();
   });
 
+  it("does not run context menu actions after active tab changes", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+    await screen.findByText("configs");
+    vi.mocked(api.updateTab).mockClear();
+
+    fireEvent.contextMenu(screen.getByText("configs"), { clientX: 96, clientY: 128 });
+    const menu = await screen.findByRole("menu", { name: "Selection actions" });
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({ selectedKeys: ["configs/"] }),
+      ),
+    );
+
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await user.click(within(menu).getByRole("menuitem", { name: "Copy S3 URIs" }));
+
+    expect(
+      await screen.findByText(
+        "Context menu selection changed. Open the menu again to act on items.",
+      ),
+    ).toBeInTheDocument();
+    expect(writeText).not.toHaveBeenCalled();
+    expect(screen.queryByRole("menu", { name: "Selection actions" })).not.toBeInTheDocument();
+  });
+
   it("surfaces context-menu selection persistence failures without opening the menu", async () => {
     const unhandled: unknown[] = [];
     const onUnhandled = (reason: unknown): void => {
@@ -7979,6 +8020,47 @@ describe("Bucky renderer", () => {
     } finally {
       process.off("unhandledRejection", onUnhandled);
     }
+  });
+
+  it("does not quick-start stored-default downloads after active tab changes during target checks", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const targetExists = deferred<boolean>();
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      config: { defaultDownloadDirectory: "/tmp/default-downloads" },
+      api: {
+        localPathExists: vi.fn(() => targetExists.promise),
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Download"));
+    await waitFor(() =>
+      expect(api.localPathExists).toHaveBeenCalledWith("/tmp/default-downloads/manifest.json"),
+    );
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      targetExists.resolve(false);
+      await targetExists.promise;
+    });
+
+    expect(
+      await screen.findByText(
+        "Download selection changed. Select the items again to start a download.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Download dialog" })).not.toBeInTheDocument();
+    expect(api.startDownload).not.toHaveBeenCalled();
   });
 
   it("probes stored root-directory downloads without a double slash", async () => {

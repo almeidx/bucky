@@ -240,6 +240,8 @@ const TOP_MENU_ITEMS = [
 interface ContextMenuState {
   x: number;
   y: number;
+  source: DialogSource;
+  rows: ObjectRow[];
 }
 
 interface LoadAllRequestState {
@@ -1861,7 +1863,14 @@ export default function App(): ReactElement {
         return;
       }
     }
-    setContextMenu({ x, y });
+    const source = dialogSourceFromTab(tab);
+    if (!source) {
+      return;
+    }
+    const rows = selectedRowIdsForTab(tab).includes(row.id)
+      ? visibleRows.filter((visibleRow) => selectedRowIdsForTab(tab).includes(visibleRow.id))
+      : [row];
+    setContextMenu({ x, y, source, rows });
   }
 
   async function selectAllLoaded(): Promise<void> {
@@ -2235,14 +2244,16 @@ export default function App(): ReactElement {
     });
   }
 
-  async function requestDownload(forceOptions = false): Promise<void> {
-    const tab = activeTabValue;
-    const source = dialogSourceFromTab(tab);
+  async function requestDownload(
+    forceOptions = false,
+    rows = selectedRows,
+    source = dialogSourceFromTab(activeTabValue),
+  ): Promise<void> {
     if (!source) {
       return;
     }
-    const keys = selectedRows.filter((row) => row.type !== "prefix").map((row) => row.key);
-    const prefixes = selectedRows.filter((row) => row.type === "prefix").map((row) => row.key);
+    const keys = rows.filter((row) => row.type !== "prefix").map((row) => row.key);
+    const prefixes = rows.filter((row) => row.type === "prefix").map((row) => row.key);
     if (keys.length === 0 && prefixes.length === 0) {
       return;
     }
@@ -2300,6 +2311,13 @@ export default function App(): ReactElement {
           rememberDefault: false,
           alwaysAsk: false,
         });
+        return;
+      }
+      if (!isActiveDialogSource(latestActiveTab(), source)) {
+        setPage((current) => ({
+          ...current,
+          status: "Download selection changed. Select the items again to start a download.",
+        }));
         return;
       }
       try {
@@ -2495,14 +2513,15 @@ export default function App(): ReactElement {
     await refreshPrefix(retryTab, retryOptions);
   }
 
-  async function requestDelete(): Promise<void> {
-    const tab = activeTabValue;
-    const source = dialogSourceFromTab(tab);
+  async function requestDelete(
+    rows = selectedRows,
+    source = dialogSourceFromTab(activeTabValue),
+  ): Promise<void> {
     if (!source) {
       return;
     }
-    const keys = selectedRows.filter((row) => row.type !== "prefix").map((row) => row.key);
-    const prefixes = selectedRows.filter((row) => row.type === "prefix").map((row) => row.key);
+    const keys = rows.filter((row) => row.type !== "prefix").map((row) => row.key);
+    const prefixes = rows.filter((row) => row.type === "prefix").map((row) => row.key);
     if (keys.length === 0 && prefixes.length === 0) {
       return;
     }
@@ -2565,10 +2584,10 @@ export default function App(): ReactElement {
     }
   }
 
-  function openRenameDialog(): void {
-    const tab = activeTabValue;
-    const source = dialogSourceFromTab(tab);
-    const rows = selectedRows;
+  function openRenameDialog(
+    rows = selectedRows,
+    source = dialogSourceFromTab(activeTabValue),
+  ): void {
     if (!source || rows.length === 0) {
       return;
     }
@@ -2734,15 +2753,18 @@ export default function App(): ReactElement {
     }
   }
 
-  async function copySelection(kind: "key" | "uri"): Promise<void> {
-    const tab = activeTabValue;
-    if (selectedRows.length === 0) {
+  async function copySelection(
+    kind: "key" | "uri",
+    rows = selectedRows,
+    source = dialogSourceFromTab(activeTabValue),
+  ): Promise<void> {
+    if (rows.length === 0) {
       return;
     }
     const text =
-      kind === "uri" && tab?.bucket
-        ? selectedRows.map((row) => `s3://${tab.bucket}/${row.key}`).join("\n")
-        : selectedRows.map((row) => row.key).join("\n");
+      kind === "uri" && source?.bucket
+        ? rows.map((row) => `s3://${source.bucket}/${row.key}`).join("\n")
+        : rows.map((row) => row.key).join("\n");
     await copyText(kind === "uri" ? "Copy selected S3 URIs" : "Copy selected keys", text);
   }
 
@@ -2763,6 +2785,22 @@ export default function App(): ReactElement {
     if (inspector?.s3Uri) {
       await copyText("Copy S3 URI", inspector.s3Uri);
     }
+  }
+
+  function runContextMenuAction(action: (menu: ContextMenuState) => void): void {
+    const menu = contextMenu;
+    if (!menu) {
+      return;
+    }
+    setContextMenu(undefined);
+    if (!isActiveDialogSource(latestActiveTab(), menu.source)) {
+      setPage((current) => ({
+        ...current,
+        status: "Context menu selection changed. Open the menu again to act on items.",
+      }));
+      return;
+    }
+    action(menu);
   }
 
   async function runLocalTransferAction(label: string, action: () => Promise<void>): Promise<void> {
@@ -3699,7 +3737,7 @@ export default function App(): ReactElement {
               onCancelPreview={cancelPreview}
               onDownload={() => void requestDownload()}
               onDelete={() => void requestDelete()}
-              onRename={openRenameDialog}
+              onRename={() => openRenameDialog()}
               onTags={async () => {
                 if (inspector) {
                   await openTagsDialog(inspector.key);
@@ -3761,18 +3799,28 @@ export default function App(): ReactElement {
       {contextMenu && (
         <SelectionContextMenu
           position={contextMenu}
-          selectedRows={selectedRows}
+          selectedRows={contextMenu.rows}
           onClose={() => setContextMenu(undefined)}
-          onDownload={() => void requestDownload()}
-          onDownloadOptions={() => void requestDownload(true)}
-          onRename={openRenameDialog}
-          onDelete={() => void requestDelete()}
-          onCopyKeys={() => void copySelection("key")}
-          onCopyUris={() => void copySelection("uri")}
-          onPreview={(key) => void previewObject(key)}
-          onTags={(key) => void openTagsDialog(key)}
-          onMetadata={(key) => void openMetadataDialog(key)}
-          onPresign={(key) => void openPresignDialog(key)}
+          onDownload={() =>
+            runContextMenuAction((menu) => void requestDownload(false, menu.rows, menu.source))
+          }
+          onDownloadOptions={() =>
+            runContextMenuAction((menu) => void requestDownload(true, menu.rows, menu.source))
+          }
+          onRename={() => runContextMenuAction((menu) => openRenameDialog(menu.rows, menu.source))}
+          onDelete={() =>
+            runContextMenuAction((menu) => void requestDelete(menu.rows, menu.source))
+          }
+          onCopyKeys={() =>
+            runContextMenuAction((menu) => void copySelection("key", menu.rows, menu.source))
+          }
+          onCopyUris={() =>
+            runContextMenuAction((menu) => void copySelection("uri", menu.rows, menu.source))
+          }
+          onPreview={(key) => runContextMenuAction(() => void previewObject(key))}
+          onTags={(key) => runContextMenuAction(() => void openTagsDialog(key))}
+          onMetadata={(key) => runContextMenuAction(() => void openMetadataDialog(key))}
+          onPresign={(key) => runContextMenuAction(() => void openPresignDialog(key))}
         />
       )}
       <DialogRenderer
