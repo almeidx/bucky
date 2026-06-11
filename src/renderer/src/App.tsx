@@ -3178,37 +3178,96 @@ export default function App(): ReactElement {
     if (dialog.kind !== "rename") {
       return;
     }
-    if (!isActiveDialogSource(latestActiveTab(), dialog.source)) {
-      setDialog({ kind: "none" });
-      setPage((current) => ({
-        ...current,
-        status: "Rename selection changed. Select the items again to rename or move.",
-      }));
+    if (
+      closeStaleRenameDialog(
+        dialog.source,
+        dialog.rows,
+        dialog.destinationBucket,
+        dialog.destinationPrefix,
+        dialog.remoteConflictPolicy,
+      )
+    ) {
       return;
     }
     if (dialog.typedValue && dialog.typed !== dialog.typedValue) {
       return;
     }
+    const source = dialog.source;
+    const rows = dialog.rows;
+    const destinationBucket = dialog.destinationBucket;
+    const destinationPrefix = dialog.destinationPrefix;
+    const remoteConflictPolicy = dialog.remoteConflictPolicy;
     const plan = buildRenamePlan({
-      sourceBucket: dialog.source.bucket,
-      destinationBucket: dialog.destinationBucket || dialog.source.bucket,
-      sourcePrefix: dialog.rows.some((row) => row.type === "prefix")
-        ? dialog.rows.find((row) => row.type === "prefix")?.key
+      sourceBucket: source.bucket,
+      destinationBucket: destinationBucket || source.bucket,
+      sourcePrefix: rows.some((row) => row.type === "prefix")
+        ? rows.find((row) => row.type === "prefix")?.key
         : undefined,
-      currentPrefix: dialog.source.prefix,
-      destinationPrefix: dialog.destinationPrefix,
-      remoteConflictPolicy: dialog.remoteConflictPolicy,
-      rows: dialog.rows,
+      currentPrefix: source.prefix,
+      destinationPrefix,
+      remoteConflictPolicy,
+      rows,
     });
     try {
-      await api.startRename(dialog.source.connectionId, plan);
-      setDialog({ kind: "none" });
+      await api.startRename(source.connectionId, plan);
+      setDialog((current) =>
+        isSameRenameDialog(
+          current,
+          source,
+          rows,
+          destinationBucket,
+          destinationPrefix,
+          remoteConflictPolicy,
+        )
+          ? { kind: "none" }
+          : current,
+      );
     } catch (error) {
+      if (
+        closeStaleRenameDialog(
+          source,
+          rows,
+          destinationBucket,
+          destinationPrefix,
+          remoteConflictPolicy,
+        )
+      ) {
+        return;
+      }
       setPage((current) => ({
         ...current,
         status: `Rename start failed: ${userActionErrorMessage(error)}`,
       }));
     }
+  }
+
+  function closeStaleRenameDialog(
+    source: DialogSource,
+    rows: ObjectRow[],
+    destinationBucket: string,
+    destinationPrefix: string,
+    remoteConflictPolicy: RemoteConflictPolicy,
+  ): boolean {
+    if (isActiveDialogSource(latestActiveTab(), source)) {
+      return false;
+    }
+    setDialog((current) =>
+      isSameRenameDialog(
+        current,
+        source,
+        rows,
+        destinationBucket,
+        destinationPrefix,
+        remoteConflictPolicy,
+      )
+        ? { kind: "none" }
+        : current,
+    );
+    setPage((current) => ({
+      ...current,
+      status: "Rename selection changed. Select the items again to rename or move.",
+    }));
+    return true;
   }
 
   async function confirmTags(): Promise<void> {
@@ -6896,8 +6955,39 @@ function isSameDeleteDialog(
   );
 }
 
+function isSameRenameDialog(
+  dialog: DialogState,
+  source: DialogSource,
+  rows: ObjectRow[],
+  destinationBucket: string,
+  destinationPrefix: string,
+  remoteConflictPolicy: RemoteConflictPolicy,
+): boolean {
+  return (
+    dialog.kind === "rename" &&
+    isSameDialogSource(dialog.source, source) &&
+    areObjectRowsEqual(dialog.rows, rows) &&
+    dialog.destinationBucket === destinationBucket &&
+    dialog.destinationPrefix === destinationPrefix &&
+    dialog.remoteConflictPolicy === remoteConflictPolicy
+  );
+}
+
 function areStringArraysEqual(left: string[], right: string[]): boolean {
   return left.length === right.length && left.every((value, index) => value === right[index]);
+}
+
+function areObjectRowsEqual(left: ObjectRow[], right: ObjectRow[]): boolean {
+  return (
+    left.length === right.length &&
+    left.every((row, index) => {
+      const other = right[index];
+      if (!other) {
+        return false;
+      }
+      return row.id === other.id && row.type === other.type && row.key === other.key;
+    })
+  );
 }
 
 function isActiveDialogSourceInState(state: AppState, source: DialogSource): boolean {
