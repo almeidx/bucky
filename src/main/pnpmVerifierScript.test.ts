@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 type VerifierModule = {
   inspectPackageMetadata(packageMetadata: unknown, failures: string[]): void;
+  inspectWorkflowSource(path: string, content: string, failures: string[]): void;
   verifyPnpm(root?: string): Promise<{ forbiddenLockfiles: string[]; packageManager: string }>;
 };
 
@@ -23,6 +24,24 @@ describe("pnpm verifier script", () => {
         }),
       );
       await writeFile(join(root, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
+      await writeNestedFile(
+        join(root, ".github/workflows/ci.yml"),
+        [
+          "name: CI",
+          "jobs:",
+          "  linux:",
+          "    steps:",
+          "      - uses: pnpm/action-setup@v4",
+          "        with:",
+          "          version: 11.5.2",
+          "      - uses: actions/setup-node@v6",
+          "        with:",
+          "          cache: pnpm",
+          "      - run: pnpm install --frozen-lockfile",
+          "      - run: pnpm run check",
+          "",
+        ].join("\n"),
+      );
       await writeNestedFile(join(root, "node_modules/package-lock.json"), "ignored\n");
       await writeNestedFile(join(root, "dist/yarn.lock"), "ignored\n");
       await writeNestedFile(join(root, "release/bun.lockb"), "ignored\n");
@@ -62,6 +81,59 @@ describe("pnpm verifier script", () => {
       "scripts.preview uses yarn instead of pnpm",
       "scripts.compile uses bun instead of pnpm",
       "scripts.malformed must be a string",
+    ]);
+  });
+
+  it("reports non-pnpm GitHub Actions workflow usage", async () => {
+    const verifier = await loadVerifier();
+    const failures: string[] = [];
+
+    verifier.inspectWorkflowSource(
+      ".github/workflows/ci.yml",
+      [
+        "name: CI",
+        "jobs:",
+        "  linux:",
+        "    steps:",
+        "      - uses: pnpm/action-setup@v3",
+        "        with:",
+        "          version: 10.9.0",
+        "      - uses: actions/setup-node@v6",
+        "        with:",
+        "          cache: npm",
+        "      - run: npm ci",
+        "      - run: npx vite build",
+        "      - run: |",
+        "          yarn test",
+        "          bun run build",
+        "",
+      ].join("\n"),
+      failures,
+    );
+
+    expect(failures).toEqual([
+      ".github/workflows/ci.yml:5 uses pnpm/action-setup@v3; expected @v4",
+      ".github/workflows/ci.yml:5 must pin pnpm/action-setup to pnpm v11",
+      ".github/workflows/ci.yml:10 uses npm cache instead of pnpm",
+      ".github/workflows/ci.yml:11 uses npm instead of pnpm",
+      ".github/workflows/ci.yml:12 uses npx instead of pnpm",
+      ".github/workflows/ci.yml:14 uses yarn instead of pnpm",
+      ".github/workflows/ci.yml:15 uses bun instead of pnpm",
+    ]);
+  });
+
+  it("requires pnpm setup when workflows run pnpm commands", async () => {
+    const verifier = await loadVerifier();
+    const failures: string[] = [];
+
+    verifier.inspectWorkflowSource(
+      ".github/workflows/ci.yml",
+      ["name: CI", "jobs:", "  linux:", "    steps:", "      - run: pnpm run check", ""].join("\n"),
+      failures,
+    );
+
+    expect(failures).toEqual([
+      ".github/workflows/ci.yml uses pnpm commands without pnpm/action-setup@v4",
     ]);
   });
 
