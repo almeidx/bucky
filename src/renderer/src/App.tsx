@@ -99,6 +99,7 @@ type DialogState =
   | {
       kind: "confirm-remove-connection";
       connection: ConnectionMetadata;
+      source?: ConnectionSelectionSource;
     }
   | { kind: "manual-bucket"; bucket: string; source: ConnectionDialogSource }
   | {
@@ -3509,9 +3510,13 @@ export default function App(): ReactElement {
     const connection = dialog.connection;
     try {
       const next = await api.removeConnection(connection.id);
-      applySnapshot(next);
+      const shouldReplaceActiveConnection = dialog.source
+        ? dialog.source.connectionId === connection.id &&
+          isActiveConnectionSelectionSource(latestActiveTab(), dialog.source)
+        : latestActiveTab()?.connectionId === connection.id;
+      applyConfigSnapshot(next);
       setDialog({ kind: "none" });
-      if (activeTabValue?.connectionId !== connection.id) {
+      if (!shouldReplaceActiveConnection) {
         return;
       }
       const fallbackConnection = next.config.connections[0];
@@ -4276,6 +4281,7 @@ export default function App(): ReactElement {
         selectedRows={selectedRows}
         currentPrefix={tab?.prefix ?? ""}
         connection={connection}
+        connectionRemovalSource={connectionSelectionSourceFromTab(activeTabValue)}
         saveConnection={saveConnection}
         confirmDelete={confirmDelete}
         confirmRename={confirmRename}
@@ -5424,6 +5430,7 @@ function DialogRenderer(props: {
   selectedRows: ObjectRow[];
   currentPrefix: string;
   connection?: ConnectionMetadata;
+  connectionRemovalSource?: ConnectionSelectionSource;
   saveConnection(event: FormEvent<HTMLFormElement>): Promise<void>;
   confirmDelete(): Promise<void>;
   confirmRename(): Promise<void>;
@@ -5477,7 +5484,13 @@ function DialogRenderer(props: {
             validation={dialog.validation}
             onSubmit={props.saveConnection}
             onTest={() => props.testConnection(dialog.connection)}
-            onRemove={(connection) => setDialog({ kind: "confirm-remove-connection", connection })}
+            onRemove={(connection) =>
+              setDialog({
+                kind: "confirm-remove-connection",
+                connection,
+                source: props.connectionRemovalSource,
+              })
+            }
           />
         )}
         {dialog.kind === "confirm-remove-connection" && (

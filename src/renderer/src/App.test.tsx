@@ -7521,12 +7521,13 @@ describe("Bucky renderer", () => {
     ];
     const archiveState = makeState({
       connectionId: backupConnectionId,
-      bucket: undefined,
+      bucket: "archive",
+      prefix: "archive/",
       loaded: false,
     });
     const activeArchiveSnapshot = makeSnapshot(archiveState);
     activeArchiveSnapshot.config.connections = connections;
-    const afterRemovalSnapshot = makeSnapshot(archiveState);
+    const afterRemovalSnapshot = makeSnapshot(makeState());
     afterRemovalSnapshot.config.connections = [archiveConnection];
     let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
     const { api } = await renderWithMockApi({
@@ -7559,6 +7560,7 @@ describe("Bucky renderer", () => {
     expect(screen.queryByRole("dialog", { name: "Remove Connection dialog" })).toBeNull();
     expect(screen.queryByLabelText("Select connection AWS")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Select connection Archive Account")).toBeInTheDocument();
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("archive/");
   });
 
   it("cancels connection removal from the confirmation dialog", async () => {
