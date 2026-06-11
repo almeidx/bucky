@@ -344,6 +344,39 @@ describe("MVP scope verifier script", () => {
     ]);
   });
 
+  it("reports sync and mirror APIs and UI while allowing unrelated synchronization wording", async () => {
+    const verifier = await loadVerifier();
+    const allowedFailures: string[] = [];
+    const blockedFailures: string[] = [];
+
+    verifier.inspectProductionSource(
+      "src/main/errors.ts",
+      [
+        'const hint = "Synchronize the system clock and retry.";',
+        'const clipboardNote = "Clipboard history sync is outside app control.";',
+      ].join("\n"),
+      allowedFailures,
+    );
+    verifier.inspectProductionSource(
+      "src/renderer/src/App.tsx",
+      [
+        "interface SyncRequest { bucket: string }",
+        "function startMirror(input: MirrorRequest) { return input; }",
+        "function syncBucket(input: SyncRequest) { return input; }",
+        '<button aria-label="Sync bucket">Sync bucket</button>',
+        'const mode = "Two-way sync";',
+        'const action = "Mirror to local";',
+      ].join("\n"),
+      blockedFailures,
+    );
+
+    expect(allowedFailures).toEqual([]);
+    expect(blockedFailures).toEqual([
+      "src/renderer/src/App.tsx is blocked: sync or mirror workflow API",
+      "src/renderer/src/App.tsx is blocked: sync or mirror workflow UI",
+    ]);
+  });
+
   it("reports post-MVP workflow APIs and UI while allowing current single-object actions", async () => {
     const verifier = await loadVerifier();
     const allowedFailures: string[] = [];

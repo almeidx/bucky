@@ -102,6 +102,16 @@ const BLOCKED_SOURCE_PATTERNS = [
     reason: "cross-connection/provider copy or move UI",
   },
   {
+    pattern:
+      /\b(?:SyncJob|MirrorJob|SyncRequest|MirrorRequest|startSync|startMirror|syncBucket|mirrorBucket|syncPrefix|mirrorPrefix|watchAndSync|watchAndMirror)\b/u,
+    reason: "sync or mirror workflow API",
+  },
+  {
+    pattern:
+      /(?:["'`][^"'`]*(?:\b(?:Sync|Mirror|Synchronize)\s+(?:bucket|prefix|object|objects|selected|selection|folder|folders)\b|\b(?:One-way|Two-way)\s+sync\b|\bMirror\s+to\s+(?:local|remote|bucket)\b|\bWatch\s+and\s+(?:sync|mirror)\b)[^"'`]*["'`]|aria-label=["'][^"']*(?:\b(?:Sync|Mirror|Synchronize)\s+(?:bucket|prefix|object|objects|selected|selection|folder|folders)\b|\b(?:One-way|Two-way)\s+sync\b|\bMirror\s+to\s+(?:local|remote|bucket)\b|\bWatch\s+and\s+(?:sync|mirror)\b)[^"']*["']|>\s*(?:(?:Sync|Mirror|Synchronize)\s+(?:bucket|prefix|object|objects|selected|selection|folder|folders)|(?:One-way|Two-way)\s+sync|Mirror\s+to\s+(?:local|remote|bucket)|Watch\s+and\s+(?:sync|mirror))\s*<)/iu,
+    reason: "sync or mirror workflow UI",
+  },
+  {
     pattern: /\b(?:BulkPresign|BulkPresignRequest|bulkPresign|startBulkPresign)\b/u,
     reason: "bulk presign API",
   },
