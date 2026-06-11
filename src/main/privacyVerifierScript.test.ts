@@ -84,6 +84,41 @@ describe("privacy verifier script", () => {
     ]);
   });
 
+  it("reports production source telemetry and analytics paths while allowing local diagnostics", async () => {
+    const verifier = await loadVerifier();
+    const allowedFailures: string[] = [];
+    const blockedFailures: string[] = [];
+
+    verifier.inspectProductionSource(
+      "src/renderer/src/App.tsx",
+      [
+        'const title = "Diagnostics";',
+        'const crash = "Local redacted crash log";',
+        "logger.warn('local diagnostic only');",
+      ].join("\n"),
+      allowedFailures,
+    );
+    verifier.inspectProductionSource(
+      "src/renderer/src/App.tsx",
+      [
+        "sendTelemetry({ event: 'preview-opened' });",
+        "analytics.track('connection-created');",
+        "navigator.sendBeacon('/metrics', payload);",
+        '<button aria-label="Enable telemetry">Enable telemetry</button>',
+        'const usage = "Usage analytics";',
+      ].join("\n"),
+      blockedFailures,
+    );
+
+    expect(allowedFailures).toEqual([]);
+    expect(blockedFailures).toEqual([
+      "src/renderer/src/App.tsx is blocked: sends telemetry or analytics events",
+      "src/renderer/src/App.tsx is blocked: sends telemetry or analytics events",
+      "src/renderer/src/App.tsx is blocked: uses browser beacon telemetry transport",
+      "src/renderer/src/App.tsx is blocked: user-facing telemetry or crash upload UI",
+    ]);
+  });
+
   it("scans production source while ignoring tests", async () => {
     const verifier = await loadVerifier();
     const root = await mkdtemp(join(tmpdir(), "bucky-privacy-verifier-"));

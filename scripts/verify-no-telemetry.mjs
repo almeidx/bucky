@@ -32,6 +32,24 @@ const BLOCKED_SOURCE_PATTERNS = [
     pattern: /\bsubmitURL\s*:/u,
     reason: "defines a crash report upload URL",
   },
+  {
+    pattern:
+      /\b(?:sendTelemetry|recordTelemetry|trackEvent|trackPageView|captureEvent|captureException|identifyUser|logAnalyticsEvent)\s*\(/u,
+    reason: "sends telemetry or analytics events",
+  },
+  {
+    pattern: /\b(?:telemetry|analytics)\s*\.\s*(?:track|capture|identify|page|event|send)\s*\(/iu,
+    reason: "sends telemetry or analytics events",
+  },
+  {
+    pattern: /\bnavigator\s*\.\s*sendBeacon\s*\(/u,
+    reason: "uses browser beacon telemetry transport",
+  },
+  {
+    pattern:
+      /(?:["'`][^"'`]*(?:\b(?:Enable|Send|Share|Upload)\s+(?:telemetry|usage\s+analytics|analytics|crash\s+reports?|diagnostics)\b|\bUsage\s+analytics\b|\bAnonymous\s+analytics\b|\bHelp\s+improve\s+Bucky\b)[^"'`]*["'`]|aria-label=["'][^"']*(?:\b(?:Enable|Send|Share|Upload)\s+(?:telemetry|usage\s+analytics|analytics|crash\s+reports?|diagnostics)\b|\bUsage\s+analytics\b|\bAnonymous\s+analytics\b|\bHelp\s+improve\s+Bucky\b)[^"']*["']|>\s*(?:(?:Enable|Send|Share|Upload)\s+(?:telemetry|usage\s+analytics|analytics|crash\s+reports?|diagnostics)|Usage\s+analytics|Anonymous\s+analytics|Help\s+improve\s+Bucky)\s*<)/iu,
+    reason: "user-facing telemetry or crash upload UI",
+  },
 ];
 
 export function inspectPackageMetadata(packageMetadata, failures) {
