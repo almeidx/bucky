@@ -5634,6 +5634,76 @@ describe("Bucky renderer", () => {
     expect(api.listPrefix).not.toHaveBeenCalled();
   });
 
+  it("ignores post-close bucket discovery after active tab snapshot changes", async () => {
+    type BucketListResult = Awaited<ReturnType<BuckyApi["listBuckets"]>>;
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const postCloseBuckets = deferred<BucketListResult>();
+    const secondTab: BrowseTabState = {
+      id: "tab_second" as TabId,
+      connectionId,
+      prefix: "",
+      filterText: "",
+      selectedKeys: [],
+      loaded: false,
+    };
+    const thirdTab: BrowseTabState = {
+      id: "tab_third" as TabId,
+      connectionId,
+      bucket: "logs",
+      prefix: "archive/",
+      filterText: "",
+      selectedKeys: [],
+      loaded: false,
+    };
+    const initialState = makeState();
+    const active = initialState.tabs[0]!;
+    initialState.tabs = [active, secondTab];
+    const switchedSnapshot = makeSnapshot({
+      ...initialState,
+      activeTabId: thirdTab.id,
+      tabs: [secondTab, thirdTab],
+    });
+    const listBuckets = vi
+      .fn()
+      .mockResolvedValueOnce([
+        { name: "example-backups", status: "verified" as const, manuallyPinned: false },
+      ])
+      .mockImplementationOnce(() => postCloseBuckets.promise);
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        listBuckets,
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+
+    await screen.findByText("manifest.json");
+    await screen.findByLabelText("Open bucket example-backups");
+    await user.keyboard("{Control>}w{/Control}");
+
+    await waitFor(() => expect(api.closeTab).toHaveBeenCalledWith(tabId));
+    await waitFor(() => expect(listBuckets).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText("Loading buckets.")).toBeInTheDocument();
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      postCloseBuckets.resolve([
+        { name: "stale-after-close", status: "verified" as const, manuallyPinned: false },
+      ]);
+      await postCloseBuckets.promise;
+    });
+
+    await waitFor(() => expect(screen.queryByText("Loading buckets.")).not.toBeInTheDocument());
+    expect(screen.queryByLabelText("Open bucket stale-after-close")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("archive/");
+  });
+
   it("closes into an empty shell tab without showing a refresh affordance", async () => {
     const shellTab: BrowseTabState = {
       id: "tab_shell" as TabId,

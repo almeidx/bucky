@@ -1003,7 +1003,7 @@ export default function App(): ReactElement {
     setContextMenu(undefined);
     const next = state.tabs.find((item) => item.id === state.activeTabId);
     if (next?.connectionId) {
-      void loadBuckets(next.connectionId);
+      void loadBuckets(next.connectionId, { source: connectionDialogSourceFromTab(next) });
     } else {
       setBuckets([]);
     }
