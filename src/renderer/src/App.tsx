@@ -3274,32 +3274,49 @@ export default function App(): ReactElement {
     if (dialog.kind !== "tags") {
       return;
     }
-    if (!isActiveDialogSource(latestActiveTab(), dialog.source)) {
-      setDialog({ kind: "none" });
-      setPage((current) => ({
-        ...current,
-        status: "Tag edit selection changed. Select the object again to edit tags.",
-      }));
+    if (closeStaleTagsDialog(dialog.source, dialog.key, dialog.tags)) {
       return;
     }
     const tags = parseKeyValueLines(dialog.tags);
     if (tagDialogWarnings(dialog.tags).length > 0) {
       return;
     }
+    const source = dialog.source;
+    const key = dialog.key;
+    const tagText = dialog.tags;
     try {
       await api.startTagEdit({
-        connectionId: dialog.source.connectionId,
-        bucket: dialog.source.bucket,
-        key: dialog.key,
+        connectionId: source.connectionId,
+        bucket: source.bucket,
+        key,
         tags,
       });
-      setDialog({ kind: "none" });
+      setDialog((current) =>
+        isSameTagsDialog(current, source, key, tagText) ? { kind: "none" } : current,
+      );
     } catch (error) {
+      if (closeStaleTagsDialog(source, key, tagText)) {
+        return;
+      }
       setPage((current) => ({
         ...current,
         status: `Tag edit start failed: ${userActionErrorMessage(error)}`,
       }));
     }
+  }
+
+  function closeStaleTagsDialog(source: DialogSource, key: string, tags: string): boolean {
+    if (isActiveDialogSource(latestActiveTab(), source)) {
+      return false;
+    }
+    setDialog((current) =>
+      isSameTagsDialog(current, source, key, tags) ? { kind: "none" } : current,
+    );
+    setPage((current) => ({
+      ...current,
+      status: "Tag edit selection changed. Select the object again to edit tags.",
+    }));
+    return true;
   }
 
   async function confirmMetadata(): Promise<void> {
@@ -6970,6 +6987,20 @@ function isSameRenameDialog(
     dialog.destinationBucket === destinationBucket &&
     dialog.destinationPrefix === destinationPrefix &&
     dialog.remoteConflictPolicy === remoteConflictPolicy
+  );
+}
+
+function isSameTagsDialog(
+  dialog: DialogState,
+  source: DialogSource,
+  key: string,
+  tags: string,
+): boolean {
+  return (
+    dialog.kind === "tags" &&
+    isSameDialogSource(dialog.source, source) &&
+    dialog.key === key &&
+    dialog.tags === tags
   );
 }
 

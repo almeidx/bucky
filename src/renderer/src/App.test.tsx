@@ -6935,6 +6935,54 @@ describe("Bucky renderer", () => {
     expect(api.startTagEdit).not.toHaveBeenCalled();
   });
 
+  it("does not surface tag edit start failures after active tab changes during start", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const tagStart = deferred<Awaited<ReturnType<BuckyApi["startTagEdit"]>>>();
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        startTagEdit: vi.fn(() => tagStart.promise),
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Edit tags"));
+    const dialog = await screen.findByRole("dialog", { name: "Tags dialog" });
+    await user.clear(within(dialog).getByLabelText("Tags"));
+    await user.type(within(dialog).getByLabelText("Tags"), "env=stage");
+    await user.click(within(dialog).getByLabelText("Save Tags"));
+
+    await waitFor(() =>
+      expect(api.startTagEdit).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        key: "manifest.json",
+        tags: { env: "stage" },
+      }),
+    );
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      tagStart.reject(new Error("Tag queue unavailable."));
+      await tagStart.promise.catch(() => undefined);
+    });
+
+    expect(
+      await screen.findByText("Tag edit selection changed. Select the object again to edit tags."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Tag edit start failed: Tag queue unavailable.")).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Tags dialog" })).toBeNull();
+  });
+
   it("confirms object deletes from the inspector", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
