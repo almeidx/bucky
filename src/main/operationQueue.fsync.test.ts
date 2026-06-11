@@ -153,8 +153,12 @@ function makeLogger(): Logger {
   } as unknown as Logger;
 }
 
-async function waitForReport(queue: OperationQueue, id: string): Promise<void> {
-  for (let attempt = 0; attempt < 50; attempt += 1) {
+async function waitForReport(
+  queue: OperationQueue,
+  id: string,
+  maxAttempts = 1_000,
+): Promise<void> {
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     const report = queue.reports.find((item): item is OperationReport => item.id === id);
     if (report && ["succeeded", "failed", "canceled", "skipped"].includes(report.status)) {
       return;

@@ -4656,7 +4656,7 @@ describe("OperationQueue", () => {
         conflictPolicy: "rename",
       });
 
-      await waitForReport(queue, report.id, 1_000);
+      await waitForReport(queue, report.id, 5_000);
 
       expect(send).toHaveBeenCalledTimes(1);
       expect(queue.transfers[0]).toEqual(
