@@ -3358,11 +3358,10 @@ export default function App(): ReactElement {
       return;
     }
     try {
-      setSnapshot(
-        acceptedHttpWarning
-          ? await api.importConnection(candidate.id, true)
-          : await api.importConnection(candidate.id),
-      );
+      const next = acceptedHttpWarning
+        ? await api.importConnection(candidate.id, true)
+        : await api.importConnection(candidate.id);
+      applyConfigSnapshot(next);
       setImports([]);
       setDialog({ kind: "none" });
     } catch (error) {

@@ -9327,6 +9327,50 @@ describe("Bucky renderer", () => {
     expect(screen.getByLabelText("Open diagnostics")).toBeInTheDocument();
   });
 
+  it("does not restore stale active tabs after import connection snapshots", async () => {
+    const initialState = makeState();
+    const staleSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const baseConnection = staleSnapshot.config.connections[0]!;
+    staleSnapshot.config.connections = [
+      ...staleSnapshot.config.connections,
+      {
+        ...baseConnection,
+        id: "conn_imported" as ConnectionId,
+        displayName: "Imported Account",
+        provider: "aws-s3",
+        endpoint: "https://s3.amazonaws.com",
+        region: "us-east-1",
+        maskedAccessKeyId: "IMPO...TEST",
+        pinnedBuckets: [],
+        status: "unverified",
+      },
+    ];
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        importCandidates: vi.fn(async () => [
+          {
+            id: "aws:imported",
+            source: "aws" as const,
+            profileName: "imported",
+            displayName: "Imported Account",
+            region: "us-east-1",
+            hasSecret: true,
+          },
+        ]),
+        importConnection: vi.fn(async () => staleSnapshot),
+      },
+    });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByLabelText("Import connections"));
+    await user.click(await screen.findByLabelText("Import Imported Account"));
+
+    expect(api.importConnection).toHaveBeenCalledWith("aws:imported");
+    expect(await screen.findByLabelText("Select connection Imported Account")).toBeInTheDocument();
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("");
+  });
+
   it("surfaces diagnostics open failures without unhandled rejection", async () => {
     const unhandled: unknown[] = [];
     const onUnhandled = (reason: unknown): void => {
