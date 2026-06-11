@@ -4150,6 +4150,70 @@ describe("Bucky renderer", () => {
     expect(await screen.findByText("logs-welcome.txt")).toBeInTheDocument();
   });
 
+  it("does not load selected buckets after active tab changes during selection", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const bucketSelection = deferred<AppState>();
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
+      bucket: request.bucket,
+      prefix: request.prefix,
+      rows: [
+        {
+          id: `object:${request.bucket}/welcome.txt`,
+          type: "object" as const,
+          key: "welcome.txt",
+          displayName: `${request.bucket}-welcome.txt`,
+          size: 18,
+        },
+      ],
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: "End of prefix.",
+    }));
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        listBuckets: vi.fn(async () => [
+          { name: "example-backups", status: "verified" as const, manuallyPinned: false },
+          { name: "logs", status: "verified" as const, manuallyPinned: false },
+        ]),
+        listPrefix,
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+
+    expect(await screen.findByLabelText("Open bucket logs")).toBeInTheDocument();
+    await waitFor(() => expect(api.updateTab).toHaveBeenCalled());
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.updateTab).mockImplementationOnce(() => bucketSelection.promise);
+    listPrefix.mockClear();
+
+    await user.click(screen.getByLabelText("Open bucket logs"));
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(expect.objectContaining({ bucket: "logs" })),
+    );
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      bucketSelection.resolve(switchedSnapshot.state);
+      await bucketSelection.promise;
+    });
+
+    expect(
+      await screen.findByText("Bucket selection changed. Select the bucket again to open it."),
+    ).toBeInTheDocument();
+    expect(listPrefix).not.toHaveBeenCalled();
+    expect(screen.queryByText("logs-welcome.txt")).not.toBeInTheDocument();
+  });
+
   it("pins percent-encoded manual S3 URI bucket names", async () => {
     const { api } = await renderWithMockApi({
       api: {

@@ -203,6 +203,11 @@ interface ConnectionDialogSource {
   connectionId: ConnectionId;
 }
 
+interface BucketSelectionSource extends ConnectionDialogSource {
+  bucket?: string;
+  prefix: string;
+}
+
 interface RowPageState {
   rows: ObjectRow[];
   continuationToken?: string;
@@ -1571,32 +1576,53 @@ export default function App(): ReactElement {
   }
 
   async function chooseBucket(bucket: string): Promise<void> {
+    const source = bucketSelectionSourceFromTab(activeTabValue);
+    if (!source || !activeTabValue) {
+      return;
+    }
     invalidateDirectJumpRequest();
     invalidatePageListRequest();
     invalidateLoadAllRequest();
-    const updated = await updateViewState(
-      {
-        bucket,
-        prefix: "",
-        filterText: "",
-        sort: undefined,
-        selectedKeys: [],
-        selectedRowIds: [],
-        loaded: false,
-        historyBack: [],
-        historyForward: [],
-      },
-      "Bucket selection failed",
-    );
-    if (!updated) {
+    const nextTab = {
+      ...activeTabValue,
+      bucket,
+      prefix: "",
+      filterText: "",
+      sort: undefined,
+      selectedKeys: [],
+      selectedRowIds: [],
+      loaded: false,
+      historyBack: [],
+      historyForward: [],
+    };
+    let state: AppState;
+    try {
+      state = await api.updateTab(nextTab);
+    } catch (error) {
+      setPage((current) => ({
+        ...current,
+        status: `Bucket selection failed: ${userActionErrorMessage(error)}`,
+      }));
       return;
     }
+    if (
+      !isActiveBucketSelectionSource(latestActiveTab(), source) ||
+      !isActiveConnectionDialogSourceInState(state, source)
+    ) {
+      setPage((current) => ({
+        ...current,
+        loading: false,
+        status: "Bucket selection changed. Select the bucket again to open it.",
+      }));
+      return;
+    }
+    setSnapshot((previous) => (previous ? { ...previous, state } : previous));
     clearInspectorDetails();
     setPreview(undefined);
     setSelectedIndexAnchor(undefined);
     setFocusedRowId(undefined);
     setContextMenu(undefined);
-    const tab = activeTabValue;
+    const tab = state.tabs.find((item) => item.id === source.tabId);
     if (tab?.connectionId) {
       await refreshPrefix({
         ...tab,
@@ -6320,6 +6346,30 @@ function isActiveConnectionDialogSourceInState(
   return isActiveConnectionDialogSource(
     state.tabs.find((tab) => tab.id === state.activeTabId),
     source,
+  );
+}
+
+function bucketSelectionSourceFromTab(tab?: BrowseTabState): BucketSelectionSource | undefined {
+  if (!tab?.connectionId) {
+    return undefined;
+  }
+  return {
+    tabId: tab.id,
+    connectionId: tab.connectionId,
+    bucket: tab.bucket,
+    prefix: tab.prefix,
+  };
+}
+
+function isActiveBucketSelectionSource(
+  tab: BrowseTabState | undefined,
+  source: BucketSelectionSource,
+): boolean {
+  return (
+    tab?.id === source.tabId &&
+    tab.connectionId === source.connectionId &&
+    tab.bucket === source.bucket &&
+    tab.prefix === source.prefix
   );
 }
 
