@@ -311,6 +311,7 @@ const DUPLICATE_USER_METADATA_KEYS_WARNING =
 const STALE_LOAD_ALL_STATUS =
   "Load all context changed. Open the load-all action again to continue.";
 const STALE_TAB_ACTIVATION_STATUS = "Tab activation changed. Select the tab again to load it.";
+const STALE_DIRECT_JUMP_STATUS = "Path context changed. Submit the path again to continue.";
 const MAX_NAVIGATION_HISTORY = 50;
 
 export default function App(): ReactElement {
@@ -1829,6 +1830,10 @@ export default function App(): ReactElement {
     if (!tab.connectionId || !tab.bucket) {
       return;
     }
+    const source = dialogSourceFromTab(tab);
+    if (!source) {
+      return;
+    }
     const requestId = beginDirectJumpRequest();
     setPage((current) => ({
       ...current,
@@ -1840,6 +1845,10 @@ export default function App(): ReactElement {
       result = await api.directJump(tab.connectionId, tab.bucket, path);
     } catch (error) {
       if (!isCurrentDirectJumpRequest(requestId)) {
+        return;
+      }
+      if (!isActiveDialogSource(latestActiveTab(), source)) {
+        showStaleDirectJumpStatus();
         return;
       }
       if (
@@ -1865,13 +1874,22 @@ export default function App(): ReactElement {
     if (!isCurrentDirectJumpRequest(requestId)) {
       return;
     }
+    if (!isActiveDialogSource(latestActiveTab(), source)) {
+      showStaleDirectJumpStatus();
+      return;
+    }
     if (result.bucket !== tab.bucket) {
-      await loadBucketsWithVisibleBucket(tab.connectionId, result.bucket);
+      await loadBucketsWithVisibleBucket(tab.connectionId, result.bucket, "unverified", {
+        source: { tabId: source.tabId, connectionId: source.connectionId },
+      });
       if (!isCurrentDirectJumpRequest(requestId)) {
         return;
       }
+      if (!isActiveDialogSource(latestActiveTab(), source)) {
+        showStaleDirectJumpStatus();
+        return;
+      }
     }
-    updateVisibleBucketStatus(result.bucket, "verified");
     const destination = {
       connectionId: tab.connectionId,
       bucket: result.bucket,
@@ -1881,22 +1899,55 @@ export default function App(): ReactElement {
       result.selectedKey && result.rows
         ? result.rows.rows.find((row) => row.key === result.selectedKey && row.type !== "prefix")
         : undefined;
-    const updated = await updateViewState(
-      {
-        bucket: result.bucket,
-        prefix: result.prefix,
-        sort: undefined,
-        selectedKeys: result.selectedKey ? [result.selectedKey] : [],
-        selectedRowIds: selectedRow ? [selectedRow.id] : [],
-        loaded: true,
-        ...historyForDestination(tab, destination),
-      },
-      "Path update failed",
-    );
-    if (!updated) {
-      setPage((current) => ({ ...current, loading: false }));
+    const targetSource: DialogSource = {
+      tabId: source.tabId,
+      connectionId: source.connectionId,
+      bucket: result.bucket,
+      prefix: result.prefix,
+    };
+    const nextTab = {
+      ...tab,
+      bucket: result.bucket,
+      prefix: result.prefix,
+      sort: undefined,
+      selectedKeys: result.selectedKey ? [result.selectedKey] : [],
+      selectedRowIds: selectedRow ? [selectedRow.id] : [],
+      loaded: true,
+      ...historyForDestination(tab, destination),
+    };
+    let state: AppState;
+    try {
+      state = await api.updateTab(nextTab);
+    } catch (error) {
+      if (!isCurrentDirectJumpRequest(requestId)) {
+        return;
+      }
+      if (!isActiveDialogSource(latestActiveTab(), source)) {
+        showStaleDirectJumpStatus();
+        return;
+      }
+      setPage((current) => ({
+        ...current,
+        loading: false,
+        status: `Path update failed: ${userActionErrorMessage(error)}`,
+      }));
       return;
     }
+    if (!isCurrentDirectJumpRequest(requestId)) {
+      return;
+    }
+    if (
+      !isActiveDialogSource(latestActiveTab(), source) ||
+      !isActiveDialogSourceInState(state, targetSource)
+    ) {
+      showStaleDirectJumpStatus();
+      return;
+    }
+    const currentSnapshot = snapshotRef.current ?? snapshot;
+    if (currentSnapshot) {
+      applySnapshot({ ...currentSnapshot, state });
+    }
+    updateVisibleBucketStatus(result.bucket, "verified");
     if (result.rows) {
       const reachedCeiling = isRowSoftCeilingReached(
         result.rows.rows.length,
@@ -1930,12 +1981,21 @@ export default function App(): ReactElement {
         result.bucket,
         result.selectedKey,
         false,
+        targetSource,
       );
     } else {
       setFocusedRowId(undefined);
       clearInspectorDetails();
       setPreview(undefined);
     }
+  }
+
+  function showStaleDirectJumpStatus(): void {
+    setPage((current) => ({
+      ...current,
+      loading: false,
+      status: STALE_DIRECT_JUMP_STATUS,
+    }));
   }
 
   function selectedRowIdsForTab(tab: BrowseTabState): string[] {

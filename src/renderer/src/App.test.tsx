@@ -9567,6 +9567,152 @@ describe("Bucky renderer", () => {
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("logs/");
   });
 
+  it("does not apply direct path jumps after active tab changes during resolution", async () => {
+    const pathJump = deferred<Awaited<ReturnType<BuckyApi["directJump"]>>>();
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const directJump = vi.fn(() => pathJump.promise);
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        directJump,
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+
+    await user.type(screen.getByLabelText("Path or S3 URI"), "logs/{Enter}");
+
+    await waitFor(() =>
+      expect(directJump).toHaveBeenCalledWith(connectionId, "example-backups", "logs/"),
+    );
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      pathJump.resolve({
+        bucket: "example-backups",
+        prefix: "logs/",
+        treatedAs: "prefix" as const,
+        rows: {
+          bucket: "example-backups",
+          prefix: "logs/",
+          rows: [
+            {
+              id: "object:logs/run.log",
+              type: "object" as const,
+              key: "logs/run.log",
+              displayName: "run.log",
+              size: 32,
+            },
+          ],
+          isTruncated: false,
+          loadedCount: 1,
+          statusMessage: "End of prefix.",
+        },
+      });
+      await pathJump.promise;
+    });
+
+    expect(
+      await screen.findByText("Path context changed. Submit the path again to continue."),
+    ).toBeInTheDocument();
+    expect(api.updateTab).not.toHaveBeenCalled();
+    expect(screen.queryByText("run.log")).not.toBeInTheDocument();
+  });
+
+  it("does not render direct path rows after active tab changes during persistence", async () => {
+    const pathUpdate = deferred<AppState>();
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const directJump = vi.fn(async () => ({
+      bucket: "example-backups",
+      prefix: "logs/",
+      treatedAs: "prefix" as const,
+      rows: {
+        bucket: "example-backups",
+        prefix: "logs/",
+        rows: [
+          {
+            id: "object:logs/run.log",
+            type: "object" as const,
+            key: "logs/run.log",
+            displayName: "run.log",
+            size: 32,
+          },
+        ],
+        isTruncated: false,
+        loadedCount: 1,
+        statusMessage: "End of prefix.",
+      },
+    }));
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        directJump,
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+
+    await screen.findByText("manifest.json");
+    await waitFor(() => expect(api.updateTab).toHaveBeenCalled());
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.updateTab).mockImplementationOnce(() => pathUpdate.promise);
+
+    await user.type(screen.getByLabelText("Path or S3 URI"), "logs/{Enter}");
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({ prefix: "logs/", loaded: true }),
+      ),
+    );
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      pathUpdate.resolve({
+        ...initialState,
+        tabs: [
+          {
+            ...initialState.tabs[0]!,
+            prefix: "logs/",
+            loaded: true,
+            selectedKeys: [],
+            selectedRowIds: [],
+            historyBack: [
+              {
+                connectionId,
+                bucket: "example-backups",
+                prefix: "",
+              },
+            ],
+            historyForward: [],
+          },
+        ],
+      });
+      await pathUpdate.promise;
+    });
+
+    expect(
+      await screen.findByText("Path context changed. Submit the path again to continue."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("run.log")).not.toBeInTheDocument();
+  });
+
   it("ignores stale prefix refresh responses after a direct path jump", async () => {
     type ListPrefixResult = Awaited<ReturnType<BuckyApi["listPrefix"]>>;
     const refreshGate = deferred<ListPrefixResult>();
