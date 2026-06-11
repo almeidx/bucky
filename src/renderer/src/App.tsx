@@ -357,6 +357,7 @@ export default function App(): ReactElement {
   const pageListCancelRef = useRef<PageListCancelState | undefined>(undefined);
   const loadAllCancelRef = useRef<LoadAllCancelState | undefined>(undefined);
   const previewCancelRef = useRef<PreviewCancelState | undefined>(undefined);
+  const loadInitialSnapshotRef = useRef<(() => Promise<void>) | undefined>(undefined);
   const activeTabValue = snapshot?.state.tabs.find((tab) => tab.id === snapshot.state.activeTabId);
   const activeConnectionValue = snapshot?.config.connections.find(
     (connection) => connection.id === activeTabValue?.connectionId,
@@ -401,7 +402,7 @@ export default function App(): ReactElement {
   }, [themeMode]);
 
   useEffect(() => {
-    void loadInitialSnapshot();
+    void loadInitialSnapshotRef.current?.();
     const unsubscribeTransfers = api.onTransfersChanged(setTransfers);
     const unsubscribeReports = api.onReportsChanged(setReports);
     const unsubscribeSnapshot = api.onSnapshotChanged(applySnapshot);
@@ -545,6 +546,7 @@ export default function App(): ReactElement {
       }));
     }
   }
+  loadInitialSnapshotRef.current = loadInitialSnapshot;
 
   useEffect(() => {
     const listener = (event: globalThis.KeyboardEvent) => {
