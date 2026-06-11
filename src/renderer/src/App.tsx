@@ -111,6 +111,8 @@ type DialogState =
     }
   | {
       kind: "rename";
+      rows: ObjectRow[];
+      source: DialogSource;
       destinationBucket: string;
       destinationPrefix: string;
       remoteConflictPolicy: RemoteConflictPolicy;
@@ -2485,15 +2487,22 @@ export default function App(): ReactElement {
 
   function openRenameDialog(): void {
     const tab = activeTabValue;
-    const prefixes = selectedRows.filter((row) => row.type === "prefix").map((row) => row.key);
+    const source = dialogSourceFromTab(tab);
+    const rows = selectedRows;
+    if (!source || rows.length === 0) {
+      return;
+    }
+    const prefixes = rows.filter((row) => row.type === "prefix").map((row) => row.key);
     const typedTarget =
       prefixes.length === 0 ? undefined : prefixes.length === 1 ? "prefix" : "bucket";
     const typedValue =
-      typedTarget === "prefix" ? prefixes[0] : typedTarget === "bucket" ? tab?.bucket : undefined;
+      typedTarget === "prefix" ? prefixes[0] : typedTarget === "bucket" ? source.bucket : undefined;
     setDialog({
       kind: "rename",
-      destinationBucket: tab?.bucket ?? "",
-      destinationPrefix: tab?.prefix ?? "",
+      rows,
+      source,
+      destinationBucket: source.bucket,
+      destinationPrefix: source.prefix,
       remoteConflictPolicy: "cancel",
       typed: "",
       typedTarget,
@@ -2502,26 +2511,33 @@ export default function App(): ReactElement {
   }
 
   async function confirmRename(): Promise<void> {
-    const tab = activeTabValue;
-    if (!tab?.connectionId || !tab.bucket || dialog.kind !== "rename") {
+    if (dialog.kind !== "rename") {
+      return;
+    }
+    if (!isActiveDialogSource(latestActiveTab(), dialog.source)) {
+      setDialog({ kind: "none" });
+      setPage((current) => ({
+        ...current,
+        status: "Rename selection changed. Select the items again to rename or move.",
+      }));
       return;
     }
     if (dialog.typedValue && dialog.typed !== dialog.typedValue) {
       return;
     }
     const plan = buildRenamePlan({
-      sourceBucket: tab.bucket,
-      destinationBucket: dialog.destinationBucket || tab.bucket,
-      sourcePrefix: selectedRows.some((row) => row.type === "prefix")
-        ? selectedRows.find((row) => row.type === "prefix")?.key
+      sourceBucket: dialog.source.bucket,
+      destinationBucket: dialog.destinationBucket || dialog.source.bucket,
+      sourcePrefix: dialog.rows.some((row) => row.type === "prefix")
+        ? dialog.rows.find((row) => row.type === "prefix")?.key
         : undefined,
-      currentPrefix: tab.prefix,
+      currentPrefix: dialog.source.prefix,
       destinationPrefix: dialog.destinationPrefix,
       remoteConflictPolicy: dialog.remoteConflictPolicy,
-      rows: selectedRows,
+      rows: dialog.rows,
     });
     try {
-      await api.startRename(tab.connectionId, plan);
+      await api.startRename(dialog.source.connectionId, plan);
       setDialog({ kind: "none" });
     } catch (error) {
       setPage((current) => ({
@@ -5182,9 +5198,9 @@ function DialogRenderer(props: {
                 </p>
                 <ul>
                   {renameOverwriteExamples(
-                    props.selectedRows,
+                    dialog.rows,
                     dialog.destinationPrefix,
-                    props.currentPrefix,
+                    dialog.source.prefix,
                   ).map((target) => (
                     <li key={target}>{target}</li>
                   ))}

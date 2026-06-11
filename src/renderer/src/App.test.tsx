@@ -7276,6 +7276,55 @@ describe("Bucky renderer", () => {
     }
   });
 
+  it("does not start rename plans from stale dialogs after active tab changes", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const initialState = makeState();
+    const primaryTab = initialState.tabs[0]!;
+    const secondTab: BrowseTabState = {
+      ...primaryTab,
+      id: "tab_second" as TabId,
+      prefix: "archive/",
+      selectedKeys: [],
+      selectedRowIds: [],
+      loaded: false,
+    };
+    const switchedSnapshot = makeSnapshot({
+      ...initialState,
+      activeTabId: secondTab.id,
+      tabs: [primaryTab, secondTab],
+    });
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Rename or move"));
+    const dialog = await screen.findByRole("dialog", { name: "Rename / Move dialog" });
+    await user.clear(within(dialog).getByLabelText("Destination prefix"));
+    await user.type(within(dialog).getByLabelText("Destination prefix"), "archive/");
+
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await user.click(within(dialog).getByLabelText("Start rename or move"));
+
+    expect(
+      await screen.findByText(
+        "Rename selection changed. Select the items again to rename or move.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Rename / Move dialog" })).toBeNull();
+    expect(api.startRename).not.toHaveBeenCalled();
+  });
+
   it("starts single-object downloads to an exact file path", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
