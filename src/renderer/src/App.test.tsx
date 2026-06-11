@@ -2661,6 +2661,33 @@ describe("Bucky renderer", () => {
     expect(window.localStorage.getItem("bucky.themeMode")).toBe("light");
   });
 
+  it("pins a manual bucket from the command palette", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+
+    await user.keyboard("{Control>}k{/Control}");
+    await user.type(screen.getByRole("textbox", { name: "Command palette" }), "manual");
+    await user.click(screen.getByRole("button", { name: "Add Manual Bucket" }));
+
+    expect(await screen.findByRole("dialog", { name: "Manual Bucket dialog" })).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Command palette" })).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Manual bucket name"), "logs");
+    await user.click(screen.getByRole("button", { name: "Save manual bucket" }));
+
+    await waitFor(() =>
+      expect(api.updateConnection).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: connectionId,
+          pinnedBuckets: ["example-backups", "logs"],
+        }),
+      ),
+    );
+    expect(screen.queryByRole("dialog", { name: "Manual Bucket dialog" })).not.toBeInTheDocument();
+    expect(await screen.findByLabelText("Open bucket logs")).toBeInTheDocument();
+  });
+
   it("runs tab, path, and diagnostics commands from the chrome palette", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
