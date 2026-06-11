@@ -3101,31 +3101,52 @@ export default function App(): ReactElement {
     if (dialog.kind !== "confirm-delete") {
       return;
     }
-    if (!isActiveDialogSource(latestActiveTab(), dialog.source)) {
-      setDialog({ kind: "none" });
-      setPage((current) => ({
-        ...current,
-        status: "Delete selection changed. Select the items again to delete.",
-      }));
+    if (closeStaleDeleteDialog(dialog.source, dialog.keys, dialog.prefixes)) {
       return;
     }
     if (dialog.plan.level === "typed" && dialog.typed !== dialog.plan.typedValue) {
       return;
     }
+    const source = dialog.source;
+    const keys = dialog.keys;
+    const prefixes = dialog.prefixes;
     try {
       await api.startDelete({
-        connectionId: dialog.source.connectionId,
-        bucket: dialog.source.bucket,
-        keys: dialog.keys,
-        prefixes: dialog.prefixes,
+        connectionId: source.connectionId,
+        bucket: source.bucket,
+        keys,
+        prefixes,
       });
-      setDialog({ kind: "none" });
+      setDialog((current) =>
+        isSameDeleteDialog(current, source, keys, prefixes) ? { kind: "none" } : current,
+      );
     } catch (error) {
+      if (closeStaleDeleteDialog(source, keys, prefixes)) {
+        return;
+      }
       setPage((current) => ({
         ...current,
         status: `Delete start failed: ${userActionErrorMessage(error)}`,
       }));
     }
+  }
+
+  function closeStaleDeleteDialog(
+    source: DialogSource,
+    keys: string[],
+    prefixes: string[],
+  ): boolean {
+    if (isActiveDialogSource(latestActiveTab(), source)) {
+      return false;
+    }
+    setDialog((current) =>
+      isSameDeleteDialog(current, source, keys, prefixes) ? { kind: "none" } : current,
+    );
+    setPage((current) => ({
+      ...current,
+      status: "Delete selection changed. Select the items again to delete.",
+    }));
+    return true;
   }
 
   function openRenameDialog(
@@ -6859,6 +6880,24 @@ function isSameDialogSource(left: DialogSource, right: DialogSource): boolean {
     left.bucket === right.bucket &&
     left.prefix === right.prefix
   );
+}
+
+function isSameDeleteDialog(
+  dialog: DialogState,
+  source: DialogSource,
+  keys: string[],
+  prefixes: string[],
+): boolean {
+  return (
+    dialog.kind === "confirm-delete" &&
+    isSameDialogSource(dialog.source, source) &&
+    areStringArraysEqual(dialog.keys, keys) &&
+    areStringArraysEqual(dialog.prefixes, prefixes)
+  );
+}
+
+function areStringArraysEqual(left: string[], right: string[]): boolean {
+  return left.length === right.length && left.every((value, index) => value === right[index]);
 }
 
 function isActiveDialogSourceInState(state: AppState, source: DialogSource): boolean {

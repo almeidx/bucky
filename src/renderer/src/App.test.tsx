@@ -6473,6 +6473,52 @@ describe("Bucky renderer", () => {
     expect(api.startDelete).not.toHaveBeenCalled();
   });
 
+  it("does not surface delete start failures after active tab changes during start", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const deleteStart = deferred<Awaited<ReturnType<BuckyApi["startDelete"]>>>();
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        startDelete: vi.fn(() => deleteStart.promise),
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Delete"));
+    const dialog = await screen.findByRole("dialog", { name: "Delete dialog" });
+    await user.click(within(dialog).getByLabelText("Confirm delete"));
+
+    await waitFor(() =>
+      expect(api.startDelete).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        keys: ["manifest.json"],
+        prefixes: [],
+      }),
+    );
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      deleteStart.reject(new Error("Delete queue unavailable."));
+      await deleteStart.promise.catch(() => undefined);
+    });
+
+    expect(
+      await screen.findByText("Delete selection changed. Select the items again to delete."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Delete start failed: Delete queue unavailable.")).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Delete dialog" })).toBeNull();
+  });
+
   it("starts downloads and opens download options from the row context menu", async () => {
     const { api } = await renderWithMockApi({
       config: { defaultDownloadDirectory: "/tmp/default-downloads" },
