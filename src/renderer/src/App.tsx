@@ -495,6 +495,7 @@ export default function App(): ReactElement {
         void loadBuckets(active.connectionId);
       }
       if (active?.connectionId && active.bucket) {
+        const startupSource = dialogSourceFromTab(active);
         const cancelState = beginPageListRequest("refresh");
         setPage((current) => ({
           ...current,
@@ -511,6 +512,14 @@ export default function App(): ReactElement {
           .then(
             async (result) => {
               if (!isCurrentPageListRequest(cancelState)) {
+                return;
+              }
+              if (startupSource && !isActiveDialogSource(latestActiveTab(), startupSource)) {
+                setPage((current) => ({
+                  ...current,
+                  loading: false,
+                  status: STALE_TAB_ACTIVATION_STATUS,
+                }));
                 return;
               }
               if (cancelState.canceled) {
@@ -561,10 +570,33 @@ export default function App(): ReactElement {
               if (!isCurrentPageListRequest(cancelState)) {
                 return;
               }
-              setSnapshot((previous) => (previous ? { ...previous, state } : previous));
+              if (
+                startupSource &&
+                (!isActiveDialogSource(latestActiveTab(), startupSource) ||
+                  !isActiveDialogSourceInState(state, startupSource))
+              ) {
+                setPage((current) => ({
+                  ...current,
+                  loading: false,
+                  status: STALE_TAB_ACTIVATION_STATUS,
+                }));
+                return;
+              }
+              const currentSnapshot = snapshotRef.current ?? snapshot;
+              if (currentSnapshot) {
+                applySnapshot({ ...currentSnapshot, state });
+              }
             },
             (error: unknown) => {
               if (!isCurrentPageListRequest(cancelState)) {
+                return;
+              }
+              if (startupSource && !isActiveDialogSource(latestActiveTab(), startupSource)) {
+                setPage((current) => ({
+                  ...current,
+                  loading: false,
+                  status: STALE_TAB_ACTIVATION_STATUS,
+                }));
                 return;
               }
               if (cancelState.canceled) {
