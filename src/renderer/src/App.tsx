@@ -425,6 +425,10 @@ export default function App(): ReactElement {
     });
   }
 
+  function applyConfigSnapshot(next: RendererSnapshot): void {
+    applyConfigState(next, (_current, incoming) => incoming);
+  }
+
   function applyRowSoftCeilingSnapshot(next: RendererSnapshot): void {
     applyConfigState(next, (current, incoming) => ({
       ...current,
@@ -3302,7 +3306,7 @@ export default function App(): ReactElement {
           id: connection.id,
           pinnedBuckets,
         });
-        applySnapshot(next);
+        applyConfigSnapshot(next);
         if (!isActiveConnectionDialogSourceInState(next.state, source)) {
           closeStaleManualBucketDialog();
           return;
@@ -3423,7 +3427,7 @@ export default function App(): ReactElement {
       }
       const refreshedConnection =
         next.config.connections.find((item) => item.id === connection.id) ?? connection;
-      setSnapshot(next);
+      applyConfigSnapshot(next);
       setDialog({
         kind: "connection",
         connection: refreshedConnection,
@@ -3490,7 +3494,7 @@ export default function App(): ReactElement {
             ...(secret.accessKeyId && secret.secretAccessKey ? { secret } : {}),
           } satisfies UpdateConnectionInput)
         : await api.createConnection({ ...input, secret });
-      setSnapshot(next);
+      applyConfigSnapshot(next);
       setDialog({ kind: "none" });
     } catch (error) {
       setPage((current) => ({

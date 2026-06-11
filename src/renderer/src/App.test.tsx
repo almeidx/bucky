@@ -4185,6 +4185,48 @@ describe("Bucky renderer", () => {
     expect(api.listBuckets).not.toHaveBeenCalled();
   });
 
+  it("does not restore stale active tabs after manual bucket save snapshots", async () => {
+    const initialState = makeState();
+    const staleSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    staleSnapshot.config.connections = staleSnapshot.config.connections.map((connection) =>
+      connection.id === connectionId
+        ? { ...connection, pinnedBuckets: ["example-backups", "logs"] }
+        : connection,
+    );
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        updateConnection: vi.fn(async () => staleSnapshot),
+      },
+    });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.listPrefix).mockClear();
+    vi.mocked(api.listBuckets).mockClear();
+
+    await user.click(await screen.findByLabelText("Add manual bucket"));
+    await user.type(screen.getByLabelText("Manual bucket name"), "logs");
+    await user.click(screen.getByRole("button", { name: "Save manual bucket" }));
+
+    await waitFor(() =>
+      expect(api.updateConnection).toHaveBeenCalledWith({
+        id: connectionId,
+        pinnedBuckets: ["example-backups", "logs"],
+      }),
+    );
+    expect(
+      await screen.findByText(
+        "Manual bucket context changed. Open the bucket dialog again to continue.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Manual Bucket dialog" })).toBeNull();
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("");
+    expect(api.updateTab).not.toHaveBeenCalled();
+    expect(api.listPrefix).not.toHaveBeenCalled();
+    expect(api.listBuckets).not.toHaveBeenCalled();
+  });
+
   it("opens an existing bucket from the sidebar switcher", async () => {
     const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
       bucket: request.bucket,
@@ -7106,6 +7148,48 @@ describe("Bucky renderer", () => {
     expect(within(createdConnection).getByText("mini...dmin · unverified")).toBeInTheDocument();
   });
 
+  it("does not restore stale active tabs after connection save snapshots", async () => {
+    const initialState = makeState();
+    const staleSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const baseConnection = staleSnapshot.config.connections[0]!;
+    staleSnapshot.config.connections = [
+      ...staleSnapshot.config.connections,
+      {
+        ...baseConnection,
+        id: "conn_local" as ConnectionId,
+        displayName: "Local Lab",
+        provider: "minio",
+        endpoint: "https://minio.local.test",
+        region: "us-east-1",
+        addressing: "path",
+        maskedAccessKeyId: "MINI...TEST",
+        pinnedBuckets: [],
+        status: "unverified",
+      },
+    ];
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        createConnection: vi.fn(async () => staleSnapshot),
+      },
+    });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "New connection" }));
+    await user.selectOptions(screen.getByLabelText("Provider"), "minio");
+    await user.clear(screen.getByLabelText("Display name"));
+    await user.type(screen.getByLabelText("Display name"), "Local Lab");
+    await user.clear(screen.getByLabelText("Endpoint URL"));
+    await user.type(screen.getByLabelText("Endpoint URL"), "https://minio.local.test");
+    await user.type(screen.getByLabelText("Access key ID"), "MINI_ACCESS");
+    await user.type(screen.getByLabelText("Secret access key"), "mini-secret");
+    await user.click(screen.getByLabelText("Save connection"));
+
+    await waitFor(() => expect(api.createConnection).toHaveBeenCalledOnce());
+    expect(await screen.findByLabelText("Select connection Local Lab")).toBeInTheDocument();
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("");
+  });
+
   it("surfaces new connection save failures without closing the form", async () => {
     const unhandled: unknown[] = [];
     const onUnhandled = (reason: unknown): void => {
@@ -7663,7 +7747,8 @@ describe("Bucky renderer", () => {
     const archiveSnapshot = makeSnapshot(
       makeState({
         connectionId: backupConnectionId,
-        bucket: undefined,
+        bucket: "archive",
+        prefix: "archive/",
         loaded: false,
       }),
     );
@@ -7702,6 +7787,7 @@ describe("Bucky renderer", () => {
     await nextTick();
     expect(api.listBuckets).not.toHaveBeenCalled();
     expect(screen.getByLabelText("Select connection Archive Account")).toBeInTheDocument();
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("");
   });
 
   it("shows the active connection row as loading while validation is running", async () => {
