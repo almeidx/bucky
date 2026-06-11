@@ -270,6 +270,8 @@ describe("MVP scope verifier script", () => {
             "          path: release/*.AppImage",
             "          if-no-files-found: error",
             "      - run: pnpm run test:e2e",
+            "      - name: Optional MinIO integration tests",
+            "        if: ${{ env.BUCKY_TEST_S3_ENDPOINT != '' && env.BUCKY_TEST_S3_ACCESS_KEY != '' && env.BUCKY_TEST_S3_SECRET_KEY != '' && env.BUCKY_TEST_S3_BUCKET != '' }}",
             "      - run: pnpm run test:integration",
           ].join("\n"),
         },
@@ -306,6 +308,10 @@ describe("MVP scope verifier script", () => {
       "CI workflow is missing AppImage artifact upload action",
       "CI workflow is missing AppImage artifact upload path",
       "CI workflow is missing AppImage artifact upload failure mode",
+      "CI workflow is missing external integration endpoint gate",
+      "CI workflow is missing external integration access-key gate",
+      "CI workflow is missing external integration secret-key gate",
+      "CI workflow is missing external integration bucket gate",
     ]);
   });
 

@@ -32,6 +32,22 @@ const REQUIRED_WORKFLOW_SNIPPETS = [
   { label: "AppImage artifact upload action", pattern: /uses:\s*actions\/upload-artifact@v4/u },
   { label: "AppImage artifact upload path", pattern: /path:\s*release\/\*\.AppImage/u },
   { label: "AppImage artifact upload failure mode", pattern: /if-no-files-found:\s*error/u },
+  {
+    label: "external integration endpoint gate",
+    pattern: /env\.BUCKY_TEST_S3_ENDPOINT\s*!=\s*''/u,
+  },
+  {
+    label: "external integration access-key gate",
+    pattern: /env\.BUCKY_TEST_S3_ACCESS_KEY\s*!=\s*''/u,
+  },
+  {
+    label: "external integration secret-key gate",
+    pattern: /env\.BUCKY_TEST_S3_SECRET_KEY\s*!=\s*''/u,
+  },
+  {
+    label: "external integration bucket gate",
+    pattern: /env\.BUCKY_TEST_S3_BUCKET\s*!=\s*''/u,
+  },
 ];
 const BLOCKED_PACKAGE_SCRIPT_COMMANDS = [
   {
