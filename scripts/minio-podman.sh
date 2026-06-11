@@ -18,6 +18,7 @@ console_port="${BUCKY_MINIO_CONSOLE_PORT:-9001}"
 access_key="${BUCKY_TEST_S3_ACCESS_KEY:-minioadmin}"
 secret_key="${BUCKY_TEST_S3_SECRET_KEY:-minioadmin}"
 bucket="${BUCKY_TEST_S3_BUCKET:-bucky-test}"
+readiness_attempts="${BUCKY_MINIO_READY_ATTEMPTS:-60}"
 scheme="http"
 if [[ "${tls_enabled}" == "1" ]]; then
   scheme="https"
@@ -26,6 +27,11 @@ endpoint="${scheme}://127.0.0.1:${port}"
 cleanup_test_container=0
 cleanup_cert_dir=0
 cert_dir="${BUCKY_MINIO_CERT_DIR:-}"
+
+if ! [[ "${readiness_attempts}" =~ ^[1-9][0-9]*$ ]]; then
+  echo "BUCKY_MINIO_READY_ATTEMPTS must be a positive integer." >&2
+  exit 2
+fi
 
 require_podman() {
   if ! command -v podman >/dev/null 2>&1; then
@@ -122,13 +128,20 @@ start_minio() {
     -e "MC_BUCKET=${bucket}" \
     -e "MC_SCHEME=${scheme}" \
     -e "MC_INSECURE=${mc_insecure}" \
+    -e "MC_READY_ATTEMPTS=${readiness_attempts}" \
     "${mc_image}" -eu -c '
     if [ "${MC_INSECURE}" = "1" ]; then
       set -- --insecure
     else
       set --
     fi
+    attempt=1
     until mc "$@" alias set local "${MC_SCHEME}://127.0.0.1:9000" "${MC_ACCESS_KEY}" "${MC_SECRET_KEY}" >/dev/null 2>&1; do
+      if [ "${attempt}" -ge "${MC_READY_ATTEMPTS}" ]; then
+        echo "MinIO did not become ready after ${MC_READY_ATTEMPTS} attempts." >&2
+        exit 1
+      fi
+      attempt=$((attempt + 1))
       sleep 1
     done
     mc "$@" mb -p "local/${MC_BUCKET}" >/dev/null 2>&1 || true

@@ -45,4 +45,20 @@ describe("MinIO Podman script", () => {
     expect(innerShell).toContain('if [ "${MC_INSECURE}" = "1" ]; then');
     expect(innerShell).toContain("set -- --insecure");
   });
+
+  it("bounds MinIO client readiness polling", async () => {
+    const script = await readFile(scriptPath, "utf8");
+    const innerShell = minioClientShell(script);
+
+    expect(innerShell).toBeDefined();
+    expect(script).toContain('readiness_attempts="${BUCKY_MINIO_READY_ATTEMPTS:-60}"');
+    expect(script).toContain("BUCKY_MINIO_READY_ATTEMPTS must be a positive integer.");
+    expect(script).toContain('-e "MC_READY_ATTEMPTS=${readiness_attempts}"');
+    expect(innerShell).toContain("attempt=1");
+    expect(innerShell).toContain('if [ "${attempt}" -ge "${MC_READY_ATTEMPTS}" ]; then');
+    expect(innerShell).toContain(
+      'echo "MinIO did not become ready after ${MC_READY_ATTEMPTS} attempts." >&2',
+    );
+    expect(innerShell).toContain("attempt=$((attempt + 1))");
+  });
 });
