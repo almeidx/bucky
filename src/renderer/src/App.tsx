@@ -2858,23 +2858,36 @@ export default function App(): ReactElement {
   }
 
   async function clearActiveConnectionSelection(): Promise<void> {
-    const updated = await updateViewState(
-      {
-        connectionId: undefined,
-        bucket: undefined,
-        prefix: "",
-        filterText: "",
-        sort: undefined,
-        selectedKeys: [],
-        selectedRowIds: [],
-        loaded: false,
-        historyBack: [],
-        historyForward: [],
-      },
-      "Connection removal cleanup failed",
-    );
-    if (!updated) {
-      return;
+    const reset: Partial<BrowseTabState> = {
+      connectionId: undefined,
+      bucket: undefined,
+      prefix: "",
+      filterText: "",
+      sort: undefined,
+      selectedKeys: [],
+      selectedRowIds: [],
+      loaded: false,
+      historyBack: [],
+      historyForward: [],
+    };
+    let status = "Choose a connection.";
+    try {
+      await updateActiveTab(reset);
+    } catch (error) {
+      status = `Connection removal cleanup failed: ${userActionErrorMessage(error)}`;
+      setSnapshot((previous) =>
+        previous
+          ? {
+              ...previous,
+              state: {
+                ...previous.state,
+                tabs: previous.state.tabs.map((item) =>
+                  item.id === previous.state.activeTabId ? { ...item, ...reset } : item,
+                ),
+              },
+            }
+          : previous,
+      );
     }
     invalidateBucketListRequest();
     clearBrowserSelection();
@@ -2883,7 +2896,7 @@ export default function App(): ReactElement {
       rows: [],
       isTruncated: false,
       loading: false,
-      status: "Choose a connection.",
+      status,
       fullyLoaded: false,
     });
   }
