@@ -112,6 +112,16 @@ const BLOCKED_SOURCE_PATTERNS = [
     reason: "sync or mirror workflow UI",
   },
   {
+    pattern:
+      /\b(?:ParallelDownload|ParallelDownloadRequest|MultipartDownload|MultipartDownloadRequest|RangedDownload|RangedDownloadRequest|downloadPart|downloadParts|downloadRanges|startParallelDownload|startMultipartDownload|startRangedDownload)\b/u,
+    reason: "parallel/ranged multipart download API",
+  },
+  {
+    pattern:
+      /(?:["'`][^"'`]*(?:\bParallel\s+download\b|\bMultipart\s+download\b|\bMulti-part\s+download\b|\bRanged\s+download\b|\bDownload\s+in\s+parts\b|\bSplit\s+download\s+into\s+(?:parts|ranges)\b)[^"'`]*["'`]|aria-label=["'][^"']*(?:\bParallel\s+download\b|\bMultipart\s+download\b|\bMulti-part\s+download\b|\bRanged\s+download\b|\bDownload\s+in\s+parts\b|\bSplit\s+download\s+into\s+(?:parts|ranges)\b)[^"']*["']|>\s*(?:Parallel\s+download|Multipart\s+download|Multi-part\s+download|Ranged\s+download|Download\s+in\s+parts|Split\s+download\s+into\s+(?:parts|ranges))\s*<)/iu,
+    reason: "parallel/ranged multipart download UI",
+  },
+  {
     pattern: /\b(?:BulkPresign|BulkPresignRequest|bulkPresign|startBulkPresign)\b/u,
     reason: "bulk presign API",
   },

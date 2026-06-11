@@ -377,6 +377,40 @@ describe("MVP scope verifier script", () => {
     ]);
   });
 
+  it("reports parallel multipart download APIs and UI while allowing Range resume", async () => {
+    const verifier = await loadVerifier();
+    const allowedFailures: string[] = [];
+    const blockedFailures: string[] = [];
+
+    verifier.inspectProductionSource(
+      "src/main/operationQueue.ts",
+      [
+        "const rangeHeader = current > 0 ? `bytes=${current}-` : undefined;",
+        'const retryLabel = "Retry with Range resume";',
+        'const selection = "Shift-click extends a range in the object list.";',
+      ].join("\n"),
+      allowedFailures,
+    );
+    verifier.inspectProductionSource(
+      "src/renderer/src/App.tsx",
+      [
+        "interface MultipartDownloadRequest { key: string; partSize: number }",
+        "function startParallelDownload(input: ParallelDownloadRequest) { return input; }",
+        "function downloadRanges(input: RangedDownloadRequest) { return input; }",
+        '<button aria-label="Parallel download">Parallel download</button>',
+        'const label = "Download in parts";',
+        'const mode = "Ranged download";',
+      ].join("\n"),
+      blockedFailures,
+    );
+
+    expect(allowedFailures).toEqual([]);
+    expect(blockedFailures).toEqual([
+      "src/renderer/src/App.tsx is blocked: parallel/ranged multipart download API",
+      "src/renderer/src/App.tsx is blocked: parallel/ranged multipart download UI",
+    ]);
+  });
+
   it("reports post-MVP workflow APIs and UI while allowing current single-object actions", async () => {
     const verifier = await loadVerifier();
     const allowedFailures: string[] = [];
