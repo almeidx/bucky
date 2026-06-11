@@ -133,7 +133,14 @@ type DialogState =
       storageClass?: string;
       original: MetadataDialogValues;
     }
-  | { kind: "presign"; expires: number; filename: string; result?: PresignResult }
+  | {
+      kind: "presign";
+      source: DialogSource;
+      key: string;
+      expires: number;
+      filename: string;
+      result?: PresignResult;
+    }
   | {
       kind: "download";
       keys: string[];
@@ -2196,12 +2203,34 @@ export default function App(): ReactElement {
   }
 
   async function openPresignDialog(key: string): Promise<void> {
-    const details = await loadObjectDetails(key);
+    const source = dialogSourceFromTab(activeTabValue);
+    if (!source) {
+      return;
+    }
+    const details = await loadObjectDetailsForLocation(
+      source.connectionId,
+      source.bucket,
+      key,
+      false,
+      source,
+    );
     if (!details) {
+      if (!isActiveDialogSource(latestActiveTab(), source)) {
+        setPage((current) => ({
+          ...current,
+          status: "Presign selection changed. Select the object again to create a presigned URL.",
+        }));
+      }
       return;
     }
     setPreview(undefined);
-    setDialog({ kind: "presign", expires: DEFAULT_PRESIGN_SECONDS, filename: "" });
+    setDialog({
+      kind: "presign",
+      source,
+      key: details.key,
+      expires: DEFAULT_PRESIGN_SECONDS,
+      filename: "",
+    });
   }
 
   async function requestDownload(forceOptions = false): Promise<void> {
@@ -2671,16 +2700,23 @@ export default function App(): ReactElement {
   }
 
   async function confirmPresign(): Promise<void> {
-    const tab = activeTabValue;
-    if (!tab?.connectionId || !tab.bucket || !inspector || dialog.kind !== "presign") {
+    if (dialog.kind !== "presign") {
+      return;
+    }
+    if (!isActiveDialogSource(latestActiveTab(), dialog.source)) {
+      setDialog({ kind: "none" });
+      setPage((current) => ({
+        ...current,
+        status: "Presign selection changed. Select the object again to create a presigned URL.",
+      }));
       return;
     }
     const expires = boundedPresignExpiry(dialog.expires);
     try {
       const result = await api.presign({
-        connectionId: tab.connectionId,
-        bucket: tab.bucket,
-        key: inspector.key,
+        connectionId: dialog.source.connectionId,
+        bucket: dialog.source.bucket,
+        key: dialog.key,
         expiresInSeconds: expires,
         filename: dialog.filename || undefined,
       });

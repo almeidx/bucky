@@ -6203,6 +6203,55 @@ describe("Bucky renderer", () => {
     expect(screen.queryByLabelText("Presigned URL")).not.toBeInTheDocument();
   });
 
+  it("does not generate presigned URLs from stale dialogs after active tab changes", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const initialState = makeState();
+    const primaryTab = initialState.tabs[0]!;
+    const secondTab: BrowseTabState = {
+      ...primaryTab,
+      id: "tab_second" as TabId,
+      prefix: "archive/",
+      selectedKeys: [],
+      selectedRowIds: [],
+      loaded: false,
+    };
+    const switchedSnapshot = makeSnapshot({
+      ...initialState,
+      activeTabId: secondTab.id,
+      tabs: [primaryTab, secondTab],
+    });
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Create presigned URL"));
+    const dialog = await screen.findByRole("dialog", { name: "Presigned GET dialog" });
+    await user.clear(within(dialog).getByLabelText("Expiration seconds"));
+    await user.type(within(dialog).getByLabelText("Expiration seconds"), "900");
+
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await user.click(within(dialog).getByLabelText("Generate presigned URL"));
+
+    expect(
+      await screen.findByText(
+        "Presign selection changed. Select the object again to create a presigned URL.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Presigned GET dialog" })).toBeNull();
+    expect(api.presign).not.toHaveBeenCalled();
+  });
+
   it("bounds presigned URL expiration before submitting to IPC", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
