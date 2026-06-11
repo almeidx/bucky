@@ -3640,20 +3640,27 @@ export default function App(): ReactElement {
         return;
       }
     } catch (error) {
+      if (source && !isActiveConnectionSelectionSource(latestActiveTab(), source)) {
+        setPage((current) => ({
+          ...current,
+          loading: false,
+          status: STALE_TAB_LIFECYCLE_STATUS,
+        }));
+        return;
+      }
       status = `Connection removal cleanup failed: ${userActionErrorMessage(error)}`;
-      setSnapshot((previous) =>
-        previous
-          ? {
-              ...previous,
-              state: {
-                ...previous.state,
-                tabs: previous.state.tabs.map((item) =>
-                  item.id === previous.state.activeTabId ? { ...item, ...reset } : item,
-                ),
-              },
-            }
-          : previous,
-      );
+      const currentSnapshot = snapshotRef.current ?? snapshot;
+      if (currentSnapshot) {
+        applySnapshot({
+          ...currentSnapshot,
+          state: {
+            ...currentSnapshot.state,
+            tabs: currentSnapshot.state.tabs.map((item) =>
+              item.id === currentSnapshot.state.activeTabId ? { ...item, ...reset } : item,
+            ),
+          },
+        });
+      }
     }
     invalidateBucketListRequest();
     clearBrowserSelection();

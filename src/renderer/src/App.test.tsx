@@ -7941,6 +7941,53 @@ describe("Bucky renderer", () => {
     }
   });
 
+  it("does not clear a newer active tab when last-connection cleanup fails late", async () => {
+    type UpdateTabResult = Awaited<ReturnType<BuckyApi["updateTab"]>>;
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const cleanupUpdate = deferred<UpdateTabResult>();
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    switchedSnapshot.config.connections = [];
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.updateTab).mockImplementationOnce(() => cleanupUpdate.promise);
+
+    await user.click(screen.getByRole("button", { name: "Edit active connection" }));
+    await user.click(screen.getByRole("button", { name: "Remove connection" }));
+    await user.click(screen.getByRole("button", { name: "Confirm remove connection" }));
+
+    await waitFor(() => expect(api.removeConnection).toHaveBeenCalledWith(connectionId));
+    await waitFor(() => expect(api.updateTab).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      cleanupUpdate.reject(new Error("State store unavailable."));
+      await cleanupUpdate.promise.catch(() => undefined);
+    });
+
+    expect(
+      await screen.findByText("Tab context changed. Repeat the tab action to continue."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("Connection removal cleanup failed: State store unavailable."),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("0 connections")).toBeInTheDocument();
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("archive/");
+    expect(screen.queryByText("manifest.json")).toBeInTheDocument();
+  });
+
   it("surfaces snapshot refresh failures after successful connection tests", async () => {
     const unhandled: unknown[] = [];
     const onUnhandled = (reason: unknown): void => {
