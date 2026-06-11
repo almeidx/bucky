@@ -6433,6 +6433,64 @@ describe("Bucky renderer", () => {
     expect(listBuckets).toHaveBeenCalledWith(backupConnectionId);
   });
 
+  it("does not switch tabs when a stale dialog removes an inactive connection", async () => {
+    const backupConnectionId = "conn_archive" as ConnectionId;
+    const baseConnection = makeSnapshot(makeState()).config.connections[0]!;
+    const archiveConnection: RendererSnapshot["config"]["connections"][number] = {
+      ...baseConnection,
+      id: backupConnectionId,
+      displayName: "Archive Account",
+      provider: "backblaze-b2",
+      endpoint: "https://s3.us-west-004.backblazeb2.com",
+      region: "us-west-004",
+      maskedAccessKeyId: "B2...TEST",
+    };
+    const connections: RendererSnapshot["config"]["connections"] = [
+      baseConnection,
+      archiveConnection,
+    ];
+    const archiveState = makeState({
+      connectionId: backupConnectionId,
+      bucket: undefined,
+      loaded: false,
+    });
+    const activeArchiveSnapshot = makeSnapshot(archiveState);
+    activeArchiveSnapshot.config.connections = connections;
+    const afterRemovalSnapshot = makeSnapshot(archiveState);
+    afterRemovalSnapshot.config.connections = [archiveConnection];
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const { api } = await renderWithMockApi({
+      config: { connections },
+      api: {
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+        removeConnection: vi.fn(async () => afterRemovalSnapshot),
+      },
+    });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+
+    await user.click(screen.getByRole("button", { name: "Edit active connection" }));
+    await user.click(screen.getByRole("button", { name: "Remove connection" }));
+    const dialog = await screen.findByRole("dialog", { name: "Remove Connection dialog" });
+
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(activeArchiveSnapshot);
+    });
+    vi.mocked(api.updateTab).mockClear();
+
+    await user.click(within(dialog).getByRole("button", { name: "Confirm remove connection" }));
+
+    await waitFor(() => expect(api.removeConnection).toHaveBeenCalledWith(connectionId));
+    expect(api.updateTab).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog", { name: "Remove Connection dialog" })).toBeNull();
+    expect(screen.queryByLabelText("Select connection AWS")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Select connection Archive Account")).toBeInTheDocument();
+  });
+
   it("cancels connection removal from the confirmation dialog", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
