@@ -1284,6 +1284,9 @@ export default function App(): ReactElement {
     if (!tab?.connectionId || !tab.bucket || !page.continuationToken || page.loading) {
       return;
     }
+    const prefetchOptions: RegionRetryOptions = {
+      source: dialogSourceFromTab(tab),
+    };
     if (prefetchContinuationRef.current === page.continuationToken) {
       return;
     }
@@ -1293,6 +1296,10 @@ export default function App(): ReactElement {
     }
     prefetchContinuationRef.current = page.continuationToken;
     const cancelState = beginPageListRequest("prefetch");
+    if (showStalePrefixRefreshStatus(prefetchOptions)) {
+      finishPageListRequest(cancelState);
+      return;
+    }
     setPage((current) => ({ ...current, loading: true, status: "Loading next page." }));
     try {
       const result = await api.listPrefix({
@@ -1303,6 +1310,9 @@ export default function App(): ReactElement {
         requestId: cancelState.requestId,
       });
       if (!isCurrentPageListRequest(cancelState)) {
+        return;
+      }
+      if (showStalePrefixRefreshStatus(prefetchOptions)) {
         return;
       }
       if (cancelState.canceled) {
@@ -1327,6 +1337,9 @@ export default function App(): ReactElement {
       }
     } catch (error) {
       if (!isCurrentPageListRequest(cancelState)) {
+        return;
+      }
+      if (showStalePrefixRefreshStatus(prefetchOptions)) {
         return;
       }
       if (cancelState.canceled) {

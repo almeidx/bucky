@@ -2216,6 +2216,82 @@ describe("Bucky renderer", () => {
     expect(listPrefix).toHaveBeenCalledTimes(2);
   });
 
+  it("ignores next-page prefetch rows after active tab snapshot changes", async () => {
+    type ListPrefixResult = Awaited<ReturnType<BuckyApi["listPrefix"]>>;
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const nextPage = deferred<ListPrefixResult>();
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => {
+      if (request.continuationToken) {
+        return nextPage.promise;
+      }
+      return {
+        bucket: "example-backups",
+        prefix: "",
+        rows: [
+          {
+            id: "object:first-page.log",
+            type: "object" as const,
+            key: "first-page.log",
+            displayName: "first-page.log",
+            size: 1,
+          },
+        ],
+        continuationToken: "page-2",
+        isTruncated: true,
+        loadedCount: 1,
+        statusMessage: "Loaded first page.",
+      };
+    });
+    await renderWithMockApi({
+      appState: initialState,
+      api: {
+        listPrefix,
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+
+    await screen.findByText("first-page.log");
+    const objectList = screen.getByLabelText("Object list");
+    makeScrollableNearEnd(objectList);
+    fireEvent.scroll(objectList);
+
+    await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      nextPage.resolve({
+        bucket: "example-backups",
+        prefix: "",
+        rows: [
+          {
+            id: "object:late-next-page.log",
+            type: "object",
+            key: "late-next-page.log",
+            displayName: "late-next-page.log",
+            size: 2,
+          },
+        ],
+        isTruncated: false,
+        loadedCount: 2,
+        statusMessage: "End of prefix.",
+      });
+      await nextPage.promise;
+    });
+
+    expect(
+      await screen.findByText("Prefix context changed. Refresh again to continue."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("late-next-page.log")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("archive/");
+  });
+
   it("blocks automatic next-page prefetch at the row soft ceiling", async () => {
     const listPrefix = vi.fn(async () => ({
       bucket: "example-backups",
