@@ -6683,6 +6683,68 @@ describe("Bucky renderer", () => {
     }
   });
 
+  it("does not refresh tested-connection buckets after validation switches to another active tab", async () => {
+    const backupConnectionId = "conn_archive" as ConnectionId;
+    const baseConnection = makeSnapshot(makeState()).config.connections[0]!;
+    const archiveConnection: RendererSnapshot["config"]["connections"][number] = {
+      ...baseConnection,
+      id: backupConnectionId,
+      displayName: "Archive Account",
+      provider: "backblaze-b2",
+      endpoint: "https://s3.us-west-004.backblazeb2.com",
+      region: "us-west-004",
+      maskedAccessKeyId: "B2...TEST",
+    };
+    const connections: RendererSnapshot["config"]["connections"] = [
+      baseConnection,
+      archiveConnection,
+    ];
+    const initialSnapshot = makeSnapshot(makeState());
+    initialSnapshot.config.connections = connections;
+    const archiveSnapshot = makeSnapshot(
+      makeState({
+        connectionId: backupConnectionId,
+        bucket: undefined,
+        loaded: false,
+      }),
+    );
+    archiveSnapshot.config.connections = connections;
+    const snapshotRequest = vi
+      .fn()
+      .mockResolvedValueOnce(initialSnapshot)
+      .mockResolvedValueOnce(archiveSnapshot);
+    const testConnection = vi.fn(async () => ({
+      ok: true,
+      checkedAt: "2026-06-06T00:00:00.000Z",
+      message: "Connected.",
+    }));
+    const listBuckets = vi.fn(async (id: ConnectionId) =>
+      id === backupConnectionId
+        ? [{ name: "archive", status: "verified" as const, manuallyPinned: false }]
+        : [{ name: "example-backups", status: "verified" as const, manuallyPinned: false }],
+    );
+    const { api } = await renderWithMockApi({
+      api: {
+        snapshot: snapshotRequest,
+        testConnection,
+        listBuckets,
+      },
+    });
+    const user = userEvent.setup();
+
+    await screen.findByText("manifest.json");
+    vi.mocked(api.listBuckets).mockClear();
+    await user.click(await screen.findByRole("button", { name: "Edit active connection" }));
+    await user.click(screen.getByRole("button", { name: "Test connection" }));
+
+    await waitFor(() => expect(testConnection).toHaveBeenCalledWith(connectionId));
+    expect(await screen.findByText("Verified")).toBeInTheDocument();
+    expect(screen.getByText("Connected.")).toBeInTheDocument();
+    await nextTick();
+    expect(api.listBuckets).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Select connection Archive Account")).toBeInTheDocument();
+  });
+
   it("shows the active connection row as loading while validation is running", async () => {
     type Validation = Awaited<ReturnType<BuckyApi["testConnection"]>>;
     const validation = deferred<Validation>();

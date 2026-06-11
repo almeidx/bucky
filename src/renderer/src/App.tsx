@@ -2766,7 +2766,8 @@ export default function App(): ReactElement {
         validation,
         testing: false,
       });
-      if (activeTabValue?.connectionId === connection.id) {
+      const refreshedActiveTab = next.state.tabs.find((tab) => tab.id === next.state.activeTabId);
+      if (refreshedActiveTab?.connectionId === connection.id) {
         void loadBuckets(connection.id);
       }
     } catch (error) {
