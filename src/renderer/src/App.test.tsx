@@ -1711,6 +1711,62 @@ describe("Bucky renderer", () => {
     }
   });
 
+  it("does not restore stale active tabs after row soft-ceiling persistence", async () => {
+    const directJump = vi.fn(async () => ({
+      bucket: "example-backups",
+      prefix: "logs/",
+      treatedAs: "prefix" as const,
+      rows: {
+        bucket: "example-backups",
+        prefix: "logs/",
+        rows: [
+          {
+            id: "object:logs/a.log",
+            type: "object" as const,
+            key: "logs/a.log",
+            displayName: "a.log",
+            size: 1,
+          },
+          {
+            id: "object:logs/b.log",
+            type: "object" as const,
+            key: "logs/b.log",
+            displayName: "b.log",
+            size: 2,
+          },
+        ],
+        continuationToken: "page-2",
+        isTruncated: true,
+        loadedCount: 2,
+        statusMessage: "Loaded first page.",
+      },
+    }));
+    const staleSnapshot = makeActiveTabSwitchSnapshot(makeState());
+    staleSnapshot.config.rowSoftCeiling = 6000;
+    const { api } = await renderWithMockApi({
+      config: { rowSoftCeiling: 2 },
+      api: {
+        directJump,
+        setRowSoftCeiling: vi.fn(async () => staleSnapshot),
+      },
+    });
+    const user = userEvent.setup();
+
+    await screen.findByText("manifest.json");
+    await user.type(screen.getByLabelText("Path or S3 URI"), "logs/{Enter}");
+    expect(await screen.findByText("Row Soft Ceiling")).toBeInTheDocument();
+
+    await user.clear(screen.getByLabelText("New row soft ceiling"));
+    await user.type(screen.getByLabelText("New row soft ceiling"), "6000");
+    await user.click(screen.getByRole("button", { name: "Raise row soft ceiling" }));
+
+    await waitFor(() => expect(api.setRowSoftCeiling).toHaveBeenCalledWith(6000));
+    expect(
+      screen.queryByRole("dialog", { name: "Row Soft Ceiling dialog" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("logs/");
+  });
+
   it("stops load-all at the row soft ceiling until the user raises it", async () => {
     const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => {
       if (request.continuationToken) {
@@ -8371,6 +8427,7 @@ describe("Bucky renderer", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "Download dialog" })).toBeNull();
     expect(api.startDownload).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("");
   });
 
   it("does not start downloads from stale dialogs after active tab changes", async () => {
@@ -9285,6 +9342,26 @@ describe("Bucky renderer", () => {
     } finally {
       process.off("unhandledRejection", onUnhandled);
     }
+  });
+
+  it("does not restore stale active tabs after verbose logging persistence", async () => {
+    const staleSnapshot = makeActiveTabSwitchSnapshot(makeState({}, { diagnosticsOpen: true }));
+    staleSnapshot.config.verboseLogging = true;
+    const { api } = await renderWithMockApi({
+      appState: makeState({}, { diagnosticsOpen: true }),
+      api: {
+        setVerboseLogging: vi.fn(async () => staleSnapshot),
+      },
+    });
+    const user = userEvent.setup();
+
+    expect(await screen.findByText("Only warnings are written.")).toBeInTheDocument();
+
+    await user.click(screen.getByLabelText("Verbose logging"));
+
+    await waitFor(() => expect(api.setVerboseLogging).toHaveBeenCalledWith(true));
+    expect(await screen.findByText("Debug log lines are enabled.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("");
   });
 
   it("shows only masked material in import previews", async () => {

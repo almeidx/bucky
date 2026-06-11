@@ -408,6 +408,52 @@ export default function App(): ReactElement {
     });
   }
 
+  function applyConfigState(
+    next: RendererSnapshot,
+    mergeConfig: (
+      current: RendererSnapshot["config"],
+      incoming: RendererSnapshot["config"],
+    ) => RendererSnapshot["config"],
+  ): void {
+    const latest = snapshotRef.current ?? snapshot;
+    if (!latest) {
+      return;
+    }
+    applySnapshot({
+      ...latest,
+      config: mergeConfig(latest.config, next.config),
+    });
+  }
+
+  function applyRowSoftCeilingSnapshot(next: RendererSnapshot): void {
+    applyConfigState(next, (current, incoming) => ({
+      ...current,
+      rowSoftCeiling: incoming.rowSoftCeiling,
+    }));
+  }
+
+  function applyDownloadPreferencesSnapshot(next: RendererSnapshot): void {
+    applyConfigState(next, (current, incoming) => {
+      const merged = {
+        ...current,
+        alwaysAskDownloadDirectory: incoming.alwaysAskDownloadDirectory,
+      };
+      if (incoming.defaultDownloadDirectory === undefined) {
+        delete merged.defaultDownloadDirectory;
+      } else {
+        merged.defaultDownloadDirectory = incoming.defaultDownloadDirectory;
+      }
+      return merged;
+    });
+  }
+
+  function applyVerboseLoggingSnapshot(next: RendererSnapshot): void {
+    applyConfigState(next, (current, incoming) => ({
+      ...current,
+      verboseLogging: incoming.verboseLogging,
+    }));
+  }
+
   useEffect(() => {
     snapshotRef.current = snapshot;
   }, [snapshot]);
@@ -1573,7 +1619,7 @@ export default function App(): ReactElement {
       }));
       return;
     }
-    setSnapshot(next);
+    applyRowSoftCeilingSnapshot(next);
     setDialog({ kind: "none" });
     setPage((current) => ({
       ...current,
@@ -2805,8 +2851,11 @@ export default function App(): ReactElement {
             : snapshot?.config.defaultDownloadDirectory,
           dialog.alwaysAsk,
         );
-        setSnapshot(next);
-        if (!isActiveDialogSourceInState(next.state, dialog.source)) {
+        applyDownloadPreferencesSnapshot(next);
+        if (
+          !isActiveDialogSource(latestActiveTab(), dialog.source) ||
+          !isActiveDialogSourceInState(next.state, dialog.source)
+        ) {
           setDialog({ kind: "none" });
           setPage((current) => ({
             ...current,
@@ -4177,7 +4226,7 @@ export default function App(): ReactElement {
         onSetOpen={setDiagnosticsOpen}
         state={snapshot.state}
         snapshot={snapshot}
-        setSnapshot={setSnapshot}
+        applyVerboseLoggingSnapshot={applyVerboseLoggingSnapshot}
         onStatus={(status) => setPage((current) => ({ ...current, status }))}
       />
       {paletteOpen && (
@@ -4939,13 +4988,13 @@ function DiagnosticsPanel({
   onSetOpen,
   state,
   snapshot,
-  setSnapshot,
+  applyVerboseLoggingSnapshot,
   onStatus,
 }: {
   onSetOpen(diagnosticsOpen: boolean): Promise<void>;
   state: AppState;
   snapshot: RendererSnapshot;
-  setSnapshot(value: RendererSnapshot): void;
+  applyVerboseLoggingSnapshot(value: RendererSnapshot): void;
   onStatus(status: string): void;
 }): ReactElement {
   if (!state.layout.diagnosticsOpen) {
@@ -4976,7 +5025,7 @@ function DiagnosticsPanel({
             onChange={async (event) => {
               try {
                 const next = await api.setVerboseLogging(event.currentTarget.checked);
-                setSnapshot(next);
+                applyVerboseLoggingSnapshot(next);
               } catch (error) {
                 onStatus(`Verbose logging update failed: ${userActionErrorMessage(error)}`);
               }
