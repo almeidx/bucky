@@ -142,6 +142,16 @@ const BLOCKED_SOURCE_PATTERNS = [
     reason: "multi-window workflow UI",
   },
   {
+    pattern:
+      /\b(?:autoUpdater|AutoUpdateSettings|UpdateAvailableNotification|checkForUpdates|downloadUpdate|quitAndInstall|setFeedURL)\b/u,
+    reason: "self-update workflow API",
+  },
+  {
+    pattern:
+      /(?:["'`][^"'`]*(?:\bCheck\s+for\s+updates\b|\bAutomatic\s+updates\b|\bUpdate\s+available\b|\bInstall\s+update\b|\bRestart\s+to\s+update\b)[^"'`]*["'`]|aria-label=["'][^"']*(?:\bCheck\s+for\s+updates\b|\bAutomatic\s+updates\b|\bUpdate\s+available\b|\bInstall\s+update\b|\bRestart\s+to\s+update\b)[^"']*["']|>\s*(?:Check\s+for\s+updates|Automatic\s+updates|Update\s+available|Install\s+update|Restart\s+to\s+update)\s*<)/iu,
+    reason: "self-update workflow UI",
+  },
+  {
     pattern: /\b(?:BulkPresign|BulkPresignRequest|bulkPresign|startBulkPresign)\b/u,
     reason: "bulk presign API",
   },

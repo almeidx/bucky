@@ -478,6 +478,40 @@ describe("MVP scope verifier script", () => {
     ]);
   });
 
+  it("reports self-update APIs and UI while allowing normal state update names", async () => {
+    const verifier = await loadVerifier();
+    const allowedFailures: string[] = [];
+    const blockedFailures: string[] = [];
+
+    verifier.inspectProductionSource(
+      "src/main/ipc.ts",
+      [
+        "function updateTab(input: unknown) { return input; }",
+        "function updateConnection(input: unknown) { return input; }",
+        'const label = "Update metadata";',
+      ].join("\n"),
+      allowedFailures,
+    );
+    verifier.inspectProductionSource(
+      "src/main/index.ts",
+      [
+        "autoUpdater.checkForUpdates();",
+        "autoUpdater.downloadUpdate();",
+        "autoUpdater.quitAndInstall();",
+        '<button aria-label="Check for updates">Check for updates</button>',
+        'const status = "Update available";',
+        'const action = "Restart to update";',
+      ].join("\n"),
+      blockedFailures,
+    );
+
+    expect(allowedFailures).toEqual([]);
+    expect(blockedFailures).toEqual([
+      "src/main/index.ts is blocked: self-update workflow API",
+      "src/main/index.ts is blocked: self-update workflow UI",
+    ]);
+  });
+
   it("reports post-MVP workflow APIs and UI while allowing current single-object actions", async () => {
     const verifier = await loadVerifier();
     const allowedFailures: string[] = [];
