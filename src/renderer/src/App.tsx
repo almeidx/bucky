@@ -3485,6 +3485,7 @@ export default function App(): ReactElement {
     if (!connection) {
       return;
     }
+    const source = connectionDialogSourceFromTab(activeTabValue);
     setDialog({
       kind: "connection",
       connection,
@@ -3520,8 +3521,11 @@ export default function App(): ReactElement {
         testing: false,
       });
       const refreshedActiveTab = next.state.tabs.find((tab) => tab.id === next.state.activeTabId);
-      if (refreshedActiveTab?.connectionId === connection.id) {
-        void loadBuckets(connection.id);
+      if (
+        refreshedActiveTab?.connectionId === connection.id &&
+        (!source || isActiveConnectionDialogSource(latestActiveTab(), source))
+      ) {
+        void loadBuckets(connection.id, source ? { source } : {});
       }
     } catch (error) {
       const normalizedError = normalizedProviderError(error);

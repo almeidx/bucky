@@ -8099,6 +8099,57 @@ describe("Bucky renderer", () => {
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("");
   });
 
+  it("does not refresh tested-connection buckets after live active tab changes during validation", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const snapshotRefresh = deferred<RendererSnapshot>();
+    const initialState = makeState();
+    const initialSnapshot = makeSnapshot(initialState);
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const snapshotRequest = vi
+      .fn()
+      .mockResolvedValueOnce(initialSnapshot)
+      .mockImplementationOnce(() => snapshotRefresh.promise);
+    const testConnection = vi.fn(async () => ({
+      ok: true,
+      checkedAt: "2026-06-06T00:00:00.000Z",
+      message: "Connected.",
+    }));
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        snapshot: snapshotRequest,
+        testConnection,
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+
+    await screen.findByText("manifest.json");
+    vi.mocked(api.listBuckets).mockClear();
+    await user.click(await screen.findByRole("button", { name: "Edit active connection" }));
+    await user.click(screen.getByRole("button", { name: "Test connection" }));
+
+    await waitFor(() => expect(testConnection).toHaveBeenCalledWith(connectionId));
+    await waitFor(() => expect(snapshotRequest).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      snapshotRefresh.resolve(initialSnapshot);
+      await snapshotRefresh.promise;
+    });
+
+    expect(await screen.findByText("Verified")).toBeInTheDocument();
+    expect(screen.getByText("Connected.")).toBeInTheDocument();
+    await nextTick();
+    expect(api.listBuckets).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("archive/");
+  });
+
   it("shows the active connection row as loading while validation is running", async () => {
     type Validation = Awaited<ReturnType<BuckyApi["testConnection"]>>;
     const validation = deferred<Validation>();
