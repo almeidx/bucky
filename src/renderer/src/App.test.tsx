@@ -5155,6 +5155,103 @@ describe("Bucky renderer", () => {
     }
   });
 
+  it("does not open delete confirmations after active tab changes during versioning checks", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const versioning = deferred<string | undefined>();
+    const initialState = makeState();
+    const primaryTab = initialState.tabs[0]!;
+    const secondTab: BrowseTabState = {
+      ...primaryTab,
+      id: "tab_second" as TabId,
+      prefix: "archive/",
+      selectedKeys: [],
+      selectedRowIds: [],
+      loaded: false,
+    };
+    const switchedSnapshot = makeSnapshot({
+      ...initialState,
+      activeTabId: secondTab.id,
+      tabs: [primaryTab, secondTab],
+    });
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        bucketVersioning: vi.fn(() => versioning.promise),
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Delete"));
+    await waitFor(() =>
+      expect(api.bucketVersioning).toHaveBeenCalledWith(connectionId, "example-backups"),
+    );
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      versioning.resolve(undefined);
+      await versioning.promise;
+    });
+
+    expect(
+      await screen.findByText("Delete selection changed. Select the items again to delete."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Delete dialog" })).toBeNull();
+    expect(api.startDelete).not.toHaveBeenCalled();
+  });
+
+  it("does not start deletes from stale confirmations after active tab changes", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const initialState = makeState();
+    const primaryTab = initialState.tabs[0]!;
+    const secondTab: BrowseTabState = {
+      ...primaryTab,
+      id: "tab_second" as TabId,
+      prefix: "archive/",
+      selectedKeys: [],
+      selectedRowIds: [],
+      loaded: false,
+    };
+    const switchedSnapshot = makeSnapshot({
+      ...initialState,
+      activeTabId: secondTab.id,
+      tabs: [primaryTab, secondTab],
+    });
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Delete"));
+    const dialog = await screen.findByRole("dialog", { name: "Delete dialog" });
+    expect(within(dialog).getByText("Delete manifest.json?")).toBeInTheDocument();
+
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await user.click(within(dialog).getByLabelText("Confirm delete"));
+
+    expect(
+      await screen.findByText("Delete selection changed. Select the items again to delete."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Delete dialog" })).toBeNull();
+    expect(api.startDelete).not.toHaveBeenCalled();
+  });
+
   it("starts downloads and opens download options from the row context menu", async () => {
     const { api } = await renderWithMockApi({
       config: { defaultDownloadDirectory: "/tmp/default-downloads" },

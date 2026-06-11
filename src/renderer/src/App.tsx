@@ -105,6 +105,7 @@ type DialogState =
       kind: "confirm-delete";
       keys: string[];
       prefixes: string[];
+      source: DialogSource;
       plan: ReturnType<typeof deleteConfirmationPlan>;
       typed: string;
     }
@@ -133,7 +134,7 @@ type DialogState =
       kind: "download";
       keys: string[];
       prefixes: string[];
-      source: DownloadSource;
+      source: DialogSource;
       destination: string;
       destinationKind: NonNullable<DownloadRequest["destinationKind"]>;
       conflictPolicy: Exclude<ConflictPolicy, "ask">;
@@ -178,7 +179,7 @@ interface MetadataDialogValues {
   userMetadata: Record<string, string>;
 }
 
-interface DownloadSource {
+interface DialogSource {
   tabId: BrowseTabState["id"];
   connectionId: ConnectionId;
   bucket: string;
@@ -305,6 +306,7 @@ export default function App(): ReactElement {
   const [pageListRequest, setPageListRequest] = useState<PageListRequestState | undefined>();
   const [loadAllRequest, setLoadAllRequest] = useState<LoadAllRequestState | undefined>();
   const [previewRequest, setPreviewRequest] = useState<PreviewRequestState | undefined>();
+  const snapshotRef = useRef<RendererSnapshot | undefined>(undefined);
   const tableRef = useRef<HTMLDivElement>(null);
   const pathInputRef = useRef<HTMLInputElement>(null);
   const prefetchContinuationRef = useRef<string | undefined>(undefined);
@@ -340,6 +342,20 @@ export default function App(): ReactElement {
     ? `${activeConnectionValue.displayName}${activeConnectionRegion ? ` · ${activeConnectionRegion}` : ""}`
     : undefined;
 
+  function applySnapshot(next: RendererSnapshot): void {
+    snapshotRef.current = next;
+    setSnapshot(next);
+  }
+
+  function latestActiveTab(): BrowseTabState | undefined {
+    const latest = snapshotRef.current ?? snapshot;
+    return latest?.state.tabs.find((tab) => tab.id === latest.state.activeTabId);
+  }
+
+  useEffect(() => {
+    snapshotRef.current = snapshot;
+  }, [snapshot]);
+
   useEffect(() => {
     applyThemeMode(themeMode);
   }, [themeMode]);
@@ -348,7 +364,7 @@ export default function App(): ReactElement {
     void loadInitialSnapshot();
     const unsubscribeTransfers = api.onTransfersChanged(setTransfers);
     const unsubscribeReports = api.onReportsChanged(setReports);
-    const unsubscribeSnapshot = api.onSnapshotChanged(setSnapshot);
+    const unsubscribeSnapshot = api.onSnapshotChanged(applySnapshot);
     return () => {
       unsubscribeTransfers();
       unsubscribeReports();
@@ -360,7 +376,7 @@ export default function App(): ReactElement {
     setStartupError(undefined);
     try {
       const next = await api.snapshot();
-      setSnapshot(next);
+      applySnapshot(next);
       setTransfers(next.transfers);
       setReports((current) => (current.length > 0 ? current : next.state.recentReports));
       const active = next.state.tabs.find((tab) => tab.id === next.state.activeTabId);
@@ -2139,7 +2155,7 @@ export default function App(): ReactElement {
 
   async function requestDownload(forceOptions = false): Promise<void> {
     const tab = activeTabValue;
-    const source = downloadSourceFromTab(tab);
+    const source = dialogSourceFromTab(tab);
     if (!source) {
       return;
     }
@@ -2283,7 +2299,7 @@ export default function App(): ReactElement {
     if (dialog.kind !== "download") {
       return;
     }
-    if (!isActiveDownloadSource(activeTabValue, dialog.source)) {
+    if (!isActiveDialogSource(latestActiveTab(), dialog.source)) {
       setDialog({ kind: "none" });
       setPage((current) => ({
         ...current,
@@ -2330,7 +2346,7 @@ export default function App(): ReactElement {
           dialog.alwaysAsk,
         );
         setSnapshot(next);
-        if (!isActiveDownloadSourceInState(next.state, dialog.source)) {
+        if (!isActiveDialogSourceInState(next.state, dialog.source)) {
           setDialog({ kind: "none" });
           setPage((current) => ({
             ...current,
@@ -2399,7 +2415,8 @@ export default function App(): ReactElement {
 
   async function requestDelete(): Promise<void> {
     const tab = activeTabValue;
-    if (!tab?.connectionId || !tab.bucket) {
+    const source = dialogSourceFromTab(tab);
+    if (!source) {
       return;
     }
     const keys = selectedRows.filter((row) => row.type !== "prefix").map((row) => row.key);
@@ -2410,17 +2427,25 @@ export default function App(): ReactElement {
     const versioned =
       Boolean(inspector?.versioningWarning) ||
       (await api
-        .bucketVersioning(tab.connectionId, tab.bucket)
+        .bucketVersioning(source.connectionId, source.bucket)
         .then(isBucketVersioningVisible)
         .catch(() => false));
+    if (!isActiveDialogSource(latestActiveTab(), source)) {
+      setPage((current) => ({
+        ...current,
+        status: "Delete selection changed. Select the items again to delete.",
+      }));
+      return;
+    }
     setDialog({
       kind: "confirm-delete",
       keys,
       prefixes,
+      source,
       plan: deleteConfirmationPlan({
         keys,
         prefixes,
-        bucket: tab.bucket,
+        bucket: source.bucket,
         versioned,
       }),
       typed: "",
@@ -2428,8 +2453,15 @@ export default function App(): ReactElement {
   }
 
   async function confirmDelete(): Promise<void> {
-    const tab = activeTabValue;
-    if (!tab?.connectionId || !tab.bucket || dialog.kind !== "confirm-delete") {
+    if (dialog.kind !== "confirm-delete") {
+      return;
+    }
+    if (!isActiveDialogSource(latestActiveTab(), dialog.source)) {
+      setDialog({ kind: "none" });
+      setPage((current) => ({
+        ...current,
+        status: "Delete selection changed. Select the items again to delete.",
+      }));
       return;
     }
     if (dialog.plan.level === "typed" && dialog.typed !== dialog.plan.typedValue) {
@@ -2437,8 +2469,8 @@ export default function App(): ReactElement {
     }
     try {
       await api.startDelete({
-        connectionId: tab.connectionId,
-        bucket: tab.bucket,
+        connectionId: dialog.source.connectionId,
+        bucket: dialog.source.bucket,
         keys: dialog.keys,
         prefixes: dialog.prefixes,
       });
@@ -5994,7 +6026,7 @@ function localDownloadPath(destination: string, key: string): string {
   return root ? `${root}/${relative}` : relative;
 }
 
-function downloadSourceFromTab(tab?: BrowseTabState): DownloadSource | undefined {
+function dialogSourceFromTab(tab?: BrowseTabState): DialogSource | undefined {
   if (!tab?.connectionId || !tab.bucket) {
     return undefined;
   }
@@ -6006,7 +6038,7 @@ function downloadSourceFromTab(tab?: BrowseTabState): DownloadSource | undefined
   };
 }
 
-function isActiveDownloadSource(tab: BrowseTabState | undefined, source: DownloadSource): boolean {
+function isActiveDialogSource(tab: BrowseTabState | undefined, source: DialogSource): boolean {
   return (
     tab?.id === source.tabId &&
     tab.connectionId === source.connectionId &&
@@ -6015,8 +6047,8 @@ function isActiveDownloadSource(tab: BrowseTabState | undefined, source: Downloa
   );
 }
 
-function isActiveDownloadSourceInState(state: AppState, source: DownloadSource): boolean {
-  return isActiveDownloadSource(
+function isActiveDialogSourceInState(state: AppState, source: DialogSource): boolean {
+  return isActiveDialogSource(
     state.tabs.find((tab) => tab.id === state.activeTabId),
     source,
   );
