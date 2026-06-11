@@ -154,6 +154,7 @@ type DialogState =
     }
   | {
       kind: "load-all";
+      source: DialogSource;
       reason: "filter" | "manual" | "sort";
       estimate: ReturnType<typeof estimateLoadAll>;
       filterText: string;
@@ -293,6 +294,8 @@ const NO_METADATA_CHANGES_WARNING = "No metadata changes were provided.";
 const DUPLICATE_TAG_KEYS_WARNING = "Tag keys are case-insensitive and must be unique.";
 const DUPLICATE_USER_METADATA_KEYS_WARNING =
   "User metadata keys are case-insensitive and must be unique.";
+const STALE_LOAD_ALL_STATUS =
+  "Load all context changed. Open the load-all action again to continue.";
 const MAX_NAVIGATION_HISTORY = 50;
 
 export default function App(): ReactElement {
@@ -1153,9 +1156,9 @@ export default function App(): ReactElement {
     }
   }
 
-  async function loadAllRows(): Promise<boolean> {
-    const tab = activeTabValue;
-    if (!tab?.connectionId || !tab.bucket) {
+  async function loadAllRows(source: DialogSource): Promise<boolean> {
+    if (!isActiveDialogSource(latestActiveTab(), source)) {
+      showStaleLoadAllStatus();
       return false;
     }
     if (!page.continuationToken || page.loading) {
@@ -1197,13 +1200,17 @@ export default function App(): ReactElement {
         cancelState.rowsLoaded = rows.length;
         setLoadAllRequest({ requestId, loadedCount: rows.length, canceling: false });
         const result = await api.listPrefix({
-          connectionId: tab.connectionId,
-          bucket: tab.bucket,
-          prefix: tab.prefix,
+          connectionId: source.connectionId,
+          bucket: source.bucket,
+          prefix: source.prefix,
           continuationToken,
           requestId,
         });
         if (!isCurrentLoadAllRequest(cancelState)) {
+          return false;
+        }
+        if (!isActiveDialogSource(latestActiveTab(), source)) {
+          showStaleLoadAllStatus();
           return false;
         }
         if (cancelState.canceled) {
@@ -1214,7 +1221,7 @@ export default function App(): ReactElement {
         continuationToken = result.continuationToken;
         isTruncated = result.isTruncated;
         status = result.statusMessage;
-        updateVisibleBucketStatus(tab.bucket, "verified");
+        updateVisibleBucketStatus(source.bucket, "verified");
         if (isRowSoftCeilingReached(rows.length, isTruncated)) {
           setPage({
             rows,
@@ -1247,8 +1254,12 @@ export default function App(): ReactElement {
         setCanceledLoadAllPage(rows, continuationToken, isTruncated);
         return false;
       }
+      if (!isActiveDialogSource(latestActiveTab(), source)) {
+        showStaleLoadAllStatus();
+        return false;
+      }
       const normalized = normalizedProviderError(error);
-      updateVisibleBucketStatus(tab.bucket, "error", normalized);
+      updateVisibleBucketStatus(source.bucket, "error", normalized);
       setPage({
         rows,
         continuationToken,
@@ -1389,6 +1400,14 @@ export default function App(): ReactElement {
     });
   }
 
+  function showStaleLoadAllStatus(): void {
+    setPage((current) => ({
+      ...current,
+      loading: false,
+      status: STALE_LOAD_ALL_STATUS,
+    }));
+  }
+
   function isRowSoftCeilingReached(
     loadedCount: number,
     isTruncated: boolean,
@@ -1432,11 +1451,13 @@ export default function App(): ReactElement {
   }
 
   function requestLoadAll(reason: "filter" | "manual" | "sort" = "manual"): void {
-    if (!page.isTruncated) {
+    const source = dialogSourceFromTab(activeTabValue);
+    if (!source || !page.isTruncated) {
       return;
     }
     setDialog({
       kind: "load-all",
+      source,
       reason,
       estimate: estimateLoadAll(page.rows.length, page.isTruncated),
       filterText: activeTabValue?.filterText ?? "",
@@ -1450,8 +1471,16 @@ export default function App(): ReactElement {
     }
     const intent = dialog;
     setDialog({ kind: "none" });
-    const loaded = await loadAllRows();
+    if (!isActiveDialogSource(latestActiveTab(), intent.source)) {
+      showStaleLoadAllStatus();
+      return;
+    }
+    const loaded = await loadAllRows(intent.source);
     if (loaded && intent.sort) {
+      if (!isActiveDialogSource(latestActiveTab(), intent.source)) {
+        showStaleLoadAllStatus();
+        return;
+      }
       await updateViewState({ sort: { ...intent.sort, complete: true } }, "Sort update failed");
     }
   }
@@ -1461,8 +1490,13 @@ export default function App(): ReactElement {
     const active = tab?.sort?.column === column;
     const direction: SortDirection = active && tab?.sort?.direction === "asc" ? "desc" : "asc";
     if (page.isTruncated && !page.fullyLoaded) {
+      const source = dialogSourceFromTab(tab);
+      if (!source) {
+        return;
+      }
       setDialog({
         kind: "load-all",
+        source,
         reason: "sort",
         estimate: estimateLoadAll(page.rows.length, page.isTruncated),
         filterText: tab?.filterText ?? "",
