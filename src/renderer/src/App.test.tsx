@@ -5419,6 +5419,101 @@ describe("Bucky renderer", () => {
     expect(screen.getByLabelText("Open bucket archive")).toBeInTheDocument();
   });
 
+  it("does not load selected connection buckets after active tab changes during selection", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const connectionSelection = deferred<AppState>();
+    const backupConnectionId = "conn_archive" as ConnectionId;
+    const initialState = makeState();
+    const baseConnection = makeSnapshot(initialState).config.connections[0]!;
+    const connections: RendererSnapshot["config"]["connections"] = [
+      baseConnection,
+      {
+        ...baseConnection,
+        id: backupConnectionId,
+        displayName: "Archive Account",
+        provider: "custom",
+        endpoint: "https://objects.example.test",
+        region: "us-west-2",
+        maskedAccessKeyId: "ARCH...TEST",
+      },
+    ];
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    switchedSnapshot.config = {
+      ...switchedSnapshot.config,
+      connections,
+    };
+    const selectedState: AppState = {
+      ...initialState,
+      tabs: [
+        {
+          ...initialState.tabs[0]!,
+          connectionId: backupConnectionId,
+          bucket: undefined,
+          prefix: "",
+          filterText: "",
+          sort: undefined,
+          selectedKeys: [],
+          selectedRowIds: [],
+          loaded: false,
+          historyBack: [],
+          historyForward: [],
+        },
+      ],
+    };
+    const listBuckets = vi.fn(async (id: ConnectionId) =>
+      id === backupConnectionId
+        ? [{ name: "archive", status: "verified" as const, manuallyPinned: false }]
+        : [{ name: "example-backups", status: "verified" as const, manuallyPinned: false }],
+    );
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      config: { connections },
+      api: {
+        listBuckets,
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+
+    await screen.findByText("manifest.json");
+    await screen.findByLabelText("Open bucket example-backups");
+    await waitFor(() => expect(api.updateTab).toHaveBeenCalled());
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.updateTab).mockImplementationOnce(() => connectionSelection.promise);
+    listBuckets.mockClear();
+
+    await user.click(screen.getByRole("button", { name: "Select connection Archive Account" }));
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          connectionId: backupConnectionId,
+          bucket: undefined,
+          prefix: "",
+        }),
+      ),
+    );
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      connectionSelection.resolve(selectedState);
+      await connectionSelection.promise;
+    });
+
+    expect(
+      await screen.findByText(
+        "Connection selection changed. Select the connection again to open it.",
+      ),
+    ).toBeInTheDocument();
+    expect(listBuckets).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText("Open bucket archive")).not.toBeInTheDocument();
+  });
+
   it("selects all loaded rows and starts batch downloads with prefixes", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();

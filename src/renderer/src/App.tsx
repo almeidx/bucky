@@ -208,6 +208,13 @@ interface BucketSelectionSource extends ConnectionDialogSource {
   prefix: string;
 }
 
+interface ConnectionSelectionSource {
+  tabId: BrowseTabState["id"];
+  connectionId?: ConnectionId;
+  bucket?: string;
+  prefix: string;
+}
+
 interface RowPageState {
   rows: ObjectRow[];
   continuationToken?: string;
@@ -630,18 +637,24 @@ export default function App(): ReactElement {
 
   async function loadBuckets(
     connectionId: ConnectionId,
-    options: { preserveOnError?: boolean } = {},
+    options: { preserveOnError?: boolean; source?: ConnectionDialogSource } = {},
   ): Promise<void> {
     const requestId = beginBucketListRequest();
     setBucketListNotice({ kind: "loading", message: "Loading buckets." });
     try {
       const nextBuckets = await api.listBuckets(connectionId);
-      if (isCurrentBucketListRequest(requestId)) {
+      if (
+        isCurrentBucketListRequest(requestId) &&
+        (!options.source || isActiveConnectionDialogSource(latestActiveTab(), options.source))
+      ) {
         setBuckets(nextBuckets);
         setBucketListNotice(undefined);
       }
     } catch (error) {
-      if (isCurrentBucketListRequest(requestId)) {
+      if (
+        isCurrentBucketListRequest(requestId) &&
+        (!options.source || isActiveConnectionDialogSource(latestActiveTab(), options.source))
+      ) {
         if (!options.preserveOnError) {
           setBuckets([]);
         }
@@ -1537,27 +1550,50 @@ export default function App(): ReactElement {
   }
 
   async function selectConnection(connectionId: ConnectionId): Promise<void> {
+    const currentTab = activeTabValue ?? createDefaultTab();
+    const source = connectionSelectionSourceFromTab(activeTabValue);
     invalidateDirectJumpRequest();
     invalidatePageListRequest();
     invalidateLoadAllRequest();
     invalidateBucketListRequest();
-    const updated = await updateViewState(
-      {
-        connectionId,
-        bucket: undefined,
-        prefix: "",
-        filterText: "",
-        sort: undefined,
-        selectedKeys: [],
-        selectedRowIds: [],
-        loaded: false,
-        historyBack: [],
-        historyForward: [],
-      },
-      "Connection switch failed",
-    );
-    if (!updated) {
+    const nextTab = {
+      ...currentTab,
+      connectionId,
+      bucket: undefined,
+      prefix: "",
+      filterText: "",
+      sort: undefined,
+      selectedKeys: [],
+      selectedRowIds: [],
+      loaded: false,
+      historyBack: [],
+      historyForward: [],
+    };
+    let state: AppState;
+    try {
+      state = await api.updateTab(nextTab);
+    } catch (error) {
+      setPage((current) => ({
+        ...current,
+        status: `Connection switch failed: ${userActionErrorMessage(error)}`,
+      }));
       return;
+    }
+    if (
+      source &&
+      (!isActiveConnectionSelectionSource(latestActiveTab(), source) ||
+        !isConnectionSelectionTargetInState(state, source, connectionId))
+    ) {
+      setPage((current) => ({
+        ...current,
+        loading: false,
+        status: "Connection selection changed. Select the connection again to open it.",
+      }));
+      return;
+    }
+    const currentSnapshot = snapshotRef.current ?? snapshot;
+    if (currentSnapshot) {
+      applySnapshot({ ...currentSnapshot, state });
     }
     clearInspectorDetails();
     setPreview(undefined);
@@ -1572,7 +1608,7 @@ export default function App(): ReactElement {
       status: "Choose a bucket.",
       fullyLoaded: false,
     });
-    await loadBuckets(connectionId);
+    await loadBuckets(connectionId, { source: { tabId: currentTab.id, connectionId } });
   }
 
   async function chooseBucket(bucket: string): Promise<void> {
@@ -3169,7 +3205,7 @@ export default function App(): ReactElement {
     const connection = dialog.connection;
     try {
       const next = await api.removeConnection(connection.id);
-      setSnapshot(next);
+      applySnapshot(next);
       setDialog({ kind: "none" });
       if (activeTabValue?.connectionId !== connection.id) {
         return;
@@ -6346,6 +6382,46 @@ function isActiveConnectionDialogSourceInState(
   return isActiveConnectionDialogSource(
     state.tabs.find((tab) => tab.id === state.activeTabId),
     source,
+  );
+}
+
+function connectionSelectionSourceFromTab(
+  tab?: BrowseTabState,
+): ConnectionSelectionSource | undefined {
+  if (!tab) {
+    return undefined;
+  }
+  return {
+    tabId: tab.id,
+    connectionId: tab.connectionId,
+    bucket: tab.bucket,
+    prefix: tab.prefix,
+  };
+}
+
+function isActiveConnectionSelectionSource(
+  tab: BrowseTabState | undefined,
+  source: ConnectionSelectionSource,
+): boolean {
+  return (
+    tab?.id === source.tabId &&
+    tab.connectionId === source.connectionId &&
+    tab.bucket === source.bucket &&
+    tab.prefix === source.prefix
+  );
+}
+
+function isConnectionSelectionTargetInState(
+  state: AppState,
+  source: ConnectionSelectionSource,
+  connectionId: ConnectionId,
+): boolean {
+  const tab = state.tabs.find((item) => item.id === state.activeTabId);
+  return (
+    tab?.id === source.tabId &&
+    tab.connectionId === connectionId &&
+    tab.bucket === undefined &&
+    tab.prefix === ""
   );
 }
 
