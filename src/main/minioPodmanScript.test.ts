@@ -16,6 +16,21 @@ describe("MinIO Podman script", () => {
     await expect(execFileAsync("bash", ["-n", scriptPath])).resolves.toBeDefined();
   });
 
+  it("exposes HTTP and TLS lifecycle commands through package scripts", async () => {
+    const packageJson = JSON.parse(await readFile("package.json", "utf8")) as {
+      scripts?: Record<string, string>;
+    };
+
+    expect(packageJson.scripts).toMatchObject({
+      "minio:up": "scripts/minio-podman.sh up",
+      "minio:down": "scripts/minio-podman.sh down",
+      "minio:up:tls": "BUCKY_MINIO_TLS=1 scripts/minio-podman.sh up",
+      "minio:down:tls": "BUCKY_MINIO_TLS=1 scripts/minio-podman.sh down",
+      "test:minio": "scripts/minio-podman.sh test",
+      "test:minio:tls": "scripts/minio-podman.sh test-tls",
+    });
+  });
+
   it("passes MinIO client credentials through environment variables", async () => {
     const script = await readFile(scriptPath, "utf8");
     const innerShell = minioClientShell(script);

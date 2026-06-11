@@ -30,6 +30,8 @@
     "test:integration": "vitest run src/test/integration.s3.test.ts",
     "minio:up": "scripts/minio-podman.sh up",
     "minio:down": "scripts/minio-podman.sh down",
+    "minio:up:tls": "BUCKY_MINIO_TLS=1 scripts/minio-podman.sh up",
+    "minio:down:tls": "BUCKY_MINIO_TLS=1 scripts/minio-podman.sh down",
     "test:minio": "scripts/minio-podman.sh test",
     "test:minio:tls": "scripts/minio-podman.sh test-tls",
     "package:appimage:prepared": "electron-builder --linux AppImage --publish never",
