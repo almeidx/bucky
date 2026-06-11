@@ -1128,9 +1128,13 @@ export default function App(): ReactElement {
     if (!tab.connectionId || !tab.bucket) {
       return;
     }
+    const refreshOptions: RegionRetryOptions = {
+      ...options,
+      source: options.source ?? dialogSourceFromTab(tab),
+    };
     invalidateDirectJumpRequest();
     const cancelState = beginPageListRequest("refresh");
-    if (showStalePrefixRefreshStatus(options)) {
+    if (showStalePrefixRefreshStatus(refreshOptions)) {
       finishPageListRequest(cancelState);
       return;
     }
@@ -1149,7 +1153,7 @@ export default function App(): ReactElement {
       if (!isCurrentPageListRequest(cancelState)) {
         return;
       }
-      if (showStalePrefixRefreshStatus(options)) {
+      if (showStalePrefixRefreshStatus(refreshOptions)) {
         return;
       }
       if (cancelState.canceled) {
@@ -1175,7 +1179,7 @@ export default function App(): ReactElement {
       if (!isCurrentPageListRequest(cancelState)) {
         return;
       }
-      if (showStalePrefixRefreshStatus(options)) {
+      if (showStalePrefixRefreshStatus(refreshOptions)) {
         return;
       }
       let state: AppState;
@@ -1196,17 +1200,20 @@ export default function App(): ReactElement {
         return;
       }
       if (
-        showStalePrefixRefreshStatus(options) ||
-        (options.source && !isActiveDialogSourceInState(state, options.source))
+        showStalePrefixRefreshStatus(refreshOptions) ||
+        (refreshOptions.source && !isActiveDialogSourceInState(state, refreshOptions.source))
       ) {
         return;
       }
-      setSnapshot((previous) => (previous ? { ...previous, state } : previous));
+      const currentSnapshot = snapshotRef.current ?? snapshot;
+      if (currentSnapshot) {
+        applySnapshot({ ...currentSnapshot, state });
+      }
     } catch (error) {
       if (!isCurrentPageListRequest(cancelState)) {
         return;
       }
-      if (showStalePrefixRefreshStatus(options)) {
+      if (showStalePrefixRefreshStatus(refreshOptions)) {
         return;
       }
       if (cancelState.canceled) {
@@ -1215,7 +1222,7 @@ export default function App(): ReactElement {
       }
       if (
         promptForRegionAdoption(error, tab, {
-          regionAdoptionAttempted: options.regionAdoptionAttempted,
+          regionAdoptionAttempted: refreshOptions.regionAdoptionAttempted,
         })
       ) {
         return;
@@ -1924,7 +1931,10 @@ export default function App(): ReactElement {
       }));
       return;
     }
-    setSnapshot((previous) => (previous ? { ...previous, state } : previous));
+    const currentSnapshot = snapshotRef.current ?? snapshot;
+    if (currentSnapshot) {
+      applySnapshot({ ...currentSnapshot, state });
+    }
     clearInspectorDetails();
     setPreview(undefined);
     setSelectedIndexAnchor(undefined);
