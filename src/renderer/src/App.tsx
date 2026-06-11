@@ -3719,7 +3719,10 @@ export default function App(): ReactElement {
     } else if (value === "cycle-theme") {
       setThemeMode(nextThemeMode(themeMode));
     } else if (value === "refresh-buckets" && activeConnectionValue) {
-      await loadBuckets(activeConnectionValue.id, { preserveOnError: true });
+      await loadBuckets(activeConnectionValue.id, {
+        preserveOnError: true,
+        source: connectionDialogSourceFromTab(activeTabValue),
+      });
     } else if (value === "open-diagnostics") {
       await setDiagnosticsOpen(true);
     } else if (value === "close-diagnostics") {
@@ -3932,7 +3935,12 @@ export default function App(): ReactElement {
               <button
                 aria-label="Refresh buckets"
                 className="icon-button"
-                onClick={() => void loadBuckets(connection.id, { preserveOnError: true })}
+                onClick={() =>
+                  void loadBuckets(connection.id, {
+                    preserveOnError: true,
+                    source: connectionDialogSourceFromTab(activeTabValue),
+                  })
+                }
                 title="Refresh buckets"
               >
                 <RefreshCw />

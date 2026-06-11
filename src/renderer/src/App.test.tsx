@@ -667,6 +667,52 @@ describe("Bucky renderer", () => {
     }
   });
 
+  it("ignores explicit bucket refreshes after active tab snapshot changes", async () => {
+    type BucketListResult = Awaited<ReturnType<BuckyApi["listBuckets"]>>;
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const bucketRefresh = deferred<BucketListResult>();
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const listBuckets = vi
+      .fn()
+      .mockResolvedValueOnce([
+        { name: "example-backups", status: "verified" as const, manuallyPinned: false },
+      ])
+      .mockImplementationOnce(() => bucketRefresh.promise);
+    await renderWithMockApi({
+      appState: initialState,
+      api: {
+        listBuckets,
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+
+    expect(await screen.findByLabelText("Open bucket example-backups")).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Refresh buckets"));
+    await waitFor(() => expect(listBuckets).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText("Loading buckets.")).toBeInTheDocument();
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      bucketRefresh.resolve([
+        { name: "example-backups", status: "verified" as const, manuallyPinned: false },
+        { name: "stale-bucket", status: "verified" as const, manuallyPinned: false },
+      ]);
+      await bucketRefresh.promise;
+    });
+
+    await waitFor(() => expect(screen.queryByText("Loading buckets.")).not.toBeInTheDocument());
+    expect(screen.queryByLabelText("Open bucket stale-bucket")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Open bucket example-backups")).toBeInTheDocument();
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("archive/");
+  });
+
   it("uses the provider id when a connection has no masked access key", async () => {
     const connection = makeSnapshot(makeState()).config.connections[0]!;
 
