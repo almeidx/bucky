@@ -3582,6 +3582,54 @@ describe("Bucky renderer", () => {
     expect(api.listPrefix).not.toHaveBeenCalled();
   });
 
+  it("keeps manual bucket saves when save-and-open navigation persistence fails", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const { api } = await renderWithMockApi({
+      api: {
+        listBuckets: vi.fn(async () => [
+          { name: "example-backups", status: "verified" as const, manuallyPinned: false },
+        ]),
+      },
+    });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
+    vi.mocked(api.listPrefix).mockClear();
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await user.click(await screen.findByLabelText("Add manual bucket"));
+      await user.type(screen.getByLabelText("Manual bucket name"), "logs");
+      await user.click(screen.getByRole("button", { name: "Save and open manual bucket" }));
+
+      await waitFor(() =>
+        expect(api.updateConnection).toHaveBeenCalledWith({
+          id: connectionId,
+          pinnedBuckets: ["example-backups", "logs"],
+        }),
+      );
+      await waitFor(() =>
+        expect(
+          screen.getAllByText("Bucket selection failed: State store unavailable.").length,
+        ).toBeGreaterThan(0),
+      );
+      expect(
+        screen.queryByRole("dialog", { name: "Manual Bucket dialog" }),
+      ).not.toBeInTheDocument();
+      expect(screen.queryByText("Manual bucket save failed: State store unavailable.")).toBeNull();
+      expect(await screen.findByLabelText("Open bucket logs")).toBeInTheDocument();
+      expect(screen.getByText("manifest.json")).toBeInTheDocument();
+      expect(api.listPrefix).not.toHaveBeenCalled();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
   it("opens an existing bucket from the sidebar switcher", async () => {
     const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
       bucket: request.bucket,

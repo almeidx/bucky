@@ -2664,14 +2664,15 @@ export default function App(): ReactElement {
       setSnapshot(next);
       await loadBucketsWithVisibleBucket(connection.id, bucket, "unverified");
       setDialog({ kind: "none" });
-      if (openAfterSave) {
-        await chooseBucket(bucket);
-      }
     } catch (error) {
       setPage((current) => ({
         ...current,
         status: `Manual bucket save failed: ${userActionErrorMessage(error)}`,
       }));
+      return;
+    }
+    if (openAfterSave) {
+      await chooseBucket(bucket);
     }
   }
 
