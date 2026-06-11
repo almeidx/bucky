@@ -9061,6 +9061,59 @@ describe("Bucky renderer", () => {
     }
   });
 
+  it("does not surface download start failures after active tab changes during dialog start", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const downloadStart = deferred<Awaited<ReturnType<BuckyApi["startDownload"]>>>();
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        startDownload: vi.fn(() => downloadStart.promise),
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Download"));
+    const dialog = await screen.findByRole("dialog", { name: "Download dialog" });
+    await user.click(within(dialog).getByLabelText("Choose download destination"));
+    await user.selectOptions(within(dialog).getByLabelText("Local conflict policy"), "overwrite");
+    await user.click(within(dialog).getByLabelText("Start download"));
+
+    await waitFor(() =>
+      expect(api.startDownload).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        keys: ["manifest.json"],
+        prefixes: [],
+        destination: "/tmp/bucky-downloads",
+        destinationKind: "directory",
+        conflictPolicy: "overwrite",
+      }),
+    );
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      downloadStart.reject(new Error("Download queue unavailable."));
+      await downloadStart.promise.catch(() => undefined);
+    });
+
+    expect(
+      await screen.findByText(
+        "Download selection changed. Select the items again to start a download.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Download start failed: Download queue unavailable.")).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Download dialog" })).toBeNull();
+  });
+
   it("surfaces download directory picker failures without closing the dialog", async () => {
     const unhandled: unknown[] = [];
     const onUnhandled = (reason: unknown): void => {

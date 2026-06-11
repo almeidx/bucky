@@ -183,6 +183,7 @@ type DialogState =
     };
 
 type MetadataDialogState = Extract<DialogState, { kind: "metadata" }>;
+type DownloadDialogState = Extract<DialogState, { kind: "download" }>;
 
 interface MetadataDialogValues {
   contentType?: string;
@@ -2836,6 +2837,9 @@ export default function App(): ReactElement {
           conflictPolicy: "ask",
         });
       } catch (error) {
+        if (closeStaleDownloadDialog(source)) {
+          return;
+        }
         setPage((current) => ({
           ...current,
           status: `Download start failed: ${userActionErrorMessage(error)}`,
@@ -2945,6 +2949,7 @@ export default function App(): ReactElement {
     if (closeStaleDownloadDialog(dialog.source)) {
       return;
     }
+    const downloadDialog = dialog;
     const source = dialog.source;
     let destination = dialog.destination.trim();
     if (!destination) {
@@ -2992,7 +2997,9 @@ export default function App(): ReactElement {
           !isActiveDialogSource(latestActiveTab(), source) ||
           !isActiveDialogSourceInState(next.state, source)
         ) {
-          setDialog({ kind: "none" });
+          setDialog((current) =>
+            isSameDownloadDialog(current, downloadDialog) ? { kind: "none" } : current,
+          );
           setPage((current) => ({
             ...current,
             status: STALE_DOWNLOAD_SELECTION_STATUS,
@@ -3009,13 +3016,32 @@ export default function App(): ReactElement {
         destinationKind: dialog.destinationKind,
         conflictPolicy: dialog.conflictPolicy,
       });
-      setDialog({ kind: "none" });
+      setDialog((current) =>
+        isSameDownloadDialog(current, downloadDialog) ? { kind: "none" } : current,
+      );
     } catch (error) {
+      if (closeStaleDownloadDialogFor(downloadDialog)) {
+        return;
+      }
       setPage((current) => ({
         ...current,
         status: `Download start failed: ${userActionErrorMessage(error)}`,
       }));
     }
+  }
+
+  function closeStaleDownloadDialogFor(downloadDialog: DownloadDialogState): boolean {
+    if (isActiveDialogSource(latestActiveTab(), downloadDialog.source)) {
+      return false;
+    }
+    setDialog((current) =>
+      isSameDownloadDialog(current, downloadDialog) ? { kind: "none" } : current,
+    );
+    setPage((current) => ({
+      ...current,
+      status: STALE_DOWNLOAD_SELECTION_STATUS,
+    }));
+    return true;
   }
 
   async function confirmRegionAdoption(): Promise<void> {
@@ -6970,6 +6996,20 @@ function isSameDialogSource(left: DialogSource, right: DialogSource): boolean {
     left.connectionId === right.connectionId &&
     left.bucket === right.bucket &&
     left.prefix === right.prefix
+  );
+}
+
+function isSameDownloadDialog(dialog: DialogState, expected: DownloadDialogState): boolean {
+  return (
+    dialog.kind === "download" &&
+    isSameDialogSource(dialog.source, expected.source) &&
+    areStringArraysEqual(dialog.keys, expected.keys) &&
+    areStringArraysEqual(dialog.prefixes, expected.prefixes) &&
+    dialog.destination === expected.destination &&
+    dialog.destinationKind === expected.destinationKind &&
+    dialog.conflictPolicy === expected.conflictPolicy &&
+    dialog.rememberDefault === expected.rememberDefault &&
+    dialog.alwaysAsk === expected.alwaysAsk
   );
 }
 
