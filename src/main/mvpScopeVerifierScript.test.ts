@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 type VerifierModule = {
   inspectPackageMetadata(packageMetadata: unknown, failures: string[]): void;
   inspectProductionSource(path: string, content: string, failures: string[]): void;
+  inspectWorkflowSource(path: string, content: string, failures: string[]): void;
   verifyMvpScope(root?: string): Promise<{ inspectedFiles: number }>;
 };
 
@@ -206,6 +207,35 @@ describe("MVP scope verifier script", () => {
       "build.linux.target entry is malformed: AppImage is the only MVP package target",
       "build.linux.target entry is malformed: AppImage is the only MVP package target",
       "build.linux.target must include an explicit x64 AppImage target",
+    ]);
+  });
+
+  it("reports post-MVP package artifact workflow commands", async () => {
+    const verifier = await loadVerifier();
+    const failures: string[] = [];
+
+    verifier.inspectWorkflowSource(
+      ".github/workflows/ci.yml",
+      [
+        "name: CI",
+        "jobs:",
+        "  linux:",
+        "    steps:",
+        "      - run: pnpm run package:appimage:prepared",
+        "      - run: pnpm run package:flatpak",
+        "      - run: electron-builder --linux deb",
+        "      - run: |",
+        "          pnpm run package:tarball",
+        "          flatpak-builder build-dir",
+      ].join("\n"),
+      failures,
+    );
+
+    expect(failures).toEqual([
+      ".github/workflows/ci.yml:6 is blocked: post-MVP package artifact command",
+      ".github/workflows/ci.yml:7 is blocked: post-MVP package artifact command",
+      ".github/workflows/ci.yml:9 is blocked: post-MVP package artifact command",
+      ".github/workflows/ci.yml:10 is blocked: post-MVP package artifact command",
     ]);
   });
 
@@ -693,6 +723,33 @@ describe("MVP scope verifier script", () => {
 
       await expect(verifier.verifyMvpScope(root)).rejects.toThrow(
         "src/renderer/src/upload/actions.ts is blocked: upload start API",
+      );
+    } finally {
+      await rm(root, { force: true, recursive: true });
+    }
+  });
+
+  it("fails when CI workflows introduce post-MVP packaging", async () => {
+    const verifier = await loadVerifier();
+    const root = await mkdtemp(join(tmpdir(), "bucky-mvp-scope-workflow-fail-"));
+    try {
+      await writeFile(
+        join(root, "package.json"),
+        JSON.stringify({
+          dependencies: {
+            "@aws-sdk/client-s3": "^3.0.0",
+          },
+        }),
+      );
+      await writeNestedFile(
+        join(root, ".github/workflows/ci.yml"),
+        ["name: CI", "jobs:", "  linux:", "    steps:", "      - run: pnpm run package:zip"].join(
+          "\n",
+        ),
+      );
+
+      await expect(verifier.verifyMvpScope(root)).rejects.toThrow(
+        ".github/workflows/ci.yml:5 is blocked: post-MVP package artifact command",
       );
     } finally {
       await rm(root, { force: true, recursive: true });

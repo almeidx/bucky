@@ -7,8 +7,12 @@ import { pathToFileURL } from "node:url";
 const SOURCE_DIRS = ["src/shared", "src/main", "src/preload", "src/renderer/src"];
 const SOURCE_EXTENSIONS = new Set([".cjs", ".js", ".jsx", ".mjs", ".ts", ".tsx"]);
 const DEPENDENCY_GROUPS = ["dependencies", "devDependencies", "optionalDependencies"];
+const WORKFLOW_DIRECTORY = ".github/workflows";
+const WORKFLOW_FILE_PATTERN = /\.ya?ml$/u;
 const BLOCKED_PACKAGE_SCRIPT_NAME =
   /^package:(?:7z|appx|deb|dmg|flatpak|mac|mas|msi|nsis|pkg|portable|rpm|snap|tar(?:ball)?|win(?:dows)?|zip)\b/iu;
+const BLOCKED_WORKFLOW_PACKAGE_SCRIPT_COMMAND =
+  /(?:^|[\s;&|])pnpm\s+run\s+package:(?:7z|appx|deb|dmg|flatpak|mac|mas|msi|nsis|pkg|portable|rpm|snap|tar(?:ball)?|win(?:dows)?|zip)\b/iu;
 const BLOCKED_PACKAGE_SCRIPT_COMMANDS = [
   {
     pattern:
@@ -17,6 +21,13 @@ const BLOCKED_PACKAGE_SCRIPT_COMMANDS = [
   },
   {
     pattern: /\bflatpak-builder\b/u,
+    reason: "post-MVP package artifact command",
+  },
+];
+const BLOCKED_WORKFLOW_RUN_COMMANDS = [
+  ...BLOCKED_PACKAGE_SCRIPT_COMMANDS,
+  {
+    pattern: BLOCKED_WORKFLOW_PACKAGE_SCRIPT_COMMAND,
     reason: "post-MVP package artifact command",
   },
 ];
@@ -344,6 +355,52 @@ export function inspectProductionSource(path, content, failures) {
   }
 }
 
+export function inspectWorkflowSource(path, content, failures) {
+  const lines = content.split(/\r?\n/u);
+  let runBlockIndent = null;
+
+  for (const [index, line] of lines.entries()) {
+    const lineNumber = index + 1;
+    const trimmed = line.trim();
+
+    if (runBlockIndent !== null) {
+      const indent = countLeadingSpaces(line);
+      if (trimmed === "" || indent > runBlockIndent) {
+        if (trimmed !== "" && !trimmed.startsWith("#")) {
+          inspectWorkflowRunCommand(path, lineNumber, trimmed, failures);
+        }
+        continue;
+      }
+      runBlockIndent = null;
+    }
+
+    const runMatch = line.match(/^(?<indent>\s*)(?:-\s*)?run:\s*(?<command>.*)$/u);
+    if (!runMatch) {
+      continue;
+    }
+
+    const command = runMatch.groups?.command.trim() ?? "";
+    if (command.startsWith("|") || command.startsWith(">")) {
+      runBlockIndent = runMatch.groups?.indent.length ?? 0;
+      continue;
+    }
+    inspectWorkflowRunCommand(path, lineNumber, command, failures);
+  }
+}
+
+function inspectWorkflowRunCommand(path, lineNumber, command, failures) {
+  const shellCommand = command.replace(/\s+#.*$/u, "");
+  for (const blocked of BLOCKED_WORKFLOW_RUN_COMMANDS) {
+    if (blocked.pattern.test(shellCommand)) {
+      failures.push(`${path}:${lineNumber} is blocked: ${blocked.reason}`);
+    }
+  }
+}
+
+function countLeadingSpaces(value) {
+  return value.length - value.trimStart().length;
+}
+
 export async function verifyMvpScope(root = process.cwd()) {
   const failures = [];
   const packagePath = resolve(root, "package.json");
@@ -359,11 +416,36 @@ export async function verifyMvpScope(root = process.cwd()) {
       inspectProductionSource(relative(root, file), content, failures);
     }
   }
+  for (const workflowPath of await collectWorkflowFiles(root)) {
+    inspectWorkflowSource(
+      relative(root, workflowPath),
+      await readFile(workflowPath, "utf8"),
+      failures,
+    );
+  }
 
   if (failures.length > 0) {
     throw new Error(failures.join("\n"));
   }
   return { inspectedFiles };
+}
+
+async function collectWorkflowFiles(root) {
+  const directory = resolve(root, WORKFLOW_DIRECTORY);
+  let entries;
+  try {
+    entries = await readdir(directory, { withFileTypes: true });
+  } catch (error) {
+    if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") {
+      return [];
+    }
+    throw error;
+  }
+
+  return entries
+    .filter((entry) => entry.isFile() && WORKFLOW_FILE_PATTERN.test(entry.name))
+    .map((entry) => join(directory, entry.name))
+    .sort();
 }
 
 async function productionSourceFiles(dir) {
