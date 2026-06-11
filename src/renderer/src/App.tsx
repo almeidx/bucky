@@ -314,6 +314,7 @@ const STALE_TAB_ACTIVATION_STATUS = "Tab activation changed. Select the tab agai
 const STALE_DIRECT_JUMP_STATUS = "Path context changed. Submit the path again to continue.";
 const STALE_PREFIX_NAVIGATION_STATUS =
   "Navigation context changed. Repeat the navigation to continue.";
+const STALE_VIEW_STATE_STATUS = "View state changed. Repeat the action to continue.";
 const MAX_NAVIGATION_HISTORY = 50;
 
 export default function App(): ReactElement {
@@ -733,11 +734,30 @@ export default function App(): ReactElement {
     });
   }
 
-  async function updateActiveTab(patch: Partial<BrowseTabState>): Promise<void> {
+  async function updateActiveTab(
+    patch: Partial<BrowseTabState>,
+    options: { source?: ConnectionSelectionSource; staleStatus?: string } = {},
+  ): Promise<boolean> {
     const current = activeTabValue ?? createDefaultTab();
     const next = { ...current, ...patch };
     const state = await api.updateTab(next);
-    setSnapshot((previous) => (previous ? { ...previous, state } : previous));
+    if (
+      options.source &&
+      (!isActiveConnectionSelectionSource(latestActiveTab(), options.source) ||
+        !isTabActivationTargetInState(state, next))
+    ) {
+      setPage((pageState) => ({
+        ...pageState,
+        loading: false,
+        status: options.staleStatus ?? STALE_VIEW_STATE_STATUS,
+      }));
+      return false;
+    }
+    const currentSnapshot = snapshotRef.current ?? snapshot;
+    if (currentSnapshot) {
+      applySnapshot({ ...currentSnapshot, state });
+    }
+    return true;
   }
 
   function clearBrowserSelection(): void {
@@ -1616,10 +1636,18 @@ export default function App(): ReactElement {
     patch: Partial<BrowseTabState>,
     failureLabel: string,
   ): Promise<boolean> {
+    const source = connectionSelectionSourceFromTab(activeTabValue);
     try {
-      await updateActiveTab(patch);
-      return true;
+      return await updateActiveTab(patch, source ? { source } : {});
     } catch (error) {
+      if (source && !isActiveConnectionSelectionSource(latestActiveTab(), source)) {
+        setPage((current) => ({
+          ...current,
+          loading: false,
+          status: STALE_VIEW_STATE_STATUS,
+        }));
+        return false;
+      }
       setPage((current) => ({
         ...current,
         status: `${failureLabel}: ${userActionErrorMessage(error)}`,
@@ -3449,8 +3477,12 @@ export default function App(): ReactElement {
       historyForward: [],
     };
     let status = "Choose a connection.";
+    const source = connectionSelectionSourceFromTab(activeTabValue);
     try {
-      await updateActiveTab(reset);
+      const updated = await updateActiveTab(reset, source ? { source } : {});
+      if (!updated) {
+        return;
+      }
     } catch (error) {
       status = `Connection removal cleanup failed: ${userActionErrorMessage(error)}`;
       setSnapshot((previous) =>

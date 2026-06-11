@@ -1032,6 +1032,49 @@ describe("Bucky renderer", () => {
     }
   });
 
+  it("does not apply loaded-row filters after active tab changes during persistence", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const filterUpdate = deferred<AppState>();
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.updateTab).mockImplementationOnce(() => filterUpdate.promise);
+
+    fireEvent.change(screen.getByLabelText("Toolbar filter loaded rows"), {
+      target: { value: "readme" },
+    });
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({ filterText: "readme" }),
+      ),
+    );
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      filterUpdate.resolve(makeState({ filterText: "readme" }));
+      await filterUpdate.promise;
+    });
+
+    expect(
+      await screen.findByText("View state changed. Repeat the action to continue."),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("archive/");
+  });
+
   it("gates partial-prefix filtering behind an explicit load-all action", async () => {
     const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => {
       if (request.continuationToken) {
@@ -4877,6 +4920,57 @@ describe("Bucky renderer", () => {
     } finally {
       process.off("unhandledRejection", onUnhandled);
     }
+  });
+
+  it("does not load object details after active tab changes during row selection persistence", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const selectionUpdate = deferred<AppState>();
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.headObject).mockClear();
+    vi.mocked(api.updateTab).mockImplementationOnce(() => selectionUpdate.promise);
+
+    fireEvent.click(screen.getByText("manifest.json"));
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          selectedKeys: ["manifest.json"],
+          selectedRowIds: ["object:manifest.json"],
+        }),
+      ),
+    );
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      selectionUpdate.resolve(
+        makeState({
+          selectedKeys: ["manifest.json"],
+          selectedRowIds: ["object:manifest.json"],
+        }),
+      );
+      await selectionUpdate.promise;
+    });
+
+    expect(
+      await screen.findByText("View state changed. Repeat the action to continue."),
+    ).toBeInTheDocument();
+    expect(api.headObject).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("archive/");
   });
 
   it("surfaces select-all persistence failures without replacing the listing", async () => {
