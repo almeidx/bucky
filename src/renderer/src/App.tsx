@@ -133,6 +133,7 @@ type DialogState =
       kind: "download";
       keys: string[];
       prefixes: string[];
+      source: DownloadSource;
       destination: string;
       destinationKind: NonNullable<DownloadRequest["destinationKind"]>;
       conflictPolicy: Exclude<ConflictPolicy, "ask">;
@@ -175,6 +176,13 @@ interface MetadataDialogValues {
   contentEncoding?: string;
   cacheControl?: string;
   userMetadata: Record<string, string>;
+}
+
+interface DownloadSource {
+  tabId: BrowseTabState["id"];
+  connectionId: ConnectionId;
+  bucket: string;
+  prefix: string;
 }
 
 interface RowPageState {
@@ -2131,7 +2139,8 @@ export default function App(): ReactElement {
 
   async function requestDownload(forceOptions = false): Promise<void> {
     const tab = activeTabValue;
-    if (!tab?.connectionId || !tab.bucket) {
+    const source = downloadSourceFromTab(tab);
+    if (!source) {
       return;
     }
     const keys = selectedRows.filter((row) => row.type !== "prefix").map((row) => row.key);
@@ -2146,6 +2155,7 @@ export default function App(): ReactElement {
           kind: "download",
           keys,
           prefixes,
+          source,
           destination: defaultDestination,
           destinationKind: "directory",
           conflictPolicy: "rename",
@@ -2167,6 +2177,7 @@ export default function App(): ReactElement {
           kind: "download",
           keys,
           prefixes,
+          source,
           destination: defaultDestination,
           destinationKind: "directory",
           conflictPolicy: "rename",
@@ -2184,6 +2195,7 @@ export default function App(): ReactElement {
           kind: "download",
           keys,
           prefixes,
+          source,
           destination: defaultDestination,
           destinationKind: "directory",
           conflictPolicy: "rename",
@@ -2194,8 +2206,8 @@ export default function App(): ReactElement {
       }
       try {
         await api.startDownload({
-          connectionId: tab.connectionId,
-          bucket: tab.bucket,
+          connectionId: source.connectionId,
+          bucket: source.bucket,
           keys,
           prefixes,
           destination: defaultDestination,
@@ -2214,6 +2226,7 @@ export default function App(): ReactElement {
       kind: "download",
       keys,
       prefixes,
+      source,
       destination: defaultDestination,
       destinationKind: "directory",
       conflictPolicy: "rename",
@@ -2267,8 +2280,15 @@ export default function App(): ReactElement {
   }
 
   async function confirmDownload(): Promise<void> {
-    const tab = activeTabValue;
-    if (!tab?.connectionId || !tab.bucket || dialog.kind !== "download") {
+    if (dialog.kind !== "download") {
+      return;
+    }
+    if (!isActiveDownloadSource(activeTabValue, dialog.source)) {
+      setDialog({ kind: "none" });
+      setPage((current) => ({
+        ...current,
+        status: "Download selection changed. Select the items again to start a download.",
+      }));
       return;
     }
     let destination = dialog.destination.trim();
@@ -2310,10 +2330,18 @@ export default function App(): ReactElement {
           dialog.alwaysAsk,
         );
         setSnapshot(next);
+        if (!isActiveDownloadSourceInState(next.state, dialog.source)) {
+          setDialog({ kind: "none" });
+          setPage((current) => ({
+            ...current,
+            status: "Download selection changed. Select the items again to start a download.",
+          }));
+          return;
+        }
       }
       await api.startDownload({
-        connectionId: tab.connectionId,
-        bucket: tab.bucket,
+        connectionId: dialog.source.connectionId,
+        bucket: dialog.source.bucket,
         keys: dialog.keys,
         prefixes: dialog.prefixes,
         destination,
@@ -5964,6 +5992,34 @@ function localDownloadPath(destination: string, key: string): string {
     return `/${relative}`;
   }
   return root ? `${root}/${relative}` : relative;
+}
+
+function downloadSourceFromTab(tab?: BrowseTabState): DownloadSource | undefined {
+  if (!tab?.connectionId || !tab.bucket) {
+    return undefined;
+  }
+  return {
+    tabId: tab.id,
+    connectionId: tab.connectionId,
+    bucket: tab.bucket,
+    prefix: tab.prefix,
+  };
+}
+
+function isActiveDownloadSource(tab: BrowseTabState | undefined, source: DownloadSource): boolean {
+  return (
+    tab?.id === source.tabId &&
+    tab.connectionId === source.connectionId &&
+    tab.bucket === source.bucket &&
+    tab.prefix === source.prefix
+  );
+}
+
+function isActiveDownloadSourceInState(state: AppState, source: DownloadSource): boolean {
+  return isActiveDownloadSource(
+    state.tabs.find((tab) => tab.id === state.activeTabId),
+    source,
+  );
 }
 
 function uniqueStrings(values: string[]): string[] {

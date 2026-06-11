@@ -7380,6 +7380,95 @@ describe("Bucky renderer", () => {
     );
   });
 
+  it("does not start downloads when preference persistence switches active tabs", async () => {
+    const initialState = makeState();
+    const primaryTab = initialState.tabs[0]!;
+    const secondTab: BrowseTabState = {
+      ...primaryTab,
+      id: "tab_second" as TabId,
+      prefix: "archive/",
+      selectedKeys: [],
+      selectedRowIds: [],
+      loaded: false,
+    };
+    const switchedSnapshot = makeSnapshot({
+      ...initialState,
+      activeTabId: secondTab.id,
+      tabs: [primaryTab, secondTab],
+    });
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        setDownloadPreferences: vi.fn(async () => switchedSnapshot),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Download"));
+    await user.click(await screen.findByLabelText("Start download"));
+
+    await waitFor(() => expect(api.chooseDirectory).toHaveBeenCalledWith(undefined));
+    await waitFor(() =>
+      expect(api.setDownloadPreferences).toHaveBeenCalledWith("/tmp/bucky-downloads", false),
+    );
+    expect(
+      await screen.findByText(
+        "Download selection changed. Select the items again to start a download.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Download dialog" })).toBeNull();
+    expect(api.startDownload).not.toHaveBeenCalled();
+  });
+
+  it("does not start downloads from stale dialogs after active tab changes", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const initialState = makeState();
+    const primaryTab = initialState.tabs[0]!;
+    const secondTab: BrowseTabState = {
+      ...primaryTab,
+      id: "tab_second" as TabId,
+      prefix: "archive/",
+      selectedKeys: [],
+      selectedRowIds: [],
+      loaded: false,
+    };
+    const switchedSnapshot = makeSnapshot({
+      ...initialState,
+      activeTabId: secondTab.id,
+      tabs: [primaryTab, secondTab],
+    });
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Download"));
+    await user.click(await screen.findByLabelText("Choose download destination"));
+    expect(screen.getByLabelText("Download destination")).toHaveValue("/tmp/bucky-downloads");
+
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await user.click(screen.getByLabelText("Start download"));
+
+    expect(
+      await screen.findByText(
+        "Download selection changed. Select the items again to start a download.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Download dialog" })).toBeNull();
+    expect(api.startDownload).not.toHaveBeenCalled();
+  });
+
   it("suggests exact-file downloads under the configured default directory", async () => {
     const { api } = await renderWithMockApi({
       config: {
