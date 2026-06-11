@@ -9924,6 +9924,63 @@ describe("Bucky renderer", () => {
     expect(api.startMetadataRewrite).not.toHaveBeenCalled();
   });
 
+  it("does not surface metadata rewrite start failures after active tab changes during start", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const metadataStart = deferred<Awaited<ReturnType<BuckyApi["startMetadataRewrite"]>>>();
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        startMetadataRewrite: vi.fn(() => metadataStart.promise),
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Rewrite metadata"));
+    const dialog = await screen.findByRole("dialog", { name: "Metadata Rewrite dialog" });
+    await user.clear(within(dialog).getByLabelText("Content type"));
+    await user.type(within(dialog).getByLabelText("Content type"), "application/problem+json");
+    await user.click(within(dialog).getByLabelText("Confirm metadata rewrite"));
+
+    await waitFor(() =>
+      expect(api.startMetadataRewrite).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        key: "manifest.json",
+        storageClass: "Standard",
+        contentType: "application/problem+json",
+        contentDisposition: undefined,
+        contentEncoding: undefined,
+        cacheControl: undefined,
+        userMetadata: { owner: "ops" },
+      }),
+    );
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      metadataStart.reject(new Error("Metadata queue unavailable."));
+      await metadataStart.promise.catch(() => undefined);
+    });
+
+    expect(
+      await screen.findByText(
+        "Metadata rewrite selection changed. Select the object again to rewrite metadata.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("Metadata rewrite start failed: Metadata queue unavailable."),
+    ).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Metadata Rewrite dialog" })).toBeNull();
+  });
+
   it("treats reordered user metadata as unchanged before submit", async () => {
     const { api } = await renderWithMockApi({
       api: {

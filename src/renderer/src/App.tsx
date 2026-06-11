@@ -3323,12 +3323,7 @@ export default function App(): ReactElement {
     if (dialog.kind !== "metadata") {
       return;
     }
-    if (!isActiveDialogSource(latestActiveTab(), dialog.source)) {
-      setDialog({ kind: "none" });
-      setPage((current) => ({
-        ...current,
-        status: "Metadata rewrite selection changed. Select the object again to rewrite metadata.",
-      }));
+    if (closeStaleMetadataDialog(dialog)) {
       return;
     }
     if (
@@ -3339,26 +3334,46 @@ export default function App(): ReactElement {
     ) {
       return;
     }
+    const metadataDialog = dialog;
     const metadata = metadataValuesFromDialog(dialog);
     try {
       await api.startMetadataRewrite({
-        connectionId: dialog.source.connectionId,
-        bucket: dialog.source.bucket,
-        key: dialog.key,
-        ...(dialog.storageClass ? { storageClass: dialog.storageClass } : {}),
+        connectionId: metadataDialog.source.connectionId,
+        bucket: metadataDialog.source.bucket,
+        key: metadataDialog.key,
+        ...(metadataDialog.storageClass ? { storageClass: metadataDialog.storageClass } : {}),
         contentType: metadata.contentType,
         contentDisposition: metadata.contentDisposition,
         contentEncoding: metadata.contentEncoding,
         cacheControl: metadata.cacheControl,
         userMetadata: metadata.userMetadata,
       });
-      setDialog({ kind: "none" });
+      setDialog((current) =>
+        isSameMetadataDialog(current, metadataDialog) ? { kind: "none" } : current,
+      );
     } catch (error) {
+      if (closeStaleMetadataDialog(metadataDialog)) {
+        return;
+      }
       setPage((current) => ({
         ...current,
         status: `Metadata rewrite start failed: ${userActionErrorMessage(error)}`,
       }));
     }
+  }
+
+  function closeStaleMetadataDialog(metadataDialog: MetadataDialogState): boolean {
+    if (isActiveDialogSource(latestActiveTab(), metadataDialog.source)) {
+      return false;
+    }
+    setDialog((current) =>
+      isSameMetadataDialog(current, metadataDialog) ? { kind: "none" } : current,
+    );
+    setPage((current) => ({
+      ...current,
+      status: "Metadata rewrite selection changed. Select the object again to rewrite metadata.",
+    }));
+    return true;
   }
 
   async function confirmPresign(): Promise<void> {
@@ -7004,8 +7019,47 @@ function isSameTagsDialog(
   );
 }
 
+function isSameMetadataDialog(dialog: DialogState, expected: MetadataDialogState): boolean {
+  return (
+    dialog.kind === "metadata" &&
+    isSameDialogSource(dialog.source, expected.source) &&
+    dialog.key === expected.key &&
+    dialog.contentType === expected.contentType &&
+    dialog.contentDisposition === expected.contentDisposition &&
+    dialog.contentEncoding === expected.contentEncoding &&
+    dialog.cacheControl === expected.cacheControl &&
+    dialog.userMetadata === expected.userMetadata &&
+    dialog.storageClass === expected.storageClass &&
+    areMetadataDialogValuesEqual(dialog.original, expected.original)
+  );
+}
+
+function areMetadataDialogValuesEqual(
+  left: MetadataDialogValues,
+  right: MetadataDialogValues,
+): boolean {
+  return (
+    left.contentType === right.contentType &&
+    left.contentDisposition === right.contentDisposition &&
+    left.contentEncoding === right.contentEncoding &&
+    left.cacheControl === right.cacheControl &&
+    areStringRecordsEqual(left.userMetadata, right.userMetadata)
+  );
+}
+
 function areStringArraysEqual(left: string[], right: string[]): boolean {
   return left.length === right.length && left.every((value, index) => value === right[index]);
+}
+
+function areStringRecordsEqual(
+  left: Record<string, string>,
+  right: Record<string, string>,
+): boolean {
+  const leftEntries = Object.entries(left);
+  return (
+    leftEntries.length === Object.keys(right).length &&
+    leftEntries.every(([key, value]) => right[key] === value)
+  );
 }
 
 function areObjectRowsEqual(left: ObjectRow[], right: ObjectRow[]): boolean {
