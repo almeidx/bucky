@@ -2351,14 +2351,22 @@ export default function App(): ReactElement {
     const retryPath = dialog.retryPath;
     setSnapshot(next);
     setDialog({ kind: "none" });
+    const refreshedActiveTab = next.state.tabs.find((tab) => tab.id === next.state.activeTabId);
+    const retryStillActive =
+      retryTab &&
+      refreshedActiveTab?.id === retryTab.id &&
+      refreshedActiveTab.connectionId === retryTab.connectionId &&
+      refreshedActiveTab.bucket === retryTab.bucket &&
+      refreshedActiveTab.prefix === retryTab.prefix;
+    if (!retryStillActive) {
+      return;
+    }
     const retryOptions = { regionAdoptionAttempted: true };
-    if (retryTab && retryPath !== undefined) {
+    if (retryPath !== undefined) {
       await jumpPathFromTab(retryTab, retryPath, retryOptions);
       return;
     }
-    if (retryTab) {
-      await refreshPrefix(retryTab, retryOptions);
-    }
+    await refreshPrefix(retryTab, retryOptions);
   }
 
   async function requestDelete(): Promise<void> {

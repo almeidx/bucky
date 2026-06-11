@@ -9683,6 +9683,72 @@ describe("Bucky renderer", () => {
     expect(await screen.findByText("manifest.json")).toBeInTheDocument();
   });
 
+  it("does not retry region adoption after the refreshed snapshot switches active tabs", async () => {
+    const user = userEvent.setup();
+    const regionError: NormalizedError = {
+      category: "region-mismatch",
+      title: "Bucket region mismatch",
+      message: "The bucket appears to live in a different region.",
+      hint: "Adopt the detected bucket region when prompted, then retry.",
+      correctRegion: "eu-west-1",
+    };
+    const backupConnectionId = "conn_archive" as ConnectionId;
+    const baseConnection = makeSnapshot(makeState()).config.connections[0]!;
+    const archiveConnection: RendererSnapshot["config"]["connections"][number] = {
+      ...baseConnection,
+      id: backupConnectionId,
+      displayName: "Archive Account",
+      provider: "backblaze-b2",
+      endpoint: "https://s3.us-west-004.backblazeb2.com",
+      region: "us-west-004",
+      maskedAccessKeyId: "B2...TEST",
+    };
+    const connections: RendererSnapshot["config"]["connections"] = [
+      baseConnection,
+      archiveConnection,
+    ];
+    const switchedSnapshot = makeSnapshot(
+      makeState({
+        connectionId: backupConnectionId,
+        bucket: undefined,
+        loaded: false,
+      }),
+    );
+    switchedSnapshot.config.connections = connections;
+    const listPrefix = vi.fn().mockRejectedValueOnce(regionError).mockResolvedValueOnce({
+      bucket: "example-backups",
+      prefix: "",
+      rows: [],
+      isTruncated: false,
+      loadedCount: 0,
+      statusMessage: "End of prefix.",
+    });
+    const { api } = await renderWithMockApi({
+      config: { connections },
+      api: {
+        listPrefix,
+        rememberBucketRegion: vi.fn(async () => switchedSnapshot),
+      },
+    });
+
+    expect(await screen.findByText(/provider reports eu-west-1/u)).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Use detected bucket region"));
+
+    await waitFor(() =>
+      expect(api.rememberBucketRegion).toHaveBeenCalledWith(
+        connectionId,
+        "example-backups",
+        "eu-west-1",
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Bucket Region dialog" })).toBeNull(),
+    );
+    await nextTick();
+    expect(listPrefix).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText("Select connection Archive Account")).toBeInTheDocument();
+  });
+
   it("keeps region adoption prompt open when persistence fails", async () => {
     const unhandled: unknown[] = [];
     const onUnhandled = (reason: unknown): void => {
