@@ -2010,17 +2010,6 @@ export default function App(): ReactElement {
     await loadObjectDetailsForLocation(tab.connectionId, tab.bucket, key, includeTags);
   }
 
-  async function loadObjectDetails(
-    key: string,
-    includeTags = false,
-  ): Promise<HeadObjectDetails | undefined> {
-    const tab = activeTabValue;
-    if (!tab?.connectionId || !tab.bucket) {
-      return undefined;
-    }
-    return loadObjectDetailsForLocation(tab.connectionId, tab.bucket, key, includeTags);
-  }
-
   async function loadObjectDetailsForLocation(
     connectionId: ConnectionId,
     bucket: string,
@@ -2066,34 +2055,47 @@ export default function App(): ReactElement {
   }
 
   async function previewObject(key: string): Promise<void> {
-    const tab = activeTabValue;
-    if (!tab?.connectionId || !tab.bucket) {
+    const source = dialogSourceFromTab(activeTabValue);
+    if (!source) {
       return;
     }
-    const details = await loadObjectDetails(key);
+    const details = await loadObjectDetailsForLocation(
+      source.connectionId,
+      source.bucket,
+      key,
+      false,
+      source,
+    );
     if (!details) {
+      if (!isActiveDialogSource(latestActiveTab(), source)) {
+        setPage((current) => ({
+          ...current,
+          status: "Preview selection changed. Select the object again to preview it.",
+        }));
+      }
       return;
     }
+    const previewKey = details.key;
     const requestId = nextRequestId("preview");
-    const cancelState: PreviewCancelState = { requestId, key, canceled: false };
+    const cancelState: PreviewCancelState = { requestId, key: previewKey, canceled: false };
     previewCancelRef.current = cancelState;
     setPreview(undefined);
-    setPreviewRequest({ requestId, key, canceling: false });
+    setPreviewRequest({ requestId, key: previewKey, canceling: false });
     try {
       const result = await api.preview({
-        connectionId: tab.connectionId,
-        bucket: tab.bucket,
-        key,
+        connectionId: source.connectionId,
+        bucket: source.bucket,
+        key: previewKey,
         requestId,
       });
-      if (!cancelState.canceled) {
+      if (!cancelState.canceled && isActiveDialogSource(latestActiveTab(), source)) {
         setPreview(result);
       }
     } catch (error) {
-      if (!cancelState.canceled) {
+      if (!cancelState.canceled && isActiveDialogSource(latestActiveTab(), source)) {
         setPreview({
           kind: "error",
-          title: key,
+          title: previewKey,
           bytesFetched: 0,
           message:
             normalizedProviderError(error)?.message ??

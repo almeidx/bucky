@@ -3243,6 +3243,92 @@ describe("Bucky renderer", () => {
     expect(document.querySelector(".preview-text")).toHaveTextContent('"ok": true');
   });
 
+  it("does not start object previews after active tab changes during detail preflight", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const detailsResult = deferred<Awaited<ReturnType<BuckyApi["headObject"]>>>();
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+    vi.mocked(api.headObject).mockClear();
+    vi.mocked(api.preview).mockClear();
+    vi.mocked(api.headObject).mockImplementationOnce(() => detailsResult.promise);
+
+    await user.click(screen.getByRole("button", { name: "Preview object" }));
+    await waitFor(() =>
+      expect(api.headObject).toHaveBeenCalledWith(
+        connectionId,
+        "example-backups",
+        "manifest.json",
+        false,
+      ),
+    );
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      detailsResult.resolve(makeManifestDetails());
+      await detailsResult.promise;
+    });
+
+    expect(
+      await screen.findByText("Preview selection changed. Select the object again to preview it."),
+    ).toBeInTheDocument();
+    expect(api.preview).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Cancel preview" })).not.toBeInTheDocument();
+  });
+
+  it("does not render object preview results after active tab changes", async () => {
+    type Preview = Awaited<ReturnType<BuckyApi["preview"]>>;
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const previewResult = deferred<Preview>();
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        preview: vi.fn(() => previewResult.promise),
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByRole("button", { name: "Preview object" }));
+    await waitFor(() => expect(api.preview).toHaveBeenCalled());
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      previewResult.resolve({
+        kind: "text",
+        title: "manifest.json",
+        bytesFetched: 13,
+        text: "stale preview",
+      });
+      await previewResult.promise;
+    });
+
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Cancel preview" })).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByText("stale preview")).not.toBeInTheDocument();
+  });
+
   it("cancels an in-progress object preview", async () => {
     type Preview = Awaited<ReturnType<BuckyApi["preview"]>>;
     const previewResult = deferred<Preview>();
@@ -11193,6 +11279,43 @@ function makeSnapshot(state: AppState): RendererSnapshot {
     },
     diagnostics: [],
     transfers: [],
+  };
+}
+
+function makeActiveTabSwitchSnapshot(initialState: AppState): RendererSnapshot {
+  const primaryTab = initialState.tabs[0]!;
+  const secondTab: BrowseTabState = {
+    ...primaryTab,
+    id: "tab_second" as TabId,
+    prefix: "archive/",
+    selectedKeys: [],
+    selectedRowIds: [],
+    loaded: false,
+  };
+  return makeSnapshot({
+    ...initialState,
+    activeTabId: secondTab.id,
+    tabs: [primaryTab, secondTab],
+  });
+}
+
+function makeManifestDetails(): Awaited<ReturnType<BuckyApi["headObject"]>> {
+  return {
+    bucket: "example-backups",
+    key: "manifest.json",
+    escapedKey: "manifest.json",
+    s3Uri: "s3://example-backups/manifest.json",
+    size: 3481,
+    lastModified: "2026-06-05T03:15:00.000Z",
+    etag: "3fb17d47-1",
+    checksum: { sha256: "abc123" },
+    storageClass: "Standard",
+    contentType: "application/json",
+    contentDisposition: "",
+    contentEncoding: "",
+    cacheControl: "",
+    metadata: { owner: "ops" },
+    detectedRegion: "us-east-1",
   };
 }
 
