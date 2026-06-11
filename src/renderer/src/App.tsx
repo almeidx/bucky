@@ -489,11 +489,13 @@ export default function App(): ReactElement {
       setReports((current) => (current.length > 0 ? current : next.state.recentReports));
       const active = next.state.tabs.find((tab) => tab.id === next.state.activeTabId);
       if (active?.connectionId && active.bucket) {
+        const startupConnectionSource = connectionDialogSourceFromTab(active);
         void loadBucketsWithVisibleBucket(active.connectionId, active.bucket, "unverified", {
           showErrorNotice: true,
+          source: startupConnectionSource,
         });
       } else if (active?.connectionId) {
-        void loadBuckets(active.connectionId);
+        void loadBuckets(active.connectionId, { source: connectionDialogSourceFromTab(active) });
       }
       if (active?.connectionId && active.bucket) {
         const startupSource = dialogSourceFromTab(active);
@@ -751,23 +753,27 @@ export default function App(): ReactElement {
     setBucketListNotice({ kind: "loading", message: "Loading buckets." });
     try {
       const nextBuckets = await api.listBuckets(connectionId);
-      if (
-        isCurrentBucketListRequest(requestId) &&
-        (!options.source || isActiveConnectionDialogSource(latestActiveTab(), options.source))
-      ) {
-        setBuckets(nextBuckets);
+      if (!isCurrentBucketListRequest(requestId)) {
+        return;
+      }
+      if (options.source && !isActiveConnectionDialogSource(latestActiveTab(), options.source)) {
         setBucketListNotice(undefined);
+        return;
       }
+      setBuckets(nextBuckets);
+      setBucketListNotice(undefined);
     } catch (error) {
-      if (
-        isCurrentBucketListRequest(requestId) &&
-        (!options.source || isActiveConnectionDialogSource(latestActiveTab(), options.source))
-      ) {
-        if (!options.preserveOnError) {
-          setBuckets([]);
-        }
-        setBucketListNotice({ kind: "error", message: bucketDiscoveryErrorMessage(error) });
+      if (!isCurrentBucketListRequest(requestId)) {
+        return;
       }
+      if (options.source && !isActiveConnectionDialogSource(latestActiveTab(), options.source)) {
+        setBucketListNotice(undefined);
+        return;
+      }
+      if (!options.preserveOnError) {
+        setBuckets([]);
+      }
+      setBucketListNotice({ kind: "error", message: bucketDiscoveryErrorMessage(error) });
     }
   }
 
@@ -781,25 +787,29 @@ export default function App(): ReactElement {
     setBucketListNotice({ kind: "loading", message: "Loading buckets." });
     try {
       const nextBuckets = upsertVisibleBucket(await api.listBuckets(connectionId), bucket, status);
-      if (
-        isCurrentBucketListRequest(requestId) &&
-        (!options.source || isActiveConnectionDialogSource(latestActiveTab(), options.source))
-      ) {
-        setBuckets(nextBuckets);
+      if (!isCurrentBucketListRequest(requestId)) {
+        return;
+      }
+      if (options.source && !isActiveConnectionDialogSource(latestActiveTab(), options.source)) {
         setBucketListNotice(undefined);
+        return;
       }
+      setBuckets(nextBuckets);
+      setBucketListNotice(undefined);
     } catch (error) {
-      if (
-        isCurrentBucketListRequest(requestId) &&
-        (!options.source || isActiveConnectionDialogSource(latestActiveTab(), options.source))
-      ) {
-        setBuckets((current) => upsertVisibleBucket(current, bucket, status));
-        setBucketListNotice(
-          options.showErrorNotice
-            ? { kind: "error", message: bucketDiscoveryErrorMessage(error) }
-            : undefined,
-        );
+      if (!isCurrentBucketListRequest(requestId)) {
+        return;
       }
+      if (options.source && !isActiveConnectionDialogSource(latestActiveTab(), options.source)) {
+        setBucketListNotice(undefined);
+        return;
+      }
+      setBuckets((current) => upsertVisibleBucket(current, bucket, status));
+      setBucketListNotice(
+        options.showErrorNotice
+          ? { kind: "error", message: bucketDiscoveryErrorMessage(error) }
+          : undefined,
+      );
     }
   }
 

@@ -580,6 +580,43 @@ describe("Bucky renderer", () => {
     expect(await screen.findByLabelText("Open bucket example-backups")).toBeInTheDocument();
   });
 
+  it("ignores startup bucket discovery after active tab snapshot changes", async () => {
+    type BucketListResult = Awaited<ReturnType<BuckyApi["listBuckets"]>>;
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const bucketList = deferred<BucketListResult>();
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const listBuckets = vi.fn(() => bucketList.promise);
+    await renderWithMockApi({
+      appState: initialState,
+      api: {
+        listBuckets,
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+
+    await waitFor(() => expect(listBuckets).toHaveBeenCalledWith(connectionId));
+    expect(await screen.findByText("Loading buckets.")).toBeInTheDocument();
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      bucketList.resolve([
+        { name: "example-backups", status: "verified" as const, manuallyPinned: false },
+        { name: "stale-bucket", status: "verified" as const, manuallyPinned: false },
+      ]);
+      await bucketList.promise;
+    });
+
+    await waitFor(() => expect(screen.queryByText("Loading buckets.")).not.toBeInTheDocument());
+    expect(screen.queryByLabelText("Open bucket stale-bucket")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("archive/");
+  });
+
   it("shows failed bucket discovery as a visible sidebar status", async () => {
     const discoveryError: NormalizedError = {
       category: "access-denied",
