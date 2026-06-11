@@ -317,6 +317,8 @@ const STALE_DIRECT_JUMP_STATUS = "Path context changed. Submit the path again to
 const STALE_PREFIX_NAVIGATION_STATUS =
   "Navigation context changed. Repeat the navigation to continue.";
 const STALE_VIEW_STATE_STATUS = "View state changed. Repeat the action to continue.";
+const STALE_DOWNLOAD_SELECTION_STATUS =
+  "Download selection changed. Select the items again to start a download.";
 const MAX_NAVIGATION_HISTORY = 50;
 
 export default function App(): ReactElement {
@@ -2820,11 +2822,7 @@ export default function App(): ReactElement {
         });
         return;
       }
-      if (!isActiveDialogSource(latestActiveTab(), source)) {
-        setPage((current) => ({
-          ...current,
-          status: "Download selection changed. Select the items again to start a download.",
-        }));
+      if (closeStaleDownloadDialog(source)) {
         return;
       }
       try {
@@ -2858,18 +2856,45 @@ export default function App(): ReactElement {
     });
   }
 
+  function closeStaleDownloadDialog(source: DialogSource): boolean {
+    if (isActiveDialogSource(latestActiveTab(), source)) {
+      return false;
+    }
+    setDialog((current) =>
+      current.kind === "download" && isSameDialogSource(current.source, source)
+        ? { kind: "none" }
+        : current,
+    );
+    setPage((current) => ({
+      ...current,
+      status: STALE_DOWNLOAD_SELECTION_STATUS,
+    }));
+    return true;
+  }
+
   async function chooseDownloadDestination(): Promise<void> {
     if (dialog.kind !== "download") {
       return;
     }
+    const source = dialog.source;
     try {
       const destination = await api.chooseDirectory(
         dialog.destination || snapshot?.config.defaultDownloadDirectory,
       );
+      if (closeStaleDownloadDialog(source)) {
+        return;
+      }
       if (destination) {
-        setDialog({ ...dialog, destination, destinationKind: "directory" });
+        setDialog((current) =>
+          current.kind === "download" && isSameDialogSource(current.source, source)
+            ? { ...current, destination, destinationKind: "directory" }
+            : current,
+        );
       }
     } catch (error) {
+      if (closeStaleDownloadDialog(source)) {
+        return;
+      }
       setPage((current) => ({
         ...current,
         status: `Download destination selection failed: ${userActionErrorMessage(error)}`,
@@ -2881,6 +2906,7 @@ export default function App(): ReactElement {
     if (dialog.kind !== "download" || dialog.keys.length !== 1 || dialog.prefixes.length > 0) {
       return;
     }
+    const source = dialog.source;
     try {
       const destination = await api.chooseSavePath(
         suggestedDownloadFilePath(
@@ -2891,10 +2917,20 @@ export default function App(): ReactElement {
           dialog.destinationKind,
         ),
       );
+      if (closeStaleDownloadDialog(source)) {
+        return;
+      }
       if (destination) {
-        setDialog({ ...dialog, destination, destinationKind: "file", rememberDefault: false });
+        setDialog((current) =>
+          current.kind === "download" && isSameDialogSource(current.source, source)
+            ? { ...current, destination, destinationKind: "file", rememberDefault: false }
+            : current,
+        );
       }
     } catch (error) {
+      if (closeStaleDownloadDialog(source)) {
+        return;
+      }
       setPage((current) => ({
         ...current,
         status: `Download destination selection failed: ${userActionErrorMessage(error)}`,
@@ -2906,14 +2942,10 @@ export default function App(): ReactElement {
     if (dialog.kind !== "download") {
       return;
     }
-    if (!isActiveDialogSource(latestActiveTab(), dialog.source)) {
-      setDialog({ kind: "none" });
-      setPage((current) => ({
-        ...current,
-        status: "Download selection changed. Select the items again to start a download.",
-      }));
+    if (closeStaleDownloadDialog(dialog.source)) {
       return;
     }
+    const source = dialog.source;
     let destination = dialog.destination.trim();
     if (!destination) {
       let selected: string | undefined;
@@ -2935,6 +2967,9 @@ export default function App(): ReactElement {
         }));
         return;
       }
+      if (closeStaleDownloadDialog(source)) {
+        return;
+      }
       if (!selected) {
         return;
       }
@@ -2954,20 +2989,20 @@ export default function App(): ReactElement {
         );
         applyDownloadPreferencesSnapshot(next);
         if (
-          !isActiveDialogSource(latestActiveTab(), dialog.source) ||
-          !isActiveDialogSourceInState(next.state, dialog.source)
+          !isActiveDialogSource(latestActiveTab(), source) ||
+          !isActiveDialogSourceInState(next.state, source)
         ) {
           setDialog({ kind: "none" });
           setPage((current) => ({
             ...current,
-            status: "Download selection changed. Select the items again to start a download.",
+            status: STALE_DOWNLOAD_SELECTION_STATUS,
           }));
           return;
         }
       }
       await api.startDownload({
-        connectionId: dialog.source.connectionId,
-        bucket: dialog.source.bucket,
+        connectionId: source.connectionId,
+        bucket: source.bucket,
         keys: dialog.keys,
         prefixes: dialog.prefixes,
         destination,
@@ -6784,6 +6819,15 @@ function isActiveDialogSource(tab: BrowseTabState | undefined, source: DialogSou
     tab.connectionId === source.connectionId &&
     tab.bucket === source.bucket &&
     tab.prefix === source.prefix
+  );
+}
+
+function isSameDialogSource(left: DialogSource, right: DialogSource): boolean {
+  return (
+    left.tabId === right.tabId &&
+    left.connectionId === right.connectionId &&
+    left.bucket === right.bucket &&
+    left.prefix === right.prefix
   );
 }
 

@@ -9029,6 +9029,47 @@ describe("Bucky renderer", () => {
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("");
   });
 
+  it("does not start downloads when the start-time picker resolves after active tab changes", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const directoryPick = deferred<string | undefined>();
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        chooseDirectory: vi.fn(() => directoryPick.promise),
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Download"));
+    await user.click(await screen.findByLabelText("Start download"));
+
+    await waitFor(() => expect(api.chooseDirectory).toHaveBeenCalledWith(undefined));
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      directoryPick.resolve("/tmp/stale-downloads");
+      await directoryPick.promise;
+    });
+
+    expect(
+      await screen.findByText(
+        "Download selection changed. Select the items again to start a download.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Download dialog" })).toBeNull();
+    expect(api.setDownloadPreferences).not.toHaveBeenCalled();
+    expect(api.startDownload).not.toHaveBeenCalled();
+  });
+
   it("does not start downloads from stale dialogs after active tab changes", async () => {
     let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
     const initialState = makeState();
@@ -9077,6 +9118,47 @@ describe("Bucky renderer", () => {
     expect(api.startDownload).not.toHaveBeenCalled();
   });
 
+  it("does not apply directory picker results after active tab changes", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const directoryPick = deferred<string | undefined>();
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        chooseDirectory: vi.fn(() => directoryPick.promise),
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Download"));
+    expect(await screen.findByRole("dialog", { name: "Download dialog" })).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Choose download destination"));
+
+    await waitFor(() => expect(api.chooseDirectory).toHaveBeenCalledWith(undefined));
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      directoryPick.resolve("/tmp/stale-downloads");
+      await directoryPick.promise;
+    });
+
+    expect(
+      await screen.findByText(
+        "Download selection changed. Select the items again to start a download.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Download dialog" })).toBeNull();
+    expect(api.startDownload).not.toHaveBeenCalled();
+  });
+
   it("suggests exact-file downloads under the configured default directory", async () => {
     const { api } = await renderWithMockApi({
       config: {
@@ -9094,6 +9176,46 @@ describe("Bucky renderer", () => {
     expect(screen.getByLabelText("Download destination")).toHaveValue(
       "/tmp/bucky-downloads/custom-manifest.json",
     );
+  });
+
+  it("does not apply exact-file picker results after active tab changes", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const filePick = deferred<string | undefined>();
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        chooseSavePath: vi.fn(() => filePick.promise),
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Download"));
+    await user.click(await screen.findByLabelText("Choose exact download file"));
+
+    await waitFor(() => expect(api.chooseSavePath).toHaveBeenCalledWith("manifest.json"));
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      filePick.resolve("/tmp/stale-downloads/manifest.json");
+      await filePick.promise;
+    });
+
+    expect(
+      await screen.findByText(
+        "Download selection changed. Select the items again to start a download.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Download dialog" })).toBeNull();
+    expect(api.startDownload).not.toHaveBeenCalled();
   });
 
   it("surfaces exact-file picker failures without closing the dialog", async () => {
