@@ -3751,6 +3751,73 @@ describe("Bucky renderer", () => {
     expect(await screen.findByText("logs-welcome.txt")).toBeInTheDocument();
   });
 
+  it("does not open already pinned manual buckets after active tab changes during bucket refresh", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const bucketRefresh = deferred<Awaited<ReturnType<BuckyApi["listBuckets"]>>>();
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const baseConnection = makeSnapshot(initialState).config.connections[0]!;
+    const listBuckets = vi
+      .fn()
+      .mockResolvedValueOnce([
+        { name: "example-backups", status: "verified" as const, manuallyPinned: false },
+      ])
+      .mockImplementationOnce(() => bucketRefresh.promise);
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      config: {
+        connections: [
+          {
+            ...baseConnection,
+            pinnedBuckets: ["example-backups", "logs"],
+          },
+        ],
+      },
+      api: {
+        listBuckets,
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    await waitFor(() => expect(api.updateTab).toHaveBeenCalled());
+    await waitFor(() => expect(listBuckets).toHaveBeenCalledWith(connectionId));
+    vi.mocked(api.updateConnection).mockClear();
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.listPrefix).mockClear();
+    listBuckets.mockClear();
+
+    await user.click(await screen.findByLabelText("Add manual bucket"));
+    await user.type(screen.getByLabelText("Manual bucket name"), "logs");
+    await user.click(screen.getByRole("button", { name: "Save and open manual bucket" }));
+
+    expect(api.updateConnection).not.toHaveBeenCalled();
+    await waitFor(() => expect(listBuckets).toHaveBeenCalledWith(connectionId));
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      bucketRefresh.resolve([
+        { name: "example-backups", status: "verified" as const, manuallyPinned: false },
+        { name: "logs", status: "verified" as const, manuallyPinned: true },
+      ]);
+      await bucketRefresh.promise;
+    });
+
+    expect(
+      await screen.findByText(
+        "Manual bucket context changed. Open the bucket dialog again to continue.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Manual Bucket dialog" })).toBeNull();
+    expect(api.updateTab).not.toHaveBeenCalled();
+    expect(api.listPrefix).not.toHaveBeenCalled();
+  });
+
   it("keeps manual bucket saves when save-and-open navigation persistence fails", async () => {
     const unhandled: unknown[] = [];
     const onUnhandled = (reason: unknown): void => {
@@ -3797,6 +3864,58 @@ describe("Bucky renderer", () => {
     } finally {
       process.off("unhandledRejection", onUnhandled);
     }
+  });
+
+  it("does not open manual buckets after active tab changes during save", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const updateConnection = deferred<RendererSnapshot>();
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        updateConnection: vi.fn(() => updateConnection.promise),
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    await waitFor(() => expect(api.updateTab).toHaveBeenCalled());
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.listPrefix).mockClear();
+    vi.mocked(api.listBuckets).mockClear();
+
+    await user.click(await screen.findByLabelText("Add manual bucket"));
+    await user.type(screen.getByLabelText("Manual bucket name"), "logs");
+    await user.click(screen.getByRole("button", { name: "Save and open manual bucket" }));
+
+    await waitFor(() =>
+      expect(api.updateConnection).toHaveBeenCalledWith({
+        id: connectionId,
+        pinnedBuckets: ["example-backups", "logs"],
+      }),
+    );
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      updateConnection.resolve(switchedSnapshot);
+      await updateConnection.promise;
+    });
+
+    expect(
+      await screen.findByText(
+        "Manual bucket context changed. Open the bucket dialog again to continue.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Manual Bucket dialog" })).toBeNull();
+    expect(api.updateTab).not.toHaveBeenCalled();
+    expect(api.listPrefix).not.toHaveBeenCalled();
+    expect(api.listBuckets).not.toHaveBeenCalled();
   });
 
   it("opens an existing bucket from the sidebar switcher", async () => {

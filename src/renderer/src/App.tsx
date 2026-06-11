@@ -100,7 +100,7 @@ type DialogState =
       kind: "confirm-remove-connection";
       connection: ConnectionMetadata;
     }
-  | { kind: "manual-bucket"; bucket: string }
+  | { kind: "manual-bucket"; bucket: string; source: ConnectionDialogSource }
   | {
       kind: "confirm-delete";
       keys: string[];
@@ -195,6 +195,11 @@ interface DialogSource {
   connectionId: ConnectionId;
   bucket: string;
   prefix: string;
+}
+
+interface ConnectionDialogSource {
+  tabId: BrowseTabState["id"];
+  connectionId: ConnectionId;
 }
 
 interface RowPageState {
@@ -641,18 +646,24 @@ export default function App(): ReactElement {
     connectionId: ConnectionId,
     bucket: string,
     status: BucketSummary["status"] = "verified",
-    options: { showErrorNotice?: boolean } = {},
+    options: { showErrorNotice?: boolean; source?: ConnectionDialogSource } = {},
   ): Promise<void> {
     const requestId = beginBucketListRequest();
     setBucketListNotice({ kind: "loading", message: "Loading buckets." });
     try {
       const nextBuckets = upsertVisibleBucket(await api.listBuckets(connectionId), bucket, status);
-      if (isCurrentBucketListRequest(requestId)) {
+      if (
+        isCurrentBucketListRequest(requestId) &&
+        (!options.source || isActiveConnectionDialogSource(latestActiveTab(), options.source))
+      ) {
         setBuckets(nextBuckets);
         setBucketListNotice(undefined);
       }
     } catch (error) {
-      if (isCurrentBucketListRequest(requestId)) {
+      if (
+        isCurrentBucketListRequest(requestId) &&
+        (!options.source || isActiveConnectionDialogSource(latestActiveTab(), options.source))
+      ) {
         setBuckets((current) => upsertVisibleBucket(current, bucket, status));
         setBucketListNotice(
           options.showErrorNotice
@@ -2870,8 +2881,15 @@ export default function App(): ReactElement {
   }
 
   async function saveManualBucket(openAfterSave = false): Promise<void> {
-    const connection = activeConnectionValue;
-    if (!connection || dialog.kind !== "manual-bucket") {
+    if (dialog.kind !== "manual-bucket") {
+      return;
+    }
+    const source = dialog.source;
+    const connection = (snapshotRef.current ?? snapshot)?.config.connections.find(
+      (item) => item.id === source.connectionId,
+    );
+    if (!connection || !isActiveConnectionDialogSource(latestActiveTab(), source)) {
+      closeStaleManualBucketDialog();
       return;
     }
     const bucket = normalizeManualBucketName(dialog.bucket);
@@ -2886,9 +2904,17 @@ export default function App(): ReactElement {
           id: connection.id,
           pinnedBuckets,
         });
-        setSnapshot(next);
+        applySnapshot(next);
+        if (!isActiveConnectionDialogSourceInState(next.state, source)) {
+          closeStaleManualBucketDialog();
+          return;
+        }
       }
-      await loadBucketsWithVisibleBucket(connection.id, bucket, "unverified");
+      await loadBucketsWithVisibleBucket(connection.id, bucket, "unverified", { source });
+      if (!isActiveConnectionDialogSource(latestActiveTab(), source)) {
+        closeStaleManualBucketDialog();
+        return;
+      }
       setDialog({ kind: "none" });
     } catch (error) {
       setPage((current) => ({
@@ -2900,6 +2926,23 @@ export default function App(): ReactElement {
     if (openAfterSave) {
       await chooseBucket(bucket);
     }
+  }
+
+  function openManualBucketDialog(): void {
+    const source = connectionDialogSourceFromTab(activeTabValue);
+    if (!source) {
+      return;
+    }
+    setDialog({ kind: "manual-bucket", bucket: "", source });
+  }
+
+  function closeStaleManualBucketDialog(): void {
+    setDialog({ kind: "none" });
+    setBucketListNotice(undefined);
+    setPage((current) => ({
+      ...current,
+      status: "Manual bucket context changed. Open the bucket dialog again to continue.",
+    }));
   }
 
   async function importCandidate(
@@ -3145,7 +3188,7 @@ export default function App(): ReactElement {
     } else if (value === "new-connection") {
       setDialog({ kind: "connection" });
     } else if (value === "add-manual-bucket") {
-      setDialog({ kind: "manual-bucket", bucket: "" });
+      openManualBucketDialog();
     } else if (value === "edit-active-connection" && activeConnectionValue) {
       openConnectionEditor(activeConnectionValue);
     } else if (value === "test-active-connection" && activeConnectionValue) {
@@ -3365,7 +3408,7 @@ export default function App(): ReactElement {
               <button
                 aria-label="Add manual bucket"
                 className="icon-button"
-                onClick={() => setDialog({ kind: "manual-bucket", bucket: "" })}
+                onClick={openManualBucketDialog}
                 title="Add manual bucket"
               >
                 <Plus />
@@ -6214,6 +6257,33 @@ function isActiveDialogSource(tab: BrowseTabState | undefined, source: DialogSou
 
 function isActiveDialogSourceInState(state: AppState, source: DialogSource): boolean {
   return isActiveDialogSource(
+    state.tabs.find((tab) => tab.id === state.activeTabId),
+    source,
+  );
+}
+
+function connectionDialogSourceFromTab(tab?: BrowseTabState): ConnectionDialogSource | undefined {
+  if (!tab?.connectionId) {
+    return undefined;
+  }
+  return {
+    tabId: tab.id,
+    connectionId: tab.connectionId,
+  };
+}
+
+function isActiveConnectionDialogSource(
+  tab: BrowseTabState | undefined,
+  source: ConnectionDialogSource,
+): boolean {
+  return tab?.id === source.tabId && tab.connectionId === source.connectionId;
+}
+
+function isActiveConnectionDialogSourceInState(
+  state: AppState,
+  source: ConnectionDialogSource,
+): boolean {
+  return isActiveConnectionDialogSource(
     state.tabs.find((tab) => tab.id === state.activeTabId),
     source,
   );
