@@ -4638,8 +4638,13 @@ describe("OperationQueue", () => {
     const queue = new OperationQueue(adapter, makeLogger());
     try {
       await writeFile(join(root, "file.txt"), "local");
-      for (let index = 1; index < 10_000; index += 1) {
-        await writeFile(join(root, `file (${index}).txt`), "existing");
+      const occupiedNames = Array.from({ length: 9_999 }, (_, index) =>
+        join(root, `file (${index + 1}).txt`),
+      );
+      for (let index = 0; index < occupiedNames.length; index += 250) {
+        await Promise.all(
+          occupiedNames.slice(index, index + 250).map((path) => writeFile(path, "existing")),
+        );
       }
 
       const report = await queue.startDownload({
