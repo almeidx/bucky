@@ -140,11 +140,16 @@ describe("MVP scope verifier script", () => {
             target: [
               "AppImage",
               "deb",
+              "custom-installer",
               {
                 target: "flatpak",
               },
               {
                 target: "tar.gz",
+              },
+              {
+                target: "AppImage",
+                arch: ["arm64"],
               },
             ],
           },
@@ -162,8 +167,45 @@ describe("MVP scope verifier script", () => {
       "build.mac is blocked: macOS artifacts are post-MVP",
       "build.win is blocked: Windows artifacts are post-MVP",
       "build.linux.target deb is blocked: AppImage is the only MVP package target",
+      "build.linux.target custom-installer is blocked: AppImage is the only MVP package target",
       "build.linux.target flatpak is blocked: AppImage is the only MVP package target",
       "build.linux.target tar.gz is blocked: AppImage is the only MVP package target",
+      "build.linux.target AppImage arch arm64 is blocked: x64 AppImage is the only MVP artifact architecture",
+      "build.linux.target must include an explicit x64 AppImage target",
+    ]);
+  });
+
+  it("reports missing or malformed AppImage package target metadata", async () => {
+    const verifier = await loadVerifier();
+    const missingTargetFailures: string[] = [];
+    const malformedTargetFailures: string[] = [];
+
+    verifier.inspectPackageMetadata(
+      {
+        build: {
+          linux: {},
+        },
+      },
+      missingTargetFailures,
+    );
+    verifier.inspectPackageMetadata(
+      {
+        build: {
+          linux: {
+            target: [{}, [], "AppImage"],
+          },
+        },
+      },
+      malformedTargetFailures,
+    );
+
+    expect(missingTargetFailures).toEqual([
+      "build.linux.target must include an explicit x64 AppImage target",
+    ]);
+    expect(malformedTargetFailures).toEqual([
+      "build.linux.target entry is malformed: AppImage is the only MVP package target",
+      "build.linux.target entry is malformed: AppImage is the only MVP package target",
+      "build.linux.target must include an explicit x64 AppImage target",
     ]);
   });
 

@@ -7,23 +7,6 @@ import { pathToFileURL } from "node:url";
 const SOURCE_DIRS = ["src/shared", "src/main", "src/preload", "src/renderer/src"];
 const SOURCE_EXTENSIONS = new Set([".cjs", ".js", ".jsx", ".mjs", ".ts", ".tsx"]);
 const DEPENDENCY_GROUPS = ["dependencies", "devDependencies", "optionalDependencies"];
-const POST_MVP_PACKAGE_TARGETS = new Set([
-  "7z",
-  "appx",
-  "deb",
-  "dmg",
-  "flatpak",
-  "mas",
-  "msi",
-  "nsis",
-  "pkg",
-  "portable",
-  "rpm",
-  "snap",
-  "tar",
-  "tar.gz",
-  "zip",
-]);
 const BLOCKED_PACKAGE_SCRIPT_NAME =
   /^package:(?:7z|appx|deb|dmg|flatpak|mac|mas|msi|nsis|pkg|portable|rpm|snap|tar(?:ball)?|win(?:dows)?|zip)\b/iu;
 const BLOCKED_PACKAGE_SCRIPT_COMMANDS = [
@@ -288,16 +271,35 @@ function inspectPackageBuildTargets(packageMetadata, failures) {
   if (!linux || typeof linux !== "object" || Array.isArray(linux)) {
     return;
   }
+  let hasExplicitX64AppImage = false;
   for (const target of normalizedPackageTargets(linux.target)) {
     const targetName = packageTargetName(target);
-    if (!targetName || targetName.toLowerCase() === "appimage") {
+    if (!targetName) {
+      failures.push(
+        "build.linux.target entry is malformed: AppImage is the only MVP package target",
+      );
       continue;
     }
-    if (POST_MVP_PACKAGE_TARGETS.has(targetName.toLowerCase())) {
+    if (targetName.toLowerCase() !== "appimage") {
       failures.push(
         `build.linux.target ${targetName} is blocked: AppImage is the only MVP package target`,
       );
+      continue;
     }
+    const arches = packageTargetArches(target);
+    if (arches.includes("x64")) {
+      hasExplicitX64AppImage = true;
+    }
+    for (const arch of arches) {
+      if (arch !== "x64") {
+        failures.push(
+          `build.linux.target AppImage arch ${arch} is blocked: x64 AppImage is the only MVP artifact architecture`,
+        );
+      }
+    }
+  }
+  if (!hasExplicitX64AppImage) {
+    failures.push("build.linux.target must include an explicit x64 AppImage target");
   }
 }
 
@@ -321,6 +323,17 @@ function packageTargetName(target) {
     return target.target.trim();
   }
   return undefined;
+}
+
+function packageTargetArches(target) {
+  if (!target || typeof target !== "object" || Array.isArray(target)) {
+    return [];
+  }
+  const arches = Array.isArray(target.arch) ? target.arch : [target.arch];
+  return arches
+    .filter((arch) => typeof arch === "string")
+    .map((arch) => arch.trim().toLowerCase())
+    .filter(Boolean);
 }
 
 export function inspectProductionSource(path, content, failures) {
