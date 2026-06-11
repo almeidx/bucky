@@ -10008,6 +10008,187 @@ describe("Bucky renderer", () => {
     }
   });
 
+  it("does not load parent prefixes after active tab changes during navigation persistence", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const navigationUpdate = deferred<AppState>();
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
+      bucket: request.bucket,
+      prefix: request.prefix,
+      rows: [
+        {
+          id: `object:${request.prefix}item.json`,
+          type: "object" as const,
+          key: `${request.prefix}item.json`,
+          displayName: `${request.prefix || "root-"}item.json`,
+          size: 128,
+        },
+      ],
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: "End of prefix.",
+    }));
+    const state = makeState({
+      prefix: "configs/database/",
+      selectedKeys: ["configs/database/item.json"],
+      sort: { column: "name", direction: "desc", complete: true },
+      loaded: true,
+    });
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(state);
+    const targetState: AppState = {
+      ...state,
+      tabs: [
+        {
+          ...state.tabs[0]!,
+          prefix: "configs/",
+          sort: undefined,
+          selectedKeys: [],
+          selectedRowIds: [],
+          loaded: false,
+          historyBack: [
+            {
+              connectionId,
+              bucket: "example-backups",
+              prefix: "configs/database/",
+            },
+          ],
+          historyForward: [],
+        },
+      ],
+    };
+    const { api } = await renderWithMockApi({
+      appState: state,
+      api: {
+        listPrefix,
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await waitFor(() =>
+      expect(listPrefix).toHaveBeenCalledWith(
+        expect.objectContaining({ prefix: "configs/database/" }),
+      ),
+    );
+    await waitFor(() => expect(api.updateTab).toHaveBeenCalled());
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.updateTab).mockImplementationOnce(() => navigationUpdate.promise);
+    listPrefix.mockClear();
+
+    await user.click(screen.getByLabelText("Up"));
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          prefix: "configs/",
+          sort: undefined,
+          selectedKeys: [],
+        }),
+      ),
+    );
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      navigationUpdate.resolve(targetState);
+      await navigationUpdate.promise;
+    });
+
+    expect(
+      await screen.findByText("Navigation context changed. Repeat the navigation to continue."),
+    ).toBeInTheDocument();
+    expect(listPrefix).not.toHaveBeenCalled();
+    expect(screen.queryByText("configs/item.json")).not.toBeInTheDocument();
+  });
+
+  it("does not render parent prefix rows after active tab changes during navigation load", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const parentPrefix = deferred<Awaited<ReturnType<BuckyApi["listPrefix"]>>>();
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => {
+      if (request.prefix === "configs/") {
+        return parentPrefix.promise;
+      }
+      return {
+        bucket: request.bucket,
+        prefix: request.prefix,
+        rows: [
+          {
+            id: `object:${request.prefix}database-item.json`,
+            type: "object" as const,
+            key: `${request.prefix}database-item.json`,
+            displayName: "database-item.json",
+            size: 128,
+          },
+        ],
+        isTruncated: false,
+        loadedCount: 1,
+        statusMessage: "End of prefix.",
+      };
+    });
+    const state = makeState({
+      prefix: "configs/database/",
+      selectedKeys: ["configs/database/database-item.json"],
+      sort: { column: "name", direction: "desc", complete: true },
+      loaded: true,
+    });
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(state);
+    const { api } = await renderWithMockApi({
+      appState: state,
+      api: {
+        listPrefix,
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await waitFor(() =>
+      expect(listPrefix).toHaveBeenCalledWith(
+        expect.objectContaining({ prefix: "configs/database/" }),
+      ),
+    );
+    await waitFor(() => expect(api.updateTab).toHaveBeenCalled());
+    vi.mocked(api.updateTab).mockClear();
+    listPrefix.mockClear();
+
+    await user.click(screen.getByLabelText("Up"));
+
+    await waitFor(() =>
+      expect(listPrefix).toHaveBeenLastCalledWith(expect.objectContaining({ prefix: "configs/" })),
+    );
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      parentPrefix.resolve({
+        bucket: "example-backups",
+        prefix: "configs/",
+        rows: [
+          {
+            id: "object:configs/parent-item.json",
+            type: "object" as const,
+            key: "configs/parent-item.json",
+            displayName: "parent-item.json",
+            size: 256,
+          },
+        ],
+        isTruncated: false,
+        loadedCount: 1,
+        statusMessage: "End of prefix.",
+      });
+      await parentPrefix.promise;
+    });
+
+    expect(
+      await screen.findByText("Navigation context changed. Repeat the navigation to continue."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("parent-item.json")).not.toBeInTheDocument();
+  });
+
   it("tracks prefix history for toolbar Back and Forward navigation", async () => {
     const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
       bucket: request.bucket,

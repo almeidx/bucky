@@ -312,6 +312,8 @@ const STALE_LOAD_ALL_STATUS =
   "Load all context changed. Open the load-all action again to continue.";
 const STALE_TAB_ACTIVATION_STATUS = "Tab activation changed. Select the tab again to load it.";
 const STALE_DIRECT_JUMP_STATUS = "Path context changed. Submit the path again to continue.";
+const STALE_PREFIX_NAVIGATION_STATUS =
+  "Navigation context changed. Repeat the navigation to continue.";
 const MAX_NAVIGATION_HISTORY = 50;
 
 export default function App(): ReactElement {
@@ -1624,6 +1626,43 @@ export default function App(): ReactElement {
     }
   }
 
+  async function updateNavigationState(
+    source: DialogSource,
+    target: BrowseTabState,
+    failureLabel: string,
+  ): Promise<boolean> {
+    const targetSource = dialogSourceFromTab(target);
+    if (!targetSource) {
+      return false;
+    }
+    let state: AppState;
+    try {
+      state = await api.updateTab(target);
+    } catch (error) {
+      if (!isActiveDialogSource(latestActiveTab(), source)) {
+        showStalePrefixNavigationStatus();
+        return false;
+      }
+      setPage((current) => ({
+        ...current,
+        status: `${failureLabel}: ${userActionErrorMessage(error)}`,
+      }));
+      return false;
+    }
+    if (
+      !isActiveDialogSource(latestActiveTab(), source) ||
+      !isActiveDialogSourceInState(state, targetSource)
+    ) {
+      showStalePrefixNavigationStatus();
+      return false;
+    }
+    const currentSnapshot = snapshotRef.current ?? snapshot;
+    if (currentSnapshot) {
+      applySnapshot({ ...currentSnapshot, state });
+    }
+    return true;
+  }
+
   async function selectConnection(connectionId: ConnectionId): Promise<void> {
     const currentTab = activeTabValue ?? createDefaultTab();
     const source = connectionSelectionSourceFromTab(activeTabValue);
@@ -1755,6 +1794,10 @@ export default function App(): ReactElement {
     if (!tab?.connectionId || !tab.bucket) {
       return;
     }
+    const source = dialogSourceFromTab(tab);
+    if (!source) {
+      return;
+    }
     const back = tab.historyBack ?? [];
     const forward = tab.historyForward ?? [];
     const destination = direction === "back" ? back.at(-1) : forward.at(-1);
@@ -1776,20 +1819,34 @@ export default function App(): ReactElement {
       historyForward:
         direction === "back" ? trimNavigationHistory([...forward, current]) : forward.slice(0, -1),
     };
-    const updated = await updateViewState(nextTab, "Navigation update failed");
+    const updated = await updateNavigationState(source, nextTab, "Navigation update failed");
     if (!updated) {
       return;
     }
     clearBrowserSelection();
     if (destination.bucket !== tab.bucket) {
-      await loadBucketsWithVisibleBucket(destination.connectionId, destination.bucket);
+      await loadBucketsWithVisibleBucket(
+        destination.connectionId,
+        destination.bucket,
+        "unverified",
+        {
+          source: { tabId: source.tabId, connectionId: destination.connectionId },
+        },
+      );
     }
-    await refreshPrefix(nextTab);
+    await refreshPrefix(nextTab, {
+      source: dialogSourceFromTab(nextTab),
+      staleStatus: STALE_PREFIX_NAVIGATION_STATUS,
+    });
   }
 
   async function navigateUp(): Promise<void> {
     const tab = activeTabValue;
     if (!tab?.connectionId || !tab.bucket || !tab.prefix) {
+      return;
+    }
+    const source = dialogSourceFromTab(tab);
+    if (!source) {
       return;
     }
     const destination = {
@@ -1806,12 +1863,15 @@ export default function App(): ReactElement {
       loaded: false,
       ...historyForDestination(tab, destination),
     };
-    const updated = await updateViewState(nextTab, "Navigation update failed");
+    const updated = await updateNavigationState(source, nextTab, "Navigation update failed");
     if (!updated) {
       return;
     }
     clearBrowserSelection();
-    await refreshPrefix(nextTab);
+    await refreshPrefix(nextTab, {
+      source: dialogSourceFromTab(nextTab),
+      staleStatus: STALE_PREFIX_NAVIGATION_STATUS,
+    });
   }
 
   async function jumpPath(path: string): Promise<void> {
@@ -2231,6 +2291,10 @@ export default function App(): ReactElement {
       return;
     }
     if (row.type === "prefix") {
+      const source = dialogSourceFromTab(tab);
+      if (!source) {
+        return;
+      }
       const destination = { connectionId: tab.connectionId, bucket: tab.bucket, prefix: row.key };
       const nextTab = {
         ...tab,
@@ -2241,15 +2305,26 @@ export default function App(): ReactElement {
         loaded: false,
         ...historyForDestination(tab, destination),
       };
-      const updated = await updateViewState(nextTab, "Navigation update failed");
+      const updated = await updateNavigationState(source, nextTab, "Navigation update failed");
       if (!updated) {
         return;
       }
       clearBrowserSelection();
-      await refreshPrefix(nextTab);
+      await refreshPrefix(nextTab, {
+        source: dialogSourceFromTab(nextTab),
+        staleStatus: STALE_PREFIX_NAVIGATION_STATUS,
+      });
     } else {
       await loadInspector(row.key, true);
     }
+  }
+
+  function showStalePrefixNavigationStatus(): void {
+    setPage((current) => ({
+      ...current,
+      loading: false,
+      status: STALE_PREFIX_NAVIGATION_STATUS,
+    }));
   }
 
   async function loadInspector(key: string, includeTags = false): Promise<void> {
