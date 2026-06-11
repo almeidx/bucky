@@ -9,10 +9,15 @@ describe("renderer shell document", () => {
     expect(html).toContain("default-src 'self'");
     expect(html).toContain("script-src 'self'");
     expect(html).toContain("img-src 'self' data:");
+    expect(html).toContain("font-src 'self'");
     expect(html).toContain("object-src 'none'");
     expect(html).toContain("frame-src 'none'");
+    expect(html).toContain("child-src 'none'");
+    expect(html).toContain("worker-src 'none'");
+    expect(html).toContain("media-src 'none'");
     expect(html).toContain("base-uri 'none'");
     expect(html).toContain("form-action 'none'");
+    expect(html).toContain("manifest-src 'self'");
   });
 
   it("uses only defined stylesheet custom properties", async () => {

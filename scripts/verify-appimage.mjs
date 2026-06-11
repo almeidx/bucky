@@ -84,11 +84,16 @@ export function requireRendererSecurityPolicy(html, label, failures) {
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:",
+    "font-src 'self'",
     "connect-src 'self'",
     "object-src 'none'",
     "frame-src 'none'",
+    "child-src 'none'",
+    "worker-src 'none'",
+    "media-src 'none'",
     "base-uri 'none'",
     "form-action 'none'",
+    "manifest-src 'self'",
   ];
   for (const directive of requiredDirectives) {
     if (!csp.includes(directive)) {
