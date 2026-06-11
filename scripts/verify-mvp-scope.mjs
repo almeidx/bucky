@@ -92,6 +92,16 @@ const BLOCKED_SOURCE_PATTERNS = [
     reason: "folder marker creation UI",
   },
   {
+    pattern:
+      /\b(?:CrossConnectionCopy|CrossConnectionMove|CrossProviderCopy|CrossProviderMove|copyAcrossConnections|moveAcrossConnections|copyAcrossProviders|moveAcrossProviders|startCrossConnectionCopy|startCrossConnectionMove|startCrossProviderCopy|startCrossProviderMove|sourceConnectionId|destinationConnectionId|targetConnectionId)\b/u,
+    reason: "cross-connection/provider copy or move API",
+  },
+  {
+    pattern:
+      /(?:["'`][^"'`]*(?:\b(?:Cross-connection|Cross-provider)\s+(?:copy|move)\b|\b(?:Copy|Move)\s+(?:to|across)\s+(?:connection|provider)s?\b|\b(?:Choose|Select)\s+destination\s+(?:connection|provider)\b|\b(?:Destination|Target)\s+(?:connection|provider)\b)[^"'`]*["'`]|aria-label=["'][^"']*(?:\b(?:Cross-connection|Cross-provider)\s+(?:copy|move)\b|\b(?:Copy|Move)\s+(?:to|across)\s+(?:connection|provider)s?\b|\b(?:Choose|Select)\s+destination\s+(?:connection|provider)\b|\b(?:Destination|Target)\s+(?:connection|provider)\b)[^"']*["']|>\s*(?:(?:Cross-connection|Cross-provider)\s+(?:copy|move)|(?:Copy|Move)\s+(?:to|across)\s+(?:connection|provider)s?|(?:Choose|Select)\s+destination\s+(?:connection|provider)|(?:Destination|Target)\s+(?:connection|provider))\s*<)/iu,
+    reason: "cross-connection/provider copy or move UI",
+  },
+  {
     pattern: /\b(?:BulkPresign|BulkPresignRequest|bulkPresign|startBulkPresign)\b/u,
     reason: "bulk presign API",
   },

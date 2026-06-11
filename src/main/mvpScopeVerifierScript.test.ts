@@ -307,6 +307,43 @@ describe("MVP scope verifier script", () => {
     ]);
   });
 
+  it("reports cross-connection copy and move APIs and UI while allowing single-connection moves", async () => {
+    const verifier = await loadVerifier();
+    const allowedFailures: string[] = [];
+    const blockedFailures: string[] = [];
+
+    verifier.inspectProductionSource(
+      "src/renderer/src/App.tsx",
+      [
+        'const title = "Move object";',
+        'const warning = "Rename and move use server-side copy, then delete the original.";',
+        'const scope = "Can move across buckets on the same connection.";',
+        "function startMove(input: { connectionId: string; destinationBucket: string }) {",
+        "  return input;",
+        "}",
+      ].join("\n"),
+      allowedFailures,
+    );
+    verifier.inspectProductionSource(
+      "src/renderer/src/App.tsx",
+      [
+        "interface CrossConnectionCopy { sourceConnectionId: string; destinationConnectionId: string }",
+        "function copyAcrossProviders(input: CrossConnectionCopy) { return input; }",
+        "function startCrossConnectionMove(input: { targetConnectionId: string }) { return input; }",
+        '<button aria-label="Copy to connection">Copy to connection</button>',
+        'const menu = "Cross-provider move";',
+        'const label = "Destination provider";',
+      ].join("\n"),
+      blockedFailures,
+    );
+
+    expect(allowedFailures).toEqual([]);
+    expect(blockedFailures).toEqual([
+      "src/renderer/src/App.tsx is blocked: cross-connection/provider copy or move API",
+      "src/renderer/src/App.tsx is blocked: cross-connection/provider copy or move UI",
+    ]);
+  });
+
   it("reports post-MVP workflow APIs and UI while allowing current single-object actions", async () => {
     const verifier = await loadVerifier();
     const allowedFailures: string[] = [];
