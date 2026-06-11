@@ -4571,6 +4571,49 @@ describe("Bucky renderer", () => {
     }
   });
 
+  it("does not restore stale active tabs after delayed layout persistence", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const layoutUpdate = deferred<AppState>();
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        setLayout: vi.fn(() => layoutUpdate.promise),
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Toggle inspector" }));
+
+    await waitFor(() =>
+      expect(api.setLayout).toHaveBeenLastCalledWith(
+        expect.objectContaining({ inspectorOpen: false }),
+      ),
+    );
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      layoutUpdate.resolve({
+        ...initialState,
+        layout: {
+          ...initialState.layout,
+          inspectorOpen: false,
+        },
+      });
+      await layoutUpdate.promise;
+    });
+
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("archive/");
+    expect(document.querySelector(".inspector")).toHaveClass("collapsed");
+  });
+
   it("restores the transfer drawer collapsed state", async () => {
     await renderWithMockApi({
       appState: makeState({}, { transferDrawerOpen: false }),

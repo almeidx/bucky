@@ -394,6 +394,20 @@ export default function App(): ReactElement {
     return latest?.state.tabs.find((tab) => tab.id === latest.state.activeTabId);
   }
 
+  function applyLayoutState(state: AppState): void {
+    const latest = snapshotRef.current ?? snapshot;
+    if (!latest) {
+      return;
+    }
+    applySnapshot({
+      ...latest,
+      state: {
+        ...latest.state,
+        layout: state.layout,
+      },
+    });
+  }
+
   useEffect(() => {
     snapshotRef.current = snapshot;
   }, [snapshot]);
@@ -891,7 +905,7 @@ export default function App(): ReactElement {
         ...snapshot.state.layout,
         inspectorOpen: !snapshot.state.layout.inspectorOpen,
       });
-      setSnapshot({ ...snapshot, state });
+      applyLayoutState(state);
     } catch (error) {
       setPage((current) => ({
         ...current,
@@ -906,7 +920,7 @@ export default function App(): ReactElement {
     }
     try {
       const state = await api.setLayout({ ...snapshot.state.layout, diagnosticsOpen });
-      setSnapshot({ ...snapshot, state });
+      applyLayoutState(state);
     } catch (error) {
       setPage((current) => ({
         ...current,
@@ -924,7 +938,7 @@ export default function App(): ReactElement {
         ...snapshot.state.layout,
         transferDrawerOpen: !snapshot.state.layout.transferDrawerOpen,
       });
-      setSnapshot({ ...snapshot, state });
+      applyLayoutState(state);
     } catch (error) {
       setPage((current) => ({
         ...current,
