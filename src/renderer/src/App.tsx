@@ -312,6 +312,7 @@ const DUPLICATE_USER_METADATA_KEYS_WARNING =
 const STALE_LOAD_ALL_STATUS =
   "Load all context changed. Open the load-all action again to continue.";
 const STALE_TAB_ACTIVATION_STATUS = "Tab activation changed. Select the tab again to load it.";
+const STALE_TAB_LIFECYCLE_STATUS = "Tab context changed. Repeat the tab action to continue.";
 const STALE_DIRECT_JUMP_STATUS = "Path context changed. Submit the path again to continue.";
 const STALE_PREFIX_NAVIGATION_STATUS =
   "Navigation context changed. Repeat the navigation to continue.";
@@ -943,6 +944,10 @@ export default function App(): ReactElement {
     if (!tab) {
       return;
     }
+    const source = connectionSelectionSourceFromTab(tab);
+    if (!source) {
+      return;
+    }
     invalidateBucketListRequest();
     let state: AppState;
     try {
@@ -954,7 +959,18 @@ export default function App(): ReactElement {
       }));
       return;
     }
-    setSnapshot((previous) => (previous ? { ...previous, state } : previous));
+    if (!isActiveConnectionSelectionSource(latestActiveTab(), source)) {
+      setPage((current) => ({
+        ...current,
+        loading: false,
+        status: STALE_TAB_LIFECYCLE_STATUS,
+      }));
+      return;
+    }
+    const currentSnapshot = snapshotRef.current ?? snapshot;
+    if (currentSnapshot) {
+      applySnapshot({ ...currentSnapshot, state });
+    }
     clearInspectorDetails();
     setPreview(undefined);
     setSelectedIndexAnchor(undefined);

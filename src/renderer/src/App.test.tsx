@@ -5407,6 +5407,74 @@ describe("Bucky renderer", () => {
     }
   });
 
+  it("does not restore stale active tabs after delayed tab close responses", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const closeTab = deferred<AppState>();
+    const secondTab: BrowseTabState = {
+      id: "tab_second" as TabId,
+      connectionId,
+      bucket: "db-snapshots",
+      prefix: "",
+      filterText: "",
+      selectedKeys: [],
+      loaded: false,
+    };
+    const thirdTab: BrowseTabState = {
+      id: "tab_third" as TabId,
+      connectionId,
+      bucket: "logs",
+      prefix: "archive/",
+      filterText: "",
+      selectedKeys: [],
+      loaded: false,
+    };
+    const initialState = makeState();
+    const active = initialState.tabs[0]!;
+    initialState.tabs = [active, secondTab];
+    const staleCloseState: AppState = {
+      ...initialState,
+      activeTabId: secondTab.id,
+      tabs: [secondTab],
+    };
+    const switchedSnapshot = makeSnapshot({
+      ...initialState,
+      activeTabId: thirdTab.id,
+      tabs: [active, secondTab, thirdTab],
+    });
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        closeTab: vi.fn(() => closeTab.promise),
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+
+    expect(await screen.findByText("manifest.json")).toBeInTheDocument();
+    vi.mocked(api.listPrefix).mockClear();
+
+    await user.keyboard("{Control>}w{/Control}");
+
+    await waitFor(() => expect(api.closeTab).toHaveBeenCalledWith(tabId));
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      closeTab.resolve(staleCloseState);
+      await closeTab.promise;
+    });
+
+    expect(
+      await screen.findByText("Tab context changed. Repeat the tab action to continue."),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("archive/");
+    expect(api.listPrefix).not.toHaveBeenCalled();
+  });
+
   it("closes into an empty shell tab without showing a refresh affordance", async () => {
     const shellTab: BrowseTabState = {
       id: "tab_shell" as TabId,
