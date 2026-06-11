@@ -2615,6 +2615,33 @@ describe("Bucky renderer", () => {
     expect(editCommands.queryByRole("button", { name: "Jump to Path: Copy" })).toBeNull();
   });
 
+  it("omits unavailable connection import from the providers palette", async () => {
+    const { api } = await renderWithMockApi({
+      capabilities: {
+        importAwsReadable: false,
+        importRcloneReadable: false,
+      },
+    });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Providers menu" }));
+    const providersInput = await screen.findByRole("textbox", { name: "Command palette" });
+    const providersResults = document.querySelector(".palette-results");
+    expect(providersResults).toBeInstanceOf(HTMLElement);
+    const providerCommands = within(providersResults as HTMLElement);
+
+    expect(providersInput).toHaveValue("Connection");
+    expect(providerCommands.getByRole("button", { name: "New Connection" })).toBeInTheDocument();
+    expect(
+      providerCommands.getByRole("button", { name: "Edit Active Connection" }),
+    ).toBeInTheDocument();
+    expect(
+      providerCommands.getByRole("button", { name: "Switch Connection: AWS" }),
+    ).toBeInTheDocument();
+    expect(providerCommands.queryByRole("button", { name: "Import Connections" })).toBeNull();
+    expect(api.importCandidates).not.toHaveBeenCalled();
+  });
+
   it("runs provider import, bucket refresh, and theme commands from the palette", async () => {
     const listBuckets = vi.fn(async () => [
       { name: "example-backups", status: "verified" as const, manuallyPinned: false },
