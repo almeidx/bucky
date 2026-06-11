@@ -7043,6 +7043,31 @@ describe("Bucky renderer", () => {
     }
   });
 
+  it("establishes the first default download directory from the start-time picker", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Download"));
+    await user.click(await screen.findByLabelText("Start download"));
+
+    await waitFor(() => expect(api.chooseDirectory).toHaveBeenCalledWith(undefined));
+    await waitFor(() =>
+      expect(api.setDownloadPreferences).toHaveBeenCalledWith("/tmp/bucky-downloads", false),
+    );
+    await waitFor(() =>
+      expect(api.startDownload).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        keys: ["manifest.json"],
+        prefixes: [],
+        destination: "/tmp/bucky-downloads",
+        destinationKind: "directory",
+        conflictPolicy: "rename",
+      }),
+    );
+  });
+
   it("suggests exact-file downloads under the configured default directory", async () => {
     const { api } = await renderWithMockApi({
       config: {
