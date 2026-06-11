@@ -2906,16 +2906,15 @@ export default function App(): ReactElement {
     }
     const retryTab = dialog.retryTab;
     const retryPath = dialog.retryPath;
-    setSnapshot(next);
+    const retrySource = dialogSourceFromTab(retryTab);
+    applyConfigSnapshot(next);
     setDialog({ kind: "none" });
-    const refreshedActiveTab = next.state.tabs.find((tab) => tab.id === next.state.activeTabId);
-    const retryStillActive =
-      retryTab &&
-      refreshedActiveTab?.id === retryTab.id &&
-      refreshedActiveTab.connectionId === retryTab.connectionId &&
-      refreshedActiveTab.bucket === retryTab.bucket &&
-      refreshedActiveTab.prefix === retryTab.prefix;
-    if (!retryStillActive) {
+    if (
+      !retryTab ||
+      !retrySource ||
+      !isActiveDialogSource(latestActiveTab(), retrySource) ||
+      !isActiveDialogSourceInState(next.state, retrySource)
+    ) {
       return;
     }
     const retryOptions = { regionAdoptionAttempted: true };
