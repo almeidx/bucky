@@ -3268,26 +3268,40 @@ export default function App(): ReactElement {
     if (dialog.kind !== "presign") {
       return;
     }
-    if (!isActiveDialogSource(latestActiveTab(), dialog.source)) {
-      setDialog({ kind: "none" });
-      setPage((current) => ({
-        ...current,
-        status: "Presign selection changed. Select the object again to create a presigned URL.",
-      }));
+    if (closeStalePresignDialog(dialog.source)) {
       return;
     }
+    const source = dialog.source;
     const expires = boundedPresignExpiry(dialog.expires);
     try {
       const result = await api.presign({
-        connectionId: dialog.source.connectionId,
-        bucket: dialog.source.bucket,
+        connectionId: source.connectionId,
+        bucket: source.bucket,
         key: dialog.key,
         expiresInSeconds: expires,
         filename: dialog.filename || undefined,
       });
-      setDialog({ ...dialog, expires, result });
+      if (closeStalePresignDialog(source)) {
+        return;
+      }
+      setDialog((current) =>
+        current.kind === "presign" &&
+        isSameDialogSource(current.source, source) &&
+        current.key === dialog.key
+          ? { ...current, expires, result }
+          : current,
+      );
     } catch (error) {
-      setDialog({ ...dialog, expires });
+      if (closeStalePresignDialog(source)) {
+        return;
+      }
+      setDialog((current) =>
+        current.kind === "presign" &&
+        isSameDialogSource(current.source, source) &&
+        current.key === dialog.key
+          ? { ...current, expires }
+          : current,
+      );
       setPage((current) => ({
         ...current,
         status:
@@ -3295,6 +3309,22 @@ export default function App(): ReactElement {
           (error instanceof Error ? error.message : "Presigned URL generation failed."),
       }));
     }
+  }
+
+  function closeStalePresignDialog(source: DialogSource): boolean {
+    if (isActiveDialogSource(latestActiveTab(), source)) {
+      return false;
+    }
+    setDialog((current) =>
+      current.kind === "presign" && isSameDialogSource(current.source, source)
+        ? { kind: "none" }
+        : current,
+    );
+    setPage((current) => ({
+      ...current,
+      status: "Presign selection changed. Select the object again to create a presigned URL.",
+    }));
+    return true;
   }
 
   async function copySelection(
