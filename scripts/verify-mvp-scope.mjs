@@ -93,6 +93,16 @@ const BLOCKED_SOURCE_PATTERNS = [
   },
   {
     pattern:
+      /\b(?:AzureBlobProvider|AzureBlobConnection|AzureBlobRequest|BlobServiceClient|ContainerClient|BlockBlobClient|GoogleCloudStorageProvider|GoogleCloudStorageConnection|GoogleCloudStorageRequest|GcsProvider|GcsConnection|GcsBucket|GCSBucket)\b/u,
+    reason: "non-S3 object store API",
+  },
+  {
+    pattern:
+      /(?:["'`][^"'`]*(?:\bAzure\s+Blob\b|\bAzure\s+Storage\b|\bGoogle\s+Cloud\s+Storage\b|\bGCS\s+bucket\b|\bCloud\s+Storage\s+bucket\b)[^"'`]*["'`]|aria-label=["'][^"']*(?:\bAzure\s+Blob\b|\bAzure\s+Storage\b|\bGoogle\s+Cloud\s+Storage\b|\bGCS\s+bucket\b|\bCloud\s+Storage\s+bucket\b)[^"']*["']|>\s*(?:Azure\s+Blob|Azure\s+Storage|Google\s+Cloud\s+Storage|GCS\s+bucket|Cloud\s+Storage\s+bucket)\s*<)/iu,
+    reason: "non-S3 object store UI",
+  },
+  {
+    pattern:
       /\b(?:CrossConnectionCopy|CrossConnectionMove|CrossProviderCopy|CrossProviderMove|copyAcrossConnections|moveAcrossConnections|copyAcrossProviders|moveAcrossProviders|startCrossConnectionCopy|startCrossConnectionMove|startCrossProviderCopy|startCrossProviderMove|sourceConnectionId|destinationConnectionId|targetConnectionId)\b/u,
     reason: "cross-connection/provider copy or move API",
   },

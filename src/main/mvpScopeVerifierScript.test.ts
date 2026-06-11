@@ -307,6 +307,39 @@ describe("MVP scope verifier script", () => {
     ]);
   });
 
+  it("reports non-S3 object store APIs and UI while allowing S3-compatible provider wording", async () => {
+    const verifier = await loadVerifier();
+    const allowedFailures: string[] = [];
+    const blockedFailures: string[] = [];
+
+    verifier.inspectProductionSource(
+      "src/shared/providers.ts",
+      [
+        'const custom = "Custom S3-compatible provider";',
+        'const note = "Use for endpoints that do not match a built-in provider profile.";',
+      ].join("\n"),
+      allowedFailures,
+    );
+    verifier.inspectProductionSource(
+      "src/renderer/src/App.tsx",
+      [
+        "interface AzureBlobConnection { accountName: string }",
+        "const client = new BlobServiceClient(url);",
+        "function openGcsBucket(input: GcsBucket) { return input; }",
+        '<button aria-label="Azure Blob">Azure Blob</button>',
+        'const google = "Google Cloud Storage";',
+        'const bucket = "GCS bucket";',
+      ].join("\n"),
+      blockedFailures,
+    );
+
+    expect(allowedFailures).toEqual([]);
+    expect(blockedFailures).toEqual([
+      "src/renderer/src/App.tsx is blocked: non-S3 object store API",
+      "src/renderer/src/App.tsx is blocked: non-S3 object store UI",
+    ]);
+  });
+
   it("reports cross-connection copy and move APIs and UI while allowing single-connection moves", async () => {
     const verifier = await loadVerifier();
     const allowedFailures: string[] = [];
