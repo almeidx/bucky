@@ -226,6 +226,8 @@ interface RowPageState {
 
 interface RegionRetryOptions {
   regionAdoptionAttempted?: boolean;
+  source?: DialogSource;
+  staleStatus?: string;
 }
 
 const SORT_COLUMN_LABELS: Record<SortColumn, string> = {
@@ -308,6 +310,7 @@ const DUPLICATE_USER_METADATA_KEYS_WARNING =
   "User metadata keys are case-insensitive and must be unique.";
 const STALE_LOAD_ALL_STATUS =
   "Load all context changed. Open the load-all action again to continue.";
+const STALE_TAB_ACTIVATION_STATUS = "Tab activation changed. Select the tab again to load it.";
 const MAX_NAVIGATION_HISTORY = 50;
 
 export default function App(): ReactElement {
@@ -347,6 +350,7 @@ export default function App(): ReactElement {
   const objectDetailsRequestRef = useRef(0);
   const directJumpRequestRef = useRef(0);
   const bucketListRequestRef = useRef(0);
+  const tabActivationRequestRef = useRef(0);
   const pageListCancelRef = useRef<PageListCancelState | undefined>(undefined);
   const loadAllCancelRef = useRef<LoadAllCancelState | undefined>(undefined);
   const previewCancelRef = useRef<PreviewCancelState | undefined>(undefined);
@@ -905,6 +909,8 @@ export default function App(): ReactElement {
   }
 
   async function activateTab(tab: BrowseTabState): Promise<void> {
+    const source = connectionSelectionSourceFromTab(activeTabValue);
+    const requestId = beginTabActivationRequest();
     invalidateBucketListRequest();
     let state: AppState;
     try {
@@ -916,19 +922,41 @@ export default function App(): ReactElement {
       }));
       return;
     }
-    setSnapshot((previous) => (previous ? { ...previous, state } : previous));
+    if (!isCurrentTabActivationRequest(requestId)) {
+      return;
+    }
+    if (
+      (source && !isActiveConnectionSelectionSource(latestActiveTab(), source)) ||
+      !isTabActivationTargetInState(state, tab)
+    ) {
+      setPage((current) => ({
+        ...current,
+        loading: false,
+        status: STALE_TAB_ACTIVATION_STATUS,
+      }));
+      return;
+    }
+    const currentSnapshot = snapshotRef.current ?? snapshot;
+    if (currentSnapshot) {
+      applySnapshot({ ...currentSnapshot, state });
+    }
     clearInspectorDetails();
     setPreview(undefined);
     setSelectedIndexAnchor(undefined);
     setFocusedRowId(undefined);
     setContextMenu(undefined);
     if (tab.connectionId) {
-      void loadBuckets(tab.connectionId);
+      void loadBuckets(tab.connectionId, {
+        source: { tabId: tab.id, connectionId: tab.connectionId },
+      });
     } else {
       setBuckets([]);
     }
     if (tab.connectionId && tab.bucket) {
-      await refreshPrefix(tab);
+      await refreshPrefix(tab, {
+        source: dialogSourceFromTab(tab),
+        staleStatus: STALE_TAB_ACTIVATION_STATUS,
+      });
       return;
     }
     setPage({
@@ -949,6 +977,10 @@ export default function App(): ReactElement {
     }
     invalidateDirectJumpRequest();
     const cancelState = beginPageListRequest("refresh");
+    if (showStalePrefixRefreshStatus(options)) {
+      finishPageListRequest(cancelState);
+      return;
+    }
     setPage((current) => ({
       ...current,
       loading: true,
@@ -962,6 +994,9 @@ export default function App(): ReactElement {
         requestId: cancelState.requestId,
       });
       if (!isCurrentPageListRequest(cancelState)) {
+        return;
+      }
+      if (showStalePrefixRefreshStatus(options)) {
         return;
       }
       if (cancelState.canceled) {
@@ -987,6 +1022,9 @@ export default function App(): ReactElement {
       if (!isCurrentPageListRequest(cancelState)) {
         return;
       }
+      if (showStalePrefixRefreshStatus(options)) {
+        return;
+      }
       let state: AppState;
       try {
         state = await api.updateTab(nextTab);
@@ -1004,9 +1042,18 @@ export default function App(): ReactElement {
       if (!isCurrentPageListRequest(cancelState)) {
         return;
       }
+      if (
+        showStalePrefixRefreshStatus(options) ||
+        (options.source && !isActiveDialogSourceInState(state, options.source))
+      ) {
+        return;
+      }
       setSnapshot((previous) => (previous ? { ...previous, state } : previous));
     } catch (error) {
       if (!isCurrentPageListRequest(cancelState)) {
+        return;
+      }
+      if (showStalePrefixRefreshStatus(options)) {
         return;
       }
       if (cancelState.canceled) {
@@ -1303,6 +1350,7 @@ export default function App(): ReactElement {
   }
 
   function beginDirectJumpRequest(): number {
+    invalidateTabActivationRequest();
     invalidatePageListRequest();
     invalidateLoadAllRequest();
     directJumpRequestRef.current += 1;
@@ -1319,6 +1367,7 @@ export default function App(): ReactElement {
   }
 
   function beginPageListRequest(kind: PageListCancelState["kind"]): PageListCancelState {
+    invalidateTabActivationRequest();
     invalidateLoadAllRequest();
     const requestId = nextRequestId(kind === "prefetch" ? "prefetch" : "prefix");
     const cancelState: PageListCancelState = { requestId, kind, canceled: false };
@@ -1358,6 +1407,31 @@ export default function App(): ReactElement {
 
   function isCurrentBucketListRequest(requestId: number): boolean {
     return bucketListRequestRef.current === requestId;
+  }
+
+  function beginTabActivationRequest(): number {
+    tabActivationRequestRef.current += 1;
+    return tabActivationRequestRef.current;
+  }
+
+  function invalidateTabActivationRequest(): void {
+    tabActivationRequestRef.current += 1;
+  }
+
+  function isCurrentTabActivationRequest(requestId: number): boolean {
+    return tabActivationRequestRef.current === requestId;
+  }
+
+  function showStalePrefixRefreshStatus(options: RegionRetryOptions): boolean {
+    if (!options.source || isActiveDialogSource(latestActiveTab(), options.source)) {
+      return false;
+    }
+    setPage((current) => ({
+      ...current,
+      loading: false,
+      status: options.staleStatus ?? "Prefix context changed. Refresh again to continue.",
+    }));
+    return true;
   }
 
   function beginObjectDetailsLoad(): number {
@@ -6422,6 +6496,16 @@ function isConnectionSelectionTargetInState(
     tab.connectionId === connectionId &&
     tab.bucket === undefined &&
     tab.prefix === ""
+  );
+}
+
+function isTabActivationTargetInState(state: AppState, target: BrowseTabState): boolean {
+  const tab = state.tabs.find((item) => item.id === state.activeTabId);
+  return (
+    tab?.id === target.id &&
+    tab.connectionId === target.connectionId &&
+    tab.bucket === target.bucket &&
+    tab.prefix === target.prefix
   );
 }
 

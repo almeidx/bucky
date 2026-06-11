@@ -10605,6 +10605,201 @@ describe("Bucky renderer", () => {
     }
   });
 
+  it("does not load activated tabs after active tab changes during activation", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const tabActivation = deferred<AppState>();
+    const secondTab: BrowseTabState = {
+      id: "tab_second" as TabId,
+      connectionId,
+      bucket: "db-snapshots",
+      prefix: "nightly/",
+      filterText: "",
+      selectedKeys: [],
+      loaded: false,
+    };
+    const thirdTab: BrowseTabState = {
+      id: "tab_third" as TabId,
+      connectionId,
+      bucket: "logs",
+      prefix: "archive/",
+      filterText: "",
+      selectedKeys: [],
+      loaded: false,
+    };
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
+      bucket: request.bucket,
+      prefix: request.prefix,
+      rows: [
+        {
+          id: `object:${request.bucket}.txt`,
+          type: "object" as const,
+          key: `${request.bucket}.txt`,
+          displayName: `${request.bucket}.txt`,
+          size: 10,
+        },
+      ],
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: "End of prefix.",
+    }));
+    const state = makeState();
+    const active = state.tabs[0]!;
+    state.tabs = [active, secondTab];
+    const switchedState: AppState = {
+      ...state,
+      activeTabId: thirdTab.id,
+      tabs: [active, secondTab, thirdTab],
+    };
+    const activatedState: AppState = {
+      ...state,
+      activeTabId: secondTab.id,
+    };
+    const { api } = await renderWithMockApi({
+      appState: state,
+      api: {
+        listPrefix,
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+
+    expect(await screen.findByText("example-backups.txt")).toBeInTheDocument();
+    await waitFor(() => expect(api.updateTab).toHaveBeenCalled());
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.updateTab).mockImplementationOnce(() => tabActivation.promise);
+    listPrefix.mockClear();
+
+    await user.click(screen.getByLabelText("Activate tab db-snapshots"));
+
+    await waitFor(() => expect(api.updateTab).toHaveBeenLastCalledWith(secondTab));
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(makeSnapshot(switchedState));
+    });
+    await act(async () => {
+      tabActivation.resolve(activatedState);
+      await tabActivation.promise;
+    });
+
+    expect(
+      await screen.findByText("Tab activation changed. Select the tab again to load it."),
+    ).toBeInTheDocument();
+    expect(listPrefix).not.toHaveBeenCalled();
+    expect(screen.queryByText("db-snapshots.txt")).not.toBeInTheDocument();
+  });
+
+  it("does not render activated tab rows after active tab changes during activation load", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const activatedPrefix = deferred<Awaited<ReturnType<BuckyApi["listPrefix"]>>>();
+    const secondTab: BrowseTabState = {
+      id: "tab_second" as TabId,
+      connectionId,
+      bucket: "db-snapshots",
+      prefix: "nightly/",
+      filterText: "",
+      selectedKeys: [],
+      loaded: false,
+    };
+    const thirdTab: BrowseTabState = {
+      id: "tab_third" as TabId,
+      connectionId,
+      bucket: "logs",
+      prefix: "archive/",
+      filterText: "",
+      selectedKeys: [],
+      loaded: false,
+    };
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => {
+      if (request.bucket === "db-snapshots") {
+        return activatedPrefix.promise;
+      }
+      return {
+        bucket: request.bucket,
+        prefix: request.prefix,
+        rows: [
+          {
+            id: `object:${request.bucket}.txt`,
+            type: "object" as const,
+            key: `${request.bucket}.txt`,
+            displayName: `${request.bucket}.txt`,
+            size: 10,
+          },
+        ],
+        isTruncated: false,
+        loadedCount: 1,
+        statusMessage: "End of prefix.",
+      };
+    });
+    const state = makeState();
+    const active = state.tabs[0]!;
+    state.tabs = [active, secondTab];
+    const switchedState: AppState = {
+      ...state,
+      activeTabId: thirdTab.id,
+      tabs: [active, secondTab, thirdTab],
+    };
+    const { api } = await renderWithMockApi({
+      appState: state,
+      api: {
+        listPrefix,
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+
+    expect(await screen.findByText("example-backups.txt")).toBeInTheDocument();
+    await waitFor(() => expect(api.updateTab).toHaveBeenCalled());
+    vi.mocked(api.updateTab).mockClear();
+    listPrefix.mockClear();
+
+    await user.click(screen.getByLabelText("Activate tab db-snapshots"));
+
+    await waitFor(() =>
+      expect(listPrefix).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          connectionId,
+          bucket: "db-snapshots",
+          prefix: "nightly/",
+        }),
+      ),
+    );
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(makeSnapshot(switchedState));
+    });
+    await act(async () => {
+      activatedPrefix.resolve({
+        bucket: "db-snapshots",
+        prefix: "nightly/",
+        rows: [
+          {
+            id: "object:nightly/db.sql",
+            type: "object" as const,
+            key: "nightly/db.sql",
+            displayName: "db.sql",
+            size: 2048,
+          },
+        ],
+        isTruncated: false,
+        loadedCount: 1,
+        statusMessage: "End of prefix.",
+      });
+      await activatedPrefix.promise;
+    });
+
+    expect(
+      await screen.findByText("Tab activation changed. Select the tab again to load it."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("db.sql")).not.toBeInTheDocument();
+    expect(api.updateTab).toHaveBeenCalledTimes(1);
+  });
+
   it("focuses a restored connection shell without showing stale rows", async () => {
     const shellTab: BrowseTabState = {
       id: "tab_shell" as TabId,
