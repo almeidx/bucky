@@ -138,6 +138,27 @@ describe("PartialFileRegistry", () => {
     }
   });
 
+  it("repairs stale temporary registry permissions before replacing the registry", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      const part = join(root, "download.part");
+      await writeFile(part, "partial");
+      await writeFile(`${paths.partialRegistryFile}.tmp`, "stale");
+      await chmod(`${paths.partialRegistryFile}.tmp`, 0o644);
+      const registry = new PartialFileRegistry(paths);
+
+      await registry.register(part);
+
+      expect((await stat(paths.partialRegistryFile)).mode & 0o777).toBe(0o600);
+      expect(JSON.parse(await readFile(paths.partialRegistryFile, "utf8"))).toEqual({
+        schemaVersion: 1,
+        partPaths: [part],
+      });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("sweeps dangling symlink part paths without following them", async () => {
     const { root, paths } = await tempPaths();
     try {

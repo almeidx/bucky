@@ -69,6 +69,7 @@ export class PartialFileRegistry {
     };
     const tmp = `${this.paths.partialRegistryFile}.tmp`;
     await writeFile(tmp, JSON.stringify(payload, null, 2), { mode: 0o600 });
+    await chmod(tmp, 0o600);
     await rename(tmp, this.paths.partialRegistryFile);
   }
 }
