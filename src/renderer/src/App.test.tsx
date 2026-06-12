@@ -518,6 +518,34 @@ describe("Bucky renderer", () => {
     expect(inspectorView.getByText("max-age=3600")).toBeInTheDocument();
   });
 
+  it("renders empty inspector metadata fallbacks without inventing values", async () => {
+    await renderWithMockApi({
+      api: {
+        headObject: vi.fn(async () => ({
+          bucket: "example-backups",
+          key: "manifest.json",
+          escapedKey: "manifest.json",
+          s3Uri: "s3://example-backups/manifest.json",
+          size: 3481,
+          checksum: {},
+          metadata: {},
+          tags: {},
+        })),
+      },
+    });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByText("manifest.json"));
+
+    const inspectorPane = document.querySelector(".inspector");
+    expect(inspectorPane).toBeInstanceOf(HTMLElement);
+    const inspectorView = within(inspectorPane as HTMLElement);
+    const contentTypeLabel = inspectorView.getByText("Content type", { selector: "dt" });
+    expect(contentTypeLabel.nextElementSibling).toHaveTextContent("");
+    expect(inspectorView.getByText("Tags", { selector: "dt" })).toBeInTheDocument();
+    expect(inspectorView.getByText("None", { selector: "dd" })).toBeInTheDocument();
+  });
+
   it("renders object versioning warnings in the inspector", async () => {
     await renderWithMockApi({
       api: {
