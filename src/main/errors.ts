@@ -81,6 +81,15 @@ export function normalizeError(error: unknown, operation = "operation"): Normali
       correctRegion,
     };
   }
+  if (lower.includes("invalidaccesskeyid") || lower.includes("invalid access key")) {
+    return {
+      category: "signature",
+      title: "Invalid access key",
+      message: "The provider rejected the access key ID.",
+      hint: "Check the access key ID for this connection, then retry.",
+      ...common,
+    };
+  }
   if (lower.includes("signaturedoesnotmatch") || lower.includes("signature")) {
     return {
       category: "signature",

@@ -425,6 +425,27 @@ describe("normalizeError", () => {
     expect(result.hint).toContain("s3:DeleteObject");
   });
 
+  it("maps invalid access key ids to actionable credential guidance before generic 403 handling", () => {
+    const result = normalizeError(
+      {
+        name: "InvalidAccessKeyId",
+        message: "The AWS Access Key Id you provided does not exist in our records.",
+        $metadata: { httpStatusCode: 403, requestId: "REQ-AUTH" },
+      },
+      "test connection",
+    );
+
+    expect(result).toEqual(
+      expect.objectContaining({
+        category: "signature",
+        title: "Invalid access key",
+        message: "The provider rejected the access key ID.",
+        providerRequestId: "REQ-AUTH",
+      }),
+    );
+    expect(result.hint).toContain("access key ID");
+  });
+
   it.each([
     ["SignatureDoesNotMatch", "The calculated request signature did not match.", "signature"],
     ["ExpiredToken", "The provided token has expired.", "session-expired"],
