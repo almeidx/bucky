@@ -184,6 +184,10 @@ describe("normalizeError", () => {
     [{ name: "Error", code: "ECONNRESET", message: "socket hang up" }, "ECONNRESET"],
     [{ name: "TimeoutError", message: "connect timed out" }, "connect timed out"],
     [{ name: "Error", code: "EAI_AGAIN", message: "temporary DNS failure" }, "EAI_AGAIN"],
+    [{ name: "Error", code: "EHOSTUNREACH", message: "No route to host" }, "EHOSTUNREACH"],
+    [{ name: "Error", code: "ENETUNREACH", message: "Network unreachable" }, "ENETUNREACH"],
+    [{ name: "Error", code: "ECONNABORTED", message: "socket aborted" }, "ECONNABORTED"],
+    [{ name: "Error", code: "EPIPE", message: "broken pipe" }, "EPIPE"],
     [{ name: "Error", code: "ETIMEDOUT", message: "provider did not respond" }, "ETIMEDOUT"],
   ])("maps transport failure %s to endpoint guidance", (error, marker) => {
     const result = normalizeError(error, "list prefix");
@@ -196,6 +200,31 @@ describe("normalizeError", () => {
       }),
     );
     expect(result.redactedDetail).toContain(marker);
+  });
+
+  it("maps nested Linux socket failures to endpoint guidance", () => {
+    const result = normalizeError(
+      {
+        name: "ProviderError",
+        message: "request failed",
+        cause: {
+          cause: {
+            code: "EHOSTUNREACH",
+            message: "No route to host",
+          },
+        },
+      },
+      "test connection",
+    );
+
+    expect(result).toEqual(
+      expect.objectContaining({
+        category: "network",
+        message: "Bucky could not reach the endpoint.",
+        hint: expect.stringContaining("network"),
+      }),
+    );
+    expect(result.redactedDetail).toContain("EHOSTUNREACH");
   });
 
   it("does not treat incidental dns substrings in local paths as network failures", () => {

@@ -231,8 +231,12 @@ function errorCauseText(cause: unknown): string {
 
 function isNetworkFailure(lower: string): boolean {
   const transportMarkers = [
+    "econnaborted",
     "econnrefused",
     "econnreset",
+    "ehostunreach",
+    "enetunreach",
+    "epipe",
     "etimedout",
     "eai_again",
     "enotfound",
@@ -240,6 +244,9 @@ function isNetworkFailure(lower: string): boolean {
     "connection reset",
     "connect timeout",
     "connect timed out",
+    "network unreachable",
+    "no route to host",
+    "broken pipe",
     "socket hang up",
   ];
 
