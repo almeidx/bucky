@@ -530,6 +530,14 @@ lastValidation = { ok = true, checkedAt = "2026-06-06T00:00:00.000Z", message = 
 [[connections]]
 displayName = "Invalid Error Validation"
 lastValidation = { ok = false, checkedAt = "2026-06-06T00:00:00.000Z", message = "Failed", error = { category = "invalid", title = "Denied", message = "No", hint = "Retry" } }
+
+[[connections]]
+displayName = "Valid Provider Error Validation"
+lastValidation = { ok = false, checkedAt = "2026-06-06T00:00:00.000Z", message = "Slow Down", error = { category = "throttling", title = " Slow down ", message = " Retry later ", hint = " Back off ", redactedDetail = " ", httpStatus = 503, providerRequestId = 123, retryCount = 2, correctRegion = "" } }
+
+[[connections]]
+displayName = "Incomplete Error Validation"
+lastValidation = { ok = false, checkedAt = "2026-06-06T00:00:00.000Z", message = "Failed", error = { category = "access-denied", title = " ", message = "No", hint = "Retry" } }
 `,
       );
 
@@ -563,6 +571,27 @@ lastValidation = { ok = false, checkedAt = "2026-06-06T00:00:00.000Z", message =
         message: "Connected",
       });
       expect(loaded.connections[4]?.lastValidation).toEqual({
+        ok: false,
+        checkedAt: "2026-06-06T00:00:00.000Z",
+        message: "Failed",
+      });
+      expect(loaded.connections[5]?.lastValidation).toEqual({
+        ok: false,
+        checkedAt: "2026-06-06T00:00:00.000Z",
+        message: "Slow Down",
+        error: {
+          category: "throttling",
+          title: "Slow down",
+          message: "Retry later",
+          hint: "Back off",
+          redactedDetail: undefined,
+          httpStatus: 503,
+          providerRequestId: undefined,
+          retryCount: 2,
+          correctRegion: undefined,
+        },
+      });
+      expect(loaded.connections[6]?.lastValidation).toEqual({
         ok: false,
         checkedAt: "2026-06-06T00:00:00.000Z",
         message: "Failed",
