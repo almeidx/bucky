@@ -1,5 +1,5 @@
 import { homedir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, isAbsolute, join } from "node:path";
 import { readFile } from "node:fs/promises";
 import { maskAccessKey } from "../shared/model.js";
 import type { AddressingMode, ImportCandidate, SecretPayload } from "../shared/types.js";
@@ -21,9 +21,17 @@ export interface ImportMaterial {
 }
 
 export async function discoverImportCandidates(): Promise<ImportDiscovery> {
-  const awsConfig = join(homedir(), ".aws", "config");
-  const awsCredentials = join(homedir(), ".aws", "credentials");
-  const rcloneConfig = join(homedir(), ".config", "rclone", "rclone.conf");
+  const home = homeRoot();
+  if (!home) {
+    return {
+      awsReadable: false,
+      rcloneReadable: false,
+      candidates: [],
+    };
+  }
+  const awsConfig = join(home, ".aws", "config");
+  const awsCredentials = join(home, ".aws", "credentials");
+  const rcloneConfig = join(home, ".config", "rclone", "rclone.conf");
   const [awsConfigText, awsCredentialsText, rcloneText] = await Promise.all([
     readImportSourceFile(awsConfig),
     readImportSourceFile(awsCredentials),
@@ -56,9 +64,13 @@ export async function loadImportMaterialFromDiscovery(
   if (!candidate) {
     return undefined;
   }
+  const home = homeRoot();
+  if (!home) {
+    return { candidate };
+  }
   if (candidate.source === "aws") {
-    const configPath = join(homedir(), ".aws", "config");
-    const credentialsPath = join(homedir(), ".aws", "credentials");
+    const configPath = join(home, ".aws", "config");
+    const credentialsPath = join(home, ".aws", "credentials");
     const [configText, credentialsText] = await Promise.all([
       readImportSourceFile(configPath),
       readImportSourceFile(credentialsPath),
@@ -83,7 +95,7 @@ export async function loadImportMaterialFromDiscovery(
       },
     };
   }
-  const rclonePath = join(homedir(), ".config", "rclone", "rclone.conf");
+  const rclonePath = join(home, ".config", "rclone", "rclone.conf");
   const rcloneText = await readImportSourceFile(rclonePath);
   if (rcloneText === undefined) {
     return { candidate };
@@ -205,6 +217,11 @@ async function readImportSourceFile(path: string): Promise<string | undefined> {
   } catch {
     return undefined;
   }
+}
+
+function homeRoot(): string | undefined {
+  const home = homedir();
+  return home && isAbsolute(home) ? home : undefined;
 }
 
 export function sourceFileLabel(path: string): string {

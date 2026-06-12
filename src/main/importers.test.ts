@@ -260,6 +260,63 @@ force_path_style = false
     }
   });
 
+  it("treats blank or relative home roots as unavailable", async () => {
+    const previousHome = process.env.HOME;
+    const previousCwd = process.cwd();
+    const root = await mkdtemp(join(tmpdir(), "bucky-imports-relative-home-"));
+    try {
+      process.chdir(root);
+      process.env.HOME = "relative-home";
+      await mkdir(join(root, "relative-home", ".aws"), { recursive: true });
+      await mkdir(join(root, "relative-home", ".config", "rclone"), { recursive: true });
+      await writeFile(
+        join(root, "relative-home", ".aws", "credentials"),
+        `
+[default]
+aws_access_key_id = RELATIVE_ACCESS
+aws_secret_access_key = relative-secret
+`,
+      );
+      await writeFile(
+        join(root, "relative-home", ".config", "rclone", "rclone.conf"),
+        `
+[remote]
+type = s3
+access_key_id = RELATIVE_RCLONE
+secret_access_key = relative-rclone-secret
+`,
+      );
+      const staleCandidate = makeCandidate("aws:default", "aws");
+
+      await expect(discoverImportCandidates()).resolves.toEqual({
+        awsReadable: false,
+        rcloneReadable: false,
+        candidates: [],
+      });
+      await expect(
+        loadImportMaterialFromDiscovery(
+          {
+            awsReadable: true,
+            rcloneReadable: false,
+            candidates: [staleCandidate],
+          },
+          staleCandidate.id,
+        ),
+      ).resolves.toEqual({ candidate: staleCandidate });
+
+      process.env.HOME = "";
+      await expect(discoverImportCandidates()).resolves.toEqual({
+        awsReadable: false,
+        rcloneReadable: false,
+        candidates: [],
+      });
+    } finally {
+      process.chdir(previousCwd);
+      restoreHome(previousHome);
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("ignores malformed import source paths while loading remaining readable files", async () => {
     const previousHome = process.env.HOME;
     const root = await mkdtemp(join(tmpdir(), "bucky-imports-malformed-source-"));
@@ -421,4 +478,12 @@ function makeCandidate(id: string, source: ImportCandidate["source"]): ImportCan
     displayName: "Stale import",
     hasSecret: true,
   };
+}
+
+function restoreHome(value: string | undefined): void {
+  if (value === undefined) {
+    delete process.env.HOME;
+    return;
+  }
+  process.env.HOME = value;
 }
