@@ -1393,6 +1393,32 @@ describe("S3Adapter", () => {
     expect(invalidDate.lastModified).toBeUndefined();
   });
 
+  it("drops blank provider inspector system metadata", async () => {
+    const adapter = await createAdapter();
+    awsMock.send
+      .mockResolvedValueOnce({
+        ContentLength: 12,
+        LastModified: new Date("2026-06-05T03:15:00.000Z"),
+        StorageClass: " \t ",
+        ContentType: " \n ",
+        ContentDisposition: "\t",
+        ContentEncoding: "",
+        CacheControl: "   ",
+        Metadata: {},
+      })
+      .mockResolvedValueOnce({});
+
+    const details = await adapter.headObject("conn" as ConnectionId, "bucket", "manifest.json");
+
+    expect(details.storageClass).toBeUndefined();
+    expect(details.contentType).toBeUndefined();
+    expect(details.contentDisposition).toBeUndefined();
+    expect(details.contentEncoding).toBeUndefined();
+    expect(details.cacheControl).toBeUndefined();
+    expect(details.size).toBe(12);
+    expect(details.lastModified).toBe("2026-06-05T03:15:00.000Z");
+  });
+
   it("shows inspector versioning warnings for suspended bucket versioning", async () => {
     const adapter = await createAdapter();
     awsMock.send

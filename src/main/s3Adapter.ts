@@ -390,11 +390,11 @@ export class S3Adapter {
           sha1: head.ChecksumSHA1,
           sha256: head.ChecksumSHA256,
         }),
-        storageClass: providerString(head.StorageClass),
-        contentType: providerString(head.ContentType),
-        contentDisposition: providerString(head.ContentDisposition),
-        contentEncoding: providerString(head.ContentEncoding),
-        cacheControl: providerString(head.CacheControl),
+        storageClass: normalizeOptionalProviderString(head.StorageClass),
+        contentType: normalizeOptionalProviderString(head.ContentType),
+        contentDisposition: normalizeOptionalProviderString(head.ContentDisposition),
+        contentEncoding: normalizeOptionalProviderString(head.ContentEncoding),
+        cacheControl: normalizeOptionalProviderString(head.CacheControl),
         metadata: providerStringRecord(head.Metadata),
         tags,
         versioningWarning: isBucketVersioningVisible(versioning)
@@ -997,12 +997,16 @@ function providerString(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
 
-function normalizeOptionalHeaderValue(value: unknown): string | undefined {
+function normalizeOptionalProviderString(value: unknown): string | undefined {
   if (typeof value !== "string") {
     return undefined;
   }
   const trimmed = value.trim();
   return trimmed || undefined;
+}
+
+function normalizeOptionalHeaderValue(value: unknown): string | undefined {
+  return normalizeOptionalProviderString(value);
 }
 
 function providerContinuationToken(value: unknown): string | undefined {
