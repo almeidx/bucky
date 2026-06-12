@@ -5317,6 +5317,30 @@ describe("Bucky renderer", () => {
     expect(api.headObject).not.toHaveBeenCalled();
   });
 
+  it("supports legacy Spacebar key values for initial row selection", async () => {
+    const { api } = await renderWithMockApi();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.headObject).mockClear();
+
+    const objectList = screen.getByLabelText("Object list");
+    objectList.focus();
+    fireEvent.keyDown(objectList, { key: "Spacebar" });
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          selectedKeys: ["configs/"],
+          selectedRowIds: ["prefix:configs/"],
+        }),
+      ),
+    );
+    const configsRow = within(objectList).getByRole("rowheader", { name: "configs" }).closest("tr");
+    expect(objectList).toHaveAttribute("aria-activedescendant", configsRow?.id);
+    expect(configsRow).toHaveAttribute("aria-selected", "true");
+    expect(api.headObject).not.toHaveBeenCalled();
+  });
+
   it("does not open a row when Enter has no keyboard anchor", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
