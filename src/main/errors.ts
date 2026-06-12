@@ -112,7 +112,17 @@ export function normalizeError(error: unknown, operation = "operation"): Normali
       ...common,
     };
   }
-  if (lower.includes("slowdown") || lower.includes("throttl") || httpStatus === 503) {
+  if (
+    lower.includes("slowdown") ||
+    lower.includes("throttl") ||
+    lower.includes("toomanyrequests") ||
+    lower.includes("too many requests") ||
+    lower.includes("rate exceeded") ||
+    lower.includes("rate limit") ||
+    lower.includes("limitexceeded") ||
+    httpStatus === 429 ||
+    httpStatus === 503
+  ) {
     return {
       category: "throttling",
       title: "Provider throttled the request",

@@ -11,6 +11,7 @@ describe("normalizeError", () => {
     ["PermanentRedirect", 301, "region-mismatch"],
     ["Custom CA bundle could not be read", 0, "tls"],
     ["SlowDown", 503, "throttling"],
+    ["TooManyRequests", 429, "throttling"],
     ["RequestTimeTooSkewed", 403, "clock-skew"],
     ["InvalidObjectState", 403, "invalid-object-state"],
     ["PreconditionFailed", 412, "precondition-failed"],
@@ -476,10 +477,36 @@ describe("normalizeError", () => {
   });
 
   it.each([
+    ["TooManyRequests", "Too many requests", 429],
+    ["ProviderError", "Rate exceeded.", 400],
+    ["LimitExceededException", "Request limit exceeded.", 403],
+  ])("maps rate-limit response %s to throttling guidance", (name, message, httpStatusCode) => {
+    const result = normalizeError(
+      {
+        name,
+        message,
+        $metadata: { httpStatusCode, requestId: "REQ-RATE-LIMIT" },
+      },
+      "list prefix",
+    );
+
+    expect(result).toEqual(
+      expect.objectContaining({
+        category: "throttling",
+        title: "Provider throttled the request",
+        providerRequestId: "REQ-RATE-LIMIT",
+      }),
+    );
+    expect(result.hint).toContain("back off");
+  });
+
+  it.each([
     ["SignatureDoesNotMatch", "The calculated request signature did not match.", "signature"],
     ["ExpiredToken", "The provided token has expired.", "session-expired"],
     ["InvalidToken", "The provided session token is invalid.", "session-expired"],
     ["SlowDown", "Please reduce your request rate.", "throttling"],
+    ["TooManyRequests", "Rate exceeded.", "throttling"],
+    ["LimitExceededException", "Request limit exceeded.", "throttling"],
   ])(
     "prefers explicit %s classification over generic 403 access denial",
     (name, message, category) => {
