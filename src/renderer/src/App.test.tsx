@@ -414,6 +414,27 @@ describe("Bucky renderer", () => {
     expect(within(bucketButton).queryByText("The provider is offline.")).not.toBeInTheDocument();
   });
 
+  it("surfaces generic object detail failures without marking the bucket errored", async () => {
+    const headObject = vi.fn().mockRejectedValueOnce("provider closed stream");
+    await renderWithMockApi({ api: { headObject } });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByText("manifest.json"));
+
+    expect(await screen.findByText("Object details failed.")).toBeInTheDocument();
+    expect(headObject).toHaveBeenCalledWith(
+      connectionId,
+      "example-backups",
+      "manifest.json",
+      false,
+    );
+    const bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
+    expect(within(bucketButton).getByText("verified")).toBeInTheDocument();
+    expect(within(bucketButton).queryByText("Object details failed.")).not.toBeInTheDocument();
+    expect(screen.getByText("README.md")).toBeInTheDocument();
+    expect(screen.queryByText("provider closed stream")).not.toBeInTheDocument();
+  });
+
   it("ignores stale row detail responses from older selections", async () => {
     type HeadObjectDetails = Awaited<ReturnType<BuckyApi["headObject"]>>;
     const manifestDetails = deferred<HeadObjectDetails>();
