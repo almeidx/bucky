@@ -2413,7 +2413,9 @@ export default function App(): ReactElement {
       }
       setFocusedRowId(nextRow.id);
       if (event.shiftKey) {
-        const anchor = validRowIndex(selectedIndexAnchor) ? selectedIndexAnchor : nextIndex;
+        const anchor = validRowIndex(selectedIndexAnchor)
+          ? selectedIndexAnchor
+          : (currentIndex ?? nextIndex);
         const [start, end] = [anchor, nextIndex].sort((left, right) => left - right) as [
           number,
           number,

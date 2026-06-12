@@ -5605,6 +5605,58 @@ describe("Bucky renderer", () => {
     expect(screen.queryByRole("menu", { name: "Selection actions" })).not.toBeInTheDocument();
   });
 
+  it("extends restored row selection from the restored row with Shift-arrow", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const { api } = await renderWithMockApi({
+      api: {
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+
+    act(() => {
+      pushSnapshot?.(
+        makeSnapshot(
+          makeState({
+            loaded: true,
+            selectedKeys: ["manifest.json"],
+            selectedRowIds: ["object:manifest.json"],
+          }),
+        ),
+      );
+    });
+
+    const objectList = screen.getByLabelText("Object list");
+    await waitFor(() => {
+      const manifestRow = within(objectList)
+        .getByRole("rowheader", { name: "manifest.json" })
+        .closest("tr");
+      expect(manifestRow).toHaveAttribute("aria-selected", "true");
+    });
+
+    objectList.focus();
+    await user.keyboard("{Shift>}{ArrowDown}{/Shift}");
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          selectedKeys: ["manifest.json", "README.md"],
+          selectedRowIds: ["object:manifest.json", "object:README.md"],
+        }),
+      ),
+    );
+    const readmeRow = within(objectList)
+      .getByRole("rowheader", { name: "README.md" })
+      .closest("tr");
+    expect(objectList).toHaveAttribute("aria-activedescendant", readmeRow?.id);
+  });
+
   it("closes the active tab from the keyboard and loads the next tab", async () => {
     const secondTab: BrowseTabState = {
       id: "tab_second" as TabId,
