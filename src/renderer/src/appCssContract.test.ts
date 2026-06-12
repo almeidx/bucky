@@ -1,0 +1,141 @@
+import { readFile } from "node:fs/promises";
+import { describe, expect, it } from "vitest";
+
+const cssPath = "src/renderer/src/styles/app.css";
+
+describe("app CSS layout contract", () => {
+  it("keeps the explorer shell as a dense desktop split view", async () => {
+    const css = await readFile(cssPath, "utf8");
+
+    expectDeclarations(css, ".app-shell", [
+      ["display", "grid"],
+      ["grid-template-columns", "304px minmax(0, 1fr)"],
+      ["overflow", "hidden"],
+      ["padding", "12px"],
+    ]);
+    expectDeclarations(css, ".workspace", [
+      ["display", "grid"],
+      ["grid-template-rows", "auto auto minmax(0, 1fr) 38px"],
+      ["min-width", "0"],
+      ["min-height", "0"],
+    ]);
+    expectDeclarations(css, ".content-grid", [
+      ["display", "grid"],
+      ["min-height", "0"],
+      ["grid-template-columns", "minmax(0, 1fr) 374px"],
+    ]);
+  });
+
+  it("keeps the object browser stable for large S3 listings", async () => {
+    const css = await readFile(cssPath, "utf8");
+
+    expectDeclarations(css, ".object-table", [
+      ["min-height", "0"],
+      ["overflow", "auto"],
+    ]);
+    expectDeclarations(css, "table", [
+      ["width", "100%"],
+      ["border-collapse", "collapse"],
+      ["table-layout", "fixed"],
+    ]);
+    expectDeclarations(css, "th", [
+      ["height", "38px"],
+      ["overflow", "hidden"],
+      ["text-overflow", "ellipsis"],
+      ["white-space", "nowrap"],
+    ]);
+    expectDeclarations(css, ".row-name", [
+      ["min-width", "0"],
+      ["overflow", "hidden"],
+      ["text-overflow", "ellipsis"],
+    ]);
+  });
+
+  it("keeps inspector, status, and drawer panes bounded", async () => {
+    const css = await readFile(cssPath, "utf8");
+
+    expectDeclarations(css, ".statusbar", [
+      ["display", "flex"],
+      ["height", "30px"],
+      ["justify-content", "space-between"],
+    ]);
+    expectDeclarations(css, ".inspector", [
+      ["border-left", "1px solid #dfe3e9"],
+      ["overflow", "auto"],
+    ]);
+    expectDeclarations(css, ".inspector.collapsed", [["display", "none"]]);
+    expectDeclarations(css, ".transfer-drawer.collapsed", [["min-height", "36px"]]);
+  });
+
+  it("keeps the inspector from crowding narrower windows", async () => {
+    const css = await readFile(cssPath, "utf8");
+    const narrowWindow = mediaRule(css, "@media (max-width: 1100px)");
+
+    expectDeclarations(narrowWindow, ".app-shell", [
+      ["grid-template-columns", "250px minmax(0, 1fr)"],
+    ]);
+    expectDeclarations(narrowWindow, ".content-grid", [
+      ["grid-template-columns", "minmax(0, 1fr)"],
+    ]);
+    expectDeclarations(narrowWindow, ".inspector", [["display", "none"]]);
+  });
+});
+
+function expectDeclarations(css: string, selector: string, declarations: [string, string][]): void {
+  const blockDeclarations = matchingRuleBlocks(css, selector).flatMap(normalizedDeclarations);
+  expect(blockDeclarations.length, `Missing CSS rule: ${selector}`).toBeGreaterThan(0);
+
+  for (const [property, value] of declarations) {
+    expect(blockDeclarations, `Missing ${selector} declaration: ${property}: ${value}`).toContain(
+      `${property}: ${value}`,
+    );
+  }
+}
+
+function matchingRuleBlocks(css: string, selector: string): string[] {
+  const matches: string[] = [];
+  let searchStart = 0;
+  while (searchStart < css.length) {
+    const open = css.indexOf("{", searchStart);
+    if (open === -1) {
+      break;
+    }
+    const close = css.indexOf("}", open);
+    expect(close, "Unclosed CSS rule").toBeGreaterThan(open);
+    const selectorList = css
+      .slice(searchStart, open)
+      .trim()
+      .split(",")
+      .map((item) => item.trim());
+    if (selectorList.includes(selector)) {
+      matches.push(css.slice(open + 1, close));
+    }
+    searchStart = close + 1;
+  }
+  return matches;
+}
+
+function mediaRule(css: string, query: string): string {
+  const index = css.indexOf(`${query} {`);
+  expect(index, `Missing CSS media rule: ${query}`).toBeGreaterThanOrEqual(0);
+  const start = css.indexOf("{", index);
+  let depth = 0;
+  for (let cursor = start; cursor < css.length; cursor += 1) {
+    if (css[cursor] === "{") {
+      depth += 1;
+    } else if (css[cursor] === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        return css.slice(start + 1, cursor);
+      }
+    }
+  }
+  throw new Error(`Unclosed CSS media rule: ${query}`);
+}
+
+function normalizedDeclarations(block: string): string[] {
+  return block
+    .split(";")
+    .map((line) => line.trim().replaceAll(/\s+/gu, " "))
+    .filter(Boolean);
+}
