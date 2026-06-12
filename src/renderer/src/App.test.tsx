@@ -10862,6 +10862,69 @@ describe("Bucky renderer", () => {
     );
   });
 
+  it("preserves existing history when direct path jumps stay on the current prefix", async () => {
+    const historyBack = [{ connectionId, bucket: "example-backups", prefix: "" }];
+    const historyForward = [{ connectionId, bucket: "example-backups", prefix: "archive/" }];
+    const directJump = vi.fn(async () => ({
+      bucket: "example-backups",
+      prefix: "configs/",
+      treatedAs: "prefix" as const,
+      rows: {
+        bucket: "example-backups",
+        prefix: "configs/",
+        rows: [
+          {
+            id: "object:configs/app.json",
+            type: "object" as const,
+            key: "configs/app.json",
+            displayName: "app.json",
+            size: 100,
+          },
+        ],
+        isTruncated: false,
+        loadedCount: 1,
+        statusMessage: "End of prefix.",
+      },
+    }));
+    const { api } = await renderWithMockApi({
+      state: {
+        prefix: "configs/",
+        historyBack,
+        historyForward,
+      },
+      api: { directJump },
+    });
+    const user = userEvent.setup();
+    const pathInput = await screen.findByLabelText("Path or S3 URI");
+    await waitFor(() => expect(api.updateTab).toHaveBeenCalled());
+    vi.mocked(api.updateTab).mockClear();
+
+    expect(pathInput).toHaveValue("configs/");
+    await user.clear(pathInput);
+    await user.type(pathInput, "configs/{Enter}");
+
+    await waitFor(() =>
+      expect(directJump).toHaveBeenCalledWith(connectionId, "example-backups", "configs/"),
+    );
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          prefix: "configs/",
+          historyBack,
+          historyForward,
+          selectedKeys: [],
+          loaded: true,
+        }),
+      ),
+    );
+    const nextTab = vi.mocked(api.updateTab).mock.lastCall?.[0];
+    expect(nextTab?.historyBack).toHaveLength(1);
+    expect(nextTab?.historyForward).toHaveLength(1);
+    expect(screen.getByLabelText("Back")).toBeEnabled();
+    expect(screen.getByLabelText("Forward")).toBeEnabled();
+    expect(await screen.findByText("app.json")).toBeInTheDocument();
+  });
+
   it("shows a resolving status while direct path jumps are running", async () => {
     const gate = deferred<Awaited<ReturnType<BuckyApi["directJump"]>>>();
     const directJump = vi.fn(() => gate.promise);
