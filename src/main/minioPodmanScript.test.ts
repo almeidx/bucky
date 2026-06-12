@@ -1,5 +1,7 @@
 import { execFile } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 
@@ -75,5 +77,55 @@ describe("MinIO Podman script", () => {
       'echo "MinIO did not become ready after ${MC_READY_ATTEMPTS} attempts." >&2',
     );
     expect(innerShell).toContain("attempt=$((attempt + 1))");
+  });
+
+  it("cleans generated TLS cert directories on down without touching custom cert dirs", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bucky-minio-down-"));
+    const binDir = join(root, "bin");
+    const runtimeDir = join(root, "runtime");
+    const generatedCertDir = join(runtimeDir, "bucky-test-minio-tls-certs");
+    const customCertDir = join(root, "custom-certs");
+    const podmanLog = join(root, "podman.log");
+    const pathWithPodmanStub = `${binDir}:${process.env.PATH ?? ""}`;
+    try {
+      await mkdir(binDir);
+      await mkdir(generatedCertDir, { recursive: true });
+      await mkdir(customCertDir);
+      await writeFile(join(generatedCertDir, "ca.pem"), "generated");
+      await writeFile(join(customCertDir, "ca.pem"), "custom");
+      const podmanPath = join(binDir, "podman");
+      await writeFile(podmanPath, '#!/bin/sh\nprintf "%s\\n" "$*" >> "$PODMAN_LOG"\nexit 0\n');
+      await chmod(podmanPath, 0o755);
+
+      await execFileAsync("bash", [scriptPath, "down"], {
+        env: {
+          ...process.env,
+          PATH: pathWithPodmanStub,
+          PODMAN_LOG: podmanLog,
+          BUCKY_MINIO_TLS: "1",
+          XDG_RUNTIME_DIR: runtimeDir,
+        },
+      });
+
+      await expect(stat(generatedCertDir)).rejects.toMatchObject({ code: "ENOENT" });
+
+      await execFileAsync("bash", [scriptPath, "down"], {
+        env: {
+          ...process.env,
+          PATH: pathWithPodmanStub,
+          PODMAN_LOG: podmanLog,
+          BUCKY_MINIO_TLS: "1",
+          XDG_RUNTIME_DIR: runtimeDir,
+          BUCKY_MINIO_CERT_DIR: customCertDir,
+        },
+      });
+
+      await expect(stat(customCertDir)).resolves.toBeDefined();
+      await expect(readFile(podmanLog, "utf8")).resolves.toBe(
+        "rm -f bucky-test-minio-tls\nrm -f bucky-test-minio-tls\n",
+      );
+    } finally {
+      await rm(root, { force: true, recursive: true });
+    }
   });
 });

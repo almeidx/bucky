@@ -27,6 +27,7 @@ endpoint="${scheme}://127.0.0.1:${port}"
 cleanup_test_container=0
 cleanup_cert_dir=0
 cert_dir="${BUCKY_MINIO_CERT_DIR:-}"
+default_cert_dir="${XDG_RUNTIME_DIR:-/tmp}/${container}-certs"
 
 if ! [[ "${readiness_attempts}" =~ ^[1-9][0-9]*$ ]]; then
   echo "BUCKY_MINIO_READY_ATTEMPTS must be a positive integer." >&2
@@ -57,7 +58,7 @@ prepare_tls_cert_dir() {
       cert_dir="$(mktemp -d -t bucky-minio-certs.XXXXXX)"
       cleanup_cert_dir=1
     else
-      cert_dir="${XDG_RUNTIME_DIR:-/tmp}/${container}-certs"
+      cert_dir="${default_cert_dir}"
     fi
   fi
   mkdir -p "${cert_dir}"
@@ -166,6 +167,9 @@ EOF
 stop_minio() {
   require_podman
   podman rm -f "${container}" >/dev/null 2>&1 || true
+  if [[ "${tls_enabled}" == "1" && -z "${BUCKY_MINIO_CERT_DIR:-}" ]]; then
+    rm -rf "${default_cert_dir}"
+  fi
 }
 
 cleanup_after_test() {
