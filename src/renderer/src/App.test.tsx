@@ -12630,6 +12630,38 @@ describe("Bucky renderer", () => {
     await waitFor(() => expect(api.listBuckets).toHaveBeenLastCalledWith(connectionId));
   });
 
+  it("focuses a restored no-connection shell without bucket or prefix calls", async () => {
+    const shellTab: BrowseTabState = {
+      id: "tab_shell" as TabId,
+      prefix: "",
+      filterText: "",
+      selectedKeys: [],
+      selectedRowIds: [],
+      loaded: false,
+      historyBack: [],
+      historyForward: [],
+    };
+    const state = makeState();
+    const active = state.tabs[0]!;
+    state.tabs = [active, shellTab];
+    const { api } = await renderWithMockApi({ appState: state });
+    const user = userEvent.setup();
+
+    expect(await screen.findByText("manifest.json")).toBeInTheDocument();
+    expect(screen.getByLabelText("Open bucket example-backups")).toBeInTheDocument();
+    vi.mocked(api.listBuckets).mockClear();
+    vi.mocked(api.listPrefix).mockClear();
+
+    await user.click(screen.getByLabelText("Activate tab New tab"));
+
+    const objectList = screen.getByLabelText("Object list");
+    expect(within(objectList).queryByText("manifest.json")).not.toBeInTheDocument();
+    expect(within(objectList).getByText("Choose a connection.")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Open bucket example-backups")).not.toBeInTheDocument();
+    expect(api.listBuckets).not.toHaveBeenCalled();
+    expect(api.listPrefix).not.toHaveBeenCalled();
+  });
+
   it("prompts to adopt a detected bucket region and retries the prefix load", async () => {
     const user = userEvent.setup();
     const regionError: NormalizedError = {
