@@ -9694,6 +9694,26 @@ describe("Bucky renderer", () => {
     }
   });
 
+  it("keeps the download dialog open when the start-time directory picker is canceled", async () => {
+    const { api } = await renderWithMockApi({
+      api: {
+        chooseDirectory: vi.fn(async () => undefined),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Download"));
+    await user.click(await screen.findByLabelText("Start download"));
+
+    await waitFor(() => expect(api.chooseDirectory).toHaveBeenCalledWith(undefined));
+    expect(screen.getByRole("dialog", { name: "Download dialog" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Download destination")).toHaveValue("");
+    expect(screen.queryByText(/Download destination selection failed/u)).not.toBeInTheDocument();
+    expect(api.setDownloadPreferences).not.toHaveBeenCalled();
+    expect(api.startDownload).not.toHaveBeenCalled();
+  });
+
   it("establishes the first default download directory from the start-time picker", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
