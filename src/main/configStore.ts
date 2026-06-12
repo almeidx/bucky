@@ -33,6 +33,7 @@ export class ConfigStore {
     try {
       const raw = await readFile(this.paths.configFile, "utf8");
       this.config = normalizeConfig(parse(raw) as Partial<AppConfig>);
+      await repairFileMode(this.paths.configFile);
     } catch {
       this.config = defaultConfig();
       await this.save();
@@ -108,6 +109,14 @@ export class ConfigStore {
     this.config.verboseLogging = normalized;
     await this.save();
     return normalized;
+  }
+}
+
+async function repairFileMode(path: string): Promise<void> {
+  try {
+    await chmod(path, 0o600);
+  } catch {
+    return undefined;
   }
 }
 

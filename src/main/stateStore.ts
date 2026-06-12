@@ -27,6 +27,7 @@ export class StateStore {
     try {
       const raw = await readFile(this.paths.stateFile, "utf8");
       this.state = normalizeState(JSON.parse(raw) as Partial<AppState>);
+      await repairFileMode(this.paths.stateFile);
     } catch {
       this.state = defaultState();
       await this.save();
@@ -86,6 +87,14 @@ export class StateStore {
       await this.save();
     }
     return this.snapshot;
+  }
+}
+
+async function repairFileMode(path: string): Promise<void> {
+  try {
+    await chmod(path, 0o600);
+  } catch {
+    return undefined;
   }
 }
 

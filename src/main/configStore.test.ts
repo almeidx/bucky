@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { describe, expect, it, vi } from "vitest";
@@ -125,6 +125,28 @@ customCaBundlePath = 123
       expect(store.snapshot.defaultDownloadDirectory).toBe("/tmp/downloads");
       expect(store.snapshot.rowSoftCeiling).toBe(7500);
       expect(store.snapshot.verboseLogging).toBe(false);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("repairs permissive existing config file permissions after load", async () => {
+    const { root, paths } = await makePaths();
+    try {
+      await writeFile(
+        paths.configFile,
+        `
+schemaVersion = 1
+rowSoftCeiling = 9000
+`,
+      );
+      await chmod(paths.configFile, 0o644);
+
+      const store = new ConfigStore(paths);
+      const loaded = await store.load();
+
+      expect(loaded.rowSoftCeiling).toBe(9000);
+      expect((await stat(paths.configFile)).mode & 0o777).toBe(0o600);
     } finally {
       await rm(root, { recursive: true, force: true });
     }

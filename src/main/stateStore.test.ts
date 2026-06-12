@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -42,6 +42,29 @@ describe("StateStore", () => {
 
       expect(state.tabs).toHaveLength(1);
       expect(state.activeTabId).toBe(state.tabs[0]?.id);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("repairs permissive existing state file permissions after load", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      await writeFile(
+        paths.stateFile,
+        JSON.stringify({
+          activeTabId: "tab_permissive",
+          tabs: [{ id: "tab_permissive", bucket: "bucket", prefix: "logs/", loaded: true }],
+        }),
+      );
+      await chmod(paths.stateFile, 0o644);
+
+      const store = new StateStore(paths);
+      const state = await store.load();
+
+      expect(state.activeTabId).toBe("tab_permissive");
+      expect(state.tabs[0]?.loaded).toBe(false);
+      expect((await stat(paths.stateFile)).mode & 0o777).toBe(0o600);
     } finally {
       await rm(root, { recursive: true, force: true });
     }
