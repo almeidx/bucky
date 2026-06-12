@@ -219,8 +219,21 @@ describe("normalizeError", () => {
       code: "ETIMEDOUT",
     });
     const result = normalizeError(new Error("Provider request failed", { cause }), "download");
+    const numericCodeCause = Object.assign(new Error("connect ECONNREFUSED 10.0.0.1:9000"), {
+      code: 111,
+    });
+    const numericCodeResult = normalizeError(
+      new Error("Provider request failed", { cause: numericCodeCause }),
+      "download",
+    );
 
     expect(result).toEqual(
+      expect.objectContaining({
+        category: "network",
+        message: "Bucky could not reach the endpoint.",
+      }),
+    );
+    expect(numericCodeResult).toEqual(
       expect.objectContaining({
         category: "network",
         message: "Bucky could not reach the endpoint.",
