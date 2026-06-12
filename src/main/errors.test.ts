@@ -63,6 +63,15 @@ describe("normalizeError", () => {
         attempts: 0,
       },
     });
+    const fallbackRequestId = normalizeError({
+      name: "ProviderError",
+      message: "provider returned fallback request metadata",
+      $metadata: {
+        requestId: " ",
+        extendedRequestId: " EXT-FALLBACK ",
+        attempts: 1,
+      },
+    });
 
     expect(malformed).toEqual(
       expect.objectContaining({
@@ -86,6 +95,13 @@ describe("normalizeError", () => {
         httpStatus: 503,
         providerRequestId: "EXT-VALID",
         retryCount: 0,
+      }),
+    );
+    expect(fallbackRequestId).toEqual(
+      expect.objectContaining({
+        category: "unknown",
+        providerRequestId: "EXT-FALLBACK",
+        retryCount: 1,
       }),
     );
   });
