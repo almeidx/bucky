@@ -612,7 +612,13 @@ export function clampPresignExpiry(
   }
   const sessionExpiry = sessionExpiresAt ? Date.parse(sessionExpiresAt) : undefined;
   if (sessionExpiry !== undefined && Number.isFinite(sessionExpiry)) {
-    const remaining = Math.max(1, Math.floor((sessionExpiry - Date.now()) / 1000));
+    const remainingRaw = Math.floor((sessionExpiry - Date.now()) / 1000);
+    if (remainingRaw <= 0) {
+      warnings.push(
+        "Session expiration is already past; refresh credentials before sharing this URL.",
+      );
+    }
+    const remaining = Math.max(1, remainingRaw);
     max = Math.min(max, remaining);
   } else if (hasSessionToken && sessionExpiresAt) {
     warnings.push("Session expiration could not be parsed; expiry was not session-clamped.");

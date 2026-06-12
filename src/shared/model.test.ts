@@ -694,4 +694,27 @@ describe("shared model invariants", () => {
       "Session expiration could not be parsed; expiry was not session-clamped.",
     );
   });
+
+  it("warns when temporary presign credentials are already expired", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-06-13T12:00:00.000Z"));
+    try {
+      const request: PresignRequest = {
+        connectionId: "conn" as PresignRequest["connectionId"],
+        bucket: "bucket",
+        key: "key",
+        expiresInSeconds: 900,
+      };
+
+      const result = clampPresignExpiry(request, "2026-06-13T11:59:30.000Z", true);
+
+      expect(result.expiresInSeconds).toBe(1);
+      expect(result.warnings).toContain(
+        "Session expiration is already past; refresh credentials before sharing this URL.",
+      );
+      expect(result.warnings).toContain("Expiry was clamped to 1s.");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
