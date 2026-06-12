@@ -1957,7 +1957,7 @@ describe("IPC registration", () => {
       accessKeyId: " AKIA ",
       secretAccessKey: " secret ",
       sessionToken: " token ",
-      sessionExpiresAt: 123,
+      sessionExpiresAt: " ",
     };
     const normalizedSecret = {
       accessKeyId: "AKIA",
@@ -1980,7 +1980,7 @@ describe("IPC registration", () => {
         endpoint: " https://objects.example.test ",
         region: " us-east-1 ",
         addressing: "path",
-        customCaBundlePath: "",
+        customCaBundlePath: "/etc/ssl/custom-ca.pem",
         skipTlsVerify: "false",
         acceptedHttpWarning: "true",
         pinnedBuckets: [" logs ", "logs", "reports"],
@@ -1991,7 +1991,7 @@ describe("IPC registration", () => {
       {},
       {
         id: connection.id,
-        customCaBundlePath: undefined,
+        customCaBundlePath: " ",
         pinnedBuckets: [" media ", "media"],
         secret: rawSecret,
       },
@@ -2005,7 +2005,7 @@ describe("IPC registration", () => {
         region: "us-east-1",
         skipTlsVerify: false,
         acceptedHttpWarning: false,
-        customCaBundlePath: undefined,
+        customCaBundlePath: "/etc/ssl/custom-ca.pem",
         pinnedBuckets: ["logs", "reports"],
         secret: normalizedSecret,
       }),
