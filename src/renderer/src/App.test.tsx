@@ -12493,6 +12493,87 @@ describe("Bucky renderer", () => {
     expect(screen.queryByText("db-snapshots.txt")).not.toBeInTheDocument();
   });
 
+  it("ignores older tab activation responses after a newer activation starts", async () => {
+    const firstActivation = deferred<AppState>();
+    const secondTab: BrowseTabState = {
+      id: "tab_second" as TabId,
+      connectionId,
+      bucket: "db-snapshots",
+      prefix: "nightly/",
+      filterText: "",
+      selectedKeys: [],
+      loaded: false,
+    };
+    const thirdTab: BrowseTabState = {
+      id: "tab_third" as TabId,
+      connectionId,
+      bucket: "logs",
+      prefix: "archive/",
+      filterText: "",
+      selectedKeys: [],
+      loaded: false,
+    };
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
+      bucket: request.bucket,
+      prefix: request.prefix,
+      rows: [
+        {
+          id: `object:${request.bucket}.txt`,
+          type: "object" as const,
+          key: `${request.bucket}.txt`,
+          displayName: `${request.bucket}.txt`,
+          size: 10,
+        },
+      ],
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: "End of prefix.",
+    }));
+    const state = makeState();
+    const active = state.tabs[0]!;
+    state.tabs = [active, secondTab, thirdTab];
+    const firstActivatedState: AppState = {
+      ...state,
+      activeTabId: secondTab.id,
+    };
+    const { api } = await renderWithMockApi({ appState: state, api: { listPrefix } });
+    const user = userEvent.setup();
+
+    expect(await screen.findByText("example-backups.txt")).toBeInTheDocument();
+    vi.mocked(api.updateTab).mockClear();
+    listPrefix.mockClear();
+    vi.mocked(api.updateTab).mockImplementationOnce(() => firstActivation.promise);
+
+    await user.click(screen.getByLabelText("Activate tab db-snapshots"));
+    await waitFor(() => expect(api.updateTab).toHaveBeenLastCalledWith(secondTab));
+
+    await user.click(screen.getByLabelText("Activate tab logs"));
+    await waitFor(() => expect(api.updateTab).toHaveBeenCalledWith(thirdTab));
+    await waitFor(() =>
+      expect(listPrefix).toHaveBeenCalledWith(
+        expect.objectContaining({
+          bucket: "logs",
+          prefix: "archive/",
+        }),
+      ),
+    );
+    expect(await screen.findByText("logs.txt")).toBeInTheDocument();
+
+    await act(async () => {
+      firstActivation.resolve(firstActivatedState);
+      await firstActivation.promise;
+    });
+
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("archive/");
+    expect(screen.getByText("logs.txt")).toBeInTheDocument();
+    expect(screen.queryByText("db-snapshots.txt")).not.toBeInTheDocument();
+    expect(listPrefix).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        bucket: "db-snapshots",
+      }),
+    );
+  });
+
   it("does not render activated tab rows after active tab changes during activation load", async () => {
     let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
     const activatedPrefix = deferred<Awaited<ReturnType<BuckyApi["listPrefix"]>>>();
