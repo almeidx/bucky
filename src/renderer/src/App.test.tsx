@@ -2987,6 +2987,51 @@ describe("Bucky renderer", () => {
     expect(within(bucketButton).queryByText("The provider is offline.")).not.toBeInTheDocument();
   });
 
+  it("surfaces throttling prefix refresh failures as bucket health errors", async () => {
+    const prefixResult = {
+      bucket: "example-backups",
+      prefix: "",
+      rows: [
+        {
+          id: "object:manifest.json",
+          type: "object" as const,
+          key: "manifest.json",
+          displayName: "manifest.json",
+          size: 3481,
+        },
+      ],
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: "End of prefix.",
+    };
+    const listPrefix = vi
+      .fn()
+      .mockResolvedValueOnce(prefixResult)
+      .mockRejectedValueOnce({
+        category: "throttling",
+        title: "Provider throttled the request",
+        message: "The provider is slowing requests down.",
+        hint: "Bucky will back off through the SDK retry policy; retry later if the operation fails.",
+        httpStatus: 429,
+        providerRequestId: "REQ-RATE-LIMIT",
+        retryCount: 2,
+      } satisfies NormalizedError);
+    await renderWithMockApi({ api: { listPrefix } });
+    const user = userEvent.setup();
+
+    expect(await screen.findByText("manifest.json")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+
+    expect(await screen.findAllByText("The provider is slowing requests down.")).toHaveLength(2);
+    const bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
+    expect(within(bucketButton).getByText("error")).toBeInTheDocument();
+    expect(
+      within(bucketButton).getByText("The provider is slowing requests down."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("manifest.json")).toBeInTheDocument();
+  });
+
   it("cancels an in-progress prefix refresh without replacing visible rows", async () => {
     type ListPrefixResult = Awaited<ReturnType<BuckyApi["listPrefix"]>>;
     const refreshResult = deferred<ListPrefixResult>();
