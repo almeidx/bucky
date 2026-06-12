@@ -275,6 +275,27 @@ describe("normalizeError", () => {
     );
     expect(result.redactedDetail).toContain("nested DNS lookup failed");
     expect(result.redactedDetail).toContain("ENOTFOUND");
+
+    const metadataLess = normalizeError(
+      {
+        name: "ProviderError",
+        message: "request failed",
+        cause: {
+          cause: {
+            cause: "connection refused by endpoint",
+          },
+        },
+      },
+      "list prefix",
+    );
+
+    expect(metadataLess).toEqual(
+      expect.objectContaining({
+        category: "network",
+        hint: expect.stringContaining("endpoint URL"),
+      }),
+    );
+    expect(metadataLess.redactedDetail).toContain("connection refused by endpoint");
   });
 
   it("maps primitive wrapped transport causes to endpoint guidance", () => {
