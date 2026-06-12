@@ -587,6 +587,7 @@ describe("StateStore", () => {
       .spyOn(crypto, "randomUUID")
       .mockReturnValueOnce(duplicateUuid)
       .mockReturnValueOnce(duplicateUuid)
+      .mockReturnValueOnce(duplicateUuid)
       .mockReturnValueOnce(generatedUuid);
     const { root, paths } = await tempPaths();
     try {
@@ -623,7 +624,7 @@ describe("StateStore", () => {
           loaded: false,
         }),
       );
-      expect(randomUUID).toHaveBeenCalledTimes(3);
+      expect(randomUUID).toHaveBeenCalledTimes(4);
     } finally {
       randomUUID.mockRestore();
       await rm(root, { recursive: true, force: true });
