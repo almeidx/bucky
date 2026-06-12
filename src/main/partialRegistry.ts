@@ -26,6 +26,7 @@ export class PartialFileRegistry {
 
   async sweep(): Promise<number> {
     const paths = await this.load();
+    const remaining = new Set<string>();
     let removed = 0;
     for (const path of paths) {
       try {
@@ -39,10 +40,11 @@ export class PartialFileRegistry {
         await rm(path, { force: true });
         removed += 1;
       } catch {
-        // A malformed registry entry must not break app startup.
+        // Cleanup failures should not block startup, but the next startup can retry them.
+        remaining.add(path);
       }
     }
-    await this.save(new Set());
+    await this.save(remaining);
     return removed;
   }
 

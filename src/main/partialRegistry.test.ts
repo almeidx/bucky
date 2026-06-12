@@ -78,6 +78,32 @@ describe("PartialFileRegistry", () => {
     }
   });
 
+  it("keeps unremoved part paths registered for a later startup retry", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      const removable = join(root, "removable.part");
+      const blocked = join(root, "blocked.part");
+      await writeFile(removable, "remove me");
+      await mkdir(blocked);
+      await writeFile(
+        paths.partialRegistryFile,
+        JSON.stringify({ schemaVersion: 1, partPaths: [removable, blocked] }),
+      );
+      const registry = new PartialFileRegistry(paths);
+
+      expect(await registry.sweep()).toBe(1);
+
+      await expect(stat(removable)).rejects.toThrow("ENOENT");
+      await expect(stat(blocked)).resolves.toBeDefined();
+      expect(JSON.parse(await readFile(paths.partialRegistryFile, "utf8"))).toEqual({
+        schemaVersion: 1,
+        partPaths: [blocked],
+      });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("sweeps dangling symlink part paths without following them", async () => {
     const { root, paths } = await tempPaths();
     try {
@@ -141,7 +167,7 @@ describe("PartialFileRegistry", () => {
       await expect(stat(partialDirectory)).resolves.toBeDefined();
       expect(JSON.parse(await readFile(paths.partialRegistryFile, "utf8"))).toEqual({
         schemaVersion: 1,
-        partPaths: [],
+        partPaths: [partialDirectory],
       });
     } finally {
       await rm(root, { recursive: true, force: true });
