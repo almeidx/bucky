@@ -205,12 +205,18 @@ const BLOCKED_SOURCE_PATTERNS = [
     reason: "bulk metadata rewrite UI",
   },
   {
-    pattern: /\b(?:ListObjectVersionsCommand|VersionHistory|listObjectVersions)\b/u,
+    pattern:
+      /\b(?:ListObjectVersionsCommand|VersionHistory|ObjectVersionHistory|ObjectVersionRequest|VersionSpecific(?:Download|Delete|Restore)|listObjectVersions|showObjectVersions|downloadObjectVersion|deleteObjectVersion|restoreObjectVersion|startVersion(?:Download|Delete|Restore))\b/u,
     reason: "object version history workflow",
   },
   {
     pattern:
-      /(?:["'`][^"'`]*(?:\bVersion\s+history\b|\bManage\s+versions\b|\bList\s+object\s+versions\b)[^"'`]*["'`]|aria-label=["'][^"']*(?:\bVersion\s+history\b|\bManage\s+versions\b|\bList\s+object\s+versions\b)[^"']*["']|>\s*(?:Version\s+history|Manage\s+versions|List\s+object\s+versions)\s*<)/iu,
+      /["'](?:object:versions|object:version-history|object:download-version|object:delete-version|object:restore-version|version-history(?::[^"']*)?)["']/u,
+    reason: "object version history IPC channel",
+  },
+  {
+    pattern:
+      /(?:["'`][^"'`]*(?:\bVersion\s+history\b|\bManage\s+versions\b|\bList\s+object\s+versions\b|\bShow\s+(?:object\s+)?versions\b|\bObject\s+versions\b|\b(?:Download|Delete|Restore)\s+(?:object\s+)?version\b|\bVersion-specific\s+(?:download|delete|restore)\b)[^"'`]*["'`]|aria-label=["'][^"']*(?:\bVersion\s+history\b|\bManage\s+versions\b|\bList\s+object\s+versions\b|\bShow\s+(?:object\s+)?versions\b|\bObject\s+versions\b|\b(?:Download|Delete|Restore)\s+(?:object\s+)?version\b|\bVersion-specific\s+(?:download|delete|restore)\b)[^"']*["']|>\s*(?:Version\s+history|Manage\s+versions|List\s+object\s+versions|Show\s+(?:object\s+)?versions|Object\s+versions|(?:Download|Delete|Restore)\s+(?:object\s+)?version|Version-specific\s+(?:download|delete|restore))\s*<)/iu,
     reason: "object version history UI",
   },
   {
