@@ -877,7 +877,8 @@ function assertAcceptedHttpWarningForUpdate(
   }
   const endpoint = input.endpoint ?? existing.endpoint;
   const hasSecret = input.secret ? hasSecretMaterial(input.secret) : hasStoredSecret(existing);
-  if (requiresHttpCredentialWarning(endpoint, hasSecret) && input.acceptedHttpWarning !== true) {
+  const acceptedHttpWarning = input.acceptedHttpWarning ?? existing.acceptedHttpWarning;
+  if (requiresHttpCredentialWarning(endpoint, hasSecret) && acceptedHttpWarning !== true) {
     throw new Error(HTTP_WARNING_ERROR);
   }
 }
