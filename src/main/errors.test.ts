@@ -150,6 +150,17 @@ describe("normalizeError", () => {
     expect(genericRegion.correctRegion).toBe("eu-central-1");
     expect(
       normalizeError({
+        name: "PermanentRedirect",
+        message: "bucket is in another region",
+        $response: {
+          headers: {
+            "X-Amz-Bucket-Region": "us-west-2",
+          },
+        },
+      }).correctRegion,
+    ).toBe("us-west-2");
+    expect(
+      normalizeError({
         name: "AuthorizationHeaderMalformed",
         message: "wrong region",
         BucketRegion: 123 as unknown as string,

@@ -306,8 +306,16 @@ function responseHeader(response: unknown, name: string): string | undefined {
     typeof response === "object" && response && "headers" in response
       ? (response as { headers?: Record<string, string | string[] | undefined> }).headers
       : undefined;
-  const value = headers?.[name] ?? headers?.[name.toLowerCase()] ?? headers?.[name.toUpperCase()];
-  return normalizeOptionalString(Array.isArray(value) ? value[0] : value);
+  if (!headers) {
+    return undefined;
+  }
+  const normalizedName = name.toLowerCase();
+  for (const [headerName, value] of Object.entries(headers)) {
+    if (headerName.toLowerCase() === normalizedName) {
+      return normalizeOptionalString(Array.isArray(value) ? value[0] : value);
+    }
+  }
+  return undefined;
 }
 
 function normalizeHttpStatus(value: unknown): number | undefined {
