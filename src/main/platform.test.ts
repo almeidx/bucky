@@ -626,6 +626,21 @@ describe("platform integration helpers", () => {
     });
   });
 
+  it("falls back to Electron save pickers when a portal save request fails", async () => {
+    await withCommandScripts({ gdbus: portalIntrospectionScript() }, async () => {
+      dbusMock.failNextCall();
+      electronMock.showSaveDialog.mockResolvedValueOnce({
+        canceled: false,
+        filePath: "/tmp/downloads/report.txt",
+      });
+      const { chooseSavePath } = await import("./platform.js");
+
+      await expect(chooseSavePath("/tmp/report.txt")).resolves.toBe("/tmp/downloads/report.txt");
+
+      expect(electronMock.showSaveDialog).toHaveBeenCalledWith({ defaultPath: "/tmp/report.txt" });
+    });
+  });
+
   it("falls back to Electron pickers when the portal request reports an error", async () => {
     await withCommandScripts({ gdbus: portalIntrospectionScript() }, async () => {
       dbusMock.failNextRequest();
