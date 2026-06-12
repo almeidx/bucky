@@ -4109,7 +4109,10 @@ describe("S3Adapter", () => {
     );
     awsMock.send
       .mockResolvedValueOnce({
-        ContentType: "application/octet-stream",
+        ContentType: " application/octet-stream ",
+        ContentDisposition: " \t ",
+        ContentEncoding: "\tgzip\t",
+        CacheControl: " max-age=3600 ",
         Metadata: { " env ": "prod", Env: "stage", bad: 123, empty: "", " ": "ignored" },
       })
       .mockResolvedValueOnce({
@@ -4164,6 +4167,10 @@ describe("S3Adapter", () => {
       expect.objectContaining({
         Bucket: "dest",
         Key: " copy.bin ",
+        ContentType: "application/octet-stream",
+        ContentDisposition: undefined,
+        ContentEncoding: "gzip",
+        CacheControl: "max-age=3600",
         Metadata: { empty: "", env: "prod" },
         Tagging: "team=platform&empty=",
       }),
