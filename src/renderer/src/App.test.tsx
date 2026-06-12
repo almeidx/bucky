@@ -5265,6 +5265,32 @@ describe("Bucky renderer", () => {
     expect(api.headObject).toHaveBeenCalledTimes(1);
   });
 
+  it("starts keyboard range selection from the first row when Shift-arrow has no anchor", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.headObject).mockClear();
+
+    const objectList = screen.getByLabelText("Object list");
+    objectList.focus();
+
+    await user.keyboard("{Shift>}{ArrowDown}{/Shift}");
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          selectedKeys: ["configs/"],
+          selectedRowIds: ["prefix:configs/"],
+        }),
+      ),
+    );
+    const configsRow = within(objectList).getByRole("rowheader", { name: "configs" }).closest("tr");
+    expect(objectList).toHaveAttribute("aria-activedescendant", configsRow?.id);
+    expect(configsRow).toHaveAttribute("aria-selected", "true");
+    expect(api.headObject).not.toHaveBeenCalled();
+  });
+
   it("supports pointer range and toggle selection in the object list", async () => {
     const { api } = await renderWithMockApi();
     await screen.findByText("manifest.json");
