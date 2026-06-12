@@ -1,7 +1,6 @@
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
-import { access, readFile } from "node:fs/promises";
-import { constants as fsConstants } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { maskAccessKey } from "../shared/model.js";
 import type { AddressingMode, ImportCandidate, SecretPayload } from "../shared/types.js";
 
@@ -25,26 +24,21 @@ export async function discoverImportCandidates(): Promise<ImportDiscovery> {
   const awsConfig = join(homedir(), ".aws", "config");
   const awsCredentials = join(homedir(), ".aws", "credentials");
   const rcloneConfig = join(homedir(), ".config", "rclone", "rclone.conf");
-  const [awsConfigReadable, awsCredentialsReadable, rcloneReadable] = await Promise.all([
-    isReadable(awsConfig),
-    isReadable(awsCredentials),
-    isReadable(rcloneConfig),
+  const [awsConfigText, awsCredentialsText, rcloneText] = await Promise.all([
+    readImportSourceFile(awsConfig),
+    readImportSourceFile(awsCredentials),
+    readImportSourceFile(rcloneConfig),
   ]);
   const candidates: ImportCandidate[] = [];
-  if (awsConfigReadable || awsCredentialsReadable) {
-    candidates.push(
-      ...(await parseAwsCandidates(
-        awsConfigReadable ? awsConfig : undefined,
-        awsCredentialsReadable ? awsCredentials : undefined,
-      )),
-    );
+  if (awsConfigText !== undefined || awsCredentialsText !== undefined) {
+    candidates.push(...parseAwsCandidates(awsConfigText, awsCredentialsText));
   }
-  if (rcloneReadable) {
-    candidates.push(...(await parseRcloneCandidates(rcloneConfig)));
+  if (rcloneText !== undefined) {
+    candidates.push(...parseRcloneCandidates(rcloneText));
   }
   return {
-    awsReadable: awsConfigReadable || awsCredentialsReadable,
-    rcloneReadable,
+    awsReadable: awsConfigText !== undefined || awsCredentialsText !== undefined,
+    rcloneReadable: rcloneText !== undefined,
     candidates,
   };
 }
@@ -65,17 +59,15 @@ export async function loadImportMaterialFromDiscovery(
   if (candidate.source === "aws") {
     const configPath = join(homedir(), ".aws", "config");
     const credentialsPath = join(homedir(), ".aws", "credentials");
-    const [configReadable, credentialsReadable] = await Promise.all([
-      isReadable(configPath),
-      isReadable(credentialsPath),
+    const [configText, credentialsText] = await Promise.all([
+      readImportSourceFile(configPath),
+      readImportSourceFile(credentialsPath),
     ]);
-    if (!configReadable && !credentialsReadable) {
+    if (configText === undefined && credentialsText === undefined) {
       return { candidate };
     }
-    const configSections = configReadable ? parseIni(await readFile(configPath, "utf8")) : [];
-    const credentialSections = credentialsReadable
-      ? parseIni(await readFile(credentialsPath, "utf8"))
-      : [];
+    const configSections = configText === undefined ? [] : parseIni(configText);
+    const credentialSections = credentialsText === undefined ? [] : parseIni(credentialsText);
     const config = configSections.find((item) => `aws:${item.name}` === candidate.id)?.values ?? {};
     const credentials =
       credentialSections.find((item) => `aws:${item.name}` === candidate.id)?.values ?? {};
@@ -92,10 +84,11 @@ export async function loadImportMaterialFromDiscovery(
     };
   }
   const rclonePath = join(homedir(), ".config", "rclone", "rclone.conf");
-  if (!(await isReadable(rclonePath))) {
+  const rcloneText = await readImportSourceFile(rclonePath);
+  if (rcloneText === undefined) {
     return { candidate };
   }
-  const sections = parseIni(await readFile(rclonePath, "utf8"));
+  const sections = parseIni(rcloneText);
   const section = sections.find((item) => `rclone:${item.name}` === candidate.id);
   if (!section) {
     return { candidate };
@@ -110,14 +103,9 @@ export async function loadImportMaterialFromDiscovery(
   };
 }
 
-async function parseAwsCandidates(
-  configPath?: string,
-  credentialsPath?: string,
-): Promise<ImportCandidate[]> {
-  const configSections = configPath ? parseIni(await readFile(configPath, "utf8")) : [];
-  const credentialSections = credentialsPath
-    ? parseIni(await readFile(credentialsPath, "utf8"))
-    : [];
+function parseAwsCandidates(configText?: string, credentialsText?: string): ImportCandidate[] {
+  const configSections = configText === undefined ? [] : parseIni(configText);
+  const credentialSections = credentialsText === undefined ? [] : parseIni(credentialsText);
   const names = new Set([
     ...configSections.map((section) => section.name),
     ...credentialSections.map((section) => section.name),
@@ -146,8 +134,8 @@ async function parseAwsCandidates(
   return candidates;
 }
 
-async function parseRcloneCandidates(configPath: string): Promise<ImportCandidate[]> {
-  const sections = parseIni(await readFile(configPath, "utf8"));
+function parseRcloneCandidates(configText: string): ImportCandidate[] {
+  const sections = parseIni(configText);
   return sections
     .filter((section) => section.values.type === "s3")
     .map((section) => {
@@ -211,12 +199,11 @@ export function parseIni(input: string): ParsedSection[] {
   return sections;
 }
 
-async function isReadable(path: string): Promise<boolean> {
+async function readImportSourceFile(path: string): Promise<string | undefined> {
   try {
-    await access(path, fsConstants.R_OK);
-    return true;
+    return await readFile(path, "utf8");
   } catch {
-    return false;
+    return undefined;
   }
 }
 

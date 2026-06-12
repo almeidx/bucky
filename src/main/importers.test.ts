@@ -260,6 +260,47 @@ force_path_style = false
     }
   });
 
+  it("ignores malformed import source paths while loading remaining readable files", async () => {
+    const previousHome = process.env.HOME;
+    const root = await mkdtemp(join(tmpdir(), "bucky-imports-malformed-source-"));
+    process.env.HOME = root;
+    try {
+      await mkdir(join(root, ".aws", "config"), { recursive: true });
+      await mkdir(join(root, ".config", "rclone", "rclone.conf"), { recursive: true });
+      await writeFile(
+        join(root, ".aws", "credentials"),
+        `
+[default]
+aws_access_key_id = DEFAULT_ACCESS
+aws_secret_access_key = default-secret
+`,
+      );
+
+      const discovery = await discoverImportCandidates();
+      const material = await loadImportMaterial("aws:default");
+
+      expect(discovery).toEqual({
+        awsReadable: true,
+        rcloneReadable: false,
+        candidates: [
+          expect.objectContaining({
+            id: "aws:default",
+            hasSecret: true,
+            maskedAccessKeyId: "DEFA...CESS",
+          }),
+        ],
+      });
+      expect(material?.secret).toEqual({
+        accessKeyId: "DEFAULT_ACCESS",
+        secretAccessKey: "default-secret",
+        sessionToken: undefined,
+      });
+    } finally {
+      process.env.HOME = previousHome;
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("returns stale AWS candidates without secret material when source files disappear", async () => {
     const previousHome = process.env.HOME;
     const root = await mkdtemp(join(tmpdir(), "bucky-imports-stale-"));
