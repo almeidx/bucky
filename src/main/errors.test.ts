@@ -31,7 +31,7 @@ describe("normalizeError", () => {
 
     expect(result.category).toBe(category);
     expect(result.providerRequestId).toBe("req");
-    expect(result.retryCount).toBe(3);
+    expect(result.retryCount).toBe(2);
   });
 
   it("drops malformed provider request metadata", () => {
@@ -69,6 +69,13 @@ describe("normalizeError", () => {
       $metadata: {
         requestId: " ",
         extendedRequestId: " EXT-FALLBACK ",
+        attempts: 2,
+      },
+    });
+    const firstAttemptOnly = normalizeError({
+      name: "ProviderError",
+      message: "provider did not retry",
+      $metadata: {
         attempts: 1,
       },
     });
@@ -104,6 +111,7 @@ describe("normalizeError", () => {
         retryCount: 1,
       }),
     );
+    expect(firstAttemptOnly.retryCount).toBe(0);
   });
 
   it("redacts raw details", () => {

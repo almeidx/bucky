@@ -28,7 +28,7 @@ export function normalizeError(error: unknown, operation = "operation"): Normali
   const detail = redact(error);
   const httpStatus = normalizeHttpStatus(err.$metadata?.httpStatusCode);
   const requestId = normalizeRequestId(err.$metadata?.requestId, err.$metadata?.extendedRequestId);
-  const retryCount = normalizeRetryCount(err.$metadata?.attempts);
+  const retryCount = normalizeRetryCountFromAttempts(err.$metadata?.attempts);
   const common = {
     redactedDetail: detail,
     httpStatus,
@@ -336,11 +336,11 @@ function normalizeHttpStatus(value: unknown): number | undefined {
   return value;
 }
 
-function normalizeRetryCount(value: unknown): number | undefined {
+function normalizeRetryCountFromAttempts(value: unknown): number | undefined {
   if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
     return undefined;
   }
-  return value;
+  return Math.max(0, value - 1);
 }
 
 function normalizeRequestId(...values: unknown[]): string | undefined {

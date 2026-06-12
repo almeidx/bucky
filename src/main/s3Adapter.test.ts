@@ -452,7 +452,7 @@ describe("S3Adapter", () => {
     expect(awsMock.send.mock.calls[0]?.[1]).toEqual({ abortSignal: controller.signal });
   });
 
-  it("records retry counts from provider metadata in failed prefix diagnostics", async () => {
+  it("records retry counts from provider attempt metadata in failed prefix diagnostics", async () => {
     const adapter = await createAdapter();
     awsMock.send.mockRejectedValueOnce({
       name: "SlowDown",
@@ -476,7 +476,7 @@ describe("S3Adapter", () => {
       expect.objectContaining({
         operation: "list-prefix",
         providerRequestId: "REQ123",
-        retryCount: 4,
+        retryCount: 3,
       }),
     );
   });
