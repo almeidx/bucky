@@ -130,6 +130,37 @@ customCaBundlePath = 123
     }
   });
 
+  it("ignores unsupported future config schemas without rewriting the file on load", async () => {
+    const { root, paths } = await makePaths();
+    try {
+      const futureConfig = `
+schemaVersion = 2
+rowSoftCeiling = 5000
+secretAccessKey = "must-not-load"
+
+[[connections]]
+displayName = "Future"
+endpoint = "https://future.example.test"
+plaintextSecret = { accessKeyId = "AKIA_FUTURE", secretAccessKey = "future-secret", disclosureAcceptedAt = "2026-06-06T00:00:00.000Z" }
+`;
+      await writeFile(paths.configFile, futureConfig);
+
+      const store = new ConfigStore(paths);
+      const loaded = await store.load();
+
+      expect(loaded).toEqual(
+        expect.objectContaining({
+          schemaVersion: 1,
+          rowSoftCeiling: 250_000,
+          connections: [],
+        }),
+      );
+      expect(await readFile(paths.configFile, "utf8")).toBe(futureConfig);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("repairs permissive existing config file permissions after load", async () => {
     const { root, paths } = await makePaths();
     try {

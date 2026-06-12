@@ -158,6 +158,9 @@ function buildUpdatedConnection(
 
 function normalizeConfig(input: Partial<AppConfig>): AppConfig {
   const base = defaultConfig();
+  if (!isSupportedSchemaVersion(input.schemaVersion)) {
+    return base;
+  }
   return {
     schemaVersion: CONFIG_SCHEMA_VERSION,
     rowSoftCeiling: normalizePositiveInteger(input.rowSoftCeiling, base.rowSoftCeiling),
@@ -168,6 +171,10 @@ function normalizeConfig(input: Partial<AppConfig>): AppConfig {
       ? normalizeRestoredConnections(input.connections as unknown[])
       : [],
   };
+}
+
+function isSupportedSchemaVersion(value: unknown): boolean {
+  return value === undefined || value === 0 || value === CONFIG_SCHEMA_VERSION;
 }
 
 function normalizePositiveInteger(value: unknown, fallback: number): number {

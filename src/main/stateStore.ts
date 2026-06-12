@@ -100,6 +100,9 @@ async function repairFileMode(path: string): Promise<void> {
 
 function normalizeState(input: Partial<AppState>): AppState {
   const base = defaultState();
+  if (!isSupportedSchemaVersion(input.schemaVersion)) {
+    return base;
+  }
   const restoredTabs = Array.isArray(input.tabs) ? normalizeRestoredTabs(input.tabs) : [];
   const tabs = restoredTabs.length > 0 ? restoredTabs : base.tabs;
   const restoredActiveTabId = normalizeOptionalTabId(input.activeTabId);
@@ -116,6 +119,10 @@ function normalizeState(input: Partial<AppState>): AppState {
       ? mergeRecentReports(input.recentReports, [])
       : [],
   };
+}
+
+function isSupportedSchemaVersion(value: unknown): boolean {
+  return value === undefined || value === 0 || value === STATE_SCHEMA_VERSION;
 }
 
 function normalizeRestoredTabs(input: unknown[]): BrowseTabState[] {

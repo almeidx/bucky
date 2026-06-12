@@ -70,6 +70,51 @@ describe("StateStore", () => {
     }
   });
 
+  it("ignores unsupported future state schemas without rewriting the file on load", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      const futureState = JSON.stringify(
+        {
+          schemaVersion: 2,
+          activeTabId: "tab_future",
+          tabs: [
+            {
+              id: "tab_future",
+              connectionId: "conn_future",
+              bucket: "future",
+              prefix: "logs/",
+              loaded: true,
+            },
+          ],
+          layout: {
+            inspectorOpen: false,
+            transferDrawerOpen: false,
+            diagnosticsOpen: true,
+          },
+        },
+        null,
+        2,
+      );
+      await writeFile(paths.stateFile, futureState);
+
+      const store = new StateStore(paths);
+      const state = await store.load();
+
+      expect(state.schemaVersion).toBe(1);
+      expect(state.tabs).toHaveLength(1);
+      expect(state.tabs[0]?.id).not.toBe("tab_future");
+      expect(state.tabs[0]?.bucket).toBeUndefined();
+      expect(state.layout).toEqual({
+        inspectorOpen: true,
+        transferDrawerOpen: true,
+        diagnosticsOpen: false,
+      });
+      expect(await readFile(paths.stateFile, "utf8")).toBe(futureState);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("normalizes close-tab ids before mutating state", async () => {
     const { root, paths } = await tempPaths();
     try {
