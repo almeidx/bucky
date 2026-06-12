@@ -7280,6 +7280,28 @@ describe("Bucky renderer", () => {
     );
   });
 
+  it("submits an empty tag set when clearing existing object tags", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Edit tags"));
+    expect(await screen.findByText(/Tags are written in place/u)).toBeInTheDocument();
+    expect(screen.getByLabelText("Tags")).toHaveValue("env=prod\nteam=platform");
+
+    await user.clear(screen.getByLabelText("Tags"));
+    await user.click(screen.getByLabelText("Save Tags"));
+
+    await waitFor(() =>
+      expect(api.startTagEdit).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        key: "manifest.json",
+        tags: {},
+      }),
+    );
+  });
+
   it("surfaces tag edit start failures without closing the dialog", async () => {
     const unhandled: unknown[] = [];
     const onUnhandled = (reason: unknown): void => {
