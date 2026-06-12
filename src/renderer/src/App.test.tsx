@@ -2439,6 +2439,38 @@ describe("Bucky renderer", () => {
     expect(listPrefix).toHaveBeenCalledTimes(2);
   });
 
+  it("does not prefetch the next page while the list is away from the end", async () => {
+    const listPrefix = vi.fn(async () => ({
+      bucket: "example-backups",
+      prefix: "",
+      rows: [
+        {
+          id: "object:first-page.log",
+          type: "object" as const,
+          key: "first-page.log",
+          displayName: "first-page.log",
+          size: 1,
+        },
+      ],
+      continuationToken: "page-2",
+      isTruncated: true,
+      loadedCount: 1,
+      statusMessage: "Loaded first page.",
+    }));
+    await renderWithMockApi({ api: { listPrefix } });
+
+    await screen.findByText("first-page.log");
+    const objectList = screen.getByLabelText("Object list");
+    makeScrollableAwayFromEnd(objectList);
+
+    fireEvent.scroll(objectList);
+    await nextTick();
+
+    expect(listPrefix).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("More available")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Cancel next page load")).not.toBeInTheDocument();
+  });
+
   it("ignores next-page prefetch rows after active tab snapshot changes", async () => {
     type ListPrefixResult = Awaited<ReturnType<BuckyApi["listPrefix"]>>;
     let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
@@ -15238,6 +15270,21 @@ function makeScrollableNearEnd(element: HTMLElement): void {
   Object.defineProperty(element, "scrollTop", {
     configurable: true,
     value: 180,
+  });
+}
+
+function makeScrollableAwayFromEnd(element: HTMLElement): void {
+  Object.defineProperty(element, "clientHeight", {
+    configurable: true,
+    value: 500,
+  });
+  Object.defineProperty(element, "scrollHeight", {
+    configurable: true,
+    value: 1200,
+  });
+  Object.defineProperty(element, "scrollTop", {
+    configurable: true,
+    value: 100,
   });
 }
 
