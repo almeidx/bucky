@@ -194,6 +194,40 @@ describe("normalizeError", () => {
         },
       }).correctRegion,
     ).toBe("eu-west-3");
+    expect(
+      normalizeError({
+        name: "PermanentRedirect",
+        message: "bucket is in another region",
+        $response: {
+          headers: {
+            date: "Fri, 12 Jun 2026 10:00:00 GMT",
+            "x-amz-bucket-region": [" ", 123, " eu-north-1 "],
+          },
+        },
+      }).correctRegion,
+    ).toBe("eu-north-1");
+    expect(
+      normalizeError({
+        name: "PermanentRedirect",
+        message: "bucket is in another region",
+        $response: {
+          headers: {
+            date: "Fri, 12 Jun 2026 10:00:00 GMT",
+          },
+        },
+      }).correctRegion,
+    ).toBeUndefined();
+    expect(
+      normalizeError({
+        name: "PermanentRedirect",
+        message: "bucket is in another region",
+        $response: {
+          headers: {
+            "x-amz-bucket-region": [" ", 123],
+          },
+        },
+      }).correctRegion,
+    ).toBeUndefined();
   });
 
   it("gives custom CA bundle failures a path-focused TLS hint", () => {

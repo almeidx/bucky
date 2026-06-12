@@ -302,7 +302,7 @@ function accessDeniedHint(operation: string): string {
 function responseHeader(response: unknown, name: string): string | undefined {
   const headers =
     typeof response === "object" && response && "headers" in response
-      ? (response as { headers?: Record<string, string | string[] | undefined> }).headers
+      ? (response as { headers?: Record<string, unknown> }).headers
       : undefined;
   if (!headers) {
     return undefined;
@@ -310,10 +310,23 @@ function responseHeader(response: unknown, name: string): string | undefined {
   const normalizedName = name.toLowerCase();
   for (const [headerName, value] of Object.entries(headers)) {
     if (headerName.toLowerCase() === normalizedName) {
-      return normalizeOptionalString(Array.isArray(value) ? value[0] : value);
+      return normalizeHeaderValue(value);
     }
   }
   return undefined;
+}
+
+function normalizeHeaderValue(value: unknown): string | undefined {
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const normalized = normalizeOptionalString(item);
+      if (normalized) {
+        return normalized;
+      }
+    }
+    return undefined;
+  }
+  return normalizeOptionalString(value);
 }
 
 function normalizeHttpStatus(value: unknown): number | undefined {
