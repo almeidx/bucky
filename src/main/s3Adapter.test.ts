@@ -1023,7 +1023,7 @@ describe("S3Adapter", () => {
       expect(clientConfig.endpoint).toBe("https://storage.example.test");
       expect(clientConfig.region).toBe("us-east-1");
       expect(clientConfig.forcePathStyle).toBe(false);
-      expect(clientConfig.customUserAgent).toBe("Bucky/0.1 Electron");
+      expect(clientConfig.customUserAgent).toBe("Bucky/0.1.0 Electron/unknown");
       expect(clientConfig.credentials).toEqual(
         expect.objectContaining({
           accessKeyId: "AKIA_TEST",

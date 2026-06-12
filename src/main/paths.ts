@@ -1,7 +1,7 @@
 import { app } from "electron";
 import { chmod, mkdir, rm, stat } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
-import { APP_NAME } from "../shared/constants.js";
+import { APP_NAME, APP_VERSION } from "../shared/constants.js";
 
 export interface AppPaths {
   configDir: string;
@@ -64,5 +64,5 @@ export async function pathExists(path: string): Promise<boolean> {
 }
 
 export function appUserAgent(): string {
-  return `${APP_NAME}/0.1 Electron/${process.versions.electron ?? "unknown"}`;
+  return `${APP_NAME}/${APP_VERSION} Electron/${process.versions.electron ?? "unknown"}`;
 }

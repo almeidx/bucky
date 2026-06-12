@@ -38,6 +38,8 @@ import {
   DEFAULT_IMAGE_PIXEL_LIMIT,
   DEFAULT_PREVIEW_BYTE_LIMIT,
   DEFAULT_PREVIEW_TIMEOUT_MS,
+  APP_NAME,
+  APP_VERSION,
   MAX_LIST_KEYS,
   SINGLE_COPY_LIMIT_BYTES,
 } from "../shared/constants.js";
@@ -889,7 +891,9 @@ export class S3Adapter {
         sessionToken: secret.sessionToken,
       },
       requestHandler: await createRequestHandler(connection),
-      customUserAgent: "Bucky/0.1 Electron",
+      customUserAgent: `${APP_NAME}/${APP_VERSION} Electron/${
+        process.versions.electron ?? "unknown"
+      }`,
     });
     return { client, connection, secret };
   }

@@ -123,7 +123,7 @@ describe("app paths", () => {
     try {
       expect(await pathExists(root)).toBe(true);
       expect(await pathExists(join(root, "missing"))).toBe(false);
-      expect(appUserAgent()).toMatch(/^Bucky\/0\.1 Electron\/(?:unknown|\d)/u);
+      expect(appUserAgent()).toMatch(/^Bucky\/0\.1\.0 Electron\/(?:unknown|\d)/u);
     } finally {
       await rm(root, { recursive: true, force: true });
     }
