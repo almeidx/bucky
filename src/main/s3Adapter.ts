@@ -383,7 +383,7 @@ export class S3Adapter {
         key: identity.key,
         size: providerNonNegativeNumber(head.ContentLength),
         lastModified: dateToIsoString(head.LastModified),
-        etag: providerString(head.ETag),
+        etag: normalizeOptionalProviderString(head.ETag),
         checksum: definedChecksum({
           crc32: head.ChecksumCRC32,
           crc32c: head.ChecksumCRC32C,
@@ -1779,7 +1779,7 @@ function dimensionsOrUndefined(
 
 function definedChecksum(input: Record<string, unknown>): Record<string, string> | undefined {
   const entries = Object.entries(input).flatMap(([key, value]) => {
-    const normalized = providerString(value);
+    const normalized = normalizeOptionalProviderString(value);
     return normalized ? [[key, normalized]] : [];
   });
   return entries.length > 0 ? Object.fromEntries(entries) : undefined;

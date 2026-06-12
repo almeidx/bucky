@@ -531,7 +531,7 @@ export class OperationQueue {
         },
       );
       const contentLength = providerNonNegativeNumber(head.ContentLength);
-      const headEtag = providerString(head.ETag);
+      const headEtag = normalizeOptionalProviderString(head.ETag);
       const resumeIdentity: DownloadResumeIdentity = {
         ...(headEtag ? { etag: headEtag } : {}),
         ...(contentLength === undefined ? {} : { contentLength }),
@@ -1667,6 +1667,11 @@ function providerString(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
 
+function normalizeOptionalProviderString(value: unknown): string | undefined {
+  const normalized = providerString(value)?.trim();
+  return normalized || undefined;
+}
+
 function normalizeRequiredBoolean(value: unknown, label: string): boolean {
   if (typeof value !== "boolean") {
     throw new Error(`${label} must be a boolean.`);
@@ -1958,7 +1963,7 @@ function definedDownloadChecksum(
 ): Record<string, string> | undefined {
   const entries: [string, string][] = [];
   for (const [key, value] of Object.entries(input)) {
-    const checksum = providerString(value);
+    const checksum = normalizeOptionalProviderString(value);
     if (checksum) {
       entries.push([key, checksum]);
     }

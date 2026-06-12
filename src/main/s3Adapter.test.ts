@@ -1318,7 +1318,7 @@ describe("S3Adapter", () => {
     awsMock.send
       .mockResolvedValueOnce({
         ContentLength: 12,
-        ChecksumCRC32: "crc32-base64",
+        ChecksumCRC32: " crc32-base64 ",
         ChecksumCRC32C: "crc32c-base64",
         ChecksumSHA1: "sha1-base64",
         ChecksumSHA256: "sha256-base64",
@@ -1327,8 +1327,9 @@ describe("S3Adapter", () => {
       .mockResolvedValueOnce({})
       .mockResolvedValueOnce({
         ContentLength: 12,
+        ETag: " \t ",
         ChecksumCRC32: "crc32-base64",
-        ChecksumCRC32C: { malformed: true },
+        ChecksumCRC32C: " \n ",
         ChecksumSHA1: undefined,
         ChecksumSHA256: 123,
         Metadata: {},
@@ -1344,6 +1345,7 @@ describe("S3Adapter", () => {
       sha1: "sha1-base64",
       sha256: "sha256-base64",
     });
+    expect(partial.etag).toBeUndefined();
     expect(partial.checksum).toEqual({ crc32: "crc32-base64" });
   });
 
