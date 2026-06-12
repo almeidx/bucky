@@ -10231,6 +10231,45 @@ describe("Bucky renderer", () => {
     );
   });
 
+  it("omits storage class from metadata rewrites when object details omit it", async () => {
+    const { api } = await renderWithMockApi({
+      api: {
+        headObject: vi.fn(async () => ({
+          bucket: "example-backups",
+          key: "manifest.json",
+          escapedKey: "manifest.json",
+          s3Uri: "s3://example-backups/manifest.json",
+          size: 3481,
+          contentType: "application/json",
+          contentDisposition: "",
+          contentEncoding: "",
+          cacheControl: "",
+          metadata: { owner: "ops" },
+        })),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Rewrite metadata"));
+    fireEvent.change(await screen.findByLabelText("Content type"), {
+      target: { value: "application/octet-stream" },
+    });
+    await user.click(screen.getByLabelText("Confirm metadata rewrite"));
+
+    await waitFor(() => expect(api.startMetadataRewrite).toHaveBeenCalledOnce());
+    expect(vi.mocked(api.startMetadataRewrite).mock.lastCall?.[0]).toEqual({
+      connectionId,
+      bucket: "example-backups",
+      key: "manifest.json",
+      contentType: "application/octet-stream",
+      contentDisposition: undefined,
+      contentEncoding: undefined,
+      cacheControl: undefined,
+      userMetadata: { owner: "ops" },
+    });
+  });
+
   it("blocks unchanged metadata rewrites before submit", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
