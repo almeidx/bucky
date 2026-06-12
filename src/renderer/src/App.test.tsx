@@ -162,6 +162,31 @@ describe("Bucky renderer", () => {
     expect(screen.getByLabelText("Open bucket logs")).toBeInTheDocument();
   });
 
+  it("renders regionless custom connections without dangling separators", async () => {
+    const baseConnection = makeSnapshot(makeState()).config.connections[0]!;
+    await renderWithMockApi({
+      config: {
+        connections: [
+          {
+            ...baseConnection,
+            displayName: "Local Object Store",
+            provider: "custom",
+            endpoint: "https://objects.example.test",
+            region: "",
+            bucketRegions: {},
+          },
+        ],
+      },
+    });
+
+    expect(await screen.findByText("manifest.json")).toBeInTheDocument();
+    expect(screen.getByText("Custom S3-compatible")).toBeInTheDocument();
+    expect(screen.queryByText(/Custom S3-compatible ·/u)).not.toBeInTheDocument();
+    const browserStatus = screen.getByLabelText("Browser status");
+    expect(within(browserStatus).getByText("Local Object Store")).toBeInTheDocument();
+    expect(within(browserStatus).queryByText(/Local Object Store ·/u)).not.toBeInTheDocument();
+  });
+
   it("labels image objects by detected image subtype", async () => {
     await renderWithMockApi({
       api: {
