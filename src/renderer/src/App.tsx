@@ -184,6 +184,7 @@ type DialogState =
 
 type MetadataDialogState = Extract<DialogState, { kind: "metadata" }>;
 type DownloadDialogState = Extract<DialogState, { kind: "download" }>;
+type RegionMismatchDialogState = Extract<DialogState, { kind: "region-mismatch" }>;
 
 interface MetadataDialogValues {
   contentType?: string;
@@ -3048,25 +3049,34 @@ export default function App(): ReactElement {
     if (dialog.kind !== "region-mismatch") {
       return;
     }
+    const regionDialog = dialog;
     let next: RendererSnapshot;
     try {
       next = await api.rememberBucketRegion(
-        dialog.connectionId,
-        dialog.bucket,
-        dialog.correctRegion,
+        regionDialog.connectionId,
+        regionDialog.bucket,
+        regionDialog.correctRegion,
       );
     } catch (error) {
+      if (closeStaleRegionMismatchDialog(regionDialog)) {
+        return;
+      }
       setPage((current) => ({
         ...current,
         status: `Bucket region save failed: ${userActionErrorMessage(error)}`,
       }));
       return;
     }
-    const retryTab = dialog.retryTab;
-    const retryPath = dialog.retryPath;
+    const retryTab = regionDialog.retryTab;
+    const retryPath = regionDialog.retryPath;
     const retrySource = dialogSourceFromTab(retryTab);
     applyConfigSnapshot(next);
-    setDialog({ kind: "none" });
+    if (closeStaleRegionMismatchDialog(regionDialog)) {
+      return;
+    }
+    setDialog((current) =>
+      isSameRegionMismatchDialog(current, regionDialog) ? { kind: "none" } : current,
+    );
     if (
       !retryTab ||
       !retrySource ||
@@ -3081,6 +3091,21 @@ export default function App(): ReactElement {
       return;
     }
     await refreshPrefix(retryTab, retryOptions);
+  }
+
+  function closeStaleRegionMismatchDialog(regionDialog: RegionMismatchDialogState): boolean {
+    const retrySource = dialogSourceFromTab(regionDialog.retryTab);
+    if (!retrySource || isActiveDialogSource(latestActiveTab(), retrySource)) {
+      return false;
+    }
+    setDialog((current) =>
+      isSameRegionMismatchDialog(current, regionDialog) ? { kind: "none" } : current,
+    );
+    setPage((current) => ({
+      ...current,
+      status: "Bucket region selection changed. Repeat the region adoption to continue.",
+    }));
+    return true;
   }
 
   async function requestDelete(
@@ -7013,6 +7038,21 @@ function isSameDownloadDialog(dialog: DialogState, expected: DownloadDialogState
   );
 }
 
+function isSameRegionMismatchDialog(
+  dialog: DialogState,
+  expected: RegionMismatchDialogState,
+): boolean {
+  return (
+    dialog.kind === "region-mismatch" &&
+    dialog.connectionId === expected.connectionId &&
+    dialog.bucket === expected.bucket &&
+    dialog.currentRegion === expected.currentRegion &&
+    dialog.correctRegion === expected.correctRegion &&
+    dialog.retryPath === expected.retryPath &&
+    areBrowseTabsSameLocation(dialog.retryTab, expected.retryTab)
+  );
+}
+
 function isSameDeleteDialog(
   dialog: DialogState,
   source: DialogSource,
@@ -7099,6 +7139,15 @@ function areStringRecordsEqual(
   return (
     leftEntries.length === Object.keys(right).length &&
     leftEntries.every(([key, value]) => right[key] === value)
+  );
+}
+
+function areBrowseTabsSameLocation(left?: BrowseTabState, right?: BrowseTabState): boolean {
+  return (
+    left?.id === right?.id &&
+    left?.connectionId === right?.connectionId &&
+    left?.bucket === right?.bucket &&
+    left?.prefix === right?.prefix
   );
 }
 
