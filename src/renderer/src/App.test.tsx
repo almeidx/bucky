@@ -9930,6 +9930,27 @@ describe("Bucky renderer", () => {
     );
   });
 
+  it("keeps the download dialog in directory mode when exact-file picking is canceled", async () => {
+    const { api } = await renderWithMockApi({
+      api: {
+        chooseSavePath: vi.fn(async () => undefined),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Download"));
+    await user.click(await screen.findByLabelText("Choose exact download file"));
+
+    await waitFor(() => expect(api.chooseSavePath).toHaveBeenCalledWith("manifest.json"));
+    expect(screen.getByRole("dialog", { name: "Download dialog" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Download destination")).toHaveValue("");
+    expect(screen.queryByText("Exact file path selected.")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Download destination selection failed/u)).not.toBeInTheDocument();
+    expect(api.chooseDirectory).not.toHaveBeenCalled();
+    expect(api.startDownload).not.toHaveBeenCalled();
+  });
+
   it("does not apply exact-file picker results after active tab changes", async () => {
     let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
     const filePick = deferred<string | undefined>();
