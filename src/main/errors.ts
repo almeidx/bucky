@@ -200,7 +200,7 @@ export function normalizeError(error: unknown, operation = "operation"): Normali
   return {
     category: "unknown",
     title: "Provider error",
-    message,
+    message: redact(message),
     hint: "Open diagnostics for the redacted provider detail.",
     ...common,
   };

@@ -12,7 +12,6 @@ const SECRET_PATTERNS = [
   /((?:^|[^A-Za-z0-9_])(?:accessKeyId|access_key_id|awsAccessKeyId|aws_access_key_id)["']?\s*[:=]\s*["']?)[^&"',\s}]+/giu,
   /((?:secretAccessKey|secret_access_key|aws_secret_access_key)["']?\s*[:=]\s*["']?)[^"',\s}]+/giu,
   /((?:sessionToken|session_token|aws_session_token)["']?\s*[:=]\s*["']?)[^"',\s}]+/giu,
-  /(SecretAccessKey\s*=\s*)[^\n\r]+/giu,
   /(aws_access_key_id\s*=\s*)[^\n\r]+/giu,
   /(aws_secret_access_key\s*=\s*)[^\n\r]+/giu,
   /(token\s*=\s*)[^\n\r]+/giu,

@@ -457,6 +457,22 @@ describe("normalizeError", () => {
     );
   });
 
+  it("redacts secret material from unknown provider messages", () => {
+    const result = normalizeError({
+      name: "ProviderError",
+      message: "provider failed with secretAccessKey=RAW_SECRET while keeping context",
+    });
+
+    expect(result).toEqual(
+      expect.objectContaining({
+        category: "unknown",
+        message: "provider failed with secretAccessKey=[REDACTED] while keeping context",
+      }),
+    );
+    expect(result.message).not.toContain("RAW_SECRET");
+    expect(result.redactedDetail).not.toContain("RAW_SECRET");
+  });
+
   it("maps credential provider not-found failures to credential guidance", () => {
     const result = normalizeError(
       {
