@@ -3263,6 +3263,51 @@ describe("Bucky renderer", () => {
     expect(api.importCandidates).not.toHaveBeenCalled();
   });
 
+  it("runs direct path jumps from command palette path results", async () => {
+    const directJump = vi.fn(async () => ({
+      bucket: "example-backups",
+      prefix: "configs/",
+      treatedAs: "prefix" as const,
+      rows: {
+        bucket: "example-backups",
+        prefix: "configs/",
+        rows: [
+          makeObjectRow({
+            key: "configs/app.json",
+            prefix: "configs/",
+            type: "object",
+            size: 128,
+          }),
+        ],
+        isTruncated: false,
+        loadedCount: 1,
+        statusMessage: "End of prefix.",
+      },
+    }));
+    const { api } = await renderWithMockApi({ api: { directJump } });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+
+    await user.keyboard("{Control>}k{/Control}");
+    await user.type(await screen.findByRole("textbox", { name: "Command palette" }), "configs/");
+    await user.click(screen.getByRole("button", { name: "Jump to Path: configs/" }));
+
+    await waitFor(() =>
+      expect(api.directJump).toHaveBeenCalledWith(connectionId, "example-backups", "configs/"),
+    );
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          bucket: "example-backups",
+          prefix: "configs/",
+          selectedKeys: [],
+        }),
+      ),
+    );
+    expect(await screen.findByText("app.json")).toBeInTheDocument();
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("configs/");
+  });
+
   it("runs provider import, bucket refresh, and theme commands from the palette", async () => {
     const listBuckets = vi.fn(async () => [
       { name: "example-backups", status: "verified" as const, manuallyPinned: false },
