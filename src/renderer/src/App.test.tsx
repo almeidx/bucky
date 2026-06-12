@@ -9465,6 +9465,38 @@ describe("Bucky renderer", () => {
     expect(api.setDownloadPreferences).not.toHaveBeenCalled();
   });
 
+  it("re-prompts for an exact file path when starting with a blank file destination", async () => {
+    const chooseSavePath = vi
+      .fn()
+      .mockResolvedValueOnce("/tmp/downloads/manifest.json")
+      .mockResolvedValueOnce("/tmp/downloads/final-manifest.json");
+    const { api } = await renderWithMockApi({ api: { chooseSavePath } });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Download"));
+    await user.click(await screen.findByLabelText("Choose exact download file"));
+    await user.clear(screen.getByLabelText("Download destination"));
+    await user.click(screen.getByLabelText("Start download"));
+
+    await waitFor(() => expect(api.chooseSavePath).toHaveBeenCalledTimes(2));
+    expect(api.chooseSavePath).toHaveBeenNthCalledWith(1, "manifest.json");
+    expect(api.chooseSavePath).toHaveBeenNthCalledWith(2, "manifest.json");
+    await waitFor(() =>
+      expect(api.startDownload).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        keys: ["manifest.json"],
+        prefixes: [],
+        destination: "/tmp/downloads/final-manifest.json",
+        destinationKind: "file",
+        conflictPolicy: "rename",
+      }),
+    );
+    expect(api.chooseDirectory).not.toHaveBeenCalled();
+    expect(api.setDownloadPreferences).not.toHaveBeenCalled();
+  });
+
   it("surfaces download dialog start failures without closing the dialog", async () => {
     const unhandled: unknown[] = [];
     const onUnhandled = (reason: unknown): void => {
