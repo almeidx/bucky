@@ -5341,6 +5341,52 @@ describe("Bucky renderer", () => {
     expect(api.headObject).not.toHaveBeenCalled();
   });
 
+  it("uses the prior keyboard anchor after filtering hides the focused row", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.headObject).mockClear();
+
+    const objectList = screen.getByLabelText("Object list");
+    objectList.focus();
+    await user.keyboard("{ArrowDown}");
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          selectedKeys: ["configs/"],
+          selectedRowIds: ["prefix:configs/"],
+        }),
+      ),
+    );
+
+    await user.type(screen.getByLabelText("Toolbar filter loaded rows"), "manifest");
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({ filterText: "manifest" }),
+      ),
+    );
+
+    objectList.focus();
+    await user.keyboard(" ");
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          selectedKeys: ["configs/", "manifest.json"],
+          selectedRowIds: ["prefix:configs/", "object:manifest.json"],
+        }),
+      ),
+    );
+    const manifestRow = within(objectList)
+      .getByRole("rowheader", { name: "manifest.json" })
+      .closest("tr");
+    expect(objectList).toHaveAttribute("aria-activedescendant", manifestRow?.id);
+    expect(api.headObject).not.toHaveBeenCalled();
+  });
+
   it("does not open a row when Enter has no keyboard anchor", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
