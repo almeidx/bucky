@@ -11838,6 +11838,89 @@ describe("Bucky renderer", () => {
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("configs/");
   });
 
+  it("keeps the bucket sidebar coherent when history navigation crosses buckets", async () => {
+    const listBuckets = vi.fn(async () => [
+      { name: "reports", status: "verified" as const, manuallyPinned: false },
+    ]);
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
+      bucket: request.bucket,
+      prefix: request.prefix,
+      rows:
+        request.bucket === "reports"
+          ? [
+              {
+                id: "object:archive/quarter.csv",
+                type: "object" as const,
+                key: "archive/quarter.csv",
+                displayName: "quarter.csv",
+                size: 128,
+              },
+            ]
+          : [
+              {
+                id: "object:manifest.json",
+                type: "object" as const,
+                key: "manifest.json",
+                displayName: "manifest.json",
+                size: 3481,
+              },
+            ],
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: "End of prefix.",
+    }));
+    const { api } = await renderWithMockApi({
+      state: {
+        bucket: "reports",
+        prefix: "archive/",
+        historyBack: [{ connectionId, bucket: "example-backups", prefix: "" }],
+        historyForward: [],
+        loaded: true,
+      },
+      api: { listBuckets, listPrefix },
+    });
+    const user = userEvent.setup();
+
+    expect(await screen.findByText("quarter.csv")).toBeInTheDocument();
+    await waitFor(() => expect(api.updateTab).toHaveBeenCalled());
+    vi.mocked(api.updateTab).mockClear();
+    listBuckets.mockClear();
+    listPrefix.mockClear();
+
+    await user.click(screen.getByLabelText("Back"));
+
+    await waitFor(() => expect(listBuckets).toHaveBeenCalledWith(connectionId));
+    await waitFor(() =>
+      expect(listPrefix).toHaveBeenLastCalledWith(
+        expect.objectContaining({ bucket: "example-backups", prefix: "" }),
+      ),
+    );
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          bucket: "example-backups",
+          prefix: "",
+          historyBack: [],
+          historyForward: [
+            expect.objectContaining({
+              connectionId,
+              bucket: "reports",
+              prefix: "archive/",
+            }),
+          ],
+        }),
+      ),
+    );
+    const exampleBucket = await screen.findByRole("button", {
+      name: "Open bucket example-backups",
+    });
+    expect(exampleBucket).toHaveClass("active");
+    expect(screen.getByRole("button", { name: "Open bucket reports" })).not.toHaveClass("active");
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("");
+    expect(screen.getByLabelText("Forward")).toBeEnabled();
+    expect(await screen.findByText("manifest.json")).toBeInTheDocument();
+  });
+
   it("surfaces prefix-open persistence failures without loading the child prefix", async () => {
     const unhandled: unknown[] = [];
     const onUnhandled = (reason: unknown): void => {
