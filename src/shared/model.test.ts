@@ -607,6 +607,7 @@ describe("shared model invariants", () => {
     const disposition = contentDispositionForFilename('résumé"\nreport.txt');
     const reserved = contentDispositionForFilename("report!*'().txt");
     const c1Control = contentDispositionForFilename("report\u0085next.txt");
+    const pathLike = contentDispositionForFilename("reports/manifest\\latest.json");
 
     expect(disposition).toBe(
       'attachment; filename="r_sum_\\"_report.txt"; filename*=UTF-8\'\'r%C3%A9sum%C3%A9%22_report.txt',
@@ -617,9 +618,16 @@ describe("shared model invariants", () => {
     expect(c1Control).toBe(
       "attachment; filename=\"report_next.txt\"; filename*=UTF-8''report_next.txt",
     );
+    expect(pathLike).toBe(
+      "attachment; filename=\"reports_manifest_latest.json\"; filename*=UTF-8''reports_manifest_latest.json",
+    );
     expect(disposition).not.toContain("\n");
     expect(c1Control).not.toContain("\u0085");
     expect(c1Control).not.toContain("%C2%85");
+    expect(pathLike).not.toContain("/");
+    expect(pathLike).not.toContain("\\");
+    expect(pathLike).not.toContain("%2F");
+    expect(pathLike).not.toContain("%5C");
     expect(contentDispositionForFilename("   ")).toBeUndefined();
     expect(contentDispositionForFilename(123)).toBeUndefined();
   });

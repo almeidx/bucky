@@ -586,7 +586,7 @@ export function contentDispositionForFilename(filename?: unknown): string | unde
     return undefined;
   }
   const trimmed = filename.trim();
-  const normalized = trimmed ? replaceHeaderUnsafeControls(trimmed) : undefined;
+  const normalized = trimmed ? sanitizeContentDispositionFilename(trimmed) : undefined;
   if (!normalized) {
     return undefined;
   }
@@ -669,12 +669,14 @@ function encodeRfc5987Value(value: string): string {
   );
 }
 
-function replaceHeaderUnsafeControls(value: string): string {
+function sanitizeContentDispositionFilename(value: string): string {
   return [...value]
     .map((character) => {
       const codePoint = character.codePointAt(0);
-      return codePoint !== undefined &&
-        (codePoint <= 31 || codePoint === 127 || (codePoint >= 128 && codePoint <= 159))
+      return character === "/" ||
+        character === "\\" ||
+        (codePoint !== undefined &&
+          (codePoint <= 31 || codePoint === 127 || (codePoint >= 128 && codePoint <= 159)))
         ? "_"
         : character;
     })
