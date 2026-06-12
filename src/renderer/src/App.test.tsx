@@ -5317,6 +5317,25 @@ describe("Bucky renderer", () => {
     expect(api.headObject).not.toHaveBeenCalled();
   });
 
+  it("does not open a row when Enter has no keyboard anchor", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.headObject).mockClear();
+
+    const objectList = screen.getByLabelText("Object list");
+    objectList.focus();
+
+    await user.keyboard("{Enter}");
+    await nextTick();
+
+    expect(api.updateTab).not.toHaveBeenCalled();
+    expect(api.headObject).not.toHaveBeenCalled();
+    expect(objectList).not.toHaveAttribute("aria-activedescendant");
+    expect(screen.getByText("No selection")).toBeInTheDocument();
+  });
+
   it("supports pointer range and toggle selection in the object list", async () => {
     const { api } = await renderWithMockApi();
     await screen.findByText("manifest.json");
