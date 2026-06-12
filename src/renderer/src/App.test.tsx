@@ -723,6 +723,19 @@ describe("Bucky renderer", () => {
     expect(await screen.findByText("Bucket discovery was denied.")).toBeInTheDocument();
   });
 
+  it("uses a safe fallback for primitive bucket discovery failures", async () => {
+    await renderWithMockApi({
+      api: {
+        listBuckets: vi.fn(async () => {
+          throw "bucket bridge closed unexpectedly";
+        }),
+      },
+    });
+
+    expect(await screen.findByText("Bucket discovery failed.")).toBeInTheDocument();
+    expect(screen.queryByText("bucket bridge closed unexpectedly")).not.toBeInTheDocument();
+  });
+
   it("keeps visible buckets when explicit bucket refresh fails", async () => {
     const unhandled: unknown[] = [];
     const onUnhandled = (reason: unknown): void => {
