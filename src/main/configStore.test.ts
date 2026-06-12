@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ConfigStore } from "./configStore.js";
 import type { AppPaths } from "./paths.js";
 
@@ -360,6 +360,54 @@ endpoint = "https://secondary.example.test"
       expect(secondary?.id).not.toBe("conn_duplicate");
       expect(new Set(loaded.connections.map((connection) => connection.id)).size).toBe(2);
     } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("retries generated connection ids when deduplicating restored collisions", async () => {
+    const duplicateUuid =
+      "00000000-0000-4000-8000-000000000011" satisfies `${string}-${string}-${string}-${string}-${string}`;
+    const generatedUuid =
+      "00000000-0000-4000-8000-000000000012" satisfies `${string}-${string}-${string}-${string}-${string}`;
+    const randomUUID = vi
+      .spyOn(crypto, "randomUUID")
+      .mockReturnValueOnce(duplicateUuid)
+      .mockReturnValueOnce(generatedUuid);
+    const { root, paths } = await makePaths();
+    try {
+      await writeFile(
+        paths.configFile,
+        `
+schemaVersion = 1
+
+[[connections]]
+id = "${duplicateUuid}"
+displayName = "Primary"
+endpoint = "https://primary.example.test"
+
+[[connections]]
+id = "${duplicateUuid}"
+displayName = "Secondary"
+endpoint = "https://secondary.example.test"
+`,
+      );
+
+      const store = new ConfigStore(paths);
+      const loaded = await store.load();
+
+      expect(loaded.connections.map((connection) => connection.id)).toEqual([
+        duplicateUuid,
+        generatedUuid,
+      ]);
+      expect(loaded.connections[1]).toEqual(
+        expect.objectContaining({
+          displayName: "Secondary",
+          endpoint: "https://secondary.example.test",
+        }),
+      );
+      expect(randomUUID).toHaveBeenCalledTimes(2);
+    } finally {
+      randomUUID.mockRestore();
       await rm(root, { recursive: true, force: true });
     }
   });
