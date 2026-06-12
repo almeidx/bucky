@@ -11320,6 +11320,33 @@ describe("Bucky renderer", () => {
     expect(api.importConnection).not.toHaveBeenCalled();
   });
 
+  it("redacts username-only HTTP import warning endpoints", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    vi.mocked(api.importCandidates).mockResolvedValueOnce([
+      {
+        id: "aws:userinfo",
+        source: "aws",
+        profileName: "userinfo",
+        displayName: "Userinfo import",
+        endpoint: "http://AKIA_USERNAME@127.0.0.1:9000/private?safe=1",
+        hasSecret: true,
+        requiresHttpWarning: true,
+      },
+    ]);
+
+    await user.click(await screen.findByLabelText("Import connections"));
+    await user.click(await screen.findByLabelText("Import Userinfo import"));
+
+    expect(
+      await screen.findByRole("heading", { name: "Import HTTP Connection" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/http:\/\/\[REDACTED\]@127\.0\.0\.1:9000/u)).toBeInTheDocument();
+    expect(screen.getByText(/safe=1/u)).toBeInTheDocument();
+    expect(screen.queryByText(/AKIA_USERNAME/u)).not.toBeInTheDocument();
+    expect(api.importConnection).not.toHaveBeenCalled();
+  });
+
   it("keeps HTTP import warning endpoints blank when import metadata omits them", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
