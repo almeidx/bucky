@@ -316,6 +316,7 @@ function inspectPackageBuildTargets(packageMetadata, failures) {
 
   const linux = build.linux;
   if (!linux || typeof linux !== "object" || Array.isArray(linux)) {
+    failures.push("build.linux.target must include an explicit x64 AppImage target");
     return;
   }
   let hasExplicitX64AppImage = false;
