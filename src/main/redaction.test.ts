@@ -58,6 +58,22 @@ describe("redaction choke point", () => {
     expect(result).toContain("Signature=[REDACTED]");
   });
 
+  it("redacts structured presign diagnostic fields", () => {
+    const result = redact({
+      "X-Amz-Signature": "structured-signature",
+      "X-Amz-Credential": "structured-credential",
+      "X-Amz-Security-Token": "structured-token",
+      AWSAccessKeyId: "structured-access-key",
+      Signature: "structured-legacy-signature",
+      safe: "visible",
+    });
+
+    expect(result).not.toMatch(
+      /structured-signature|structured-credential|structured-token|structured-access-key|structured-legacy-signature/u,
+    );
+    expect(result).toContain("visible");
+  });
+
   it("keeps Error diagnostics useful while redacting secrets", () => {
     const result = redact(new Error("No stored credentials: aws_secret_access_key = local-secret"));
 

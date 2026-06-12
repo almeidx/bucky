@@ -8,6 +8,7 @@ const SECRET_PATTERNS = [
   /([?&]X-Amz-Security-Token=)[^&\s]+/giu,
   /([?&](?:AWSAccessKeyId|AccessKeyId)=)[^&\s]+/giu,
   /((?:^|[^A-Za-z0-9_])(?:X-Amz-Signature|X-Amz-Credential|X-Amz-Security-Token|AWSAccessKeyId|AccessKeyId|Signature)=)[^&\s]+/giu,
+  /((?:^|[^A-Za-z0-9_])(?:X-Amz-Signature|X-Amz-Credential|X-Amz-Security-Token|AWSAccessKeyId|AccessKeyId|Signature)["']?\s*[:=]\s*["']?)[^&"',\s}]+/giu,
   /((?:^|[^A-Za-z0-9_])(?:accessKeyId|access_key_id|awsAccessKeyId|aws_access_key_id)["']?\s*[:=]\s*["']?)[^&"',\s}]+/giu,
   /((?:secretAccessKey|secret_access_key|aws_secret_access_key)["']?\s*[:=]\s*["']?)[^"',\s}]+/giu,
   /((?:sessionToken|session_token|aws_session_token)["']?\s*[:=]\s*["']?)[^"',\s}]+/giu,
