@@ -557,7 +557,7 @@ export class S3Adapter {
       };
     }
     if (isTextual(contentType, normalized.key)) {
-      const text = decodePreviewText(bytes);
+      const text = decodePreviewText(bytes, contentType);
       if (text === undefined) {
         return {
           kind: "unsupported",
@@ -1613,13 +1613,52 @@ async function readStreamToBuffer(stream: Readable, limit: number): Promise<Buff
   return Buffer.concat(chunks);
 }
 
-function decodePreviewText(bytes: Buffer): string | undefined {
+function decodePreviewText(bytes: Buffer, contentType: string | undefined): string | undefined {
+  const declaredCharset = charsetFromContentType(contentType);
+  if (declaredCharset) {
+    const decoded = decodePreviewTextWithEncoding(bytes, declaredCharset);
+    if (decoded !== undefined) {
+      return decoded;
+    }
+  }
   try {
-    const encoding = detect(bytes) || "utf8";
-    return sanitizeControlText(decode(bytes, encoding.toString()));
+    const detectedEncoding = detect(bytes);
+    if (detectedEncoding) {
+      const decoded = decodePreviewTextWithEncoding(bytes, detectedEncoding.toString());
+      if (decoded !== undefined) {
+        return decoded;
+      }
+    }
+  } catch {
+    // Detection failures fall back to UTF-8 below.
+  }
+  return decodePreviewTextWithEncoding(bytes, "utf8");
+}
+
+function decodePreviewTextWithEncoding(bytes: Buffer, encoding: string): string | undefined {
+  try {
+    return sanitizeControlText(decode(bytes, encoding));
   } catch {
     return undefined;
   }
+}
+
+const CHARSET_PARAMETER_PATTERN = /(?:^|;)\s*charset\s*=\s*(?:"([^"]*)"|([^;]*))/iu;
+
+function charsetFromContentType(contentType: string | undefined): string | undefined {
+  const match = CHARSET_PARAMETER_PATTERN.exec(contentType ?? "");
+  if (!match) {
+    return undefined;
+  }
+  const charset = (match[1] ?? match[2] ?? "").trim().toLowerCase();
+  return charset && !hasControlCharacter(charset) ? charset : undefined;
+}
+
+function hasControlCharacter(value: string): boolean {
+  return Array.from(value).some((character) => {
+    const code = character.codePointAt(0) ?? 0;
+    return code < 0x20 || code === 0x7f;
+  });
 }
 
 type ImagePreviewInfo = {
