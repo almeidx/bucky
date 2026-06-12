@@ -5559,6 +5559,52 @@ describe("Bucky renderer", () => {
     );
   });
 
+  it("opens the keyboard context menu from restored row selection", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const { api } = await renderWithMockApi({
+      api: {
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+
+    act(() => {
+      pushSnapshot?.(
+        makeSnapshot(
+          makeState({
+            loaded: true,
+            selectedKeys: ["README.md"],
+            selectedRowIds: ["object:README.md"],
+          }),
+        ),
+      );
+    });
+
+    const objectList = screen.getByLabelText("Object list");
+    await waitFor(() => {
+      const readmeRow = within(objectList)
+        .getByRole("rowheader", { name: "README.md" })
+        .closest("tr");
+      expect(readmeRow).toHaveAttribute("aria-selected", "true");
+    });
+
+    objectList.focus();
+    fireEvent.keyDown(objectList, { key: "ContextMenu" });
+
+    const menu = await screen.findByRole("menu", { name: "Selection actions" });
+    await user.click(within(menu).getByRole("menuitem", { name: "Copy Keys" }));
+
+    expect(writeText).toHaveBeenLastCalledWith("README.md");
+    expect(screen.queryByRole("menu", { name: "Selection actions" })).not.toBeInTheDocument();
+  });
+
   it("closes the active tab from the keyboard and loads the next tab", async () => {
     const secondTab: BrowseTabState = {
       id: "tab_second" as TabId,
