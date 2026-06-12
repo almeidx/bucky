@@ -274,6 +274,48 @@ describe("Bucky renderer", () => {
     ).toBeInTheDocument();
   });
 
+  it("does not surface clipboard failures after active tab changes", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const copyResult = deferred<void>();
+    const user = userEvent.setup();
+    const writeText = vi
+      .spyOn(navigator.clipboard, "writeText")
+      .mockReturnValueOnce(copyResult.promise);
+    await renderWithMockApi({
+      appState: initialState,
+      api: {
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+
+    await user.click(await screen.findByText("manifest.json"));
+    const inspectorPane = document.querySelector(".inspector");
+    expect(inspectorPane).toBeInstanceOf(HTMLElement);
+    const inspectorView = within(inspectorPane as HTMLElement);
+    expect(await screen.findByRole("heading", { name: "manifest.json" })).toBeInTheDocument();
+
+    await user.click(inspectorView.getByRole("button", { name: "Copy raw key" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("manifest.json"));
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      copyResult.reject(new Error("Clipboard denied."));
+      await copyResult.promise.catch(() => undefined);
+    });
+
+    expect(
+      await screen.findByText("Copy context changed. Repeat the copy action to continue."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Copy raw key failed: Clipboard denied.")).toBeNull();
+  });
+
   it("clears stale inspector details when row detail loading fails", async () => {
     const detailsError: NormalizedError = {
       category: "access-denied",

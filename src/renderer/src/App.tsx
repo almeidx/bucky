@@ -321,6 +321,7 @@ const STALE_PREFIX_NAVIGATION_STATUS =
 const STALE_VIEW_STATE_STATUS = "View state changed. Repeat the action to continue.";
 const STALE_DOWNLOAD_SELECTION_STATUS =
   "Download selection changed. Select the items again to start a download.";
+const STALE_COPY_STATUS = "Copy context changed. Repeat the copy action to continue.";
 const MAX_NAVIGATION_HISTORY = 50;
 
 export default function App(): ReactElement {
@@ -3502,25 +3503,28 @@ export default function App(): ReactElement {
       kind === "uri" && source?.bucket
         ? rows.map((row) => `s3://${source.bucket}/${row.key}`).join("\n")
         : rows.map((row) => row.key).join("\n");
-    await copyText(kind === "uri" ? "Copy selected S3 URIs" : "Copy selected keys", text);
+    await copyText(kind === "uri" ? "Copy selected S3 URIs" : "Copy selected keys", text, source);
   }
 
   async function copyBucketName(): Promise<void> {
-    const bucket = activeTabValue?.bucket;
+    const source = dialogSourceFromTab(activeTabValue);
+    const bucket = source?.bucket;
     if (bucket) {
-      await copyText("Copy bucket name", bucket);
+      await copyText("Copy bucket name", bucket, source);
     }
   }
 
   async function copyInspectorRawKey(): Promise<void> {
+    const source = dialogSourceFromTab(activeTabValue);
     if (inspector?.key) {
-      await copyText("Copy raw key", inspector.key);
+      await copyText("Copy raw key", inspector.key, source);
     }
   }
 
   async function copyInspectorS3Uri(): Promise<void> {
+    const source = dialogSourceFromTab(activeTabValue);
     if (inspector?.s3Uri) {
-      await copyText("Copy S3 URI", inspector.s3Uri);
+      await copyText("Copy S3 URI", inspector.s3Uri, source);
     }
   }
 
@@ -3595,10 +3599,17 @@ export default function App(): ReactElement {
     }
   }
 
-  async function copyText(label: string, text: string): Promise<void> {
+  async function copyText(label: string, text: string, source?: DialogSource): Promise<void> {
     try {
       await navigator.clipboard.writeText(text);
     } catch (error) {
+      if (source && !isActiveDialogSource(latestActiveTab(), source)) {
+        setPage((current) => ({
+          ...current,
+          status: STALE_COPY_STATUS,
+        }));
+        return;
+      }
       setPage((current) => ({
         ...current,
         status: `${label} failed: ${userActionErrorMessage(error)}`,
