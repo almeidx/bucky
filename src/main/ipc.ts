@@ -838,7 +838,7 @@ function normalizeSecretPayload(secret: unknown): SecretPayload | undefined {
     return undefined;
   }
   const sessionToken = normalizeCredentialString(secret.sessionToken);
-  const sessionExpiresAt = normalizeCredentialString(secret.sessionExpiresAt);
+  const sessionExpiresAt = normalizeTimestamp(secret.sessionExpiresAt);
   return {
     accessKeyId,
     secretAccessKey,
@@ -853,6 +853,15 @@ function normalizeCredentialString(value: unknown): string | undefined {
   }
   const trimmed = value.trim();
   return trimmed ? trimmed : undefined;
+}
+
+function normalizeTimestamp(value: unknown): string | undefined {
+  const normalized = normalizeCredentialString(value);
+  if (!normalized) {
+    return undefined;
+  }
+  const timestamp = Date.parse(normalized);
+  return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : undefined;
 }
 
 function assertAcceptedHttpWarningForCreate(input: CreateConnectionInput): void {

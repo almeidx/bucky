@@ -1957,12 +1957,35 @@ describe("IPC registration", () => {
       accessKeyId: " AKIA ",
       secretAccessKey: " secret ",
       sessionToken: " token ",
-      sessionExpiresAt: " ",
+      sessionExpiresAt: " 2026-06-08T12:00:00+00:00 ",
     };
     const normalizedSecret = {
       accessKeyId: "AKIA",
       secretAccessKey: "secret",
       sessionToken: "token",
+      sessionExpiresAt: "2026-06-08T12:00:00.000Z",
+    };
+    const blankExpirySecret = {
+      accessKeyId: " AKIA_BLANK ",
+      secretAccessKey: " blank-secret ",
+      sessionToken: " blank-token ",
+      sessionExpiresAt: " ",
+    };
+    const normalizedBlankExpirySecret = {
+      accessKeyId: "AKIA_BLANK",
+      secretAccessKey: "blank-secret",
+      sessionToken: "blank-token",
+    };
+    const malformedExpirySecret = {
+      accessKeyId: " AKIA_BAD_EXPIRY ",
+      secretAccessKey: " malformed-secret ",
+      sessionToken: " malformed-token ",
+      sessionExpiresAt: "not-a-date",
+    };
+    const normalizedMalformedExpirySecret = {
+      accessKeyId: "AKIA_BAD_EXPIRY",
+      secretAccessKey: "malformed-secret",
+      sessionToken: "malformed-token",
     };
 
     registerIpc(context);
@@ -1996,6 +2019,20 @@ describe("IPC registration", () => {
         secret: rawSecret,
       },
     );
+    await updateHandler(
+      {},
+      {
+        id: connection.id,
+        secret: blankExpirySecret,
+      },
+    );
+    await updateHandler(
+      {},
+      {
+        id: connection.id,
+        secret: malformedExpirySecret,
+      },
+    );
 
     expect(configStore.upsertConnection).toHaveBeenNthCalledWith(
       1,
@@ -2019,8 +2056,32 @@ describe("IPC registration", () => {
         secret: normalizedSecret,
       }),
     );
+    expect(configStore.upsertConnection).toHaveBeenNthCalledWith(
+      3,
+      expect.objectContaining({
+        id: connection.id,
+        secret: normalizedBlankExpirySecret,
+      }),
+    );
+    expect(configStore.upsertConnection).toHaveBeenNthCalledWith(
+      4,
+      expect.objectContaining({
+        id: connection.id,
+        secret: normalizedMalformedExpirySecret,
+      }),
+    );
     expect(secretStore.saveSecret).toHaveBeenNthCalledWith(1, connection, normalizedSecret);
     expect(secretStore.saveSecret).toHaveBeenNthCalledWith(2, connection, normalizedSecret);
+    expect(secretStore.saveSecret).toHaveBeenNthCalledWith(
+      3,
+      connection,
+      normalizedBlankExpirySecret,
+    );
+    expect(secretStore.saveSecret).toHaveBeenNthCalledWith(
+      4,
+      connection,
+      normalizedMalformedExpirySecret,
+    );
   });
 
   it("normalizes optional connection metadata updates before store writes", async () => {
