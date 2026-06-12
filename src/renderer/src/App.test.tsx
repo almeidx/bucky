@@ -9328,6 +9328,43 @@ describe("Bucky renderer", () => {
     );
   });
 
+  it("treats a blank rename destination bucket as the current bucket", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Rename or move"));
+    await user.clear(screen.getByLabelText("Destination bucket"));
+    await user.clear(screen.getByLabelText("Destination prefix"));
+    await user.type(screen.getByLabelText("Destination prefix"), "archive/");
+    await user.selectOptions(screen.getByLabelText("Remote conflict policy"), "overwrite");
+
+    expect(
+      screen.getByText(
+        /Overwrite policy may replace existing destination objects in the current bucket/u,
+      ),
+    ).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Start rename or move"));
+
+    await waitFor(() =>
+      expect(api.startRename).toHaveBeenCalledWith(
+        connectionId,
+        expect.objectContaining({
+          sourceBucket: "example-backups",
+          destinationBucket: "example-backups",
+          destinationPrefix: "archive/",
+          remoteConflictPolicy: "overwrite",
+          items: [
+            expect.objectContaining({
+              sourceKey: "manifest.json",
+              destinationKey: "archive/manifest.json",
+            }),
+          ],
+        }),
+      ),
+    );
+  });
+
   it("surfaces rename start failures without closing the dialog", async () => {
     const unhandled: unknown[] = [];
     const onUnhandled = (reason: unknown): void => {
