@@ -255,10 +255,12 @@ describe("normalizeError", () => {
         name: "ProviderError",
         message: "request failed",
         cause: {
+          code: null,
           message: "outer provider wrapper",
           cause: {
+            message: null,
             code: "ENOTFOUND",
-            message: "nested DNS lookup failed",
+            cause: "nested DNS lookup failed",
           },
         },
       },
@@ -272,6 +274,7 @@ describe("normalizeError", () => {
       }),
     );
     expect(result.redactedDetail).toContain("nested DNS lookup failed");
+    expect(result.redactedDetail).toContain("ENOTFOUND");
   });
 
   it("maps primitive wrapped transport causes to endpoint guidance", () => {
