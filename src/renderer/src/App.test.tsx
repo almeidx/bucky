@@ -11838,6 +11838,86 @@ describe("Bucky renderer", () => {
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("configs/");
   });
 
+  it("surfaces toolbar Back persistence failures without loading the history prefix", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
+      bucket: request.bucket,
+      prefix: request.prefix,
+      rows:
+        request.prefix === "configs/"
+          ? [
+              {
+                id: "object:configs/item.json",
+                type: "object" as const,
+                key: "configs/item.json",
+                displayName: "item.json",
+                size: 128,
+              },
+            ]
+          : [
+              {
+                id: "object:root-item.json",
+                type: "object" as const,
+                key: "root-item.json",
+                displayName: "root-item.json",
+                size: 256,
+              },
+            ],
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: "End of prefix.",
+    }));
+    const state = makeState({
+      prefix: "configs/",
+      historyBack: [{ connectionId, bucket: "example-backups", prefix: "" }],
+      historyForward: [],
+      selectedKeys: ["configs/item.json"],
+      sort: { column: "name", direction: "desc", complete: true },
+      loaded: true,
+    });
+    const { api } = await renderWithMockApi({ appState: state, api: { listPrefix } });
+    const user = userEvent.setup();
+    await screen.findByText("item.json");
+    await waitFor(() => expect(api.updateTab).toHaveBeenCalled());
+    vi.mocked(api.updateTab).mockClear();
+    listPrefix.mockClear();
+    vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await user.click(screen.getByLabelText("Back"));
+
+      await waitFor(() =>
+        expect(api.updateTab).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            prefix: "",
+            historyBack: [],
+            historyForward: [
+              expect.objectContaining({
+                connectionId,
+                bucket: "example-backups",
+                prefix: "configs/",
+              }),
+            ],
+          }),
+        ),
+      );
+      expect(
+        screen.getAllByText("Navigation update failed: State store unavailable.").length,
+      ).toBeGreaterThan(0);
+      expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("configs/");
+      expect(screen.getByText("item.json")).toBeInTheDocument();
+      expect(screen.queryByText("root-item.json")).not.toBeInTheDocument();
+      expect(listPrefix).not.toHaveBeenCalled();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
   it("keeps the bucket sidebar coherent when history navigation crosses buckets", async () => {
     const listBuckets = vi.fn(async () => [
       { name: "reports", status: "verified" as const, manuallyPinned: false },
