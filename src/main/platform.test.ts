@@ -329,6 +329,20 @@ describe("platform integration helpers", () => {
     );
   });
 
+  it("falls back to xdg-open when portal introspection times out", async () => {
+    await withCommandScripts(
+      {
+        gdbus: "#!/bin/sh\nexec /usr/bin/tail -f /dev/null\n",
+        "xdg-open": "#!/bin/sh\nexit 0\n",
+      },
+      async () => {
+        const { detectDesktopIntegration } = await import("./platform.js");
+
+        await expect(detectDesktopIntegration()).resolves.toBe("xdg-open");
+      },
+    );
+  });
+
   it("falls back to xdg-open when portal introspection lacks required interfaces", async () => {
     await withCommandScripts(
       {
