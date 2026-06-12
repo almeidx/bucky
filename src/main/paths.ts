@@ -1,6 +1,6 @@
 import { app } from "electron";
 import { chmod, mkdir, rm, stat } from "node:fs/promises";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { APP_NAME } from "../shared/constants.js";
 
 export interface AppPaths {
@@ -14,9 +14,9 @@ export interface AppPaths {
 }
 
 export async function createAppPaths(): Promise<AppPaths> {
-  const configRoot = process.env.XDG_CONFIG_HOME ?? app.getPath("userData");
-  const stateRoot = process.env.XDG_STATE_HOME ?? app.getPath("userData");
-  const runtimeRoot = process.env.XDG_RUNTIME_DIR ?? app.getPath("temp");
+  const configRoot = xdgRootOrFallback("XDG_CONFIG_HOME", "userData");
+  const stateRoot = xdgRootOrFallback("XDG_STATE_HOME", "userData");
+  const runtimeRoot = xdgRootOrFallback("XDG_RUNTIME_DIR", "temp");
   const dirName = "bucky";
   const configDir = join(configRoot, dirName);
   const stateDir = join(stateRoot, dirName);
@@ -35,6 +35,17 @@ export async function createAppPaths(): Promise<AppPaths> {
     stateFile: join(stateDir, "state.json"),
     partialRegistryFile: join(stateDir, "partials.json"),
   };
+}
+
+function xdgRootOrFallback(
+  envName: string,
+  fallbackName: Parameters<typeof app.getPath>[0],
+): string {
+  const root = process.env[envName];
+  if (root && isAbsolute(root)) {
+    return root;
+  }
+  return app.getPath(fallbackName);
 }
 
 export async function sweepTemp(paths: AppPaths): Promise<void> {

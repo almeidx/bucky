@@ -91,6 +91,33 @@ describe("app paths", () => {
     }
   });
 
+  it("ignores blank or relative XDG roots", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bucky-path-invalid-xdg-"));
+    try {
+      process.env.XDG_CONFIG_HOME = "relative-config";
+      process.env.XDG_STATE_HOME = "";
+      process.env.XDG_RUNTIME_DIR = "relative-runtime";
+      electronMock.app.getPath.mockImplementation((name) => join(root, "electron", name));
+
+      const paths = await createAppPaths();
+
+      expect(paths.configDir).toBe(join(root, "electron", "userData", "bucky"));
+      expect(paths.stateDir).toBe(join(root, "electron", "userData", "bucky"));
+      expect(paths.tempDir).toBe(join(root, "electron", "temp", "bucky", "tmp"));
+      expect(electronMock.app.getPath.mock.calls.map(([name]) => name)).toEqual([
+        "userData",
+        "userData",
+        "temp",
+      ]);
+      for (const directory of [paths.configDir, paths.stateDir, paths.logDir, paths.tempDir]) {
+        expect((await stat(directory)).mode & 0o777).toBe(0o700);
+      }
+    } finally {
+      electronMock.app.getPath.mockImplementation((name) => `/unused/${name}`);
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("checks path existence and formats the app user agent", async () => {
     const root = await mkdtemp(join(tmpdir(), "bucky-path-exists-"));
     try {
