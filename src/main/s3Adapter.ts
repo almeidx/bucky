@@ -702,7 +702,7 @@ export class S3Adapter {
           yield {
             key,
             size: providerNonNegativeNumber(object.Size),
-            etag: providerString(object.ETag),
+            etag: normalizeOptionalProviderString(object.ETag),
             lastModified: dateToIsoString(object.LastModified),
           };
         }
@@ -988,8 +988,8 @@ function objectToRow(object: _Object, currentPrefix: string): ObjectRow | undefi
     type: key.endsWith("/") && size === 0 ? "folder-marker" : "object",
     size,
     lastModified: dateToIsoString(object.LastModified),
-    etag: providerString(object.ETag),
-    storageClass: providerString(object.StorageClass),
+    etag: normalizeOptionalProviderString(object.ETag),
+    storageClass: normalizeOptionalProviderString(object.StorageClass),
   });
 }
 

@@ -284,7 +284,12 @@ describe("S3Adapter", () => {
       CommonPrefixes: [{ Prefix: "configs/" }, {}, { Prefix: 123 }],
       Contents: [
         { Key: "manifest.json", Size: 12 },
-        { Key: "typed.txt", Size: "12" as unknown as number, ETag: 123, StorageClass: 456 },
+        {
+          Key: "typed.txt",
+          Size: "12" as unknown as number,
+          ETag: " \t ",
+          StorageClass: "\n",
+        },
         { Size: 99 },
         { Key: 123, Size: 1 },
       ],
@@ -3511,6 +3516,7 @@ describe("S3Adapter", () => {
         {
           Key: "logs/bad-string.txt",
           Size: "1" as unknown as number,
+          ETag: " \t ",
           LastModified: "not-a-date" as unknown as Date,
         },
         { Key: "logs/bad-date.txt", Size: Number.NaN, LastModified: new Date(Number.NaN) },
@@ -3524,13 +3530,13 @@ describe("S3Adapter", () => {
       "bucket",
       "logs/",
     )) {
-      rows.push([object.key, object.size, object.lastModified]);
+      rows.push([object.key, object.size, object.etag, object.lastModified]);
     }
 
     expect(rows).toEqual([
-      ["logs/bad-string.txt", undefined, undefined],
-      ["logs/bad-date.txt", undefined, undefined],
-      ["logs/good.txt", undefined, "2026-06-06T00:00:00.000Z"],
+      ["logs/bad-string.txt", undefined, undefined, undefined],
+      ["logs/bad-date.txt", undefined, undefined, undefined],
+      ["logs/good.txt", undefined, undefined, "2026-06-06T00:00:00.000Z"],
     ]);
   });
 
