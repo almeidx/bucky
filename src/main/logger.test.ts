@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -60,12 +60,31 @@ describe("Logger", () => {
     const { root, paths } = await makePaths();
     try {
       await writeFile(join(root, "bucky.log"), "x".repeat(2 * 1024 * 1024));
+      await chmod(join(root, "bucky.log"), 0o644);
       const logger = new Logger(paths);
 
       await logger.warn("after rotation");
 
       expect((await stat(join(root, "bucky.1.log"))).size).toBe(2 * 1024 * 1024);
+      expect((await stat(join(root, "bucky.1.log"))).mode & 0o777).toBe(0o600);
       expect(await readFile(join(root, "bucky.log"), "utf8")).toContain("after rotation");
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("repairs permissive existing log file permissions before appending", async () => {
+    const { root, paths } = await makePaths();
+    try {
+      const logFile = join(root, "bucky.log");
+      await writeFile(logFile, "existing\n");
+      await chmod(logFile, 0o644);
+      const logger = new Logger(paths);
+
+      await logger.warn("after permission repair");
+
+      expect((await stat(logFile)).mode & 0o777).toBe(0o600);
+      expect(await readFile(logFile, "utf8")).toContain("after permission repair");
     } finally {
       await rm(root, { recursive: true, force: true });
     }

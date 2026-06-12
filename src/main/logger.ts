@@ -1,4 +1,4 @@
-import { appendFile, readdir, rename, stat, unlink, writeFile } from "node:fs/promises";
+import { appendFile, chmod, readdir, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { nowIso } from "../shared/model.js";
@@ -83,11 +83,13 @@ export class Logger {
     await this.rotateIfNeeded();
     const line = `${nowIso()} ${level.toUpperCase()} ${redact(message)} ${detail === undefined ? "" : redact(detail)}\n`;
     await appendFile(this.logFile, line, { mode: 0o600 });
+    await repairFileMode(this.logFile);
   }
 
   private async rotateIfNeeded(): Promise<void> {
     try {
       const current = await stat(this.logFile);
+      await repairFileMode(this.logFile);
       if (current.size < MAX_LOG_BYTES) {
         return;
       }
@@ -101,6 +103,7 @@ export class Logger {
         if (index === MAX_LOG_FILES - 1) {
           await unlink(to).catch(() => undefined);
         }
+        await repairFileMode(from);
         await rename(from, to);
       } catch {
         // Missing rotated files are fine.
@@ -114,6 +117,17 @@ export class Logger {
     for (const file of rotatedFiles.slice(MAX_LOG_FILES)) {
       await unlink(join(this.paths.logDir, file.name)).catch(() => undefined);
     }
+  }
+}
+
+async function repairFileMode(path: string): Promise<void> {
+  try {
+    const file = await stat(path);
+    if (file.isFile()) {
+      await chmod(path, 0o600);
+    }
+  } catch {
+    // Logging must continue even when permission repair is unavailable.
   }
 }
 
