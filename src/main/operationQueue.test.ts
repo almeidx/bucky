@@ -6173,7 +6173,14 @@ describe("OperationQueue", () => {
         secret: {},
       })) as unknown as S3Adapter["bundle"],
     });
-    const queue = new OperationQueue(adapter, makeLogger());
+    const registry = {
+      register: vi.fn(async (_path: string) => undefined),
+      unregister: vi.fn(async () => {
+        throw new Error("registry cleanup failed");
+      }),
+    };
+    const logger = makeLogger();
+    const queue = new OperationQueue(adapter, logger, registry);
     try {
       const report = await queue.startDownload({
         connectionId,
@@ -6191,6 +6198,8 @@ describe("OperationQueue", () => {
       expect(await queue.cleanupIncompletePartFiles()).toBe(1);
 
       await expect(stat(join(root, "file.txt.part"))).rejects.toThrow("ENOENT");
+      expect(registry.unregister).toHaveBeenCalledWith(join(root, "file.txt.part"));
+      expect(logger.warn).not.toHaveBeenCalled();
     } finally {
       await rm(root, { recursive: true, force: true });
     }
@@ -6199,6 +6208,7 @@ describe("OperationQueue", () => {
   it("unregisters stale missing part paths without counting them as removed", async () => {
     const root = await mkdtemp(join(tmpdir(), "bucky-shutdown-missing-part-"));
     const registry = makePartialRegistry();
+    vi.mocked(registry.unregister).mockRejectedValueOnce(new Error("registry cleanup failed"));
     const logger = makeLogger();
     const queue = new OperationQueue(makeAdapter(), logger, registry);
     try {
