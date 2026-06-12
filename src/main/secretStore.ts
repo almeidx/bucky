@@ -143,7 +143,7 @@ function normalizeSecretPayload(value: unknown): SecretPayload | undefined {
     return undefined;
   }
   const sessionToken = normalizeNonEmptyString(secret.sessionToken);
-  const sessionExpiresAt = normalizeNonEmptyString(secret.sessionExpiresAt);
+  const sessionExpiresAt = normalizeTimestamp(secret.sessionExpiresAt);
   return {
     accessKeyId,
     secretAccessKey,
@@ -165,5 +165,6 @@ function normalizeTimestamp(value: unknown): string | undefined {
   if (!normalized) {
     return undefined;
   }
-  return Number.isFinite(Date.parse(normalized)) ? normalized : undefined;
+  const timestamp = Date.parse(normalized);
+  return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : undefined;
 }

@@ -71,6 +71,56 @@ describe("SecretStore", () => {
     expect(saved.plaintextSecret).toBeUndefined();
   });
 
+  it("normalizes parseable session expiration metadata before saving", async () => {
+    const configStore = makeConfigStore();
+    const store = new SecretStore(configStore);
+    keytarMock.setPassword.mockResolvedValue(undefined);
+
+    await store.saveSecret(makeConnection(), {
+      ...makeSecret(),
+      sessionToken: " session-token ",
+      sessionExpiresAt: " 2026-06-07T00:00:00.000Z ",
+    });
+
+    expect(keytarMock.setPassword).toHaveBeenCalledWith(
+      SERVICE_NAME,
+      connectionId,
+      JSON.stringify({
+        ...makeSecret(),
+        sessionToken: "session-token",
+        sessionExpiresAt: "2026-06-07T00:00:00.000Z",
+      }),
+    );
+  });
+
+  it("drops malformed session expiration metadata before plaintext fallback writes", async () => {
+    const configStore = makeConfigStore();
+    const store = new SecretStore(configStore);
+    keytarMock.setPassword.mockRejectedValue(new Error("keyring locked"));
+
+    const saved = await store.saveSecret(makeConnection(), {
+      ...makeSecret(),
+      sessionToken: "session-token",
+      sessionExpiresAt: "not-a-date",
+    });
+
+    expect(saved.secretStorage).toBe("plaintext");
+    expect(saved.plaintextSecret).toEqual(
+      expect.objectContaining({
+        accessKeyId: "minioadmin",
+        secretAccessKey: "minioadmin",
+        sessionToken: "session-token",
+        disclosureAcceptedAt: expect.any(String),
+      }),
+    );
+    expect(saved.plaintextSecret?.sessionExpiresAt).toBeUndefined();
+    expect(configStore.patchConnection).toHaveBeenCalledWith(
+      expect.objectContaining({
+        plaintextSecret: expect.not.objectContaining({ sessionExpiresAt: "not-a-date" }),
+      }),
+    );
+  });
+
   it("rejects malformed secret payloads before storage writes", async () => {
     const configStore = makeConfigStore();
     const store = new SecretStore(configStore);
