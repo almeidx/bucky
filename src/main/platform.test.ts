@@ -86,6 +86,7 @@ const dbusMock = vi.hoisted(() => {
   const requests = new Map<string, MockEmitter>();
   let failNext = false;
   let failNextRequest = false;
+  let failNextRequestWithError = false;
   let suppressNextResponse = false;
   let returnArrayHandle = false;
   let returnMalformedHandle = false;
@@ -126,6 +127,11 @@ const dbusMock = vi.hoisted(() => {
       failNextRequest = false;
       setTimeout(() => {
         bus.emit("error", "Portal request failed");
+      }, 0);
+    } else if (failNextRequestWithError) {
+      failNextRequestWithError = false;
+      setTimeout(() => {
+        bus.emit("error", new Error("Portal request failed"));
       }, 0);
     } else if (suppressNextResponse) {
       suppressNextResponse = false;
@@ -193,6 +199,9 @@ const dbusMock = vi.hoisted(() => {
     failNextRequest() {
       failNextRequest = true;
     },
+    failNextRequestWithError() {
+      failNextRequestWithError = true;
+    },
     suppressNextResponseOnce() {
       suppressNextResponse = true;
     },
@@ -210,6 +219,7 @@ const dbusMock = vi.hoisted(() => {
       responses.length = 0;
       failNext = false;
       failNextRequest = false;
+      failNextRequestWithError = false;
       suppressNextResponse = false;
       returnArrayHandle = false;
       returnMalformedHandle = false;
@@ -631,6 +641,21 @@ describe("platform integration helpers", () => {
         defaultPath: "/tmp",
         properties: ["openDirectory", "createDirectory"],
       });
+    });
+  });
+
+  it("falls back to Electron pickers when the portal request reports an Error object", async () => {
+    await withCommandScripts({ gdbus: portalIntrospectionScript() }, async () => {
+      dbusMock.failNextRequestWithError();
+      electronMock.showSaveDialog.mockResolvedValueOnce({
+        canceled: false,
+        filePath: "/tmp/downloads/report.txt",
+      });
+      const { chooseSavePath } = await import("./platform.js");
+
+      await expect(chooseSavePath("/tmp/report.txt")).resolves.toBe("/tmp/downloads/report.txt");
+
+      expect(electronMock.showSaveDialog).toHaveBeenCalledWith({ defaultPath: "/tmp/report.txt" });
     });
   });
 
