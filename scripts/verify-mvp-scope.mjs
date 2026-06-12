@@ -259,7 +259,7 @@ const BLOCKED_SOURCE_PATTERNS = [
   },
   {
     pattern:
-      /(?:["'`][^"'`]*(?:\bSearch\s+(?:current\s+bucket|all\s+buckets|buckets?|objects?|prefix(?:es)?|loaded\s+rows)\b|\bPersistent\s+(?:bucket\s+)?index\b|\bCached\s+search\b)[^"'`]*["'`]|(?:aria-label|placeholder)=["'][^"']*\bSearch\s+(?:current\s+bucket|all\s+buckets|buckets?|objects?|prefix(?:es)?|loaded\s+rows)\b[^"']*["']|>\s*Search\s+(?:current\s+bucket|all\s+buckets|buckets?|objects?|prefix(?:es)?|loaded\s+rows)\s*<)/iu,
+      /(?:["'`][^"'`]*(?:\bSearch\s+(?:current\s+bucket|current\s+prefix|current\s+view|this\s+prefix|all\s+buckets|buckets?|objects?|prefix(?:es)?|rows?|loaded\s+(?:objects?|prefix(?:es)?|rows?)|visible\s+rows)\b|\bPersistent\s+(?:bucket\s+)?index\b|\bCached\s+search\b)[^"'`]*["'`]|(?:aria-label|placeholder)=["'][^"']*\bSearch\s+(?:current\s+bucket|current\s+prefix|current\s+view|this\s+prefix|all\s+buckets|buckets?|objects?|prefix(?:es)?|rows?|loaded\s+(?:objects?|prefix(?:es)?|rows?)|visible\s+rows)\b[^"']*["']|>\s*Search\s+(?:current\s+bucket|current\s+prefix|current\s+view|this\s+prefix|all\s+buckets|buckets?|objects?|prefix(?:es)?|rows?|loaded\s+(?:objects?|prefix(?:es)?|rows?)|visible\s+rows)\s*<)/iu,
     reason: "whole-bucket search/index UI",
   },
 ];

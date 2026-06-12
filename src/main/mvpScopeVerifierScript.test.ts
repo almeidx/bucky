@@ -411,7 +411,11 @@ describe("MVP scope verifier script", () => {
       "src/renderer/src/App.tsx",
       [
         'const placeholder = "Search current bucket";',
+        'const prefixSearch = "Search current prefix";',
+        'const visibleRows = "Search visible rows";',
         '<input aria-label="Search loaded rows" />',
+        '<input placeholder="Search rows" />',
+        "<button>Search this prefix</button>",
         "<button>Search all buckets</button>",
         'const roadmap = "Persistent bucket index";',
       ].join("\n"),
