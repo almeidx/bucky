@@ -10971,6 +10971,58 @@ describe("Bucky renderer", () => {
     expect(await screen.findByText("app.json")).toBeInTheDocument();
   });
 
+  it("initializes empty history for same-prefix direct path jumps without restored history", async () => {
+    const directJump = vi.fn(async () => ({
+      bucket: "example-backups",
+      prefix: "configs/",
+      treatedAs: "prefix" as const,
+      rows: {
+        bucket: "example-backups",
+        prefix: "configs/",
+        rows: [
+          {
+            id: "object:configs/app.json",
+            type: "object" as const,
+            key: "configs/app.json",
+            displayName: "app.json",
+            size: 100,
+          },
+        ],
+        isTruncated: false,
+        loadedCount: 1,
+        statusMessage: "End of prefix.",
+      },
+    }));
+    const { api } = await renderWithMockApi({
+      state: {
+        prefix: "configs/",
+      },
+      api: { directJump },
+    });
+    const user = userEvent.setup();
+    const pathInput = await screen.findByLabelText("Path or S3 URI");
+    await waitFor(() => expect(api.updateTab).toHaveBeenCalled());
+    vi.mocked(api.updateTab).mockClear();
+
+    await user.clear(pathInput);
+    await user.type(pathInput, "configs/{Enter}");
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          prefix: "configs/",
+          historyBack: [],
+          historyForward: [],
+          selectedKeys: [],
+          loaded: true,
+        }),
+      ),
+    );
+    expect(screen.getByLabelText("Back")).toBeDisabled();
+    expect(screen.getByLabelText("Forward")).toBeDisabled();
+    expect(await screen.findByText("app.json")).toBeInTheDocument();
+  });
+
   it("shows a resolving status while direct path jumps are running", async () => {
     const gate = deferred<Awaited<ReturnType<BuckyApi["directJump"]>>>();
     const directJump = vi.fn(() => gate.promise);
