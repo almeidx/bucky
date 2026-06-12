@@ -673,7 +673,10 @@ function replaceHeaderUnsafeControls(value: string): string {
   return [...value]
     .map((character) => {
       const codePoint = character.codePointAt(0);
-      return codePoint !== undefined && (codePoint <= 31 || codePoint === 127) ? "_" : character;
+      return codePoint !== undefined &&
+        (codePoint <= 31 || codePoint === 127 || (codePoint >= 128 && codePoint <= 159))
+        ? "_"
+        : character;
     })
     .join("");
 }

@@ -606,6 +606,7 @@ describe("shared model invariants", () => {
   it("builds safe content-disposition overrides for presigned filenames", () => {
     const disposition = contentDispositionForFilename('résumé"\nreport.txt');
     const reserved = contentDispositionForFilename("report!*'().txt");
+    const c1Control = contentDispositionForFilename("report\u0085next.txt");
 
     expect(disposition).toBe(
       'attachment; filename="r_sum_\\"_report.txt"; filename*=UTF-8\'\'r%C3%A9sum%C3%A9%22_report.txt',
@@ -613,7 +614,12 @@ describe("shared model invariants", () => {
     expect(reserved).toBe(
       "attachment; filename=\"report!*'().txt\"; filename*=UTF-8''report%21%2A%27%28%29.txt",
     );
+    expect(c1Control).toBe(
+      "attachment; filename=\"report_next.txt\"; filename*=UTF-8''report_next.txt",
+    );
     expect(disposition).not.toContain("\n");
+    expect(c1Control).not.toContain("\u0085");
+    expect(c1Control).not.toContain("%C2%85");
     expect(contentDispositionForFilename("   ")).toBeUndefined();
     expect(contentDispositionForFilename(123)).toBeUndefined();
   });
