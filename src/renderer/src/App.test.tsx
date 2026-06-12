@@ -5798,6 +5798,39 @@ describe("Bucky renderer", () => {
     expect(api.listPrefix).not.toHaveBeenCalled();
   });
 
+  it("closes into a connection shell tab without refreshing a prefix", async () => {
+    const connectionShellTab: BrowseTabState = {
+      id: "tab_connection_shell" as TabId,
+      connectionId,
+      prefix: "",
+      filterText: "",
+      selectedKeys: [],
+      selectedRowIds: [],
+      loaded: false,
+      historyBack: [],
+      historyForward: [],
+    };
+    const state = makeState();
+    const active = state.tabs[0]!;
+    state.tabs = [active, connectionShellTab];
+    const { api } = await renderWithMockApi({ appState: state });
+    const user = userEvent.setup();
+
+    await screen.findByText("manifest.json");
+    vi.mocked(api.listPrefix).mockClear();
+    vi.mocked(api.listBuckets).mockClear();
+
+    await user.keyboard("{Control>}w{/Control}");
+
+    await waitFor(() => expect(api.closeTab).toHaveBeenCalledWith(tabId));
+    const objectList = screen.getByLabelText("Object list");
+    expect(within(objectList).getByText("Choose a bucket.")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Open bucket example-backups")).toBeInTheDocument();
+    expect(api.listBuckets).toHaveBeenCalledWith(connectionId);
+    expect(api.listPrefix).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Refresh to load" })).not.toBeInTheDocument();
+  });
+
   it("opens a new tab without showing stale rows from the previous tab", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
