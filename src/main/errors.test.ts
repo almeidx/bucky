@@ -429,6 +429,7 @@ describe("normalizeError", () => {
     ["SignatureDoesNotMatch", "The calculated request signature did not match.", "signature"],
     ["ExpiredToken", "The provided token has expired.", "session-expired"],
     ["InvalidToken", "The provided session token is invalid.", "session-expired"],
+    ["SlowDown", "Please reduce your request rate.", "throttling"],
   ])(
     "prefers explicit %s classification over generic 403 access denial",
     (name, message, category) => {

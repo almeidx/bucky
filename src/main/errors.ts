@@ -103,6 +103,15 @@ export function normalizeError(error: unknown, operation = "operation"): Normali
       ...common,
     };
   }
+  if (lower.includes("slowdown") || lower.includes("throttl") || httpStatus === 503) {
+    return {
+      category: "throttling",
+      title: "Provider throttled the request",
+      message: "The provider is slowing requests down.",
+      hint: "Bucky will back off through the SDK retry policy; retry later if the operation fails.",
+      ...common,
+    };
+  }
   if (lower.includes("accessdenied") || lower.includes("access denied") || httpStatus === 403) {
     return {
       category: "access-denied",
@@ -132,15 +141,6 @@ export function normalizeError(error: unknown, operation = "operation"): Normali
       title: "Credentials unavailable",
       message: "No stored credentials are available for this connection.",
       hint: "Re-enter this connection's credentials or import them again, then retry.",
-      ...common,
-    };
-  }
-  if (lower.includes("slowdown") || lower.includes("throttl") || httpStatus === 503) {
-    return {
-      category: "throttling",
-      title: "Provider throttled the request",
-      message: "The provider is slowing requests down.",
-      hint: "Bucky will back off through the SDK retry policy; retry later if the operation fails.",
       ...common,
     };
   }
