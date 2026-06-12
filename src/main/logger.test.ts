@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -121,6 +121,26 @@ describe("Logger", () => {
       await expect(readFile(join(root, "bucky.6.log"), "utf8")).rejects.toMatchObject({
         code: "ENOENT",
       });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps logging when rotated cleanup targets are directories", async () => {
+    const { root, paths } = await makePaths();
+    try {
+      await writeFile(join(root, "bucky.log"), "current".repeat(350_000));
+      for (const index of [1, 2, 3, 4, 5, 6]) {
+        const rotatedDirectory = join(root, `bucky.${index}.log`);
+        await mkdir(rotatedDirectory);
+        await writeFile(join(rotatedDirectory, "keep"), `rotated-${index}`);
+      }
+      const logger = new Logger(paths);
+
+      await logger.warn("after blocked rotation");
+
+      expect(await readFile(join(root, "bucky.log"), "utf8")).toContain("after blocked rotation");
+      expect(await readFile(join(root, "bucky.6.log", "keep"), "utf8")).toBe("rotated-6");
     } finally {
       await rm(root, { recursive: true, force: true });
     }
