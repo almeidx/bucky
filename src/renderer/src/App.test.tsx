@@ -7969,6 +7969,21 @@ describe("Bucky renderer", () => {
     expect(screen.queryByLabelText("Presigned URL")).not.toBeInTheDocument();
   });
 
+  it("surfaces Error presigned URL generation failures without closing the dialog", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    vi.mocked(api.presign).mockRejectedValueOnce(new Error("Signing key unavailable."));
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Create presigned URL"));
+    await user.click(screen.getByLabelText("Generate presigned URL"));
+
+    expect(await screen.findByText("Signing key unavailable.")).toBeInTheDocument();
+    expect(screen.queryByText("Presigned URL generation failed.")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Presigned GET" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Presigned URL")).not.toBeInTheDocument();
+  });
+
   it("does not generate presigned URLs from stale dialogs after active tab changes", async () => {
     let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
     const initialState = makeState();
