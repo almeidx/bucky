@@ -107,6 +107,8 @@ describe("Logger", () => {
       for (const index of [1, 2, 3, 4, 5, 6]) {
         await writeFile(join(root, `bucky.${index}.log`), `rotated-${index}`);
       }
+      await writeFile(join(root, "bucky.extra.log"), "unrelated");
+      await writeFile(join(root, "notes.log"), "notes");
       const logger = new Logger(paths);
 
       await logger.warn("after full rotation");
@@ -114,6 +116,8 @@ describe("Logger", () => {
       expect(await readFile(join(root, "bucky.1.log"), "utf8")).toContain("current");
       expect(await readFile(join(root, "bucky.2.log"), "utf8")).toBe("rotated-1");
       expect(await readFile(join(root, "bucky.5.log"), "utf8")).toBe("rotated-4");
+      expect(await readFile(join(root, "bucky.extra.log"), "utf8")).toBe("unrelated");
+      expect(await readFile(join(root, "notes.log"), "utf8")).toBe("notes");
       await expect(readFile(join(root, "bucky.6.log"), "utf8")).rejects.toMatchObject({
         code: "ENOENT",
       });

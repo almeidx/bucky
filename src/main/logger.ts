@@ -8,6 +8,12 @@ import { redact, redactUrl } from "./redaction.js";
 
 const MAX_LOG_BYTES = 2 * 1024 * 1024;
 const MAX_LOG_FILES = 5;
+const ROTATED_LOG_FILE_PATTERN = /^bucky\.(\d+)\.log$/u;
+
+interface RotatedLogFile {
+  name: string;
+  index: number;
+}
 
 export interface WarningLogger {
   warn(message: string, detail?: unknown): Promise<void> | void;
@@ -103,16 +109,20 @@ export class Logger {
     await rename(this.logFile, join(this.paths.logDir, "bucky.1.log")).catch(() => undefined);
     const files = await readdir(this.paths.logDir).catch(() => []);
     const rotatedFiles = files
-      .filter((name) => /^bucky\.\d+\.log$/u.test(name))
-      .sort((left, right) => rotatedLogIndex(left) - rotatedLogIndex(right));
+      .flatMap(parseRotatedLogFile)
+      .sort((left, right) => left.index - right.index);
     for (const file of rotatedFiles.slice(MAX_LOG_FILES)) {
-      await unlink(join(this.paths.logDir, file)).catch(() => undefined);
+      await unlink(join(this.paths.logDir, file.name)).catch(() => undefined);
     }
   }
 }
 
-function rotatedLogIndex(file: string): number {
-  return Number(file.match(/^bucky\.(\d+)\.log$/u)?.[1] ?? Number.MAX_SAFE_INTEGER);
+function parseRotatedLogFile(name: string): RotatedLogFile[] {
+  const match = ROTATED_LOG_FILE_PATTERN.exec(name);
+  if (!match) {
+    return [];
+  }
+  return [{ name, index: Number(match[1]) }];
 }
 
 function redactString(value: unknown): string {
