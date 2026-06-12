@@ -1,4 +1,4 @@
-import { lstat, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { chmod, lstat, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { isAbsolute } from "node:path";
 import type { AppPaths } from "./paths.js";
 
@@ -55,6 +55,7 @@ export class PartialFileRegistry {
       if (!Array.isArray(parsed.partPaths)) {
         return new Set();
       }
+      await repairFileMode(this.paths.partialRegistryFile);
       return new Set(parsed.partPaths.filter(isPartialPath));
     } catch {
       return new Set();
@@ -69,6 +70,14 @@ export class PartialFileRegistry {
     const tmp = `${this.paths.partialRegistryFile}.tmp`;
     await writeFile(tmp, JSON.stringify(payload, null, 2), { mode: 0o600 });
     await rename(tmp, this.paths.partialRegistryFile);
+  }
+}
+
+async function repairFileMode(path: string): Promise<void> {
+  try {
+    await chmod(path, 0o600);
+  } catch {
+    return undefined;
   }
 }
 

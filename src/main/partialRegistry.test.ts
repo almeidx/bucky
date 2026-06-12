@@ -1,4 +1,14 @@
-import { lstat, mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  lstat,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -95,6 +105,30 @@ describe("PartialFileRegistry", () => {
 
       await expect(stat(removable)).rejects.toThrow("ENOENT");
       await expect(stat(blocked)).resolves.toBeDefined();
+      expect(JSON.parse(await readFile(paths.partialRegistryFile, "utf8"))).toEqual({
+        schemaVersion: 1,
+        partPaths: [blocked],
+      });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("repairs permissive existing registry file permissions after load", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      const blocked = join(root, "blocked.part");
+      await mkdir(blocked);
+      await writeFile(
+        paths.partialRegistryFile,
+        JSON.stringify({ schemaVersion: 1, partPaths: [blocked] }),
+      );
+      await chmod(paths.partialRegistryFile, 0o644);
+      const registry = new PartialFileRegistry(paths);
+
+      expect(await registry.sweep()).toBe(0);
+
+      expect((await stat(paths.partialRegistryFile)).mode & 0o777).toBe(0o600);
       expect(JSON.parse(await readFile(paths.partialRegistryFile, "utf8"))).toEqual({
         schemaVersion: 1,
         partPaths: [blocked],
