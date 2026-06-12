@@ -11368,6 +11368,37 @@ describe("Bucky renderer", () => {
     await waitFor(() => expect(api.importConnection).toHaveBeenCalledWith("rclone:local", true));
   });
 
+  it("redacts credential query values in HTTP import warning endpoints", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    vi.mocked(api.importCandidates).mockResolvedValueOnce([
+      {
+        id: "rclone:query-secrets",
+        source: "rclone",
+        profileName: "query-secrets",
+        displayName: "Query secret import",
+        endpoint:
+          "http://127.0.0.1:9000/private?X-Amz-Credential=RAW_CREDENTIAL&accessKey=RAW_ACCESS&session_token=RAW_TOKEN&Authorization=RAW_AUTH&safe=visible",
+        hasSecret: true,
+        requiresHttpWarning: true,
+      },
+    ]);
+
+    await user.click(await screen.findByLabelText("Import connections"));
+    await user.click(await screen.findByLabelText("Import Query secret import"));
+
+    expect(
+      await screen.findByRole("heading", { name: "Import HTTP Connection" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/X-Amz-Credential=\[REDACTED\]/u)).toBeInTheDocument();
+    expect(screen.getByText(/accessKey=\[REDACTED\]/u)).toBeInTheDocument();
+    expect(screen.getByText(/session_token=\[REDACTED\]/u)).toBeInTheDocument();
+    expect(screen.getByText(/Authorization=\[REDACTED\]/u)).toBeInTheDocument();
+    expect(screen.getByText(/safe=visible/u)).toBeInTheDocument();
+    expect(screen.queryByText(/RAW_CREDENTIAL|RAW_ACCESS|RAW_TOKEN|RAW_AUTH/u)).toBeNull();
+    expect(api.importConnection).not.toHaveBeenCalled();
+  });
+
   it("redacts malformed HTTP import warning endpoints", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
