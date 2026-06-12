@@ -821,6 +821,26 @@ describe("MVP scope verifier script", () => {
     }
   });
 
+  it("fails closed when the workflow path is not a directory", async () => {
+    const verifier = await loadVerifier();
+    const root = await mkdtemp(join(tmpdir(), "bucky-mvp-scope-workflow-path-fail-"));
+    try {
+      await writeFile(
+        join(root, "package.json"),
+        JSON.stringify({
+          dependencies: {
+            "@aws-sdk/client-s3": "^3.0.0",
+          },
+        }),
+      );
+      await writeNestedFile(join(root, ".github/workflows"), "not a directory");
+
+      await expect(verifier.verifyMvpScope(root)).rejects.toMatchObject({ code: "ENOTDIR" });
+    } finally {
+      await rm(root, { force: true, recursive: true });
+    }
+  });
+
   it("fails when CI workflows introduce post-MVP packaging", async () => {
     const verifier = await loadVerifier();
     const root = await mkdtemp(join(tmpdir(), "bucky-mvp-scope-workflow-fail-"));
