@@ -2630,7 +2630,8 @@ describe("IPC registration", () => {
       secretStorage: "plaintext",
       plaintextSecret: {
         accessKeyId: "AKIA",
-        secretAccessKey: "secret",
+        secretAccessKey: 123,
+        sessionToken: "token",
         disclosureAcceptedAt: "2026-06-06T00:00:00.000Z",
       },
       createdAt: "2026-06-06T00:00:00.000Z",
