@@ -803,6 +803,10 @@ export class S3Adapter {
     const identity = normalizeAdapterObjectIdentity(input);
     const { client } = await this.bundle(identity.connectionId, identity.bucket);
     const metadata = normalizeUserMetadataRecord(input.userMetadata);
+    const contentType = normalizeOptionalHeaderValue(input.contentType);
+    const contentDisposition = normalizeOptionalHeaderValue(input.contentDisposition);
+    const contentEncoding = normalizeOptionalHeaderValue(input.contentEncoding);
+    const cacheControl = normalizeOptionalHeaderValue(input.cacheControl);
     await this.limitFor(identity.connectionId)(() =>
       client.send(
         new CopyObjectCommand({
@@ -811,10 +815,10 @@ export class S3Adapter {
           CopySource: encodeCopySource(identity.bucket, identity.key),
           MetadataDirective: "REPLACE",
           TaggingDirective: "COPY",
-          ContentType: input.contentType,
-          ContentDisposition: input.contentDisposition,
-          ContentEncoding: input.contentEncoding,
-          CacheControl: input.cacheControl,
+          ContentType: contentType,
+          ContentDisposition: contentDisposition,
+          ContentEncoding: contentEncoding,
+          CacheControl: cacheControl,
           Metadata: metadata,
           StorageClass: sdkStorageClass(input.storageClass),
         }),
@@ -991,6 +995,14 @@ function objectToRow(object: _Object, currentPrefix: string): ObjectRow | undefi
 
 function providerString(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
+}
+
+function normalizeOptionalHeaderValue(value: unknown): string | undefined {
+  if (typeof value !== "string") {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  return trimmed || undefined;
 }
 
 function providerContinuationToken(value: unknown): string | undefined {

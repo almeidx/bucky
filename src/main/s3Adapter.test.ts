@@ -3624,6 +3624,10 @@ describe("S3Adapter", () => {
       bucket: " bucket ",
       key: " manifest.json ",
       storageClass: " Standard ",
+      contentType: " application/json ",
+      contentDisposition: " ",
+      contentEncoding: "\tgzip\t",
+      cacheControl: " max-age=3600 ",
       userMetadata: { " x-amz-meta-owner ": "ops" },
     });
 
@@ -3634,6 +3638,10 @@ describe("S3Adapter", () => {
         Key: " manifest.json ",
         CopySource: "bucket/%20manifest.json%20",
         StorageClass: "STANDARD",
+        ContentType: "application/json",
+        ContentDisposition: undefined,
+        ContentEncoding: "gzip",
+        CacheControl: "max-age=3600",
       }),
     );
     expect(awsMock.send.mock.calls[0]?.[0]?.input.Metadata).toEqual({ owner: "ops" });
