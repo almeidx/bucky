@@ -7215,6 +7215,50 @@ describe("Bucky renderer", () => {
     );
   });
 
+  it("starts tag edits from an empty dialog when object details omit tags", async () => {
+    const { api } = await renderWithMockApi({
+      api: {
+        headObject: vi.fn(async () => ({
+          bucket: "example-backups",
+          key: "manifest.json",
+          escapedKey: "manifest.json",
+          s3Uri: "s3://example-backups/manifest.json",
+          size: 3481,
+          contentType: "application/json",
+          metadata: { owner: "ops" },
+        })),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+    vi.mocked(api.headObject).mockClear();
+
+    await user.click(screen.getByLabelText("Edit tags"));
+
+    expect(await screen.findByText(/Tags are written in place/u)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(api.headObject).toHaveBeenCalledWith(
+        connectionId,
+        "example-backups",
+        "manifest.json",
+        true,
+      ),
+    );
+    expect(screen.getByLabelText("Tags")).toHaveValue("");
+
+    await user.type(screen.getByLabelText("Tags"), "team=platform");
+    await user.click(screen.getByLabelText("Save Tags"));
+
+    await waitFor(() =>
+      expect(api.startTagEdit).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        key: "manifest.json",
+        tags: { team: "platform" },
+      }),
+    );
+  });
+
   it("surfaces tag edit start failures without closing the dialog", async () => {
     const unhandled: unknown[] = [];
     const onUnhandled = (reason: unknown): void => {
