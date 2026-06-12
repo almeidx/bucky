@@ -1535,6 +1535,7 @@ describe("S3Adapter", () => {
           { Key: "empty", Value: "" },
           { Key: "flag" },
           { Value: "ignored" },
+          { Key: " \t ", Value: "ignored" },
           { Key: "team", Value: "platform" },
           { Key: 123 as unknown as string, Value: "ignored" },
           { Key: "bad-value", Value: 123 as unknown as string },

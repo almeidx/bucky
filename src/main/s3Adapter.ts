@@ -1039,7 +1039,7 @@ function providerTagSet(tags: Tag[] | undefined): NormalizedProviderTag[] {
   const normalized: NormalizedProviderTag[] = [];
   for (const tag of tags ?? []) {
     const key = providerString(tag.Key);
-    if (!key) {
+    if (!key?.trim()) {
       continue;
     }
     const value = tag.Value === undefined ? "" : providerString(tag.Value);
