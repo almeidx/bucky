@@ -11666,6 +11666,28 @@ describe("Bucky renderer", () => {
     expect(directJump).toHaveBeenCalledTimes(2);
   });
 
+  it("marks the current bucket errored for malformed S3 path failures", async () => {
+    const directJump = vi.fn().mockRejectedValue("provider transport closed");
+    const { api } = await renderWithMockApi({
+      api: {
+        directJump,
+      },
+    });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+
+    await user.type(screen.getByLabelText("Path or S3 URI"), "s3:///restricted{Enter}");
+
+    expect(await screen.findByText("Path jump failed.")).toBeInTheDocument();
+    expect(directJump).toHaveBeenCalledWith(connectionId, "example-backups", "s3:///restricted");
+    const bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
+    expect(within(bucketButton).getByText("error")).toBeInTheDocument();
+    expect(within(bucketButton).queryByText("Path jump failed.")).not.toBeInTheDocument();
+    expect(screen.getByText("manifest.json")).toBeInTheDocument();
+    expect(api.updateTab).not.toHaveBeenCalled();
+  });
+
   it("surfaces direct path persistence failures without applying resolved rows", async () => {
     const unhandled: unknown[] = [];
     const onUnhandled = (reason: unknown): void => {
