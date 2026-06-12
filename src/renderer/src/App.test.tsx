@@ -887,6 +887,17 @@ describe("Bucky renderer", () => {
     expect(window.localStorage.getItem("bucky.themeMode")).toBe("system");
   });
 
+  it("restores a valid stored renderer theme preference", async () => {
+    window.localStorage.setItem("bucky.themeMode", "dark");
+
+    await renderWithMockApi();
+
+    expect(await screen.findByRole("button", { name: "Theme: Dark" })).toBeInTheDocument();
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(document.documentElement.style.colorScheme).toBe("dark");
+    expect(window.localStorage.getItem("bucky.themeMode")).toBe("dark");
+  });
+
   it("falls back to the system theme when local storage is unavailable", async () => {
     Object.defineProperty(window, "localStorage", {
       configurable: true,
