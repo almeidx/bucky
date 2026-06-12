@@ -818,6 +818,7 @@ describe("IPC registration", () => {
 
     await call("config:set-download-preferences", "/tmp/downloads", true);
     await call("config:set-download-preferences", "", false);
+    await call("config:set-download-preferences", undefined, false);
     await call("config:set-row-soft-ceiling", 500_000.8);
     await call("config:set-verbose-logging", false);
 
@@ -827,10 +828,11 @@ describe("IPC registration", () => {
       true,
     );
     expect(configStore.setDefaultDownloadDirectory).toHaveBeenNthCalledWith(2, undefined, false);
+    expect(configStore.setDefaultDownloadDirectory).toHaveBeenNthCalledWith(3, undefined, false);
     expect(configStore.setRowSoftCeiling).toHaveBeenCalledWith(500_000);
     expect(configStore.setVerboseLogging).toHaveBeenCalledWith(false);
     expect(context.logger.setVerbose).toHaveBeenCalledWith(false);
-    expect(context.broadcast).toHaveBeenCalledTimes(4);
+    expect(context.broadcast).toHaveBeenCalledTimes(5);
   });
 
   it("rejects malformed config preference IPC inputs before store calls", async () => {
@@ -982,6 +984,12 @@ describe("IPC registration", () => {
     );
     await expect(call("state:update-tab", { ...validTab, id: " " })).rejects.toThrow(
       "Tab id must be a non-empty string",
+    );
+    await expect(call("state:update-tab", { ...validTab, prefix: 123 })).rejects.toThrow(
+      "Tab prefix must be a string",
+    );
+    await expect(call("state:update-tab", { ...validTab, filterText: 123 })).rejects.toThrow(
+      "Tab filter text must be a string",
     );
     await expect(call("state:update-tab", { ...validTab, selectedKeys: "key" })).rejects.toThrow(
       "Selected keys must be an array",
@@ -1300,14 +1308,24 @@ describe("IPC registration", () => {
       candidate: { displayName: "Imported", endpoint: "https://s3.example.test" },
       secret: inputSecret,
     });
-    electronMock.dialog.showOpenDialog.mockResolvedValueOnce({
-      canceled: false,
-      filePaths: ["/tmp/downloads"],
-    });
-    electronMock.dialog.showSaveDialog.mockResolvedValueOnce({
-      canceled: false,
-      filePath: "/tmp/downloads/manifest.json",
-    });
+    electronMock.dialog.showOpenDialog
+      .mockResolvedValueOnce({
+        canceled: false,
+        filePaths: ["/tmp/downloads"],
+      })
+      .mockResolvedValueOnce({
+        canceled: false,
+        filePaths: ["/tmp/downloads-fallback"],
+      });
+    electronMock.dialog.showSaveDialog
+      .mockResolvedValueOnce({
+        canceled: false,
+        filePath: "/tmp/downloads/manifest.json",
+      })
+      .mockResolvedValueOnce({
+        canceled: false,
+        filePath: "/tmp/downloads-fallback/manifest.json",
+      });
 
     registerIpc(context);
     const call = async (channel: string, ...args: unknown[]) => {
@@ -1362,12 +1380,25 @@ describe("IPC registration", () => {
     await expect(call("platform:choose-save-path", "/tmp/manifest.json")).resolves.toBe(
       "/tmp/downloads/manifest.json",
     );
+    await expect(call("platform:choose-directory")).resolves.toBe("/tmp/downloads-fallback");
+    await expect(call("platform:choose-save-path")).resolves.toBe(
+      "/tmp/downloads-fallback/manifest.json",
+    );
     await expect(call("platform:path-exists", "/tmp")).resolves.toBe(true);
     await expect(call("platform:path-exists", "/tmp/bucky-ipc-definitely-missing")).resolves.toBe(
       false,
     );
     await call("platform:reveal", "/tmp/downloads/manifest.json");
     await call("platform:open", "/tmp/downloads/manifest.json");
+
+    expect(electronMock.dialog.showOpenDialog).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ defaultPath: undefined }),
+    );
+    expect(electronMock.dialog.showSaveDialog).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ defaultPath: undefined }),
+    );
     await call("state:update-tab", state.tabs[0] as BrowseTabState);
     await call("state:close-tab", tabId);
     await call("state:set-layout", state.layout);
