@@ -1,4 +1,4 @@
-import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -343,6 +343,16 @@ describe("platform integration helpers", () => {
     );
   });
 
+  it("falls back to xdg-open when portal introspection cannot spawn", async () => {
+    await withCommandScripts({ "xdg-open": "#!/bin/sh\nexit 0\n" }, async (root) => {
+      await mkdir(join(root, "gdbus"));
+      await chmod(join(root, "gdbus"), 0o755);
+      const { detectDesktopIntegration } = await import("./platform.js");
+
+      await expect(detectDesktopIntegration()).resolves.toBe("xdg-open");
+    });
+  });
+
   it("falls back to xdg-open when portal introspection lacks required interfaces", async () => {
     await withCommandScripts(
       {
@@ -467,8 +477,34 @@ describe("platform integration helpers", () => {
     });
   });
 
+  it("falls back when portal OpenURI cannot spawn after introspection", async () => {
+    await withCommandScripts({ gdbus: disappearingPortalOpenUriScript() }, async (root) => {
+      const path = join(root, "report.txt");
+      await writeFile(path, "hello");
+      const { openPath } = await import("./platform.js");
+
+      await openPath(path);
+
+      expect(electronMock.openPath).toHaveBeenCalledWith(path);
+    });
+  });
+
   it("falls back to Electron shell when xdg-open fails", async () => {
     await withCommandScripts({ "xdg-open": "#!/bin/sh\nexit 1\n" }, async () => {
+      const { openPath, revealPath } = await import("./platform.js");
+
+      await revealPath("/tmp/downloads/report.txt");
+      await openPath("/tmp/downloads/report.txt");
+
+      expect(electronMock.showItemInFolder).toHaveBeenCalledWith("/tmp/downloads/report.txt");
+      expect(electronMock.openPath).toHaveBeenCalledWith("/tmp/downloads/report.txt");
+    });
+  });
+
+  it("falls back to Electron shell when xdg-open cannot spawn", async () => {
+    await withCommandScripts({}, async (root) => {
+      await mkdir(join(root, "xdg-open"));
+      await chmod(join(root, "xdg-open"), 0o755);
       const { openPath, revealPath } = await import("./platform.js");
 
       await revealPath("/tmp/downloads/report.txt");
@@ -793,6 +829,19 @@ function failingPortalOpenUriScript(): string {
     "#!/bin/sh",
     'if [ "$1" = "introspect" ]; then',
     "  printf '%s\\n' 'interface org.freedesktop.portal.FileChooser {' 'interface org.freedesktop.portal.OpenURI {'",
+    "  exit 0",
+    "fi",
+    "exit 1",
+    "",
+  ].join("\n");
+}
+
+function disappearingPortalOpenUriScript(): string {
+  return [
+    "#!/bin/sh",
+    'if [ "$1" = "introspect" ]; then',
+    "  printf '%s\\n' 'interface org.freedesktop.portal.FileChooser {' 'interface org.freedesktop.portal.OpenURI {'",
+    '  rm "$0"',
     "  exit 0",
     "fi",
     "exit 1",
