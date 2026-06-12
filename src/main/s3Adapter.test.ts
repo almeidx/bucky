@@ -2638,6 +2638,35 @@ describe("S3Adapter", () => {
     );
   });
 
+  it("falls back from blank provider preview content types to key inference", async () => {
+    const adapter = await createAdapter();
+    awsMock.send
+      .mockResolvedValueOnce({
+        ContentLength: 24,
+        ContentType: " \t ",
+        Metadata: {},
+      })
+      .mockResolvedValueOnce({})
+      .mockResolvedValueOnce({
+        Body: Readable.from([pngHeader(48, 32)]),
+        ContentType: " \n ",
+      });
+
+    const preview = await adapter.preview({
+      connectionId: "conn" as ConnectionId,
+      bucket: "bucket",
+      key: "diagram.png",
+    });
+
+    expect(preview).toEqual(
+      expect.objectContaining({
+        kind: "image",
+        contentType: "image/png",
+        dataUrl: expect.stringMatching(/^data:image\/png;base64,/u),
+      }),
+    );
+  });
+
   it("passes abort signals to preview metadata and body requests", async () => {
     const adapter = await createAdapter();
     const controller = new AbortController();

@@ -492,9 +492,9 @@ export class S3Adapter {
       ),
     );
     const contentType =
-      providerString(response.ContentType) ??
+      normalizeOptionalProviderString(response.ContentType) ??
       head.contentType ??
-      providerString(lookupMime(normalized.key));
+      normalizeOptionalProviderString(lookupMime(normalized.key));
     let bytes: Buffer;
     try {
       bytes = await streamToBuffer(response.Body, DEFAULT_PREVIEW_BYTE_LIMIT);
