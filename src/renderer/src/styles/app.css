@@ -546,6 +546,8 @@ svg {
 }
 
 .tab-close {
+  align-self: center;
+  justify-self: center;
   width: 26px;
   height: 26px;
   opacity: 0.7;

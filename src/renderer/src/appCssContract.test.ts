@@ -41,6 +41,8 @@ describe("app CSS layout contract", () => {
       ["height", "100%"],
     ]);
     expectDeclarations(css, ".tab-close", [
+      ["align-self", "center"],
+      ["justify-self", "center"],
       ["width", "26px"],
       ["height", "26px"],
     ]);

@@ -4071,15 +4071,31 @@ export default function App(): ReactElement {
       closeStaleDeleteBucketDialog(bucket, source);
       return;
     }
+    const removePinnedBucket = isLocalPinnedBucketRemoval(bucket);
     try {
-      await api.deleteBucket(source.connectionId, bucket.name);
+      if (removePinnedBucket) {
+        const connection = (snapshotRef.current ?? snapshot)?.config.connections.find(
+          (item) => item.id === source.connectionId,
+        );
+        if (!connection) {
+          closeStaleDeleteBucketDialog(bucket, source);
+          return;
+        }
+        const next = await api.updateConnection({
+          id: connection.id,
+          pinnedBuckets: connection.pinnedBuckets.filter((item) => item !== bucket.name),
+        });
+        applyConfigSnapshot(next);
+      } else {
+        await api.deleteBucket(source.connectionId, bucket.name);
+      }
     } catch (error) {
       if (closeStaleDeleteBucketDialog(bucket, source)) {
         return;
       }
       setPage((current) => ({
         ...current,
-        status: `Delete bucket failed: ${userActionErrorMessage(error)}`,
+        status: `${removePinnedBucket ? "Remove pinned bucket" : "Delete bucket"} failed: ${userActionErrorMessage(error)}`,
       }));
       return;
     }
@@ -4136,7 +4152,7 @@ export default function App(): ReactElement {
         rows: [],
         isTruncated: false,
         loading: false,
-        status: `Deleted bucket ${bucket.name}. Choose a bucket.`,
+        status: `${removePinnedBucket ? "Removed pinned bucket" : "Deleted bucket"} ${bucket.name}. Choose a bucket.`,
         fullyLoaded: false,
       });
       return;
@@ -4144,7 +4160,7 @@ export default function App(): ReactElement {
 
     setPage((current) => ({
       ...current,
-      status: `Deleted bucket ${bucket.name}.`,
+      status: `${removePinnedBucket ? "Removed pinned bucket" : "Deleted bucket"} ${bucket.name}.`,
     }));
   }
 
@@ -4344,10 +4360,12 @@ export default function App(): ReactElement {
     tab,
   });
   const statusWarnings: StatusWarning[] = [
-    ...snapshot.capabilities.warnings.map((message) => ({
-      key: `capability:${message}`,
-      message,
-    })),
+    ...snapshot.capabilities.warnings
+      .filter((message) => !isImportCapabilityWarning(message))
+      .map((message) => ({
+        key: `capability:${message}`,
+        message,
+      })),
     ...(connection?.skipTlsVerify
       ? [
           {
@@ -5966,6 +5984,9 @@ function BucketContextMenu({
   onOpen(): void;
   onDelete(): void;
 }): ReactElement {
+  const deleteLabel = isLocalPinnedBucketRemoval(position.bucket)
+    ? "Remove Pinned Bucket"
+    : "Delete Bucket";
   const run = (action: () => void) => {
     onClose();
     action();
@@ -5986,7 +6007,7 @@ function BucketContextMenu({
       </button>
       <button role="menuitem" onClick={() => run(onDelete)}>
         <Trash2 />
-        Delete Bucket
+        {deleteLabel}
       </button>
     </div>
   );
@@ -6123,6 +6144,18 @@ function bucketErrorDetail(bucket: BucketSummary): string | undefined {
   return bucket.error?.message;
 }
 
+function isLocalPinnedBucketRemoval(bucket: BucketSummary): boolean {
+  return bucket.manuallyPinned && bucket.status !== "verified";
+}
+
+function isImportCapabilityWarning(message: string): boolean {
+  return (
+    /import/iu.test(message) &&
+    /(?:aws cli|rclone|source|file)/iu.test(message) &&
+    /(?:unreadable|absent|unavailable)/iu.test(message)
+  );
+}
+
 function bucketDiscoveryErrorMessage(error: unknown): string {
   return (
     normalizedProviderError(error)?.message ??
@@ -6253,12 +6286,23 @@ function DialogRenderer(props: {
         )}
         {dialog.kind === "confirm-delete-bucket" && (
           <div className="dialog-stack">
-            <h2>Delete Bucket</h2>
-            <p>
-              Delete bucket {dialog.bucket.name}? The bucket must be empty before the provider will
-              delete it.
+            <h2>
+              {isLocalPinnedBucketRemoval(dialog.bucket) ? "Remove Pinned Bucket" : "Delete Bucket"}
+            </h2>
+            {isLocalPinnedBucketRemoval(dialog.bucket) ? (
+              <p>Remove pinned bucket {dialog.bucket.name} from this connection?</p>
+            ) : (
+              <p>
+                Delete bucket {dialog.bucket.name}? The bucket must be empty before the provider
+                will delete it.
+              </p>
+            )}
+            <p className="danger">
+              {isLocalPinnedBucketRemoval(dialog.bucket)
+                ? "This only removes the local pin."
+                : "This cannot be undone."}{" "}
+              Type {dialog.bucket.name} to confirm.
             </p>
-            <p className="danger">This cannot be undone. Type {dialog.bucket.name} to confirm.</p>
             <input
               aria-label="Typed bucket delete confirmation"
               value={dialog.typed}
@@ -6276,13 +6320,17 @@ function DialogRenderer(props: {
                 Cancel
               </button>
               <button
-                aria-label="Confirm delete bucket"
+                aria-label={
+                  isLocalPinnedBucketRemoval(dialog.bucket)
+                    ? "Confirm remove pinned bucket"
+                    : "Confirm delete bucket"
+                }
                 className="danger-button"
                 disabled={isDeleteBucketDisabled(dialog)}
                 onClick={() => void props.confirmDeleteBucket()}
               >
                 <Trash2 />
-                Delete Bucket
+                {isLocalPinnedBucketRemoval(dialog.bucket) ? "Remove Pin" : "Delete Bucket"}
               </button>
             </div>
           </div>
@@ -6727,7 +6775,7 @@ function dialogAccessibleName(dialog: Exclude<DialogState, { kind: "none" }>): s
     case "confirm-remove-connection":
       return "Remove Connection";
     case "confirm-delete-bucket":
-      return "Delete Bucket";
+      return isLocalPinnedBucketRemoval(dialog.bucket) ? "Remove Pinned Bucket" : "Delete Bucket";
     case "manual-bucket":
       return "Manual Bucket";
     case "confirm-delete":

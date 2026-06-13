@@ -4488,6 +4488,65 @@ describe("Bucky renderer", () => {
     expect(screen.getByText("Delete bucket failed: Bucket is not empty.")).toBeInTheDocument();
   });
 
+  it("removes a missing pinned bucket without calling provider delete", async () => {
+    const connection = makeSnapshot(makeState()).config.connections[0]!;
+    const { api } = await renderWithMockApi({
+      config: {
+        connections: [
+          {
+            ...connection,
+            pinnedBuckets: ["example-backups", "missing-archive"],
+          },
+        ],
+      },
+      api: {
+        listBuckets: vi.fn(async () => [
+          { name: "example-backups", status: "verified" as const, manuallyPinned: false },
+          {
+            name: "missing-archive",
+            status: "error" as const,
+            manuallyPinned: true,
+            error: {
+              category: "not-found" as const,
+              title: "Bucket not found",
+              message: "Bucket missing-archive was not found.",
+              hint: "Remove the pin or check the bucket name.",
+            },
+          },
+        ]),
+      },
+    });
+    const user = userEvent.setup();
+
+    fireEvent.contextMenu(await screen.findByLabelText("Open bucket missing-archive"), {
+      clientX: 96,
+      clientY: 220,
+    });
+
+    const menu = await screen.findByRole("menu", { name: "Bucket actions" });
+    await user.click(within(menu).getByRole("menuitem", { name: "Remove Pinned Bucket" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Remove Pinned Bucket dialog" });
+    expect(within(dialog).getByText(/This only removes the local pin/u)).toBeInTheDocument();
+    await user.type(
+      within(dialog).getByLabelText("Typed bucket delete confirmation"),
+      "missing-archive",
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Confirm remove pinned bucket" }));
+
+    await waitFor(() =>
+      expect(api.updateConnection).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: connectionId,
+          pinnedBuckets: ["example-backups"],
+        }),
+      ),
+    );
+    expect(api.deleteBucket).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText("Open bucket missing-archive")).not.toBeInTheDocument();
+    expect(screen.getByText("Removed pinned bucket missing-archive.")).toBeInTheDocument();
+  });
+
   it("does not open already pinned manual buckets after active tab changes during bucket refresh", async () => {
     let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
     const bucketRefresh = deferred<Awaited<ReturnType<BuckyApi["listBuckets"]>>>();
@@ -8590,13 +8649,17 @@ describe("Bucky renderer", () => {
     );
   });
 
-  it("renders every persistent connection warning at once", async () => {
+  it("renders persistent connection warnings without import-source warnings on the shell", async () => {
     const connection = makeSnapshot(makeState()).config.connections[0]!;
     const user = userEvent.setup();
 
     await renderWithMockApi({
       capabilities: {
-        warnings: ["Import sources are unavailable in this runtime."],
+        warnings: [
+          "Desktop integration fallback active.",
+          "AWS CLI import files are unreadable or absent.",
+          "rclone import file is unreadable or absent.",
+        ],
       },
       config: {
         connections: [
@@ -8611,9 +8674,9 @@ describe("Bucky renderer", () => {
       },
     });
 
-    expect(
-      await screen.findByText("Import sources are unavailable in this runtime."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Desktop integration fallback active.")).toBeInTheDocument();
+    expect(screen.queryByText("AWS CLI import files are unreadable or absent.")).toBeNull();
+    expect(screen.queryByText("rclone import file is unreadable or absent.")).toBeNull();
     expect(
       screen.getByText("TLS verification is disabled for this connection."),
     ).toBeInTheDocument();
