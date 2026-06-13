@@ -692,6 +692,14 @@ export default function App(): ReactElement {
         event.preventDefault();
         void requestDelete();
       }
+      if (
+        event.key === "F2" &&
+        shouldHandleObjectSelectionShortcut(event.target) &&
+        selectedRows.length > 0
+      ) {
+        event.preventDefault();
+        openRenameDialog();
+      }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         openCommandPalette();

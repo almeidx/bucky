@@ -5420,6 +5420,7 @@ describe("Bucky renderer", () => {
     fireEvent.keyDown(filterInput, { key: "d", ctrlKey: true });
     fireEvent.keyDown(filterInput, { key: "w", ctrlKey: true });
     fireEvent.keyDown(filterInput, { key: "Delete" });
+    fireEvent.keyDown(filterInput, { key: "F2" });
 
     expect(writeText).not.toHaveBeenCalled();
     expect(api.updateTab).not.toHaveBeenCalledWith(
@@ -5432,6 +5433,7 @@ describe("Bucky renderer", () => {
     expect(api.closeTab).not.toHaveBeenCalled();
     expect(api.startDelete).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog", { name: "Delete dialog" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Rename / Move dialog" })).not.toBeInTheDocument();
     expect(filterInput).toHaveFocus();
   });
 
@@ -7781,6 +7783,22 @@ describe("Bucky renderer", () => {
         prefixes: [],
       }),
     );
+  });
+
+  it("opens the rename flow from F2", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+    vi.mocked(api.startRename).mockClear();
+
+    await user.keyboard("{F2}");
+
+    const dialog = await screen.findByRole("dialog", { name: "Rename / Move dialog" });
+    expect(within(dialog).getByRole("heading", { name: "Rename / Move" })).toBeInTheDocument();
+    expect(within(dialog).getByLabelText("Destination bucket")).toHaveValue("example-backups");
+    expect(within(dialog).getByLabelText("Destination prefix")).toHaveValue("");
+    expect(within(dialog).getByText(/S3 move is copy followed by delete/u)).toBeInTheDocument();
+    expect(api.startRename).not.toHaveBeenCalled();
   });
 
   it("exposes app dialogs as modal dialogs and closes them with Escape", async () => {
