@@ -93,6 +93,10 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await page.getByText("manifest.json").first().click();
     await expect(page.getByText("s3://example-backups/manifest.json")).toBeVisible();
     await expectExplorerShellPixels(page);
+    await page.getByLabel("Theme: System").click();
+    await page.getByLabel("Theme: Light").click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await expectDarkObjectTableHeader(page);
 
     const inspector = page.locator("aside.inspector");
     const objectList = page.getByLabel("Object list");
@@ -234,6 +238,46 @@ async function expectPreviewPopoverPixels(page: Page): Promise<void> {
   expect(stats.warningHighlight).toBeGreaterThan(5);
 }
 
+async function expectDarkObjectTableHeader(page: Page): Promise<void> {
+  const header = page.locator(".object-table thead");
+  await expect(header).toBeVisible();
+  const colors = await page
+    .locator(".object-table thead th")
+    .first()
+    .evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        background: style.backgroundColor,
+        color: style.color,
+      };
+    });
+  const background = rgbTriplet(colors.background);
+  const foreground = rgbTriplet(colors.color);
+
+  expect(luminance(background)).toBeLessThan(80);
+  expect(luminance(foreground)).toBeGreaterThan(130);
+
+  const screenshot = await header.screenshot({ animations: "disabled" });
+  const image = decodePng(screenshot);
+  let darkPixels = 0;
+  let brightPixels = 0;
+  for (let index = 0; index < image.pixels.length; index += 4) {
+    const red = image.pixels[index] ?? 0;
+    const green = image.pixels[index + 1] ?? 0;
+    const blue = image.pixels[index + 2] ?? 0;
+    const light = luminance([red, green, blue]);
+    if (light < 80) {
+      darkPixels += 1;
+    }
+    if (light > 130) {
+      brightPixels += 1;
+    }
+  }
+
+  expect(darkPixels / (image.width * image.height)).toBeGreaterThan(0.6);
+  expect(brightPixels).toBeGreaterThan(20);
+}
+
 type DecodedPng = {
   height: number;
   pixels: Uint8Array;
@@ -356,6 +400,21 @@ function unfilterScanline(
 
 function byte(value: number): number {
   return value % 256;
+}
+
+function rgbTriplet(value: string): [number, number, number] {
+  const match = value.match(/^rgb\((?<red>\d+),\s*(?<green>\d+),\s*(?<blue>\d+)\)$/u);
+  const red = match?.groups?.red;
+  const green = match?.groups?.green;
+  const blue = match?.groups?.blue;
+  if (!red || !green || !blue) {
+    throw new Error(`Expected computed rgb() color, got: ${value}`);
+  }
+  return [Number.parseInt(red, 10), Number.parseInt(green, 10), Number.parseInt(blue, 10)];
+}
+
+function luminance([red, green, blue]: [number, number, number]): number {
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
 }
 
 function paethPredictor(left: number, up: number, upperLeft: number): number {

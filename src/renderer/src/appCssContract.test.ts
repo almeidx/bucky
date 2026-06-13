@@ -86,12 +86,17 @@ describe("app CSS layout contract", () => {
     ]);
     expectDeclarations(css, "th", [
       ["height", "38px"],
+      ["border-bottom", "1px solid var(--border-soft)"],
       ["overflow", "hidden"],
       ["text-overflow", "ellipsis"],
       ["white-space", "nowrap"],
     ]);
-    expectDeclarations(css, "thead th", [["background", "var(--surface)"]]);
+    expectDeclarations(css, "thead th", [
+      ["color", "var(--text-secondary)"],
+      ["background", "var(--surface)"],
+    ]);
     expectDeclarations(css, "tbody th", [["color", "var(--text)"]]);
+    expectDeclarations(css, "td", [["color", "var(--text-secondary)"]]);
     expectDeclarations(css, ".row-name", [
       ["min-width", "0"],
       ["overflow", "hidden"],

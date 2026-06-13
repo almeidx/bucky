@@ -797,7 +797,7 @@ table {
 th,
 td {
   height: 38px;
-  border-bottom: 1px solid #e5e8ee;
+  border-bottom: 1px solid var(--border-soft);
   overflow: hidden;
   text-align: left;
   text-overflow: ellipsis;
@@ -809,22 +809,22 @@ thead th {
   top: 0;
   z-index: 1;
   padding: 0 8px;
-  color: #374151;
-  background: #ffffff;
+  color: var(--text-secondary);
+  background: var(--surface);
   font-size: 13px;
   font-weight: 600;
 }
 
 tbody th {
   padding: 0 14px;
-  color: #111827;
+  color: var(--text);
   background: transparent;
   font-weight: 400;
 }
 
 td {
   padding: 0 14px;
-  color: #374151;
+  color: var(--text-secondary);
 }
 
 tbody th[scope="row"] {
