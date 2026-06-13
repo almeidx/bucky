@@ -115,6 +115,7 @@ export function createE2eMockApi(): BuckyApi {
       message: "Connected.",
     }),
     listBuckets: async () => makeBuckets(),
+    deleteBucket: async () => undefined,
     rememberBucketRegion: async (rememberedConnectionId, bucket, region) => {
       snapshot = {
         ...snapshot,

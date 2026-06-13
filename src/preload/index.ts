@@ -49,6 +49,7 @@ function createIpcApi(): BuckyApi {
       invokeIpc("import:connection", candidateId, acceptedHttpWarning),
     testConnection: (id) => invokeIpc("connection:test", id),
     listBuckets: (id) => invokeIpc("bucket:list", id),
+    deleteBucket: (connectionId, bucket) => invokeIpc("bucket:delete", connectionId, bucket),
     rememberBucketRegion: (connectionId, bucket, region) =>
       invokeIpc("bucket:remember-region", connectionId, bucket, region),
     bucketVersioning: (connectionId, bucket) =>

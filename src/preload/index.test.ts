@@ -80,6 +80,7 @@ describe("preload bridge", () => {
     await api.importConnection("aws:default", true);
     await api.testConnection("conn" as Parameters<BuckyApi["testConnection"]>[0]);
     await api.listBuckets("conn" as Parameters<BuckyApi["listBuckets"]>[0]);
+    await api.deleteBucket("conn" as Parameters<BuckyApi["deleteBucket"]>[0], "bucket");
     await api.rememberBucketRegion(
       "conn" as Parameters<BuckyApi["rememberBucketRegion"]>[0],
       "bucket",
@@ -144,6 +145,7 @@ describe("preload bridge", () => {
       "import:connection",
       "connection:test",
       "bucket:list",
+      "bucket:delete",
       "bucket:remember-region",
       "bucket:versioning",
       "prefix:list",
@@ -174,6 +176,7 @@ describe("preload bridge", () => {
       "state:close-tab",
       "state:set-layout",
     ]);
+    expect(electronMock.ipcRenderer.invoke).toHaveBeenCalledWith("bucket:delete", "conn", "bucket");
     expect(electronMock.ipcRenderer.invoke).toHaveBeenCalledWith(
       "bucket:remember-region",
       "conn",

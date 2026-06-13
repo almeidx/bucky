@@ -103,6 +103,12 @@ type DialogState =
       connection: ConnectionMetadata;
       source?: ConnectionSelectionSource;
     }
+  | {
+      kind: "confirm-delete-bucket";
+      bucket: BucketSummary;
+      source: ConnectionDialogSource;
+      typed: string;
+    }
   | { kind: "manual-bucket"; bucket: string; source: ConnectionDialogSource }
   | {
       kind: "confirm-delete";
@@ -266,6 +272,13 @@ interface ContextMenuState {
   rows: ObjectRow[];
 }
 
+interface BucketContextMenuState {
+  x: number;
+  y: number;
+  bucket: BucketSummary;
+  source: ConnectionDialogSource;
+}
+
 interface LoadAllRequestState {
   requestId: string;
   loadedCount: number;
@@ -344,6 +357,7 @@ export default function App(): ReactElement {
   const [paletteQuery, setPaletteQuery] = useState("");
   const [paletteQuerySeeded, setPaletteQuerySeeded] = useState(false);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | undefined>();
+  const [bucketContextMenu, setBucketContextMenu] = useState<BucketContextMenuState | undefined>();
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => loadThemeMode());
   const [transfers, setTransfers] = useState<TransferItem[]>([]);
   const [reports, setReports] = useState<OperationReport[]>([]);
@@ -782,10 +796,13 @@ export default function App(): ReactElement {
   useEffect(() => api.onNativeMenuCommand((command) => void runNativeMenuCommand(command)));
 
   useEffect(() => {
-    if (!contextMenu) {
+    if (!contextMenu && !bucketContextMenu) {
       return undefined;
     }
-    const close = () => setContextMenu(undefined);
+    const close = () => {
+      setContextMenu(undefined);
+      setBucketContextMenu(undefined);
+    };
     const closeOnEscape = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") {
         close();
@@ -797,7 +814,7 @@ export default function App(): ReactElement {
       window.removeEventListener("click", close);
       window.removeEventListener("keydown", closeOnEscape);
     };
-  }, [contextMenu]);
+  }, [bucketContextMenu, contextMenu]);
 
   async function loadBuckets(
     connectionId: ConnectionId,
@@ -931,6 +948,7 @@ export default function App(): ReactElement {
     setSelectedIndexAnchor(undefined);
     setFocusedRowId(undefined);
     setContextMenu(undefined);
+    setBucketContextMenu(undefined);
   }
 
   function locationFromTab(tab: BrowseTabState): BrowseLocation {
@@ -1053,6 +1071,7 @@ export default function App(): ReactElement {
       applySnapshot({ ...currentSnapshot, state });
     }
     setContextMenu(undefined);
+    setBucketContextMenu(undefined);
     if (!closingActiveTab) {
       return;
     }
@@ -1175,6 +1194,7 @@ export default function App(): ReactElement {
     setSelectedIndexAnchor(undefined);
     setFocusedRowId(undefined);
     setContextMenu(undefined);
+    setBucketContextMenu(undefined);
     if (tab.connectionId) {
       void loadBuckets(tab.connectionId, {
         source: { tabId: tab.id, connectionId: tab.connectionId },
@@ -1969,6 +1989,7 @@ export default function App(): ReactElement {
     setSelectedIndexAnchor(undefined);
     setFocusedRowId(undefined);
     setContextMenu(undefined);
+    setBucketContextMenu(undefined);
     setBuckets([]);
     setPage({
       rows: [],
@@ -2030,6 +2051,7 @@ export default function App(): ReactElement {
     setSelectedIndexAnchor(undefined);
     setFocusedRowId(undefined);
     setContextMenu(undefined);
+    setBucketContextMenu(undefined);
     const tab = state.tabs.find((item) => item.id === source.tabId);
     if (tab?.connectionId) {
       await refreshPrefix({
@@ -2429,7 +2451,24 @@ export default function App(): ReactElement {
     const rows = selectedRowIdsForTab(tab).includes(row.id)
       ? visibleRows.filter((visibleRow) => selectedRowIdsForTab(tab).includes(visibleRow.id))
       : [row];
+    setBucketContextMenu(undefined);
     setContextMenu({ x, y, source, rows });
+  }
+
+  function openBucketContextMenu(bucket: BucketSummary, event: React.MouseEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    const source = connectionDialogSourceFromTab(activeTabValue);
+    if (!source) {
+      return;
+    }
+    setContextMenu(undefined);
+    setBucketContextMenu({
+      x: event.clientX || 24,
+      y: event.clientY || 24,
+      bucket,
+      source,
+    });
   }
 
   async function selectAllLoaded(): Promise<void> {
@@ -3622,6 +3661,22 @@ export default function App(): ReactElement {
     action(menu);
   }
 
+  function runBucketContextMenuAction(action: (menu: BucketContextMenuState) => void): void {
+    const menu = bucketContextMenu;
+    if (!menu) {
+      return;
+    }
+    setBucketContextMenu(undefined);
+    if (!isActiveConnectionDialogSource(latestActiveTab(), menu.source)) {
+      setPage((current) => ({
+        ...current,
+        status: "Bucket context changed. Open the bucket menu again to continue.",
+      }));
+      return;
+    }
+    action(menu);
+  }
+
   async function runLocalTransferAction(label: string, action: () => Promise<void>): Promise<void> {
     try {
       await action();
@@ -3948,6 +4003,123 @@ export default function App(): ReactElement {
         status: `Connection removal failed: ${userActionErrorMessage(error)}`,
       }));
     }
+  }
+
+  function requestDeleteBucket(bucket: BucketSummary, source: ConnectionDialogSource): void {
+    if (!isActiveConnectionDialogSource(latestActiveTab(), source)) {
+      setPage((current) => ({
+        ...current,
+        status: "Bucket context changed. Open the bucket menu again to continue.",
+      }));
+      return;
+    }
+    setDialog({ kind: "confirm-delete-bucket", bucket, source, typed: "" });
+  }
+
+  async function confirmDeleteBucket(): Promise<void> {
+    if (dialog.kind !== "confirm-delete-bucket") {
+      return;
+    }
+    const { bucket, source, typed } = dialog;
+    if (typed !== bucket.name) {
+      return;
+    }
+    if (!isActiveConnectionDialogSource(latestActiveTab(), source)) {
+      closeStaleDeleteBucketDialog(bucket, source);
+      return;
+    }
+    try {
+      await api.deleteBucket(source.connectionId, bucket.name);
+    } catch (error) {
+      if (closeStaleDeleteBucketDialog(bucket, source)) {
+        return;
+      }
+      setPage((current) => ({
+        ...current,
+        status: `Delete bucket failed: ${userActionErrorMessage(error)}`,
+      }));
+      return;
+    }
+    if (!isActiveConnectionDialogSource(latestActiveTab(), source)) {
+      closeStaleDeleteBucketDialog(bucket, source);
+      return;
+    }
+    setDialog((current) =>
+      isSameDeleteBucketDialog(current, bucket, source) ? { kind: "none" } : current,
+    );
+    setBuckets((current) => current.filter((item) => item.name !== bucket.name));
+    setBucketListNotice(undefined);
+
+    const active = latestActiveTab();
+    if (
+      active?.id === source.tabId &&
+      active.connectionId === source.connectionId &&
+      active.bucket === bucket.name
+    ) {
+      const nextTab: BrowseTabState = {
+        ...active,
+        bucket: undefined,
+        prefix: "",
+        filterText: "",
+        sort: undefined,
+        selectedKeys: [],
+        selectedRowIds: [],
+        loaded: false,
+        historyBack: [],
+        historyForward: [],
+      };
+      try {
+        const state = await api.updateTab(nextTab);
+        if (isActiveConnectionDialogSource(latestActiveTab(), source)) {
+          const currentSnapshot = snapshotRef.current ?? snapshot;
+          if (currentSnapshot) {
+            applySnapshot({ ...currentSnapshot, state });
+          }
+        }
+      } catch (error) {
+        setPage((current) => ({
+          ...current,
+          status: `Bucket deleted, but clearing the active tab failed: ${userActionErrorMessage(error)}`,
+        }));
+        return;
+      }
+      clearInspectorDetails();
+      setPreview(undefined);
+      setSelectedIndexAnchor(undefined);
+      setFocusedRowId(undefined);
+      setContextMenu(undefined);
+      setBucketContextMenu(undefined);
+      setPage({
+        rows: [],
+        isTruncated: false,
+        loading: false,
+        status: `Deleted bucket ${bucket.name}. Choose a bucket.`,
+        fullyLoaded: false,
+      });
+      return;
+    }
+
+    setPage((current) => ({
+      ...current,
+      status: `Deleted bucket ${bucket.name}.`,
+    }));
+  }
+
+  function closeStaleDeleteBucketDialog(
+    bucket: BucketSummary,
+    source: ConnectionDialogSource,
+  ): boolean {
+    if (isActiveConnectionDialogSource(latestActiveTab(), source)) {
+      return false;
+    }
+    setDialog((current) =>
+      isSameDeleteBucketDialog(current, bucket, source) ? { kind: "none" } : current,
+    );
+    setPage((current) => ({
+      ...current,
+      status: "Bucket context changed. Open the bucket menu again to continue.",
+    }));
+    return true;
   }
 
   async function clearActiveConnectionSelection(): Promise<void> {
@@ -4306,6 +4478,7 @@ export default function App(): ReactElement {
                 className={bucket.name === tab?.bucket ? "bucket active" : "bucket"}
                 key={bucket.name}
                 onClick={() => void chooseBucket(bucket.name)}
+                onContextMenu={(event) => openBucketContextMenu(bucket, event)}
               >
                 <Folder />
                 <span>
@@ -4327,10 +4500,7 @@ export default function App(): ReactElement {
         <header className="topbar">
           <div className="tabs">
             {snapshot.state.tabs.map((item) => (
-              <div
-                className={item.id === tab?.id ? "tab active" : "tab"}
-                key={item.id}
-              >
+              <div className={item.id === tab?.id ? "tab active" : "tab"} key={item.id}>
                 <button
                   aria-label={`Activate tab ${item.bucket ?? "New tab"}`}
                   className="tab-activate"
@@ -4739,6 +4909,20 @@ export default function App(): ReactElement {
           onPresign={(key) => runContextMenuAction(() => void openPresignDialog(key))}
         />
       )}
+      {bucketContextMenu && (
+        <BucketContextMenu
+          position={bucketContextMenu}
+          onClose={() => setBucketContextMenu(undefined)}
+          onOpen={() =>
+            runBucketContextMenuAction((menu) => {
+              void chooseBucket(menu.bucket.name);
+            })
+          }
+          onDelete={() =>
+            runBucketContextMenuAction((menu) => requestDeleteBucket(menu.bucket, menu.source))
+          }
+        />
+      )}
       <DialogRenderer
         dialog={dialog}
         setDialog={setDialog}
@@ -4760,6 +4944,7 @@ export default function App(): ReactElement {
         confirmRowSoftCeiling={confirmRowSoftCeiling}
         confirmRegionAdoption={confirmRegionAdoption}
         confirmRemoveConnection={confirmRemoveConnection}
+        confirmDeleteBucket={confirmDeleteBucket}
         confirmImportHttpWarning={() =>
           dialog.kind === "import-http-warning"
             ? importCandidate(dialog.candidate, true)
@@ -5754,6 +5939,43 @@ function SelectionContextMenu({
   );
 }
 
+function BucketContextMenu({
+  position,
+  onClose,
+  onOpen,
+  onDelete,
+}: {
+  position: BucketContextMenuState;
+  onClose(): void;
+  onOpen(): void;
+  onDelete(): void;
+}): ReactElement {
+  const run = (action: () => void) => {
+    onClose();
+    action();
+  };
+  return (
+    <div
+      aria-label="Bucket actions"
+      className="context-menu"
+      onContextMenu={(event) => event.preventDefault()}
+      onMouseDown={(event) => event.stopPropagation()}
+      role="menu"
+      style={{ left: position.x, top: position.y }}
+      tabIndex={-1}
+    >
+      <button role="menuitem" onClick={() => run(onOpen)}>
+        <FolderOpen />
+        Open Bucket
+      </button>
+      <button role="menuitem" onClick={() => run(onDelete)}>
+        <Trash2 />
+        Delete Bucket
+      </button>
+    </div>
+  );
+}
+
 function buildPaletteActions(input: {
   buckets: BucketSummary[];
   includeJumpAction: boolean;
@@ -5920,6 +6142,7 @@ function DialogRenderer(props: {
   confirmRowSoftCeiling(): Promise<void>;
   confirmRegionAdoption(): Promise<void>;
   confirmRemoveConnection(): Promise<void>;
+  confirmDeleteBucket(): Promise<void>;
   confirmImportHttpWarning(): Promise<void>;
   saveManualBucket(openAfterSave?: boolean): Promise<void>;
   testConnection(connection?: ConnectionMetadata): Promise<void>;
@@ -5995,6 +6218,42 @@ function DialogRenderer(props: {
               >
                 <Trash2 />
                 Remove
+              </button>
+            </div>
+          </div>
+        )}
+        {dialog.kind === "confirm-delete-bucket" && (
+          <div className="dialog-stack">
+            <h2>Delete Bucket</h2>
+            <p>
+              Delete bucket {dialog.bucket.name}? The bucket must be empty before the provider will
+              delete it.
+            </p>
+            <p className="danger">This cannot be undone. Type {dialog.bucket.name} to confirm.</p>
+            <input
+              aria-label="Typed bucket delete confirmation"
+              value={dialog.typed}
+              onChange={(event) => setDialog({ ...dialog, typed: event.currentTarget.value })}
+              onKeyDown={(event) => {
+                if (isDialogSubmitEvent(event) && !isDeleteBucketDisabled(dialog)) {
+                  event.preventDefault();
+                  void props.confirmDeleteBucket();
+                }
+              }}
+            />
+            <div className="dialog-actions">
+              <button aria-label="Cancel delete bucket" onClick={() => setDialog({ kind: "none" })}>
+                <X />
+                Cancel
+              </button>
+              <button
+                aria-label="Confirm delete bucket"
+                className="danger-button"
+                disabled={isDeleteBucketDisabled(dialog)}
+                onClick={() => void props.confirmDeleteBucket()}
+              >
+                <Trash2 />
+                Delete Bucket
               </button>
             </div>
           </div>
@@ -6458,6 +6717,8 @@ function dialogAccessibleName(dialog: Exclude<DialogState, { kind: "none" }>): s
       return dialog.connection ? "Connection" : "New Connection";
     case "confirm-remove-connection":
       return "Remove Connection";
+    case "confirm-delete-bucket":
+      return "Delete Bucket";
     case "manual-bucket":
       return "Manual Bucket";
     case "confirm-delete":
@@ -6519,6 +6780,12 @@ function isConfirmDeleteDisabled(
   dialog: Extract<DialogState, { kind: "confirm-delete" }>,
 ): boolean {
   return dialog.plan.level === "typed" && dialog.typed !== dialog.plan.typedValue;
+}
+
+function isDeleteBucketDisabled(
+  dialog: Extract<DialogState, { kind: "confirm-delete-bucket" }>,
+): boolean {
+  return dialog.typed !== dialog.bucket.name;
 }
 
 function isRenameDisabled(dialog: Extract<DialogState, { kind: "rename" }>): boolean {
@@ -7289,6 +7556,19 @@ function isSameDeleteDialog(
     isSameDialogSource(dialog.source, source) &&
     areStringArraysEqual(dialog.keys, keys) &&
     areStringArraysEqual(dialog.prefixes, prefixes)
+  );
+}
+
+function isSameDeleteBucketDialog(
+  dialog: DialogState,
+  bucket: BucketSummary,
+  source: ConnectionDialogSource,
+): boolean {
+  return (
+    dialog.kind === "confirm-delete-bucket" &&
+    dialog.bucket.name === bucket.name &&
+    dialog.source.tabId === source.tabId &&
+    dialog.source.connectionId === source.connectionId
   );
 }
 

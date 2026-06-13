@@ -67,6 +67,7 @@ vi.mock("@aws-sdk/client-s3", () => {
   class AbortMultipartUploadCommand extends Command {}
   class ListBucketsCommand extends Command {}
   class HeadBucketCommand extends Command {}
+  class DeleteBucketCommand extends Command {}
   class ListObjectsV2Command extends Command {}
   class HeadObjectCommand extends Command {}
   class GetBucketVersioningCommand extends Command {}
@@ -99,6 +100,7 @@ vi.mock("@aws-sdk/client-s3", () => {
     AbortMultipartUploadCommand,
     ListBucketsCommand,
     HeadBucketCommand,
+    DeleteBucketCommand,
     ListObjectsV2Command,
     HeadObjectCommand,
     GetBucketVersioningCommand,
@@ -709,6 +711,52 @@ describe("S3Adapter", () => {
       adapter.headBucket("conn" as ConnectionId, {} as unknown as string),
     ).rejects.toThrow("Bucket must be a string.");
     await expect(adapter.headBucket("conn" as ConnectionId, " ")).rejects.toThrow(
+      "Bucket must not be empty.",
+    );
+
+    expect(adapter.configStoreMock.findConnection).not.toHaveBeenCalled();
+    expect(adapter.secretStoreMock.loadSecret).not.toHaveBeenCalled();
+    expect(awsMock.clientConfigs).toEqual([]);
+    expect(awsMock.send).not.toHaveBeenCalled();
+  });
+
+  it("deletes buckets through the provider with normalized identity", async () => {
+    const adapter = await createAdapter(
+      {},
+      {
+        region: "us-east-1",
+        bucketRegions: {
+          archive: "eu-west-1",
+        },
+      },
+    );
+    awsMock.send.mockResolvedValueOnce({});
+
+    await adapter.deleteBucket(" conn " as ConnectionId, " archive ");
+
+    expect(awsMock.clientConfigs).toEqual([expect.objectContaining({ region: "eu-west-1" })]);
+    expect(awsMock.send.mock.calls[0]?.[0]?.constructor.name).toBe("DeleteBucketCommand");
+    expect(awsMock.send.mock.calls[0]?.[0]?.input).toEqual({ Bucket: "archive" });
+    expect(adapter.loggerMock.addDiagnostic).toHaveBeenCalledWith(
+      expect.objectContaining({
+        connectionId: "conn",
+        bucket: "archive",
+        operation: "delete-bucket",
+        message: "Deleted bucket archive.",
+      }),
+    );
+  });
+
+  it("rejects malformed delete bucket identity before provider writes", async () => {
+    const adapter = await createAdapter();
+
+    await expect(adapter.deleteBucket(" " as ConnectionId, "archive")).rejects.toThrow(
+      "Connection id must not be empty.",
+    );
+    await expect(
+      adapter.deleteBucket("conn" as ConnectionId, {} as unknown as string),
+    ).rejects.toThrow("Bucket must be a string.");
+    await expect(adapter.deleteBucket("conn" as ConnectionId, " ")).rejects.toThrow(
       "Bucket must not be empty.",
     );
 

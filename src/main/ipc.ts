@@ -140,6 +140,16 @@ export function registerIpc(context: IpcContext): void {
   ipcMain.handle("bucket:list", async (_event, id: unknown) =>
     context.s3.listBuckets(normalizeConnectionId(id)),
   );
+  ipcMain.handle("bucket:delete", async (_event, connectionId: unknown, bucket: unknown) => {
+    try {
+      await context.s3.deleteBucket(
+        normalizeConnectionId(connectionId),
+        normalizeBucketName(bucket),
+      );
+    } catch (error) {
+      throwNormalizedIpcError(error, "delete bucket");
+    }
+  });
   ipcMain.handle(
     "bucket:remember-region",
     async (_event, connectionId: unknown, bucket: unknown, region: unknown) => {

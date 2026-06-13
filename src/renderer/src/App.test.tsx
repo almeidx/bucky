@@ -4416,6 +4416,77 @@ describe("Bucky renderer", () => {
     expect(await screen.findByText("logs-welcome.txt")).toBeInTheDocument();
   });
 
+  it("opens a bucket context menu and deletes an empty bucket after typed confirmation", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+
+    fireEvent.contextMenu(await screen.findByLabelText("Open bucket example-backups"), {
+      clientX: 96,
+      clientY: 180,
+    });
+
+    const menu = await screen.findByRole("menu", { name: "Bucket actions" });
+    expect(within(menu).getByRole("menuitem", { name: "Open Bucket" })).toBeInTheDocument();
+    await user.click(within(menu).getByRole("menuitem", { name: "Delete Bucket" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Delete Bucket dialog" });
+    expect(within(dialog).getByText(/The bucket must be empty/u)).toBeInTheDocument();
+    const confirm = within(dialog).getByRole("button", { name: "Confirm delete bucket" });
+    expect(confirm).toBeDisabled();
+
+    await user.type(
+      within(dialog).getByLabelText("Typed bucket delete confirmation"),
+      "example-backups",
+    );
+    await user.click(confirm);
+
+    await waitFor(() =>
+      expect(api.deleteBucket).toHaveBeenCalledWith(connectionId, "example-backups"),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Delete Bucket dialog" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByLabelText("Open bucket example-backups")).not.toBeInTheDocument();
+    expect(
+      screen.getAllByText("Deleted bucket example-backups. Choose a bucket.").length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("keeps the delete bucket dialog open when the provider rejects deletion", async () => {
+    const { api } = await renderWithMockApi({
+      api: {
+        deleteBucket: vi.fn(async () => {
+          throw new Error("Bucket is not empty.");
+        }),
+      },
+    });
+    const user = userEvent.setup();
+
+    fireEvent.contextMenu(await screen.findByLabelText("Open bucket example-backups"), {
+      clientX: 96,
+      clientY: 180,
+    });
+    await user.click(
+      within(await screen.findByRole("menu", { name: "Bucket actions" })).getByRole("menuitem", {
+        name: "Delete Bucket",
+      }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Delete Bucket dialog" });
+    await user.type(
+      within(dialog).getByLabelText("Typed bucket delete confirmation"),
+      "example-backups",
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Confirm delete bucket" }));
+
+    await waitFor(() =>
+      expect(api.deleteBucket).toHaveBeenCalledWith(connectionId, "example-backups"),
+    );
+    expect(screen.getByRole("dialog", { name: "Delete Bucket dialog" })).toBeInTheDocument();
+    expect(screen.getByText("Delete bucket failed: Bucket is not empty.")).toBeInTheDocument();
+  });
+
   it("does not open already pinned manual buckets after active tab changes during bucket refresh", async () => {
     let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
     const bucketRefresh = deferred<Awaited<ReturnType<BuckyApi["listBuckets"]>>>();
@@ -15630,6 +15701,7 @@ function makeApi(snapshot: RendererSnapshot): BuckyApi {
         manuallyPinned: false,
       },
     ]),
+    deleteBucket: vi.fn(async () => undefined),
     rememberBucketRegion: vi.fn(async (rememberedConnectionId, bucket, region) => {
       snapshot.config = {
         ...snapshot.config,

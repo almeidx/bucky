@@ -3,6 +3,7 @@ import {
   CompleteMultipartUploadCommand,
   CopyObjectCommand,
   CreateMultipartUploadCommand,
+  DeleteBucketCommand,
   DeleteObjectTaggingCommand,
   DeleteObjectsCommand,
   GetBucketVersioningCommand,
@@ -249,6 +250,39 @@ export class S3Adapter {
     await this.limitFor(identity.connectionId)(() =>
       client.send(new HeadBucketCommand({ Bucket: identity.bucket })),
     );
+  }
+
+  async deleteBucket(connectionId: ConnectionId, bucket: string): Promise<void> {
+    const identity = normalizeAdapterBucketIdentity({ connectionId, bucket });
+    const { client, connection } = await this.bundle(identity.connectionId, identity.bucket);
+    try {
+      await this.limitFor(identity.connectionId)(() =>
+        client.send(new DeleteBucketCommand({ Bucket: identity.bucket })),
+      );
+      this.logger.addDiagnostic({
+        connectionId: identity.connectionId,
+        bucket: identity.bucket,
+        operation: "delete-bucket",
+        endpoint: connection.endpoint,
+        region: connection.region,
+        message: `Deleted bucket ${identity.bucket}.`,
+      });
+    } catch (error) {
+      const normalized = normalizeError(error, "delete bucket");
+      this.logger.addDiagnostic({
+        connectionId: identity.connectionId,
+        bucket: identity.bucket,
+        operation: "delete-bucket",
+        endpoint: connection.endpoint,
+        region: connection.region,
+        httpStatus: normalized.httpStatus,
+        providerRequestId: normalized.providerRequestId,
+        retryCount: normalized.retryCount,
+        message: normalized.message,
+        raw: normalized.redactedDetail,
+      });
+      throw normalized;
+    }
   }
 
   private async validatePinnedBucket(

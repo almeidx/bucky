@@ -429,6 +429,7 @@ describe("IPC registration", () => {
     const { registerIpc } = await import("./ipc.js");
     const s3 = {
       rememberBucketRegion: vi.fn(async () => undefined),
+      deleteBucket: vi.fn(async () => undefined),
       bucketVersioning: vi.fn(async () => "Enabled"),
       directJump: vi.fn(async () => ({ treatedAs: "prefix", rows: { rows: [] } })),
       headObject: vi.fn(async () => ({ key: " manifest.json " })),
@@ -478,11 +479,13 @@ describe("IPC registration", () => {
     };
 
     await call("bucket:remember-region", " conn ", " bucket ", " eu-west-1 ");
+    await call("bucket:delete", " conn ", " bucket ");
     await call("bucket:versioning", " conn ", " bucket ");
     await call("path:jump", " conn ", " bucket ", " report.txt ");
     await call("object:head", " conn ", " bucket ", " manifest.json ", "true");
 
     expect(s3.rememberBucketRegion).toHaveBeenCalledWith("conn", "bucket", "eu-west-1");
+    expect(s3.deleteBucket).toHaveBeenCalledWith("conn", "bucket");
     expect(s3.bucketVersioning).toHaveBeenCalledWith("conn", "bucket");
     expect(s3.directJump).toHaveBeenCalledWith("conn", "bucket", " report.txt ");
     expect(s3.headObject).toHaveBeenCalledWith("conn", "bucket", " manifest.json ", false);
@@ -493,6 +496,7 @@ describe("IPC registration", () => {
     const { registerIpc } = await import("./ipc.js");
     const s3 = {
       rememberBucketRegion: vi.fn(async () => undefined),
+      deleteBucket: vi.fn(async () => undefined),
       bucketVersioning: vi.fn(async () => "Enabled"),
       directJump: vi.fn(async () => ({ treatedAs: "prefix", rows: { rows: [] } })),
       headObject: vi.fn(async () => ({ key: "manifest.json" })),
@@ -514,6 +518,7 @@ describe("IPC registration", () => {
     await expect(call("bucket:remember-region", "conn", "bucket", " ")).rejects.toThrow(
       "Region must not be empty",
     );
+    await expect(call("bucket:delete", "conn", " ")).rejects.toThrow("Bucket must not be empty");
     await expect(call("bucket:versioning", "conn", " ")).rejects.toThrow(
       "Bucket must not be empty",
     );
@@ -523,6 +528,7 @@ describe("IPC registration", () => {
     );
 
     expect(s3.rememberBucketRegion).not.toHaveBeenCalled();
+    expect(s3.deleteBucket).not.toHaveBeenCalled();
     expect(s3.bucketVersioning).not.toHaveBeenCalled();
     expect(s3.directJump).not.toHaveBeenCalled();
     expect(s3.headObject).not.toHaveBeenCalled();
@@ -1303,6 +1309,7 @@ describe("IPC registration", () => {
         message: "Connected.",
       })),
       listBuckets: vi.fn(async () => []),
+      deleteBucket: vi.fn(async () => undefined),
       rememberBucketRegion: vi.fn(async () => undefined),
       bucketVersioning: vi.fn(async () => "Enabled"),
       listPrefix: vi.fn(async () => ({ rows: [] })),
@@ -1401,6 +1408,7 @@ describe("IPC registration", () => {
     await call("import:connection", "import-1");
     await call("connection:test", connectionId);
     await call("bucket:list", connectionId);
+    await call("bucket:delete", connectionId, "bucket");
     await call("bucket:remember-region", connectionId, "bucket", "eu-west-1");
     await call("bucket:versioning", connectionId, "bucket");
     await call("prefix:list", { connectionId, bucket: "bucket", prefix: "" });
