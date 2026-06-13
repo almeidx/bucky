@@ -8,7 +8,15 @@ const IGNORED_DIRECTORIES = new Set([".git", "coverage", "dist", "node_modules",
 const DEPENDENCY_GROUPS = ["dependencies", "devDependencies", "optionalDependencies"];
 const WORKFLOW_DIRECTORY = ".github/workflows";
 const WORKFLOW_FILE_PATTERN = /\.ya?ml$/u;
-const FORBIDDEN_EXACT_NAMES = new Set(["cargo.lock", "cargo.toml"]);
+const FORBIDDEN_EXACT_NAMES = new Set([
+  "cargo.lock",
+  "cargo.toml",
+  "clippy.toml",
+  "rust-toolchain",
+  "rust-toolchain.toml",
+  "rustfmt.toml",
+]);
+const FORBIDDEN_RELATIVE_PATHS = new Set([".cargo/config", ".cargo/config.toml"]);
 const FORBIDDEN_EXTENSIONS = [".rs", ".slint"];
 const BLOCKED_DEPENDENCIES = [
   { pattern: /^@slint-ui\//u, reason: "Slint runtime/tooling dependency" },
@@ -31,11 +39,16 @@ function isIgnoredDirectory(root, path) {
   return IGNORED_DIRECTORIES.has(relativePath.split(sep)[0]);
 }
 
-function isForbiddenFile(name) {
+function normalizedRelativePath(root, path) {
+  return relative(root, path).split(sep).join("/").toLowerCase();
+}
+
+function isForbiddenFile(root, path, name) {
   const normalized = name.toLowerCase();
   return (
     FORBIDDEN_EXACT_NAMES.has(normalized) ||
-    FORBIDDEN_EXTENSIONS.some((extension) => normalized.endsWith(extension))
+    FORBIDDEN_EXTENSIONS.some((extension) => normalized.endsWith(extension)) ||
+    FORBIDDEN_RELATIVE_PATHS.has(normalizedRelativePath(root, path))
   );
 }
 
@@ -96,7 +109,7 @@ async function collectForbiddenFiles(root, directory = root, matches = []) {
       }
       continue;
     }
-    if (entry.isFile() && isForbiddenFile(entry.name)) {
+    if (entry.isFile() && isForbiddenFile(root, path, entry.name)) {
       matches.push(relative(root, path));
     }
   }

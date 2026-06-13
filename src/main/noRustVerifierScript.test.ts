@@ -138,9 +138,10 @@ describe("No Rust verifier script", () => {
     expect(failures).toEqual([]);
   });
 
-  it("rejects Rust, Slint, and Cargo artifacts in the source tree", async () => {
+  it("rejects Rust, Slint, Cargo, and toolchain artifacts in the source tree", async () => {
     const root = await mkdtemp(join(tmpdir(), "bucky-no-rust-bad-"));
     try {
+      await mkdir(join(root, ".cargo"), { recursive: true });
       await mkdir(join(root, "src", "native"), { recursive: true });
       await mkdir(join(root, "ui"), { recursive: true });
       await writeFile(
@@ -151,16 +152,24 @@ describe("No Rust verifier script", () => {
       );
       await writeFile(join(root, "src", "native", "adapter.rs"), "forbidden\n");
       await writeFile(join(root, "ui", "shell.slint"), "forbidden\n");
+      await writeFile(join(root, ".cargo", "config.toml"), "forbidden\n");
       await writeFile(join(root, "Cargo.lock"), "forbidden\n");
       await writeFile(join(root, "Cargo.toml"), "forbidden\n");
+      await writeFile(join(root, "clippy.toml"), "forbidden\n");
+      await writeFile(join(root, "rust-toolchain.toml"), "forbidden\n");
+      await writeFile(join(root, "rustfmt.toml"), "forbidden\n");
 
       const verifier = await loadVerifier();
 
       await expect(verifier.verifyNoRust(root)).rejects.toThrow(
         [
           "Rust/Slint artifacts are not allowed:",
+          ".cargo/config.toml",
           "Cargo.lock",
           "Cargo.toml",
+          "clippy.toml",
+          "rust-toolchain.toml",
+          "rustfmt.toml",
           "src/native/adapter.rs",
           "ui/shell.slint",
         ].join("\n"),
