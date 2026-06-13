@@ -10,6 +10,7 @@ import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { Agent as HttpsAgent, get as httpsGet } from "node:https";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Readable } from "node:stream";
 import { describe, expect, it } from "vitest";
 import { ConfigStore } from "../main/configStore.js";
 import { Logger } from "../main/logger.js";
@@ -41,6 +42,9 @@ describe.skipIf(required.some((name) => !process.env[name]))("MinIO/S3 integrati
     );
     const prefix = `bucky-it-${Date.now()}/`;
     const key = `${prefix}manifest.json`;
+    const resumeDownloadKey = `${prefix}range-resume.txt`;
+    const resumeDownloadBody = "range resume from minio";
+    const resumeDownloadPrefix = "range ";
     const renameSourceKey = `${prefix}rename-source.txt`;
     const renameDestinationKey = `${prefix}renamed/rename-destination.txt`;
     const multipartRenameSourceKey = `${prefix}multipart-source.txt`;
@@ -68,6 +72,7 @@ describe.skipIf(required.some((name) => !process.env[name]))("MinIO/S3 integrati
     );
     const cleanupKeys = [
       key,
+      resumeDownloadKey,
       renameSourceKey,
       renameDestinationKey,
       multipartRenameSourceKey,
@@ -111,6 +116,14 @@ describe.skipIf(required.some((name) => !process.env[name]))("MinIO/S3 integrati
           Key: key,
           Body: JSON.stringify({ ok: true }),
           ContentType: "application/json",
+        }),
+      );
+      await seedClient.send(
+        new PutObjectCommand({
+          Bucket: bucket,
+          Key: resumeDownloadKey,
+          Body: resumeDownloadBody,
+          ContentType: "text/plain",
         }),
       );
       await seedClient.send(
@@ -323,6 +336,78 @@ describe.skipIf(required.some((name) => !process.env[name]))("MinIO/S3 integrati
       await expect(readFile(join(downloadRoot, prefix, "manifest.json"), "utf8")).resolves.toBe(
         JSON.stringify({ ok: true }),
       );
+
+      const observedDownloadRanges: Array<string | undefined> = [];
+      const observedDownloadIfMatches: Array<string | undefined> = [];
+      let injectedDownloadFailure = false;
+      const resumeAdapter = {
+        bundle: async (...args: Parameters<S3Adapter["bundle"]>) => {
+          const bundle = await adapter.bundle(...args);
+          return {
+            ...bundle,
+            client: {
+              send: async (
+                command: {
+                  constructor: { name: string };
+                  input?: { IfMatch?: string; Key?: string; Range?: string };
+                },
+                options?: unknown,
+              ) => {
+                if (
+                  command.constructor.name === "GetObjectCommand" &&
+                  command.input?.Key === resumeDownloadKey
+                ) {
+                  observedDownloadRanges.push(command.input.Range);
+                  observedDownloadIfMatches.push(command.input.IfMatch);
+                  if (!injectedDownloadFailure) {
+                    injectedDownloadFailure = true;
+                    return { Body: failingReadableAfter(resumeDownloadPrefix) };
+                  }
+                }
+                return bundle.client.send(
+                  command as Parameters<S3Client["send"]>[0],
+                  options as Parameters<S3Client["send"]>[1],
+                );
+              },
+            } as unknown as S3Client,
+          };
+        },
+      } as S3Adapter;
+      const resumeQueue = new OperationQueue(resumeAdapter, logger);
+      const failedResumeReport = await resumeQueue.startDownload({
+        connectionId: connection.id,
+        bucket,
+        keys: [resumeDownloadKey],
+        prefixes: [],
+        destination: downloadRoot,
+        conflictPolicy: "overwrite",
+      });
+      await waitForReport(resumeQueue, failedResumeReport.id);
+      const failedResumeTransfer = resumeQueue.transfers[0]!;
+      expect(failedResumeTransfer.status).toBe("failed");
+      const resumeFinalPath = join(downloadRoot, prefix, "range-resume.txt");
+      await expect(readFile(`${resumeFinalPath}.part`, "utf8")).resolves.toBe(resumeDownloadPrefix);
+
+      const resumedReport = await resumeQueue.retryTransfer(failedResumeTransfer.id);
+      await waitForReport(resumeQueue, resumedReport.id);
+      expect(resumeQueue.reports.find((report) => report.id === resumedReport.id)).toEqual(
+        expect.objectContaining({
+          status: "succeeded",
+          succeeded: 1,
+          failed: 0,
+        }),
+      );
+      expect(resumeQueue.transfers[0]).toEqual(
+        expect.objectContaining({
+          attempts: 2,
+          bytesDone: resumeDownloadBody.length,
+          status: "succeeded",
+        }),
+      );
+      await expect(readFile(resumeFinalPath, "utf8")).resolves.toBe(resumeDownloadBody);
+      await expect(readFile(`${resumeFinalPath}.part`, "utf8")).rejects.toThrow("ENOENT");
+      expect(observedDownloadRanges).toEqual([undefined, `bytes=${resumeDownloadPrefix.length}-`]);
+      expect(observedDownloadIfMatches[1]).toMatch(/^"[a-f0-9]{32}"$/iu);
 
       await adapter.putTags(connection.id, bucket, key, {
         env: "integration",
@@ -784,4 +869,14 @@ async function fetchPresignedJson(
     request.on("error", reject);
     request.end();
   });
+}
+
+function failingReadableAfter(value: string): Readable {
+  return Readable.from(failingChunks(value));
+}
+
+async function* failingChunks(value: string): AsyncGenerator<Buffer> {
+  yield Buffer.from(value);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  throw new Error("Injected integration download failure.");
 }
