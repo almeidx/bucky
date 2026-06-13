@@ -11777,6 +11777,8 @@ describe("Bucky renderer", () => {
 
     const panel = await screen.findByRole("complementary", { name: "Diagnostics" });
     const diagnostics = within(panel);
+    const entries = diagnostics.getByRole("list", { name: "Diagnostic entries" });
+    expect(within(entries).getAllByRole("listitem")).toHaveLength(1);
     expect(diagnostics.getByText("list-prefix")).toBeInTheDocument();
     expect(diagnostics.getByText("The provider denied list prefix.")).toBeInTheDocument();
     expect(diagnostics.getByText("https://s3.amazonaws.com")).toBeInTheDocument();

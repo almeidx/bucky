@@ -87,6 +87,16 @@ describe("app CSS layout contract", () => {
     ]);
     expectDeclarations(css, ".inspector.collapsed", [["display", "none"]]);
     expectDeclarations(css, ".transfer-drawer", [["grid-row", "4"]]);
+    expectDeclarations(css, ".diagnostics-panel", [
+      ["display", "grid"],
+      ["grid-template-rows", "auto auto minmax(0, 1fr)"],
+      ["max-height", "calc(100vh - 24px)"],
+      ["overflow", "hidden"],
+    ]);
+    expectDeclarations(css, ".diagnostics-list", [
+      ["min-height", "0"],
+      ["overflow", "auto"],
+    ]);
   });
 
   it("keeps the inspector from crowding narrower windows", async () => {

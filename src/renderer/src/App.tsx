@@ -5708,51 +5708,55 @@ function DiagnosticsPanel({
             : "Only warnings are written."}
         </small>
       </div>
-      {snapshot.diagnostics.map((entry) => (
-        <article key={entry.id}>
-          <strong>{entry.operation}</strong>
-          <span>{entry.message}</span>
-          <dl>
-            {entry.endpoint && (
-              <>
-                <dt>Endpoint</dt>
-                <dd>{entry.endpoint}</dd>
-              </>
-            )}
-            {entry.region && (
-              <>
-                <dt>Region</dt>
-                <dd>{entry.region}</dd>
-              </>
-            )}
-            {entry.httpStatus !== undefined && (
-              <>
-                <dt>Status</dt>
-                <dd>{entry.httpStatus}</dd>
-              </>
-            )}
-            {entry.providerRequestId && (
-              <>
-                <dt>Request ID</dt>
-                <dd>{entry.providerRequestId}</dd>
-              </>
-            )}
-            {entry.durationMs !== undefined && (
-              <>
-                <dt>Duration</dt>
-                <dd>{entry.durationMs} ms</dd>
-              </>
-            )}
-            {entry.retryCount !== undefined && (
-              <>
-                <dt>Retries</dt>
-                <dd>{entry.retryCount}</dd>
-              </>
-            )}
-          </dl>
-          {entry.raw && <pre>{entry.raw}</pre>}
-        </article>
-      ))}
+      <ul aria-label="Diagnostic entries" className="diagnostics-list">
+        {snapshot.diagnostics.map((entry) => (
+          <li key={entry.id}>
+            <article>
+              <strong>{entry.operation}</strong>
+              <span>{entry.message}</span>
+              <dl>
+                {entry.endpoint && (
+                  <>
+                    <dt>Endpoint</dt>
+                    <dd>{entry.endpoint}</dd>
+                  </>
+                )}
+                {entry.region && (
+                  <>
+                    <dt>Region</dt>
+                    <dd>{entry.region}</dd>
+                  </>
+                )}
+                {entry.httpStatus !== undefined && (
+                  <>
+                    <dt>Status</dt>
+                    <dd>{entry.httpStatus}</dd>
+                  </>
+                )}
+                {entry.providerRequestId && (
+                  <>
+                    <dt>Request ID</dt>
+                    <dd>{entry.providerRequestId}</dd>
+                  </>
+                )}
+                {entry.durationMs !== undefined && (
+                  <>
+                    <dt>Duration</dt>
+                    <dd>{entry.durationMs} ms</dd>
+                  </>
+                )}
+                {entry.retryCount !== undefined && (
+                  <>
+                    <dt>Retries</dt>
+                    <dd>{entry.retryCount}</dd>
+                  </>
+                )}
+              </dl>
+              {entry.raw && <pre>{entry.raw}</pre>}
+            </article>
+          </li>
+        ))}
+      </ul>
     </aside>
   );
 }
