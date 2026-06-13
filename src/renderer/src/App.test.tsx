@@ -3392,6 +3392,24 @@ describe("Bucky renderer", () => {
     expect(within(dialog).getByLabelText("Display name")).toHaveValue("AWS");
   });
 
+  it("ignores native refresh commands while a connection shell has no bucket", async () => {
+    const { api } = await renderWithMockApi({
+      state: {
+        bucket: undefined,
+        loaded: false,
+      },
+    });
+
+    await screen.findByLabelText("Open bucket example-backups");
+    vi.mocked(api.listPrefix).mockClear();
+
+    await emitNativeMenuCommand(api, "refresh");
+
+    await nextTick();
+    expect(api.listPrefix).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Open bucket example-backups")).toBeInTheDocument();
+  });
+
   it("ignores unavailable connection import from the native menu", async () => {
     const { api } = await renderWithMockApi({
       capabilities: {
@@ -13940,6 +13958,63 @@ describe("Bucky renderer", () => {
       .mock.calls.filter(([tab]) => tab.prefix === "" && tab.loaded === false);
     expect(historyUpdates).toHaveLength(1);
     await waitFor(() => expect(screen.getByLabelText("Path or S3 URI")).toHaveValue(""));
+  });
+
+  it("ignores mouse history navigation while an object preview is open", async () => {
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
+      bucket: request.bucket,
+      prefix: request.prefix,
+      rows:
+        request.prefix === ""
+          ? [
+              {
+                id: "prefix:configs/",
+                type: "prefix" as const,
+                key: "configs/",
+                displayName: "configs",
+              },
+            ]
+          : [
+              {
+                id: `object:${request.prefix}item.json`,
+                type: "object" as const,
+                key: `${request.prefix}item.json`,
+                displayName: "item.json",
+                size: 128,
+                contentType: "application/json",
+              },
+            ],
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: "End of prefix.",
+    }));
+    const { api } = await renderWithMockApi({ api: { listPrefix } });
+    const user = userEvent.setup();
+
+    await screen.findByText("configs");
+    await user.dblClick(screen.getByText("configs"));
+    await waitFor(() =>
+      expect(listPrefix).toHaveBeenCalledWith(expect.objectContaining({ prefix: "configs/" })),
+    );
+    const objectList = screen.getByLabelText("Object list");
+    await user.click(await screen.findByText("item.json"));
+    await objectList.focus();
+    await user.keyboard(" ");
+    expect(await screen.findByRole("dialog", { name: "Object preview" })).toBeInTheDocument();
+
+    vi.mocked(api.updateTab).mockClear();
+    listPrefix.mockClear();
+    fireEvent.mouseDown(window, { button: 3 });
+    fireEvent.mouseUp(window, { button: 3 });
+
+    await nextTick();
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("configs/");
+    expect(listPrefix).not.toHaveBeenCalled();
+    expect(api.updateTab).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        prefix: "",
+      }),
+    );
   });
 
   it("surfaces toolbar Back persistence failures without loading the history prefix", async () => {
