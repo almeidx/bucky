@@ -47,6 +47,21 @@ describe("MinIO Podman script", () => {
     expect(innerShell).not.toMatch(/\$\{(?:access_key|secret_key|bucket|scheme)\}/u);
   });
 
+  it("seeds an empty MinIO bucket with browsable generic fixtures", async () => {
+    const script = await readFile(scriptPath, "utf8");
+    const innerShell = minioClientShell(script);
+
+    expect(innerShell).toBeDefined();
+    expect(innerShell).toContain('mc "$@" ls --recursive "local/${MC_BUCKET}"');
+    expect(innerShell).toContain('mkdir -p "${seed_dir}/configs"');
+    expect(innerShell).toContain('"bucket=generic-backups"');
+    expect(innerShell).toContain('"${seed_dir}/database/snapshot.csv"');
+    expect(innerShell).toContain('"${seed_dir}/volumes/index.csv"');
+    expect(innerShell).toContain('"${seed_dir}/README.md"');
+    expect(innerShell).toContain('"${seed_dir}/manifest.json"');
+    expect(innerShell).toContain('mc "$@" cp --recursive "${seed_dir}/" "local/${MC_BUCKET}/"');
+  });
+
   it("wires TLS test settings through the integration environment", async () => {
     const script = await readFile(scriptPath, "utf8");
     const innerShell = minioClientShell(script);

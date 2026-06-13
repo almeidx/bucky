@@ -151,6 +151,17 @@ start_minio() {
       sleep 1
     done
     mc "$@" mb -p "local/${MC_BUCKET}" >/dev/null 2>&1 || true
+    if [ -z "$(mc "$@" ls --recursive "local/${MC_BUCKET}" 2>/dev/null)" ]; then
+      seed_dir="$(mktemp -d)"
+      trap "rm -rf \"${seed_dir}\"" EXIT
+      mkdir -p "${seed_dir}/configs" "${seed_dir}/database" "${seed_dir}/volumes"
+      printf "%s\n" "bucket=generic-backups" "region=us-east-1" >"${seed_dir}/configs/app.conf"
+      printf "%s\n" "created_at,kind" "2026-06-06T00:00:00Z,snapshot" >"${seed_dir}/database/snapshot.csv"
+      printf "%s\n" "volume_id,size_bytes" "vol-001,1024" >"${seed_dir}/volumes/index.csv"
+      printf "%s\n" "Bucky MinIO test bucket" >"${seed_dir}/README.md"
+      printf "%s\n" "{" "  \"name\": \"bucky-test-fixtures\"," "  \"version\": 1" "}" >"${seed_dir}/manifest.json"
+      mc "$@" cp --recursive "${seed_dir}/" "local/${MC_BUCKET}/" >/dev/null
+    fi
   '
 
   cat <<EOF
