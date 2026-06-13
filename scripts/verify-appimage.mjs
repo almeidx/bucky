@@ -44,12 +44,16 @@ function renderArtifactName(pattern, values) {
 }
 
 function resolveArtifactArch(packageMetadata, options) {
-  return (
+  return renderAppImageArtifactArch(
     nonEmptyString(options?.arch) ??
-    configuredAppImageArch(packageMetadata) ??
-    nonEmptyString(process.env.npm_config_arch) ??
-    process.arch
+      configuredAppImageArch(packageMetadata) ??
+      nonEmptyString(process.env.npm_config_arch) ??
+      process.arch,
   );
+}
+
+function renderAppImageArtifactArch(arch) {
+  return arch === "x64" ? "x86_64" : arch;
 }
 
 function configuredAppImageArch(packageMetadata) {

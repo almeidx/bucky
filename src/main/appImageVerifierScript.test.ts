@@ -58,7 +58,7 @@ describe("AppImage verifier script", () => {
     });
 
     expect(paths).toEqual({
-      appImagePath: join(root, "release", "Bucky-2.3.4-x64.AppImage"),
+      appImagePath: join(root, "release", "Bucky-2.3.4-x86_64.AppImage"),
       asarPath: join(root, "release/linux-unpacked/resources/app.asar"),
       licensePath: join(root, "LICENSE"),
     });
@@ -91,7 +91,7 @@ describe("AppImage verifier script", () => {
     const verifier = await loadVerifier();
     const root = "/tmp/bucky-package";
     const previousArch = process.env.npm_config_arch;
-    process.env.npm_config_arch = "arm64";
+    process.env.npm_config_arch = "x64";
     try {
       expect(
         verifier.resolvePackagedPaths(root, {
@@ -114,7 +114,7 @@ describe("AppImage verifier script", () => {
             },
           },
         }).appImagePath,
-      ).toBe(join(root, "release", "bucky-electron-4.0.0-arm64.AppImage"));
+      ).toBe(join(root, "release", "bucky-electron-4.0.0-x86_64.AppImage"));
     } finally {
       if (previousArch === undefined) {
         delete process.env.npm_config_arch;
@@ -146,7 +146,7 @@ describe("AppImage verifier script", () => {
       join(root, "release", "Bucky-5.0.0-arm64.AppImage"),
     );
     expect(verifier.resolvePackagedPaths(root, metadata, { arch: "x64" }).appImagePath).toBe(
-      join(root, "release", "Bucky-5.0.0-x64.AppImage"),
+      join(root, "release", "Bucky-5.0.0-x86_64.AppImage"),
     );
   });
 
