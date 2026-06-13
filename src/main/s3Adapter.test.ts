@@ -2858,6 +2858,35 @@ describe("S3Adapter", () => {
     expect(previewCodecMock.decode).toHaveBeenCalledWith(bytes, "windows-1252");
   });
 
+  it("falls back to UTF-8 when byte-detected preview decoding fails", async () => {
+    const adapter = await createAdapter();
+    const bytes = Buffer.from("detected decode fallback");
+    mockPreviewObject("text/plain", bytes);
+    previewCodecMock.detect.mockImplementation(() => "windows-1252");
+    previewCodecMock.decode.mockImplementation((input: Buffer, encoding: string) => {
+      expect(input).toEqual(bytes);
+      if (encoding === "windows-1252") {
+        throw new Error("detected decode failed");
+      }
+      return "detected decode fallback";
+    });
+
+    const preview = await adapter.preview({
+      connectionId: "conn" as ConnectionId,
+      bucket: "bucket",
+      key: "detected-decode-failure.txt",
+    });
+
+    expect(preview).toEqual(
+      expect.objectContaining({
+        kind: "text",
+        text: "detected decode fallback",
+      }),
+    );
+    expect(previewCodecMock.decode).toHaveBeenNthCalledWith(1, bytes, "windows-1252");
+    expect(previewCodecMock.decode).toHaveBeenNthCalledWith(2, bytes, "utf8");
+  });
+
   it("ignores malformed byte-detected preview encodings", async () => {
     const adapter = await createAdapter();
     const bytes = Buffer.from("plain text");

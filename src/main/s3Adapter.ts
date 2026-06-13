@@ -1044,7 +1044,7 @@ function providerTagSet(tags: unknown): NormalizedProviderTag[] {
     return [];
   }
   const normalized: NormalizedProviderTag[] = [];
-  for (const tag of tags ?? []) {
+  for (const tag of tags) {
     if (!isRecord(tag)) {
       continue;
     }
@@ -1674,7 +1674,7 @@ function normalizePreviewEncoding(value: unknown): string | undefined {
 
 function hasControlCharacter(value: string): boolean {
   return Array.from(value).some((character) => {
-    const code = character.codePointAt(0) ?? 0;
+    const code = character.charCodeAt(0);
     return code < 0x20 || code === 0x7f;
   });
 }
