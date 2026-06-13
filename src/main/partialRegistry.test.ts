@@ -67,6 +67,33 @@ describe("PartialFileRegistry", () => {
     }
   });
 
+  it("ignores unsupported future registry schemas during startup sweep", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      const futurePart = join(root, "future.part");
+      const futureRegistry = JSON.stringify(
+        {
+          schemaVersion: 2,
+          partPaths: [futurePart],
+        },
+        null,
+        2,
+      );
+      await writeFile(futurePart, "future partial");
+      await writeFile(paths.partialRegistryFile, futureRegistry);
+      await chmod(paths.partialRegistryFile, 0o644);
+      const registry = new PartialFileRegistry(paths);
+
+      expect(await registry.sweep()).toBe(0);
+
+      await expect(stat(futurePart)).resolves.toBeDefined();
+      expect(await readFile(paths.partialRegistryFile, "utf8")).toBe(futureRegistry);
+      expect((await stat(paths.partialRegistryFile)).mode & 0o777).toBe(0o600);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("clears missing restored part paths without counting removals", async () => {
     const { root, paths } = await tempPaths();
     try {

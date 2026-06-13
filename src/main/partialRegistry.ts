@@ -9,23 +9,32 @@ interface PartialRegistryFile {
 
 const PARTIAL_REGISTRY_SCHEMA_VERSION = 1;
 
+interface PartialRegistryLoadResult {
+  paths: Set<string>;
+  supported: boolean;
+}
+
 export class PartialFileRegistry {
   constructor(private readonly paths: AppPaths) {}
 
   async register(path: string): Promise<void> {
-    const paths = await this.load();
-    paths.add(path);
-    await this.save(paths);
+    const result = await this.load();
+    result.paths.add(path);
+    await this.save(result.paths);
   }
 
   async unregister(path: string): Promise<void> {
-    const paths = await this.load();
-    paths.delete(path);
-    await this.save(paths);
+    const result = await this.load();
+    result.paths.delete(path);
+    await this.save(result.paths);
   }
 
   async sweep(): Promise<number> {
-    const paths = await this.load();
+    const result = await this.load();
+    if (!result.supported) {
+      return 0;
+    }
+    const paths = result.paths;
     const remaining = new Set<string>();
     let removed = 0;
     for (const path of paths) {
@@ -48,17 +57,20 @@ export class PartialFileRegistry {
     return removed;
   }
 
-  private async load(): Promise<Set<string>> {
+  private async load(): Promise<PartialRegistryLoadResult> {
     try {
       const raw = await readFile(this.paths.partialRegistryFile, "utf8");
       const parsed = JSON.parse(raw) as Partial<PartialRegistryFile>;
-      if (!Array.isArray(parsed.partPaths)) {
-        return new Set();
-      }
       await repairFileMode(this.paths.partialRegistryFile);
-      return new Set(parsed.partPaths.filter(isPartialPath));
+      if (!isSupportedSchemaVersion(parsed.schemaVersion)) {
+        return { paths: new Set(), supported: false };
+      }
+      if (!Array.isArray(parsed.partPaths)) {
+        return { paths: new Set(), supported: true };
+      }
+      return { paths: new Set(parsed.partPaths.filter(isPartialPath)), supported: true };
     } catch {
-      return new Set();
+      return { paths: new Set(), supported: true };
     }
   }
 
@@ -72,6 +84,10 @@ export class PartialFileRegistry {
     await chmod(tmp, 0o600);
     await rename(tmp, this.paths.partialRegistryFile);
   }
+}
+
+function isSupportedSchemaVersion(value: unknown): boolean {
+  return value === undefined || value === 0 || value === PARTIAL_REGISTRY_SCHEMA_VERSION;
 }
 
 async function repairFileMode(path: string): Promise<void> {
