@@ -47,6 +47,30 @@ describe("PartialFileRegistry", () => {
     }
   });
 
+  it("does not persist invalid registered part paths", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      const valid = join(root, "valid.part");
+      const notPart = join(root, "valid.tmp");
+      const registry = new PartialFileRegistry(paths);
+
+      await registry.register("relative.part");
+      await registry.register(notPart);
+      await registry.unregister("relative.part");
+
+      await expect(readFile(paths.partialRegistryFile, "utf8")).rejects.toThrow("ENOENT");
+
+      await registry.register(valid);
+
+      expect(JSON.parse(await readFile(paths.partialRegistryFile, "utf8"))).toEqual({
+        schemaVersion: 1,
+        partPaths: [valid],
+      });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("tolerates missing or malformed registries", async () => {
     const { root, paths } = await tempPaths();
     try {

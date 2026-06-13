@@ -18,6 +18,9 @@ export class PartialFileRegistry {
   constructor(private readonly paths: AppPaths) {}
 
   async register(path: string): Promise<void> {
+    if (!isPartialPath(path)) {
+      return;
+    }
     const result = await this.load();
     if (!result.supported) {
       return;
@@ -27,6 +30,9 @@ export class PartialFileRegistry {
   }
 
   async unregister(path: string): Promise<void> {
+    if (!isPartialPath(path)) {
+      return;
+    }
     const result = await this.load();
     if (!result.supported) {
       return;
