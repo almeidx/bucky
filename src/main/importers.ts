@@ -196,8 +196,14 @@ export function parseIni(input: string): ParsedSection[] {
     }
     const sectionMatch = /^\[(.+)\]$/u.exec(line);
     if (sectionMatch) {
-      const rawName = sectionMatch[1]!;
-      const name = rawName.startsWith("profile ") ? rawName.slice("profile ".length) : rawName;
+      const rawName = sectionMatch[1]!.trim();
+      const name = (
+        rawName.startsWith("profile ") ? rawName.slice("profile ".length) : rawName
+      ).trim();
+      if (!name) {
+        current = undefined;
+        continue;
+      }
       current = { name, values: {} };
       sections.push(current);
       continue;
