@@ -24,6 +24,7 @@ import { installWindowSecurity } from "./windowSecurity.js";
 import { createMainWindowOptions } from "./windowOptions.js";
 import { markE2eRendererReady } from "./e2eReady.js";
 import { installApplicationMenu } from "./menu.js";
+import { configureAppMetadata } from "./appMetadata.js";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
 let mainWindow: BrowserWindow | undefined;
@@ -38,6 +39,7 @@ installSingleInstanceGuard({
 
 async function boot(): Promise<void> {
   await app.whenReady();
+  configureAppMetadata(app);
   const paths = await createAppPaths();
   await sweepTemp(paths);
   cleanupTempOnQuit = () => sweepTemp(paths);
