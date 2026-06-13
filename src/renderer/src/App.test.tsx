@@ -1024,6 +1024,50 @@ describe("Bucky renderer", () => {
     expect(within(objectList).getAllByText("foo")).toHaveLength(3);
   });
 
+  it("renders MDX objects with a document type label", async () => {
+    await renderWithMockApi({
+      api: {
+        listPrefix: vi.fn(async () => ({
+          bucket: "example-backups",
+          prefix: "",
+          rows: [
+            makeObjectRow({
+              key: "guide.mdx",
+              prefix: "",
+              type: "object",
+              size: 256,
+              contentType: "application/octet-stream",
+            }),
+          ],
+          isTruncated: false,
+          loadedCount: 1,
+          statusMessage: "End of prefix.",
+        })),
+        headObject: vi.fn(async (_connection, bucket, key) =>
+          objectDetailsToInspector({
+            bucket,
+            key,
+            size: 256,
+            lastModified: "2026-06-13T18:10:42.000Z",
+            contentType: "application/octet-stream",
+          }),
+        ),
+      },
+    });
+    const user = userEvent.setup();
+
+    const objectList = await screen.findByLabelText("Object list");
+    expect(within(objectList).getByText("guide.mdx")).toBeInTheDocument();
+    expect(within(objectList).getByText("MDX")).toBeInTheDocument();
+    expect(within(objectList).queryByText("Object")).not.toBeInTheDocument();
+
+    await user.click(within(objectList).getByText("guide.mdx"));
+
+    const inspectorPane = document.querySelector(".inspector");
+    expect(inspectorPane).toBeInstanceOf(HTMLElement);
+    expect(within(inspectorPane as HTMLElement).getByText("MDX")).toBeInTheDocument();
+  });
+
   it("renders row warning and error indicators without relying on color alone", async () => {
     const rowError: NormalizedError = {
       category: "unknown",

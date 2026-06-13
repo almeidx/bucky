@@ -1930,7 +1930,7 @@ function isTextual(contentType: string | undefined, key: string): boolean {
   ) {
     return true;
   }
-  if (/\.(txt|json|csv|log|md|xml|ya?ml|toml|ini|cfg|conf|properties|env|sh|sql)$/iu.test(key)) {
+  if (/\.(txt|json|csv|log|mdx?|xml|ya?ml|toml|ini|cfg|conf|properties|env|sh|sql)$/iu.test(key)) {
     return true;
   }
   const lowerBasename = key.slice(key.lastIndexOf("/") + 1).toLowerCase();

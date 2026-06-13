@@ -3096,6 +3096,7 @@ describe("S3Adapter", () => {
     mockPreviewObject("application/x-yaml", Buffer.from("enabled: true\n"));
     mockPreviewObject("application/toml", Buffer.from("enabled = true\n"));
     mockPreviewObject("application/octet-stream", Buffer.from("# Release notes\n"));
+    mockPreviewObject("application/octet-stream", Buffer.from("export const metadata = {};\n"));
     mockPreviewObject("application/octet-stream", Buffer.from("[default]\nregion = us-east-1\n"));
     mockPreviewObject("application/octet-stream", Buffer.from("APP_ENV=dev\n"));
     mockPreviewObject(undefined, Buffer.from("dist/\n"));
@@ -3121,6 +3122,11 @@ describe("S3Adapter", () => {
       connectionId: "conn" as ConnectionId,
       bucket: "bucket",
       key: "README.md",
+    });
+    const mdx = await adapter.preview({
+      connectionId: "conn" as ConnectionId,
+      bucket: "bucket",
+      key: "content/post.mdx",
     });
     const ini = await adapter.preview({
       connectionId: "conn" as ConnectionId,
@@ -3176,6 +3182,9 @@ describe("S3Adapter", () => {
     expect(yaml).toEqual(expect.objectContaining({ kind: "text", text: "enabled: true\n" }));
     expect(toml).toEqual(expect.objectContaining({ kind: "text", text: "enabled = true\n" }));
     expect(markdown).toEqual(expect.objectContaining({ kind: "text", text: "# Release notes\n" }));
+    expect(mdx).toEqual(
+      expect.objectContaining({ kind: "text", text: "export const metadata = {};\n" }),
+    );
     expect(ini).toEqual(
       expect.objectContaining({ kind: "text", text: "[default]\nregion = us-east-1\n" }),
     );

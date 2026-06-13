@@ -5743,6 +5743,13 @@ function formatObjectKindLabel(key: string, contentType?: string): string {
   ) {
     return "JSON file";
   }
+  if (
+    normalizedKey.endsWith(".mdx") ||
+    normalizedType === "text/mdx" ||
+    normalizedType === "application/mdx"
+  ) {
+    return "MDX";
+  }
   if (normalizedType === "text/markdown" || normalizedKey.endsWith(".md")) {
     return "Markdown";
   }
