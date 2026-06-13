@@ -295,6 +295,32 @@ describe("AppImage verifier script", () => {
     expect(failures).toEqual([]);
   });
 
+  it("accepts dependencies satisfied by Node builtins", async () => {
+    const verifier = await loadVerifier();
+    const appDir = await mkdtemp(join(tmpdir(), "bucky-appimage-verifier-"));
+    const failures: string[] = [];
+    try {
+      await writePackage(appDir, {
+        name: "packaged-app",
+        dependencies: {
+          "builtin-consumer": "1.0.0",
+        },
+      });
+      await writePackage(join(appDir, "node_modules/builtin-consumer"), {
+        name: "builtin-consumer",
+        dependencies: {
+          buffer: "5.0.0",
+        },
+      });
+
+      await verifier.requirePackagedDependencyGraph(appDir, failures);
+    } finally {
+      await rm(appDir, { force: true, recursive: true });
+    }
+
+    expect(failures).toEqual([]);
+  });
+
   it("validates AppImage runtime metadata command output", async () => {
     const verifier = await loadVerifier();
     const failures: string[] = [];

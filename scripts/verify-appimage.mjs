@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
 import { mkdtemp, readFile, readdir, rm, stat } from "node:fs/promises";
+import { builtinModules } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import process from "node:process";
@@ -17,6 +18,10 @@ export const requiredAsarEntries = [
   "/package.json",
   "/LICENSE",
 ];
+
+const nodeBuiltinDependencies = new Set(
+  builtinModules.map((name) => (name.startsWith("node:") ? name.slice(5) : name)),
+);
 
 export function resolvePackagedPaths(root, packageMetadata, options = {}) {
   const packageName = nonEmptyString(packageMetadata?.name);
@@ -200,6 +205,10 @@ async function collectPackageManifest(packageDir, manifests) {
 }
 
 async function packageCanResolveDependency(packageDir, dependencyName, appDir) {
+  if (nodeBuiltinDependencies.has(dependencyName)) {
+    return true;
+  }
+
   let currentDir = packageDir;
   while (currentDir.startsWith(appDir)) {
     if (await pathExists(join(currentDir, "node_modules", dependencyName, "package.json"))) {
