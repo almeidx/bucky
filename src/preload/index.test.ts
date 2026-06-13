@@ -257,6 +257,37 @@ describe("preload bridge", () => {
     ).rejects.toEqual(normalized);
   });
 
+  it("preserves ordinary IPC errors without normalized payloads", async () => {
+    const api = await loadPreloadApi();
+    const error = new Error("plain failure");
+    electronMock.ipcRenderer.invoke.mockRejectedValueOnce(error);
+
+    await expect(
+      api.listPrefix({ prefix: "" } as Parameters<BuckyApi["listPrefix"]>[0]),
+    ).rejects.toBe(error);
+  });
+
+  it("preserves primitive IPC rejections without normalized payloads", async () => {
+    const api = await loadPreloadApi();
+    electronMock.ipcRenderer.invoke.mockRejectedValueOnce("plain failure");
+
+    await expect(
+      api.listPrefix({ prefix: "" } as Parameters<BuckyApi["listPrefix"]>[0]),
+    ).rejects.toBe("plain failure");
+  });
+
+  it("preserves IPC errors with malformed normalized payloads", async () => {
+    const api = await loadPreloadApi();
+    const error = new Error(
+      `Error invoking remote method 'prefix:list': ${NORMALIZED_IPC_ERROR_PREFIX}{not-json`,
+    );
+    electronMock.ipcRenderer.invoke.mockRejectedValueOnce(error);
+
+    await expect(
+      api.listPrefix({ prefix: "" } as Parameters<BuckyApi["listPrefix"]>[0]),
+    ).rejects.toBe(error);
+  });
+
   it("refreshes snapshots for config, state, and diagnostics events", async () => {
     const api = await loadPreloadApi();
     const snapshot = { state: { tabs: [] } };

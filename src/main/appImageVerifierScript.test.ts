@@ -295,6 +295,37 @@ describe("AppImage verifier script", () => {
     expect(failures).toEqual([]);
   });
 
+  it("walks scoped packaged dependency manifests", async () => {
+    const verifier = await loadVerifier();
+    const appDir = await mkdtemp(join(tmpdir(), "bucky-appimage-verifier-"));
+    const failures: string[] = [];
+    try {
+      await writePackage(appDir, {
+        name: "packaged-app",
+        dependencies: {
+          "@scope/runtime": "1.0.0",
+        },
+      });
+      await writePackage(join(appDir, "node_modules/@scope/runtime"), {
+        name: "@scope/runtime",
+        dependencies: {
+          "shared-runtime": "1.0.0",
+        },
+      });
+      await writePackage(join(appDir, "node_modules/shared-runtime"), {
+        name: "shared-runtime",
+      });
+      await mkdir(join(appDir, "node_modules/@ignored/not-a-package"), { recursive: true });
+      await writeFile(join(appDir, "node_modules/@ignored/readme.txt"), "ignored\n");
+
+      await verifier.requirePackagedDependencyGraph(appDir, failures);
+    } finally {
+      await rm(appDir, { force: true, recursive: true });
+    }
+
+    expect(failures).toEqual([]);
+  });
+
   it("accepts dependencies satisfied by Node builtins", async () => {
     const verifier = await loadVerifier();
     const appDir = await mkdtemp(join(tmpdir(), "bucky-appimage-verifier-"));
