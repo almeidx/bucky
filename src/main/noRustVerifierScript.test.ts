@@ -88,6 +88,25 @@ describe("No Rust verifier script", () => {
     ]);
   });
 
+  it("ignores malformed package metadata and non-string script entries", async () => {
+    const verifier = await loadVerifier();
+    const failures: string[] = [];
+
+    verifier.inspectPackageMetadata(null, failures);
+    verifier.inspectPackageMetadata(
+      {
+        dependencies: ["@tauri-apps/api"],
+        scripts: {
+          build: ["cargo build"],
+          check: "pnpm run verify:no-rust",
+        },
+      },
+      failures,
+    );
+
+    expect(failures).toEqual([]);
+  });
+
   it("rejects Rust, Slint, and Clippy tooling in CI workflows", async () => {
     const root = await mkdtemp(join(tmpdir(), "bucky-no-rust-workflow-"));
     try {
@@ -119,6 +138,31 @@ describe("No Rust verifier script", () => {
           ".github/workflows/ci.yml:6 uses cargo: Rust/Slint build tooling is blocked",
           ".github/workflows/ci.yml:7 uses clippy-driver: Rust/Slint build tooling is blocked",
         ].join("\n"),
+      );
+    } finally {
+      await rm(root, { force: true, recursive: true });
+    }
+  });
+
+  it("recursively scans nested workflow files", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bucky-no-rust-nested-workflow-"));
+    try {
+      await mkdir(join(root, ".github", "workflows", "nested"), { recursive: true });
+      await writeFile(join(root, "package.json"), JSON.stringify({ scripts: {} }));
+      await writeFile(
+        join(root, ".github", "workflows", "nested", "desktop.yaml"),
+        ["name: nested", "jobs:", "  linux:", "    steps:", "      - run: rustup target list"].join(
+          "\n",
+        ),
+      );
+      await writeFile(
+        join(root, ".github", "workflows", "nested", "notes.txt"),
+        "cargo build is ignored outside workflow yaml\n",
+      );
+      const verifier = await loadVerifier();
+
+      await expect(verifier.verifyNoRust(root)).rejects.toThrow(
+        ".github/workflows/nested/desktop.yaml:5 uses rustup: Rust/Slint build tooling is blocked",
       );
     } finally {
       await rm(root, { force: true, recursive: true });

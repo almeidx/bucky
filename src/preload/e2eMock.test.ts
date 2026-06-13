@@ -54,6 +54,7 @@ describe("E2E preload mock", () => {
     expect(await api.importConnection("aws:default", false)).toEqual(snapshot);
     expect(await api.testConnection(connection.id)).toMatchObject({ ok: true });
     expect(await api.bucketVersioning(connection.id, activeTab.bucket ?? "")).toBeUndefined();
+    await expect(api.deleteBucket(connection.id, activeTab.bucket ?? "")).resolves.toBeUndefined();
     await expect(
       api.cancelListPrefixRequest("list-e2e" as Parameters<typeof api.cancelListPrefixRequest>[0]),
     ).resolves.toBeUndefined();
@@ -178,6 +179,7 @@ describe("E2E preload mock", () => {
     expect(transferCallback).toHaveBeenCalledWith([]);
 
     const unsubscribeSnapshot = api.onSnapshotChanged(snapshotCallback);
+    const unsubscribeNativeMenu = api.onNativeMenuCommand(vi.fn());
     await api.setVerboseLogging(false);
     await api.setLayout({
       inspectorOpen: true,
@@ -185,6 +187,7 @@ describe("E2E preload mock", () => {
       diagnosticsOpen: false,
     });
     unsubscribeSnapshot();
+    unsubscribeNativeMenu();
     await api.setRowSoftCeiling(750_000);
 
     expect(snapshotCallback).toHaveBeenCalledTimes(2);

@@ -84,6 +84,19 @@ describe("pnpm verifier script", () => {
     ]);
   });
 
+  it("reports missing package manager metadata without requiring scripts", async () => {
+    const verifier = await loadVerifier();
+    const failures: string[] = [];
+
+    verifier.inspectPackageMetadata({}, failures);
+    verifier.inspectPackageMetadata(null, failures);
+
+    expect(failures).toEqual([
+      "packageManager must declare pnpm v11",
+      "packageManager must declare pnpm v11",
+    ]);
+  });
+
   it("reports non-pnpm GitHub Actions workflow usage", async () => {
     const verifier = await loadVerifier();
     const failures: string[] = [];
@@ -120,6 +133,56 @@ describe("pnpm verifier script", () => {
       ".github/workflows/ci.yml:14 uses yarn instead of pnpm",
       ".github/workflows/ci.yml:15 uses bun instead of pnpm",
     ]);
+  });
+
+  it("accepts commented action inputs and folded pnpm run blocks", async () => {
+    const verifier = await loadVerifier();
+    const failures: string[] = [];
+
+    verifier.inspectWorkflowSource(
+      ".github/workflows/ci.yml",
+      [
+        "name: CI",
+        "jobs:",
+        "  linux:",
+        "    steps:",
+        "      - uses: pnpm/action-setup@v4",
+        "        with:",
+        "          # keep this pinned to the project toolchain",
+        "          version: '11.5.2'",
+        "      - run: >",
+        "          pnpm run check",
+        "      - name: after block",
+        "        run: pnpm run coverage # allowed",
+        "",
+      ].join("\n"),
+      failures,
+    );
+
+    expect(failures).toEqual([]);
+  });
+
+  it("stops scanning pnpm action inputs at the next workflow step", async () => {
+    const verifier = await loadVerifier();
+    const failures: string[] = [];
+
+    verifier.inspectWorkflowSource(
+      ".github/workflows/ci.yml",
+      [
+        "name: CI",
+        "jobs:",
+        "  linux:",
+        "    steps:",
+        "      - uses: pnpm/action-setup@v4",
+        "      - run: pnpm run check",
+        "        with:",
+        "          version: 11.5.2",
+        "",
+      ].join("\n"),
+      failures,
+    );
+
+    expect(failures).toEqual([".github/workflows/ci.yml:5 must pin pnpm/action-setup to pnpm v11"]);
   });
 
   it("requires pnpm setup when workflows run pnpm commands", async () => {
@@ -161,6 +224,51 @@ describe("pnpm verifier script", () => {
           "packages/app/yarn.lock is blocked: non-pnpm lockfile",
         ].join("\n"),
       );
+    } finally {
+      await rm(root, { force: true, recursive: true });
+    }
+  });
+
+  it("ignores non-workflow files in the workflow directory", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bucky-pnpm-verifier-non-workflow-"));
+    try {
+      await writeFile(
+        join(root, "package.json"),
+        JSON.stringify({
+          packageManager: "pnpm@11.5.2",
+          scripts: {},
+        }),
+      );
+      await writeFile(join(root, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
+      await writeNestedFile(join(root, ".github/workflows/notes.txt"), "run: npm ci\n");
+
+      const verifier = await loadVerifier();
+
+      await expect(verifier.verifyPnpm(root)).resolves.toEqual({
+        forbiddenLockfiles: [],
+        packageManager: "pnpm@11.5.2",
+      });
+    } finally {
+      await rm(root, { force: true, recursive: true });
+    }
+  });
+
+  it("surfaces unreadable workflow directory failures", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bucky-pnpm-verifier-workflow-error-"));
+    try {
+      await writeFile(
+        join(root, "package.json"),
+        JSON.stringify({
+          packageManager: "pnpm@11.5.2",
+          scripts: {},
+        }),
+      );
+      await writeFile(join(root, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
+      await writeNestedFile(join(root, ".github/workflows"), "not a directory\n");
+
+      const verifier = await loadVerifier();
+
+      await expect(verifier.verifyPnpm(root)).rejects.toMatchObject({ code: "ENOTDIR" });
     } finally {
       await rm(root, { force: true, recursive: true });
     }

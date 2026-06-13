@@ -13,7 +13,9 @@ describe("naming verifier script", () => {
     const root = await mkdtemp(join(tmpdir(), "bucky-naming-clean-"));
     try {
       await writeNestedFile(join(root, "src", "main", "index.ts"), "const word = 'atomic';\n");
+      await writeNestedFile(join(root, "LICENSE"), "Generic project license text.\n");
       await writeNestedFile(join(root, "README.md"), "Use example-backups for fixtures.\n");
+      await writeNestedFile(join(root, "assets", "logo.png"), `${forbiddenFixtureName()}\n`);
       await writeNestedFile(
         join(root, "node_modules", "fixture.js"),
         `${forbiddenFixtureName()}\n`,
@@ -23,6 +25,7 @@ describe("naming verifier script", () => {
       const verifier = await loadVerifier();
 
       await expect(verifier.verifyNaming(root)).resolves.toEqual([
+        "LICENSE",
         "README.md",
         "src/main/index.ts",
       ]);
