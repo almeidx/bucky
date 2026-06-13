@@ -182,10 +182,24 @@ describe("MVP scope verifier script", () => {
 
   it("reports missing or malformed AppImage package target metadata", async () => {
     const verifier = await loadVerifier();
+    const singleTargetFailures: string[] = [];
     const missingLinuxFailures: string[] = [];
     const missingTargetFailures: string[] = [];
     const malformedTargetFailures: string[] = [];
 
+    verifier.inspectPackageMetadata(
+      {
+        build: {
+          linux: {
+            target: {
+              target: "AppImage",
+              arch: "x64",
+            },
+          },
+        },
+      },
+      singleTargetFailures,
+    );
     verifier.inspectPackageMetadata(
       {
         build: {
@@ -213,6 +227,7 @@ describe("MVP scope verifier script", () => {
       malformedTargetFailures,
     );
 
+    expect(singleTargetFailures).toEqual([]);
     expect(missingLinuxFailures).toEqual([
       "build.linux.target must include an explicit x64 AppImage target",
     ]);

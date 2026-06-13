@@ -47,6 +47,7 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     const tableBox = await page.locator(".object-table").boundingBox();
     expect(tableBox?.width ?? 0).toBeGreaterThan(500);
     expect(tableBox?.height ?? 0).toBeGreaterThan(200);
+    await expectToolbarFilterLayoutAndPixels(page);
     await expectTabCloseGeometryAndPixels(page);
 
     const sidebarBox = await visibleBox(page.locator(".sidebar"), "sidebar");
@@ -307,6 +308,55 @@ async function expectActiveBucketRowPixels(page: Page): Promise<void> {
   expect(stats.nonWhite / stats.total).toBeGreaterThan(0.04);
   expect(stats.darkText).toBeGreaterThan(20);
   expect(stats.blueAccent).toBeGreaterThan(40);
+}
+
+async function expectToolbarFilterLayoutAndPixels(page: Page): Promise<void> {
+  const toolbar = page.locator(".toolbar").first();
+  const filter = page.locator(".bucket-filter");
+  await expect(toolbar).toBeVisible();
+  await expect(filter).toHaveCount(1);
+  await expect(page.getByRole("textbox", { name: "Toolbar filter loaded rows" })).toHaveCount(1);
+  await expect(page.getByPlaceholder("Filter loaded rows")).toHaveCount(1);
+  const metrics = await toolbar.evaluate((element) => {
+    const filterElement = element.querySelector(".bucket-filter");
+    const pathbar = element.querySelector(".pathbar");
+    if (!(filterElement instanceof HTMLElement) || !(pathbar instanceof HTMLElement)) {
+      throw new Error("Toolbar should expose one path bar and one filter control.");
+    }
+    const toolbarRect = element.getBoundingClientRect();
+    const filterRect = filterElement.getBoundingClientRect();
+    const pathbarRect = pathbar.getBoundingClientRect();
+    return {
+      filterHeight: filterRect.height,
+      filterRightGap: toolbarRect.right - filterRect.right,
+      filterWidth: filterElement.clientWidth,
+      pathbarToFilterGap: filterRect.left - pathbarRect.right,
+      pathbarWidth: pathbar.clientWidth,
+      scrollWidth: element.scrollWidth,
+      toolbarWidth: element.clientWidth,
+      verticalOffset: Math.abs(filterRect.y - pathbarRect.y),
+    };
+  });
+
+  expect(metrics.toolbarWidth).toBeGreaterThan(900);
+  expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.toolbarWidth + 1);
+  expect(metrics.pathbarWidth).toBeGreaterThan(350);
+  expect(metrics.filterWidth).toBeGreaterThanOrEqual(300);
+  expect(metrics.filterHeight).toBeGreaterThanOrEqual(36);
+  expect(metrics.pathbarToFilterGap).toBeGreaterThanOrEqual(8);
+  expect(metrics.filterRightGap).toBeGreaterThanOrEqual(0);
+  expect(metrics.verticalOffset).toBeLessThanOrEqual(1);
+
+  const screenshot = await filter.screenshot({ animations: "disabled" });
+  const image = decodePng(screenshot);
+  const stats = summarizePixels(image);
+
+  expect(image.width).toBeGreaterThanOrEqual(300);
+  expect(image.height).toBeGreaterThanOrEqual(36);
+  expect(stats.total).toBeGreaterThan(10_000);
+  expect(stats.coarseColors).toBeGreaterThan(5);
+  expect(stats.nonWhite / stats.total).toBeGreaterThan(0.02);
+  expect(stats.darkText).toBeGreaterThan(10);
 }
 
 async function expectConnectionDialogPixels(page: Page): Promise<void> {

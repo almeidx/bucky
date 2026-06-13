@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -230,6 +230,50 @@ describe("AppImage smoke script", () => {
       name: "bucky-electron",
       version: "0.1.0",
     });
+  });
+
+  it("runs a fake executable through the default launch helpers", async () => {
+    const smoke = await loadSmokeScript();
+    const root = await mkdtemp(join(tmpdir(), "bucky-appimage-smoke-defaults-"));
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    try {
+      await mkdir(join(root, "release"), { recursive: true });
+      await writeFile(
+        join(root, "package.json"),
+        JSON.stringify({
+          build: {
+            productName: "Bucky",
+          },
+          name: "bucky-electron",
+          version: "0.1.0",
+        }),
+      );
+      await writeFile(
+        join(root, "release", "Bucky-0.1.0.AppImage"),
+        [
+          "#!/bin/sh",
+          'printf "%s\\n" \'{"title":"Bucky"}\' > "$BUCKY_E2E_READY_FILE"',
+          "exit 0",
+          "",
+        ].join("\n"),
+        { mode: 0o755 },
+      );
+
+      await smoke.smokeTestAppImage(root, {
+        hasCommand: () => false,
+      });
+
+      expect(log).toHaveBeenCalledWith(
+        `Verified AppImage launches renderer and exits: ${join(
+          root,
+          "release",
+          "Bucky-0.1.0.AppImage",
+        )}`,
+      );
+    } finally {
+      log.mockRestore();
+      await rm(root, { force: true, recursive: true });
+    }
   });
 
   it("terminates the smoke process and cleans up when the renderer marker is invalid", async () => {
