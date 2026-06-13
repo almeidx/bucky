@@ -6919,15 +6919,44 @@ function makePartialRegistry(): {
   };
 }
 
-async function waitForReport(queue: OperationQueue, id: string, maxAttempts = 50): Promise<void> {
-  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-    const report = queue.reports.find((item) => item.id === id);
-    if (report && ["succeeded", "failed", "canceled", "skipped"].includes(report.status)) {
-      return;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 0));
+function hasTerminalReport(queue: OperationQueue, id: string): boolean {
+  const report = queue.reports.find((item) => item.id === id);
+  return Boolean(report && ["succeeded", "failed", "canceled", "skipped"].includes(report.status));
+}
+
+async function waitForReport(queue: OperationQueue, id: string, timeoutMs = 5_000): Promise<void> {
+  if (hasTerminalReport(queue, id)) {
+    return;
   }
-  throw new Error("Operation report did not finish.");
+  await new Promise<void>((resolve, reject) => {
+    let settled = false;
+    let unsubscribe: () => void = () => undefined;
+    let timeout: ReturnType<typeof setTimeout>;
+    const finish = (error?: Error) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      clearTimeout(timeout);
+      unsubscribe();
+      if (error) {
+        reject(error);
+      } else {
+        resolve();
+      }
+    };
+    timeout = setTimeout(() => {
+      finish(new Error("Operation report did not finish."));
+    }, timeoutMs);
+    unsubscribe = queue.onChange(() => {
+      if (hasTerminalReport(queue, id)) {
+        finish();
+      }
+    });
+    if (hasTerminalReport(queue, id)) {
+      finish();
+    }
+  });
 }
 
 async function waitForCondition(fn: () => boolean): Promise<void> {
