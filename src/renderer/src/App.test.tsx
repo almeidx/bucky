@@ -5419,6 +5419,7 @@ describe("Bucky renderer", () => {
     fireEvent.keyDown(filterInput, { key: "i", ctrlKey: true });
     fireEvent.keyDown(filterInput, { key: "d", ctrlKey: true });
     fireEvent.keyDown(filterInput, { key: "w", ctrlKey: true });
+    fireEvent.keyDown(filterInput, { key: "Delete" });
 
     expect(writeText).not.toHaveBeenCalled();
     expect(api.updateTab).not.toHaveBeenCalledWith(
@@ -5429,7 +5430,21 @@ describe("Bucky renderer", () => {
     expect(api.setLayout).not.toHaveBeenCalled();
     expect(api.startDownload).not.toHaveBeenCalled();
     expect(api.closeTab).not.toHaveBeenCalled();
+    expect(api.startDelete).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog", { name: "Delete dialog" })).not.toBeInTheDocument();
     expect(filterInput).toHaveFocus();
+  });
+
+  it("keeps browser tabs to one visible label line", async () => {
+    await renderWithMockApi({ state: { prefix: "configs/" } });
+
+    const tabButton = await screen.findByRole("button", {
+      name: "Activate tab example-backups",
+    });
+
+    expect(tabButton).toHaveAttribute("title", "example-backups · configs/");
+    expect(within(tabButton).getByText("example-backups")).toBeInTheDocument();
+    expect(tabButton.querySelector("small")).toBeNull();
   });
 
   it("routes global shortcuts from non-element event targets", async () => {
@@ -7733,6 +7748,30 @@ describe("Bucky renderer", () => {
     await user.click(screen.getByLabelText("Delete"));
     expect(await screen.findByText("Delete manifest.json?")).toBeInTheDocument();
     await user.click(screen.getByLabelText("Confirm delete"));
+
+    await waitFor(() =>
+      expect(api.startDelete).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        keys: ["manifest.json"],
+        prefixes: [],
+      }),
+    );
+  });
+
+  it("opens the delete confirmation from the Delete key", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+    vi.mocked(api.startDelete).mockClear();
+
+    await user.keyboard("{Delete}");
+
+    const dialog = await screen.findByRole("dialog", { name: "Delete dialog" });
+    expect(within(dialog).getByText("Delete manifest.json?")).toBeInTheDocument();
+    expect(api.startDelete).not.toHaveBeenCalled();
+
+    await user.click(within(dialog).getByLabelText("Confirm delete"));
 
     await waitFor(() =>
       expect(api.startDelete).toHaveBeenCalledWith({

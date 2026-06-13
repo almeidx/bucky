@@ -525,7 +525,7 @@ svg {
   min-width: 0;
   height: 100%;
   align-content: center;
-  gap: 1px;
+  overflow: hidden;
   padding: 0 8px;
   border: 0;
   color: inherit;
@@ -538,16 +538,12 @@ svg {
   background: transparent;
 }
 
-.tab-title,
-.tab small {
+.tab-title {
+  display: block;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.tab small {
-  color: #6b7280;
-  font-size: 12px;
 }
 
 .tab-close {
@@ -886,7 +882,8 @@ tr.selected th[scope="row"] {
 .inspector {
   border-left: 1px solid #dfe3e9;
   background: #f8f9fb;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .inspector.collapsed {
@@ -895,11 +892,13 @@ tr.selected th[scope="row"] {
 
 .inspector-body {
   display: grid;
+  min-width: 0;
   gap: 0;
 }
 
 .inspector-hero {
   display: grid;
+  min-width: 0;
   justify-items: center;
   gap: 6px;
   padding: 16px 18px 12px;
@@ -942,6 +941,7 @@ tr.selected th[scope="row"] {
 
 dl {
   display: grid;
+  min-width: 0;
   grid-template-columns: 130px minmax(0, 1fr);
   gap: 10px;
   margin: 0;
@@ -959,9 +959,12 @@ dd {
   margin: 0;
   overflow-wrap: anywhere;
   text-align: right;
+  word-break: break-word;
 }
 
 .inspector-actions {
+  min-width: 0;
+  flex-wrap: wrap;
   padding: 12px 18px;
   justify-content: center;
   border-bottom: 1px solid #e1e5eb;
@@ -969,8 +972,12 @@ dd {
 }
 
 .inspector-actions button {
+  flex: 1 1 128px;
+  min-width: 0;
+  max-width: 100%;
   min-height: 38px;
   padding: 0 14px;
+  justify-content: center;
 }
 
 .inspector-actions button:first-child {
@@ -992,6 +999,7 @@ dd {
 
 .selection-list {
   display: grid;
+  min-width: 0;
   gap: 6px;
   padding: 12px 18px 18px;
   border-top: 1px solid #e1e5eb;
@@ -1702,8 +1710,7 @@ dt,
 .selection-list span,
 .selection-list small,
 .connection-form-header > div > span,
-.connection-field span,
-.tab small {
+.connection-field span {
   color: var(--text-muted);
 }
 

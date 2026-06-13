@@ -678,14 +678,19 @@ export default function App(): ReactElement {
     const listener = (event: globalThis.KeyboardEvent) => {
       if (
         event.key === "Escape" &&
-        !isEditableTarget(event.target) &&
-        dialog.kind === "none" &&
-        !paletteOpen &&
-        !contextMenu &&
-        !bucketContextMenu
+        shouldHandleObjectSelectionShortcut(event.target) &&
+        hasActiveObjectSelection()
       ) {
         event.preventDefault();
         void clearSelectedRows();
+      }
+      if (
+        event.key === "Delete" &&
+        shouldHandleObjectSelectionShortcut(event.target) &&
+        selectedRows.length > 0
+      ) {
+        event.preventDefault();
+        void requestDelete();
       }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
@@ -1026,6 +1031,21 @@ export default function App(): ReactElement {
     return (
       dialog.kind !== "none" || paletteOpen || Boolean(contextMenu) || Boolean(bucketContextMenu)
     );
+  }
+
+  function shouldHandleObjectSelectionShortcut(target: EventTarget | null): boolean {
+    return (
+      !isEditableTarget(target) &&
+      dialog.kind === "none" &&
+      !paletteOpen &&
+      !contextMenu &&
+      !bucketContextMenu
+    );
+  }
+
+  function hasActiveObjectSelection(): boolean {
+    const tab = activeTabValue;
+    return Boolean(tab && (tab.selectedKeys.length > 0 || (tab.selectedRowIds?.length ?? 0) > 0));
   }
 
   function isDuplicateHistoryMouseEvent(event: globalThis.MouseEvent): boolean {
@@ -4631,10 +4651,13 @@ export default function App(): ReactElement {
                   aria-label={`Activate tab ${item.bucket ?? "New tab"}`}
                   className="tab-activate"
                   onClick={() => void activateTab(item)}
-                  title={item.bucket ?? "New tab"}
+                  title={
+                    item.prefix
+                      ? `${item.bucket ?? "New tab"} · ${item.prefix}`
+                      : (item.bucket ?? "New tab")
+                  }
                 >
                   <span className="tab-title">{item.bucket ?? "New tab"}</span>
-                  <small>{item.prefix || "/"}</small>
                 </button>
                 <button
                   aria-label={`Close tab ${item.bucket ?? "New tab"}`}

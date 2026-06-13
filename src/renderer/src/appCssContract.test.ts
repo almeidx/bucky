@@ -45,6 +45,14 @@ describe("app CSS layout contract", () => {
       ["display", "grid"],
       ["min-width", "0"],
       ["height", "100%"],
+      ["overflow", "hidden"],
+    ]);
+    expectDeclarations(css, ".tab-title", [
+      ["display", "block"],
+      ["min-width", "0"],
+      ["overflow", "hidden"],
+      ["text-overflow", "ellipsis"],
+      ["white-space", "nowrap"],
     ]);
     expectDeclarations(css, ".tab-close", [
       ["align-self", "center"],
@@ -101,9 +109,29 @@ describe("app CSS layout contract", () => {
     ]);
     expectDeclarations(css, ".inspector", [
       ["border-left", "1px solid #dfe3e9"],
-      ["overflow", "auto"],
+      ["overflow-x", "hidden"],
+      ["overflow-y", "auto"],
+    ]);
+    expectDeclarations(css, ".inspector-body", [
+      ["display", "grid"],
+      ["min-width", "0"],
     ]);
     expectDeclarations(css, ".inspector.collapsed", [["display", "none"]]);
+    expectDeclarations(css, "dl", [["min-width", "0"]]);
+    expectDeclarations(css, "dd", [
+      ["min-width", "0"],
+      ["overflow-wrap", "anywhere"],
+      ["word-break", "break-word"],
+    ]);
+    expectDeclarations(css, ".inspector-actions", [
+      ["min-width", "0"],
+      ["flex-wrap", "wrap"],
+    ]);
+    expectDeclarations(css, ".inspector-actions button", [
+      ["flex", "1 1 128px"],
+      ["min-width", "0"],
+      ["max-width", "100%"],
+    ]);
     expectDeclarations(css, ".transfer-drawer", [["grid-row", "4"]]);
     expectDeclarations(css, ".diagnostics-panel", [
       ["display", "grid"],
