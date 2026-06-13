@@ -79,6 +79,7 @@
   },
   "devDependencies": {
     "@electron/asar": "3.4.1",
+    "@electron/get": "5.0.0",
     "@playwright/test": "^1.60.0",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
