@@ -373,7 +373,11 @@ function portalSelectionFromResponse(response: {
   if (response.response !== 0) {
     return { status: "canceled" };
   }
-  const uri = response.results.uris?.value?.[0];
+  const uris = response.results.uris?.value;
+  if (!Array.isArray(uris)) {
+    return { status: "unavailable" };
+  }
+  const uri = uris[0];
   if (typeof uri !== "string") {
     return { status: "unavailable" };
   }

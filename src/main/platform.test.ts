@@ -64,7 +64,7 @@ const dbusMock = vi.hoisted(() => {
 
   interface QueuedResponse {
     response: number;
-    uris: string[];
+    uris: unknown;
   }
 
   interface PortalCall {
@@ -211,7 +211,7 @@ const dbusMock = vi.hoisted(() => {
     returnMalformedHandleOnce() {
       returnMalformedHandle = true;
     },
-    queueResponse(uris: string[], response = 0) {
+    queueResponse(uris: unknown, response = 0) {
       responses.push({ response, uris });
     },
     reset() {
@@ -637,6 +637,31 @@ describe("platform integration helpers", () => {
     await withCommandScripts({ gdbus: portalIntrospectionScript() }, async () => {
       dbusMock.queueResponse(["not-a-file-uri"]);
       dbusMock.queueResponse(["https://example.test/report.txt"]);
+      electronMock.showOpenDialog.mockResolvedValueOnce({
+        canceled: false,
+        filePaths: ["/tmp/downloads"],
+      });
+      electronMock.showSaveDialog.mockResolvedValueOnce({
+        canceled: false,
+        filePath: "/tmp/downloads/report.txt",
+      });
+      const { chooseDirectory, chooseSavePath } = await import("./platform.js");
+
+      await expect(chooseDirectory("/tmp")).resolves.toBe("/tmp/downloads");
+      await expect(chooseSavePath("/tmp/report.txt")).resolves.toBe("/tmp/downloads/report.txt");
+
+      expect(electronMock.showOpenDialog).toHaveBeenCalledWith({
+        defaultPath: "/tmp",
+        properties: ["openDirectory", "createDirectory"],
+      });
+      expect(electronMock.showSaveDialog).toHaveBeenCalledWith({ defaultPath: "/tmp/report.txt" });
+    });
+  });
+
+  it("falls back to Electron pickers when portal URI results have malformed shapes", async () => {
+    await withCommandScripts({ gdbus: portalIntrospectionScript() }, async () => {
+      dbusMock.queueResponse("not-an-array");
+      dbusMock.queueResponse([123]);
       electronMock.showOpenDialog.mockResolvedValueOnce({
         canceled: false,
         filePaths: ["/tmp/downloads"],
