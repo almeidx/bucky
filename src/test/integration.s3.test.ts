@@ -17,6 +17,7 @@ import { OperationQueue } from "../main/operationQueue.js";
 import type { AppPaths } from "../main/paths.js";
 import { S3Adapter } from "../main/s3Adapter.js";
 import { SecretStore } from "../main/secretStore.js";
+import type { ConnectionId } from "../shared/types.js";
 
 const required = [
   "BUCKY_TEST_S3_ENDPOINT",
@@ -34,10 +35,16 @@ describe.skipIf(required.some((name) => !process.env[name]))("MinIO/S3 integrati
     const region = process.env.BUCKY_TEST_S3_REGION ?? "us-east-1";
     const bucket = process.env.BUCKY_TEST_S3_BUCKET!;
     const customCaBundlePath = process.env.BUCKY_TEST_S3_CUSTOM_CA_BUNDLE;
+    const multipartCopyThresholdBytes = optionalBoundedPositiveIntegerEnv(
+      "BUCKY_TEST_S3_MULTIPART_COPY_THRESHOLD_BYTES",
+      1024 * 1024,
+    );
     const prefix = `bucky-it-${Date.now()}/`;
     const key = `${prefix}manifest.json`;
     const renameSourceKey = `${prefix}rename-source.txt`;
     const renameDestinationKey = `${prefix}renamed/rename-destination.txt`;
+    const multipartRenameSourceKey = `${prefix}multipart-source.txt`;
+    const multipartRenameDestinationKey = `${prefix}multipart/multipart-destination.txt`;
     const crossBucket = `bucky-it-dest-${Date.now()}`;
     const crossBucketSourceKey = `${prefix}cross-bucket-source.txt`;
     const crossBucketDestinationKey = `${prefix}cross-bucket-destination.txt`;
@@ -53,6 +60,8 @@ describe.skipIf(required.some((name) => !process.env[name]))("MinIO/S3 integrati
       key,
       renameSourceKey,
       renameDestinationKey,
+      multipartRenameSourceKey,
+      multipartRenameDestinationKey,
       crossBucketSourceKey,
       deleteKey,
       ...deletePrefixKeys,
@@ -97,6 +106,16 @@ describe.skipIf(required.some((name) => !process.env[name]))("MinIO/S3 integrati
           ContentType: "text/plain",
         }),
       );
+      if (multipartCopyThresholdBytes !== undefined) {
+        await seedClient.send(
+          new PutObjectCommand({
+            Bucket: bucket,
+            Key: multipartRenameSourceKey,
+            Body: Buffer.alloc(multipartCopyThresholdBytes + 1, "m"),
+            ContentType: "text/plain",
+          }),
+        );
+      }
       await seedClient.send(
         new PutObjectCommand({
           Bucket: bucket,
@@ -178,7 +197,12 @@ describe.skipIf(required.some((name) => !process.env[name]))("MinIO/S3 integrati
       });
       const secretStore = new SecretStore(configStore);
       const logger = new Logger(paths);
-      const adapter = new S3Adapter(configStore, secretStore, logger);
+      const adapter = new S3Adapter(
+        configStore,
+        secretStore,
+        logger,
+        multipartCopyThresholdBytes === undefined ? undefined : { multipartCopyThresholdBytes },
+      );
       const queue = new OperationQueue(adapter, logger);
 
       const validation = await adapter.testConnection(connection.id);
@@ -311,6 +335,17 @@ describe.skipIf(required.some((name) => !process.env[name]))("MinIO/S3 integrati
         prefix,
       });
       expect(rootListingAfterRename.rows.some((row) => row.key === renameSourceKey)).toBe(false);
+
+      await exerciseOptionalMultipartRename({
+        thresholdBytes: multipartCopyThresholdBytes,
+        queue,
+        adapter,
+        connectionId: connection.id,
+        bucket,
+        prefix,
+        sourceKey: multipartRenameSourceKey,
+        destinationKey: multipartRenameDestinationKey,
+      });
 
       const crossBucketRenameReport = await queue.startRename(connection.id, {
         sourceBucket: bucket,
@@ -505,6 +540,66 @@ function chunk<T>(items: T[], size: number): T[][] {
     batches.push(items.slice(index, index + size));
   }
   return batches;
+}
+
+function optionalBoundedPositiveIntegerEnv(name: string, max: number): number | undefined {
+  const raw = process.env[name];
+  if (!raw) {
+    return undefined;
+  }
+  const parsed = Number(raw);
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > max) {
+    throw new Error(`${name} must be an integer between 1 and ${max}.`);
+  }
+  return parsed;
+}
+
+async function exerciseOptionalMultipartRename(input: {
+  thresholdBytes?: number;
+  queue: OperationQueue;
+  adapter: S3Adapter;
+  connectionId: ConnectionId;
+  bucket: string;
+  prefix: string;
+  sourceKey: string;
+  destinationKey: string;
+}): Promise<void> {
+  if (input.thresholdBytes === undefined) {
+    return;
+  }
+  const multipartRenameReport = await input.queue.startRename(input.connectionId, {
+    sourceBucket: input.bucket,
+    destinationBucket: input.bucket,
+    remoteConflictPolicy: "overwrite",
+    items: [
+      {
+        sourceKey: input.sourceKey,
+        destinationKey: input.destinationKey,
+        size: input.thresholdBytes + 1,
+        deleteOriginalAfterCopy: true,
+      },
+    ],
+    requiresMultipartCopy: true,
+    warning: "copy then delete",
+  });
+  await waitForReport(input.queue, multipartRenameReport.id);
+  expect(input.queue.reports.find((report) => report.id === multipartRenameReport.id)?.status).toBe(
+    "succeeded",
+  );
+  const multipartRenamed = await input.adapter.headObject(
+    input.connectionId,
+    input.bucket,
+    input.destinationKey,
+  );
+  expect(multipartRenamed.size).toBe(input.thresholdBytes + 1);
+  const rootListingAfterMultipartRename = await input.adapter.listPrefix({
+    connectionId: input.connectionId,
+    bucket: input.bucket,
+    prefix: input.prefix,
+  });
+  expect(rootListingAfterMultipartRename.rows.some((row) => row.key === input.sourceKey)).toBe(
+    false,
+  );
 }
 
 async function fetchPresignedJson(

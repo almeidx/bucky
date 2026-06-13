@@ -79,6 +79,23 @@ describe("MinIO Podman script", () => {
     expect(innerShell).toContain("attempt=$((attempt + 1))");
   });
 
+  it("wires a small multipart-copy threshold into integration tests", async () => {
+    const script = await readFile(scriptPath, "utf8");
+
+    expect(script).toContain(
+      'multipart_copy_threshold="${BUCKY_TEST_S3_MULTIPART_COPY_THRESHOLD_BYTES:-1}"',
+    );
+    expect(script).toContain(
+      "BUCKY_TEST_S3_MULTIPART_COPY_THRESHOLD_BYTES must be a positive integer.",
+    );
+    expect(script).toContain(
+      "export BUCKY_TEST_S3_MULTIPART_COPY_THRESHOLD_BYTES=${multipart_copy_threshold}",
+    );
+    expect(script).toContain(
+      '"BUCKY_TEST_S3_MULTIPART_COPY_THRESHOLD_BYTES=${multipart_copy_threshold}"',
+    );
+  });
+
   it("cleans generated TLS cert directories on down without touching custom cert dirs", async () => {
     const root = await mkdtemp(join(tmpdir(), "bucky-minio-down-"));
     const binDir = join(root, "bin");

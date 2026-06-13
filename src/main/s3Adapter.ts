@@ -125,14 +125,24 @@ interface NormalizedProviderTag {
   Value: string;
 }
 
+export interface S3AdapterOptions {
+  multipartCopyThresholdBytes?: number;
+}
+
 export class S3Adapter {
   private readonly limits = new Map<ConnectionId, LimitFunction>();
+  private readonly multipartCopyThresholdBytes: number;
 
   constructor(
     private readonly configStore: ConfigStore,
     private readonly secretStore: SecretStore,
     private readonly logger: Logger,
-  ) {}
+    options: S3AdapterOptions = {},
+  ) {
+    this.multipartCopyThresholdBytes = normalizeMultipartCopyThresholdBytes(
+      options.multipartCopyThresholdBytes,
+    );
+  }
 
   async testConnection(connectionId: ConnectionId): Promise<ValidationResult> {
     const started = performance.now();
@@ -719,7 +729,7 @@ export class S3Adapter {
       normalized.connectionId,
       normalized.destinationBucket,
     );
-    if ((normalized.size ?? 0) > SINGLE_COPY_LIMIT_BYTES) {
+    if ((normalized.size ?? 0) > this.multipartCopyThresholdBytes) {
       const { client: sourceClient } =
         normalized.sourceBucket === normalized.destinationBucket
           ? { client: destinationClient }
@@ -1429,6 +1439,13 @@ async function multipartCopyObject(
 
 function multipartCopyPartSize(size: number): number {
   return Math.max(SINGLE_COPY_LIMIT_BYTES, Math.ceil(size / 10_000));
+}
+
+function normalizeMultipartCopyThresholdBytes(value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 1) {
+    return SINGLE_COPY_LIMIT_BYTES;
+  }
+  return Math.min(SINGLE_COPY_LIMIT_BYTES, Math.floor(value));
 }
 
 function encodeTagging(tags: readonly NormalizedProviderTag[]): string | undefined {

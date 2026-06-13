@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConfigStore } from "./configStore.js";
 import type { Logger } from "./logger.js";
 import type { SecretStore } from "./secretStore.js";
+import type { S3AdapterOptions } from "./s3Adapter.js";
 import {
   DEFAULT_PRESIGN_SECONDS,
   DEFAULT_PREVIEW_BYTE_LIMIT,
@@ -4442,6 +4443,37 @@ describe("S3Adapter", () => {
     expect(awsMock.send.mock.calls[3]?.[0]?.input.CopySource).toBe("bucket/large.bin");
   });
 
+  it("allows integration tests to lower the multipart copy threshold", async () => {
+    const adapter = await createAdapter({}, {}, undefined, { multipartCopyThresholdBytes: 1 });
+    awsMock.send
+      .mockResolvedValueOnce({
+        ContentType: "text/plain",
+        Metadata: {},
+      })
+      .mockResolvedValueOnce({ TagSet: [] })
+      .mockResolvedValueOnce({ UploadId: "upload-1" })
+      .mockResolvedValueOnce({ CopyPartResult: { ETag: '"part-1"' } })
+      .mockResolvedValueOnce({});
+
+    await adapter.copyObject({
+      connectionId: "conn" as ConnectionId,
+      sourceBucket: "bucket",
+      sourceKey: "small.txt",
+      destinationBucket: "bucket",
+      destinationKey: "copied-small.txt",
+      size: 2,
+    });
+
+    expect(awsMock.send.mock.calls.map((call) => call[0]?.constructor.name)).toEqual([
+      "HeadObjectCommand",
+      "GetObjectTaggingCommand",
+      "CreateMultipartUploadCommand",
+      "UploadPartCopyCommand",
+      "CompleteMultipartUploadCommand",
+    ]);
+    expect(awsMock.send.mock.calls[3]?.[0]?.input.CopySourceRange).toBe("bytes=0-1");
+  });
+
   it("continues multipart copy without tags when source tag reading fails", async () => {
     const adapter = await createAdapter();
     awsMock.send
@@ -4913,6 +4945,7 @@ async function createAdapter(
   secretPatch: Partial<SecretPayload> = {},
   connectionPatch: Partial<ConnectionMetadata> = {},
   loadSecret?: (connection: ConnectionMetadata) => Promise<SecretPayload>,
+  options?: S3AdapterOptions,
 ) {
   const { S3Adapter } = await import("./s3Adapter.js");
   const connection: ConnectionMetadata = {
@@ -4951,11 +4984,14 @@ async function createAdapter(
     addDiagnostic: vi.fn(),
     warn: vi.fn(),
   } as unknown as Logger;
-  return Object.assign(new S3Adapter(configStore as unknown as ConfigStore, secretStore, logger), {
-    configStoreMock: configStore,
-    secretStoreMock: secretStore,
-    loggerMock: logger,
-  });
+  return Object.assign(
+    new S3Adapter(configStore as unknown as ConfigStore, secretStore, logger, options),
+    {
+      configStoreMock: configStore,
+      secretStoreMock: secretStore,
+      loggerMock: logger,
+    },
+  );
 }
 
 async function waitForCondition(fn: () => boolean): Promise<void> {
