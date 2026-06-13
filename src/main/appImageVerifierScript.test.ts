@@ -1,3 +1,5 @@
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -20,6 +22,8 @@ type PackagedPaths = {
 };
 
 type VerifierModule = {
+  requiredAsarEntries: string[];
+  requireAsarEntries(asarList: string, failures: string[]): void;
   requireAppImageRuntimeMetadata(
     versionOutput: string,
     offsetOutput: string,
@@ -31,6 +35,7 @@ type VerifierModule = {
     expectedAppImagePath: string,
     failures: string[],
   ): void;
+  requirePackagedDependencyGraph(appDir: string, failures: string[]): Promise<void>;
   requireRendererSecurityPolicy(html: string, label: string, failures: string[]): void;
   resolvePackagedPaths(
     root: string,
@@ -192,6 +197,94 @@ describe("AppImage verifier script", () => {
     ]);
   });
 
+  it("requires runtime modules that the packaged main process loads", async () => {
+    const verifier = await loadVerifier();
+    const failures: string[] = [];
+
+    expect(verifier.requiredAsarEntries).toContain(
+      "/node_modules/@aws/lambda-invoke-store/dist-cjs/invoke-store.js",
+    );
+
+    verifier.requireAsarEntries(
+      [
+        "/dist/main/index.js",
+        "/dist/preload/index.cjs",
+        "/dist/renderer/index.html",
+        "/node_modules/keytar/build/Release/keytar.node",
+        "/package.json",
+        "/LICENSE",
+      ].join("\n"),
+      failures,
+    );
+
+    expect(failures).toEqual([
+      "packaged app.asar is missing /node_modules/@aws/lambda-invoke-store/dist-cjs/invoke-store.js",
+    ]);
+  });
+
+  it("reports missing non-optional packaged dependencies", async () => {
+    const verifier = await loadVerifier();
+    const appDir = await mkdtemp(join(tmpdir(), "bucky-appimage-verifier-"));
+    const failures: string[] = [];
+    try {
+      await writePackage(appDir, {
+        name: "packaged-app",
+        dependencies: {
+          "root-runtime": "1.0.0",
+        },
+      });
+      await writePackage(join(appDir, "node_modules/root-runtime"), {
+        name: "root-runtime",
+        dependencies: {
+          "missing-runtime": "1.0.0",
+        },
+      });
+      await writePackage(join(appDir, "node_modules/optional-runtime"), {
+        name: "optional-runtime",
+        optionalDependencies: {
+          "missing-native": "1.0.0",
+        },
+      });
+
+      await verifier.requirePackagedDependencyGraph(appDir, failures);
+    } finally {
+      await rm(appDir, { force: true, recursive: true });
+    }
+
+    expect(failures).toEqual([
+      "packaged app.asar dependency root-runtime is missing missing-runtime",
+    ]);
+  });
+
+  it("accepts packaged dependencies resolved from the app node_modules tree", async () => {
+    const verifier = await loadVerifier();
+    const appDir = await mkdtemp(join(tmpdir(), "bucky-appimage-verifier-"));
+    const failures: string[] = [];
+    try {
+      await writePackage(appDir, {
+        name: "packaged-app",
+        dependencies: {
+          "root-runtime": "1.0.0",
+        },
+      });
+      await writePackage(join(appDir, "node_modules/root-runtime"), {
+        name: "root-runtime",
+        dependencies: {
+          "shared-runtime": "1.0.0",
+        },
+      });
+      await writePackage(join(appDir, "node_modules/shared-runtime"), {
+        name: "shared-runtime",
+      });
+
+      await verifier.requirePackagedDependencyGraph(appDir, failures);
+    } finally {
+      await rm(appDir, { force: true, recursive: true });
+    }
+
+    expect(failures).toEqual([]);
+  });
+
   it("validates AppImage runtime metadata command output", async () => {
     const verifier = await loadVerifier();
     const failures: string[] = [];
@@ -341,4 +434,9 @@ async function loadRendererViteConfig(): Promise<RendererViteModule> {
   return (await import(
     new URL("../../vite.config.ts", import.meta.url).href
   )) as RendererViteModule;
+}
+
+async function writePackage(dir: string, packageJson: Record<string, unknown>) {
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, "package.json"), `${JSON.stringify(packageJson)}\n`);
 }

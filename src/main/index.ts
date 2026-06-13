@@ -22,6 +22,7 @@ import {
 } from "./reportPersistence.js";
 import { installWindowSecurity } from "./windowSecurity.js";
 import { createMainWindowOptions } from "./windowOptions.js";
+import { markE2eRendererReady } from "./e2eReady.js";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
 let mainWindow: BrowserWindow | undefined;
@@ -123,6 +124,7 @@ async function boot(): Promise<void> {
   } else {
     await mainWindow.loadFile(rendererEntry);
   }
+  await markE2eRendererReady({ app, window: mainWindow });
   mainWindow.on("closed", () => {
     mainWindow = undefined;
   });

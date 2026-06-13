@@ -29,6 +29,8 @@ jobs:
         run: pnpm run package:appimage:prepared
       - name: Verify AppImage contents
         run: pnpm run verify:appimage
+      - name: Smoke test AppImage launch
+        run: pnpm run test:appimage
       - name: Upload AppImage artifact
         uses: actions/upload-artifact@v4
         with:

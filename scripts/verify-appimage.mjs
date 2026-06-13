@@ -1,11 +1,21 @@
 #!/usr/bin/env node
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
 import { listAppImageArtifacts } from "./clean-appimage-artifacts.mjs";
+
+export const requiredAsarEntries = [
+  "/dist/main/index.js",
+  "/dist/preload/index.cjs",
+  "/dist/renderer/index.html",
+  "/node_modules/@aws/lambda-invoke-store/dist-cjs/invoke-store.js",
+  "/node_modules/keytar/build/Release/keytar.node",
+  "/package.json",
+  "/LICENSE",
+];
 
 export function resolvePackagedPaths(root, packageMetadata, options = {}) {
   const packageName = nonEmptyString(packageMetadata?.name);
@@ -123,6 +133,92 @@ export function requireOnlyExpectedAppImages(appImagePaths, expectedAppImagePath
 
   for (const path of unexpectedPaths) {
     failures.push(`release contains unexpected AppImage artifact: ${path}`);
+  }
+}
+
+export function requireAsarEntries(asarList, failures) {
+  for (const entry of requiredAsarEntries) {
+    if (!asarList.includes(entry)) {
+      failures.push(`packaged app.asar is missing ${entry}`);
+    }
+  }
+}
+
+export async function requirePackagedDependencyGraph(appDir, failures) {
+  const manifests = [
+    {
+      dir: appDir,
+      packageJsonPath: join(appDir, "package.json"),
+    },
+    ...(await collectPackageManifests(join(appDir, "node_modules"))),
+  ];
+
+  for (const manifest of manifests) {
+    const packageJson = JSON.parse(await readFile(manifest.packageJsonPath, "utf8"));
+    const packageName = packageJson.name ?? manifest.dir;
+    for (const dependencyName of Object.keys(packageJson.dependencies ?? {})) {
+      if (!(await packageCanResolveDependency(manifest.dir, dependencyName, appDir))) {
+        failures.push(`packaged app.asar dependency ${packageName} is missing ${dependencyName}`);
+      }
+    }
+  }
+}
+
+async function collectPackageManifests(nodeModulesDir) {
+  if (!(await pathExists(nodeModulesDir))) {
+    return [];
+  }
+
+  const manifests = [];
+  for (const entry of await readdir(nodeModulesDir, { withFileTypes: true })) {
+    if (!entry.isDirectory() || entry.name.startsWith(".")) {
+      continue;
+    }
+    const entryPath = join(nodeModulesDir, entry.name);
+    if (entry.name.startsWith("@")) {
+      for (const scopedEntry of await readdir(entryPath, { withFileTypes: true })) {
+        if (!scopedEntry.isDirectory()) {
+          continue;
+        }
+        await collectPackageManifest(join(entryPath, scopedEntry.name), manifests);
+      }
+      continue;
+    }
+    await collectPackageManifest(entryPath, manifests);
+  }
+  return manifests;
+}
+
+async function collectPackageManifest(packageDir, manifests) {
+  const packageJsonPath = join(packageDir, "package.json");
+  if (!(await pathExists(packageJsonPath))) {
+    return;
+  }
+  manifests.push({ dir: packageDir, packageJsonPath });
+  manifests.push(...(await collectPackageManifests(join(packageDir, "node_modules"))));
+}
+
+async function packageCanResolveDependency(packageDir, dependencyName, appDir) {
+  let currentDir = packageDir;
+  while (currentDir.startsWith(appDir)) {
+    if (await pathExists(join(currentDir, "node_modules", dependencyName, "package.json"))) {
+      return true;
+    }
+    const parentDir = dirname(currentDir);
+    if (parentDir === currentDir) {
+      break;
+    }
+    currentDir = parentDir;
+  }
+  return false;
+}
+
+async function pathExists(path) {
+  try {
+    await stat(path);
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -258,20 +354,7 @@ export async function verifyPackagedApp(root = process.cwd()) {
     failures.push(`Unable to inspect packaged app.asar: ${error.message}`);
   }
 
-  const requiredEntries = [
-    "/dist/main/index.js",
-    "/dist/preload/index.cjs",
-    "/dist/renderer/index.html",
-    "/node_modules/keytar/build/Release/keytar.node",
-    "/package.json",
-    "/LICENSE",
-  ];
-
-  for (const entry of requiredEntries) {
-    if (!asarList.includes(entry)) {
-      failures.push(`packaged app.asar is missing ${entry}`);
-    }
-  }
+  requireAsarEntries(asarList, failures);
 
   if (asarList.includes("/node_modules/usocket")) {
     failures.push("packaged app.asar includes the unused optional usocket module");
@@ -290,6 +373,7 @@ export async function verifyPackagedApp(root = process.cwd()) {
         "utf8",
       );
       requireRendererSecurityPolicy(rendererHtml, "packaged renderer index.html", failures);
+      await requirePackagedDependencyGraph(extractedAsarDir, failures);
     } finally {
       await rm(extractedAsarDir, { force: true, recursive: true });
     }
