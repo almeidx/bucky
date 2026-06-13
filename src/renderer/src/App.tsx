@@ -5076,9 +5076,7 @@ export default function App(): ReactElement {
                         </th>
                         <td aria-colindex={2}>{formatRowTypeForDisplay(row)}</td>
                         <td aria-colindex={3}>{formatBytes(row.size)}</td>
-                        <td aria-colindex={4}>
-                          {row.lastModified ? new Date(row.lastModified).toLocaleString() : ""}
-                        </td>
+                        <td aria-colindex={4}>{formatTimestamp(row.lastModified)}</td>
                         <td aria-colindex={5}>{row.storageClass ?? ""}</td>
                       </tr>
                     );
@@ -5546,7 +5544,7 @@ function Inspector(props: {
             <dt>Size</dt>
             <dd>{formatBytes(details.size)}</dd>
             <dt>Last modified</dt>
-            <dd>{details.lastModified ?? ""}</dd>
+            <dd>{formatTimestamp(details.lastModified)}</dd>
             <dt>Storage class</dt>
             <dd>{details.storageClass ?? ""}</dd>
             <dt>Content type</dt>
@@ -5687,9 +5685,7 @@ function SelectionInspector({
             <dt>Storage class</dt>
             <dd>{singleRow.storageClass ?? ""}</dd>
             <dt>Last modified</dt>
-            <dd>
-              {singleRow.lastModified ? new Date(singleRow.lastModified).toLocaleString() : ""}
-            </dd>
+            <dd>{formatTimestamp(singleRow.lastModified)}</dd>
           </>
         )}
       </dl>
@@ -5774,6 +5770,32 @@ function formatRowStatus(row: ObjectRow): string {
 
 function formatS3UriForDisplay(bucket: string | undefined, key: string): string {
   return bucket ? `s3://${bucket}/${escapeKeyForDisplay(key)}` : "";
+}
+
+function formatTimestamp(value: string | undefined): string {
+  if (!value) {
+    return "";
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+  return [
+    [
+      padDatePart(date.getUTCFullYear(), 4),
+      padDatePart(date.getUTCMonth() + 1),
+      padDatePart(date.getUTCDate()),
+    ].join("-"),
+    [
+      padDatePart(date.getUTCHours()),
+      padDatePart(date.getUTCMinutes()),
+      padDatePart(date.getUTCSeconds()),
+    ].join(":"),
+  ].join(" ");
+}
+
+function padDatePart(value: number, length = 2): string {
+  return value.toString().padStart(length, "0");
 }
 
 function pluralize(count: number, singular: string, plural = `${singular}s`): string {

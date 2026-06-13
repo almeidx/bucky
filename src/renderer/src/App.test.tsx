@@ -71,6 +71,8 @@ describe("Bucky renderer", () => {
     const objectList = screen.getByRole("grid", { name: "Object list" });
     expect(within(objectList).getByText("JSON file")).toBeInTheDocument();
     expect(within(objectList).getByText("Markdown")).toBeInTheDocument();
+    expect(within(objectList).getByText("2026-06-05 03:15:00")).toBeInTheDocument();
+    expect(within(objectList).getByText("2026-03-12 10:00:00")).toBeInTheDocument();
     const browserStatus = screen.getByLabelText("Browser status");
     expect(within(browserStatus).getByText("3 items")).toBeInTheDocument();
     expect(within(browserStatus).getByText("No selection")).toBeInTheDocument();
@@ -94,7 +96,7 @@ describe("Bucky renderer", () => {
     expect(inspectorView.getByText("Raw key", { selector: "dt" })).toBeInTheDocument();
     expect(inspectorView.getByText("JSON file")).toBeInTheDocument();
     expect(inspectorView.getByText("Escaped key")).toBeInTheDocument();
-    expect(inspectorView.getByText("2026-06-05T03:15:00.000Z")).toBeInTheDocument();
+    expect(inspectorView.getByText("2026-06-05 03:15:00")).toBeInTheDocument();
     expect(inspectorView.getByText("Standard")).toBeInTheDocument();
     expect(inspectorView.getByText("SHA256=abc123")).toBeInTheDocument();
     expect(
