@@ -1269,6 +1269,9 @@ describe("Bucky renderer", () => {
 
     expect(screen.queryByPlaceholderText("Search current bucket")).not.toBeInTheDocument();
     expect(screen.queryByPlaceholderText("Filter current bucket")).not.toBeInTheDocument();
+    expect(screen.getAllByPlaceholderText("Filter loaded rows")).toHaveLength(1);
+    expect(screen.getByLabelText("Toolbar filter loaded rows")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Filter loaded rows")).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText("Toolbar filter loaded rows"), "readme");
 
@@ -1408,11 +1411,9 @@ describe("Bucky renderer", () => {
     const user = userEvent.setup();
 
     await screen.findByText("manifest.json");
-    await user.type(screen.getByLabelText("Filter loaded rows"), "readme");
+    await user.type(screen.getByLabelText("Toolbar filter loaded rows"), "readme");
 
-    expect(
-      await screen.findByText("Filtering 3 loaded rows; possibly more rows exist."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Filtering 3 loaded rows; more may exist.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Load all and filter" }));
     expect(await screen.findByText("Load All and Filter")).toBeInTheDocument();
     expect(screen.getByText(/LIST requests/u)).toBeInTheDocument();
@@ -5406,7 +5407,7 @@ describe("Bucky renderer", () => {
     const writeText = vi.spyOn(navigator.clipboard, "writeText");
 
     await selectManifest(user);
-    const filterInput = screen.getByLabelText("Filter loaded rows");
+    const filterInput = screen.getByLabelText("Toolbar filter loaded rows");
     await user.type(filterInput, "manifest");
     vi.mocked(api.updateTab).mockClear();
     vi.mocked(api.setLayout).mockClear();

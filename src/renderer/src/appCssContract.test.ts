@@ -20,6 +20,12 @@ describe("app CSS layout contract", () => {
       ["min-height", "0"],
     ]);
     expectDeclarations(css, ".topbar", [["grid-row", "1"]]);
+    expectDeclarations(css, ".tabs", [
+      ["min-height", "32px"],
+      ["overflow-x", "auto"],
+      ["overflow-y", "hidden"],
+      ["scrollbar-width", "none"],
+    ]);
     expectDeclarations(css, ".warning-stack", [["grid-row", "2"]]);
     expectDeclarations(css, ".content-grid", [
       ["grid-row", "3"],
@@ -51,6 +57,16 @@ describe("app CSS layout contract", () => {
   it("keeps the object browser stable for large S3 listings", async () => {
     const css = await readFile(cssPath, "utf8");
 
+    expectDeclarations(css, ".browser-panel", [
+      ["display", "grid"],
+      ["grid-template-rows", "minmax(0, 1fr)"],
+    ]);
+    expectDeclarations(css, ".toolbar-filter-status", [
+      ["display", "inline-flex"],
+      ["min-width", "0"],
+      ["align-items", "center"],
+      ["gap", "8px"],
+    ]);
     expectDeclarations(css, ".object-table", [
       ["min-height", "0"],
       ["overflow", "auto"],

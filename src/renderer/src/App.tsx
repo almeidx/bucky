@@ -4607,6 +4607,32 @@ export default function App(): ReactElement {
                 placeholder="Filter loaded rows"
               />
             </label>
+            <div className="toolbar-filter-status">
+              {page.isTruncated && !page.fullyLoaded && (
+                <>
+                  <span className="filter-scope">
+                    {tab?.filterText ? "Filtering" : "Showing"} {page.rows.length.toLocaleString()}{" "}
+                    loaded rows; more may exist.
+                  </span>
+                  <button
+                    aria-label={tab?.filterText ? "Load all and filter" : "Load all rows"}
+                    title={estimateLoadAll(page.rows.length, page.isTruncated).message}
+                    onClick={() => requestLoadAll(tab?.filterText ? "filter" : "manual")}
+                  >
+                    {tab?.filterText ? "Load all and filter" : "Load all"}
+                  </button>
+                </>
+              )}
+              {page.fullyLoaded && tab?.filterText && (
+                <span className="filter-scope">
+                  Filtering all {page.rows.length.toLocaleString()} rows
+                </span>
+              )}
+              <span className="loaded-count">
+                {page.loading && <Loader2 className="spin" />}
+                {visibleRows.length.toLocaleString()} / {page.rows.length.toLocaleString()}
+              </span>
+            </div>
             <button
               aria-label="Toggle inspector"
               className={
@@ -4669,45 +4695,6 @@ export default function App(): ReactElement {
           }
         >
           <section className="browser-panel">
-            <div className="browser-actions">
-              <div className="filter-box">
-                <ListFilter />
-                <input
-                  aria-label="Filter loaded rows"
-                  value={tab?.filterText ?? ""}
-                  onChange={(event) => void updateFilterText(event.currentTarget.value)}
-                  placeholder={
-                    page.fullyLoaded
-                      ? "Filter loaded rows"
-                      : `Filter ${page.rows.length.toLocaleString()} loaded rows`
-                  }
-                />
-                {page.isTruncated && !page.fullyLoaded && (
-                  <>
-                    <span className="filter-scope">
-                      Filtering {page.rows.length.toLocaleString()} loaded rows; possibly more rows
-                      exist.
-                    </span>
-                    <button
-                      aria-label={tab?.filterText ? "Load all and filter" : "Load all rows"}
-                      title={estimateLoadAll(page.rows.length, page.isTruncated).message}
-                      onClick={() => requestLoadAll(tab?.filterText ? "filter" : "manual")}
-                    >
-                      {tab?.filterText ? "Load all and filter" : "Load all"}
-                    </button>
-                  </>
-                )}
-                {page.fullyLoaded && tab?.filterText && (
-                  <span className="filter-scope">
-                    Filtering all {page.rows.length.toLocaleString()} rows
-                  </span>
-                )}
-              </div>
-              <span className="loaded-count">
-                {page.loading && <Loader2 className="spin" />}
-                {visibleRows.length.toLocaleString()} / {page.rows.length.toLocaleString()}
-              </span>
-            </div>
             <div
               aria-activedescendant={activeRowElementId}
               aria-colcount={5}

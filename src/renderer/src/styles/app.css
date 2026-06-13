@@ -237,7 +237,6 @@ svg {
 .section-actions,
 .toolbar,
 .tabs,
-.browser-actions,
 .drawer-header,
 .inspector-actions,
 .capabilities {
@@ -500,6 +499,12 @@ svg {
 .tabs {
   min-height: 32px;
   overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .tab {
@@ -595,7 +600,6 @@ svg {
 
 .pathbar input,
 .bucket-filter input,
-.filter-box input,
 .connection-form input,
 .connection-form select,
 .connection-form textarea,
@@ -660,35 +664,28 @@ svg {
 
 .browser-panel {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   background: #ffffff;
 }
 
-.browser-actions {
-  height: 42px;
-  padding: 6px 14px;
-  border-bottom: 1px solid #e1e5eb;
-}
-
-.filter-box {
-  display: grid;
-  height: 32px;
-  flex: 1;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+.toolbar-filter-status {
+  display: inline-flex;
+  min-width: 0;
   align-items: center;
-  gap: 6px;
-  color: #6b7280;
+  gap: 8px;
+  color: var(--text-muted);
 }
 
-.filter-box input {
+.toolbar-filter-status button {
   height: 32px;
-  padding: 0 8px;
+  padding: 0 10px;
+  white-space: nowrap;
 }
 
 .filter-scope {
   max-width: 210px;
   overflow: hidden;
-  color: #6b7280;
+  color: var(--text-muted);
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -724,11 +721,11 @@ thead th .sort svg {
 
 .loaded-count {
   display: inline-flex;
-  min-width: 110px;
+  min-width: 56px;
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
-  color: #6b7280;
+  color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1691,9 +1688,9 @@ dl,
 .bucket small,
 .import-unavailable,
 .capabilities,
-.filter-box,
 .filter-scope,
 .loaded-count,
+.toolbar-filter-status,
 .empty-state,
 .empty-inspector,
 .preview-message,
@@ -1758,7 +1755,6 @@ th,
 .dialog-stack textarea,
 .pathbar input,
 .bucket-filter input,
-.filter-box input,
 .palette input {
   border-color: var(--control-border);
   color: var(--text);
@@ -1776,7 +1772,6 @@ th,
 }
 
 .topbar,
-.browser-actions,
 .statusbar,
 .drawer-header,
 .inspector-actions,
