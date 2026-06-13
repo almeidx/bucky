@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
+import { listAppImageArtifacts } from "./clean-appimage-artifacts.mjs";
 
 export function resolvePackagedPaths(root, packageMetadata, options = {}) {
   const packageName = nonEmptyString(packageMetadata?.name);
@@ -114,6 +115,17 @@ export function requireRendererSecurityPolicy(html, label, failures) {
   }
 }
 
+export function requireOnlyExpectedAppImages(appImagePaths, expectedAppImagePath, failures) {
+  const expectedPath = resolve(expectedAppImagePath);
+  const unexpectedPaths = [
+    ...new Set(appImagePaths.map((path) => resolve(path)).filter((path) => path !== expectedPath)),
+  ].sort();
+
+  for (const path of unexpectedPaths) {
+    failures.push(`release contains unexpected AppImage artifact: ${path}`);
+  }
+}
+
 function rendererSecurityPolicy(html) {
   const meta = html.match(
     /<meta\b(?=[^>]*http-equiv=["']Content-Security-Policy["'])[^>]*>/iu,
@@ -176,6 +188,12 @@ export async function verifyPackagedApp(root = process.cwd()) {
   const packageMetadata = JSON.parse(await readFile(packagePath, "utf8"));
   const { appImagePath, asarPath, licensePath } = resolvePackagedPaths(root, packageMetadata);
   const failures = [];
+
+  try {
+    requireOnlyExpectedAppImages(await listAppImageArtifacts(root), appImagePath, failures);
+  } catch (error) {
+    failures.push(`Unable to inspect release AppImage artifacts: ${error.message}`);
+  }
 
   const appImage = await requireFile(appImagePath, "AppImage", failures);
   await requireFile(asarPath, "packaged app.asar", failures);

@@ -35,7 +35,7 @@
     "minio:down:tls": "BUCKY_MINIO_TLS=1 scripts/minio-podman.sh down",
     "test:minio": "scripts/minio-podman.sh test",
     "test:minio:tls": "scripts/minio-podman.sh test-tls",
-    "package:appimage:prepared": "electron-builder --linux AppImage --publish never",
+    "package:appimage:prepared": "node scripts/clean-appimage-artifacts.mjs && electron-builder --linux AppImage --publish never",
     "verify:appimage": "node scripts/verify-appimage.mjs",
     "package:appimage": "pnpm run build && pnpm run package:appimage:prepared"
   },

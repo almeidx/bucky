@@ -20,6 +20,11 @@ type PackagedPaths = {
 };
 
 type VerifierModule = {
+  requireOnlyExpectedAppImages(
+    appImagePaths: string[],
+    expectedAppImagePath: string,
+    failures: string[],
+  ): void;
   requireRendererSecurityPolicy(html: string, label: string, failures: string[]): void;
   resolvePackagedPaths(
     root: string,
@@ -148,6 +153,37 @@ describe("AppImage verifier script", () => {
     expect(verifier.resolvePackagedPaths(root, metadata, { arch: "x64" }).appImagePath).toBe(
       join(root, "release", "Bucky-5.0.0-x86_64.AppImage"),
     );
+  });
+
+  it("rejects stale AppImage artifacts before upload", async () => {
+    const verifier = await loadVerifier();
+    const root = "/tmp/bucky-package";
+    const expected = join(root, "release", "Bucky-5.0.0-x86_64.AppImage");
+    const failures: string[] = [];
+
+    verifier.requireOnlyExpectedAppImages(
+      [
+        expected,
+        expected,
+        join(root, "release", "Bucky-5.0.0.AppImage"),
+        join(root, "release", "Bucky-5.0.0-arm64.AppImage"),
+      ],
+      expected,
+      failures,
+    );
+
+    expect(failures).toEqual([
+      `release contains unexpected AppImage artifact: ${join(
+        root,
+        "release",
+        "Bucky-5.0.0-arm64.AppImage",
+      )}`,
+      `release contains unexpected AppImage artifact: ${join(
+        root,
+        "release",
+        "Bucky-5.0.0.AppImage",
+      )}`,
+    ]);
   });
 
   it("accepts the packaged renderer CSP used by the app shell", async () => {
