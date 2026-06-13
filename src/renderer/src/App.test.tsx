@@ -1280,6 +1280,76 @@ describe("Bucky renderer", () => {
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("archive/");
   });
 
+  it("does not apply startup prefix state after active tab changes during persistence", async () => {
+    type ListPrefixResult = Awaited<ReturnType<BuckyApi["listPrefix"]>>;
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const firstPage = deferred<ListPrefixResult>();
+    const persistedState = deferred<AppState>();
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const listPrefix = vi.fn(
+      (_request: Parameters<BuckyApi["listPrefix"]>[0]) => firstPage.promise,
+    );
+    const updateTab = vi.fn(() => persistedState.promise);
+    await renderWithMockApi({
+      appState: initialState,
+      api: {
+        listPrefix,
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+        updateTab,
+      },
+    });
+
+    await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    await act(async () => {
+      firstPage.resolve({
+        bucket: "example-backups",
+        prefix: "",
+        rows: [
+          {
+            id: "object:persisted-late-startup.txt",
+            type: "object",
+            key: "persisted-late-startup.txt",
+            displayName: "persisted-late-startup.txt",
+            size: 12,
+          },
+        ],
+        isTruncated: false,
+        loadedCount: 1,
+        statusMessage: "End of prefix.",
+      });
+      await firstPage.promise;
+    });
+    await waitFor(() =>
+      expect(updateTab).toHaveBeenCalledWith(expect.objectContaining({ loaded: true })),
+    );
+
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      persistedState.resolve({
+        ...initialState,
+        tabs: [
+          {
+            ...initialState.tabs[0]!,
+            loaded: true,
+          },
+        ],
+      });
+      await persistedState.promise;
+    });
+
+    expect(
+      await screen.findAllByText("Tab activation changed. Select the tab again to load it."),
+    ).not.toHaveLength(0);
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("archive/");
+  });
+
   it("surfaces prefix cancellation delivery failures without unhandled rejection", async () => {
     type ListPrefixResult = Awaited<ReturnType<BuckyApi["listPrefix"]>>;
     const unhandled: unknown[] = [];

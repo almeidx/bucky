@@ -199,6 +199,76 @@ describe("app CSS layout contract", () => {
     expectDeclarations(narrowWindow, ".inspector", [["display", "none"]]);
   });
 
+  it("keeps the preview popover bounded and scrollable", async () => {
+    const css = await readFile(cssPath, "utf8");
+    const narrowWindow = mediaRule(css, "@media (max-width: 760px)");
+
+    expectDeclarations(css, ".preview-backdrop", [
+      ["z-index", "60"],
+      ["place-items", "center"],
+      ["padding", "32px"],
+    ]);
+    expectDeclarations(css, ".preview-popover", [
+      ["position", "relative"],
+      ["display", "grid"],
+      ["grid-template-rows", "auto minmax(0, 1fr) auto"],
+      ["width", "min(1040px, calc(100vw - 64px))"],
+      ["height", "min(760px, calc(100vh - 64px))"],
+      ["min-width", "0"],
+      ["overflow", "hidden"],
+      ["padding", "0"],
+    ]);
+    expectDeclarations(css, ".preview-popover-header", [
+      ["display", "grid"],
+      ["grid-template-columns", "auto minmax(0, 1fr) auto auto"],
+      ["align-items", "center"],
+      ["gap", "12px"],
+      ["min-width", "0"],
+    ]);
+    expectDeclarations(css, ".preview-popover-title", [["min-width", "0"]]);
+    expectDeclarations(css, ".preview-popover-title h2", [
+      ["min-width", "0"],
+      ["overflow", "hidden"],
+      ["text-overflow", "ellipsis"],
+      ["white-space", "nowrap"],
+    ]);
+    expectDeclarations(css, ".preview-popover-body", [
+      ["min-width", "0"],
+      ["min-height", "0"],
+      ["overflow", "auto"],
+    ]);
+    expectDeclarations(css, ".preview-popover .preview-image", [
+      ["display", "block"],
+      ["max-width", "100%"],
+      ["max-height", "100%"],
+    ]);
+    expectDeclarations(css, ".preview-popover .preview-text", [
+      ["box-sizing", "border-box"],
+      ["width", "100%"],
+      ["min-height", "100%"],
+      ["max-height", "none"],
+    ]);
+    expectDeclarations(css, ".preview-popover-actions", [
+      ["display", "flex"],
+      ["flex-wrap", "wrap"],
+      ["justify-content", "flex-end"],
+      ["gap", "8px"],
+    ]);
+    expectDeclarations(narrowWindow, ".preview-backdrop", [["padding", "0"]]);
+    expectDeclarations(narrowWindow, ".preview-popover", [
+      ["width", "100vw"],
+      ["height", "100vh"],
+      ["border-radius", "0"],
+    ]);
+    expectDeclarations(narrowWindow, ".preview-popover-header", [
+      ["grid-template-columns", "auto minmax(0, 1fr)"],
+    ]);
+    expectDeclarations(narrowWindow, ".preview-find", [
+      ["grid-column", "1 / -1"],
+      ["width", "100%"],
+    ]);
+  });
+
   it("keeps dialog checkbox controls compact", async () => {
     const css = await readFile(cssPath, "utf8");
 
