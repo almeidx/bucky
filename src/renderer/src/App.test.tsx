@@ -3466,6 +3466,12 @@ describe("Bucky renderer", () => {
     await waitFor(() => expect(api.importCandidates).toHaveBeenCalledOnce());
     await user.click(await screen.findByLabelText("Close dialog"));
 
+    vi.mocked(api.importCandidates).mockClear();
+    await runPaletteCommand(user, "Import Connections", "import");
+
+    await waitFor(() => expect(api.importCandidates).toHaveBeenCalledOnce());
+    await user.click(await screen.findByLabelText("Close dialog"));
+
     await user.keyboard("{Control>}k{/Control}");
     const goInput = await screen.findByRole("textbox", { name: "Command palette" });
     await user.type(goInput, "Bucket");
@@ -3490,6 +3496,136 @@ describe("Bucky renderer", () => {
 
     expect(document.documentElement.dataset.theme).toBe("light");
     expect(window.localStorage.getItem("bucky.themeMode")).toBe("light");
+  });
+
+  it("runs workspace commands from the command palette", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+
+    await runPaletteCommand(user, "Focus Path Bar", "focus");
+    expect(screen.getByRole("textbox", { name: "Path or S3 URI" })).toHaveFocus();
+
+    await runPaletteCommand(user, "Toggle Inspector", "inspector");
+    await waitFor(() =>
+      expect(api.setLayout).toHaveBeenLastCalledWith(
+        expect.objectContaining({ inspectorOpen: false }),
+      ),
+    );
+
+    await runPaletteCommand(user, "Toggle Transfers", "transfers");
+    await waitFor(() =>
+      expect(api.setLayout).toHaveBeenLastCalledWith(
+        expect.objectContaining({ transferDrawerOpen: false }),
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("region", { name: "Transfers" })).not.toBeInTheDocument(),
+    );
+
+    await runPaletteCommand(user, "Open Diagnostics", "diagnostics");
+    await waitFor(() =>
+      expect(api.setLayout).toHaveBeenLastCalledWith(
+        expect.objectContaining({ diagnosticsOpen: true }),
+      ),
+    );
+    expect(await screen.findByLabelText("Diagnostics")).toBeInTheDocument();
+
+    await runPaletteCommand(user, "Close Diagnostics", "diagnostics");
+    await waitFor(() =>
+      expect(api.setLayout).toHaveBeenLastCalledWith(
+        expect.objectContaining({ diagnosticsOpen: false }),
+      ),
+    );
+    expect(screen.queryByLabelText("Diagnostics")).not.toBeInTheDocument();
+
+    vi.mocked(api.updateTab).mockClear();
+    await runPaletteCommand(user, "New Tab", "new tab");
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          loaded: false,
+          prefix: "",
+        }),
+      ),
+    );
+    const newTab = vi.mocked(api.updateTab).mock.calls.at(-1)?.[0];
+    expect(newTab).toBeDefined();
+
+    vi.mocked(api.closeTab).mockClear();
+    await runPaletteCommand(user, "Close Tab", "close tab");
+    await waitFor(() => expect(api.closeTab).toHaveBeenLastCalledWith(newTab!.id));
+  });
+
+  it("runs selected object actions from the command palette", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+    await selectManifest(user);
+
+    await runPaletteCommand(user, "Copy Keys", "copy keys");
+    expect(writeText).toHaveBeenLastCalledWith("manifest.json");
+
+    await runPaletteCommand(user, "Copy S3 URIs", "copy s3");
+    expect(writeText).toHaveBeenLastCalledWith("s3://example-backups/manifest.json");
+
+    vi.mocked(api.preview).mockClear();
+    await runPaletteCommand(user, "Preview Object", "preview");
+    await waitFor(() =>
+      expect(api.preview).toHaveBeenCalledWith(
+        expect.objectContaining({
+          bucket: "example-backups",
+          key: "manifest.json",
+        }),
+      ),
+    );
+    expectPreviewOverlay();
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Object preview" })).not.toBeInTheDocument(),
+    );
+
+    await runPaletteCommand(user, "Create Presigned URL", "presigned");
+    expect(await screen.findByRole("dialog", { name: "Presigned GET dialog" })).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Close dialog"));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Presigned GET dialog" }),
+      ).not.toBeInTheDocument(),
+    );
+
+    await runPaletteCommand(user, "Edit Metadata", "metadata");
+    expect(
+      await screen.findByRole("dialog", { name: "Metadata Rewrite dialog" }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Close dialog"));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Metadata Rewrite dialog" }),
+      ).not.toBeInTheDocument(),
+    );
+
+    await runPaletteCommand(user, "Rename or Move Selection", "rename");
+    expect(await screen.findByRole("dialog", { name: "Rename / Move dialog" })).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Close dialog"));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Rename / Move dialog" }),
+      ).not.toBeInTheDocument(),
+    );
+
+    await selectManifest(user);
+    await runPaletteCommand(user, "Download Options", "download options");
+    expect(await screen.findByRole("dialog", { name: "Download dialog" })).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Close dialog"));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Download dialog" })).not.toBeInTheDocument(),
+    );
+
+    await selectManifest(user);
+    await runPaletteCommand(user, "Delete Selection", "delete selection");
+    expect(await screen.findByRole("dialog", { name: "Delete dialog" })).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Close dialog"));
   });
 
   it("pins a manual bucket from the command palette", async () => {
@@ -4646,6 +4782,138 @@ describe("Bucky renderer", () => {
     ).toBeGreaterThan(0);
   });
 
+  it("opens buckets from the sidebar context menu", async () => {
+    const listBuckets = vi.fn(async () => [
+      { name: "example-backups", status: "verified" as const, manuallyPinned: false },
+      { name: "logs", status: "verified" as const, manuallyPinned: false },
+    ]);
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
+      bucket: request.bucket,
+      prefix: request.prefix,
+      rows: [
+        {
+          id: `object:${request.bucket}/item.json`,
+          type: "object" as const,
+          key: "item.json",
+          displayName: `${request.bucket}-item.json`,
+          size: 128,
+        },
+      ],
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: "End of prefix.",
+    }));
+    const { api } = await renderWithMockApi({ api: { listBuckets, listPrefix } });
+    const user = userEvent.setup();
+    await screen.findByText("example-backups-item.json");
+    vi.mocked(api.updateTab).mockClear();
+    listPrefix.mockClear();
+
+    fireEvent.contextMenu(await screen.findByLabelText("Open bucket logs"), {
+      clientX: 96,
+      clientY: 220,
+    });
+    await user.click(
+      within(await screen.findByRole("menu", { name: "Bucket actions" })).getByRole("menuitem", {
+        name: "Open Bucket",
+      }),
+    );
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          bucket: "logs",
+          prefix: "",
+          selectedKeys: [],
+          selectedRowIds: [],
+        }),
+      ),
+    );
+    await waitFor(() =>
+      expect(listPrefix).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          bucket: "logs",
+          prefix: "",
+        }),
+      ),
+    );
+    expect(await screen.findByText("logs-item.json")).toBeInTheDocument();
+    expect(screen.queryByRole("menu", { name: "Bucket actions" })).not.toBeInTheDocument();
+  });
+
+  it("closes bucket context menus with Escape and suppresses nested native menus", async () => {
+    await renderWithMockApi();
+
+    fireEvent.contextMenu(await screen.findByLabelText("Open bucket example-backups"), {
+      clientX: 96,
+      clientY: 180,
+    });
+
+    const menu = await screen.findByRole("menu", { name: "Bucket actions" });
+    const nestedContextMenu = createEvent.contextMenu(menu);
+    fireEvent(menu, nestedContextMenu);
+    expect(nestedContextMenu.defaultPrevented).toBe(true);
+
+    fireEvent.keyDown(window, { key: "Escape" });
+
+    await waitFor(() =>
+      expect(screen.queryByRole("menu", { name: "Bucket actions" })).not.toBeInTheDocument(),
+    );
+  });
+
+  it("submits and cancels the delete bucket dialog from keyboard paths", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+
+    fireEvent.contextMenu(await screen.findByLabelText("Open bucket example-backups"), {
+      clientX: 96,
+      clientY: 180,
+    });
+    await user.click(
+      within(await screen.findByRole("menu", { name: "Bucket actions" })).getByRole("menuitem", {
+        name: "Delete Bucket",
+      }),
+    );
+    await user.click(
+      within(await screen.findByRole("dialog", { name: "Delete Bucket dialog" })).getByRole(
+        "button",
+        { name: "Cancel delete bucket" },
+      ),
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Delete Bucket dialog" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(api.deleteBucket).not.toHaveBeenCalled();
+
+    fireEvent.contextMenu(await screen.findByLabelText("Open bucket example-backups"), {
+      clientX: 96,
+      clientY: 180,
+    });
+    await user.click(
+      within(await screen.findByRole("menu", { name: "Bucket actions" })).getByRole("menuitem", {
+        name: "Delete Bucket",
+      }),
+    );
+
+    const firstDialog = await screen.findByRole("dialog", { name: "Delete Bucket dialog" });
+    const firstInput = within(firstDialog).getByLabelText("Typed bucket delete confirmation");
+    await user.type(firstInput, "example-backups");
+    fireEvent.keyDown(firstInput, { key: "Enter" });
+
+    await waitFor(() =>
+      expect(api.deleteBucket).toHaveBeenCalledWith(connectionId, "example-backups"),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Delete Bucket dialog" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(api.deleteBucket).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps the delete bucket dialog open when the provider rejects deletion", async () => {
     const { api } = await renderWithMockApi({
       api: {
@@ -5655,6 +5923,25 @@ describe("Bucky renderer", () => {
         expect.objectContaining({ inspectorOpen: false }),
       ),
     );
+  });
+
+  it("clears the selected file rows with Escape", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+    vi.mocked(api.updateTab).mockClear();
+
+    fireEvent.keyDown(window, { key: "Escape" });
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({ selectedKeys: [], selectedRowIds: [] }),
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText("Browser status")).toHaveTextContent("No selection"),
+    );
+    expect(screen.queryByText("s3://example-backups/manifest.json")).not.toBeInTheDocument();
   });
 
   it("supports keyboard row navigation and range selection in the object list", async () => {
@@ -16077,9 +16364,26 @@ async function emitNativeMenuCommand(api: BuckyApi, command: NativeMenuCommand):
   });
 }
 
+async function runPaletteCommand(
+  user: ReturnType<typeof userEvent.setup>,
+  label: string,
+  query: string,
+): Promise<void> {
+  await user.keyboard("{Control>}k{/Control}");
+  const input = await screen.findByRole("textbox", { name: "Command palette" });
+  await user.clear(input);
+  await user.type(input, query);
+  const results = document.querySelector(".palette-results");
+  expect(results).toBeInstanceOf(HTMLElement);
+  await user.click(within(results as HTMLElement).getByRole("button", { name: label }));
+  await waitFor(() =>
+    expect(screen.queryByRole("textbox", { name: "Command palette" })).not.toBeInTheDocument(),
+  );
+}
+
 async function selectManifest(user: ReturnType<typeof userEvent.setup>): Promise<void> {
-  await screen.findByText("manifest.json");
-  await user.click(screen.getByText("manifest.json"));
+  const objectList = await screen.findByRole("grid", { name: "Object list" });
+  await user.click(within(objectList).getByRole("rowheader", { name: "manifest.json" }));
   await screen.findByText("s3://example-backups/manifest.json");
 }
 

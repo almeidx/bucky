@@ -93,6 +93,7 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await page.getByText("manifest.json").first().click();
     await expect(page.getByText("s3://example-backups/manifest.json")).toBeVisible();
     await expectExplorerShellPixels(page);
+    await expectInspectorResponsivePixels(page);
     await page.getByLabel("Theme: System").click();
     await page.getByLabel("Theme: Light").click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
@@ -221,6 +222,29 @@ async function expectExplorerShellPixels(page: Page): Promise<void> {
   expect(stats.blueAccent / stats.total).toBeGreaterThan(0.004);
   expect(stats.greenStatus).toBeGreaterThan(20);
   expect(stats.warmFolder).toBeGreaterThan(50);
+}
+
+async function expectInspectorResponsivePixels(page: Page): Promise<void> {
+  const inspector = page.locator("aside.inspector");
+  await expect(inspector).toBeVisible();
+  const metrics = await inspector.evaluate((element) => ({
+    clientWidth: element.clientWidth,
+    scrollWidth: element.scrollWidth,
+  }));
+  expect(metrics.clientWidth).toBeGreaterThan(300);
+  expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
+
+  const screenshot = await inspector.screenshot({ animations: "disabled" });
+  const image = decodePng(screenshot);
+  const stats = summarizePixels(image);
+
+  expect(image.width).toBeGreaterThanOrEqual(300);
+  expect(image.height).toBeGreaterThanOrEqual(700);
+  expect(stats.total).toBeGreaterThan(200_000);
+  expect(stats.coarseColors).toBeGreaterThan(18);
+  expect(stats.nonWhite / stats.total).toBeGreaterThan(0.015);
+  expect(stats.darkText / stats.total).toBeGreaterThan(0.001);
+  expect(stats.blueAccent).toBeGreaterThan(30);
 }
 
 async function expectPreviewPopoverPixels(page: Page): Promise<void> {
