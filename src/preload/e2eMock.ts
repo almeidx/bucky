@@ -7,6 +7,7 @@ import type {
   BucketSummary,
   ConnectionId,
   CreateConnectionInput,
+  DiagnosticEntry,
   OperationId,
   OperationReport,
   ProviderTemplateId,
@@ -498,9 +499,29 @@ function makeSnapshot(state: AppState): RendererSnapshot {
       desktopIntegration: "electron-shell",
       warnings: [],
     },
-    diagnostics: [],
+    diagnostics: makeDiagnostics(),
     transfers: [],
   };
+}
+
+function makeDiagnostics(): DiagnosticEntry[] {
+  return [
+    {
+      id: "diag_e2e_list",
+      at: e2eTimestamp,
+      connectionId,
+      bucket: "example-backups",
+      operation: "list-prefix",
+      endpoint: "https://s3.amazonaws.com",
+      region: "us-east-1",
+      httpStatus: 403,
+      providerRequestId: "REQ-E2E-LIST",
+      retryCount: 1,
+      durationMs: 18,
+      message: "The provider denied list prefix.",
+      raw: '{"Authorization":"[REDACTED]","X-Amz-Signature":"[REDACTED]"}',
+    },
+  ];
 }
 
 function makeBuckets(): BucketSummary[] {

@@ -40,6 +40,16 @@ describe("E2E preload mock", () => {
       expect.arrayContaining([expect.objectContaining({ id: "aws-s3" })]),
     );
     expect(await api.capabilities()).toEqual(snapshot.capabilities);
+    expect(snapshot.diagnostics[0]).toMatchObject({
+      operation: "list-prefix",
+      endpoint: "https://s3.amazonaws.com",
+      region: "us-east-1",
+      httpStatus: 403,
+      providerRequestId: "REQ-E2E-LIST",
+      retryCount: 1,
+      durationMs: 18,
+      raw: expect.stringContaining("[REDACTED]"),
+    });
     expect(await api.importCandidates()).toEqual([]);
     expect(await api.importConnection("aws:default", false)).toEqual(snapshot);
     expect(await api.testConnection(connection.id)).toMatchObject({ ok: true });

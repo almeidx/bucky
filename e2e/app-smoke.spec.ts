@@ -62,6 +62,25 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await expect(page.getByText("s3://example-backups/manifest.json")).toBeVisible();
     await expectExplorerShellPixels(page);
 
+    await page.getByLabel("Open diagnostics").click();
+    const diagnostics = page.getByRole("complementary", { name: "Diagnostics" });
+    await expect(diagnostics).toBeVisible();
+    await expect(diagnostics.getByText("list-prefix")).toBeVisible();
+    await expect(diagnostics.getByText("The provider denied list prefix.")).toBeVisible();
+    await expect(diagnostics.getByText("https://s3.amazonaws.com")).toBeVisible();
+    await expect(diagnostics.getByText("us-east-1")).toBeVisible();
+    await expect(diagnostics.locator("dd").filter({ hasText: /^403$/u })).toBeVisible();
+    await expect(diagnostics.getByText("REQ-E2E-LIST")).toBeVisible();
+    await expect(diagnostics.locator("dd").filter({ hasText: /^18 ms$/u })).toBeVisible();
+    await expect(diagnostics.locator("dd").filter({ hasText: /^1$/u })).toBeVisible();
+    await expect(diagnostics.locator("pre")).toContainText("X-Amz-Signature");
+    await expect(diagnostics.locator("pre")).toContainText("[REDACTED]");
+    await expect(diagnostics.locator("pre")).not.toContainText("RAW_E2E_SECRET");
+    await diagnostics.getByLabel("Verbose logging").check();
+    await expect(diagnostics.getByText("Debug log lines are enabled.")).toBeVisible();
+    await page.getByLabel("Close diagnostics").click();
+    await expect(diagnostics).toHaveCount(0);
+
     await page.keyboard.press("Control+L");
     await expect(page.getByLabel("Path or S3 URI")).toBeFocused();
 
