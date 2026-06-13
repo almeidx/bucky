@@ -184,6 +184,7 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await expect(downloadReport).toBeVisible();
     await expect(downloadReport.getByText("Download queued.")).toBeVisible();
     await expect(page.locator(".drawer-header")).toContainText("Download queued.");
+    await expectTransferDrawerPixels(page);
     await expect(page.locator(".modal-backdrop")).toHaveCount(0);
   } finally {
     await app.close();
@@ -394,6 +395,44 @@ async function expectDiagnosticsPanelPixels(page: Page): Promise<void> {
   expect(stats.nonWhite / stats.total).toBeGreaterThan(0.75);
   expect(stats.darkText / stats.total).toBeGreaterThan(0.001);
   expect(brightPixels).toBeGreaterThan(100);
+}
+
+async function expectTransferDrawerPixels(page: Page): Promise<void> {
+  const drawer = page.locator(".transfer-drawer");
+  await expect(drawer).toBeVisible();
+  const metrics = await drawer.evaluate((element) => ({
+    clientHeight: element.clientHeight,
+    clientWidth: element.clientWidth,
+    scrollHeight: element.scrollHeight,
+    scrollWidth: element.scrollWidth,
+  }));
+  expect(metrics.clientWidth).toBeGreaterThanOrEqual(1000);
+  expect(metrics.clientHeight).toBeGreaterThanOrEqual(100);
+  expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
+
+  const screenshot = await drawer.screenshot({ animations: "disabled" });
+  const image = decodePng(screenshot);
+  const stats = summarizePixels(image);
+  let brightPixels = 0;
+  for (let index = 0; index < image.pixels.length; index += 4) {
+    const alpha = image.pixels[index + 3] ?? 255;
+    if (alpha < 16) {
+      continue;
+    }
+    const red = image.pixels[index] ?? 0;
+    const green = image.pixels[index + 1] ?? 0;
+    const blue = image.pixels[index + 2] ?? 0;
+    if (luminance([red, green, blue]) > 135) {
+      brightPixels += 1;
+    }
+  }
+
+  expect(image.width).toBeGreaterThanOrEqual(1000);
+  expect(image.height).toBeGreaterThanOrEqual(100);
+  expect(stats.total).toBeGreaterThan(100_000);
+  expect(stats.coarseColors).toBeGreaterThan(12);
+  expect(stats.nonWhite / stats.total).toBeGreaterThan(0.6);
+  expect(brightPixels).toBeGreaterThan(200);
 }
 
 async function expectDarkObjectTableHeader(page: Page): Promise<void> {

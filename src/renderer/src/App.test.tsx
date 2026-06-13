@@ -247,6 +247,24 @@ describe("Bucky renderer", () => {
     }
   });
 
+  it("ignores snapshot-bound native menu commands before startup finishes", async () => {
+    const snapshotRequest = vi.fn().mockRejectedValue(new Error("Snapshot IPC failed."));
+    const { api } = await renderWithMockApi({ api: { snapshot: snapshotRequest } });
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Startup failed.");
+
+    await emitNativeMenuCommand(api, "toggle-inspector");
+    await emitNativeMenuCommand(api, "toggle-diagnostics");
+    await emitNativeMenuCommand(api, "toggle-transfers");
+
+    await nextTick();
+    expect(api.setLayout).not.toHaveBeenCalled();
+    expect(alert).toHaveTextContent("Snapshot IPC failed.");
+    expect(screen.queryByLabelText("Diagnostics")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Transfers" })).not.toBeInTheDocument();
+  });
+
   it("surfaces startup prefix state persistence failures without unhandled rejection", async () => {
     const unhandled: unknown[] = [];
     const onUnhandled = (reason: unknown): void => {
