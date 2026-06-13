@@ -5821,10 +5821,68 @@ function formatStatusLabel(status: TransferItem["status"]): string {
   return status.slice(0, 1).toUpperCase() + status.slice(1);
 }
 
+function countPreviewTextMatches(text: string | undefined, query: string): number {
+  const matcher = previewFindMatcher(query);
+  if (!text || !matcher) {
+    return 0;
+  }
+  let count = 0;
+  for (const match of text.matchAll(matcher)) {
+    if (match[0]) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+function highlightPreviewText(text: string, query: string): ReactNode {
+  const matcher = previewFindMatcher(query);
+  if (!matcher) {
+    return text;
+  }
+  const parts: ReactNode[] = [];
+  let lastIndex = 0;
+  let matchIndex = 0;
+  for (const match of text.matchAll(matcher)) {
+    const value = match[0];
+    const index = match.index ?? lastIndex;
+    if (!value) {
+      continue;
+    }
+    if (index > lastIndex) {
+      parts.push(text.slice(lastIndex, index));
+    }
+    parts.push(
+      <mark className="preview-find-match" key={`preview-find-${matchIndex}`}>
+        {value}
+      </mark>,
+    );
+    lastIndex = index + value.length;
+    matchIndex += 1;
+  }
+  if (matchIndex === 0) {
+    return text;
+  }
+  if (lastIndex < text.length) {
+    parts.push(text.slice(lastIndex));
+  }
+  return parts;
+}
+
+function previewFindMatcher(query: string): RegExp | undefined {
+  return query ? new RegExp(escapeRegExp(query), "giu") : undefined;
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+}
+
 function PreviewPane({
+  findQuery,
   preview,
   onDownload,
 }: {
+  findQuery: string;
   preview: PreviewResult;
   onDownload(): void;
 }): ReactElement {
@@ -5832,7 +5890,7 @@ function PreviewPane({
     return <img className="preview-image" src={preview.dataUrl} alt={preview.title} />;
   }
   if (preview.text !== undefined) {
-    return <pre className="preview-text">{preview.text}</pre>;
+    return <pre className="preview-text">{highlightPreviewText(preview.text, findQuery)}</pre>;
   }
   return (
     <div className="preview-message">
@@ -5858,10 +5916,35 @@ function PreviewOverlay({
   onClose(): void;
   onDownload(): void;
 }): ReactElement {
+  const [findQuery, setFindQuery] = useState("");
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const findInputRef = useRef<HTMLInputElement>(null);
   const title = preview?.title ?? previewRequest?.key ?? "Preview";
   const subtitle = preview
     ? `${formatPreviewKind(preview)} · ${formatBytes(preview.bytesFetched)} read`
     : "Loading preview";
+  const matchCount = countPreviewTextMatches(preview?.text, findQuery);
+  useEffect(() => {
+    const focusFind = (event: globalThis.KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
+        event.preventDefault();
+        event.stopPropagation();
+        findInputRef.current?.focus();
+        findInputRef.current?.select();
+      }
+    };
+    window.addEventListener("keydown", focusFind, { capture: true });
+    return () => window.removeEventListener("keydown", focusFind, { capture: true });
+  }, []);
+  useEffect(() => {
+    if (!findQuery) {
+      return;
+    }
+    const firstMatch = bodyRef.current?.querySelector(".preview-find-match");
+    if (firstMatch instanceof HTMLElement && typeof firstMatch.scrollIntoView === "function") {
+      firstMatch.scrollIntoView({ block: "center" });
+    }
+  }, [findQuery, preview?.text]);
   return (
     <div
       className="modal-backdrop preview-backdrop"
@@ -5881,13 +5964,26 @@ function PreviewOverlay({
             <h2>{title}</h2>
             <p>{subtitle}</p>
           </div>
+          <label className="preview-find">
+            <ListFilter />
+            <input
+              aria-label="Find in preview"
+              ref={findInputRef}
+              value={findQuery}
+              onChange={(event) => setFindQuery(event.currentTarget.value)}
+              placeholder="Find in preview"
+            />
+            <span aria-live="polite" className="preview-find-count">
+              {findQuery ? pluralize(matchCount, "match", "matches") : ""}
+            </span>
+          </label>
           <AppButton aria-label="Dismiss preview" className="modal-close" onClick={onClose}>
             <X />
           </AppButton>
         </header>
-        <div className="preview-popover-body">
+        <div className="preview-popover-body" ref={bodyRef}>
           {preview ? (
-            <PreviewPane preview={preview} onDownload={onDownload} />
+            <PreviewPane findQuery={findQuery} preview={preview} onDownload={onDownload} />
           ) : (
             <div className="preview-loading">
               <Loader2 className="spin" />

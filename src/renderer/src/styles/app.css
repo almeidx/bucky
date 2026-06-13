@@ -578,7 +578,8 @@ svg {
 }
 
 .pathbar,
-.bucket-filter {
+.bucket-filter,
+.preview-find {
   display: grid;
   height: 38px;
   align-items: center;
@@ -599,12 +600,18 @@ svg {
   grid-template-columns: auto minmax(0, 1fr);
 }
 
+.preview-find {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  width: min(320px, 28vw);
+}
+
 .pathbar span {
   color: #0b65c2;
 }
 
 .pathbar input,
 .bucket-filter input,
+.preview-find input,
 .connection-form input,
 .connection-form select,
 .connection-form textarea,
@@ -620,9 +627,18 @@ svg {
 }
 
 .pathbar input,
-.bucket-filter input {
+.bucket-filter input,
+.preview-find input {
   border: 0;
   outline: none;
+}
+
+.preview-find-count {
+  min-width: 64px;
+  color: #6b7280;
+  font-size: 12px;
+  text-align: right;
+  white-space: nowrap;
 }
 
 .warning-stack {
@@ -1096,7 +1112,7 @@ dd {
 
 .preview-popover-header {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 12px;
   min-width: 0;
@@ -1161,6 +1177,12 @@ dd {
   min-height: 100%;
   max-height: none;
   margin: 0;
+}
+
+.preview-find-match {
+  border-radius: 2px;
+  color: var(--warning-text);
+  background: var(--warning-bg);
 }
 
 .preview-popover .preview-message,
@@ -1792,6 +1814,7 @@ dl,
 .capabilities span,
 .pathbar,
 .bucket-filter,
+.preview-find,
 .selection-list div,
 .preview-image,
 .preview-text,
@@ -1825,6 +1848,7 @@ dl,
 .bucket small,
 .import-unavailable,
 .capabilities,
+.preview-find-count,
 .filter-scope,
 .loaded-count,
 .toolbar-filter-status,
@@ -1895,6 +1919,7 @@ th,
 .dialog-stack textarea,
 .pathbar input,
 .bucket-filter input,
+.preview-find input,
 .palette input {
   border-color: var(--control-border);
   color: var(--text);
@@ -2036,6 +2061,15 @@ tr.selected th[scope="row"] {
     width: 100vw;
     height: 100vh;
     border-radius: 0;
+  }
+
+  .preview-popover-header {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .preview-find {
+    grid-column: 1 / -1;
+    width: 100%;
   }
 
   .connection-form-header,

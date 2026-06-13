@@ -7857,6 +7857,26 @@ describe("Bucky renderer", () => {
     expectPreviewOverlay();
   });
 
+  it("focuses preview find from Ctrl-F while the preview overlay is open", async () => {
+    await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.keyboard(" ");
+    const dialog = expectPreviewOverlay();
+
+    await user.keyboard("{Control>}f{/Control}");
+
+    const findInput = within(dialog).getByRole("textbox", { name: "Find in preview" });
+    expect(findInput).toHaveFocus();
+    expect(screen.getByLabelText("Toolbar filter loaded rows")).not.toHaveFocus();
+
+    await user.type(findInput, "ok");
+
+    expect(within(dialog).getByText("1 match")).toBeInTheDocument();
+    expect(dialog.querySelector(".preview-find-match")).toHaveTextContent("ok");
+  });
+
   it("closes the preview overlay with Escape without clearing selection", async () => {
     await renderWithMockApi();
     const user = userEvent.setup();
