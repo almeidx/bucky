@@ -377,6 +377,7 @@ export default function App(): ReactElement {
   const snapshotRef = useRef<RendererSnapshot | undefined>(undefined);
   const tableRef = useRef<HTMLDivElement>(null);
   const pathInputRef = useRef<HTMLInputElement>(null);
+  const filterInputRef = useRef<HTMLInputElement>(null);
   const prefetchContinuationRef = useRef<string | undefined>(undefined);
   const requestSequenceRef = useRef(0);
   const objectDetailsRequestRef = useRef(0);
@@ -719,6 +720,14 @@ export default function App(): ReactElement {
         event.preventDefault();
         focusPathInput();
       }
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        event.key.toLowerCase() === "f" &&
+        shouldHandleObjectSelectionShortcut(event.target)
+      ) {
+        event.preventDefault();
+        focusFilterInput();
+      }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "r") {
         event.preventDefault();
         const tab = activeTabValue;
@@ -825,6 +834,11 @@ export default function App(): ReactElement {
   function focusPathInput(): void {
     pathInputRef.current?.focus();
     pathInputRef.current?.select();
+  }
+
+  function focusFilterInput(): void {
+    filterInputRef.current?.focus();
+    filterInputRef.current?.select();
   }
 
   async function runNativeMenuCommand(command: NativeMenuCommand): Promise<void> {
@@ -4905,6 +4919,7 @@ export default function App(): ReactElement {
               <ListFilter />
               <input
                 aria-label="Toolbar filter loaded rows"
+                ref={filterInputRef}
                 value={tab?.filterText ?? ""}
                 onChange={(event) => void updateFilterText(event.currentTarget.value)}
                 placeholder="Filter loaded rows"

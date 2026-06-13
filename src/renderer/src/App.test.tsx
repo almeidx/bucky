@@ -5068,6 +5068,11 @@ describe("Bucky renderer", () => {
     await user.keyboard("{Control>}l{/Control}");
     expect(screen.getByLabelText("Path or S3 URI")).toHaveFocus();
 
+    const objectList = screen.getByLabelText("Object list");
+    objectList.focus();
+    await user.keyboard("{Control>}f{/Control}");
+    expect(screen.getByLabelText("Toolbar filter loaded rows")).toHaveFocus();
+
     await user.click(document.body);
     await user.keyboard("{Control>}i{/Control}");
     expect(api.setLayout).toHaveBeenLastCalledWith(
