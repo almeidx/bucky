@@ -15,11 +15,14 @@ describe("app CSS layout contract", () => {
     ]);
     expectDeclarations(css, ".workspace", [
       ["display", "grid"],
-      ["grid-template-rows", "auto auto minmax(0, 1fr) 38px"],
+      ["grid-template-rows", "auto auto minmax(0, 1fr) auto"],
       ["min-width", "0"],
       ["min-height", "0"],
     ]);
+    expectDeclarations(css, ".topbar", [["grid-row", "1"]]);
+    expectDeclarations(css, ".warning-stack", [["grid-row", "2"]]);
     expectDeclarations(css, ".content-grid", [
+      ["grid-row", "3"],
       ["display", "grid"],
       ["min-height", "0"],
       ["grid-template-columns", "minmax(0, 1fr) 374px"],
@@ -61,6 +64,8 @@ describe("app CSS layout contract", () => {
       ["text-overflow", "ellipsis"],
       ["white-space", "nowrap"],
     ]);
+    expectDeclarations(css, "thead th", [["background", "var(--surface)"]]);
+    expectDeclarations(css, "tbody th", [["color", "var(--text)"]]);
     expectDeclarations(css, ".row-name", [
       ["min-width", "0"],
       ["overflow", "hidden"],
@@ -81,7 +86,7 @@ describe("app CSS layout contract", () => {
       ["overflow", "auto"],
     ]);
     expectDeclarations(css, ".inspector.collapsed", [["display", "none"]]);
-    expectDeclarations(css, ".transfer-drawer.collapsed", [["min-height", "36px"]]);
+    expectDeclarations(css, ".transfer-drawer", [["grid-row", "4"]]);
   });
 
   it("keeps the inspector from crowding narrower windows", async () => {

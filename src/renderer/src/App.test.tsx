@@ -5137,13 +5137,8 @@ describe("Bucky renderer", () => {
       ],
     });
 
-    const drawer = await screen.findByRole("region", { name: "Transfers" });
-
-    expect(drawer).toHaveClass("collapsed");
-    expect(screen.getByRole("button", { name: "Show transfers" })).toHaveAttribute(
-      "aria-expanded",
-      "false",
-    );
+    expect(await screen.findByRole("button", { name: "Toggle transfers" })).toHaveClass("subtle");
+    expect(screen.queryByRole("region", { name: "Transfers" })).not.toBeInTheDocument();
     expect(screen.queryByText("manual.json")).not.toBeInTheDocument();
   });
 
@@ -5167,7 +5162,7 @@ describe("Bucky renderer", () => {
     });
     const user = userEvent.setup();
 
-    const drawer = await screen.findByRole("region", { name: "Transfers" });
+    await screen.findByRole("region", { name: "Transfers" });
     expect(await screen.findByText("manual.json")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Toggle transfers" }));
@@ -5177,17 +5172,19 @@ describe("Bucky renderer", () => {
         expect.objectContaining({ transferDrawerOpen: false }),
       ),
     );
-    expect(drawer).toHaveClass("collapsed");
+    await waitFor(() =>
+      expect(screen.queryByRole("region", { name: "Transfers" })).not.toBeInTheDocument(),
+    );
     expect(screen.queryByText("manual.json")).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Show transfers" }));
+    await user.click(screen.getByRole("button", { name: "Toggle transfers" }));
 
     await waitFor(() =>
       expect(api.setLayout).toHaveBeenLastCalledWith(
         expect.objectContaining({ transferDrawerOpen: true }),
       ),
     );
-    expect(drawer).not.toHaveClass("collapsed");
+    expect(await screen.findByRole("region", { name: "Transfers" })).toBeInTheDocument();
     expect(await screen.findByText("manual.json")).toBeInTheDocument();
   });
 
@@ -5209,7 +5206,7 @@ describe("Bucky renderer", () => {
         },
       ],
     });
-    const drawer = await screen.findByRole("region", { name: "Transfers" });
+    await screen.findByRole("region", { name: "Transfers" });
     expect(await screen.findByText("manual.json")).toBeInTheDocument();
 
     await emitNativeMenuCommand(api, "toggle-transfers");
@@ -5219,7 +5216,9 @@ describe("Bucky renderer", () => {
         expect.objectContaining({ transferDrawerOpen: false }),
       ),
     );
-    expect(drawer).toHaveClass("collapsed");
+    await waitFor(() =>
+      expect(screen.queryByRole("region", { name: "Transfers" })).not.toBeInTheDocument(),
+    );
     expect(screen.queryByText("manual.json")).not.toBeInTheDocument();
 
     await emitNativeMenuCommand(api, "toggle-transfers");
@@ -5229,7 +5228,7 @@ describe("Bucky renderer", () => {
         expect.objectContaining({ transferDrawerOpen: true }),
       ),
     );
-    expect(drawer).not.toHaveClass("collapsed");
+    expect(await screen.findByRole("region", { name: "Transfers" })).toBeInTheDocument();
     expect(await screen.findByText("manual.json")).toBeInTheDocument();
   });
 

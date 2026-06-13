@@ -225,7 +225,7 @@ svg {
   display: grid;
   min-width: 0;
   min-height: 0;
-  grid-template-rows: auto auto minmax(0, 1fr) 38px;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   border: 0;
   border-radius: 0;
   box-shadow: none;
@@ -455,6 +455,7 @@ svg {
 }
 
 .topbar {
+  grid-row: 1;
   display: grid;
   gap: 8px;
   padding: 10px 14px;
@@ -580,6 +581,7 @@ svg {
 }
 
 .warning-stack {
+  grid-row: 2;
   display: grid;
 }
 
@@ -604,6 +606,7 @@ svg {
 }
 
 .content-grid {
+  grid-row: 3;
   display: grid;
   min-height: 0;
   grid-template-columns: minmax(0, 1fr) 374px;
@@ -1017,13 +1020,10 @@ dd {
 }
 
 .transfer-drawer {
+  grid-row: 4;
   min-height: 0;
   border-top: 1px solid #dfe3e9;
   background: #f8f9fb;
-}
-
-.transfer-drawer.collapsed {
-  min-height: 36px;
 }
 
 .drawer-header {
@@ -1743,8 +1743,13 @@ dl,
   border-color: var(--border-soft);
 }
 
-th {
+thead th {
   background: var(--surface);
+}
+
+tbody th {
+  color: var(--text);
+  background: transparent;
 }
 
 td:first-child,

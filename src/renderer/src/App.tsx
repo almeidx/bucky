@@ -5304,23 +5304,23 @@ function TransferDrawer({
   onRetry(id: TransferItem["id"]): void;
   onRetryOperation(id: OperationReport["id"]): void;
 }): ReactElement {
+  if (!open) {
+    return <></>;
+  }
   return (
-    <section
-      aria-label="Transfers"
-      className={open ? "transfer-drawer" : "transfer-drawer collapsed"}
-    >
+    <section aria-label="Transfers" className="transfer-drawer">
       <div className="drawer-header">
         <span>Transfers</span>
         <small>{reports[0]?.summary ?? ""}</small>
         <button
-          aria-expanded={open}
-          aria-label={open ? "Hide transfers" : "Show transfers"}
+          aria-expanded="true"
+          aria-label="Hide transfers"
           className="icon-button subtle"
           onClick={onToggle}
-          title={open ? "Hide transfers" : "Show transfers"}
+          title="Hide transfers"
           type="button"
         >
-          <ChevronDown className={open ? "flip" : ""} />
+          <ChevronDown className="flip" />
         </button>
       </div>
       {open && (
