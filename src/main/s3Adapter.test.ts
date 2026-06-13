@@ -2880,6 +2880,52 @@ describe("S3Adapter", () => {
     expect(previewCodecMock.decode).toHaveBeenCalledWith(bytes, "utf8");
   });
 
+  it("falls back to UTF-8 when preview encoding detection fails", async () => {
+    const adapter = await createAdapter();
+    const bytes = Buffer.from("fallback text");
+    mockPreviewObject("text/plain", bytes);
+    previewCodecMock.detect.mockImplementation(() => {
+      throw new Error("detector failed");
+    });
+
+    const preview = await adapter.preview({
+      connectionId: "conn" as ConnectionId,
+      bucket: "bucket",
+      key: "detector-error.txt",
+    });
+
+    expect(preview).toEqual(
+      expect.objectContaining({
+        kind: "text",
+        text: "fallback text",
+      }),
+    );
+    expect(previewCodecMock.decode).toHaveBeenCalledOnce();
+    expect(previewCodecMock.decode).toHaveBeenCalledWith(bytes, "utf8");
+  });
+
+  it("ignores non-string byte-detected preview encodings", async () => {
+    const adapter = await createAdapter();
+    const bytes = Buffer.from("numeric detector result");
+    mockPreviewObject("text/plain", bytes);
+    previewCodecMock.detect.mockImplementation(() => 1252);
+
+    const preview = await adapter.preview({
+      connectionId: "conn" as ConnectionId,
+      bucket: "bucket",
+      key: "numeric-detected-encoding.txt",
+    });
+
+    expect(preview).toEqual(
+      expect.objectContaining({
+        kind: "text",
+        text: "numeric detector result",
+      }),
+    );
+    expect(previewCodecMock.decode).toHaveBeenCalledOnce();
+    expect(previewCodecMock.decode).toHaveBeenCalledWith(bytes, "utf8");
+  });
+
   it("classifies JSON, CSV, and log previews by content type or key extension", async () => {
     const adapter = await createAdapter();
     mockPreviewObject("text/plain", Buffer.from('{"ok":true}'));
