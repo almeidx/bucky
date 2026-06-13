@@ -48,6 +48,16 @@ describe.skipIf(required.some((name) => !process.env[name]))("MinIO/S3 integrati
     const crossBucket = `bucky-it-dest-${Date.now()}`;
     const crossBucketSourceKey = `${prefix}cross-bucket-source.txt`;
     const crossBucketDestinationKey = `${prefix}cross-bucket-destination.txt`;
+    const copySourceKey = `${prefix}copy-source.txt`;
+    const copyDestinationKey = `${prefix}copied/copy-destination.txt`;
+    const copyPrefix = `${prefix}copy-prefix/`;
+    const copyPrefixKeys = [`${copyPrefix}a.txt`, `${copyPrefix}nested/b.txt`];
+    const copyPrefixDestination = `${prefix}copy-prefix-dest/`;
+    const copyPrefixDestinationKeys = copyPrefixKeys.map(
+      (objectKey) => `${copyPrefixDestination}${objectKey.slice(copyPrefix.length)}`,
+    );
+    const crossBucketCopySourceKey = `${prefix}cross-bucket-copy-source.txt`;
+    const crossBucketCopyDestinationKey = `${prefix}cross-bucket-copy-destination.txt`;
     const deleteKey = `${prefix}delete-me.txt`;
     const deletePrefix = `${prefix}delete-prefix/`;
     const deletePrefixKeys = [`${deletePrefix}a.txt`, `${deletePrefix}b.txt`];
@@ -63,11 +73,16 @@ describe.skipIf(required.some((name) => !process.env[name]))("MinIO/S3 integrati
       multipartRenameSourceKey,
       multipartRenameDestinationKey,
       crossBucketSourceKey,
+      copySourceKey,
+      copyDestinationKey,
+      ...copyPrefixKeys,
+      ...copyPrefixDestinationKeys,
+      crossBucketCopySourceKey,
       deleteKey,
       ...deletePrefixKeys,
       ...pagedKeys,
     ];
-    const crossBucketCleanupKeys = [crossBucketDestinationKey];
+    const crossBucketCleanupKeys = [crossBucketDestinationKey, crossBucketCopyDestinationKey];
     const seedClient = new S3Client({
       endpoint,
       region,
@@ -121,6 +136,32 @@ describe.skipIf(required.some((name) => !process.env[name]))("MinIO/S3 integrati
           Bucket: bucket,
           Key: crossBucketSourceKey,
           Body: "move across buckets",
+          ContentType: "text/plain",
+        }),
+      );
+      await seedClient.send(
+        new PutObjectCommand({
+          Bucket: bucket,
+          Key: copySourceKey,
+          Body: "copy me",
+          ContentType: "text/plain",
+        }),
+      );
+      for (const objectKey of copyPrefixKeys) {
+        await seedClient.send(
+          new PutObjectCommand({
+            Bucket: bucket,
+            Key: objectKey,
+            Body: "copy prefix item",
+            ContentType: "text/plain",
+          }),
+        );
+      }
+      await seedClient.send(
+        new PutObjectCommand({
+          Bucket: bucket,
+          Key: crossBucketCopySourceKey,
+          Body: "copy across buckets",
           ContentType: "text/plain",
         }),
       );
@@ -304,6 +345,114 @@ describe.skipIf(required.some((name) => !process.env[name]))("MinIO/S3 integrati
       const rewritten = await adapter.headObject(connection.id, bucket, key);
       expect(rewritten.contentType).toBe("application/vnd.bucky.integration+json");
       expect(rewritten.metadata.integration).toBe("true");
+
+      const copyReport = await queue.startRename(connection.id, {
+        operation: "copy",
+        sourceBucket: bucket,
+        destinationBucket: bucket,
+        remoteConflictPolicy: "overwrite",
+        items: [
+          {
+            sourceKey: copySourceKey,
+            destinationKey: copyDestinationKey,
+            deleteOriginalAfterCopy: false,
+          },
+        ],
+        requiresMultipartCopy: false,
+        warning: "copy without delete",
+      });
+      await waitForReport(queue, copyReport.id);
+      expect(queue.reports.find((report) => report.id === copyReport.id)).toEqual(
+        expect.objectContaining({
+          kind: "copy",
+          status: "succeeded",
+          succeeded: 1,
+          failed: 0,
+        }),
+      );
+      await expect(adapter.headObject(connection.id, bucket, copySourceKey)).resolves.toMatchObject(
+        {
+          contentType: expect.stringContaining("text"),
+          key: copySourceKey,
+          size: "copy me".length,
+        },
+      );
+      await expect(
+        adapter.headObject(connection.id, bucket, copyDestinationKey),
+      ).resolves.toMatchObject({
+        contentType: expect.stringContaining("text"),
+        key: copyDestinationKey,
+        size: "copy me".length,
+      });
+
+      const prefixCopyReport = await queue.startRename(connection.id, {
+        operation: "copy",
+        sourceBucket: bucket,
+        destinationBucket: bucket,
+        remoteConflictPolicy: "overwrite",
+        items: [],
+        prefixItems: [{ sourcePrefix: copyPrefix, destinationPrefix: copyPrefixDestination }],
+        requiresMultipartCopy: false,
+        warning: "copy without delete",
+      });
+      await waitForReport(queue, prefixCopyReport.id);
+      expect(queue.reports.find((report) => report.id === prefixCopyReport.id)).toEqual(
+        expect.objectContaining({
+          kind: "copy",
+          status: "succeeded",
+          succeeded: copyPrefixKeys.length,
+          failed: 0,
+        }),
+      );
+      for (const objectKey of copyPrefixKeys) {
+        await expect(adapter.headObject(connection.id, bucket, objectKey)).resolves.toMatchObject({
+          key: objectKey,
+          size: "copy prefix item".length,
+        });
+      }
+      for (const objectKey of copyPrefixDestinationKeys) {
+        await expect(adapter.headObject(connection.id, bucket, objectKey)).resolves.toMatchObject({
+          key: objectKey,
+          size: "copy prefix item".length,
+        });
+      }
+
+      const crossBucketCopyReport = await queue.startRename(connection.id, {
+        operation: "copy",
+        sourceBucket: bucket,
+        destinationBucket: crossBucket,
+        remoteConflictPolicy: "overwrite",
+        items: [
+          {
+            sourceKey: crossBucketCopySourceKey,
+            destinationKey: crossBucketCopyDestinationKey,
+            deleteOriginalAfterCopy: false,
+          },
+        ],
+        requiresMultipartCopy: false,
+        warning: "copy without delete",
+      });
+      await waitForReport(queue, crossBucketCopyReport.id);
+      expect(queue.reports.find((report) => report.id === crossBucketCopyReport.id)).toEqual(
+        expect.objectContaining({
+          kind: "copy",
+          status: "succeeded",
+          succeeded: 1,
+          failed: 0,
+        }),
+      );
+      await expect(
+        adapter.headObject(connection.id, bucket, crossBucketCopySourceKey),
+      ).resolves.toMatchObject({
+        key: crossBucketCopySourceKey,
+        size: "copy across buckets".length,
+      });
+      await expect(
+        adapter.headObject(connection.id, crossBucket, crossBucketCopyDestinationKey),
+      ).resolves.toMatchObject({
+        key: crossBucketCopyDestinationKey,
+        size: "copy across buckets".length,
+      });
 
       const renameReport = await queue.startRename(connection.id, {
         sourceBucket: bucket,
