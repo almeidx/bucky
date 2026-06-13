@@ -32,9 +32,11 @@ import {
   X,
 } from "lucide-react";
 import {
+  ButtonHTMLAttributes,
   FormEvent,
   KeyboardEvent,
   ReactElement,
+  ReactNode,
   RefObject,
   useEffect,
   useRef,
@@ -4470,7 +4472,7 @@ export default function App(): ReactElement {
             <AlertTriangle />
             <strong>Startup failed.</strong>
             <p>{startupError}</p>
-            <button onClick={() => void loadInitialSnapshot()}>Retry</button>
+            <AppButton onClick={() => void loadInitialSnapshot()}>Retry</AppButton>
           </div>
         ) : (
           <Loader2 className="spin" aria-label="Loading Bucky" />
@@ -4549,23 +4551,23 @@ export default function App(): ReactElement {
           </span>
           <div className="section-actions">
             {connection && (
-              <button
+              <AppButton
                 aria-label="Edit active connection"
                 className="icon-button"
                 onClick={() => openConnectionEditor(connection)}
                 title="Edit active connection"
               >
                 <Edit3 />
-              </button>
+              </AppButton>
             )}
-            <button
+            <AppButton
               aria-label="New connection"
               className="icon-button"
               onClick={() => setDialog({ kind: "connection" })}
               title="New connection"
             >
               <Plus />
-            </button>
+            </AppButton>
           </div>
         </div>
         <div className="connection-list">
@@ -4573,7 +4575,7 @@ export default function App(): ReactElement {
             const status = item.id === testingConnectionId ? "loading" : item.status;
             const errorDetail = connectionErrorDetail(item, status);
             return (
-              <button
+              <AppButton
                 aria-label={`Select connection ${item.displayName}`}
                 className={item.id === connection?.id ? "connection active" : "connection"}
                 key={item.id}
@@ -4591,7 +4593,7 @@ export default function App(): ReactElement {
                   </small>
                   {errorDetail && <small className="status-detail">{errorDetail}</small>}
                 </span>
-              </button>
+              </AppButton>
             );
           })}
         </div>
@@ -4602,15 +4604,15 @@ export default function App(): ReactElement {
           </span>
           {connection && (
             <div className="section-actions">
-              <button
+              <AppButton
                 aria-label="Add manual bucket"
                 className="icon-button"
                 onClick={openManualBucketDialog}
                 title="Add manual bucket"
               >
                 <Plus />
-              </button>
-              <button
+              </AppButton>
+              <AppButton
                 aria-label="Refresh buckets"
                 className="icon-button"
                 onClick={() =>
@@ -4622,7 +4624,7 @@ export default function App(): ReactElement {
                 title="Refresh buckets"
               >
                 <RefreshCw />
-              </button>
+              </AppButton>
             </div>
           )}
         </div>
@@ -4640,7 +4642,7 @@ export default function App(): ReactElement {
           {buckets.map((bucket) => {
             const errorDetail = bucketErrorDetail(bucket);
             return (
-              <button
+              <AppButton
                 aria-label={`Open bucket ${bucket.name}`}
                 className={bucket.name === tab?.bucket ? "bucket active" : "bucket"}
                 key={bucket.name}
@@ -4653,7 +4655,7 @@ export default function App(): ReactElement {
                   <small>{bucketStatusSummary(bucket)}</small>
                   {errorDetail && <small className="status-detail">{errorDetail}</small>}
                 </span>
-              </button>
+              </AppButton>
             );
           })}
         </div>
@@ -4668,7 +4670,7 @@ export default function App(): ReactElement {
           <div className="tabs">
             {snapshot.state.tabs.map((item) => (
               <div className={item.id === tab?.id ? "tab active" : "tab"} key={item.id}>
-                <button
+                <AppButton
                   aria-label={`Activate tab ${item.bucket ?? "New tab"}`}
                   className="tab-activate"
                   onClick={() => void activateTab(item)}
@@ -4679,8 +4681,8 @@ export default function App(): ReactElement {
                   }
                 >
                   <span className="tab-title">{item.bucket ?? "New tab"}</span>
-                </button>
-                <button
+                </AppButton>
+                <AppButton
                   aria-label={`Close tab ${item.bucket ?? "New tab"}`}
                   className="tab-close icon-button subtle"
                   onClick={() => void closeTab(item)}
@@ -4688,20 +4690,20 @@ export default function App(): ReactElement {
                   type="button"
                 >
                   <X />
-                </button>
+                </AppButton>
               </div>
             ))}
-            <button
+            <AppButton
               aria-label="New tab"
               className="icon-button"
               onClick={() => void openNewTab()}
               title="New tab"
             >
               <Plus />
-            </button>
+            </AppButton>
           </div>
           <div className="toolbar">
-            <button
+            <AppButton
               aria-label="Back"
               className="icon-button subtle"
               disabled={!tab?.historyBack?.length}
@@ -4709,8 +4711,8 @@ export default function App(): ReactElement {
               title="Back"
             >
               <ChevronLeft />
-            </button>
-            <button
+            </AppButton>
+            <AppButton
               aria-label="Forward"
               className="icon-button subtle"
               disabled={!tab?.historyForward?.length}
@@ -4718,8 +4720,8 @@ export default function App(): ReactElement {
               title="Forward"
             >
               <ChevronRight />
-            </button>
-            <button
+            </AppButton>
+            <AppButton
               aria-label="Up"
               className="icon-button subtle"
               disabled={!tab?.prefix}
@@ -4727,15 +4729,15 @@ export default function App(): ReactElement {
               title="Up"
             >
               <ArrowUp />
-            </button>
-            <button
+            </AppButton>
+            <AppButton
               aria-label="Refresh"
               className="icon-button"
               onClick={() => tab && void refreshPrefix(tab)}
               title="Refresh"
             >
               <RefreshCw />
-            </button>
+            </AppButton>
             <PathBar inputRef={pathInputRef} value={tab?.prefix ?? ""} onSubmit={jumpPath} />
             <label className="bucket-filter">
               <ListFilter />
@@ -4753,13 +4755,13 @@ export default function App(): ReactElement {
                     {tab?.filterText ? "Filtering" : "Showing"} {page.rows.length.toLocaleString()}{" "}
                     loaded rows; more may exist.
                   </span>
-                  <button
+                  <AppButton
                     aria-label={tab?.filterText ? "Load all and filter" : "Load all rows"}
                     title={estimateLoadAll(page.rows.length, page.isTruncated).message}
                     onClick={() => requestLoadAll(tab?.filterText ? "filter" : "manual")}
                   >
                     {tab?.filterText ? "Load all and filter" : "Load all"}
-                  </button>
+                  </AppButton>
                 </>
               )}
               {page.fullyLoaded && tab?.filterText && (
@@ -4772,7 +4774,7 @@ export default function App(): ReactElement {
                 {visibleRows.length.toLocaleString()} / {page.rows.length.toLocaleString()}
               </span>
             </div>
-            <button
+            <AppButton
               aria-label="Toggle inspector"
               className={
                 snapshot.state.layout.inspectorOpen
@@ -4783,8 +4785,8 @@ export default function App(): ReactElement {
               title="Toggle inspector"
             >
               <PanelRight />
-            </button>
-            <button
+            </AppButton>
+            <AppButton
               aria-label="Toggle transfers"
               className={
                 snapshot.state.layout.transferDrawerOpen
@@ -4795,15 +4797,15 @@ export default function App(): ReactElement {
               title="Toggle transfers"
             >
               <Download />
-            </button>
-            <button
+            </AppButton>
+            <AppButton
               aria-label={`Theme: ${themeModeLabel(themeMode)}`}
               className="icon-button subtle"
               onClick={() => setThemeMode(nextThemeMode(themeMode))}
               title={`Theme: ${themeModeLabel(themeMode)}`}
             >
               <ThemeIcon mode={themeMode} />
-            </button>
+            </AppButton>
           </div>
         </header>
 
@@ -4813,7 +4815,7 @@ export default function App(): ReactElement {
               <div className="warning-strip" key={warning.key}>
                 <ShieldAlert />
                 <span>{warning.message}</span>
-                <button
+                <AppButton
                   aria-label={`Dismiss warning: ${warning.message}`}
                   className="icon-button subtle warning-dismiss"
                   onClick={() =>
@@ -4822,7 +4824,7 @@ export default function App(): ReactElement {
                   title="Dismiss warning"
                 >
                   <X />
-                </button>
+                </AppButton>
               </div>
             ))}
           </div>
@@ -4910,7 +4912,7 @@ export default function App(): ReactElement {
                 <div className="empty-state">
                   <span>{page.status}</span>
                   {canRefreshEmptyState && (
-                    <button
+                    <AppButton
                       aria-label={emptyRefreshLabel}
                       className="empty-state-action"
                       onClick={() => tab && void refreshPrefix(tab)}
@@ -4918,7 +4920,7 @@ export default function App(): ReactElement {
                     >
                       <RefreshCw />
                       {emptyRefreshLabel}
-                    </button>
+                    </AppButton>
                   )}
                 </div>
               )}
@@ -4930,7 +4932,7 @@ export default function App(): ReactElement {
                 <span>{page.status}</span>
               </span>
               {pageListRequest && (
-                <button
+                <AppButton
                   aria-label={
                     pageListRequest.kind === "prefetch"
                       ? "Cancel next page load"
@@ -4941,17 +4943,17 @@ export default function App(): ReactElement {
                   type="button"
                 >
                   {pageListRequest.canceling ? "Canceling" : "Cancel load"}
-                </button>
+                </AppButton>
               )}
               {loadAllRequest && (
-                <button
+                <AppButton
                   aria-label="Cancel load all rows"
                   disabled={loadAllRequest.canceling}
                   onClick={cancelLoadAllRows}
                   type="button"
                 >
                   {loadAllRequest.canceling ? "Canceling" : "Cancel load all"}
-                </button>
+                </AppButton>
               )}
               <span className="statusbar-group statusbar-context">
                 <span>{page.isTruncated ? "More available" : "Complete"}</span>
@@ -5166,6 +5168,43 @@ function ThemeIcon({ mode }: { mode: ThemeMode }): ReactElement {
   return <Moon />;
 }
 
+type AppButtonVariant = "default" | "secondary" | "primary" | "danger";
+
+interface AppButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  icon?: ReactNode;
+  variant?: AppButtonVariant;
+}
+
+function AppButton({
+  children,
+  className,
+  icon,
+  type = "button",
+  variant = "default",
+  ...props
+}: AppButtonProps): ReactElement {
+  return (
+    <button className={appButtonClassName(variant, className)} type={type} {...props}>
+      {icon}
+      {children}
+    </button>
+  );
+}
+
+function appButtonClassName(
+  variant: AppButtonVariant,
+  className: string | undefined,
+): string | undefined {
+  const classes = [
+    "app-button",
+    variant === "primary" ? "primary-button" : undefined,
+    variant === "secondary" ? "secondary-button" : undefined,
+    variant === "danger" ? "danger-button" : undefined,
+    className,
+  ].filter(Boolean);
+  return classes.length > 0 ? classes.join(" ") : undefined;
+}
+
 function PathBar({
   inputRef,
   value,
@@ -5212,7 +5251,7 @@ function SortHeader({
   const ariaSort = active ? (tab?.sort?.direction === "desc" ? "descending" : "ascending") : "none";
   return (
     <th aria-colindex={columnIndex} aria-sort={ariaSort} scope="col">
-      <button
+      <AppButton
         aria-label={`Sort by ${label.toLowerCase()}`}
         className={active ? "sort active" : "sort"}
         onClick={() => void onSort(column)}
@@ -5222,7 +5261,7 @@ function SortHeader({
           aria-hidden="true"
           className={active && tab?.sort?.direction === "desc" ? "flip" : ""}
         />
-      </button>
+      </AppButton>
     </th>
   );
 }
@@ -5274,54 +5313,54 @@ function Inspector(props: {
             <p>{formatObjectKindLabel(details.key, details.contentType)}</p>
           </div>
           <div className="inspector-actions inspector-primary-actions">
-            <button aria-label="Download" onClick={props.onDownload} title="Download">
+            <AppButton aria-label="Download" onClick={props.onDownload} title="Download">
               <Download />
               Download
-            </button>
-            <button aria-label="Copy S3 URI" onClick={props.onCopyS3Uri} title="Copy S3 URI">
+            </AppButton>
+            <AppButton aria-label="Copy S3 URI" onClick={props.onCopyS3Uri} title="Copy S3 URI">
               <Link />
               S3 URI
-            </button>
+            </AppButton>
           </div>
           <div className="inspector-actions inspector-secondary-actions">
-            <button
+            <AppButton
               aria-label="Preview object"
               disabled={Boolean(props.previewRequest)}
               onClick={props.onPreview}
             >
               {props.previewRequest ? <Loader2 className="spin" /> : <File />}
               {props.previewRequest ? "Previewing" : "Preview"}
-            </button>
+            </AppButton>
             {props.previewRequest && (
-              <button
+              <AppButton
                 aria-label="Cancel preview"
                 disabled={props.previewRequest.canceling}
                 onClick={props.onCancelPreview}
               >
                 <X />
                 {props.previewRequest.canceling ? "Canceling" : "Cancel"}
-              </button>
+              </AppButton>
             )}
-            <button aria-label="Edit tags" onClick={props.onTags}>
+            <AppButton aria-label="Edit tags" onClick={props.onTags}>
               <Tags />
               Tags
-            </button>
-            <button aria-label="Rewrite metadata" onClick={props.onMetadata}>
+            </AppButton>
+            <AppButton aria-label="Rewrite metadata" onClick={props.onMetadata}>
               <Braces />
               Metadata
-            </button>
-            <button aria-label="Create presigned URL" onClick={props.onPresign}>
+            </AppButton>
+            <AppButton aria-label="Create presigned URL" onClick={props.onPresign}>
               <Link />
               Presign
-            </button>
-            <button aria-label="Rename or move" onClick={props.onRename} title="Rename or move">
+            </AppButton>
+            <AppButton aria-label="Rename or move" onClick={props.onRename} title="Rename or move">
               <Edit3 />
               Rename
-            </button>
-            <button aria-label="Delete" onClick={props.onDelete} title="Delete">
+            </AppButton>
+            <AppButton aria-label="Delete" onClick={props.onDelete} title="Delete">
               <Trash2 />
               Delete
-            </button>
+            </AppButton>
           </div>
           {props.preview && <PreviewPane preview={props.preview} onDownload={props.onDownload} />}
           <dl>
@@ -5387,28 +5426,28 @@ function Inspector(props: {
             </div>
           )}
           <div className="inspector-actions selection-copy-actions">
-            <button aria-label="Copy bucket name" onClick={props.onCopyBucket}>
+            <AppButton aria-label="Copy bucket name" onClick={props.onCopyBucket}>
               <Folder />
               Bucket
-            </button>
-            <button aria-label="Copy raw key" onClick={props.onCopyRawKey}>
+            </AppButton>
+            <AppButton aria-label="Copy raw key" onClick={props.onCopyRawKey}>
               <KeyRound />
               Raw key
-            </button>
+            </AppButton>
           </div>
         </>
       ) : (
         <>
           <div className="inspector-actions">
-            <button aria-label="Download" onClick={props.onDownload} title="Download">
+            <AppButton aria-label="Download" onClick={props.onDownload} title="Download">
               <Download />
-            </button>
-            <button aria-label="Rename or move" onClick={props.onRename} title="Rename or move">
+            </AppButton>
+            <AppButton aria-label="Rename or move" onClick={props.onRename} title="Rename or move">
               <Edit3 />
-            </button>
-            <button aria-label="Delete" onClick={props.onDelete} title="Delete">
+            </AppButton>
+            <AppButton aria-label="Delete" onClick={props.onDelete} title="Delete">
               <Trash2 />
-            </button>
+            </AppButton>
           </div>
           <SelectionInspector
             bucket={props.bucket}
@@ -5484,18 +5523,18 @@ function SelectionInspector({
         )}
       </dl>
       <div className="inspector-actions selection-copy-actions">
-        <button aria-label="Copy bucket name" disabled={!bucket} onClick={onCopyBucket}>
+        <AppButton aria-label="Copy bucket name" disabled={!bucket} onClick={onCopyBucket}>
           <Folder />
           Bucket
-        </button>
-        <button aria-label="Copy selected keys" onClick={onCopyKeys}>
+        </AppButton>
+        <AppButton aria-label="Copy selected keys" onClick={onCopyKeys}>
           <KeyRound />
           Keys
-        </button>
-        <button aria-label="Copy selected S3 URIs" disabled={!bucket} onClick={onCopyUris}>
+        </AppButton>
+        <AppButton aria-label="Copy selected S3 URIs" disabled={!bucket} onClick={onCopyUris}>
           <Link />
           S3 URIs
-        </button>
+        </AppButton>
       </div>
       {rows.length > 1 && (
         <div className="selection-list" aria-label="Selected rows">
@@ -5605,10 +5644,10 @@ function PreviewPane({
   return (
     <div className="preview-message">
       <span>{preview.message ?? "Preview unavailable."}</span>
-      <button aria-label="Download object" onClick={onDownload} type="button">
+      <AppButton aria-label="Download object" onClick={onDownload} type="button">
         <Download />
         Download
-      </button>
+      </AppButton>
     </div>
   );
 }
@@ -5653,7 +5692,7 @@ function TransferDrawer({
       <div className="drawer-header">
         <span>Transfers</span>
         <small>{reports[0]?.summary ?? ""}</small>
-        <button
+        <AppButton
           aria-expanded="true"
           aria-label="Hide transfers"
           className="icon-button subtle"
@@ -5662,7 +5701,7 @@ function TransferDrawer({
           type="button"
         >
           <ChevronDown className="flip" />
-        </button>
+        </AppButton>
       </div>
       {open && (
         <>
@@ -5678,39 +5717,42 @@ function TransferDrawer({
                   </small>
                 </span>
                 {isCancelableTransfer(transfer) && (
-                  <button
+                  <AppButton
                     aria-label={`Cancel transfer ${transfer.key}`}
                     onClick={() => onCancel(transfer.id)}
                   >
                     <X />
-                  </button>
+                  </AppButton>
                 )}
                 {transfer.destination && transfer.status === "succeeded" && (
                   <>
-                    <button
+                    <AppButton
                       aria-label={`Reveal ${transfer.key}`}
                       onClick={() => onReveal(transfer.destination!)}
                     >
                       Reveal
-                    </button>
-                    <button
+                    </AppButton>
+                    <AppButton
                       aria-label={`Open ${transfer.key}`}
                       onClick={() => onOpen(transfer.destination!)}
                     >
                       Open
-                    </button>
-                    <button
+                    </AppButton>
+                    <AppButton
                       aria-label={`Copy local path for ${transfer.key}`}
                       onClick={() => onCopyPath(transfer.destination!)}
                     >
                       Copy
-                    </button>
+                    </AppButton>
                   </>
                 )}
                 {transfer.status === "failed" && (
-                  <button aria-label={`Retry ${transfer.key}`} onClick={() => onRetry(transfer.id)}>
+                  <AppButton
+                    aria-label={`Retry ${transfer.key}`}
+                    onClick={() => onRetry(transfer.id)}
+                  >
                     Retry
-                  </button>
+                  </AppButton>
                 )}
               </div>
             ))}
@@ -5726,24 +5768,24 @@ function TransferDrawer({
                       {formatOperationKind(report.kind)} · {report.status}
                     </strong>
                     {isCancelableReport(report) && (
-                      <button
+                      <AppButton
                         className="icon-button subtle"
                         aria-label={`Cancel ${formatOperationKind(report.kind).toLowerCase()} operation`}
                         onClick={() => onCancelOperation(report.id)}
                         title="Cancel operation"
                       >
                         <X />
-                      </button>
+                      </AppButton>
                     )}
                     {isRetryableReport(report) && (
-                      <button
+                      <AppButton
                         className="icon-button subtle"
                         aria-label={`Retry ${formatOperationKind(report.kind).toLowerCase()} operation`}
                         onClick={() => onRetryOperation(report.id)}
                         title="Retry failed operation items"
                       >
                         <RefreshCw />
-                      </button>
+                      </AppButton>
                     )}
                     <small>{report.summary}</small>
                   </header>
@@ -5812,22 +5854,22 @@ function DiagnosticsPanel({
 }): ReactElement {
   if (!state.layout.diagnosticsOpen) {
     return (
-      <button
+      <AppButton
         aria-label="Open diagnostics"
         className="diagnostics-toggle"
         onClick={() => void onSetOpen(true)}
       >
         <TerminalSquare />
-      </button>
+      </AppButton>
     );
   }
   return (
     <aside aria-label="Diagnostics" className="diagnostics-panel">
       <header>
         <strong>Diagnostics</strong>
-        <button aria-label="Close diagnostics" onClick={() => void onSetOpen(false)}>
+        <AppButton aria-label="Close diagnostics" onClick={() => void onSetOpen(false)}>
           <X />
-        </button>
+        </AppButton>
       </header>
       <div className="diagnostics-controls">
         <label>
@@ -5981,7 +6023,7 @@ function CommandPalette({
             <output className="palette-empty">No matching commands</output>
           ) : (
             actions.map((action, index) => (
-              <button
+              <AppButton
                 aria-label={action.label}
                 data-active={index === clampedActiveIndex ? "true" : undefined}
                 id={`command-palette-result-${index.toString()}`}
@@ -5989,7 +6031,7 @@ function CommandPalette({
                 onClick={() => void onAction(action.value)}
               >
                 {action.label}
-              </button>
+              </AppButton>
             ))
           )}
         </div>
@@ -6045,54 +6087,70 @@ function SelectionContextMenu({
       style={{ left: position.x, top: position.y }}
       tabIndex={-1}
     >
-      <button role="menuitem" onClick={() => run(onDownload)}>
+      <AppButton role="menuitem" tabIndex={-1} onClick={() => run(onDownload)}>
         <Download />
         Download
-      </button>
-      <button role="menuitem" onClick={() => run(onDownloadOptions)}>
+      </AppButton>
+      <AppButton role="menuitem" tabIndex={-1} onClick={() => run(onDownloadOptions)}>
         <Download />
         Download Options
-      </button>
-      <button role="menuitem" onClick={() => run(onRename)}>
+      </AppButton>
+      <AppButton role="menuitem" tabIndex={-1} onClick={() => run(onRename)}>
         <Edit3 />
         Rename or Move
-      </button>
-      <button role="menuitem" onClick={() => run(onCopyRemote)}>
+      </AppButton>
+      <AppButton role="menuitem" tabIndex={-1} onClick={() => run(onCopyRemote)}>
         <Copy />
         Copy to Prefix
-      </button>
-      <button role="menuitem" onClick={() => run(onDelete)}>
+      </AppButton>
+      <AppButton role="menuitem" tabIndex={-1} onClick={() => run(onDelete)}>
         <Trash2 />
         Delete
-      </button>
+      </AppButton>
       <hr />
-      <button role="menuitem" onClick={() => run(onCopyKeys)}>
+      <AppButton role="menuitem" tabIndex={-1} onClick={() => run(onCopyKeys)}>
         <KeyRound />
         Copy Keys
-      </button>
-      <button role="menuitem" onClick={() => run(onCopyUris)}>
+      </AppButton>
+      <AppButton role="menuitem" tabIndex={-1} onClick={() => run(onCopyUris)}>
         <Link />
         Copy S3 URIs
-      </button>
+      </AppButton>
       {singleObject && (
         <>
           <hr />
-          <button role="menuitem" onClick={() => run(() => onPreview(singleObject.key))}>
+          <AppButton
+            role="menuitem"
+            tabIndex={-1}
+            onClick={() => run(() => onPreview(singleObject.key))}
+          >
             <File />
             Preview
-          </button>
-          <button role="menuitem" onClick={() => run(() => onTags(singleObject.key))}>
+          </AppButton>
+          <AppButton
+            role="menuitem"
+            tabIndex={-1}
+            onClick={() => run(() => onTags(singleObject.key))}
+          >
             <Tags />
             Edit Tags
-          </button>
-          <button role="menuitem" onClick={() => run(() => onMetadata(singleObject.key))}>
+          </AppButton>
+          <AppButton
+            role="menuitem"
+            tabIndex={-1}
+            onClick={() => run(() => onMetadata(singleObject.key))}
+          >
             <Braces />
             Edit Metadata
-          </button>
-          <button role="menuitem" onClick={() => run(() => onPresign(singleObject.key))}>
+          </AppButton>
+          <AppButton
+            role="menuitem"
+            tabIndex={-1}
+            onClick={() => run(() => onPresign(singleObject.key))}
+          >
             <Link />
             Create Presigned URL
-          </button>
+          </AppButton>
         </>
       )}
     </div>
@@ -6127,14 +6185,14 @@ function BucketContextMenu({
       style={{ left: position.x, top: position.y }}
       tabIndex={-1}
     >
-      <button role="menuitem" onClick={() => run(onOpen)}>
+      <AppButton role="menuitem" tabIndex={-1} onClick={() => run(onOpen)}>
         <FolderOpen />
         Open Bucket
-      </button>
-      <button role="menuitem" onClick={() => run(onDelete)}>
+      </AppButton>
+      <AppButton role="menuitem" tabIndex={-1} onClick={() => run(onDelete)}>
         <Trash2 />
         {deleteLabel}
-      </button>
+      </AppButton>
     </div>
   );
 }
@@ -6359,13 +6417,13 @@ function DialogRenderer(props: {
         className={dialog.kind === "connection" ? "modal connection-modal" : "modal"}
         open
       >
-        <button
+        <AppButton
           aria-label="Close dialog"
           className="modal-close"
           onClick={() => setDialog({ kind: "none" })}
         >
           <X />
-        </button>
+        </AppButton>
         {dialog.kind === "connection" && (
           <ConnectionForm
             connection={dialog.connection}
@@ -6400,21 +6458,21 @@ function DialogRenderer(props: {
               app.
             </p>
             <div className="dialog-actions">
-              <button
+              <AppButton
                 aria-label="Cancel remove connection"
                 onClick={() => setDialog({ kind: "none" })}
               >
                 <X />
                 Cancel
-              </button>
-              <button
+              </AppButton>
+              <AppButton
                 aria-label="Confirm remove connection"
                 className="danger-button"
                 onClick={() => void props.confirmRemoveConnection()}
               >
                 <Trash2 />
                 Remove
-              </button>
+              </AppButton>
             </div>
           </div>
         )}
@@ -6449,11 +6507,14 @@ function DialogRenderer(props: {
               }}
             />
             <div className="dialog-actions">
-              <button aria-label="Cancel delete bucket" onClick={() => setDialog({ kind: "none" })}>
+              <AppButton
+                aria-label="Cancel delete bucket"
+                onClick={() => setDialog({ kind: "none" })}
+              >
                 <X />
                 Cancel
-              </button>
-              <button
+              </AppButton>
+              <AppButton
                 aria-label={
                   isLocalPinnedBucketRemoval(dialog.bucket)
                     ? "Confirm remove pinned bucket"
@@ -6465,7 +6526,7 @@ function DialogRenderer(props: {
               >
                 <Trash2 />
                 {isLocalPinnedBucketRemoval(dialog.bucket) ? "Remove Pin" : "Delete Bucket"}
-              </button>
+              </AppButton>
             </div>
           </div>
         )}
@@ -6485,22 +6546,22 @@ function DialogRenderer(props: {
               placeholder="bucket-name"
             />
             <div className="dialog-actions">
-              <button
+              <AppButton
                 aria-label="Save manual bucket"
                 disabled={!normalizeManualBucketName(dialog.bucket)}
                 onClick={() => void props.saveManualBucket(false)}
               >
                 <Check />
                 Save
-              </button>
-              <button
+              </AppButton>
+              <AppButton
                 aria-label="Save and open manual bucket"
                 disabled={!normalizeManualBucketName(dialog.bucket)}
                 onClick={() => void props.saveManualBucket(true)}
               >
                 <FolderOpen />
                 Save and Open
-              </button>
+              </AppButton>
             </div>
           </div>
         )}
@@ -6529,7 +6590,7 @@ function DialogRenderer(props: {
                 }}
               />
             )}
-            <button
+            <AppButton
               aria-label="Confirm delete"
               className="danger-button"
               disabled={isConfirmDeleteDisabled(dialog)}
@@ -6537,7 +6598,7 @@ function DialogRenderer(props: {
             >
               <Trash2 />
               Delete
-            </button>
+            </AppButton>
           </div>
         )}
         {dialog.kind === "download" && (
@@ -6562,19 +6623,19 @@ function DialogRenderer(props: {
                 }
                 placeholder="Choose a download directory"
               />
-              <button
+              <AppButton
                 aria-label="Choose download destination"
                 onClick={() => void props.chooseDownloadDestination()}
               >
                 Browse
-              </button>
+              </AppButton>
               {dialog.keys.length === 1 && dialog.prefixes.length === 0 && (
-                <button
+                <AppButton
                   aria-label="Choose exact download file"
                   onClick={() => void props.chooseDownloadFileDestination()}
                 >
                   Save as file
-                </button>
+                </AppButton>
               )}
             </div>
             {dialog.destinationKind === "file" && <small>Exact file path selected.</small>}
@@ -6617,10 +6678,10 @@ function DialogRenderer(props: {
               />
               Always ask before downloads
             </label>
-            <button aria-label="Start download" onClick={() => void props.confirmDownload()}>
+            <AppButton aria-label="Start download" onClick={() => void props.confirmDownload()}>
               <Download />
               Start
-            </button>
+            </AppButton>
           </div>
         )}
         {dialog.kind === "load-all" && (
@@ -6635,13 +6696,13 @@ function DialogRenderer(props: {
                 Current filter: <strong>{dialog.filterText}</strong>
               </p>
             )}
-            <button
+            <AppButton
               aria-label={loadAllConfirmLabel(dialog.reason)}
               onClick={() => void props.confirmLoadAll()}
             >
               <ListFilter />
               {loadAllConfirmLabel(dialog.reason)}
-            </button>
+            </AppButton>
           </div>
         )}
         {dialog.kind === "row-ceiling" && (
@@ -6663,17 +6724,20 @@ function DialogRenderer(props: {
                 }
               />
             </label>
-            <button
+            <AppButton
               aria-label="Raise row soft ceiling"
               disabled={!isValidRowSoftCeiling(dialog)}
               onClick={() => void props.confirmRowSoftCeiling()}
             >
               <Check />
               Raise ceiling
-            </button>
-            <button aria-label="Keep row soft ceiling" onClick={() => setDialog({ kind: "none" })}>
+            </AppButton>
+            <AppButton
+              aria-label="Keep row soft ceiling"
+              onClick={() => setDialog({ kind: "none" })}
+            >
               Stop
-            </button>
+            </AppButton>
           </div>
         )}
         {dialog.kind === "region-mismatch" && (
@@ -6684,13 +6748,13 @@ function DialogRenderer(props: {
               the provider reports {dialog.correctRegion}. Use and remember that region for this
               bucket?
             </p>
-            <button
+            <AppButton
               aria-label="Use detected bucket region"
               onClick={() => void props.confirmRegionAdoption()}
             >
               <Check />
               Use {dialog.correctRegion}
-            </button>
+            </AppButton>
           </div>
         )}
         {dialog.kind === "rename" && (
@@ -6774,14 +6838,14 @@ function DialogRenderer(props: {
                 />
               </>
             )}
-            <button
+            <AppButton
               aria-label={dialog.operation === "copy" ? "Start copy" : "Start rename or move"}
               disabled={isRenameDisabled(dialog)}
               onClick={() => void props.confirmRename()}
             >
               <Check />
               Start
-            </button>
+            </AppButton>
           </div>
         )}
         {dialog.kind === "tags" && (
@@ -6835,7 +6899,7 @@ function DialogRenderer(props: {
                 {warning}
               </p>
             ))}
-            <button
+            <AppButton
               aria-label="Confirm metadata rewrite"
               disabled={
                 Boolean(metadataRewriteRestoreWarning(dialog.storageClass)) ||
@@ -6847,7 +6911,7 @@ function DialogRenderer(props: {
             >
               <Check />
               Rewrite
-            </button>
+            </AppButton>
           </div>
         )}
         {dialog.kind === "presign" && (
@@ -6870,10 +6934,13 @@ function DialogRenderer(props: {
               value={dialog.filename}
               onChange={(event) => setDialog({ ...dialog, filename: event.currentTarget.value })}
             />
-            <button aria-label="Generate presigned URL" onClick={() => void props.confirmPresign()}>
+            <AppButton
+              aria-label="Generate presigned URL"
+              onClick={() => void props.confirmPresign()}
+            >
               <KeyRound />
               Generate
-            </button>
+            </AppButton>
             {dialog.result && (
               <>
                 <dl className="result-summary">
@@ -6881,13 +6948,13 @@ function DialogRenderer(props: {
                   <dd>{dialog.result.expiresInSeconds.toLocaleString()} seconds</dd>
                 </dl>
                 <textarea aria-label="Presigned URL" readOnly value={dialog.result.url} />
-                <button
+                <AppButton
                   aria-label="Copy presigned URL"
                   onClick={() => props.copyPresignedUrl(dialog.result?.url ?? "")}
                 >
                   <Link />
                   Copy URL
-                </button>
+                </AppButton>
                 {dialog.result.warnings.map((warning) => (
                   <p className="danger" key={warning}>
                     {warning}
@@ -7093,7 +7160,7 @@ function ConnectionForm({
           <div className="connection-import-panel">
             {!importAvailable && (
               <>
-                <button
+                <AppButton
                   aria-label="Import connections"
                   className="secondary-button connection-import-scan"
                   disabled
@@ -7101,7 +7168,7 @@ function ConnectionForm({
                 >
                   <Archive />
                   Import unavailable
-                </button>
+                </AppButton>
                 <div className="inline-warning">
                   <ShieldAlert />
                   {importUnavailableMessage}
@@ -7109,7 +7176,7 @@ function ConnectionForm({
               </>
             )}
             {importAvailable && (
-              <button
+              <AppButton
                 aria-label="Import connections"
                 className="secondary-button connection-import-scan"
                 disabled={importLoading}
@@ -7118,7 +7185,7 @@ function ConnectionForm({
               >
                 {importLoading ? <Loader2 className="spin" /> : <Archive />}
                 {importLoading ? "Scanning" : "Import connections"}
-              </button>
+              </AppButton>
             )}
             {importError && (
               <div className="inline-warning">
@@ -7132,7 +7199,7 @@ function ConnectionForm({
             {importCandidates && importCandidates.length > 0 && (
               <div className="import-list connection-import-list">
                 {importCandidates.map((candidate) => (
-                  <button
+                  <AppButton
                     aria-label={`Import ${candidate.displayName}`}
                     disabled={importingCandidateId === candidate.id}
                     key={candidate.id}
@@ -7141,7 +7208,7 @@ function ConnectionForm({
                   >
                     {candidate.displayName}
                     <small>{candidate.maskedAccessKeyId ?? candidate.source}</small>
-                  </button>
+                  </AppButton>
                 ))}
               </div>
             )}
@@ -7156,7 +7223,7 @@ function ConnectionForm({
                   <dt>Endpoint</dt>
                   <dd>{redactedEndpointPreview(importHttpWarningCandidate.endpoint)}</dd>
                 </dl>
-                <button
+                <AppButton
                   aria-label="Accept HTTP import warning"
                   disabled={importingCandidateId === importHttpWarningCandidate.id}
                   onClick={() => void onAcceptImportHttpWarning(importHttpWarningCandidate)}
@@ -7164,7 +7231,7 @@ function ConnectionForm({
                 >
                   <ShieldAlert />
                   Accept and Import
-                </button>
+                </AppButton>
               </div>
             )}
           </div>
@@ -7403,31 +7470,30 @@ function ConnectionForm({
       )}
       <div className="dialog-actions connection-actions">
         {connection && (
-          <button
+          <AppButton
             aria-label="Test connection"
             disabled={testing}
+            icon={testing ? <Loader2 className="spin" /> : <RefreshCw />}
             onClick={() => void onTest()}
             type="button"
           >
-            {testing ? <Loader2 className="spin" /> : <RefreshCw />}
             {testing ? "Testing" : "Test"}
-          </button>
+          </AppButton>
         )}
         {connection && (
-          <button
+          <AppButton
             aria-label="Remove connection"
-            className="danger-button"
+            icon={<Trash2 />}
             onClick={() => onRemove(connection)}
             type="button"
+            variant="danger"
           >
-            <Trash2 />
             Remove
-          </button>
+          </AppButton>
         )}
-        <button aria-label="Save connection" type="submit">
-          <Check />
+        <AppButton aria-label="Save connection" icon={<Check />} type="submit" variant="primary">
           Save
-        </button>
+        </AppButton>
       </div>
     </form>
   );
@@ -7463,10 +7529,10 @@ function TextAreaDialog({
           {warning}
         </p>
       ))}
-      <button aria-label={`Save ${title}`} disabled={blocked} onClick={() => void onConfirm()}>
+      <AppButton aria-label={`Save ${title}`} disabled={blocked} onClick={() => void onConfirm()}>
         <Check />
         Save
-      </button>
+      </AppButton>
     </div>
   );
 }

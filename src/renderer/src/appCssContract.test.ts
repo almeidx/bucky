@@ -99,6 +99,25 @@ describe("app CSS layout contract", () => {
     ]);
   });
 
+  it("aligns reusable app buttons", async () => {
+    const css = await readFile(cssPath, "utf8");
+
+    expectDeclarations(css, "button", [
+      ["display", "inline-flex"],
+      ["align-items", "center"],
+      ["justify-content", "center"],
+      ["gap", "6px"],
+      ["line-height", "1.2"],
+    ]);
+    expectDeclarations(css, ".icon-button", [["gap", "0"]]);
+    expectDeclarations(css, ".app-button", [["min-width", "0"]]);
+    expectDeclarations(css, ".primary-button", [
+      ["border-color", "var(--primary-action)"],
+      ["background", "var(--primary-action)"],
+    ]);
+    expectDeclarations(css, ".danger-button", [["color", "#b42318"]]);
+  });
+
   it("keeps inspector, status, and drawer panes bounded", async () => {
     const css = await readFile(cssPath, "utf8");
 
