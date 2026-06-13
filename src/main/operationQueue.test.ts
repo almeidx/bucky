@@ -1316,6 +1316,9 @@ describe("OperationQueue", () => {
       queue.startRename(connectionId, { ...validPlan, remoteConflictPolicy: "rename" }),
     ).rejects.toThrow("Remote conflict policy is invalid");
     await expect(
+      queue.startRename(connectionId, { ...validPlan, operation: "sync" }),
+    ).rejects.toThrow("Remote copy operation is invalid");
+    await expect(
       queue.startRename(connectionId, { ...validPlan, sourceBucket: 123 }),
     ).rejects.toThrow("Source bucket must be a string");
     await expect(
@@ -1354,6 +1357,12 @@ describe("OperationQueue", () => {
         items: [{ ...validPlan.items[0], destinationKey: "" }],
       }),
     ).rejects.toThrow("Destination object key must not be empty");
+    await expect(
+      queue.startRename(connectionId, {
+        ...validPlan,
+        items: [{ sourceKey: "old/a.txt", destinationKey: "new/a.txt", size: 5 }],
+      }),
+    ).rejects.toThrow("Rename items must declare whether to delete the original after copy");
     await expect(
       queue.startRename(connectionId, {
         ...validPlan,

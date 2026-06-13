@@ -182,6 +182,20 @@ describe("No Rust verifier script", () => {
     expect(failures).toEqual([]);
   });
 
+  it("fails closed when the workflow path is malformed", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bucky-no-rust-malformed-workflow-"));
+    try {
+      await mkdir(join(root, ".github"), { recursive: true });
+      await writeFile(join(root, "package.json"), JSON.stringify({ scripts: {} }));
+      await writeFile(join(root, ".github", "workflows"), "not a directory\n");
+      const verifier = await loadVerifier();
+
+      await expect(verifier.verifyNoRust(root)).rejects.toMatchObject({ code: "ENOTDIR" });
+    } finally {
+      await rm(root, { force: true, recursive: true });
+    }
+  });
+
   it("rejects Rust, Slint, Cargo, and toolchain artifacts in the source tree", async () => {
     const root = await mkdtemp(join(tmpdir(), "bucky-no-rust-bad-"));
     try {

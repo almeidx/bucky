@@ -141,6 +141,7 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await expect(diagnostics.locator("pre")).toContainText("X-Amz-Signature");
     await expect(diagnostics.locator("pre")).toContainText("[REDACTED]");
     await expect(diagnostics.locator("pre")).not.toContainText("RAW_E2E_SECRET");
+    await expectDiagnosticsPanelPixels(page);
     await diagnostics.getByLabel("Verbose logging").check();
     await expect(diagnostics.getByText("Debug log lines are enabled.")).toBeVisible();
     await page.getByLabel("Close diagnostics").click();
@@ -302,6 +303,46 @@ async function expectContextMenuPixels(page: Page): Promise<void> {
   expect(stats.coarseColors).toBeGreaterThan(10);
   expect(stats.nonWhite / stats.total).toBeGreaterThan(0.85);
   expect(darkPixels / stats.total).toBeGreaterThan(0.35);
+  expect(brightPixels).toBeGreaterThan(100);
+}
+
+async function expectDiagnosticsPanelPixels(page: Page): Promise<void> {
+  const panel = page.locator(".diagnostics-panel");
+  await expect(panel).toBeVisible();
+  const metrics = await panel.evaluate((element) => ({
+    clientHeight: element.clientHeight,
+    clientWidth: element.clientWidth,
+    scrollHeight: element.scrollHeight,
+    scrollWidth: element.scrollWidth,
+  }));
+  expect(metrics.clientWidth).toBeGreaterThanOrEqual(380);
+  expect(metrics.clientHeight).toBeGreaterThanOrEqual(500);
+  expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
+  expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.clientHeight + 1);
+
+  const screenshot = await panel.screenshot({ animations: "disabled" });
+  const image = decodePng(screenshot);
+  const stats = summarizePixels(image);
+  let brightPixels = 0;
+  for (let index = 0; index < image.pixels.length; index += 4) {
+    const alpha = image.pixels[index + 3] ?? 255;
+    if (alpha < 16) {
+      continue;
+    }
+    const red = image.pixels[index] ?? 0;
+    const green = image.pixels[index + 1] ?? 0;
+    const blue = image.pixels[index + 2] ?? 0;
+    if (luminance([red, green, blue]) > 135) {
+      brightPixels += 1;
+    }
+  }
+
+  expect(image.width).toBeGreaterThanOrEqual(380);
+  expect(image.height).toBeGreaterThanOrEqual(500);
+  expect(stats.total).toBeGreaterThan(250_000);
+  expect(stats.coarseColors).toBeGreaterThan(18);
+  expect(stats.nonWhite / stats.total).toBeGreaterThan(0.75);
+  expect(stats.darkText / stats.total).toBeGreaterThan(0.001);
   expect(brightPixels).toBeGreaterThan(100);
 }
 
