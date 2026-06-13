@@ -31,11 +31,13 @@ describe("app paths", () => {
       process.env.XDG_CONFIG_HOME = join(root, "config");
       process.env.XDG_STATE_HOME = join(root, "state");
       process.env.XDG_RUNTIME_DIR = join(root, "runtime");
+      const tempRoot = join(root, "runtime", "bucky");
       for (const directory of [
         join(root, "config", "bucky"),
         join(root, "state", "bucky"),
         join(root, "state", "bucky", "logs"),
-        join(root, "runtime", "bucky", "tmp"),
+        tempRoot,
+        join(tempRoot, "tmp"),
       ]) {
         await mkdir(directory, { recursive: true });
         await chmod(directory, 0o755);
@@ -46,18 +48,26 @@ describe("app paths", () => {
       expect(paths.configDir).toBe(join(root, "config", "bucky"));
       expect(paths.stateDir).toBe(join(root, "state", "bucky"));
       expect(paths.logDir).toBe(join(root, "state", "bucky", "logs"));
-      expect(paths.tempDir).toBe(join(root, "runtime", "bucky", "tmp"));
-      for (const directory of [paths.configDir, paths.stateDir, paths.logDir, paths.tempDir]) {
+      expect(paths.tempDir).toBe(join(tempRoot, "tmp"));
+      for (const directory of [
+        paths.configDir,
+        paths.stateDir,
+        paths.logDir,
+        tempRoot,
+        paths.tempDir,
+      ]) {
         expect((await stat(directory)).mode & 0o777).toBe(0o700);
       }
       expect(electronMock.app.getPath).not.toHaveBeenCalled();
 
       const stalePreview = join(paths.tempDir, "stale-preview.txt");
       await writeFile(stalePreview, "stale");
+      await chmod(tempRoot, 0o755);
 
       await sweepTemp(paths);
 
       await expect(readFile(stalePreview, "utf8")).rejects.toThrow("ENOENT");
+      expect((await stat(tempRoot)).mode & 0o777).toBe(0o700);
       expect((await stat(paths.tempDir)).mode & 0o777).toBe(0o700);
     } finally {
       await rm(root, { recursive: true, force: true });

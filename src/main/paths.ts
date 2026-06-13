@@ -1,6 +1,6 @@
 import { app } from "electron";
 import { chmod, mkdir, rm, stat } from "node:fs/promises";
-import { isAbsolute, join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import { APP_NAME, APP_VERSION } from "../shared/constants.js";
 
 export interface AppPaths {
@@ -21,10 +21,10 @@ export async function createAppPaths(): Promise<AppPaths> {
   const configDir = join(configRoot, dirName);
   const stateDir = join(stateRoot, dirName);
   const logDir = join(stateDir, "logs");
-  const tempDir = join(runtimeRoot, dirName, "tmp");
-  for (const directory of [configDir, stateDir, logDir, tempDir]) {
-    await mkdir(directory, { recursive: true, mode: 0o700 });
-    await chmod(directory, 0o700);
+  const tempRoot = join(runtimeRoot, dirName);
+  const tempDir = join(tempRoot, "tmp");
+  for (const directory of [configDir, stateDir, logDir, tempRoot, tempDir]) {
+    await ensurePrivateDirectory(directory);
   }
   return {
     configDir,
@@ -49,9 +49,14 @@ function xdgRootOrFallback(
 }
 
 export async function sweepTemp(paths: AppPaths): Promise<void> {
+  await ensurePrivateDirectory(dirname(paths.tempDir));
   await rm(paths.tempDir, { recursive: true, force: true });
-  await mkdir(paths.tempDir, { recursive: true, mode: 0o700 });
-  await chmod(paths.tempDir, 0o700);
+  await ensurePrivateDirectory(paths.tempDir);
+}
+
+async function ensurePrivateDirectory(directory: string): Promise<void> {
+  await mkdir(directory, { recursive: true, mode: 0o700 });
+  await chmod(directory, 0o700);
 }
 
 export async function pathExists(path: string): Promise<boolean> {
