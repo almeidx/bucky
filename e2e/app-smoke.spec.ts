@@ -81,6 +81,22 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await page.getByLabel("Close diagnostics").click();
     await expect(diagnostics).toHaveCount(0);
 
+    await page.keyboard.press("Control+K");
+    await page
+      .locator(".palette-results")
+      .getByRole("button", { name: "Create Presigned URL" })
+      .click();
+    const presignDialog = page.getByRole("dialog", { name: "Presigned GET dialog" });
+    await expect(presignDialog).toBeVisible();
+    await presignDialog.getByLabel("Download filename").fill("manifest.json");
+    await presignDialog.getByLabel("Generate presigned URL").click();
+    await expect(presignDialog.getByText("900 seconds")).toBeVisible();
+    await expect(presignDialog.getByRole("textbox", { name: "Presigned URL" })).toHaveValue(
+      "https://signed.example.test/manifest.json",
+    );
+    await page.keyboard.press("Escape");
+    await expect(presignDialog).toHaveCount(0);
+
     await page.keyboard.press("Control+L");
     await expect(page.getByLabel("Path or S3 URI")).toBeFocused();
 
