@@ -44,23 +44,36 @@ export function appImageSmokeEnvironment(tempDir, readyFile, baseEnv = process.e
   };
 }
 
-export async function smokeTestAppImage(root = process.cwd()) {
-  const packageMetadata = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
-  const { appImagePath } = resolvePackagedPaths(root, packageMetadata);
-  await access(appImagePath, constants.X_OK);
+export async function smokeTestAppImage(root = process.cwd(), options = {}) {
+  const readPackageJson =
+    options.readPackageJson ?? ((path) => JSON.parse(readFileSync(path, "utf8")));
+  const resolvePackagePaths = options.resolvePackagedPaths ?? resolvePackagedPaths;
+  const accessFile = options.access ?? access;
+  const makeTempDir = options.mkdtemp ?? mkdtemp;
+  const removeTempDir = options.rm ?? rm;
+  const spawnProcess = options.spawn ?? spawn;
+  const commandExists = options.hasCommand ?? hasCommand;
+  const waitForRendererReady = options.waitForReadyMarker ?? waitForReadyMarker;
+  const waitForProcessExit = options.waitForExit ?? waitForExit;
+  const log = options.log ?? console.log;
+  const platform = options.platform ?? process.platform;
 
-  const tempDir = await mkdtemp(join(tmpdir(), "bucky-appimage-smoke-"));
+  const packageMetadata = readPackageJson(resolve(root, "package.json"));
+  const { appImagePath } = resolvePackagePaths(root, packageMetadata);
+  await accessFile(appImagePath, constants.X_OK);
+
+  const tempDir = await makeTempDir(join(tmpdir(), "bucky-appimage-smoke-"));
   const readyFile = join(tempDir, "ready.json");
   let child;
   let exited = false;
   try {
     const { command, args } = appImageSmokeCommand(
       appImagePath,
-      hasCommand("xvfb-run"),
-      process.platform,
+      commandExists("xvfb-run"),
+      platform,
       [`--user-data-dir=${join(tempDir, "electron-user-data")}`],
     );
-    child = spawn(command, args, {
+    child = spawnProcess(command, args, {
       env: appImageSmokeEnvironment(tempDir, readyFile),
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -68,22 +81,22 @@ export async function smokeTestAppImage(root = process.cwd()) {
       exited = true;
     });
 
-    const marker = JSON.parse(await waitForReadyMarker(readyFile, child, readyTimeoutMs));
+    const marker = JSON.parse(await waitForRendererReady(readyFile, child, readyTimeoutMs));
     if (marker.title !== "Bucky") {
       throw new Error(`AppImage renderer reported unexpected title: ${String(marker.title)}`);
     }
     if (!exited) {
-      await waitForExit(child, exitTimeoutMs);
+      await waitForProcessExit(child, exitTimeoutMs);
     }
-    console.log(`Verified AppImage launches renderer and exits: ${appImagePath}`);
+    log(`Verified AppImage launches renderer and exits: ${appImagePath}`);
   } finally {
     if (child && !exited) {
       child.kill("SIGTERM");
-      await waitForExit(child, 2_000).catch(() => {
+      await waitForProcessExit(child, 2_000).catch(() => {
         child?.kill("SIGKILL");
       });
     }
-    await rm(tempDir, { force: true, recursive: true });
+    await removeTempDir(tempDir, { force: true, recursive: true });
   }
 }
 
@@ -161,7 +174,7 @@ export function waitForReadyMarker(path, child, timeoutMs) {
   });
 }
 
-function waitForExit(child, timeoutMs) {
+export function waitForExit(child, timeoutMs) {
   return new Promise((resolve, reject) => {
     const timeout = setTimeout(() => {
       child.off("exit", onExit);

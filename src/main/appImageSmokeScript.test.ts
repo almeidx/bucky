@@ -4,13 +4,32 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 const execFileAsync = promisify(execFile);
 
 type SmokeChild = EventEmitter & {
+  kill?: ReturnType<typeof vi.fn<(signal?: string) => void>>;
   stderr?: EventEmitter;
   stdout?: EventEmitter;
+};
+
+type SmokeTestOptions = {
+  access?: (path: string, mode: number) => Promise<void>;
+  hasCommand?: (command: string) => boolean;
+  log?: (message: string) => void;
+  mkdtemp?: (prefix: string) => Promise<string>;
+  platform?: NodeJS.Platform;
+  readPackageJson?: (path: string) => unknown;
+  resolvePackagedPaths?: (root: string, packageMetadata: unknown) => { appImagePath: string };
+  rm?: (path: string, options: { force: boolean; recursive: boolean }) => Promise<void>;
+  spawn?: (
+    command: string,
+    args: string[],
+    options: { env: Record<string, string>; stdio: string[] },
+  ) => SmokeChild;
+  waitForExit?: (child: SmokeChild, timeoutMs: number) => Promise<void>;
+  waitForReadyMarker?: (path: string, child: SmokeChild, timeoutMs: number) => Promise<string>;
 };
 
 type SmokeModule = {
@@ -25,7 +44,9 @@ type SmokeModule = {
     readyFile: string,
     baseEnv?: Record<string, string | undefined>,
   ): Record<string, string>;
+  smokeTestAppImage(root?: string, options?: SmokeTestOptions): Promise<void>;
   waitForReadyMarker(path: string, child: SmokeChild, timeoutMs: number): Promise<string>;
+  waitForExit(child: SmokeChild, timeoutMs: number): Promise<void>;
 };
 
 describe("AppImage smoke script", () => {
@@ -101,6 +122,160 @@ describe("AppImage smoke script", () => {
     });
   });
 
+  it("runs the AppImage smoke launch with isolated process helpers", async () => {
+    const smoke = await loadSmokeScript();
+    const child = new EventEmitter() as SmokeChild;
+    child.stdout = new EventEmitter();
+    child.stderr = new EventEmitter();
+    child.kill = vi.fn<(signal?: string) => void>();
+    const accessFile = vi.fn<NonNullable<SmokeTestOptions["access"]>>(async () => undefined);
+    const log = vi.fn<(message: string) => void>();
+    const removeTempDir = vi.fn<NonNullable<SmokeTestOptions["rm"]>>(async () => undefined);
+    const spawnProcess = vi.fn<NonNullable<SmokeTestOptions["spawn"]>>(() => child);
+    const waitForProcessExit = vi.fn<NonNullable<SmokeTestOptions["waitForExit"]>>(async () => {
+      child.emit("exit", 0, null);
+    });
+
+    await smoke.smokeTestAppImage("/repo", {
+      access: accessFile,
+      hasCommand: () => true,
+      log,
+      mkdtemp: async () => "/tmp/bucky-smoke",
+      platform: "linux",
+      readPackageJson: () => ({ name: "bucky-electron", version: "0.1.0" }),
+      resolvePackagedPaths: () => ({ appImagePath: "/repo/release/Bucky.AppImage" }),
+      rm: removeTempDir,
+      spawn: spawnProcess,
+      waitForExit: waitForProcessExit,
+      waitForReadyMarker: async () => JSON.stringify({ title: "Bucky" }),
+    });
+
+    expect(accessFile).toHaveBeenCalledWith("/repo/release/Bucky.AppImage", 1);
+    expect(spawnProcess).toHaveBeenCalledWith(
+      "xvfb-run",
+      [
+        "-a",
+        "/repo/release/Bucky.AppImage",
+        "--ozone-platform=x11",
+        "--user-data-dir=/tmp/bucky-smoke/electron-user-data",
+      ],
+      expect.objectContaining({
+        env: expect.objectContaining({
+          BUCKY_E2E_READY_FILE: "/tmp/bucky-smoke/ready.json",
+          XDG_CONFIG_HOME: "/tmp/bucky-smoke/config",
+        }),
+      }),
+    );
+    expect(waitForProcessExit).toHaveBeenCalledWith(child, 10_000);
+    expect(child.kill).not.toHaveBeenCalled();
+    expect(removeTempDir).toHaveBeenCalledWith("/tmp/bucky-smoke", {
+      force: true,
+      recursive: true,
+    });
+    expect(log).toHaveBeenCalledWith(
+      "Verified AppImage launches renderer and exits: /repo/release/Bucky.AppImage",
+    );
+  });
+
+  it("terminates the smoke process and cleans up when the renderer marker is invalid", async () => {
+    const smoke = await loadSmokeScript();
+    const child = new EventEmitter() as SmokeChild;
+    child.stdout = new EventEmitter();
+    child.stderr = new EventEmitter();
+    child.kill = vi.fn<(signal?: string) => void>();
+    const removeTempDir = vi.fn<NonNullable<SmokeTestOptions["rm"]>>(async () => undefined);
+    const waitForProcessExit = vi.fn<NonNullable<SmokeTestOptions["waitForExit"]>>(
+      async () => undefined,
+    );
+
+    await expect(
+      smoke.smokeTestAppImage("/repo", {
+        access: async () => undefined,
+        hasCommand: () => false,
+        log: vi.fn<(message: string) => void>(),
+        mkdtemp: async () => "/tmp/bucky-smoke",
+        platform: "linux",
+        readPackageJson: () => ({ name: "bucky-electron", version: "0.1.0" }),
+        resolvePackagedPaths: () => ({ appImagePath: "/repo/release/Bucky.AppImage" }),
+        rm: removeTempDir,
+        spawn: () => child,
+        waitForExit: waitForProcessExit,
+        waitForReadyMarker: async () => JSON.stringify({ title: "Unexpected" }),
+      }),
+    ).rejects.toThrow("AppImage renderer reported unexpected title: Unexpected");
+
+    expect(child.kill).toHaveBeenCalledWith("SIGTERM");
+    expect(waitForProcessExit).toHaveBeenCalledWith(child, 2_000);
+    expect(removeTempDir).toHaveBeenCalledWith("/tmp/bucky-smoke", {
+      force: true,
+      recursive: true,
+    });
+  });
+
+  it("escalates smoke cleanup when the process ignores termination", async () => {
+    const smoke = await loadSmokeScript();
+    const child = new EventEmitter() as SmokeChild;
+    child.stdout = new EventEmitter();
+    child.stderr = new EventEmitter();
+    child.kill = vi.fn<(signal?: string) => void>();
+
+    await expect(
+      smoke.smokeTestAppImage("/repo", {
+        access: async () => undefined,
+        hasCommand: () => false,
+        log: vi.fn<(message: string) => void>(),
+        mkdtemp: async () => "/tmp/bucky-smoke",
+        platform: "linux",
+        readPackageJson: () => ({ name: "bucky-electron", version: "0.1.0" }),
+        resolvePackagedPaths: () => ({ appImagePath: "/repo/release/Bucky.AppImage" }),
+        rm: async () => undefined,
+        spawn: () => child,
+        waitForExit: async () => {
+          throw new Error("still running");
+        },
+        waitForReadyMarker: async () => JSON.stringify({ title: "Unexpected" }),
+      }),
+    ).rejects.toThrow("AppImage renderer reported unexpected title: Unexpected");
+
+    expect(child.kill).toHaveBeenCalledTimes(2);
+    expect(child.kill).toHaveBeenNthCalledWith(1, "SIGTERM");
+    expect(child.kill).toHaveBeenNthCalledWith(2, "SIGKILL");
+  });
+
+  it("uses command discovery on non-Linux smoke launches without wrapping the process", async () => {
+    const smoke = await loadSmokeScript();
+    const child = new EventEmitter() as SmokeChild;
+    child.stdout = new EventEmitter();
+    child.stderr = new EventEmitter();
+    child.kill = vi.fn<(signal?: string) => void>();
+    const spawnProcess = vi.fn<NonNullable<SmokeTestOptions["spawn"]>>(() => child);
+
+    await smoke.smokeTestAppImage("/repo", {
+      access: async () => undefined,
+      log: vi.fn<(message: string) => void>(),
+      mkdtemp: async () => "/tmp/bucky-smoke",
+      platform: "darwin",
+      readPackageJson: () => ({ name: "bucky-electron", version: "0.1.0" }),
+      resolvePackagedPaths: () => ({ appImagePath: "/repo/release/Bucky.AppImage" }),
+      rm: async () => undefined,
+      spawn: spawnProcess,
+      waitForExit: async () => {
+        child.emit("exit", 0, null);
+      },
+      waitForReadyMarker: async () => JSON.stringify({ title: "Bucky" }),
+    });
+
+    expect(spawnProcess).toHaveBeenCalledWith(
+      "/repo/release/Bucky.AppImage",
+      ["--user-data-dir=/tmp/bucky-smoke/electron-user-data"],
+      expect.objectContaining({
+        env: expect.objectContaining({
+          BUCKY_E2E_READY_FILE: "/tmp/bucky-smoke/ready.json",
+        }),
+      }),
+    );
+  });
+
   it("accepts a readiness marker when the AppImage exits before the polling interval", async () => {
     const smoke = await loadSmokeScript();
     const tempDir = await mkdtemp(join(tmpdir(), "bucky-appimage-smoke-test-"));
@@ -116,6 +291,58 @@ describe("AppImage smoke script", () => {
       child.emit("exit", 0, null);
 
       await expect(markerPromise).resolves.toBe(marker);
+    } finally {
+      await rm(tempDir, { force: true, recursive: true });
+    }
+  });
+
+  it("accepts a readiness marker discovered by polling", async () => {
+    const smoke = await loadSmokeScript();
+    const tempDir = await mkdtemp(join(tmpdir(), "bucky-appimage-smoke-test-"));
+    const readyFile = join(tempDir, "ready.json");
+    const child = new EventEmitter() as SmokeChild;
+    child.stdout = new EventEmitter();
+    child.stderr = new EventEmitter();
+    try {
+      const markerPromise = smoke.waitForReadyMarker(readyFile, child, 1_000);
+      const marker = `${JSON.stringify({ readyAt: "2026-06-13T00:00:00.000Z", title: "Bucky" })}\n`;
+
+      await writeFile(readyFile, marker);
+
+      await expect(markerPromise).resolves.toBe(marker);
+    } finally {
+      await rm(tempDir, { force: true, recursive: true });
+    }
+  });
+
+  it("reports captured output when readiness times out", async () => {
+    const smoke = await loadSmokeScript();
+    const tempDir = await mkdtemp(join(tmpdir(), "bucky-appimage-smoke-test-"));
+    const child = new EventEmitter() as SmokeChild;
+    child.stdout = new EventEmitter();
+    child.stderr = new EventEmitter();
+    try {
+      const markerPromise = smoke.waitForReadyMarker(join(tempDir, "ready.json"), child, 20);
+
+      child.stdout.emit("data", "renderer started\n");
+      child.stderr.emit("data", "still loading\n");
+
+      await expect(markerPromise).rejects.toThrow(
+        "Timed out waiting for AppImage renderer readiness.\nrenderer started\nstill loading\n",
+      );
+    } finally {
+      await rm(tempDir, { force: true, recursive: true });
+    }
+  });
+
+  it("rejects unreadable readiness marker paths", async () => {
+    const smoke = await loadSmokeScript();
+    const tempDir = await mkdtemp(join(tmpdir(), "bucky-appimage-smoke-test-"));
+    const child = new EventEmitter() as SmokeChild;
+    child.stdout = new EventEmitter();
+    child.stderr = new EventEmitter();
+    try {
+      await expect(smoke.waitForReadyMarker(tempDir, child, 1_000)).rejects.toThrow("EISDIR");
     } finally {
       await rm(tempDir, { force: true, recursive: true });
     }
@@ -139,6 +366,21 @@ describe("AppImage smoke script", () => {
     } finally {
       await rm(tempDir, { force: true, recursive: true });
     }
+  });
+
+  it("waits for AppImage process exit and reports exit timeouts", async () => {
+    const smoke = await loadSmokeScript();
+    const exitingChild = new EventEmitter() as SmokeChild;
+    const exitPromise = smoke.waitForExit(exitingChild, 1_000);
+
+    exitingChild.emit("exit", 0, null);
+
+    await expect(exitPromise).resolves.toBeUndefined();
+
+    const hangingChild = new EventEmitter() as SmokeChild;
+    await expect(smoke.waitForExit(hangingChild, 20)).rejects.toThrow(
+      "Timed out waiting for AppImage process to exit.",
+    );
   });
 });
 
