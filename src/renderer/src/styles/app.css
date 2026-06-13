@@ -306,6 +306,40 @@ svg {
   line-height: 1.35;
 }
 
+.connection-import-panel {
+  display: grid;
+  gap: 10px;
+}
+
+.connection-import-scan {
+  width: fit-content;
+  padding: 0 12px;
+}
+
+.connection-import-list {
+  max-height: 138px;
+  padding: 4px;
+  border: 1px solid #e1e5eb;
+  border-radius: 6px;
+  background: #f8fafc;
+}
+
+.connection-import-warning {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: start;
+}
+
+.connection-import-warning .result-summary {
+  grid-column: 2 / -1;
+  margin: 0;
+}
+
+.connection-import-warning button {
+  grid-column: 2 / -1;
+  justify-self: start;
+}
+
 .connection {
   grid-template-columns: 32px minmax(0, 1fr);
   min-height: 58px;
@@ -1718,6 +1752,7 @@ th,
 }
 
 .tab,
+.connection-import-list,
 .result-summary,
 .connection-form-header,
 .connection-checks label,

@@ -3359,6 +3359,7 @@ describe("Bucky renderer", () => {
     await emitNativeMenuCommand(api, "import-connections");
 
     await waitFor(() => expect(api.importCandidates).toHaveBeenCalledOnce());
+    await user.click(await screen.findByLabelText("Close dialog"));
 
     await user.keyboard("{Control>}k{/Control}");
     const goInput = await screen.findByRole("textbox", { name: "Command palette" });
@@ -11311,6 +11312,7 @@ describe("Bucky renderer", () => {
       },
     ]);
 
+    await user.click(await screen.findByLabelText("New connection"));
     await user.click(await screen.findByLabelText("Import connections"));
     await user.click(await screen.findByLabelText("Import AWS prod"));
 
@@ -11374,6 +11376,7 @@ describe("Bucky renderer", () => {
     });
     const user = userEvent.setup();
 
+    await user.click(await screen.findByLabelText("New connection"));
     await user.click(await screen.findByLabelText("Import connections"));
     await user.click(await screen.findByLabelText("Import Imported Account"));
 
@@ -11521,6 +11524,7 @@ describe("Bucky renderer", () => {
       },
     ]);
 
+    await user.click(await screen.findByLabelText("New connection"));
     await user.click(await screen.findByLabelText("Import connections"));
 
     const candidateButton = await screen.findByRole("button", {
@@ -11543,10 +11547,12 @@ describe("Bucky renderer", () => {
     vi.mocked(api.importCandidates).mockRejectedValueOnce(new Error("Import scan failed."));
     process.on("unhandledRejection", onUnhandled);
     try {
+      await user.click(await screen.findByLabelText("New connection"));
       await user.click(await screen.findByLabelText("Import connections"));
 
+      const dialog = await screen.findByRole("dialog", { name: "New Connection dialog" });
       expect(
-        await screen.findByText("Import discovery failed: Import scan failed."),
+        await within(dialog).findByText("Import discovery failed: Import scan failed."),
       ).toBeInTheDocument();
       await nextTick();
       expect(unhandled).toEqual([]);
@@ -11575,11 +11581,15 @@ describe("Bucky renderer", () => {
     vi.mocked(api.importConnection).mockRejectedValueOnce(new Error("Import write failed."));
     process.on("unhandledRejection", onUnhandled);
     try {
+      await user.click(await screen.findByLabelText("New connection"));
       await user.click(await screen.findByLabelText("Import connections"));
       await user.click(await screen.findByLabelText("Import AWS prod"));
 
-      expect(await screen.findByText("Import failed: Import write failed.")).toBeInTheDocument();
-      expect(screen.getByLabelText("Import AWS prod")).toBeInTheDocument();
+      const dialog = await screen.findByRole("dialog", { name: "New Connection dialog" });
+      expect(
+        await within(dialog).findByText("Import failed: Import write failed."),
+      ).toBeInTheDocument();
+      expect(within(dialog).getByLabelText("Import AWS prod")).toBeInTheDocument();
       await nextTick();
       expect(unhandled).toEqual([]);
     } finally {
@@ -11602,11 +11612,12 @@ describe("Bucky renderer", () => {
       },
     ]);
 
+    await user.click(await screen.findByLabelText("New connection"));
     await user.click(await screen.findByLabelText("Import connections"));
     await user.click(await screen.findByLabelText("Import Local object store"));
 
     expect(
-      await screen.findByRole("heading", { name: "Import HTTP Connection" }),
+      await screen.findByText(/Local object store uses an unencrypted HTTP endpoint/u),
     ).toBeInTheDocument();
     expect(screen.getByText(/X-Amz-Signature=\[REDACTED\]/u)).toBeInTheDocument();
     expect(screen.getByText(/safe=1/u)).toBeInTheDocument();
@@ -11636,11 +11647,12 @@ describe("Bucky renderer", () => {
       },
     ]);
 
+    await user.click(await screen.findByLabelText("New connection"));
     await user.click(await screen.findByLabelText("Import connections"));
     await user.click(await screen.findByLabelText("Import Query secret import"));
 
     expect(
-      await screen.findByRole("heading", { name: "Import HTTP Connection" }),
+      await screen.findByText(/Query secret import uses an unencrypted HTTP endpoint/u),
     ).toBeInTheDocument();
     expect(screen.getByText(/X-Amz-Credential=\[REDACTED\]/u)).toBeInTheDocument();
     expect(screen.getByText(/accessKey=\[REDACTED\]/u)).toBeInTheDocument();
@@ -11667,11 +11679,12 @@ describe("Bucky renderer", () => {
       },
     ]);
 
+    await user.click(await screen.findByLabelText("New connection"));
     await user.click(await screen.findByLabelText("Import connections"));
     await user.click(await screen.findByLabelText("Import Malformed import"));
 
     expect(
-      await screen.findByRole("heading", { name: "Import HTTP Connection" }),
+      await screen.findByText(/Malformed import uses an unencrypted HTTP endpoint/u),
     ).toBeInTheDocument();
     expect(screen.getByText(/http:\/\/\[REDACTED\]@bad host/u)).toBeInTheDocument();
     expect(screen.getByText(/access_key_id=\[REDACTED\]/u)).toBeInTheDocument();
@@ -11695,11 +11708,12 @@ describe("Bucky renderer", () => {
       },
     ]);
 
+    await user.click(await screen.findByLabelText("New connection"));
     await user.click(await screen.findByLabelText("Import connections"));
     await user.click(await screen.findByLabelText("Import Userinfo import"));
 
     expect(
-      await screen.findByRole("heading", { name: "Import HTTP Connection" }),
+      await screen.findByText(/Userinfo import uses an unencrypted HTTP endpoint/u),
     ).toBeInTheDocument();
     expect(screen.getByText(/http:\/\/\[REDACTED\]@127\.0\.0\.1:9000/u)).toBeInTheDocument();
     expect(screen.getByText(/safe=1/u)).toBeInTheDocument();
@@ -11722,11 +11736,12 @@ describe("Bucky renderer", () => {
       },
     ]);
 
+    await user.click(await screen.findByLabelText("New connection"));
     await user.click(await screen.findByLabelText("Import connections"));
     await user.click(await screen.findByLabelText("Import Blank endpoint import"));
 
     expect(
-      await screen.findByRole("heading", { name: "Import HTTP Connection" }),
+      await screen.findByText(/Blank endpoint import uses an unencrypted HTTP endpoint/u),
     ).toBeInTheDocument();
     const summary = document.querySelector(".result-summary");
     expect(summary).toBeInstanceOf(HTMLElement);
@@ -11830,6 +11845,7 @@ describe("Bucky renderer", () => {
     });
     const user = userEvent.setup();
 
+    await user.click(await screen.findByLabelText("New connection"));
     const importButton = await screen.findByLabelText("Import connections");
 
     expect(importButton).toBeDisabled();

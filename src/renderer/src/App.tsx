@@ -97,6 +97,11 @@ type DialogState =
       connection?: ConnectionMetadata;
       testing?: boolean;
       validation?: ValidationResult;
+      importCandidates?: ImportCandidate[];
+      importError?: string;
+      importHttpWarningCandidate?: ImportCandidate;
+      importLoading?: boolean;
+      importingCandidateId?: string;
     }
   | {
       kind: "confirm-remove-connection";
@@ -185,10 +190,6 @@ type DialogState =
       correctRegion: string;
       retryTab?: BrowseTabState;
       retryPath?: string;
-    }
-  | {
-      kind: "import-http-warning";
-      candidate: ImportCandidate;
     };
 
 type MetadataDialogState = Extract<DialogState, { kind: "metadata" }>;
@@ -340,7 +341,6 @@ export default function App(): ReactElement {
   const [snapshot, setSnapshot] = useState<RendererSnapshot | undefined>();
   const [buckets, setBuckets] = useState<BucketSummary[]>([]);
   const [bucketListNotice, setBucketListNotice] = useState<BucketListNotice | undefined>();
-  const [imports, setImports] = useState<ImportCandidate[]>([]);
   const [testingConnectionId, setTestingConnectionId] = useState<ConnectionId | undefined>();
   const [startupError, setStartupError] = useState<string | undefined>();
   const [page, setPage] = useState<RowPageState>({
@@ -1025,7 +1025,6 @@ export default function App(): ReactElement {
       applySnapshot({ ...currentSnapshot, state });
     }
     setBuckets([]);
-    setImports([]);
     clearBrowserSelection();
     setPage({
       rows: [],
@@ -3823,32 +3822,76 @@ export default function App(): ReactElement {
       candidate.requiresHttpWarning ??
       Boolean(isHttpEndpoint(candidate.endpoint) && candidate.hasSecret);
     if (requiresHttpWarning && !acceptedHttpWarning) {
-      setDialog({ kind: "import-http-warning", candidate });
+      setDialog((current) =>
+        current.kind === "connection"
+          ? { ...current, importError: undefined, importHttpWarningCandidate: candidate }
+          : { kind: "connection", importHttpWarningCandidate: candidate },
+      );
       return;
     }
+    setDialog((current) =>
+      current.kind === "connection"
+        ? { ...current, importError: undefined, importingCandidateId: candidate.id }
+        : current,
+    );
     try {
       const next = acceptedHttpWarning
         ? await api.importConnection(candidate.id, true)
         : await api.importConnection(candidate.id);
       applyConfigSnapshot(next);
-      setImports([]);
       setDialog({ kind: "none" });
     } catch (error) {
+      const message = `Import failed: ${userActionErrorMessage(error)}`;
+      setDialog((current) =>
+        current.kind === "connection"
+          ? {
+              ...current,
+              importError: message,
+              importingCandidateId: undefined,
+            }
+          : current,
+      );
       setPage((current) => ({
         ...current,
-        status: `Import failed: ${userActionErrorMessage(error)}`,
+        status: message,
       }));
     }
   }
 
   async function loadImportCandidates(): Promise<void> {
+    setDialog((current) =>
+      current.kind === "connection"
+        ? { ...current, importError: undefined, importLoading: true }
+        : { kind: "connection", importLoading: true },
+    );
     try {
-      setImports(await api.importCandidates());
+      const candidates = await api.importCandidates();
+      setDialog((current) =>
+        current.kind === "connection"
+          ? {
+              ...current,
+              importCandidates: candidates,
+              importError: undefined,
+              importHttpWarningCandidate: undefined,
+              importLoading: false,
+            }
+          : current,
+      );
     } catch (error) {
-      setImports([]);
+      const message = `Import discovery failed: ${userActionErrorMessage(error)}`;
+      setDialog((current) =>
+        current.kind === "connection"
+          ? {
+              ...current,
+              importCandidates: [],
+              importError: message,
+              importLoading: false,
+            }
+          : current,
+      );
       setPage((current) => ({
         ...current,
-        status: `Import discovery failed: ${userActionErrorMessage(error)}`,
+        status: message,
       }));
     }
   }
@@ -4398,36 +4441,6 @@ export default function App(): ReactElement {
             );
           })}
         </div>
-        <button
-          aria-label="Import connections"
-          className="secondary-button"
-          disabled={!importAvailable}
-          onClick={() => {
-            if (!importAvailable) {
-              return;
-            }
-            void loadImportCandidates();
-          }}
-          title={importAvailable ? "Import connections" : importUnavailableMessage}
-        >
-          <Archive />
-          {importAvailable ? "Import" : "Import unavailable"}
-        </button>
-        {!importAvailable && <p className="import-unavailable">{importUnavailableMessage}</p>}
-        {imports.length > 0 && (
-          <div className="import-list">
-            {imports.map((candidate) => (
-              <button
-                aria-label={`Import ${candidate.displayName}`}
-                key={candidate.id}
-                onClick={() => void importCandidate(candidate)}
-              >
-                {candidate.displayName}
-                <small>{candidate.maskedAccessKeyId ?? candidate.source}</small>
-              </button>
-            ))}
-          </div>
-        )}
         <div className="section-title">
           <span className="section-heading">
             <span>Buckets</span>
@@ -4925,6 +4938,8 @@ export default function App(): ReactElement {
       )}
       <DialogRenderer
         dialog={dialog}
+        importAvailable={importAvailable}
+        importUnavailableMessage={importUnavailableMessage}
         setDialog={setDialog}
         selectedRows={selectedRows}
         currentPrefix={tab?.prefix ?? ""}
@@ -4945,11 +4960,8 @@ export default function App(): ReactElement {
         confirmRegionAdoption={confirmRegionAdoption}
         confirmRemoveConnection={confirmRemoveConnection}
         confirmDeleteBucket={confirmDeleteBucket}
-        confirmImportHttpWarning={() =>
-          dialog.kind === "import-http-warning"
-            ? importCandidate(dialog.candidate, true)
-            : Promise.resolve()
-        }
+        importCandidate={importCandidate}
+        loadImportCandidates={loadImportCandidates}
         saveManualBucket={saveManualBucket}
         testConnection={testConnectionFromEditor}
       />
@@ -6123,6 +6135,8 @@ function boundedPresignExpiry(value: number): number {
 
 function DialogRenderer(props: {
   dialog: DialogState;
+  importAvailable: boolean;
+  importUnavailableMessage: string;
   setDialog(value: DialogState): void;
   selectedRows: ObjectRow[];
   currentPrefix: string;
@@ -6143,7 +6157,8 @@ function DialogRenderer(props: {
   confirmRegionAdoption(): Promise<void>;
   confirmRemoveConnection(): Promise<void>;
   confirmDeleteBucket(): Promise<void>;
-  confirmImportHttpWarning(): Promise<void>;
+  importCandidate(candidate: ImportCandidate, acceptedHttpWarning?: boolean): Promise<void>;
+  loadImportCandidates(): Promise<void>;
   saveManualBucket(openAfterSave?: boolean): Promise<void>;
   testConnection(connection?: ConnectionMetadata): Promise<void>;
 }): ReactElement | null {
@@ -6183,8 +6198,18 @@ function DialogRenderer(props: {
         {dialog.kind === "connection" && (
           <ConnectionForm
             connection={dialog.connection}
+            importAvailable={props.importAvailable}
+            importCandidates={dialog.importCandidates}
+            importError={dialog.importError}
+            importHttpWarningCandidate={dialog.importHttpWarningCandidate}
+            importLoading={dialog.importLoading ?? false}
+            importUnavailableMessage={props.importUnavailableMessage}
+            importingCandidateId={dialog.importingCandidateId}
             testing={dialog.testing ?? false}
             validation={dialog.validation}
+            onAcceptImportHttpWarning={(candidate) => props.importCandidate(candidate, true)}
+            onImportCandidate={(candidate) => props.importCandidate(candidate)}
+            onLoadImports={props.loadImportCandidates}
             onSubmit={props.saveConnection}
             onTest={() => props.testConnection(dialog.connection)}
             onRemove={(connection) =>
@@ -6291,26 +6316,6 @@ function DialogRenderer(props: {
                 Save and Open
               </button>
             </div>
-          </div>
-        )}
-        {dialog.kind === "import-http-warning" && (
-          <div className="dialog-stack">
-            <h2>Import HTTP Connection</h2>
-            <p>
-              {dialog.candidate.displayName} uses an unencrypted HTTP endpoint. Imported credentials
-              may be sent without TLS when this connection is used.
-            </p>
-            <dl className="result-summary">
-              <dt>Endpoint</dt>
-              <dd>{redactedEndpointPreview(dialog.candidate.endpoint)}</dd>
-            </dl>
-            <button
-              aria-label="Accept HTTP import warning"
-              onClick={() => void props.confirmImportHttpWarning()}
-            >
-              <ShieldAlert />
-              Accept and Import
-            </button>
           </div>
         )}
         {dialog.kind === "confirm-delete" && (
@@ -6739,8 +6744,6 @@ function dialogAccessibleName(dialog: Exclude<DialogState, { kind: "none" }>): s
       return "Row Soft Ceiling";
     case "region-mismatch":
       return "Bucket Region";
-    case "import-http-warning":
-      return "Import HTTP Connection";
   }
 }
 
@@ -6817,15 +6820,35 @@ function renameOverwriteExamples(
 
 function ConnectionForm({
   connection,
+  importAvailable,
+  importCandidates,
+  importError,
+  importHttpWarningCandidate,
+  importLoading,
+  importUnavailableMessage,
+  importingCandidateId,
   testing,
   validation,
+  onAcceptImportHttpWarning,
+  onImportCandidate,
+  onLoadImports,
   onSubmit,
   onTest,
   onRemove,
 }: {
   connection?: ConnectionMetadata;
+  importAvailable: boolean;
+  importCandidates?: ImportCandidate[];
+  importError?: string;
+  importHttpWarningCandidate?: ImportCandidate;
+  importLoading: boolean;
+  importUnavailableMessage: string;
+  importingCandidateId?: string;
   testing: boolean;
   validation?: ValidationResult;
+  onAcceptImportHttpWarning(candidate: ImportCandidate): Promise<void>;
+  onImportCandidate(candidate: ImportCandidate): Promise<void>;
+  onLoadImports(): Promise<void>;
   onSubmit(event: FormEvent<HTMLFormElement>): Promise<void>;
   onTest(): Promise<void>;
   onRemove(connection: ConnectionMetadata): void;
@@ -6874,6 +6897,93 @@ function ConnectionForm({
           </span>
         )}
       </div>
+
+      {!connection && (
+        <section className="connection-section connection-import-section">
+          <h3>
+            <Archive />
+            Import
+          </h3>
+          <div className="connection-import-panel">
+            {!importAvailable && (
+              <>
+                <button
+                  aria-label="Import connections"
+                  className="secondary-button connection-import-scan"
+                  disabled
+                  type="button"
+                >
+                  <Archive />
+                  Import unavailable
+                </button>
+                <div className="inline-warning">
+                  <ShieldAlert />
+                  {importUnavailableMessage}
+                </div>
+              </>
+            )}
+            {importAvailable && (
+              <button
+                aria-label="Import connections"
+                className="secondary-button connection-import-scan"
+                disabled={importLoading}
+                onClick={() => void onLoadImports()}
+                type="button"
+              >
+                {importLoading ? <Loader2 className="spin" /> : <Archive />}
+                {importLoading ? "Scanning" : "Import connections"}
+              </button>
+            )}
+            {importError && (
+              <div className="inline-warning">
+                <ShieldAlert />
+                {importError}
+              </div>
+            )}
+            {importCandidates && !importLoading && importCandidates.length === 0 && (
+              <p className="import-unavailable">No importable connections found.</p>
+            )}
+            {importCandidates && importCandidates.length > 0 && (
+              <div className="import-list connection-import-list">
+                {importCandidates.map((candidate) => (
+                  <button
+                    aria-label={`Import ${candidate.displayName}`}
+                    disabled={importingCandidateId === candidate.id}
+                    key={candidate.id}
+                    onClick={() => void onImportCandidate(candidate)}
+                    type="button"
+                  >
+                    {candidate.displayName}
+                    <small>{candidate.maskedAccessKeyId ?? candidate.source}</small>
+                  </button>
+                ))}
+              </div>
+            )}
+            {importHttpWarningCandidate && (
+              <div className="inline-warning connection-import-warning">
+                <ShieldAlert />
+                <span>
+                  {importHttpWarningCandidate.displayName} uses an unencrypted HTTP endpoint.
+                  Imported credentials may be sent without TLS when this connection is used.
+                </span>
+                <dl className="result-summary">
+                  <dt>Endpoint</dt>
+                  <dd>{redactedEndpointPreview(importHttpWarningCandidate.endpoint)}</dd>
+                </dl>
+                <button
+                  aria-label="Accept HTTP import warning"
+                  disabled={importingCandidateId === importHttpWarningCandidate.id}
+                  onClick={() => void onAcceptImportHttpWarning(importHttpWarningCandidate)}
+                  type="button"
+                >
+                  <ShieldAlert />
+                  Accept and Import
+                </button>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
       <section className="connection-section">
         <h3>
