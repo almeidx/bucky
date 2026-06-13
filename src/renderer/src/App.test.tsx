@@ -7989,6 +7989,49 @@ describe("Bucky renderer", () => {
     );
   });
 
+  it("removes queued multi-object deletes from the loaded rows immediately", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+
+    const objectList = screen.getByLabelText("Object list");
+    objectList.focus();
+    await user.keyboard("{ArrowDown}");
+    await user.keyboard("{ArrowDown}");
+    await user.keyboard("{Shift>}{ArrowDown}{/Shift}");
+    expect(await screen.findByRole("heading", { name: "2 selected" })).toBeInTheDocument();
+
+    await user.click(screen.getByLabelText("Delete"));
+    expect(await screen.findByText("Delete 2 selected objects?")).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Confirm delete"));
+
+    await waitFor(() =>
+      expect(api.startDelete).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        keys: ["manifest.json", "README.md"],
+        prefixes: [],
+      }),
+    );
+    await waitFor(() =>
+      expect(
+        within(objectList).queryByRole("rowheader", { name: "manifest.json" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(within(objectList).queryByRole("rowheader", { name: "README.md" })).toBeNull();
+    expect(within(objectList).getByRole("rowheader", { name: "configs" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "2 selected" })).not.toBeInTheDocument();
+    expect(screen.queryByText("s3://example-backups/manifest.json")).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          selectedKeys: [],
+          selectedRowIds: [],
+        }),
+      ),
+    );
+  });
+
   it("deletes selected folder-marker rows as object keys when an implied prefix shares the key", async () => {
     const { api } = await renderWithMockApi({
       api: {
@@ -8042,6 +8085,10 @@ describe("Bucky renderer", () => {
         prefixes: [],
       }),
     );
+    await waitFor(() =>
+      expect(within(objectList).queryByText("Folder marker")).not.toBeInTheDocument(),
+    );
+    expect(within(objectList).getByText("Prefix")).toBeInTheDocument();
   });
 
   it("moves selected folder-marker rows as object keys when an implied prefix shares the key", async () => {

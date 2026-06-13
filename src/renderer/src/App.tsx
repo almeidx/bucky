@@ -3456,6 +3456,9 @@ export default function App(): ReactElement {
         keys,
         prefixes,
       });
+      if (isActiveDialogSource(latestActiveTab(), source)) {
+        await applyOptimisticDelete(source, keys, prefixes);
+      }
       setDialog((current) =>
         isSameDeleteDialog(current, source, keys, prefixes) ? { kind: "none" } : current,
       );
@@ -3468,6 +3471,129 @@ export default function App(): ReactElement {
         status: `Delete start failed: ${userActionErrorMessage(error)}`,
       }));
     }
+  }
+
+  async function applyOptimisticDelete(
+    source: DialogSource,
+    keys: string[],
+    prefixes: string[],
+  ): Promise<void> {
+    const tab = latestActiveTab();
+    if (!tab || !isActiveDialogSource(tab, source)) {
+      return;
+    }
+    const deletedKeySet = new Set(keys);
+    const removedRows = page.rows.filter((row) =>
+      isRowDeletedByRequest(row, deletedKeySet, prefixes),
+    );
+    const removedRowIds = new Set(removedRows.map((row) => row.id));
+    const selectedIds = new Set(selectedRowIdsForRows(tab, page.rows));
+    const remainingSelectedRows = page.rows.filter(
+      (row) => selectedIds.has(row.id) && !isRowDeletedByRequest(row, deletedKeySet, prefixes),
+    );
+    const selectionPatch: { selectedKeys: string[]; selectedRowIds: string[] } = {
+      selectedKeys: uniqueStrings(remainingSelectedRows.map((row) => row.key)),
+      selectedRowIds: remainingSelectedRows.map((row) => row.id),
+    };
+    const selectionChanged =
+      !areStringArraysEqual(selectionPatch.selectedKeys, tab.selectedKeys) ||
+      !areStringArraysEqual(selectionPatch.selectedRowIds, selectedRowIdsForRows(tab, page.rows));
+
+    setPage((current) => {
+      const rows = current.rows.filter(
+        (row) => !isRowDeletedByRequest(row, deletedKeySet, prefixes),
+      );
+      const removedCount = current.rows.length - rows.length;
+      if (removedCount === 0) {
+        return current;
+      }
+      return {
+        ...current,
+        rows,
+        status: `Delete queued; removed ${removedCount.toLocaleString()} loaded ${
+          removedCount === 1 ? "row" : "rows"
+        }.`,
+      };
+    });
+    setFocusedRowId((current) => (current && removedRowIds.has(current) ? undefined : current));
+    setSelectedIndexAnchor(undefined);
+    setContextMenu(undefined);
+    setBucketContextMenu(undefined);
+    setInspector((current) =>
+      current && isObjectKeyDeletedByRequest(current.key, deletedKeySet, prefixes)
+        ? undefined
+        : current,
+    );
+    setPreview((current) =>
+      current && isObjectKeyDeletedByRequest(current.title, deletedKeySet, prefixes)
+        ? undefined
+        : current,
+    );
+    setPreviewRequest((current) =>
+      current && isObjectKeyDeletedByRequest(current.key, deletedKeySet, prefixes)
+        ? undefined
+        : current,
+    );
+    if (
+      previewCancelRef.current &&
+      isObjectKeyDeletedByRequest(previewCancelRef.current.key, deletedKeySet, prefixes)
+    ) {
+      const cancelState = previewCancelRef.current;
+      cancelState.canceled = true;
+      previewCancelRef.current = undefined;
+      void cancelPreviewRequest(cancelState.requestId);
+    }
+    if (!selectionChanged) {
+      return;
+    }
+    applyTabSelectionPatch(tab.id, selectionPatch);
+    try {
+      const state = await api.updateTab({ ...tab, ...selectionPatch });
+      if (
+        isActiveDialogSource(latestActiveTab(), source) &&
+        isActiveDialogSourceInState(state, source)
+      ) {
+        const currentSnapshot = snapshotRef.current ?? snapshot;
+        if (currentSnapshot) {
+          applySnapshot({ ...currentSnapshot, state });
+        }
+      }
+    } catch (error) {
+      if (isActiveDialogSource(latestActiveTab(), source)) {
+        setPage((current) => ({
+          ...current,
+          status: `Delete queued, but selection cleanup failed: ${userActionErrorMessage(error)}`,
+        }));
+      }
+    }
+  }
+
+  function selectedRowIdsForRows(tab: BrowseTabState, rows: ObjectRow[]): string[] {
+    const selectedRowIds = tab.selectedRowIds ?? [];
+    if (selectedRowIds.length > 0) {
+      return selectedRowIds;
+    }
+    const selectedKeys = new Set(tab.selectedKeys);
+    return rows.filter((row) => selectedKeys.has(row.key)).map((row) => row.id);
+  }
+
+  function applyTabSelectionPatch(
+    tabIdToPatch: BrowseTabState["id"],
+    patch: { selectedKeys: string[]; selectedRowIds: string[] },
+  ): void {
+    const currentSnapshot = snapshotRef.current ?? snapshot;
+    if (!currentSnapshot) {
+      return;
+    }
+    applySnapshot({
+      ...currentSnapshot,
+      state: {
+        ...currentSnapshot.state,
+        tabs: currentSnapshot.state.tabs.map((item) =>
+          item.id === tabIdToPatch ? { ...item, ...patch } : item,
+        ),
+      },
+    });
   }
 
   function closeStaleDeleteDialog(
@@ -8285,6 +8411,25 @@ function isPreviewShortcutKey(key: string): boolean {
 
 function isPreviewableObjectRow(row: ObjectRow | undefined): row is ObjectRow {
   return Boolean(row && row.type !== "prefix");
+}
+
+function isRowDeletedByRequest(
+  row: ObjectRow,
+  keys: ReadonlySet<string>,
+  prefixes: readonly string[],
+): boolean {
+  return (
+    prefixes.some((prefix) => row.key.startsWith(prefix)) ||
+    (row.type !== "prefix" && keys.has(row.key))
+  );
+}
+
+function isObjectKeyDeletedByRequest(
+  key: string,
+  keys: ReadonlySet<string>,
+  prefixes: readonly string[],
+): boolean {
+  return keys.has(key) || prefixes.some((prefix) => key.startsWith(prefix));
 }
 
 function normalizedProviderError(error: unknown): NormalizedError | undefined {
