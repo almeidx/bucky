@@ -5023,12 +5023,19 @@ describe("Bucky renderer", () => {
   it("toggles the inspector from the toolbar button", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
+    const toggleButton = await screen.findByRole("button", { name: "Toggle inspector" });
+    const contentGrid = document.querySelector(".content-grid");
+    expect(contentGrid).toBeInstanceOf(HTMLElement);
+    expect(contentGrid).not.toHaveClass("inspector-closed");
+    expect(toggleButton).toHaveClass("active-tool");
 
-    await user.click(await screen.findByRole("button", { name: "Toggle inspector" }));
+    await user.click(toggleButton);
 
     expect(api.setLayout).toHaveBeenLastCalledWith(
       expect.objectContaining({ inspectorOpen: false }),
     );
+    await waitFor(() => expect(contentGrid).toHaveClass("inspector-closed"));
+    expect(toggleButton).toHaveClass("subtle");
   });
 
   it("surfaces inspector toggle failures without unhandled rejection", async () => {

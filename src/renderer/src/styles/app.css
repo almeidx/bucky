@@ -569,6 +569,10 @@ svg {
   grid-template-columns: minmax(0, 1fr) 374px;
 }
 
+.content-grid.inspector-closed {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .browser-panel,
 .inspector {
   min-width: 0;

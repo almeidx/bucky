@@ -4381,7 +4381,11 @@ export default function App(): ReactElement {
             </label>
             <button
               aria-label="Toggle inspector"
-              className="icon-button active-tool"
+              className={
+                snapshot.state.layout.inspectorOpen
+                  ? "icon-button active-tool"
+                  : "icon-button subtle"
+              }
               onClick={() => void toggleInspector()}
               title="Toggle inspector"
             >
@@ -4431,7 +4435,11 @@ export default function App(): ReactElement {
           </div>
         )}
 
-        <div className="content-grid">
+        <div
+          className={
+            snapshot.state.layout.inspectorOpen ? "content-grid" : "content-grid inspector-closed"
+          }
+        >
           <section className="browser-panel">
             <div className="browser-actions">
               <div className="filter-box">

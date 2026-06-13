@@ -24,6 +24,9 @@ describe("app CSS layout contract", () => {
       ["min-height", "0"],
       ["grid-template-columns", "minmax(0, 1fr) 374px"],
     ]);
+    expectDeclarations(css, ".content-grid.inspector-closed", [
+      ["grid-template-columns", "minmax(0, 1fr)"],
+    ]);
   });
 
   it("keeps the object browser stable for large S3 listings", async () => {
