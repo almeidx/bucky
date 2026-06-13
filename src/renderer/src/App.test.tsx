@@ -9166,6 +9166,8 @@ describe("Bucky renderer", () => {
       expect(within(connectionRow).getByText("AKIA...TEST · verified")).toBeInTheDocument();
       expect(api.snapshot).not.toHaveBeenCalled();
       expect(api.listBuckets).not.toHaveBeenCalled();
+      expect(api.createConnection).not.toHaveBeenCalled();
+      expect(api.updateConnection).not.toHaveBeenCalled();
       await nextTick();
       expect(unhandled).toEqual([]);
     } finally {
