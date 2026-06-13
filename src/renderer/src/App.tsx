@@ -336,6 +336,9 @@ const STALE_DOWNLOAD_SELECTION_STATUS =
   "Download selection changed. Select the items again to start a download.";
 const STALE_COPY_STATUS = "Copy context changed. Repeat the copy action to continue.";
 const MAX_NAVIGATION_HISTORY = 50;
+const HISTORY_MOUSE_BACK_BUTTON = 3;
+const HISTORY_MOUSE_FORWARD_BUTTON = 4;
+const HISTORY_MOUSE_DUPLICATE_WINDOW_MS = 250;
 
 export default function App(): ReactElement {
   const [snapshot, setSnapshot] = useState<RendererSnapshot | undefined>();
@@ -382,6 +385,7 @@ export default function App(): ReactElement {
   const loadAllCancelRef = useRef<LoadAllCancelState | undefined>(undefined);
   const previewCancelRef = useRef<PreviewCancelState | undefined>(undefined);
   const loadInitialSnapshotRef = useRef<(() => Promise<void>) | undefined>(undefined);
+  const historyMouseEventRef = useRef<{ button: number; timeStamp: number } | undefined>(undefined);
   const activeTabValue = snapshot?.state.tabs.find((tab) => tab.id === snapshot.state.activeTabId);
   const activeConnectionValue = snapshot?.config.connections.find(
     (connection) => connection.id === activeTabValue?.connectionId,
@@ -672,6 +676,17 @@ export default function App(): ReactElement {
 
   useEffect(() => {
     const listener = (event: globalThis.KeyboardEvent) => {
+      if (
+        event.key === "Escape" &&
+        !isEditableTarget(event.target) &&
+        dialog.kind === "none" &&
+        !paletteOpen &&
+        !contextMenu &&
+        !bucketContextMenu
+      ) {
+        event.preventDefault();
+        void clearSelectedRows();
+      }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         openCommandPalette();
@@ -730,6 +745,32 @@ export default function App(): ReactElement {
     };
     window.addEventListener("keydown", listener);
     return () => window.removeEventListener("keydown", listener);
+  });
+
+  useEffect(() => {
+    const suppressNativeHistoryNavigation = (event: globalThis.MouseEvent) => {
+      if (isHistoryMouseButton(event.button)) {
+        event.preventDefault();
+      }
+    };
+    const navigateFromMouseButton = (event: globalThis.MouseEvent) => {
+      if (!isHistoryMouseButton(event.button)) {
+        return;
+      }
+      event.preventDefault();
+      if (shouldIgnoreHistoryMouseNavigation() || isDuplicateHistoryMouseEvent(event)) {
+        return;
+      }
+      void navigateHistory(event.button === HISTORY_MOUSE_BACK_BUTTON ? "back" : "forward");
+    };
+    window.addEventListener("mousedown", suppressNativeHistoryNavigation, { capture: true });
+    window.addEventListener("mouseup", navigateFromMouseButton, { capture: true });
+    window.addEventListener("auxclick", navigateFromMouseButton, { capture: true });
+    return () => {
+      window.removeEventListener("mousedown", suppressNativeHistoryNavigation, { capture: true });
+      window.removeEventListener("mouseup", navigateFromMouseButton, { capture: true });
+      window.removeEventListener("auxclick", navigateFromMouseButton, { capture: true });
+    };
   });
 
   function openCommandPalette(query = ""): void {
@@ -949,6 +990,54 @@ export default function App(): ReactElement {
     setFocusedRowId(undefined);
     setContextMenu(undefined);
     setBucketContextMenu(undefined);
+  }
+
+  async function clearSelectedRows(): Promise<void> {
+    const tab = activeTabValue;
+    if (!tab) {
+      return;
+    }
+    const hasSelection = tab.selectedKeys.length > 0 || (tab.selectedRowIds?.length ?? 0) > 0;
+    if (!hasSelection && !focusedRowId) {
+      return;
+    }
+    if (hasSelection) {
+      const updated = await updateViewState(
+        { selectedKeys: [], selectedRowIds: [] },
+        "Selection clear failed",
+      );
+      if (!updated) {
+        return;
+      }
+    }
+    setSelectedIndexAnchor(undefined);
+    setFocusedRowId(undefined);
+    setContextMenu(undefined);
+    setBucketContextMenu(undefined);
+    clearInspectorDetails();
+    setPreview(undefined);
+  }
+
+  function isHistoryMouseButton(button: number): boolean {
+    return button === HISTORY_MOUSE_BACK_BUTTON || button === HISTORY_MOUSE_FORWARD_BUTTON;
+  }
+
+  function shouldIgnoreHistoryMouseNavigation(): boolean {
+    return (
+      dialog.kind !== "none" || paletteOpen || Boolean(contextMenu) || Boolean(bucketContextMenu)
+    );
+  }
+
+  function isDuplicateHistoryMouseEvent(event: globalThis.MouseEvent): boolean {
+    const last = historyMouseEventRef.current;
+    if (
+      last?.button === event.button &&
+      Math.abs(event.timeStamp - last.timeStamp) < HISTORY_MOUSE_DUPLICATE_WINDOW_MS
+    ) {
+      return true;
+    }
+    historyMouseEventRef.current = { button: event.button, timeStamp: event.timeStamp };
+    return false;
   }
 
   function locationFromTab(tab: BrowseTabState): BrowseLocation {
@@ -2481,6 +2570,12 @@ export default function App(): ReactElement {
   }
 
   async function handleTableKeyDown(event: KeyboardEvent<HTMLDivElement>): Promise<void> {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      await clearSelectedRows();
+      return;
+    }
     const tab = activeTabValue;
     if (!tab || visibleRows.length === 0) {
       return;

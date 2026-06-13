@@ -5508,6 +5508,36 @@ describe("Bucky renderer", () => {
     expect(api.headObject).toHaveBeenCalledTimes(1);
   });
 
+  it("clears object selection with Escape", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    const objectList = screen.getByLabelText("Object list");
+    expect(screen.getByText("1 selected")).toBeInTheDocument();
+    expect(screen.getByText("s3://example-backups/manifest.json")).toBeInTheDocument();
+    expect(
+      within(objectList).getByRole("rowheader", { name: "manifest.json" }).closest("tr"),
+    ).toHaveAttribute("aria-selected", "true");
+
+    vi.mocked(api.updateTab).mockClear();
+    await user.keyboard("{Escape}");
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          selectedKeys: [],
+          selectedRowIds: [],
+        }),
+      ),
+    );
+    expect(screen.getByText("No selection")).toBeInTheDocument();
+    expect(screen.queryByText("s3://example-backups/manifest.json")).not.toBeInTheDocument();
+    expect(
+      within(objectList).getByRole("rowheader", { name: "manifest.json" }).closest("tr"),
+    ).toHaveAttribute("aria-selected", "false");
+  });
+
   it("starts keyboard range selection from the first row when Shift-arrow has no anchor", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
@@ -12970,6 +13000,93 @@ describe("Bucky renderer", () => {
     vi.mocked(api.updateTab).mockClear();
     listPrefix.mockClear();
     await user.click(screen.getByLabelText("Forward"));
+
+    await waitFor(() =>
+      expect(listPrefix).toHaveBeenCalledWith(expect.objectContaining({ prefix: "configs/" })),
+    );
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          prefix: "configs/",
+          historyBack: [
+            expect.objectContaining({
+              connectionId,
+              bucket: "example-backups",
+              prefix: "",
+            }),
+          ],
+          historyForward: [],
+        }),
+      ),
+    );
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("configs/");
+  });
+
+  it("tracks prefix history from mouse back and forward buttons", async () => {
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
+      bucket: request.bucket,
+      prefix: request.prefix,
+      rows:
+        request.prefix === ""
+          ? [
+              {
+                id: "prefix:configs/",
+                type: "prefix" as const,
+                key: "configs/",
+                displayName: "configs",
+              },
+            ]
+          : [
+              {
+                id: `object:${request.prefix}item.json`,
+                type: "object" as const,
+                key: `${request.prefix}item.json`,
+                displayName: "item.json",
+                size: 128,
+              },
+            ],
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: "End of prefix.",
+    }));
+    const { api } = await renderWithMockApi({ api: { listPrefix } });
+    const user = userEvent.setup();
+
+    await screen.findByText("configs");
+    await user.dblClick(screen.getByText("configs"));
+    await waitFor(() =>
+      expect(listPrefix).toHaveBeenCalledWith(expect.objectContaining({ prefix: "configs/" })),
+    );
+
+    vi.mocked(api.updateTab).mockClear();
+    listPrefix.mockClear();
+    fireEvent.mouseDown(window, { button: 3 });
+    fireEvent.mouseUp(window, { button: 3 });
+
+    await waitFor(() =>
+      expect(listPrefix).toHaveBeenCalledWith(expect.objectContaining({ prefix: "" })),
+    );
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          prefix: "",
+          historyBack: [],
+          historyForward: [
+            expect.objectContaining({
+              connectionId,
+              bucket: "example-backups",
+              prefix: "configs/",
+            }),
+          ],
+        }),
+      ),
+    );
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("");
+
+    vi.mocked(api.updateTab).mockClear();
+    listPrefix.mockClear();
+    fireEvent.mouseDown(window, { button: 4 });
+    fireEvent.mouseUp(window, { button: 4 });
 
     await waitFor(() =>
       expect(listPrefix).toHaveBeenCalledWith(expect.objectContaining({ prefix: "configs/" })),
