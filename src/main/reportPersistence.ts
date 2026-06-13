@@ -210,6 +210,7 @@ function isOperationKind(value: unknown): value is OperationKind {
   return (
     value === "download" ||
     value === "delete" ||
+    value === "copy" ||
     value === "rename" ||
     value === "tag-edit" ||
     value === "metadata-rewrite"

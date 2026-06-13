@@ -27,6 +27,30 @@ describe("operation report persistence helpers", () => {
     ]);
   });
 
+  it("preserves restored remote copy reports", () => {
+    const copyReport = {
+      ...makeReport("op_copy_done", "succeeded"),
+      kind: "copy" as const,
+      summary: "Copy running: 1 copied.",
+      details: [
+        {
+          key: "source.txt",
+          targetKey: "copy/source.txt",
+          status: "succeeded" as const,
+          message: "Copied destination; original left untouched.",
+        },
+      ],
+    };
+
+    expect(mergeRecentReports([copyReport], [])[0]).toEqual(
+      expect.objectContaining({
+        id: "op_copy_done",
+        kind: "copy",
+        summary: "Copy running: 1 copied.",
+      }),
+    );
+  });
+
   it("drops malformed live drawer reports and enforces the drawer limit", () => {
     const running = makeReport("op_running_limited", "running");
     const liveFinished = makeReport("op_live_limited", "succeeded");

@@ -225,7 +225,11 @@ export function createE2eMockApi(): BuckyApi {
     }),
     startDownload: async () => pushReport("download", "Download queued."),
     startDelete: async () => pushReport("delete", "Delete queued."),
-    startRename: async () => pushReport("rename", "Rename queued."),
+    startRename: async (_connectionId, plan) =>
+      pushReport(
+        plan.operation === "copy" ? "copy" : "rename",
+        `${plan.operation === "copy" ? "Copy" : "Rename"} queued.`,
+      ),
     startTagEdit: async () => pushReport("tag-edit", "Tag update queued."),
     startMetadataRewrite: async () => pushReport("metadata-rewrite", "Metadata rewrite queued."),
     cancelTransfer: async () => undefined,

@@ -419,6 +419,36 @@ describe("shared model invariants", () => {
     expect(plan.requiresMultipartCopy).toBe(true);
   });
 
+  it("plans copy without deleting source objects", () => {
+    const plan = buildRenamePlan({
+      operation: "copy",
+      sourceBucket: "a",
+      destinationBucket: "b",
+      sourcePrefix: "old/",
+      destinationPrefix: "new/",
+      rows: [
+        makeObjectRow({
+          key: "old/file.bin",
+          prefix: "old/",
+          type: "object",
+          size: 6 * 1024 * 1024 * 1024,
+        }),
+        makeObjectRow({ key: "old/folder/", prefix: "old/", type: "prefix" }),
+      ],
+    });
+
+    expect(plan.operation).toBe("copy");
+    expect(plan.items[0]?.destinationKey).toBe("new/file.bin");
+    expect(plan.items[0]?.deleteOriginalAfterCopy).toBe(false);
+    expect(plan.prefixItems).toEqual([
+      {
+        sourcePrefix: "old/folder/",
+        destinationPrefix: "new/",
+      },
+    ]);
+    expect(plan.warning).toContain("leaves originals in place");
+  });
+
   it("plans folder-marker object moves without dropping the trailing slash", () => {
     const plan = buildRenamePlan({
       sourceBucket: "a",

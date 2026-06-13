@@ -9538,6 +9538,40 @@ describe("Bucky renderer", () => {
     );
   });
 
+  it("starts remote copy plans without deleting originals from the command palette", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.keyboard("{Control>}k{/Control}");
+    await user.click(screen.getByRole("button", { name: "Copy Selection to Prefix" }));
+    expect(await screen.findByRole("heading", { name: "Copy" })).toBeInTheDocument();
+    expect(screen.getByText(/S3 copy leaves originals in place/u)).toBeInTheDocument();
+    await user.clear(screen.getByLabelText("Destination prefix"));
+    await user.type(screen.getByLabelText("Destination prefix"), "archive/");
+    await user.selectOptions(screen.getByLabelText("Remote conflict policy"), "skip");
+    await user.click(screen.getByLabelText("Start copy"));
+
+    await waitFor(() =>
+      expect(api.startRename).toHaveBeenCalledWith(
+        connectionId,
+        expect.objectContaining({
+          operation: "copy",
+          destinationBucket: "example-backups",
+          destinationPrefix: "archive/",
+          remoteConflictPolicy: "skip",
+          items: [
+            expect.objectContaining({
+              sourceKey: "manifest.json",
+              destinationKey: "archive/manifest.json",
+              deleteOriginalAfterCopy: false,
+            }),
+          ],
+        }),
+      ),
+    );
+  });
+
   it("treats a blank rename destination bucket as the current bucket", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();

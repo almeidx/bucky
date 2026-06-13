@@ -135,7 +135,10 @@ export class OperationQueue {
       "Connection id",
     ) as ConnectionId;
     const normalizedPlan = normalizeRenamePlan(plan);
-    const report = this.createReport("rename", "Move queued.");
+    const report = this.createReport(
+      normalizedPlan.operation === "copy" ? "copy" : "rename",
+      normalizedPlan.operation === "copy" ? "Copy queued." : "Move queued.",
+    );
     const context: OperationRetryContext = {
       kind: "rename",
       connectionId: normalizedConnectionId,
@@ -320,7 +323,8 @@ export class OperationQueue {
         const retryItem: RenamePlanItem = {
           sourceKey: detail.key,
           destinationKey: detail.targetKey,
-          deleteOriginalAfterCopy: true,
+          deleteOriginalAfterCopy:
+            attempted?.deleteOriginalAfterCopy ?? context.plan.operation === "move",
         };
         if (attempted?.size !== undefined) {
           retryItem.size = attempted.size;
@@ -766,11 +770,13 @@ export class OperationQueue {
     try {
       this.markReportRunning(report);
       let discoveredFromPrefixes = 0;
+      const operationNoun = plan.operation === "copy" ? "Copy" : "Move";
+      const operationVerb = plan.operation === "copy" ? "copy" : "move";
       const skippedCount = () => report.details.filter((item) => item.status === "skipped").length;
       const updateProgress = () => {
         this.updateReportSummary(
           report,
-          `Move running: ${report.succeeded.toLocaleString()} copied, ${report.failed.toLocaleString()} failed, ${report.canceled.toLocaleString()} canceled, ${skippedCount().toLocaleString()} skipped, ${discoveredFromPrefixes.toLocaleString()} discovered from prefixes.`,
+          `${operationNoun} running: ${report.succeeded.toLocaleString()} copied, ${report.failed.toLocaleString()} failed, ${report.canceled.toLocaleString()} canceled, ${skippedCount().toLocaleString()} skipped, ${discoveredFromPrefixes.toLocaleString()} discovered from prefixes.`,
         );
       };
       const moveItem = async (item: RenamePlanItem): Promise<"continue" | "stop"> => {
@@ -801,7 +807,7 @@ export class OperationQueue {
             key: item.sourceKey,
             targetKey: item.destinationKey,
             status: "failed",
-            message: `Could not check destination before move: ${normalized.message}`,
+            message: `Could not check destination before ${operationVerb}: ${normalized.message}`,
             error: normalized,
           });
           updateProgress();
@@ -823,7 +829,7 @@ export class OperationQueue {
               key: item.sourceKey,
               targetKey: item.destinationKey,
               status: "canceled",
-              message: "Destination already exists; move canceled before copy.",
+              message: `Destination already exists; ${operationVerb} canceled before copy.`,
             });
             updateProgress();
             return "stop";
@@ -847,16 +853,18 @@ export class OperationQueue {
               abortSignal: signal,
             });
             copiedDestination = true;
-            if (signal.aborted) {
-              canceledAfterCopy = true;
-              return;
+            if (item.deleteOriginalAfterCopy) {
+              if (signal.aborted) {
+                canceledAfterCopy = true;
+                return;
+              }
+              deleteOutcome = await this.deleteOriginalAfterRename(
+                connectionId,
+                plan.sourceBucket,
+                item.sourceKey,
+                signal,
+              );
             }
-            deleteOutcome = await this.deleteOriginalAfterRename(
-              connectionId,
-              plan.sourceBucket,
-              item.sourceKey,
-              signal,
-            );
           });
         } catch (error) {
           if (signal.aborted) {
@@ -871,7 +879,7 @@ export class OperationQueue {
           }
           const normalized = normalizeError(
             error,
-            copiedDestination ? "delete original after rename" : "rename",
+            copiedDestination ? "delete original after rename" : operationVerb,
           );
           this.addReportDetail(report, {
             key: item.sourceKey,
@@ -910,7 +918,9 @@ export class OperationQueue {
           key: item.sourceKey,
           targetKey: item.destinationKey,
           status: "succeeded",
-          message: "Copied destination, then deleted original.",
+          message: item.deleteOriginalAfterCopy
+            ? "Copied destination, then deleted original."
+            : "Copied destination; original left untouched.",
         });
         updateProgress();
         return "continue";
@@ -959,7 +969,7 @@ export class OperationQueue {
                   sourceKey: object.key,
                   destinationKey: `${prefixItem.destinationPrefix}${suffix}`,
                   size: object.size,
-                  deleteOriginalAfterCopy: true,
+                  deleteOriginalAfterCopy: plan.operation === "move",
                 }),
               )) === "stop"
             ) {
@@ -1448,6 +1458,7 @@ function normalizeRenamePlan(input: unknown): RenamePlan {
     throw new Error("Rename plan must be an object.");
   }
   const plan: RenamePlan = {
+    operation: normalizeRemoteCopyMode(input.operation),
     sourceBucket: normalizeRequiredString(input.sourceBucket, "Source bucket"),
     destinationBucket: normalizeRequiredString(input.destinationBucket, "Destination bucket"),
     remoteConflictPolicy: normalizeRemoteConflictPolicy(input.remoteConflictPolicy),
@@ -1472,6 +1483,10 @@ function normalizeRenamePlan(input: unknown): RenamePlan {
   const prefixItems = normalizeRenamePrefixPlanItems(input.prefixItems);
   if (prefixItems !== undefined) {
     plan.prefixItems = prefixItems;
+  }
+  const shouldDeleteOriginals = plan.operation === "move";
+  if (plan.items.some((item) => item.deleteOriginalAfterCopy !== shouldDeleteOriginals)) {
+    throw new Error("Rename item delete behavior must match the remote copy operation.");
   }
   if (plan.items.length === 0 && (plan.prefixItems?.length ?? 0) === 0) {
     throw new Error("Rename plan must include at least one object or prefix.");
@@ -1498,6 +1513,16 @@ function normalizeRenamePlanItems(value: unknown): RenamePlanItem[] {
     }
     return normalized;
   });
+}
+
+function normalizeRemoteCopyMode(value: unknown): RenamePlan["operation"] {
+  if (value === undefined) {
+    return "move";
+  }
+  if (value !== "copy" && value !== "move") {
+    throw new Error("Remote copy operation is invalid.");
+  }
+  return value;
 }
 
 function normalizeRenamePrefixPlanItems(value: unknown): RenamePrefixPlanItem[] | undefined {
@@ -1679,11 +1704,11 @@ function normalizeRequiredBoolean(value: unknown, label: string): boolean {
   return value;
 }
 
-function normalizeDeleteOriginalAfterCopy(value: unknown): true {
-  if (value !== true) {
-    throw new Error("Rename items must delete the original after copy.");
+function normalizeDeleteOriginalAfterCopy(value: unknown): boolean {
+  if (typeof value !== "boolean") {
+    throw new Error("Rename items must declare whether to delete the original after copy.");
   }
-  return true;
+  return value;
 }
 
 function normalizeStringArray(value: unknown, label: string): string[] {

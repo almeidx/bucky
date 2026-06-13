@@ -1365,7 +1365,7 @@ describe("OperationQueue", () => {
         ...validPlan,
         items: [{ ...validPlan.items[0], deleteOriginalAfterCopy: false }],
       }),
-    ).rejects.toThrow("Rename items must delete the original after copy");
+    ).rejects.toThrow("Rename item delete behavior must match the remote copy operation");
     await expect(
       queue.startRename(connectionId, {
         ...validPlan,
@@ -1438,6 +1438,7 @@ describe("OperationQueue", () => {
     const adapter = makeAdapter();
     const queue = new OperationQueue(adapter, makeLogger());
     const plan: RenamePlan = {
+      operation: "move",
       sourceBucket: "source",
       destinationBucket: "dest",
       items: [
@@ -1474,6 +1475,55 @@ describe("OperationQueue", () => {
       expect.objectContaining({ abortSignal: expect.any(AbortSignal) }),
     );
     expect(queue.reports[0]?.details[0]?.message).toContain("Copied destination");
+  });
+
+  it("copies objects without deleting originals", async () => {
+    const adapter = makeAdapter();
+    const queue = new OperationQueue(adapter, makeLogger());
+
+    const report = await queue.startRename(connectionId, {
+      operation: "copy",
+      sourceBucket: "source",
+      destinationBucket: "dest",
+      items: [
+        {
+          sourceKey: "old/a.txt",
+          destinationKey: "new/a.txt",
+          size: 6 * 1024 * 1024 * 1024,
+          deleteOriginalAfterCopy: false,
+        },
+      ],
+      remoteConflictPolicy: "cancel",
+      requiresMultipartCopy: true,
+      warning: "copy without delete",
+    });
+    await waitForReport(queue, report.id);
+
+    expect(adapter.copyObject).toHaveBeenCalledWith(
+      expect.objectContaining({
+        connectionId,
+        sourceBucket: "source",
+        sourceKey: "old/a.txt",
+        destinationBucket: "dest",
+        destinationKey: "new/a.txt",
+        size: 6 * 1024 * 1024 * 1024,
+        abortSignal: expect.any(AbortSignal),
+      }),
+    );
+    expect(adapter.deleteObjects).not.toHaveBeenCalled();
+    expect(queue.reports[0]).toEqual(
+      expect.objectContaining({
+        kind: "copy",
+        status: "succeeded",
+        succeeded: 1,
+      }),
+    );
+    expect(queue.reports[0]?.details[0]).toEqual(
+      expect.objectContaining({
+        message: "Copied destination; original left untouched.",
+        status: "succeeded",
+      }),
+    );
   });
 
   it("moves recursive prefix objects by replacing the source prefix", async () => {
@@ -1549,6 +1599,38 @@ describe("OperationQueue", () => {
       expect.objectContaining({ key: "old/a.txt", targetKey: "new/a.txt" }),
       expect.objectContaining({ key: "old/nested/b.txt", targetKey: "new/nested/b.txt" }),
     ]);
+  });
+
+  it("copies recursive prefix objects without deleting originals", async () => {
+    const listObjectsRecursive = vi.fn(async function* () {
+      yield { key: "old/a.txt", size: 100 };
+      yield { key: "old/nested/b.txt", size: 200 };
+    });
+    const adapter = makeAdapter({ listObjectsRecursive });
+    const queue = new OperationQueue(adapter, makeLogger());
+
+    const report = await queue.startRename(connectionId, {
+      operation: "copy",
+      sourceBucket: "source",
+      destinationBucket: "dest",
+      remoteConflictPolicy: "overwrite",
+      items: [],
+      prefixItems: [{ sourcePrefix: "old/", destinationPrefix: "new/" }],
+      requiresMultipartCopy: false,
+      warning: "copy without delete",
+    });
+
+    await waitForReport(queue, report.id);
+
+    expect(adapter.copyObject).toHaveBeenCalledTimes(2);
+    expect(adapter.deleteObjects).not.toHaveBeenCalled();
+    expect(queue.reports.find((item) => item.id === report.id)).toEqual(
+      expect.objectContaining({
+        kind: "copy",
+        succeeded: 2,
+        failed: 0,
+      }),
+    );
   });
 
   it("stops recursive prefix rename when the remote destination cancel policy trips", async () => {

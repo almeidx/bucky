@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Copy,
   Download,
   Edit3,
   File,
@@ -79,6 +80,7 @@ import type {
   OperationReport,
   PresignResult,
   PreviewResult,
+  RemoteCopyMode,
   RemoteConflictPolicy,
   RendererSnapshot,
   SortColumn,
@@ -114,6 +116,7 @@ type DialogState =
       kind: "rename";
       rows: ObjectRow[];
       source: DialogSource;
+      operation: RemoteCopyMode;
       destinationBucket: string;
       destinationPrefix: string;
       remoteConflictPolicy: RemoteConflictPolicy;
@@ -3209,6 +3212,7 @@ export default function App(): ReactElement {
   function openRenameDialog(
     rows = selectedRows,
     source = dialogSourceFromTab(activeTabValue),
+    operation: RemoteCopyMode = "move",
   ): void {
     if (!source || rows.length === 0) {
       return;
@@ -3222,6 +3226,7 @@ export default function App(): ReactElement {
       kind: "rename",
       rows,
       source,
+      operation,
       destinationBucket: source.bucket,
       destinationPrefix: source.prefix,
       remoteConflictPolicy: "cancel",
@@ -3241,6 +3246,7 @@ export default function App(): ReactElement {
         dialog.rows,
         dialog.destinationBucket,
         dialog.destinationPrefix,
+        dialog.operation,
         dialog.remoteConflictPolicy,
       )
     ) {
@@ -3262,6 +3268,7 @@ export default function App(): ReactElement {
         : undefined,
       currentPrefix: source.prefix,
       destinationPrefix,
+      operation: dialog.operation,
       remoteConflictPolicy,
       rows,
     });
@@ -3274,6 +3281,7 @@ export default function App(): ReactElement {
           rows,
           destinationBucket,
           destinationPrefix,
+          dialog.operation,
           remoteConflictPolicy,
         )
           ? { kind: "none" }
@@ -3286,6 +3294,7 @@ export default function App(): ReactElement {
           rows,
           destinationBucket,
           destinationPrefix,
+          dialog.operation,
           remoteConflictPolicy,
         )
       ) {
@@ -3293,7 +3302,7 @@ export default function App(): ReactElement {
       }
       setPage((current) => ({
         ...current,
-        status: `Rename start failed: ${userActionErrorMessage(error)}`,
+        status: `${dialog.operation === "copy" ? "Copy" : "Rename"} start failed: ${userActionErrorMessage(error)}`,
       }));
     }
   }
@@ -3303,6 +3312,7 @@ export default function App(): ReactElement {
     rows: ObjectRow[],
     destinationBucket: string,
     destinationPrefix: string,
+    operation: RemoteCopyMode,
     remoteConflictPolicy: RemoteConflictPolicy,
   ): boolean {
     if (isActiveDialogSource(latestActiveTab(), source)) {
@@ -3315,6 +3325,7 @@ export default function App(): ReactElement {
         rows,
         destinationBucket,
         destinationPrefix,
+        operation,
         remoteConflictPolicy,
       )
         ? { kind: "none" }
@@ -3322,7 +3333,10 @@ export default function App(): ReactElement {
     );
     setPage((current) => ({
       ...current,
-      status: "Rename selection changed. Select the items again to rename or move.",
+      status:
+        operation === "copy"
+          ? "Copy selection changed. Select the items again to copy."
+          : "Rename selection changed. Select the items again to rename or move.",
     }));
     return true;
   }
@@ -3979,6 +3993,8 @@ export default function App(): ReactElement {
       await requestDelete();
     } else if (value === "rename-selection") {
       openRenameDialog();
+    } else if (value === "copy-selection") {
+      openRenameDialog(selectedRows, dialogSourceFromTab(activeTabValue), "copy");
     } else if (value === "preview-object" && selectedRows[0]) {
       await previewObject(selectedRows[0].key);
     } else if (value === "edit-tags" && selectedRows[0]) {
@@ -4619,6 +4635,9 @@ export default function App(): ReactElement {
             runContextMenuAction((menu) => void requestDownload(true, menu.rows, menu.source))
           }
           onRename={() => runContextMenuAction((menu) => openRenameDialog(menu.rows, menu.source))}
+          onCopyRemote={() =>
+            runContextMenuAction((menu) => openRenameDialog(menu.rows, menu.source, "copy"))
+          }
           onDelete={() =>
             runContextMenuAction((menu) => void requestDelete(menu.rows, menu.source))
           }
@@ -5555,6 +5574,7 @@ function SelectionContextMenu({
   onDownload,
   onDownloadOptions,
   onRename,
+  onCopyRemote,
   onDelete,
   onCopyKeys,
   onCopyUris,
@@ -5569,6 +5589,7 @@ function SelectionContextMenu({
   onDownload(): void;
   onDownloadOptions(): void;
   onRename(): void;
+  onCopyRemote(): void;
   onDelete(): void;
   onCopyKeys(): void;
   onCopyUris(): void;
@@ -5604,6 +5625,10 @@ function SelectionContextMenu({
       <button role="menuitem" onClick={() => run(onRename)}>
         <Edit3 />
         Rename or Move
+      </button>
+      <button role="menuitem" onClick={() => run(onCopyRemote)}>
+        <Copy />
+        Copy to Prefix
       </button>
       <button role="menuitem" onClick={() => run(onDelete)}>
         <Trash2 />
@@ -5688,6 +5713,7 @@ function buildPaletteActions(input: {
           { value: "download-options", label: "Download Options" },
           { value: "copy-key", label: "Copy Keys" },
           { value: "copy-uri", label: "Copy S3 URIs" },
+          { value: "copy-selection", label: "Copy Selection to Prefix" },
           { value: "delete-selection", label: "Delete Selection" },
           { value: "rename-selection", label: "Rename or Move Selection" },
           ...(singleObject
@@ -6124,7 +6150,7 @@ function DialogRenderer(props: {
         )}
         {dialog.kind === "rename" && (
           <div className="dialog-stack">
-            <h2>Rename / Move</h2>
+            <h2>{dialog.operation === "copy" ? "Copy" : "Rename / Move"}</h2>
             <input
               aria-label="Destination bucket"
               value={dialog.destinationBucket}
@@ -6153,11 +6179,18 @@ function DialogRenderer(props: {
               <option value="skip">Skip existing destinations</option>
               <option value="overwrite">Overwrite existing destinations</option>
             </select>
-            <p>
-              S3 move is copy followed by delete. Originals are deleted only after their copy
-              succeeds. This is not atomic; partial failure may leave data in both the source and
-              destination. Destination conflicts use the batch policy above.
-            </p>
+            {dialog.operation === "copy" ? (
+              <p>
+                S3 copy leaves originals in place. Partial failure may leave only some destination
+                objects copied. Destination conflicts use the batch policy above.
+              </p>
+            ) : (
+              <p>
+                S3 move is copy followed by delete. Originals are deleted only after their copy
+                succeeds. This is not atomic; partial failure may leave data in both the source and
+                destination. Destination conflicts use the batch policy above.
+              </p>
+            )}
             {dialog.remoteConflictPolicy === "overwrite" && (
               <div className="danger">
                 <p>
@@ -6178,8 +6211,8 @@ function DialogRenderer(props: {
             {dialog.typedValue && (
               <>
                 <p className="danger">
-                  Recursive prefix moves enumerate objects as the operation runs; the total is still
-                  being discovered. Type{" "}
+                  Recursive prefix {dialog.operation === "copy" ? "copies" : "moves"} enumerate
+                  objects as the operation runs; the total is still being discovered. Type{" "}
                   {dialog.typedTarget === "bucket" ? "the bucket name" : "the exact source prefix"}{" "}
                   before starting.
                 </p>
@@ -6197,7 +6230,7 @@ function DialogRenderer(props: {
               </>
             )}
             <button
-              aria-label="Start rename or move"
+              aria-label={dialog.operation === "copy" ? "Start copy" : "Start rename or move"}
               disabled={isRenameDisabled(dialog)}
               onClick={() => void props.confirmRename()}
             >
@@ -6335,7 +6368,7 @@ function dialogAccessibleName(dialog: Exclude<DialogState, { kind: "none" }>): s
     case "confirm-delete":
       return "Delete";
     case "rename":
-      return "Rename / Move";
+      return dialog.operation === "copy" ? "Copy" : "Rename / Move";
     case "tags":
       return "Tags";
     case "metadata":
@@ -7089,6 +7122,7 @@ function isSameRenameDialog(
   rows: ObjectRow[],
   destinationBucket: string,
   destinationPrefix: string,
+  operation: RemoteCopyMode,
   remoteConflictPolicy: RemoteConflictPolicy,
 ): boolean {
   return (
@@ -7097,6 +7131,7 @@ function isSameRenameDialog(
     areObjectRowsEqual(dialog.rows, rows) &&
     dialog.destinationBucket === destinationBucket &&
     dialog.destinationPrefix === destinationPrefix &&
+    dialog.operation === operation &&
     dialog.remoteConflictPolicy === remoteConflictPolicy
   );
 }

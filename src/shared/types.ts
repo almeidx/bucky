@@ -25,6 +25,7 @@ export type SortColumn = "name" | "type" | "size" | "lastModified" | "storageCla
 export type SortDirection = "asc" | "desc";
 export type ConflictPolicy = "ask" | "overwrite" | "skip" | "rename" | "cancel";
 export type RemoteConflictPolicy = Extract<ConflictPolicy, "overwrite" | "skip" | "cancel">;
+export type RemoteCopyMode = "copy" | "move";
 export type TransferStatus =
   | "queued"
   | "running"
@@ -33,7 +34,13 @@ export type TransferStatus =
   | "failed"
   | "canceled"
   | "skipped";
-export type OperationKind = "download" | "delete" | "rename" | "tag-edit" | "metadata-rewrite";
+export type OperationKind =
+  | "download"
+  | "delete"
+  | "copy"
+  | "rename"
+  | "tag-edit"
+  | "metadata-rewrite";
 export type OperationStatus = TransferStatus;
 export type ConfirmationLevel = "plain" | "count" | "typed";
 export type PreviewKind =
@@ -339,6 +346,7 @@ export interface DeletePlan {
 }
 
 export interface RenamePlan {
+  operation: RemoteCopyMode;
   sourceBucket: string;
   destinationBucket: string;
   sourcePrefix?: string;

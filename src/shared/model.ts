@@ -19,6 +19,7 @@ import type {
   PresignRequest,
   RenamePlan,
   RenamePlanItem,
+  RemoteCopyMode,
   RemoteConflictPolicy,
   RowType,
   SortColumn,
@@ -409,9 +410,11 @@ export function buildRenamePlan(input: {
   sourcePrefix?: string;
   currentPrefix?: string;
   destinationPrefix?: string;
+  operation?: RemoteCopyMode;
   remoteConflictPolicy?: RemoteConflictPolicy;
   rows: ObjectRow[];
 }): RenamePlan {
+  const operation = input.operation ?? "move";
   const items: RenamePlanItem[] = input.rows
     .filter((row) => row.type !== "prefix")
     .map((row) => {
@@ -424,7 +427,7 @@ export function buildRenamePlan(input: {
           input.currentPrefix ?? input.sourcePrefix ?? "",
         ),
         size: row.size,
-        deleteOriginalAfterCopy: true,
+        deleteOriginalAfterCopy: operation === "move",
       };
     });
   const prefixItems = input.rows
@@ -434,6 +437,7 @@ export function buildRenamePlan(input: {
       destinationPrefix: input.destinationPrefix ?? "",
     }));
   return {
+    operation,
     sourceBucket: input.sourceBucket,
     destinationBucket: input.destinationBucket,
     sourcePrefix: input.sourcePrefix,
@@ -443,7 +447,9 @@ export function buildRenamePlan(input: {
     prefixItems,
     requiresMultipartCopy: items.some((item) => (item.size ?? 0) > SINGLE_COPY_LIMIT_BYTES),
     warning:
-      "S3 move is copy followed by delete. Originals are deleted only after their copy succeeds; partial failure may leave data in both places.",
+      operation === "move"
+        ? "S3 move is copy followed by delete. Originals are deleted only after their copy succeeds; partial failure may leave data in both places."
+        : "S3 copy leaves originals in place. Partial failure may leave only some destination objects copied.",
   };
 }
 
