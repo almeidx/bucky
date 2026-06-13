@@ -24,7 +24,6 @@ import {
   PanelRight,
   Plus,
   RefreshCw,
-  Search,
   ShieldAlert,
   Sun,
   Tags,
@@ -75,6 +74,7 @@ import type {
   DownloadRequest,
   HeadObjectDetails,
   ImportCandidate,
+  NativeMenuCommand,
   NormalizedError,
   ObjectRow,
   OperationReport,
@@ -254,14 +254,10 @@ interface PaletteAction {
   label: string;
 }
 
-const TOP_MENU_ITEMS = [
-  { label: "Providers", query: "Connection" },
-  { label: "File", query: "Tab" },
-  { label: "Edit", query: "Copy" },
-  { label: "View", query: "Toggle" },
-  { label: "Go", query: "Bucket" },
-  { label: "Help", query: "Diagnostics" },
-] as const;
+interface StatusWarning {
+  key: string;
+  message: string;
+}
 
 interface ContextMenuState {
   x: number;
@@ -351,6 +347,9 @@ export default function App(): ReactElement {
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => loadThemeMode());
   const [transfers, setTransfers] = useState<TransferItem[]>([]);
   const [reports, setReports] = useState<OperationReport[]>([]);
+  const [dismissedWarningKeys, setDismissedWarningKeys] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
   const [selectedIndexAnchor, setSelectedIndexAnchor] = useState<number | undefined>();
   const [focusedRowId, setFocusedRowId] = useState<string | undefined>();
   const [pageListRequest, setPageListRequest] = useState<PageListRequestState | undefined>();
@@ -734,6 +733,53 @@ export default function App(): ReactElement {
     pathInputRef.current?.focus();
     pathInputRef.current?.select();
   }
+
+  async function runNativeMenuCommand(command: NativeMenuCommand): Promise<void> {
+    const tab = activeTabValue;
+    if (command === "command-palette") {
+      openCommandPalette();
+    } else if (command === "new-connection") {
+      setDialog({ kind: "connection" });
+    } else if (command === "edit-connection" && activeConnectionValue) {
+      openConnectionEditor(activeConnectionValue);
+    } else if (
+      command === "import-connections" &&
+      snapshot &&
+      (snapshot.capabilities.importAwsReadable || snapshot.capabilities.importRcloneReadable)
+    ) {
+      await loadImportCandidates();
+    } else if (command === "new-tab") {
+      await openNewTab();
+    } else if (command === "close-tab") {
+      await closeActiveTab();
+    } else if (command === "download") {
+      await requestDownload();
+    } else if (command === "copy-key") {
+      await copySelection("key");
+    } else if (command === "copy-uri") {
+      await copySelection("uri");
+    } else if (command === "select-all") {
+      await selectAllLoaded();
+    } else if (command === "toggle-inspector") {
+      await toggleInspector();
+    } else if (command === "toggle-transfers") {
+      await toggleTransferDrawer();
+    } else if (command === "toggle-diagnostics" && snapshot) {
+      await setDiagnosticsOpen(!snapshot.state.layout.diagnosticsOpen);
+    } else if (command === "back") {
+      await navigateHistory("back");
+    } else if (command === "forward") {
+      await navigateHistory("forward");
+    } else if (command === "up") {
+      await navigateUp();
+    } else if (command === "focus-path") {
+      focusPathInput();
+    } else if (command === "refresh" && tab) {
+      await refreshPrefix(tab);
+    }
+  }
+
+  useEffect(() => api.onNativeMenuCommand((command) => void runNativeMenuCommand(command)));
 
   useEffect(() => {
     if (!contextMenu) {
@@ -4069,19 +4115,39 @@ export default function App(): ReactElement {
     snapshot,
     tab,
   });
-  const statusWarnings = [
-    ...snapshot.capabilities.warnings,
-    ...(connection?.skipTlsVerify ? ["TLS verification is disabled for this connection."] : []),
+  const statusWarnings: StatusWarning[] = [
+    ...snapshot.capabilities.warnings.map((message) => ({
+      key: `capability:${message}`,
+      message,
+    })),
+    ...(connection?.skipTlsVerify
+      ? [
+          {
+            key: `connection:${connection.id}:tls`,
+            message: "TLS verification is disabled for this connection.",
+          },
+        ]
+      : []),
     ...(connection &&
     isHttpEndpoint(connection.endpoint) &&
     connectionHasStoredSecret(connection) &&
     !connection.acceptedHttpWarning
-      ? ["This endpoint sends credentials over unencrypted HTTP."]
+      ? [
+          {
+            key: `connection:${connection.id}:http`,
+            message: "This endpoint sends credentials over unencrypted HTTP.",
+          },
+        ]
       : []),
     ...(connection?.secretStorage === "plaintext"
-      ? ["This connection stores its secret unencrypted in the local config file."]
+      ? [
+          {
+            key: `connection:${connection.id}:plaintext`,
+            message: "This connection stores its secret unencrypted in the local config file.",
+          },
+        ]
       : []),
-  ];
+  ].filter((warning) => !dismissedWarningKeys.has(warning.key));
   const importUnavailableMessage =
     "AWS CLI and rclone import files are unreadable or absent in this runtime.";
 
@@ -4246,23 +4312,6 @@ export default function App(): ReactElement {
 
       <section className="workspace">
         <header className="topbar">
-          <div className="menu-row">
-            <nav aria-label="Application menu">
-              {TOP_MENU_ITEMS.map((item) => (
-                <button
-                  aria-label={`${item.label} menu`}
-                  key={item.label}
-                  onClick={() => openCommandPalette(item.query)}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </nav>
-            <div className="connection-pill">
-              <span className={`status-dot ${connection?.status ?? "unverified"}`} />
-              {connection ? `${connection.displayName} · ${connection.status}` : "No connection"}
-            </div>
-          </div>
           <div className="tabs">
             {snapshot.state.tabs.map((item) => (
               <button
@@ -4358,23 +4407,25 @@ export default function App(): ReactElement {
             >
               <ThemeIcon mode={themeMode} />
             </button>
-            <button
-              aria-label="Command palette"
-              className="icon-button"
-              onClick={() => openCommandPalette()}
-              title="Command palette"
-            >
-              <Search />
-            </button>
           </div>
         </header>
 
         {statusWarnings.length > 0 && (
           <div className="warning-stack">
             {statusWarnings.map((warning) => (
-              <div className="warning-strip" key={warning}>
+              <div className="warning-strip" key={warning.key}>
                 <ShieldAlert />
-                {warning}
+                <span>{warning.message}</span>
+                <button
+                  aria-label={`Dismiss warning: ${warning.message}`}
+                  className="icon-button subtle warning-dismiss"
+                  onClick={() =>
+                    setDismissedWarningKeys((current) => new Set(current).add(warning.key))
+                  }
+                  title="Dismiss warning"
+                >
+                  <X />
+                </button>
               </div>
             ))}
           </div>

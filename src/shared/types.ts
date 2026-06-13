@@ -458,10 +458,31 @@ export interface LoadAllEstimate {
   message: string;
 }
 
+export type NativeMenuCommand =
+  | "new-connection"
+  | "edit-connection"
+  | "import-connections"
+  | "new-tab"
+  | "close-tab"
+  | "download"
+  | "copy-key"
+  | "copy-uri"
+  | "select-all"
+  | "toggle-inspector"
+  | "toggle-transfers"
+  | "toggle-diagnostics"
+  | "back"
+  | "forward"
+  | "up"
+  | "focus-path"
+  | "refresh"
+  | "command-palette";
+
 export interface IpcEvents {
   "diagnostics:changed": DiagnosticEntry[];
   "transfers:changed": TransferItem[];
   "reports:changed": OperationReport[];
   "config:changed": RendererConfig;
   "state:changed": AppState;
+  "menu:command": NativeMenuCommand;
 }

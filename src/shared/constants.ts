@@ -14,3 +14,4 @@ export const DEFAULT_PRESIGN_SECONDS = 60 * 60;
 export const MAX_SIGV4_PRESIGN_SECONDS = 7 * 24 * 60 * 60;
 export const SINGLE_COPY_LIMIT_BYTES = 5 * 1024 * 1024 * 1024;
 export const SERVICE_NAME = "Bucky S3 Browser";
+export const NORMALIZED_IPC_ERROR_PREFIX = "BUCKY_NORMALIZED_ERROR:";

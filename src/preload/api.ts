@@ -21,6 +21,7 @@ import type {
   ProviderTemplate,
   RenamePlan,
   RendererSnapshot,
+  NativeMenuCommand,
   TabId,
   TransferId,
   TransferItem,
@@ -93,6 +94,7 @@ export interface BuckyApi {
   onTransfersChanged(callback: (items: TransferItem[]) => void): () => void;
   onReportsChanged(callback: (items: OperationReport[]) => void): () => void;
   onSnapshotChanged(callback: (snapshot: RendererSnapshot) => void): () => void;
+  onNativeMenuCommand(callback: (command: NativeMenuCommand) => void): () => void;
 }
 
 declare global {

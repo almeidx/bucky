@@ -1,10 +1,15 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_PRESIGN_SECONDS, MAX_SIGV4_PRESIGN_SECONDS } from "../shared/constants.js";
+import {
+  DEFAULT_PRESIGN_SECONDS,
+  MAX_SIGV4_PRESIGN_SECONDS,
+  NORMALIZED_IPC_ERROR_PREFIX,
+} from "../shared/constants.js";
 import type {
   AppState,
   BrowseTabState,
   ConnectionId,
+  NormalizedError,
   PresignRequest,
   TabId,
   TransferId,
@@ -376,6 +381,48 @@ describe("IPC registration", () => {
 
     expect(listPrefix).not.toHaveBeenCalled();
     expect(preview).not.toHaveBeenCalled();
+  });
+
+  it("serializes normalized prefix list failures for Electron IPC", async () => {
+    const { registerIpc } = await import("./ipc.js");
+    const normalized: NormalizedError = {
+      category: "network",
+      title: "Network error",
+      message: "Provider offline.",
+      hint: "Check the endpoint and network connection.",
+    };
+    const listPrefix = vi.fn(async () => {
+      throw normalized;
+    });
+    const context = {
+      s3: {
+        listPrefix,
+      },
+    } as unknown as IpcContext;
+
+    registerIpc(context);
+    const listHandler = electronMock.handlers.get("prefix:list");
+    if (!listHandler) {
+      throw new Error("Browse IPC handler was not registered.");
+    }
+
+    const thrown = await (
+      listHandler(
+        {},
+        {
+          connectionId: "conn",
+          bucket: "bucket",
+          prefix: "",
+        },
+      ) as Promise<unknown>
+    ).catch((error: unknown) => error);
+    expect(thrown).toBeInstanceOf(Error);
+    const message = (thrown as Error).message;
+    const prefixIndex = message.indexOf(NORMALIZED_IPC_ERROR_PREFIX);
+    expect(prefixIndex).toBeGreaterThanOrEqual(0);
+    expect(JSON.parse(message.slice(prefixIndex + NORMALIZED_IPC_ERROR_PREFIX.length))).toEqual(
+      normalized,
+    );
   });
 
   it("normalizes direct browse and inspector IPC scalar arguments before adapter calls", async () => {

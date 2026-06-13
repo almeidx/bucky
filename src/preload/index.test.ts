@@ -1,7 +1,8 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "./api.js";
-import type { IpcEvents } from "../shared/types.js";
+import { NORMALIZED_IPC_ERROR_PREFIX } from "../shared/constants.js";
+import type { IpcEvents, NormalizedError } from "../shared/types.js";
 
 const electronMock = vi.hoisted(() => ({
   exposed: new Map<string, unknown>(),
@@ -199,21 +200,28 @@ describe("preload bridge", () => {
     const reportPayload = [{ id: "operation-1" }];
     const transferCallback = vi.fn();
     const reportCallback = vi.fn();
+    const menuCallback = vi.fn();
 
     const unsubscribeTransfers = api.onTransfersChanged(transferCallback);
     const unsubscribeReports = api.onReportsChanged(reportCallback);
+    const unsubscribeMenu = api.onNativeMenuCommand(menuCallback);
 
     await emitPreloadEvent("transfers:changed", transferPayload);
     await emitPreloadEvent("reports:changed", reportPayload);
+    await emitPreloadEvent("menu:command", "refresh");
     unsubscribeTransfers();
     unsubscribeReports();
+    unsubscribeMenu();
     await emitPreloadEvent("transfers:changed", [{ id: "transfer-2" }]);
     await emitPreloadEvent("reports:changed", [{ id: "operation-2" }]);
+    await emitPreloadEvent("menu:command", "new-tab");
 
     expect(transferCallback).toHaveBeenCalledOnce();
     expect(transferCallback).toHaveBeenCalledWith(transferPayload);
     expect(reportCallback).toHaveBeenCalledOnce();
     expect(reportCallback).toHaveBeenCalledWith(reportPayload);
+    expect(menuCallback).toHaveBeenCalledOnce();
+    expect(menuCallback).toHaveBeenCalledWith("refresh");
     expect(electronMock.ipcRenderer.off).toHaveBeenCalledWith(
       "transfers:changed",
       expect.any(Function),
@@ -222,6 +230,28 @@ describe("preload bridge", () => {
       "reports:changed",
       expect.any(Function),
     );
+    expect(electronMock.ipcRenderer.off).toHaveBeenCalledWith("menu:command", expect.any(Function));
+  });
+
+  it("deserializes structured normalized IPC errors", async () => {
+    const api = await loadPreloadApi();
+    const normalized: NormalizedError = {
+      category: "network",
+      title: "Network error",
+      message: "Provider offline.",
+      hint: "Check the endpoint and network connection.",
+    };
+    electronMock.ipcRenderer.invoke.mockRejectedValueOnce(
+      new Error(
+        `Error invoking remote method 'prefix:list': ${NORMALIZED_IPC_ERROR_PREFIX}${JSON.stringify(
+          normalized,
+        )}`,
+      ),
+    );
+
+    await expect(
+      api.listPrefix({ prefix: "" } as Parameters<BuckyApi["listPrefix"]>[0]),
+    ).rejects.toEqual(normalized);
   });
 
   it("refreshes snapshots for config, state, and diagnostics events", async () => {

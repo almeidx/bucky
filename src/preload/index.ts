@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type { BuckyApi } from "./api.js";
-import type { IpcEvents } from "../shared/types.js";
+import { NORMALIZED_IPC_ERROR_PREFIX } from "../shared/constants.js";
+import type { IpcEvents, NormalizedError } from "../shared/types.js";
 import { createE2eMockApi } from "./e2eMock.js";
 
 function onEvent<TName extends keyof IpcEvents>(
@@ -13,55 +14,77 @@ function onEvent<TName extends keyof IpcEvents>(
   return () => ipcRenderer.off(channel, listener);
 }
 
+async function invokeIpc<T>(channel: string, ...args: unknown[]): Promise<T> {
+  try {
+    return (await ipcRenderer.invoke(channel, ...args)) as T;
+  } catch (error) {
+    throw deserializeIpcError(error);
+  }
+}
+
+function deserializeIpcError(error: unknown): unknown {
+  const message = error instanceof Error ? error.message : String(error);
+  const prefixIndex = message.indexOf(NORMALIZED_IPC_ERROR_PREFIX);
+  if (prefixIndex === -1) {
+    return error;
+  }
+  const serialized = message.slice(prefixIndex + NORMALIZED_IPC_ERROR_PREFIX.length);
+  try {
+    return JSON.parse(serialized) as NormalizedError;
+  } catch {
+    return error;
+  }
+}
+
 function createIpcApi(): BuckyApi {
   return {
-    snapshot: () => ipcRenderer.invoke("snapshot"),
-    providers: () => ipcRenderer.invoke("providers"),
-    capabilities: () => ipcRenderer.invoke("capabilities"),
-    createConnection: (input) => ipcRenderer.invoke("connection:create", input),
-    updateConnection: (input) => ipcRenderer.invoke("connection:update", input),
-    removeConnection: (id) => ipcRenderer.invoke("connection:remove", id),
-    importCandidates: () => ipcRenderer.invoke("import:candidates"),
+    snapshot: () => invokeIpc("snapshot"),
+    providers: () => invokeIpc("providers"),
+    capabilities: () => invokeIpc("capabilities"),
+    createConnection: (input) => invokeIpc("connection:create", input),
+    updateConnection: (input) => invokeIpc("connection:update", input),
+    removeConnection: (id) => invokeIpc("connection:remove", id),
+    importCandidates: () => invokeIpc("import:candidates"),
     importConnection: (candidateId, acceptedHttpWarning) =>
-      ipcRenderer.invoke("import:connection", candidateId, acceptedHttpWarning),
-    testConnection: (id) => ipcRenderer.invoke("connection:test", id),
-    listBuckets: (id) => ipcRenderer.invoke("bucket:list", id),
+      invokeIpc("import:connection", candidateId, acceptedHttpWarning),
+    testConnection: (id) => invokeIpc("connection:test", id),
+    listBuckets: (id) => invokeIpc("bucket:list", id),
     rememberBucketRegion: (connectionId, bucket, region) =>
-      ipcRenderer.invoke("bucket:remember-region", connectionId, bucket, region),
+      invokeIpc("bucket:remember-region", connectionId, bucket, region),
     bucketVersioning: (connectionId, bucket) =>
-      ipcRenderer.invoke("bucket:versioning", connectionId, bucket),
-    listPrefix: (input) => ipcRenderer.invoke("prefix:list", input),
-    cancelListPrefixRequest: (requestId) => ipcRenderer.invoke("prefix:list:cancel", requestId),
-    directJump: (connectionId, bucket, path) =>
-      ipcRenderer.invoke("path:jump", connectionId, bucket, path),
+      invokeIpc("bucket:versioning", connectionId, bucket),
+    listPrefix: (input) => invokeIpc("prefix:list", input),
+    cancelListPrefixRequest: (requestId) => invokeIpc("prefix:list:cancel", requestId),
+    directJump: (connectionId, bucket, path) => invokeIpc("path:jump", connectionId, bucket, path),
     headObject: (connectionId, bucket, key, includeTags) =>
-      ipcRenderer.invoke("object:head", connectionId, bucket, key, includeTags),
-    preview: (request) => ipcRenderer.invoke("object:preview", request),
-    cancelPreviewRequest: (requestId) => ipcRenderer.invoke("object:preview:cancel", requestId),
-    presign: (request) => ipcRenderer.invoke("object:presign", request),
-    startDownload: (request) => ipcRenderer.invoke("operation:download", request),
-    startDelete: (plan) => ipcRenderer.invoke("operation:delete", plan),
-    startRename: (connectionId, plan) => ipcRenderer.invoke("operation:rename", connectionId, plan),
-    startTagEdit: (input) => ipcRenderer.invoke("operation:tag-edit", input),
-    startMetadataRewrite: (input) => ipcRenderer.invoke("operation:metadata-rewrite", input),
-    cancelTransfer: (id) => ipcRenderer.invoke("transfer:cancel", id),
-    retryTransfer: (id) => ipcRenderer.invoke("transfer:retry", id),
-    cancelOperation: (id) => ipcRenderer.invoke("operation:cancel", id),
-    retryOperation: (id) => ipcRenderer.invoke("operation:retry", id),
+      invokeIpc("object:head", connectionId, bucket, key, includeTags),
+    preview: (request) => invokeIpc("object:preview", request),
+    cancelPreviewRequest: (requestId) => invokeIpc("object:preview:cancel", requestId),
+    presign: (request) => invokeIpc("object:presign", request),
+    startDownload: (request) => invokeIpc("operation:download", request),
+    startDelete: (plan) => invokeIpc("operation:delete", plan),
+    startRename: (connectionId, plan) => invokeIpc("operation:rename", connectionId, plan),
+    startTagEdit: (input) => invokeIpc("operation:tag-edit", input),
+    startMetadataRewrite: (input) => invokeIpc("operation:metadata-rewrite", input),
+    cancelTransfer: (id) => invokeIpc("transfer:cancel", id),
+    retryTransfer: (id) => invokeIpc("transfer:retry", id),
+    cancelOperation: (id) => invokeIpc("operation:cancel", id),
+    retryOperation: (id) => invokeIpc("operation:retry", id),
     setDownloadPreferences: (directory, alwaysAsk) =>
-      ipcRenderer.invoke("config:set-download-preferences", directory, alwaysAsk),
-    setRowSoftCeiling: (ceiling) => ipcRenderer.invoke("config:set-row-soft-ceiling", ceiling),
-    setVerboseLogging: (verbose) => ipcRenderer.invoke("config:set-verbose-logging", verbose),
-    chooseDirectory: (defaultPath) => ipcRenderer.invoke("platform:choose-directory", defaultPath),
-    chooseSavePath: (defaultPath) => ipcRenderer.invoke("platform:choose-save-path", defaultPath),
-    localPathExists: (path) => ipcRenderer.invoke("platform:path-exists", path),
-    revealPath: (path) => ipcRenderer.invoke("platform:reveal", path),
-    openPath: (path) => ipcRenderer.invoke("platform:open", path),
-    updateTab: (tab) => ipcRenderer.invoke("state:update-tab", tab),
-    closeTab: (tabId) => ipcRenderer.invoke("state:close-tab", tabId),
-    setLayout: (layout) => ipcRenderer.invoke("state:set-layout", layout),
+      invokeIpc("config:set-download-preferences", directory, alwaysAsk),
+    setRowSoftCeiling: (ceiling) => invokeIpc("config:set-row-soft-ceiling", ceiling),
+    setVerboseLogging: (verbose) => invokeIpc("config:set-verbose-logging", verbose),
+    chooseDirectory: (defaultPath) => invokeIpc("platform:choose-directory", defaultPath),
+    chooseSavePath: (defaultPath) => invokeIpc("platform:choose-save-path", defaultPath),
+    localPathExists: (path) => invokeIpc("platform:path-exists", path),
+    revealPath: (path) => invokeIpc("platform:reveal", path),
+    openPath: (path) => invokeIpc("platform:open", path),
+    updateTab: (tab) => invokeIpc("state:update-tab", tab),
+    closeTab: (tabId) => invokeIpc("state:close-tab", tabId),
+    setLayout: (layout) => invokeIpc("state:set-layout", layout),
     onTransfersChanged: (callback) => onEvent("transfers:changed", callback),
     onReportsChanged: (callback) => onEvent("reports:changed", callback),
+    onNativeMenuCommand: (callback) => onEvent("menu:command", callback),
     onSnapshotChanged: (callback) => {
       let subscribed = true;
       const refreshSnapshot = (): void => {

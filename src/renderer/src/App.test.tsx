@@ -25,6 +25,7 @@ import type {
   BrowseTabState,
   ConnectionId,
   DiagnosticEntry,
+  NativeMenuCommand,
   NormalizedError,
   OperationId,
   OperationReport,
@@ -60,11 +61,10 @@ describe("Bucky renderer", () => {
     const user = userEvent.setup();
     const writeText = vi.spyOn(navigator.clipboard, "writeText");
 
-    expect(await screen.findByText("Providers")).toBeInTheDocument();
+    expect(await screen.findByText("Bucky")).toBeInTheDocument();
     expect(screen.getByText("1 connection")).toBeInTheDocument();
     expect(screen.getByText("AWS S3 · us-east-1")).toBeInTheDocument();
     expect(screen.getByText("AKIA...TEST · verified")).toBeInTheDocument();
-    expect(screen.getByText("AWS · verified")).toBeInTheDocument();
     expect((await screen.findAllByText("example-backups")).length).toBeGreaterThan(0);
     expect(screen.getByText("1 bucket")).toBeInTheDocument();
     expect(await screen.findByText("manifest.json")).toBeInTheDocument();
@@ -3244,8 +3244,8 @@ describe("Bucky renderer", () => {
     expect(screen.queryByRole("textbox", { name: "Command palette" })).not.toBeInTheDocument();
   });
 
-  it("opens the command palette from the toolbar with a fresh query", async () => {
-    await renderWithMockApi({
+  it("opens the command palette from the native menu with a fresh query", async () => {
+    const { api } = await renderWithMockApi({
       state: {
         bucket: undefined,
         loaded: false,
@@ -3253,7 +3253,7 @@ describe("Bucky renderer", () => {
     });
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole("button", { name: "Command palette" }));
+    await emitNativeMenuCommand(api, "command-palette");
     const firstInput = await screen.findByRole("textbox", { name: "Command palette" });
     await user.type(firstInput, "zzzzzz");
     expect(screen.getByRole("status")).toHaveTextContent("No matching commands");
@@ -3263,7 +3263,7 @@ describe("Bucky renderer", () => {
       expect(screen.queryByRole("textbox", { name: "Command palette" })).not.toBeInTheDocument(),
     );
 
-    await user.click(await screen.findByRole("button", { name: "Command palette" }));
+    await emitNativeMenuCommand(api, "command-palette");
     const reopenedInput = await screen.findByRole("textbox", { name: "Command palette" });
     const results = document.querySelector(".palette-results");
     expect(results).toBeInstanceOf(HTMLElement);
@@ -3274,69 +3274,29 @@ describe("Bucky renderer", () => {
     expect(paletteResults.queryByRole("status")).not.toBeInTheDocument();
   });
 
-  it("opens scoped command palettes from the visible application menu", async () => {
-    await renderWithMockApi();
-    const user = userEvent.setup();
+  it("uses native menu commands without rendering a duplicate app menu", async () => {
+    const { api } = await renderWithMockApi();
 
-    await user.click(await screen.findByRole("button", { name: "Providers menu" }));
-    const providersInput = await screen.findByRole("textbox", { name: "Command palette" });
-    const providersResults = document.querySelector(".palette-results");
-    expect(providersResults).toBeInstanceOf(HTMLElement);
-    const providerCommands = within(providersResults as HTMLElement);
+    expect(screen.queryByRole("button", { name: "Providers menu" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "File menu" })).not.toBeInTheDocument();
 
-    expect(providersInput).toHaveValue("Connection");
-    expect(providerCommands.getByRole("button", { name: "New Connection" })).toBeInTheDocument();
+    await emitNativeMenuCommand(api, "new-connection");
+
     expect(
-      providerCommands.getByRole("button", { name: "Edit Active Connection" }),
+      await screen.findByRole("dialog", { name: "New Connection dialog" }),
     ).toBeInTheDocument();
-    expect(
-      providerCommands.getByRole("button", { name: "Switch Connection: AWS" }),
-    ).toBeInTheDocument();
-    expect(
-      providerCommands.getByRole("button", { name: "Import Connections" }),
-    ).toBeInTheDocument();
-    expect(providerCommands.queryByRole("button", { name: "Jump to Path: Connection" })).toBeNull();
-
-    await user.keyboard("{Escape}");
-    await user.click(await screen.findByText("manifest.json"));
-    await screen.findByText("s3://example-backups/manifest.json");
-    await user.click(screen.getByRole("button", { name: "Edit menu" }));
-
-    const editInput = await screen.findByRole("textbox", { name: "Command palette" });
-    const editResults = document.querySelector(".palette-results");
-    expect(editResults).toBeInstanceOf(HTMLElement);
-    const editCommands = within(editResults as HTMLElement);
-
-    expect(editInput).toHaveValue("Copy");
-    expect(editCommands.getByRole("button", { name: "Copy Keys" })).toBeInTheDocument();
-    expect(editCommands.getByRole("button", { name: "Copy S3 URIs" })).toBeInTheDocument();
-    expect(editCommands.queryByRole("button", { name: "Jump to Path: Copy" })).toBeNull();
   });
 
-  it("omits unavailable connection import from the providers palette", async () => {
+  it("ignores unavailable connection import from the native menu", async () => {
     const { api } = await renderWithMockApi({
       capabilities: {
         importAwsReadable: false,
         importRcloneReadable: false,
       },
     });
-    const user = userEvent.setup();
 
-    await user.click(await screen.findByRole("button", { name: "Providers menu" }));
-    const providersInput = await screen.findByRole("textbox", { name: "Command palette" });
-    const providersResults = document.querySelector(".palette-results");
-    expect(providersResults).toBeInstanceOf(HTMLElement);
-    const providerCommands = within(providersResults as HTMLElement);
+    await emitNativeMenuCommand(api, "import-connections");
 
-    expect(providersInput).toHaveValue("Connection");
-    expect(providerCommands.getByRole("button", { name: "New Connection" })).toBeInTheDocument();
-    expect(
-      providerCommands.getByRole("button", { name: "Edit Active Connection" }),
-    ).toBeInTheDocument();
-    expect(
-      providerCommands.getByRole("button", { name: "Switch Connection: AWS" }),
-    ).toBeInTheDocument();
-    expect(providerCommands.queryByRole("button", { name: "Import Connections" })).toBeNull();
     expect(api.importCandidates).not.toHaveBeenCalled();
   });
 
@@ -3396,24 +3356,19 @@ describe("Bucky renderer", () => {
     await screen.findByText("manifest.json");
     vi.mocked(api.listBuckets).mockClear();
 
-    await user.click(screen.getByRole("button", { name: "Providers menu" }));
-    const providersResults = document.querySelector(".palette-results");
-    expect(providersResults).toBeInstanceOf(HTMLElement);
-    await user.click(
-      within(providersResults as HTMLElement).getByRole("button", { name: "Import Connections" }),
-    );
+    await emitNativeMenuCommand(api, "import-connections");
 
     await waitFor(() => expect(api.importCandidates).toHaveBeenCalledOnce());
 
-    await user.click(screen.getByRole("button", { name: "Go menu" }));
+    await user.keyboard("{Control>}k{/Control}");
     const goInput = await screen.findByRole("textbox", { name: "Command palette" });
+    await user.type(goInput, "Bucket");
     const goResults = document.querySelector(".palette-results");
     expect(goResults).toBeInstanceOf(HTMLElement);
     const goCommands = within(goResults as HTMLElement);
     expect(goInput).toHaveValue("Bucket");
     expect(goCommands.getByRole("button", { name: "Add Manual Bucket" })).toBeInTheDocument();
     expect(goCommands.getByRole("button", { name: "Open Bucket: logs" })).toBeInTheDocument();
-    expect(goCommands.queryByRole("button", { name: "Jump to Path: Bucket" })).toBeNull();
     await user.click(goCommands.getByRole("button", { name: "Refresh Buckets" }));
 
     await waitFor(() => expect(api.listBuckets).toHaveBeenLastCalledWith(connectionId));
@@ -3458,26 +3413,16 @@ describe("Bucky renderer", () => {
     expect(await screen.findByLabelText("Open bucket logs")).toBeInTheDocument();
   });
 
-  it("runs tab, path, and diagnostics commands from the chrome palette", async () => {
+  it("runs tab, path, and diagnostics commands from the native menu", async () => {
     const { api } = await renderWithMockApi();
-    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
 
-    await user.keyboard("{Control>}k{/Control}");
-    const pathCommandInput = await screen.findByRole("textbox", { name: "Command palette" });
-    await user.type(pathCommandInput, "Path");
-    const pathResults = document.querySelector(".palette-results");
-    expect(pathResults).toBeInstanceOf(HTMLElement);
-    await user.click(
-      within(pathResults as HTMLElement).getByRole("button", { name: "Focus Path Bar" }),
+    await emitNativeMenuCommand(api, "focus-path");
+    await waitFor(() =>
+      expect(screen.getByRole("textbox", { name: "Path or S3 URI" })).toHaveFocus(),
     );
-    expect(screen.getByRole("textbox", { name: "Path or S3 URI" })).toHaveFocus();
 
-    await user.click(screen.getByRole("button", { name: "Help menu" }));
-    const diagnosticsResults = document.querySelector(".palette-results");
-    expect(diagnosticsResults).toBeInstanceOf(HTMLElement);
-    await user.click(
-      within(diagnosticsResults as HTMLElement).getByRole("button", { name: "Open Diagnostics" }),
-    );
+    await emitNativeMenuCommand(api, "toggle-diagnostics");
 
     await waitFor(() =>
       expect(api.setLayout).toHaveBeenLastCalledWith(
@@ -3486,14 +3431,7 @@ describe("Bucky renderer", () => {
     );
     expect(await screen.findByLabelText("Diagnostics")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Help menu" }));
-    const closeDiagnosticsResults = document.querySelector(".palette-results");
-    expect(closeDiagnosticsResults).toBeInstanceOf(HTMLElement);
-    await user.click(
-      within(closeDiagnosticsResults as HTMLElement).getByRole("button", {
-        name: "Close Diagnostics",
-      }),
-    );
+    await emitNativeMenuCommand(api, "toggle-diagnostics");
 
     await waitFor(() =>
       expect(api.setLayout).toHaveBeenLastCalledWith(
@@ -3502,12 +3440,7 @@ describe("Bucky renderer", () => {
     );
     expect(screen.queryByLabelText("Diagnostics")).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "View menu" }));
-    const viewResults = document.querySelector(".palette-results");
-    expect(viewResults).toBeInstanceOf(HTMLElement);
-    await user.click(
-      within(viewResults as HTMLElement).getByRole("button", { name: "Toggle Inspector" }),
-    );
+    await emitNativeMenuCommand(api, "toggle-inspector");
 
     await waitFor(() =>
       expect(api.setLayout).toHaveBeenLastCalledWith(
@@ -3515,13 +3448,7 @@ describe("Bucky renderer", () => {
       ),
     );
 
-    await user.click(screen.getByRole("button", { name: "File menu" }));
-    const fileResults = document.querySelector(".palette-results");
-    expect(fileResults).toBeInstanceOf(HTMLElement);
-    const fileCommands = within(fileResults as HTMLElement);
-    expect(screen.getByRole("textbox", { name: "Command palette" })).toHaveValue("Tab");
-    expect(fileCommands.queryByRole("button", { name: "Jump to Path: Tab" })).toBeNull();
-    await user.click(fileCommands.getByRole("button", { name: "New Tab" }));
+    await emitNativeMenuCommand(api, "new-tab");
 
     await waitFor(() =>
       expect(api.updateTab).toHaveBeenLastCalledWith(
@@ -3538,12 +3465,7 @@ describe("Bucky renderer", () => {
     const newTab = vi.mocked(api.updateTab).mock.calls.at(-1)?.[0];
     expect(newTab).toBeDefined();
 
-    await user.click(screen.getByRole("button", { name: "File menu" }));
-    const closeFileResults = document.querySelector(".palette-results");
-    expect(closeFileResults).toBeInstanceOf(HTMLElement);
-    await user.click(
-      within(closeFileResults as HTMLElement).getByRole("button", { name: "Close Tab" }),
-    );
+    await emitNativeMenuCommand(api, "close-tab");
 
     await waitFor(() => expect(api.closeTab).toHaveBeenLastCalledWith(newTab!.id));
   });
@@ -5280,17 +5202,10 @@ describe("Bucky renderer", () => {
         },
       ],
     });
-    const user = userEvent.setup();
-
     const drawer = await screen.findByRole("region", { name: "Transfers" });
     expect(await screen.findByText("manual.json")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "View menu" }));
-    let viewResults = document.querySelector(".palette-results");
-    expect(viewResults).toBeInstanceOf(HTMLElement);
-    await user.click(
-      within(viewResults as HTMLElement).getByRole("button", { name: "Toggle Transfers" }),
-    );
+    await emitNativeMenuCommand(api, "toggle-transfers");
 
     await waitFor(() =>
       expect(api.setLayout).toHaveBeenLastCalledWith(
@@ -5300,12 +5215,7 @@ describe("Bucky renderer", () => {
     expect(drawer).toHaveClass("collapsed");
     expect(screen.queryByText("manual.json")).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "View menu" }));
-    viewResults = document.querySelector(".palette-results");
-    expect(viewResults).toBeInstanceOf(HTMLElement);
-    await user.click(
-      within(viewResults as HTMLElement).getByRole("button", { name: "Toggle Transfers" }),
-    );
+    await emitNativeMenuCommand(api, "toggle-transfers");
 
     await waitFor(() =>
       expect(api.setLayout).toHaveBeenLastCalledWith(
@@ -6292,7 +6202,7 @@ describe("Bucky renderer", () => {
     expect(within(objectList).queryByText("manifest.json")).not.toBeInTheDocument();
     expect(within(objectList).getByText("Choose a connection.")).toBeInTheDocument();
     expect(screen.queryByLabelText("Open bucket example-backups")).not.toBeInTheDocument();
-    expect(screen.getByText("No connection")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Activate tab New tab" })).toHaveClass("tab active");
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("");
     expect(screen.getByLabelText("Back")).toBeDisabled();
     expect(screen.getByLabelText("Forward")).toBeDisabled();
@@ -8572,6 +8482,7 @@ describe("Bucky renderer", () => {
 
   it("renders every persistent connection warning at once", async () => {
     const connection = makeSnapshot(makeState()).config.connections[0]!;
+    const user = userEvent.setup();
 
     await renderWithMockApi({
       capabilities: {
@@ -8602,6 +8513,16 @@ describe("Bucky renderer", () => {
     expect(
       screen.getByText("This connection stores its secret unencrypted in the local config file."),
     ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Dismiss warning: This connection stores its secret unencrypted in the local config file.",
+      }),
+    );
+
+    expect(
+      screen.queryByText("This connection stores its secret unencrypted in the local config file."),
+    ).not.toBeInTheDocument();
   });
 
   it("does not warn for HTTP metadata-only connections without stored credential material", async () => {
@@ -15402,6 +15323,17 @@ async function renderWithMockApi(
   return { api };
 }
 
+async function emitNativeMenuCommand(api: BuckyApi, command: NativeMenuCommand): Promise<void> {
+  const listener = vi.mocked(api.onNativeMenuCommand).mock.calls.at(-1)?.[0];
+  if (!listener) {
+    throw new Error("Native menu command listener was not registered.");
+  }
+  await act(async () => {
+    listener(command);
+    await Promise.resolve();
+  });
+}
+
 async function selectManifest(user: ReturnType<typeof userEvent.setup>): Promise<void> {
   await screen.findByText("manifest.json");
   await user.click(screen.getByText("manifest.json"));
@@ -15860,6 +15792,7 @@ function makeApi(snapshot: RendererSnapshot): BuckyApi {
     onTransfersChanged: vi.fn(() => () => undefined),
     onReportsChanged: vi.fn(() => () => undefined),
     onSnapshotChanged: vi.fn(() => () => undefined),
+    onNativeMenuCommand: vi.fn(() => () => undefined),
   };
 }
 

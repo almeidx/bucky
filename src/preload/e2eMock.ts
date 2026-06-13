@@ -326,6 +326,7 @@ export function createE2eMockApi(): BuckyApi {
         snapshotListeners.delete(callback);
       };
     },
+    onNativeMenuCommand: () => () => undefined,
   };
 }
 

@@ -23,6 +23,7 @@ import {
 import { installWindowSecurity } from "./windowSecurity.js";
 import { createMainWindowOptions } from "./windowOptions.js";
 import { markE2eRendererReady } from "./e2eReady.js";
+import { installApplicationMenu } from "./menu.js";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
 let mainWindow: BrowserWindow | undefined;
@@ -93,6 +94,7 @@ async function boot(): Promise<void> {
     broadcast,
   };
   registerIpc(context);
+  installApplicationMenu(() => mainWindow);
   queue.onChange(() => {
     send("transfers:changed", queue.transfers);
     send("reports:changed", reportDrawerItems(queue.reports, stateStore.snapshot.recentReports));
@@ -120,7 +122,6 @@ async function boot(): Promise<void> {
   });
   if (process.env.VITE_DEV_SERVER_URL) {
     await mainWindow.loadURL(rendererUrl);
-    mainWindow.webContents.openDevTools({ mode: "detach" });
   } else {
     await mainWindow.loadFile(rendererEntry);
   }

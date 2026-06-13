@@ -1,5 +1,9 @@
 import { ipcMain } from "electron";
-import { DEFAULT_PRESIGN_SECONDS, MAX_SIGV4_PRESIGN_SECONDS } from "../shared/constants.js";
+import {
+  DEFAULT_PRESIGN_SECONDS,
+  MAX_SIGV4_PRESIGN_SECONDS,
+  NORMALIZED_IPC_ERROR_PREFIX,
+} from "../shared/constants.js";
 import { PROVIDER_TEMPLATES } from "../shared/providers.js";
 import type {
   AppConfig,
@@ -22,6 +26,7 @@ import type {
 } from "../shared/types.js";
 import { getProviderTemplate } from "../shared/providers.js";
 import { ConfigStore } from "./configStore.js";
+import { normalizeError } from "./errors.js";
 import { discoverImportCandidates, loadImportMaterial } from "./importers.js";
 import { OperationQueue } from "./operationQueue.js";
 import {
@@ -159,6 +164,8 @@ export function registerIpc(context: IpcContext): void {
     }
     try {
       return await context.s3.listPrefix(normalizedInput, { abortSignal: controller?.signal });
+    } catch (error) {
+      throwNormalizedIpcError(error, "list prefix");
     } finally {
       if (requestId && prefixListControllers.get(requestId) === controller) {
         prefixListControllers.delete(requestId);
@@ -690,6 +697,12 @@ function isSortColumn(value: unknown): value is NonNullable<BrowseTabState["sort
     value === "size" ||
     value === "lastModified" ||
     value === "storageClass"
+  );
+}
+
+function throwNormalizedIpcError(error: unknown, operation: string): never {
+  throw new Error(
+    `${NORMALIZED_IPC_ERROR_PREFIX}${JSON.stringify(normalizeError(error, operation))}`,
   );
 }
 
