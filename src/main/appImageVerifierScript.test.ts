@@ -315,6 +315,13 @@ describe("AppImage verifier script", () => {
       await writePackage(join(appDir, "node_modules/shared-runtime"), {
         name: "shared-runtime",
       });
+      await writeFile(join(appDir, "node_modules/not-a-package.txt"), "ignored\n");
+      await writePackage(join(appDir, "node_modules/.pnpm/hidden-runtime"), {
+        name: "hidden-runtime",
+        dependencies: {
+          "missing-hidden-runtime": "1.0.0",
+        },
+      });
       await mkdir(join(appDir, "node_modules/@ignored/not-a-package"), { recursive: true });
       await writeFile(join(appDir, "node_modules/@ignored/readme.txt"), "ignored\n");
 

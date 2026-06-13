@@ -177,6 +177,46 @@ describe("AppImage smoke script", () => {
     );
   });
 
+  it("can read package metadata from disk while using injected launch helpers", async () => {
+    const smoke = await loadSmokeScript();
+    const root = await mkdtemp(join(tmpdir(), "bucky-appimage-smoke-root-"));
+    const child = new EventEmitter() as SmokeChild;
+    child.stdout = new EventEmitter();
+    child.stderr = new EventEmitter();
+    child.kill = vi.fn<(signal?: string) => void>();
+    const resolvePackagedPaths = vi.fn<NonNullable<SmokeTestOptions["resolvePackagedPaths"]>>(
+      () => ({ appImagePath: join(root, "release", "Bucky.AppImage") }),
+    );
+    try {
+      await writeFile(
+        join(root, "package.json"),
+        JSON.stringify({ name: "bucky-electron", version: "0.1.0" }),
+      );
+
+      await smoke.smokeTestAppImage(root, {
+        access: async () => undefined,
+        hasCommand: () => false,
+        log: vi.fn<(message: string) => void>(),
+        mkdtemp: async () => join(root, "smoke-temp"),
+        platform: "linux",
+        resolvePackagedPaths,
+        rm: async () => undefined,
+        spawn: () => child,
+        waitForExit: async () => {
+          child.emit("exit", 0, null);
+        },
+        waitForReadyMarker: async () => JSON.stringify({ title: "Bucky" }),
+      });
+    } finally {
+      await rm(root, { force: true, recursive: true });
+    }
+
+    expect(resolvePackagedPaths).toHaveBeenCalledWith(root, {
+      name: "bucky-electron",
+      version: "0.1.0",
+    });
+  });
+
   it("terminates the smoke process and cleans up when the renderer marker is invalid", async () => {
     const smoke = await loadSmokeScript();
     const child = new EventEmitter() as SmokeChild;

@@ -52,6 +52,23 @@ describe("license verifier script", () => {
     ]);
   });
 
+  it("reports malformed license metadata without echoing non-string values", async () => {
+    const verifier = await loadVerifier();
+    const failures: string[] = [];
+
+    verifier.inspectPackageLicense(
+      {
+        license: 42,
+        build: {
+          files: "LICENSE",
+        },
+      },
+      failures,
+    );
+
+    expect(failures).toEqual(["package.json license must be GPL-3.0-only"]);
+  });
+
   it("reports incomplete GPLv3 license text", async () => {
     const verifier = await loadVerifier();
     const failures: string[] = [];

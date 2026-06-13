@@ -255,6 +255,31 @@ describe("MVP scope verifier script", () => {
     ]);
   });
 
+  it("resumes workflow scanning after multiline run blocks", async () => {
+    const verifier = await loadVerifier();
+    const failures: string[] = [];
+
+    verifier.inspectWorkflowSource(
+      ".github/workflows/ci.yml",
+      [
+        "name: CI",
+        "jobs:",
+        "  linux:",
+        "    steps:",
+        "      - run: |",
+        "          pnpm run package:appimage:prepared",
+        "          flatpak-builder build-dir",
+        "      - run: electron-builder --linux deb",
+      ].join("\n"),
+      failures,
+    );
+
+    expect(failures).toEqual([
+      ".github/workflows/ci.yml:7 is blocked: post-MVP package artifact command",
+      ".github/workflows/ci.yml:8 is blocked: post-MVP package artifact command",
+    ]);
+  });
+
   it("requires MVP CI workflow commands and AppImage artifact upload settings", async () => {
     const verifier = await loadVerifier();
     const allowedFailures: string[] = [];
