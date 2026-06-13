@@ -1283,11 +1283,12 @@ dd {
 .connection-field-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  align-items: start;
+  gap: 14px 18px;
 }
 
 .connection-field-grid.compact {
-  grid-template-columns: minmax(0, 1fr) minmax(220px, 0.85fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .download-path-row {
@@ -1355,6 +1356,7 @@ dd {
 .connection-form textarea,
 .dialog-stack input,
 .dialog-stack textarea {
+  box-sizing: border-box;
   min-height: 34px;
   padding: 7px 9px;
 }
@@ -1385,6 +1387,12 @@ dd {
   display: grid;
   align-items: stretch;
   gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.connection-form .connection-field.span-2 {
+  grid-column: 1 / -1;
 }
 
 .connection-field span {
@@ -1407,6 +1415,7 @@ dd {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+  width: 100%;
 }
 
 .connection-checks label {

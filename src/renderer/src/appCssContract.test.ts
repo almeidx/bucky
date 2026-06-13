@@ -102,7 +102,12 @@ describe("app CSS layout contract", () => {
     expectDeclarations(css, ".connection-field-grid", [
       ["display", "grid"],
       ["grid-template-columns", "repeat(2, minmax(0, 1fr))"],
+      ["align-items", "start"],
     ]);
+    expectDeclarations(css, ".connection-form .connection-field.span-2", [
+      ["grid-column", "1 / -1"],
+    ]);
+    expectDeclarations(css, ".connection-form input", [["box-sizing", "border-box"]]);
     expectDeclarations(css, ".connection-actions", [
       ["position", "sticky"],
       ["bottom", "0"],

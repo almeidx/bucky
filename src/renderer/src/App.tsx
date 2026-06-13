@@ -6617,22 +6617,20 @@ function ConnectionForm({
               ))}
             </select>
           </label>
-        </div>
-        <label className="connection-field">
-          <span>Endpoint URL</span>
-          <input
-            aria-label="Endpoint URL"
-            name="endpoint"
-            value={endpoint}
-            onChange={(event) => {
-              setEndpointEdited(true);
-              setEndpoint(event.currentTarget.value);
-            }}
-            placeholder="https://s3.example.com"
-            required
-          />
-        </label>
-        <div className="connection-field-grid compact">
+          <label className="connection-field span-2">
+            <span>Endpoint URL</span>
+            <input
+              aria-label="Endpoint URL"
+              name="endpoint"
+              value={endpoint}
+              onChange={(event) => {
+                setEndpointEdited(true);
+                setEndpoint(event.currentTarget.value);
+              }}
+              placeholder="https://s3.example.com"
+              required
+            />
+          </label>
           <label className="connection-field">
             <span>Region</span>
             <input
@@ -6731,16 +6729,18 @@ function ConnectionForm({
           <ShieldAlert />
           Security
         </h3>
-        <label className="connection-field">
-          <span>Custom CA bundle path</span>
-          <input
-            aria-label="Custom CA bundle path"
-            name="customCaBundlePath"
-            defaultValue={connection?.customCaBundlePath}
-            placeholder="/etc/ssl/object-store-ca.pem"
-          />
-        </label>
-        <div className="connection-checks">
+        <div className="connection-field-grid">
+          <label className="connection-field span-2">
+            <span>Custom CA bundle path</span>
+            <input
+              aria-label="Custom CA bundle path"
+              name="customCaBundlePath"
+              defaultValue={connection?.customCaBundlePath}
+              placeholder="/etc/ssl/object-store-ca.pem"
+            />
+          </label>
+        </div>
+        <div className="connection-checks span-2">
           <label>
             <input
               aria-label="Skip TLS verification"
@@ -6782,15 +6782,17 @@ function ConnectionForm({
           <Folder />
           Buckets
         </h3>
-        <label className="connection-field">
-          <span>Pinned buckets</span>
-          <textarea
-            aria-label="Pinned buckets"
-            name="pinnedBuckets"
-            defaultValue={connection?.pinnedBuckets.join("\n")}
-            placeholder="one-bucket-per-line"
-          />
-        </label>
+        <div className="connection-field-grid">
+          <label className="connection-field span-2">
+            <span>Pinned buckets</span>
+            <textarea
+              aria-label="Pinned buckets"
+              name="pinnedBuckets"
+              defaultValue={connection?.pinnedBuckets.join("\n")}
+              placeholder="one-bucket-per-line"
+            />
+          </label>
+        </div>
       </section>
 
       {connection && validation && (
