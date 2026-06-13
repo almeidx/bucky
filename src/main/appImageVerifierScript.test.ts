@@ -103,6 +103,27 @@ describe("AppImage verifier script", () => {
     ).toThrow("package.json must define a package name or build.productName.");
   });
 
+  it("uses the product name for artifact names when package metadata is unnamed", async () => {
+    const verifier = await loadVerifier();
+    const root = "/tmp/bucky-package";
+
+    expect(
+      verifier.resolvePackagedPaths(root, {
+        version: "3.1.0",
+        build: {
+          artifactName: "${name}-${version}-${arch}.${ext}",
+          linux: {
+            target: {
+              target: "AppImage",
+              arch: "x64",
+            },
+          },
+          productName: "Bucky",
+        },
+      }).appImagePath,
+    ).toBe(join(root, "release", "Bucky-3.1.0-x86_64.AppImage"));
+  });
+
   it("falls back to the environment architecture when no AppImage target arch is configured", async () => {
     const verifier = await loadVerifier();
     const root = "/tmp/bucky-package";
@@ -266,6 +287,36 @@ describe("AppImage verifier script", () => {
     ]);
   });
 
+  it("falls back to package directories when packaged manifests omit names", async () => {
+    const verifier = await loadVerifier();
+    const appDir = await mkdtemp(join(tmpdir(), "bucky-appimage-verifier-"));
+    const failures: string[] = [];
+    try {
+      await writePackage(appDir, {
+        name: "packaged-app",
+        dependencies: {
+          "unnamed-runtime": "1.0.0",
+        },
+      });
+      await writePackage(join(appDir, "node_modules/unnamed-runtime"), {
+        dependencies: {
+          "missing-runtime": "1.0.0",
+        },
+      });
+
+      await verifier.requirePackagedDependencyGraph(appDir, failures);
+    } finally {
+      await rm(appDir, { force: true, recursive: true });
+    }
+
+    expect(failures).toEqual([
+      `packaged app.asar dependency ${join(
+        appDir,
+        "node_modules/unnamed-runtime",
+      )} is missing missing-runtime`,
+    ]);
+  });
+
   it("accepts packaged dependencies resolved from the app node_modules tree", async () => {
     const verifier = await loadVerifier();
     const appDir = await mkdtemp(join(tmpdir(), "bucky-appimage-verifier-"));
@@ -371,6 +422,18 @@ describe("AppImage verifier script", () => {
 
     expect(failures).toEqual([
       "AppImage runtime did not report an AppImageKit version",
+      "AppImage runtime did not report a valid filesystem offset",
+    ]);
+
+    const blankOffsetFailures: string[] = [];
+    verifier.requireAppImageRuntimeMetadata(
+      "Version: effcebc\n",
+      " \n",
+      "AppImage",
+      blankOffsetFailures,
+    );
+
+    expect(blankOffsetFailures).toEqual([
       "AppImage runtime did not report a valid filesystem offset",
     ]);
   });
