@@ -131,6 +131,23 @@ describe("app CSS layout contract", () => {
       ["height", "30px"],
       ["justify-content", "space-between"],
     ]);
+    expectDeclarations(css, ".statusbar-group", [
+      ["display", "flex"],
+      ["min-width", "0"],
+      ["align-items", "center"],
+      ["gap", "12px"],
+    ]);
+    expectDeclarations(css, ".statusbar-group:first-child", [["flex", "1 1 auto"]]);
+    expectDeclarations(css, ".statusbar-group span", [
+      ["min-width", "0"],
+      ["overflow", "hidden"],
+      ["text-overflow", "ellipsis"],
+      ["white-space", "nowrap"],
+    ]);
+    expectDeclarations(css, ".statusbar-context", [
+      ["flex", "0 1 auto"],
+      ["justify-content", "flex-end"],
+    ]);
     expectDeclarations(css, ".inspector", [
       ["border-left", "1px solid #dfe3e9"],
       ["overflow-x", "hidden"],

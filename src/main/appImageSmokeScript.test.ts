@@ -3,6 +3,7 @@ import { EventEmitter } from "node:events";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
 import { describe, expect, it, vi } from "vitest";
 
@@ -232,6 +233,37 @@ describe("AppImage smoke script", () => {
     });
   });
 
+  it("does not wait again when the smoke process exits before readiness returns", async () => {
+    const smoke = await loadSmokeScript();
+    const child = new EventEmitter() as SmokeChild;
+    child.stdout = new EventEmitter();
+    child.stderr = new EventEmitter();
+    child.kill = vi.fn<(signal?: string) => void>();
+    const waitForProcessExit = vi.fn<NonNullable<SmokeTestOptions["waitForExit"]>>(
+      async () => undefined,
+    );
+
+    await smoke.smokeTestAppImage("/repo", {
+      access: async () => undefined,
+      hasCommand: () => false,
+      log: vi.fn<(message: string) => void>(),
+      mkdtemp: async () => "/tmp/bucky-smoke",
+      platform: "linux",
+      readPackageJson: () => ({ name: "bucky-electron", version: "0.1.0" }),
+      resolvePackagedPaths: () => ({ appImagePath: "/repo/release/Bucky.AppImage" }),
+      rm: async () => undefined,
+      spawn: () => child,
+      waitForExit: waitForProcessExit,
+      waitForReadyMarker: async () => {
+        child.emit("exit", 0, null);
+        return JSON.stringify({ title: "Bucky" });
+      },
+    });
+
+    expect(waitForProcessExit).not.toHaveBeenCalled();
+    expect(child.kill).not.toHaveBeenCalled();
+  });
+
   it("runs a fake executable through the default launch helpers", async () => {
     const smoke = await loadSmokeScript();
     const root = await mkdtemp(join(tmpdir(), "bucky-appimage-smoke-defaults-"));
@@ -434,6 +466,26 @@ describe("AppImage smoke script", () => {
     }
   });
 
+  it("keeps polling while the readiness marker is still absent", async () => {
+    const smoke = await loadSmokeScript();
+    const tempDir = await mkdtemp(join(tmpdir(), "bucky-appimage-smoke-test-"));
+    const readyFile = join(tempDir, "ready.json");
+    const child = new EventEmitter() as SmokeChild;
+    child.stdout = new EventEmitter();
+    child.stderr = new EventEmitter();
+    try {
+      const markerPromise = smoke.waitForReadyMarker(readyFile, child, 1_000);
+      const marker = `${JSON.stringify({ readyAt: "2026-06-13T00:00:00.000Z", title: "Bucky" })}\n`;
+
+      await delay(130);
+      await writeFile(readyFile, marker);
+
+      await expect(markerPromise).resolves.toBe(marker);
+    } finally {
+      await rm(tempDir, { force: true, recursive: true });
+    }
+  });
+
   it("reports captured output when readiness times out", async () => {
     const smoke = await loadSmokeScript();
     const tempDir = await mkdtemp(join(tmpdir(), "bucky-appimage-smoke-test-"));
@@ -449,6 +501,18 @@ describe("AppImage smoke script", () => {
       await expect(markerPromise).rejects.toThrow(
         "Timed out waiting for AppImage renderer readiness.\nrenderer started\nstill loading\n",
       );
+    } finally {
+      await rm(tempDir, { force: true, recursive: true });
+    }
+  });
+
+  it("handles missing child output streams while readiness times out", async () => {
+    const smoke = await loadSmokeScript();
+    const tempDir = await mkdtemp(join(tmpdir(), "bucky-appimage-smoke-test-"));
+    try {
+      await expect(
+        smoke.waitForReadyMarker(join(tempDir, "ready.json"), new EventEmitter() as SmokeChild, 20),
+      ).rejects.toThrow("Timed out waiting for AppImage renderer readiness.");
     } finally {
       await rm(tempDir, { force: true, recursive: true });
     }
