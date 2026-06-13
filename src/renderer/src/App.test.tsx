@@ -7787,6 +7787,55 @@ describe("Bucky renderer", () => {
     );
   });
 
+  it("starts copy-to-prefix plans from the row context menu", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+    const objectList = screen.getByLabelText("Object list");
+
+    fireEvent.contextMenu(within(objectList).getByText("manifest.json"), {
+      clientX: 140,
+      clientY: 150,
+    });
+
+    const menu = await screen.findByRole("menu", { name: "Selection actions" });
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({ selectedKeys: ["manifest.json"] }),
+      ),
+    );
+    await user.click(within(menu).getByRole("menuitem", { name: "Copy to Prefix" }));
+
+    expect(await screen.findByRole("heading", { name: "Copy" })).toBeInTheDocument();
+    expect(screen.getByText(/S3 copy leaves originals in place/u)).toBeInTheDocument();
+    await user.clear(screen.getByLabelText("Destination prefix"));
+    await user.type(screen.getByLabelText("Destination prefix"), "archive/");
+    await user.selectOptions(screen.getByLabelText("Remote conflict policy"), "skip");
+    await user.click(screen.getByLabelText("Start copy"));
+
+    await waitFor(() =>
+      expect(api.startRename).toHaveBeenCalledWith(
+        connectionId,
+        expect.objectContaining({
+          operation: "copy",
+          sourceBucket: "example-backups",
+          destinationBucket: "example-backups",
+          destinationPrefix: "archive/",
+          remoteConflictPolicy: "skip",
+          items: [
+            expect.objectContaining({
+              sourceKey: "manifest.json",
+              destinationKey: "archive/manifest.json",
+              deleteOriginalAfterCopy: false,
+            }),
+          ],
+          prefixItems: [],
+        }),
+      ),
+    );
+  });
+
   it("requires an empty typed bucket confirmation for multi-prefix rename plans", async () => {
     const { api } = await renderWithMockApi({
       api: {
@@ -13779,6 +13828,11 @@ describe("Bucky renderer", () => {
     await waitFor(() =>
       expect(listPrefix).toHaveBeenCalledWith(expect.objectContaining({ prefix: "configs/" })),
     );
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({ prefix: "configs/", loaded: true }),
+      ),
+    );
 
     vi.mocked(api.updateTab).mockClear();
     listPrefix.mockClear();
@@ -13829,6 +13883,63 @@ describe("Bucky renderer", () => {
       ),
     );
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("configs/");
+  });
+
+  it("ignores duplicate mouse history events from the same hardware button", async () => {
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
+      bucket: request.bucket,
+      prefix: request.prefix,
+      rows:
+        request.prefix === ""
+          ? [
+              {
+                id: "prefix:configs/",
+                type: "prefix" as const,
+                key: "configs/",
+                displayName: "configs",
+              },
+            ]
+          : [
+              {
+                id: `object:${request.prefix}item.json`,
+                type: "object" as const,
+                key: `${request.prefix}item.json`,
+                displayName: "item.json",
+                size: 128,
+              },
+            ],
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: "End of prefix.",
+    }));
+    const { api } = await renderWithMockApi({ api: { listPrefix } });
+    const user = userEvent.setup();
+
+    await screen.findByText("configs");
+    await user.dblClick(screen.getByText("configs"));
+    await waitFor(() =>
+      expect(listPrefix).toHaveBeenCalledWith(expect.objectContaining({ prefix: "configs/" })),
+    );
+
+    vi.mocked(api.updateTab).mockClear();
+    listPrefix.mockClear();
+    const mouseUp = new MouseEvent("mouseup", { button: 3, bubbles: true });
+    const duplicateAuxClick = new MouseEvent("auxclick", { button: 3, bubbles: true });
+    Object.defineProperty(mouseUp, "timeStamp", { configurable: true, value: 1_000 });
+    Object.defineProperty(duplicateAuxClick, "timeStamp", { configurable: true, value: 1_005 });
+
+    fireEvent(window, mouseUp);
+    fireEvent(window, duplicateAuxClick);
+
+    await waitFor(() =>
+      expect(listPrefix).toHaveBeenCalledWith(expect.objectContaining({ prefix: "" })),
+    );
+    expect(listPrefix).toHaveBeenCalledTimes(1);
+    const historyUpdates = vi
+      .mocked(api.updateTab)
+      .mock.calls.filter(([tab]) => tab.prefix === "" && tab.loaded === false);
+    expect(historyUpdates).toHaveLength(1);
+    await waitFor(() => expect(screen.getByLabelText("Path or S3 URI")).toHaveValue(""));
   });
 
   it("surfaces toolbar Back persistence failures without loading the history prefix", async () => {

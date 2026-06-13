@@ -119,12 +119,10 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await expect(previewDialog).toHaveCount(0);
 
     await manifestObjectRow.click({ button: "right" });
-    await page
-      .getByRole("menu", { name: "Selection actions" })
-      .getByRole("menuitem", {
-        name: "Preview",
-      })
-      .click();
+    const selectionMenu = page.getByRole("menu", { name: "Selection actions" });
+    await expect(selectionMenu).toBeVisible();
+    await expectContextMenuPixels(page);
+    await selectionMenu.getByRole("menuitem", { name: "Preview" }).click();
     await expect(previewDialog.locator(".preview-text")).toContainText('"status": "ok"');
     await page.keyboard.press("Escape");
     await expect(previewDialog).toHaveCount(0);
@@ -260,6 +258,51 @@ async function expectPreviewPopoverPixels(page: Page): Promise<void> {
   expect(stats.darkText / stats.total).toBeGreaterThan(0.0005);
   expect(stats.blueAccent).toBeGreaterThan(20);
   expect(stats.warningHighlight).toBeGreaterThan(5);
+}
+
+async function expectContextMenuPixels(page: Page): Promise<void> {
+  const menu = page.locator(".context-menu");
+  await expect(menu).toBeVisible();
+  const metrics = await menu.evaluate((element) => ({
+    clientHeight: element.clientHeight,
+    clientWidth: element.clientWidth,
+    scrollHeight: element.scrollHeight,
+    scrollWidth: element.scrollWidth,
+  }));
+  expect(metrics.clientWidth).toBeGreaterThanOrEqual(170);
+  expect(metrics.clientHeight).toBeGreaterThanOrEqual(260);
+  expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
+  expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.clientHeight + 1);
+
+  const screenshot = await menu.screenshot({ animations: "disabled" });
+  const image = decodePng(screenshot);
+  const stats = summarizePixels(image);
+  let darkPixels = 0;
+  let brightPixels = 0;
+  for (let index = 0; index < image.pixels.length; index += 4) {
+    const alpha = image.pixels[index + 3] ?? 255;
+    if (alpha < 16) {
+      continue;
+    }
+    const red = image.pixels[index] ?? 0;
+    const green = image.pixels[index + 1] ?? 0;
+    const blue = image.pixels[index + 2] ?? 0;
+    const light = luminance([red, green, blue]);
+    if (light < 90) {
+      darkPixels += 1;
+    }
+    if (light > 135) {
+      brightPixels += 1;
+    }
+  }
+
+  expect(image.width).toBeGreaterThanOrEqual(170);
+  expect(image.height).toBeGreaterThanOrEqual(260);
+  expect(stats.total).toBeGreaterThan(40_000);
+  expect(stats.coarseColors).toBeGreaterThan(10);
+  expect(stats.nonWhite / stats.total).toBeGreaterThan(0.85);
+  expect(darkPixels / stats.total).toBeGreaterThan(0.35);
+  expect(brightPixels).toBeGreaterThan(100);
 }
 
 async function expectDarkObjectTableHeader(page: Page): Promise<void> {
