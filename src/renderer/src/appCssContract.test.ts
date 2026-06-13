@@ -269,6 +269,39 @@ describe("app CSS layout contract", () => {
     ]);
   });
 
+  it("keeps custom context menus compact and themeable", async () => {
+    const css = await readFile(cssPath, "utf8");
+
+    expectDeclarations(css, ".context-menu", [
+      ["position", "fixed"],
+      ["z-index", "40"],
+      ["display", "grid"],
+      ["min-width", "218px"],
+      ["gap", "2px"],
+      ["padding", "6px"],
+    ]);
+    expectDeclarations(css, ".context-menu button", [
+      ["display", "flex"],
+      ["height", "32px"],
+      ["align-items", "center"],
+      ["justify-content", "flex-start"],
+      ["gap", "8px"],
+      ["padding", "0 10px"],
+    ]);
+    expectDeclarations(css, ".context-menu hr", [
+      ["width", "100%"],
+      ["height", "1px"],
+      ["margin", "4px 0"],
+      ["border", "0"],
+    ]);
+    expectDeclarations(css, ".context-menu", [
+      ["border-color", "var(--border)"],
+      ["background", "var(--surface)"],
+    ]);
+    expectDeclarations(css, ".diagnostics-panel", [["box-shadow", "0 18px 60px var(--shadow)"]]);
+    expectDeclarations(css, ".context-menu", [["box-shadow", "0 18px 60px var(--shadow)"]]);
+  });
+
   it("keeps dialog checkbox controls compact", async () => {
     const css = await readFile(cssPath, "utf8");
 

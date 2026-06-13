@@ -1225,6 +1225,32 @@ describe("Bucky renderer", () => {
     expect(screen.queryByText("late.txt")).not.toBeInTheDocument();
   });
 
+  it("keeps startup prefix cancellation visible when the canceled request rejects", async () => {
+    type ListPrefixResult = Awaited<ReturnType<BuckyApi["listPrefix"]>>;
+    const firstPage = deferred<ListPrefixResult>();
+    const listPrefix = vi.fn(
+      (_request: Parameters<BuckyApi["listPrefix"]>[0]) => firstPage.promise,
+    );
+    const { api } = await renderWithMockApi({ api: { listPrefix } });
+    const user = userEvent.setup();
+
+    await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(1));
+    const requestId = listPrefix.mock.calls[0]?.[0].requestId;
+    await user.click(await screen.findByLabelText("Cancel prefix load"));
+
+    expect(api.cancelListPrefixRequest).toHaveBeenCalledWith(requestId);
+    expect((await screen.findAllByText("Canceling prefix load.")).length).toBeGreaterThan(0);
+
+    await act(async () => {
+      firstPage.reject(new Error("Provider aborted the request."));
+      await firstPage.promise.catch(() => undefined);
+    });
+
+    expect((await screen.findAllByText("Prefix load canceled.")).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Refresh to load.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Provider aborted the request.")).not.toBeInTheDocument();
+  });
+
   it("does not render startup prefix rows after active tab changes while loading", async () => {
     type ListPrefixResult = Awaited<ReturnType<BuckyApi["listPrefix"]>>;
     let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
@@ -1277,6 +1303,45 @@ describe("Bucky renderer", () => {
     ).not.toHaveLength(0);
     expect(api.updateTab).not.toHaveBeenCalled();
     expect(screen.queryByText("late-startup.txt")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("archive/");
+  });
+
+  it("does not surface startup prefix failures after active tab changes while loading", async () => {
+    type ListPrefixResult = Awaited<ReturnType<BuckyApi["listPrefix"]>>;
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const firstPage = deferred<ListPrefixResult>();
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const listPrefix = vi.fn(
+      (_request: Parameters<BuckyApi["listPrefix"]>[0]) => firstPage.promise,
+    );
+    await renderWithMockApi({
+      appState: initialState,
+      api: {
+        listPrefix,
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+
+    await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      firstPage.reject(new Error("Late startup prefix failure."));
+      await firstPage.promise.catch(() => undefined);
+    });
+
+    expect(
+      await screen.findAllByText("Tab activation changed. Select the tab again to load it."),
+    ).not.toHaveLength(0);
+    expect(screen.queryByText("Refresh to load.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Late startup prefix failure.")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("archive/");
   });
 
