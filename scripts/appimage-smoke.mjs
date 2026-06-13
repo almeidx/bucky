@@ -18,7 +18,8 @@ export function appImageSmokeCommand(
   platform = process.platform,
   extraArgs = [],
 ) {
-  const appArgs = platform === "linux" ? ["--ozone-platform=x11", ...extraArgs] : extraArgs;
+  const appArgs =
+    platform === "linux" ? ["--ozone-platform=x11", "--no-sandbox", ...extraArgs] : extraArgs;
   if (platform === "linux" && hasXvfbRun) {
     return { args: ["-a", appImagePath, ...appArgs], command: "xvfb-run" };
   }

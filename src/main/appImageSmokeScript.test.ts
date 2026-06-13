@@ -85,6 +85,7 @@ describe("AppImage smoke script", () => {
     expect(script).toContain("BUCKY_E2E_QUIT_AFTER_READY");
     expect(script).toContain("xvfb-run");
     expect(script).toContain("--ozone-platform=x11");
+    expect(script).toContain("--no-sandbox");
   });
 
   it("builds an Xvfb-backed Linux AppImage command", async () => {
@@ -93,11 +94,17 @@ describe("AppImage smoke script", () => {
     expect(
       smoke.appImageSmokeCommand("/tmp/Bucky.AppImage", true, "linux", ["--user-data-dir=/tmp/u"]),
     ).toEqual({
-      args: ["-a", "/tmp/Bucky.AppImage", "--ozone-platform=x11", "--user-data-dir=/tmp/u"],
+      args: [
+        "-a",
+        "/tmp/Bucky.AppImage",
+        "--ozone-platform=x11",
+        "--no-sandbox",
+        "--user-data-dir=/tmp/u",
+      ],
       command: "xvfb-run",
     });
     expect(smoke.appImageSmokeCommand("/tmp/Bucky.AppImage", false, "linux")).toEqual({
-      args: ["--ozone-platform=x11"],
+      args: ["--ozone-platform=x11", "--no-sandbox"],
       command: "/tmp/Bucky.AppImage",
     });
     expect(smoke.appImageSmokeCommand("/tmp/Bucky.AppImage", true, "darwin")).toEqual({
@@ -164,6 +171,7 @@ describe("AppImage smoke script", () => {
         "-a",
         "/repo/release/Bucky.AppImage",
         "--ozone-platform=x11",
+        "--no-sandbox",
         "--user-data-dir=/tmp/bucky-smoke/electron-user-data",
       ],
       expect.objectContaining({
