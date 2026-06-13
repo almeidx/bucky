@@ -19,12 +19,18 @@ export class PartialFileRegistry {
 
   async register(path: string): Promise<void> {
     const result = await this.load();
+    if (!result.supported) {
+      return;
+    }
     result.paths.add(path);
     await this.save(result.paths);
   }
 
   async unregister(path: string): Promise<void> {
     const result = await this.load();
+    if (!result.supported) {
+      return;
+    }
     result.paths.delete(path);
     await this.save(result.paths);
   }
