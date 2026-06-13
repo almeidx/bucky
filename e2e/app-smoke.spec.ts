@@ -94,6 +94,25 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await expect(page.getByText("s3://example-backups/manifest.json")).toBeVisible();
     await expectExplorerShellPixels(page);
 
+    const inspector = page.locator("aside.inspector");
+    const manifestObjectRow = page.locator(".object-table").getByText("manifest.json").first();
+    await page.keyboard.press("Control+I");
+    await expect(inspector).toHaveClass(/collapsed/);
+    await page.keyboard.press("Space");
+    await expect(inspector).not.toHaveClass(/collapsed/);
+    await expect(inspector.locator(".preview-text")).toContainText('"status": "ok"');
+    await page.keyboard.press("Escape");
+    await expect(inspector.locator(".preview-text")).toHaveCount(0);
+
+    await manifestObjectRow.click({ button: "right" });
+    await page
+      .getByRole("menu", { name: "Selection actions" })
+      .getByRole("menuitem", {
+        name: "Preview",
+      })
+      .click();
+    await expect(inspector.locator(".preview-text")).toContainText('"status": "ok"');
+
     await page.getByLabel("Open diagnostics").click();
     const diagnostics = page.getByRole("complementary", { name: "Diagnostics" });
     await expect(diagnostics).toBeVisible();
@@ -133,7 +152,6 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await expect(page.getByLabel("Path or S3 URI")).toBeFocused();
 
     await page.getByText("manifest.json").first().click();
-    const inspector = page.locator("aside.inspector");
     await page.keyboard.press("Control+I");
     await expect(inspector).toHaveClass(/collapsed/);
     await page.keyboard.press("Control+I");

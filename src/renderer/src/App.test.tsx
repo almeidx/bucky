@@ -7487,6 +7487,41 @@ describe("Bucky renderer", () => {
     expect(document.querySelector(".preview-text")).toHaveTextContent('"ok": true');
   });
 
+  it("opens the inspector and surfaces previews from a single-object context menu", async () => {
+    const { api } = await renderWithMockApi({
+      appState: makeState({}, { inspectorOpen: false }),
+    });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.setLayout).mockClear();
+    vi.mocked(api.headObject).mockClear();
+    vi.mocked(api.preview).mockClear();
+
+    const inspectorPane = document.querySelector("aside.inspector");
+    expect(inspectorPane).toHaveClass("collapsed");
+
+    fireEvent.contextMenu(screen.getByText("manifest.json"), { clientX: 140, clientY: 150 });
+
+    const menu = await screen.findByRole("menu", { name: "Selection actions" });
+    await user.click(within(menu).getByRole("menuitem", { name: "Preview" }));
+
+    await waitFor(() =>
+      expect(api.setLayout).toHaveBeenCalledWith(expect.objectContaining({ inspectorOpen: true })),
+    );
+    await waitFor(() =>
+      expect(api.preview).toHaveBeenCalledWith(
+        expect.objectContaining({
+          connectionId,
+          bucket: "example-backups",
+          key: "manifest.json",
+          requestId: expect.stringMatching(/^preview-/u),
+        }),
+      ),
+    );
+    expect(inspectorPane).not.toHaveClass("collapsed");
+    expectPreviewBeforeMetadata();
+  });
+
   it("opens tag edits from a single-object context menu", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
@@ -7815,6 +7850,47 @@ describe("Bucky renderer", () => {
       ),
     );
     expect(document.querySelector(".preview-text")).toHaveTextContent('"ok": true');
+  });
+
+  it("opens the inspector and selected object preview from Space", async () => {
+    const { api } = await renderWithMockApi({
+      appState: makeState({}, { inspectorOpen: false }),
+    });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    await user.click(screen.getByText("manifest.json"));
+    await waitFor(() =>
+      expect(api.headObject).toHaveBeenCalledWith(
+        connectionId,
+        "example-backups",
+        "manifest.json",
+        false,
+      ),
+    );
+    vi.mocked(api.setLayout).mockClear();
+    vi.mocked(api.headObject).mockClear();
+    vi.mocked(api.preview).mockClear();
+
+    const inspectorPane = document.querySelector("aside.inspector");
+    expect(inspectorPane).toHaveClass("collapsed");
+
+    await user.keyboard(" ");
+
+    await waitFor(() =>
+      expect(api.setLayout).toHaveBeenCalledWith(expect.objectContaining({ inspectorOpen: true })),
+    );
+    await waitFor(() =>
+      expect(api.preview).toHaveBeenCalledWith(
+        expect.objectContaining({
+          connectionId,
+          bucket: "example-backups",
+          key: "manifest.json",
+          requestId: expect.stringMatching(/^preview-/u),
+        }),
+      ),
+    );
+    expect(inspectorPane).not.toHaveClass("collapsed");
+    expectPreviewBeforeMetadata();
   });
 
   it("exposes app dialogs as modal dialogs and closes them with Escape", async () => {
@@ -15719,6 +15795,17 @@ async function selectManifest(user: ReturnType<typeof userEvent.setup>): Promise
   await screen.findByText("manifest.json");
   await user.click(screen.getByText("manifest.json"));
   await screen.findByText("s3://example-backups/manifest.json");
+}
+
+function expectPreviewBeforeMetadata(): void {
+  const preview = document.querySelector(".preview-text");
+  expect(preview).toBeInstanceOf(HTMLElement);
+  expect(preview).toHaveTextContent('"ok": true');
+  const inspector = document.querySelector("aside.inspector");
+  expect(inspector).toBeInstanceOf(HTMLElement);
+  const bucketTerm = within(inspector as HTMLElement).getByText("Bucket", { selector: "dt" });
+  const ordered = Array.from((inspector as HTMLElement).querySelectorAll(".preview-text, dt"));
+  expect(ordered.indexOf(preview as Element)).toBeLessThan(ordered.indexOf(bucketTerm));
 }
 
 function makeState(

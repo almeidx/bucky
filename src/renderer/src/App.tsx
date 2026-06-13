@@ -1256,10 +1256,17 @@ export default function App(): ReactElement {
     if (!snapshot) {
       return;
     }
+    await setInspectorOpen(!snapshot.state.layout.inspectorOpen);
+  }
+
+  async function setInspectorOpen(inspectorOpen: boolean): Promise<void> {
+    if (!snapshot || snapshot.state.layout.inspectorOpen === inspectorOpen) {
+      return;
+    }
     try {
       const state = await api.setLayout({
         ...snapshot.state.layout,
-        inspectorOpen: !snapshot.state.layout.inspectorOpen,
+        inspectorOpen,
       });
       applyLayoutState(state);
     } catch (error) {
@@ -2818,6 +2825,7 @@ export default function App(): ReactElement {
     if (!source) {
       return;
     }
+    await setInspectorOpen(true);
     const details = await loadObjectDetailsForLocation(
       source.connectionId,
       source.bucket,
@@ -5283,6 +5291,47 @@ function Inspector(props: {
               S3 URI
             </button>
           </div>
+          <div className="inspector-actions inspector-secondary-actions">
+            <button
+              aria-label="Preview object"
+              disabled={Boolean(props.previewRequest)}
+              onClick={props.onPreview}
+            >
+              {props.previewRequest ? <Loader2 className="spin" /> : <File />}
+              {props.previewRequest ? "Previewing" : "Preview"}
+            </button>
+            {props.previewRequest && (
+              <button
+                aria-label="Cancel preview"
+                disabled={props.previewRequest.canceling}
+                onClick={props.onCancelPreview}
+              >
+                <X />
+                {props.previewRequest.canceling ? "Canceling" : "Cancel"}
+              </button>
+            )}
+            <button aria-label="Edit tags" onClick={props.onTags}>
+              <Tags />
+              Tags
+            </button>
+            <button aria-label="Rewrite metadata" onClick={props.onMetadata}>
+              <Braces />
+              Metadata
+            </button>
+            <button aria-label="Create presigned URL" onClick={props.onPresign}>
+              <Link />
+              Presign
+            </button>
+            <button aria-label="Rename or move" onClick={props.onRename} title="Rename or move">
+              <Edit3 />
+              Rename
+            </button>
+            <button aria-label="Delete" onClick={props.onDelete} title="Delete">
+              <Trash2 />
+              Delete
+            </button>
+          </div>
+          {props.preview && <PreviewPane preview={props.preview} onDownload={props.onDownload} />}
           <dl>
             <dt>Bucket</dt>
             <dd>{details.bucket}</dd>
@@ -5355,47 +5404,6 @@ function Inspector(props: {
               Raw key
             </button>
           </div>
-          <div className="inspector-actions inspector-secondary-actions">
-            <button
-              aria-label="Preview object"
-              disabled={Boolean(props.previewRequest)}
-              onClick={props.onPreview}
-            >
-              {props.previewRequest ? <Loader2 className="spin" /> : <File />}
-              {props.previewRequest ? "Previewing" : "Preview"}
-            </button>
-            {props.previewRequest && (
-              <button
-                aria-label="Cancel preview"
-                disabled={props.previewRequest.canceling}
-                onClick={props.onCancelPreview}
-              >
-                <X />
-                {props.previewRequest.canceling ? "Canceling" : "Cancel"}
-              </button>
-            )}
-            <button aria-label="Edit tags" onClick={props.onTags}>
-              <Tags />
-              Tags
-            </button>
-            <button aria-label="Rewrite metadata" onClick={props.onMetadata}>
-              <Braces />
-              Metadata
-            </button>
-            <button aria-label="Create presigned URL" onClick={props.onPresign}>
-              <Link />
-              Presign
-            </button>
-            <button aria-label="Rename or move" onClick={props.onRename} title="Rename or move">
-              <Edit3 />
-              Rename
-            </button>
-            <button aria-label="Delete" onClick={props.onDelete} title="Delete">
-              <Trash2 />
-              Delete
-            </button>
-          </div>
-          {props.preview && <PreviewPane preview={props.preview} onDownload={props.onDownload} />}
         </>
       ) : (
         <>
