@@ -8829,7 +8829,7 @@ describe("Bucky renderer", () => {
     );
   });
 
-  it("renders persistent connection warnings without import-source warnings on the shell", async () => {
+  it("renders only active-risk warnings on the shell", async () => {
     const connection = makeSnapshot(makeState()).config.connections[0]!;
     const user = userEvent.setup();
 
@@ -8837,6 +8837,7 @@ describe("Bucky renderer", () => {
       capabilities: {
         warnings: [
           "Desktop integration fallback active.",
+          "Secret Service keyring is unavailable; new secrets use disclosed plaintext fallback.",
           "AWS CLI import files are unreadable or absent.",
           "rclone import file is unreadable or absent.",
         ],
@@ -8855,6 +8856,11 @@ describe("Bucky renderer", () => {
     });
 
     expect(await screen.findByText("Desktop integration fallback active.")).toBeInTheDocument();
+    expect(
+      screen.queryByText(
+        "Secret Service keyring is unavailable; new secrets use disclosed plaintext fallback.",
+      ),
+    ).toBeNull();
     expect(screen.queryByText("AWS CLI import files are unreadable or absent.")).toBeNull();
     expect(screen.queryByText("rclone import file is unreadable or absent.")).toBeNull();
     expect(
@@ -8864,17 +8870,17 @@ describe("Bucky renderer", () => {
       screen.getByText("This endpoint sends credentials over unencrypted HTTP."),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("This connection stores its secret unencrypted in the local config file."),
-    ).toBeInTheDocument();
+      screen.queryByText("This connection stores its secret unencrypted in the local config file."),
+    ).toBeNull();
 
     await user.click(
       screen.getByRole("button", {
-        name: "Dismiss warning: This connection stores its secret unencrypted in the local config file.",
+        name: "Dismiss warning: TLS verification is disabled for this connection.",
       }),
     );
 
     expect(
-      screen.queryByText("This connection stores its secret unencrypted in the local config file."),
+      screen.queryByText("TLS verification is disabled for this connection."),
     ).not.toBeInTheDocument();
   });
 

@@ -4505,7 +4505,7 @@ export default function App(): ReactElement {
   });
   const statusWarnings: StatusWarning[] = [
     ...snapshot.capabilities.warnings
-      .filter((message) => !isImportCapabilityWarning(message))
+      .filter((message) => !isSetupOnlyCapabilityWarning(message))
       .map((message) => ({
         key: `capability:${message}`,
         message,
@@ -4526,14 +4526,6 @@ export default function App(): ReactElement {
           {
             key: `connection:${connection.id}:http`,
             message: "This endpoint sends credentials over unencrypted HTTP.",
-          },
-        ]
-      : []),
-    ...(connection?.secretStorage === "plaintext"
-      ? [
-          {
-            key: `connection:${connection.id}:plaintext`,
-            message: "This connection stores its secret unencrypted in the local config file.",
           },
         ]
       : []),
@@ -6288,6 +6280,14 @@ function isImportCapabilityWarning(message: string): boolean {
     /(?:aws cli|rclone|source|file)/iu.test(message) &&
     /(?:unreadable|absent|unavailable)/iu.test(message)
   );
+}
+
+function isSecretStorageCapabilityWarning(message: string): boolean {
+  return /(?:secret service|keyring|plaintext fallback)/iu.test(message);
+}
+
+function isSetupOnlyCapabilityWarning(message: string): boolean {
+  return isImportCapabilityWarning(message) || isSecretStorageCapabilityWarning(message);
 }
 
 function bucketDiscoveryErrorMessage(error: unknown): string {
