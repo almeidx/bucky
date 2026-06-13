@@ -5500,9 +5500,9 @@ function TransferDrawer({
   onReveal(path: string): void;
   onRetry(id: TransferItem["id"]): void;
   onRetryOperation(id: OperationReport["id"]): void;
-}): ReactElement {
+}): ReactElement | null {
   if (!open) {
-    return <></>;
+    return null;
   }
   return (
     <section aria-label="Transfers" className="transfer-drawer">

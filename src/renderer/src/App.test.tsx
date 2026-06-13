@@ -6310,7 +6310,9 @@ describe("Bucky renderer", () => {
     expect(within(objectList).queryByText("manifest.json")).not.toBeInTheDocument();
     expect(within(objectList).getByText("Choose a connection.")).toBeInTheDocument();
     expect(screen.queryByLabelText("Open bucket example-backups")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Activate tab New tab" })).toHaveClass("tab active");
+    expect(
+      screen.getByRole("button", { name: "Activate tab New tab" }).closest(".tab"),
+    ).toHaveClass("active");
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("");
     expect(screen.getByLabelText("Back")).toBeDisabled();
     expect(screen.getByLabelText("Forward")).toBeDisabled();
