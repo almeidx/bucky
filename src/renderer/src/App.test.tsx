@@ -3907,7 +3907,7 @@ describe("Bucky renderer", () => {
         }),
       ),
     );
-    expect(document.querySelector(".preview-text")).toHaveTextContent('"ok": true');
+    expectPreviewOverlay();
   });
 
   it("does not start object previews after active tab changes during detail preflight", async () => {
@@ -5623,7 +5623,7 @@ describe("Bucky renderer", () => {
         }),
       ),
     );
-    expect(document.querySelector(".preview-text")).toHaveTextContent('"ok": true');
+    expectPreviewOverlay();
   });
 
   it("uses the prior keyboard anchor after filtering hides the focused row", async () => {
@@ -7484,10 +7484,10 @@ describe("Bucky renderer", () => {
       ),
     );
     expect(screen.queryByRole("menu", { name: "Selection actions" })).not.toBeInTheDocument();
-    expect(document.querySelector(".preview-text")).toHaveTextContent('"ok": true');
+    expectPreviewOverlay();
   });
 
-  it("opens the inspector and surfaces previews from a single-object context menu", async () => {
+  it("shows previews in an overlay without opening the inspector from a single-object context menu", async () => {
     const { api } = await renderWithMockApi({
       appState: makeState({}, { inspectorOpen: false }),
     });
@@ -7506,9 +7506,6 @@ describe("Bucky renderer", () => {
     await user.click(within(menu).getByRole("menuitem", { name: "Preview" }));
 
     await waitFor(() =>
-      expect(api.setLayout).toHaveBeenCalledWith(expect.objectContaining({ inspectorOpen: true })),
-    );
-    await waitFor(() =>
       expect(api.preview).toHaveBeenCalledWith(
         expect.objectContaining({
           connectionId,
@@ -7518,8 +7515,9 @@ describe("Bucky renderer", () => {
         }),
       ),
     );
-    expect(inspectorPane).not.toHaveClass("collapsed");
-    expectPreviewBeforeMetadata();
+    expect(api.setLayout).not.toHaveBeenCalled();
+    expect(inspectorPane).toHaveClass("collapsed");
+    expectPreviewOverlay();
   });
 
   it("opens tag edits from a single-object context menu", async () => {
@@ -7849,10 +7847,32 @@ describe("Bucky renderer", () => {
         }),
       ),
     );
-    expect(document.querySelector(".preview-text")).toHaveTextContent('"ok": true');
+    expectPreviewOverlay();
   });
 
-  it("opens the inspector and selected object preview from Space", async () => {
+  it("closes the preview overlay with Escape without clearing selection", async () => {
+    await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.keyboard(" ");
+    await waitFor(() =>
+      expect(screen.getByRole("dialog", { name: "Object preview" })).toBeInTheDocument(),
+    );
+
+    await user.keyboard("{Escape}");
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Object preview" })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole("rowheader", { name: "manifest.json" }).closest("tr")).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.getByText("s3://example-backups/manifest.json")).toBeInTheDocument();
+  });
+
+  it("shows the selected object preview in an overlay without opening the inspector from Space", async () => {
     const { api } = await renderWithMockApi({
       appState: makeState({}, { inspectorOpen: false }),
     });
@@ -7877,9 +7897,6 @@ describe("Bucky renderer", () => {
     await user.keyboard(" ");
 
     await waitFor(() =>
-      expect(api.setLayout).toHaveBeenCalledWith(expect.objectContaining({ inspectorOpen: true })),
-    );
-    await waitFor(() =>
       expect(api.preview).toHaveBeenCalledWith(
         expect.objectContaining({
           connectionId,
@@ -7889,8 +7906,9 @@ describe("Bucky renderer", () => {
         }),
       ),
     );
-    expect(inspectorPane).not.toHaveClass("collapsed");
-    expectPreviewBeforeMetadata();
+    expect(api.setLayout).not.toHaveBeenCalled();
+    expect(inspectorPane).toHaveClass("collapsed");
+    expectPreviewOverlay();
   });
 
   it("exposes app dialogs as modal dialogs and closes them with Escape", async () => {
@@ -15803,15 +15821,12 @@ async function selectManifest(user: ReturnType<typeof userEvent.setup>): Promise
   await screen.findByText("s3://example-backups/manifest.json");
 }
 
-function expectPreviewBeforeMetadata(): void {
-  const preview = document.querySelector(".preview-text");
+function expectPreviewOverlay(expectedText = '"ok": true'): HTMLElement {
+  const dialog = screen.getByRole("dialog", { name: "Object preview" });
+  const preview = dialog.querySelector(".preview-text");
   expect(preview).toBeInstanceOf(HTMLElement);
-  expect(preview).toHaveTextContent('"ok": true');
-  const inspector = document.querySelector("aside.inspector");
-  expect(inspector).toBeInstanceOf(HTMLElement);
-  const bucketTerm = within(inspector as HTMLElement).getByText("Bucket", { selector: "dt" });
-  const ordered = Array.from((inspector as HTMLElement).querySelectorAll(".preview-text, dt"));
-  expect(ordered.indexOf(preview as Element)).toBeLessThan(ordered.indexOf(bucketTerm));
+  expect(preview).toHaveTextContent(expectedText);
+  return dialog;
 }
 
 function makeState(

@@ -95,14 +95,16 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await expectExplorerShellPixels(page);
 
     const inspector = page.locator("aside.inspector");
+    const objectList = page.getByLabel("Object list");
     const manifestObjectRow = page.locator(".object-table").getByText("manifest.json").first();
+    const previewDialog = page.getByRole("dialog", { name: "Object preview" });
     await page.keyboard.press("Control+I");
     await expect(inspector).toHaveClass(/collapsed/);
     await page.keyboard.press("Space");
-    await expect(inspector).not.toHaveClass(/collapsed/);
-    await expect(inspector.locator(".preview-text")).toContainText('"status": "ok"');
+    await expect(inspector).toHaveClass(/collapsed/);
+    await expect(previewDialog.locator(".preview-text")).toContainText('"status": "ok"');
     await page.keyboard.press("Escape");
-    await expect(inspector.locator(".preview-text")).toHaveCount(0);
+    await expect(previewDialog).toHaveCount(0);
 
     await manifestObjectRow.click({ button: "right" });
     await page
@@ -111,7 +113,9 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
         name: "Preview",
       })
       .click();
-    await expect(inspector.locator(".preview-text")).toContainText('"status": "ok"');
+    await expect(previewDialog.locator(".preview-text")).toContainText('"status": "ok"');
+    await page.keyboard.press("Escape");
+    await expect(previewDialog).toHaveCount(0);
 
     await page.getByLabel("Open diagnostics").click();
     const diagnostics = page.getByRole("complementary", { name: "Diagnostics" });
@@ -151,17 +155,12 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await page.keyboard.press("Control+L");
     await expect(page.getByLabel("Path or S3 URI")).toBeFocused();
 
-    await page.getByText("manifest.json").first().click();
-    await page.keyboard.press("Control+I");
-    await expect(inspector).toHaveClass(/collapsed/);
-    await page.keyboard.press("Control+I");
-    await expect(inspector).not.toHaveClass(/collapsed/);
-
     await page.keyboard.press("Control+K");
     await expect(page.getByRole("button", { name: "Download Selection" })).toBeVisible();
     await page.keyboard.press("Escape");
 
-    await page.getByText("manifest.json").first().click();
+    await manifestObjectRow.click();
+    await objectList.focus();
     await page.keyboard.press("Control+D");
     await expect(page.getByRole("heading", { name: "Download" })).toBeVisible();
     await expect(page.getByLabel("Start download")).toBeVisible();

@@ -772,6 +772,20 @@ export default function App(): ReactElement {
   });
 
   useEffect(() => {
+    if (!preview && !previewRequest) {
+      return undefined;
+    }
+    const closeOnEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closePreviewOverlay();
+      }
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [preview, previewRequest]);
+
+  useEffect(() => {
     const suppressNativeHistoryNavigation = (event: globalThis.MouseEvent) => {
       if (isHistoryMouseButton(event.button)) {
         event.preventDefault();
@@ -1048,7 +1062,11 @@ export default function App(): ReactElement {
 
   function shouldIgnoreHistoryMouseNavigation(): boolean {
     return (
-      dialog.kind !== "none" || paletteOpen || Boolean(contextMenu) || Boolean(bucketContextMenu)
+      dialog.kind !== "none" ||
+      paletteOpen ||
+      Boolean(contextMenu) ||
+      Boolean(bucketContextMenu) ||
+      isPreviewOverlayOpen()
     );
   }
 
@@ -1058,8 +1076,13 @@ export default function App(): ReactElement {
       dialog.kind === "none" &&
       !paletteOpen &&
       !contextMenu &&
-      !bucketContextMenu
+      !bucketContextMenu &&
+      !isPreviewOverlayOpen()
     );
+  }
+
+  function isPreviewOverlayOpen(): boolean {
+    return Boolean(preview || previewRequest || document.querySelector(".preview-popover"));
   }
 
   function hasActiveObjectSelection(): boolean {
@@ -2637,6 +2660,9 @@ export default function App(): ReactElement {
   }
 
   async function handleTableKeyDown(event: KeyboardEvent<HTMLDivElement>): Promise<void> {
+    if (isPreviewOverlayOpen()) {
+      return;
+    }
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
@@ -2827,7 +2853,6 @@ export default function App(): ReactElement {
     if (!source) {
       return;
     }
-    await setInspectorOpen(true);
     const details = await loadObjectDetailsForLocation(
       source.connectionId,
       source.bucket,
@@ -2893,6 +2918,17 @@ export default function App(): ReactElement {
       bytesFetched: 0,
       message: "Preview canceled.",
     });
+  }
+
+  function closePreviewOverlay(): void {
+    const cancelState = previewCancelRef.current;
+    if (cancelState) {
+      cancelState.canceled = true;
+      previewCancelRef.current = undefined;
+      void cancelPreviewRequest(cancelState.requestId);
+    }
+    setPreviewRequest(undefined);
+    setPreview(undefined);
   }
 
   async function cancelPreviewRequest(requestId: string): Promise<void> {
@@ -4968,7 +5004,6 @@ export default function App(): ReactElement {
             <Inspector
               bucket={tab?.bucket}
               details={inspector}
-              preview={preview}
               previewRequest={previewRequest}
               selectedRows={selectedRows}
               onPreview={async () => {
@@ -4976,7 +5011,6 @@ export default function App(): ReactElement {
                   await previewObject(inspector.key);
                 }
               }}
-              onCancelPreview={cancelPreview}
               onDownload={() => void requestDownload()}
               onDelete={() => void requestDelete()}
               onRename={() => openRenameDialog()}
@@ -5080,6 +5114,15 @@ export default function App(): ReactElement {
           onDelete={() =>
             runBucketContextMenuAction((menu) => requestDeleteBucket(menu.bucket, menu.source))
           }
+        />
+      )}
+      {(preview || previewRequest) && (
+        <PreviewOverlay
+          preview={preview}
+          previewRequest={previewRequest}
+          onCancel={cancelPreview}
+          onClose={closePreviewOverlay}
+          onDownload={() => void requestDownload()}
         />
       )}
       <DialogRenderer
@@ -5276,11 +5319,9 @@ function objectRowElementId(rowId: string): string {
 function Inspector(props: {
   bucket?: string;
   details?: HeadObjectDetails;
-  preview?: PreviewResult;
   previewRequest?: PreviewRequestState;
   selectedRows: ObjectRow[];
   onPreview(): void;
-  onCancelPreview(): void;
   onDownload(): void;
   onDelete(): void;
   onRename(): void;
@@ -5331,16 +5372,6 @@ function Inspector(props: {
               {props.previewRequest ? <Loader2 className="spin" /> : <File />}
               {props.previewRequest ? "Previewing" : "Preview"}
             </AppButton>
-            {props.previewRequest && (
-              <AppButton
-                aria-label="Cancel preview"
-                disabled={props.previewRequest.canceling}
-                onClick={props.onCancelPreview}
-              >
-                <X />
-                {props.previewRequest.canceling ? "Canceling" : "Cancel"}
-              </AppButton>
-            )}
             <AppButton aria-label="Edit tags" onClick={props.onTags}>
               <Tags />
               Tags
@@ -5362,7 +5393,6 @@ function Inspector(props: {
               Delete
             </AppButton>
           </div>
-          {props.preview && <PreviewPane preview={props.preview} onDownload={props.onDownload} />}
           <dl>
             <dt>Bucket</dt>
             <dd>{details.bucket}</dd>
@@ -5650,6 +5680,91 @@ function PreviewPane({
       </AppButton>
     </div>
   );
+}
+
+function PreviewOverlay({
+  preview,
+  previewRequest,
+  onCancel,
+  onClose,
+  onDownload,
+}: {
+  preview?: PreviewResult;
+  previewRequest?: PreviewRequestState;
+  onCancel(): void;
+  onClose(): void;
+  onDownload(): void;
+}): ReactElement {
+  const title = preview?.title ?? previewRequest?.key ?? "Preview";
+  const subtitle = preview
+    ? `${formatPreviewKind(preview)} · ${formatBytes(preview.bytesFetched)} read`
+    : "Loading preview";
+  return (
+    <div
+      className="modal-backdrop preview-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
+      role="presentation"
+    >
+      <dialog aria-label="Object preview" aria-modal="true" className="preview-popover" open>
+        <header className="preview-popover-header">
+          <span aria-hidden="true" className="preview-popover-icon">
+            <File />
+          </span>
+          <div className="preview-popover-title">
+            <h2>{title}</h2>
+            <p>{subtitle}</p>
+          </div>
+          <AppButton aria-label="Dismiss preview" className="modal-close" onClick={onClose}>
+            <X />
+          </AppButton>
+        </header>
+        <div className="preview-popover-body">
+          {preview ? (
+            <PreviewPane preview={preview} onDownload={onDownload} />
+          ) : (
+            <div className="preview-loading">
+              <Loader2 className="spin" />
+              <span>Loading preview</span>
+            </div>
+          )}
+        </div>
+        <footer className="preview-popover-actions">
+          {previewRequest && (
+            <AppButton
+              aria-label="Cancel preview"
+              disabled={previewRequest.canceling}
+              onClick={onCancel}
+              variant="secondary"
+            >
+              <X />
+              {previewRequest.canceling ? "Canceling" : "Cancel"}
+            </AppButton>
+          )}
+          <AppButton aria-label="Close preview" onClick={onClose} variant="primary">
+            <Check />
+            Close
+          </AppButton>
+        </footer>
+      </dialog>
+    </div>
+  );
+}
+
+function formatPreviewKind(preview: PreviewResult): string {
+  if (preview.kind === "image" && isSafeImagePreviewDataUrl(preview.dataUrl)) {
+    return "Image preview";
+  }
+  if (preview.text !== undefined) {
+    return "Text preview";
+  }
+  if (preview.kind === "error") {
+    return "Preview error";
+  }
+  return "Preview";
 }
 
 function isSafeImagePreviewDataUrl(value: string | undefined): value is string {
