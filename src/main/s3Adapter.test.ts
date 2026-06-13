@@ -2858,6 +2858,28 @@ describe("S3Adapter", () => {
     expect(previewCodecMock.decode).toHaveBeenCalledWith(bytes, "windows-1252");
   });
 
+  it("ignores malformed byte-detected preview encodings", async () => {
+    const adapter = await createAdapter();
+    const bytes = Buffer.from("plain text");
+    mockPreviewObject("text/plain", bytes);
+    previewCodecMock.detect.mockImplementation(() => "utf-8\u0000");
+
+    const preview = await adapter.preview({
+      connectionId: "conn" as ConnectionId,
+      bucket: "bucket",
+      key: "malformed-detected-encoding.txt",
+    });
+
+    expect(preview).toEqual(
+      expect.objectContaining({
+        kind: "text",
+        text: "plain text",
+      }),
+    );
+    expect(previewCodecMock.decode).toHaveBeenCalledOnce();
+    expect(previewCodecMock.decode).toHaveBeenCalledWith(bytes, "utf8");
+  });
+
   it("classifies JSON, CSV, and log previews by content type or key extension", async () => {
     const adapter = await createAdapter();
     mockPreviewObject("text/plain", Buffer.from('{"ok":true}'));

@@ -1622,9 +1622,9 @@ function decodePreviewText(bytes: Buffer, contentType: string | undefined): stri
     }
   }
   try {
-    const detectedEncoding = detect(bytes);
+    const detectedEncoding = normalizePreviewEncoding(detect(bytes));
     if (detectedEncoding) {
-      const decoded = decodePreviewTextWithEncoding(bytes, detectedEncoding.toString());
+      const decoded = decodePreviewTextWithEncoding(bytes, detectedEncoding);
       if (decoded !== undefined) {
         return decoded;
       }
@@ -1650,8 +1650,15 @@ function charsetFromContentType(contentType: string | undefined): string | undef
   if (!match) {
     return undefined;
   }
-  const charset = (match[1] ?? match[2] ?? "").trim().toLowerCase();
-  return charset && !hasControlCharacter(charset) ? charset : undefined;
+  return normalizePreviewEncoding(match[1] ?? match[2]);
+}
+
+function normalizePreviewEncoding(value: unknown): string | undefined {
+  if (typeof value !== "string") {
+    return undefined;
+  }
+  const encoding = value.trim().toLowerCase();
+  return encoding && !hasControlCharacter(encoding) ? encoding : undefined;
 }
 
 function hasControlCharacter(value: string): boolean {
