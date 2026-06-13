@@ -38,7 +38,7 @@ describe("renderer shell document", () => {
 
     expectRuleWithDeclarations(css, ".app-shell", [
       "grid-template-columns: 304px minmax(0, 1fr);",
-      "padding: 12px;",
+      "padding: 0;",
     ]);
     expectRuleWithDeclarations(css, ".workspace", [
       "grid-template-rows: auto auto minmax(0, 1fr) 38px;",

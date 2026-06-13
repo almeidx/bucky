@@ -11,7 +11,7 @@ describe("app CSS layout contract", () => {
       ["display", "grid"],
       ["grid-template-columns", "304px minmax(0, 1fr)"],
       ["overflow", "hidden"],
-      ["padding", "12px"],
+      ["padding", "0"],
     ]);
     expectDeclarations(css, ".workspace", [
       ["display", "grid"],
@@ -78,6 +78,17 @@ describe("app CSS layout contract", () => {
       ["grid-template-columns", "minmax(0, 1fr)"],
     ]);
     expectDeclarations(narrowWindow, ".inspector", [["display", "none"]]);
+  });
+
+  it("keeps dialog checkbox controls compact", async () => {
+    const css = await readFile(cssPath, "utf8");
+
+    expectDeclarations(css, '.connection-form input[type="checkbox"]', [
+      ["width", "18px"],
+      ["min-width", "18px"],
+      ["height", "18px"],
+      ["flex", "0 0 auto"],
+    ]);
   });
 });
 

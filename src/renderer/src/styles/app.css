@@ -194,7 +194,7 @@ svg {
   display: grid;
   grid-template-columns: 304px minmax(0, 1fr);
   overflow: hidden;
-  padding: 12px;
+  padding: 0;
 }
 
 .sidebar,
@@ -209,9 +209,9 @@ svg {
   flex-direction: column;
   gap: 14px;
   padding: 12px;
-  border: 1px solid #d8dde5;
-  border-right: 0;
-  border-radius: 10px 0 0 10px;
+  border: 0;
+  border-right: 1px solid #d8dde5;
+  border-radius: 0;
   background: #f8f9fb;
 }
 
@@ -220,9 +220,9 @@ svg {
   min-width: 0;
   min-height: 0;
   grid-template-rows: auto auto minmax(0, 1fr) 38px;
-  border: 1px solid #d8dde5;
-  border-radius: 0 10px 10px 0;
-  box-shadow: 0 18px 60px #47556935;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .brand,
@@ -231,7 +231,6 @@ svg {
 .section-actions,
 .toolbar,
 .tabs,
-.menu-row,
 .browser-actions,
 .drawer-header,
 .inspector-actions,
@@ -457,33 +456,6 @@ svg {
   background: #ffffff;
 }
 
-.menu-row {
-  justify-content: space-between;
-}
-
-.menu-row nav {
-  display: flex;
-  gap: 4px;
-}
-
-.menu-row button {
-  height: 26px;
-  border-color: transparent;
-  background: transparent;
-}
-
-.connection-pill {
-  display: inline-flex;
-  height: 28px;
-  align-items: center;
-  gap: 7px;
-  padding: 0 10px;
-  border: 1px solid #dfe3e9;
-  border-radius: 16px;
-  color: #374151;
-  background: #f5f7fa;
-}
-
 .tabs {
   min-height: 32px;
   overflow-x: auto;
@@ -574,6 +546,15 @@ svg {
   border-bottom: 1px solid #edd8a2;
   color: #805d12;
   background: #fff7dc;
+}
+
+.warning-strip span {
+  min-width: 0;
+  flex: 1;
+}
+
+.warning-dismiss {
+  margin-left: auto;
 }
 
 .content-grid {
@@ -1298,6 +1279,16 @@ dd {
   padding: 7px 9px;
 }
 
+.connection-form input[type="checkbox"],
+.dialog-stack input[type="checkbox"] {
+  width: 18px;
+  min-width: 18px;
+  height: 18px;
+  min-height: 18px;
+  flex: 0 0 auto;
+  padding: 0;
+}
+
 .connection-form textarea,
 .dialog-stack textarea {
   min-height: 110px;
@@ -1306,6 +1297,7 @@ dd {
 .connection-form label {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 8px;
 }
 
@@ -1438,7 +1430,6 @@ dl,
   background: var(--surface);
 }
 
-.workspace,
 .diagnostics-panel,
 .context-menu {
   box-shadow: 0 18px 60px var(--shadow);
@@ -1475,7 +1466,6 @@ dt {
   color: var(--text-subtle);
 }
 
-.connection-pill,
 .drawer-header,
 .diagnostics-panel dl,
 .diagnostics-panel pre,
