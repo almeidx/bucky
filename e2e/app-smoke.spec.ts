@@ -35,6 +35,14 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await expect(page.getByRole("button", { name: "Open bucket example-backups" })).toBeVisible();
     await expect(page.getByText("manifest.json").first()).toBeVisible();
 
+    await page.getByLabel("New connection").click();
+    const connectionDialog = page.getByRole("dialog", { name: "New Connection dialog" });
+    await expect(connectionDialog).toBeVisible();
+    await expect(connectionDialog.getByRole("heading", { name: "New Connection" })).toBeVisible();
+    await expectConnectionDialogPixels(page);
+    await connectionDialog.getByLabel("Close dialog").click();
+    await expect(connectionDialog).toHaveCount(0);
+
     const tableBox = await page.locator(".object-table").boundingBox();
     expect(tableBox?.width ?? 0).toBeGreaterThan(500);
     expect(tableBox?.height ?? 0).toBeGreaterThan(200);
@@ -272,6 +280,44 @@ async function expectTabCloseGeometryAndPixels(page: Page): Promise<void> {
   expect(stats.coarseColors).toBeGreaterThan(5);
   expect(stats.darkText).toBeGreaterThan(20);
   expect(stats.nonWhite / stats.total).toBeGreaterThan(0.02);
+}
+
+async function expectConnectionDialogPixels(page: Page): Promise<void> {
+  const dialog = page.locator(".connection-modal");
+  await expect(dialog).toBeVisible();
+  const metrics = await dialog.evaluate((element) => {
+    const close = element.querySelector(".modal-close");
+    if (!(close instanceof HTMLElement)) {
+      throw new Error("Connection dialog should expose a close button.");
+    }
+    const dialogRect = element.getBoundingClientRect();
+    const closeRect = close.getBoundingClientRect();
+    return {
+      clientHeight: element.clientHeight,
+      clientWidth: element.clientWidth,
+      closeRightGap: dialogRect.right - closeRect.right,
+      sectionCount: element.querySelectorAll(".connection-section").length,
+      scrollWidth: element.scrollWidth,
+    };
+  });
+  expect(metrics.clientWidth).toBeGreaterThanOrEqual(850);
+  expect(metrics.clientHeight).toBeGreaterThanOrEqual(650);
+  expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
+  expect(metrics.closeRightGap).toBeGreaterThanOrEqual(24);
+  expect(metrics.closeRightGap).toBeLessThanOrEqual(32);
+  expect(metrics.sectionCount).toBeGreaterThanOrEqual(4);
+
+  const screenshot = await dialog.screenshot({ animations: "disabled" });
+  const image = decodePng(screenshot);
+  const stats = summarizePixels(image);
+
+  expect(image.width).toBeGreaterThanOrEqual(850);
+  expect(image.height).toBeGreaterThanOrEqual(650);
+  expect(stats.total).toBeGreaterThan(550_000);
+  expect(stats.coarseColors).toBeGreaterThan(18);
+  expect(stats.nonWhite / stats.total).toBeGreaterThan(0.03);
+  expect(stats.darkText / stats.total).toBeGreaterThan(0.001);
+  expect(stats.blueAccent).toBeGreaterThan(15);
 }
 
 async function expectInspectorResponsivePixels(page: Page): Promise<void> {
