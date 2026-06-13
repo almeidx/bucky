@@ -10335,6 +10335,58 @@ describe("Bucky renderer", () => {
     expect(api.startDownload).not.toHaveBeenCalled();
   });
 
+  it("does not surface blank exact-file picker failures after active tab changes", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const filePick = deferred<string | undefined>();
+    const chooseSavePath = vi
+      .fn()
+      .mockResolvedValueOnce("/tmp/downloads/manifest.json")
+      .mockImplementationOnce(() => filePick.promise);
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        chooseSavePath,
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Download"));
+    await user.click(await screen.findByLabelText("Choose exact download file"));
+    await user.clear(screen.getByLabelText("Download destination"));
+    await user.click(screen.getByLabelText("Start download"));
+
+    await waitFor(() => expect(api.chooseSavePath).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      filePick.reject(new Error("Save picker unavailable."));
+      await filePick.promise.catch(() => undefined);
+    });
+
+    expect(api.chooseSavePath).toHaveBeenNthCalledWith(1, "manifest.json");
+    expect(api.chooseSavePath).toHaveBeenNthCalledWith(2, "manifest.json");
+    expect(
+      await screen.findByText(
+        "Download selection changed. Select the items again to start a download.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("Download destination selection failed: Save picker unavailable."),
+    ).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Download dialog" })).toBeNull();
+    expect(api.setDownloadPreferences).not.toHaveBeenCalled();
+    expect(api.startDownload).not.toHaveBeenCalled();
+  });
+
   it("surfaces exact-file picker failures without closing the dialog", async () => {
     const unhandled: unknown[] = [];
     const onUnhandled = (reason: unknown): void => {
