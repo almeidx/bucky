@@ -48,6 +48,7 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     expect(tableBox?.width ?? 0).toBeGreaterThan(500);
     expect(tableBox?.height ?? 0).toBeGreaterThan(200);
     await expectToolbarFilterLayoutAndPixels(page);
+    await expectBrowserStatusLayoutAndPixels(page);
     await expectTabCloseGeometryAndPixels(page);
 
     const sidebarBox = await visibleBox(page.locator(".sidebar"), "sidebar");
@@ -357,6 +358,67 @@ async function expectToolbarFilterLayoutAndPixels(page: Page): Promise<void> {
   expect(stats.coarseColors).toBeGreaterThan(5);
   expect(stats.nonWhite / stats.total).toBeGreaterThan(0.02);
   expect(stats.darkText).toBeGreaterThan(10);
+}
+
+async function expectBrowserStatusLayoutAndPixels(page: Page): Promise<void> {
+  const statusbar = page.getByLabel("Browser status");
+  await expect(statusbar).toBeVisible();
+  const metrics = await statusbar.evaluate((element) => {
+    const groups = [...element.querySelectorAll(".statusbar-group")];
+    const labels = [...element.querySelectorAll(".statusbar-group span")];
+    if (groups.length !== 2 || labels.length < 5) {
+      throw new Error("Browser status should render primary and context status groups.");
+    }
+    const rect = element.getBoundingClientRect();
+    const first = groups[0]?.getBoundingClientRect();
+    const second = groups[1]?.getBoundingClientRect();
+    if (!first || !second) {
+      throw new Error("Browser status groups should have layout boxes.");
+    }
+    return {
+      groupGap: second.left - first.right,
+      height: rect.height,
+      labelCount: labels.length,
+      scrollWidth: element.scrollWidth,
+      text: element.textContent ?? "",
+      width: element.clientWidth,
+    };
+  });
+
+  expect(metrics.width).toBeGreaterThan(700);
+  expect(metrics.height).toBeGreaterThanOrEqual(28);
+  expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.width + 1);
+  expect(metrics.groupGap).toBeGreaterThanOrEqual(8);
+  expect(metrics.labelCount).toBeGreaterThanOrEqual(5);
+  expect(metrics.text).toContain("5 items");
+  expect(metrics.text).toContain("No selection");
+  expect(metrics.text).toContain("End of prefix.");
+  expect(metrics.text).toContain("Complete");
+  expect(metrics.text).toContain("AWS · us-east-1");
+
+  const screenshot = await statusbar.screenshot({ animations: "disabled" });
+  const image = decodePng(screenshot);
+  const stats = summarizePixels(image);
+  let mutedText = 0;
+  for (let index = 0; index < image.pixels.length; index += 4) {
+    const alpha = image.pixels[index + 3] ?? 255;
+    if (alpha < 16) {
+      continue;
+    }
+    const red = image.pixels[index] ?? 0;
+    const green = image.pixels[index + 1] ?? 0;
+    const blue = image.pixels[index + 2] ?? 0;
+    if (red >= 80 && red <= 150 && green >= 85 && green <= 155 && blue >= 95 && blue <= 170) {
+      mutedText += 1;
+    }
+  }
+
+  expect(image.width).toBeGreaterThanOrEqual(700);
+  expect(image.height).toBeGreaterThanOrEqual(28);
+  expect(stats.total).toBeGreaterThan(20_000);
+  expect(stats.coarseColors).toBeGreaterThan(5);
+  expect(stats.nonWhite / stats.total).toBeGreaterThan(0.02);
+  expect(mutedText).toBeGreaterThan(20);
 }
 
 async function expectConnectionDialogPixels(page: Page): Promise<void> {

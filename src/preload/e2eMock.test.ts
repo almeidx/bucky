@@ -112,6 +112,11 @@ describe("E2E preload mock", () => {
       api.startRename(connection.id, {} as Parameters<typeof api.startRename>[1]),
     ).resolves.toMatchObject({ kind: "rename", summary: "Rename queued." });
     await expect(
+      api.startRename(connection.id, { operation: "copy" } as Parameters<
+        typeof api.startRename
+      >[1]),
+    ).resolves.toMatchObject({ kind: "copy", summary: "Copy queued." });
+    await expect(
       api.startTagEdit({} as Parameters<typeof api.startTagEdit>[0]),
     ).resolves.toMatchObject({ kind: "tag-edit", summary: "Tag update queued." });
     await expect(
