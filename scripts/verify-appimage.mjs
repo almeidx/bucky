@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -126,6 +126,18 @@ export function requireOnlyExpectedAppImages(appImagePaths, expectedAppImagePath
   }
 }
 
+export function requireAppImageRuntimeMetadata(versionOutput, offsetOutput, label, failures) {
+  const version = nonEmptyString(versionOutput);
+  if (!version || !/^Version:\s+\S+/u.test(version)) {
+    failures.push(`${label} runtime did not report an AppImageKit version`);
+  }
+
+  const offset = Number.parseInt(nonEmptyString(offsetOutput) ?? "", 10);
+  if (!Number.isSafeInteger(offset) || offset <= 0) {
+    failures.push(`${label} runtime did not report a valid filesystem offset`);
+  }
+}
+
 function rendererSecurityPolicy(html) {
   const meta = html.match(
     /<meta\b(?=[^>]*http-equiv=["']Content-Security-Policy["'])[^>]*>/iu,
@@ -183,6 +195,21 @@ function requireGplV3Text(content, label, failures) {
   }
 }
 
+function appImageRuntimeCommandOutput(path, args) {
+  const result = spawnSync(path, args, {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+    timeout: 5_000,
+  });
+  if (result.error) {
+    throw result.error;
+  }
+  if (result.status !== 0) {
+    throw new Error(result.stderr || result.stdout || `exited with status ${result.status}`);
+  }
+  return `${result.stdout}${result.stderr}`;
+}
+
 export async function verifyPackagedApp(root = process.cwd()) {
   const packagePath = resolve(root, "package.json");
   const packageMetadata = JSON.parse(await readFile(packagePath, "utf8"));
@@ -199,8 +226,20 @@ export async function verifyPackagedApp(root = process.cwd()) {
   await requireFile(asarPath, "packaged app.asar", failures);
   await requireFile(licensePath, "repository LICENSE", failures);
 
-  if (appImage && (appImage.mode & 0o111) === 0) {
-    failures.push(`AppImage is not executable: ${appImagePath}`);
+  if (appImage) {
+    if ((appImage.mode & 0o111) === 0) {
+      failures.push(`AppImage is not executable: ${appImagePath}`);
+    }
+    try {
+      requireAppImageRuntimeMetadata(
+        appImageRuntimeCommandOutput(appImagePath, ["--appimage-version"]),
+        appImageRuntimeCommandOutput(appImagePath, ["--appimage-offset"]),
+        "AppImage",
+        failures,
+      );
+    } catch (error) {
+      failures.push(`Unable to execute AppImage runtime metadata checks: ${error.message}`);
+    }
   }
 
   try {

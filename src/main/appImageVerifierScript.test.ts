@@ -20,6 +20,12 @@ type PackagedPaths = {
 };
 
 type VerifierModule = {
+  requireAppImageRuntimeMetadata(
+    versionOutput: string,
+    offsetOutput: string,
+    label: string,
+    failures: string[],
+  ): void;
   requireOnlyExpectedAppImages(
     appImagePaths: string[],
     expectedAppImagePath: string,
@@ -183,6 +189,22 @@ describe("AppImage verifier script", () => {
         "release",
         "Bucky-5.0.0.AppImage",
       )}`,
+    ]);
+  });
+
+  it("validates AppImage runtime metadata command output", async () => {
+    const verifier = await loadVerifier();
+    const failures: string[] = [];
+
+    verifier.requireAppImageRuntimeMetadata("Version: effcebc\n", "188392\n", "AppImage", failures);
+
+    expect(failures).toEqual([]);
+
+    verifier.requireAppImageRuntimeMetadata("not-version\n", "0\n", "AppImage", failures);
+
+    expect(failures).toEqual([
+      "AppImage runtime did not report an AppImageKit version",
+      "AppImage runtime did not report a valid filesystem offset",
     ]);
   });
 
