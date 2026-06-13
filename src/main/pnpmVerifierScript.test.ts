@@ -151,6 +151,8 @@ describe("pnpm verifier script", () => {
         "          # keep this pinned to the project toolchain",
         "          version: '11.5.2'",
         "      - run: >",
+        "          # comments in multiline blocks are not shell commands",
+        "          ",
         "          pnpm run check",
         "      - name: after block",
         "        run: pnpm run coverage # allowed",
@@ -160,6 +162,31 @@ describe("pnpm verifier script", () => {
     );
 
     expect(failures).toEqual([]);
+  });
+
+  it("reports quoted non-pnpm workflow caches", async () => {
+    const verifier = await loadVerifier();
+    const failures: string[] = [];
+
+    verifier.inspectWorkflowSource(
+      ".github/workflows/ci.yml",
+      [
+        "name: CI",
+        "jobs:",
+        "  linux:",
+        "    steps:",
+        "      - uses: pnpm/action-setup@v4",
+        "        with:",
+        "          version: 11.5.2",
+        "      - uses: actions/setup-node@v6",
+        "        with:",
+        "          cache: 'yarn'",
+        "",
+      ].join("\n"),
+      failures,
+    );
+
+    expect(failures).toEqual([".github/workflows/ci.yml:10 uses yarn cache instead of pnpm"]);
   });
 
   it("stops scanning pnpm action inputs at the next workflow step", async () => {
@@ -241,6 +268,31 @@ describe("pnpm verifier script", () => {
       );
       await writeFile(join(root, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
       await writeNestedFile(join(root, ".github/workflows/notes.txt"), "run: npm ci\n");
+
+      const verifier = await loadVerifier();
+
+      await expect(verifier.verifyPnpm(root)).resolves.toEqual({
+        forbiddenLockfiles: [],
+        packageManager: "pnpm@11.5.2",
+      });
+    } finally {
+      await rm(root, { force: true, recursive: true });
+    }
+  });
+
+  it("accepts projects without workflow files", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bucky-pnpm-verifier-no-workflows-"));
+    try {
+      await writeFile(
+        join(root, "package.json"),
+        JSON.stringify({
+          packageManager: "pnpm@11.5.2",
+          scripts: {
+            check: "pnpm test",
+          },
+        }),
+      );
+      await writeFile(join(root, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
 
       const verifier = await loadVerifier();
 
