@@ -777,7 +777,11 @@ describe("Bucky renderer", () => {
         { name: "example-backups", status: "verified" as const, manuallyPinned: false },
         { name: "logs", status: "verified" as const, manuallyPinned: false },
       ])
-      .mockRejectedValueOnce(new Error("Bucket discovery denied."));
+      .mockRejectedValueOnce(new Error("Bucket discovery denied."))
+      .mockResolvedValueOnce([
+        { name: "example-backups", status: "verified" as const, manuallyPinned: false },
+        { name: "logs", status: "verified" as const, manuallyPinned: false },
+      ]);
     const { api } = await renderWithMockApi({ api: { listBuckets } });
     const user = userEvent.setup();
 
@@ -787,10 +791,17 @@ describe("Bucky renderer", () => {
     try {
       await user.click(screen.getByLabelText("Refresh buckets"));
 
-      expect(await screen.findByText("Bucket discovery denied.")).toBeInTheDocument();
+      const failureAlert = await screen.findByRole("alert");
+      expect(within(failureAlert).getByText("Bucket refresh failed")).toBeInTheDocument();
+      expect(within(failureAlert).getByText("Bucket discovery denied.")).toBeInTheDocument();
+      expect(failureAlert.closest(".bucket-list")).toBeNull();
       expect(screen.getByLabelText("Open bucket example-backups")).toBeInTheDocument();
       expect(screen.getByLabelText("Open bucket logs")).toBeInTheDocument();
       expect(api.listBuckets).toHaveBeenCalledTimes(2);
+      await user.click(within(failureAlert).getByRole("button", { name: "Retry bucket refresh" }));
+
+      await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+      expect(api.listBuckets).toHaveBeenCalledTimes(3);
       await nextTick();
       expect(unhandled).toEqual([]);
     } finally {

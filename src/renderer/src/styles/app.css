@@ -488,12 +488,40 @@ svg {
 
 .bucket-status {
   grid-template-columns: 18px minmax(0, 1fr);
-  color: #4b5563;
+  align-items: start;
+  min-height: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-muted);
+  background: var(--surface);
+  line-height: 1.35;
 }
 
 .bucket-status.error {
-  color: #8a2f1b;
-  background: #fff7ed;
+  border-color: var(--warning-border);
+  color: var(--warning-text);
+  background: var(--warning-bg);
+}
+
+.bucket-status svg {
+  margin-top: 1px;
+}
+
+.bucket-status-copy {
+  min-width: 0;
+}
+
+.bucket-status strong,
+.bucket-status span {
+  display: block;
+}
+
+.bucket-status-action {
+  grid-column: 2;
+  justify-self: start;
+  height: 30px;
+  margin-top: 6px;
+  padding: 0 10px;
 }
 
 .topbar {

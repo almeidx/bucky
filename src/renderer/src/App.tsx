@@ -256,6 +256,7 @@ const SORT_COLUMN_LABELS: Record<SortColumn, string> = {
 interface BucketListNotice {
   kind: "loading" | "error";
   message: string;
+  title?: string;
 }
 
 interface PaletteAction {
@@ -937,7 +938,11 @@ export default function App(): ReactElement {
       if (!options.preserveOnError) {
         setBuckets([]);
       }
-      setBucketListNotice({ kind: "error", message: bucketDiscoveryErrorMessage(error) });
+      setBucketListNotice({
+        kind: "error",
+        message: bucketDiscoveryErrorMessage(error),
+        title: options.preserveOnError ? "Bucket refresh failed" : "Bucket discovery failed",
+      });
     }
   }
 
@@ -971,7 +976,11 @@ export default function App(): ReactElement {
       setBuckets((current) => upsertVisibleBucket(current, bucket, status));
       setBucketListNotice(
         options.showErrorNotice
-          ? { kind: "error", message: bucketDiscoveryErrorMessage(error) }
+          ? {
+              kind: "error",
+              message: bucketDiscoveryErrorMessage(error),
+              title: "Bucket discovery failed",
+            }
           : undefined,
       );
     }
@@ -4804,17 +4813,35 @@ export default function App(): ReactElement {
             </div>
           )}
         </div>
-        <div className="bucket-list">
-          {bucketListNotice && (
-            <output aria-live="polite" className={`bucket-status ${bucketListNotice.kind}`}>
-              {bucketListNotice.kind === "loading" ? (
-                <Loader2 className="spin" />
-              ) : (
-                <AlertTriangle />
-              )}
+        {bucketListNotice && (
+          <div
+            aria-live={bucketListNotice.kind === "error" ? "assertive" : "polite"}
+            className={`bucket-status ${bucketListNotice.kind}`}
+            role={bucketListNotice.kind === "error" ? "alert" : "status"}
+          >
+            {bucketListNotice.kind === "loading" ? <Loader2 className="spin" /> : <AlertTriangle />}
+            <span className="bucket-status-copy">
+              {bucketListNotice.title && <strong>{bucketListNotice.title}</strong>}
               <span>{bucketListNotice.message}</span>
-            </output>
-          )}
+            </span>
+            {bucketListNotice.kind === "error" && connection && (
+              <AppButton
+                aria-label="Retry bucket refresh"
+                className="secondary-button bucket-status-action"
+                onClick={() =>
+                  void loadBuckets(connection.id, {
+                    preserveOnError: true,
+                    source: connectionDialogSourceFromTab(activeTabValue),
+                  })
+                }
+              >
+                <RefreshCw />
+                Retry
+              </AppButton>
+            )}
+          </div>
+        )}
+        <div className="bucket-list">
           {buckets.map((bucket) => {
             const errorDetail = bucketErrorDetail(bucket);
             return (
