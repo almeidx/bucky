@@ -3345,6 +3345,53 @@ describe("Bucky renderer", () => {
     ).toBeInTheDocument();
   });
 
+  it("runs selection actions from the native menu", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+    await selectManifest(user);
+    vi.mocked(api.updateTab).mockClear();
+
+    await emitNativeMenuCommand(api, "copy-key");
+    expect(writeText).toHaveBeenLastCalledWith("manifest.json");
+
+    await emitNativeMenuCommand(api, "copy-uri");
+    expect(writeText).toHaveBeenLastCalledWith("s3://example-backups/manifest.json");
+
+    await emitNativeMenuCommand(api, "select-all");
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          selectedKeys: ["configs/", "manifest.json", "README.md"],
+          selectedRowIds: ["prefix:configs/", "object:manifest.json", "object:README.md"],
+        }),
+      ),
+    );
+
+    await emitNativeMenuCommand(api, "download");
+    expect(await screen.findByLabelText("Download destination")).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Close dialog"));
+    await waitFor(() =>
+      expect(screen.queryByLabelText("Download destination")).not.toBeInTheDocument(),
+    );
+
+    vi.mocked(api.listPrefix).mockClear();
+    await emitNativeMenuCommand(api, "refresh");
+    await waitFor(() =>
+      expect(api.listPrefix).toHaveBeenCalledWith(
+        expect.objectContaining({
+          connectionId,
+          bucket: "example-backups",
+          prefix: "",
+        }),
+      ),
+    );
+
+    await emitNativeMenuCommand(api, "edit-connection");
+    const dialog = await screen.findByRole("dialog", { name: "Connection dialog" });
+    expect(within(dialog).getByLabelText("Display name")).toHaveValue("AWS");
+  });
+
   it("ignores unavailable connection import from the native menu", async () => {
     const { api } = await renderWithMockApi({
       capabilities: {
@@ -3527,6 +3574,92 @@ describe("Bucky renderer", () => {
     await emitNativeMenuCommand(api, "close-tab");
 
     await waitFor(() => expect(api.closeTab).toHaveBeenLastCalledWith(newTab!.id));
+  });
+
+  it("runs browser history commands from the native menu", async () => {
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
+      bucket: request.bucket,
+      prefix: request.prefix,
+      rows: [
+        {
+          id: `object:${request.prefix}item.txt`,
+          type: "object" as const,
+          key: `${request.prefix}item.txt`,
+          displayName: "item.txt",
+          size: 64,
+        },
+      ],
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: `Loaded ${request.prefix || "root"}.`,
+    }));
+    const { api } = await renderWithMockApi({
+      state: {
+        prefix: "database/",
+        historyBack: [{ connectionId, bucket: "example-backups", prefix: "" }],
+        historyForward: [{ connectionId, bucket: "example-backups", prefix: "logs/" }],
+      },
+      api: { listPrefix },
+    });
+    await screen.findByText("item.txt");
+    vi.mocked(api.updateTab).mockClear();
+    listPrefix.mockClear();
+
+    await emitNativeMenuCommand(api, "back");
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          prefix: "",
+          historyBack: [],
+          historyForward: [
+            { connectionId, bucket: "example-backups", prefix: "logs/" },
+            { connectionId, bucket: "example-backups", prefix: "database/" },
+          ],
+        }),
+      ),
+    );
+    await waitFor(() =>
+      expect(listPrefix).toHaveBeenLastCalledWith(
+        expect.objectContaining({ bucket: "example-backups", prefix: "" }),
+      ),
+    );
+
+    listPrefix.mockClear();
+    await emitNativeMenuCommand(api, "forward");
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          prefix: "database/",
+          historyBack: [{ connectionId, bucket: "example-backups", prefix: "" }],
+          historyForward: [{ connectionId, bucket: "example-backups", prefix: "logs/" }],
+        }),
+      ),
+    );
+    await waitFor(() =>
+      expect(listPrefix).toHaveBeenLastCalledWith(
+        expect.objectContaining({ bucket: "example-backups", prefix: "database/" }),
+      ),
+    );
+
+    listPrefix.mockClear();
+    await emitNativeMenuCommand(api, "up");
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          prefix: "",
+          historyBack: [
+            { connectionId, bucket: "example-backups", prefix: "" },
+            { connectionId, bucket: "example-backups", prefix: "database/" },
+          ],
+          historyForward: [],
+        }),
+      ),
+    );
+    await waitFor(() =>
+      expect(listPrefix).toHaveBeenLastCalledWith(
+        expect.objectContaining({ bucket: "example-backups", prefix: "" }),
+      ),
+    );
   });
 
   it("navigates command palette results with arrow keys and runs the active result", async () => {
