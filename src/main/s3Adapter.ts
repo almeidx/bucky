@@ -1644,6 +1644,7 @@ function decodePreviewTextWithEncoding(bytes: Buffer, encoding: string): string 
 }
 
 const CHARSET_PARAMETER_PATTERN = /(?:^|;)\s*charset\s*=\s*(?:"([^"]*)"|([^;]*))/iu;
+const MAX_PREVIEW_ENCODING_LABEL_LENGTH = 64;
 
 function charsetFromContentType(contentType: string | undefined): string | undefined {
   const match = CHARSET_PARAMETER_PATTERN.exec(contentType ?? "");
@@ -1658,7 +1659,11 @@ function normalizePreviewEncoding(value: unknown): string | undefined {
     return undefined;
   }
   const encoding = value.trim().toLowerCase();
-  return encoding && !hasControlCharacter(encoding) ? encoding : undefined;
+  return encoding &&
+    encoding.length <= MAX_PREVIEW_ENCODING_LABEL_LENGTH &&
+    !hasControlCharacter(encoding)
+    ? encoding
+    : undefined;
 }
 
 function hasControlCharacter(value: string): boolean {

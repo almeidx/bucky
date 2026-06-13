@@ -2926,6 +2926,45 @@ describe("S3Adapter", () => {
     expect(previewCodecMock.decode).toHaveBeenCalledWith(bytes, "utf8");
   });
 
+  it("ignores overlong preview encoding labels", async () => {
+    const adapter = await createAdapter();
+    const declaredBytes = Buffer.from("declared fallback");
+    const detectedBytes = Buffer.from("detected fallback");
+    const longEncoding = "x-".padEnd(65, "a");
+    mockPreviewObject(`text/plain; charset=${longEncoding}`, declaredBytes);
+    mockPreviewObject("text/plain", detectedBytes);
+    previewCodecMock.detect
+      .mockImplementationOnce(() => undefined)
+      .mockImplementationOnce(() => longEncoding);
+
+    const declaredPreview = await adapter.preview({
+      connectionId: "conn" as ConnectionId,
+      bucket: "bucket",
+      key: "overlong-declared-encoding.txt",
+    });
+    const detectedPreview = await adapter.preview({
+      connectionId: "conn" as ConnectionId,
+      bucket: "bucket",
+      key: "overlong-detected-encoding.txt",
+    });
+
+    expect(declaredPreview).toEqual(
+      expect.objectContaining({
+        kind: "text",
+        text: "declared fallback",
+      }),
+    );
+    expect(detectedPreview).toEqual(
+      expect.objectContaining({
+        kind: "text",
+        text: "detected fallback",
+      }),
+    );
+    expect(previewCodecMock.decode).toHaveBeenCalledTimes(2);
+    expect(previewCodecMock.decode).toHaveBeenNthCalledWith(1, declaredBytes, "utf8");
+    expect(previewCodecMock.decode).toHaveBeenNthCalledWith(2, detectedBytes, "utf8");
+  });
+
   it("classifies JSON, CSV, and log previews by content type or key extension", async () => {
     const adapter = await createAdapter();
     mockPreviewObject("text/plain", Buffer.from('{"ok":true}'));
