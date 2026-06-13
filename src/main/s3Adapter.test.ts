@@ -747,6 +747,42 @@ describe("S3Adapter", () => {
     );
   });
 
+  it("records provider diagnostics when bucket deletion fails", async () => {
+    const adapter = await createAdapter();
+    awsMock.send.mockRejectedValueOnce({
+      name: "AccessDenied",
+      message: "denied",
+      $metadata: {
+        httpStatusCode: 403,
+        requestId: "REQ-DELETE",
+        attempts: 2,
+      },
+    });
+
+    await expect(adapter.deleteBucket("conn" as ConnectionId, "archive")).rejects.toEqual(
+      expect.objectContaining({
+        category: "access-denied",
+        httpStatus: 403,
+        providerRequestId: "REQ-DELETE",
+        retryCount: 1,
+      }),
+    );
+
+    expect(adapter.loggerMock.addDiagnostic).toHaveBeenCalledWith(
+      expect.objectContaining({
+        connectionId: "conn",
+        bucket: "archive",
+        operation: "delete-bucket",
+        endpoint: "http://127.0.0.1:9000",
+        region: "us-east-1",
+        httpStatus: 403,
+        providerRequestId: "REQ-DELETE",
+        retryCount: 1,
+        raw: expect.stringContaining("AccessDenied"),
+      }),
+    );
+  });
+
   it("rejects malformed delete bucket identity before provider writes", async () => {
     const adapter = await createAdapter();
 
