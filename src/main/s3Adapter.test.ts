@@ -4651,6 +4651,28 @@ describe("S3Adapter", () => {
     expect(awsMock.send.mock.calls[0]?.[0]?.constructor.name).toBe("GetObjectTaggingCommand");
   });
 
+  it("ignores malformed provider tag set shapes", async () => {
+    const adapter = await createAdapter();
+    awsMock.send
+      .mockResolvedValueOnce({ TagSet: { Key: "env", Value: "prod" } })
+      .mockResolvedValueOnce({
+        TagSet: [
+          null,
+          "bad",
+          { Key: " env ", Value: "prod" },
+          { Key: "empty" },
+          { Key: " ", Value: "ignored" },
+          { Key: "bad-value", Value: 123 },
+        ],
+      });
+
+    const nonArray = await adapter.getTags("conn" as ConnectionId, "bucket", "key");
+    const mixed = await adapter.getTags("conn" as ConnectionId, "bucket", "key");
+
+    expect(nonArray).toEqual({});
+    expect(mixed).toEqual({ " env ": "prod", empty: "" });
+  });
+
   it("rejects malformed tag read identity before provider reads", async () => {
     const adapter = await createAdapter();
 

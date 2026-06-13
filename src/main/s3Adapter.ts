@@ -1039,9 +1039,15 @@ function providerStringRecord(value: unknown): Record<string, string> {
   return Object.fromEntries(entries);
 }
 
-function providerTagSet(tags: Tag[] | undefined): NormalizedProviderTag[] {
+function providerTagSet(tags: unknown): NormalizedProviderTag[] {
+  if (!Array.isArray(tags)) {
+    return [];
+  }
   const normalized: NormalizedProviderTag[] = [];
   for (const tag of tags ?? []) {
+    if (!isRecord(tag)) {
+      continue;
+    }
     const key = providerString(tag.Key);
     if (!key?.trim()) {
       continue;
