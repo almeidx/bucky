@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { mkdtemp, readFile, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
+import { extractAll, listPackage } from "@electron/asar";
 import { listAppImageArtifacts } from "./clean-appimage-artifacts.mjs";
 
 export const requiredAsarEntries = [
@@ -347,9 +348,7 @@ export async function verifyPackagedApp(root = process.cwd()) {
 
   let asarList = "";
   try {
-    asarList = execFileSync("pnpm", ["exec", "asar", "list", asarPath], {
-      encoding: "utf8",
-    });
+    asarList = listPackage(asarPath).join("\n");
   } catch (error) {
     failures.push(`Unable to inspect packaged app.asar: ${error.message}`);
   }
@@ -363,9 +362,7 @@ export async function verifyPackagedApp(root = process.cwd()) {
   try {
     const extractedAsarDir = await mkdtemp(join(tmpdir(), "bucky-asar-"));
     try {
-      execFileSync("pnpm", ["exec", "asar", "extract", asarPath, extractedAsarDir], {
-        stdio: "ignore",
-      });
+      extractAll(asarPath, extractedAsarDir);
       const packagedLicense = await readFile(join(extractedAsarDir, "LICENSE"), "utf8");
       requireGplV3Text(packagedLicense, "packaged LICENSE", failures);
       const rendererHtml = await readFile(

@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -220,6 +220,16 @@ describe("AppImage verifier script", () => {
     expect(failures).toEqual([
       "packaged app.asar is missing /node_modules/@aws/lambda-invoke-store/dist-cjs/invoke-store.js",
     ]);
+  });
+
+  it("uses the declared asar library instead of a transitive pnpm exec bin", async () => {
+    const script = await readFile("scripts/verify-appimage.mjs", "utf8");
+    const packageMetadata = JSON.parse(await readFile("package.json", "utf8"));
+
+    expect(packageMetadata.devDependencies["@electron/asar"]).toBe("3.4.1");
+    expect(script).toContain('from "@electron/asar"');
+    expect(script).not.toContain("pnpm exec asar");
+    expect(script).not.toContain('["exec", "asar"');
   });
 
   it("reports missing non-optional packaged dependencies", async () => {
