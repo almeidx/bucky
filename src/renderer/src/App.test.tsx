@@ -16354,12 +16354,13 @@ async function renderWithMockApi(
 }
 
 async function emitNativeMenuCommand(api: BuckyApi, command: NativeMenuCommand): Promise<void> {
-  const listener = vi.mocked(api.onNativeMenuCommand).mock.calls.at(-1)?.[0];
-  if (!listener) {
-    throw new Error("Native menu command listener was not registered.");
-  }
+  let listener: ((command: NativeMenuCommand) => void) | undefined;
+  await waitFor(() => {
+    listener = vi.mocked(api.onNativeMenuCommand).mock.calls.at(-1)?.[0];
+    expect(listener).toBeDefined();
+  });
   await act(async () => {
-    listener(command);
+    listener?.(command);
     await Promise.resolve();
   });
 }
