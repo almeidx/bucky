@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 type NoRustVerifierModule = {
   inspectPackageMetadata(packageMetadata: unknown, failures: string[]): void;
+  inspectWorkflowSource(path: string, content: string, failures: string[]): void;
   verifyNoRust(root?: string): Promise<string[]>;
 };
 
@@ -61,6 +62,7 @@ describe("No Rust verifier script", () => {
         },
         scripts: {
           build: "cargo build --release",
+          clippy: "clippy-driver src/main.rs",
           ui: "slint-compiler ui/app.slint",
           desktop: "tauri build",
           addon: "napi build",
@@ -78,11 +80,62 @@ describe("No Rust verifier script", () => {
       "devDependencies.wasm-pack is blocked: Rust/Wasm build tooling",
       "optionalDependencies.tauri is blocked: Tauri/Rust desktop dependency",
       "scripts.build uses cargo: Rust/Slint build tooling is blocked",
+      "scripts.clippy uses clippy-driver: Rust/Slint build tooling is blocked",
       "scripts.ui uses slint-compiler: Rust/Slint build tooling is blocked",
       "scripts.desktop uses tauri: Rust/Slint build tooling is blocked",
       "scripts.addon uses napi: Rust/Slint build tooling is blocked",
       "scripts.wasm uses wasm-pack: Rust/Slint build tooling is blocked",
     ]);
+  });
+
+  it("rejects Rust, Slint, and Clippy tooling in CI workflows", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bucky-no-rust-workflow-"));
+    try {
+      await mkdir(join(root, ".github", "workflows"), { recursive: true });
+      await writeFile(
+        join(root, "package.json"),
+        JSON.stringify({
+          scripts: {
+            check: "pnpm run verify:no-rust",
+          },
+        }),
+      );
+      await writeFile(
+        join(root, ".github", "workflows", "ci.yml"),
+        [
+          "name: CI",
+          "jobs:",
+          "  linux:",
+          "    steps:",
+          "      - run: pnpm run check",
+          "      - run: cargo clippy --all-targets",
+          "      - run: clippy-driver src/main.rs",
+        ].join("\n"),
+      );
+      const verifier = await loadVerifier();
+
+      await expect(verifier.verifyNoRust(root)).rejects.toThrow(
+        [
+          ".github/workflows/ci.yml:6 uses cargo: Rust/Slint build tooling is blocked",
+          ".github/workflows/ci.yml:7 uses clippy-driver: Rust/Slint build tooling is blocked",
+        ].join("\n"),
+      );
+    } finally {
+      await rm(root, { force: true, recursive: true });
+    }
+  });
+
+  it("ignores workflow comments when scanning for Rust tooling", async () => {
+    const verifier = await loadVerifier();
+    const failures: string[] = [];
+
+    verifier.inspectWorkflowSource(
+      ".github/workflows/ci.yml",
+      ["# cargo clippy is part of the rejected Rust path", "run: pnpm run check"].join("\n"),
+      failures,
+    );
+
+    expect(failures).toEqual([]);
   });
 
   it("rejects Rust, Slint, and Cargo artifacts in the source tree", async () => {
