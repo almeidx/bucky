@@ -5814,6 +5814,10 @@ function connectionProviderSummary(connection: ConnectionMetadata): string {
   return connection.region ? `${providerName} · ${connection.region}` : providerName;
 }
 
+function providerDisplayName(provider: ConnectionMetadata["provider"]): string {
+  return getProviderTemplate(provider).name;
+}
+
 function formatConnectionCount(count: number): string {
   return count === 1 ? "1 connection" : `${count.toLocaleString()} connections`;
 }
@@ -5905,7 +5909,12 @@ function DialogRenderer(props: {
   const dialogLabel = dialogAccessibleName(dialog);
   return (
     <div className="modal-backdrop" role="presentation">
-      <dialog aria-label={`${dialogLabel} dialog`} aria-modal="true" className="modal" open>
+      <dialog
+        aria-label={`${dialogLabel} dialog`}
+        aria-modal="true"
+        className={dialog.kind === "connection" ? "modal connection-modal" : "modal"}
+        open
+      >
         <button
           aria-label="Close dialog"
           className="modal-close"
@@ -6551,158 +6560,249 @@ function ConnectionForm({
     );
   return (
     <form className="connection-form" onSubmit={(event) => void onSubmit(event)}>
-      <h2>{connection ? "Connection" : "New Connection"}</h2>
-      <input
-        aria-label="Display name"
-        name="displayName"
-        defaultValue={connection?.displayName}
-        placeholder="Display name"
-        required
-      />
-      <select
-        aria-label="Provider"
-        name="provider"
-        value={provider}
-        onChange={(event) => {
-          const nextProvider = event.currentTarget.value as typeof provider;
-          const template = getProviderTemplate(nextProvider);
-          setProvider(nextProvider);
-          if (!endpointEdited) {
-            setEndpoint(template.endpointHint);
-          }
-          if (!regionEdited) {
-            setRegion(template.regionHint);
-          }
-          if (!addressingEdited) {
-            setAddressing(template.addressingHint);
-          }
-        }}
-      >
-        {PROVIDER_TEMPLATES.map((template) => (
-          <option key={template.id} value={template.id}>
-            {template.name}
-          </option>
-        ))}
-      </select>
-      <input
-        aria-label="Endpoint URL"
-        name="endpoint"
-        value={endpoint}
-        onChange={(event) => {
-          setEndpointEdited(true);
-          setEndpoint(event.currentTarget.value);
-        }}
-        placeholder="Endpoint URL"
-        required
-      />
-      <input
-        aria-label="Region"
-        name="region"
-        value={region}
-        onChange={(event) => {
-          setRegionEdited(true);
-          setRegion(event.currentTarget.value);
-        }}
-        placeholder="Region"
-        required
-      />
-      <select
-        aria-label="Addressing style"
-        name="addressing"
-        value={addressing}
-        onChange={(event) => {
-          setAddressingEdited(true);
-          setAddressing(event.currentTarget.value as typeof addressing);
-        }}
-      >
-        <option value="path">Path-style</option>
-        <option value="virtual">Virtual-hosted</option>
-      </select>
-      <input
-        aria-label="Access key ID"
-        name="accessKeyId"
-        value={accessKeyId}
-        onChange={(event) => setAccessKeyId(event.currentTarget.value)}
-        placeholder="Access key ID"
-        required={requiresCredentialPair}
-      />
-      <input
-        aria-label="Secret access key"
-        name="secretAccessKey"
-        type="password"
-        value={secretAccessKey}
-        onChange={(event) => setSecretAccessKey(event.currentTarget.value)}
-        placeholder="Secret access key"
-        required={requiresCredentialPair}
-      />
-      {missingCredentialPair && (
-        <div className="inline-warning">
+      <div className="connection-form-header">
+        <div>
+          <h2>{connection ? "Connection" : "New Connection"}</h2>
+          <span>{providerDisplayName(provider)}</span>
+        </div>
+        {connection && (
+          <span className={`connection-form-status ${connection.status}`}>
+            <span className={`status-dot ${connection.status}`} />
+            {connection.status}
+          </span>
+        )}
+      </div>
+
+      <section className="connection-section">
+        <h3>
+          <Monitor />
+          Endpoint
+        </h3>
+        <div className="connection-field-grid">
+          <label className="connection-field">
+            <span>Display name</span>
+            <input
+              aria-label="Display name"
+              name="displayName"
+              defaultValue={connection?.displayName}
+              placeholder="Production backups"
+              required
+            />
+          </label>
+          <label className="connection-field">
+            <span>Provider</span>
+            <select
+              aria-label="Provider"
+              name="provider"
+              value={provider}
+              onChange={(event) => {
+                const nextProvider = event.currentTarget.value as typeof provider;
+                const template = getProviderTemplate(nextProvider);
+                setProvider(nextProvider);
+                if (!endpointEdited) {
+                  setEndpoint(template.endpointHint);
+                }
+                if (!regionEdited) {
+                  setRegion(template.regionHint);
+                }
+                if (!addressingEdited) {
+                  setAddressing(template.addressingHint);
+                }
+              }}
+            >
+              {PROVIDER_TEMPLATES.map((template) => (
+                <option key={template.id} value={template.id}>
+                  {template.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <label className="connection-field">
+          <span>Endpoint URL</span>
+          <input
+            aria-label="Endpoint URL"
+            name="endpoint"
+            value={endpoint}
+            onChange={(event) => {
+              setEndpointEdited(true);
+              setEndpoint(event.currentTarget.value);
+            }}
+            placeholder="https://s3.example.com"
+            required
+          />
+        </label>
+        <div className="connection-field-grid compact">
+          <label className="connection-field">
+            <span>Region</span>
+            <input
+              aria-label="Region"
+              name="region"
+              value={region}
+              onChange={(event) => {
+                setRegionEdited(true);
+                setRegion(event.currentTarget.value);
+              }}
+              placeholder="us-east-1"
+              required
+            />
+          </label>
+          <label className="connection-field">
+            <span>Addressing style</span>
+            <select
+              aria-label="Addressing style"
+              name="addressing"
+              value={addressing}
+              onChange={(event) => {
+                setAddressingEdited(true);
+                setAddressing(event.currentTarget.value as typeof addressing);
+              }}
+            >
+              <option value="path">Path-style</option>
+              <option value="virtual">Virtual-hosted</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <section className="connection-section">
+        <h3>
+          <KeyRound />
+          Credentials
+        </h3>
+        <div className="connection-field-grid">
+          <label className="connection-field">
+            <span>Access key ID</span>
+            <input
+              aria-label="Access key ID"
+              name="accessKeyId"
+              value={accessKeyId}
+              onChange={(event) => setAccessKeyId(event.currentTarget.value)}
+              placeholder="Access key ID"
+              required={requiresCredentialPair}
+            />
+          </label>
+          <label className="connection-field">
+            <span>Secret access key</span>
+            <input
+              aria-label="Secret access key"
+              name="secretAccessKey"
+              type="password"
+              value={secretAccessKey}
+              onChange={(event) => setSecretAccessKey(event.currentTarget.value)}
+              placeholder="Secret access key"
+              required={requiresCredentialPair}
+            />
+          </label>
+        </div>
+        {missingCredentialPair && (
+          <div className="inline-warning">
+            <ShieldAlert />
+            Enter both access key ID and secret access key to replace stored credentials.
+          </div>
+        )}
+        <div className="connection-field-grid compact">
+          <label className="connection-field">
+            <span>Session token</span>
+            <input
+              aria-label="Session token"
+              name="sessionToken"
+              type="password"
+              value={sessionToken}
+              onChange={(event) => setSessionToken(event.currentTarget.value)}
+              placeholder="Session token"
+            />
+          </label>
+          <label className="connection-field">
+            <span>Session expires at</span>
+            <input
+              aria-label="Session expires at"
+              name="sessionExpiresAt"
+              value={sessionExpiresAt}
+              onChange={(event) => setSessionExpiresAt(event.currentTarget.value)}
+              placeholder="ISO 8601 timestamp"
+            />
+          </label>
+        </div>
+      </section>
+
+      <section className="connection-section">
+        <h3>
           <ShieldAlert />
-          Enter both access key ID and secret access key to replace stored credentials.
+          Security
+        </h3>
+        <label className="connection-field">
+          <span>Custom CA bundle path</span>
+          <input
+            aria-label="Custom CA bundle path"
+            name="customCaBundlePath"
+            defaultValue={connection?.customCaBundlePath}
+            placeholder="/etc/ssl/object-store-ca.pem"
+          />
+        </label>
+        <div className="connection-checks">
+          <label>
+            <input
+              aria-label="Skip TLS verification"
+              name="skipTlsVerify"
+              type="checkbox"
+              checked={skipTlsVerify}
+              onChange={(event) => setSkipTlsVerify(event.currentTarget.checked)}
+            />
+            <span>Skip TLS verification</span>
+          </label>
+          <label>
+            <input
+              aria-label="Accept HTTP credential warning"
+              name="acceptedHttpWarning"
+              type="checkbox"
+              checked={acceptedHttpWarning}
+              required={requiresHttpWarning}
+              onChange={(event) => setAcceptedHttpWarning(event.currentTarget.checked)}
+            />
+            <span>Accept HTTP credential warning</span>
+          </label>
+        </div>
+        {skipTlsVerify && (
+          <div className="inline-warning">
+            <ShieldAlert />
+            TLS certificate verification is disabled. Prefer a custom CA bundle whenever possible.
+          </div>
+        )}
+        {requiresHttpWarning && !acceptedHttpWarning && (
+          <div className="inline-warning">
+            <ShieldAlert />
+            Credentials will be sent over unencrypted HTTP.
+          </div>
+        )}
+      </section>
+
+      <section className="connection-section">
+        <h3>
+          <Folder />
+          Buckets
+        </h3>
+        <label className="connection-field">
+          <span>Pinned buckets</span>
+          <textarea
+            aria-label="Pinned buckets"
+            name="pinnedBuckets"
+            defaultValue={connection?.pinnedBuckets.join("\n")}
+            placeholder="one-bucket-per-line"
+          />
+        </label>
+      </section>
+
+      {connection && validation && (
+        <div className={validation.ok ? "validation-result success" : "validation-result error"}>
+          <span className={`status-dot ${validation.ok ? "verified" : "error"}`} />
+          <strong>{validation.ok ? "Verified" : "Error"}</strong>
+          <span>{validation.message}</span>
+          <small>{validation.checkedAt}</small>
         </div>
       )}
-      <input
-        aria-label="Session token"
-        name="sessionToken"
-        type="password"
-        value={sessionToken}
-        onChange={(event) => setSessionToken(event.currentTarget.value)}
-        placeholder="Session token"
-      />
-      <input
-        aria-label="Session expires at"
-        name="sessionExpiresAt"
-        value={sessionExpiresAt}
-        onChange={(event) => setSessionExpiresAt(event.currentTarget.value)}
-        placeholder="Session expires at (ISO 8601)"
-      />
-      <input
-        aria-label="Custom CA bundle path"
-        name="customCaBundlePath"
-        defaultValue={connection?.customCaBundlePath}
-        placeholder="Custom CA bundle path"
-      />
-      <textarea
-        aria-label="Pinned buckets"
-        name="pinnedBuckets"
-        defaultValue={connection?.pinnedBuckets.join("\n")}
-        placeholder="Pinned buckets"
-      />
-      <label>
-        <input
-          aria-label="Skip TLS verification"
-          name="skipTlsVerify"
-          type="checkbox"
-          checked={skipTlsVerify}
-          onChange={(event) => setSkipTlsVerify(event.currentTarget.checked)}
-        />
-        Skip TLS verification
-      </label>
-      {skipTlsVerify && (
-        <div className="inline-warning">
-          <ShieldAlert />
-          TLS certificate verification is disabled. Prefer a custom CA bundle whenever possible.
-        </div>
-      )}
-      <label>
-        <input
-          aria-label="Accept HTTP credential warning"
-          name="acceptedHttpWarning"
-          type="checkbox"
-          checked={acceptedHttpWarning}
-          required={requiresHttpWarning}
-          onChange={(event) => setAcceptedHttpWarning(event.currentTarget.checked)}
-        />
-        Accept HTTP credential warning
-      </label>
-      {requiresHttpWarning && !acceptedHttpWarning && (
-        <div className="inline-warning">
-          <ShieldAlert />
-          Credentials will be sent over unencrypted HTTP.
-        </div>
-      )}
-      {connection && (
-        <>
+      <div className="dialog-actions connection-actions">
+        {connection && (
           <button
             aria-label="Test connection"
             disabled={testing}
@@ -6712,19 +6812,7 @@ function ConnectionForm({
             {testing ? <Loader2 className="spin" /> : <RefreshCw />}
             {testing ? "Testing" : "Test"}
           </button>
-          {validation && (
-            <div
-              className={validation.ok ? "validation-result success" : "validation-result error"}
-            >
-              <span className={`status-dot ${validation.ok ? "verified" : "error"}`} />
-              <strong>{validation.ok ? "Verified" : "Error"}</strong>
-              <span>{validation.message}</span>
-              <small>{validation.checkedAt}</small>
-            </div>
-          )}
-        </>
-      )}
-      <div className="dialog-actions">
+        )}
         {connection && (
           <button
             aria-label="Remove connection"

@@ -17,6 +17,9 @@
   --accent-soft: #e8eef8;
   --accent-tool: #e8f1ff;
   --accent-border: #9cb6dc;
+  --primary-action: #0b65c2;
+  --primary-action-hover: #0957a6;
+  --primary-action-text: #ffffff;
   --selected: #dfe8f6;
   --success: #2fa14f;
   --error: #d94a42;
@@ -67,6 +70,9 @@
     --accent-soft: #26344a;
     --accent-tool: #1d3b5f;
     --accent-border: #4f83c7;
+    --primary-action: #2563eb;
+    --primary-action-hover: #1d4ed8;
+    --primary-action-text: #ffffff;
     --selected: #2f415f;
     --success: #4ade80;
     --error: #f87171;
@@ -1200,6 +1206,11 @@ dd {
   padding: 18px;
 }
 
+.connection-modal {
+  width: min(900px, calc(100vw - 64px));
+  padding: 0;
+}
+
 .modal-close {
   position: absolute;
   top: 12px;
@@ -1212,6 +1223,71 @@ dd {
 .dialog-stack {
   display: grid;
   gap: 10px;
+}
+
+.connection-form {
+  gap: 0;
+}
+
+.connection-form-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 24px 64px 18px 28px;
+  border-bottom: 1px solid #e1e5eb;
+  background: #f8fafc;
+}
+
+.connection-form-header h2 {
+  margin: 0;
+}
+
+.connection-form-header > div > span {
+  color: #6b7280;
+}
+
+.connection-form-status {
+  display: inline-flex;
+  height: 28px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  border: 1px solid #d8dde5;
+  border-radius: 999px;
+  color: #374151;
+  background: #ffffff;
+}
+
+.connection-section {
+  display: grid;
+  gap: 12px;
+  padding: 18px 28px;
+  border-bottom: 1px solid #e8ecf2;
+}
+
+.connection-section h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #111827;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.connection-section h3 svg {
+  color: #0b65c2;
+}
+
+.connection-field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.connection-field-grid.compact {
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 0.85fr);
 }
 
 .download-path-row {
@@ -1270,6 +1346,10 @@ dd {
   color: #6b7280;
 }
 
+.connection-form > .validation-result {
+  margin: 14px 28px 0;
+}
+
 .connection-form input,
 .connection-form select,
 .connection-form textarea,
@@ -1299,6 +1379,70 @@ dd {
   align-items: center;
   justify-content: flex-start;
   gap: 8px;
+}
+
+.connection-form .connection-field {
+  display: grid;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.connection-field span {
+  color: #4b5563;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.connection-form .connection-field input,
+.connection-form .connection-field select {
+  min-height: 40px;
+}
+
+.connection-form .connection-field textarea {
+  min-height: 86px;
+  resize: vertical;
+}
+
+.connection-checks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.connection-checks label {
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid #d8dde5;
+  border-radius: 6px;
+  background: #f8fafc;
+}
+
+.connection-checks label span {
+  min-width: 0;
+}
+
+.connection-actions {
+  position: sticky;
+  bottom: 0;
+  justify-content: flex-end;
+  padding: 14px 28px;
+  border-top: 1px solid #e1e5eb;
+  background: #ffffff;
+}
+
+.connection-actions button[aria-label="Test connection"] {
+  margin-right: auto;
+}
+
+.connection-actions button[type="submit"] {
+  border-color: var(--primary-action);
+  color: var(--primary-action-text);
+  background: var(--primary-action);
+}
+
+.connection-actions button[type="submit"]:hover {
+  border-color: var(--primary-action-hover);
+  background: var(--primary-action-hover);
 }
 
 .danger,
@@ -1425,6 +1569,8 @@ dl,
 .modal,
 .palette,
 .context-menu,
+.connection-actions,
+.connection-form-status,
 .validation-result {
   border-color: var(--border);
   background: var(--surface);
@@ -1457,6 +1603,8 @@ dl,
 dt,
 .selection-list span,
 .selection-list small,
+.connection-form-header > div > span,
+.connection-field span,
 .tab small {
   color: var(--text-muted);
 }
@@ -1471,12 +1619,15 @@ dt {
 .diagnostics-panel pre,
 td,
 th,
+.connection-form-status,
+.connection-section h3,
 .sort {
   color: var(--text-secondary);
 }
 
 .brand,
 .pathbar span,
+.connection-section h3 svg,
 .sort.active,
 .icon-button.active-tool {
   color: var(--accent);
@@ -1515,6 +1666,8 @@ th,
 
 .tab,
 .result-summary,
+.connection-form-header,
+.connection-checks label,
 .diagnostics-panel pre {
   border-color: var(--border-soft);
   background: var(--surface-subtle);
@@ -1531,6 +1684,8 @@ th,
 th,
 td,
 dl,
+.connection-section,
+.connection-actions,
 .context-menu hr {
   border-color: var(--border-soft);
 }
@@ -1611,5 +1766,40 @@ tr.selected th[scope="row"] {
 
   .inspector {
     display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .modal-backdrop {
+    padding-top: 0;
+    place-items: stretch;
+  }
+
+  .connection-modal {
+    width: 100vw;
+    max-height: 100vh;
+    border-radius: 0;
+  }
+
+  .connection-form-header,
+  .connection-section,
+  .connection-actions {
+    padding-right: 18px;
+    padding-left: 18px;
+  }
+
+  .connection-form-header {
+    padding-right: 58px;
+  }
+
+  .connection-form > .validation-result {
+    margin-right: 18px;
+    margin-left: 18px;
+  }
+
+  .connection-field-grid,
+  .connection-field-grid.compact,
+  .connection-checks {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

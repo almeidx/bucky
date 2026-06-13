@@ -90,6 +90,32 @@ describe("app CSS layout contract", () => {
       ["flex", "0 0 auto"],
     ]);
   });
+
+  it("keeps the connection dialog structured and responsive", async () => {
+    const css = await readFile(cssPath, "utf8");
+    const narrowWindow = mediaRule(css, "@media (max-width: 760px)");
+
+    expectDeclarations(css, ".connection-modal", [
+      ["width", "min(900px, calc(100vw - 64px))"],
+      ["padding", "0"],
+    ]);
+    expectDeclarations(css, ".connection-field-grid", [
+      ["display", "grid"],
+      ["grid-template-columns", "repeat(2, minmax(0, 1fr))"],
+    ]);
+    expectDeclarations(css, ".connection-actions", [
+      ["position", "sticky"],
+      ["bottom", "0"],
+      ["justify-content", "flex-end"],
+    ]);
+    expectDeclarations(narrowWindow, ".connection-field-grid", [
+      ["grid-template-columns", "minmax(0, 1fr)"],
+    ]);
+    expectDeclarations(narrowWindow, ".connection-modal", [
+      ["width", "100vw"],
+      ["max-height", "100vh"],
+    ]);
+  });
 });
 
 function expectDeclarations(css: string, selector: string, declarations: [string, string][]): void {
