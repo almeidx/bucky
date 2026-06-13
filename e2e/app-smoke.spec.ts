@@ -58,6 +58,37 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     expect(drawerBox.y).toBeGreaterThanOrEqual(contentBox.y + contentBox.height - 2);
     await expect(page.locator(".modal-backdrop")).toHaveCount(0);
 
+    await page.setViewportSize({ width: 1040, height: 900 });
+    const narrowSidebarBox = await visibleBox(page.locator(".sidebar"), "narrow sidebar");
+    const narrowWorkspaceBox = await visibleBox(page.locator(".workspace"), "narrow workspace");
+    const narrowContentBox = await visibleBox(page.locator(".content-grid"), "narrow content grid");
+    const narrowBrowserBox = await visibleBox(
+      page.locator(".browser-panel"),
+      "narrow browser panel",
+    );
+    const narrowDrawerBox = await visibleBox(
+      page.locator(".transfer-drawer"),
+      "narrow transfer drawer",
+    );
+
+    expect(narrowSidebarBox.width).toBeGreaterThan(230);
+    expect(narrowSidebarBox.width).toBeLessThan(270);
+    expect(narrowWorkspaceBox.x).toBeGreaterThanOrEqual(
+      narrowSidebarBox.x + narrowSidebarBox.width - 1,
+    );
+    await expect(page.locator("aside.inspector")).toBeHidden();
+    expect(narrowBrowserBox.width).toBeGreaterThan(650);
+    expect(narrowBrowserBox.x).toBeGreaterThanOrEqual(narrowContentBox.x - 1);
+    expect(narrowBrowserBox.x + narrowBrowserBox.width).toBeLessThanOrEqual(
+      narrowContentBox.x + narrowContentBox.width + 1,
+    );
+    expect(narrowDrawerBox.y).toBeGreaterThanOrEqual(
+      narrowContentBox.y + narrowContentBox.height - 2,
+    );
+
+    await page.setViewportSize({ width: 1580, height: 1045 });
+    await expect(page.locator("aside.inspector")).toBeVisible();
+
     await page.getByText("manifest.json").first().click();
     await expect(page.getByText("s3://example-backups/manifest.json")).toBeVisible();
     await expectExplorerShellPixels(page);
