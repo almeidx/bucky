@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ChildProcess, SpawnOptions } from "node:child_process";
 
 const electronMock = vi.hoisted(() => ({
   showItemInFolder: vi.fn<(path: string) => void>(),
@@ -14,6 +15,10 @@ const electronMock = vi.hoisted(() => ({
 
 const fsMock = vi.hoisted(() => ({
   closeFailPaths: new Set<string>(),
+}));
+
+const childProcessMock = vi.hoisted(() => ({
+  throwNextPortalCallSpawn: false,
 }));
 
 const dbusMock = vi.hoisted(() => {
@@ -257,6 +262,30 @@ vi.mock("node:fs/promises", async (importOriginal) => {
   };
 });
 
+vi.mock("node:child_process", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:child_process")>();
+  type SpawnMock = (
+    command: string,
+    args?: readonly string[],
+    options?: SpawnOptions,
+  ) => ChildProcess;
+  return {
+    ...actual,
+    spawn: vi.fn<SpawnMock>((command, args = [], options) => {
+      if (
+        childProcessMock.throwNextPortalCallSpawn &&
+        command === "gdbus" &&
+        Array.isArray(args) &&
+        args[0] === "call"
+      ) {
+        childProcessMock.throwNextPortalCallSpawn = false;
+        throw new Error("Portal OpenURI spawn failed synchronously");
+      }
+      return options ? actual.spawn(command, args, options) : actual.spawn(command, args);
+    }),
+  };
+});
+
 vi.mock("electron", () => ({
   shell: {
     showItemInFolder: electronMock.showItemInFolder,
@@ -286,6 +315,7 @@ describe("platform integration helpers", () => {
     vi.clearAllMocks();
     dbusMock.reset();
     fsMock.closeFailPaths.clear();
+    childProcessMock.throwNextPortalCallSpawn = false;
   });
 
   afterEach(() => {
@@ -481,6 +511,19 @@ describe("platform integration helpers", () => {
     await withCommandScripts({ gdbus: disappearingPortalOpenUriScript() }, async (root) => {
       const path = join(root, "report.txt");
       await writeFile(path, "hello");
+      const { openPath } = await import("./platform.js");
+
+      await openPath(path);
+
+      expect(electronMock.openPath).toHaveBeenCalledWith(path);
+    });
+  });
+
+  it("falls back when portal OpenURI spawn throws after opening the local file", async () => {
+    await withCommandScripts({ gdbus: portalOpenUriScript() }, async (root) => {
+      const path = join(root, "report.txt");
+      await writeFile(path, "hello");
+      childProcessMock.throwNextPortalCallSpawn = true;
       const { openPath } = await import("./platform.js");
 
       await openPath(path);

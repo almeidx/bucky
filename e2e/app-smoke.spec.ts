@@ -34,6 +34,7 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await expect(page.getByRole("button", { name: "Providers menu" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Open bucket example-backups" })).toBeVisible();
     await expect(page.getByText("manifest.json").first()).toBeVisible();
+    await expectActiveBucketRowPixels(page);
 
     await page.getByLabel("New connection").click();
     const connectionDialog = page.getByRole("dialog", { name: "New Connection dialog" });
@@ -280,6 +281,31 @@ async function expectTabCloseGeometryAndPixels(page: Page): Promise<void> {
   expect(stats.coarseColors).toBeGreaterThan(5);
   expect(stats.darkText).toBeGreaterThan(20);
   expect(stats.nonWhite / stats.total).toBeGreaterThan(0.02);
+}
+
+async function expectActiveBucketRowPixels(page: Page): Promise<void> {
+  const activeBucket = page.getByRole("button", { name: "Open bucket example-backups" });
+  await expect(activeBucket).toBeVisible();
+  const metrics = await activeBucket.evaluate((element) => ({
+    clientHeight: element.clientHeight,
+    clientWidth: element.clientWidth,
+    scrollWidth: element.scrollWidth,
+  }));
+  expect(metrics.clientWidth).toBeGreaterThanOrEqual(230);
+  expect(metrics.clientHeight).toBeGreaterThanOrEqual(44);
+  expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
+
+  const screenshot = await activeBucket.screenshot({ animations: "disabled" });
+  const image = decodePng(screenshot);
+  const stats = summarizePixels(image);
+
+  expect(image.width).toBeGreaterThanOrEqual(230);
+  expect(image.height).toBeGreaterThanOrEqual(44);
+  expect(stats.total).toBeGreaterThan(12_000);
+  expect(stats.coarseColors).toBeGreaterThan(10);
+  expect(stats.nonWhite / stats.total).toBeGreaterThan(0.04);
+  expect(stats.darkText).toBeGreaterThan(20);
+  expect(stats.blueAccent).toBeGreaterThan(40);
 }
 
 async function expectConnectionDialogPixels(page: Page): Promise<void> {
