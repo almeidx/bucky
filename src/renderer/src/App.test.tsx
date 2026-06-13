@@ -8120,6 +8120,53 @@ describe("Bucky renderer", () => {
     expect(api.presign).not.toHaveBeenCalled();
   });
 
+  it("does not open presign after active tab changes during detail preflight", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const detailsResult = deferred<Awaited<ReturnType<BuckyApi["headObject"]>>>();
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+    vi.mocked(api.headObject).mockClear();
+    vi.mocked(api.presign).mockClear();
+    vi.mocked(api.headObject).mockImplementationOnce(() => detailsResult.promise);
+
+    await user.click(screen.getByLabelText("Create presigned URL"));
+    await waitFor(() =>
+      expect(api.headObject).toHaveBeenCalledWith(
+        connectionId,
+        "example-backups",
+        "manifest.json",
+        false,
+      ),
+    );
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      detailsResult.resolve(makeManifestDetails());
+      await detailsResult.promise;
+    });
+
+    expect(
+      await screen.findByText(
+        "Presign selection changed. Select the object again to create a presigned URL.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Presigned GET dialog" })).toBeNull();
+    expect(api.presign).not.toHaveBeenCalled();
+  });
+
   it("surfaces presigned URL generation failures without closing the dialog", async () => {
     const presignError: NormalizedError = {
       category: "session-expired",
