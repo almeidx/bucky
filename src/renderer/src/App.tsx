@@ -2970,6 +2970,9 @@ export default function App(): ReactElement {
               )
             : await api.chooseDirectory(snapshot?.config.defaultDownloadDirectory);
       } catch (error) {
+        if (closeStaleDownloadDialog(source)) {
+          return;
+        }
         setPage((current) => ({
           ...current,
           status: `Download destination selection failed: ${userActionErrorMessage(error)}`,

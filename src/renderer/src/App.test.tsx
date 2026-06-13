@@ -10122,6 +10122,50 @@ describe("Bucky renderer", () => {
     expect(api.startDownload).not.toHaveBeenCalled();
   });
 
+  it("does not surface start-time picker failures after active tab changes", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const directoryPick = deferred<string | undefined>();
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        chooseDirectory: vi.fn(() => directoryPick.promise),
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Download"));
+    await user.click(await screen.findByLabelText("Start download"));
+
+    await waitFor(() => expect(api.chooseDirectory).toHaveBeenCalledWith(undefined));
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      directoryPick.reject(new Error("Portal picker unavailable."));
+      await directoryPick.promise.catch(() => undefined);
+    });
+
+    expect(
+      await screen.findByText(
+        "Download selection changed. Select the items again to start a download.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("Download destination selection failed: Portal picker unavailable."),
+    ).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Download dialog" })).toBeNull();
+    expect(api.setDownloadPreferences).not.toHaveBeenCalled();
+    expect(api.startDownload).not.toHaveBeenCalled();
+  });
+
   it("does not start downloads from stale dialogs after active tab changes", async () => {
     let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
     const initialState = makeState();
