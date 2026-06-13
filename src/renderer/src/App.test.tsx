@@ -5581,54 +5581,49 @@ describe("Bucky renderer", () => {
     expect(api.headObject).not.toHaveBeenCalled();
   });
 
-  it("toggles the first row when Space has no keyboard anchor", async () => {
+  it("does not select a prefix when Space has no previewable row", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
     await screen.findByText("manifest.json");
     vi.mocked(api.updateTab).mockClear();
     vi.mocked(api.headObject).mockClear();
+    vi.mocked(api.preview).mockClear();
 
     const objectList = screen.getByLabelText("Object list");
     objectList.focus();
 
     await user.keyboard(" ");
 
-    await waitFor(() =>
-      expect(api.updateTab).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          selectedKeys: ["configs/"],
-          selectedRowIds: ["prefix:configs/"],
-        }),
-      ),
-    );
+    expect(api.updateTab).not.toHaveBeenCalled();
     const configsRow = within(objectList).getByRole("rowheader", { name: "configs" }).closest("tr");
-    expect(objectList).toHaveAttribute("aria-activedescendant", configsRow?.id);
-    expect(configsRow).toHaveAttribute("aria-selected", "true");
+    expect(objectList).not.toHaveAttribute("aria-activedescendant");
+    expect(configsRow).toHaveAttribute("aria-selected", "false");
     expect(api.headObject).not.toHaveBeenCalled();
+    expect(api.preview).not.toHaveBeenCalled();
   });
 
-  it("supports legacy Spacebar key values for initial row selection", async () => {
+  it("supports legacy Spacebar key values for object previews", async () => {
     const { api } = await renderWithMockApi();
-    await screen.findByText("manifest.json");
-    vi.mocked(api.updateTab).mockClear();
+    const user = userEvent.setup();
+    await selectManifest(user);
     vi.mocked(api.headObject).mockClear();
+    vi.mocked(api.preview).mockClear();
 
     const objectList = screen.getByLabelText("Object list");
     objectList.focus();
     fireEvent.keyDown(objectList, { key: "Spacebar" });
 
     await waitFor(() =>
-      expect(api.updateTab).toHaveBeenLastCalledWith(
+      expect(api.preview).toHaveBeenCalledWith(
         expect.objectContaining({
-          selectedKeys: ["configs/"],
-          selectedRowIds: ["prefix:configs/"],
+          connectionId,
+          bucket: "example-backups",
+          key: "manifest.json",
+          requestId: expect.stringMatching(/^preview-/u),
         }),
       ),
     );
-    const configsRow = within(objectList).getByRole("rowheader", { name: "configs" }).closest("tr");
-    expect(objectList).toHaveAttribute("aria-activedescendant", configsRow?.id);
-    expect(configsRow).toHaveAttribute("aria-selected", "true");
-    expect(api.headObject).not.toHaveBeenCalled();
+    expect(document.querySelector(".preview-text")).toHaveTextContent('"ok": true');
   });
 
   it("uses the prior keyboard anchor after filtering hides the focused row", async () => {
@@ -5658,23 +5653,28 @@ describe("Bucky renderer", () => {
         expect.objectContaining({ filterText: "manifest" }),
       ),
     );
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.headObject).mockClear();
+    vi.mocked(api.preview).mockClear();
 
     objectList.focus();
     await user.keyboard(" ");
 
     await waitFor(() =>
-      expect(api.updateTab).toHaveBeenLastCalledWith(
+      expect(api.preview).toHaveBeenCalledWith(
         expect.objectContaining({
-          selectedKeys: ["configs/", "manifest.json"],
-          selectedRowIds: ["prefix:configs/", "object:manifest.json"],
+          connectionId,
+          bucket: "example-backups",
+          key: "manifest.json",
+          requestId: expect.stringMatching(/^preview-/u),
         }),
       ),
     );
     const manifestRow = within(objectList)
       .getByRole("rowheader", { name: "manifest.json" })
       .closest("tr");
-    expect(objectList).toHaveAttribute("aria-activedescendant", manifestRow?.id);
-    expect(api.headObject).not.toHaveBeenCalled();
+    expect(manifestRow).toHaveAttribute("aria-selected", "false");
+    expect(api.updateTab).not.toHaveBeenCalled();
   });
 
   it("does not open a row when Enter has no keyboard anchor", async () => {
@@ -5905,7 +5905,7 @@ describe("Bucky renderer", () => {
     expect(within(selectedRows).getByText("1 more selected")).toBeInTheDocument();
   });
 
-  it("supports reverse row navigation, space toggles, enter, and keyboard context menu", async () => {
+  it("supports reverse row navigation, enter, and keyboard context menu", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
     await screen.findByText("manifest.json");
@@ -5928,20 +5928,6 @@ describe("Bucky renderer", () => {
         "example-backups",
         "README.md",
         false,
-      ),
-    );
-
-    await user.keyboard(" ");
-
-    await waitFor(() =>
-      expect(api.updateTab).toHaveBeenLastCalledWith(expect.objectContaining({ selectedKeys: [] })),
-    );
-
-    await user.keyboard(" ");
-
-    await waitFor(() =>
-      expect(api.updateTab).toHaveBeenLastCalledWith(
-        expect.objectContaining({ selectedKeys: ["README.md"] }),
       ),
     );
 
@@ -7799,6 +7785,36 @@ describe("Bucky renderer", () => {
     expect(within(dialog).getByLabelText("Destination prefix")).toHaveValue("");
     expect(within(dialog).getByText(/S3 move is copy followed by delete/u)).toBeInTheDocument();
     expect(api.startRename).not.toHaveBeenCalled();
+  });
+
+  it("opens the selected object preview from Space", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+    vi.mocked(api.headObject).mockClear();
+    vi.mocked(api.preview).mockClear();
+
+    await user.keyboard(" ");
+
+    await waitFor(() =>
+      expect(api.headObject).toHaveBeenCalledWith(
+        connectionId,
+        "example-backups",
+        "manifest.json",
+        false,
+      ),
+    );
+    await waitFor(() =>
+      expect(api.preview).toHaveBeenCalledWith(
+        expect.objectContaining({
+          connectionId,
+          bucket: "example-backups",
+          key: "manifest.json",
+          requestId: expect.stringMatching(/^preview-/u),
+        }),
+      ),
+    );
+    expect(document.querySelector(".preview-text")).toHaveTextContent('"ok": true');
   });
 
   it("exposes app dialogs as modal dialogs and closes them with Escape", async () => {

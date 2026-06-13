@@ -700,6 +700,15 @@ export default function App(): ReactElement {
         event.preventDefault();
         openRenameDialog();
       }
+      if (isPreviewShortcutKey(event.key) && shouldHandleObjectSelectionShortcut(event.target)) {
+        const row = previewShortcutRow();
+        if (row || hasActiveObjectSelection() || tableHasKeyboardFocus()) {
+          event.preventDefault();
+        }
+        if (row) {
+          void previewObject(row.key);
+        }
+      }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         openCommandPalette();
@@ -1054,6 +1063,27 @@ export default function App(): ReactElement {
   function hasActiveObjectSelection(): boolean {
     const tab = activeTabValue;
     return Boolean(tab && (tab.selectedKeys.length > 0 || (tab.selectedRowIds?.length ?? 0) > 0));
+  }
+
+  function tableHasKeyboardFocus(): boolean {
+    const activeElement = document.activeElement;
+    return Boolean(activeElement && tableRef.current?.contains(activeElement));
+  }
+
+  function previewShortcutRow(): ObjectRow | undefined {
+    const selected = selectedRows.length === 1 ? selectedRows[0] : undefined;
+    if (isPreviewableObjectRow(selected)) {
+      return selected;
+    }
+    if (!tableHasKeyboardFocus()) {
+      return undefined;
+    }
+    const tab = activeTabValue;
+    if (!tab) {
+      return undefined;
+    }
+    const row = visibleRows[currentKeyboardRowIndex(tab) ?? 0];
+    return isPreviewableObjectRow(row) ? row : undefined;
   }
 
   function isDuplicateHistoryMouseEvent(event: globalThis.MouseEvent): boolean {
@@ -2658,23 +2688,6 @@ export default function App(): ReactElement {
         await openRow(row);
       }
       return;
-    }
-    if (event.key === " " || event.key === "Spacebar") {
-      const index = currentKeyboardRowIndex(tab) ?? 0;
-      const row = visibleRows[index];
-      if (!row) {
-        return;
-      }
-      event.preventDefault();
-      setFocusedRowId(row.id);
-      setSelectedIndexAnchor(index);
-      const current = new Set(selectedRowIdsForTab(tab));
-      if (current.has(row.id)) {
-        current.delete(row.id);
-      } else {
-        current.add(row.id);
-      }
-      await applySelectedRowsByIds([...current]);
     }
   }
 
@@ -8075,6 +8088,14 @@ function isEditableTarget(target: EventTarget | null): boolean {
   }
   const tag = target.tagName.toLowerCase();
   return target.isContentEditable || tag === "input" || tag === "textarea" || tag === "select";
+}
+
+function isPreviewShortcutKey(key: string): boolean {
+  return key === " " || key === "Spacebar";
+}
+
+function isPreviewableObjectRow(row: ObjectRow | undefined): row is ObjectRow {
+  return Boolean(row && row.type !== "prefix");
 }
 
 function normalizedProviderError(error: unknown): NormalizedError | undefined {
