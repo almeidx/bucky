@@ -103,6 +103,13 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await page.keyboard.press("Space");
     await expect(inspector).toHaveClass(/collapsed/);
     await expect(previewDialog.locator(".preview-text")).toContainText('"status": "ok"');
+    await page.keyboard.press("Control+F");
+    const previewFind = previewDialog.getByRole("textbox", { name: "Find in preview" });
+    await expect(previewFind).toBeFocused();
+    await previewFind.fill("status");
+    await expect(previewDialog.getByText("1 match")).toBeVisible();
+    await expect(previewDialog.locator(".preview-find-match")).toContainText("status");
+    await expectPreviewPopoverPixels(page);
     await page.keyboard.press("Escape");
     await expect(previewDialog).toHaveCount(0);
 
@@ -210,6 +217,21 @@ async function expectExplorerShellPixels(page: Page): Promise<void> {
   expect(stats.blueAccent / stats.total).toBeGreaterThan(0.004);
   expect(stats.greenStatus).toBeGreaterThan(20);
   expect(stats.warmFolder).toBeGreaterThan(50);
+}
+
+async function expectPreviewPopoverPixels(page: Page): Promise<void> {
+  const screenshot = await page.locator(".preview-popover").screenshot({ animations: "disabled" });
+  const image = decodePng(screenshot);
+  const stats = summarizePixels(image);
+
+  expect(image.width).toBeGreaterThanOrEqual(900);
+  expect(image.height).toBeGreaterThanOrEqual(650);
+  expect(stats.total).toBeGreaterThan(500_000);
+  expect(stats.coarseColors).toBeGreaterThan(20);
+  expect(stats.nonWhite / stats.total).toBeGreaterThan(0.015);
+  expect(stats.darkText / stats.total).toBeGreaterThan(0.0005);
+  expect(stats.blueAccent).toBeGreaterThan(20);
+  expect(stats.warningHighlight).toBeGreaterThan(5);
 }
 
 type DecodedPng = {
@@ -354,6 +376,7 @@ type PixelStats = {
   greenStatus: number;
   nonWhite: number;
   total: number;
+  warningHighlight: number;
   warmFolder: number;
 };
 
@@ -365,6 +388,7 @@ function summarizePixels(image: DecodedPng): PixelStats {
   let blueAccent = 0;
   let greenStatus = 0;
   let warmFolder = 0;
+  let warningHighlight = 0;
 
   for (let index = 0; index < image.pixels.length; index += 4) {
     const alpha = image.pixels[index + 3] ?? 255;
@@ -393,6 +417,9 @@ function summarizePixels(image: DecodedPng): PixelStats {
     if (red > 170 && green > 110 && green < 210 && blue < 130) {
       warmFolder += 1;
     }
+    if (red > 180 && green > 140 && green > blue && red >= green) {
+      warningHighlight += 1;
+    }
   }
 
   return {
@@ -402,6 +429,7 @@ function summarizePixels(image: DecodedPng): PixelStats {
     greenStatus,
     nonWhite,
     total,
+    warningHighlight,
     warmFolder,
   };
 }
