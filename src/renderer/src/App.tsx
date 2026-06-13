@@ -1018,19 +1018,17 @@ export default function App(): ReactElement {
     });
   }
 
-  async function closeActiveTab(): Promise<void> {
-    const tab = activeTabValue;
-    if (!tab) {
-      return;
-    }
-    const source = connectionSelectionSourceFromTab(tab);
-    if (!source) {
+  async function closeTab(tabToClose: BrowseTabState): Promise<void> {
+    const activeBeforeClose = latestActiveTab();
+    const closingActiveTab = activeBeforeClose?.id === tabToClose.id;
+    const source = closingActiveTab ? connectionSelectionSourceFromTab(tabToClose) : undefined;
+    if (closingActiveTab && !source) {
       return;
     }
     invalidateBucketListRequest();
     let state: AppState;
     try {
-      state = await api.closeTab(tab.id);
+      state = await api.closeTab(tabToClose.id);
     } catch (error) {
       setPage((current) => ({
         ...current,
@@ -1038,7 +1036,11 @@ export default function App(): ReactElement {
       }));
       return;
     }
-    if (!isActiveConnectionSelectionSource(latestActiveTab(), source)) {
+    const activeAfterClose = latestActiveTab();
+    const staleCloseResponse = closingActiveTab
+      ? Boolean(source && !isActiveConnectionSelectionSource(activeAfterClose, source))
+      : activeAfterClose?.id !== activeBeforeClose?.id;
+    if (staleCloseResponse) {
       setPage((current) => ({
         ...current,
         loading: false,
@@ -1050,11 +1052,14 @@ export default function App(): ReactElement {
     if (currentSnapshot) {
       applySnapshot({ ...currentSnapshot, state });
     }
+    setContextMenu(undefined);
+    if (!closingActiveTab) {
+      return;
+    }
     clearInspectorDetails();
     setPreview(undefined);
     setSelectedIndexAnchor(undefined);
     setFocusedRowId(undefined);
-    setContextMenu(undefined);
     const next = state.tabs.find((item) => item.id === state.activeTabId);
     if (next?.connectionId) {
       void loadBuckets(next.connectionId, { source: connectionDialogSourceFromTab(next) });
@@ -1072,6 +1077,14 @@ export default function App(): ReactElement {
       status: shellStatusForTab(next),
       fullyLoaded: false,
     });
+  }
+
+  async function closeActiveTab(): Promise<void> {
+    const tab = activeTabValue;
+    if (!tab) {
+      return;
+    }
+    await closeTab(tab);
   }
 
   async function toggleInspector(): Promise<void> {
@@ -4314,15 +4327,29 @@ export default function App(): ReactElement {
         <header className="topbar">
           <div className="tabs">
             {snapshot.state.tabs.map((item) => (
-              <button
-                aria-label={`Activate tab ${item.bucket ?? "New tab"}`}
+              <div
                 className={item.id === tab?.id ? "tab active" : "tab"}
                 key={item.id}
-                onClick={() => void activateTab(item)}
               >
-                {item.bucket ?? "New tab"}
-                <small>{item.prefix || "/"}</small>
-              </button>
+                <button
+                  aria-label={`Activate tab ${item.bucket ?? "New tab"}`}
+                  className="tab-activate"
+                  onClick={() => void activateTab(item)}
+                  title={item.bucket ?? "New tab"}
+                >
+                  <span className="tab-title">{item.bucket ?? "New tab"}</span>
+                  <small>{item.prefix || "/"}</small>
+                </button>
+                <button
+                  aria-label={`Close tab ${item.bucket ?? "New tab"}`}
+                  className="tab-close icon-button subtle"
+                  onClick={() => void closeTab(item)}
+                  title="Close tab"
+                  type="button"
+                >
+                  <X />
+                </button>
+              </div>
             ))}
             <button
               aria-label="New tab"

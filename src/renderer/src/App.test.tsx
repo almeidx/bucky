@@ -5958,6 +5958,36 @@ describe("Bucky renderer", () => {
     expect(await screen.findByText("db-snapshots.txt")).toBeInTheDocument();
   });
 
+  it("shows close controls on tabs and closes inactive tabs directly", async () => {
+    const state = makeState();
+    const active = state.tabs[0]!;
+    const secondTab: BrowseTabState = {
+      id: "tab_second" as TabId,
+      connectionId,
+      bucket: "db-snapshots",
+      prefix: "daily/",
+      filterText: "",
+      selectedKeys: [],
+      loaded: false,
+    };
+    state.tabs = [active, secondTab];
+    const { api } = await renderWithMockApi({ appState: state });
+    const user = userEvent.setup();
+
+    expect(
+      await screen.findByRole("button", { name: "Close tab example-backups" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Close tab db-snapshots" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Close tab db-snapshots" }));
+
+    await waitFor(() => expect(api.closeTab).toHaveBeenCalledWith(secondTab.id));
+    expect(
+      screen.queryByRole("button", { name: "Close tab db-snapshots" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("");
+  });
+
   it("surfaces failed tab close without unhandled rejection", async () => {
     const unhandled: unknown[] = [];
     const onUnhandled = (reason: unknown): void => {

@@ -27,6 +27,20 @@ describe("app CSS layout contract", () => {
     expectDeclarations(css, ".content-grid.inspector-closed", [
       ["grid-template-columns", "minmax(0, 1fr)"],
     ]);
+    expectDeclarations(css, ".tab", [
+      ["display", "grid"],
+      ["grid-template-columns", "minmax(0, 1fr) 28px"],
+      ["align-items", "center"],
+    ]);
+    expectDeclarations(css, ".tab-activate", [
+      ["display", "grid"],
+      ["min-width", "0"],
+      ["height", "100%"],
+    ]);
+    expectDeclarations(css, ".tab-close", [
+      ["width", "26px"],
+      ["height", "26px"],
+    ]);
   });
 
   it("keeps the object browser stable for large S3 listings", async () => {
