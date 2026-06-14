@@ -442,7 +442,80 @@ describe("AppImage smoke script", () => {
       child.emit("exit", 0, null);
       await expect(markerPromise).resolves.toBe(marker);
       expect(() => child.emit("exit", 0, null)).not.toThrow();
+      await delay(20);
     } finally {
+      await rm(tempDir, { force: true, recursive: true });
+    }
+  });
+
+  it("ignores late AppImage exit failures after readiness is already settled", async () => {
+    const smoke = await loadSmokeScript();
+    const tempDir = await mkdtemp(join(tmpdir(), "bucky-appimage-smoke-test-"));
+    const child = new StickyExitEmitter() as SmokeChild;
+    child.stdout = new EventEmitter();
+    child.stderr = new EventEmitter();
+    try {
+      const markerPromise = smoke.waitForReadyMarker(join(tempDir, "ready.json"), child, 20);
+
+      await expect(markerPromise).rejects.toThrow(
+        "Timed out waiting for AppImage renderer readiness.",
+      );
+      expect(() => child.emit("exit", 1, null)).not.toThrow();
+      await delay(20);
+    } finally {
+      await rm(tempDir, { force: true, recursive: true });
+    }
+  });
+
+  it("ignores readiness timeouts after an exit marker has already settled", async () => {
+    const smoke = await loadSmokeScript();
+    const tempDir = await mkdtemp(join(tmpdir(), "bucky-appimage-smoke-test-"));
+    const readyFile = join(tempDir, "ready.json");
+    const child = new EventEmitter() as SmokeChild;
+    child.stdout = new EventEmitter();
+    child.stderr = new EventEmitter();
+    const clearTimeoutSpy = vi
+      .spyOn(globalThis, "clearTimeout")
+      .mockImplementation(() => undefined);
+    try {
+      const markerPromise = smoke.waitForReadyMarker(readyFile, child, 20);
+      const marker = `${JSON.stringify({ readyAt: "2026-06-13T00:00:00.000Z", title: "Bucky" })}\n`;
+
+      await writeFile(readyFile, marker);
+      child.emit("exit", 0, null);
+
+      await expect(markerPromise).resolves.toBe(marker);
+      await delay(30);
+    } finally {
+      clearTimeoutSpy.mockRestore();
+      await rm(tempDir, { force: true, recursive: true });
+    }
+  });
+
+  it("ignores polling readiness after an exit marker has already settled", async () => {
+    const smoke = await loadSmokeScript();
+    const tempDir = await mkdtemp(join(tmpdir(), "bucky-appimage-smoke-test-"));
+    const readyFile = join(tempDir, "ready.json");
+    const child = new EventEmitter() as SmokeChild;
+    child.stdout = new EventEmitter();
+    child.stderr = new EventEmitter();
+    vi.useFakeTimers();
+    const clearIntervalSpy = vi
+      .spyOn(globalThis, "clearInterval")
+      .mockImplementation(() => undefined);
+    try {
+      const markerPromise = smoke.waitForReadyMarker(readyFile, child, 1_000);
+      const marker = `${JSON.stringify({ readyAt: "2026-06-13T00:00:00.000Z", title: "Bucky" })}\n`;
+
+      await writeFile(readyFile, marker);
+      child.emit("exit", 0, null);
+
+      await expect(markerPromise).resolves.toBe(marker);
+      await vi.advanceTimersByTimeAsync(100);
+    } finally {
+      vi.clearAllTimers();
+      clearIntervalSpy.mockRestore();
+      vi.useRealTimers();
       await rm(tempDir, { force: true, recursive: true });
     }
   });
