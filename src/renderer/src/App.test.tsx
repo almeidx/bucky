@@ -10674,6 +10674,64 @@ describe("Bucky renderer", () => {
     expect(await screen.findByRole("heading", { name: "README.md" })).toBeInTheDocument();
   });
 
+  it("does not report optimistic delete row removal when refresh already removed the row", async () => {
+    const refreshedRows = [
+      makeObjectRow({ key: "README.md", prefix: "", type: "object", size: 1200 }),
+    ];
+    const listPrefix = vi
+      .fn()
+      .mockResolvedValueOnce({
+        bucket: "example-backups",
+        prefix: "",
+        rows: [
+          makeObjectRow({ key: "manifest.json", prefix: "", type: "object", size: 3481 }),
+          ...refreshedRows,
+        ],
+        isTruncated: false,
+        loadedCount: 2,
+        statusMessage: "End of prefix.",
+      })
+      .mockResolvedValue({
+        bucket: "example-backups",
+        prefix: "",
+        rows: refreshedRows,
+        isTruncated: false,
+        loadedCount: 1,
+        statusMessage: "End of prefix.",
+      });
+    const { api } = await renderWithMockApi({ api: { listPrefix } });
+    const user = userEvent.setup();
+    const objectList = await screen.findByRole("grid", { name: "Object list" });
+
+    await selectManifest(user);
+    await user.click(screen.getByLabelText("Delete"));
+    const dialog = await screen.findByRole("dialog", { name: "Delete dialog" });
+
+    await emitNativeMenuCommand(api, "refresh");
+    await waitFor(() =>
+      expect(
+        within(objectList).queryByRole("rowheader", { name: "manifest.json" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(within(objectList).getByRole("rowheader", { name: "README.md" })).toBeInTheDocument();
+    expect(within(dialog).getByText("Delete manifest.json?")).toBeInTheDocument();
+    vi.mocked(api.updateTab).mockClear();
+
+    await user.click(within(dialog).getByLabelText("Confirm delete"));
+
+    await waitFor(() =>
+      expect(api.startDelete).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        keys: ["manifest.json"],
+        prefixes: [],
+      }),
+    );
+    expect(screen.queryByText(/Delete queued; removed/u)).not.toBeInTheDocument();
+    expect(api.updateTab).not.toHaveBeenCalled();
+    expect(within(objectList).getByRole("rowheader", { name: "README.md" })).toBeInTheDocument();
+  });
+
   it("cleans restored legacy selected-key deletes without selected row ids", async () => {
     let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
     const initialState = makeState();
