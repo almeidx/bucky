@@ -1019,6 +1019,33 @@ describe("app CSS layout contract", () => {
     expectDeclarations(css, ".dialog-stack li", [["overflow-wrap", "anywhere"]]);
   });
 
+  it("keeps selected path lists clipped and themeable", async () => {
+    const css = await readFile(cssPath, "utf8");
+
+    expectDeclarations(css, ".selection-list", [
+      ["display", "grid"],
+      ["min-width", "0"],
+      ["gap", "6px"],
+      ["padding", "12px 18px 18px"],
+      ["border-top", "1px solid #e1e5eb"],
+    ]);
+    expectDeclarations(css, ".selection-list div", [
+      ["display", "grid"],
+      ["min-width", "0"],
+      ["grid-template-columns", "auto minmax(0, 1fr) auto"],
+      ["align-items", "center"],
+      ["gap", "8px"],
+      ["padding", "7px 8px"],
+    ]);
+    expectDeclarations(css, ".selection-list code", [
+      ["min-width", "0"],
+      ["overflow", "hidden"],
+      ["text-overflow", "ellipsis"],
+      ["white-space", "nowrap"],
+    ]);
+    expectDeclarations(css, ".selection-list code", [["color", "var(--text)"]]);
+  });
+
   it("keeps download dialog destination controls aligned", async () => {
     const css = await readFile(cssPath, "utf8");
 
