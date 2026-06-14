@@ -1176,6 +1176,51 @@ describe("Bucky renderer", () => {
     expect(within(inspectorPane as HTMLElement).getByText("MDX")).toBeInTheDocument();
   });
 
+  it("keeps unparseable provider timestamps visible instead of blanking them", async () => {
+    await renderWithMockApi({
+      api: {
+        listPrefix: vi.fn(async () => ({
+          bucket: "example-backups",
+          prefix: "",
+          rows: [
+            makeObjectRow({
+              key: "raw-date.txt",
+              prefix: "",
+              type: "object",
+              size: 64,
+              lastModified: "not-a-provider-date",
+              contentType: "text/plain",
+            }),
+          ],
+          isTruncated: false,
+          loadedCount: 1,
+          statusMessage: "End of prefix.",
+        })),
+        headObject: vi.fn(async (_connection, bucket, key) =>
+          objectDetailsToInspector({
+            bucket,
+            key,
+            size: 64,
+            lastModified: "not-a-provider-date",
+            contentType: "text/plain",
+          }),
+        ),
+      },
+    });
+    const user = userEvent.setup();
+
+    const objectList = await screen.findByRole("grid", { name: "Object list" });
+    expect(within(objectList).getByText("not-a-provider-date")).toBeInTheDocument();
+
+    await user.click(within(objectList).getByText("raw-date.txt"));
+
+    const inspectorPane = document.querySelector(".inspector");
+    expect(inspectorPane).toBeInstanceOf(HTMLElement);
+    expect(
+      within(inspectorPane as HTMLElement).getByText("not-a-provider-date"),
+    ).toBeInTheDocument();
+  });
+
   it("renders row warning and error indicators without relying on color alone", async () => {
     const rowError: NormalizedError = {
       category: "unknown",
@@ -8993,6 +9038,12 @@ describe("Bucky renderer", () => {
 
     expect(within(dialog).getByText("1 match")).toBeInTheDocument();
     expect(dialog.querySelector(".preview-find-match")).toHaveTextContent("ok");
+
+    await user.clear(findInput);
+    await user.type(findInput, "missing?");
+
+    expect(within(dialog).getByText("0 matches")).toBeInTheDocument();
+    expect(dialog.querySelector(".preview-find-match")).toBeNull();
   });
 
   it("closes the preview overlay with Escape without clearing selection", async () => {

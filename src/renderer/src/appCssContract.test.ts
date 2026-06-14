@@ -462,6 +462,37 @@ describe("app CSS layout contract", () => {
     ]);
   });
 
+  it("keeps preview find controls aligned and readable", async () => {
+    const css = await readFile(cssPath, "utf8");
+
+    expectDeclarations(css, ".preview-find", [
+      ["display", "grid"],
+      ["height", "38px"],
+      ["grid-template-columns", "auto minmax(0, 1fr) auto"],
+      ["width", "min(320px, 28vw)"],
+      ["align-items", "center"],
+      ["gap", "8px"],
+      ["padding", "0 10px"],
+    ]);
+    expectDeclarations(css, ".preview-find input", [
+      ["width", "100%"],
+      ["min-width", "0"],
+      ["border", "0"],
+      ["outline", "none"],
+    ]);
+    expectDeclarations(css, ".preview-find-count", [
+      ["min-width", "64px"],
+      ["font-size", "12px"],
+      ["text-align", "right"],
+      ["white-space", "nowrap"],
+    ]);
+    expectDeclarations(css, ".preview-find-match", [
+      ["border-radius", "2px"],
+      ["color", "var(--warning-text)"],
+      ["background", "var(--warning-bg)"],
+    ]);
+  });
+
   it("keeps custom context menus compact and themeable", async () => {
     const css = await readFile(cssPath, "utf8");
 
