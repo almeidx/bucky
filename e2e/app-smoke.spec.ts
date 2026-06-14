@@ -51,6 +51,13 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await expectToolbarFilterLayoutAndPixels(page);
     await expectBrowserStatusLayoutAndPixels(page);
     await expectTabCloseGeometryAndPixels(page);
+    await page.getByLabel("New tab").click();
+    const newTab = page.getByRole("button", { name: "Activate tab New tab" });
+    await expect(newTab).toBeVisible();
+    await page.getByRole("button", { name: "Activate tab example-backups" }).click();
+    await expect(page.getByText("manifest.json").first()).toBeVisible();
+    await newTab.click({ button: "middle" });
+    await expect(newTab).toHaveCount(0);
 
     const sidebarBox = await visibleBox(page.locator(".sidebar"), "sidebar");
     const workspaceBox = await visibleBox(page.locator(".workspace"), "workspace");

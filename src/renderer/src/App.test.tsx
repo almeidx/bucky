@@ -5691,6 +5691,86 @@ describe("Bucky renderer", () => {
     expect(screen.queryByRole("menu", { name: "Bucket actions" })).not.toBeInTheDocument();
   });
 
+  it("surfaces failed and stale sidebar bucket new-tab opens", async () => {
+    const listBuckets = vi.fn(async () => [
+      { name: "example-backups", status: "verified" as const, manuallyPinned: false },
+      { name: "logs", status: "verified" as const, manuallyPinned: false },
+    ]);
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
+      bucket: request.bucket,
+      prefix: request.prefix,
+      rows: [
+        {
+          id: `object:${request.bucket}/item.json`,
+          type: "object" as const,
+          key: "item.json",
+          displayName: `${request.bucket}-item.json`,
+          size: 128,
+        },
+      ],
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: "End of prefix.",
+    }));
+    const { api } = await renderWithMockApi({ api: { listBuckets, listPrefix } });
+    const user = userEvent.setup();
+    await screen.findByText("example-backups-item.json");
+    vi.mocked(api.updateTab).mockClear();
+    listPrefix.mockClear();
+
+    vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
+    fireEvent.contextMenu(await screen.findByLabelText("Open bucket logs"), {
+      clientX: 96,
+      clientY: 220,
+    });
+    await user.click(
+      within(await screen.findByRole("menu", { name: "Bucket actions" })).getByRole("menuitem", {
+        name: "Open in New Tab",
+      }),
+    );
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenCalledWith(
+        expect.objectContaining({
+          bucket: "logs",
+          prefix: "",
+          loaded: false,
+        }),
+      ),
+    );
+    expect(
+      await screen.findByText("Open bucket in new tab failed: State store unavailable."),
+    ).toBeInTheDocument();
+    expect(listPrefix).not.toHaveBeenCalled();
+
+    vi.mocked(api.updateTab).mockClear();
+    listPrefix.mockClear();
+    vi.mocked(api.updateTab).mockResolvedValueOnce(makeState());
+    fireEvent.contextMenu(await screen.findByLabelText("Open bucket logs"), {
+      clientX: 96,
+      clientY: 220,
+    });
+    await user.click(
+      within(await screen.findByRole("menu", { name: "Bucket actions" })).getByRole("menuitem", {
+        name: "Open in New Tab",
+      }),
+    );
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenCalledWith(
+        expect.objectContaining({
+          bucket: "logs",
+          prefix: "",
+          loaded: false,
+        }),
+      ),
+    );
+    expect(
+      await screen.findByText("Tab activation changed. Select the tab again to load it."),
+    ).toBeInTheDocument();
+    expect(listPrefix).not.toHaveBeenCalled();
+  });
+
   it("closes bucket context menus with Escape and suppresses nested native menus", async () => {
     await renderWithMockApi();
 
