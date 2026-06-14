@@ -26,6 +26,7 @@ import type {
   TransferId,
   TransferItem,
   UpdateConnectionInput,
+  UploadRequest,
   ValidationResult,
 } from "../shared/types.js";
 
@@ -60,6 +61,7 @@ export interface BuckyApi {
   cancelPreviewRequest(requestId: string): Promise<void>;
   presign(request: PresignRequest): Promise<PresignResult>;
   startDownload(request: DownloadRequest): Promise<OperationReport>;
+  startUpload(request: UploadRequest): Promise<OperationReport>;
   startDelete(plan: {
     connectionId: ConnectionId;
     bucket: string;
@@ -86,6 +88,8 @@ export interface BuckyApi {
   setVerboseLogging(verbose: boolean): Promise<RendererSnapshot>;
   chooseDirectory(defaultPath?: string): Promise<string | undefined>;
   chooseSavePath(defaultPath?: string): Promise<string | undefined>;
+  chooseUploadPaths(): Promise<string[]>;
+  droppedFilePaths(files: File[]): string[];
   localPathExists(path: string): Promise<boolean>;
   revealPath(path: string): Promise<void>;
   openPath(path: string): Promise<void>;

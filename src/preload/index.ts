@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from "electron";
+import { contextBridge, ipcRenderer, webUtils } from "electron";
 import type { BuckyApi } from "./api.js";
 import { NORMALIZED_IPC_ERROR_PREFIX } from "../shared/constants.js";
 import type { IpcEvents, NormalizedError } from "../shared/types.js";
@@ -63,6 +63,7 @@ function createIpcApi(): BuckyApi {
     cancelPreviewRequest: (requestId) => invokeIpc("object:preview:cancel", requestId),
     presign: (request) => invokeIpc("object:presign", request),
     startDownload: (request) => invokeIpc("operation:download", request),
+    startUpload: (request) => invokeIpc("operation:upload", request),
     startDelete: (plan) => invokeIpc("operation:delete", plan),
     startRename: (connectionId, plan) => invokeIpc("operation:rename", connectionId, plan),
     startTagEdit: (input) => invokeIpc("operation:tag-edit", input),
@@ -77,6 +78,11 @@ function createIpcApi(): BuckyApi {
     setVerboseLogging: (verbose) => invokeIpc("config:set-verbose-logging", verbose),
     chooseDirectory: (defaultPath) => invokeIpc("platform:choose-directory", defaultPath),
     chooseSavePath: (defaultPath) => invokeIpc("platform:choose-save-path", defaultPath),
+    chooseUploadPaths: () => invokeIpc("platform:choose-upload-paths"),
+    droppedFilePaths: (files) =>
+      files
+        .map((file) => webUtils.getPathForFile(file))
+        .filter((path): path is string => Boolean(path)),
     localPathExists: (path) => invokeIpc("platform:path-exists", path),
     revealPath: (path) => invokeIpc("platform:reveal", path),
     openPath: (path) => invokeIpc("platform:open", path),

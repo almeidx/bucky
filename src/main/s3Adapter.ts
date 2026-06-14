@@ -13,6 +13,7 @@ import {
   HeadObjectCommand,
   ListBucketsCommand,
   ListObjectsV2Command,
+  PutObjectCommand,
   PutObjectTaggingCommand,
   S3Client,
   StorageClass as S3StorageClassValues,
@@ -107,6 +108,15 @@ interface AdapterCopyInput {
   sourceKey: string;
   destinationBucket: string;
   destinationKey: string;
+  size?: number;
+  abortSignal?: AbortSignal;
+}
+
+interface AdapterPutObjectInput {
+  connectionId: ConnectionId;
+  bucket: string;
+  key: string;
+  body: Readable;
   size?: number;
   abortSignal?: AbortSignal;
 }
@@ -788,6 +798,22 @@ export class S3Adapter {
     );
   }
 
+  async putObject(input: AdapterPutObjectInput): Promise<void> {
+    const normalized = normalizeAdapterPutObjectInput(input);
+    const { client } = await this.bundle(normalized.connectionId, normalized.bucket);
+    await this.limitFor(normalized.connectionId)(() =>
+      client.send(
+        new PutObjectCommand({
+          Bucket: normalized.bucket,
+          Key: normalized.key,
+          Body: normalized.body,
+          ContentLength: normalized.size,
+        }),
+        { abortSignal: normalized.abortSignal },
+      ),
+    );
+  }
+
   async getTags(
     connectionId: ConnectionId,
     bucket: string,
@@ -1148,6 +1174,25 @@ function normalizeAdapterCopyInput(input: AdapterCopyInput): AdapterCopyInput {
     size: input.size,
     abortSignal: input.abortSignal,
   };
+}
+
+function normalizeAdapterPutObjectInput(input: AdapterPutObjectInput): AdapterPutObjectInput {
+  const identity = normalizeAdapterObjectIdentity(input);
+  if (!(input.body instanceof Readable)) {
+    throw new Error("Upload body must be a readable stream.");
+  }
+  const normalized: AdapterPutObjectInput = {
+    ...identity,
+    body: input.body,
+    abortSignal: input.abortSignal,
+  };
+  if (input.size !== undefined) {
+    if (typeof input.size !== "number" || !Number.isFinite(input.size) || input.size < 0) {
+      throw new Error("Upload size must be a non-negative number.");
+    }
+    normalized.size = input.size;
+  }
+  return normalized;
 }
 
 function normalizeAdapterDeleteInput(input: AdapterDeleteInput): AdapterDeleteInput {

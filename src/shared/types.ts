@@ -36,6 +36,7 @@ export type TransferStatus =
   | "skipped";
 export type OperationKind =
   | "download"
+  | "upload"
   | "delete"
   | "copy"
   | "rename"
@@ -289,6 +290,14 @@ export interface DownloadRequest {
   conflictPolicy: ConflictPolicy;
 }
 
+export interface UploadRequest {
+  connectionId: ConnectionId;
+  bucket: string;
+  prefix: string;
+  paths: string[];
+  conflictPolicy: RemoteConflictPolicy;
+}
+
 export interface TransferItem {
   id: TransferId;
   operationId: OperationId;
@@ -465,6 +474,7 @@ export type NativeMenuCommand =
   | "new-tab"
   | "close-tab"
   | "download"
+  | "upload"
   | "copy-key"
   | "copy-uri"
   | "select-all"

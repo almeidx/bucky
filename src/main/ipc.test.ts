@@ -745,6 +745,7 @@ describe("IPC registration", () => {
     };
     const queue = {
       startDownload: vi.fn(async () => ({ id: "op_download" })),
+      startUpload: vi.fn(async () => ({ id: "op_upload" })),
       startDelete: vi.fn(async () => ({ id: "op_delete" })),
       startRename: vi.fn(async () => ({ id: "op_rename" })),
       startTagEdit: vi.fn(async () => ({ id: "op_tag" })),
@@ -762,12 +763,26 @@ describe("IPC registration", () => {
     };
 
     await call("operation:download", download);
+    await call("operation:upload", {
+      connectionId: "conn",
+      bucket: "bucket",
+      prefix: "",
+      paths: ["/tmp/upload.txt"],
+      conflictPolicy: "overwrite",
+    });
     await call("operation:delete", deletePlan);
     await call("operation:rename", " conn ", renamePlan);
     await call("operation:tag-edit", tagEdit);
     await call("operation:metadata-rewrite", metadataRewrite);
 
     expect(queue.startDownload).toHaveBeenCalledWith(download);
+    expect(queue.startUpload).toHaveBeenCalledWith({
+      connectionId: "conn",
+      bucket: "bucket",
+      prefix: "",
+      paths: ["/tmp/upload.txt"],
+      conflictPolicy: "overwrite",
+    });
     expect(queue.startDelete).toHaveBeenCalledWith(deletePlan);
     expect(queue.startRename).toHaveBeenCalledWith("conn", renamePlan);
     expect(queue.startTagEdit).toHaveBeenCalledWith(tagEdit);
@@ -778,6 +793,7 @@ describe("IPC registration", () => {
     const { registerIpc } = await import("./ipc.js");
     const queue = {
       startDownload: vi.fn(async () => ({ id: "op_download" })),
+      startUpload: vi.fn(async () => ({ id: "op_upload" })),
       startDelete: vi.fn(async () => ({ id: "op_delete" })),
       startRename: vi.fn(async () => ({ id: "op_rename" })),
       startTagEdit: vi.fn(async () => ({ id: "op_tag" })),
@@ -797,6 +813,9 @@ describe("IPC registration", () => {
     await expect(call("operation:download", undefined)).rejects.toThrow(
       "Download operation input must be an object",
     );
+    await expect(call("operation:upload", undefined)).rejects.toThrow(
+      "Upload operation input must be an object",
+    );
     await expect(call("operation:delete", [])).rejects.toThrow(
       "Delete operation input must be an object",
     );
@@ -814,6 +833,7 @@ describe("IPC registration", () => {
     );
 
     expect(queue.startDownload).not.toHaveBeenCalled();
+    expect(queue.startUpload).not.toHaveBeenCalled();
     expect(queue.startDelete).not.toHaveBeenCalled();
     expect(queue.startRename).not.toHaveBeenCalled();
     expect(queue.startTagEdit).not.toHaveBeenCalled();
@@ -1325,6 +1345,7 @@ describe("IPC registration", () => {
     const queue = {
       transfers: [],
       startDownload: vi.fn(async () => ({ id: "op_download" })),
+      startUpload: vi.fn(async () => ({ id: "op_upload" })),
       startDelete: vi.fn(async () => ({ id: "op_delete" })),
       startRename: vi.fn(async () => ({ id: "op_rename" })),
       startTagEdit: vi.fn(async () => ({ id: "op_tag" })),
@@ -1370,6 +1391,10 @@ describe("IPC registration", () => {
       .mockResolvedValueOnce({
         canceled: false,
         filePaths: ["/tmp/downloads-fallback"],
+      })
+      .mockResolvedValueOnce({
+        canceled: false,
+        filePaths: ["/tmp/upload-a.txt", "/tmp/upload-folder"],
       });
     electronMock.dialog.showSaveDialog
       .mockResolvedValueOnce({
@@ -1416,6 +1441,13 @@ describe("IPC registration", () => {
     await call("object:head", connectionId, "bucket", "manifest.json", true);
     await call("object:preview", { connectionId, bucket: "bucket", key: "manifest.json" });
     await call("operation:download", { connectionId, bucket: "bucket" });
+    await call("operation:upload", {
+      connectionId,
+      bucket: "bucket",
+      prefix: "",
+      paths: ["/tmp/upload.txt"],
+      conflictPolicy: "overwrite",
+    });
     await call("operation:delete", { connectionId, bucket: "bucket", keys: [], prefixes: [] });
     await call("operation:rename", connectionId, { items: [] });
     await call("operation:tag-edit", { connectionId, bucket: "bucket", key: "key", tags: {} });
@@ -1439,6 +1471,10 @@ describe("IPC registration", () => {
     await expect(call("platform:choose-save-path")).resolves.toBe(
       "/tmp/downloads-fallback/manifest.json",
     );
+    await expect(call("platform:choose-upload-paths")).resolves.toEqual([
+      "/tmp/upload-a.txt",
+      "/tmp/upload-folder",
+    ]);
     await expect(call("platform:path-exists", "/tmp")).resolves.toBe(true);
     await expect(call("platform:path-exists", "/tmp/bucky-ipc-definitely-missing")).resolves.toBe(
       false,
@@ -1449,6 +1485,10 @@ describe("IPC registration", () => {
     expect(electronMock.dialog.showOpenDialog).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({ defaultPath: undefined }),
+    );
+    expect(electronMock.dialog.showOpenDialog).toHaveBeenNthCalledWith(
+      3,
+      expect.objectContaining({ properties: ["openFile", "openDirectory", "multiSelections"] }),
     );
     expect(electronMock.dialog.showSaveDialog).toHaveBeenNthCalledWith(
       2,

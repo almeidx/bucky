@@ -77,6 +77,7 @@ vi.mock("@aws-sdk/client-s3", () => {
   class GetObjectCommand extends Command {}
   class DeleteObjectsCommand extends Command {}
   class CopyObjectCommand extends Command {}
+  class PutObjectCommand extends Command {}
   const StorageClass = {
     DEEP_ARCHIVE: "DEEP_ARCHIVE",
     EXPRESS_ONEZONE: "EXPRESS_ONEZONE",
@@ -110,6 +111,7 @@ vi.mock("@aws-sdk/client-s3", () => {
     GetObjectCommand,
     DeleteObjectsCommand,
     CopyObjectCommand,
+    PutObjectCommand,
     StorageClass,
   };
 });
@@ -4110,6 +4112,31 @@ describe("S3Adapter", () => {
         CopySource: "source/%20folder/source.txt%20",
       }),
     );
+  });
+
+  it("normalizes upload identity before SDK put object", async () => {
+    const adapter = await createAdapter();
+    const controller = new AbortController();
+    const body = Readable.from(["hello"]);
+    awsMock.send.mockResolvedValue({});
+
+    await adapter.putObject({
+      connectionId: " conn " as ConnectionId,
+      bucket: " bucket ",
+      key: " folder/upload.txt ",
+      body,
+      size: 5,
+      abortSignal: controller.signal,
+    });
+
+    expect(awsMock.send.mock.calls[0]?.[0]?.constructor.name).toBe("PutObjectCommand");
+    expect(awsMock.send.mock.calls[0]?.[0]?.input).toEqual({
+      Bucket: "bucket",
+      Key: " folder/upload.txt ",
+      Body: body,
+      ContentLength: 5,
+    });
+    expect(awsMock.send.mock.calls[0]?.[1]).toEqual({ abortSignal: controller.signal });
   });
 
   it("rejects malformed copy identity before SDK copy", async () => {

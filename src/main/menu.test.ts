@@ -63,6 +63,7 @@ describe("application menu", () => {
       ["New Tab", "CmdOrCtrl+T", "new-tab"],
       ["Close Tab", "CmdOrCtrl+W", "close-tab"],
       ["Download Selection", "CmdOrCtrl+D", "download"],
+      ["Upload Files or Folders", "CmdOrCtrl+U", "upload"],
       ["Copy Selected Keys", "CmdOrCtrl+C", "copy-key"],
       ["Copy Selected S3 URIs", "CmdOrCtrl+Shift+C", "copy-uri"],
       ["Select All Loaded Rows", "CmdOrCtrl+A", "select-all"],

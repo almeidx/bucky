@@ -28,6 +28,9 @@ const electronMock = vi.hoisted(() => ({
       electronMock.listeners.get(channel)?.delete(listener);
     }),
   },
+  webUtils: {
+    getPathForFile: vi.fn((file: File) => `/tmp/uploads/${file.name}`),
+  },
 }));
 
 const e2eMock = vi.hoisted(() => ({
@@ -37,6 +40,7 @@ const e2eMock = vi.hoisted(() => ({
 vi.mock("electron", () => ({
   contextBridge: electronMock.contextBridge,
   ipcRenderer: electronMock.ipcRenderer,
+  webUtils: electronMock.webUtils,
 }));
 
 vi.mock("./e2eMock.js", () => ({
@@ -55,6 +59,7 @@ describe("preload bridge", () => {
     electronMock.ipcRenderer.invoke.mockClear();
     electronMock.ipcRenderer.on.mockClear();
     electronMock.ipcRenderer.off.mockClear();
+    electronMock.webUtils.getPathForFile.mockClear();
     e2eMock.createE2eMockApi.mockClear();
     process.env.BUCKY_E2E_MOCK = "";
     process.env.NODE_ENV = "test";
@@ -100,6 +105,7 @@ describe("preload bridge", () => {
     await api.cancelPreviewRequest("preview-1");
     await api.presign({ key: "object.txt" } as Parameters<BuckyApi["presign"]>[0]);
     await api.startDownload({ bucket: "bucket" } as Parameters<BuckyApi["startDownload"]>[0]);
+    await api.startUpload({ bucket: "bucket" } as Parameters<BuckyApi["startUpload"]>[0]);
     await api.startDelete({
       connectionId: "conn",
       bucket: "bucket",
@@ -125,6 +131,10 @@ describe("preload bridge", () => {
     await api.setVerboseLogging(true);
     await api.chooseDirectory("/tmp");
     await api.chooseSavePath("/tmp/object.txt");
+    await api.chooseUploadPaths();
+    expect(api.droppedFilePaths([new File(["x"], "object.txt")])).toEqual([
+      "/tmp/uploads/object.txt",
+    ]);
     await api.localPathExists("/tmp/object.txt");
     await api.revealPath("/tmp/object.txt");
     await api.openPath("/tmp/object.txt");
@@ -156,6 +166,7 @@ describe("preload bridge", () => {
       "object:preview:cancel",
       "object:presign",
       "operation:download",
+      "operation:upload",
       "operation:delete",
       "operation:rename",
       "operation:tag-edit",
@@ -169,6 +180,7 @@ describe("preload bridge", () => {
       "config:set-verbose-logging",
       "platform:choose-directory",
       "platform:choose-save-path",
+      "platform:choose-upload-paths",
       "platform:path-exists",
       "platform:reveal",
       "platform:open",
@@ -186,6 +198,7 @@ describe("preload bridge", () => {
     expect(electronMock.ipcRenderer.invoke).toHaveBeenCalledWith("operation:rename", "conn", {
       items: [],
     });
+    expect(electronMock.webUtils.getPathForFile).toHaveBeenCalledWith(expect.any(File));
   });
 
   it("uses the E2E mock API only when explicitly enabled under test", async () => {

@@ -287,6 +287,9 @@ function accessDeniedHint(operation: string): string {
   if (lower.includes("delete")) {
     return "Check that the credentials allow s3:DeleteObject for the selected key or prefix.";
   }
+  if (lower.includes("upload")) {
+    return "Check that the credentials allow s3:PutObject for the destination key.";
+  }
   if (lower.includes("tag")) {
     return "Check that the credentials allow s3:GetObjectTagging and s3:PutObjectTagging for this object.";
   }

@@ -209,6 +209,7 @@ function normalizeError(input: unknown): NormalizedError | undefined {
 function isOperationKind(value: unknown): value is OperationKind {
   return (
     value === "download" ||
+    value === "upload" ||
     value === "delete" ||
     value === "copy" ||
     value === "rename" ||

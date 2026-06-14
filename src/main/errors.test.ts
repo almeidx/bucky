@@ -506,6 +506,7 @@ describe("normalizeError", () => {
     ["list buckets", "s3:ListAllMyBuckets"],
     ["head bucket", "s3:HeadBucket"],
     ["download object", "s3:GetObject"],
+    ["upload object", "s3:PutObject"],
     ["delete", "s3:DeleteObject"],
     ["tag-edit", "s3:PutObjectTagging"],
     ["metadata-rewrite", "s3:PutObject"],

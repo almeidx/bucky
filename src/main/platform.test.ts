@@ -872,6 +872,19 @@ describe("platform integration helpers", () => {
     });
   });
 
+  it("chooses upload files and directories through Electron APIs", async () => {
+    electronMock.showOpenDialog.mockResolvedValueOnce({
+      canceled: false,
+      filePaths: ["/tmp/upload.txt", "/tmp/upload-folder"],
+    });
+    const { chooseUploadPaths } = await import("./platform.js");
+
+    await expect(chooseUploadPaths()).resolves.toEqual(["/tmp/upload.txt", "/tmp/upload-folder"]);
+    expect(electronMock.showOpenDialog).toHaveBeenCalledWith({
+      properties: ["openFile", "openDirectory", "multiSelections"],
+    });
+  });
+
   it("returns undefined when picker dialogs are canceled", async () => {
     await withCommands([], async () => {
       electronMock.showOpenDialog.mockResolvedValueOnce({ canceled: true, filePaths: [] });

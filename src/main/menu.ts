@@ -50,6 +50,11 @@ export function createApplicationMenuTemplate(
           accelerator: "CmdOrCtrl+D",
           click: () => sendCommand("download"),
         },
+        {
+          label: "Upload Files or Folders",
+          accelerator: "CmdOrCtrl+U",
+          click: () => sendCommand("upload"),
+        },
         { type: "separator" },
         { role: "quit" },
       ],

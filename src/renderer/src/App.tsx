@@ -29,10 +29,12 @@ import {
   Tags,
   TerminalSquare,
   Trash2,
+  Upload,
   X,
 } from "lucide-react";
 import {
   ButtonHTMLAttributes,
+  DragEvent,
   FormEvent,
   KeyboardEvent,
   ReactElement,
@@ -89,6 +91,7 @@ import type {
   SortDirection,
   TransferItem,
   UpdateConnectionInput,
+  UploadRequest,
   ValidationResult,
 } from "../../shared/types.js";
 
@@ -170,6 +173,13 @@ type DialogState =
       alwaysAsk: boolean;
     }
   | {
+      kind: "upload";
+      paths: string[];
+      source: DialogSource;
+      prefix: string;
+      conflictPolicy: UploadRequest["conflictPolicy"];
+    }
+  | {
       kind: "load-all";
       source: DialogSource;
       reason: "filter" | "manual" | "sort";
@@ -196,6 +206,7 @@ type DialogState =
 
 type MetadataDialogState = Extract<DialogState, { kind: "metadata" }>;
 type DownloadDialogState = Extract<DialogState, { kind: "download" }>;
+type UploadDialogState = Extract<DialogState, { kind: "upload" }>;
 type RegionMismatchDialogState = Extract<DialogState, { kind: "region-mismatch" }>;
 
 interface MetadataDialogValues {
@@ -337,6 +348,8 @@ const STALE_PREFIX_NAVIGATION_STATUS =
 const STALE_VIEW_STATE_STATUS = "View state changed. Repeat the action to continue.";
 const STALE_DOWNLOAD_SELECTION_STATUS =
   "Download selection changed. Select the items again to start a download.";
+const STALE_UPLOAD_TARGET_STATUS =
+  "Upload target changed. Choose the files or folders again to upload.";
 const STALE_COPY_STATUS = "Copy context changed. Repeat the copy action to continue.";
 const MAX_NAVIGATION_HISTORY = 50;
 const HISTORY_MOUSE_BACK_BUTTON = 3;
@@ -364,6 +377,7 @@ export default function App(): ReactElement {
   const [paletteQuerySeeded, setPaletteQuerySeeded] = useState(false);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | undefined>();
   const [bucketContextMenu, setBucketContextMenu] = useState<BucketContextMenuState | undefined>();
+  const [draggingUpload, setDraggingUpload] = useState(false);
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => loadThemeMode());
   const [transfers, setTransfers] = useState<TransferItem[]>([]);
   const [reports, setReports] = useState<OperationReport[]>([]);
@@ -762,6 +776,14 @@ export default function App(): ReactElement {
       }
       if (
         (event.ctrlKey || event.metaKey) &&
+        event.key.toLowerCase() === "u" &&
+        !isEditableTarget(event.target)
+      ) {
+        event.preventDefault();
+        void requestUpload();
+      }
+      if (
+        (event.ctrlKey || event.metaKey) &&
         event.key.toLowerCase() === "c" &&
         !isEditableTarget(event.target)
       ) {
@@ -862,6 +884,8 @@ export default function App(): ReactElement {
       await closeActiveTab();
     } else if (command === "download") {
       await requestDownload();
+    } else if (command === "upload") {
+      await requestUpload();
     } else if (command === "copy-key") {
       await copySelection("key");
     } else if (command === "copy-uri") {
@@ -3422,6 +3446,105 @@ export default function App(): ReactElement {
     return true;
   }
 
+  async function requestUpload(
+    paths?: string[],
+    source = dialogSourceFromTab(activeTabValue),
+  ): Promise<void> {
+    if (!source) {
+      return;
+    }
+    let selectedPaths = paths;
+    if (!selectedPaths) {
+      try {
+        selectedPaths = await api.chooseUploadPaths();
+      } catch (error) {
+        if (closeStaleUploadDialog(source)) {
+          return;
+        }
+        setPage((current) => ({
+          ...current,
+          status: `Upload file selection failed: ${userActionErrorMessage(error)}`,
+        }));
+        return;
+      }
+    }
+    if (closeStaleUploadDialog(source)) {
+      return;
+    }
+    const usablePaths = selectedPaths.filter((path) => path.trim());
+    if (usablePaths.length === 0) {
+      return;
+    }
+    setDialog({
+      kind: "upload",
+      paths: usablePaths,
+      source,
+      prefix: source.prefix,
+      conflictPolicy: "overwrite",
+    });
+  }
+
+  async function confirmUpload(): Promise<void> {
+    if (dialog.kind !== "upload") {
+      return;
+    }
+    if (closeStaleUploadDialog(dialog.source)) {
+      return;
+    }
+    const uploadDialog = dialog;
+    try {
+      await api.startUpload({
+        connectionId: dialog.source.connectionId,
+        bucket: dialog.source.bucket,
+        prefix: dialog.prefix,
+        paths: dialog.paths,
+        conflictPolicy: dialog.conflictPolicy,
+      });
+      setDialog((current) =>
+        isSameUploadDialog(current, uploadDialog) ? { kind: "none" } : current,
+      );
+      setPage((current) => ({ ...current, status: "Upload queued." }));
+    } catch (error) {
+      if (closeStaleUploadDialogFor(uploadDialog)) {
+        return;
+      }
+      setPage((current) => ({
+        ...current,
+        status: `Upload start failed: ${userActionErrorMessage(error)}`,
+      }));
+    }
+  }
+
+  function closeStaleUploadDialog(source: DialogSource): boolean {
+    if (isActiveDialogSource(latestActiveTab(), source)) {
+      return false;
+    }
+    setDialog((current) =>
+      current.kind === "upload" && isSameDialogSource(current.source, source)
+        ? { kind: "none" }
+        : current,
+    );
+    setPage((current) => ({
+      ...current,
+      status: STALE_UPLOAD_TARGET_STATUS,
+    }));
+    return true;
+  }
+
+  function closeStaleUploadDialogFor(uploadDialog: UploadDialogState): boolean {
+    if (isActiveDialogSource(latestActiveTab(), uploadDialog.source)) {
+      return false;
+    }
+    setDialog((current) =>
+      isSameUploadDialog(current, uploadDialog) ? { kind: "none" } : current,
+    );
+    setPage((current) => ({
+      ...current,
+      status: STALE_UPLOAD_TARGET_STATUS,
+    }));
+    return true;
+  }
+
   async function confirmRegionAdoption(): Promise<void> {
     if (dialog.kind !== "region-mismatch") {
       return;
@@ -4676,6 +4799,8 @@ export default function App(): ReactElement {
       await requestDownload();
     } else if (value === "download-options") {
       await requestDownload(true);
+    } else if (value === "upload") {
+      await requestUpload();
     } else if (value === "delete-selection") {
       await requestDelete();
     } else if (value === "rename-selection") {
@@ -4713,6 +4838,44 @@ export default function App(): ReactElement {
     if (element.scrollTop + element.clientHeight > element.scrollHeight - 320) {
       void prefetchNextPage();
     }
+  }
+
+  function handleUploadDragOver(event: DragEvent<HTMLElement>): void {
+    if (!event.dataTransfer.types.includes("Files") || !dialogSourceFromTab(activeTabValue)) {
+      return;
+    }
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+    setDraggingUpload(true);
+  }
+
+  function handleUploadDragLeave(event: DragEvent<HTMLElement>): void {
+    if (
+      event.currentTarget instanceof Node &&
+      event.relatedTarget instanceof Node &&
+      event.currentTarget.contains(event.relatedTarget)
+    ) {
+      return;
+    }
+    setDraggingUpload(false);
+  }
+
+  function handleUploadDrop(event: DragEvent<HTMLElement>): void {
+    const source = dialogSourceFromTab(activeTabValue);
+    if (!source) {
+      return;
+    }
+    event.preventDefault();
+    setDraggingUpload(false);
+    const paths = api.droppedFilePaths(Array.from(event.dataTransfer.files));
+    if (paths.length === 0) {
+      setPage((current) => ({
+        ...current,
+        status: "Dropped items did not expose local paths for upload.",
+      }));
+      return;
+    }
+    void requestUpload(paths, source);
   }
 
   if (!snapshot) {
@@ -5008,6 +5171,15 @@ export default function App(): ReactElement {
             >
               <RefreshCw />
             </AppButton>
+            <AppButton
+              aria-label="Upload files or folders"
+              className="icon-button"
+              disabled={!tab?.connectionId || !tab.bucket}
+              onClick={() => void requestUpload()}
+              title="Upload files or folders"
+            >
+              <Upload />
+            </AppButton>
             <PathBar inputRef={pathInputRef} value={tab?.prefix ?? ""} onSubmit={jumpPath} />
             <label className="bucket-filter">
               <ListFilter />
@@ -5106,7 +5278,12 @@ export default function App(): ReactElement {
             snapshot.state.layout.inspectorOpen ? "content-grid" : "content-grid inspector-closed"
           }
         >
-          <section className="browser-panel">
+          <section
+            className={draggingUpload ? "browser-panel upload-dragging" : "browser-panel"}
+            onDragLeave={handleUploadDragLeave}
+            onDragOver={handleUploadDragOver}
+            onDrop={handleUploadDrop}
+          >
             <div
               aria-activedescendant={activeRowElementId}
               aria-colcount={5}
@@ -5382,6 +5559,7 @@ export default function App(): ReactElement {
         chooseDownloadFileDestination={chooseDownloadFileDestination}
         chooseDownloadDestination={chooseDownloadDestination}
         confirmDownload={confirmDownload}
+        confirmUpload={confirmUpload}
         confirmLoadAll={confirmLoadAll}
         confirmRowSoftCeiling={confirmRowSoftCeiling}
         confirmRegionAdoption={confirmRegionAdoption}
@@ -6314,7 +6492,8 @@ function isCancelableTransfer(transfer: TransferItem): boolean {
 
 function formatTransferByteProgress(transfer: TransferItem): string {
   if (transfer.bytesTotal === undefined) {
-    return `${formatBytes(transfer.bytesDone)} downloaded`;
+    const verb = transfer.kind === "upload" ? "uploaded" : "downloaded";
+    return `${formatBytes(transfer.bytesDone)} ${verb}`;
   }
   return `${formatBytes(transfer.bytesDone)} / ${formatBytes(transfer.bytesTotal)}`;
 }
@@ -6716,6 +6895,9 @@ function buildPaletteActions(input: {
       ? { value: "close-diagnostics", label: "Close Diagnostics" }
       : { value: "open-diagnostics", label: "Open Diagnostics" },
     { value: "select-all", label: "Select All Loaded" },
+    ...(input.tab?.connectionId && input.tab.bucket
+      ? [{ value: "upload", label: "Upload Files or Folders" }]
+      : []),
   ];
   const singleObject =
     input.selectedRows.length === 1 && input.selectedRows[0]?.type !== "prefix"
@@ -6867,6 +7049,7 @@ function DialogRenderer(props: {
   chooseDownloadFileDestination(): Promise<void>;
   chooseDownloadDestination(): Promise<void>;
   confirmDownload(): Promise<void>;
+  confirmUpload(): Promise<void>;
   confirmLoadAll(): Promise<void>;
   confirmRowSoftCeiling(): Promise<void>;
   confirmRegionAdoption(): Promise<void>;
@@ -7178,6 +7361,39 @@ function DialogRenderer(props: {
             </AppButton>
           </div>
         )}
+        {dialog.kind === "upload" && (
+          <div className="dialog-stack">
+            <h2>Upload</h2>
+            <p>
+              Upload {pluralize(dialog.paths.length, "local item")} to {dialog.source.bucket}
+              {dialog.prefix ? ` under ${dialog.prefix}` : ""}.
+            </p>
+            <ul>
+              {dialog.paths.slice(0, 6).map((path) => (
+                <li key={path}>{path}</li>
+              ))}
+              {dialog.paths.length > 6 && <li>{dialog.paths.length - 6} more item(s)</li>}
+            </ul>
+            <select
+              aria-label="Remote conflict policy"
+              value={dialog.conflictPolicy}
+              onChange={(event) =>
+                setDialog({
+                  ...dialog,
+                  conflictPolicy: event.currentTarget.value as UploadRequest["conflictPolicy"],
+                })
+              }
+            >
+              <option value="overwrite">Overwrite remote objects</option>
+              <option value="skip">Skip remote objects</option>
+              <option value="cancel">Cancel conflicting uploads</option>
+            </select>
+            <AppButton aria-label="Start upload" onClick={() => void props.confirmUpload()}>
+              <Upload />
+              Start
+            </AppButton>
+          </div>
+        )}
         {dialog.kind === "load-all" && (
           <div className="dialog-stack">
             <h2>{loadAllDialogTitle(dialog.reason)}</h2>
@@ -7485,6 +7701,8 @@ function dialogAccessibleName(dialog: Exclude<DialogState, { kind: "none" }>): s
       return "Presigned GET";
     case "download":
       return "Download";
+    case "upload":
+      return "Upload";
     case "load-all":
       return loadAllDialogTitle(dialog.reason);
     case "row-ceiling":
@@ -8383,6 +8601,16 @@ function isSameDownloadDialog(dialog: DialogState, expected: DownloadDialogState
     dialog.conflictPolicy === expected.conflictPolicy &&
     dialog.rememberDefault === expected.rememberDefault &&
     dialog.alwaysAsk === expected.alwaysAsk
+  );
+}
+
+function isSameUploadDialog(dialog: DialogState, expected: UploadDialogState): boolean {
+  return (
+    dialog.kind === "upload" &&
+    isSameDialogSource(dialog.source, expected.source) &&
+    areStringArraysEqual(dialog.paths, expected.paths) &&
+    dialog.prefix === expected.prefix &&
+    dialog.conflictPolicy === expected.conflictPolicy
   );
 }
 

@@ -93,6 +93,13 @@ export async function chooseSavePath(defaultPath?: string): Promise<string | und
   return result.canceled ? undefined : result.filePath;
 }
 
+export async function chooseUploadPaths(): Promise<string[]> {
+  const result = await dialog.showOpenDialog({
+    properties: ["openFile", "openDirectory", "multiSelections"],
+  });
+  return result.canceled ? [] : result.filePaths;
+}
+
 async function commandExists(command: string): Promise<boolean> {
   const pathEnv = process.env.PATH;
   if (!pathEnv) {

@@ -109,6 +109,9 @@ describe("E2E preload mock", () => {
     });
 
     await expect(
+      api.startUpload({} as Parameters<typeof api.startUpload>[0]),
+    ).resolves.toMatchObject({ kind: "upload", summary: "Upload queued." });
+    await expect(
       api.startRename(connection.id, {} as Parameters<typeof api.startRename>[1]),
     ).resolves.toMatchObject({ kind: "rename", summary: "Rename queued." });
     await expect(
@@ -148,6 +151,8 @@ describe("E2E preload mock", () => {
     expect(await api.chooseSavePath("/tmp/manifest.json")).toBe(
       "/tmp/bucky-e2e-downloads/manifest.json",
     );
+    expect(await api.chooseUploadPaths()).toEqual(["/tmp/bucky-e2e-uploads/manifest.json"]);
+    expect(api.droppedFilePaths([new File(["x"], "dropped.txt")])).toEqual(["dropped.txt"]);
     expect(await api.localPathExists("/tmp/manifest.json")).toBe(false);
     await expect(api.revealPath("/tmp/manifest.json")).resolves.toBeUndefined();
     await expect(api.openPath("/tmp/manifest.json")).resolves.toBeUndefined();

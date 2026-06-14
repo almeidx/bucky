@@ -2,9 +2,9 @@ import { GetObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
 import pLimit, { type LimitFunction } from "p-limit";
 import { createReadStream, createWriteStream } from "node:fs";
 import type { Stats } from "node:fs";
-import { lstat, mkdir, open, rename, rm, stat } from "node:fs/promises";
+import { lstat, mkdir, open, readdir, rename, rm, stat } from "node:fs/promises";
 import { createHash } from "node:crypto";
-import { basename, dirname, extname, join } from "node:path";
+import { basename, dirname, extname, join, relative, sep } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { Readable, Transform } from "node:stream";
 import type { ReadableStream as NodeReadableStream } from "node:stream/web";
@@ -35,6 +35,7 @@ import type {
   RemoteConflictPolicy,
   TransferId,
   TransferItem,
+  UploadRequest,
 } from "../shared/types.js";
 import { normalizeError } from "./errors.js";
 import { warnBestEffort, type Logger } from "./logger.js";
@@ -53,6 +54,11 @@ interface DownloadRetryContext {
   resumeIdentity?: DownloadResumeIdentity;
 }
 
+interface UploadRetryContext {
+  request: UploadRequest;
+  item: UploadPlanItem;
+}
+
 interface DownloadResumeIdentity {
   etag?: string;
   contentLength?: number;
@@ -62,6 +68,12 @@ type DownloadTargetResolution =
   | { status: "download"; path: string }
   | { status: "skip"; message: string }
   | { status: "cancel"; message: string };
+
+interface UploadPlanItem {
+  path: string;
+  key: string;
+  size: number;
+}
 
 interface PartialRegistry {
   register(path: string): Promise<void>;
@@ -83,6 +95,7 @@ interface DeleteInput {
 }
 
 type OperationRetryContext =
+  | { kind: "upload"; input: UploadRequest; attemptedItems: UploadPlanItem[] }
   | { kind: "delete"; input: DeleteInput }
   | {
       kind: "rename";
@@ -100,6 +113,7 @@ export class OperationQueue {
   private readonly operationControllers = new Map<OperationId, AbortController>();
   private readonly abortControllers = new Map<TransferId, AbortController>();
   private readonly downloadContexts = new Map<TransferId, DownloadRetryContext>();
+  private readonly uploadContexts = new Map<TransferId, UploadRetryContext>();
   private readonly operationContexts = new Map<OperationId, OperationRetryContext>();
   private readonly listeners = new Set<ChangeListener>();
 
@@ -118,6 +132,19 @@ export class OperationQueue {
     const normalized = normalizeDownloadInput(request);
     const report = this.createReport("download", "Download queued.");
     void this.runDownload(report, normalized);
+    return structuredClone(report);
+  }
+
+  async startUpload(request: unknown): Promise<OperationReport> {
+    const normalized = normalizeUploadInput(request);
+    const report = this.createReport("upload", "Upload queued.");
+    const context: OperationRetryContext = {
+      kind: "upload",
+      input: normalized,
+      attemptedItems: [],
+    };
+    this.operationContexts.set(report.id, context);
+    void this.runUpload(report, normalized, context);
     return structuredClone(report);
   }
 
@@ -201,7 +228,7 @@ export class OperationQueue {
     controller?.abort();
     const item = this.transfers.find((transfer) => transfer.id === id);
     if (item?.status === "queued") {
-      this.markTransferCanceled(item, "Canceled before download started.");
+      this.markTransferCanceled(item, queuedCancelMessage(item.kind));
       this.emit();
     } else if (item?.status === "running") {
       item.status = "canceling";
@@ -268,14 +295,19 @@ export class OperationQueue {
 
   async retryTransfer(id: TransferId): Promise<OperationReport> {
     const transfer = this.transfers.find((item) => item.id === id);
-    const context = this.downloadContexts.get(id);
-    if (!transfer || transfer.kind !== "download" || !context) {
+    const downloadContext = this.downloadContexts.get(id);
+    const uploadContext = this.uploadContexts.get(id);
+    if (
+      !transfer ||
+      ((transfer.kind !== "download" || !downloadContext) &&
+        (transfer.kind !== "upload" || !uploadContext))
+    ) {
       throw new Error("Transfer cannot be retried.");
     }
     if (transfer.status !== "failed" && transfer.status !== "canceled") {
       throw new Error("Only failed or canceled transfers can be retried.");
     }
-    const report = this.createReport("download", "Retry queued.");
+    const report = this.createReport(transfer.kind, "Retry queued.");
     transfer.operationId = report.id;
     transfer.status = "queued";
     transfer.message = "Retry queued.";
@@ -285,7 +317,11 @@ export class OperationQueue {
     transfer.bytesDone = 0;
     transfer.bytesTotal = undefined;
     this.emit();
-    void this.runTransferRetry(report, transfer, context);
+    if (transfer.kind === "upload") {
+      void this.runUploadTransferRetry(report, transfer, uploadContext!);
+    } else {
+      void this.runDownloadTransferRetry(report, transfer, downloadContext!);
+    }
     return structuredClone(report);
   }
 
@@ -304,6 +340,24 @@ export class OperationQueue {
     const failedDetails = report.details.filter((detail) => detail.status === "failed");
     if (failedDetails.length === 0) {
       throw new Error("Operation report has no failed items to retry.");
+    }
+    if (context.kind === "upload") {
+      const items = failedDetails.flatMap((detail) => {
+        const attempted = context.attemptedItems.find((item) => item.key === detail.key);
+        return attempted ? [attempted] : [];
+      });
+      if (items.length === 0) {
+        throw new Error("Upload report has no failed file uploads to retry.");
+      }
+      const retryReport = this.createReport("upload", "Upload retry queued.");
+      const retryContext: OperationRetryContext = {
+        kind: "upload",
+        input: context.input,
+        attemptedItems: [...items],
+      };
+      this.operationContexts.set(retryReport.id, retryContext);
+      void this.runUpload(retryReport, context.input, retryContext, items);
+      return structuredClone(retryReport);
     }
     if (context.kind === "delete") {
       return this.startDelete({
@@ -366,7 +420,7 @@ export class OperationQueue {
       let discoveredFromPrefixes = 0;
       const hasPrefixDownloads = request.prefixes.length > 0;
       const updateProgress = () => {
-        const bytes = this.downloadByteProgress(report.id);
+        const bytes = this.transferByteProgress(report.id, "download");
         const progressSummary = hasPrefixDownloads
           ? `Download running: ${queued.toLocaleString()} queued, ${discoveredFromPrefixes.toLocaleString()} discovered from prefixes, ${report.succeeded.toLocaleString()} complete, ${formatByteProgress(bytes)} downloaded. Prefix totals are still being discovered.`
           : `Download running: ${queued.toLocaleString()} queued, ${report.succeeded.toLocaleString()} complete, ${formatByteProgress(bytes)} downloaded.`;
@@ -478,7 +532,7 @@ export class OperationQueue {
     });
   }
 
-  private async runTransferRetry(
+  private async runDownloadTransferRetry(
     report: OperationReport,
     transfer: TransferItem,
     context: DownloadRetryContext,
@@ -496,6 +550,29 @@ export class OperationQueue {
           context.stripPrefix,
           transfer.destination,
         );
+      }
+      this.addReportDetail(report, {
+        key: transfer.key,
+        status: operationDetailStatusForTransfer(transfer),
+        message: transfer.message,
+        error: transfer.error,
+      });
+      this.finishReport(report, { canceled: signal.aborted });
+    });
+  }
+
+  private async runUploadTransferRetry(
+    report: OperationReport,
+    transfer: TransferItem,
+    context: UploadRetryContext,
+  ): Promise<void> {
+    const signal = this.operationSignal(report);
+    this.markReportRunning(report);
+    await this.limitFor(transfer.connectionId)(async () => {
+      if (signal.aborted || transfer.status === "canceled") {
+        this.markTransferCanceled(transfer, "Canceled before upload started.");
+      } else {
+        await this.uploadOne(transfer, context.request, context.item, signal);
       }
       this.addReportDetail(report, {
         key: transfer.key,
@@ -642,6 +719,158 @@ export class OperationQueue {
         transfer.error = normalizeError(error, "download object");
         transfer.message = transfer.error.message;
         await this.unregisterMissingTransferPartFile(transfer);
+      }
+      transfer.completedAt = nowIso();
+      this.emit();
+    } finally {
+      this.abortControllers.delete(transfer.id);
+    }
+  }
+
+  private async runUpload(
+    report: OperationReport,
+    request: UploadRequest,
+    retryContext: Extract<OperationRetryContext, { kind: "upload" }>,
+    retryItems?: UploadPlanItem[],
+  ): Promise<void> {
+    const signal = this.operationSignal(report);
+    const tasks: Promise<void>[] = [];
+    try {
+      this.markReportRunning(report);
+      let queued = 0;
+      const updateProgress = () => {
+        const bytes = this.transferByteProgress(report.id, "upload");
+        this.updateReportSummary(
+          report,
+          `Upload running: ${queued.toLocaleString()} queued, ${report.succeeded.toLocaleString()} complete, ${formatByteProgress(bytes)} uploaded.`,
+        );
+      };
+      updateProgress();
+      const items = retryItems ?? (await discoverUploadItems(request, signal));
+      if (items.length === 0) {
+        this.updateReportSummary(report, "Upload finished: no files found.");
+      }
+      for (const item of items) {
+        if (signal.aborted) {
+          break;
+        }
+        rememberUploadRetryItem(retryContext, item);
+        queued += 1;
+        tasks.push(this.enqueueUpload(report, request, item, signal, updateProgress));
+        updateProgress();
+      }
+      await Promise.all(tasks);
+      this.finishReport(report, { canceled: signal.aborted });
+    } catch (error) {
+      await Promise.allSettled(tasks);
+      if (signal.aborted) {
+        this.finishReport(report, { canceled: true });
+      } else {
+        this.failReport(report, error);
+      }
+    }
+  }
+
+  private async enqueueUpload(
+    report: OperationReport,
+    request: UploadRequest,
+    item: UploadPlanItem,
+    operationSignal: AbortSignal,
+    onProgress?: () => void,
+  ): Promise<void> {
+    const transfer = this.createTransfer(
+      report.id,
+      "upload",
+      request.connectionId,
+      request.bucket,
+      item.key,
+    );
+    transfer.bytesTotal = item.size;
+    this.uploadContexts.set(transfer.id, { request, item });
+    const limit = this.limitFor(request.connectionId);
+    await limit(async () => {
+      if (operationSignal.aborted || transfer.status === "canceled") {
+        this.markTransferCanceled(transfer, "Canceled before upload started.");
+      } else {
+        await this.uploadOne(transfer, request, item, operationSignal, onProgress);
+      }
+      this.addReportDetail(report, {
+        key: item.key,
+        status: operationDetailStatusForTransfer(transfer),
+        message: transfer.message,
+        error: transfer.error,
+      });
+      onProgress?.();
+    });
+  }
+
+  private async uploadOne(
+    transfer: TransferItem,
+    request: UploadRequest,
+    item: UploadPlanItem,
+    operationSignal: AbortSignal,
+    onProgress?: () => void,
+  ): Promise<void> {
+    const controller = new AbortController();
+    this.abortControllers.set(transfer.id, controller);
+    try {
+      throwIfAborted(operationSignal);
+      transfer.status = "running";
+      transfer.startedAt = nowIso();
+      transfer.attempts += 1;
+      transfer.bytesDone = 0;
+      transfer.bytesTotal = item.size;
+      transfer.message = "Uploading.";
+      this.emit();
+      const conflict = await resolveUploadTarget(
+        this.adapter,
+        request,
+        item.key,
+        controller.signal,
+      );
+      if (conflict.status === "skip") {
+        transfer.status = "skipped";
+        transfer.message = conflict.message;
+        transfer.completedAt = nowIso();
+        this.emit();
+        return;
+      }
+      if (conflict.status === "cancel") {
+        transfer.status = "canceled";
+        transfer.message = conflict.message;
+        transfer.completedAt = nowIso();
+        this.emit();
+        return;
+      }
+      throwIfAborted(operationSignal);
+      await this.adapter.putObject({
+        connectionId: request.connectionId,
+        bucket: request.bucket,
+        key: item.key,
+        body: createReadStream(item.path).pipe(
+          progressTransform((bytes) => {
+            transfer.bytesDone += bytes;
+            onProgress?.();
+            this.emit();
+          }),
+        ),
+        size: item.size,
+        abortSignal: controller.signal,
+      });
+      throwIfAborted(operationSignal);
+      transfer.status = "succeeded";
+      transfer.bytesDone = item.size;
+      transfer.message = "Upload complete.";
+      transfer.completedAt = nowIso();
+      this.emit();
+    } catch (error) {
+      if (controller.signal.aborted || operationSignal.aborted) {
+        transfer.status = "canceled";
+        transfer.message = "Canceled.";
+      } else {
+        transfer.status = "failed";
+        transfer.error = normalizeError(error, "upload object");
+        transfer.message = transfer.error.message;
       }
       transfer.completedAt = nowIso();
       this.emit();
@@ -1158,9 +1387,9 @@ export class OperationQueue {
     this.emit();
   }
 
-  private downloadByteProgress(operationId: OperationId): ByteProgress {
+  private transferByteProgress(operationId: OperationId, kind: TransferItem["kind"]): ByteProgress {
     const transfers = this.transfers.filter(
-      (transfer) => transfer.operationId === operationId && transfer.kind === "download",
+      (transfer) => transfer.operationId === operationId && transfer.kind === kind,
     );
     const done = transfers.reduce((total, transfer) => total + transfer.bytesDone, 0);
     const knownTotals = transfers
@@ -1322,6 +1551,12 @@ function operationDetailStatusForTransfer(transfer: TransferItem): OperationDeta
   return "failed";
 }
 
+function queuedCancelMessage(kind: TransferItem["kind"]): string {
+  return kind === "upload"
+    ? "Canceled before upload started."
+    : "Canceled before download started.";
+}
+
 function successfulDeleteOutcomes(keys: string[]): DeleteObjectOutcome[] {
   return keys.map((key) => ({
     key,
@@ -1330,12 +1565,138 @@ function successfulDeleteOutcomes(keys: string[]): DeleteObjectOutcome[] {
   }));
 }
 
+function rememberUploadRetryItem(
+  context: Extract<OperationRetryContext, { kind: "upload" }>,
+  item: UploadPlanItem,
+): UploadPlanItem {
+  if (
+    !context.attemptedItems.some(
+      (attempted) => attempted.path === item.path && attempted.key === item.key,
+    )
+  ) {
+    context.attemptedItems.push(item);
+  }
+  return item;
+}
+
 function rememberRenameRetryItem(
   context: Extract<OperationRetryContext, { kind: "rename" }> | undefined,
   item: RenamePlanItem,
 ): RenamePlanItem {
   context?.attemptedItems.push(item);
   return item;
+}
+
+async function discoverUploadItems(
+  request: UploadRequest,
+  signal: AbortSignal,
+): Promise<UploadPlanItem[]> {
+  const items: UploadPlanItem[] = [];
+  for (const path of request.paths) {
+    if (signal.aborted) {
+      break;
+    }
+    for await (const item of uploadItemsForPath(path, request.prefix, signal)) {
+      items.push(item);
+    }
+  }
+  return items;
+}
+
+async function* uploadItemsForPath(
+  rootPath: string,
+  prefix: string,
+  signal: AbortSignal,
+): AsyncGenerator<UploadPlanItem> {
+  const entry = await lstat(rootPath);
+  if (entry.isFile()) {
+    yield {
+      path: rootPath,
+      key: remoteUploadKey(prefix, basename(rootPath)),
+      size: entry.size,
+    };
+    return;
+  }
+  if (!entry.isDirectory()) {
+    throw new Error("Upload paths must be regular files or directories.");
+  }
+  yield* walkUploadDirectory(rootPath, dirname(rootPath), prefix, signal);
+}
+
+async function* walkUploadDirectory(
+  directory: string,
+  baseDirectory: string,
+  prefix: string,
+  signal: AbortSignal,
+): AsyncGenerator<UploadPlanItem> {
+  if (signal.aborted) {
+    return;
+  }
+  const entries = (await readdir(directory, { withFileTypes: true })).sort((left, right) =>
+    left.name.localeCompare(right.name),
+  );
+  for (const entry of entries) {
+    if (signal.aborted) {
+      return;
+    }
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) {
+      yield* walkUploadDirectory(path, baseDirectory, prefix, signal);
+      continue;
+    }
+    if (!entry.isFile()) {
+      continue;
+    }
+    const file = await lstat(path);
+    yield {
+      path,
+      key: remoteUploadKey(prefix, localPathToRemoteRelative(baseDirectory, path)),
+      size: file.size,
+    };
+  }
+}
+
+function localPathToRemoteRelative(baseDirectory: string, path: string): string {
+  return relative(baseDirectory, path).split(sep).filter(Boolean).join("/");
+}
+
+function remoteUploadKey(prefix: string, relativeKey: string): string {
+  const cleanRelativeKey = relativeKey.replace(/^\/+/u, "");
+  if (!cleanRelativeKey) {
+    throw new Error("Upload object key must not be empty.");
+  }
+  if (!prefix) {
+    return cleanRelativeKey;
+  }
+  return `${prefix.endsWith("/") ? prefix : `${prefix}/`}${cleanRelativeKey}`;
+}
+
+async function resolveUploadTarget(
+  adapter: S3Adapter,
+  request: UploadRequest,
+  key: string,
+  signal: AbortSignal,
+): Promise<
+  { status: "upload" } | { status: "skip"; message: string } | { status: "cancel"; message: string }
+> {
+  if (request.conflictPolicy === "overwrite") {
+    return { status: "upload" };
+  }
+  try {
+    await adapter.headObject(request.connectionId, request.bucket, key, false, {
+      abortSignal: signal,
+    });
+  } catch (error) {
+    const normalized = normalizeError(error, "head destination object");
+    if (normalized.category === "not-found") {
+      return { status: "upload" };
+    }
+    throw error;
+  }
+  if (request.conflictPolicy === "skip") {
+    return { status: "skip", message: "Skipped existing remote object." };
+  }
+  return { status: "cancel", message: "Canceled because the remote object already exists." };
 }
 
 async function resolveDownloadTarget(
@@ -1433,6 +1794,23 @@ function normalizeDownloadInput(input: unknown): DownloadRequest {
   }
   if (request.keys.length === 0 && request.prefixes.length === 0) {
     throw new Error("Download request must include at least one key or prefix.");
+  }
+  return request;
+}
+
+function normalizeUploadInput(input: unknown): UploadRequest {
+  if (!isRecord(input)) {
+    throw new Error("Upload input must be an object.");
+  }
+  const request: UploadRequest = {
+    connectionId: normalizeRequiredString(input.connectionId, "Connection id") as ConnectionId,
+    bucket: normalizeRequiredString(input.bucket, "Bucket"),
+    prefix: normalizeUploadPrefix(input.prefix),
+    paths: normalizeUploadPathArray(input.paths),
+    conflictPolicy: normalizeRemoteConflictPolicy(input.conflictPolicy),
+  };
+  if (request.paths.length === 0) {
+    throw new Error("Upload request must include at least one local path.");
   }
   return request;
 }
@@ -1629,6 +2007,31 @@ function normalizeOptionalDownloadDestination(value: unknown): string | undefine
     throw new Error("Download destination must be a string.");
   }
   return value.trim() ? value : undefined;
+}
+
+function normalizeUploadPrefix(value: unknown): string {
+  if (value === undefined) {
+    return "";
+  }
+  if (typeof value !== "string") {
+    throw new Error("Upload prefix must be a string.");
+  }
+  return value.replace(/^\/+/u, "");
+}
+
+function normalizeUploadPathArray(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    throw new Error("Upload paths must be an array.");
+  }
+  return value.map((item) => {
+    if (typeof item !== "string") {
+      throw new Error("Upload paths must contain only strings.");
+    }
+    if (!item.trim()) {
+      throw new Error("Upload paths must not contain empty paths.");
+    }
+    return item;
+  });
 }
 
 function normalizeConflictPolicy(value: unknown): ConflictPolicy {

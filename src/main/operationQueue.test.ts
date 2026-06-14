@@ -179,6 +179,184 @@ describe("OperationQueue", () => {
     expect(adapter.deleteObjects).not.toHaveBeenCalled();
   });
 
+  it("uploads selected files and directory trees under the requested prefix", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bucky-upload-queue-"));
+    const filePath = join(root, "README.md");
+    const directoryPath = join(root, "site");
+    try {
+      await mkdir(join(directoryPath, "assets"), { recursive: true });
+      await writeFile(filePath, "hello");
+      await writeFile(join(directoryPath, "index.html"), "<h1>Home</h1>");
+      await writeFile(join(directoryPath, "assets", "app.css"), "body{}");
+      const putObject = vi.fn(async (input: { body: Readable; key: string; size?: number }) => {
+        await drainReadable(input.body);
+      });
+      const adapter = makeAdapter({ putObject });
+      const queue = new OperationQueue(adapter, makeLogger());
+
+      const report = await queue.startUpload({
+        connectionId: " conn ",
+        bucket: " bucket ",
+        prefix: "docs/",
+        paths: [filePath, directoryPath],
+        conflictPolicy: "overwrite",
+      });
+
+      await waitForReport(queue, report.id);
+
+      expect(adapter.headObject).not.toHaveBeenCalled();
+      expect(putObject.mock.calls.map((call) => call[0].key).sort()).toEqual([
+        "docs/README.md",
+        "docs/site/assets/app.css",
+        "docs/site/index.html",
+      ]);
+      expect(
+        putObject.mock.calls.map((call) => call[0].size).sort((a, b) => (a ?? 0) - (b ?? 0)),
+      ).toEqual([5, 6, 13]);
+      expect(queue.reports.find((item) => item.id === report.id)).toEqual(
+        expect.objectContaining({
+          kind: "upload",
+          status: "succeeded",
+          itemCount: 3,
+          succeeded: 3,
+        }),
+      );
+      expect(queue.transfers).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            kind: "upload",
+            key: "docs/README.md",
+            bytesDone: 5,
+            bytesTotal: 5,
+            status: "succeeded",
+          }),
+        ]),
+      );
+    } finally {
+      await rm(root, { force: true, recursive: true });
+    }
+  });
+
+  it("skips upload objects that already exist when remote conflict policy is skip", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bucky-upload-skip-"));
+    const filePath = join(root, "exists.txt");
+    try {
+      await writeFile(filePath, "present");
+      const adapter = makeAdapter({
+        headObject: vi.fn(async () => ({
+          bucket: "bucket",
+          key: "uploads/exists.txt",
+          escapedKey: "uploads/exists.txt",
+          s3Uri: "s3://bucket/uploads/exists.txt",
+          metadata: {},
+        })),
+        putObject: vi.fn(async () => undefined),
+      });
+      const queue = new OperationQueue(adapter, makeLogger());
+
+      const report = await queue.startUpload({
+        connectionId,
+        bucket: "bucket",
+        prefix: "uploads/",
+        paths: [filePath],
+        conflictPolicy: "skip",
+      });
+
+      await waitForReport(queue, report.id);
+
+      expect(adapter.headObject).toHaveBeenCalledWith(
+        connectionId,
+        "bucket",
+        "uploads/exists.txt",
+        false,
+        expect.objectContaining({ abortSignal: expect.any(AbortSignal) }),
+      );
+      expect(adapter.putObject).not.toHaveBeenCalled();
+      expect(queue.reports.find((item) => item.id === report.id)).toEqual(
+        expect.objectContaining({
+          kind: "upload",
+          status: "skipped",
+          itemCount: 1,
+          succeeded: 0,
+        }),
+      );
+      expect(queue.reports.find((item) => item.id === report.id)?.details[0]).toEqual(
+        expect.objectContaining({
+          key: "uploads/exists.txt",
+          status: "skipped",
+          message: "Skipped existing remote object.",
+        }),
+      );
+    } finally {
+      await rm(root, { force: true, recursive: true });
+    }
+  });
+
+  it("rejects malformed upload requests before reports or provider calls", async () => {
+    const adapter = makeAdapter();
+    const queue = new OperationQueue(adapter, makeLogger());
+
+    await expect(queue.startUpload(undefined)).rejects.toThrow("Upload input must be an object");
+    await expect(
+      queue.startUpload({
+        connectionId: 123,
+        bucket: "bucket",
+        prefix: "",
+        paths: ["/tmp/file.txt"],
+        conflictPolicy: "overwrite",
+      }),
+    ).rejects.toThrow("Connection id must be a string");
+    await expect(
+      queue.startUpload({
+        connectionId,
+        bucket: "bucket",
+        prefix: 123,
+        paths: ["/tmp/file.txt"],
+        conflictPolicy: "overwrite",
+      }),
+    ).rejects.toThrow("Upload prefix must be a string");
+    await expect(
+      queue.startUpload({
+        connectionId,
+        bucket: "bucket",
+        prefix: "",
+        paths: "/tmp/file.txt",
+        conflictPolicy: "overwrite",
+      }),
+    ).rejects.toThrow("Upload paths must be an array");
+    await expect(
+      queue.startUpload({
+        connectionId,
+        bucket: "bucket",
+        prefix: "",
+        paths: [""],
+        conflictPolicy: "overwrite",
+      }),
+    ).rejects.toThrow("Upload paths must not contain empty paths");
+    await expect(
+      queue.startUpload({
+        connectionId,
+        bucket: "bucket",
+        prefix: "",
+        paths: [],
+        conflictPolicy: "overwrite",
+      }),
+    ).rejects.toThrow("Upload request must include at least one local path");
+    await expect(
+      queue.startUpload({
+        connectionId,
+        bucket: "bucket",
+        prefix: "",
+        paths: ["/tmp/file.txt"],
+        conflictPolicy: "rename",
+      }),
+    ).rejects.toThrow("Remote conflict policy is invalid");
+
+    expect(queue.reports).toHaveLength(0);
+    expect(adapter.headObject).not.toHaveBeenCalled();
+    expect(adapter.putObject).not.toHaveBeenCalled();
+  });
+
   it("normalizes delete requests before listing or deleting", async () => {
     const adapter = makeAdapter({
       listObjectsRecursive: vi.fn(async function* (
@@ -6995,6 +7173,14 @@ function hangingReadable(): Readable {
   });
 }
 
+function drainReadable(stream: Readable): Promise<void> {
+  return new Promise((resolve, reject) => {
+    stream.on("data", () => undefined);
+    stream.on("end", resolve);
+    stream.on("error", reject);
+  });
+}
+
 function makeAdapter(overrides: Partial<S3Adapter> = {}): S3Adapter {
   return {
     listObjectsRecursive: vi.fn(async function* () {}),
@@ -7007,6 +7193,7 @@ function makeAdapter(overrides: Partial<S3Adapter> = {}): S3Adapter {
     }),
     deleteObjects: vi.fn(async () => undefined),
     copyObject: vi.fn(async () => undefined),
+    putObject: vi.fn(async () => undefined),
     putTags: vi.fn(async () => undefined),
     rewriteMetadata: vi.fn(async () => undefined),
     ...overrides,

@@ -32,6 +32,7 @@ import { OperationQueue } from "./operationQueue.js";
 import {
   chooseDirectory,
   chooseSavePath,
+  chooseUploadPaths,
   localPathExists,
   openPath,
   revealPath,
@@ -234,6 +235,11 @@ export function registerIpc(context: IpcContext): void {
       normalizeOperationObjectInput(request, INVALID_DOWNLOAD_OPERATION_INPUT_ERROR),
     ),
   );
+  ipcMain.handle("operation:upload", async (_event, request: unknown) =>
+    context.queue.startUpload(
+      normalizeOperationObjectInput(request, INVALID_UPLOAD_OPERATION_INPUT_ERROR),
+    ),
+  );
   ipcMain.handle("operation:delete", async (_event, plan: unknown) =>
     context.queue.startDelete(
       normalizeOperationObjectInput(plan, INVALID_DELETE_OPERATION_INPUT_ERROR),
@@ -297,6 +303,7 @@ export function registerIpc(context: IpcContext): void {
   ipcMain.handle("platform:choose-save-path", async (_event, defaultPath?: string) =>
     chooseSavePath(normalizeOptionalLocalPath(defaultPath)),
   );
+  ipcMain.handle("platform:choose-upload-paths", async () => chooseUploadPaths());
   ipcMain.handle("platform:path-exists", async (_event, path: unknown) =>
     localPathExists(normalizeRequiredLocalPath(path)),
   );
@@ -353,6 +360,7 @@ const INVALID_ADDRESSING_ERROR = "Connection addressing mode is not supported.";
 const INVALID_PINNED_BUCKETS_ERROR = "Pinned buckets must be an array.";
 const INVALID_PINNED_BUCKET_ERROR = "Pinned bucket names must be non-empty strings.";
 const INVALID_DOWNLOAD_OPERATION_INPUT_ERROR = "Download operation input must be an object.";
+const INVALID_UPLOAD_OPERATION_INPUT_ERROR = "Upload operation input must be an object.";
 const INVALID_DELETE_OPERATION_INPUT_ERROR = "Delete operation input must be an object.";
 const INVALID_RENAME_OPERATION_INPUT_ERROR = "Rename operation input must be an object.";
 const INVALID_TAG_OPERATION_INPUT_ERROR = "Tag edit operation input must be an object.";

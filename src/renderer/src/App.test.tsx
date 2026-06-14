@@ -12992,6 +12992,85 @@ describe("Bucky renderer", () => {
     expect(api.setDownloadPreferences).not.toHaveBeenCalled();
   });
 
+  it("opens an upload dialog from the toolbar and starts an upload", async () => {
+    const startUpload = vi.fn(async () => makeOperationReport("op_upload", "upload"));
+    const chooseUploadPaths = vi.fn(async () => ["/tmp/site", "/tmp/README.md"]);
+    const { api } = await renderWithMockApi({
+      api: {
+        chooseUploadPaths,
+        startUpload,
+      },
+    });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+
+    await user.click(screen.getByLabelText("Upload files or folders"));
+    const dialog = await screen.findByRole("dialog", { name: "Upload dialog" });
+    expect(within(dialog).getByText(/2 local items/u)).toBeInTheDocument();
+    expect(within(dialog).getByText("/tmp/site")).toBeInTheDocument();
+    await user.selectOptions(within(dialog).getByLabelText("Remote conflict policy"), "skip");
+    await user.click(within(dialog).getByLabelText("Start upload"));
+
+    await waitFor(() =>
+      expect(startUpload).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        prefix: "",
+        paths: ["/tmp/site", "/tmp/README.md"],
+        conflictPolicy: "skip",
+      }),
+    );
+    expect(api.chooseUploadPaths).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("dialog", { name: "Upload dialog" })).not.toBeInTheDocument();
+    expect(screen.getByText("Upload queued.")).toBeInTheDocument();
+  });
+
+  it("opens an upload dialog from dropped files in the current prefix", async () => {
+    const startUpload = vi.fn(async () => makeOperationReport("op_upload", "upload"));
+    const droppedFilePaths = vi.fn(() => ["/tmp/dropped-folder"]);
+    const { api } = await renderWithMockApi({
+      state: { prefix: "configs/" },
+      api: {
+        droppedFilePaths,
+        startUpload,
+      },
+    });
+    const user = userEvent.setup();
+    const objectList = await screen.findByRole("grid", { name: "Object list" });
+    const file = new File(["content"], "dropped-folder");
+
+    fireEvent.dragOver(objectList, {
+      dataTransfer: {
+        dropEffect: "none",
+        files: [file],
+        types: ["Files"],
+      },
+    });
+    expect(objectList.closest(".browser-panel")).toHaveClass("upload-dragging");
+    fireEvent.drop(objectList, {
+      dataTransfer: {
+        files: [file],
+        types: ["Files"],
+      },
+    });
+
+    const dialog = await screen.findByRole("dialog", { name: "Upload dialog" });
+    expect(within(dialog).getByText(/under configs\//u)).toBeInTheDocument();
+    await user.click(within(dialog).getByLabelText("Start upload"));
+
+    await waitFor(() =>
+      expect(startUpload).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        prefix: "configs/",
+        paths: ["/tmp/dropped-folder"],
+        conflictPolicy: "overwrite",
+      }),
+    );
+    expect(droppedFilePaths).toHaveBeenCalledWith([file]);
+    expect(api.chooseUploadPaths).not.toHaveBeenCalled();
+  });
+
   it("re-prompts for an exact file path when starting with a blank file destination", async () => {
     const chooseSavePath = vi
       .fn()
@@ -18993,6 +19072,22 @@ async function emitNativeMenuCommand(api: BuckyApi, command: NativeMenuCommand):
   });
 }
 
+function makeOperationReport(id: string, kind: OperationReport["kind"]): OperationReport {
+  return {
+    id: id as OperationId,
+    kind,
+    status: "queued",
+    createdAt: "2026-06-06T00:00:00.000Z",
+    updatedAt: "2026-06-06T00:00:00.000Z",
+    summary: `${kind} queued.`,
+    itemCount: 0,
+    succeeded: 0,
+    failed: 0,
+    canceled: 0,
+    details: [],
+  };
+}
+
 async function runPaletteCommand(
   user: ReturnType<typeof userEvent.setup>,
   label: string,
@@ -19386,6 +19481,7 @@ function makeApi(snapshot: RendererSnapshot): BuckyApi {
       warnings: [],
     })),
     startDownload: vi.fn(),
+    startUpload: vi.fn(),
     startDelete: vi.fn(),
     startRename: vi.fn(),
     startTagEdit: vi.fn(),
@@ -19442,6 +19538,8 @@ function makeApi(snapshot: RendererSnapshot): BuckyApi {
     }),
     chooseDirectory: vi.fn(async () => "/tmp/bucky-downloads"),
     chooseSavePath: vi.fn(async () => "/tmp/bucky-downloads/custom-manifest.json"),
+    chooseUploadPaths: vi.fn(async () => ["/tmp/bucky-uploads/manifest.json"]),
+    droppedFilePaths: vi.fn((files: File[]) => files.map((file) => file.name)),
     localPathExists: vi.fn(async () => false),
     revealPath: vi.fn(),
     openPath: vi.fn(),

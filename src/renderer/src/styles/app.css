@@ -704,7 +704,13 @@ svg {
 .browser-panel {
   display: grid;
   grid-template-rows: minmax(0, 1fr);
-  background: #ffffff;
+  background: var(--surface);
+}
+
+.browser-panel.upload-dragging {
+  outline: 2px solid var(--accent);
+  outline-offset: -6px;
+  background: var(--accent-soft);
 }
 
 .toolbar-filter-status {

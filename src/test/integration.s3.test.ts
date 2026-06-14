@@ -6,7 +6,7 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import { NodeHttpHandler } from "@smithy/node-http-handler";
-import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { Agent as HttpsAgent, get as httpsGet } from "node:https";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -60,6 +60,9 @@ describe.skipIf(required.some((name) => !process.env[name]))("MinIO/S3 integrati
     const copyPrefixDestinationKeys = copyPrefixKeys.map(
       (objectKey) => `${copyPrefixDestination}${objectKey.slice(copyPrefix.length)}`,
     );
+    const uploadPrefix = `${prefix}uploaded/`;
+    const uploadFileKey = `${uploadPrefix}local.txt`;
+    const uploadNestedKey = `${uploadPrefix}local-dir/nested/data.csv`;
     const crossBucketCopySourceKey = `${prefix}cross-bucket-copy-source.txt`;
     const crossBucketCopyDestinationKey = `${prefix}cross-bucket-copy-destination.txt`;
     const deleteKey = `${prefix}delete-me.txt`;
@@ -82,6 +85,8 @@ describe.skipIf(required.some((name) => !process.env[name]))("MinIO/S3 integrati
       copyDestinationKey,
       ...copyPrefixKeys,
       ...copyPrefixDestinationKeys,
+      uploadFileKey,
+      uploadNestedKey,
       crossBucketCopySourceKey,
       deleteKey,
       ...deletePrefixKeys,
@@ -336,6 +341,39 @@ describe.skipIf(required.some((name) => !process.env[name]))("MinIO/S3 integrati
       await expect(readFile(join(downloadRoot, prefix, "manifest.json"), "utf8")).resolves.toBe(
         JSON.stringify({ ok: true }),
       );
+
+      const uploadRoot = join(root, "uploads-source");
+      const uploadFilePath = join(uploadRoot, "local.txt");
+      const uploadDirectoryPath = join(uploadRoot, "local-dir");
+      await mkdir(join(uploadDirectoryPath, "nested"), { recursive: true });
+      await writeFile(uploadFilePath, "local upload");
+      await writeFile(join(uploadDirectoryPath, "nested", "data.csv"), "id,value\n1,ok\n");
+      const uploadReport = await queue.startUpload({
+        connectionId: connection.id,
+        bucket,
+        prefix: uploadPrefix,
+        paths: [uploadFilePath, uploadDirectoryPath],
+        conflictPolicy: "overwrite",
+      });
+      await waitForReport(queue, uploadReport.id);
+      expect(queue.reports.find((report) => report.id === uploadReport.id)?.status).toBe(
+        "succeeded",
+      );
+      const uploadedPrefix = await adapter.listPrefix({
+        connectionId: connection.id,
+        bucket,
+        prefix: uploadPrefix,
+      });
+      expect(uploadedPrefix.rows.map((row) => row.key).sort()).toEqual([
+        `${uploadPrefix}local-dir/`,
+        uploadFileKey,
+      ]);
+      const uploadedNestedPrefix = await adapter.listPrefix({
+        connectionId: connection.id,
+        bucket,
+        prefix: `${uploadPrefix}local-dir/nested/`,
+      });
+      expect(uploadedNestedPrefix.rows.map((row) => row.key)).toEqual([uploadNestedKey]);
 
       const observedDownloadRanges: Array<string | undefined> = [];
       const observedDownloadIfMatches: Array<string | undefined> = [];

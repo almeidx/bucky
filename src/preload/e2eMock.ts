@@ -225,6 +225,7 @@ export function createE2eMockApi(): BuckyApi {
       warnings: [],
     }),
     startDownload: async () => pushReport("download", "Download queued."),
+    startUpload: async () => pushReport("upload", "Upload queued."),
     startDelete: async () => pushReport("delete", "Delete queued."),
     startRename: async (_connectionId, plan) =>
       pushReport(
@@ -273,6 +274,8 @@ export function createE2eMockApi(): BuckyApi {
     },
     chooseDirectory: async () => "/tmp/bucky-e2e-downloads",
     chooseSavePath: async () => "/tmp/bucky-e2e-downloads/manifest.json",
+    chooseUploadPaths: async () => ["/tmp/bucky-e2e-uploads/manifest.json"],
+    droppedFilePaths: (files) => files.map((file) => file.name),
     localPathExists: async () => false,
     revealPath: async () => undefined,
     openPath: async () => undefined,

@@ -61,7 +61,7 @@ describe("operation report persistence helpers", () => {
         [
           { id: "", kind: "download", status: "running" },
           { id: " ", kind: "download", status: "running" },
-          { id: "op_bad_live_kind", kind: "upload", status: "running" },
+          { id: "op_bad_live_kind", kind: "sync", status: "running" },
           running,
           liveFinished,
         ],
@@ -680,7 +680,7 @@ describe("operation report persistence helpers", () => {
         [
           { id: "", kind: "download", status: "succeeded" },
           { id: " ", kind: "download", status: "succeeded" },
-          { id: "op_bad_kind", kind: "upload", status: "succeeded" },
+          { id: "op_bad_kind", kind: "sync", status: "succeeded" },
           { id: "op_bad_status", kind: "download", status: "paused" },
           makeReport("op_running", "running"),
           finished,
