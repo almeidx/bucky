@@ -645,6 +645,20 @@ describe("app CSS layout contract", () => {
       ["gap", "6px 8px"],
     ]);
     expectDeclarations(css, ".operation-report header button", [["grid-column", "3"]]);
+    expectDeclarations(css, ".operation-report ul", [
+      ["display", "grid"],
+      ["gap", "6px"],
+      ["margin", "0"],
+      ["padding", "0"],
+      ["list-style", "none"],
+    ]);
+    expectDeclarations(css, ".operation-report li", [
+      ["display", "grid"],
+      ["min-width", "0"],
+      ["grid-template-columns", "auto minmax(0, 1fr) auto"],
+      ["align-items", "center"],
+      ["gap", "6px 8px"],
+    ]);
     expectDeclarations(css, ".operation-report small", [
       ["grid-column", "2"],
       ["min-width", "0"],

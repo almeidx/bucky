@@ -19985,6 +19985,53 @@ describe("Bucky renderer", () => {
     expect(api.onReportsChanged).toHaveBeenCalled();
   });
 
+  it("renders upload operation report details in the transfer drawer", async () => {
+    const report: OperationReport = {
+      id: "op_upload_report" as OperationId,
+      kind: "upload",
+      status: "succeeded",
+      createdAt: "2026-06-06T00:00:00.000Z",
+      updatedAt: "2026-06-06T00:00:01.000Z",
+      summary: "upload finished: 1 succeeded, 0 failed, 0 canceled, 1 skipped.",
+      itemCount: 2,
+      succeeded: 1,
+      failed: 0,
+      canceled: 0,
+      details: [
+        {
+          key: "uploads/new-report.csv",
+          status: "succeeded",
+          message: "Upload complete.",
+        },
+        {
+          key: "uploads/existing-report.csv",
+          status: "skipped",
+          message: "Skipped existing destination.",
+        },
+      ],
+    };
+    await renderWithMockApi({
+      api: {
+        onReportsChanged: vi.fn((callback) => {
+          callback([report]);
+          return () => undefined;
+        }),
+      },
+    });
+
+    expect(await screen.findByText("Upload · succeeded")).toBeInTheDocument();
+    const reportList = document.querySelector(".operation-report-list");
+    expect(reportList).toBeInstanceOf(HTMLElement);
+    const reportView = within(reportList as HTMLElement);
+    expect(reportView.getByText(report.summary)).toBeInTheDocument();
+    expect(reportView.getByText("uploads/new-report.csv")).toBeInTheDocument();
+    expect(reportView.getByText(/Succeeded .* Upload complete\./u)).toBeInTheDocument();
+    expect(reportView.getByText("uploads/existing-report.csv")).toBeInTheDocument();
+    expect(reportView.getByText(/Skipped .* existing destination/u)).toBeInTheDocument();
+    expect(reportView.queryByLabelText("Retry upload operation")).not.toBeInTheDocument();
+    expect(reportView.queryByLabelText("Cancel upload operation")).not.toBeInTheDocument();
+  });
+
   it("surfaces failed operation retry actions in the browser status", async () => {
     const report: OperationReport = {
       id: "op_retry_failed" as OperationId,
