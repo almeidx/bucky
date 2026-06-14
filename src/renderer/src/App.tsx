@@ -242,6 +242,8 @@ interface ConnectionSelectionSource {
   prefix: string;
 }
 
+type CopyContextSource = DialogSource | ConnectionDialogSource;
+
 interface RowPageState {
   rows: ObjectRow[];
   continuationToken?: string;
@@ -4280,11 +4282,11 @@ export default function App(): ReactElement {
     }
   }
 
-  async function copyText(label: string, text: string, source?: DialogSource): Promise<void> {
+  async function copyText(label: string, text: string, source?: CopyContextSource): Promise<void> {
     try {
       await navigator.clipboard.writeText(text);
     } catch (error) {
-      if (source && !isActiveDialogSource(latestActiveTab(), source)) {
+      if (source && !isActiveCopyContextSource(latestActiveTab(), source)) {
         setPage((current) => ({
           ...current,
           status: STALE_COPY_STATUS,
@@ -5570,6 +5572,11 @@ export default function App(): ReactElement {
           onOpenNewTab={() =>
             runBucketContextMenuAction((menu) => {
               void openBucketInNewTab(menu.bucket.name);
+            })
+          }
+          onCopyName={() =>
+            runBucketContextMenuAction((menu) => {
+              void copyText("Copy bucket name", menu.bucket.name, menu.source);
             })
           }
           onDelete={() =>
@@ -6867,12 +6874,14 @@ function BucketContextMenu({
   onClose,
   onOpen,
   onOpenNewTab,
+  onCopyName,
   onDelete,
 }: {
   position: BucketContextMenuState;
   onClose(): void;
   onOpen(): void;
   onOpenNewTab(): void;
+  onCopyName(): void;
   onDelete(): void;
 }): ReactElement {
   const deleteLabel = isLocalPinnedBucketRemoval(position.bucket)
@@ -6899,6 +6908,10 @@ function BucketContextMenu({
       <AppButton role="menuitem" tabIndex={-1} onClick={() => run(onOpenNewTab)}>
         <Plus />
         Open in New Tab
+      </AppButton>
+      <AppButton role="menuitem" tabIndex={-1} onClick={() => run(onCopyName)}>
+        <Copy />
+        Copy Bucket Name
       </AppButton>
       <AppButton role="menuitem" tabIndex={-1} onClick={() => run(onDelete)}>
         <Trash2 />
@@ -8859,6 +8872,15 @@ function isActiveConnectionDialogSource(
   source: ConnectionDialogSource,
 ): boolean {
   return tab?.id === source.tabId && tab.connectionId === source.connectionId;
+}
+
+function isActiveCopyContextSource(
+  tab: BrowseTabState | undefined,
+  source: CopyContextSource,
+): boolean {
+  return "bucket" in source
+    ? isActiveDialogSource(tab, source)
+    : isActiveConnectionDialogSource(tab, source);
 }
 
 function isActiveConnectionDialogSourceInState(

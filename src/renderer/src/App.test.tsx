@@ -6081,6 +6081,44 @@ describe("Bucky renderer", () => {
     expect(menu).toHaveStyle({ left: "24px", top: "24px" });
   });
 
+  it("copies bucket names from the sidebar context menu", async () => {
+    await renderWithMockApi();
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+
+    fireEvent.contextMenu(await screen.findByLabelText("Open bucket example-backups"), {
+      clientX: 96,
+      clientY: 180,
+    });
+
+    const menu = await screen.findByRole("menu", { name: "Bucket actions" });
+    await user.click(within(menu).getByRole("menuitem", { name: "Copy Bucket Name" }));
+
+    expect(writeText).toHaveBeenCalledWith("example-backups");
+    expect(screen.queryByRole("menu", { name: "Bucket actions" })).not.toBeInTheDocument();
+  });
+
+  it("surfaces bucket context menu copy failures", async () => {
+    await renderWithMockApi();
+    const user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(
+      new Error("Clipboard denied."),
+    );
+
+    fireEvent.contextMenu(await screen.findByLabelText("Open bucket example-backups"), {
+      clientX: 96,
+      clientY: 180,
+    });
+
+    const menu = await screen.findByRole("menu", { name: "Bucket actions" });
+    await user.click(within(menu).getByRole("menuitem", { name: "Copy Bucket Name" }));
+
+    expect(
+      await screen.findByText("Copy bucket name failed: Clipboard denied."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("menu", { name: "Bucket actions" })).not.toBeInTheDocument();
+  });
+
   it("reports active bucket cleanup failures after bucket deletion", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
