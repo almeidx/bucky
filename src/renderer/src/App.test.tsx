@@ -13709,6 +13709,38 @@ describe("Bucky renderer", () => {
     expect(droppedFilePaths).not.toHaveBeenCalled();
   });
 
+  it("ignores upload drops when the active tab has no bucket target", async () => {
+    const droppedFilePaths = vi.fn(async (files: File[]) => files.map((file) => file.name));
+    await renderWithMockApi({
+      state: { bucket: undefined },
+      api: {
+        droppedFilePaths,
+      },
+    });
+    await screen.findByLabelText("Object list");
+    const appShell = document.querySelector(".app-shell");
+    const file = new File(["content"], "stray-drop.txt");
+    expect(appShell).toBeInstanceOf(HTMLElement);
+
+    fireEvent.dragOver(appShell as HTMLElement, {
+      dataTransfer: {
+        dropEffect: "none",
+        files: [file],
+        types: ["Files"],
+      },
+    });
+    fireEvent.drop(appShell as HTMLElement, {
+      dataTransfer: {
+        files: [file],
+        types: ["Files"],
+      },
+    });
+
+    expect(appShell).not.toHaveClass("upload-dragging");
+    expect(droppedFilePaths).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog", { name: "Upload dialog" })).not.toBeInTheDocument();
+  });
+
   it("keeps upload drag highlighting while moving inside the browser panel", async () => {
     await renderWithMockApi();
     const objectList = await screen.findByRole("grid", { name: "Object list" });
