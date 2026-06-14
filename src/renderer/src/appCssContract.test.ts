@@ -69,6 +69,21 @@ describe("app CSS layout contract", () => {
     ]);
   });
 
+  it("keeps the app-wide upload drop target visually bounded", async () => {
+    const css = await readFile(cssPath, "utf8");
+
+    expectDeclarations(css, ".app-shell", [["position", "relative"]]);
+    expectDeclarations(css, ".app-shell.upload-dragging::after", [
+      ["position", "absolute"],
+      ["z-index", "30"],
+      ["inset", "8px"],
+      ["border", "2px solid var(--accent)"],
+      ["border-radius", "8px"],
+      ["pointer-events", "none"],
+      ["content", '""'],
+    ]);
+  });
+
   it("keeps sidebar lists compact and readable", async () => {
     const css = await readFile(cssPath, "utf8");
 
