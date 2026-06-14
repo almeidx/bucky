@@ -6016,6 +6016,18 @@ describe("Bucky renderer", () => {
     ).toBeGreaterThan(0);
   });
 
+  it("positions bucket context menus away from zero-coordinate events", async () => {
+    await renderWithMockApi();
+
+    fireEvent.contextMenu(await screen.findByLabelText("Open bucket example-backups"), {
+      clientX: 0,
+      clientY: 0,
+    });
+
+    const menu = await screen.findByRole("menu", { name: "Bucket actions" });
+    expect(menu).toHaveStyle({ left: "24px", top: "24px" });
+  });
+
   it("reports active bucket cleanup failures after bucket deletion", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
@@ -9321,6 +9333,25 @@ describe("Bucky renderer", () => {
 
     expect(writeText).toHaveBeenLastCalledWith("s3://example-backups/configs/");
     expect(screen.queryByRole("menu", { name: "Selection actions" })).not.toBeInTheDocument();
+  });
+
+  it("positions row context menus away from zero-coordinate events", async () => {
+    const { api } = await renderWithMockApi();
+    await screen.findByText("configs");
+    vi.mocked(api.updateTab).mockClear();
+
+    fireEvent.contextMenu(screen.getByText("configs"), { clientX: 0, clientY: 0 });
+
+    const menu = await screen.findByRole("menu", { name: "Selection actions" });
+    expect(menu).toHaveStyle({ left: "24px", top: "24px" });
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          selectedKeys: ["configs/"],
+          selectedRowIds: ["prefix:configs/"],
+        }),
+      ),
+    );
   });
 
   it("does not run context menu actions after active tab changes", async () => {
