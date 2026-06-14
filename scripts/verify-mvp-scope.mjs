@@ -84,31 +84,6 @@ const BLOCKED_DEPENDENCIES = [
 ];
 const BLOCKED_SOURCE_PATTERNS = [
   {
-    pattern: /\bPutObjectCommand\b/u,
-    reason: "direct object upload command",
-  },
-  {
-    pattern: /\bOperationKind\b[\s\S]*?\bupload\b/u,
-    reason: "upload operation kind",
-  },
-  {
-    pattern: /\bstartUpload\b/u,
-    reason: "upload start API",
-  },
-  {
-    pattern: /\b(?:UploadRequest|UploadResult)\b/u,
-    reason: "upload request/result model",
-  },
-  {
-    pattern: /["'](?:object:upload|upload:[^"']*)["']/u,
-    reason: "upload IPC channel",
-  },
-  {
-    pattern:
-      /(?:["'`][^"'`]*(?:\bUpload\s+(?:file|files|folder|folders|object|objects|prefix|prefixes)\b|\b(?:Choose|Select)\s+[^"'`]*\s+to upload\b|\bDrop files\b)[^"'`]*["'`]|aria-label=["'][^"']*\bUpload\b[^"']*["']|>\s*Upload(?:\s+(?:file|files|folder|folders|object|objects|prefix|prefixes))?\s*<)/iu,
-    reason: "user-facing upload UI",
-  },
-  {
     pattern: /\b(?:CreateFolderMarker|FolderMarkerRequest|createFolderMarker|startFolderMarker)\b/u,
     reason: "folder marker creation API",
   },

@@ -41,7 +41,7 @@ describe("MVP scope verifier script", () => {
     expect(failures).toEqual([]);
   });
 
-  it("reports direct upload dependencies", async () => {
+  it("reports upload helper and browser upload runtime dependencies", async () => {
     const verifier = await loadVerifier();
     const failures: string[] = [];
 
@@ -392,7 +392,7 @@ describe("MVP scope verifier script", () => {
     ]);
   });
 
-  it("reports direct upload production source paths", async () => {
+  it("allows first-party upload production source paths", async () => {
     const verifier = await loadVerifier();
     const failures: string[] = [];
 
@@ -408,33 +408,7 @@ describe("MVP scope verifier script", () => {
       failures,
     );
 
-    expect(failures).toEqual([
-      "src/preload/api.ts is blocked: direct object upload command",
-      "src/preload/api.ts is blocked: upload operation kind",
-      "src/preload/api.ts is blocked: upload start API",
-      "src/preload/api.ts is blocked: upload request/result model",
-      "src/preload/api.ts is blocked: upload IPC channel",
-      "src/preload/api.ts is blocked: user-facing upload UI",
-    ]);
-  });
-
-  it("reports common user-facing upload labels before UI paths ship", async () => {
-    const verifier = await loadVerifier();
-    const failures: string[] = [];
-
-    verifier.inspectProductionSource(
-      "src/renderer/src/App.tsx",
-      [
-        'const primary = "Upload files";',
-        "const dropCopy = `Drop files here`;",
-        '<button aria-label="Upload folder">Upload folder</button>',
-        "<button>Upload object</button>",
-        'const picker = "Select local folder to upload";',
-      ].join("\n"),
-      failures,
-    );
-
-    expect(failures).toEqual(["src/renderer/src/App.tsx is blocked: user-facing upload UI"]);
+    expect(failures).toEqual([]);
   });
 
   it("blocks proxy configuration surfaces while allowing environment proxy support", async () => {
@@ -869,7 +843,7 @@ describe("MVP scope verifier script", () => {
     }
   });
 
-  it("fails when nested production source introduces upload APIs", async () => {
+  it("fails when nested production source introduces folder-marker APIs", async () => {
     const verifier = await loadVerifier();
     const root = await mkdtemp(join(tmpdir(), "bucky-mvp-scope-verifier-fail-"));
     try {
@@ -881,11 +855,14 @@ describe("MVP scope verifier script", () => {
           },
         }),
       );
-      await writeNestedFile(join(root, "src/renderer/src/upload/actions.ts"), "startUpload();");
+      await writeNestedFile(
+        join(root, "src/renderer/src/folders/actions.ts"),
+        "startFolderMarker();",
+      );
       await writeNestedFile(join(root, "src/renderer/src/notes.md"), "Upload docs only");
 
       await expect(verifier.verifyMvpScope(root)).rejects.toThrow(
-        "src/renderer/src/upload/actions.ts is blocked: upload start API",
+        "src/renderer/src/folders/actions.ts is blocked: folder marker creation API",
       );
     } finally {
       await rm(root, { force: true, recursive: true });
