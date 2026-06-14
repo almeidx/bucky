@@ -6818,7 +6818,15 @@ function DialogRenderer(props: {
   }
   const dialogLabel = dialogAccessibleName(dialog);
   return (
-    <div className="modal-backdrop" role="presentation">
+    <div
+      className="modal-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) {
+          setDialog({ kind: "none" });
+        }
+      }}
+      role="presentation"
+    >
       <dialog
         aria-label={`${dialogLabel} dialog`}
         aria-modal="true"

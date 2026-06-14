@@ -9318,6 +9318,27 @@ describe("Bucky renderer", () => {
     );
   });
 
+  it("closes app dialogs from backdrop clicks without closing on inside clicks", async () => {
+    await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Delete"));
+
+    const dialog = await screen.findByRole("dialog", { name: "Delete dialog" });
+    const backdrop = dialog.closest(".modal-backdrop");
+    expect(backdrop).toBeInstanceOf(HTMLElement);
+
+    fireEvent.mouseDown(dialog);
+    expect(screen.getByRole("dialog", { name: "Delete dialog" })).toBeInTheDocument();
+
+    fireEvent.mouseDown(backdrop as HTMLElement);
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Delete dialog" })).not.toBeInTheDocument(),
+    );
+  });
+
   it("shows delete-marker warnings for versioned single-object deletes", async () => {
     const { api } = await renderWithMockApi({
       api: { bucketVersioning: vi.fn(async () => "Enabled") },
