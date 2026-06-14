@@ -10067,6 +10067,27 @@ describe("Bucky renderer", () => {
     );
   });
 
+  it("ignores Delete and F2 when no object rows are selected", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+
+    await screen.findByText("manifest.json");
+    vi.mocked(api.bucketVersioning).mockClear();
+    vi.mocked(api.startDelete).mockClear();
+    vi.mocked(api.startRename).mockClear();
+
+    await user.keyboard("{Delete}");
+    await user.keyboard("{F2}");
+    await nextTick();
+
+    expect(api.bucketVersioning).not.toHaveBeenCalled();
+    expect(api.startDelete).not.toHaveBeenCalled();
+    expect(api.startRename).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog", { name: "Delete dialog" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Rename / Move dialog" })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Browser status")).toHaveTextContent("No selection");
+  });
+
   it("opens the rename flow from F2", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
