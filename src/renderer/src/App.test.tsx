@@ -13025,6 +13025,36 @@ describe("Bucky renderer", () => {
     expect(screen.getByText("Upload queued.")).toBeInTheDocument();
   });
 
+  it("opens upload dialogs from keyboard, native menu, and command palette commands", async () => {
+    const chooseUploadPaths = vi.fn(async () => ["/tmp/site"]);
+    const { api } = await renderWithMockApi({
+      api: {
+        chooseUploadPaths,
+      },
+    });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+
+    await user.keyboard("{Control>}u{/Control}");
+    expect(await screen.findByRole("dialog", { name: "Upload dialog" })).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Close dialog"));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Upload dialog" })).not.toBeInTheDocument(),
+    );
+
+    await emitNativeMenuCommand(api, "upload");
+    expect(await screen.findByRole("dialog", { name: "Upload dialog" })).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Close dialog"));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Upload dialog" })).not.toBeInTheDocument(),
+    );
+
+    await runPaletteCommand(user, "Upload Files or Folders", "upload");
+    const dialog = await screen.findByRole("dialog", { name: "Upload dialog" });
+    expect(within(dialog).getByText("/tmp/site")).toBeInTheDocument();
+    expect(chooseUploadPaths).toHaveBeenCalledTimes(3);
+  });
+
   it("opens an upload dialog from dropped files in the current prefix", async () => {
     const startUpload = vi.fn(async () => makeOperationReport("op_upload", "upload"));
     const droppedFilePaths = vi.fn(() => ["/tmp/dropped-folder"]);

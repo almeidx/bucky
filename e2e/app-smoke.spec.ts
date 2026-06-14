@@ -217,6 +217,11 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
           dataTransfer: data,
         }),
       );
+    });
+    await expectUploadDragHighlightPixels(page);
+    await objectList.evaluate((element) => {
+      const data = new DataTransfer();
+      data.items.add(new File(["upload"], "drop-upload.txt"));
       element.dispatchEvent(
         new DragEvent("drop", {
           bubbles: true,
@@ -530,6 +535,32 @@ async function expectPreviewPopoverPixels(page: Page): Promise<void> {
   expect(stats.darkText / stats.total).toBeGreaterThan(0.0005);
   expect(stats.blueAccent).toBeGreaterThan(20);
   expect(stats.warningHighlight).toBeGreaterThan(5);
+}
+
+async function expectUploadDragHighlightPixels(page: Page): Promise<void> {
+  const panel = page.locator(".browser-panel");
+  await expect(panel).toHaveClass(/upload-dragging/);
+  const colors = await panel.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      background: style.backgroundColor,
+      outlineColor: style.outlineColor,
+      outlineWidth: style.outlineWidth,
+    };
+  });
+  const background = rgbTriplet(colors.background);
+  const outline = rgbTriplet(colors.outlineColor);
+
+  expect(colors.outlineWidth).toBe("2px");
+  expect(luminance(background)).toBeLessThan(250);
+  expect(outline[2]).toBeGreaterThan(outline[0]);
+
+  const screenshot = await panel.screenshot({ animations: "disabled" });
+  const image = decodePng(screenshot);
+  const stats = summarizePixels(image);
+  expect(stats.total).toBeGreaterThan(350_000);
+  expect(stats.coarseColors).toBeGreaterThan(12);
+  expect(stats.nonWhite / stats.total).toBeGreaterThan(0.02);
 }
 
 async function expectUploadDialogPixels(dialog: Locator): Promise<void> {
