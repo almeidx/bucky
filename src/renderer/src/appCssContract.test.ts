@@ -1053,6 +1053,13 @@ describe("app CSS layout contract", () => {
       ["grid-column", "1 / -1"],
     ]);
     expectDeclarations(css, ".connection-form input", [["box-sizing", "border-box"]]);
+    expectDeclarations(css, ".connection-checks", [
+      ["display", "grid"],
+      ["grid-template-columns", "repeat(2, minmax(0, 1fr))"],
+      ["gap", "10px"],
+      ["width", "100%"],
+    ]);
+    expectDeclarations(css, ".connection-form > .validation-result", [["margin", "14px 28px 0"]]);
     expectDeclarations(css, ".connection-actions", [
       ["position", "sticky"],
       ["bottom", "0"],
@@ -1064,6 +1071,14 @@ describe("app CSS layout contract", () => {
     expectDeclarations(narrowWindow, ".connection-modal", [
       ["width", "100vw"],
       ["max-height", "100vh"],
+      ["border-radius", "0"],
+    ]);
+    expectDeclarations(narrowWindow, ".connection-form > .validation-result", [
+      ["margin-right", "18px"],
+      ["margin-left", "18px"],
+    ]);
+    expectDeclarations(narrowWindow, ".connection-checks", [
+      ["grid-template-columns", "minmax(0, 1fr)"],
     ]);
   });
 

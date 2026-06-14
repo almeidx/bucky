@@ -64,6 +64,13 @@ const dbusMock = vi.hoisted(() => {
     value: unknown;
 
     constructor(signature: string, value: unknown) {
+      if (signature === "s" && nextStringVariantOverride) {
+        const override = nextStringVariantOverride;
+        nextStringVariantOverride = undefined;
+        this.signature = override.signature;
+        this.value = override.value;
+        return;
+      }
       this.signature = signature;
       this.value = value;
     }
@@ -97,6 +104,7 @@ const dbusMock = vi.hoisted(() => {
   let suppressNextResponse = false;
   let returnArrayHandle = false;
   let returnMalformedHandle = false;
+  let nextStringVariantOverride: { signature: string; value: unknown } | undefined;
   let handleIndex = 0;
 
   const nextHandle = (): string => {
@@ -218,6 +226,9 @@ const dbusMock = vi.hoisted(() => {
     returnMalformedHandleOnce() {
       returnMalformedHandle = true;
     },
+    overrideNextStringVariant(signature: string, value: unknown) {
+      nextStringVariantOverride = { signature, value };
+    },
     queueResponse(uris: unknown, response = 0) {
       responses.push({ response, uris });
     },
@@ -230,6 +241,7 @@ const dbusMock = vi.hoisted(() => {
       suppressNextResponse = false;
       returnArrayHandle = false;
       returnMalformedHandle = false;
+      nextStringVariantOverride = undefined;
       handleIndex = 0;
       requests.clear();
       sessionBus.mockClear();
@@ -470,6 +482,55 @@ describe("platform integration helpers", () => {
       );
       expect(electronMock.showItemInFolder).not.toHaveBeenCalled();
       expect(electronMock.openPath).not.toHaveBeenCalled();
+    });
+  });
+
+  it("serializes portal OpenURI boolean options when present", async () => {
+    await withCommandScripts({ gdbus: portalOpenUriScript() }, async (root) => {
+      const path = join(root, "report.txt");
+      await writeFile(path, "hello");
+      process.env.BUCKY_PLATFORM_LOG = join(root, "portal-calls.log");
+      const { openPath } = await import("./platform.js");
+
+      dbusMock.overrideNextStringVariant("b", true);
+      await openPath(path);
+      dbusMock.overrideNextStringVariant("b", false);
+      await openPath(path);
+
+      const log = await readFile(process.env.BUCKY_PLATFORM_LOG, "utf8");
+      expect(log).toContain("'handle_token': <true>");
+      expect(log).toContain("'handle_token': <false>");
+      expect(electronMock.openPath).not.toHaveBeenCalled();
+    });
+  });
+
+  it("serializes non-string portal OpenURI string options defensively", async () => {
+    await withCommandScripts({ gdbus: portalOpenUriScript() }, async (root) => {
+      const path = join(root, "report.txt");
+      await writeFile(path, "hello");
+      process.env.BUCKY_PLATFORM_LOG = join(root, "portal-calls.log");
+      const { openPath } = await import("./platform.js");
+
+      dbusMock.overrideNextStringVariant("s", 42);
+      await openPath(path);
+
+      await expect(readFile(process.env.BUCKY_PLATFORM_LOG, "utf8")).resolves.toContain(
+        "'handle_token': <'42'>",
+      );
+      expect(electronMock.openPath).not.toHaveBeenCalled();
+    });
+  });
+
+  it("falls back when portal OpenURI option serialization is unsupported", async () => {
+    await withCommandScripts({ gdbus: portalOpenUriScript() }, async (root) => {
+      const path = join(root, "report.txt");
+      await writeFile(path, "hello");
+      dbusMock.overrideNextStringVariant("ay", Buffer.from("invalid"));
+      const { openPath } = await import("./platform.js");
+
+      await openPath(path);
+
+      expect(electronMock.openPath).toHaveBeenCalledWith(path);
     });
   });
 
@@ -930,7 +991,7 @@ function portalOpenUriScript(): string {
     '  previous="$argument"',
     "done",
     "bytes=$(/usr/bin/wc -c <&3)",
-    'printf \'%s bytes=%s\\n\' "$method" "$bytes" >> "$BUCKY_PLATFORM_LOG"',
+    'printf \'%s bytes=%s args=%s\\n\' "$method" "$bytes" "$*" >> "$BUCKY_PLATFORM_LOG"',
     "printf '%s\\n' \"('/org/freedesktop/portal/desktop/request/test/1',)\"",
     "exit 0",
     "",
