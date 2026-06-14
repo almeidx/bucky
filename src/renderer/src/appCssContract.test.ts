@@ -120,6 +120,7 @@ describe("app CSS layout contract", () => {
       ["text-overflow", "ellipsis"],
       ["white-space", "nowrap"],
     ]);
+    expectDeclarations(css, ".bucket .status-detail", [["color", "var(--error)"]]);
     expectDeclarations(css, ".bucket.active", [["border-left", "4px solid #0b65c2"]]);
     expectDeclarations(css, ".bucket-status", [
       ["grid-template-columns", "18px minmax(0, 1fr)"],
