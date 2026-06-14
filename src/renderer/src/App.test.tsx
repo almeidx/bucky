@@ -909,6 +909,68 @@ describe("Bucky renderer", () => {
     expect(await screen.findByText("Bucket discovery was denied.")).toBeInTheDocument();
   });
 
+  it("shows failed connection-shell bucket discovery without stale buckets", async () => {
+    const listBuckets = vi.fn(async () => {
+      throw new Error("ListBuckets is disabled.");
+    });
+    const { api } = await renderWithMockApi({
+      state: {
+        bucket: undefined,
+        loaded: false,
+      },
+      api: { listBuckets },
+    });
+
+    const failureAlert = await screen.findByRole("alert");
+
+    expect(within(failureAlert).getByText("Bucket discovery failed")).toBeInTheDocument();
+    expect(within(failureAlert).getByText("ListBuckets is disabled.")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Open bucket example-backups")).not.toBeInTheDocument();
+    expect(screen.queryByText("manifest.json")).not.toBeInTheDocument();
+    expect(api.listPrefix).not.toHaveBeenCalled();
+  });
+
+  it("ignores superseded connection-shell bucket discovery failures", async () => {
+    type BucketListResult = Awaited<ReturnType<BuckyApi["listBuckets"]>>;
+    const startupBuckets = deferred<BucketListResult>();
+    const refreshBuckets = deferred<BucketListResult>();
+    const listBuckets = vi
+      .fn()
+      .mockImplementationOnce(() => startupBuckets.promise)
+      .mockImplementationOnce(() => refreshBuckets.promise);
+    await renderWithMockApi({
+      state: {
+        bucket: undefined,
+        loaded: false,
+      },
+      api: { listBuckets },
+    });
+    const user = userEvent.setup();
+
+    expect(await screen.findByText("Loading buckets.")).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Refresh buckets"));
+    await waitFor(() => expect(listBuckets).toHaveBeenCalledTimes(2));
+
+    await act(async () => {
+      startupBuckets.reject(new Error("Stale connection-shell discovery failed."));
+      await startupBuckets.promise.catch(() => undefined);
+    });
+
+    expect(screen.queryByText("Stale connection-shell discovery failed.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Bucket discovery failed")).not.toBeInTheDocument();
+    expect(screen.getByText("Loading buckets.")).toBeInTheDocument();
+
+    await act(async () => {
+      refreshBuckets.resolve([
+        { name: "fresh-shell", status: "verified" as const, manuallyPinned: false },
+      ]);
+      await refreshBuckets.promise;
+    });
+
+    await waitFor(() => expect(screen.queryByText("Loading buckets.")).not.toBeInTheDocument());
+    expect(screen.getByLabelText("Open bucket fresh-shell")).toBeInTheDocument();
+  });
+
   it("uses a safe fallback for primitive bucket discovery failures", async () => {
     await renderWithMockApi({
       api: {
