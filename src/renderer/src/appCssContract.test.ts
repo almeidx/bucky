@@ -514,6 +514,9 @@ describe("app CSS layout contract", () => {
       ["flex-wrap", "wrap"],
       ["justify-content", "flex-end"],
       ["gap", "8px"],
+      ["padding", "12px 16px"],
+      ["border-top", "1px solid #e1e5eb"],
+      ["background", "#f8fafc"],
     ]);
     expectDeclarations(narrowWindow, ".preview-backdrop", [["padding", "0"]]);
     expectDeclarations(narrowWindow, ".preview-popover", [
