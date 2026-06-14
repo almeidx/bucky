@@ -176,6 +176,24 @@ describe("app CSS layout contract", () => {
       ["overflow", "hidden"],
       ["text-overflow", "ellipsis"],
     ]);
+    expectDeclarations(css, ".empty-state", [
+      ["display", "grid"],
+      ["gap", "10px"],
+      ["min-height", "120px"],
+      ["place-items", "center"],
+      ["text-align", "center"],
+    ]);
+    expectDeclarations(css, ".empty-state-action", [
+      ["display", "inline-flex"],
+      ["min-height", "32px"],
+      ["align-items", "center"],
+      ["gap", "6px"],
+      ["padding", "0 10px"],
+    ]);
+    expectDeclarations(css, ".empty-state-action svg", [
+      ["width", "16px"],
+      ["height", "16px"],
+    ]);
   });
 
   it("keeps object row status pills bounded and readable", async () => {

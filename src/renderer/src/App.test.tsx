@@ -9125,6 +9125,36 @@ describe("Bucky renderer", () => {
     expect(dialog.querySelector(".preview-find-match")).toBeNull();
   });
 
+  it("scrolls the first preview search match into view", async () => {
+    const originalScrollIntoView = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      "scrollIntoView",
+    );
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+      configurable: true,
+      value: scrollIntoView,
+    });
+    try {
+      await renderWithMockApi();
+      const user = userEvent.setup();
+      await selectManifest(user);
+
+      await user.keyboard(" ");
+      const dialog = expectPreviewOverlay();
+      const findInput = within(dialog).getByRole("textbox", { name: "Find in preview" });
+      await user.type(findInput, "ok");
+
+      await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ block: "center" }));
+    } finally {
+      if (originalScrollIntoView) {
+        Object.defineProperty(HTMLElement.prototype, "scrollIntoView", originalScrollIntoView);
+      } else {
+        Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+      }
+    }
+  });
+
   it("closes the preview overlay with Escape without clearing selection", async () => {
     await renderWithMockApi();
     const user = userEvent.setup();
@@ -9136,6 +9166,30 @@ describe("Bucky renderer", () => {
     );
 
     await user.keyboard("{Escape}");
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Object preview" })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole("rowheader", { name: "manifest.json" }).closest("tr")).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.getByText("s3://example-backups/manifest.json")).toBeInTheDocument();
+  });
+
+  it("closes the preview overlay from the backdrop without clearing selection", async () => {
+    await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.keyboard(" ");
+    await waitFor(() =>
+      expect(screen.getByRole("dialog", { name: "Object preview" })).toBeInTheDocument(),
+    );
+    const backdrop = document.querySelector(".preview-backdrop");
+    expect(backdrop).toBeInstanceOf(HTMLElement);
+
+    fireEvent.mouseDown(backdrop as HTMLElement);
 
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: "Object preview" })).not.toBeInTheDocument(),
