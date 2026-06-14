@@ -11669,6 +11669,39 @@ describe("Bucky renderer", () => {
     expect(screen.queryByText("manifest.json")).toBeInTheDocument();
   });
 
+  it("does not clear rows when last-connection cleanup resolves for a stale tab", async () => {
+    const initialState = makeState();
+    const staleState = makeActiveTabSwitchSnapshot(initialState).state;
+    const { api } = await renderWithMockApi({ appState: initialState });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.updateTab).mockResolvedValueOnce(staleState);
+
+    await user.click(screen.getByRole("button", { name: "Edit active connection" }));
+    await user.click(screen.getByRole("button", { name: "Remove connection" }));
+    await user.click(screen.getByRole("button", { name: "Confirm remove connection" }));
+
+    await waitFor(() => expect(api.removeConnection).toHaveBeenCalledWith(connectionId));
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenCalledWith(
+        expect.objectContaining({
+          connectionId: undefined,
+          bucket: undefined,
+          prefix: "",
+          loaded: false,
+        }),
+      ),
+    );
+    expect(
+      await screen.findByText("View state changed. Repeat the action to continue."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("0 connections")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Remove Connection dialog" })).toBeNull();
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("");
+    expect(screen.queryByText("manifest.json")).toBeInTheDocument();
+  });
+
   it("surfaces snapshot refresh failures after successful connection tests", async () => {
     const unhandled: unknown[] = [];
     const onUnhandled = (reason: unknown): void => {
