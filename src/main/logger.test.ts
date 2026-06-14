@@ -236,6 +236,7 @@ describe("Logger", () => {
           raw: "provider detail",
         }),
       );
+      await expectLogToContain(root, "valid metadata");
     } finally {
       await rm(root, { recursive: true, force: true });
     }
@@ -263,6 +264,7 @@ describe("Logger", () => {
       expect(diagnostic.region).toBeUndefined();
       expect(diagnostic.providerRequestId).toBeUndefined();
       expect(diagnostic.raw).toBeUndefined();
+      await expectLogToContain(root, "WARN");
     } finally {
       await rm(root, { recursive: true, force: true });
     }
