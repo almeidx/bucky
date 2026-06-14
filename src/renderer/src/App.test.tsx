@@ -6167,6 +6167,72 @@ describe("Bucky renderer", () => {
     expect(screen.getByText("Removed pinned bucket missing-archive.")).toBeInTheDocument();
   });
 
+  it("keeps pinned bucket removal retryable when config persistence fails", async () => {
+    const connection = makeSnapshot(makeState()).config.connections[0]!;
+    const { api } = await renderWithMockApi({
+      config: {
+        connections: [
+          {
+            ...connection,
+            pinnedBuckets: ["example-backups", "missing-archive"],
+          },
+        ],
+      },
+      api: {
+        listBuckets: vi.fn(async () => [
+          { name: "example-backups", status: "verified" as const, manuallyPinned: false },
+          {
+            name: "missing-archive",
+            status: "error" as const,
+            manuallyPinned: true,
+            error: {
+              category: "not-found" as const,
+              title: "Bucket not found",
+              message: "Bucket missing-archive was not found.",
+              hint: "Remove the pin or check the bucket name.",
+            },
+          },
+        ]),
+        updateConnection: vi.fn(async () => {
+          throw new Error("Config store unavailable.");
+        }),
+      },
+    });
+    const user = userEvent.setup();
+
+    fireEvent.contextMenu(await screen.findByLabelText("Open bucket missing-archive"), {
+      clientX: 96,
+      clientY: 220,
+    });
+    await user.click(
+      within(await screen.findByRole("menu", { name: "Bucket actions" })).getByRole("menuitem", {
+        name: "Remove Pinned Bucket",
+      }),
+    );
+
+    const dialog = await screen.findByRole("dialog", { name: "Remove Pinned Bucket dialog" });
+    await user.type(
+      within(dialog).getByLabelText("Typed bucket delete confirmation"),
+      "missing-archive",
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Confirm remove pinned bucket" }));
+
+    await waitFor(() =>
+      expect(api.updateConnection).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: connectionId,
+          pinnedBuckets: ["example-backups"],
+        }),
+      ),
+    );
+    expect(api.deleteBucket).not.toHaveBeenCalled();
+    expect(
+      await screen.findByText("Remove pinned bucket failed: Config store unavailable."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Remove Pinned Bucket dialog" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Open bucket missing-archive")).toBeInTheDocument();
+  });
+
   it("does not open already pinned manual buckets after active tab changes during bucket refresh", async () => {
     let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
     const bucketRefresh = deferred<Awaited<ReturnType<BuckyApi["listBuckets"]>>>();
