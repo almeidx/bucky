@@ -19,6 +19,7 @@ import {
   StorageClass as S3StorageClassValues,
   UploadPartCopyCommand,
   type CopyObjectCommandInput,
+  type PutObjectCommandInput,
   type _Object,
   type CommonPrefix,
   type StorageClass as S3StorageClass,
@@ -133,8 +134,20 @@ interface MultipartCopyOptions extends S3OperationOptions {
   runSdk<T>(fn: () => Promise<T>): Promise<T>;
 }
 
+interface ClientSideCopyOptions extends S3OperationOptions {
+  preserveSourceHeaders?: boolean;
+  contentType?: string;
+  contentDisposition?: string;
+  contentEncoding?: string;
+  cacheControl?: string;
+  metadata?: Record<string, string>;
+  storageClass?: S3StorageClass;
+  runSdk<T>(fn: () => Promise<T>): Promise<T>;
+}
+
 interface ProviderCapabilities {
   copyObjectTaggingDirective: boolean;
+  copyObjectTaggingFallback: boolean;
   objectTagging: boolean;
 }
 
@@ -793,6 +806,7 @@ export class S3Adapter {
       return;
     }
     const capabilities = providerCapabilitiesFor(connection);
+    const runSdk = <T>(fn: () => Promise<T>) => this.limitFor(normalized.connectionId)(fn);
     await sendCopyObjectWithTaggingFallback({
       client: destinationClient,
       input: {
@@ -803,7 +817,19 @@ export class S3Adapter {
         ...copyObjectTaggingDirective(capabilities),
       },
       abortSignal: normalized.abortSignal,
-      runSdk: (fn) => this.limitFor(normalized.connectionId)(fn),
+      runSdk,
+      onUnsupportedTaggingDirective: capabilities.copyObjectTaggingFallback
+        ? async () => {
+            const { client: sourceClient } =
+              normalized.sourceBucket === normalized.destinationBucket
+                ? { client: destinationClient }
+                : await this.bundle(normalized.connectionId, normalized.sourceBucket);
+            await clientSideCopyObject({ sourceClient, destinationClient }, normalized, {
+              abortSignal: normalized.abortSignal,
+              runSdk,
+            });
+          }
+        : undefined,
     });
   }
 
@@ -891,6 +917,8 @@ export class S3Adapter {
     const contentDisposition = normalizeOptionalHeaderValue(input.contentDisposition);
     const contentEncoding = normalizeOptionalHeaderValue(input.contentEncoding);
     const cacheControl = normalizeOptionalHeaderValue(input.cacheControl);
+    const storageClass = sdkStorageClass(input.storageClass);
+    const runSdk = <T>(fn: () => Promise<T>) => this.limitFor(identity.connectionId)(fn);
     await sendCopyObjectWithTaggingFallback({
       client,
       input: {
@@ -904,10 +932,34 @@ export class S3Adapter {
         ContentEncoding: contentEncoding,
         CacheControl: cacheControl,
         Metadata: metadata,
-        StorageClass: sdkStorageClass(input.storageClass),
+        StorageClass: storageClass,
       },
       abortSignal: input.abortSignal,
-      runSdk: (fn) => this.limitFor(identity.connectionId)(fn),
+      runSdk,
+      onUnsupportedTaggingDirective: capabilities.copyObjectTaggingFallback
+        ? async () => {
+            await clientSideCopyObject(
+              { sourceClient: client, destinationClient: client },
+              {
+                sourceBucket: identity.bucket,
+                sourceKey: identity.key,
+                destinationBucket: identity.bucket,
+                destinationKey: identity.key,
+              },
+              {
+                abortSignal: input.abortSignal,
+                contentType,
+                contentDisposition,
+                contentEncoding,
+                cacheControl,
+                metadata,
+                storageClass,
+                preserveSourceHeaders: false,
+                runSdk,
+              },
+            );
+          }
+        : undefined,
     });
   }
 
@@ -1044,6 +1096,7 @@ async function createRequestHandler(connection: ConnectionMetadata): Promise<Nod
 
 const DEFAULT_PROVIDER_CAPABILITIES: ProviderCapabilities = {
   copyObjectTaggingDirective: true,
+  copyObjectTaggingFallback: true,
   objectTagging: true,
 };
 
@@ -1052,6 +1105,7 @@ const PROVIDER_CAPABILITIES: Partial<
 > = {
   "cloudflare-r2": {
     copyObjectTaggingDirective: false,
+    copyObjectTaggingFallback: true,
     objectTagging: false,
   },
 };
@@ -1083,20 +1137,39 @@ async function sendCopyObjectWithTaggingFallback(input: {
   input: CopyObjectCommandInput;
   abortSignal?: AbortSignal;
   runSdk<T>(fn: () => Promise<T>): Promise<T>;
+  onUnsupportedTaggingDirective?: () => Promise<void>;
 }): Promise<void> {
   try {
     await input.runSdk(() =>
       input.client.send(new CopyObjectCommand(input.input), { abortSignal: input.abortSignal }),
     );
   } catch (error) {
-    if (!input.input.TaggingDirective || !isUnsupportedCopyTaggingDirectiveError(error)) {
+    if (!isUnsupportedCopyTaggingDirectiveError(error)) {
+      throw error;
+    }
+    if (!input.input.TaggingDirective) {
+      if (input.onUnsupportedTaggingDirective) {
+        await input.onUnsupportedTaggingDirective();
+        return;
+      }
       throw error;
     }
     const retryInput: CopyObjectCommandInput = { ...input.input };
     delete retryInput.TaggingDirective;
-    await input.runSdk(() =>
-      input.client.send(new CopyObjectCommand(retryInput), { abortSignal: input.abortSignal }),
-    );
+    try {
+      await input.runSdk(() =>
+        input.client.send(new CopyObjectCommand(retryInput), { abortSignal: input.abortSignal }),
+      );
+    } catch (retryError) {
+      if (
+        input.onUnsupportedTaggingDirective &&
+        isUnsupportedCopyTaggingDirectiveError(retryError)
+      ) {
+        await input.onUnsupportedTaggingDirective();
+        return;
+      }
+      throw retryError;
+    }
   }
 }
 
@@ -1533,6 +1606,62 @@ function parentPrefix(key: string): string {
 
 function encodeCopySource(bucket: string, key: string): string {
   return `${bucket}/${key.split("/").map(encodeURIComponent).join("/")}`;
+}
+
+async function clientSideCopyObject(
+  clients: {
+    sourceClient: S3Client;
+    destinationClient: S3Client;
+  },
+  input: {
+    sourceBucket: string;
+    sourceKey: string;
+    destinationBucket: string;
+    destinationKey: string;
+  },
+  options: ClientSideCopyOptions,
+): Promise<void> {
+  const source = await options.runSdk(() =>
+    clients.sourceClient.send(
+      new GetObjectCommand({ Bucket: input.sourceBucket, Key: input.sourceKey }),
+      {
+        abortSignal: options.abortSignal,
+      },
+    ),
+  );
+  if (!source.Body) {
+    throw new Error("Provider did not return an object body for client-side copy.");
+  }
+  const preserveSourceHeaders = options.preserveSourceHeaders !== false;
+  const putInput: PutObjectCommandInput = {
+    Bucket: input.destinationBucket,
+    Key: input.destinationKey,
+    Body: source.Body,
+    ContentLength: providerNonNegativeNumber(source.ContentLength),
+    ContentType: preserveSourceHeaders
+      ? (options.contentType ?? normalizeOptionalProviderString(source.ContentType))
+      : options.contentType,
+    ContentDisposition: preserveSourceHeaders
+      ? (options.contentDisposition ?? normalizeOptionalProviderString(source.ContentDisposition))
+      : options.contentDisposition,
+    ContentEncoding: preserveSourceHeaders
+      ? (options.contentEncoding ?? normalizeOptionalProviderString(source.ContentEncoding))
+      : options.contentEncoding,
+    CacheControl: preserveSourceHeaders
+      ? (options.cacheControl ?? normalizeOptionalProviderString(source.CacheControl))
+      : options.cacheControl,
+    Metadata:
+      options.metadata ?? (preserveSourceHeaders ? providerStringRecord(source.Metadata) : {}),
+    StorageClass: preserveSourceHeaders
+      ? (options.storageClass ??
+        sdkStorageClass(normalizeOptionalProviderString(source.StorageClass)))
+      : options.storageClass,
+  };
+  await options.runSdk(() =>
+    clients.destinationClient.send(new PutObjectCommand(putInput), {
+      abortSignal: options.abortSignal,
+    }),
+  );
 }
 
 async function multipartCopyObject(
