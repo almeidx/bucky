@@ -753,6 +753,31 @@ describe("app CSS layout contract", () => {
       ["height", "18px"],
       ["flex", "0 0 auto"],
     ]);
+    expectDeclarations(css, '.dialog-stack input[type="checkbox"]', [
+      ["width", "18px"],
+      ["min-width", "18px"],
+      ["height", "18px"],
+      ["flex", "0 0 auto"],
+    ]);
+  });
+
+  it("keeps download dialog destination controls aligned", async () => {
+    const css = await readFile(cssPath, "utf8");
+
+    expectDeclarations(css, ".download-path-row", [
+      ["display", "grid"],
+      ["grid-template-columns", "minmax(0, 1fr) auto"],
+      ["gap", "8px"],
+    ]);
+    expectDeclarations(css, ".dialog-stack input", [
+      ["width", "100%"],
+      ["min-width", "0"],
+    ]);
+    expectDeclarations(css, ".dialog-actions", [
+      ["display", "flex"],
+      ["flex-wrap", "wrap"],
+      ["gap", "8px"],
+    ]);
   });
 
   it("keeps the connection dialog structured and responsive", async () => {
