@@ -214,6 +214,32 @@ describe("app CSS layout contract", () => {
     ]);
   });
 
+  it("keeps dark-mode table chrome on theme surfaces", async () => {
+    const css = await readFile(cssPath, "utf8");
+    const automaticDarkMode = mediaRule(css, "@media (prefers-color-scheme: dark)");
+    const explicitDarkMode = css.slice(css.indexOf(':root[data-theme="dark"]'));
+
+    const darkSurfaceTokens: [string, string][] = [
+      ["--surface", "#1f2024"],
+      ["--surface-muted", "#25262b"],
+      ["--surface-subtle", "#2b2c31"],
+      ["--text", "#f4f4f5"],
+      ["--text-secondary", "#d4d4d8"],
+    ];
+    expectDeclarations(explicitDarkMode, ':root[data-theme="dark"]', darkSurfaceTokens);
+    expectDeclarations(automaticDarkMode, ':root:not([data-theme="light"])', darkSurfaceTokens);
+    expectDeclarations(css, "thead th", [
+      ["color", "var(--text-secondary)"],
+      ["background", "var(--surface)"],
+    ]);
+    expectDeclarations(css, "tbody th", [
+      ["color", "var(--text)"],
+      ["background", "transparent"],
+    ]);
+    expectDeclarations(css, "td", [["color", "var(--text-secondary)"]]);
+    expect(css).not.toContain("thead th {\n  background: #ffffff;");
+  });
+
   it("keeps object row status pills bounded and readable", async () => {
     const css = await readFile(cssPath, "utf8");
 
