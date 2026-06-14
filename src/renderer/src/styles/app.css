@@ -1577,6 +1577,42 @@ dd {
   gap: 8px;
 }
 
+.rename-file-dialog {
+  gap: 14px;
+}
+
+.rename-file-summary {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 12px;
+  padding: 10px;
+  border: 1px solid #dfe3e9;
+  border-radius: 6px;
+  background: #f8fafc;
+}
+
+.rename-file-summary dt {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.rename-file-summary dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.rename-file-field {
+  display: grid;
+  gap: 6px;
+}
+
+.rename-file-field span {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .dialog-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1883,6 +1919,7 @@ dl,
 .context-menu,
 .connection-actions,
 .connection-form-status,
+.rename-file-summary,
 .validation-result {
   border-color: var(--border);
   background: var(--surface);

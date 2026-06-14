@@ -45,7 +45,11 @@ import {
   useState,
 } from "react";
 import type { BuckyApi } from "../../preload/api.js";
-import { DEFAULT_PRESIGN_SECONDS, MAX_SIGV4_PRESIGN_SECONDS } from "../../shared/constants.js";
+import {
+  DEFAULT_PRESIGN_SECONDS,
+  MAX_SIGV4_PRESIGN_SECONDS,
+  SINGLE_COPY_LIMIT_BYTES,
+} from "../../shared/constants.js";
 import {
   buildRenamePlan,
   createDefaultTab,
@@ -87,6 +91,7 @@ import type {
   PreviewResult,
   RemoteCopyMode,
   RemoteConflictPolicy,
+  RenamePlan,
   RendererSnapshot,
   SortColumn,
   SortDirection,
@@ -137,6 +142,7 @@ type DialogState =
       destinationBucket: string;
       destinationPrefix: string;
       remoteConflictPolicy: RemoteConflictPolicy;
+      singleObjectName?: string;
       typed: string;
       typedTarget?: "bucket" | "prefix";
       typedValue?: string;
@@ -208,6 +214,7 @@ type DialogState =
 type MetadataDialogState = Extract<DialogState, { kind: "metadata" }>;
 type DownloadDialogState = Extract<DialogState, { kind: "download" }>;
 type UploadDialogState = Extract<DialogState, { kind: "upload" }>;
+type RenameDialogState = Extract<DialogState, { kind: "rename" }>;
 type RegionMismatchDialogState = Extract<DialogState, { kind: "region-mismatch" }>;
 
 interface MetadataDialogValues {
@@ -719,7 +726,7 @@ export default function App(): ReactElement {
         selectedRows.length > 0
       ) {
         event.preventDefault();
-        openRenameDialog();
+        openRenameDialog(undefined, undefined, "move", "single-object");
       }
       if (isPreviewShortcutKey(event.key) && shouldHandleObjectSelectionShortcut(event.target)) {
         const row = previewShortcutRow();
@@ -3861,11 +3868,16 @@ export default function App(): ReactElement {
     rows = selectedRows,
     source = dialogSourceFromTab(activeTabValue),
     operation: RemoteCopyMode = "move",
+    mode: "move-dialog" | "single-object" = "move-dialog",
   ): void {
     if (!source || rows.length === 0) {
       return;
     }
     const prefixes = rows.filter((row) => row.type === "prefix").map((row) => row.key);
+    const singleObject =
+      mode === "single-object" && operation === "move" && rows.length === 1
+        ? rows.find((row) => row.type === "object")
+        : undefined;
     const typedTarget =
       prefixes.length === 0 ? undefined : prefixes.length === 1 ? "prefix" : "bucket";
     const typedValue =
@@ -3878,6 +3890,9 @@ export default function App(): ReactElement {
       destinationBucket: source.bucket,
       destinationPrefix: source.prefix,
       remoteConflictPolicy: "cancel",
+      singleObjectName: singleObject
+        ? singleObjectRenameDefaultName(singleObject, source.prefix)
+        : undefined,
       typed: "",
       typedTarget,
       typedValue,
@@ -3896,11 +3911,12 @@ export default function App(): ReactElement {
         dialog.destinationPrefix,
         dialog.operation,
         dialog.remoteConflictPolicy,
+        dialog.singleObjectName,
       )
     ) {
       return;
     }
-    if (dialog.typedValue && dialog.typed !== dialog.typedValue) {
+    if (isRenameDisabled(dialog)) {
       return;
     }
     const source = dialog.source;
@@ -3908,20 +3924,26 @@ export default function App(): ReactElement {
     const destinationBucket = dialog.destinationBucket;
     const destinationPrefix = dialog.destinationPrefix;
     const remoteConflictPolicy = dialog.remoteConflictPolicy;
-    const plan = buildRenamePlan({
-      sourceBucket: source.bucket,
-      destinationBucket: destinationBucket || source.bucket,
-      sourcePrefix: rows.some((row) => row.type === "prefix")
-        ? rows.find((row) => row.type === "prefix")?.key
-        : undefined,
-      currentPrefix: source.prefix,
-      destinationPrefix,
-      operation: dialog.operation,
-      remoteConflictPolicy,
-      rows,
-    });
+    const singleObject = singleObjectRenameRow(dialog);
+    const plan =
+      (singleObject ? singleObjectRenamePlan(dialog) : undefined) ??
+      buildRenamePlan({
+        sourceBucket: source.bucket,
+        destinationBucket: destinationBucket || source.bucket,
+        sourcePrefix: rows.some((row) => row.type === "prefix")
+          ? rows.find((row) => row.type === "prefix")?.key
+          : undefined,
+        currentPrefix: source.prefix,
+        destinationPrefix,
+        operation: dialog.operation,
+        remoteConflictPolicy,
+        rows,
+      });
     try {
       await api.startRename(source.connectionId, plan);
+      if (singleObject) {
+        await applyOptimisticSingleObjectRename(dialog, singleObject, plan);
+      }
       setDialog((current) =>
         isSameRenameDialog(
           current,
@@ -3931,6 +3953,7 @@ export default function App(): ReactElement {
           destinationPrefix,
           dialog.operation,
           remoteConflictPolicy,
+          dialog.singleObjectName,
         )
           ? { kind: "none" }
           : current,
@@ -3944,6 +3967,7 @@ export default function App(): ReactElement {
           destinationPrefix,
           dialog.operation,
           remoteConflictPolicy,
+          dialog.singleObjectName,
         )
       ) {
         return;
@@ -3955,6 +3979,113 @@ export default function App(): ReactElement {
     }
   }
 
+  async function applyOptimisticSingleObjectRename(
+    renameDialog: RenameDialogState,
+    row: ObjectRow,
+    plan: RenamePlan,
+  ): Promise<void> {
+    const tab = latestActiveTab();
+    const item = plan.items[0];
+    if (!tab || !isActiveDialogSource(tab, renameDialog.source) || !item) {
+      return;
+    }
+    const destinationBucket = plan.destinationBucket || renameDialog.source.bucket;
+    if (destinationBucket !== renameDialog.source.bucket) {
+      setPage((current) => ({ ...current, status: "Rename queued." }));
+      return;
+    }
+    const destinationKey = item.destinationKey;
+    const renamedRow = renamedObjectRow(row, destinationKey, renameDialog.source.prefix);
+    const sourceId = row.id;
+    const destinationId = renamedRow.id;
+    const hasLoadedSource = page.rows.some((currentRow) => currentRow.id === sourceId);
+    const hasLoadedDestination = page.rows.some(
+      (currentRow) => currentRow.id === destinationId && currentRow.id !== sourceId,
+    );
+    if (hasLoadedDestination && renameDialog.remoteConflictPolicy !== "overwrite") {
+      setPage((current) => ({ ...current, status: "Rename queued; destination already loaded." }));
+      return;
+    }
+    if (!hasLoadedSource) {
+      setPage((current) => ({ ...current, status: "Rename queued." }));
+      return;
+    }
+    setPage((current) => {
+      const rows = current.rows.flatMap((currentRow) => {
+        if (currentRow.id === sourceId) {
+          return [renamedRow];
+        }
+        if (currentRow.id === destinationId) {
+          return [];
+        }
+        return [currentRow];
+      });
+      return {
+        ...current,
+        rows,
+        status: "Rename queued; updated loaded row.",
+      };
+    });
+    setFocusedRowId((current) => (current === sourceId ? destinationId : current));
+    setSelectedIndexAnchor(undefined);
+    setContextMenu(undefined);
+    const selectedRowIds = selectedRowIdsForRows(tab, page.rows);
+    if (selectedRowIds.includes(sourceId)) {
+      const selectedRowsBefore = page.rows.filter((currentRow) =>
+        selectedRowIds.includes(currentRow.id),
+      );
+      const selectionPatch = {
+        selectedKeys: uniqueStrings(
+          selectedRowsBefore.map((currentRow) =>
+            currentRow.id === sourceId ? destinationKey : currentRow.key,
+          ),
+        ),
+        selectedRowIds: uniqueStrings(
+          selectedRowIds.map((rowId) => (rowId === sourceId ? destinationId : rowId)),
+        ),
+      };
+      applyTabSelectionPatch(tab.id, selectionPatch);
+      try {
+        const state = await api.updateTab({ ...tab, ...selectionPatch });
+        if (
+          isActiveDialogSource(latestActiveTab(), renameDialog.source) &&
+          isActiveDialogSourceInState(state, renameDialog.source)
+        ) {
+          const currentSnapshot = snapshotRef.current ?? snapshot;
+          if (currentSnapshot) {
+            applySnapshot({ ...currentSnapshot, state });
+          }
+        }
+      } catch (error) {
+        if (isActiveDialogSource(latestActiveTab(), renameDialog.source)) {
+          setPage((current) => ({
+            ...current,
+            status: `Rename queued, but selection cleanup failed: ${userActionErrorMessage(error)}`,
+          }));
+        }
+      }
+    }
+    setInspector((current) =>
+      current?.key === row.key
+        ? {
+            ...current,
+            key: destinationKey,
+            escapedKey: escapeKeyForDisplay(destinationKey),
+            s3Uri: `s3://${renameDialog.source.bucket}/${destinationKey}`,
+          }
+        : current,
+    );
+    setPreview((current) =>
+      current?.title === row.key ? { ...current, title: destinationKey } : current,
+    );
+    setPreviewRequest((current) =>
+      current?.key === row.key ? { ...current, key: destinationKey } : current,
+    );
+    if (previewCancelRef.current?.key === row.key) {
+      previewCancelRef.current = { ...previewCancelRef.current, key: destinationKey };
+    }
+  }
+
   function closeStaleRenameDialog(
     source: DialogSource,
     rows: ObjectRow[],
@@ -3962,6 +4093,7 @@ export default function App(): ReactElement {
     destinationPrefix: string,
     operation: RemoteCopyMode,
     remoteConflictPolicy: RemoteConflictPolicy,
+    singleObjectName?: string,
   ): boolean {
     if (isActiveDialogSource(latestActiveTab(), source)) {
       return false;
@@ -3975,6 +4107,7 @@ export default function App(): ReactElement {
         destinationPrefix,
         operation,
         remoteConflictPolicy,
+        singleObjectName,
       )
         ? { kind: "none" }
         : current,
@@ -7526,97 +7659,165 @@ function DialogRenderer(props: {
             </AppButton>
           </div>
         )}
-        {dialog.kind === "rename" && (
-          <div className="dialog-stack">
-            <h2>{dialog.operation === "copy" ? "Copy" : "Rename / Move"}</h2>
-            <input
-              aria-label="Destination bucket"
-              value={dialog.destinationBucket}
-              onChange={(event) =>
-                setDialog({ ...dialog, destinationBucket: event.currentTarget.value })
-              }
-            />
-            <input
-              aria-label="Destination prefix"
-              value={dialog.destinationPrefix}
-              onChange={(event) =>
-                setDialog({ ...dialog, destinationPrefix: event.currentTarget.value })
-              }
-            />
-            <select
-              aria-label="Remote conflict policy"
-              value={dialog.remoteConflictPolicy}
-              onChange={(event) =>
-                setDialog({
-                  ...dialog,
-                  remoteConflictPolicy: event.currentTarget.value as RemoteConflictPolicy,
-                })
-              }
-            >
-              <option value="cancel">Cancel if a destination exists</option>
-              <option value="skip">Skip existing destinations</option>
-              <option value="overwrite">Overwrite existing destinations</option>
-            </select>
-            {dialog.operation === "copy" ? (
-              <p>
-                S3 copy leaves originals in place. Partial failure may leave only some destination
-                objects copied. Destination conflicts use the batch policy above.
-              </p>
-            ) : (
-              <p>
-                S3 move is copy followed by delete. Originals are deleted only after their copy
-                succeeds. This is not atomic; partial failure may leave data in both the source and
-                destination. Destination conflicts use the batch policy above.
-              </p>
-            )}
-            {dialog.remoteConflictPolicy === "overwrite" && (
-              <div className="danger">
-                <p>
-                  Overwrite policy may replace existing destination objects in{" "}
-                  {dialog.destinationBucket || "the current bucket"}.
-                </p>
-                <ul>
-                  {renameOverwriteExamples(
-                    dialog.rows,
-                    dialog.destinationPrefix,
-                    dialog.source.prefix,
-                  ).map((target) => (
-                    <li key={target}>{target}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            {dialog.typedValue && (
-              <>
-                <p className="danger">
-                  Recursive prefix {dialog.operation === "copy" ? "copies" : "moves"} enumerate
-                  objects as the operation runs; the total is still being discovered. Type{" "}
-                  {dialog.typedTarget === "bucket" ? "the bucket name" : "the exact source prefix"}{" "}
-                  before starting.
-                </p>
-                <input
-                  aria-label="Typed rename confirmation"
-                  value={dialog.typed}
-                  onChange={(event) => setDialog({ ...dialog, typed: event.currentTarget.value })}
-                  onKeyDown={(event) => {
-                    if (isDialogSubmitEvent(event) && !isRenameDisabled(dialog)) {
-                      event.preventDefault();
-                      void props.confirmRename();
+        {dialog.kind === "rename" &&
+          (() => {
+            const singleObject = singleObjectRenameRow(dialog);
+            if (singleObject) {
+              return (
+                <div className="dialog-stack rename-file-dialog">
+                  <h2>Rename File</h2>
+                  <dl className="rename-file-summary">
+                    <dt>Current key</dt>
+                    <dd>{singleObject.key}</dd>
+                    <dt>Folder</dt>
+                    <dd>{dialog.source.prefix || "Bucket root"}</dd>
+                  </dl>
+                  <label className="rename-file-field">
+                    <span>New name</span>
+                    <input
+                      aria-label="New file name"
+                      autoFocus
+                      value={dialog.singleObjectName ?? ""}
+                      onChange={(event) =>
+                        setDialog({ ...dialog, singleObjectName: event.currentTarget.value })
+                      }
+                      onKeyDown={(event) => {
+                        if (isDialogSubmitEvent(event) && !isRenameDisabled(dialog)) {
+                          event.preventDefault();
+                          void props.confirmRename();
+                        }
+                      }}
+                    />
+                  </label>
+                  <select
+                    aria-label="Remote conflict policy"
+                    value={dialog.remoteConflictPolicy}
+                    onChange={(event) =>
+                      setDialog({
+                        ...dialog,
+                        remoteConflictPolicy: event.currentTarget.value as RemoteConflictPolicy,
+                      })
                     }
-                  }}
+                  >
+                    <option value="cancel">Cancel if the name exists</option>
+                    <option value="skip">Skip if the name exists</option>
+                    <option value="overwrite">Overwrite existing object</option>
+                  </select>
+                  {dialog.remoteConflictPolicy === "overwrite" && (
+                    <div className="danger">
+                      <p>Overwrite policy may replace this object:</p>
+                      <ul>
+                        <li>{singleObjectRenameDestinationKey(dialog, singleObject)}</li>
+                      </ul>
+                    </div>
+                  )}
+                  <AppButton
+                    aria-label="Rename file"
+                    disabled={isRenameDisabled(dialog)}
+                    onClick={() => void props.confirmRename()}
+                  >
+                    <Check />
+                    Rename
+                  </AppButton>
+                </div>
+              );
+            }
+            return (
+              <div className="dialog-stack">
+                <h2>{dialog.operation === "copy" ? "Copy" : "Rename / Move"}</h2>
+                <input
+                  aria-label="Destination bucket"
+                  value={dialog.destinationBucket}
+                  onChange={(event) =>
+                    setDialog({ ...dialog, destinationBucket: event.currentTarget.value })
+                  }
                 />
-              </>
-            )}
-            <AppButton
-              aria-label={dialog.operation === "copy" ? "Start copy" : "Start rename or move"}
-              disabled={isRenameDisabled(dialog)}
-              onClick={() => void props.confirmRename()}
-            >
-              <Check />
-              Start
-            </AppButton>
-          </div>
-        )}
+                <input
+                  aria-label="Destination prefix"
+                  value={dialog.destinationPrefix}
+                  onChange={(event) =>
+                    setDialog({ ...dialog, destinationPrefix: event.currentTarget.value })
+                  }
+                />
+                <select
+                  aria-label="Remote conflict policy"
+                  value={dialog.remoteConflictPolicy}
+                  onChange={(event) =>
+                    setDialog({
+                      ...dialog,
+                      remoteConflictPolicy: event.currentTarget.value as RemoteConflictPolicy,
+                    })
+                  }
+                >
+                  <option value="cancel">Cancel if a destination exists</option>
+                  <option value="skip">Skip existing destinations</option>
+                  <option value="overwrite">Overwrite existing destinations</option>
+                </select>
+                {dialog.operation === "copy" ? (
+                  <p>
+                    S3 copy leaves originals in place. Partial failure may leave only some
+                    destination objects copied. Destination conflicts use the batch policy above.
+                  </p>
+                ) : (
+                  <p>
+                    S3 move is copy followed by delete. Originals are deleted only after their copy
+                    succeeds. This is not atomic; partial failure may leave data in both the source
+                    and destination. Destination conflicts use the batch policy above.
+                  </p>
+                )}
+                {dialog.remoteConflictPolicy === "overwrite" && (
+                  <div className="danger">
+                    <p>
+                      Overwrite policy may replace existing destination objects in{" "}
+                      {dialog.destinationBucket || "the current bucket"}.
+                    </p>
+                    <ul>
+                      {renameOverwriteExamples(
+                        dialog.rows,
+                        dialog.destinationPrefix,
+                        dialog.source.prefix,
+                      ).map((target) => (
+                        <li key={target}>{target}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {dialog.typedValue && (
+                  <>
+                    <p className="danger">
+                      Recursive prefix {dialog.operation === "copy" ? "copies" : "moves"} enumerate
+                      objects as the operation runs; the total is still being discovered. Type{" "}
+                      {dialog.typedTarget === "bucket"
+                        ? "the bucket name"
+                        : "the exact source prefix"}{" "}
+                      before starting.
+                    </p>
+                    <input
+                      aria-label="Typed rename confirmation"
+                      value={dialog.typed}
+                      onChange={(event) =>
+                        setDialog({ ...dialog, typed: event.currentTarget.value })
+                      }
+                      onKeyDown={(event) => {
+                        if (isDialogSubmitEvent(event) && !isRenameDisabled(dialog)) {
+                          event.preventDefault();
+                          void props.confirmRename();
+                        }
+                      }}
+                    />
+                  </>
+                )}
+                <AppButton
+                  aria-label={dialog.operation === "copy" ? "Start copy" : "Start rename or move"}
+                  disabled={isRenameDisabled(dialog)}
+                  onClick={() => void props.confirmRename()}
+                >
+                  <Check />
+                  Start
+                </AppButton>
+              </div>
+            );
+          })()}
         {dialog.kind === "tags" && (
           <TextAreaDialog
             title="Tags"
@@ -7751,7 +7952,11 @@ function dialogAccessibleName(dialog: Exclude<DialogState, { kind: "none" }>): s
     case "confirm-delete":
       return "Delete";
     case "rename":
-      return dialog.operation === "copy" ? "Copy" : "Rename / Move";
+      return singleObjectRenameRow(dialog)
+        ? "Rename File"
+        : dialog.operation === "copy"
+          ? "Copy"
+          : "Rename / Move";
     case "tags":
       return "Tags";
     case "metadata":
@@ -7816,7 +8021,91 @@ function isDeleteBucketDisabled(
 }
 
 function isRenameDisabled(dialog: Extract<DialogState, { kind: "rename" }>): boolean {
+  const singleObject = singleObjectRenameRow(dialog);
+  if (singleObject) {
+    const nextName = dialog.singleObjectName ?? "";
+    return (
+      nextName.length === 0 ||
+      ((dialog.destinationBucket || dialog.source.bucket) === dialog.source.bucket &&
+        singleObjectRenameDestinationKey(dialog, singleObject) === singleObject.key)
+    );
+  }
   return Boolean(dialog.typedValue && dialog.typed !== dialog.typedValue);
+}
+
+function singleObjectRenameRow(
+  dialog: Extract<DialogState, { kind: "rename" }>,
+): ObjectRow | undefined {
+  const row = dialog.rows[0];
+  return dialog.operation === "move" &&
+    dialog.rows.length === 1 &&
+    row?.type === "object" &&
+    dialog.singleObjectName !== undefined
+    ? row
+    : undefined;
+}
+
+function singleObjectRenameDefaultName(row: ObjectRow, currentPrefix: string): string {
+  if (currentPrefix && row.key.startsWith(currentPrefix)) {
+    const relativeName = row.key.slice(currentPrefix.length);
+    if (relativeName) {
+      return relativeName;
+    }
+  }
+  return row.displayName || row.key;
+}
+
+function singleObjectRenameDestinationKey(
+  dialog: Extract<DialogState, { kind: "rename" }>,
+  row: ObjectRow,
+): string {
+  const name = dialog.singleObjectName ?? singleObjectRenameDefaultName(row, dialog.source.prefix);
+  return `${dialog.source.prefix}${name}`;
+}
+
+function singleObjectRenamePlan(
+  dialog: Extract<DialogState, { kind: "rename" }>,
+): RenamePlan | undefined {
+  const row = singleObjectRenameRow(dialog);
+  if (!row) {
+    return undefined;
+  }
+  const destinationKey = singleObjectRenameDestinationKey(dialog, row);
+  return {
+    operation: "move",
+    sourceBucket: dialog.source.bucket,
+    destinationBucket: dialog.destinationBucket || dialog.source.bucket,
+    destinationPrefix: dialog.source.prefix,
+    remoteConflictPolicy: dialog.remoteConflictPolicy,
+    items: [
+      {
+        sourceKey: row.key,
+        destinationKey,
+        size: row.size,
+        deleteOriginalAfterCopy: true,
+      },
+    ],
+    prefixItems: [],
+    requiresMultipartCopy: (row.size ?? 0) > SINGLE_COPY_LIMIT_BYTES,
+    warning:
+      "S3 rename is copy followed by delete. The original is deleted only after its copy succeeds; partial failure may leave data in both places.",
+  };
+}
+
+function renamedObjectRow(row: ObjectRow, destinationKey: string, prefix: string): ObjectRow {
+  return {
+    ...makeObjectRow({
+      key: destinationKey,
+      prefix,
+      type: row.type,
+      size: row.size,
+      lastModified: row.lastModified,
+      etag: row.etag,
+      storageClass: row.storageClass,
+      contentType: row.contentType,
+    }),
+    selected: row.selected,
+  };
 }
 
 function isDialogSubmitEvent(event: KeyboardEvent<HTMLInputElement>): boolean {
@@ -8759,6 +9048,7 @@ function isSameRenameDialog(
   destinationPrefix: string,
   operation: RemoteCopyMode,
   remoteConflictPolicy: RemoteConflictPolicy,
+  singleObjectName?: string,
 ): boolean {
   return (
     dialog.kind === "rename" &&
@@ -8767,7 +9057,8 @@ function isSameRenameDialog(
     dialog.destinationBucket === destinationBucket &&
     dialog.destinationPrefix === destinationPrefix &&
     dialog.operation === operation &&
-    dialog.remoteConflictPolicy === remoteConflictPolicy
+    dialog.remoteConflictPolicy === remoteConflictPolicy &&
+    dialog.singleObjectName === singleObjectName
   );
 }
 

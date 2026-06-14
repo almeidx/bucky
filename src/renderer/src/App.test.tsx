@@ -10630,23 +10630,90 @@ describe("Bucky renderer", () => {
     expect(screen.queryByRole("dialog", { name: "Download dialog" })).not.toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "Delete dialog" })).not.toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "Rename / Move dialog" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Rename File dialog" })).not.toBeInTheDocument();
     expect(screen.getByLabelText("Browser status")).toHaveTextContent("No selection");
   });
 
-  it("opens the rename flow from F2", async () => {
-    const { api } = await renderWithMockApi();
+  it("opens a focused single-file rename flow from F2", async () => {
+    const row = makeObjectRow({
+      key: "api/meta.json",
+      prefix: "api/",
+      type: "object",
+      size: 42,
+      contentType: "application/json",
+    });
+    const { api } = await renderWithMockApi({
+      state: { prefix: "api/" },
+      api: {
+        listPrefix: vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
+          bucket: request.bucket,
+          prefix: request.prefix,
+          rows: [row],
+          isTruncated: false,
+          loadedCount: 1,
+          statusMessage: "End of prefix.",
+        })),
+      },
+    });
     const user = userEvent.setup();
-    await selectManifest(user);
+
+    const objectList = await screen.findByRole("grid", { name: "Object list" });
+    await user.click(within(objectList).getByRole("rowheader", { name: "meta.json" }));
     vi.mocked(api.startRename).mockClear();
 
     await user.keyboard("{F2}");
 
-    const dialog = await screen.findByRole("dialog", { name: "Rename / Move dialog" });
-    expect(within(dialog).getByRole("heading", { name: "Rename / Move" })).toBeInTheDocument();
-    expect(within(dialog).getByLabelText("Destination bucket")).toHaveValue("example-backups");
-    expect(within(dialog).getByLabelText("Destination prefix")).toHaveValue("");
-    expect(within(dialog).getByText(/S3 move is copy followed by delete/u)).toBeInTheDocument();
-    expect(api.startRename).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole("dialog", { name: "Rename File dialog" });
+    expect(within(dialog).getByRole("heading", { name: "Rename File" })).toBeInTheDocument();
+    expect(within(dialog).getByText("api/meta.json")).toBeInTheDocument();
+    expect(within(dialog).getByText("api/")).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText("Destination bucket")).not.toBeInTheDocument();
+    expect(within(dialog).queryByLabelText("Destination prefix")).not.toBeInTheDocument();
+
+    const nameInput = within(dialog).getByLabelText("New file name");
+    expect(nameInput).toHaveFocus();
+    expect(nameInput).toHaveValue("meta.json");
+    expect(within(dialog).getByLabelText("Rename file")).toBeDisabled();
+
+    await user.clear(nameInput);
+    await user.type(nameInput, "schema.json");
+    await user.click(within(dialog).getByLabelText("Rename file"));
+
+    await waitFor(() =>
+      expect(api.startRename).toHaveBeenCalledWith(
+        connectionId,
+        expect.objectContaining({
+          operation: "move",
+          sourceBucket: "example-backups",
+          destinationBucket: "example-backups",
+          destinationPrefix: "api/",
+          remoteConflictPolicy: "cancel",
+          items: [
+            expect.objectContaining({
+              sourceKey: "api/meta.json",
+              destinationKey: "api/schema.json",
+              deleteOriginalAfterCopy: true,
+            }),
+          ],
+        }),
+      ),
+    );
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          selectedKeys: ["api/schema.json"],
+          selectedRowIds: ["object:api/schema.json"],
+        }),
+      ),
+    );
+    expect(
+      await within(objectList).findByRole("rowheader", { name: "schema.json" }),
+    ).toBeInTheDocument();
+    expect(
+      within(objectList).queryByRole("rowheader", { name: "meta.json" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("Rename queued; updated loaded row.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Rename File dialog" })).not.toBeInTheDocument();
   });
 
   it("opens the selected object preview from Space", async () => {

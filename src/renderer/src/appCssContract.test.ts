@@ -998,6 +998,33 @@ describe("app CSS layout contract", () => {
     ]);
   });
 
+  it("keeps single-file rename dialogs compact and readable", async () => {
+    const css = await readFile(cssPath, "utf8");
+
+    expectDeclarations(css, ".rename-file-dialog", [["gap", "14px"]]);
+    expectDeclarations(css, ".rename-file-summary", [
+      ["display", "grid"],
+      ["grid-template-columns", "max-content minmax(0, 1fr)"],
+      ["gap", "6px 12px"],
+      ["padding", "10px"],
+      ["border", "1px solid #dfe3e9"],
+      ["border-radius", "6px"],
+    ]);
+    expectDeclarations(css, ".rename-file-summary dd", [
+      ["min-width", "0"],
+      ["margin", "0"],
+      ["overflow-wrap", "anywhere"],
+    ]);
+    expectDeclarations(css, ".rename-file-field", [
+      ["display", "grid"],
+      ["gap", "6px"],
+    ]);
+    expectDeclarations(css, ".rename-file-summary", [
+      ["border-color", "var(--border)"],
+      ["background", "var(--surface)"],
+    ]);
+  });
+
   it("keeps the connection dialog structured and responsive", async () => {
     const css = await readFile(cssPath, "utf8");
     const narrowWindow = mediaRule(css, "@media (max-width: 760px)");
