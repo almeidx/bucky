@@ -568,6 +568,43 @@ describe("app CSS layout contract", () => {
     expectDeclarations(css, ".modal-backdrop", [["background", "var(--overlay)"]]);
   });
 
+  it("keeps result and validation panels compact", async () => {
+    const css = await readFile(cssPath, "utf8");
+
+    expectDeclarations(css, ".result-summary", [
+      ["grid-template-columns", "minmax(0, 1fr) auto"],
+      ["gap", "8px"],
+      ["padding", "9px 10px"],
+      ["border", "1px solid #dfe3e9"],
+      ["border-radius", "6px"],
+    ]);
+    expectDeclarations(css, ".validation-result", [
+      ["display", "grid"],
+      ["grid-template-columns", "auto auto minmax(0, 1fr)"],
+      ["align-items", "center"],
+      ["gap", "7px"],
+      ["padding", "9px 10px"],
+      ["border-radius", "6px"],
+    ]);
+    expectDeclarations(css, ".validation-result span:last-of-type", [["grid-column", "1 / -1"]]);
+    expectDeclarations(css, ".validation-result small", [
+      ["grid-column", "1 / -1"],
+      ["color", "#6b7280"],
+    ]);
+    expectDeclarations(css, ".validation-result", [
+      ["border-color", "var(--border)"],
+      ["background", "var(--surface)"],
+    ]);
+    expectDeclarations(css, ".validation-result.success", [
+      ["border-color", "var(--success)"],
+      ["background", "var(--surface-subtle)"],
+    ]);
+    expectDeclarations(css, ".validation-result.error", [
+      ["border-color", "var(--error)"],
+      ["background", "var(--surface-subtle)"],
+    ]);
+  });
+
   it("keeps dialog checkbox controls compact", async () => {
     const css = await readFile(cssPath, "utf8");
 
