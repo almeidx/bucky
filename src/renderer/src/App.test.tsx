@@ -3261,6 +3261,73 @@ describe("Bucky renderer", () => {
     expect(screen.getByText("More available")).toBeInTheDocument();
   });
 
+  it("opens the row soft-ceiling guard when next-page prefetch reaches the ceiling", async () => {
+    type ListPrefixResult = Awaited<ReturnType<BuckyApi["listPrefix"]>>;
+    const nextPage = deferred<ListPrefixResult>();
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => {
+      if (request.continuationToken) {
+        return nextPage.promise;
+      }
+      return {
+        bucket: "example-backups",
+        prefix: "",
+        rows: [
+          {
+            id: "object:first-page.log",
+            type: "object" as const,
+            key: "first-page.log",
+            displayName: "first-page.log",
+            size: 1,
+          },
+        ],
+        continuationToken: "page-2",
+        isTruncated: true,
+        loadedCount: 1,
+        statusMessage: "Loaded first page.",
+      };
+    });
+    await renderWithMockApi({
+      config: { rowSoftCeiling: 2 },
+      api: { listPrefix },
+    });
+
+    await screen.findByText("first-page.log");
+    const objectList = screen.getByLabelText("Object list");
+    makeScrollableNearEnd(objectList);
+    fireEvent.scroll(objectList);
+
+    await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(2));
+    expect(listPrefix).toHaveBeenLastCalledWith(
+      expect.objectContaining({ continuationToken: "page-2" }),
+    );
+
+    await act(async () => {
+      nextPage.resolve({
+        bucket: "example-backups",
+        prefix: "",
+        rows: [
+          {
+            id: "object:second-page.log",
+            type: "object" as const,
+            key: "second-page.log",
+            displayName: "second-page.log",
+            size: 2,
+          },
+        ],
+        continuationToken: "page-3",
+        isTruncated: true,
+        loadedCount: 2,
+        statusMessage: "Loaded second page.",
+      });
+      await nextPage.promise;
+    });
+
+    expect(await screen.findByText("second-page.log")).toBeInTheDocument();
+    expect(screen.getByText("Loaded 2 rows; row soft ceiling reached.")).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Row Soft Ceiling dialog" })).toBeInTheDocument();
+    expect(screen.getByText("More available")).toBeInTheDocument();
+  });
+
   it("cancels an in-progress next-page prefetch without appending late rows", async () => {
     type ListPrefixResult = Awaited<ReturnType<BuckyApi["listPrefix"]>>;
     const nextPage = deferred<ListPrefixResult>();
