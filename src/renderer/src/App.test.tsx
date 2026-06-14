@@ -7208,6 +7208,35 @@ describe("Bucky renderer", () => {
     ).toHaveAttribute("aria-selected", "false");
   });
 
+  it("keeps selected rows visible when Escape selection cleanup fails", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    const objectList = screen.getByLabelText("Object list");
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
+
+    await user.keyboard("{Escape}");
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          selectedKeys: [],
+          selectedRowIds: [],
+        }),
+      ),
+    );
+    expect(
+      await screen.findByText("Selection clear failed: State store unavailable."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("1 selected")).toBeInTheDocument();
+    expect(screen.getByText("s3://example-backups/manifest.json")).toBeInTheDocument();
+    expect(
+      within(objectList).getByRole("rowheader", { name: "manifest.json" }).closest("tr"),
+    ).toHaveAttribute("aria-selected", "true");
+  });
+
   it("leaves object list state untouched when Escape has no selected rows", async () => {
     const { api } = await renderWithMockApi();
     await screen.findByText("manifest.json");

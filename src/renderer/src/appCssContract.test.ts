@@ -396,6 +396,43 @@ describe("app CSS layout contract", () => {
     ]);
   });
 
+  it("keeps diagnostics content scrollable inside the fixed panel", async () => {
+    const css = await readFile(cssPath, "utf8");
+
+    expectDeclarations(css, ".diagnostics-panel", [
+      ["position", "fixed"],
+      ["top", "12px"],
+      ["right", "12px"],
+      ["bottom", "12px"],
+      ["width", "420px"],
+      ["max-height", "calc(100vh - 24px)"],
+      ["overflow", "hidden"],
+    ]);
+    expectDeclarations(css, ".diagnostics-controls", [
+      ["display", "grid"],
+      ["gap", "5px"],
+      ["padding", "10px 12px"],
+    ]);
+    expectDeclarations(css, ".diagnostics-controls label", [
+      ["display", "flex"],
+      ["align-items", "center"],
+      ["gap", "8px"],
+    ]);
+    expectDeclarations(css, ".diagnostics-panel dl", [
+      ["display", "grid"],
+      ["grid-template-columns", "max-content minmax(0, 1fr)"],
+    ]);
+    expectDeclarations(css, ".diagnostics-panel dd", [
+      ["min-width", "0"],
+      ["overflow-wrap", "anywhere"],
+    ]);
+    expectDeclarations(css, ".diagnostics-panel pre", [
+      ["max-height", "120px"],
+      ["overflow", "auto"],
+      ["white-space", "pre-wrap"],
+    ]);
+  });
+
   it("keeps transfer drawer rows compact and clipped", async () => {
     const css = await readFile(cssPath, "utf8");
 
