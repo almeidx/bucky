@@ -368,6 +368,12 @@ describe("app CSS layout contract", () => {
     expectDeclarations(css, ".danger-button", [["color", "#b42318"]]);
   });
 
+  it("keeps danger dialog warnings visually distinct", async () => {
+    const css = await readFile(cssPath, "utf8");
+
+    expectDeclarations(css, ".danger", [["color", "#b42318"]]);
+  });
+
   it("keeps warning strips compact and themeable", async () => {
     const css = await readFile(cssPath, "utf8");
 

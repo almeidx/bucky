@@ -9563,6 +9563,51 @@ describe("Bucky renderer", () => {
     );
   });
 
+  it("starts recursive prefix copy plans from the row context menu", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await screen.findByText("configs");
+    vi.mocked(api.updateTab).mockClear();
+
+    fireEvent.contextMenu(screen.getByText("configs"), { clientX: 96, clientY: 128 });
+
+    const menu = await screen.findByRole("menu", { name: "Selection actions" });
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({ selectedKeys: ["configs/"] }),
+      ),
+    );
+    await user.click(within(menu).getByRole("menuitem", { name: "Copy to Prefix" }));
+
+    expect(await screen.findByRole("heading", { name: "Copy" })).toBeInTheDocument();
+    expect(screen.getByText(/S3 copy leaves originals in place/u)).toBeInTheDocument();
+    await user.clear(screen.getByLabelText("Destination prefix"));
+    await user.type(screen.getByLabelText("Destination prefix"), "archive/");
+    expect(
+      screen.getByText(/Recursive prefix copies enumerate objects as the operation runs/u),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Typed rename confirmation")).toHaveValue("");
+    expect(screen.getByLabelText("Start copy")).toBeDisabled();
+    await user.type(screen.getByLabelText("Typed rename confirmation"), "configs/");
+    expect(screen.getByLabelText("Start copy")).toBeEnabled();
+    await user.click(screen.getByLabelText("Start copy"));
+
+    await waitFor(() =>
+      expect(api.startRename).toHaveBeenCalledWith(
+        connectionId,
+        expect.objectContaining({
+          operation: "copy",
+          sourceBucket: "example-backups",
+          destinationBucket: "example-backups",
+          sourcePrefix: "configs/",
+          destinationPrefix: "archive/",
+          items: [],
+          prefixItems: [{ sourcePrefix: "configs/", destinationPrefix: "archive/" }],
+        }),
+      ),
+    );
+  });
+
   it("requires an empty typed bucket confirmation for multi-prefix rename plans", async () => {
     const { api } = await renderWithMockApi({
       api: {
@@ -12847,6 +12892,58 @@ describe("Bucky renderer", () => {
       ).toBeInTheDocument();
       expect(screen.getByRole("dialog", { name: "Rename / Move dialog" })).toBeInTheDocument();
       expect(screen.getByLabelText("Start rename or move")).toBeEnabled();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
+  it("surfaces copy start failures without closing the dialog", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const { api } = await renderWithMockApi({
+      api: {
+        startRename: vi.fn(async () => {
+          throw new Error("Copy queue unavailable.");
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await selectManifest(user);
+
+      await user.keyboard("{Control>}k{/Control}");
+      await user.click(screen.getByRole("button", { name: "Copy Selection to Prefix" }));
+      await user.clear(screen.getByLabelText("Destination prefix"));
+      await user.type(screen.getByLabelText("Destination prefix"), "archive/");
+      await user.click(screen.getByLabelText("Start copy"));
+
+      await waitFor(() =>
+        expect(api.startRename).toHaveBeenCalledWith(
+          connectionId,
+          expect.objectContaining({
+            operation: "copy",
+            destinationBucket: "example-backups",
+            destinationPrefix: "archive/",
+            items: [
+              expect.objectContaining({
+                sourceKey: "manifest.json",
+                destinationKey: "archive/manifest.json",
+                deleteOriginalAfterCopy: false,
+              }),
+            ],
+          }),
+        ),
+      );
+      expect(
+        await screen.findByText("Copy start failed: Copy queue unavailable."),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("dialog", { name: "Copy dialog" })).toBeInTheDocument();
+      expect(screen.getByLabelText("Start copy")).toBeEnabled();
       await nextTick();
       expect(unhandled).toEqual([]);
     } finally {
