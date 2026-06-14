@@ -9361,6 +9361,44 @@ describe("Bucky renderer", () => {
     );
   });
 
+  it("keeps optimistic delete rows removed when selection cleanup persistence fails", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+
+    const objectList = screen.getByLabelText("Object list");
+    objectList.focus();
+    await user.keyboard("{ArrowDown}");
+    await user.keyboard("{ArrowDown}");
+    await user.keyboard("{Shift>}{ArrowDown}{/Shift}");
+    expect(await screen.findByRole("heading", { name: "2 selected" })).toBeInTheDocument();
+
+    await user.click(screen.getByLabelText("Delete"));
+    expect(await screen.findByText("Delete 2 selected objects?")).toBeInTheDocument();
+    vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
+    await user.click(screen.getByLabelText("Confirm delete"));
+
+    await waitFor(() =>
+      expect(api.startDelete).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        keys: ["manifest.json", "README.md"],
+        prefixes: [],
+      }),
+    );
+    await waitFor(() =>
+      expect(
+        within(objectList).queryByRole("rowheader", { name: "manifest.json" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(within(objectList).queryByRole("rowheader", { name: "README.md" })).toBeNull();
+    expect(
+      await screen.findByText(
+        "Delete queued, but selection cleanup failed: State store unavailable.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("deletes selected folder-marker rows as object keys when an implied prefix shares the key", async () => {
     const { api } = await renderWithMockApi({
       api: {
