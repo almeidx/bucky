@@ -240,6 +240,26 @@ describe("app CSS layout contract", () => {
     expect(css).not.toContain("thead th {\n  background: #ffffff;");
   });
 
+  it("keeps object table headers aligned and pinned while scrolling", async () => {
+    const css = await readFile(cssPath, "utf8");
+
+    expectDeclarations(css, "thead th", [
+      ["position", "sticky"],
+      ["top", "0"],
+      ["z-index", "1"],
+      ["padding", "0 8px"],
+      ["font-size", "13px"],
+      ["font-weight", "600"],
+    ]);
+    expectDeclarations(css, "thead th .sort", [
+      ["width", "100%"],
+      ["justify-content", "flex-start"],
+      ["color", "inherit"],
+      ["font-weight", "600"],
+    ]);
+    expectDeclarations(css, "thead th .sort svg", [["margin-left", "auto"]]);
+  });
+
   it("keeps object row status pills bounded and readable", async () => {
     const css = await readFile(cssPath, "utf8");
 
@@ -433,6 +453,34 @@ describe("app CSS layout contract", () => {
     expectDeclarations(css, ".diagnostics-list", [
       ["min-height", "0"],
       ["overflow", "auto"],
+    ]);
+  });
+
+  it("keeps inspector detail rows from creating horizontal scroll", async () => {
+    const css = await readFile(cssPath, "utf8");
+
+    expectDeclarations(css, ".inspector-hero", [
+      ["display", "grid"],
+      ["min-width", "0"],
+      ["justify-items", "center"],
+      ["text-align", "center"],
+    ]);
+    expectDeclarations(css, ".inspector h2", [
+      ["overflow-wrap", "anywhere"],
+      ["text-align", "center"],
+    ]);
+    expectDeclarations(css, "dl", [
+      ["display", "grid"],
+      ["min-width", "0"],
+      ["grid-template-columns", "130px minmax(0, 1fr)"],
+      ["gap", "10px"],
+      ["padding", "18px"],
+    ]);
+    expectDeclarations(css, "dd", [
+      ["min-width", "0"],
+      ["overflow-wrap", "anywhere"],
+      ["text-align", "right"],
+      ["word-break", "break-word"],
     ]);
   });
 
