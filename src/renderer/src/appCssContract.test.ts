@@ -96,6 +96,17 @@ describe("app CSS layout contract", () => {
       ["padding", "12px"],
       ["border-right", "1px solid #d8dde5"],
     ]);
+    expectDeclarations(css, ".section-title", [
+      ["justify-content", "space-between"],
+      ["font-size", "12px"],
+      ["letter-spacing", "0"],
+      ["text-transform", "uppercase"],
+    ]);
+    expectDeclarations(css, ".section-heading", [["min-width", "0"]]);
+    expectDeclarations(css, ".section-count", [
+      ["font-weight", "600"],
+      ["text-transform", "none"],
+    ]);
     expectDeclarations(css, ".connection-list", [
       ["display", "flex"],
       ["min-height", "0"],

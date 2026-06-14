@@ -5009,6 +5009,59 @@ describe("Bucky renderer", () => {
     expect(connectionDialog.getByLabelText("Region")).toHaveValue("us-east-1");
   });
 
+  it("opens new connection dialogs from restored no-connection shells", async () => {
+    const shellTab: BrowseTabState = {
+      id: "tab_shell" as TabId,
+      prefix: "",
+      filterText: "",
+      selectedKeys: [],
+      selectedRowIds: [],
+      loaded: false,
+      historyBack: [],
+      historyForward: [],
+    };
+    await renderWithMockApi({
+      appState: {
+        schemaVersion: 1,
+        activeTabId: shellTab.id,
+        tabs: [shellTab],
+        layout: {
+          inspectorOpen: true,
+          transferDrawerOpen: true,
+          diagnosticsOpen: false,
+        },
+        recentReports: [],
+      },
+      config: { connections: [] },
+    });
+    const user = userEvent.setup();
+
+    expect(await screen.findByText("0 connections")).toBeInTheDocument();
+    expect(screen.getByText("0 buckets")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Open bucket example-backups")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "New connection" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "New Connection dialog" });
+    const connectionDialog = within(dialog);
+    expect(connectionDialog.getByRole("heading", { name: "New Connection" })).toBeInTheDocument();
+    expect(connectionDialog.getByLabelText("Display name")).toHaveValue("");
+    expect(connectionDialog.getByLabelText("Provider")).toHaveValue("custom");
+    expect(connectionDialog.getByLabelText("Endpoint URL")).toHaveValue("");
+
+    const backdrop = dialog.closest(".modal-backdrop");
+    expect(backdrop).toBeInstanceOf(HTMLElement);
+    fireEvent.mouseDown(backdrop as HTMLElement);
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "New Connection dialog" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText("0 connections")).toBeInTheDocument();
+    expect(screen.getByText("0 buckets")).toBeInTheDocument();
+  });
+
   it("renders connection dialogs with grouped sections and scoped actions", async () => {
     await renderWithMockApi();
     const user = userEvent.setup();
