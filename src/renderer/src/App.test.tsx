@@ -5485,6 +5485,55 @@ describe("Bucky renderer", () => {
     ).toBeGreaterThan(0);
   });
 
+  it("reports active bucket cleanup failures after bucket deletion", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
+
+    fireEvent.contextMenu(await screen.findByLabelText("Open bucket example-backups"), {
+      clientX: 96,
+      clientY: 180,
+    });
+    await user.click(
+      within(await screen.findByRole("menu", { name: "Bucket actions" })).getByRole("menuitem", {
+        name: "Delete Bucket",
+      }),
+    );
+
+    const dialog = await screen.findByRole("dialog", { name: "Delete Bucket dialog" });
+    await user.type(
+      within(dialog).getByLabelText("Typed bucket delete confirmation"),
+      "example-backups",
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Confirm delete bucket" }));
+
+    await waitFor(() =>
+      expect(api.deleteBucket).toHaveBeenCalledWith(connectionId, "example-backups"),
+    );
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenCalledWith(
+        expect.objectContaining({
+          bucket: undefined,
+          prefix: "",
+          loaded: false,
+        }),
+      ),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Delete Bucket dialog" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByLabelText("Open bucket example-backups")).not.toBeInTheDocument();
+    expect(
+      screen.getAllByText(
+        "Bucket deleted, but clearing the active tab failed: State store unavailable.",
+      ).length,
+    ).toBeGreaterThan(0);
+  });
+
   it("opens buckets from the sidebar context menu", async () => {
     const listBuckets = vi.fn(async () => [
       { name: "example-backups", status: "verified" as const, manuallyPinned: false },
