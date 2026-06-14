@@ -576,6 +576,35 @@ describe("app CSS layout contract", () => {
       ["text-overflow", "ellipsis"],
       ["white-space", "nowrap"],
     ]);
+    expectDeclarations(css, ".operation-report-list", [
+      ["display", "flex"],
+      ["max-height", "172px"],
+      ["flex-direction", "column"],
+      ["gap", "8px"],
+      ["overflow", "auto"],
+    ]);
+    expectDeclarations(css, ".operation-report", [
+      ["display", "grid"],
+      ["gap", "8px"],
+      ["padding", "8px"],
+      ["border", "1px solid #dfe3e9"],
+      ["border-radius", "6px"],
+    ]);
+    expectDeclarations(css, ".operation-report header", [
+      ["display", "grid"],
+      ["min-width", "0"],
+      ["grid-template-columns", "auto minmax(0, 1fr) auto"],
+      ["align-items", "center"],
+      ["gap", "6px 8px"],
+    ]);
+    expectDeclarations(css, ".operation-report header button", [["grid-column", "3"]]);
+    expectDeclarations(css, ".operation-report small", [
+      ["grid-column", "2"],
+      ["min-width", "0"],
+      ["overflow", "hidden"],
+      ["text-overflow", "ellipsis"],
+      ["white-space", "nowrap"],
+    ]);
   });
 
   it("keeps the inspector from crowding narrower windows", async () => {
