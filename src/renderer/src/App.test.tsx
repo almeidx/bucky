@@ -5132,6 +5132,45 @@ describe("Bucky renderer", () => {
     await waitFor(() => expect(screen.queryByText("late preview")).not.toBeInTheDocument());
   });
 
+  it("cancels in-flight object previews when the overlay closes", async () => {
+    type Preview = Awaited<ReturnType<BuckyApi["preview"]>>;
+    const previewResult = deferred<Preview>();
+    const { api } = await renderWithMockApi({
+      api: {
+        preview: vi.fn(() => previewResult.promise),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByRole("button", { name: "Preview object" }));
+    await waitFor(() => expect(api.preview).toHaveBeenCalled());
+    const requestId = vi.mocked(api.preview).mock.calls[0]?.[0].requestId;
+
+    await user.keyboard("{Escape}");
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Object preview" })).not.toBeInTheDocument(),
+    );
+    expect(api.cancelPreviewRequest).toHaveBeenCalledWith(requestId);
+
+    await act(async () => {
+      previewResult.resolve({
+        kind: "text",
+        title: "manifest.json",
+        bytesFetched: 4,
+        text: "late preview",
+      });
+      await previewResult.promise;
+    });
+
+    expect(screen.queryByText("late preview")).not.toBeInTheDocument();
+    expect(screen.getByRole("rowheader", { name: "manifest.json" }).closest("tr")).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+
   it("surfaces preview cancellation delivery failures without unhandled rejection", async () => {
     type Preview = Awaited<ReturnType<BuckyApi["preview"]>>;
     const unhandled: unknown[] = [];
