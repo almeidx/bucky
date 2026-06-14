@@ -18,6 +18,7 @@ import {
   S3Client,
   StorageClass as S3StorageClassValues,
   UploadPartCopyCommand,
+  type CopyObjectCommandInput,
   type _Object,
   type CommonPrefix,
   type StorageClass as S3StorageClass,
@@ -786,24 +787,24 @@ export class S3Adapter {
           : await this.bundle(normalized.connectionId, normalized.sourceBucket);
       await multipartCopyObject({ sourceClient, destinationClient }, normalized, normalized.size!, {
         abortSignal: normalized.abortSignal,
-        capabilities: providerCapabilitiesFor(connection.provider),
+        capabilities: providerCapabilitiesFor(connection),
         runSdk: (fn) => this.limitFor(normalized.connectionId)(fn),
       });
       return;
     }
-    const capabilities = providerCapabilitiesFor(connection.provider);
-    await this.limitFor(normalized.connectionId)(() =>
-      destinationClient.send(
-        new CopyObjectCommand({
-          Bucket: normalized.destinationBucket,
-          Key: normalized.destinationKey,
-          CopySource: encodeCopySource(normalized.sourceBucket, normalized.sourceKey),
-          MetadataDirective: "COPY",
-          ...copyObjectTaggingDirective(capabilities),
-        }),
-        { abortSignal: normalized.abortSignal },
-      ),
-    );
+    const capabilities = providerCapabilitiesFor(connection);
+    await sendCopyObjectWithTaggingFallback({
+      client: destinationClient,
+      input: {
+        Bucket: normalized.destinationBucket,
+        Key: normalized.destinationKey,
+        CopySource: encodeCopySource(normalized.sourceBucket, normalized.sourceKey),
+        MetadataDirective: "COPY",
+        ...copyObjectTaggingDirective(capabilities),
+      },
+      abortSignal: normalized.abortSignal,
+      runSdk: (fn) => this.limitFor(normalized.connectionId)(fn),
+    });
   }
 
   async putObject(input: AdapterPutObjectInput): Promise<void> {
@@ -884,30 +885,30 @@ export class S3Adapter {
     }
     const identity = normalizeAdapterObjectIdentity(input);
     const { client, connection } = await this.bundle(identity.connectionId, identity.bucket);
-    const capabilities = providerCapabilitiesFor(connection.provider);
+    const capabilities = providerCapabilitiesFor(connection);
     const metadata = normalizeUserMetadataRecord(input.userMetadata);
     const contentType = normalizeOptionalHeaderValue(input.contentType);
     const contentDisposition = normalizeOptionalHeaderValue(input.contentDisposition);
     const contentEncoding = normalizeOptionalHeaderValue(input.contentEncoding);
     const cacheControl = normalizeOptionalHeaderValue(input.cacheControl);
-    await this.limitFor(identity.connectionId)(() =>
-      client.send(
-        new CopyObjectCommand({
-          Bucket: identity.bucket,
-          Key: identity.key,
-          CopySource: encodeCopySource(identity.bucket, identity.key),
-          MetadataDirective: "REPLACE",
-          ...copyObjectTaggingDirective(capabilities),
-          ContentType: contentType,
-          ContentDisposition: contentDisposition,
-          ContentEncoding: contentEncoding,
-          CacheControl: cacheControl,
-          Metadata: metadata,
-          StorageClass: sdkStorageClass(input.storageClass),
-        }),
-        { abortSignal: input.abortSignal },
-      ),
-    );
+    await sendCopyObjectWithTaggingFallback({
+      client,
+      input: {
+        Bucket: identity.bucket,
+        Key: identity.key,
+        CopySource: encodeCopySource(identity.bucket, identity.key),
+        MetadataDirective: "REPLACE",
+        ...copyObjectTaggingDirective(capabilities),
+        ContentType: contentType,
+        ContentDisposition: contentDisposition,
+        ContentEncoding: contentEncoding,
+        CacheControl: cacheControl,
+        Metadata: metadata,
+        StorageClass: sdkStorageClass(input.storageClass),
+      },
+      abortSignal: input.abortSignal,
+      runSdk: (fn) => this.limitFor(identity.connectionId)(fn),
+    });
   }
 
   async bucketVersioning(
@@ -1055,8 +1056,14 @@ const PROVIDER_CAPABILITIES: Partial<
   },
 };
 
-function providerCapabilitiesFor(provider: ConnectionMetadata["provider"]): ProviderCapabilities {
-  return { ...DEFAULT_PROVIDER_CAPABILITIES, ...PROVIDER_CAPABILITIES[provider] };
+function providerCapabilitiesFor(
+  connection: Pick<ConnectionMetadata, "provider" | "endpoint">,
+): ProviderCapabilities {
+  return {
+    ...DEFAULT_PROVIDER_CAPABILITIES,
+    ...PROVIDER_CAPABILITIES[connection.provider],
+    ...(isCloudflareR2Endpoint(connection.endpoint) ? PROVIDER_CAPABILITIES["cloudflare-r2"] : {}),
+  };
 }
 
 function copyObjectTaggingDirective(
@@ -1066,9 +1073,84 @@ function copyObjectTaggingDirective(
 }
 
 function ensureObjectTaggingSupported(connection: ConnectionMetadata): void {
-  if (!providerCapabilitiesFor(connection.provider).objectTagging) {
+  if (!providerCapabilitiesFor(connection).objectTagging) {
     throw new Error("Object tags are not supported by this provider.");
   }
+}
+
+async function sendCopyObjectWithTaggingFallback(input: {
+  client: S3Client;
+  input: CopyObjectCommandInput;
+  abortSignal?: AbortSignal;
+  runSdk<T>(fn: () => Promise<T>): Promise<T>;
+}): Promise<void> {
+  try {
+    await input.runSdk(() =>
+      input.client.send(new CopyObjectCommand(input.input), { abortSignal: input.abortSignal }),
+    );
+  } catch (error) {
+    if (!input.input.TaggingDirective || !isUnsupportedCopyTaggingDirectiveError(error)) {
+      throw error;
+    }
+    const retryInput: CopyObjectCommandInput = { ...input.input };
+    delete retryInput.TaggingDirective;
+    await input.runSdk(() =>
+      input.client.send(new CopyObjectCommand(retryInput), { abortSignal: input.abortSignal }),
+    );
+  }
+}
+
+function isUnsupportedCopyTaggingDirectiveError(error: unknown): boolean {
+  const text = providerErrorSearchText(error);
+  return (
+    text.includes("x-amz-tagging-directive") &&
+    (text.includes("not implemented") ||
+      text.includes("unsupported") ||
+      text.includes("not supported"))
+  );
+}
+
+function providerErrorSearchText(error: unknown): string {
+  const parts: string[] = [];
+  if (error instanceof Error) {
+    parts.push(error.name, error.message);
+  }
+  if (typeof error === "object" && error !== null) {
+    const record = error as Record<string, unknown>;
+    for (const key of ["name", "Code", "code", "message", "Message"]) {
+      const value = record[key];
+      if (typeof value === "string") {
+        parts.push(value);
+      }
+    }
+  }
+  if (typeof error === "string") {
+    parts.push(error);
+  }
+  return parts.join(" ").toLowerCase();
+}
+
+function isCloudflareR2Endpoint(endpoint: string | undefined): boolean {
+  const hostname = endpointHostname(endpoint);
+  return (
+    hostname === "r2.cloudflarestorage.com" ||
+    (hostname?.endsWith(".r2.cloudflarestorage.com") ?? false)
+  );
+}
+
+function endpointHostname(endpoint: string | undefined): string | undefined {
+  const value = endpoint?.trim();
+  if (!value) {
+    return undefined;
+  }
+  for (const candidate of [value, `https://${value}`]) {
+    try {
+      return new URL(candidate).hostname.toLowerCase();
+    } catch {
+      // Try the next normalized shape.
+    }
+  }
+  return undefined;
 }
 
 async function readCustomCaBundle(path: string): Promise<Buffer> {

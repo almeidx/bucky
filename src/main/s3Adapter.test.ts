@@ -4046,6 +4046,138 @@ describe("S3Adapter", () => {
     expect(awsMock.send.mock.calls[1]?.[0]?.input).not.toHaveProperty("TaggingDirective");
   });
 
+  it("derives R2 tag-copy capabilities from custom Cloudflare R2 endpoints", async () => {
+    const adapter = await createAdapter(
+      {},
+      {
+        provider: "custom",
+        endpoint: "https://account.eu.r2.cloudflarestorage.com",
+        region: "auto",
+      },
+    );
+    awsMock.send.mockResolvedValue({});
+
+    await adapter.copyObject({
+      connectionId: "conn" as ConnectionId,
+      sourceBucket: "bucket",
+      sourceKey: "api/meta.json",
+      destinationBucket: "bucket",
+      destinationKey: "api/meta2.json",
+    });
+    await expect(
+      adapter.getTags("conn" as ConnectionId, "bucket", "api/meta2.json"),
+    ).rejects.toThrow("Object tags are not supported by this provider.");
+
+    expect(awsMock.send.mock.calls[0]?.[0]?.constructor.name).toBe("CopyObjectCommand");
+    expect(awsMock.send.mock.calls[0]?.[0]?.input).not.toHaveProperty("TaggingDirective");
+    expect(awsMock.send).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries copy without tag preservation when a custom endpoint rejects tag-copy headers", async () => {
+    const adapter = await createAdapter(
+      {},
+      { provider: "custom", endpoint: "https://objects.example" },
+    );
+    const unsupported = Object.assign(
+      new Error("Header 'x-amz-tagging-directive' with value 'COPY' not implemented"),
+      { Code: "NotImplemented" },
+    );
+    awsMock.send.mockRejectedValueOnce(unsupported).mockResolvedValueOnce({});
+
+    await adapter.copyObject({
+      connectionId: "conn" as ConnectionId,
+      sourceBucket: "bucket",
+      sourceKey: "api/meta.json",
+      destinationBucket: "bucket",
+      destinationKey: "api/meta2.json",
+    });
+
+    expect(awsMock.send).toHaveBeenCalledTimes(2);
+    expect(awsMock.send.mock.calls[0]?.[0]?.input).toEqual(
+      expect.objectContaining({ TaggingDirective: "COPY" }),
+    );
+    expect(awsMock.send.mock.calls[1]?.[0]?.constructor.name).toBe("CopyObjectCommand");
+    expect(awsMock.send.mock.calls[1]?.[0]?.input).toEqual(
+      expect.objectContaining({
+        Bucket: "bucket",
+        Key: "api/meta2.json",
+        CopySource: "bucket/api/meta.json",
+        MetadataDirective: "COPY",
+      }),
+    );
+    expect(awsMock.send.mock.calls[1]?.[0]?.input).not.toHaveProperty("TaggingDirective");
+  });
+
+  it("retries copy when a provider returns a string tag-copy rejection", async () => {
+    const adapter = await createAdapter(
+      {},
+      { provider: "custom", endpoint: "https://objects.example" },
+    );
+    awsMock.send
+      .mockRejectedValueOnce("x-amz-tagging-directive is not supported")
+      .mockResolvedValueOnce({});
+
+    await adapter.copyObject({
+      connectionId: "conn" as ConnectionId,
+      sourceBucket: "bucket",
+      sourceKey: "api/meta.json",
+      destinationBucket: "bucket",
+      destinationKey: "api/meta2.json",
+    });
+
+    expect(awsMock.send).toHaveBeenCalledTimes(2);
+    expect(awsMock.send.mock.calls[0]?.[0]?.input).toEqual(
+      expect.objectContaining({ TaggingDirective: "COPY" }),
+    );
+    expect(awsMock.send.mock.calls[1]?.[0]?.input).not.toHaveProperty("TaggingDirective");
+  });
+
+  it("does not retry copy failures that are unrelated to tag-copy support", async () => {
+    const adapter = await createAdapter(
+      {},
+      { provider: "custom", endpoint: "https://objects.example" },
+    );
+    awsMock.send.mockRejectedValueOnce(new Error("Access denied"));
+
+    await expect(
+      adapter.copyObject({
+        connectionId: "conn" as ConnectionId,
+        sourceBucket: "bucket",
+        sourceKey: "api/meta.json",
+        destinationBucket: "bucket",
+        destinationKey: "api/meta2.json",
+      }),
+    ).rejects.toThrow("Access denied");
+
+    expect(awsMock.send).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps tag-copy directives for custom endpoints that are blank or unparseable", async () => {
+    const blankEndpointAdapter = await createAdapter({}, { provider: "custom", endpoint: " " });
+    const malformedEndpointAdapter = await createAdapter(
+      {},
+      { provider: "custom", endpoint: "::::" },
+    );
+    awsMock.send.mockResolvedValue({});
+
+    for (const adapter of [blankEndpointAdapter, malformedEndpointAdapter]) {
+      await adapter.copyObject({
+        connectionId: "conn" as ConnectionId,
+        sourceBucket: "bucket",
+        sourceKey: "api/meta.json",
+        destinationBucket: "bucket",
+        destinationKey: "api/meta2.json",
+      });
+    }
+
+    expect(awsMock.send.mock.calls[0]?.[0]?.input).toEqual(
+      expect.objectContaining({ TaggingDirective: "COPY" }),
+    );
+    expect(awsMock.send.mock.calls[1]?.[0]?.input).toEqual(
+      expect.objectContaining({ TaggingDirective: "COPY" }),
+    );
+  });
+
   it("skips unsupported Cloudflare R2 tag preservation during multipart copy", async () => {
     const adapter = await createAdapter(
       {},
