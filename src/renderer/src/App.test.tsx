@@ -5791,6 +5791,42 @@ describe("Bucky renderer", () => {
     );
   });
 
+  it("does not run bucket context menu actions after active tab changes", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await screen.findByLabelText("Open bucket example-backups");
+    vi.mocked(api.updateTab).mockClear();
+
+    fireEvent.contextMenu(await screen.findByLabelText("Open bucket example-backups"), {
+      clientX: 96,
+      clientY: 180,
+    });
+    const menu = await screen.findByRole("menu", { name: "Bucket actions" });
+
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await user.click(within(menu).getByRole("menuitem", { name: "Open Bucket" }));
+
+    expect(
+      await screen.findByText("Bucket context changed. Open the bucket menu again to continue."),
+    ).toBeInTheDocument();
+    expect(api.updateTab).not.toHaveBeenCalled();
+    expect(screen.queryByRole("menu", { name: "Bucket actions" })).not.toBeInTheDocument();
+  });
+
   it("submits and cancels the delete bucket dialog from keyboard paths", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
@@ -14047,6 +14083,36 @@ describe("Bucky renderer", () => {
     expect(screen.getByLabelText("Back")).toBeDisabled();
     expect(screen.getByLabelText("Forward")).toBeDisabled();
     expect(await screen.findByText("app.json")).toBeInTheDocument();
+  });
+
+  it("handles direct path jumps that resolve without listing rows", async () => {
+    const directJump = vi.fn(async () => ({
+      bucket: "example-backups",
+      prefix: "configs/",
+      treatedAs: "prefix" as const,
+    }));
+    const { api } = await renderWithMockApi({ api: { directJump } });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+
+    const pathInput = screen.getByLabelText("Path or S3 URI");
+    await user.clear(pathInput);
+    await user.type(pathInput, "configs/{Enter}");
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          bucket: "example-backups",
+          prefix: "configs/",
+          selectedKeys: [],
+          selectedRowIds: [],
+          loaded: true,
+        }),
+      ),
+    );
+    expect(await screen.findByText("Path resolved.")).toBeInTheDocument();
+    expect(screen.getByText("manifest.json")).toBeInTheDocument();
   });
 
   it("shows a resolving status while direct path jumps are running", async () => {
