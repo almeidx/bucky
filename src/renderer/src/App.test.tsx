@@ -13637,6 +13637,54 @@ describe("Bucky renderer", () => {
     expect(browserPanel).not.toHaveClass("upload-dragging");
   });
 
+  it("opens an upload dialog when files are dropped on the app shell", async () => {
+    const startUpload = vi.fn(async () => makeOperationReport("op_upload", "upload"));
+    const droppedFilePaths = vi.fn(async () => ["/tmp/app-drop.txt"]);
+    await renderWithMockApi({
+      api: {
+        droppedFilePaths,
+        startUpload,
+      },
+    });
+    const user = userEvent.setup();
+    await screen.findByRole("grid", { name: "Object list" });
+    const sidebar = document.querySelector(".sidebar");
+    const appShell = document.querySelector(".app-shell");
+    const file = new File(["content"], "app-drop.txt");
+    expect(sidebar).toBeInstanceOf(HTMLElement);
+    expect(appShell).toBeInstanceOf(HTMLElement);
+
+    fireEvent.dragOver(sidebar as HTMLElement, {
+      dataTransfer: {
+        dropEffect: "none",
+        files: [file],
+        types: ["Files"],
+      },
+    });
+    expect(appShell).toHaveClass("upload-dragging");
+    fireEvent.drop(sidebar as HTMLElement, {
+      dataTransfer: {
+        files: [file],
+        types: ["Files"],
+      },
+    });
+
+    const dialog = await screen.findByRole("dialog", { name: "Upload dialog" });
+    expect(within(dialog).getByText("/tmp/app-drop.txt")).toBeInTheDocument();
+    await user.click(within(dialog).getByLabelText("Start upload"));
+
+    await waitFor(() =>
+      expect(startUpload).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        prefix: "",
+        paths: ["/tmp/app-drop.txt"],
+        conflictPolicy: "overwrite",
+      }),
+    );
+    expect(droppedFilePaths).toHaveBeenCalledWith([file], []);
+  });
+
   it("opens an upload dialog from dropped files in the current prefix", async () => {
     const startUpload = vi.fn(async () => makeOperationReport("op_upload", "upload"));
     const droppedFilePaths = vi.fn(async () => ["/tmp/dropped-folder"]);

@@ -4841,7 +4841,7 @@ export default function App(): ReactElement {
   }
 
   function handleUploadDragOver(event: DragEvent<HTMLElement>): void {
-    if (!event.dataTransfer.types.includes("Files") || !dialogSourceFromTab(activeTabValue)) {
+    if (!hasUploadDragPayload(event) || !dialogSourceFromTab(activeTabValue)) {
       return;
     }
     event.preventDefault();
@@ -4862,7 +4862,7 @@ export default function App(): ReactElement {
 
   function handleUploadDrop(event: DragEvent<HTMLElement>): void {
     const source = dialogSourceFromTab(activeTabValue);
-    if (!source) {
+    if (!source || !hasUploadDragPayload(event)) {
       return;
     }
     event.preventDefault();
@@ -4889,6 +4889,10 @@ export default function App(): ReactElement {
       }
       await requestUpload(paths, source);
     })();
+  }
+
+  function hasUploadDragPayload(event: DragEvent<HTMLElement>): boolean {
+    return event.dataTransfer.types.includes("Files");
   }
 
   if (!snapshot) {
@@ -4963,7 +4967,12 @@ export default function App(): ReactElement {
     "AWS CLI and rclone import files are unreadable or absent in this runtime.";
 
   return (
-    <main className="app-shell">
+    <main
+      className={draggingUpload ? "app-shell upload-dragging" : "app-shell"}
+      onDragLeave={handleUploadDragLeave}
+      onDragOver={handleUploadDragOver}
+      onDrop={handleUploadDrop}
+    >
       <aside className="sidebar">
         <div className="section-title">
           <span className="section-heading">
@@ -5291,12 +5300,7 @@ export default function App(): ReactElement {
             snapshot.state.layout.inspectorOpen ? "content-grid" : "content-grid inspector-closed"
           }
         >
-          <section
-            className={draggingUpload ? "browser-panel upload-dragging" : "browser-panel"}
-            onDragLeave={handleUploadDragLeave}
-            onDragOver={handleUploadDragOver}
-            onDrop={handleUploadDrop}
-          >
+          <section className={draggingUpload ? "browser-panel upload-dragging" : "browser-panel"}>
             <div
               aria-activedescendant={activeRowElementId}
               aria-colcount={5}

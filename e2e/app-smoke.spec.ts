@@ -221,7 +221,8 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await expect(uploadReports).toHaveCount(1);
     await expect(uploadReports.first().getByText("Upload queued.")).toBeVisible();
 
-    await objectList.evaluate((element) => {
+    const sidebar = page.locator(".sidebar");
+    await sidebar.evaluate((element) => {
       const data = new DataTransfer();
       data.items.add(new File(["upload"], "drop-upload.txt"));
       element.dispatchEvent(
@@ -233,7 +234,7 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
       );
     });
     await expectUploadDragHighlightPixels(page);
-    await objectList.evaluate((element) => {
+    await sidebar.evaluate((element) => {
       const data = new DataTransfer();
       data.items.add(new File(["upload"], "drop-upload.txt"));
       element.dispatchEvent(
@@ -552,6 +553,7 @@ async function expectPreviewPopoverPixels(page: Page): Promise<void> {
 
 async function expectUploadDragHighlightPixels(page: Page): Promise<void> {
   const panel = page.locator(".browser-panel");
+  await expect(page.locator(".app-shell")).toHaveClass(/upload-dragging/);
   await expect(panel).toHaveClass(/upload-dragging/);
   const colors = await panel.evaluate((element) => {
     const style = getComputedStyle(element);
