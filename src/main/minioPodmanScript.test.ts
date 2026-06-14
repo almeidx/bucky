@@ -53,12 +53,20 @@ describe("MinIO Podman script", () => {
 
     expect(innerShell).toBeDefined();
     expect(innerShell).toContain('mc "$@" ls --recursive "local/${MC_BUCKET}"');
-    expect(innerShell).toContain('mkdir -p "${seed_dir}/configs"');
+    expect(innerShell).toContain(
+      'mkdir -p "${seed_dir}/configs" "${seed_dir}/database" "${seed_dir}/volumes"',
+    );
     expect(innerShell).toContain('"bucket=generic-backups"');
+    expect(innerShell).toContain('"region=us-east-1"');
     expect(innerShell).toContain('"${seed_dir}/database/snapshot.csv"');
+    expect(innerShell).toContain('"created_at,kind"');
+    expect(innerShell).toContain('"2026-06-06T00:00:00Z,snapshot"');
     expect(innerShell).toContain('"${seed_dir}/volumes/index.csv"');
+    expect(innerShell).toContain('"volume_id,size_bytes"');
+    expect(innerShell).toContain('"vol-001,1024"');
     expect(innerShell).toContain('"${seed_dir}/README.md"');
     expect(innerShell).toContain('"${seed_dir}/manifest.json"');
+    expect(innerShell).toContain('"  \\"version\\": 1"');
     expect(innerShell).toContain('mc "$@" cp --recursive "${seed_dir}/" "local/${MC_BUCKET}/"');
   });
 
