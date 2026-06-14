@@ -1177,7 +1177,8 @@ function isUnsupportedCopyTaggingDirectiveError(error: unknown): boolean {
   const text = providerErrorSearchText(error);
   return (
     text.includes("x-amz-tagging-directive") &&
-    (text.includes("not implemented") ||
+    (text.includes("notimplemented") ||
+      text.includes("not implemented") ||
       text.includes("unsupported") ||
       text.includes("not supported"))
   );
@@ -1190,7 +1191,17 @@ function providerErrorSearchText(error: unknown): string {
   }
   if (typeof error === "object" && error !== null) {
     const record = error as Record<string, unknown>;
-    for (const key of ["name", "Code", "code", "message", "Message"]) {
+    for (const key of [
+      "name",
+      "Code",
+      "code",
+      "message",
+      "Message",
+      "Header",
+      "header",
+      "Value",
+      "value",
+    ]) {
       const value = record[key];
       if (typeof value === "string") {
         parts.push(value);
