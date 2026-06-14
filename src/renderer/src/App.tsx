@@ -2270,6 +2270,54 @@ export default function App(): ReactElement {
     }
   }
 
+  async function openBucketInNewTab(bucket: string): Promise<void> {
+    const source = connectionDialogSourceFromTab(activeTabValue);
+    if (!source) {
+      return;
+    }
+    invalidateDirectJumpRequest();
+    invalidatePageListRequest();
+    invalidateLoadAllRequest();
+    const nextTab: BrowseTabState = {
+      ...createDefaultTab(),
+      connectionId: source.connectionId,
+      bucket,
+      prefix: "",
+    };
+    let state: AppState;
+    try {
+      state = await api.updateTab(nextTab);
+    } catch (error) {
+      setPage((current) => ({
+        ...current,
+        status: `Open bucket in new tab failed: ${userActionErrorMessage(error)}`,
+      }));
+      return;
+    }
+    if (
+      !isActiveConnectionDialogSource(latestActiveTab(), source) ||
+      !isTabActivationTargetInState(state, nextTab)
+    ) {
+      setPage((current) => ({
+        ...current,
+        loading: false,
+        status: STALE_TAB_ACTIVATION_STATUS,
+      }));
+      return;
+    }
+    const currentSnapshot = snapshotRef.current ?? snapshot;
+    if (currentSnapshot) {
+      applySnapshot({ ...currentSnapshot, state });
+    }
+    clearInspectorDetails();
+    setPreview(undefined);
+    setSelectedIndexAnchor(undefined);
+    setFocusedRowId(undefined);
+    setContextMenu(undefined);
+    setBucketContextMenu(undefined);
+    await refreshPrefix(nextTab);
+  }
+
   async function navigateHistory(direction: "back" | "forward"): Promise<void> {
     const tab = activeTabValue;
     if (!tab?.connectionId || !tab.bucket) {
@@ -2670,6 +2718,15 @@ export default function App(): ReactElement {
       bucket,
       source,
     });
+  }
+
+  function openBucketFromAuxClick(bucket: string, event: React.MouseEvent): void {
+    if (event.button !== 1) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    void openBucketInNewTab(bucket);
   }
 
   async function selectAllLoaded(): Promise<void> {
@@ -4723,10 +4780,6 @@ export default function App(): ReactElement {
   return (
     <main className="app-shell">
       <aside className="sidebar">
-        <div className="brand">
-          <HardDriveDownload />
-          <strong>Bucky</strong>
-        </div>
         <div className="section-title">
           <span className="section-heading">
             <span>Connections</span>
@@ -4849,6 +4902,7 @@ export default function App(): ReactElement {
                 aria-label={`Open bucket ${bucket.name}`}
                 className={bucket.name === tab?.bucket ? "bucket active" : "bucket"}
                 key={bucket.name}
+                onAuxClick={(event) => openBucketFromAuxClick(bucket.name, event)}
                 onClick={() => void chooseBucket(bucket.name)}
                 onContextMenu={(event) => openBucketContextMenu(bucket, event)}
               >
@@ -5275,6 +5329,11 @@ export default function App(): ReactElement {
           onOpen={() =>
             runBucketContextMenuAction((menu) => {
               void chooseBucket(menu.bucket.name);
+            })
+          }
+          onOpenNewTab={() =>
+            runBucketContextMenuAction((menu) => {
+              void openBucketInNewTab(menu.bucket.name);
             })
           }
           onDelete={() =>
@@ -6569,11 +6628,13 @@ function BucketContextMenu({
   position,
   onClose,
   onOpen,
+  onOpenNewTab,
   onDelete,
 }: {
   position: BucketContextMenuState;
   onClose(): void;
   onOpen(): void;
+  onOpenNewTab(): void;
   onDelete(): void;
 }): ReactElement {
   const deleteLabel = isLocalPinnedBucketRemoval(position.bucket)
@@ -6596,6 +6657,10 @@ function BucketContextMenu({
       <AppButton role="menuitem" tabIndex={-1} onClick={() => run(onOpen)}>
         <FolderOpen />
         Open Bucket
+      </AppButton>
+      <AppButton role="menuitem" tabIndex={-1} onClick={() => run(onOpenNewTab)}>
+        <Plus />
+        Open in New Tab
       </AppButton>
       <AppButton role="menuitem" tabIndex={-1} onClick={() => run(onDelete)}>
         <Trash2 />

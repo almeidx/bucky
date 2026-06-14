@@ -236,7 +236,6 @@ svg {
   box-shadow: none;
 }
 
-.brand,
 .section-title,
 .section-heading,
 .section-actions,
@@ -248,15 +247,6 @@ svg {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-.brand {
-  height: 38px;
-  color: #0b65c2;
-}
-
-.brand strong {
-  font-weight: 600;
 }
 
 .section-title {
@@ -1914,7 +1904,6 @@ th,
   color: var(--text-secondary);
 }
 
-.brand,
 .pathbar span,
 .connection-section h3 svg,
 .preview-popover-icon,

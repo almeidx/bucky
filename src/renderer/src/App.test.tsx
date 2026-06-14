@@ -61,7 +61,11 @@ describe("Bucky renderer", () => {
     const user = userEvent.setup();
     const writeText = vi.spyOn(navigator.clipboard, "writeText");
 
-    expect(await screen.findByText("Bucky")).toBeInTheDocument();
+    await screen.findByText("Connections");
+    const sidebar = document.querySelector(".sidebar");
+    expect(sidebar).toBeInstanceOf(HTMLElement);
+    expect(within(sidebar as HTMLElement).queryByText("Bucky")).not.toBeInTheDocument();
+    expect(within(sidebar as HTMLElement).getByText("Connections")).toBeInTheDocument();
     expect(screen.getByText("1 connection")).toBeInTheDocument();
     expect(screen.getByText("AWS S3 · us-east-1")).toBeInTheDocument();
     expect(screen.getByText("AKIA...TEST · verified")).toBeInTheDocument();
@@ -5565,11 +5569,9 @@ describe("Bucky renderer", () => {
       clientX: 96,
       clientY: 220,
     });
-    await user.click(
-      within(await screen.findByRole("menu", { name: "Bucket actions" })).getByRole("menuitem", {
-        name: "Open Bucket",
-      }),
-    );
+    const menu = await screen.findByRole("menu", { name: "Bucket actions" });
+    expect(within(menu).getByRole("menuitem", { name: "Open in New Tab" })).toBeInTheDocument();
+    await user.click(within(menu).getByRole("menuitem", { name: "Open Bucket" }));
 
     await waitFor(() =>
       expect(api.updateTab).toHaveBeenLastCalledWith(
@@ -5590,6 +5592,102 @@ describe("Bucky renderer", () => {
       ),
     );
     expect(await screen.findByText("logs-item.json")).toBeInTheDocument();
+    expect(screen.queryByRole("menu", { name: "Bucket actions" })).not.toBeInTheDocument();
+  });
+
+  it("opens sidebar buckets in new tabs from middle click and context menu", async () => {
+    const listBuckets = vi.fn(async () => [
+      { name: "example-backups", status: "verified" as const, manuallyPinned: false },
+      { name: "logs", status: "verified" as const, manuallyPinned: false },
+    ]);
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
+      bucket: request.bucket,
+      prefix: request.prefix,
+      rows: [
+        {
+          id: `object:${request.bucket}/item.json`,
+          type: "object" as const,
+          key: "item.json",
+          displayName: `${request.bucket}-item.json`,
+          size: 128,
+        },
+      ],
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: "End of prefix.",
+    }));
+    const { api } = await renderWithMockApi({ api: { listBuckets, listPrefix } });
+    const user = userEvent.setup();
+    await screen.findByText("example-backups-item.json");
+    vi.mocked(api.updateTab).mockClear();
+    listPrefix.mockClear();
+
+    fireEvent(
+      await screen.findByLabelText("Open bucket logs"),
+      new MouseEvent("auxclick", { bubbles: true, button: 1 }),
+    );
+
+    await waitFor(() =>
+      expect(
+        vi
+          .mocked(api.updateTab)
+          .mock.calls.some(
+            ([tab]) =>
+              tab.id !== tabId &&
+              tab.connectionId === connectionId &&
+              tab.bucket === "logs" &&
+              tab.prefix === "" &&
+              tab.loaded === false,
+          ),
+      ).toBe(true),
+    );
+    await waitFor(() =>
+      expect(listPrefix).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          connectionId,
+          bucket: "logs",
+          prefix: "",
+        }),
+      ),
+    );
+    expect(await screen.findByText("logs-item.json")).toBeInTheDocument();
+
+    vi.mocked(api.updateTab).mockClear();
+    listPrefix.mockClear();
+    fireEvent.contextMenu(await screen.findByLabelText("Open bucket example-backups"), {
+      clientX: 96,
+      clientY: 180,
+    });
+    await user.click(
+      within(await screen.findByRole("menu", { name: "Bucket actions" })).getByRole("menuitem", {
+        name: "Open in New Tab",
+      }),
+    );
+
+    await waitFor(() =>
+      expect(
+        vi
+          .mocked(api.updateTab)
+          .mock.calls.some(
+            ([tab]) =>
+              tab.id !== tabId &&
+              tab.connectionId === connectionId &&
+              tab.bucket === "example-backups" &&
+              tab.prefix === "" &&
+              tab.loaded === false,
+          ),
+      ).toBe(true),
+    );
+    await waitFor(() =>
+      expect(listPrefix).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          connectionId,
+          bucket: "example-backups",
+          prefix: "",
+        }),
+      ),
+    );
+    expect(await screen.findByText("example-backups-item.json")).toBeInTheDocument();
     expect(screen.queryByRole("menu", { name: "Bucket actions" })).not.toBeInTheDocument();
   });
 

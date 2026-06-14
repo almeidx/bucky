@@ -65,6 +65,7 @@ describe("app CSS layout contract", () => {
   it("keeps sidebar lists compact and readable", async () => {
     const css = await readFile(cssPath, "utf8");
 
+    expect(css).not.toContain(".brand");
     expectDeclarations(css, ".sidebar", [
       ["display", "flex"],
       ["min-height", "0"],
