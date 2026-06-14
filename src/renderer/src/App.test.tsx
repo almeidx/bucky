@@ -5961,6 +5961,38 @@ describe("Bucky renderer", () => {
     ).toBeGreaterThan(0);
   });
 
+  it("deletes an inactive bucket without clearing the active tab", async () => {
+    const listBuckets = vi.fn(async () => [
+      { name: "example-backups", status: "verified" as const, manuallyPinned: false },
+      { name: "logs", status: "verified" as const, manuallyPinned: false },
+    ]);
+    const { api } = await renderWithMockApi({ api: { listBuckets } });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+
+    fireEvent.contextMenu(await screen.findByLabelText("Open bucket logs"), {
+      clientX: 96,
+      clientY: 220,
+    });
+    await user.click(
+      within(await screen.findByRole("menu", { name: "Bucket actions" })).getByRole("menuitem", {
+        name: "Delete Bucket",
+      }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Delete Bucket dialog" });
+    await user.type(within(dialog).getByLabelText("Typed bucket delete confirmation"), "logs");
+    await user.click(within(dialog).getByRole("button", { name: "Confirm delete bucket" }));
+
+    await waitFor(() => expect(api.deleteBucket).toHaveBeenCalledWith(connectionId, "logs"));
+    expect(api.updateTab).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog", { name: "Delete Bucket dialog" })).toBeNull();
+    expect(screen.queryByLabelText("Open bucket logs")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Open bucket example-backups")).toBeInTheDocument();
+    expect(screen.getByText("manifest.json")).toBeInTheDocument();
+    expect(screen.getByText("Deleted bucket logs.")).toBeInTheDocument();
+  });
+
   it("opens buckets from the sidebar context menu", async () => {
     const listBuckets = vi.fn(async () => [
       { name: "example-backups", status: "verified" as const, manuallyPinned: false },
