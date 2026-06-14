@@ -38,6 +38,17 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await expect(page.getByRole("button", { name: "Open bucket example-backups" })).toBeVisible();
     await expect(page.getByText("manifest.json").first()).toBeVisible();
     await expectActiveBucketRowPixels(page);
+    await page.getByRole("button", { name: "Open bucket example-backups" }).click({
+      button: "right",
+    });
+    const bucketMenu = page.getByRole("menu", { name: "Bucket actions" });
+    await expect(bucketMenu.getByRole("menuitem", { name: "Open Bucket" })).toBeVisible();
+    await expect(bucketMenu.getByRole("menuitem", { name: "Open in New Tab" })).toBeVisible();
+    await expect(bucketMenu.getByRole("menuitem", { name: "Copy Bucket Name" })).toBeVisible();
+    await expect(bucketMenu.getByRole("menuitem", { name: "Delete Bucket" })).toBeVisible();
+    await expectBucketContextMenuPixels(page);
+    await page.keyboard.press("Escape");
+    await expect(bucketMenu).toHaveCount(0);
 
     await page.getByLabel("New connection").click();
     const connectionDialog = page.getByRole("dialog", { name: "New Connection dialog" });
@@ -695,6 +706,57 @@ async function expectContextMenuPixels(page: Page): Promise<void> {
   expect(stats.nonWhite / stats.total).toBeGreaterThan(0.85);
   expect(darkPixels / stats.total).toBeGreaterThan(0.35);
   expect(brightPixels).toBeGreaterThan(100);
+}
+
+async function expectBucketContextMenuPixels(page: Page): Promise<void> {
+  const menu = page.getByRole("menu", { name: "Bucket actions" });
+  await expect(menu).toBeVisible();
+  const metrics = await menu.evaluate((element) => {
+    const buttons = [...element.querySelectorAll("button")];
+    const icons = [...element.querySelectorAll("button svg")];
+    return {
+      buttonCount: buttons.length,
+      clientHeight: element.clientHeight,
+      clientWidth: element.clientWidth,
+      iconHeights: icons.map((icon) => icon.getBoundingClientRect().height),
+      iconWidths: icons.map((icon) => icon.getBoundingClientRect().width),
+      itemHeights: buttons.map((button) => button.getBoundingClientRect().height),
+      scrollHeight: element.scrollHeight,
+      scrollWidth: element.scrollWidth,
+      textScrollWidths: buttons.map((button) => button.scrollWidth),
+      textWidths: buttons.map((button) => button.clientWidth),
+    };
+  });
+  expect(metrics.buttonCount).toBe(4);
+  expect(metrics.clientWidth).toBeGreaterThanOrEqual(210);
+  expect(metrics.clientHeight).toBeGreaterThanOrEqual(130);
+  expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
+  expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.clientHeight + 1);
+  for (const height of metrics.itemHeights) {
+    expect(height).toBeGreaterThanOrEqual(30);
+    expect(height).toBeLessThanOrEqual(34);
+  }
+  for (const width of metrics.iconWidths) {
+    expect(width).toBeGreaterThanOrEqual(15);
+    expect(width).toBeLessThanOrEqual(17);
+  }
+  for (const height of metrics.iconHeights) {
+    expect(height).toBeGreaterThanOrEqual(15);
+    expect(height).toBeLessThanOrEqual(17);
+  }
+  for (let index = 0; index < metrics.textWidths.length; index += 1) {
+    expect(metrics.textScrollWidths[index]).toBeLessThanOrEqual(metrics.textWidths[index]! + 1);
+  }
+
+  const screenshot = await menu.screenshot({ animations: "disabled" });
+  const image = decodePng(screenshot);
+  const stats = summarizePixels(image);
+  expect(image.width).toBeGreaterThanOrEqual(210);
+  expect(image.height).toBeGreaterThanOrEqual(130);
+  expect(stats.total).toBeGreaterThan(27_000);
+  expect(stats.coarseColors).toBeGreaterThan(8);
+  expect(stats.nonWhite / stats.total).toBeGreaterThan(0.08);
+  expect(stats.darkText).toBeGreaterThan(80);
 }
 
 async function expectDiagnosticsPanelPixels(page: Page): Promise<void> {
