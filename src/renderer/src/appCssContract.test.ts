@@ -913,6 +913,57 @@ describe("app CSS layout contract", () => {
       ["max-height", "100vh"],
     ]);
   });
+
+  it("keeps connection dialog sections and footer actions aligned", async () => {
+    const css = await readFile(cssPath, "utf8");
+    const narrowWindow = mediaRule(css, "@media (max-width: 760px)");
+
+    expectDeclarations(css, ".connection-form-header", [
+      ["display", "flex"],
+      ["align-items", "flex-start"],
+      ["justify-content", "space-between"],
+      ["gap", "16px"],
+      ["padding", "24px 64px 18px 28px"],
+    ]);
+    expectDeclarations(css, ".connection-form-status", [
+      ["display", "inline-flex"],
+      ["height", "28px"],
+      ["align-items", "center"],
+      ["gap", "7px"],
+      ["border-radius", "999px"],
+    ]);
+    expectDeclarations(css, ".connection-section", [
+      ["display", "grid"],
+      ["gap", "12px"],
+      ["padding", "18px 28px"],
+      ["border-bottom", "1px solid #e8ecf2"],
+    ]);
+    expectDeclarations(css, ".connection-section h3", [
+      ["display", "flex"],
+      ["align-items", "center"],
+      ["gap", "8px"],
+      ["font-size", "14px"],
+      ["font-weight", "700"],
+    ]);
+    expectDeclarations(css, ".connection-form label", [
+      ["display", "flex"],
+      ["align-items", "center"],
+      ["justify-content", "flex-start"],
+      ["gap", "8px"],
+    ]);
+    expectDeclarations(css, '.connection-actions button[aria-label="Test connection"]', [
+      ["margin-right", "auto"],
+    ]);
+    expectDeclarations(narrowWindow, ".connection-form-header", [["padding-right", "58px"]]);
+    expectDeclarations(narrowWindow, ".connection-section", [
+      ["padding-right", "18px"],
+      ["padding-left", "18px"],
+    ]);
+    expectDeclarations(narrowWindow, ".connection-actions", [
+      ["padding-right", "18px"],
+      ["padding-left", "18px"],
+    ]);
+  });
 });
 
 function expectDeclarations(css: string, selector: string, declarations: [string, string][]): void {
