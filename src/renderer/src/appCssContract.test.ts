@@ -761,6 +761,21 @@ describe("app CSS layout contract", () => {
     ]);
   });
 
+  it("keeps dialog text fields consistently sized", async () => {
+    const css = await readFile(cssPath, "utf8");
+
+    expectDeclarations(css, ".dialog-stack input", [
+      ["box-sizing", "border-box"],
+      ["min-height", "34px"],
+      ["padding", "7px 9px"],
+    ]);
+    expectDeclarations(css, ".dialog-stack textarea", [
+      ["box-sizing", "border-box"],
+      ["min-height", "110px"],
+      ["padding", "7px 9px"],
+    ]);
+  });
+
   it("keeps download dialog destination controls aligned", async () => {
     const css = await readFile(cssPath, "utf8");
 

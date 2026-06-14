@@ -2834,6 +2834,57 @@ describe("Bucky renderer", () => {
     expect(api.setRowSoftCeiling).toHaveBeenCalledWith(6000);
   });
 
+  it("does not start load-all when the current rows are already at the soft ceiling", async () => {
+    const listPrefix = vi.fn(async () => ({
+      bucket: "example-backups",
+      prefix: "",
+      rows: [
+        {
+          id: "object:a.bin",
+          type: "object" as const,
+          key: "a.bin",
+          displayName: "a.bin",
+          size: 1,
+        },
+        {
+          id: "object:b.bin",
+          type: "object" as const,
+          key: "b.bin",
+          displayName: "b.bin",
+          size: 2,
+        },
+      ],
+      continuationToken: "page-2",
+      isTruncated: true,
+      loadedCount: 2,
+      statusMessage: "Loaded first page.",
+    }));
+    await renderWithMockApi({
+      config: { rowSoftCeiling: 2 },
+      api: { listPrefix },
+    });
+    const user = userEvent.setup();
+
+    await screen.findByText("a.bin");
+    expect(await screen.findByText("Row Soft Ceiling")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Keep row soft ceiling" }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Row Soft Ceiling dialog" }),
+      ).not.toBeInTheDocument(),
+    );
+    listPrefix.mockClear();
+
+    await user.click(screen.getByRole("button", { name: "Load all rows" }));
+    await screen.findByText("Load All Rows");
+    await user.click(screen.getAllByRole("button", { name: "Load all rows" })[1]!);
+
+    expect(await screen.findByText("Row Soft Ceiling")).toBeInTheDocument();
+    expect(screen.getByText("Loaded 2 rows; row soft ceiling reached.")).toBeInTheDocument();
+    expect(listPrefix).not.toHaveBeenCalled();
+    expect(screen.getByText("More available")).toBeInTheDocument();
+  });
+
   it("cancels an in-progress load-all prefix listing", async () => {
     type ListPrefixResult = Awaited<ReturnType<BuckyApi["listPrefix"]>>;
     const nextPage = deferred<ListPrefixResult>();
@@ -4657,6 +4708,27 @@ describe("Bucky renderer", () => {
     expect(api.listPrefix).not.toHaveBeenCalled();
     expect(api.startDownload).not.toHaveBeenCalled();
     expect(writeText).not.toHaveBeenCalled();
+  });
+
+  it("ignores object-list keyboard shortcuts when restored active tab state is missing", async () => {
+    const restoredState = makeState();
+    restoredState.activeTabId = "tab_missing" as TabId;
+    const { api } = await renderWithMockApi({ appState: restoredState });
+    await screen.findByLabelText("Select connection AWS");
+    const objectList = screen.getByLabelText("Object list");
+    objectList.focus();
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.headObject).mockClear();
+    vi.mocked(api.preview).mockClear();
+
+    fireEvent.keyDown(objectList, { key: "Escape" });
+    fireEvent.keyDown(objectList, { key: " " });
+
+    expect(api.updateTab).not.toHaveBeenCalled();
+    expect(api.headObject).not.toHaveBeenCalled();
+    expect(api.preview).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Browser status")).toHaveTextContent("No selection");
+    expect(screen.queryByRole("dialog", { name: "Object preview" })).not.toBeInTheDocument();
   });
 
   it("runs browser history commands from the native menu", async () => {
