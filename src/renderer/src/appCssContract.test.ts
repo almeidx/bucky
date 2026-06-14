@@ -328,6 +328,57 @@ describe("app CSS layout contract", () => {
     ]);
   });
 
+  it("keeps transfer drawer rows compact and clipped", async () => {
+    const css = await readFile(cssPath, "utf8");
+
+    expectDeclarations(css, ".transfer-drawer", [
+      ["grid-row", "4"],
+      ["min-height", "0"],
+      ["border-top", "1px solid #dfe3e9"],
+    ]);
+    expectDeclarations(css, ".drawer-header", [
+      ["height", "36px"],
+      ["justify-content", "space-between"],
+      ["padding", "0 14px"],
+    ]);
+    expectDeclarations(css, ".drawer-header span", [
+      ["flex", "0 0 auto"],
+      ["overflow", "hidden"],
+      ["text-overflow", "ellipsis"],
+      ["white-space", "nowrap"],
+    ]);
+    expectDeclarations(css, ".drawer-header small", [
+      ["flex", "1 1 auto"],
+      ["overflow", "hidden"],
+      ["text-overflow", "ellipsis"],
+      ["white-space", "nowrap"],
+    ]);
+    expectDeclarations(css, ".transfer-list", [
+      ["display", "flex"],
+      ["max-height", "132px"],
+      ["flex-direction", "column"],
+      ["gap", "6px"],
+      ["overflow", "auto"],
+    ]);
+    expectDeclarations(css, ".transfer-item", [
+      ["display", "grid"],
+      ["min-width", "0"],
+      ["grid-template-columns", "auto minmax(0, 1fr) auto auto auto auto"],
+      ["align-items", "center"],
+      ["gap", "8px"],
+    ]);
+    expectDeclarations(css, ".transfer-summary", [
+      ["display", "grid"],
+      ["min-width", "0"],
+      ["gap", "2px"],
+    ]);
+    expectDeclarations(css, ".transfer-summary small", [
+      ["overflow", "hidden"],
+      ["text-overflow", "ellipsis"],
+      ["white-space", "nowrap"],
+    ]);
+  });
+
   it("keeps the inspector from crowding narrower windows", async () => {
     const css = await readFile(cssPath, "utf8");
     const narrowWindow = mediaRule(css, "@media (max-width: 1100px)");
