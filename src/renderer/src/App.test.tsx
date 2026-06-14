@@ -13073,6 +13073,112 @@ describe("Bucky renderer", () => {
     expect(screen.queryByRole("dialog", { name: "Upload dialog" })).not.toBeInTheDocument();
   });
 
+  it("ignores upload commands when the active tab has no bucket target", async () => {
+    const chooseUploadPaths = vi.fn(async () => ["/tmp/site"]);
+    const { api } = await renderWithMockApi({
+      state: {
+        connectionId: undefined,
+        bucket: undefined,
+        loaded: false,
+      },
+      api: {
+        chooseUploadPaths,
+      },
+    });
+
+    await screen.findByLabelText("Activate tab New tab");
+    await emitNativeMenuCommand(api, "upload");
+
+    expect(chooseUploadPaths).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog", { name: "Upload dialog" })).not.toBeInTheDocument();
+  });
+
+  it("ignores upload picker selections with no usable local paths", async () => {
+    const chooseUploadPaths = vi.fn(async () => ["", " ", "\t"]);
+    const { api } = await renderWithMockApi({
+      api: {
+        chooseUploadPaths,
+      },
+    });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+
+    await user.click(screen.getByLabelText("Upload files or folders"));
+
+    await waitFor(() => expect(chooseUploadPaths).toHaveBeenCalledOnce());
+    expect(api.startUpload).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog", { name: "Upload dialog" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Upload queued.")).not.toBeInTheDocument();
+  });
+
+  it("closes stale upload picker results after the active tab changes", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const picker = deferred<string[]>();
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        chooseUploadPaths: vi.fn(() => picker.promise),
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+
+    await user.click(screen.getByLabelText("Upload files or folders"));
+    await waitFor(() => expect(api.chooseUploadPaths).toHaveBeenCalledOnce());
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      picker.resolve(["/tmp/site"]);
+      await picker.promise;
+    });
+
+    expect(api.startUpload).not.toHaveBeenCalled();
+    expect(
+      await screen.findByText(
+        "Upload target changed. Choose the files or folders again to upload.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Upload dialog" })).toBeNull();
+  });
+
+  it("caps long upload path previews with a remaining item count", async () => {
+    const chooseUploadPaths = vi.fn(async () => [
+      "/tmp/site/root",
+      "/tmp/site/assets",
+      "/tmp/site/README.md",
+      "/tmp/site/package.json",
+      "/tmp/site/src",
+      "/tmp/site/tests",
+      "/tmp/site/docs",
+      "/tmp/site/fixtures",
+    ]);
+    await renderWithMockApi({
+      api: {
+        chooseUploadPaths,
+      },
+    });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+
+    await user.click(screen.getByLabelText("Upload files or folders"));
+    const dialog = await screen.findByRole("dialog", { name: "Upload dialog" });
+
+    expect(within(dialog).getByText(/8 local items/u)).toBeInTheDocument();
+    expect(within(dialog).getByText("/tmp/site/root")).toBeInTheDocument();
+    expect(within(dialog).getByText("/tmp/site/tests")).toBeInTheDocument();
+    expect(within(dialog).getByText("2 more item(s)")).toBeInTheDocument();
+    expect(within(dialog).queryByText("/tmp/site/docs")).not.toBeInTheDocument();
+    expect(within(dialog).queryByText("/tmp/site/fixtures")).not.toBeInTheDocument();
+  });
+
   it("ignores non-file drag payloads for upload highlighting", async () => {
     const droppedFilePaths = vi.fn((files: File[]) => files.map((file) => file.name));
     await renderWithMockApi({
