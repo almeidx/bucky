@@ -7480,6 +7480,59 @@ describe("Bucky renderer", () => {
     expect(await screen.findByText("db-snapshots.txt")).toBeInTheDocument();
   });
 
+  it("closes tabs from middle click on the tab strip", async () => {
+    const secondTab: BrowseTabState = {
+      id: "tab_second" as TabId,
+      connectionId,
+      bucket: "db-snapshots",
+      prefix: "",
+      filterText: "",
+      selectedKeys: [],
+      loaded: false,
+    };
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
+      bucket: request.bucket,
+      prefix: request.prefix,
+      rows: [
+        {
+          id: `object:${request.bucket}.txt`,
+          type: "object" as const,
+          key: `${request.bucket}.txt`,
+          displayName: `${request.bucket}.txt`,
+          size: 10,
+        },
+      ],
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: "End of prefix.",
+    }));
+    const state = makeState();
+    const active = state.tabs[0]!;
+    state.tabs = [active, secondTab];
+    const { api } = await renderWithMockApi({ appState: state, api: { listPrefix } });
+
+    const activeTabButton = await screen.findByRole("button", {
+      name: "Activate tab example-backups",
+    });
+    fireEvent(activeTabButton, new MouseEvent("auxclick", { bubbles: true, button: 2 }));
+    await nextTick();
+    expect(api.closeTab).not.toHaveBeenCalled();
+
+    fireEvent(activeTabButton, new MouseEvent("auxclick", { bubbles: true, button: 1 }));
+
+    await waitFor(() => expect(api.closeTab).toHaveBeenCalledWith(tabId));
+    await waitFor(() =>
+      expect(api.listPrefix).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          connectionId,
+          bucket: "db-snapshots",
+          prefix: "",
+        }),
+      ),
+    );
+    expect(await screen.findByText("db-snapshots.txt")).toBeInTheDocument();
+  });
+
   it("shows close controls on tabs and closes inactive tabs directly", async () => {
     const state = makeState();
     const active = state.tabs[0]!;

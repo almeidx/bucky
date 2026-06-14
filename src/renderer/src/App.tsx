@@ -1300,6 +1300,15 @@ export default function App(): ReactElement {
     await closeTab(tab);
   }
 
+  function closeTabFromAuxClick(tabToClose: BrowseTabState, event: React.MouseEvent): void {
+    if (event.button !== 1) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    void closeTab(tabToClose);
+  }
+
   async function toggleInspector(): Promise<void> {
     if (!snapshot) {
       return;
@@ -4926,7 +4935,11 @@ export default function App(): ReactElement {
         <header className="topbar">
           <div className="tabs">
             {snapshot.state.tabs.map((item) => (
-              <div className={item.id === tab?.id ? "tab active" : "tab"} key={item.id}>
+              <div
+                className={item.id === tab?.id ? "tab active" : "tab"}
+                key={item.id}
+                onAuxClick={(event) => closeTabFromAuxClick(item, event)}
+              >
                 <AppButton
                   aria-label={`Activate tab ${item.bucket ?? "New tab"}`}
                   className="tab-activate"
