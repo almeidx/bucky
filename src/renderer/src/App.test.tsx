@@ -6484,6 +6484,17 @@ describe("Bucky renderer", () => {
     );
     expect(await screen.findByRole("region", { name: "Transfers" })).toBeInTheDocument();
     expect(await screen.findByText("manual.json")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Hide transfers" }));
+
+    await waitFor(() =>
+      expect(api.setLayout).toHaveBeenLastCalledWith(
+        expect.objectContaining({ transferDrawerOpen: false }),
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("region", { name: "Transfers" })).not.toBeInTheDocument(),
+    );
   });
 
   it("toggles the transfer drawer from the view palette", async () => {
