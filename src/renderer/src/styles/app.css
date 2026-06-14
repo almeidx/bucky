@@ -1624,6 +1624,7 @@ dd {
 .connection-form select,
 .connection-form textarea,
 .dialog-stack input,
+.dialog-stack select,
 .dialog-stack textarea {
   box-sizing: border-box;
   min-height: 34px;
@@ -1643,6 +1644,17 @@ dd {
 .connection-form textarea,
 .dialog-stack textarea {
   min-height: 110px;
+}
+
+.dialog-stack ul {
+  max-height: 160px;
+  margin: 0;
+  overflow: auto;
+  padding-left: 20px;
+}
+
+.dialog-stack li {
+  overflow-wrap: anywhere;
 }
 
 .connection-form label {
@@ -1939,6 +1951,7 @@ th,
 .connection-form select,
 .connection-form textarea,
 .dialog-stack input,
+.dialog-stack select,
 .dialog-stack textarea,
 .pathbar input,
 .bucket-filter input,

@@ -863,11 +863,23 @@ describe("app CSS layout contract", () => {
       ["min-height", "34px"],
       ["padding", "7px 9px"],
     ]);
+    expectDeclarations(css, ".dialog-stack select", [
+      ["box-sizing", "border-box"],
+      ["min-height", "34px"],
+      ["padding", "7px 9px"],
+    ]);
     expectDeclarations(css, ".dialog-stack textarea", [
       ["box-sizing", "border-box"],
       ["min-height", "110px"],
       ["padding", "7px 9px"],
     ]);
+    expectDeclarations(css, ".dialog-stack ul", [
+      ["max-height", "160px"],
+      ["margin", "0"],
+      ["overflow", "auto"],
+      ["padding-left", "20px"],
+    ]);
+    expectDeclarations(css, ".dialog-stack li", [["overflow-wrap", "anywhere"]]);
   });
 
   it("keeps download dialog destination controls aligned", async () => {
