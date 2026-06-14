@@ -4139,6 +4139,62 @@ describe("S3Adapter", () => {
     expect(awsMock.send.mock.calls[0]?.[1]).toEqual({ abortSignal: controller.signal });
   });
 
+  it("allows uploads without a known content length", async () => {
+    const adapter = await createAdapter();
+    const body = Readable.from(["hello"]);
+    awsMock.send.mockResolvedValue({});
+
+    await adapter.putObject({
+      connectionId: "conn" as ConnectionId,
+      bucket: "bucket",
+      key: "streamed.txt",
+      body,
+    });
+
+    expect(awsMock.send.mock.calls[0]?.[0]?.constructor.name).toBe("PutObjectCommand");
+    expect(awsMock.send.mock.calls[0]?.[0]?.input).toEqual({
+      Bucket: "bucket",
+      Key: "streamed.txt",
+      Body: body,
+      ContentLength: undefined,
+    });
+  });
+
+  it("rejects malformed upload bodies and sizes before SDK put object", async () => {
+    const adapter = await createAdapter();
+
+    await expect(
+      adapter.putObject({
+        connectionId: "conn" as ConnectionId,
+        bucket: "bucket",
+        key: "upload.txt",
+        body: "not-stream" as unknown as Readable,
+      }),
+    ).rejects.toThrow("Upload body must be a readable stream.");
+    await expect(
+      adapter.putObject({
+        connectionId: "conn" as ConnectionId,
+        bucket: "bucket",
+        key: "upload.txt",
+        body: Readable.from(["hello"]),
+        size: -1,
+      }),
+    ).rejects.toThrow("Upload size must be a non-negative number.");
+    await expect(
+      adapter.putObject({
+        connectionId: "conn" as ConnectionId,
+        bucket: "bucket",
+        key: "upload.txt",
+        body: Readable.from(["hello"]),
+        size: Number.NaN,
+      }),
+    ).rejects.toThrow("Upload size must be a non-negative number.");
+
+    expect(adapter.configStoreMock.findConnection).not.toHaveBeenCalled();
+    expect(adapter.secretStoreMock.loadSecret).not.toHaveBeenCalled();
+    expect(awsMock.send).not.toHaveBeenCalled();
+  });
+
   it("rejects malformed copy identity before SDK copy", async () => {
     const adapter = await createAdapter();
 

@@ -13071,6 +13071,117 @@ describe("Bucky renderer", () => {
     expect(api.chooseUploadPaths).not.toHaveBeenCalled();
   });
 
+  it("surfaces upload picker failures without opening a dialog", async () => {
+    const { api } = await renderWithMockApi({
+      api: {
+        chooseUploadPaths: vi.fn(async () => {
+          throw new Error("Portal picker unavailable.");
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+
+    await user.click(screen.getByLabelText("Upload files or folders"));
+
+    await waitFor(() => expect(api.chooseUploadPaths).toHaveBeenCalledOnce());
+    expect(
+      await screen.findByText("Upload file selection failed: Portal picker unavailable."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Upload dialog" })).toBeNull();
+  });
+
+  it("surfaces upload start failures without closing the dialog", async () => {
+    const startUpload = vi.fn(async () => {
+      throw new Error("Upload queue unavailable.");
+    });
+    const { api } = await renderWithMockApi({
+      api: {
+        chooseUploadPaths: vi.fn(async () => ["/tmp/site"]),
+        startUpload,
+      },
+    });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+
+    await user.click(screen.getByLabelText("Upload files or folders"));
+    const dialog = await screen.findByRole("dialog", { name: "Upload dialog" });
+    await user.click(within(dialog).getByLabelText("Start upload"));
+
+    await waitFor(() =>
+      expect(startUpload).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        prefix: "",
+        paths: ["/tmp/site"],
+        conflictPolicy: "overwrite",
+      }),
+    );
+    expect(
+      await screen.findByText("Upload start failed: Upload queue unavailable."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Upload dialog" })).toBeInTheDocument();
+    expect(api.chooseUploadPaths).toHaveBeenCalledOnce();
+  });
+
+  it("does not start uploads from stale dialogs after active tab changes", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        chooseUploadPaths: vi.fn(async () => ["/tmp/site"]),
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+
+    await user.click(screen.getByLabelText("Upload files or folders"));
+    const dialog = await screen.findByRole("dialog", { name: "Upload dialog" });
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await user.click(within(dialog).getByLabelText("Start upload"));
+
+    expect(api.startUpload).not.toHaveBeenCalled();
+    expect(
+      await screen.findByText(
+        "Upload target changed. Choose the files or folders again to upload.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Upload dialog" })).toBeNull();
+  });
+
+  it("reports dropped items that do not expose local upload paths", async () => {
+    const droppedFilePaths = vi.fn(() => []);
+    await renderWithMockApi({
+      api: {
+        droppedFilePaths,
+      },
+    });
+    const objectList = await screen.findByRole("grid", { name: "Object list" });
+    const file = new File(["content"], "browser-only.txt");
+
+    fireEvent.drop(objectList, {
+      dataTransfer: {
+        files: [file],
+        types: ["Files"],
+      },
+    });
+
+    expect(droppedFilePaths).toHaveBeenCalledWith([file]);
+    expect(
+      await screen.findByText("Dropped items did not expose local paths for upload."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Upload dialog" })).toBeNull();
+  });
+
   it("re-prompts for an exact file path when starting with a blank file destination", async () => {
     const chooseSavePath = vi
       .fn()
