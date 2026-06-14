@@ -8691,6 +8691,7 @@ describe("Bucky renderer", () => {
     expect(
       await screen.findByText(/the total is still being discovered until enumeration finishes/u),
     ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Choose exact download file")).not.toBeInTheDocument();
     await user.click(await screen.findByLabelText("Choose download destination"));
     await user.click(screen.getByLabelText("Start download"));
 
@@ -8705,6 +8706,7 @@ describe("Bucky renderer", () => {
         conflictPolicy: "rename",
       }),
     );
+    expect(api.chooseSavePath).not.toHaveBeenCalled();
   });
 
   it("opens a row context menu and copies the selected prefix S3 URI", async () => {
