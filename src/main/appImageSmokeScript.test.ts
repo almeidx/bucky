@@ -440,6 +440,7 @@ describe("AppImage smoke script", () => {
 
       await writeFile(readyFile, marker);
       child.emit("exit", 0, null);
+      expect(() => child.emit("exit", 0, null)).not.toThrow();
       await expect(markerPromise).resolves.toBe(marker);
       expect(() => child.emit("exit", 0, null)).not.toThrow();
       await delay(20);
@@ -455,10 +456,12 @@ describe("AppImage smoke script", () => {
     child.stdout = new EventEmitter();
     child.stderr = new EventEmitter();
     try {
-      const markerPromise = smoke.waitForReadyMarker(join(tempDir, "ready.json"), child, 20);
+      const markerPromise = smoke.waitForReadyMarker(join(tempDir, "ready.json"), child, 1_000);
 
+      child.emit("exit", 1, null);
+      expect(() => child.emit("exit", 1, null)).not.toThrow();
       await expect(markerPromise).rejects.toThrow(
-        "Timed out waiting for AppImage renderer readiness.",
+        "AppImage exited before renderer readiness (code 1, signal null).",
       );
       expect(() => child.emit("exit", 1, null)).not.toThrow();
       await delay(20);
