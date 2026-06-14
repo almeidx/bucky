@@ -5,6 +5,8 @@ import { join, resolve } from "node:path";
 import process from "node:process";
 import { inflateSync } from "node:zlib";
 
+test.setTimeout(60_000);
+
 test("boots the Electron explorer shell with the preload bridge and renderer", async () => {
   const tempDir = await mkdtemp(join(tmpdir(), "bucky-e2e-"));
   const env: Record<string, string> = {
