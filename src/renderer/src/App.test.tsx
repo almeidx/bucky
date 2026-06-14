@@ -10128,6 +10128,57 @@ describe("Bucky renderer", () => {
     ).toBeInTheDocument();
   });
 
+  it("cancels in-flight previews for objects removed by optimistic delete cleanup", async () => {
+    type Preview = Awaited<ReturnType<BuckyApi["preview"]>>;
+    const previewResult = deferred<Preview>();
+    const { api } = await renderWithMockApi({
+      api: {
+        preview: vi.fn(() => previewResult.promise),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+    vi.mocked(api.updateTab).mockClear();
+
+    await user.click(screen.getByRole("button", { name: "Preview object" }));
+    await waitFor(() => expect(api.preview).toHaveBeenCalled());
+    const requestId = vi.mocked(api.preview).mock.calls[0]?.[0].requestId;
+    expect(await screen.findByRole("dialog", { name: "Object preview" })).toBeInTheDocument();
+
+    await user.click(screen.getByLabelText("Delete"));
+    expect(await screen.findByText("Delete manifest.json?")).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Confirm delete"));
+
+    await waitFor(() =>
+      expect(api.startDelete).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        keys: ["manifest.json"],
+        prefixes: [],
+      }),
+    );
+    expect(api.cancelPreviewRequest).toHaveBeenCalledWith(requestId);
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Object preview" })).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByRole("button", { name: "Cancel preview" })).not.toBeInTheDocument();
+    expect(screen.queryByText("s3://example-backups/manifest.json")).not.toBeInTheDocument();
+
+    await act(async () => {
+      previewResult.resolve({
+        kind: "text",
+        title: "manifest.json",
+        bytesFetched: 20,
+        text: "late deleted preview",
+      });
+      await previewResult.promise;
+    });
+
+    expect(screen.queryByText("late deleted preview")).not.toBeInTheDocument();
+    const objectList = screen.getByRole("grid", { name: "Object list" });
+    expect(within(objectList).queryByRole("rowheader", { name: "manifest.json" })).toBeNull();
+  });
+
   it("deletes selected folder-marker rows as object keys when an implied prefix shares the key", async () => {
     const { api } = await renderWithMockApi({
       api: {
