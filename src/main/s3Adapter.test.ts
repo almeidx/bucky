@@ -3999,7 +3999,7 @@ describe("S3Adapter", () => {
     expect(awsMock.send.mock.calls[0]?.[0]?.input.Metadata).toEqual({ owner: "ops" });
   });
 
-  it("omits explicit tag-copy directives for Cloudflare R2 copy requests", async () => {
+  it("omits tag-copy directives for Cloudflare R2 copy requests", async () => {
     const adapter = await createAdapter(
       {},
       {
@@ -4031,9 +4031,9 @@ describe("S3Adapter", () => {
         Key: "api/meta2.json",
         CopySource: "bucket/api/meta.json",
         MetadataDirective: "COPY",
-        TaggingDirective: undefined,
       }),
     );
+    expect(awsMock.send.mock.calls[0]?.[0]?.input).not.toHaveProperty("TaggingDirective");
     expect(awsMock.send.mock.calls[1]?.[0]?.constructor.name).toBe("CopyObjectCommand");
     expect(awsMock.send.mock.calls[1]?.[0]?.input).toEqual(
       expect.objectContaining({
@@ -4041,9 +4041,55 @@ describe("S3Adapter", () => {
         Key: "api/meta2.json",
         CopySource: "bucket/api/meta2.json",
         MetadataDirective: "REPLACE",
-        TaggingDirective: undefined,
       }),
     );
+    expect(awsMock.send.mock.calls[1]?.[0]?.input).not.toHaveProperty("TaggingDirective");
+  });
+
+  it("skips unsupported Cloudflare R2 tag preservation during multipart copy", async () => {
+    const adapter = await createAdapter(
+      {},
+      {
+        provider: "cloudflare-r2",
+        endpoint: "https://account.r2.cloudflarestorage.com",
+        region: "auto",
+      },
+      undefined,
+      { multipartCopyThresholdBytes: 1 },
+    );
+    awsMock.send
+      .mockResolvedValueOnce({
+        ContentType: "application/json",
+        Metadata: { owner: "ops" },
+      })
+      .mockResolvedValueOnce({ UploadId: "upload-1" })
+      .mockResolvedValueOnce({ CopyPartResult: { ETag: '"part-1"' } })
+      .mockResolvedValueOnce({});
+
+    await adapter.copyObject({
+      connectionId: "conn" as ConnectionId,
+      sourceBucket: "bucket",
+      sourceKey: "api/meta.json",
+      destinationBucket: "bucket",
+      destinationKey: "api/meta2.json",
+      size: 2,
+    });
+
+    expect(awsMock.send.mock.calls.map((call) => call[0]?.constructor.name)).toEqual([
+      "HeadObjectCommand",
+      "CreateMultipartUploadCommand",
+      "UploadPartCopyCommand",
+      "CompleteMultipartUploadCommand",
+    ]);
+    expect(awsMock.send.mock.calls[1]?.[0]?.input).toEqual(
+      expect.objectContaining({
+        Bucket: "bucket",
+        Key: "api/meta2.json",
+        ContentType: "application/json",
+        Metadata: { owner: "ops" },
+      }),
+    );
+    expect(awsMock.send.mock.calls[1]?.[0]?.input).not.toHaveProperty("Tagging");
   });
 
   it("rejects invalid metadata rewrite keys before SDK copy", async () => {
@@ -4974,6 +5020,26 @@ describe("S3Adapter", () => {
     expect(adapter.configStoreMock.findConnection).not.toHaveBeenCalled();
     expect(adapter.secretStoreMock.loadSecret).not.toHaveBeenCalled();
     expect(awsMock.clientConfigs).toEqual([]);
+    expect(awsMock.send).not.toHaveBeenCalled();
+  });
+
+  it("rejects object tag APIs locally for providers that do not implement them", async () => {
+    const adapter = await createAdapter(
+      {},
+      {
+        provider: "cloudflare-r2",
+        endpoint: "https://account.r2.cloudflarestorage.com",
+        region: "auto",
+      },
+    );
+
+    await expect(adapter.getTags("conn" as ConnectionId, "bucket", "key")).rejects.toThrow(
+      "Object tags are not supported by this provider.",
+    );
+    await expect(
+      adapter.putTags("conn" as ConnectionId, "bucket", "key", { env: "prod" }),
+    ).rejects.toThrow("Object tags are not supported by this provider.");
+
     expect(awsMock.send).not.toHaveBeenCalled();
   });
 

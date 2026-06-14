@@ -128,7 +128,13 @@ interface AdapterDeleteInput {
 }
 
 interface MultipartCopyOptions extends S3OperationOptions {
+  capabilities: ProviderCapabilities;
   runSdk<T>(fn: () => Promise<T>): Promise<T>;
+}
+
+interface ProviderCapabilities {
+  copyObjectTaggingDirective: boolean;
+  objectTagging: boolean;
 }
 
 interface NormalizedProviderTag {
@@ -780,10 +786,12 @@ export class S3Adapter {
           : await this.bundle(normalized.connectionId, normalized.sourceBucket);
       await multipartCopyObject({ sourceClient, destinationClient }, normalized, normalized.size!, {
         abortSignal: normalized.abortSignal,
+        capabilities: providerCapabilitiesFor(connection.provider),
         runSdk: (fn) => this.limitFor(normalized.connectionId)(fn),
       });
       return;
     }
+    const capabilities = providerCapabilitiesFor(connection.provider);
     await this.limitFor(normalized.connectionId)(() =>
       destinationClient.send(
         new CopyObjectCommand({
@@ -791,7 +799,7 @@ export class S3Adapter {
           Key: normalized.destinationKey,
           CopySource: encodeCopySource(normalized.sourceBucket, normalized.sourceKey),
           MetadataDirective: "COPY",
-          TaggingDirective: copyTaggingDirectiveForProvider(connection.provider),
+          ...copyObjectTaggingDirective(capabilities),
         }),
         { abortSignal: normalized.abortSignal },
       ),
@@ -821,7 +829,8 @@ export class S3Adapter {
     options: S3OperationOptions = {},
   ): Promise<Record<string, string>> {
     const identity = normalizeAdapterObjectIdentity({ connectionId, bucket, key });
-    const { client } = await this.bundle(identity.connectionId, identity.bucket);
+    const { client, connection } = await this.bundle(identity.connectionId, identity.bucket);
+    ensureObjectTaggingSupported(connection);
     const response = await this.limitFor(identity.connectionId)(() =>
       client.send(new GetObjectTaggingCommand({ Bucket: identity.bucket, Key: identity.key }), {
         abortSignal: options.abortSignal,
@@ -842,7 +851,8 @@ export class S3Adapter {
       throw new Error(warnings.join(" "));
     }
     const identity = normalizeAdapterObjectIdentity({ connectionId, bucket, key });
-    const { client } = await this.bundle(identity.connectionId, identity.bucket);
+    const { client, connection } = await this.bundle(identity.connectionId, identity.bucket);
+    ensureObjectTaggingSupported(connection);
     const tagSet: Tag[] = Object.entries(tags).map(([Key, Value]) => ({ Key, Value }));
     if (tagSet.length > 0) {
       await this.limitFor(identity.connectionId)(() =>
@@ -874,6 +884,7 @@ export class S3Adapter {
     }
     const identity = normalizeAdapterObjectIdentity(input);
     const { client, connection } = await this.bundle(identity.connectionId, identity.bucket);
+    const capabilities = providerCapabilitiesFor(connection.provider);
     const metadata = normalizeUserMetadataRecord(input.userMetadata);
     const contentType = normalizeOptionalHeaderValue(input.contentType);
     const contentDisposition = normalizeOptionalHeaderValue(input.contentDisposition);
@@ -886,7 +897,7 @@ export class S3Adapter {
           Key: identity.key,
           CopySource: encodeCopySource(identity.bucket, identity.key),
           MetadataDirective: "REPLACE",
-          TaggingDirective: copyTaggingDirectiveForProvider(connection.provider),
+          ...copyObjectTaggingDirective(capabilities),
           ContentType: contentType,
           ContentDisposition: contentDisposition,
           ContentEncoding: contentEncoding,
@@ -1030,10 +1041,34 @@ async function createRequestHandler(connection: ConnectionMetadata): Promise<Nod
   return new NodeHttpHandler({ httpAgent, httpsAgent });
 }
 
-function copyTaggingDirectiveForProvider(
-  provider: ConnectionMetadata["provider"],
-): "COPY" | undefined {
-  return provider === "cloudflare-r2" ? undefined : "COPY";
+const DEFAULT_PROVIDER_CAPABILITIES: ProviderCapabilities = {
+  copyObjectTaggingDirective: true,
+  objectTagging: true,
+};
+
+const PROVIDER_CAPABILITIES: Partial<
+  Record<ConnectionMetadata["provider"], Partial<ProviderCapabilities>>
+> = {
+  "cloudflare-r2": {
+    copyObjectTaggingDirective: false,
+    objectTagging: false,
+  },
+};
+
+function providerCapabilitiesFor(provider: ConnectionMetadata["provider"]): ProviderCapabilities {
+  return { ...DEFAULT_PROVIDER_CAPABILITIES, ...PROVIDER_CAPABILITIES[provider] };
+}
+
+function copyObjectTaggingDirective(
+  capabilities: ProviderCapabilities,
+): { TaggingDirective: "COPY" } | Record<string, never> {
+  return capabilities.copyObjectTaggingDirective ? { TaggingDirective: "COPY" } : {};
+}
+
+function ensureObjectTaggingSupported(connection: ConnectionMetadata): void {
+  if (!providerCapabilitiesFor(connection.provider).objectTagging) {
+    throw new Error("Object tags are not supported by this provider.");
+  }
 }
 
 async function readCustomCaBundle(path: string): Promise<Buffer> {
@@ -1434,6 +1469,7 @@ async function multipartCopyObject(
 ): Promise<void> {
   const runSdk = options.runSdk;
   const source = encodeCopySource(input.sourceBucket, input.sourceKey);
+  const shouldPreserveTags = options.capabilities.objectTagging;
   const [head, tags] = await Promise.all([
     runSdk(() =>
       clients.sourceClient.send(
@@ -1443,16 +1479,18 @@ async function multipartCopyObject(
         },
       ),
     ),
-    runSdk(() =>
-      clients.sourceClient.send(
-        new GetObjectTaggingCommand({ Bucket: input.sourceBucket, Key: input.sourceKey }),
-        {
-          abortSignal: options.abortSignal,
-        },
-      ),
-    )
-      .then((response) => providerTagSet(response.TagSet))
-      .catch(() => []),
+    shouldPreserveTags
+      ? runSdk(() =>
+          clients.sourceClient.send(
+            new GetObjectTaggingCommand({ Bucket: input.sourceBucket, Key: input.sourceKey }),
+            {
+              abortSignal: options.abortSignal,
+            },
+          ),
+        )
+          .then((response) => providerTagSet(response.TagSet))
+          .catch(() => [])
+      : Promise.resolve([]),
   ]);
   const created = await runSdk(() =>
     clients.destinationClient.send(
@@ -1464,7 +1502,7 @@ async function multipartCopyObject(
         ContentEncoding: normalizeOptionalProviderString(head.ContentEncoding),
         CacheControl: normalizeOptionalProviderString(head.CacheControl),
         Metadata: providerStringRecord(head.Metadata),
-        Tagging: encodeTagging(tags),
+        ...(shouldPreserveTags ? { Tagging: encodeTagging(tags) } : {}),
       }),
       { abortSignal: options.abortSignal },
     ),
