@@ -6119,6 +6119,52 @@ describe("Bucky renderer", () => {
     expect(screen.queryByRole("menu", { name: "Bucket actions" })).not.toBeInTheDocument();
   });
 
+  it("suppresses stale bucket context menu copy failures after active tab changes", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const copyResult = deferred<void>();
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    const writeText = vi
+      .spyOn(navigator.clipboard, "writeText")
+      .mockReturnValueOnce(copyResult.promise);
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+
+    fireEvent.contextMenu(await screen.findByLabelText("Open bucket example-backups"), {
+      clientX: 96,
+      clientY: 180,
+    });
+    const menu = await screen.findByRole("menu", { name: "Bucket actions" });
+    await user.click(within(menu).getByRole("menuitem", { name: "Copy Bucket Name" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("example-backups"));
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      copyResult.reject(new Error("Clipboard denied."));
+      await copyResult.promise.catch(() => undefined);
+    });
+
+    expect(
+      await screen.findByText("Copy context changed. Repeat the copy action to continue."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Copy bucket name failed: Clipboard denied.")).toBeNull();
+    expect(screen.queryByRole("menu", { name: "Bucket actions" })).not.toBeInTheDocument();
+    expect(api.updateTab).not.toHaveBeenCalled();
+  });
+
   it("reports active bucket cleanup failures after bucket deletion", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();

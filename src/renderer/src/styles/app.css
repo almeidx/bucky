@@ -1801,6 +1801,7 @@ dd {
 
 .context-menu button {
   display: flex;
+  min-width: 0;
   height: 32px;
   align-items: center;
   justify-content: flex-start;
@@ -1808,6 +1809,13 @@ dd {
   padding: 0 10px;
   border-color: transparent;
   background: transparent;
+  white-space: nowrap;
+}
+
+.context-menu button svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
 }
 
 .context-menu hr {

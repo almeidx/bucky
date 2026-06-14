@@ -784,11 +784,18 @@ describe("app CSS layout contract", () => {
     ]);
     expectDeclarations(css, ".context-menu button", [
       ["display", "flex"],
+      ["min-width", "0"],
       ["height", "32px"],
       ["align-items", "center"],
       ["justify-content", "flex-start"],
       ["gap", "8px"],
       ["padding", "0 10px"],
+      ["white-space", "nowrap"],
+    ]);
+    expectDeclarations(css, ".context-menu button svg", [
+      ["width", "16px"],
+      ["height", "16px"],
+      ["flex", "0 0 auto"],
     ]);
     expectDeclarations(css, ".context-menu hr", [
       ["width", "100%"],
