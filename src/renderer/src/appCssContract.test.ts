@@ -368,6 +368,20 @@ describe("app CSS layout contract", () => {
     expectDeclarations(css, ".danger-button", [["color", "#b42318"]]);
   });
 
+  it("keeps status indicators fixed and semantic", async () => {
+    const css = await readFile(cssPath, "utf8");
+
+    expectDeclarations(css, ".status-dot", [
+      ["width", "10px"],
+      ["height", "10px"],
+      ["border-radius", "50%"],
+    ]);
+    expectDeclarations(css, ".status-dot.verified", [["background", "#2fa14f"]]);
+    expectDeclarations(css, ".status-dot.error", [["background", "#d94a42"]]);
+    expectDeclarations(css, ".status-dot.loading", [["background", "#d89b18"]]);
+    expectDeclarations(css, ".status-dot.skipped", [["background", "#7c8aa0"]]);
+  });
+
   it("keeps danger dialog warnings visually distinct", async () => {
     const css = await readFile(cssPath, "utf8");
 
