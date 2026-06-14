@@ -288,6 +288,11 @@ describe("app CSS layout contract", () => {
       ["gap", "6px"],
       ["line-height", "1.2"],
     ]);
+    expectDeclarations(css, "svg", [
+      ["width", "16px"],
+      ["height", "16px"],
+      ["flex", "0 0 auto"],
+    ]);
     expectDeclarations(css, ".icon-button", [["gap", "0"]]);
     expectDeclarations(css, ".app-button", [["min-width", "0"]]);
     expectDeclarations(css, ".primary-button", [
