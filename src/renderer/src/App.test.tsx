@@ -5827,6 +5827,86 @@ describe("Bucky renderer", () => {
     expect(screen.queryByRole("menu", { name: "Bucket actions" })).not.toBeInTheDocument();
   });
 
+  it("does not open bucket delete confirmations after active tab changes", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await screen.findByLabelText("Open bucket example-backups");
+
+    fireEvent.contextMenu(await screen.findByLabelText("Open bucket example-backups"), {
+      clientX: 96,
+      clientY: 180,
+    });
+    const menu = await screen.findByRole("menu", { name: "Bucket actions" });
+
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await user.click(within(menu).getByRole("menuitem", { name: "Delete Bucket" }));
+
+    expect(
+      await screen.findByText("Bucket context changed. Open the bucket menu again to continue."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Delete Bucket dialog" })).toBeNull();
+    expect(api.deleteBucket).not.toHaveBeenCalled();
+    expect(screen.queryByRole("menu", { name: "Bucket actions" })).not.toBeInTheDocument();
+  });
+
+  it("closes stale bucket delete confirmations after active tab changes", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await screen.findByLabelText("Open bucket example-backups");
+
+    fireEvent.contextMenu(await screen.findByLabelText("Open bucket example-backups"), {
+      clientX: 96,
+      clientY: 180,
+    });
+    await user.click(
+      within(await screen.findByRole("menu", { name: "Bucket actions" })).getByRole("menuitem", {
+        name: "Delete Bucket",
+      }),
+    );
+
+    const dialog = await screen.findByRole("dialog", { name: "Delete Bucket dialog" });
+    await user.type(
+      within(dialog).getByLabelText("Typed bucket delete confirmation"),
+      "example-backups",
+    );
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await user.click(within(dialog).getByRole("button", { name: "Confirm delete bucket" }));
+
+    expect(
+      await screen.findByText("Bucket context changed. Open the bucket menu again to continue."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Delete Bucket dialog" })).toBeNull();
+    expect(api.deleteBucket).not.toHaveBeenCalled();
+  });
+
   it("submits and cancels the delete bucket dialog from keyboard paths", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
@@ -9242,6 +9322,51 @@ describe("Bucky renderer", () => {
     }
   });
 
+  it("does not open tag edits after active tab changes during detail preflight", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const detailsResult = deferred<Awaited<ReturnType<BuckyApi["headObject"]>>>();
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+    vi.mocked(api.headObject).mockClear();
+    vi.mocked(api.startTagEdit).mockClear();
+    vi.mocked(api.headObject).mockImplementationOnce(() => detailsResult.promise);
+
+    await user.click(screen.getByLabelText("Edit tags"));
+    await waitFor(() =>
+      expect(api.headObject).toHaveBeenCalledWith(
+        connectionId,
+        "example-backups",
+        "manifest.json",
+        true,
+      ),
+    );
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      detailsResult.resolve(makeManifestDetails());
+      await detailsResult.promise;
+    });
+
+    expect(
+      await screen.findByText("Tag edit selection changed. Select the object again to edit tags."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Tags dialog" })).toBeNull();
+    expect(api.startTagEdit).not.toHaveBeenCalled();
+  });
+
   it("does not start tag edits from stale dialogs after active tab changes", async () => {
     let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
     const initialState = makeState();
@@ -9707,6 +9832,70 @@ describe("Bucky renderer", () => {
         }),
       ),
     );
+  });
+
+  it("keeps non-deleted selected rows after optimistic delete cleanup", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const initialState = makeState({ loaded: true });
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    const objectList = await screen.findByRole("grid", { name: "Object list" });
+    await selectManifest(user);
+    vi.mocked(api.updateTab).mockClear();
+
+    await user.click(screen.getByLabelText("Delete"));
+    const dialog = await screen.findByRole("dialog", { name: "Delete dialog" });
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(
+        makeSnapshot({
+          ...initialState,
+          tabs: [
+            {
+              ...initialState.tabs[0]!,
+              loaded: true,
+              selectedKeys: ["manifest.json", "README.md"],
+              selectedRowIds: ["object:manifest.json", "object:README.md"],
+            },
+          ],
+        }),
+      );
+    });
+    expect(await screen.findByRole("heading", { name: "2 selected" })).toBeInTheDocument();
+
+    await user.click(within(dialog).getByLabelText("Confirm delete"));
+
+    await waitFor(() =>
+      expect(api.startDelete).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        keys: ["manifest.json"],
+        prefixes: [],
+      }),
+    );
+    await waitFor(() =>
+      expect(
+        within(objectList).queryByRole("rowheader", { name: "manifest.json" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(within(objectList).getByRole("rowheader", { name: "README.md" })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          selectedKeys: ["README.md"],
+          selectedRowIds: ["object:README.md"],
+        }),
+      ),
+    );
+    expect(await screen.findByRole("heading", { name: "README.md" })).toBeInTheDocument();
   });
 
   it("cleans restored legacy selected-key deletes without selected row ids", async () => {
@@ -13091,6 +13280,53 @@ describe("Bucky renderer", () => {
     } finally {
       process.off("unhandledRejection", onUnhandled);
     }
+  });
+
+  it("does not open metadata rewrites after active tab changes during detail preflight", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const detailsResult = deferred<Awaited<ReturnType<BuckyApi["headObject"]>>>();
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+    vi.mocked(api.headObject).mockClear();
+    vi.mocked(api.startMetadataRewrite).mockClear();
+    vi.mocked(api.headObject).mockImplementationOnce(() => detailsResult.promise);
+
+    await user.click(screen.getByLabelText("Rewrite metadata"));
+    await waitFor(() =>
+      expect(api.headObject).toHaveBeenCalledWith(
+        connectionId,
+        "example-backups",
+        "manifest.json",
+        false,
+      ),
+    );
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      detailsResult.resolve(makeManifestDetails());
+      await detailsResult.promise;
+    });
+
+    expect(
+      await screen.findByText(
+        "Metadata rewrite selection changed. Select the object again to rewrite metadata.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Metadata Rewrite dialog" })).toBeNull();
+    expect(api.startMetadataRewrite).not.toHaveBeenCalled();
   });
 
   it("does not start metadata rewrites from stale dialogs after active tab changes", async () => {
