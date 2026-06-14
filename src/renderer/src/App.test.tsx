@@ -6007,6 +6007,14 @@ describe("Bucky renderer", () => {
 
     fireEvent(
       await screen.findByLabelText("Open bucket logs"),
+      new MouseEvent("auxclick", { bubbles: true, button: 2 }),
+    );
+    await nextTick();
+    expect(api.updateTab).not.toHaveBeenCalled();
+    expect(listPrefix).not.toHaveBeenCalled();
+
+    fireEvent(
+      await screen.findByLabelText("Open bucket logs"),
       new MouseEvent("auxclick", { bubbles: true, button: 1 }),
     );
 
@@ -7787,6 +7795,32 @@ describe("Bucky renderer", () => {
       ),
     );
     expect(api.headObject).not.toHaveBeenCalled();
+  });
+
+  it("drops stale restored row ids when pointer selection is updated", async () => {
+    const state = makeState();
+    state.tabs[0] = {
+      ...state.tabs[0]!,
+      selectedKeys: ["missing.json"],
+      selectedRowIds: ["object:missing.json"],
+    };
+    const { api } = await renderWithMockApi({ appState: state });
+
+    await screen.findByText("manifest.json");
+    const objectList = screen.getByLabelText("Object list");
+    vi.mocked(api.updateTab).mockClear();
+
+    fireEvent.click(within(objectList).getByText("manifest.json"), { ctrlKey: true });
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          selectedKeys: ["manifest.json"],
+          selectedRowIds: ["object:manifest.json"],
+        }),
+      ),
+    );
+    expect(screen.getByLabelText("Browser status")).toHaveTextContent("1 selected");
   });
 
   it("surfaces row selection persistence failures without loading object details", async () => {

@@ -142,6 +142,16 @@ describe("app CSS layout contract", () => {
       ["margin-top", "6px"],
       ["padding", "0 10px"],
     ]);
+    expectDeclarations(css, ".capabilities", [
+      ["margin-top", "auto"],
+      ["flex-wrap", "wrap"],
+      ["font-size", "12px"],
+    ]);
+    expectDeclarations(css, ".capabilities span", [
+      ["padding", "3px 7px"],
+      ["border", "1px solid #d8dde5"],
+      ["border-radius", "6px"],
+    ]);
   });
 
   it("keeps the object browser stable for large S3 listings", async () => {
