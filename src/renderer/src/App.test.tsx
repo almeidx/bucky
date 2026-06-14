@@ -10826,6 +10826,39 @@ describe("Bucky renderer", () => {
     expect(within(objectList).queryByRole("rowheader", { name: "manifest.json" })).toBeNull();
   });
 
+  it("clears completed previews for objects removed by optimistic delete cleanup", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+    vi.mocked(api.updateTab).mockClear();
+
+    await user.click(screen.getByRole("button", { name: "Preview object" }));
+    const previewDialog = await screen.findByRole("dialog", { name: "Object preview" });
+    expect(within(previewDialog).getByText(/"ok": true/u)).toBeInTheDocument();
+
+    await user.keyboard("{Control>}k{/Control}");
+    await user.click(screen.getByRole("button", { name: "Delete Selection" }));
+    const deleteDialog = await screen.findByRole("dialog", { name: "Delete dialog" });
+    await user.click(within(deleteDialog).getByLabelText("Confirm delete"));
+
+    await waitFor(() =>
+      expect(api.startDelete).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        keys: ["manifest.json"],
+        prefixes: [],
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Object preview" })).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByText(/"ok": true/u)).not.toBeInTheDocument();
+    expect(api.cancelPreviewRequest).not.toHaveBeenCalled();
+    expect(screen.queryByText("s3://example-backups/manifest.json")).not.toBeInTheDocument();
+    const objectList = screen.getByRole("grid", { name: "Object list" });
+    expect(within(objectList).queryByRole("rowheader", { name: "manifest.json" })).toBeNull();
+  });
+
   it("deletes selected folder-marker rows as object keys when an implied prefix shares the key", async () => {
     const { api } = await renderWithMockApi({
       api: {
