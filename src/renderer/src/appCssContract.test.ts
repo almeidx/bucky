@@ -890,6 +890,7 @@ describe("app CSS layout contract", () => {
       ["right", "12px"],
       ["width", "30px"],
       ["height", "30px"],
+      ["padding", "0"],
     ]);
     expectDeclarations(css, ".dialog-stack", [
       ["display", "grid"],
