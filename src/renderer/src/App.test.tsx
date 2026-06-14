@@ -3290,6 +3290,38 @@ describe("Bucky renderer", () => {
     expect(screen.queryByLabelText("Cancel next page load")).not.toBeInTheDocument();
   });
 
+  it("does not prefetch near the list end without a continuation token", async () => {
+    const listPrefix = vi.fn(async () => ({
+      bucket: "example-backups",
+      prefix: "",
+      rows: [
+        {
+          id: "object:complete.log",
+          type: "object" as const,
+          key: "complete.log",
+          displayName: "complete.log",
+          size: 1,
+        },
+      ],
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: "End of prefix.",
+    }));
+    await renderWithMockApi({ api: { listPrefix } });
+
+    await screen.findByText("complete.log");
+    const objectList = screen.getByLabelText("Object list");
+    listPrefix.mockClear();
+    makeScrollableNearEnd(objectList);
+
+    fireEvent.scroll(objectList);
+    await nextTick();
+
+    expect(listPrefix).not.toHaveBeenCalled();
+    expect(screen.getByText("End of prefix.")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Cancel next page load")).not.toBeInTheDocument();
+  });
+
   it("ignores next-page prefetch rows after active tab snapshot changes", async () => {
     type ListPrefixResult = Awaited<ReturnType<BuckyApi["listPrefix"]>>;
     let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
@@ -8443,6 +8475,37 @@ describe("Bucky renderer", () => {
     expect(await screen.findByLabelText("Open bucket example-backups")).toBeInTheDocument();
     expect(api.listBuckets).toHaveBeenCalledWith(connectionId);
     expect(api.listPrefix).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Refresh to load" })).not.toBeInTheDocument();
+  });
+
+  it("closes the active no-connection shell tab without loading buckets or prefixes", async () => {
+    const shellTab: BrowseTabState = {
+      id: "tab_shell" as TabId,
+      prefix: "",
+      filterText: "",
+      selectedKeys: [],
+      selectedRowIds: [],
+      loaded: false,
+      historyBack: [],
+      historyForward: [],
+    };
+    const state = makeState();
+    state.activeTabId = shellTab.id;
+    state.tabs = [shellTab];
+    const { api } = await renderWithMockApi({ appState: state });
+
+    await screen.findByLabelText("Close tab New tab");
+    vi.mocked(api.closeTab).mockClear();
+    vi.mocked(api.listBuckets).mockClear();
+    vi.mocked(api.listPrefix).mockClear();
+
+    await emitNativeMenuCommand(api, "close-tab");
+
+    expect(api.closeTab).toHaveBeenCalledWith(shellTab.id);
+    expect(api.listBuckets).not.toHaveBeenCalled();
+    expect(api.listPrefix).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Close tab New tab")).toBeInTheDocument();
+    expect(screen.getByLabelText("Select connection AWS")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Refresh to load" })).not.toBeInTheDocument();
   });
 

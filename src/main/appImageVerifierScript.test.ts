@@ -410,6 +410,37 @@ describe("AppImage verifier script", () => {
     expect(failures).toEqual([]);
   });
 
+  it("stops relative packaged dependency resolution at the filesystem root guard", async () => {
+    const verifier = await loadVerifier();
+    const appDir = await mkdtemp(join(tmpdir(), "bucky-appimage-verifier-relative-"));
+    const previousCwd = process.cwd();
+    const failures: string[] = [];
+    try {
+      process.chdir(appDir);
+      await writePackage(".", {
+        name: "packaged-app",
+        dependencies: {
+          "root-runtime": "1.0.0",
+        },
+      });
+      await writePackage(join("node_modules", "root-runtime"), {
+        name: "root-runtime",
+        dependencies: {
+          "missing-runtime": "1.0.0",
+        },
+      });
+
+      await verifier.requirePackagedDependencyGraph("", failures);
+    } finally {
+      process.chdir(previousCwd);
+      await rm(appDir, { force: true, recursive: true });
+    }
+
+    expect(failures).toEqual([
+      "packaged app.asar dependency root-runtime is missing missing-runtime",
+    ]);
+  });
+
   it("validates AppImage runtime metadata command output", async () => {
     const verifier = await loadVerifier();
     const failures: string[] = [];

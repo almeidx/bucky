@@ -63,6 +63,10 @@ describe("app CSS layout contract", () => {
       ["width", "26px"],
       ["height", "26px"],
     ]);
+    expectDeclarations(css, ".tab-close svg", [
+      ["width", "14px"],
+      ["height", "14px"],
+    ]);
   });
 
   it("keeps sidebar lists compact and readable", async () => {
