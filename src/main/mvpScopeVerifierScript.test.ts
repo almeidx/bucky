@@ -392,6 +392,46 @@ describe("MVP scope verifier script", () => {
     ]);
   });
 
+  it("extracts required workflow commands from multiline run blocks", async () => {
+    const verifier = await loadVerifier();
+    const failures: string[] = [];
+
+    verifier.inspectWorkflowRequirements(
+      [
+        {
+          path: ".github/workflows/ci.yml",
+          content: [
+            "name: CI",
+            "jobs:",
+            "  linux:",
+            "    steps:",
+            "      - run: |",
+            "          pnpm install --frozen-lockfile",
+            "          pnpm run check",
+            "          pnpm run coverage",
+            "          pnpm run test:minio",
+            "          pnpm run test:minio:tls",
+            "      - run: >",
+            "          pnpm run build",
+            "          pnpm run package:appimage:prepared",
+            "          pnpm run verify:appimage",
+            "      - uses: actions/upload-artifact@v4",
+            "        with:",
+            "          path: release/*.AppImage",
+            "          if-no-files-found: error",
+            "      - run: pnpm run test:e2e",
+            "      - name: External integration",
+            "        if: ${{ env.BUCKY_TEST_S3_ENDPOINT != '' && env.BUCKY_TEST_S3_ACCESS_KEY != '' && env.BUCKY_TEST_S3_SECRET_KEY != '' && env.BUCKY_TEST_S3_BUCKET != '' }}",
+            "        run: pnpm run test:integration",
+          ].join("\n"),
+        },
+      ],
+      failures,
+    );
+
+    expect(failures).toEqual([]);
+  });
+
   it("allows first-party upload production source paths", async () => {
     const verifier = await loadVerifier();
     const failures: string[] = [];

@@ -668,6 +668,35 @@ describe("app CSS layout contract", () => {
     ]);
   });
 
+  it("keeps transfer report surfaces visually separated and themeable", async () => {
+    const css = await readFile(cssPath, "utf8");
+
+    expectDeclarations(css, ".transfer-drawer", [["background", "#f8f9fb"]]);
+    expectDeclarations(css, ".transfer-list", [["padding", "0 10px 10px"]]);
+    expectDeclarations(css, ".transfer-item", [
+      ["padding", "8px"],
+      ["border", "1px solid #dfe3e9"],
+      ["border-radius", "6px"],
+      ["background", "#ffffff"],
+    ]);
+    expectDeclarations(css, ".transfer-summary small", [["color", "var(--text-muted)"]]);
+    expectDeclarations(css, ".operation-report-list", [["padding", "0 10px 10px"]]);
+    expectDeclarations(css, ".operation-report", [["background", "#ffffff"]]);
+    expectDeclarations(css, ".operation-report small", [["color", "#6b7280"]]);
+    expectDeclarations(css, ".transfer-drawer", [
+      ["border-color", "var(--border)"],
+      ["background", "var(--surface-muted)"],
+    ]);
+    expectDeclarations(css, ".transfer-item", [
+      ["border-color", "var(--border)"],
+      ["background", "var(--surface)"],
+    ]);
+    expectDeclarations(css, ".operation-report", [
+      ["border-color", "var(--border)"],
+      ["background", "var(--surface)"],
+    ]);
+  });
+
   it("keeps the inspector from crowding narrower windows", async () => {
     const css = await readFile(cssPath, "utf8");
     const narrowWindow = mediaRule(css, "@media (max-width: 1100px)");
