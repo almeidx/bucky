@@ -151,7 +151,10 @@ describe("E2E preload mock", () => {
     expect(await api.chooseSavePath("/tmp/manifest.json")).toBe(
       "/tmp/bucky-e2e-downloads/manifest.json",
     );
-    expect(await api.chooseUploadPaths()).toEqual(["/tmp/bucky-e2e-uploads/manifest.json"]);
+    expect(await api.chooseUploadPaths()).toEqual([
+      "/tmp/bucky-e2e-uploads/manifest.json",
+      "/tmp/bucky-e2e-uploads/site",
+    ]);
     const droppedFolder = new File([], "dropped-folder");
     const droppedFolderItem = {
       kind: "file",
@@ -165,12 +168,12 @@ describe("E2E preload mock", () => {
       kind: "string",
       getAsFile: () => new File(["ignored"], "ignored.txt"),
     } as unknown as DataTransferItem;
-    expect(
+    await expect(
       api.droppedFilePaths(
         [new File(["x"], "dropped.txt")],
         [droppedFolderItem, emptyFolderItem, textItem],
       ),
-    ).toEqual(["dropped.txt", "dropped-folder"]);
+    ).resolves.toEqual(["dropped.txt", "dropped-folder"]);
     expect(await api.localPathExists("/tmp/manifest.json")).toBe(false);
     await expect(api.revealPath("/tmp/manifest.json")).resolves.toBeUndefined();
     await expect(api.openPath("/tmp/manifest.json")).resolves.toBeUndefined();

@@ -209,6 +209,18 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await expectTransferDrawerPixels(page);
     await expect(page.locator(".modal-backdrop")).toHaveCount(0);
 
+    const uploadReports = page.locator(".operation-report").filter({ hasText: "Upload · queued" });
+    await page.getByLabel("Upload files or folders").click();
+    const pickerUploadDialog = page.getByRole("dialog", { name: "Upload dialog" });
+    await expect(pickerUploadDialog).toBeVisible();
+    await expect(
+      pickerUploadDialog.getByText("/tmp/bucky-e2e-uploads/manifest.json"),
+    ).toBeVisible();
+    await expect(pickerUploadDialog.getByText("/tmp/bucky-e2e-uploads/site")).toBeVisible();
+    await pickerUploadDialog.getByLabel("Start upload").click();
+    await expect(uploadReports).toHaveCount(1);
+    await expect(uploadReports.first().getByText("Upload queued.")).toBeVisible();
+
     await objectList.evaluate((element) => {
       const data = new DataTransfer();
       data.items.add(new File(["upload"], "drop-upload.txt"));
@@ -237,9 +249,8 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await expect(uploadDialog.getByText("drop-upload.txt")).toBeVisible();
     await expectUploadDialogPixels(uploadDialog);
     await uploadDialog.getByLabel("Start upload").click();
-    const uploadReport = page.locator(".operation-report").filter({ hasText: "Upload · queued" });
-    await expect(uploadReport).toBeVisible();
-    await expect(uploadReport.getByText("Upload queued.")).toBeVisible();
+    await expect(uploadReports).toHaveCount(2);
+    await expect(uploadReports.first().getByText("Upload queued.")).toBeVisible();
   } finally {
     await app.close();
     await rm(tempDir, { recursive: true, force: true });

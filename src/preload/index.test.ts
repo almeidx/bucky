@@ -132,7 +132,7 @@ describe("preload bridge", () => {
     await api.chooseDirectory("/tmp");
     await api.chooseSavePath("/tmp/object.txt");
     await api.chooseUploadPaths();
-    expect(api.droppedFilePaths([new File(["x"], "object.txt")])).toEqual([
+    await expect(api.droppedFilePaths([new File(["x"], "object.txt")])).resolves.toEqual([
       "/tmp/uploads/object.txt",
     ]);
     await api.localPathExists("/tmp/object.txt");
@@ -222,12 +222,12 @@ describe("preload bridge", () => {
       getAsFile: vi.fn(() => new File(["ignored"], "ignored.txt")),
     } as unknown as DataTransferItem;
 
-    expect(
+    await expect(
       api.droppedFilePaths(
         [visibleFile],
         [duplicateItem, directoryItem, emptyDirectoryItem, textItem],
       ),
-    ).toEqual(["/tmp/uploads/object.txt", "/tmp/uploads/dropped-directory"]);
+    ).resolves.toEqual(["/tmp/uploads/object.txt", "/tmp/uploads/dropped-directory"]);
     expect(duplicateItem.getAsFile).toHaveBeenCalledOnce();
     expect(directoryItem.getAsFile).toHaveBeenCalledOnce();
     expect(emptyDirectoryItem.getAsFile).toHaveBeenCalledOnce();
@@ -249,9 +249,167 @@ describe("preload bridge", () => {
       return `/tmp/uploads/${file.name}`;
     });
 
-    expect(api.droppedFilePaths([blankFile, invalidFile, validFile])).toEqual([
+    await expect(api.droppedFilePaths([blankFile, invalidFile, validFile])).resolves.toEqual([
       "/tmp/uploads/valid.txt",
     ]);
+  });
+
+  it("infers dropped directory roots from webkit directory entries", async () => {
+    const api = await loadPreloadApi();
+    const indexFile = new File(["html"], "index.html");
+    const directChild = new File(["readme"], "README.md");
+    const looseFile = new File(["loose"], "loose.txt");
+    electronMock.webUtils.getPathForFile.mockImplementation((file: File) => {
+      if (file === indexFile) {
+        return "/tmp/local-site/nested/index.html";
+      }
+      if (file === directChild) {
+        return "/tmp/local-site/README.md";
+      }
+      if (file === looseFile) {
+        return "/tmp/loose.txt";
+      }
+      return "";
+    });
+    const indexEntry = makeFileEntry("index.html", "/local-site/nested/index.html", indexFile);
+    const nestedEntry = makeDirectoryEntry("nested", "/local-site/nested", [[indexEntry], []]);
+    const readmeEntry = makeFileEntry("README.md", "/local-site/README.md", directChild);
+    const siteEntry = makeDirectoryEntry("local-site", "/local-site", [
+      [nestedEntry, readmeEntry],
+      [],
+    ]);
+    const directoryItem = {
+      kind: "file",
+      getAsFile: vi.fn(() => null),
+      webkitGetAsEntry: vi.fn(() => siteEntry),
+    } as unknown as DataTransferItem;
+    const looseItem = {
+      kind: "file",
+      getAsFile: vi.fn(() => looseFile),
+    } as unknown as DataTransferItem;
+
+    await expect(
+      api.droppedFilePaths([indexFile, looseFile], [directoryItem, looseItem]),
+    ).resolves.toEqual(["/tmp/local-site", "/tmp/loose.txt"]);
+    expect(directoryItem.getAsFile).toHaveBeenCalledOnce();
+    expect(looseItem.getAsFile).toHaveBeenCalledOnce();
+  });
+
+  it("handles direct and opaque dropped directory entry fallbacks", async () => {
+    const api = await loadPreloadApi();
+    const directDirectory = new File([], "direct-site");
+    const entryOnlyFile = new File(["entry"], "entry-only.txt");
+    const missingPathFile = new File(["missing"], "missing-path.txt");
+    const fallbackFile = new File(["html"], "index.html");
+    const namelessFile = new File(["x"], "nameless.txt");
+    const missingNameFile = new File(["x"], "elsewhere.txt");
+    const shortPathFile = new File(["x"], "short.txt");
+    electronMock.webUtils.getPathForFile.mockImplementation((file: File) => {
+      if (file === directDirectory) {
+        return "/tmp/direct-site";
+      }
+      if (file === entryOnlyFile) {
+        return "/tmp/entry-only.txt";
+      }
+      if (file === fallbackFile) {
+        return "/tmp/name-fallback/nested/index.html";
+      }
+      if (file === namelessFile) {
+        return "/tmp/nameless/nested/nameless.txt";
+      }
+      if (file === missingNameFile) {
+        return "/tmp/elsewhere/nested/elsewhere.txt";
+      }
+      if (file === shortPathFile) {
+        return "short.txt";
+      }
+      return "";
+    });
+    const directEntry = makeDirectoryEntry("direct-site", "/direct-site", []);
+    const entryOnlyEntry = makeFileEntry("entry-only.txt", "/entry-only.txt", entryOnlyFile);
+    const fallbackEntry = makeDirectoryEntry("name-fallback", undefined, [
+      [
+        makeFileEntry("missing-path.txt", undefined, missingPathFile),
+        makeFileEntry("index.html", undefined, fallbackFile),
+      ],
+      [],
+    ]);
+    const namelessEntry = makeDirectoryEntry("", undefined, [
+      [makeFileEntry("nameless.txt", undefined, namelessFile)],
+      [],
+    ]);
+    const missingNameEntry = makeDirectoryEntry("not-in-path", undefined, [
+      [makeFileEntry("elsewhere.txt", undefined, missingNameFile)],
+      [],
+    ]);
+    const shortPathEntry = makeDirectoryEntry("short-root", "/short-root", [
+      [makeFileEntry("short.txt", "/short-root/nested/short.txt", shortPathFile)],
+      [],
+    ]);
+    const emptyEntry = makeDirectoryEntry("empty-site", "/empty-site", [[]]);
+    const invalidEntryItem = {
+      kind: "file",
+      getAsFile: vi.fn(() => new File([], "invalid-entry")),
+      webkitGetAsEntry: vi.fn(() => ({ isDirectory: true })),
+    } as unknown as DataTransferItem;
+    const directItem = {
+      kind: "file",
+      getAsFile: vi.fn(() => directDirectory),
+      webkitGetAsEntry: vi.fn(() => directEntry),
+    } as unknown as DataTransferItem;
+    const entryOnlyItem = {
+      kind: "file",
+      getAsFile: vi.fn(() => null),
+      webkitGetAsEntry: vi.fn(() => entryOnlyEntry),
+    } as unknown as DataTransferItem;
+    const fallbackItem = {
+      kind: "file",
+      getAsFile: vi.fn(() => null),
+      webkitGetAsEntry: vi.fn(() => fallbackEntry),
+    } as unknown as DataTransferItem;
+    const namelessItem = {
+      kind: "file",
+      getAsFile: vi.fn(() => null),
+      webkitGetAsEntry: vi.fn(() => namelessEntry),
+    } as unknown as DataTransferItem;
+    const missingNameItem = {
+      kind: "file",
+      getAsFile: vi.fn(() => null),
+      webkitGetAsEntry: vi.fn(() => missingNameEntry),
+    } as unknown as DataTransferItem;
+    const shortPathItem = {
+      kind: "file",
+      getAsFile: vi.fn(() => null),
+      webkitGetAsEntry: vi.fn(() => shortPathEntry),
+    } as unknown as DataTransferItem;
+    const emptyItem = {
+      kind: "file",
+      getAsFile: vi.fn(() => null),
+      webkitGetAsEntry: vi.fn(() => emptyEntry),
+    } as unknown as DataTransferItem;
+
+    await expect(
+      api.droppedFilePaths(
+        [],
+        [
+          invalidEntryItem,
+          directItem,
+          entryOnlyItem,
+          fallbackItem,
+          namelessItem,
+          missingNameItem,
+          shortPathItem,
+          emptyItem,
+        ],
+      ),
+    ).resolves.toEqual(["/tmp/direct-site", "/tmp/name-fallback", "/tmp/entry-only.txt"]);
+    expect(directItem.getAsFile).toHaveBeenCalledOnce();
+    expect(entryOnlyItem.getAsFile).not.toHaveBeenCalled();
+    expect(fallbackItem.getAsFile).toHaveBeenCalledOnce();
+    expect(namelessItem.getAsFile).toHaveBeenCalledOnce();
+    expect(missingNameItem.getAsFile).toHaveBeenCalledOnce();
+    expect(shortPathItem.getAsFile).toHaveBeenCalledOnce();
+    expect(emptyItem.getAsFile).toHaveBeenCalledOnce();
   });
 
   it("uses the E2E mock API only when explicitly enabled under test", async () => {
@@ -436,6 +594,38 @@ async function loadPreloadApi(): Promise<BuckyApi> {
     throw new Error("Preload did not expose window.bucky.");
   }
   return api as BuckyApi;
+}
+
+function makeFileEntry(name: string, fullPath: string | undefined, file: File): unknown {
+  return {
+    fullPath,
+    isDirectory: false,
+    isFile: true,
+    name,
+    file: vi.fn((success: (entryFile: File) => void) => success(file)),
+  };
+}
+
+function makeDirectoryEntry(
+  name: string,
+  fullPath: string | undefined,
+  batches: unknown[][],
+): unknown {
+  return {
+    fullPath,
+    isDirectory: true,
+    isFile: false,
+    name,
+    createReader: () => {
+      let index = 0;
+      return {
+        readEntries: vi.fn((success: (entries: unknown[]) => void) => {
+          success(batches[index] ?? []);
+          index += 1;
+        }),
+      };
+    },
+  };
 }
 
 async function emitPreloadEvent<TName extends keyof IpcEvents>(

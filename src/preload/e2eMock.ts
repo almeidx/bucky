@@ -274,8 +274,11 @@ export function createE2eMockApi(): BuckyApi {
     },
     chooseDirectory: async () => "/tmp/bucky-e2e-downloads",
     chooseSavePath: async () => "/tmp/bucky-e2e-downloads/manifest.json",
-    chooseUploadPaths: async () => ["/tmp/bucky-e2e-uploads/manifest.json"],
-    droppedFilePaths: (files, items = []) => {
+    chooseUploadPaths: async () => [
+      "/tmp/bucky-e2e-uploads/manifest.json",
+      "/tmp/bucky-e2e-uploads/site",
+    ],
+    droppedFilePaths: async (files, items = []) => {
       const paths = new Set(files.map((file) => file.name));
       items.forEach((item) => {
         if (item.kind === "file") {

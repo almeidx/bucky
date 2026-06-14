@@ -4867,18 +4867,28 @@ export default function App(): ReactElement {
     }
     event.preventDefault();
     setDraggingUpload(false);
-    const paths = api.droppedFilePaths(
-      Array.from(event.dataTransfer.files),
-      event.dataTransfer.items ? Array.from(event.dataTransfer.items) : [],
-    );
-    if (paths.length === 0) {
-      setPage((current) => ({
-        ...current,
-        status: "Dropped items did not expose local paths for upload.",
-      }));
-      return;
-    }
-    void requestUpload(paths, source);
+    const files = Array.from(event.dataTransfer.files);
+    const items = event.dataTransfer.items ? Array.from(event.dataTransfer.items) : [];
+    void (async () => {
+      let paths: string[];
+      try {
+        paths = await api.droppedFilePaths(files, items);
+      } catch (error) {
+        setPage((current) => ({
+          ...current,
+          status: `Dropped upload inspection failed: ${userActionErrorMessage(error)}`,
+        }));
+        return;
+      }
+      if (paths.length === 0) {
+        setPage((current) => ({
+          ...current,
+          status: "Dropped items did not expose local paths for upload.",
+        }));
+        return;
+      }
+      await requestUpload(paths, source);
+    })();
   }
 
   if (!snapshot) {

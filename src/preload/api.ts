@@ -89,7 +89,7 @@ export interface BuckyApi {
   chooseDirectory(defaultPath?: string): Promise<string | undefined>;
   chooseSavePath(defaultPath?: string): Promise<string | undefined>;
   chooseUploadPaths(): Promise<string[]>;
-  droppedFilePaths(files: File[], items?: DataTransferItem[]): string[];
+  droppedFilePaths(files: File[], items?: DataTransferItem[]): Promise<string[]>;
   localPathExists(path: string): Promise<boolean>;
   revealPath(path: string): Promise<void>;
   openPath(path: string): Promise<void>;

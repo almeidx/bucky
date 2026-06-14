@@ -13559,7 +13559,7 @@ describe("Bucky renderer", () => {
   });
 
   it("ignores non-file drag payloads for upload highlighting", async () => {
-    const droppedFilePaths = vi.fn((files: File[]) => files.map((file) => file.name));
+    const droppedFilePaths = vi.fn(async (files: File[]) => files.map((file) => file.name));
     await renderWithMockApi({
       api: {
         droppedFilePaths,
@@ -13607,7 +13607,7 @@ describe("Bucky renderer", () => {
 
   it("opens an upload dialog from dropped files in the current prefix", async () => {
     const startUpload = vi.fn(async () => makeOperationReport("op_upload", "upload"));
-    const droppedFilePaths = vi.fn(() => ["/tmp/dropped-folder"]);
+    const droppedFilePaths = vi.fn(async () => ["/tmp/dropped-folder"]);
     const { api } = await renderWithMockApi({
       state: { prefix: "configs/" },
       api: {
@@ -13658,7 +13658,7 @@ describe("Bucky renderer", () => {
       kind: "file",
       getAsFile: vi.fn(() => droppedDirectory),
     } as unknown as DataTransferItem;
-    const droppedFilePaths = vi.fn(() => ["/tmp/local-site"]);
+    const droppedFilePaths = vi.fn(async () => ["/tmp/local-site"]);
     await renderWithMockApi({
       api: {
         droppedFilePaths,
@@ -13789,7 +13789,7 @@ describe("Bucky renderer", () => {
   });
 
   it("reports dropped items that do not expose local upload paths", async () => {
-    const droppedFilePaths = vi.fn(() => []);
+    const droppedFilePaths = vi.fn(async () => []);
     await renderWithMockApi({
       api: {
         droppedFilePaths,
@@ -13808,6 +13808,32 @@ describe("Bucky renderer", () => {
     expect(droppedFilePaths).toHaveBeenCalledWith([file], []);
     expect(
       await screen.findByText("Dropped items did not expose local paths for upload."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Upload dialog" })).toBeNull();
+  });
+
+  it("surfaces dropped upload path inspection failures without opening a dialog", async () => {
+    const droppedFilePaths = vi.fn(async () => {
+      throw new Error("Local file access denied.");
+    });
+    await renderWithMockApi({
+      api: {
+        droppedFilePaths,
+      },
+    });
+    const objectList = await screen.findByRole("grid", { name: "Object list" });
+    const file = new File(["content"], "blocked.txt");
+
+    fireEvent.drop(objectList, {
+      dataTransfer: {
+        files: [file],
+        types: ["Files"],
+      },
+    });
+
+    expect(droppedFilePaths).toHaveBeenCalledWith([file], []);
+    expect(
+      await screen.findByText("Dropped upload inspection failed: Local file access denied."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "Upload dialog" })).toBeNull();
   });
@@ -20295,7 +20321,7 @@ function makeApi(snapshot: RendererSnapshot): BuckyApi {
     chooseDirectory: vi.fn(async () => "/tmp/bucky-downloads"),
     chooseSavePath: vi.fn(async () => "/tmp/bucky-downloads/custom-manifest.json"),
     chooseUploadPaths: vi.fn(async () => ["/tmp/bucky-uploads/manifest.json"]),
-    droppedFilePaths: vi.fn((files: File[]) => files.map((file) => file.name)),
+    droppedFilePaths: vi.fn(async (files: File[]) => files.map((file) => file.name)),
     localPathExists: vi.fn(async () => false),
     revealPath: vi.fn(),
     openPath: vi.fn(),
