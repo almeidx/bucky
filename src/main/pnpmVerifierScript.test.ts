@@ -57,6 +57,45 @@ describe("pnpm verifier script", () => {
     }
   });
 
+  it("accepts bare pnpm v11 declarations and exact pnpm workflow commands", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bucky-pnpm-verifier-bare-v11-"));
+    try {
+      await writeFile(
+        join(root, "package.json"),
+        JSON.stringify({
+          packageManager: "pnpm@11",
+          scripts: {
+            bootstrap: "pnpm",
+          },
+        }),
+      );
+      await writeFile(join(root, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
+      await writeNestedFile(
+        join(root, ".github/workflows/ci.yaml"),
+        [
+          "name: CI",
+          "jobs:",
+          "  linux:",
+          "    steps:",
+          "      - uses: pnpm/action-setup@v4",
+          "        with:",
+          "          version: 11",
+          "      - run: pnpm",
+          "",
+        ].join("\n"),
+      );
+
+      const verifier = await loadVerifier();
+
+      await expect(verifier.verifyPnpm(root)).resolves.toEqual({
+        forbiddenLockfiles: [],
+        packageManager: "pnpm@11",
+      });
+    } finally {
+      await rm(root, { force: true, recursive: true });
+    }
+  });
+
   it("reports non-pnpm v11 metadata and package scripts", async () => {
     const verifier = await loadVerifier();
     const failures: string[] = [];
