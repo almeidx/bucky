@@ -124,6 +124,16 @@ describe("app CSS layout contract", () => {
       ["color", "var(--warning-text)"],
       ["background", "var(--warning-bg)"],
     ]);
+    expectDeclarations(css, ".bucket-status-copy", [["min-width", "0"]]);
+    expectDeclarations(css, ".bucket-status strong", [["display", "block"]]);
+    expectDeclarations(css, ".bucket-status span", [["display", "block"]]);
+    expectDeclarations(css, ".bucket-status-action", [
+      ["grid-column", "2"],
+      ["justify-self", "start"],
+      ["height", "30px"],
+      ["margin-top", "6px"],
+      ["padding", "0 10px"],
+    ]);
   });
 
   it("keeps the object browser stable for large S3 listings", async () => {

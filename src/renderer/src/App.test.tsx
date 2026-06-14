@@ -4055,6 +4055,24 @@ describe("Bucky renderer", () => {
     expect(api.importCandidates).not.toHaveBeenCalled();
   });
 
+  it("runs connection import from the native menu when only rclone import is readable", async () => {
+    const importCandidates = vi.fn(async () => []);
+    const { api } = await renderWithMockApi({
+      capabilities: {
+        importAwsReadable: false,
+        importRcloneReadable: true,
+      },
+      api: { importCandidates },
+    });
+    await screen.findByText("manifest.json");
+
+    await emitNativeMenuCommand(api, "import-connections");
+
+    await waitFor(() => expect(api.importCandidates).toHaveBeenCalledOnce());
+    const dialog = await screen.findByRole("dialog", { name: "New Connection dialog" });
+    expect(within(dialog).getByText("No importable connections found.")).toBeInTheDocument();
+  });
+
   it("runs direct path jumps from command palette path results", async () => {
     const directJump = vi.fn(async () => ({
       bucket: "example-backups",
