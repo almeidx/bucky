@@ -13513,7 +13513,7 @@ describe("Bucky renderer", () => {
 
   it("opens an upload dialog from the toolbar and starts an upload", async () => {
     const startUpload = vi.fn(async () => makeOperationReport("op_upload", "upload"));
-    const chooseUploadPaths = vi.fn(async () => ["/tmp/site", "/tmp/README.md"]);
+    const chooseUploadPaths = vi.fn(async () => ["/tmp/README.md"]);
     const { api } = await renderWithMockApi({
       api: {
         chooseUploadPaths,
@@ -13525,8 +13525,8 @@ describe("Bucky renderer", () => {
 
     await user.click(screen.getByLabelText("Upload files or folders"));
     const dialog = await screen.findByRole("dialog", { name: "Upload dialog" });
-    expect(within(dialog).getByText(/2 local items/u)).toBeInTheDocument();
-    expect(within(dialog).getByText("/tmp/site")).toBeInTheDocument();
+    expect(within(dialog).getByText(/1 local item/u)).toBeInTheDocument();
+    expect(within(dialog).getByText("/tmp/README.md")).toBeInTheDocument();
     await user.selectOptions(within(dialog).getByLabelText("Remote conflict policy"), "skip");
     await user.click(within(dialog).getByLabelText("Start upload"));
 
@@ -13535,12 +13535,84 @@ describe("Bucky renderer", () => {
         connectionId,
         bucket: "example-backups",
         prefix: "",
-        paths: ["/tmp/site", "/tmp/README.md"],
+        paths: ["/tmp/README.md"],
         conflictPolicy: "skip",
       }),
     );
     expect(api.chooseUploadPaths).toHaveBeenCalledOnce();
     expect(screen.queryByRole("dialog", { name: "Upload dialog" })).not.toBeInTheDocument();
+    expect(screen.getByText("Upload queued.")).toBeInTheDocument();
+  });
+
+  it("adds picker uploads to loaded rows optimistically after queueing", async () => {
+    const startUpload = vi.fn(async () => makeOperationReport("op_upload", "upload"));
+    const chooseUploadPaths = vi.fn(async () => [
+      "/tmp/uploads/new-upload.json",
+      "/tmp/uploads/second-upload.json",
+      "/tmp/README.md",
+      "/tmp/uploads/new-upload.json",
+    ]);
+    await renderWithMockApi({
+      api: {
+        chooseUploadPaths,
+        startUpload,
+      },
+    });
+    const user = userEvent.setup();
+    const objectList = await screen.findByRole("grid", { name: "Object list" });
+    expect(within(objectList).queryByText("new-upload.json")).not.toBeInTheDocument();
+    expect(within(objectList).queryByText("second-upload.json")).not.toBeInTheDocument();
+
+    await user.click(screen.getByLabelText("Upload files or folders"));
+    const dialog = await screen.findByRole("dialog", { name: "Upload dialog" });
+    await user.click(within(dialog).getByLabelText("Start upload"));
+
+    await waitFor(() =>
+      expect(startUpload).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        prefix: "",
+        paths: [
+          "/tmp/uploads/new-upload.json",
+          "/tmp/uploads/second-upload.json",
+          "/tmp/README.md",
+          "/tmp/uploads/new-upload.json",
+        ],
+        conflictPolicy: "overwrite",
+      }),
+    );
+    expect(within(objectList).getByText("new-upload.json")).toBeInTheDocument();
+    expect(within(objectList).getByText("second-upload.json")).toBeInTheDocument();
+    expect(within(objectList).getAllByText("JSON file").length).toBeGreaterThan(0);
+    expect(screen.getByText("Upload queued; added 2 loaded rows.")).toBeInTheDocument();
+  });
+
+  it("queues uploads without adding rows when no local basename is available", async () => {
+    const startUpload = vi.fn(async () => makeOperationReport("op_upload", "upload"));
+    const chooseUploadPaths = vi.fn(async () => ["/"]);
+    await renderWithMockApi({
+      api: {
+        chooseUploadPaths,
+        startUpload,
+      },
+    });
+    const user = userEvent.setup();
+    const objectList = await screen.findByRole("grid", { name: "Object list" });
+
+    await user.click(screen.getByLabelText("Upload files or folders"));
+    const dialog = await screen.findByRole("dialog", { name: "Upload dialog" });
+    await user.click(within(dialog).getByLabelText("Start upload"));
+
+    await waitFor(() =>
+      expect(startUpload).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        prefix: "",
+        paths: ["/"],
+        conflictPolicy: "overwrite",
+      }),
+    );
+    expect(within(objectList).queryByRole("rowheader", { name: "/" })).not.toBeInTheDocument();
     expect(screen.getByText("Upload queued.")).toBeInTheDocument();
   });
 
@@ -13748,6 +13820,43 @@ describe("Bucky renderer", () => {
     expect(screen.queryByRole("dialog", { name: "Upload dialog" })).toBeNull();
   });
 
+  it("does not add optimistic rows when upload queueing finishes after the active tab changes", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const uploadStart = deferred<Awaited<ReturnType<BuckyApi["startUpload"]>>>();
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        chooseUploadPaths: vi.fn(async () => ["/tmp/stale-upload.json"]),
+        startUpload: vi.fn(() => uploadStart.promise),
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    const objectList = await screen.findByRole("grid", { name: "Object list" });
+
+    await user.click(screen.getByLabelText("Upload files or folders"));
+    const dialog = await screen.findByRole("dialog", { name: "Upload dialog" });
+    await user.click(within(dialog).getByLabelText("Start upload"));
+    await waitFor(() => expect(api.startUpload).toHaveBeenCalledOnce());
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      uploadStart.resolve(makeOperationReport("op_upload", "upload"));
+      await uploadStart.promise;
+    });
+
+    expect(within(objectList).queryByText("stale-upload.json")).not.toBeInTheDocument();
+    expect(screen.getByText("Upload queued.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Upload dialog" })).toBeNull();
+  });
+
   it("caps long upload path previews with a remaining item count", async () => {
     const chooseUploadPaths = vi.fn(async () => [
       "/tmp/site/root",
@@ -13907,9 +14016,9 @@ describe("Bucky renderer", () => {
 
   it("opens an upload dialog from dropped files in the current prefix", async () => {
     const startUpload = vi.fn(async () => makeOperationReport("op_upload", "upload"));
-    const droppedFilePaths = vi.fn(async () => ["/tmp/dropped-folder"]);
+    const droppedFilePaths = vi.fn(async () => ["/tmp/dropped-file.json"]);
     const { api } = await renderWithMockApi({
-      state: { prefix: "configs/" },
+      state: { prefix: "configs" },
       api: {
         droppedFilePaths,
         startUpload,
@@ -13917,7 +14026,8 @@ describe("Bucky renderer", () => {
     });
     const user = userEvent.setup();
     const objectList = await screen.findByRole("grid", { name: "Object list" });
-    const file = new File(["content"], "dropped-folder");
+    const file = new File(["content"], "dropped-file.json");
+    expect(within(objectList).queryByText("dropped-file.json")).not.toBeInTheDocument();
 
     fireEvent.dragOver(objectList, {
       dataTransfer: {
@@ -13935,18 +14045,20 @@ describe("Bucky renderer", () => {
     });
 
     const dialog = await screen.findByRole("dialog", { name: "Upload dialog" });
-    expect(within(dialog).getByText(/under configs\//u)).toBeInTheDocument();
+    expect(within(dialog).getByText(/under configs/u)).toBeInTheDocument();
     await user.click(within(dialog).getByLabelText("Start upload"));
 
     await waitFor(() =>
       expect(startUpload).toHaveBeenCalledWith({
         connectionId,
         bucket: "example-backups",
-        prefix: "configs/",
-        paths: ["/tmp/dropped-folder"],
+        prefix: "configs",
+        paths: ["/tmp/dropped-file.json"],
         conflictPolicy: "overwrite",
       }),
     );
+    expect(within(objectList).getByText("dropped-file.json")).toBeInTheDocument();
+    expect(screen.getByText("Upload queued; added 1 loaded row.")).toBeInTheDocument();
     expect(droppedFilePaths).toHaveBeenCalledWith([file], []);
     expect(api.chooseUploadPaths).not.toHaveBeenCalled();
   });

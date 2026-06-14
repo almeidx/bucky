@@ -56,6 +56,7 @@ import {
   formatBytes,
   isBucketVersioningVisible,
   localRelativePathForKey,
+  makeObjectRow,
   metadataRewriteRestoreWarning,
   normalizeUserMetadataKey,
   normalizeUserMetadataRecord,
@@ -3503,7 +3504,7 @@ export default function App(): ReactElement {
       setDialog((current) =>
         isSameUploadDialog(current, uploadDialog) ? { kind: "none" } : current,
       );
-      setPage((current) => ({ ...current, status: "Upload queued." }));
+      applyOptimisticUpload(uploadDialog);
     } catch (error) {
       if (closeStaleUploadDialogFor(uploadDialog)) {
         return;
@@ -3513,6 +3514,34 @@ export default function App(): ReactElement {
         status: `Upload start failed: ${userActionErrorMessage(error)}`,
       }));
     }
+  }
+
+  function applyOptimisticUpload(uploadDialog: UploadDialogState): void {
+    const tab = latestActiveTab();
+    if (!tab || !isActiveDialogSource(tab, uploadDialog.source)) {
+      setPage((current) => ({ ...current, status: "Upload queued." }));
+      return;
+    }
+    const uploadedRows = optimisticUploadRows(uploadDialog.paths, uploadDialog.prefix);
+    if (uploadedRows.length === 0) {
+      setPage((current) => ({ ...current, status: "Upload queued." }));
+      return;
+    }
+    setPage((current) => {
+      const existingIds = new Set(current.rows.map((row) => row.id));
+      const rows = mergeRows(current.rows, uploadedRows);
+      const addedCount = uploadedRows.filter((row) => !existingIds.has(row.id)).length;
+      return {
+        ...current,
+        rows,
+        status:
+          addedCount > 0
+            ? `Upload queued; added ${addedCount.toLocaleString()} loaded ${
+                addedCount === 1 ? "row" : "rows"
+              }.`
+            : "Upload queued.",
+      };
+    });
   }
 
   function closeStaleUploadDialog(source: DialogSource): boolean {
@@ -8272,6 +8301,42 @@ function mergeRows(existing: ObjectRow[], incoming: ObjectRow[]): ObjectRow[] {
     byId.set(row.id, row);
   }
   return [...byId.values()];
+}
+
+function optimisticUploadRows(paths: string[], prefix: string): ObjectRow[] {
+  const rowPrefix = normalizedRemoteUploadPrefix(prefix);
+  const byKey = new Map<string, ObjectRow>();
+  for (const path of paths) {
+    const key = remoteUploadKeyForLocalPath(prefix, path);
+    if (!key) {
+      continue;
+    }
+    byKey.set(key, makeObjectRow({ key, prefix: rowPrefix, type: "object" }));
+  }
+  return [...byKey.values()];
+}
+
+function remoteUploadKeyForLocalPath(prefix: string, path: string): string | undefined {
+  const basename = localUploadPathBasename(path);
+  if (!basename) {
+    return undefined;
+  }
+  return `${normalizedRemoteUploadPrefix(prefix)}${basename}`;
+}
+
+function normalizedRemoteUploadPrefix(prefix: string): string {
+  if (!prefix) {
+    return "";
+  }
+  return prefix.endsWith("/") ? prefix : `${prefix}/`;
+}
+
+function localUploadPathBasename(path: string): string | undefined {
+  const normalized = path.replace(/[\\/]+$/u, "");
+  if (!normalized) {
+    return undefined;
+  }
+  return normalized.split(/[\\/]/u).pop() || undefined;
 }
 
 function parseKeyValueLines(
