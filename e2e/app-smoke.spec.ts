@@ -206,6 +206,32 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await expect(page.locator(".drawer-header")).toContainText("Download queued.");
     await expectTransferDrawerPixels(page);
     await expect(page.locator(".modal-backdrop")).toHaveCount(0);
+
+    await objectList.evaluate((element) => {
+      const data = new DataTransfer();
+      data.items.add(new File(["upload"], "drop-upload.txt"));
+      element.dispatchEvent(
+        new DragEvent("dragover", {
+          bubbles: true,
+          cancelable: true,
+          dataTransfer: data,
+        }),
+      );
+      element.dispatchEvent(
+        new DragEvent("drop", {
+          bubbles: true,
+          cancelable: true,
+          dataTransfer: data,
+        }),
+      );
+    });
+    const uploadDialog = page.getByRole("dialog", { name: "Upload dialog" });
+    await expect(uploadDialog).toBeVisible();
+    await expect(uploadDialog.getByText("drop-upload.txt")).toBeVisible();
+    await uploadDialog.getByLabel("Start upload").click();
+    const uploadReport = page.locator(".operation-report").filter({ hasText: "Upload · queued" });
+    await expect(uploadReport).toBeVisible();
+    await expect(uploadReport.getByText("Upload queued.")).toBeVisible();
   } finally {
     await app.close();
     await rm(tempDir, { recursive: true, force: true });
