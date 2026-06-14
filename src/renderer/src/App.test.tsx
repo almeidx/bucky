@@ -10168,6 +10168,30 @@ describe("Bucky renderer", () => {
     expect(dialog.querySelector(".preview-find-match")).toBeNull();
   });
 
+  it("highlights preview find matches that span the whole text", async () => {
+    await renderWithMockApi({
+      api: {
+        preview: vi.fn(async () => ({
+          kind: "text" as const,
+          title: "manifest.json",
+          contentType: "application/json",
+          bytesFetched: 2,
+          text: "ok",
+        })),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.keyboard(" ");
+    const dialog = expectPreviewOverlay("ok");
+    await user.type(within(dialog).getByRole("textbox", { name: "Find in preview" }), "ok");
+
+    expect(within(dialog).getByText("1 match")).toBeInTheDocument();
+    expect(dialog.querySelector(".preview-text")).toHaveTextContent("ok");
+    expect(dialog.querySelector(".preview-find-match")).toHaveTextContent("ok");
+  });
+
   it("scrolls the first preview search match into view", async () => {
     const originalScrollIntoView = Object.getOwnPropertyDescriptor(
       HTMLElement.prototype,
