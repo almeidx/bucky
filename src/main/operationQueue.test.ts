@@ -835,6 +835,42 @@ describe("OperationQueue", () => {
     }
   });
 
+  it("cancels upload discovery failures when the operation was already aborted", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bucky-upload-cancel-missing-discovery-"));
+    const missingPath = join(root, "missing.txt");
+    try {
+      const adapter = makeAdapter({
+        putObject: vi.fn(async () => {
+          throw new Error("upload should not start after discovery cancellation");
+        }),
+      });
+      const queue = new OperationQueue(adapter, makeLogger());
+
+      const report = await queue.startUpload({
+        connectionId,
+        bucket: "bucket",
+        prefix: "uploads/",
+        paths: [missingPath],
+        conflictPolicy: "overwrite",
+      });
+      queue.cancelOperation(report.id);
+      await waitForReport(queue, report.id);
+
+      expect(adapter.putObject).not.toHaveBeenCalled();
+      expect(queue.transfers).toHaveLength(0);
+      expect(queue.reports.find((item) => item.id === report.id)).toEqual(
+        expect.objectContaining({
+          status: "canceled",
+          failed: 0,
+          canceled: 0,
+          summary: "upload canceled: 0 succeeded, 0 failed, 0 canceled, 0 skipped.",
+        }),
+      );
+    } finally {
+      await rm(root, { force: true, recursive: true });
+    }
+  });
+
   it("rejects upload operation retries when failed details no longer match attempted items", async () => {
     const root = await mkdtemp(join(tmpdir(), "bucky-upload-stale-operation-retry-"));
     const filePath = join(root, "retry.txt");

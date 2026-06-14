@@ -885,6 +885,16 @@ describe("platform integration helpers", () => {
     });
   });
 
+  it("returns an empty upload path list when the upload picker is canceled", async () => {
+    electronMock.showOpenDialog.mockResolvedValueOnce({ canceled: true, filePaths: [] });
+    const { chooseUploadPaths } = await import("./platform.js");
+
+    await expect(chooseUploadPaths()).resolves.toEqual([]);
+    expect(electronMock.showOpenDialog).toHaveBeenCalledWith({
+      properties: ["openFile", "openDirectory", "multiSelections"],
+    });
+  });
+
   it("returns undefined when picker dialogs are canceled", async () => {
     await withCommands([], async () => {
       electronMock.showOpenDialog.mockResolvedValueOnce({ canceled: true, filePaths: [] });
