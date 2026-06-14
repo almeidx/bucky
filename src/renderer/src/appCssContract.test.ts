@@ -168,6 +168,37 @@ describe("app CSS layout contract", () => {
     ]);
   });
 
+  it("keeps object row status pills bounded and readable", async () => {
+    const css = await readFile(cssPath, "utf8");
+
+    expectDeclarations(css, 'tbody th[scope="row"]', [
+      ["display", "flex"],
+      ["align-items", "center"],
+      ["gap", "9px"],
+    ]);
+    expectDeclarations(css, ".row-name", [
+      ["flex", "0 1 auto"],
+      ["min-width", "0"],
+      ["overflow", "hidden"],
+      ["text-overflow", "ellipsis"],
+    ]);
+    expectDeclarations(css, ".row-status", [
+      ["flex", "0 1 auto"],
+      ["max-width", "240px"],
+      ["overflow", "hidden"],
+      ["text-overflow", "ellipsis"],
+      ["white-space", "nowrap"],
+    ]);
+    expectDeclarations(css, ".row-status.warning", [
+      ["color", "#805d12"],
+      ["background", "#fff7dc"],
+    ]);
+    expectDeclarations(css, ".row-status.error", [
+      ["color", "#b42318"],
+      ["background", "#fee2e2"],
+    ]);
+  });
+
   it("keeps toolbar path and filter controls constrained", async () => {
     const css = await readFile(cssPath, "utf8");
 

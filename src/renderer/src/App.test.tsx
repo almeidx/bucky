@@ -215,6 +215,32 @@ describe("Bucky renderer", () => {
     expect(within(objectList).getByText("PNG image")).toBeInTheDocument();
   });
 
+  it("labels text objects by detected text subtype", async () => {
+    await renderWithMockApi({
+      api: {
+        listPrefix: vi.fn(async () => ({
+          bucket: "example-backups",
+          prefix: "",
+          rows: [
+            makeObjectRow({
+              key: "exports/snapshot.csv",
+              prefix: "",
+              type: "object",
+              size: 512,
+              contentType: "text/csv; charset=utf-8",
+            }),
+          ],
+          isTruncated: false,
+          loadedCount: 1,
+          statusMessage: "End of prefix.",
+        })),
+      },
+    });
+
+    const objectList = await screen.findByRole("grid", { name: "Object list" });
+    expect(within(objectList).getByText("Csv text")).toBeInTheDocument();
+  });
+
   it("surfaces startup snapshot failures and retries without unhandled rejection", async () => {
     const unhandled: unknown[] = [];
     const onUnhandled = (reason: unknown): void => {
@@ -4334,6 +4360,41 @@ describe("Bucky renderer", () => {
     await emitNativeMenuCommand(api, "close-tab");
 
     await waitFor(() => expect(api.closeTab).toHaveBeenLastCalledWith(newTab!.id));
+  });
+
+  it("ignores browse native menu commands when restored active tab state is missing", async () => {
+    const restoredState = makeState();
+    restoredState.activeTabId = "tab_missing" as TabId;
+    const { api } = await renderWithMockApi({ appState: restoredState });
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+    await screen.findByLabelText("Select connection AWS");
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.closeTab).mockClear();
+    vi.mocked(api.listPrefix).mockClear();
+    vi.mocked(api.startDownload).mockClear();
+
+    for (const command of [
+      "close-tab",
+      "download",
+      "copy-key",
+      "copy-uri",
+      "select-all",
+      "refresh",
+      "back",
+      "forward",
+      "up",
+    ] satisfies NativeMenuCommand[]) {
+      await emitNativeMenuCommand(api, command);
+    }
+
+    await emitNativeMenuCommand(api, "focus-path");
+
+    expect(screen.getByRole("textbox", { name: "Path or S3 URI" })).toHaveFocus();
+    expect(api.closeTab).not.toHaveBeenCalled();
+    expect(api.updateTab).not.toHaveBeenCalled();
+    expect(api.listPrefix).not.toHaveBeenCalled();
+    expect(api.startDownload).not.toHaveBeenCalled();
+    expect(writeText).not.toHaveBeenCalled();
   });
 
   it("runs browser history commands from the native menu", async () => {
