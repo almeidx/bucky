@@ -6098,6 +6098,40 @@ describe("Bucky renderer", () => {
     expect(screen.queryByRole("menu", { name: "Bucket actions" })).not.toBeInTheDocument();
   });
 
+  it("copies inactive bucket names from the sidebar context menu", async () => {
+    await renderWithMockApi({
+      api: {
+        listBuckets: vi.fn(async () => [
+          {
+            name: "example-backups",
+            status: "verified" as const,
+            manuallyPinned: false,
+          },
+          {
+            name: "logs",
+            status: "verified" as const,
+            manuallyPinned: false,
+          },
+        ]),
+      },
+    });
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+
+    expect(await screen.findByText("manifest.json")).toBeInTheDocument();
+    fireEvent.contextMenu(await screen.findByLabelText("Open bucket logs"), {
+      clientX: 96,
+      clientY: 244,
+    });
+
+    const menu = await screen.findByRole("menu", { name: "Bucket actions" });
+    await user.click(within(menu).getByRole("menuitem", { name: "Copy Bucket Name" }));
+
+    expect(writeText).toHaveBeenCalledWith("logs");
+    expect(screen.getByText("manifest.json")).toBeInTheDocument();
+    expect(screen.queryByRole("menu", { name: "Bucket actions" })).not.toBeInTheDocument();
+  });
+
   it("surfaces bucket context menu copy failures", async () => {
     await renderWithMockApi();
     const user = userEvent.setup();
@@ -6542,6 +6576,44 @@ describe("Bucky renderer", () => {
     expect(
       await screen.findByText("Bucket context changed. Open the bucket menu again to continue."),
     ).toBeInTheDocument();
+    expect(api.updateTab).not.toHaveBeenCalled();
+    expect(screen.queryByRole("menu", { name: "Bucket actions" })).not.toBeInTheDocument();
+  });
+
+  it("does not copy bucket names from stale context menus after active tab changes", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+    await screen.findByLabelText("Open bucket example-backups");
+    vi.mocked(api.updateTab).mockClear();
+
+    fireEvent.contextMenu(await screen.findByLabelText("Open bucket example-backups"), {
+      clientX: 96,
+      clientY: 180,
+    });
+    const menu = await screen.findByRole("menu", { name: "Bucket actions" });
+
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await user.click(within(menu).getByRole("menuitem", { name: "Copy Bucket Name" }));
+
+    expect(
+      await screen.findByText("Bucket context changed. Open the bucket menu again to continue."),
+    ).toBeInTheDocument();
+    expect(writeText).not.toHaveBeenCalled();
     expect(api.updateTab).not.toHaveBeenCalled();
     expect(screen.queryByRole("menu", { name: "Bucket actions" })).not.toBeInTheDocument();
   });
