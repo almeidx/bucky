@@ -2324,6 +2324,59 @@ describe("Bucky renderer", () => {
     expect(screen.getByText("More available")).toBeInTheDocument();
   });
 
+  it("requires a higher row soft ceiling before enabling persistence", async () => {
+    const directJump = vi.fn(async () => ({
+      bucket: "example-backups",
+      prefix: "logs/",
+      treatedAs: "prefix" as const,
+      rows: {
+        bucket: "example-backups",
+        prefix: "logs/",
+        rows: [
+          {
+            id: "object:logs/a.log",
+            type: "object" as const,
+            key: "logs/a.log",
+            displayName: "a.log",
+            size: 1,
+          },
+          {
+            id: "object:logs/b.log",
+            type: "object" as const,
+            key: "logs/b.log",
+            displayName: "b.log",
+            size: 2,
+          },
+        ],
+        continuationToken: "page-2",
+        isTruncated: true,
+        loadedCount: 2,
+        statusMessage: "Loaded first page.",
+      },
+    }));
+    const { api } = await renderWithMockApi({
+      config: { rowSoftCeiling: 2 },
+      api: { directJump },
+    });
+    const user = userEvent.setup();
+
+    await screen.findByText("manifest.json");
+    await user.type(screen.getByLabelText("Path or S3 URI"), "logs/{Enter}");
+    expect(await screen.findByText("Row Soft Ceiling")).toBeInTheDocument();
+
+    const ceilingInput = screen.getByLabelText("New row soft ceiling");
+    await user.clear(ceilingInput);
+    await user.type(ceilingInput, "2");
+
+    expect(screen.getByRole("button", { name: "Raise row soft ceiling" })).toBeDisabled();
+
+    await user.clear(ceilingInput);
+    await user.type(ceilingInput, "6000");
+
+    expect(screen.getByRole("button", { name: "Raise row soft ceiling" })).toBeEnabled();
+    expect(api.setRowSoftCeiling).not.toHaveBeenCalled();
+  });
+
   it("keeps the row soft-ceiling dialog open when persistence fails", async () => {
     const unhandled: unknown[] = [];
     const onUnhandled = (reason: unknown): void => {
