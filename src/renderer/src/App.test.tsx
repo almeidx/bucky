@@ -5062,6 +5062,58 @@ describe("Bucky renderer", () => {
     expect(screen.getByText("0 buckets")).toBeInTheDocument();
   });
 
+  it("limits command palette actions in restored no-connection shells", async () => {
+    const shellTab: BrowseTabState = {
+      id: "tab_shell" as TabId,
+      prefix: "",
+      filterText: "",
+      selectedKeys: [],
+      selectedRowIds: [],
+      loaded: false,
+      historyBack: [],
+      historyForward: [],
+    };
+    const { api } = await renderWithMockApi({
+      appState: {
+        schemaVersion: 1,
+        activeTabId: shellTab.id,
+        tabs: [shellTab],
+        layout: {
+          inspectorOpen: true,
+          transferDrawerOpen: true,
+          diagnosticsOpen: false,
+        },
+        recentReports: [],
+      },
+      config: { connections: [] },
+    });
+    const user = userEvent.setup();
+
+    expect(await screen.findByText("0 connections")).toBeInTheDocument();
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.listBuckets).mockClear();
+    vi.mocked(api.listPrefix).mockClear();
+
+    await user.keyboard("{Control>}k{/Control}");
+    const palette = await screen.findByRole("textbox", { name: "Command palette" });
+    await user.type(palette, "bucket");
+
+    const results = document.querySelector(".palette-results");
+    expect(results).toBeInstanceOf(HTMLElement);
+    const resultView = within(results as HTMLElement);
+    expect(resultView.getByText("No matching commands")).toBeInTheDocument();
+    expect(resultView.queryByRole("button", { name: "Add Manual Bucket" })).not.toBeInTheDocument();
+    expect(resultView.queryByRole("button", { name: "Refresh Buckets" })).not.toBeInTheDocument();
+    expect(resultView.queryByRole("button", { name: /Open Bucket:/u })).not.toBeInTheDocument();
+
+    await user.clear(palette);
+    await user.type(palette, "connection");
+    expect(resultView.getByRole("button", { name: "New Connection" })).toBeInTheDocument();
+    expect(api.updateTab).not.toHaveBeenCalled();
+    expect(api.listBuckets).not.toHaveBeenCalled();
+    expect(api.listPrefix).not.toHaveBeenCalled();
+  });
+
   it("renders connection dialogs with grouped sections and scoped actions", async () => {
     await renderWithMockApi();
     const user = userEvent.setup();

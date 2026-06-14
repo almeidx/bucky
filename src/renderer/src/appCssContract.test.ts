@@ -861,6 +861,13 @@ describe("app CSS layout contract", () => {
       ["border-color", "var(--accent-border)"],
       ["background", "var(--selected)"],
     ]);
+    expectDeclarations(css, ".palette-empty", [
+      ["display", "block"],
+      ["margin", "0"],
+      ["padding", "10px"],
+      ["color", "var(--text-muted)"],
+      ["font-size", "13px"],
+    ]);
   });
 
   it("keeps shared modal shells bounded and actionable", async () => {
