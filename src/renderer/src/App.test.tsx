@@ -18866,6 +18866,18 @@ describe("Bucky renderer", () => {
           message: "Resolving size.",
         },
         {
+          id: "transfer_upload_unknown_size" as TransferId,
+          operationId: "op_upload_unknown_size" as OperationId,
+          kind: "upload",
+          status: "running",
+          connectionId,
+          bucket: "example-backups",
+          key: "uploading-object.bin",
+          bytesDone: 768,
+          attempts: 1,
+          message: "Streaming upload.",
+        },
+        {
           id: "transfer_failed" as TransferId,
           operationId: "op_failed" as OperationId,
           kind: "download",
@@ -18916,6 +18928,9 @@ describe("Bucky renderer", () => {
     expect(transferView.getByText(/Running .* Downloading\./u)).toBeInTheDocument();
     expect(
       transferView.getByText(/Running .* 512 B downloaded .* Resolving size\./u),
+    ).toBeInTheDocument();
+    expect(
+      transferView.getByText(/Running .* 768 B uploaded .* Streaming upload\./u),
     ).toBeInTheDocument();
     expect(transferView.queryByText(/512 B \/ -/u)).not.toBeInTheDocument();
     expect(transferView.getByText(/Failed .* Network dropped\./u)).toBeInTheDocument();

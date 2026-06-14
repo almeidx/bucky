@@ -197,7 +197,7 @@ describe("OperationQueue", () => {
       const report = await queue.startUpload({
         connectionId: " conn ",
         bucket: " bucket ",
-        prefix: "docs/",
+        prefix: "docs",
         paths: [filePath, directoryPath],
         conflictPolicy: "overwrite",
       });
