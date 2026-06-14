@@ -1956,6 +1956,74 @@ describe("Bucky renderer", () => {
     );
   });
 
+  it("does not surface load-all failures after active tab changes during listing", async () => {
+    type ListPrefixResult = Awaited<ReturnType<BuckyApi["listPrefix"]>>;
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const nextPage = deferred<ListPrefixResult>();
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => {
+      if (request.continuationToken) {
+        return nextPage.promise;
+      }
+      return {
+        bucket: "example-backups",
+        prefix: "",
+        rows: [
+          {
+            id: "object:a.bin",
+            type: "object" as const,
+            key: "a.bin",
+            displayName: "a.bin",
+            size: 1,
+          },
+        ],
+        continuationToken: "page-2",
+        isTruncated: true,
+        loadedCount: 1,
+        statusMessage: "Loaded first page.",
+      };
+    });
+    await renderWithMockApi({
+      appState: initialState,
+      api: {
+        listPrefix,
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+
+    await screen.findByText("a.bin");
+    await user.click(screen.getByRole("button", { name: "Load all rows" }));
+    const dialog = await screen.findByRole("dialog", { name: "Load All Rows dialog" });
+    await user.click(within(dialog).getByRole("button", { name: "Load all rows" }));
+    await waitFor(() =>
+      expect(listPrefix).toHaveBeenLastCalledWith(
+        expect.objectContaining({ continuationToken: "page-2" }),
+      ),
+    );
+
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      nextPage.reject(new Error("Late load-all failure."));
+      await nextPage.promise.catch(() => undefined);
+    });
+
+    expect(
+      await screen.findByText(
+        "Load all context changed. Open the load-all action again to continue.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Late load-all failure.")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("archive/");
+  });
+
   it("sorts complete prefixes immediately and toggles direction", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
@@ -2415,6 +2483,69 @@ describe("Bucky renderer", () => {
     expect(screen.queryByText("d.bin")).not.toBeInTheDocument();
   });
 
+  it("keeps load-all cancellation visible when the canceled request rejects", async () => {
+    type ListPrefixResult = Awaited<ReturnType<BuckyApi["listPrefix"]>>;
+    const nextPage = deferred<ListPrefixResult>();
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => {
+      if (request.continuationToken) {
+        return nextPage.promise;
+      }
+      return {
+        bucket: "example-backups",
+        prefix: "",
+        rows: [
+          {
+            id: "object:a.bin",
+            type: "object" as const,
+            key: "a.bin",
+            displayName: "a.bin",
+            size: 1,
+          },
+          {
+            id: "object:b.bin",
+            type: "object" as const,
+            key: "b.bin",
+            displayName: "b.bin",
+            size: 2,
+          },
+          {
+            id: "object:c.bin",
+            type: "object" as const,
+            key: "c.bin",
+            displayName: "c.bin",
+            size: 3,
+          },
+        ],
+        continuationToken: "page-2",
+        isTruncated: true,
+        loadedCount: 3,
+        statusMessage: "Loaded first page.",
+      };
+    });
+    const { api } = await renderWithMockApi({ api: { listPrefix } });
+    const user = userEvent.setup();
+
+    await screen.findByText("a.bin");
+    await user.click(screen.getByRole("button", { name: "Load all rows" }));
+    await screen.findByText("Load All Rows");
+    await user.click(screen.getAllByRole("button", { name: "Load all rows" })[1]!);
+    await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(2));
+    const requestId = listPrefix.mock.calls[1]?.[0].requestId;
+
+    await user.click(await screen.findByLabelText("Cancel load all rows"));
+
+    expect(api.cancelListPrefixRequest).toHaveBeenCalledWith(requestId);
+    expect(await screen.findByText("Canceling load all.")).toBeInTheDocument();
+
+    await act(async () => {
+      nextPage.reject(new Error("Provider aborted the load-all request."));
+      await nextPage.promise.catch(() => undefined);
+    });
+
+    expect(await screen.findByText("Load all canceled after 3 loaded.")).toBeInTheDocument();
+    expect(screen.queryByText("Provider aborted the load-all request.")).not.toBeInTheDocument();
+  });
+
   it("surfaces load-all cancellation delivery failures without unhandled rejection", async () => {
     type ListPrefixResult = Awaited<ReturnType<BuckyApi["listPrefix"]>>;
     const unhandled: unknown[] = [];
@@ -2865,6 +2996,59 @@ describe("Bucky renderer", () => {
     expect(screen.getByText("first-page.log")).toBeInTheDocument();
     expect(screen.queryByText("late-next-page.log")).not.toBeInTheDocument();
     expect(screen.getByText("More available")).toBeInTheDocument();
+  });
+
+  it("keeps next-page cancellation visible when the canceled request rejects", async () => {
+    type ListPrefixResult = Awaited<ReturnType<BuckyApi["listPrefix"]>>;
+    const nextPage = deferred<ListPrefixResult>();
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => {
+      if (request.continuationToken) {
+        return nextPage.promise;
+      }
+      return {
+        bucket: "example-backups",
+        prefix: "",
+        rows: [
+          {
+            id: "object:first-page.log",
+            type: "object" as const,
+            key: "first-page.log",
+            displayName: "first-page.log",
+            size: 1,
+          },
+        ],
+        continuationToken: "page-2",
+        isTruncated: true,
+        loadedCount: 1,
+        statusMessage: "Loaded first page.",
+      };
+    });
+    const { api } = await renderWithMockApi({ api: { listPrefix } });
+    const user = userEvent.setup();
+
+    await screen.findByText("first-page.log");
+    const objectList = screen.getByLabelText("Object list");
+    makeScrollableNearEnd(objectList);
+    fireEvent.scroll(objectList);
+
+    await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(2));
+    const requestId = listPrefix.mock.calls[1]?.[0].requestId;
+    await user.click(await screen.findByLabelText("Cancel next page load"));
+
+    expect(api.cancelListPrefixRequest).toHaveBeenCalledWith(requestId);
+    expect(await screen.findByText("Canceling next page load.")).toBeInTheDocument();
+
+    await act(async () => {
+      nextPage.reject(new Error("Provider aborted the continuation request."));
+      await nextPage.promise.catch(() => undefined);
+    });
+
+    expect(await screen.findByText("Next page load canceled.")).toBeInTheDocument();
+    expect(screen.getByText("first-page.log")).toBeInTheDocument();
+    expect(screen.getByText("More available")).toBeInTheDocument();
+    expect(
+      screen.queryByText("Provider aborted the continuation request."),
+    ).not.toBeInTheDocument();
   });
 
   it("surfaces next-page cancellation delivery failures without unhandled rejection", async () => {

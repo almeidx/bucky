@@ -302,6 +302,44 @@ describe("app CSS layout contract", () => {
     expectDeclarations(css, ".context-menu", [["box-shadow", "0 18px 60px var(--shadow)"]]);
   });
 
+  it("keeps the command palette bounded and scannable", async () => {
+    const css = await readFile(cssPath, "utf8");
+
+    expectDeclarations(css, ".modal-backdrop", [
+      ["position", "fixed"],
+      ["inset", "0"],
+      ["z-index", "30"],
+      ["display", "grid"],
+      ["place-items", "start center"],
+    ]);
+    expectDeclarations(css, ".palette", [
+      ["position", "relative"],
+      ["width", "min(720px, calc(100vw - 48px))"],
+      ["max-height", "82vh"],
+      ["overflow", "auto"],
+      ["display", "grid"],
+      ["gap", "4px"],
+      ["padding", "10px"],
+    ]);
+    expectDeclarations(css, ".palette input", [
+      ["height", "42px"],
+      ["padding", "0 10px"],
+    ]);
+    expectDeclarations(css, ".palette-results", [
+      ["display", "grid"],
+      ["gap", "4px"],
+    ]);
+    expectDeclarations(css, ".palette button", [
+      ["height", "36px"],
+      ["justify-content", "flex-start"],
+      ["padding", "0 10px"],
+    ]);
+    expectDeclarations(css, '.palette button[data-active="true"]', [
+      ["border-color", "var(--accent-border)"],
+      ["background", "var(--selected)"],
+    ]);
+  });
+
   it("keeps dialog checkbox controls compact", async () => {
     const css = await readFile(cssPath, "utf8");
 
