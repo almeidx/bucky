@@ -6396,13 +6396,12 @@ describe("Bucky renderer", () => {
     const { api } = await renderWithMockApi();
     await screen.findByText("manifest.json");
 
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "i", ctrlKey: true }));
-
-    await waitFor(() =>
+    await waitFor(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "i", ctrlKey: true }));
       expect(api.setLayout).toHaveBeenLastCalledWith(
         expect.objectContaining({ inspectorOpen: false }),
-      ),
-    );
+      );
+    });
   });
 
   it("clears the selected file rows with Escape", async () => {
@@ -6512,6 +6511,22 @@ describe("Bucky renderer", () => {
     );
     expect(screen.getByText("No selection")).toBeInTheDocument();
     expect(screen.queryByText("s3://example-backups/manifest.json")).not.toBeInTheDocument();
+    expect(
+      within(objectList).getByRole("rowheader", { name: "manifest.json" }).closest("tr"),
+    ).toHaveAttribute("aria-selected", "false");
+  });
+
+  it("leaves object list state untouched when Escape has no selected rows", async () => {
+    const { api } = await renderWithMockApi();
+    await screen.findByText("manifest.json");
+    const objectList = screen.getByLabelText("Object list");
+    objectList.focus();
+    vi.mocked(api.updateTab).mockClear();
+
+    fireEvent.keyDown(objectList, { key: "Escape" });
+
+    expect(api.updateTab).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Browser status")).toHaveTextContent("No selection");
     expect(
       within(objectList).getByRole("rowheader", { name: "manifest.json" }).closest("tr"),
     ).toHaveAttribute("aria-selected", "false");

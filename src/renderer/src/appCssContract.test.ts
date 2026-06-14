@@ -482,6 +482,41 @@ describe("app CSS layout contract", () => {
     ]);
   });
 
+  it("keeps shared modal shells bounded and actionable", async () => {
+    const css = await readFile(cssPath, "utf8");
+
+    expectDeclarations(css, ".modal", [
+      ["position", "relative"],
+      ["width", "min(720px, calc(100vw - 48px))"],
+      ["max-height", "82vh"],
+      ["overflow", "auto"],
+      ["margin", "0"],
+      ["padding", "18px"],
+    ]);
+    expectDeclarations(css, ".modal-close", [
+      ["position", "absolute"],
+      ["top", "12px"],
+      ["right", "12px"],
+      ["width", "30px"],
+      ["height", "30px"],
+    ]);
+    expectDeclarations(css, ".dialog-stack", [
+      ["display", "grid"],
+      ["gap", "10px"],
+    ]);
+    expectDeclarations(css, ".dialog-actions", [
+      ["display", "flex"],
+      ["flex-wrap", "wrap"],
+      ["gap", "8px"],
+    ]);
+    expectDeclarations(css, ".dialog-actions button", [
+      ["min-height", "34px"],
+      ["padding", "0 12px"],
+    ]);
+    expectDeclarations(css, ".modal", [["box-shadow", "0 24px 80px var(--modal-shadow)"]]);
+    expectDeclarations(css, ".modal-backdrop", [["background", "var(--overlay)"]]);
+  });
+
   it("keeps dialog checkbox controls compact", async () => {
     const css = await readFile(cssPath, "utf8");
 
