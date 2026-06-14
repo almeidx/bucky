@@ -13055,6 +13055,71 @@ describe("Bucky renderer", () => {
     expect(chooseUploadPaths).toHaveBeenCalledTimes(3);
   });
 
+  it("does not open upload dialogs from Ctrl+U while editing text", async () => {
+    const chooseUploadPaths = vi.fn(async () => ["/tmp/site"]);
+    await renderWithMockApi({
+      api: {
+        chooseUploadPaths,
+      },
+    });
+    const user = userEvent.setup();
+    const pathInput = await screen.findByRole("textbox", { name: "Path or S3 URI" });
+
+    await user.click(pathInput);
+    await user.keyboard("{Control>}u{/Control}");
+
+    expect(pathInput).toHaveFocus();
+    expect(chooseUploadPaths).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog", { name: "Upload dialog" })).not.toBeInTheDocument();
+  });
+
+  it("ignores non-file drag payloads for upload highlighting", async () => {
+    const droppedFilePaths = vi.fn((files: File[]) => files.map((file) => file.name));
+    await renderWithMockApi({
+      api: {
+        droppedFilePaths,
+      },
+    });
+    const objectList = await screen.findByRole("grid", { name: "Object list" });
+
+    fireEvent.dragOver(objectList, {
+      dataTransfer: {
+        dropEffect: "none",
+        files: [],
+        types: ["text/plain"],
+      },
+    });
+
+    expect(objectList.closest(".browser-panel")).not.toHaveClass("upload-dragging");
+    expect(droppedFilePaths).not.toHaveBeenCalled();
+  });
+
+  it("keeps upload drag highlighting while moving inside the browser panel", async () => {
+    await renderWithMockApi();
+    const objectList = await screen.findByRole("grid", { name: "Object list" });
+    const browserPanel = objectList.closest(".browser-panel");
+    const file = new File(["content"], "dropped-folder");
+
+    fireEvent.dragOver(objectList, {
+      dataTransfer: {
+        dropEffect: "none",
+        files: [file],
+        types: ["Files"],
+      },
+    });
+    expect(browserPanel).toHaveClass("upload-dragging");
+
+    const leaveInside = createEvent.dragLeave(browserPanel as HTMLElement);
+    Object.defineProperty(leaveInside, "relatedTarget", { value: objectList });
+    fireEvent(browserPanel as HTMLElement, leaveInside);
+    expect(browserPanel).toHaveClass("upload-dragging");
+
+    const leaveOutside = createEvent.dragLeave(browserPanel as HTMLElement);
+    Object.defineProperty(leaveOutside, "relatedTarget", { value: document.body });
+    fireEvent(browserPanel as HTMLElement, leaveOutside);
+    expect(browserPanel).not.toHaveClass("upload-dragging");
+  });
+
   it("opens an upload dialog from dropped files in the current prefix", async () => {
     const startUpload = vi.fn(async () => makeOperationReport("op_upload", "upload"));
     const droppedFilePaths = vi.fn(() => ["/tmp/dropped-folder"]);
