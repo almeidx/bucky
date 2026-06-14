@@ -5784,6 +5784,9 @@ describe("Bucky renderer", () => {
     fireEvent(menu, nestedContextMenu);
     expect(nestedContextMenu.defaultPrevented).toBe(true);
 
+    fireEvent.keyDown(window, { key: "Enter" });
+    expect(screen.getByRole("menu", { name: "Bucket actions" })).toBeInTheDocument();
+
     fireEvent.keyDown(window, { key: "Escape" });
 
     await waitFor(() =>
@@ -7154,6 +7157,20 @@ describe("Bucky renderer", () => {
     expect(configsRow).toHaveAttribute("aria-selected", "false");
     expect(api.headObject).not.toHaveBeenCalled();
     expect(api.preview).not.toHaveBeenCalled();
+  });
+
+  it("does not intercept Space when the object list has no active preview target", async () => {
+    const { api } = await renderWithMockApi();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.headObject).mockClear();
+    vi.mocked(api.preview).mockClear();
+
+    const handled = fireEvent.keyDown(document.body, { key: " " });
+
+    expect(handled).toBe(true);
+    expect(api.headObject).not.toHaveBeenCalled();
+    expect(api.preview).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Browser status")).toHaveTextContent("No selection");
   });
 
   it("supports legacy Spacebar key values for object previews", async () => {
