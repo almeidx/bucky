@@ -62,6 +62,70 @@ describe("app CSS layout contract", () => {
     ]);
   });
 
+  it("keeps sidebar lists compact and readable", async () => {
+    const css = await readFile(cssPath, "utf8");
+
+    expectDeclarations(css, ".sidebar", [
+      ["display", "flex"],
+      ["min-height", "0"],
+      ["flex-direction", "column"],
+      ["gap", "14px"],
+      ["padding", "12px"],
+      ["border-right", "1px solid #d8dde5"],
+    ]);
+    expectDeclarations(css, ".connection-list", [
+      ["display", "flex"],
+      ["min-height", "0"],
+      ["flex-direction", "column"],
+      ["gap", "4px"],
+      ["overflow", "auto"],
+    ]);
+    expectDeclarations(css, ".bucket-list", [
+      ["display", "flex"],
+      ["min-height", "0"],
+      ["flex-direction", "column"],
+      ["gap", "4px"],
+      ["overflow", "auto"],
+    ]);
+    expectDeclarations(css, ".connection", [
+      ["grid-template-columns", "32px minmax(0, 1fr)"],
+      ["min-height", "58px"],
+      ["border-radius", "8px"],
+    ]);
+    expectDeclarations(css, ".bucket", [
+      ["display", "grid"],
+      ["grid-template-columns", "18px minmax(0, 1fr) auto"],
+      ["align-items", "center"],
+      ["width", "100%"],
+      ["min-height", "38px"],
+      ["gap", "9px"],
+    ]);
+    expectDeclarations(css, ".connection strong", [
+      ["display", "block"],
+      ["overflow", "hidden"],
+      ["text-overflow", "ellipsis"],
+      ["white-space", "nowrap"],
+    ]);
+    expectDeclarations(css, ".bucket span", [
+      ["display", "block"],
+      ["overflow", "hidden"],
+      ["text-overflow", "ellipsis"],
+      ["white-space", "nowrap"],
+    ]);
+    expectDeclarations(css, ".bucket.active", [["border-left", "4px solid #0b65c2"]]);
+    expectDeclarations(css, ".bucket-status", [
+      ["grid-template-columns", "18px minmax(0, 1fr)"],
+      ["align-items", "start"],
+      ["border", "1px solid var(--border)"],
+      ["border-radius", "8px"],
+    ]);
+    expectDeclarations(css, ".bucket-status.error", [
+      ["border-color", "var(--warning-border)"],
+      ["color", "var(--warning-text)"],
+      ["background", "var(--warning-bg)"],
+    ]);
+  });
+
   it("keeps the object browser stable for large S3 listings", async () => {
     const css = await readFile(cssPath, "utf8");
 
