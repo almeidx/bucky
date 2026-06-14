@@ -3956,6 +3956,7 @@ describe("S3Adapter", () => {
       expect.objectContaining({ key: "key-0", status: "succeeded" }),
     );
     expect(awsMock.send.mock.calls[2]?.[0]?.input.CopySource).toBe("bucket/folder/a%20b.txt");
+    expect(awsMock.send.mock.calls[2]?.[0]?.input.TaggingDirective).toBe("COPY");
     expect(awsMock.send.mock.calls[3]?.[0]?.input.MetadataDirective).toBe("REPLACE");
     expect(awsMock.send.mock.calls[3]?.[0]?.input.TaggingDirective).toBe("COPY");
     expect(awsMock.send.mock.calls[3]?.[0]?.input.ContentDisposition).toBe(
@@ -3996,6 +3997,53 @@ describe("S3Adapter", () => {
       }),
     );
     expect(awsMock.send.mock.calls[0]?.[0]?.input.Metadata).toEqual({ owner: "ops" });
+  });
+
+  it("omits explicit tag-copy directives for Cloudflare R2 copy requests", async () => {
+    const adapter = await createAdapter(
+      {},
+      {
+        provider: "cloudflare-r2",
+        endpoint: "https://account.r2.cloudflarestorage.com",
+        region: "auto",
+      },
+    );
+    awsMock.send.mockResolvedValue({});
+
+    await adapter.copyObject({
+      connectionId: "conn" as ConnectionId,
+      sourceBucket: "bucket",
+      sourceKey: "api/meta.json",
+      destinationBucket: "bucket",
+      destinationKey: "api/meta2.json",
+    });
+    await adapter.rewriteMetadata({
+      connectionId: "conn" as ConnectionId,
+      bucket: "bucket",
+      key: "api/meta2.json",
+      userMetadata: { owner: "ops" },
+    });
+
+    expect(awsMock.send.mock.calls[0]?.[0]?.constructor.name).toBe("CopyObjectCommand");
+    expect(awsMock.send.mock.calls[0]?.[0]?.input).toEqual(
+      expect.objectContaining({
+        Bucket: "bucket",
+        Key: "api/meta2.json",
+        CopySource: "bucket/api/meta.json",
+        MetadataDirective: "COPY",
+        TaggingDirective: undefined,
+      }),
+    );
+    expect(awsMock.send.mock.calls[1]?.[0]?.constructor.name).toBe("CopyObjectCommand");
+    expect(awsMock.send.mock.calls[1]?.[0]?.input).toEqual(
+      expect.objectContaining({
+        Bucket: "bucket",
+        Key: "api/meta2.json",
+        CopySource: "bucket/api/meta2.json",
+        MetadataDirective: "REPLACE",
+        TaggingDirective: undefined,
+      }),
+    );
   });
 
   it("rejects invalid metadata rewrite keys before SDK copy", async () => {

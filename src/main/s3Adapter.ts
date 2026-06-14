@@ -769,7 +769,7 @@ export class S3Adapter {
 
   async copyObject(input: AdapterCopyInput): Promise<void> {
     const normalized = normalizeAdapterCopyInput(input);
-    const { client: destinationClient } = await this.bundle(
+    const { client: destinationClient, connection } = await this.bundle(
       normalized.connectionId,
       normalized.destinationBucket,
     );
@@ -791,7 +791,7 @@ export class S3Adapter {
           Key: normalized.destinationKey,
           CopySource: encodeCopySource(normalized.sourceBucket, normalized.sourceKey),
           MetadataDirective: "COPY",
-          TaggingDirective: "COPY",
+          TaggingDirective: copyTaggingDirectiveForProvider(connection.provider),
         }),
         { abortSignal: normalized.abortSignal },
       ),
@@ -873,7 +873,7 @@ export class S3Adapter {
       throw new Error(warnings.join(" "));
     }
     const identity = normalizeAdapterObjectIdentity(input);
-    const { client } = await this.bundle(identity.connectionId, identity.bucket);
+    const { client, connection } = await this.bundle(identity.connectionId, identity.bucket);
     const metadata = normalizeUserMetadataRecord(input.userMetadata);
     const contentType = normalizeOptionalHeaderValue(input.contentType);
     const contentDisposition = normalizeOptionalHeaderValue(input.contentDisposition);
@@ -886,7 +886,7 @@ export class S3Adapter {
           Key: identity.key,
           CopySource: encodeCopySource(identity.bucket, identity.key),
           MetadataDirective: "REPLACE",
-          TaggingDirective: "COPY",
+          TaggingDirective: copyTaggingDirectiveForProvider(connection.provider),
           ContentType: contentType,
           ContentDisposition: contentDisposition,
           ContentEncoding: contentEncoding,
@@ -1028,6 +1028,12 @@ async function createRequestHandler(connection: ConnectionMetadata): Promise<Nod
     getProxyForUrl,
   });
   return new NodeHttpHandler({ httpAgent, httpsAgent });
+}
+
+function copyTaggingDirectiveForProvider(
+  provider: ConnectionMetadata["provider"],
+): "COPY" | undefined {
+  return provider === "cloudflare-r2" ? undefined : "COPY";
 }
 
 async function readCustomCaBundle(path: string): Promise<Buffer> {
