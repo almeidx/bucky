@@ -160,6 +160,12 @@ describe("app CSS layout contract", () => {
     expectDeclarations(css, ".browser-panel", [
       ["display", "grid"],
       ["grid-template-rows", "minmax(0, 1fr)"],
+      ["background", "var(--surface)"],
+    ]);
+    expectDeclarations(css, ".browser-panel.upload-dragging", [
+      ["outline", "2px solid var(--accent)"],
+      ["outline-offset", "-6px"],
+      ["background", "var(--accent-soft)"],
     ]);
     expectDeclarations(css, ".toolbar-filter-status", [
       ["display", "inline-flex"],

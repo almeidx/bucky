@@ -228,6 +228,7 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     const uploadDialog = page.getByRole("dialog", { name: "Upload dialog" });
     await expect(uploadDialog).toBeVisible();
     await expect(uploadDialog.getByText("drop-upload.txt")).toBeVisible();
+    await expectUploadDialogPixels(uploadDialog);
     await uploadDialog.getByLabel("Start upload").click();
     const uploadReport = page.locator(".operation-report").filter({ hasText: "Upload · queued" });
     await expect(uploadReport).toBeVisible();
@@ -529,6 +530,19 @@ async function expectPreviewPopoverPixels(page: Page): Promise<void> {
   expect(stats.darkText / stats.total).toBeGreaterThan(0.0005);
   expect(stats.blueAccent).toBeGreaterThan(20);
   expect(stats.warningHighlight).toBeGreaterThan(5);
+}
+
+async function expectUploadDialogPixels(dialog: Locator): Promise<void> {
+  const screenshot = await dialog.screenshot({ animations: "disabled" });
+  const image = decodePng(screenshot);
+  const stats = summarizePixels(image);
+
+  expect(image.width).toBeGreaterThanOrEqual(360);
+  expect(image.height).toBeGreaterThanOrEqual(180);
+  expect(stats.total).toBeGreaterThan(60_000);
+  expect(stats.coarseColors).toBeGreaterThan(10);
+  expect(stats.nonWhite / stats.total).toBeGreaterThan(0.01);
+  expect(stats.darkText / stats.total).toBeGreaterThan(0.0005);
 }
 
 async function expectPreviewPopoverLayout(page: Page): Promise<void> {
