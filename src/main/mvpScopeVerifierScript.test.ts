@@ -295,6 +295,31 @@ describe("MVP scope verifier script", () => {
     ]);
   });
 
+  it("ignores blank and comment lines inside multiline workflow run blocks", async () => {
+    const verifier = await loadVerifier();
+    const failures: string[] = [];
+
+    verifier.inspectWorkflowSource(
+      ".github/workflows/ci.yml",
+      [
+        "name: CI",
+        "jobs:",
+        "  linux:",
+        "    steps:",
+        "      - run: |",
+        "          # pnpm run package:flatpak",
+        "          ",
+        "          pnpm run package:appimage:prepared",
+        "      - run: pnpm run package:zip",
+      ].join("\n"),
+      failures,
+    );
+
+    expect(failures).toEqual([
+      ".github/workflows/ci.yml:9 is blocked: post-MVP package artifact command",
+    ]);
+  });
+
   it("requires MVP CI workflow commands and AppImage artifact upload settings", async () => {
     const verifier = await loadVerifier();
     const allowedFailures: string[] = [];
