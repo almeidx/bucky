@@ -3334,6 +3334,12 @@ describe("Bucky renderer", () => {
     expect(listPrefix).toHaveBeenLastCalledWith(
       expect.objectContaining({ continuationToken: "page-2" }),
     );
+    expect(await screen.findByText("Loading next page.")).toBeInTheDocument();
+
+    fireEvent.scroll(objectList);
+    await nextTick();
+
+    expect(listPrefix).toHaveBeenCalledTimes(2);
 
     nextPage.resolve({
       bucket: "example-backups",
