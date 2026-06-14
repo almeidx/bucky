@@ -36,6 +36,36 @@ function deserializeIpcError(error: unknown): unknown {
   }
 }
 
+function droppedFilePath(file: File): string | undefined {
+  try {
+    const path = webUtils.getPathForFile(file);
+    return path ? path : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function droppedFilePaths(files: File[], items: DataTransferItem[] = []): string[] {
+  const paths = new Set<string>();
+  const addFile = (file: File | null): void => {
+    if (!file) {
+      return;
+    }
+    const path = droppedFilePath(file);
+    if (path) {
+      paths.add(path);
+    }
+  };
+
+  files.forEach(addFile);
+  items.forEach((item) => {
+    if (item.kind === "file") {
+      addFile(item.getAsFile());
+    }
+  });
+  return Array.from(paths);
+}
+
 function createIpcApi(): BuckyApi {
   return {
     snapshot: () => invokeIpc("snapshot"),
@@ -79,10 +109,7 @@ function createIpcApi(): BuckyApi {
     chooseDirectory: (defaultPath) => invokeIpc("platform:choose-directory", defaultPath),
     chooseSavePath: (defaultPath) => invokeIpc("platform:choose-save-path", defaultPath),
     chooseUploadPaths: () => invokeIpc("platform:choose-upload-paths"),
-    droppedFilePaths: (files) =>
-      files
-        .map((file) => webUtils.getPathForFile(file))
-        .filter((path): path is string => Boolean(path)),
+    droppedFilePaths,
     localPathExists: (path) => invokeIpc("platform:path-exists", path),
     revealPath: (path) => invokeIpc("platform:reveal", path),
     openPath: (path) => invokeIpc("platform:open", path),

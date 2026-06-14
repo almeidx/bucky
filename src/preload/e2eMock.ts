@@ -275,7 +275,18 @@ export function createE2eMockApi(): BuckyApi {
     chooseDirectory: async () => "/tmp/bucky-e2e-downloads",
     chooseSavePath: async () => "/tmp/bucky-e2e-downloads/manifest.json",
     chooseUploadPaths: async () => ["/tmp/bucky-e2e-uploads/manifest.json"],
-    droppedFilePaths: (files) => files.map((file) => file.name),
+    droppedFilePaths: (files, items = []) => {
+      const paths = new Set(files.map((file) => file.name));
+      items.forEach((item) => {
+        if (item.kind === "file") {
+          const file = item.getAsFile();
+          if (file) {
+            paths.add(file.name);
+          }
+        }
+      });
+      return Array.from(paths);
+    },
     localPathExists: async () => false,
     revealPath: async () => undefined,
     openPath: async () => undefined,

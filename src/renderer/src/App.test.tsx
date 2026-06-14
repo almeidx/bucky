@@ -13348,8 +13348,58 @@ describe("Bucky renderer", () => {
         conflictPolicy: "overwrite",
       }),
     );
-    expect(droppedFilePaths).toHaveBeenCalledWith([file]);
+    expect(droppedFilePaths).toHaveBeenCalledWith([file], []);
     expect(api.chooseUploadPaths).not.toHaveBeenCalled();
+  });
+
+  it("opens an upload dialog from dropped directory items", async () => {
+    const startUpload = vi.fn(async () => makeOperationReport("op_upload", "upload"));
+    const droppedDirectory = new File([], "local-site");
+    const directoryItem = {
+      kind: "file",
+      getAsFile: vi.fn(() => droppedDirectory),
+    } as unknown as DataTransferItem;
+    const droppedFilePaths = vi.fn(() => ["/tmp/local-site"]);
+    await renderWithMockApi({
+      api: {
+        droppedFilePaths,
+        startUpload,
+      },
+    });
+    const user = userEvent.setup();
+    const objectList = await screen.findByRole("grid", { name: "Object list" });
+
+    fireEvent.dragOver(objectList, {
+      dataTransfer: {
+        dropEffect: "none",
+        files: [],
+        items: [directoryItem],
+        types: ["Files"],
+      },
+    });
+    fireEvent.drop(objectList, {
+      dataTransfer: {
+        files: [],
+        items: [directoryItem],
+        types: ["Files"],
+      },
+    });
+
+    const dialog = await screen.findByRole("dialog", { name: "Upload dialog" });
+    expect(within(dialog).getByText("/tmp/local-site")).toBeInTheDocument();
+    await user.click(within(dialog).getByLabelText("Start upload"));
+
+    await waitFor(() =>
+      expect(startUpload).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        prefix: "",
+        paths: ["/tmp/local-site"],
+        conflictPolicy: "overwrite",
+      }),
+    );
+    expect(droppedFilePaths).toHaveBeenCalledWith([], [directoryItem]);
+    expect(directoryItem.getAsFile).not.toHaveBeenCalled();
   });
 
   it("surfaces upload picker failures without opening a dialog", async () => {
@@ -13456,7 +13506,7 @@ describe("Bucky renderer", () => {
       },
     });
 
-    expect(droppedFilePaths).toHaveBeenCalledWith([file]);
+    expect(droppedFilePaths).toHaveBeenCalledWith([file], []);
     expect(
       await screen.findByText("Dropped items did not expose local paths for upload."),
     ).toBeInTheDocument();

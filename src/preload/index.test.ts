@@ -201,6 +201,59 @@ describe("preload bridge", () => {
     expect(electronMock.webUtils.getPathForFile).toHaveBeenCalledWith(expect.any(File));
   });
 
+  it("extracts dropped upload paths from file and item lists", async () => {
+    const api = await loadPreloadApi();
+    const visibleFile = new File(["x"], "object.txt");
+    const duplicateItem = {
+      kind: "file",
+      getAsFile: vi.fn(() => visibleFile),
+    } as unknown as DataTransferItem;
+    const directoryFile = new File([], "dropped-directory");
+    const directoryItem = {
+      kind: "file",
+      getAsFile: vi.fn(() => directoryFile),
+    } as unknown as DataTransferItem;
+    const emptyDirectoryItem = {
+      kind: "file",
+      getAsFile: vi.fn(() => null),
+    } as unknown as DataTransferItem;
+    const textItem = {
+      kind: "string",
+      getAsFile: vi.fn(() => new File(["ignored"], "ignored.txt")),
+    } as unknown as DataTransferItem;
+
+    expect(
+      api.droppedFilePaths(
+        [visibleFile],
+        [duplicateItem, directoryItem, emptyDirectoryItem, textItem],
+      ),
+    ).toEqual(["/tmp/uploads/object.txt", "/tmp/uploads/dropped-directory"]);
+    expect(duplicateItem.getAsFile).toHaveBeenCalledOnce();
+    expect(directoryItem.getAsFile).toHaveBeenCalledOnce();
+    expect(emptyDirectoryItem.getAsFile).toHaveBeenCalledOnce();
+    expect(textItem.getAsFile).not.toHaveBeenCalled();
+  });
+
+  it("drops blank and invalid local paths from upload drops", async () => {
+    const api = await loadPreloadApi();
+    const blankFile = new File(["x"], "blank.txt");
+    const invalidFile = new File(["x"], "invalid.txt");
+    const validFile = new File(["x"], "valid.txt");
+    electronMock.webUtils.getPathForFile.mockImplementation((file: File) => {
+      if (file.name === "blank.txt") {
+        return "";
+      }
+      if (file.name === "invalid.txt") {
+        throw new Error("not backed by a local file");
+      }
+      return `/tmp/uploads/${file.name}`;
+    });
+
+    expect(api.droppedFilePaths([blankFile, invalidFile, validFile])).toEqual([
+      "/tmp/uploads/valid.txt",
+    ]);
+  });
+
   it("uses the E2E mock API only when explicitly enabled under test", async () => {
     process.env.BUCKY_E2E_MOCK = "1";
     const api = await loadPreloadApi();

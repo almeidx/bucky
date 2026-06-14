@@ -4867,7 +4867,10 @@ export default function App(): ReactElement {
     }
     event.preventDefault();
     setDraggingUpload(false);
-    const paths = api.droppedFilePaths(Array.from(event.dataTransfer.files));
+    const paths = api.droppedFilePaths(
+      Array.from(event.dataTransfer.files),
+      event.dataTransfer.items ? Array.from(event.dataTransfer.items) : [],
+    );
     if (paths.length === 0) {
       setPage((current) => ({
         ...current,
