@@ -168,6 +168,53 @@ describe("app CSS layout contract", () => {
     ]);
   });
 
+  it("keeps toolbar path and filter controls constrained", async () => {
+    const css = await readFile(cssPath, "utf8");
+
+    expectDeclarations(css, ".toolbar", [
+      ["display", "flex"],
+      ["align-items", "center"],
+      ["gap", "8px"],
+      ["min-width", "0"],
+    ]);
+    expectDeclarations(css, ".pathbar", [
+      ["display", "grid"],
+      ["height", "38px"],
+      ["grid-template-columns", "auto minmax(0, 1fr)"],
+      ["flex", "1"],
+    ]);
+    expectDeclarations(css, ".bucket-filter", [
+      ["display", "grid"],
+      ["height", "38px"],
+      ["width", "min(320px, 28vw)"],
+      ["grid-template-columns", "auto minmax(0, 1fr)"],
+    ]);
+    expectDeclarations(css, ".pathbar input", [
+      ["width", "100%"],
+      ["min-width", "0"],
+      ["border", "0"],
+      ["outline", "none"],
+    ]);
+    expectDeclarations(css, ".bucket-filter input", [
+      ["width", "100%"],
+      ["min-width", "0"],
+      ["border", "0"],
+      ["outline", "none"],
+    ]);
+    expectDeclarations(css, ".loaded-count", [
+      ["display", "inline-flex"],
+      ["min-width", "56px"],
+      ["justify-content", "flex-end"],
+      ["font-variant-numeric", "tabular-nums"],
+    ]);
+    expectDeclarations(css, ".filter-scope", [
+      ["max-width", "210px"],
+      ["overflow", "hidden"],
+      ["text-overflow", "ellipsis"],
+      ["white-space", "nowrap"],
+    ]);
+  });
+
   it("aligns reusable app buttons", async () => {
     const css = await readFile(cssPath, "utf8");
 
