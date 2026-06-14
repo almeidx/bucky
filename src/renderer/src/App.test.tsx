@@ -1913,6 +1913,44 @@ describe("Bucky renderer", () => {
     );
   });
 
+  it("does not issue load-all requests when a truncated page has no continuation token", async () => {
+    const listPrefix = vi.fn(async () => ({
+      bucket: "example-backups",
+      prefix: "",
+      rows: [
+        {
+          id: "object:first-page.log",
+          type: "object" as const,
+          key: "first-page.log",
+          displayName: "first-page.log",
+          size: 1,
+        },
+      ],
+      isTruncated: true,
+      loadedCount: 1,
+      statusMessage: "Loaded first page.",
+    }));
+    await renderWithMockApi({ api: { listPrefix } });
+    const user = userEvent.setup();
+
+    expect(await screen.findByText("first-page.log")).toBeInTheDocument();
+    expect(screen.getByText("Showing 1 loaded rows; more may exist.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Load all rows" }));
+    const dialog = await screen.findByRole("dialog", { name: "Load All Rows dialog" });
+    await user.click(within(dialog).getByRole("button", { name: "Load all rows" }));
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Load All Rows dialog" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(listPrefix).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("first-page.log")).toBeInTheDocument();
+    expect(screen.getByText("More available")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Cancel load all")).not.toBeInTheDocument();
+  });
+
   it("marks the active bucket erroring when load-all fails and clears it on recovery", async () => {
     let continuationAttempts = 0;
     const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => {
