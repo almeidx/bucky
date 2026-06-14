@@ -790,6 +790,51 @@ describe("OperationQueue", () => {
     }
   });
 
+  it("cancels uploads from the running notification before discovering local paths", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bucky-upload-cancel-before-discovery-"));
+    const filePath = join(root, "queued.txt");
+    try {
+      await writeFile(filePath, "queued");
+      const adapter = makeAdapter({
+        putObject: vi.fn(async () => {
+          throw new Error("upload should not start after immediate cancellation");
+        }),
+      });
+      const queue = new OperationQueue(adapter, makeLogger());
+      let canceled = false;
+      queue.onChange(() => {
+        const report = queue.reports.find((item) => item.summary.startsWith("Upload running:"));
+        if (!canceled && report?.status === "running") {
+          canceled = true;
+          queue.cancelOperation(report.id);
+        }
+      });
+
+      const report = await queue.startUpload({
+        connectionId,
+        bucket: "bucket",
+        prefix: "uploads/",
+        paths: [filePath],
+        conflictPolicy: "overwrite",
+      });
+      await waitForReport(queue, report.id);
+
+      expect(adapter.putObject).not.toHaveBeenCalled();
+      expect(queue.transfers).toHaveLength(0);
+      expect(queue.reports.find((item) => item.id === report.id)).toEqual(
+        expect.objectContaining({
+          status: "canceled",
+          succeeded: 0,
+          failed: 0,
+          canceled: 0,
+          summary: "upload canceled: 0 succeeded, 0 failed, 0 canceled, 0 skipped.",
+        }),
+      );
+    } finally {
+      await rm(root, { force: true, recursive: true });
+    }
+  });
+
   it("rejects upload operation retries when failed details no longer match attempted items", async () => {
     const root = await mkdtemp(join(tmpdir(), "bucky-upload-stale-operation-retry-"));
     const filePath = join(root, "retry.txt");

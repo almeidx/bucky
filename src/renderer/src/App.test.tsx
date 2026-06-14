@@ -13149,6 +13149,86 @@ describe("Bucky renderer", () => {
     expect(screen.queryByRole("dialog", { name: "Upload dialog" })).toBeNull();
   });
 
+  it("suppresses stale upload picker failures after the active tab changes", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const picker = deferred<string[]>();
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        chooseUploadPaths: vi.fn(() => picker.promise),
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+
+    await user.click(screen.getByLabelText("Upload files or folders"));
+    await waitFor(() => expect(api.chooseUploadPaths).toHaveBeenCalledOnce());
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      picker.reject(new Error("Portal picker closed unexpectedly."));
+      await picker.promise.catch(() => undefined);
+    });
+
+    expect(api.startUpload).not.toHaveBeenCalled();
+    expect(
+      await screen.findByText(
+        "Upload target changed. Choose the files or folders again to upload.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Upload file selection failed/u)).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Upload dialog" })).toBeNull();
+  });
+
+  it("suppresses stale upload start failures after the active tab changes", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const uploadStart = deferred<Awaited<ReturnType<BuckyApi["startUpload"]>>>();
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        chooseUploadPaths: vi.fn(async () => ["/tmp/site"]),
+        startUpload: vi.fn(() => uploadStart.promise),
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+
+    await user.click(screen.getByLabelText("Upload files or folders"));
+    const dialog = await screen.findByRole("dialog", { name: "Upload dialog" });
+    await user.click(within(dialog).getByLabelText("Start upload"));
+    await waitFor(() => expect(api.startUpload).toHaveBeenCalledOnce());
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      uploadStart.reject(new Error("Upload queue unavailable."));
+      await uploadStart.promise.catch(() => undefined);
+    });
+
+    expect(
+      await screen.findByText(
+        "Upload target changed. Choose the files or folders again to upload.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Upload start failed/u)).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Upload dialog" })).toBeNull();
+  });
+
   it("caps long upload path previews with a remaining item count", async () => {
     const chooseUploadPaths = vi.fn(async () => [
       "/tmp/site/root",
