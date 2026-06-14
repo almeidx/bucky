@@ -854,8 +854,11 @@ describe("app CSS layout contract", () => {
     ]);
     expectDeclarations(css, ".palette button", [
       ["height", "36px"],
+      ["overflow", "hidden"],
       ["justify-content", "flex-start"],
       ["padding", "0 10px"],
+      ["text-overflow", "ellipsis"],
+      ["white-space", "nowrap"],
     ]);
     expectDeclarations(css, '.palette button[data-active="true"]', [
       ["border-color", "var(--accent-border)"],

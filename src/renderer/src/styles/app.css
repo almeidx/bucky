@@ -1805,8 +1805,11 @@ dd {
 
 .palette button {
   height: 36px;
+  overflow: hidden;
   justify-content: flex-start;
   padding: 0 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .palette button[data-active="true"] {
