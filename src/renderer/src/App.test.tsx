@@ -9593,6 +9593,69 @@ describe("Bucky renderer", () => {
     );
   });
 
+  it("cleans restored legacy selected-key deletes without selected row ids", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const initialState = makeState();
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    const objectList = await screen.findByRole("grid", { name: "Object list" });
+
+    expect(await screen.findByText("manifest.json")).toBeInTheDocument();
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(
+        makeSnapshot({
+          ...initialState,
+          tabs: [
+            {
+              ...initialState.tabs[0]!,
+              loaded: true,
+              selectedKeys: ["manifest.json", "README.md"],
+              selectedRowIds: undefined,
+            },
+          ],
+        }),
+      );
+    });
+    expect(await screen.findByRole("heading", { name: "2 selected" })).toBeInTheDocument();
+    vi.mocked(api.updateTab).mockClear();
+
+    await user.click(screen.getByLabelText("Delete"));
+    expect(await screen.findByText("Delete 2 selected objects?")).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Confirm delete"));
+
+    await waitFor(() =>
+      expect(api.startDelete).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        keys: ["manifest.json", "README.md"],
+        prefixes: [],
+      }),
+    );
+    await waitFor(() =>
+      expect(
+        within(objectList).queryByRole("rowheader", { name: "manifest.json" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(within(objectList).queryByRole("rowheader", { name: "README.md" })).toBeNull();
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          selectedKeys: [],
+          selectedRowIds: [],
+        }),
+      ),
+    );
+  });
+
   it("keeps optimistic delete rows removed when selection cleanup persistence fails", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();

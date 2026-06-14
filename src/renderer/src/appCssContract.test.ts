@@ -21,6 +21,9 @@ describe("app CSS layout contract", () => {
     ]);
     expectDeclarations(css, ".topbar", [["grid-row", "1"]]);
     expectDeclarations(css, ".tabs", [
+      ["display", "flex"],
+      ["align-items", "center"],
+      ["gap", "8px"],
       ["min-height", "32px"],
       ["overflow-x", "auto"],
       ["overflow-y", "hidden"],

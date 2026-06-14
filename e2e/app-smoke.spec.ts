@@ -29,7 +29,8 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await page.setViewportSize({ width: 1580, height: 1045 });
     await expect(page).toHaveTitle("Bucky");
 
-    await expect(page.getByText("Bucky")).toBeVisible();
+    await expect(page.locator(".sidebar").getByText("Connections")).toBeVisible();
+    await expect(page.locator(".sidebar").getByText("Bucky", { exact: true })).toHaveCount(0);
     await expect(page.getByText("AKIA...E2E · verified")).toBeVisible();
     await expect(page.getByRole("button", { name: "Providers menu" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Open bucket example-backups" })).toBeVisible();
