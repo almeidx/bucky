@@ -1566,6 +1566,52 @@ describe("Bucky renderer", () => {
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("archive/");
   });
 
+  it("does not surface filter persistence failures after active tab changes", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const filterUpdate = deferred<AppState>();
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.updateTab).mockImplementationOnce(() => filterUpdate.promise);
+
+    fireEvent.change(screen.getByLabelText("Toolbar filter loaded rows"), {
+      target: { value: "readme" },
+    });
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({ filterText: "readme" }),
+      ),
+    );
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      filterUpdate.reject(new Error("State store unavailable."));
+      await filterUpdate.promise.catch(() => undefined);
+    });
+
+    expect(
+      await screen.findByText("View state changed. Repeat the action to continue."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("Filter update failed: State store unavailable."),
+    ).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("archive/");
+  });
+
   it("gates partial-prefix filtering behind an explicit load-all action", async () => {
     const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => {
       if (request.continuationToken) {
@@ -14432,6 +14478,97 @@ describe("Bucky renderer", () => {
     } finally {
       process.off("unhandledRejection", onUnhandled);
     }
+  });
+
+  it("does not surface toolbar Back persistence failures after active tab changes", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const navigationUpdate = deferred<AppState>();
+    const initialState = makeState({
+      prefix: "configs/",
+      historyBack: [{ connectionId, bucket: "example-backups", prefix: "" }],
+      historyForward: [],
+      selectedKeys: ["configs/item.json"],
+      sort: { column: "name", direction: "desc", complete: true },
+      loaded: true,
+    });
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
+      bucket: request.bucket,
+      prefix: request.prefix,
+      rows:
+        request.prefix === "configs/"
+          ? [
+              {
+                id: "object:configs/item.json",
+                type: "object" as const,
+                key: "configs/item.json",
+                displayName: "item.json",
+                size: 128,
+              },
+            ]
+          : [
+              {
+                id: "object:root-item.json",
+                type: "object" as const,
+                key: "root-item.json",
+                displayName: "root-item.json",
+                size: 256,
+              },
+            ],
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: "End of prefix.",
+    }));
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        listPrefix,
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await screen.findByText("item.json");
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    vi.mocked(api.updateTab).mockClear();
+    listPrefix.mockClear();
+    vi.mocked(api.updateTab).mockImplementationOnce(() => navigationUpdate.promise);
+
+    await user.click(screen.getByLabelText("Back"));
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          prefix: "",
+          historyBack: [],
+          historyForward: [
+            expect.objectContaining({
+              connectionId,
+              bucket: "example-backups",
+              prefix: "configs/",
+            }),
+          ],
+        }),
+      ),
+    );
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      navigationUpdate.reject(new Error("State store unavailable."));
+      await navigationUpdate.promise.catch(() => undefined);
+    });
+
+    expect(
+      await screen.findByText("Navigation context changed. Repeat the navigation to continue."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("Navigation update failed: State store unavailable."),
+    ).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("archive/");
+    expect(listPrefix).not.toHaveBeenCalled();
   });
 
   it("surfaces toolbar Forward persistence failures without loading the history prefix", async () => {

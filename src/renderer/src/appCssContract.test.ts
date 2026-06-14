@@ -123,6 +123,37 @@ describe("app CSS layout contract", () => {
     expectDeclarations(css, ".danger-button", [["color", "#b42318"]]);
   });
 
+  it("keeps warning strips compact and themeable", async () => {
+    const css = await readFile(cssPath, "utf8");
+
+    expectDeclarations(css, ".warning-stack", [
+      ["grid-row", "2"],
+      ["display", "grid"],
+    ]);
+    expectDeclarations(css, ".warning-strip", [
+      ["display", "flex"],
+      ["align-items", "center"],
+      ["gap", "8px"],
+      ["padding", "8px 14px"],
+      ["border-bottom", "1px solid #edd8a2"],
+    ]);
+    expectDeclarations(css, ".warning-strip span", [
+      ["min-width", "0"],
+      ["flex", "1"],
+    ]);
+    expectDeclarations(css, ".warning-dismiss", [["margin-left", "auto"]]);
+    expectDeclarations(css, ".warning-strip", [
+      ["border-color", "var(--warning-border)"],
+      ["color", "var(--warning-text)"],
+      ["background", "var(--warning-bg)"],
+    ]);
+    expectDeclarations(css, ".inline-warning", [
+      ["border-color", "var(--warning-border)"],
+      ["color", "var(--warning-text)"],
+      ["background", "var(--warning-bg)"],
+    ]);
+  });
+
   it("keeps inspector, status, and drawer panes bounded", async () => {
     const css = await readFile(cssPath, "utf8");
 
