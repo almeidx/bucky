@@ -149,6 +149,7 @@ interface ProviderCapabilities {
   copyObjectTaggingDirective: boolean;
   copyObjectTaggingFallback: boolean;
   objectTagging: boolean;
+  singleCopyObject: boolean;
 }
 
 interface NormalizedProviderTag {
@@ -793,6 +794,8 @@ export class S3Adapter {
       normalized.connectionId,
       normalized.destinationBucket,
     );
+    const capabilities = providerCapabilitiesFor(connection);
+    const runSdk = <T>(fn: () => Promise<T>) => this.limitFor(normalized.connectionId)(fn);
     if ((normalized.size ?? 0) > this.multipartCopyThresholdBytes) {
       const { client: sourceClient } =
         normalized.sourceBucket === normalized.destinationBucket
@@ -800,13 +803,22 @@ export class S3Adapter {
           : await this.bundle(normalized.connectionId, normalized.sourceBucket);
       await multipartCopyObject({ sourceClient, destinationClient }, normalized, normalized.size!, {
         abortSignal: normalized.abortSignal,
-        capabilities: providerCapabilitiesFor(connection),
-        runSdk: (fn) => this.limitFor(normalized.connectionId)(fn),
+        capabilities,
+        runSdk,
       });
       return;
     }
-    const capabilities = providerCapabilitiesFor(connection);
-    const runSdk = <T>(fn: () => Promise<T>) => this.limitFor(normalized.connectionId)(fn);
+    if (!capabilities.singleCopyObject) {
+      const { client: sourceClient } =
+        normalized.sourceBucket === normalized.destinationBucket
+          ? { client: destinationClient }
+          : await this.bundle(normalized.connectionId, normalized.sourceBucket);
+      await clientSideCopyObject({ sourceClient, destinationClient }, normalized, {
+        abortSignal: normalized.abortSignal,
+        runSdk,
+      });
+      return;
+    }
     await sendCopyObjectWithTaggingFallback({
       client: destinationClient,
       input: {
@@ -919,6 +931,28 @@ export class S3Adapter {
     const cacheControl = normalizeOptionalHeaderValue(input.cacheControl);
     const storageClass = sdkStorageClass(input.storageClass);
     const runSdk = <T>(fn: () => Promise<T>) => this.limitFor(identity.connectionId)(fn);
+    if (!capabilities.singleCopyObject) {
+      await clientSideCopyObject(
+        { sourceClient: client, destinationClient: client },
+        {
+          sourceBucket: identity.bucket,
+          sourceKey: identity.key,
+          destinationBucket: identity.bucket,
+          destinationKey: identity.key,
+        },
+        {
+          abortSignal: input.abortSignal,
+          contentType,
+          contentDisposition,
+          contentEncoding,
+          cacheControl,
+          metadata,
+          storageClass,
+          runSdk,
+        },
+      );
+      return;
+    }
     await sendCopyObjectWithTaggingFallback({
       client,
       input: {
@@ -1098,6 +1132,7 @@ const DEFAULT_PROVIDER_CAPABILITIES: ProviderCapabilities = {
   copyObjectTaggingDirective: true,
   copyObjectTaggingFallback: true,
   objectTagging: true,
+  singleCopyObject: true,
 };
 
 const PROVIDER_CAPABILITIES: Partial<
@@ -1107,6 +1142,7 @@ const PROVIDER_CAPABILITIES: Partial<
     copyObjectTaggingDirective: false,
     copyObjectTaggingFallback: true,
     objectTagging: false,
+    singleCopyObject: false,
   },
 };
 

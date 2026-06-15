@@ -3999,7 +3999,7 @@ describe("S3Adapter", () => {
     expect(awsMock.send.mock.calls[0]?.[0]?.input.Metadata).toEqual({ owner: "ops" });
   });
 
-  it("omits tag-copy directives for Cloudflare R2 copy requests", async () => {
+  it("uses client-side object copies for Cloudflare R2 single-part copy requests", async () => {
     const adapter = await createAdapter(
       {},
       {
@@ -4008,7 +4008,24 @@ describe("S3Adapter", () => {
         region: "auto",
       },
     );
-    awsMock.send.mockResolvedValue({});
+    const copyBody = Readable.from(["copy"]);
+    const rewriteBody = Readable.from(["rewrite"]);
+    awsMock.send
+      .mockResolvedValueOnce({
+        Body: copyBody,
+        ContentLength: 4,
+        ContentType: "application/json",
+        Metadata: { owner: "ops" },
+        StorageClass: "STANDARD",
+      })
+      .mockResolvedValueOnce({})
+      .mockResolvedValueOnce({
+        Body: rewriteBody,
+        ContentLength: 7,
+        ContentType: "text/plain",
+        Metadata: { old: "value" },
+      })
+      .mockResolvedValueOnce({});
 
     await adapter.copyObject({
       connectionId: "conn" as ConnectionId,
@@ -4024,29 +4041,44 @@ describe("S3Adapter", () => {
       userMetadata: { owner: "ops" },
     });
 
-    expect(awsMock.send.mock.calls[0]?.[0]?.constructor.name).toBe("CopyObjectCommand");
-    expect(awsMock.send.mock.calls[0]?.[0]?.input).toEqual(
-      expect.objectContaining({
-        Bucket: "bucket",
-        Key: "api/meta2.json",
-        CopySource: "bucket/api/meta.json",
-        MetadataDirective: "COPY",
-      }),
-    );
-    expect(awsMock.send.mock.calls[0]?.[0]?.input).not.toHaveProperty("TaggingDirective");
-    expect(awsMock.send.mock.calls[1]?.[0]?.constructor.name).toBe("CopyObjectCommand");
+    expect(awsMock.send.mock.calls.map((call) => call[0]?.constructor.name)).toEqual([
+      "GetObjectCommand",
+      "PutObjectCommand",
+      "GetObjectCommand",
+      "PutObjectCommand",
+    ]);
+    expect(awsMock.send.mock.calls[0]?.[0]?.input).toEqual({
+      Bucket: "bucket",
+      Key: "api/meta.json",
+    });
     expect(awsMock.send.mock.calls[1]?.[0]?.input).toEqual(
       expect.objectContaining({
         Bucket: "bucket",
         Key: "api/meta2.json",
-        CopySource: "bucket/api/meta2.json",
-        MetadataDirective: "REPLACE",
+        Body: copyBody,
+        ContentLength: 4,
+        ContentType: "application/json",
+        Metadata: { owner: "ops" },
+        StorageClass: "STANDARD",
       }),
     );
-    expect(awsMock.send.mock.calls[1]?.[0]?.input).not.toHaveProperty("TaggingDirective");
+    expect(awsMock.send.mock.calls[2]?.[0]?.input).toEqual({
+      Bucket: "bucket",
+      Key: "api/meta2.json",
+    });
+    expect(awsMock.send.mock.calls[3]?.[0]?.input).toEqual(
+      expect.objectContaining({
+        Bucket: "bucket",
+        Key: "api/meta2.json",
+        Body: rewriteBody,
+        ContentLength: 7,
+        ContentType: "text/plain",
+        Metadata: { owner: "ops" },
+      }),
+    );
   });
 
-  it("falls back to client-side copy when Cloudflare R2 rejects default tag-copy behavior", async () => {
+  it("preserves source headers during Cloudflare R2 client-side copy", async () => {
     const adapter = await createAdapter(
       {},
       {
@@ -4056,12 +4088,7 @@ describe("S3Adapter", () => {
       },
     );
     const body = Readable.from(["{}"]);
-    const unsupported = Object.assign(
-      new Error("Header 'x-amz-tagging-directive' with value 'COPY' not implemented"),
-      { Code: "NotImplemented" },
-    );
     awsMock.send
-      .mockRejectedValueOnce(unsupported)
       .mockResolvedValueOnce({
         Body: body,
         ContentLength: 2,
@@ -4083,16 +4110,14 @@ describe("S3Adapter", () => {
     });
 
     expect(awsMock.send.mock.calls.map((call) => call[0]?.constructor.name)).toEqual([
-      "CopyObjectCommand",
       "GetObjectCommand",
       "PutObjectCommand",
     ]);
-    expect(awsMock.send.mock.calls[0]?.[0]?.input).not.toHaveProperty("TaggingDirective");
-    expect(awsMock.send.mock.calls[1]?.[0]?.input).toEqual({
+    expect(awsMock.send.mock.calls[0]?.[0]?.input).toEqual({
       Bucket: "bucket",
       Key: "api/meta.json",
     });
-    expect(awsMock.send.mock.calls[2]?.[0]?.input).toEqual({
+    expect(awsMock.send.mock.calls[1]?.[0]?.input).toEqual({
       Bucket: "bucket",
       Key: "api/meta2.json",
       Body: body,
@@ -4106,11 +4131,11 @@ describe("S3Adapter", () => {
     });
   });
 
-  it("falls back to client-side copy when R2 reports unsupported tag-copy fields", async () => {
+  it("falls back to client-side copy when custom providers report unsupported tag-copy fields", async () => {
     const adapter = await createAdapter(
       {},
       {
-        provider: "cloudflare-r2",
+        provider: "custom",
         endpoint: "https://objects.example",
         region: "auto",
       },
@@ -4125,6 +4150,7 @@ describe("S3Adapter", () => {
       },
     );
     awsMock.send
+      .mockRejectedValueOnce(unsupported)
       .mockRejectedValueOnce(unsupported)
       .mockResolvedValueOnce({
         Body: body,
@@ -4144,15 +4170,19 @@ describe("S3Adapter", () => {
 
     expect(awsMock.send.mock.calls.map((call) => call[0]?.constructor.name)).toEqual([
       "CopyObjectCommand",
+      "CopyObjectCommand",
       "GetObjectCommand",
       "PutObjectCommand",
     ]);
-    expect(awsMock.send.mock.calls[0]?.[0]?.input).not.toHaveProperty("TaggingDirective");
-    expect(awsMock.send.mock.calls[1]?.[0]?.input).toEqual({
+    expect(awsMock.send.mock.calls[0]?.[0]?.input).toEqual(
+      expect.objectContaining({ TaggingDirective: "COPY" }),
+    );
+    expect(awsMock.send.mock.calls[1]?.[0]?.input).not.toHaveProperty("TaggingDirective");
+    expect(awsMock.send.mock.calls[2]?.[0]?.input).toEqual({
       Bucket: "bucket",
       Key: "api/meta.json",
     });
-    expect(awsMock.send.mock.calls[2]?.[0]?.input).toEqual(
+    expect(awsMock.send.mock.calls[3]?.[0]?.input).toEqual(
       expect.objectContaining({
         Bucket: "bucket",
         Key: "api/meta2.json",
@@ -4164,7 +4194,7 @@ describe("S3Adapter", () => {
     );
   });
 
-  it("falls back to client-side metadata rewrite when Cloudflare R2 rejects tag-copy behavior", async () => {
+  it("uses client-side metadata rewrite for Cloudflare R2", async () => {
     const adapter = await createAdapter(
       {},
       {
@@ -4174,12 +4204,7 @@ describe("S3Adapter", () => {
       },
     );
     const body = Readable.from(["{}"]);
-    const unsupported = Object.assign(
-      new Error("Header 'x-amz-tagging-directive' with value 'COPY' not implemented"),
-      { Code: "NotImplemented" },
-    );
     awsMock.send
-      .mockRejectedValueOnce(unsupported)
       .mockResolvedValueOnce({
         Body: body,
         ContentLength: 2,
@@ -4200,19 +4225,14 @@ describe("S3Adapter", () => {
     });
 
     expect(awsMock.send.mock.calls.map((call) => call[0]?.constructor.name)).toEqual([
-      "CopyObjectCommand",
       "GetObjectCommand",
       "PutObjectCommand",
     ]);
-    expect(awsMock.send.mock.calls[0]?.[0]?.input).toEqual(
-      expect.objectContaining({
-        Bucket: "bucket",
-        Key: "api/meta.json",
-        MetadataDirective: "REPLACE",
-      }),
-    );
-    expect(awsMock.send.mock.calls[0]?.[0]?.input).not.toHaveProperty("TaggingDirective");
-    expect(awsMock.send.mock.calls[2]?.[0]?.input).toEqual({
+    expect(awsMock.send.mock.calls[0]?.[0]?.input).toEqual({
+      Bucket: "bucket",
+      Key: "api/meta.json",
+    });
+    expect(awsMock.send.mock.calls[1]?.[0]?.input).toEqual({
       Bucket: "bucket",
       Key: "api/meta.json",
       Body: body,
@@ -4235,7 +4255,15 @@ describe("S3Adapter", () => {
         region: "auto",
       },
     );
-    awsMock.send.mockResolvedValue({});
+    const body = Readable.from(["{}"]);
+    awsMock.send
+      .mockResolvedValueOnce({
+        Body: body,
+        ContentLength: 2,
+        ContentType: "application/json",
+        Metadata: { owner: "ops" },
+      })
+      .mockResolvedValueOnce({});
 
     await adapter.copyObject({
       connectionId: "conn" as ConnectionId,
@@ -4248,9 +4276,24 @@ describe("S3Adapter", () => {
       adapter.getTags("conn" as ConnectionId, "bucket", "api/meta2.json"),
     ).rejects.toThrow("Object tags are not supported by this provider.");
 
-    expect(awsMock.send.mock.calls[0]?.[0]?.constructor.name).toBe("CopyObjectCommand");
-    expect(awsMock.send.mock.calls[0]?.[0]?.input).not.toHaveProperty("TaggingDirective");
-    expect(awsMock.send).toHaveBeenCalledTimes(1);
+    expect(awsMock.send.mock.calls.map((call) => call[0]?.constructor.name)).toEqual([
+      "GetObjectCommand",
+      "PutObjectCommand",
+    ]);
+    expect(awsMock.send.mock.calls[0]?.[0]?.input).toEqual({
+      Bucket: "bucket",
+      Key: "api/meta.json",
+    });
+    expect(awsMock.send.mock.calls[1]?.[0]?.input).toEqual(
+      expect.objectContaining({
+        Bucket: "bucket",
+        Key: "api/meta2.json",
+        Body: body,
+        ContentLength: 2,
+        ContentType: "application/json",
+        Metadata: { owner: "ops" },
+      }),
+    );
   });
 
   it("retries copy without tag preservation when a custom endpoint rejects tag-copy headers", async () => {
@@ -4381,11 +4424,7 @@ describe("S3Adapter", () => {
         region: "auto",
       },
     );
-    const unsupported = Object.assign(
-      new Error("Header 'x-amz-tagging-directive' with value 'COPY' not implemented"),
-      { Code: "NotImplemented" },
-    );
-    awsMock.send.mockRejectedValueOnce(unsupported).mockResolvedValueOnce({});
+    awsMock.send.mockResolvedValueOnce({});
 
     await expect(
       adapter.copyObject({
@@ -4398,7 +4437,6 @@ describe("S3Adapter", () => {
     ).rejects.toThrow("Provider did not return an object body for client-side copy.");
 
     expect(awsMock.send.mock.calls.map((call) => call[0]?.constructor.name)).toEqual([
-      "CopyObjectCommand",
       "GetObjectCommand",
     ]);
   });
