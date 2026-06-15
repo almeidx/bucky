@@ -1185,6 +1185,7 @@ describe("app CSS layout contract", () => {
       ["gap", "6px"],
       ["padding", "12px 18px 18px"],
       ["border-top", "1px solid #e1e5eb"],
+      ["background", "#f8f9fb"],
     ]);
     expectDeclarations(css, ".selection-list div", [
       ["display", "grid"],
@@ -1193,12 +1194,31 @@ describe("app CSS layout contract", () => {
       ["align-items", "center"],
       ["gap", "8px"],
       ["padding", "7px 8px"],
+      ["border", "1px solid #dfe3e9"],
+      ["border-radius", "6px"],
+      ["background", "#ffffff"],
     ]);
     expectDeclarations(css, ".selection-list code", [
       ["min-width", "0"],
       ["overflow", "hidden"],
       ["text-overflow", "ellipsis"],
       ["white-space", "nowrap"],
+    ]);
+    expectDeclarations(css, ".selection-list span", [
+      ["color", "#6b7280"],
+      ["font-size", "12px"],
+    ]);
+    expectDeclarations(css, ".selection-list small", [
+      ["color", "#6b7280"],
+      ["font-size", "12px"],
+    ]);
+    expectDeclarations(css, ".selection-list", [
+      ["border-color", "var(--border)"],
+      ["background", "var(--surface-muted)"],
+    ]);
+    expectDeclarations(css, ".selection-list div", [
+      ["border-color", "var(--border)"],
+      ["background", "var(--surface)"],
     ]);
     expectDeclarations(css, ".selection-list code", [["color", "var(--text)"]]);
   });
