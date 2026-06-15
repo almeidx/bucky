@@ -4776,7 +4776,7 @@ describe("S3Adapter", () => {
     );
   });
 
-  it("skips unsupported Cloudflare R2 tag preservation during multipart copy", async () => {
+  it("streams Cloudflare R2 copies even when the size crosses the multipart threshold", async () => {
     const adapter = await createAdapter(
       {},
       {
@@ -4787,13 +4787,14 @@ describe("S3Adapter", () => {
       undefined,
       { multipartCopyThresholdBytes: 1 },
     );
+    const body = Readable.from(["{}"]);
     awsMock.send
       .mockResolvedValueOnce({
+        Body: body,
+        ContentLength: 2,
         ContentType: "application/json",
         Metadata: { owner: "ops" },
       })
-      .mockResolvedValueOnce({ UploadId: "upload-1" })
-      .mockResolvedValueOnce({ CopyPartResult: { ETag: '"part-1"' } })
       .mockResolvedValueOnce({});
 
     await adapter.copyObject({
@@ -4806,20 +4807,23 @@ describe("S3Adapter", () => {
     });
 
     expect(awsMock.send.mock.calls.map((call) => call[0]?.constructor.name)).toEqual([
-      "HeadObjectCommand",
-      "CreateMultipartUploadCommand",
-      "UploadPartCopyCommand",
-      "CompleteMultipartUploadCommand",
+      "GetObjectCommand",
+      "PutObjectCommand",
     ]);
+    expect(awsMock.send.mock.calls[0]?.[0]?.input).toEqual({
+      Bucket: "bucket",
+      Key: "api/meta.json",
+    });
     expect(awsMock.send.mock.calls[1]?.[0]?.input).toEqual(
       expect.objectContaining({
         Bucket: "bucket",
         Key: "api/meta2.json",
+        Body: body,
+        ContentLength: 2,
         ContentType: "application/json",
         Metadata: { owner: "ops" },
       }),
     );
-    expect(awsMock.send.mock.calls[1]?.[0]?.input).not.toHaveProperty("Tagging");
   });
 
   it("rejects invalid metadata rewrite keys before SDK copy", async () => {
@@ -5472,6 +5476,105 @@ describe("S3Adapter", () => {
       "CompleteMultipartUploadCommand",
     ]);
     expect(awsMock.send.mock.calls[3]?.[0]?.input.CopySourceRange).toBe("bytes=0-1");
+  });
+
+  it("falls back to client-side copy when multipart part copy is unsupported", async () => {
+    const adapter = await createAdapter(
+      {},
+      { provider: "custom", endpoint: "https://objects.example" },
+      undefined,
+      { multipartCopyThresholdBytes: 1 },
+    );
+    const body = Readable.from(["{}"]);
+    const unsupportedPartCopy = Object.assign(new Error("UploadPartCopy is not implemented"), {
+      Code: "NotImplemented",
+    });
+    awsMock.send
+      .mockResolvedValueOnce({
+        ContentType: "application/json",
+        Metadata: { owner: "ops" },
+      })
+      .mockResolvedValueOnce({ TagSet: [] })
+      .mockResolvedValueOnce({ UploadId: "upload-1" })
+      .mockRejectedValueOnce(unsupportedPartCopy)
+      .mockResolvedValueOnce({})
+      .mockResolvedValueOnce({
+        Body: body,
+        ContentLength: 2,
+        ContentType: "application/json",
+        Metadata: { owner: "ops" },
+      })
+      .mockResolvedValueOnce({});
+
+    await adapter.copyObject({
+      connectionId: "conn" as ConnectionId,
+      sourceBucket: "bucket",
+      sourceKey: "api/meta.json",
+      destinationBucket: "bucket",
+      destinationKey: "api/meta2.json",
+      size: 2,
+    });
+
+    expect(awsMock.send.mock.calls.map((call) => call[0]?.constructor.name)).toEqual([
+      "HeadObjectCommand",
+      "GetObjectTaggingCommand",
+      "CreateMultipartUploadCommand",
+      "UploadPartCopyCommand",
+      "AbortMultipartUploadCommand",
+      "GetObjectCommand",
+      "PutObjectCommand",
+    ]);
+    expect(awsMock.send.mock.calls[5]?.[0]?.input).toEqual({
+      Bucket: "bucket",
+      Key: "api/meta.json",
+    });
+    expect(awsMock.send.mock.calls[6]?.[0]?.input).toEqual(
+      expect.objectContaining({
+        Bucket: "bucket",
+        Key: "api/meta2.json",
+        Body: body,
+        ContentLength: 2,
+        ContentType: "application/json",
+        Metadata: { owner: "ops" },
+      }),
+    );
+  });
+
+  it("does not fall back to client-side copy for unrelated multipart copy failures", async () => {
+    const adapter = await createAdapter(
+      {},
+      { provider: "custom", endpoint: "https://objects.example" },
+      undefined,
+      { multipartCopyThresholdBytes: 1 },
+    );
+    awsMock.send
+      .mockResolvedValueOnce({
+        ContentType: "application/json",
+        Metadata: { owner: "ops" },
+      })
+      .mockResolvedValueOnce({ TagSet: [] })
+      .mockResolvedValueOnce({ UploadId: "upload-1" })
+      .mockRejectedValueOnce(new Error("Access denied"))
+      .mockResolvedValueOnce({});
+
+    await expect(
+      adapter.copyObject({
+        connectionId: "conn" as ConnectionId,
+        sourceBucket: "bucket",
+        sourceKey: "api/meta.json",
+        destinationBucket: "bucket",
+        destinationKey: "api/meta2.json",
+        size: 2,
+      }),
+    ).rejects.toThrow("Access denied");
+
+    expect(awsMock.send.mock.calls.map((call) => call[0]?.constructor.name)).toEqual([
+      "HeadObjectCommand",
+      "GetObjectTaggingCommand",
+      "CreateMultipartUploadCommand",
+      "UploadPartCopyCommand",
+      "AbortMultipartUploadCommand",
+    ]);
   });
 
   it("continues multipart copy without tags when source tag reading fails", async () => {

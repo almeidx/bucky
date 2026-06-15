@@ -149,6 +149,7 @@ interface ProviderCapabilities {
   copyObjectTaggingDirective: boolean;
   copyObjectTaggingFallback: boolean;
   objectTagging: boolean;
+  serverSideCopy: boolean;
   singleCopyObject: boolean;
 }
 
@@ -796,19 +797,7 @@ export class S3Adapter {
     );
     const capabilities = providerCapabilitiesFor(connection);
     const runSdk = <T>(fn: () => Promise<T>) => this.limitFor(normalized.connectionId)(fn);
-    if ((normalized.size ?? 0) > this.multipartCopyThresholdBytes) {
-      const { client: sourceClient } =
-        normalized.sourceBucket === normalized.destinationBucket
-          ? { client: destinationClient }
-          : await this.bundle(normalized.connectionId, normalized.sourceBucket);
-      await multipartCopyObject({ sourceClient, destinationClient }, normalized, normalized.size!, {
-        abortSignal: normalized.abortSignal,
-        capabilities,
-        runSdk,
-      });
-      return;
-    }
-    if (!capabilities.singleCopyObject) {
+    if (!capabilities.serverSideCopy || !capabilities.singleCopyObject) {
       const { client: sourceClient } =
         normalized.sourceBucket === normalized.destinationBucket
           ? { client: destinationClient }
@@ -817,6 +806,36 @@ export class S3Adapter {
         abortSignal: normalized.abortSignal,
         runSdk,
       });
+      return;
+    }
+    if ((normalized.size ?? 0) > this.multipartCopyThresholdBytes) {
+      const { client: sourceClient } =
+        normalized.sourceBucket === normalized.destinationBucket
+          ? { client: destinationClient }
+          : await this.bundle(normalized.connectionId, normalized.sourceBucket);
+      try {
+        await multipartCopyObject(
+          { sourceClient, destinationClient },
+          normalized,
+          normalized.size!,
+          {
+            abortSignal: normalized.abortSignal,
+            capabilities,
+            runSdk,
+          },
+        );
+      } catch (error) {
+        if (
+          !isUnsupportedServerSideCopyError(error) &&
+          !isUnsupportedProviderOperationError(error)
+        ) {
+          throw error;
+        }
+        await clientSideCopyObject({ sourceClient, destinationClient }, normalized, {
+          abortSignal: normalized.abortSignal,
+          runSdk,
+        });
+      }
       return;
     }
     await sendCopyObjectWithTaggingFallback({
@@ -1132,6 +1151,7 @@ const DEFAULT_PROVIDER_CAPABILITIES: ProviderCapabilities = {
   copyObjectTaggingDirective: true,
   copyObjectTaggingFallback: true,
   objectTagging: true,
+  serverSideCopy: true,
   singleCopyObject: true,
 };
 
@@ -1142,6 +1162,7 @@ const PROVIDER_CAPABILITIES: Partial<
     copyObjectTaggingDirective: false,
     copyObjectTaggingFallback: true,
     objectTagging: false,
+    serverSideCopy: false,
     singleCopyObject: false,
   },
 };
@@ -1234,6 +1255,10 @@ function isUnsupportedServerSideCopyError(error: unknown): boolean {
     isUnsupportedProviderOperationText(text) &&
     (text.includes("copyobject") ||
       text.includes("copy object") ||
+      text.includes("uploadpartcopy") ||
+      text.includes("upload part copy") ||
+      text.includes("multipart copy") ||
+      text.includes("part copy") ||
       text.includes("x-amz-copy-source") ||
       text.includes("copy-source"))
   );
