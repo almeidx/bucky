@@ -4621,6 +4621,36 @@ describe("S3Adapter", () => {
     expect(awsMock.send.mock.calls[1]?.[0]?.input).not.toHaveProperty("TaggingDirective");
   });
 
+  it("handles cyclic provider error details when detecting unsupported tag-copy", async () => {
+    const adapter = await createAdapter(
+      {},
+      { provider: "custom", endpoint: "https://objects.example" },
+    );
+    const unsupported = {
+      Code: "NotImplemented",
+      Header: "x-amz-tagging-directive",
+      Value: "COPY",
+      retryable: false,
+      attempts: 1,
+      diagnostic: { envelope: { provider: { response: { detail: { truncated: true } } } } },
+      nested: {} as Record<string, unknown>,
+    };
+    unsupported.nested.self = unsupported;
+    awsMock.send.mockRejectedValueOnce(unsupported).mockResolvedValueOnce({});
+
+    await adapter.copyObject({
+      connectionId: "conn" as ConnectionId,
+      sourceBucket: "bucket",
+      sourceKey: "api/meta.json",
+      destinationBucket: "bucket",
+      destinationKey: "api/meta2.json",
+    });
+
+    expect(awsMock.send).toHaveBeenCalledTimes(2);
+    expect(awsMock.send.mock.calls[1]?.[0]?.constructor.name).toBe("CopyObjectCommand");
+    expect(awsMock.send.mock.calls[1]?.[0]?.input).not.toHaveProperty("TaggingDirective");
+  });
+
   it("surfaces headerless copy retry failures unrelated to tag-copy support", async () => {
     const adapter = await createAdapter(
       {},

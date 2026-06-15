@@ -849,6 +849,20 @@ describe("app CSS layout contract", () => {
     ]);
   });
 
+  it("keeps preview loading and message states centered and themeable", async () => {
+    const css = await readFile(cssPath, "utf8");
+
+    expectDeclarations(css, ".preview-popover .preview-message", [["min-height", "100%"]]);
+    expectDeclarations(css, ".preview-loading", [
+      ["min-height", "100%"],
+      ["display", "grid"],
+      ["gap", "10px"],
+      ["place-items", "center"],
+      ["text-align", "center"],
+    ]);
+    expectDeclarations(css, ".preview-loading", [["color", "var(--text-muted)"]]);
+  });
+
   it("keeps single-file rename dialogs readable", async () => {
     const css = await readFile(cssPath, "utf8");
 
