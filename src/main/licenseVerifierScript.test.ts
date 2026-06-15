@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 type LicenseVerifierModule = {
   inspectGplV3Text(content: string, label: string, failures: string[]): void;
@@ -102,6 +102,30 @@ describe("license verifier script", () => {
       await expect(verifier.verifyLicense(root)).rejects.toThrow("Unable to inspect LICENSE:");
     } finally {
       await rm(root, { force: true, recursive: true });
+    }
+  });
+
+  it("reports non-Error LICENSE read failures", async () => {
+    vi.resetModules();
+    vi.doMock("node:fs/promises", () => ({
+      readFile: vi.fn<(path: string) => Promise<string>>(async (path: string) => {
+        if (path.endsWith("package.json")) {
+          return JSON.stringify({ license: "GPL-3.0-only" });
+        }
+        throw "permission denied";
+      }),
+    }));
+    try {
+      const verifier = (await import(
+        new URL("../../scripts/verify-license.mjs?non-error-license-read", import.meta.url).href
+      )) as LicenseVerifierModule;
+
+      await expect(verifier.verifyLicense("/mock-project")).rejects.toThrow(
+        "Unable to inspect LICENSE: permission denied",
+      );
+    } finally {
+      vi.doUnmock("node:fs/promises");
+      vi.resetModules();
     }
   });
 });
