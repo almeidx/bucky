@@ -4493,6 +4493,134 @@ describe("S3Adapter", () => {
     );
   });
 
+  it("falls back to client-side copy when the tag-copy retry returns generic unsupported copy", async () => {
+    const adapter = await createAdapter(
+      {},
+      { provider: "custom", endpoint: "https://objects.example" },
+    );
+    const body = Readable.from(["{}"]);
+    const unsupportedTagCopy = Object.assign(
+      new Error("Header 'x-amz-tagging-directive' with value 'COPY' not implemented"),
+      { Code: "NotImplemented" },
+    );
+    const unsupportedCopy = Object.assign(new Error("CopyObject is not implemented"), {
+      Code: "NotImplemented",
+    });
+    awsMock.send
+      .mockRejectedValueOnce(unsupportedTagCopy)
+      .mockRejectedValueOnce(unsupportedCopy)
+      .mockResolvedValueOnce({
+        Body: body,
+        ContentLength: 2,
+        ContentType: "application/json",
+        Metadata: { owner: "ops" },
+      })
+      .mockResolvedValueOnce({});
+
+    await adapter.copyObject({
+      connectionId: "conn" as ConnectionId,
+      sourceBucket: "bucket",
+      sourceKey: "api/meta.json",
+      destinationBucket: "bucket",
+      destinationKey: "api/meta2.json",
+    });
+
+    expect(awsMock.send.mock.calls.map((call) => call[0]?.constructor.name)).toEqual([
+      "CopyObjectCommand",
+      "CopyObjectCommand",
+      "GetObjectCommand",
+      "PutObjectCommand",
+    ]);
+    expect(awsMock.send.mock.calls[2]?.[0]?.input).toEqual({
+      Bucket: "bucket",
+      Key: "api/meta.json",
+    });
+    expect(awsMock.send.mock.calls[3]?.[0]?.input).toEqual(
+      expect.objectContaining({
+        Bucket: "bucket",
+        Key: "api/meta2.json",
+        Body: body,
+        ContentLength: 2,
+        ContentType: "application/json",
+        Metadata: { owner: "ops" },
+      }),
+    );
+  });
+
+  it("falls back to client-side copy when a custom provider rejects server-side copy", async () => {
+    const adapter = await createAdapter(
+      {},
+      { provider: "custom", endpoint: "https://objects.example" },
+    );
+    const body = Readable.from(["{}"]);
+    const unsupportedCopy = Object.assign(new Error("CopyObject is not implemented"), {
+      Code: "NotImplemented",
+    });
+    awsMock.send
+      .mockRejectedValueOnce(unsupportedCopy)
+      .mockResolvedValueOnce({
+        Body: body,
+        ContentLength: 2,
+        ContentType: "application/json",
+      })
+      .mockResolvedValueOnce({});
+
+    await adapter.copyObject({
+      connectionId: "conn" as ConnectionId,
+      sourceBucket: "bucket",
+      sourceKey: "api/meta.json",
+      destinationBucket: "bucket",
+      destinationKey: "api/meta2.json",
+    });
+
+    expect(awsMock.send.mock.calls.map((call) => call[0]?.constructor.name)).toEqual([
+      "CopyObjectCommand",
+      "GetObjectCommand",
+      "PutObjectCommand",
+    ]);
+    expect(awsMock.send.mock.calls[1]?.[0]?.input).toEqual({
+      Bucket: "bucket",
+      Key: "api/meta.json",
+    });
+    expect(awsMock.send.mock.calls[2]?.[0]?.input).toEqual(
+      expect.objectContaining({
+        Bucket: "bucket",
+        Key: "api/meta2.json",
+        Body: body,
+        ContentLength: 2,
+        ContentType: "application/json",
+      }),
+    );
+  });
+
+  it("reads nested provider error details before retrying tag-copy requests", async () => {
+    const adapter = await createAdapter(
+      {},
+      { provider: "custom", endpoint: "https://objects.example" },
+    );
+    const unsupported = Object.assign(new Error("NotImplemented"), {
+      $response: {
+        body: "<Error><Code>NotImplemented</Code><Header>x-amz-tagging-directive</Header><Value>COPY</Value></Error>",
+      },
+    });
+    awsMock.send.mockRejectedValueOnce(unsupported).mockResolvedValueOnce({});
+
+    await adapter.copyObject({
+      connectionId: "conn" as ConnectionId,
+      sourceBucket: "bucket",
+      sourceKey: "api/meta.json",
+      destinationBucket: "bucket",
+      destinationKey: "api/meta2.json",
+    });
+
+    expect(awsMock.send).toHaveBeenCalledTimes(2);
+    expect(awsMock.send.mock.calls[0]?.[0]?.input).toEqual(
+      expect.objectContaining({ TaggingDirective: "COPY" }),
+    );
+    expect(awsMock.send.mock.calls[1]?.[0]?.constructor.name).toBe("CopyObjectCommand");
+    expect(awsMock.send.mock.calls[1]?.[0]?.input).not.toHaveProperty("TaggingDirective");
+  });
+
   it("surfaces headerless copy retry failures unrelated to tag-copy support", async () => {
     const adapter = await createAdapter(
       {},

@@ -1180,7 +1180,19 @@ async function sendCopyObjectWithTaggingFallback(input: {
       input.client.send(new CopyObjectCommand(input.input), { abortSignal: input.abortSignal }),
     );
   } catch (error) {
-    if (!isUnsupportedCopyTaggingDirectiveError(error)) {
+    const taggingDirectiveUnsupported = isUnsupportedCopyTaggingDirectiveError(error);
+    if (
+      !taggingDirectiveUnsupported &&
+      input.onUnsupportedTaggingDirective &&
+      isUnsupportedServerSideCopyError(error)
+    ) {
+      await input.onUnsupportedTaggingDirective();
+      return;
+    }
+    if (
+      !taggingDirectiveUnsupported &&
+      !(input.input.TaggingDirective && isUnsupportedProviderOperationError(error))
+    ) {
       throw error;
     }
     if (!input.input.TaggingDirective) {
@@ -1199,7 +1211,9 @@ async function sendCopyObjectWithTaggingFallback(input: {
     } catch (retryError) {
       if (
         input.onUnsupportedTaggingDirective &&
-        isUnsupportedCopyTaggingDirectiveError(retryError)
+        (isUnsupportedCopyTaggingDirectiveError(retryError) ||
+          isUnsupportedServerSideCopyError(retryError) ||
+          isUnsupportedProviderOperationError(retryError))
       ) {
         await input.onUnsupportedTaggingDirective();
         return;
@@ -1211,43 +1225,72 @@ async function sendCopyObjectWithTaggingFallback(input: {
 
 function isUnsupportedCopyTaggingDirectiveError(error: unknown): boolean {
   const text = providerErrorSearchText(error);
+  return text.includes("x-amz-tagging-directive") && isUnsupportedProviderOperationText(text);
+}
+
+function isUnsupportedServerSideCopyError(error: unknown): boolean {
+  const text = providerErrorSearchText(error);
   return (
-    text.includes("x-amz-tagging-directive") &&
-    (text.includes("notimplemented") ||
-      text.includes("not implemented") ||
-      text.includes("unsupported") ||
-      text.includes("not supported"))
+    isUnsupportedProviderOperationText(text) &&
+    (text.includes("copyobject") ||
+      text.includes("copy object") ||
+      text.includes("x-amz-copy-source") ||
+      text.includes("copy-source"))
+  );
+}
+
+function isUnsupportedProviderOperationError(error: unknown): boolean {
+  return isUnsupportedProviderOperationText(providerErrorSearchText(error));
+}
+
+function isUnsupportedProviderOperationText(text: string): boolean {
+  return (
+    text.includes("notimplemented") ||
+    text.includes("not implemented") ||
+    text.includes("unsupported") ||
+    text.includes("not supported")
   );
 }
 
 function providerErrorSearchText(error: unknown): string {
   const parts: string[] = [];
-  if (error instanceof Error) {
-    parts.push(error.name, error.message);
-  }
-  if (typeof error === "object" && error !== null) {
-    const record = error as Record<string, unknown>;
-    for (const key of [
-      "name",
-      "Code",
-      "code",
-      "message",
-      "Message",
-      "Header",
-      "header",
-      "Value",
-      "value",
-    ]) {
-      const value = record[key];
-      if (typeof value === "string") {
-        parts.push(value);
-      }
-    }
-  }
-  if (typeof error === "string") {
-    parts.push(error);
-  }
+  collectProviderErrorText(error, parts, new Set(), 0);
   return parts.join(" ").toLowerCase();
+}
+
+function collectProviderErrorText(
+  value: unknown,
+  parts: string[],
+  seen: Set<object>,
+  depth: number,
+): void {
+  if (parts.length > 200 || depth > 4) {
+    return;
+  }
+  if (typeof value === "string") {
+    parts.push(value);
+    return;
+  }
+  if (typeof value === "number" || typeof value === "boolean") {
+    parts.push(String(value));
+    return;
+  }
+  if (!value || typeof value !== "object") {
+    return;
+  }
+  if (seen.has(value)) {
+    return;
+  }
+  seen.add(value);
+  if (value instanceof Error) {
+    parts.push(value.name, value.message);
+    collectProviderErrorText(value.cause, parts, seen, depth + 1);
+  }
+  const record = value as Record<string, unknown>;
+  for (const [key, entryValue] of Object.entries(record).slice(0, 64)) {
+    parts.push(key);
+    collectProviderErrorText(entryValue, parts, seen, depth + 1);
+  }
 }
 
 function isCloudflareR2Endpoint(endpoint: string | undefined): boolean {
