@@ -27,6 +27,7 @@ fi
 endpoint="${scheme}://127.0.0.1:${port}"
 cleanup_test_container=0
 cleanup_cert_dir=0
+foreground_log_pid=""
 cert_dir="${BUCKY_MINIO_CERT_DIR:-}"
 default_cert_dir="${XDG_RUNTIME_DIR:-/tmp}/${container}-certs"
 
@@ -200,6 +201,26 @@ cleanup_after_test() {
   exit "${status}"
 }
 
+cleanup_foreground_session() {
+  local status=$?
+  trap - EXIT INT TERM
+  if [[ -n "${foreground_log_pid}" ]]; then
+    kill "${foreground_log_pid}" >/dev/null 2>&1 || true
+    wait "${foreground_log_pid}" >/dev/null 2>&1 || true
+  fi
+  stop_minio
+  exit "${status}"
+}
+
+run_foreground() {
+  trap cleanup_foreground_session EXIT INT TERM
+  start_minio
+  echo "MinIO is running. Press Ctrl-C to stop and remove the container."
+  podman logs -f "${container}" &
+  foreground_log_pid=$!
+  wait "${foreground_log_pid}"
+}
+
 run_tests() {
   require_podman
   if ! podman container exists "${container}"; then
@@ -226,7 +247,7 @@ run_tests() {
 
 case "${command_name}" in
   up)
-    start_minio
+    run_foreground
     ;;
   down)
     stop_minio
