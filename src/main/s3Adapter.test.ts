@@ -4301,6 +4301,59 @@ describe("S3Adapter", () => {
     );
   });
 
+  it("ignores unreadable provider error fields while classifying copy failures", async () => {
+    const adapter = await createAdapter(
+      {},
+      {
+        provider: "custom",
+        endpoint: "https://objects.example",
+        region: "auto",
+      },
+    );
+    const unsupported = new Error("CopyObject is not implemented");
+    Object.defineProperty(unsupported, "Header", {
+      get() {
+        throw new Error("Header field unavailable.");
+      },
+    });
+    const body = Readable.from(["{}"]);
+    awsMock.send
+      .mockRejectedValueOnce(unsupported)
+      .mockResolvedValueOnce({
+        Body: body,
+        ContentLength: 2,
+        ContentType: "application/json",
+      })
+      .mockResolvedValueOnce({});
+
+    await adapter.copyObject({
+      connectionId: "conn" as ConnectionId,
+      sourceBucket: "bucket",
+      sourceKey: "api/meta.json",
+      destinationBucket: "bucket",
+      destinationKey: "api/meta2.json",
+    });
+
+    expect(awsMock.send.mock.calls.map((call) => call[0]?.constructor.name)).toEqual([
+      "CopyObjectCommand",
+      "GetObjectCommand",
+      "PutObjectCommand",
+    ]);
+    expect(awsMock.send.mock.calls[1]?.[0]?.input).toEqual({
+      Bucket: "bucket",
+      Key: "api/meta.json",
+    });
+    expect(awsMock.send.mock.calls[2]?.[0]?.input).toEqual(
+      expect.objectContaining({
+        Bucket: "bucket",
+        Key: "api/meta2.json",
+        Body: body,
+        ContentLength: 2,
+        ContentType: "application/json",
+      }),
+    );
+  });
+
   it("falls back to client-side metadata rewrite when custom providers still reject headerless tag-copy", async () => {
     const adapter = await createAdapter(
       {},
