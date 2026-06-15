@@ -1,0 +1,87 @@
+name: Prepare release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release version, for example 0.2.0 or 0.2.0-beta.1
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: prepare-release-${{ github.event.inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.5.2
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "26"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Prepare release metadata
+        id: release
+        run: |
+          version="$(pnpm --silent run release:prepare "${{ inputs.version }}")"
+          pnpm --silent run release:check "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          echo "branch=release/v$version" >> "$GITHUB_OUTPUT"
+      - name: Open release pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_BRANCH: ${{ steps.release.outputs.branch }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$RELEASE_BRANCH"
+          git add package.json src/shared/constants.ts
+          git commit -m "Prepare $RELEASE_TAG release"
+          git fetch origin "$RELEASE_BRANCH" || true
+          git push --force-with-lease origin "HEAD:$RELEASE_BRANCH"
+
+          cat > /tmp/release-pr-body.md <<EOF
+          <!-- bucky-release-pr -->
+          ## Release
+
+          Prepares the $RELEASE_TAG release.
+
+          ## Changes
+
+          - Bumps package metadata to $RELEASE_VERSION.
+          - Bumps the shared app version constant to $RELEASE_VERSION.
+
+          ## Merge behavior
+
+          Merging this PR triggers the Release workflow, which rebuilds and verifies the AppImage before publishing the GitHub release.
+
+          Note: GitHub may require a maintainer to approve workflow runs for this bot-created PR before CI starts.
+          EOF
+
+          existing_pr="$(gh pr list --base main --head "$RELEASE_BRANCH" --state open --json url --jq '.[0].url // ""')"
+          if [ -n "$existing_pr" ]; then
+            gh pr edit "$existing_pr" \
+              --title "Prepare $RELEASE_TAG release" \
+              --body-file /tmp/release-pr-body.md
+            echo "$existing_pr"
+          else
+            gh pr create \
+              --base main \
+              --head "$RELEASE_BRANCH" \
+              --title "Prepare $RELEASE_TAG release" \
+              --body-file /tmp/release-pr-body.md
+          fi

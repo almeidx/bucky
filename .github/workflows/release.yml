@@ -1,0 +1,111 @@
+name: Release
+
+on:
+  pull_request:
+    types:
+      - closed
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.pull_request.merge_commit_sha || github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  github-release:
+    if: >-
+      ${{
+        github.event.pull_request.merged == true &&
+        startsWith(github.event.pull_request.head.ref, 'release/v') &&
+        contains(github.event.pull_request.body, '<!-- bucky-release-pr -->')
+      }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.5.2
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "26"
+          cache: pnpm
+      - name: Install Linux packaging dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb openssl
+          sudo apt-get install -y libfuse2t64 || sudo apt-get install -y libfuse2
+      - run: pnpm install --frozen-lockfile
+      - name: Resolve release metadata
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_BRANCH: ${{ github.event.pull_request.head.ref }}
+          RELEASE_TARGET: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          version="$(pnpm --silent run release:version)"
+          expected_branch="release/v$version"
+          if [ "$RELEASE_BRANCH" != "$expected_branch" ]; then
+            echo "Release branch $RELEASE_BRANCH does not match package version $version." >&2
+            exit 1
+          fi
+
+          tag="v$version"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
+            echo "Tag $tag already exists." >&2
+            exit 1
+          fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists." >&2
+            exit 1
+          fi
+
+          prerelease=false
+          if [[ "$version" == *-* ]]; then
+            prerelease=true
+          fi
+
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+      - name: Build AppImage
+        run: pnpm run package:appimage
+      - name: Verify AppImage contents
+        run: pnpm run verify:appimage
+      - name: Smoke test AppImage launch
+        run: pnpm run test:appimage
+      - name: Generate checksums
+        run: |
+          cd release
+          sha256sum *.AppImage > SHA256SUMS
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bucky-${{ steps.release.outputs.tag }}
+          path: |
+            release/*.AppImage
+            release/SHA256SUMS
+          if-no-files-found: error
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_PRERELEASE: ${{ steps.release.outputs.prerelease }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+          RELEASE_TARGET: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          args=(
+            "$RELEASE_TAG"
+            release/*.AppImage
+            release/SHA256SUMS
+            --target "$RELEASE_TARGET"
+            --title "Bucky $RELEASE_TAG"
+            --generate-notes
+            --fail-on-no-commits
+          )
+          if [ "$RELEASE_PRERELEASE" = "true" ]; then
+            args+=(--prerelease --latest=false)
+          fi
+          gh release create "${args[@]}"

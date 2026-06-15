@@ -990,7 +990,7 @@ function portalOpenUriScript(): string {
     '  if [ "$previous" = "--method" ]; then method="$argument"; fi',
     '  previous="$argument"',
     "done",
-    "bytes=$(/usr/bin/wc -c <&3)",
+    "bytes=$(/usr/bin/wc -c <&3 | /usr/bin/tr -d '[:space:]')",
     'printf \'%s bytes=%s args=%s\\n\' "$method" "$bytes" "$*" >> "$BUCKY_PLATFORM_LOG"',
     "printf '%s\\n' \"('/org/freedesktop/portal/desktop/request/test/1',)\"",
     "exit 0",

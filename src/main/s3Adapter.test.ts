@@ -12,6 +12,7 @@ import {
   DEFAULT_PRESIGN_SECONDS,
   DEFAULT_PREVIEW_BYTE_LIMIT,
   DEFAULT_PREVIEW_TIMEOUT_MS,
+  APP_VERSION,
 } from "../shared/constants.js";
 import { connectionConcurrency } from "../shared/model.js";
 import type {
@@ -1110,7 +1111,7 @@ describe("S3Adapter", () => {
       expect(clientConfig.endpoint).toBe("https://storage.example.test");
       expect(clientConfig.region).toBe("us-east-1");
       expect(clientConfig.forcePathStyle).toBe(false);
-      expect(clientConfig.customUserAgent).toBe("Bucky/0.1.0 Electron/unknown");
+      expect(clientConfig.customUserAgent).toBe(`Bucky/${APP_VERSION} Electron/unknown`);
       expect(clientConfig.credentials).toEqual(
         expect.objectContaining({
           accessKeyId: "AKIA_TEST",
