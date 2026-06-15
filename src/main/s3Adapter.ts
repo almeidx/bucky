@@ -1255,15 +1255,22 @@ async function sendCopyObjectWithTaggingFallback(input: {
 
 function isUnsupportedCopyTaggingDirectiveError(error: unknown): boolean {
   const text = providerErrorSearchText(error);
-  return text.includes("x-amz-tagging-directive") && isUnsupportedProviderOperationText(text);
+  return hasCopyTaggingDirectiveMarker(text) && isUnsupportedProviderOperationText(text);
 }
 
 function shouldStreamCopyAfterTaggingDirectiveError(error: unknown): boolean {
   const text = providerErrorSearchText(error);
   return (
-    text.includes("x-amz-tagging-directive") &&
-    text.includes("copy") &&
-    text.includes("not implemented")
+    hasCopyTaggingDirectiveMarker(text) && text.includes("copy") && text.includes("not implemented")
+  );
+}
+
+function hasCopyTaggingDirectiveMarker(text: string): boolean {
+  return (
+    text.includes("x-amz-tagging-directive") ||
+    text.includes("taggingdirective") ||
+    text.includes("tagging directive") ||
+    text.includes("tagging-directive")
   );
 }
 
@@ -1301,6 +1308,18 @@ function providerErrorSearchText(error: unknown): string {
   return parts.join(" ").toLowerCase();
 }
 
+const PROVIDER_ERROR_TEXT_KEYS = [
+  "name",
+  "message",
+  "Code",
+  "code",
+  "Header",
+  "Value",
+  "$metadata",
+  "$response",
+  "cause",
+] as const;
+
 function collectProviderErrorText(
   value: unknown,
   parts: string[],
@@ -1330,10 +1349,37 @@ function collectProviderErrorText(
     collectProviderErrorText(value.cause, parts, seen, depth + 1);
   }
   const record = value as Record<string, unknown>;
+  for (const key of PROVIDER_ERROR_TEXT_KEYS) {
+    collectProviderErrorProperty(record, key, parts, seen, depth);
+  }
+  const knownKeys = new Set<string>(PROVIDER_ERROR_TEXT_KEYS);
   for (const [key, entryValue] of Object.entries(record).slice(0, 64)) {
+    if (knownKeys.has(key)) {
+      continue;
+    }
     parts.push(key);
     collectProviderErrorText(entryValue, parts, seen, depth + 1);
   }
+}
+
+function collectProviderErrorProperty(
+  record: Record<string, unknown>,
+  key: string,
+  parts: string[],
+  seen: Set<object>,
+  depth: number,
+): void {
+  if (!(key in record)) {
+    return;
+  }
+  let entryValue: unknown;
+  try {
+    entryValue = record[key];
+  } catch {
+    return;
+  }
+  parts.push(key);
+  collectProviderErrorText(entryValue, parts, seen, depth + 1);
 }
 
 async function readCustomCaBundle(path: string): Promise<Buffer> {
