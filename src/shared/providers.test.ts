@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { CUSTOM_PROVIDER_TEMPLATE, getProviderTemplate, PROVIDER_TEMPLATES } from "./providers.js";
+import {
+  CUSTOM_PROVIDER_TEMPLATE,
+  getProviderTemplate,
+  inferProviderTemplateId,
+  isCloudflareR2Endpoint,
+  PROVIDER_TEMPLATES,
+} from "./providers.js";
 import type { ProviderTemplateId } from "./types.js";
 
 describe("provider templates", () => {
@@ -48,5 +54,20 @@ describe("provider templates", () => {
         endpointHint: "https://s3.example.com",
       }),
     );
+  });
+
+  it("infers provider templates from import provider names and endpoints", () => {
+    expect(inferProviderTemplateId({ provider: "Cloudflare" })).toBe("cloudflare-r2");
+    expect(inferProviderTemplateId({ provider: "Minio" })).toBe("minio");
+    expect(inferProviderTemplateId({ provider: "Digital_Ocean Spaces" })).toBe(
+      "digitalocean-spaces",
+    );
+    expect(
+      inferProviderTemplateId({ endpoint: "https://account.eu.r2.cloudflarestorage.com" }),
+    ).toBe("cloudflare-r2");
+    expect(inferProviderTemplateId({ endpoint: "bucket.account.r2.dev" })).toBe("cloudflare-r2");
+    expect(inferProviderTemplateId({ endpoint: "https://objects.example.test" })).toBeUndefined();
+    expect(isCloudflareR2Endpoint("https://account.r2.cloudflarestorage.com")).toBe(true);
+    expect(isCloudflareR2Endpoint("https://objects.example.test")).toBe(false);
   });
 });

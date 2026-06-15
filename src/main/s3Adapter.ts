@@ -60,6 +60,7 @@ import {
   validateMetadataRewrite,
   validateObjectTags,
 } from "../shared/model.js";
+import { isCloudflareR2Endpoint } from "../shared/providers.js";
 import type {
   BucketSummary,
   ConnectionId,
@@ -1203,6 +1204,14 @@ async function sendCopyObjectWithTaggingFallback(input: {
   } catch (error) {
     const taggingDirectiveUnsupported = isUnsupportedCopyTaggingDirectiveError(error);
     if (
+      taggingDirectiveUnsupported &&
+      input.onUnsupportedTaggingDirective &&
+      shouldStreamCopyAfterTaggingDirectiveError(error)
+    ) {
+      await input.onUnsupportedTaggingDirective();
+      return;
+    }
+    if (
       !taggingDirectiveUnsupported &&
       input.onUnsupportedTaggingDirective &&
       isUnsupportedServerSideCopyError(error)
@@ -1247,6 +1256,15 @@ async function sendCopyObjectWithTaggingFallback(input: {
 function isUnsupportedCopyTaggingDirectiveError(error: unknown): boolean {
   const text = providerErrorSearchText(error);
   return text.includes("x-amz-tagging-directive") && isUnsupportedProviderOperationText(text);
+}
+
+function shouldStreamCopyAfterTaggingDirectiveError(error: unknown): boolean {
+  const text = providerErrorSearchText(error);
+  return (
+    text.includes("x-amz-tagging-directive") &&
+    text.includes("copy") &&
+    text.includes("not implemented")
+  );
 }
 
 function isUnsupportedServerSideCopyError(error: unknown): boolean {
@@ -1316,29 +1334,6 @@ function collectProviderErrorText(
     parts.push(key);
     collectProviderErrorText(entryValue, parts, seen, depth + 1);
   }
-}
-
-function isCloudflareR2Endpoint(endpoint: string | undefined): boolean {
-  const hostname = endpointHostname(endpoint);
-  return (
-    hostname === "r2.cloudflarestorage.com" ||
-    (hostname?.endsWith(".r2.cloudflarestorage.com") ?? false)
-  );
-}
-
-function endpointHostname(endpoint: string | undefined): string | undefined {
-  const value = endpoint?.trim();
-  if (!value) {
-    return undefined;
-  }
-  for (const candidate of [value, `https://${value}`]) {
-    try {
-      return new URL(candidate).hostname.toLowerCase();
-    } catch {
-      // Try the next normalized shape.
-    }
-  }
-  return undefined;
 }
 
 async function readCustomCaBundle(path: string): Promise<Buffer> {

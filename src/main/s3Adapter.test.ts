@@ -4201,7 +4201,6 @@ describe("S3Adapter", () => {
     );
     awsMock.send
       .mockRejectedValueOnce(unsupported)
-      .mockRejectedValueOnce(unsupported)
       .mockResolvedValueOnce({
         Body: body,
         ContentLength: 2,
@@ -4220,19 +4219,17 @@ describe("S3Adapter", () => {
 
     expect(awsMock.send.mock.calls.map((call) => call[0]?.constructor.name)).toEqual([
       "CopyObjectCommand",
-      "CopyObjectCommand",
       "GetObjectCommand",
       "PutObjectCommand",
     ]);
     expect(awsMock.send.mock.calls[0]?.[0]?.input).toEqual(
       expect.objectContaining({ TaggingDirective: "COPY" }),
     );
-    expect(awsMock.send.mock.calls[1]?.[0]?.input).not.toHaveProperty("TaggingDirective");
-    expect(awsMock.send.mock.calls[2]?.[0]?.input).toEqual({
+    expect(awsMock.send.mock.calls[1]?.[0]?.input).toEqual({
       Bucket: "bucket",
       Key: "api/meta.json",
     });
-    expect(awsMock.send.mock.calls[3]?.[0]?.input).toEqual(
+    expect(awsMock.send.mock.calls[2]?.[0]?.input).toEqual(
       expect.objectContaining({
         Bucket: "bucket",
         Key: "api/meta2.json",
@@ -4250,13 +4247,15 @@ describe("S3Adapter", () => {
       { provider: "custom", endpoint: "https://objects.example" },
     );
     const body = Readable.from(["{}"]);
-    const unsupported = Object.assign(
-      new Error("Header 'x-amz-tagging-directive' with value 'COPY' not implemented"),
-      { Code: "NotImplemented" },
-    );
+    const unsupported = Object.assign(new Error("x-amz-tagging-directive is not supported"), {
+      Code: "NotImplemented",
+    });
+    const unsupportedHeaderlessCopy = Object.assign(new Error("CopyObject is not implemented"), {
+      Code: "NotImplemented",
+    });
     awsMock.send
       .mockRejectedValueOnce(unsupported)
-      .mockRejectedValueOnce(unsupported)
+      .mockRejectedValueOnce(unsupportedHeaderlessCopy)
       .mockResolvedValueOnce({
         Body: body,
         ContentLength: 2,
@@ -4408,10 +4407,9 @@ describe("S3Adapter", () => {
       {},
       { provider: "custom", endpoint: "https://objects.example" },
     );
-    const unsupported = Object.assign(
-      new Error("Header 'x-amz-tagging-directive' with value 'COPY' not implemented"),
-      { Code: "NotImplemented" },
-    );
+    const unsupported = Object.assign(new Error("x-amz-tagging-directive is not supported"), {
+      Code: "NotImplemented",
+    });
     awsMock.send.mockRejectedValueOnce(unsupported).mockResolvedValueOnce({});
 
     await adapter.copyObject({
@@ -4444,13 +4442,15 @@ describe("S3Adapter", () => {
       { provider: "custom", endpoint: "https://objects.example" },
     );
     const body = Readable.from(["hello"]);
-    const unsupported = Object.assign(
-      new Error("Header 'x-amz-tagging-directive' with value 'COPY' not implemented"),
-      { Code: "NotImplemented" },
-    );
+    const unsupported = Object.assign(new Error("x-amz-tagging-directive is not supported"), {
+      Code: "NotImplemented",
+    });
+    const unsupportedHeaderlessCopy = Object.assign(new Error("CopyObject is not implemented"), {
+      Code: "NotImplemented",
+    });
     awsMock.send
       .mockRejectedValueOnce(unsupported)
-      .mockRejectedValueOnce(unsupported)
+      .mockRejectedValueOnce(unsupportedHeaderlessCopy)
       .mockResolvedValueOnce({
         Body: body,
         ContentLength: 5,
@@ -4500,7 +4500,7 @@ describe("S3Adapter", () => {
     );
     const body = Readable.from(["{}"]);
     const unsupportedTagCopy = Object.assign(
-      new Error("Header 'x-amz-tagging-directive' with value 'COPY' not implemented"),
+      new Error("x-amz-tagging-directive is not supported"),
       { Code: "NotImplemented" },
     );
     const unsupportedCopy = Object.assign(new Error("CopyObject is not implemented"), {
@@ -4656,10 +4656,9 @@ describe("S3Adapter", () => {
       {},
       { provider: "custom", endpoint: "https://objects.example" },
     );
-    const unsupported = Object.assign(
-      new Error("Header 'x-amz-tagging-directive' with value 'COPY' not implemented"),
-      { Code: "NotImplemented" },
-    );
+    const unsupported = Object.assign(new Error("x-amz-tagging-directive is not supported"), {
+      Code: "NotImplemented",
+    });
     awsMock.send
       .mockRejectedValueOnce(unsupported)
       .mockRejectedValueOnce(new Error("Access denied"));

@@ -109,6 +109,7 @@ export function registerIpc(context: IpcContext): void {
         throw new Error("Selected import source has no readable secret material.");
       }
       const endpoint = material.candidate.endpoint ?? "";
+      const provider = material.candidate.provider ?? "custom";
       const importRequiresHttpWarning =
         material.candidate.requiresHttpWarning === true ||
         requiresHttpCredentialWarning(endpoint, hasSecretMaterial(secret));
@@ -116,10 +117,10 @@ export function registerIpc(context: IpcContext): void {
       if (importRequiresHttpWarning && !acceptedImportHttpWarning) {
         throw new Error("Import requires explicit acceptance of the unencrypted HTTP warning.");
       }
-      const template = getProviderTemplate("custom");
+      const template = getProviderTemplate(provider);
       const connection = await context.configStore.upsertConnection({
         displayName: material.candidate.displayName,
-        provider: "custom",
+        provider,
         endpoint: endpoint || template.endpointHint,
         region: material.candidate.region ?? template.regionHint,
         addressing: material.candidate.addressing ?? template.addressingHint,

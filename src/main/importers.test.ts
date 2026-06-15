@@ -82,6 +82,7 @@ force_path_style = true
           endpoint: "https://s3.example.test",
           hasSecret: true,
           maskedAccessKeyId: "AKIA...CESS",
+          provider: "custom",
         }),
       );
       expect(awsMaterial?.secret).toEqual({
@@ -90,9 +91,56 @@ force_path_style = true
         sessionToken: "prod-token",
       });
       expect(rcloneMaterial?.candidate.displayName).toBe("Minio backups");
+      expect(rcloneMaterial?.candidate.provider).toBe("minio");
       expect(rcloneMaterial?.candidate.requiresHttpWarning).toBe(true);
       expect(rcloneMaterial?.secret?.secretAccessKey).toBe("minioadmin");
       expect(sourceFileLabel(join(root, ".config", "rclone", "rclone.conf"))).toBe("rclone.conf");
+    } finally {
+      process.env.HOME = previousHome;
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("infers R2 provider profiles from AWS endpoints and rclone providers", async () => {
+    const previousHome = process.env.HOME;
+    const root = await mkdtemp(join(tmpdir(), "bucky-imports-r2-"));
+    process.env.HOME = root;
+    try {
+      await mkdir(join(root, ".aws"), { recursive: true });
+      await mkdir(join(root, ".config", "rclone"), { recursive: true });
+      await writeFile(
+        join(root, ".aws", "config"),
+        `
+[profile r2]
+region = auto
+endpoint_url = https://account.r2.cloudflarestorage.com
+`,
+      );
+      await writeFile(
+        join(root, ".config", "rclone", "rclone.conf"),
+        `
+[archive]
+type = s3
+provider = Cloudflare
+endpoint = https://custom.example.test
+region = auto
+`,
+      );
+
+      const discovery = await discoverImportCandidates();
+
+      expect(discovery.candidates).toEqual([
+        expect.objectContaining({
+          id: "aws:r2",
+          provider: "cloudflare-r2",
+          endpoint: "https://account.r2.cloudflarestorage.com",
+        }),
+        expect.objectContaining({
+          id: "rclone:archive",
+          provider: "cloudflare-r2",
+          endpoint: "https://custom.example.test",
+        }),
+      ]);
     } finally {
       process.env.HOME = previousHome;
       await rm(root, { recursive: true, force: true });

@@ -2,6 +2,7 @@ import { homedir } from "node:os";
 import { basename, isAbsolute, join } from "node:path";
 import { readFile } from "node:fs/promises";
 import { maskAccessKey } from "../shared/model.js";
+import { inferProviderTemplateId } from "../shared/providers.js";
 import type { AddressingMode, ImportCandidate, SecretPayload } from "../shared/types.js";
 
 interface ParsedSection {
@@ -127,12 +128,14 @@ function parseAwsCandidates(configText?: string, credentialsText?: string): Impo
     const config = configSections.find((section) => section.name === name)?.values ?? {};
     const credentials = credentialSections.find((section) => section.name === name)?.values ?? {};
     const accessKeyId = credentials.aws_access_key_id ?? config.aws_access_key_id;
+    const endpoint = config.endpoint_url;
     candidates.push({
       id: `aws:${name}`,
       source: "aws",
       profileName: name,
       displayName: `AWS ${name}`,
-      endpoint: config.endpoint_url,
+      provider: inferProviderTemplateId({ endpoint }) ?? (endpoint ? "custom" : "aws-s3"),
+      endpoint,
       region: config.region ?? credentials.region,
       addressing: parseAddressing(config.s3_addressing_style),
       maskedAccessKeyId: accessKeyId ? maskAccessKey(accessKeyId) : undefined,
@@ -153,11 +156,13 @@ function parseRcloneCandidates(configText: string): ImportCandidate[] {
     .map((section) => {
       const endpoint = section.values.endpoint;
       const provider = section.values.provider ? `${section.values.provider} ` : "";
+      const providerId = inferProviderTemplateId({ provider: section.values.provider, endpoint });
       return {
         id: `rclone:${section.name}`,
         source: "rclone",
         profileName: section.name,
         displayName: `${provider}${section.name}`.trim(),
+        provider: providerId,
         endpoint,
         region: section.values.region,
         addressing: parseAddressing(

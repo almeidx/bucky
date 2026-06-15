@@ -1803,9 +1803,9 @@ describe("IPC registration", () => {
     const connection = {
       id: "conn" as ConnectionId,
       displayName: "Imported default",
-      provider: "custom",
-      endpoint: "https://s3.example.com",
-      region: "us-east-1",
+      provider: "cloudflare-r2",
+      endpoint: "https://<account-id>.r2.cloudflarestorage.com",
+      region: "auto",
       addressing: "path",
       maskedAccessKeyId: "AKIA",
       skipTlsVerify: false,
@@ -1865,6 +1865,7 @@ describe("IPC registration", () => {
         source: "aws",
         profileName: "default",
         displayName: "Imported default",
+        provider: "cloudflare-r2",
       },
       secret: {
         accessKeyId: " AKIA ",
@@ -1883,9 +1884,9 @@ describe("IPC registration", () => {
 
     expect(configStore.upsertConnection).toHaveBeenCalledWith({
       displayName: "Imported default",
-      provider: "custom",
-      endpoint: "https://s3.example.com",
-      region: "us-east-1",
+      provider: "cloudflare-r2",
+      endpoint: "https://<account-id>.r2.cloudflarestorage.com",
+      region: "auto",
       addressing: "path",
       skipTlsVerify: false,
       acceptedHttpWarning: false,

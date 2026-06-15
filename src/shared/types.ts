@@ -410,6 +410,7 @@ export interface ImportCandidate {
   source: ImportSourceKind;
   profileName: string;
   displayName: string;
+  provider?: ProviderTemplateId;
   endpoint?: string;
   region?: string;
   addressing?: AddressingMode;
