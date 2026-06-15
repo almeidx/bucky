@@ -1,5 +1,5 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { OperationQueue } from "./operationQueue.js";
 import type { Logger } from "./logger.js";
 import type { S3Adapter } from "./s3Adapter.js";
@@ -20,6 +20,16 @@ vi.mock("node:fs/promises", () => fsMock);
 const connectionId = "conn" as ConnectionId;
 
 describe("OperationQueue upload discovery", () => {
+  beforeEach(() => {
+    fsMock.lstat.mockReset();
+    fsMock.mkdir.mockReset();
+    fsMock.open.mockReset();
+    fsMock.readdir.mockReset();
+    fsMock.rename.mockReset();
+    fsMock.rm.mockReset();
+    fsMock.stat.mockReset();
+  });
+
   it("stops walking directory entries after discovery is canceled between file stats", async () => {
     const rootPath = "/uploads/site";
     const rootStat = deferred<StatsLike>();
@@ -69,6 +79,43 @@ describe("OperationQueue upload discovery", () => {
         canceled: 0,
         summary: "upload canceled: 0 succeeded, 0 failed, 0 canceled, 0 skipped.",
       }),
+    );
+  });
+
+  it("fails upload discovery before queueing when a file path has no remote basename", async () => {
+    fsMock.lstat.mockResolvedValueOnce(fileStats(1));
+    const adapter = makeAdapter({
+      putObject: vi.fn(async () => {
+        throw new Error("upload should not start with an empty key");
+      }),
+    });
+    const logger = makeLogger();
+    const queue = new OperationQueue(adapter, logger);
+
+    const report = await queue.startUpload({
+      connectionId,
+      bucket: "bucket",
+      prefix: "",
+      paths: ["/"],
+      conflictPolicy: "overwrite",
+    });
+    await waitForReport(queue, report.id);
+
+    expect(fsMock.lstat).toHaveBeenCalledWith("/");
+    expect(adapter.putObject).not.toHaveBeenCalled();
+    expect(queue.transfers).toHaveLength(0);
+    expect(queue.reports.find((item) => item.id === report.id)).toEqual(
+      expect.objectContaining({
+        status: "failed",
+        succeeded: 0,
+        failed: 1,
+        canceled: 0,
+        summary: "Upload object key must not be empty.",
+      }),
+    );
+    expect(logger.warn).toHaveBeenCalledWith(
+      "Operation failed: upload",
+      expect.objectContaining({ message: "Upload object key must not be empty." }),
     );
   });
 });

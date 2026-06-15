@@ -415,6 +415,41 @@ describe("app CSS layout contract", () => {
     expectDeclarations(css, ".danger", [["color", "#b42318"]]);
   });
 
+  it("keeps modal dialogs bounded with stable close controls", async () => {
+    const css = await readFile(cssPath, "utf8");
+    const narrowWindow = mediaRule(css, "@media (max-width: 760px)");
+
+    expectDeclarations(css, ".modal-backdrop", [
+      ["position", "fixed"],
+      ["inset", "0"],
+      ["z-index", "30"],
+      ["display", "grid"],
+      ["place-items", "start center"],
+      ["padding-top", "9vh"],
+      ["background", "#0f172a66"],
+    ]);
+    expectDeclarations(css, ".modal", [
+      ["position", "relative"],
+      ["width", "min(720px, calc(100vw - 48px))"],
+      ["max-height", "82vh"],
+      ["overflow", "auto"],
+      ["border-radius", "10px"],
+      ["padding", "18px"],
+    ]);
+    expectDeclarations(css, ".modal-close", [
+      ["position", "absolute"],
+      ["top", "12px"],
+      ["right", "12px"],
+      ["width", "30px"],
+      ["height", "30px"],
+      ["padding", "0"],
+    ]);
+    expectDeclarations(narrowWindow, ".modal-backdrop", [
+      ["padding-top", "0"],
+      ["place-items", "stretch"],
+    ]);
+  });
+
   it("keeps warning strips compact and themeable", async () => {
     const css = await readFile(cssPath, "utf8");
 
@@ -811,6 +846,39 @@ describe("app CSS layout contract", () => {
       ["border-radius", "2px"],
       ["color", "var(--warning-text)"],
       ["background", "var(--warning-bg)"],
+    ]);
+  });
+
+  it("keeps single-file rename dialogs readable", async () => {
+    const css = await readFile(cssPath, "utf8");
+
+    expectDeclarations(css, ".rename-file-dialog", [["gap", "14px"]]);
+    expectDeclarations(css, ".rename-file-summary", [
+      ["display", "grid"],
+      ["grid-template-columns", "max-content minmax(0, 1fr)"],
+      ["gap", "6px 12px"],
+      ["padding", "10px"],
+      ["border", "1px solid #dfe3e9"],
+      ["border-radius", "6px"],
+      ["background", "#f8fafc"],
+    ]);
+    expectDeclarations(css, ".rename-file-summary dd", [
+      ["min-width", "0"],
+      ["margin", "0"],
+      ["overflow-wrap", "anywhere"],
+    ]);
+    expectDeclarations(css, ".rename-file-field", [
+      ["display", "grid"],
+      ["gap", "6px"],
+    ]);
+    expectDeclarations(css, ".dialog-actions", [
+      ["display", "flex"],
+      ["flex-wrap", "wrap"],
+      ["gap", "8px"],
+    ]);
+    expectDeclarations(css, ".dialog-actions button", [
+      ["min-height", "34px"],
+      ["padding", "0 12px"],
     ]);
   });
 
