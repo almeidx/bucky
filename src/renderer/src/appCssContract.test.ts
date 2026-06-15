@@ -987,6 +987,8 @@ describe("app CSS layout contract", () => {
       ["justify-content", "flex-start"],
       ["gap", "8px"],
       ["padding", "0 10px"],
+      ["border-color", "transparent"],
+      ["background", "transparent"],
       ["white-space", "nowrap"],
     ]);
     expectDeclarations(css, ".context-menu button svg", [
@@ -999,6 +1001,7 @@ describe("app CSS layout contract", () => {
       ["height", "1px"],
       ["margin", "4px 0"],
       ["border", "0"],
+      ["background", "#e1e5eb"],
     ]);
     expectDeclarations(css, ".context-menu", [
       ["border-color", "var(--border)"],

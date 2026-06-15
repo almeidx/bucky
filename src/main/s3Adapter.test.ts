@@ -4593,6 +4593,56 @@ describe("S3Adapter", () => {
     );
   });
 
+  it.each([
+    ["copy object"],
+    ["upload part copy"],
+    ["multipart copy"],
+    ["part copy"],
+    ["x-amz-copy-source"],
+    ["copy-source"],
+  ])("falls back to client-side copy for unsupported %s errors", async (operationName) => {
+    const adapter = await createAdapter(
+      {},
+      { provider: "custom", endpoint: "https://objects.example" },
+    );
+    const body = Readable.from([operationName]);
+    awsMock.send
+      .mockRejectedValueOnce(new Error(`${operationName} is not implemented`))
+      .mockResolvedValueOnce({
+        Body: body,
+        ContentLength: operationName.length,
+        ContentType: "text/plain",
+      })
+      .mockResolvedValueOnce({});
+
+    await adapter.copyObject({
+      connectionId: "conn" as ConnectionId,
+      sourceBucket: "bucket",
+      sourceKey: "api/source.txt",
+      destinationBucket: "bucket",
+      destinationKey: "api/destination.txt",
+    });
+
+    expect(awsMock.send.mock.calls.map((call) => call[0]?.constructor.name)).toEqual([
+      "CopyObjectCommand",
+      "GetObjectCommand",
+      "PutObjectCommand",
+    ]);
+    expect(awsMock.send.mock.calls[1]?.[0]?.input).toEqual({
+      Bucket: "bucket",
+      Key: "api/source.txt",
+    });
+    expect(awsMock.send.mock.calls[2]?.[0]?.input).toEqual(
+      expect.objectContaining({
+        Bucket: "bucket",
+        Key: "api/destination.txt",
+        Body: body,
+        ContentLength: operationName.length,
+        ContentType: "text/plain",
+      }),
+    );
+  });
+
   it("reads nested provider error details before retrying tag-copy requests", async () => {
     const adapter = await createAdapter(
       {},
