@@ -572,6 +572,50 @@ describe("app CSS layout contract", () => {
     ]);
   });
 
+  it("keeps connection import lists compact and bounded", async () => {
+    const css = await readFile(cssPath, "utf8");
+
+    expectDeclarations(css, ".import-list", [
+      ["display", "flex"],
+      ["min-height", "0"],
+      ["flex-direction", "column"],
+      ["gap", "4px"],
+      ["overflow", "auto"],
+    ]);
+    expectDeclarations(css, ".import-list button", [
+      ["display", "grid"],
+      ["grid-template-columns", "18px minmax(0, 1fr) auto"],
+      ["align-items", "center"],
+      ["width", "100%"],
+      ["min-height", "38px"],
+      ["gap", "9px"],
+      ["text-align", "left"],
+    ]);
+    expectDeclarations(css, ".connection-import-panel", [
+      ["display", "grid"],
+      ["gap", "10px"],
+    ]);
+    expectDeclarations(css, ".connection-import-list", [
+      ["max-height", "138px"],
+      ["padding", "4px"],
+      ["border-radius", "6px"],
+      ["background", "#f8fafc"],
+    ]);
+    expectDeclarations(css, ".connection-import-warning", [
+      ["display", "grid"],
+      ["grid-template-columns", "18px minmax(0, 1fr) auto"],
+      ["align-items", "start"],
+    ]);
+    expectDeclarations(css, ".connection-import-warning .result-summary", [
+      ["grid-column", "2 / -1"],
+      ["margin", "0"],
+    ]);
+    expectDeclarations(css, ".connection-import-warning button", [
+      ["grid-column", "2 / -1"],
+      ["justify-self", "start"],
+    ]);
+  });
+
   it("keeps inspector detail rows from creating horizontal scroll", async () => {
     const css = await readFile(cssPath, "utf8");
 
