@@ -295,6 +295,30 @@ describe("preload bridge", () => {
     expect(looseItem.getAsFile).toHaveBeenCalledOnce();
   });
 
+  it("infers Windows dropped directory roots from multi-batch directory readers", async () => {
+    const api = await loadPreloadApi();
+    const configFile = new File(["{}"], "config.json");
+    electronMock.webUtils.getPathForFile.mockImplementation((file: File) => {
+      if (file === configFile) {
+        return "C:\\workspace\\site\\nested\\config.json";
+      }
+      return "";
+    });
+    const unreadableEntry = makeFailingFileEntry("missing.txt", "\\site\\missing.txt");
+    const configEntry = makeFileEntry("config.json", "\\site\\nested\\config.json", configFile);
+    const siteEntry = makeDirectoryEntry("site", "\\site", [[unreadableEntry], [configEntry], []]);
+    const directoryItem = {
+      kind: "file",
+      getAsFile: vi.fn(() => null),
+      webkitGetAsEntry: vi.fn(() => siteEntry),
+    } as unknown as DataTransferItem;
+
+    await expect(api.droppedFilePaths([], [directoryItem])).resolves.toEqual([
+      "C:\\workspace\\site",
+    ]);
+    expect(directoryItem.getAsFile).toHaveBeenCalledOnce();
+  });
+
   it("handles direct and opaque dropped directory entry fallbacks", async () => {
     const api = await loadPreloadApi();
     const directDirectory = new File([], "direct-site");
