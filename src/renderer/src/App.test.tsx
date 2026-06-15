@@ -8123,6 +8123,33 @@ describe("Bucky renderer", () => {
     ).toHaveAttribute("aria-selected", "false");
   });
 
+  it("clears a focused-but-unselected row with Escape after selection persistence fails", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    const objectList = screen.getByLabelText("Object list");
+    const manifestRow = within(objectList)
+      .getByRole("rowheader", { name: "manifest.json" })
+      .closest("tr");
+    expect(manifestRow).toBeInstanceOf(HTMLElement);
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
+
+    await user.click(within(objectList).getByRole("rowheader", { name: "manifest.json" }));
+
+    await screen.findByText("Selection update failed: State store unavailable.");
+    expect(objectList).toHaveAttribute("aria-activedescendant", manifestRow?.id);
+    expect(manifestRow).toHaveAttribute("aria-selected", "false");
+    expect(screen.getByLabelText("Browser status")).toHaveTextContent("No selection");
+    expect(api.updateTab).toHaveBeenCalledOnce();
+
+    fireEvent.keyDown(objectList, { key: "Escape" });
+
+    await waitFor(() => expect(objectList).not.toHaveAttribute("aria-activedescendant"));
+    expect(api.updateTab).toHaveBeenCalledOnce();
+    expect(screen.getByLabelText("Browser status")).toHaveTextContent("No selection");
+  });
+
   it("starts keyboard range selection from the first row when Shift-arrow has no anchor", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();

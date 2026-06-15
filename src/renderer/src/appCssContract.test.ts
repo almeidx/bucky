@@ -544,6 +544,34 @@ describe("app CSS layout contract", () => {
     ]);
   });
 
+  it("keeps empty shell states compact and actionable", async () => {
+    const css = await readFile(cssPath, "utf8");
+
+    expectDeclarations(css, ".empty-state", [
+      ["display", "grid"],
+      ["gap", "10px"],
+      ["min-height", "120px"],
+      ["place-items", "center"],
+      ["text-align", "center"],
+    ]);
+    expectDeclarations(css, ".empty-state-action", [
+      ["display", "inline-flex"],
+      ["min-height", "32px"],
+      ["align-items", "center"],
+      ["gap", "6px"],
+      ["padding", "0 10px"],
+      ["color", "var(--accent)"],
+    ]);
+    expectDeclarations(css, ".empty-state-action svg", [
+      ["width", "16px"],
+      ["height", "16px"],
+    ]);
+    expectDeclarations(css, ".statusbar button", [
+      ["min-height", "22px"],
+      ["padding", "2px 8px"],
+    ]);
+  });
+
   it("keeps inspector detail rows from creating horizontal scroll", async () => {
     const css = await readFile(cssPath, "utf8");
 
