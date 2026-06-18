@@ -6399,6 +6399,115 @@ describe("Bucky renderer", () => {
     ).toBeGreaterThan(0);
   });
 
+  it("closes successful bucket deletes as stale when the active tab changes during deletion", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const deleteBucket = deferred<void>();
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        deleteBucket: vi.fn(() => deleteBucket.promise),
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+
+    fireEvent.contextMenu(await screen.findByLabelText("Open bucket example-backups"), {
+      clientX: 96,
+      clientY: 180,
+    });
+    await user.click(
+      within(await screen.findByRole("menu", { name: "Bucket actions" })).getByRole("menuitem", {
+        name: "Delete Bucket",
+      }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Delete Bucket dialog" });
+    await user.type(
+      within(dialog).getByLabelText("Typed bucket delete confirmation"),
+      "example-backups",
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Confirm delete bucket" }));
+
+    await waitFor(() =>
+      expect(api.deleteBucket).toHaveBeenCalledWith(connectionId, "example-backups"),
+    );
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      deleteBucket.resolve();
+      await deleteBucket.promise;
+    });
+
+    expect(
+      await screen.findByText("Bucket context changed. Open the bucket menu again to continue."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Delete Bucket dialog" })).toBeNull();
+    expect(api.updateTab).not.toHaveBeenCalled();
+  });
+
+  it("suppresses stale bucket delete failures after the active tab changes during deletion", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const deleteBucket = deferred<void>();
+    const initialState = makeState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        deleteBucket: vi.fn(() => deleteBucket.promise),
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+
+    fireEvent.contextMenu(await screen.findByLabelText("Open bucket example-backups"), {
+      clientX: 96,
+      clientY: 180,
+    });
+    await user.click(
+      within(await screen.findByRole("menu", { name: "Bucket actions" })).getByRole("menuitem", {
+        name: "Delete Bucket",
+      }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Delete Bucket dialog" });
+    await user.type(
+      within(dialog).getByLabelText("Typed bucket delete confirmation"),
+      "example-backups",
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Confirm delete bucket" }));
+
+    await waitFor(() =>
+      expect(api.deleteBucket).toHaveBeenCalledWith(connectionId, "example-backups"),
+    );
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      deleteBucket.reject(new Error("Bucket is not empty."));
+      await deleteBucket.promise.catch(() => undefined);
+    });
+
+    expect(
+      await screen.findByText("Bucket context changed. Open the bucket menu again to continue."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("Delete bucket failed: Bucket is not empty."),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Delete Bucket dialog" })).toBeNull();
+  });
+
   it("deletes an inactive bucket without clearing the active tab", async () => {
     const listBuckets = vi.fn(async () => [
       { name: "example-backups", status: "verified" as const, manuallyPinned: false },
