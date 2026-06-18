@@ -411,11 +411,12 @@ describe("app CSS layout contract", () => {
 
   it("keeps danger dialog warnings visually distinct", async () => {
     const css = await readFile(cssPath, "utf8");
+    const explicitDarkMode = css.slice(css.indexOf(':root[data-theme="dark"]'));
 
     expectDeclarations(css, ".danger", [["color", "#b42318"]]);
     expectDeclarations(css, ".danger", [["color", "var(--danger)"]]);
     expectDeclarations(css, ".danger-button", [["color", "var(--danger)"]]);
-    expectDeclarations(css, ':root[data-theme="dark"]', [["--danger", "#fca5a5"]]);
+    expectDeclarations(explicitDarkMode, ':root[data-theme="dark"]', [["--danger", "#fca5a5"]]);
   });
 
   it("keeps modal dialogs bounded with stable close controls", async () => {
