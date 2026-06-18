@@ -29,7 +29,7 @@ const FORBIDDEN_FIXTURE_PATTERN = new RegExp(
   "iu",
 );
 
-function isIgnoredDirectory(root, path) {
+export function isIgnoredDirectory(root, path) {
   const relativePath = relative(root, path);
   if (!relativePath) {
     return false;

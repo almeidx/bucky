@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 type NamingVerifierModule = {
   inspectNamingSource(path: string, content: string, failures: string[]): void;
+  isIgnoredDirectory(root: string, path: string): boolean;
   verifyNaming(root?: string): Promise<string[]>;
 };
 
@@ -66,6 +67,22 @@ describe("naming verifier script", () => {
     verifier.inspectNamingSource("src/example.ts", "const policy = 'atomic updates';\n", failures);
 
     expect(failures).toEqual([]);
+  });
+
+  it("does not ignore the selected project root even when its basename is ignored", async () => {
+    const parent = await mkdtemp(join(tmpdir(), "bucky-naming-root-"));
+    const root = join(parent, "coverage");
+    try {
+      await writeNestedFile(join(root, "source.ts"), "export const fixture = 'generic';\n");
+      await writeNestedFile(join(root, "dist", "generated.ts"), `${forbiddenFixtureName()}\n`);
+      const verifier = await loadVerifier();
+
+      expect(verifier.isIgnoredDirectory(root, root)).toBe(false);
+      expect(verifier.isIgnoredDirectory(root, join(root, "dist"))).toBe(true);
+      await expect(verifier.verifyNaming(root)).resolves.toEqual(["source.ts"]);
+    } finally {
+      await rm(parent, { force: true, recursive: true });
+    }
   });
 });
 
