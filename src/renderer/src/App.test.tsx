@@ -1522,6 +1522,54 @@ describe("Bucky renderer", () => {
     );
   });
 
+  it("ignores restored storage-class sort state in the object list", async () => {
+    const state = makeState({
+      sort: { column: "storageClass", direction: "asc", complete: true },
+    });
+    await renderWithMockApi({
+      appState: state,
+      api: {
+        listPrefix: vi.fn(async () => ({
+          bucket: "example-backups",
+          prefix: "",
+          rows: [
+            makeObjectRow({
+              key: "z-live.log",
+              prefix: "",
+              type: "object",
+              size: 12,
+              lastModified: "2026-06-05T03:15:00.000Z",
+              storageClass: "STANDARD",
+              contentType: "text/plain",
+            }),
+            makeObjectRow({
+              key: "a-archive.log",
+              prefix: "",
+              type: "object",
+              size: 14,
+              lastModified: "2026-06-05T03:16:00.000Z",
+              storageClass: "DEEP_ARCHIVE",
+              contentType: "text/plain",
+            }),
+          ],
+          isTruncated: false,
+          loadedCount: 2,
+          statusMessage: "End of prefix.",
+        })),
+      },
+    });
+
+    const objectList = await screen.findByRole("grid", { name: "Object list" });
+    expect(await within(objectList).findByText("z-live.log")).toBeInTheDocument();
+    const visibleNames = within(objectList)
+      .getAllByRole("rowheader")
+      .map((header) => header.textContent);
+
+    expect(visibleNames).toEqual(["z-live.log", "a-archive.log"]);
+    expect(within(objectList).queryByRole("button", { name: "Sort by storage class" })).toBeNull();
+    expect(within(objectList).queryByText("DEEP_ARCHIVE")).not.toBeInTheDocument();
+  });
+
   it("cancels an in-progress startup prefix listing", async () => {
     type ListPrefixResult = Awaited<ReturnType<BuckyApi["listPrefix"]>>;
     const firstPage = deferred<ListPrefixResult>();
