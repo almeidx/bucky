@@ -207,7 +207,8 @@ describe("shared model invariants", () => {
       "logs/cold.bin",
       "logs/hot.json",
     ]);
-    expect(filterRows(rows, "json standard").map((row) => row.key)).toEqual(["logs/hot.json"]);
+    expect(filterRows(rows, "json hot").map((row) => row.key)).toEqual(["logs/hot.json"]);
+    expect(filterRows(rows, "standard")).toEqual([]);
   });
 
   it("sorts rows with missing provider metadata predictably", () => {

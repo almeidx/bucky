@@ -343,8 +343,7 @@ export function filterRows(rows: ObjectRow[], filterText: string): ObjectRow[] {
     return rows;
   }
   return rows.filter((row) => {
-    const haystack =
-      `${row.displayName}\n${row.key}\n${row.contentType ?? ""}\n${row.storageClass ?? ""}`.toLowerCase();
+    const haystack = `${row.displayName}\n${row.key}\n${row.contentType ?? ""}`.toLowerCase();
     return terms.every((term) => haystack.includes(term));
   });
 }
