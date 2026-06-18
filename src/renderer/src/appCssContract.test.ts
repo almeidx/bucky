@@ -879,6 +879,10 @@ describe("app CSS layout contract", () => {
       ["border-top", "1px solid #e1e5eb"],
       ["background", "#f8fafc"],
     ]);
+    expectDeclarations(css, ".preview-popover-actions", [
+      ["border-color", "var(--border-soft)"],
+      ["background", "var(--surface-subtle)"],
+    ]);
     expectDeclarations(narrowWindow, ".preview-backdrop", [["padding", "0"]]);
     expectDeclarations(narrowWindow, ".preview-popover", [
       ["width", "100vw"],
@@ -1167,6 +1171,10 @@ describe("app CSS layout contract", () => {
       ["border-radius", "6px"],
       ["background", "#f8fafc"],
     ]);
+    expectDeclarations(css, ".connection-checks label", [
+      ["border-color", "var(--border-soft)"],
+      ["background", "var(--surface-subtle)"],
+    ]);
     expectDeclarations(css, ".connection-checks label span", [["min-width", "0"]]);
   });
 
@@ -1318,6 +1326,10 @@ describe("app CSS layout contract", () => {
       ["position", "sticky"],
       ["bottom", "0"],
       ["justify-content", "flex-end"],
+    ]);
+    expectDeclarations(css, ".connection-actions", [
+      ["border-color", "var(--border-soft)"],
+      ["background", "var(--surface)"],
     ]);
     expectDeclarations(narrowWindow, ".connection-field-grid", [
       ["grid-template-columns", "minmax(0, 1fr)"],
