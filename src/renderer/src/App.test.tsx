@@ -1704,6 +1704,60 @@ describe("Bucky renderer", () => {
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("archive/");
   });
 
+  it("does not surface startup prefix persistence failures after a newer refresh starts", async () => {
+    type ListPrefixResult = Awaited<ReturnType<BuckyApi["listPrefix"]>>;
+    const startupPage = deferred<ListPrefixResult>();
+    const refreshPage = deferred<ListPrefixResult>();
+    const startupState = deferred<AppState>();
+    const initialState = makeState();
+    const listPrefix = vi
+      .fn()
+      .mockImplementationOnce(() => startupPage.promise)
+      .mockImplementationOnce(() => refreshPage.promise);
+    const updateTab = vi
+      .fn()
+      .mockImplementationOnce(() => startupState.promise)
+      .mockResolvedValue(initialState);
+    await renderWithMockApi({
+      appState: initialState,
+      api: { listPrefix, updateTab },
+    });
+    const user = userEvent.setup();
+
+    await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      startupPage.resolve({
+        bucket: "example-backups",
+        prefix: "",
+        rows: [
+          {
+            id: "object:startup-visible.txt",
+            type: "object",
+            key: "startup-visible.txt",
+            displayName: "startup-visible.txt",
+            size: 12,
+          },
+        ],
+        isTruncated: false,
+        loadedCount: 1,
+        statusMessage: "End of prefix.",
+      });
+      await startupPage.promise;
+    });
+    await waitFor(() => expect(updateTab).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText("startup-visible.txt")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(2));
+    await act(async () => {
+      startupState.reject(new Error("State store unavailable."));
+      await startupState.promise.catch(() => undefined);
+    });
+
+    expect(screen.queryByText("Prefix state update failed: State store unavailable.")).toBeNull();
+    expect(screen.getByText("Loading prefix.")).toBeInTheDocument();
+  });
+
   it("surfaces prefix cancellation delivery failures without unhandled rejection", async () => {
     type ListPrefixResult = Awaited<ReturnType<BuckyApi["listPrefix"]>>;
     const unhandled: unknown[] = [];
