@@ -5274,9 +5274,17 @@ export default function App(): ReactElement {
             );
           })}
         </div>
-        <div className="capabilities">
-          <span>{snapshot.capabilities.desktopIntegration}</span>
-          <span>{snapshot.capabilities.keyringAvailable ? "keyring" : "plaintext fallback"}</span>
+        <div className="capabilities" aria-label="Runtime capabilities">
+          <span title={`Desktop integration: ${snapshot.capabilities.desktopIntegration}`}>
+            {snapshot.capabilities.desktopIntegration}
+          </span>
+          <span
+            title={`Secret storage: ${
+              snapshot.capabilities.keyringAvailable ? "system keyring" : "plaintext fallback"
+            }`}
+          >
+            {snapshot.capabilities.keyringAvailable ? "keyring" : "plaintext fallback"}
+          </span>
         </div>
       </aside>
 

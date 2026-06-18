@@ -12769,17 +12769,26 @@ describe("Bucky renderer", () => {
     );
   });
 
-  it("shows the plaintext fallback capability when the keyring is unavailable", async () => {
+  it("labels runtime capability badges with their meaning", async () => {
     await renderWithMockApi({
       capabilities: {
+        desktopIntegration: "portal",
         keyringAvailable: false,
       },
     });
 
-    await screen.findByText("plaintext fallback");
+    await screen.findByText("portal");
     const sidebar = document.querySelector(".sidebar");
     expect(sidebar).toBeInstanceOf(HTMLElement);
-    expect(within(sidebar as HTMLElement).getByText("plaintext fallback")).toBeInTheDocument();
+    const capabilities = within(sidebar as HTMLElement).getByLabelText("Runtime capabilities");
+    expect(within(capabilities).getByText("portal")).toHaveAttribute(
+      "title",
+      "Desktop integration: portal",
+    );
+    expect(within(capabilities).getByText("plaintext fallback")).toHaveAttribute(
+      "title",
+      "Secret storage: plaintext fallback",
+    );
   });
 
   it("submits temporary credential expiration for presign clamping", async () => {
