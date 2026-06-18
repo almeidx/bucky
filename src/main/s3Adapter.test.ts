@@ -4132,6 +4132,55 @@ describe("S3Adapter", () => {
     });
   });
 
+  it("drops malformed source headers during Cloudflare R2 client-side copy", async () => {
+    const adapter = await createAdapter(
+      {},
+      {
+        provider: "cloudflare-r2",
+        endpoint: "https://account.r2.cloudflarestorage.com",
+        region: "auto",
+      },
+    );
+    const body = Readable.from(["{}"]);
+    awsMock.send
+      .mockResolvedValueOnce({
+        Body: body,
+        ContentLength: -1,
+        ContentType: "  ",
+        ContentDisposition: 123,
+        ContentEncoding: "",
+        CacheControl: ["max-age=60"],
+        Metadata: { " owner ": "ops", OWNER: "duplicate", blank: "", bad: 12 },
+        StorageClass: "  ",
+      })
+      .mockResolvedValueOnce({});
+
+    await adapter.copyObject({
+      connectionId: "conn" as ConnectionId,
+      sourceBucket: "bucket",
+      sourceKey: "api/meta.json",
+      destinationBucket: "bucket",
+      destinationKey: "api/meta2.json",
+    });
+
+    expect(awsMock.send.mock.calls.map((call) => call[0]?.constructor.name)).toEqual([
+      "GetObjectCommand",
+      "PutObjectCommand",
+    ]);
+    expect(awsMock.send.mock.calls[1]?.[0]?.input).toEqual({
+      Bucket: "bucket",
+      Key: "api/meta2.json",
+      Body: body,
+      ContentLength: undefined,
+      ContentType: undefined,
+      ContentDisposition: undefined,
+      ContentEncoding: undefined,
+      CacheControl: undefined,
+      Metadata: { owner: "ops", blank: "" },
+      StorageClass: undefined,
+    });
+  });
+
   it("uses source and destination bucket clients for Cloudflare R2 cross-bucket client-side copies", async () => {
     const adapter = await createAdapter(
       {},
