@@ -5257,6 +5257,7 @@ export default function App(): ReactElement {
             const errorDetail = bucketErrorDetail(bucket);
             return (
               <AppButton
+                aria-current={bucket.name === tab?.bucket ? "page" : undefined}
                 aria-label={`Open bucket ${bucket.name}`}
                 className={bucket.name === tab?.bucket ? "bucket active" : "bucket"}
                 key={bucket.name}
@@ -5298,6 +5299,7 @@ export default function App(): ReactElement {
                 onAuxClick={(event) => closeTabFromAuxClick(item, event)}
               >
                 <AppButton
+                  aria-current={item.id === tab?.id ? "page" : undefined}
                   aria-label={`Activate tab ${item.bucket ?? "New tab"}`}
                   className="tab-activate"
                   onClick={() => void activateTab(item)}
@@ -5413,6 +5415,7 @@ export default function App(): ReactElement {
             </div>
             <AppButton
               aria-label="Toggle inspector"
+              aria-pressed={snapshot.state.layout.inspectorOpen}
               className={
                 snapshot.state.layout.inspectorOpen
                   ? "icon-button active-tool"
@@ -5425,6 +5428,7 @@ export default function App(): ReactElement {
             </AppButton>
             <AppButton
               aria-label="Toggle transfers"
+              aria-pressed={snapshot.state.layout.transferDrawerOpen}
               className={
                 snapshot.state.layout.transferDrawerOpen
                   ? "icon-button active-tool"
@@ -5598,6 +5602,7 @@ export default function App(): ReactElement {
           </section>
 
           <aside
+            aria-hidden={snapshot.state.layout.inspectorOpen ? undefined : "true"}
             className={snapshot.state.layout.inspectorOpen ? "inspector" : "inspector collapsed"}
           >
             <Inspector

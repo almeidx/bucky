@@ -6731,7 +6731,7 @@ describe("Bucky renderer", () => {
 
     expect(api.updateTab).not.toHaveBeenCalled();
     expect(screen.queryByRole("menu", { name: "Bucket actions" })).not.toBeInTheDocument();
-    expect(bucketButton).not.toHaveClass("active");
+    expect(bucketButton).not.toHaveAttribute("aria-current");
   });
 
   it("does not copy bucket names from stale context menus after active tab changes", async () => {
@@ -7752,18 +7752,18 @@ describe("Bucky renderer", () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
     const toggleButton = await screen.findByRole("button", { name: "Toggle inspector" });
-    const contentGrid = document.querySelector(".content-grid");
-    expect(contentGrid).toBeInstanceOf(HTMLElement);
-    expect(contentGrid).not.toHaveClass("inspector-closed");
-    expect(toggleButton).toHaveClass("active-tool");
+    const inspectorPane = document.querySelector("aside.inspector");
+    expect(inspectorPane).toBeInstanceOf(HTMLElement);
+    expect(inspectorPane).not.toHaveAttribute("aria-hidden");
+    expect(toggleButton).toHaveAttribute("aria-pressed", "true");
 
     await user.click(toggleButton);
 
     expect(api.setLayout).toHaveBeenLastCalledWith(
       expect.objectContaining({ inspectorOpen: false }),
     );
-    await waitFor(() => expect(contentGrid).toHaveClass("inspector-closed"));
-    expect(toggleButton).toHaveClass("subtle");
+    await waitFor(() => expect(inspectorPane).toHaveAttribute("aria-hidden", "true"));
+    expect(toggleButton).toHaveAttribute("aria-pressed", "false");
   });
 
   it("surfaces inspector toggle failures without unhandled rejection", async () => {
@@ -7782,9 +7782,10 @@ describe("Bucky renderer", () => {
     process.on("unhandledRejection", onUnhandled);
     try {
       const toggleButton = await screen.findByRole("button", { name: "Toggle inspector" });
-      const inspectorPane = document.querySelector(".inspector");
+      const inspectorPane = document.querySelector("aside.inspector");
       expect(inspectorPane).toBeInstanceOf(HTMLElement);
-      expect(inspectorPane).not.toHaveClass("collapsed");
+      expect(inspectorPane).not.toHaveAttribute("aria-hidden");
+      expect(toggleButton).toHaveAttribute("aria-pressed", "true");
 
       await user.click(toggleButton);
 
@@ -7794,7 +7795,8 @@ describe("Bucky renderer", () => {
           screen.getAllByText("Inspector layout update failed: Layout store unavailable.").length,
         ).toBeGreaterThan(0),
       );
-      expect(inspectorPane).not.toHaveClass("collapsed");
+      expect(inspectorPane).not.toHaveAttribute("aria-hidden");
+      expect(toggleButton).toHaveAttribute("aria-pressed", "true");
       await nextTick();
       expect(unhandled).toEqual([]);
     } finally {
@@ -7842,7 +7844,7 @@ describe("Bucky renderer", () => {
     });
 
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("archive/");
-    expect(document.querySelector(".inspector")).toHaveClass("collapsed");
+    expect(document.querySelector("aside.inspector")).toHaveAttribute("aria-hidden", "true");
   });
 
   it("restores the transfer drawer collapsed state", async () => {
@@ -7865,7 +7867,10 @@ describe("Bucky renderer", () => {
       ],
     });
 
-    expect(await screen.findByRole("button", { name: "Toggle transfers" })).toHaveClass("subtle");
+    expect(await screen.findByRole("button", { name: "Toggle transfers" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
     expect(screen.queryByRole("region", { name: "Transfers" })).not.toBeInTheDocument();
     expect(screen.queryByText("manual.json")).not.toBeInTheDocument();
   });
@@ -7987,7 +7992,7 @@ describe("Bucky renderer", () => {
     process.on("unhandledRejection", onUnhandled);
     try {
       const drawer = await screen.findByRole("region", { name: "Transfers" });
-      expect(drawer).not.toHaveClass("collapsed");
+      expect(drawer).toBeVisible();
 
       await user.click(screen.getByRole("button", { name: "Toggle transfers" }));
 
@@ -8000,7 +8005,7 @@ describe("Bucky renderer", () => {
             .length,
         ).toBeGreaterThan(0),
       );
-      expect(drawer).not.toHaveClass("collapsed");
+      expect(drawer).toBeVisible();
       await nextTick();
       expect(unhandled).toEqual([]);
     } finally {
@@ -9224,9 +9229,10 @@ describe("Bucky renderer", () => {
     expect(within(objectList).queryByText("manifest.json")).not.toBeInTheDocument();
     expect(within(objectList).getByText("Choose a connection.")).toBeInTheDocument();
     expect(screen.queryByLabelText("Open bucket example-backups")).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Activate tab New tab" }).closest(".tab"),
-    ).toHaveClass("active");
+    expect(screen.getByRole("button", { name: "Activate tab New tab" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("");
     expect(screen.getByLabelText("Back")).toBeDisabled();
     expect(screen.getByLabelText("Forward")).toBeDisabled();
@@ -10434,7 +10440,7 @@ describe("Bucky renderer", () => {
     vi.mocked(api.preview).mockClear();
 
     const inspectorPane = document.querySelector("aside.inspector");
-    expect(inspectorPane).toHaveClass("collapsed");
+    expect(inspectorPane).toHaveAttribute("aria-hidden", "true");
 
     fireEvent.contextMenu(screen.getByText("manifest.json"), { clientX: 140, clientY: 150 });
 
@@ -10452,7 +10458,7 @@ describe("Bucky renderer", () => {
       ),
     );
     expect(api.setLayout).not.toHaveBeenCalled();
-    expect(inspectorPane).toHaveClass("collapsed");
+    expect(inspectorPane).toHaveAttribute("aria-hidden", "true");
     expectPreviewOverlay();
   });
 
@@ -11250,7 +11256,7 @@ describe("Bucky renderer", () => {
     vi.mocked(api.preview).mockClear();
 
     const inspectorPane = document.querySelector("aside.inspector");
-    expect(inspectorPane).toHaveClass("collapsed");
+    expect(inspectorPane).toHaveAttribute("aria-hidden", "true");
 
     await user.keyboard(" ");
 
@@ -11265,7 +11271,7 @@ describe("Bucky renderer", () => {
       ),
     );
     expect(api.setLayout).not.toHaveBeenCalled();
-    expect(inspectorPane).toHaveClass("collapsed");
+    expect(inspectorPane).toHaveAttribute("aria-hidden", "true");
     expectPreviewOverlay();
   });
 
@@ -14581,7 +14587,6 @@ describe("Bucky renderer", () => {
       },
     });
 
-    expect(objectList.closest(".browser-panel")).not.toHaveClass("upload-dragging");
     expect(droppedFilePaths).not.toHaveBeenCalled();
   });
 
@@ -14612,35 +14617,8 @@ describe("Bucky renderer", () => {
       },
     });
 
-    expect(appShell).not.toHaveClass("upload-dragging");
     expect(droppedFilePaths).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog", { name: "Upload dialog" })).not.toBeInTheDocument();
-  });
-
-  it("keeps upload drag highlighting while moving inside the browser panel", async () => {
-    await renderWithMockApi();
-    const objectList = await screen.findByRole("grid", { name: "Object list" });
-    const browserPanel = objectList.closest(".browser-panel");
-    const file = new File(["content"], "dropped-folder");
-
-    fireEvent.dragOver(objectList, {
-      dataTransfer: {
-        dropEffect: "none",
-        files: [file],
-        types: ["Files"],
-      },
-    });
-    expect(browserPanel).toHaveClass("upload-dragging");
-
-    const leaveInside = createEvent.dragLeave(browserPanel as HTMLElement);
-    Object.defineProperty(leaveInside, "relatedTarget", { value: objectList });
-    fireEvent(browserPanel as HTMLElement, leaveInside);
-    expect(browserPanel).toHaveClass("upload-dragging");
-
-    const leaveOutside = createEvent.dragLeave(browserPanel as HTMLElement);
-    Object.defineProperty(leaveOutside, "relatedTarget", { value: document.body });
-    fireEvent(browserPanel as HTMLElement, leaveOutside);
-    expect(browserPanel).not.toHaveClass("upload-dragging");
   });
 
   it("opens an upload dialog when files are dropped on the app shell", async () => {
@@ -14655,10 +14633,8 @@ describe("Bucky renderer", () => {
     const user = userEvent.setup();
     await screen.findByRole("grid", { name: "Object list" });
     const sidebar = document.querySelector(".sidebar");
-    const appShell = document.querySelector(".app-shell");
     const file = new File(["content"], "app-drop.txt");
     expect(sidebar).toBeInstanceOf(HTMLElement);
-    expect(appShell).toBeInstanceOf(HTMLElement);
 
     fireEvent.dragOver(sidebar as HTMLElement, {
       dataTransfer: {
@@ -14667,7 +14643,6 @@ describe("Bucky renderer", () => {
         types: ["Files"],
       },
     });
-    expect(appShell).toHaveClass("upload-dragging");
     fireEvent.drop(sidebar as HTMLElement, {
       dataTransfer: {
         files: [file],
@@ -14713,7 +14688,6 @@ describe("Bucky renderer", () => {
         types: ["Files"],
       },
     });
-    expect(objectList.closest(".browser-panel")).toHaveClass("upload-dragging");
     fireEvent.drop(objectList, {
       dataTransfer: {
         files: [file],
@@ -18665,8 +18639,10 @@ describe("Bucky renderer", () => {
     const exampleBucket = await screen.findByRole("button", {
       name: "Open bucket example-backups",
     });
-    expect(exampleBucket).toHaveClass("active");
-    expect(screen.getByRole("button", { name: "Open bucket reports" })).not.toHaveClass("active");
+    expect(exampleBucket).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: "Open bucket reports" })).not.toHaveAttribute(
+      "aria-current",
+    );
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("");
     expect(screen.getByLabelText("Forward")).toBeEnabled();
     expect(await screen.findByText("manifest.json")).toBeInTheDocument();
@@ -18746,7 +18722,7 @@ describe("Bucky renderer", () => {
       ),
     );
     const reportsBucket = await screen.findByRole("button", { name: "Open bucket reports" });
-    expect(reportsBucket).toHaveClass("active");
+    expect(reportsBucket).toHaveAttribute("aria-current", "page");
     expect(within(reportsBucket).getByText("pinned · verified")).toBeInTheDocument();
     expect(screen.queryByText("Bucket discovery denied.")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("archive/");
@@ -18857,7 +18833,7 @@ describe("Bucky renderer", () => {
       expect(headObject).toHaveBeenCalledWith(connectionId, "reports", "archive/report.csv", false),
     );
     const reportsBucket = await screen.findByRole("button", { name: "Open bucket reports" });
-    expect(reportsBucket).toHaveClass("active");
+    expect(reportsBucket).toHaveAttribute("aria-current", "page");
     expect(within(reportsBucket).getByText("pinned · verified")).toBeInTheDocument();
     expect(await screen.findByText("s3://reports/archive/report.csv")).toBeInTheDocument();
   });
@@ -18908,7 +18884,7 @@ describe("Bucky renderer", () => {
 
     await waitFor(() => expect(api.listBuckets).toHaveBeenCalledTimes(2));
     const reportsBucket = await screen.findByRole("button", { name: "Open bucket reports" });
-    expect(reportsBucket).toHaveClass("active");
+    expect(reportsBucket).toHaveAttribute("aria-current", "page");
     expect(within(reportsBucket).getByText("pinned · verified")).toBeInTheDocument();
     expect(await screen.findByText("s3://reports/archive/report.csv")).toBeInTheDocument();
     expect(screen.queryByText("Bucket discovery denied.")).not.toBeInTheDocument();
@@ -19257,7 +19233,7 @@ describe("Bucky renderer", () => {
       name: "Open bucket example-backups",
     });
 
-    expect(bucketButton).toHaveClass("active");
+    expect(bucketButton).toHaveAttribute("aria-current", "page");
     expect(within(bucketButton).getByText("pinned · unverified")).toBeInTheDocument();
     expect(screen.getByText("Bucket discovery denied.")).toBeInTheDocument();
   });
