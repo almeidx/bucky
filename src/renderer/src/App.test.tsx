@@ -7293,6 +7293,79 @@ describe("Bucky renderer", () => {
     expect(screen.getByLabelText("Open bucket missing-archive")).toBeInTheDocument();
   });
 
+  it("closes pinned bucket removal as stale when the connection disappears", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const initialState = makeState();
+    const connection = makeSnapshot(initialState).config.connections[0]!;
+    const missingConnectionSnapshot = {
+      ...makeSnapshot(initialState),
+      config: {
+        ...makeSnapshot(initialState).config,
+        connections: [],
+      },
+    };
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      config: {
+        connections: [
+          {
+            ...connection,
+            pinnedBuckets: ["example-backups", "missing-archive"],
+          },
+        ],
+      },
+      api: {
+        listBuckets: vi.fn(async () => [
+          { name: "example-backups", status: "verified" as const, manuallyPinned: false },
+          {
+            name: "missing-archive",
+            status: "error" as const,
+            manuallyPinned: true,
+            error: {
+              category: "not-found" as const,
+              title: "Bucket not found",
+              message: "Bucket missing-archive was not found.",
+              hint: "Remove the pin or check the bucket name.",
+            },
+          },
+        ]),
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+
+    fireEvent.contextMenu(await screen.findByLabelText("Open bucket missing-archive"), {
+      clientX: 96,
+      clientY: 220,
+    });
+    await user.click(
+      within(await screen.findByRole("menu", { name: "Bucket actions" })).getByRole("menuitem", {
+        name: "Remove Pinned Bucket",
+      }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Remove Pinned Bucket dialog" });
+    await user.type(
+      within(dialog).getByLabelText("Typed bucket delete confirmation"),
+      "missing-archive",
+    );
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(missingConnectionSnapshot);
+    });
+
+    await user.click(within(dialog).getByRole("button", { name: "Confirm remove pinned bucket" }));
+
+    expect(
+      await screen.findByText("Bucket context changed. Open the bucket menu again to continue."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Remove Pinned Bucket dialog" })).toBeNull();
+    expect(api.updateConnection).not.toHaveBeenCalled();
+    expect(api.deleteBucket).not.toHaveBeenCalled();
+  });
+
   it("does not open already pinned manual buckets after active tab changes during bucket refresh", async () => {
     let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
     const bucketRefresh = deferred<Awaited<ReturnType<BuckyApi["listBuckets"]>>>();

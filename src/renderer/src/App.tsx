@@ -4761,7 +4761,7 @@ export default function App(): ReactElement {
           (item) => item.id === source.connectionId,
         );
         if (!connection) {
-          closeStaleDeleteBucketDialog(bucket, source);
+          closeDeleteBucketDialogAsStale(bucket, source);
           return;
         }
         const next = await api.updateConnection({
@@ -4854,6 +4854,14 @@ export default function App(): ReactElement {
     if (isActiveConnectionDialogSource(latestActiveTab(), source)) {
       return false;
     }
+    closeDeleteBucketDialogAsStale(bucket, source);
+    return true;
+  }
+
+  function closeDeleteBucketDialogAsStale(
+    bucket: BucketSummary,
+    source: ConnectionDialogSource,
+  ): void {
     setDialog((current) =>
       isSameDeleteBucketDialog(current, bucket, source) ? { kind: "none" } : current,
     );
@@ -4861,7 +4869,6 @@ export default function App(): ReactElement {
       ...current,
       status: "Bucket context changed. Open the bucket menu again to continue.",
     }));
-    return true;
   }
 
   async function clearActiveConnectionSelection(): Promise<void> {
