@@ -413,6 +413,9 @@ describe("app CSS layout contract", () => {
     const css = await readFile(cssPath, "utf8");
 
     expectDeclarations(css, ".danger", [["color", "#b42318"]]);
+    expectDeclarations(css, ".danger", [["color", "var(--danger)"]]);
+    expectDeclarations(css, ".danger-button", [["color", "var(--danger)"]]);
+    expectDeclarations(css, ':root[data-theme="dark"]', [["--danger", "#fca5a5"]]);
   });
 
   it("keeps modal dialogs bounded with stable close controls", async () => {

@@ -10795,6 +10795,69 @@ describe("Bucky renderer", () => {
     expect(screen.queryByRole("dialog", { name: "Rename File dialog" })).not.toBeInTheDocument();
   });
 
+  it("does not optimistically replace a single-file rename when the destination is loaded", async () => {
+    const sourceRow = makeObjectRow({
+      key: "api/meta.json",
+      prefix: "api/",
+      type: "object",
+      size: 42,
+      contentType: "application/json",
+    });
+    const destinationRow = makeObjectRow({
+      key: "api/schema.json",
+      prefix: "api/",
+      type: "object",
+      size: 84,
+      contentType: "application/json",
+    });
+    const { api } = await renderWithMockApi({
+      state: { prefix: "api/" },
+      api: {
+        listPrefix: vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
+          bucket: request.bucket,
+          prefix: request.prefix,
+          rows: [sourceRow, destinationRow],
+          isTruncated: false,
+          loadedCount: 2,
+          statusMessage: "End of prefix.",
+        })),
+      },
+    });
+    const user = userEvent.setup();
+
+    const objectList = await screen.findByRole("grid", { name: "Object list" });
+    await user.click(within(objectList).getByRole("rowheader", { name: "meta.json" }));
+    vi.mocked(api.startRename).mockClear();
+    vi.mocked(api.updateTab).mockClear();
+
+    await user.keyboard("{F2}");
+    const dialog = await screen.findByRole("dialog", { name: "Rename File dialog" });
+    const nameInput = within(dialog).getByLabelText("New file name");
+    await user.clear(nameInput);
+    await user.type(nameInput, "schema.json");
+    await user.click(within(dialog).getByLabelText("Rename file"));
+
+    await waitFor(() =>
+      expect(api.startRename).toHaveBeenCalledWith(
+        connectionId,
+        expect.objectContaining({
+          remoteConflictPolicy: "cancel",
+          items: [
+            expect.objectContaining({
+              sourceKey: "api/meta.json",
+              destinationKey: "api/schema.json",
+            }),
+          ],
+        }),
+      ),
+    );
+    expect(within(objectList).getByRole("rowheader", { name: "meta.json" })).toBeInTheDocument();
+    expect(within(objectList).getByRole("rowheader", { name: "schema.json" })).toBeInTheDocument();
+    expect(screen.getByText("Rename queued; destination already loaded.")).toBeInTheDocument();
+    expect(api.updateTab).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog", { name: "Rename File dialog" })).not.toBeInTheDocument();
+  });
+
   it("opens the selected object preview from Space", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
