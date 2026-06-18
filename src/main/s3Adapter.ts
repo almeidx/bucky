@@ -1190,7 +1190,7 @@ function ensureObjectTaggingSupported(connection: ConnectionMetadata): void {
   }
 }
 
-async function sendCopyObjectWithTaggingFallback(input: {
+export async function sendCopyObjectWithTaggingFallback(input: {
   client: S3Client;
   input: CopyObjectCommandInput;
   abortSignal?: AbortSignal;

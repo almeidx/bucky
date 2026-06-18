@@ -8,6 +8,7 @@ import type { ConfigStore } from "./configStore.js";
 import type { Logger } from "./logger.js";
 import type { SecretStore } from "./secretStore.js";
 import type { S3AdapterOptions } from "./s3Adapter.js";
+import { sendCopyObjectWithTaggingFallback } from "./s3Adapter.js";
 import {
   DEFAULT_PRESIGN_SECONDS,
   DEFAULT_PREVIEW_BYTE_LIMIT,
@@ -4940,6 +4941,57 @@ describe("S3Adapter", () => {
       "CopyObjectCommand",
       "CopyObjectCommand",
     ]);
+  });
+
+  it("falls back directly when a provider reports tag-copy rejection without a request header", async () => {
+    const { S3Client } = await import("@aws-sdk/client-s3");
+    const fallback = vi.fn(async () => undefined);
+    awsMock.send.mockRejectedValueOnce(
+      Object.assign(new Error("TaggingDirective is not supported"), {
+        Code: "NotImplemented",
+      }),
+    );
+
+    await sendCopyObjectWithTaggingFallback({
+      client: new S3Client({}),
+      input: {
+        Bucket: "bucket",
+        Key: "api/meta2.json",
+        CopySource: "bucket/api/meta.json",
+        MetadataDirective: "COPY",
+      },
+      runSdk: async (fn) => fn(),
+      onUnsupportedTaggingDirective: fallback,
+    });
+
+    expect(awsMock.send).toHaveBeenCalledOnce();
+    expect(awsMock.send.mock.calls[0]?.[0]?.constructor.name).toBe("CopyObjectCommand");
+    expect(awsMock.send.mock.calls[0]?.[0]?.input).not.toHaveProperty("TaggingDirective");
+    expect(fallback).toHaveBeenCalledOnce();
+  });
+
+  it("rethrows tag-copy rejection without a request header when no fallback is configured", async () => {
+    const { S3Client } = await import("@aws-sdk/client-s3");
+    const unsupported = Object.assign(new Error("TaggingDirective is not supported"), {
+      Code: "NotImplemented",
+    });
+    awsMock.send.mockRejectedValueOnce(unsupported);
+
+    await expect(
+      sendCopyObjectWithTaggingFallback({
+        client: new S3Client({}),
+        input: {
+          Bucket: "bucket",
+          Key: "api/meta2.json",
+          CopySource: "bucket/api/meta.json",
+          MetadataDirective: "COPY",
+        },
+        runSdk: async (fn) => fn(),
+      }),
+    ).rejects.toBe(unsupported);
+
+    expect(awsMock.send).toHaveBeenCalledOnce();
+    expect(awsMock.send.mock.calls[0]?.[0]?.constructor.name).toBe("CopyObjectCommand");
   });
 
   it("fails client-side copy fallback when the provider omits the source body", async () => {
