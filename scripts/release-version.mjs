@@ -80,7 +80,7 @@ export async function prepareReleaseVersion(root = process.cwd(), inputVersion) 
   return version;
 }
 
-async function main(argv) {
+export async function main(argv) {
   const [command, version] = argv;
   switch (command) {
     case "check":
