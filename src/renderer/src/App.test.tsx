@@ -16993,6 +16993,41 @@ describe("Bucky renderer", () => {
     expect(api.importCandidates).not.toHaveBeenCalled();
   });
 
+  it("keeps unavailable import guidance scoped to the new connection dialog", async () => {
+    const { api } = await renderWithMockApi({
+      capabilities: {
+        importAwsReadable: false,
+        importRcloneReadable: false,
+        warnings: [
+          "AWS CLI import files are unreadable or absent.",
+          "rclone import file is unreadable or absent.",
+        ],
+      },
+    });
+    const user = userEvent.setup();
+    const importUnavailable =
+      "AWS CLI and rclone import files are unreadable or absent in this runtime.";
+
+    expect(screen.queryByText(importUnavailable)).not.toBeInTheDocument();
+    expect(document.querySelector(".warning-stack")).toBeNull();
+
+    await user.click(await screen.findByLabelText("New connection"));
+
+    const dialog = await screen.findByRole("dialog", { name: "New Connection dialog" });
+    expect(within(dialog).getByText(importUnavailable)).toBeInTheDocument();
+    expect(document.querySelector(".warning-stack")).toBeNull();
+
+    await user.click(within(dialog).getByLabelText("Close dialog"));
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "New Connection dialog" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByText(importUnavailable)).not.toBeInTheDocument();
+    expect(api.importCandidates).not.toHaveBeenCalled();
+  });
+
   it("submits direct S3 path jumps through the path bar", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
