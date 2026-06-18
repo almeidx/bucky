@@ -14686,6 +14686,33 @@ describe("Bucky renderer", () => {
     expect(droppedFilePaths).not.toHaveBeenCalled();
   });
 
+  it("keeps upload drag feedback when files move inside the drop target", async () => {
+    const droppedFilePaths = vi.fn(async (files: File[]) => files.map((file) => file.name));
+    await renderWithMockApi({
+      api: {
+        droppedFilePaths,
+      },
+    });
+    const objectList = await screen.findByRole("grid", { name: "Object list" });
+    const childTarget = within(objectList).getByText("manifest.json");
+    const file = new File(["content"], "still-inside.txt");
+    const dataTransfer = {
+      dropEffect: "none",
+      files: [file],
+      types: ["Files"],
+    };
+
+    fireEvent.dragOver(objectList, { dataTransfer });
+    expect(screen.getByText("Drop files or folders to upload")).toBeInTheDocument();
+
+    const leaveEvent = createEvent.dragLeave(objectList, { dataTransfer });
+    Object.defineProperty(leaveEvent, "relatedTarget", { value: childTarget });
+    fireEvent(objectList, leaveEvent);
+
+    expect(screen.getByText("Drop files or folders to upload")).toBeInTheDocument();
+    expect(droppedFilePaths).not.toHaveBeenCalled();
+  });
+
   it("ignores upload drops when the active tab has no bucket target", async () => {
     const droppedFilePaths = vi.fn(async (files: File[]) => files.map((file) => file.name));
     await renderWithMockApi({
