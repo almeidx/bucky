@@ -1270,9 +1270,6 @@ export default function App(): ReactElement {
     const activeBeforeClose = latestActiveTab();
     const closingActiveTab = activeBeforeClose?.id === tabToClose.id;
     const source = closingActiveTab ? connectionSelectionSourceFromTab(tabToClose) : undefined;
-    if (closingActiveTab && !source) {
-      return;
-    }
     invalidateBucketListRequest();
     let state: AppState;
     try {
