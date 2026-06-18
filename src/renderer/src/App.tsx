@@ -5137,6 +5137,12 @@ export default function App(): ReactElement {
       onDragOver={handleUploadDragOver}
       onDrop={handleUploadDrop}
     >
+      {draggingUpload && (
+        <output className="upload-drop-hint">
+          <Upload aria-hidden="true" />
+          <span>Drop files or folders to upload</span>
+        </output>
+      )}
       <aside className="sidebar">
         <div className="section-title">
           <span className="section-heading">

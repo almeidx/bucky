@@ -209,14 +209,29 @@ svg {
   padding: 0;
 }
 
-.app-shell.upload-dragging::after {
+.upload-drop-hint {
   position: absolute;
   z-index: 30;
-  inset: 8px;
-  border: 2px solid var(--accent);
-  border-radius: 8px;
+  top: 14px;
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--accent-border);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px var(--shadow);
+  color: var(--text);
+  font-weight: 650;
   pointer-events: none;
-  content: "";
+  transform: translateX(-50%);
+}
+
+.upload-drop-hint svg {
+  width: 18px;
+  height: 18px;
+  color: var(--accent);
 }
 
 .sidebar,

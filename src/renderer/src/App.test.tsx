@@ -14658,6 +14658,34 @@ describe("Bucky renderer", () => {
     expect(droppedFilePaths).not.toHaveBeenCalled();
   });
 
+  it("clears upload drag feedback when files leave the drop target", async () => {
+    const droppedFilePaths = vi.fn(async (files: File[]) => files.map((file) => file.name));
+    await renderWithMockApi({
+      api: {
+        droppedFilePaths,
+      },
+    });
+    const objectList = await screen.findByRole("grid", { name: "Object list" });
+    const file = new File(["content"], "leaving.txt");
+    const dataTransfer = {
+      dropEffect: "none",
+      files: [file],
+      types: ["Files"],
+    };
+
+    fireEvent.dragOver(objectList, { dataTransfer });
+
+    expect(dataTransfer.dropEffect).toBe("copy");
+    expect(screen.getByText("Drop files or folders to upload")).toBeInTheDocument();
+
+    fireEvent.dragLeave(objectList, { dataTransfer, relatedTarget: null });
+
+    await waitFor(() =>
+      expect(screen.queryByText("Drop files or folders to upload")).not.toBeInTheDocument(),
+    );
+    expect(droppedFilePaths).not.toHaveBeenCalled();
+  });
+
   it("ignores upload drops when the active tab has no bucket target", async () => {
     const droppedFilePaths = vi.fn(async (files: File[]) => files.map((file) => file.name));
     await renderWithMockApi({
