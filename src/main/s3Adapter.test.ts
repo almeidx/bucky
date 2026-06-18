@@ -4464,6 +4464,57 @@ describe("S3Adapter", () => {
     });
   });
 
+  it("clears source metadata during client-side metadata rewrite fallback", async () => {
+    const adapter = await createAdapter(
+      {},
+      { provider: "custom", endpoint: "https://objects.example" },
+    );
+    const body = Readable.from(["{}"]);
+    const unsupported = Object.assign(new Error("x-amz-tagging-directive is not supported"), {
+      Code: "NotImplemented",
+    });
+    const unsupportedHeaderlessCopy = Object.assign(new Error("CopyObject is not implemented"), {
+      Code: "NotImplemented",
+    });
+    awsMock.send
+      .mockRejectedValueOnce(unsupported)
+      .mockRejectedValueOnce(unsupportedHeaderlessCopy)
+      .mockResolvedValueOnce({
+        Body: body,
+        ContentLength: 2,
+        ContentType: "application/json",
+        Metadata: { old: "value" },
+      })
+      .mockResolvedValueOnce({});
+
+    await adapter.rewriteMetadata({
+      connectionId: "conn" as ConnectionId,
+      bucket: "bucket",
+      key: "api/meta.json",
+      contentType: "application/manifest+json",
+      userMetadata: {},
+    });
+
+    expect(awsMock.send.mock.calls.map((call) => call[0]?.constructor.name)).toEqual([
+      "CopyObjectCommand",
+      "CopyObjectCommand",
+      "GetObjectCommand",
+      "PutObjectCommand",
+    ]);
+    expect(awsMock.send.mock.calls[3]?.[0]?.input).toEqual({
+      Bucket: "bucket",
+      Key: "api/meta.json",
+      Body: body,
+      ContentLength: 2,
+      ContentType: "application/manifest+json",
+      ContentDisposition: undefined,
+      ContentEncoding: undefined,
+      CacheControl: undefined,
+      Metadata: {},
+      StorageClass: undefined,
+    });
+  });
+
   it("uses client-side metadata rewrite for Cloudflare R2", async () => {
     const adapter = await createAdapter(
       {},
