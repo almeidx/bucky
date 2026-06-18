@@ -6632,6 +6632,54 @@ describe("Bucky renderer", () => {
     expect(screen.queryByRole("menu", { name: "Bucket actions" })).not.toBeInTheDocument();
   });
 
+  it("ignores stale visible buckets after the active tab loses its connection", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const initialState = makeState();
+    const primaryTab = initialState.tabs[0]!;
+    const disconnectedSnapshot = makeSnapshot({
+      ...initialState,
+      tabs: [
+        {
+          ...primaryTab,
+          connectionId: undefined,
+          bucket: undefined,
+          prefix: "",
+          selectedKeys: [],
+          selectedRowIds: [],
+          loaded: false,
+          historyBack: [],
+          historyForward: [],
+        },
+      ],
+    });
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        onSnapshotChanged: vi.fn((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    const bucketButton = await screen.findByLabelText("Open bucket example-backups");
+    vi.mocked(api.updateTab).mockClear();
+
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    act(() => {
+      pushSnapshot?.(disconnectedSnapshot);
+    });
+
+    await user.click(bucketButton);
+    fireEvent(bucketButton, new MouseEvent("auxclick", { bubbles: true, button: 1 }));
+    fireEvent.contextMenu(bucketButton, { clientX: 96, clientY: 180 });
+    await nextTick();
+
+    expect(api.updateTab).not.toHaveBeenCalled();
+    expect(screen.queryByRole("menu", { name: "Bucket actions" })).not.toBeInTheDocument();
+    expect(bucketButton).not.toHaveClass("active");
+  });
+
   it("does not copy bucket names from stale context menus after active tab changes", async () => {
     let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
     const initialState = makeState();
@@ -10793,6 +10841,65 @@ describe("Bucky renderer", () => {
     ).not.toBeInTheDocument();
     expect(screen.getByText("Rename queued; updated loaded row.")).toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "Rename File dialog" })).not.toBeInTheDocument();
+  });
+
+  it("warns before single-file renames with overwrite conflict policy", async () => {
+    const row = makeObjectRow({
+      key: "api/meta.json",
+      prefix: "api/",
+      type: "object",
+      size: 42,
+      contentType: "application/json",
+    });
+    const { api } = await renderWithMockApi({
+      state: { prefix: "api/" },
+      api: {
+        listPrefix: vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
+          bucket: request.bucket,
+          prefix: request.prefix,
+          rows: [row],
+          isTruncated: false,
+          loadedCount: 1,
+          statusMessage: "End of prefix.",
+        })),
+      },
+    });
+    const user = userEvent.setup();
+
+    const objectList = await screen.findByRole("grid", { name: "Object list" });
+    await user.click(within(objectList).getByRole("rowheader", { name: "meta.json" }));
+    vi.mocked(api.startRename).mockClear();
+
+    await user.keyboard("{F2}");
+    const dialog = await screen.findByRole("dialog", { name: "Rename File dialog" });
+    const nameInput = within(dialog).getByLabelText("New file name");
+    await user.clear(nameInput);
+    await user.type(nameInput, "schema.json");
+    await user.selectOptions(within(dialog).getByLabelText("Remote conflict policy"), "overwrite");
+
+    const warning = within(dialog)
+      .getByText(/Overwrite policy may replace this object/u)
+      .closest(".danger");
+    expect(warning).toBeInstanceOf(HTMLElement);
+    expect(within(warning as HTMLElement).getByText("api/schema.json")).toBeInTheDocument();
+
+    await user.click(nameInput);
+    await user.keyboard("{Enter}");
+
+    await waitFor(() =>
+      expect(api.startRename).toHaveBeenCalledWith(
+        connectionId,
+        expect.objectContaining({
+          remoteConflictPolicy: "overwrite",
+          items: [
+            expect.objectContaining({
+              sourceKey: "api/meta.json",
+              destinationKey: "api/schema.json",
+            }),
+          ],
+        }),
+      ),
+    );
   });
 
   it("does not optimistically replace a single-file rename when the destination is loaded", async () => {
