@@ -110,7 +110,7 @@
   },
   "packageManager": "pnpm@11.5.2",
   "build": {
-    "appId": "dev.bucky.browser",
+    "appId": "dev.almeidx.bucky",
     "productName": "Bucky",
     "artifactName": "${productName}-${version}-${arch}.${ext}",
     "icon": "build/icon.png",
