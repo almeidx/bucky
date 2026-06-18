@@ -10858,6 +10858,61 @@ describe("Bucky renderer", () => {
     expect(screen.queryByRole("dialog", { name: "Rename File dialog" })).not.toBeInTheDocument();
   });
 
+  it("uses the visible file name when a single-file rename row is outside the current prefix", async () => {
+    const row = makeObjectRow({
+      key: "external/meta.json",
+      prefix: "api/",
+      type: "object",
+      size: 42,
+      contentType: "application/json",
+    });
+    const { api } = await renderWithMockApi({
+      state: { prefix: "api/" },
+      api: {
+        listPrefix: vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
+          bucket: request.bucket,
+          prefix: request.prefix,
+          rows: [row],
+          isTruncated: false,
+          loadedCount: 1,
+          statusMessage: "End of prefix.",
+        })),
+      },
+    });
+    const user = userEvent.setup();
+
+    const objectList = await screen.findByRole("grid", { name: "Object list" });
+    await user.click(within(objectList).getByRole("rowheader", { name: "meta.json" }));
+    vi.mocked(api.startRename).mockClear();
+
+    await user.keyboard("{F2}");
+    const dialog = await screen.findByRole("dialog", { name: "Rename File dialog" });
+    const nameInput = within(dialog).getByLabelText("New file name");
+
+    expect(nameInput).toHaveValue("meta.json");
+
+    await user.clear(nameInput);
+    await user.type(nameInput, "renamed.json");
+    await user.click(within(dialog).getByLabelText("Rename file"));
+
+    await waitFor(() =>
+      expect(api.startRename).toHaveBeenCalledWith(
+        connectionId,
+        expect.objectContaining({
+          sourceBucket: "example-backups",
+          destinationBucket: "example-backups",
+          destinationPrefix: "api/",
+          items: [
+            expect.objectContaining({
+              sourceKey: "external/meta.json",
+              destinationKey: "api/renamed.json",
+            }),
+          ],
+        }),
+      ),
+    );
+  });
+
   it("opens the selected object preview from Space", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
@@ -13950,6 +14005,53 @@ describe("Bucky renderer", () => {
     expect(within(objectList).getByText("second-upload.json")).toBeInTheDocument();
     expect(within(objectList).getAllByText("JSON file").length).toBeGreaterThan(0);
     expect(screen.getByText("Upload queued; added 2 loaded rows.")).toBeInTheDocument();
+  });
+
+  it("adds picker uploads under slash-terminated prefixes optimistically", async () => {
+    const startUpload = vi.fn(async () => makeOperationReport("op_upload", "upload"));
+    const chooseUploadPaths = vi.fn(async () => ["/tmp/uploads/site/"]);
+    await renderWithMockApi({
+      state: { prefix: "configs/" },
+      api: {
+        chooseUploadPaths,
+        startUpload,
+        listPrefix: vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
+          bucket: request.bucket,
+          prefix: request.prefix,
+          rows: [
+            makeObjectRow({
+              key: "configs/app.json",
+              prefix: request.prefix,
+              type: "object",
+              size: 100,
+              contentType: "application/json",
+            }),
+          ],
+          isTruncated: false,
+          loadedCount: 1,
+          statusMessage: "End of prefix.",
+        })),
+      },
+    });
+    const user = userEvent.setup();
+    const objectList = await screen.findByRole("grid", { name: "Object list" });
+    expect(within(objectList).queryByRole("rowheader", { name: "site" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByLabelText("Upload files or folders"));
+    const dialog = await screen.findByRole("dialog", { name: "Upload dialog" });
+    await user.click(within(dialog).getByLabelText("Start upload"));
+
+    await waitFor(() =>
+      expect(startUpload).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        prefix: "configs/",
+        paths: ["/tmp/uploads/site/"],
+        conflictPolicy: "overwrite",
+      }),
+    );
+    expect(within(objectList).getByRole("rowheader", { name: "site" })).toBeInTheDocument();
+    expect(screen.getByText("Upload queued; added 1 loaded row.")).toBeInTheDocument();
   });
 
   it("queues uploads without adding rows when no local basename is available", async () => {
