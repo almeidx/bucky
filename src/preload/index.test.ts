@@ -319,6 +319,27 @@ describe("preload bridge", () => {
     expect(directoryItem.getAsFile).toHaveBeenCalledOnce();
   });
 
+  it("ignores dropped directories when descendant paths cannot identify a local root", async () => {
+    const api = await loadPreloadApi();
+    const rootFile = new File(["root"], "root.txt");
+    electronMock.webUtils.getPathForFile.mockImplementation((file: File) => {
+      if (file === rootFile) {
+        return "/";
+      }
+      return "";
+    });
+    const rootEntry = makeFileEntry("root.txt", "/site/root.txt", rootFile);
+    const siteEntry = makeDirectoryEntry("site", "/site", [[rootEntry], []]);
+    const directoryItem = {
+      kind: "file",
+      getAsFile: vi.fn(() => null),
+      webkitGetAsEntry: vi.fn(() => siteEntry),
+    } as unknown as DataTransferItem;
+
+    await expect(api.droppedFilePaths([], [directoryItem])).resolves.toEqual([]);
+    expect(directoryItem.getAsFile).toHaveBeenCalledOnce();
+  });
+
   it("handles direct and opaque dropped directory entry fallbacks", async () => {
     const api = await loadPreloadApi();
     const directDirectory = new File([], "direct-site");
