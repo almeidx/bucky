@@ -11300,6 +11300,79 @@ describe("Bucky renderer", () => {
     expect(screen.queryByRole("dialog", { name: "Rename File dialog" })).not.toBeInTheDocument();
   });
 
+  it("optimistically replaces a loaded destination for overwrite single-file renames", async () => {
+    const sourceRow = makeObjectRow({
+      key: "api/meta.json",
+      prefix: "api/",
+      type: "object",
+      size: 42,
+      contentType: "application/json",
+    });
+    const destinationRow = makeObjectRow({
+      key: "api/schema.json",
+      prefix: "api/",
+      type: "object",
+      size: 84,
+      contentType: "application/json",
+    });
+    const { api } = await renderWithMockApi({
+      state: { prefix: "api/" },
+      api: {
+        listPrefix: vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
+          bucket: request.bucket,
+          prefix: request.prefix,
+          rows: [sourceRow, destinationRow],
+          isTruncated: false,
+          loadedCount: 2,
+          statusMessage: "End of prefix.",
+        })),
+      },
+    });
+    const user = userEvent.setup();
+
+    const objectList = await screen.findByRole("grid", { name: "Object list" });
+    await user.click(within(objectList).getByRole("rowheader", { name: "meta.json" }));
+    vi.mocked(api.startRename).mockClear();
+    vi.mocked(api.updateTab).mockClear();
+
+    await user.keyboard("{F2}");
+    const dialog = await screen.findByRole("dialog", { name: "Rename File dialog" });
+    const nameInput = within(dialog).getByLabelText("New file name");
+    await user.clear(nameInput);
+    await user.type(nameInput, "schema.json");
+    await user.selectOptions(within(dialog).getByLabelText("Remote conflict policy"), "overwrite");
+    await user.click(within(dialog).getByLabelText("Rename file"));
+
+    await waitFor(() =>
+      expect(api.startRename).toHaveBeenCalledWith(
+        connectionId,
+        expect.objectContaining({
+          remoteConflictPolicy: "overwrite",
+          items: [
+            expect.objectContaining({
+              sourceKey: "api/meta.json",
+              destinationKey: "api/schema.json",
+            }),
+          ],
+        }),
+      ),
+    );
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          selectedKeys: ["api/schema.json"],
+          selectedRowIds: ["object:api/schema.json"],
+        }),
+      ),
+    );
+    expect(within(objectList).getAllByRole("rowheader", { name: "schema.json" })).toHaveLength(1);
+    expect(
+      within(objectList).queryByRole("rowheader", { name: "meta.json" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("Rename queued; updated loaded row.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Rename File dialog" })).not.toBeInTheDocument();
+  });
+
   it("uses the visible file name when a single-file rename row is outside the current prefix", async () => {
     const row = makeObjectRow({
       key: "external/meta.json",
