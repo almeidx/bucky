@@ -123,8 +123,10 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await page.setViewportSize({ width: 1580, height: 1045 });
     await expect(page.locator("aside.inspector")).toBeVisible();
 
+    await expect(page.getByText("2026-06-05 03:15:00")).toBeVisible();
     await page.getByText("manifest.json").first().click();
     await expect(page.getByText("s3://example-backups/manifest.json")).toBeVisible();
+    await expect(page.locator("aside.inspector").getByText("2026-06-05 03:15:00")).toBeVisible();
     await expectExplorerShellPixels(page);
     await expectInspectorResponsivePixels(page);
     await page.getByLabel("Theme: System").click();
@@ -136,6 +138,16 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     const objectList = page.getByLabel("Object list");
     const manifestObjectRow = page.locator(".object-table").getByText("manifest.json").first();
     const previewDialog = page.getByRole("dialog", { name: "Object preview" });
+    await page.keyboard.press("F2");
+    const renameDialog = page.getByRole("dialog", { name: "Rename File dialog" });
+    await expect(renameDialog.getByRole("heading", { name: "Rename File" })).toBeVisible();
+    await expect(renameDialog.getByText("Bucket root")).toBeVisible();
+    await expect(renameDialog.getByLabel("New file name")).toHaveValue("manifest.json");
+    await expect(renameDialog.getByLabel("Rename file")).toBeDisabled();
+    await expectRenameFileDialogPixels(renameDialog);
+    await page.keyboard.press("Escape");
+    await expect(renameDialog).toHaveCount(0);
+
     await page.keyboard.press("Control+I");
     await expect(inspector).toHaveAttribute("aria-hidden", "true");
     await page.keyboard.press("Space");
@@ -598,6 +610,50 @@ async function expectUploadDialogPixels(dialog: Locator): Promise<void> {
   expect(stats.coarseColors).toBeGreaterThan(10);
   expect(stats.nonWhite / stats.total).toBeGreaterThan(0.01);
   expect(stats.darkText / stats.total).toBeGreaterThan(0.0005);
+}
+
+async function expectRenameFileDialogPixels(dialog: Locator): Promise<void> {
+  await expect(dialog).toBeVisible();
+  const metrics = await dialog.evaluate((element) => {
+    const input = element.querySelector("input");
+    const summary = element.querySelector(".rename-file-summary");
+    const conflictPolicy = element.querySelector("select");
+    const renameButton = element.querySelector("button[aria-label='Rename file']");
+    if (
+      !(input instanceof HTMLElement) ||
+      !(summary instanceof HTMLElement) ||
+      !(conflictPolicy instanceof HTMLElement) ||
+      !(renameButton instanceof HTMLElement)
+    ) {
+      throw new Error("Rename dialog should expose summary, input, conflict policy, and action.");
+    }
+    return {
+      buttonHeight: renameButton.clientHeight,
+      clientHeight: element.clientHeight,
+      clientWidth: element.clientWidth,
+      inputHeight: input.clientHeight,
+      scrollWidth: element.scrollWidth,
+      summaryScrollWidth: summary.scrollWidth,
+      summaryWidth: summary.clientWidth,
+    };
+  });
+  expect(metrics.clientWidth).toBeGreaterThanOrEqual(620);
+  expect(metrics.clientHeight).toBeGreaterThanOrEqual(250);
+  expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
+  expect(metrics.summaryScrollWidth).toBeLessThanOrEqual(metrics.summaryWidth + 1);
+  expect(metrics.inputHeight).toBeGreaterThanOrEqual(36);
+  expect(metrics.buttonHeight).toBeGreaterThanOrEqual(20);
+
+  const screenshot = await dialog.screenshot({ animations: "disabled" });
+  const image = decodePng(screenshot);
+  const stats = summarizePixels(image);
+
+  expect(image.width).toBeGreaterThanOrEqual(620);
+  expect(image.height).toBeGreaterThanOrEqual(250);
+  expect(stats.total).toBeGreaterThan(150_000);
+  expect(stats.coarseColors).toBeGreaterThan(12);
+  expect(stats.nonWhite / stats.total).toBeGreaterThan(0.02);
+  expect(stats.blueAccent).toBeGreaterThan(10);
 }
 
 async function expectPreviewPopoverLayout(page: Page): Promise<void> {
