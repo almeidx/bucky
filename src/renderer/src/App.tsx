@@ -274,6 +274,8 @@ const SORT_COLUMN_LABELS: Record<SortColumn, string> = {
   storageClass: "Storage class",
 };
 
+const OBJECT_TABLE_SORT_COLUMNS = new Set<SortColumn>(["name", "type", "size", "lastModified"]);
+
 interface BucketListNotice {
   kind: "loading" | "error";
   message: string;
@@ -427,7 +429,7 @@ export default function App(): ReactElement {
   })();
   const visibleRows = (() => {
     const filtered = filterRows(page.rows, activeTabValue?.filterText ?? "");
-    if (activeTabValue?.sort) {
+    if (activeTabValue?.sort && OBJECT_TABLE_SORT_COLUMNS.has(activeTabValue.sort.column)) {
       return sortRows(filtered, activeTabValue.sort.column, activeTabValue.sort.direction);
     }
     return filtered;
@@ -5485,7 +5487,7 @@ export default function App(): ReactElement {
           <section className={draggingUpload ? "browser-panel upload-dragging" : "browser-panel"}>
             <div
               aria-activedescendant={activeRowElementId}
-              aria-colcount={5}
+              aria-colcount={4}
               aria-label="Object list"
               aria-rowcount={visibleRows.length + 1}
               className="object-table"
@@ -5496,6 +5498,12 @@ export default function App(): ReactElement {
               tabIndex={0}
             >
               <table>
+                <colgroup>
+                  <col className="object-table-name-column" />
+                  <col className="object-table-type-column" />
+                  <col className="object-table-size-column" />
+                  <col className="object-table-modified-column" />
+                </colgroup>
                 <thead>
                   <tr aria-rowindex={1}>
                     <SortHeader column="name" columnIndex={1} tab={tab} onSort={requestSort} />
@@ -5504,12 +5512,6 @@ export default function App(): ReactElement {
                     <SortHeader
                       column="lastModified"
                       columnIndex={4}
-                      tab={tab}
-                      onSort={requestSort}
-                    />
-                    <SortHeader
-                      column="storageClass"
-                      columnIndex={5}
                       tab={tab}
                       onSort={requestSort}
                     />
@@ -5547,7 +5549,6 @@ export default function App(): ReactElement {
                         <td aria-colindex={2}>{formatRowTypeForDisplay(row)}</td>
                         <td aria-colindex={3}>{formatBytes(row.size)}</td>
                         <td aria-colindex={4}>{formatTimestamp(row.lastModified)}</td>
-                        <td aria-colindex={5}>{row.storageClass ?? ""}</td>
                       </tr>
                     );
                   })}

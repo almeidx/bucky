@@ -77,6 +77,8 @@ describe("Bucky renderer", () => {
     expect(within(objectList).getByText("Markdown")).toBeInTheDocument();
     expect(within(objectList).getByText("2026-06-05 03:15:00")).toBeInTheDocument();
     expect(within(objectList).getByText("2026-03-12 10:00:00")).toBeInTheDocument();
+    expect(within(objectList).queryByText("Storage class")).not.toBeInTheDocument();
+    expect(within(objectList).queryByText("Standard")).not.toBeInTheDocument();
     const browserStatus = screen.getByLabelText("Browser status");
     expect(within(browserStatus).getByText("3 items")).toBeInTheDocument();
     expect(within(browserStatus).getByText("No selection")).toBeInTheDocument();
@@ -1485,7 +1487,7 @@ describe("Bucky renderer", () => {
 
     const objectList = await screen.findByLabelText("Object list");
     expect(await within(objectList).findByText("manifest.json")).toBeInTheDocument();
-    expect(objectList).toHaveAttribute("aria-colcount", "5");
+    expect(objectList).toHaveAttribute("aria-colcount", "4");
     expect(objectList).toHaveAttribute("aria-rowcount", "4");
 
     const headerRow = within(objectList).getAllByRole("row")[0]!;
@@ -1494,29 +1496,27 @@ describe("Bucky renderer", () => {
       within(objectList)
         .getAllByRole("columnheader")
         .map((header) => header.getAttribute("aria-colindex")),
-    ).toEqual(["1", "2", "3", "4", "5"]);
+    ).toEqual(["1", "2", "3", "4"]);
 
-    for (const label of ["name", "type", "size", "last modified", "storage class"]) {
+    for (const label of ["name", "type", "size", "last modified"]) {
       expect(within(objectList).getByRole("button", { name: `Sort by ${label}` })).toBeVisible();
     }
     expect(within(objectList).queryByRole("button", { name: "Sort by lastModified" })).toBeNull();
+    expect(within(objectList).queryByRole("button", { name: "Sort by storage class" })).toBeNull();
     expect(within(objectList).queryByText("Modified")).not.toBeInTheDocument();
-    expect(within(objectList).queryByText("Storage")).not.toBeInTheDocument();
-
-    const storageHeader = within(objectList).getByText("Storage class").closest("th");
-    expect(storageHeader).toHaveAttribute("aria-sort", "none");
+    expect(within(objectList).queryByText("Storage class")).not.toBeInTheDocument();
 
     vi.mocked(api.updateTab).mockClear();
-    await user.click(within(objectList).getByRole("button", { name: "Sort by storage class" }));
+    await user.click(within(objectList).getByRole("button", { name: "Sort by last modified" }));
 
     await waitFor(() =>
       expect(api.updateTab).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          sort: { column: "storageClass", direction: "asc", complete: true },
+          sort: { column: "lastModified", direction: "asc", complete: true },
         }),
       ),
     );
-    expect(within(objectList).getByText("Storage class").closest("th")).toHaveAttribute(
+    expect(within(objectList).getByText("Last modified").closest("th")).toHaveAttribute(
       "aria-sort",
       "ascending",
     );

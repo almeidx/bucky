@@ -816,6 +816,22 @@ table {
   table-layout: fixed;
 }
 
+.object-table-name-column {
+  width: 48%;
+}
+
+.object-table-type-column {
+  width: 18%;
+}
+
+.object-table-size-column {
+  width: 12%;
+}
+
+.object-table-modified-column {
+  width: 22%;
+}
+
 th,
 td {
   height: 38px;
