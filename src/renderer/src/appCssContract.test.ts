@@ -1160,6 +1160,14 @@ describe("app CSS layout contract", () => {
       ["height", "18px"],
       ["flex", "0 0 auto"],
     ]);
+    expectDeclarations(css, ".connection-checks label", [
+      ["min-height", "40px"],
+      ["padding", "8px 10px"],
+      ["border", "1px solid #d8dde5"],
+      ["border-radius", "6px"],
+      ["background", "#f8fafc"],
+    ]);
+    expectDeclarations(css, ".connection-checks label span", [["min-width", "0"]]);
   });
 
   it("keeps dialog text fields consistently sized", async () => {

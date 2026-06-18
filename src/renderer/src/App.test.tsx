@@ -14168,6 +14168,46 @@ describe("Bucky renderer", () => {
     expect(screen.getByText("Upload queued; added 2 loaded rows.")).toBeInTheDocument();
   });
 
+  it("deduplicates optimistic upload rows with the same remote key", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const startUpload = vi.fn(async () => makeOperationReport("op_upload", "upload"));
+    const chooseUploadPaths = vi.fn(async () => [
+      "/tmp/uploads/site-a/report.json",
+      "/tmp/uploads/site-b/report.json",
+    ]);
+    await renderWithMockApi({
+      api: {
+        chooseUploadPaths,
+        startUpload,
+      },
+    });
+    const user = userEvent.setup();
+    const objectList = await screen.findByRole("grid", { name: "Object list" });
+
+    try {
+      await user.click(screen.getByLabelText("Upload files or folders"));
+      const dialog = await screen.findByRole("dialog", { name: "Upload dialog" });
+      await user.click(within(dialog).getByLabelText("Start upload"));
+
+      await waitFor(() =>
+        expect(startUpload).toHaveBeenCalledWith({
+          connectionId,
+          bucket: "example-backups",
+          prefix: "",
+          paths: ["/tmp/uploads/site-a/report.json", "/tmp/uploads/site-b/report.json"],
+          conflictPolicy: "overwrite",
+        }),
+      );
+      expect(within(objectList).getAllByText("report.json")).toHaveLength(1);
+      expect(screen.getByText("Upload queued; added 1 loaded row.")).toBeInTheDocument();
+      expect(consoleError.mock.calls.flat().join("\n")).not.toContain(
+        "Encountered two children with the same key",
+      );
+    } finally {
+      consoleError.mockRestore();
+    }
+  });
+
   it("adds picker uploads under slash-terminated prefixes optimistically", async () => {
     const startUpload = vi.fn(async () => makeOperationReport("op_upload", "upload"));
     const chooseUploadPaths = vi.fn(async () => ["/tmp/uploads/site/"]);
