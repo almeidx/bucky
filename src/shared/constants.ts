@@ -1,4 +1,4 @@
-export const APP_ID = "dev.bucky.browser";
+export const APP_ID = "dev.almeidx.bucky";
 export const APP_NAME = "Bucky";
 export const APP_VERSION = "0.1.0";
 export const CONFIG_SCHEMA_VERSION = 1;
