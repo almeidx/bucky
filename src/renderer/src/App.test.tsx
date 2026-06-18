@@ -7107,6 +7107,32 @@ describe("Bucky renderer", () => {
     expect(api.deleteBucket).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps bucket deletion inert when Enter is pressed with partial confirmation text", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+
+    fireEvent.contextMenu(await screen.findByLabelText("Open bucket example-backups"), {
+      clientX: 96,
+      clientY: 180,
+    });
+    await user.click(
+      within(await screen.findByRole("menu", { name: "Bucket actions" })).getByRole("menuitem", {
+        name: "Delete Bucket",
+      }),
+    );
+
+    const dialog = await screen.findByRole("dialog", { name: "Delete Bucket dialog" });
+    const input = within(dialog).getByLabelText("Typed bucket delete confirmation");
+    await user.type(input, "example");
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    await nextTick();
+
+    expect(api.deleteBucket).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog", { name: "Delete Bucket dialog" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Confirm delete bucket" })).toBeDisabled();
+  });
+
   it("keeps the delete bucket dialog open when the provider rejects deletion", async () => {
     const { api } = await renderWithMockApi({
       api: {

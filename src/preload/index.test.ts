@@ -298,9 +298,13 @@ describe("preload bridge", () => {
   it("infers Windows dropped directory roots from multi-batch directory readers", async () => {
     const api = await loadPreloadApi();
     const configFile = new File(["{}"], "config.json");
+    const peerFile = new File(["peer"], "peer.txt");
     electronMock.webUtils.getPathForFile.mockImplementation((file: File) => {
       if (file === configFile) {
         return "C:\\workspace\\site\\nested\\config.json";
+      }
+      if (file === peerFile) {
+        return "C:\\workspace\\peer.txt";
       }
       return "";
     });
@@ -313,8 +317,9 @@ describe("preload bridge", () => {
       webkitGetAsEntry: vi.fn(() => siteEntry),
     } as unknown as DataTransferItem;
 
-    await expect(api.droppedFilePaths([], [directoryItem])).resolves.toEqual([
+    await expect(api.droppedFilePaths([configFile, peerFile], [directoryItem])).resolves.toEqual([
       "C:\\workspace\\site",
+      "C:\\workspace\\peer.txt",
     ]);
     expect(directoryItem.getAsFile).toHaveBeenCalledOnce();
   });
