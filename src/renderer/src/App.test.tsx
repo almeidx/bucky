@@ -1341,6 +1341,51 @@ describe("Bucky renderer", () => {
     expect(within(inspectorPane as HTMLElement).getByText("MDX")).toBeInTheDocument();
   });
 
+  it("formats provider timestamps as yyyy-mm-dd hh:mm:ss in the table and inspector", async () => {
+    await renderWithMockApi({
+      api: {
+        listPrefix: vi.fn(async () => ({
+          bucket: "example-backups",
+          prefix: "",
+          rows: [
+            makeObjectRow({
+              key: "dated-report.csv",
+              prefix: "",
+              type: "object",
+              size: 64,
+              lastModified: "2026-06-13T18:10:42.000Z",
+              contentType: "text/csv",
+            }),
+          ],
+          isTruncated: false,
+          loadedCount: 1,
+          statusMessage: "End of prefix.",
+        })),
+        headObject: vi.fn(async (_connection, bucket, key) =>
+          objectDetailsToInspector({
+            bucket,
+            key,
+            size: 64,
+            lastModified: "2026-06-13T18:10:42.000Z",
+            contentType: "text/csv",
+          }),
+        ),
+      },
+    });
+    const user = userEvent.setup();
+
+    const objectList = await screen.findByRole("grid", { name: "Object list" });
+    expect(within(objectList).getByText("2026-06-13 18:10:42")).toBeInTheDocument();
+
+    await user.click(within(objectList).getByText("dated-report.csv"));
+
+    const inspectorPane = document.querySelector(".inspector");
+    expect(inspectorPane).toBeInstanceOf(HTMLElement);
+    expect(
+      within(inspectorPane as HTMLElement).getByText("2026-06-13 18:10:42"),
+    ).toBeInTheDocument();
+  });
+
   it("keeps unparseable provider timestamps visible instead of blanking them", async () => {
     await renderWithMockApi({
       api: {
@@ -11158,6 +11203,29 @@ describe("Bucky renderer", () => {
     expect(within(dialog).getByText("1 match")).toBeInTheDocument();
     expect(dialog.querySelector(".preview-text")).toHaveTextContent("ok");
     expect(dialog.querySelector(".preview-find-match")).toHaveTextContent("ok");
+  });
+
+  it("counts and highlights multiple preview find matches", async () => {
+    await renderWithMockApi({
+      api: {
+        preview: vi.fn(async () => ({
+          kind: "text" as const,
+          title: "manifest.json",
+          contentType: "application/json",
+          bytesFetched: 18,
+          text: "ok\nnot ok\nOK",
+        })),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.keyboard(" ");
+    const dialog = expectPreviewOverlay("ok not ok OK");
+    await user.type(within(dialog).getByRole("textbox", { name: "Find in preview" }), "ok");
+
+    expect(within(dialog).getByText("3 matches")).toBeInTheDocument();
+    expect(dialog.querySelectorAll(".preview-find-match")).toHaveLength(3);
   });
 
   it("scrolls the first preview search match into view", async () => {

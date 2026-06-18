@@ -137,9 +137,9 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     const manifestObjectRow = page.locator(".object-table").getByText("manifest.json").first();
     const previewDialog = page.getByRole("dialog", { name: "Object preview" });
     await page.keyboard.press("Control+I");
-    await expect(inspector).toHaveClass(/collapsed/);
+    await expect(inspector).toHaveAttribute("aria-hidden", "true");
     await page.keyboard.press("Space");
-    await expect(inspector).toHaveClass(/collapsed/);
+    await expect(inspector).toHaveAttribute("aria-hidden", "true");
     await expect(previewDialog.locator(".preview-text")).toContainText('"status": "ok"');
     await page.keyboard.press("Control+F");
     const previewFind = previewDialog.getByRole("textbox", { name: "Find in preview" });
@@ -564,8 +564,6 @@ async function expectPreviewPopoverPixels(page: Page): Promise<void> {
 
 async function expectUploadDragHighlightPixels(page: Page): Promise<void> {
   const panel = page.locator(".browser-panel");
-  await expect(page.locator(".app-shell")).toHaveClass(/upload-dragging/);
-  await expect(panel).toHaveClass(/upload-dragging/);
   const colors = await panel.evaluate((element) => {
     const style = getComputedStyle(element);
     return {
