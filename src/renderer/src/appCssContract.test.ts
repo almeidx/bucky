@@ -69,6 +69,30 @@ describe("app CSS layout contract", () => {
     ]);
   });
 
+  it("keeps the app chrome full bleed without an inner frame", async () => {
+    const css = await readFile(cssPath, "utf8");
+
+    expectDeclarations(css, "body", [
+      ["margin", "0"],
+      ["min-width", "960px"],
+      ["min-height", "640px"],
+    ]);
+    expectDeclarations(css, ".app-shell", [
+      ["width", "100vw"],
+      ["height", "100vh"],
+      ["padding", "0"],
+    ]);
+    expectDeclarations(css, ".sidebar", [
+      ["border", "0"],
+      ["border-radius", "0"],
+    ]);
+    expectDeclarations(css, ".workspace", [
+      ["border", "0"],
+      ["border-radius", "0"],
+      ["box-shadow", "none"],
+    ]);
+  });
+
   it("keeps the app-wide upload drop target visually bounded", async () => {
     const css = await readFile(cssPath, "utf8");
 
