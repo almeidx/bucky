@@ -894,6 +894,15 @@ describe("app CSS layout contract", () => {
     ]);
   });
 
+  it("keeps overlay stacking order predictable", async () => {
+    const css = await readFile(cssPath, "utf8");
+
+    expectDeclarations(css, ".preview-backdrop", [["z-index", "60"]]);
+    expectDeclarations(css, ".context-menu", [["z-index", "40"]]);
+    expectDeclarations(css, ".modal-backdrop", [["z-index", "30"]]);
+    expectDeclarations(css, ".app-shell.upload-dragging::after", [["z-index", "30"]]);
+  });
+
   it("keeps preview find controls aligned and readable", async () => {
     const css = await readFile(cssPath, "utf8");
 
