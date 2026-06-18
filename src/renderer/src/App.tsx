@@ -6310,10 +6310,8 @@ function countPreviewTextMatches(text: string | undefined, query: string): numbe
     return 0;
   }
   let count = 0;
-  for (const match of text.matchAll(matcher)) {
-    if (match[0]) {
-      count += 1;
-    }
+  for (const _match of text.matchAll(matcher)) {
+    count += 1;
   }
   return count;
 }
@@ -6329,9 +6327,6 @@ function highlightPreviewText(text: string, query: string): ReactNode {
   for (const match of text.matchAll(matcher)) {
     const value = match[0];
     const index = match.index ?? lastIndex;
-    if (!value) {
-      continue;
-    }
     if (index > lastIndex) {
       parts.push(text.slice(lastIndex, index));
     }
