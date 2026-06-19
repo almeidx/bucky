@@ -1706,7 +1706,7 @@ dd {
 .dialog-stack select,
 .dialog-stack textarea {
   box-sizing: border-box;
-  min-height: 34px;
+  min-height: 38px;
   padding: 7px 9px;
 }
 
