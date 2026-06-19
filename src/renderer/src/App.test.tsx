@@ -4076,6 +4076,42 @@ describe("Bucky renderer", () => {
     expect(listPrefix).toHaveBeenCalledTimes(2);
   });
 
+  it("surfaces plain Error messages when next-page prefetch fails", async () => {
+    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => {
+      if (request.continuationToken) {
+        throw new Error("Continuation token expired.");
+      }
+      return {
+        bucket: "example-backups",
+        prefix: "",
+        rows: [
+          {
+            id: "object:first-page.log",
+            type: "object" as const,
+            key: "first-page.log",
+            displayName: "first-page.log",
+            size: 1,
+          },
+        ],
+        continuationToken: "page-2",
+        isTruncated: true,
+        loadedCount: 1,
+        statusMessage: "Loaded first page.",
+      };
+    });
+    await renderWithMockApi({ api: { listPrefix } });
+
+    await screen.findByText("first-page.log");
+    const objectList = screen.getByLabelText("Object list");
+    makeScrollableNearEnd(objectList);
+    fireEvent.scroll(objectList);
+
+    expect(await screen.findByText("Continuation token expired.")).toBeInTheDocument();
+    expect(screen.getByText("first-page.log")).toBeInTheDocument();
+    expect(screen.getByText("More available")).toBeInTheDocument();
+    expect(listPrefix).toHaveBeenCalledTimes(2);
+  });
+
   it("uses a generic fallback when prefix loading fails with an unstructured error", async () => {
     const listPrefix = vi.fn(() => Promise.reject("provider failed"));
     await renderWithMockApi({ api: { listPrefix } });
