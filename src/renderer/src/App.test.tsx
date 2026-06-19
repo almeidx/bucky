@@ -4562,6 +4562,29 @@ describe("Bucky renderer", () => {
     ).toBeInTheDocument();
   });
 
+  it("ignores native layout commands before the startup snapshot loads", async () => {
+    const snapshotLoad = deferred<RendererSnapshot>();
+    const { api } = await renderWithMockApi({
+      api: {
+        snapshot: vi.fn(() => snapshotLoad.promise),
+      },
+    });
+
+    await emitNativeMenuCommand(api, "toggle-inspector");
+    await emitNativeMenuCommand(api, "toggle-transfers");
+    await emitNativeMenuCommand(api, "toggle-diagnostics");
+
+    await nextTick();
+    expect(api.setLayout).not.toHaveBeenCalled();
+    expect(screen.queryByText("Diagnostics")).not.toBeInTheDocument();
+
+    await act(async () => {
+      snapshotLoad.resolve(makeSnapshot(makeState()));
+      await snapshotLoad.promise;
+    });
+    expect(await screen.findByText("manifest.json")).toBeInTheDocument();
+  });
+
   it("runs selection actions from the native menu", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();

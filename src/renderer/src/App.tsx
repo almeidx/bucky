@@ -3931,7 +3931,7 @@ export default function App(): ReactElement {
     const remoteConflictPolicy = dialog.remoteConflictPolicy;
     const singleObject = singleObjectRenameRow(dialog);
     const plan =
-      (singleObject ? singleObjectRenamePlan(dialog) : undefined) ??
+      (singleObject ? singleObjectRenamePlan(dialog, singleObject) : undefined) ??
       buildRenamePlan({
         sourceBucket: source.bucket,
         destinationBucket: destinationBucket || source.bucket,
@@ -4738,13 +4738,6 @@ export default function App(): ReactElement {
   }
 
   function requestDeleteBucket(bucket: BucketSummary, source: ConnectionDialogSource): void {
-    if (!isActiveConnectionDialogSource(latestActiveTab(), source)) {
-      setPage((current) => ({
-        ...current,
-        status: "Bucket context changed. Open the bucket menu again to continue.",
-      }));
-      return;
-    }
     setDialog({ kind: "confirm-delete-bucket", bucket, source, typed: "" });
   }
 
@@ -8090,11 +8083,8 @@ function singleObjectRenameDestinationKey(
 
 function singleObjectRenamePlan(
   dialog: Extract<DialogState, { kind: "rename" }>,
-): RenamePlan | undefined {
-  const row = singleObjectRenameRow(dialog);
-  if (!row) {
-    return undefined;
-  }
+  row: ObjectRow,
+): RenamePlan {
   const destinationKey = singleObjectRenameDestinationKey(dialog, row);
   return {
     operation: "move",
@@ -9157,10 +9147,7 @@ function areObjectRowsEqual(left: ObjectRow[], right: ObjectRow[]): boolean {
   return (
     left.length === right.length &&
     left.every((row, index) => {
-      const other = right[index];
-      if (!other) {
-        return false;
-      }
+      const other = right[index]!;
       return row.id === other.id && row.type === other.type && row.key === other.key;
     })
   );
