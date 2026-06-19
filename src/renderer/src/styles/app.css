@@ -817,19 +817,19 @@ table {
 }
 
 .object-table-name-column {
-  width: 56%;
+  width: 62%;
 }
 
 .object-table-type-column {
-  width: 14%;
+  width: 12%;
 }
 
 .object-table-size-column {
-  width: 10%;
+  width: 8%;
 }
 
 .object-table-modified-column {
-  width: 20%;
+  width: 18%;
 }
 
 th,

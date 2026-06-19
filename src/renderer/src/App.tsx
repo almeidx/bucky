@@ -266,15 +266,21 @@ interface RegionRetryOptions {
   staleStatus?: string;
 }
 
-const SORT_COLUMN_LABELS: Record<SortColumn, string> = {
+const OBJECT_TABLE_SORT_COLUMNS = [
+  "name",
+  "type",
+  "size",
+  "lastModified",
+] as const satisfies readonly SortColumn[];
+type ObjectTableSortColumn = (typeof OBJECT_TABLE_SORT_COLUMNS)[number];
+const OBJECT_TABLE_SORT_COLUMN_SET = new Set<SortColumn>(OBJECT_TABLE_SORT_COLUMNS);
+
+const SORT_COLUMN_LABELS: Record<ObjectTableSortColumn, string> = {
   name: "Name",
   type: "Type",
   size: "Size",
   lastModified: "Last modified",
-  storageClass: "Storage class",
 };
-
-const OBJECT_TABLE_SORT_COLUMNS = new Set<SortColumn>(["name", "type", "size", "lastModified"]);
 
 interface BucketListNotice {
   kind: "loading" | "error";
@@ -429,7 +435,7 @@ export default function App(): ReactElement {
   })();
   const visibleRows = (() => {
     const filtered = filterRows(page.rows, activeTabValue?.filterText ?? "");
-    if (activeTabValue?.sort && OBJECT_TABLE_SORT_COLUMNS.has(activeTabValue.sort.column)) {
+    if (activeTabValue?.sort && OBJECT_TABLE_SORT_COLUMN_SET.has(activeTabValue.sort.column)) {
       return sortRows(filtered, activeTabValue.sort.column, activeTabValue.sort.direction);
     }
     return filtered;
@@ -2090,7 +2096,7 @@ export default function App(): ReactElement {
     }
   }
 
-  async function requestSort(column: SortColumn): Promise<void> {
+  async function requestSort(column: ObjectTableSortColumn): Promise<void> {
     const tab = activeTabValue;
     const active = tab?.sort?.column === column;
     const direction: SortDirection = active && tab?.sort?.direction === "asc" ? "desc" : "asc";
@@ -5910,10 +5916,10 @@ function SortHeader({
   tab,
   onSort,
 }: {
-  column: SortColumn;
+  column: ObjectTableSortColumn;
   columnIndex: number;
   tab?: BrowseTabState;
-  onSort(column: SortColumn): Promise<void>;
+  onSort(column: ObjectTableSortColumn): Promise<void>;
 }): ReactElement {
   const active = tab?.sort?.column === column;
   const label = SORT_COLUMN_LABELS[column];
