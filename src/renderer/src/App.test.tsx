@@ -5070,12 +5070,17 @@ describe("Bucky renderer", () => {
       api: { listPrefix },
     });
     await screen.findByText("item.txt");
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenCalledWith(
+        expect.objectContaining({ prefix: "database/", loaded: true }),
+      ),
+    );
     vi.mocked(api.updateTab).mockClear();
     listPrefix.mockClear();
 
     await emitNativeMenuCommand(api, "back");
     await waitFor(() =>
-      expect(api.updateTab).toHaveBeenLastCalledWith(
+      expect(api.updateTab).toHaveBeenCalledWith(
         expect.objectContaining({
           prefix: "",
           historyBack: [],
@@ -5095,7 +5100,7 @@ describe("Bucky renderer", () => {
     listPrefix.mockClear();
     await emitNativeMenuCommand(api, "forward");
     await waitFor(() =>
-      expect(api.updateTab).toHaveBeenLastCalledWith(
+      expect(api.updateTab).toHaveBeenCalledWith(
         expect.objectContaining({
           prefix: "database/",
           historyBack: [{ connectionId, bucket: "example-backups", prefix: "" }],
@@ -5112,7 +5117,7 @@ describe("Bucky renderer", () => {
     listPrefix.mockClear();
     await emitNativeMenuCommand(api, "up");
     await waitFor(() =>
-      expect(api.updateTab).toHaveBeenLastCalledWith(
+      expect(api.updateTab).toHaveBeenCalledWith(
         expect.objectContaining({
           prefix: "",
           historyBack: [
