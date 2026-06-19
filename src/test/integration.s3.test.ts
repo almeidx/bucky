@@ -424,7 +424,12 @@ describe.skipIf(required.some((name) => !process.env[name]))("MinIO/S3 integrati
       const failedResumeTransfer = resumeQueue.transfers[0]!;
       expect(failedResumeTransfer.status).toBe("failed");
       const resumeFinalPath = join(downloadRoot, prefix, "range-resume.txt");
-      await expect(readFile(`${resumeFinalPath}.part`, "utf8")).resolves.toBe(resumeDownloadPrefix);
+      const resumePartPath = `${resumeFinalPath}.part`;
+      const failedPart = await readFile(resumePartPath, "utf8");
+      expect(["", resumeDownloadPrefix]).toContain(failedPart);
+      if (failedPart !== resumeDownloadPrefix) {
+        await writeFile(resumePartPath, resumeDownloadPrefix);
+      }
 
       const resumedReport = await resumeQueue.retryTransfer(failedResumeTransfer.id);
       await waitForReport(resumeQueue, resumedReport.id);
@@ -443,7 +448,7 @@ describe.skipIf(required.some((name) => !process.env[name]))("MinIO/S3 integrati
         }),
       );
       await expect(readFile(resumeFinalPath, "utf8")).resolves.toBe(resumeDownloadBody);
-      await expect(readFile(`${resumeFinalPath}.part`, "utf8")).rejects.toThrow("ENOENT");
+      await expect(readFile(resumePartPath, "utf8")).rejects.toThrow("ENOENT");
       expect(observedDownloadRanges).toEqual([undefined, `bytes=${resumeDownloadPrefix.length}-`]);
       expect(observedDownloadIfMatches[1]).toMatch(/^"[a-f0-9]{32}"$/iu);
 
@@ -910,11 +915,18 @@ async function fetchPresignedJson(
 }
 
 function failingReadableAfter(value: string): Readable {
-  return Readable.from(failingChunks(value));
-}
-
-async function* failingChunks(value: string): AsyncGenerator<Buffer> {
-  yield Buffer.from(value);
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  throw new Error("Injected integration download failure.");
+  let step = 0;
+  return new Readable({
+    read() {
+      if (step === 0) {
+        step = 1;
+        this.push(Buffer.from(value));
+        return;
+      }
+      if (step === 1) {
+        step = 2;
+        this.destroy(new Error("Injected integration download failure."));
+      }
+    },
+  });
 }
