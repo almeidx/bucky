@@ -5191,6 +5191,50 @@ describe("S3Adapter", () => {
     );
   });
 
+  it("streams Cloudflare R2 copies with an empty metadata map when source metadata is absent", async () => {
+    const adapter = await createAdapter(
+      {},
+      {
+        provider: "cloudflare-r2",
+        endpoint: "https://account.r2.cloudflarestorage.com",
+        region: "auto",
+      },
+    );
+    const body = Readable.from(["{}"]);
+    awsMock.send
+      .mockResolvedValueOnce({
+        Body: body,
+        ContentLength: 2,
+        ContentType: "application/json",
+      })
+      .mockResolvedValueOnce({});
+
+    await adapter.copyObject({
+      connectionId: "conn" as ConnectionId,
+      sourceBucket: "bucket",
+      sourceKey: "api/meta.json",
+      destinationBucket: "bucket",
+      destinationKey: "api/meta2.json",
+      size: 2,
+    });
+
+    expect(awsMock.send.mock.calls.map((call) => call[0]?.constructor.name)).toEqual([
+      "GetObjectCommand",
+      "PutObjectCommand",
+    ]);
+    expect(awsMock.send.mock.calls[1]?.[0]?.input).toEqual(
+      expect.objectContaining({
+        Bucket: "bucket",
+        Key: "api/meta2.json",
+        Body: body,
+        ContentLength: 2,
+        ContentType: "application/json",
+        Metadata: {},
+        StorageClass: undefined,
+      }),
+    );
+  });
+
   it("rejects invalid metadata rewrite keys before SDK copy", async () => {
     const adapter = await createAdapter();
 
