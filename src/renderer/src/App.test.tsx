@@ -483,6 +483,13 @@ describe("Bucky renderer", () => {
     const bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
     expect(within(bucketButton).getByText("verified")).toBeInTheDocument();
     expect(within(bucketButton).queryByText("Object details failed.")).not.toBeInTheDocument();
+    const inspectorPane = document.querySelector(".inspector");
+    expect(inspectorPane).toBeInstanceOf(HTMLElement);
+    const inspectorView = within(inspectorPane as HTMLElement);
+    expect(inspectorView.getByRole("heading", { name: "manifest.json" })).toBeInTheDocument();
+    expect(inspectorView.getByText("1 item")).toBeInTheDocument();
+    expect(inspectorView.getByText("JSON file")).toBeInTheDocument();
+    expect(inspectorView.getByText("s3://example-backups/manifest.json")).toBeInTheDocument();
     expect(screen.getByText("README.md")).toBeInTheDocument();
     expect(screen.queryByText("provider closed stream")).not.toBeInTheDocument();
   });
