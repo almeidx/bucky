@@ -7586,8 +7586,8 @@ function DialogRenderer(props: {
               {dialog.prefix ? ` under ${dialog.prefix}` : ""}.
             </p>
             <ul>
-              {dialog.paths.slice(0, 6).map((path) => (
-                <li key={path}>{path}</li>
+              {dialog.paths.slice(0, 6).map((path, index) => (
+                <li key={`${index}:${path}`}>{path}</li>
               ))}
               {dialog.paths.length > 6 && <li>{dialog.paths.length - 6} more item(s)</li>}
             </ul>

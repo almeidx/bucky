@@ -14685,6 +14685,7 @@ describe("Bucky renderer", () => {
   });
 
   it("adds picker uploads to loaded rows optimistically after queueing", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const startUpload = vi.fn(async () => makeOperationReport("op_upload", "upload"));
     const chooseUploadPaths = vi.fn(async () => [
       "/tmp/uploads/new-upload.json",
@@ -14692,39 +14693,46 @@ describe("Bucky renderer", () => {
       "/tmp/README.md",
       "/tmp/uploads/new-upload.json",
     ]);
-    await renderWithMockApi({
-      api: {
-        chooseUploadPaths,
-        startUpload,
-      },
-    });
-    const user = userEvent.setup();
-    const objectList = await screen.findByRole("grid", { name: "Object list" });
-    expect(within(objectList).queryByText("new-upload.json")).not.toBeInTheDocument();
-    expect(within(objectList).queryByText("second-upload.json")).not.toBeInTheDocument();
+    try {
+      await renderWithMockApi({
+        api: {
+          chooseUploadPaths,
+          startUpload,
+        },
+      });
+      const user = userEvent.setup();
+      const objectList = await screen.findByRole("grid", { name: "Object list" });
+      expect(within(objectList).queryByText("new-upload.json")).not.toBeInTheDocument();
+      expect(within(objectList).queryByText("second-upload.json")).not.toBeInTheDocument();
 
-    await user.click(screen.getByLabelText("Upload files or folders"));
-    const dialog = await screen.findByRole("dialog", { name: "Upload dialog" });
-    await user.click(within(dialog).getByLabelText("Start upload"));
+      await user.click(screen.getByLabelText("Upload files or folders"));
+      const dialog = await screen.findByRole("dialog", { name: "Upload dialog" });
+      await user.click(within(dialog).getByLabelText("Start upload"));
 
-    await waitFor(() =>
-      expect(startUpload).toHaveBeenCalledWith({
-        connectionId,
-        bucket: "example-backups",
-        prefix: "",
-        paths: [
-          "/tmp/uploads/new-upload.json",
-          "/tmp/uploads/second-upload.json",
-          "/tmp/README.md",
-          "/tmp/uploads/new-upload.json",
-        ],
-        conflictPolicy: "overwrite",
-      }),
-    );
-    expect(within(objectList).getByText("new-upload.json")).toBeInTheDocument();
-    expect(within(objectList).getByText("second-upload.json")).toBeInTheDocument();
-    expect(within(objectList).getAllByText("JSON file").length).toBeGreaterThan(0);
-    expect(screen.getByText("Upload queued; added 2 loaded rows.")).toBeInTheDocument();
+      await waitFor(() =>
+        expect(startUpload).toHaveBeenCalledWith({
+          connectionId,
+          bucket: "example-backups",
+          prefix: "",
+          paths: [
+            "/tmp/uploads/new-upload.json",
+            "/tmp/uploads/second-upload.json",
+            "/tmp/README.md",
+            "/tmp/uploads/new-upload.json",
+          ],
+          conflictPolicy: "overwrite",
+        }),
+      );
+      expect(within(objectList).getByText("new-upload.json")).toBeInTheDocument();
+      expect(within(objectList).getByText("second-upload.json")).toBeInTheDocument();
+      expect(within(objectList).getAllByText("JSON file").length).toBeGreaterThan(0);
+      expect(screen.getByText("Upload queued; added 2 loaded rows.")).toBeInTheDocument();
+      expect(consoleError.mock.calls.flat().join("\n")).not.toContain(
+        "Encountered two children with the same key",
+      );
+    } finally {
+      consoleError.mockRestore();
+    }
   });
 
   it("deduplicates optimistic upload rows with the same remote key", async () => {
