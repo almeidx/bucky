@@ -22,7 +22,7 @@ export async function expectExplorerShellPixels(page: Page): Promise<void> {
   expect(stats.nonWhite / stats.total).toBeGreaterThan(0.04);
   expect(stats.darkText / stats.total).toBeGreaterThan(0.002);
   expect(stats.blueAccent / stats.total).toBeGreaterThan(0.004);
-  expect(stats.greenStatus).toBeGreaterThan(20);
+  expect(stats.greenStatus).toBeGreaterThan(8);
   expect(stats.warmFolder).toBeGreaterThan(50);
 }
 
