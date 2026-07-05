@@ -1,0 +1,104 @@
+/* oxlint-disable vitest/require-mock-type-parameters */
+import { act, cleanup, render, waitFor } from "@testing-library/react";
+import { StrictMode } from "react";
+import { afterEach, beforeEach, expect, vi } from "vitest";
+import type { BuckyApi } from "../../../preload/api.js";
+import type {
+  AppState,
+  BrowseTabState,
+  NativeMenuCommand,
+  RendererSnapshot,
+} from "../../../shared/types.js";
+import { makeApi } from "./appTestApi.js";
+import { makeSnapshot, makeState } from "./appTestFixtures.js";
+import { makeLocalStorage } from "./appTestStorage.js";
+
+export function installAppTestHooks(): void {
+  beforeEach(async () => {
+    vi.resetModules();
+    await resetTanStackHotkeyManagers();
+    Object.defineProperty(window, "localStorage", {
+      configurable: true,
+      value: makeLocalStorage(),
+    });
+    document.documentElement.removeAttribute("data-theme");
+    document.documentElement.style.colorScheme = "";
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: vi.fn() },
+    });
+  });
+
+  afterEach(async () => {
+    cleanup();
+    await resetTanStackHotkeyManagers();
+  });
+}
+
+async function resetTanStackHotkeyManagers(): Promise<void> {
+  const { HotkeyManager, KeyStateTracker, SequenceManager } =
+    await import("@tanstack/react-hotkeys");
+  HotkeyManager.resetInstance();
+  KeyStateTracker.resetInstance();
+  SequenceManager.resetInstance();
+}
+
+export async function renderWithMockApi(
+  options: {
+    config?: Partial<RendererSnapshot["config"]>;
+    capabilities?: Partial<RendererSnapshot["capabilities"]>;
+    appState?: AppState;
+    state?: Partial<BrowseTabState>;
+    diagnostics?: RendererSnapshot["diagnostics"];
+    transfers?: RendererSnapshot["transfers"];
+    api?: Partial<BuckyApi>;
+    strictMode?: boolean;
+  } = {},
+): Promise<{ api: BuckyApi }> {
+  const state = options.appState ?? makeState(options.state);
+  const snapshot = makeSnapshot(state);
+  snapshot.config = {
+    ...snapshot.config,
+    ...options.config,
+  };
+  snapshot.capabilities = {
+    ...snapshot.capabilities,
+    ...options.capabilities,
+  };
+  snapshot.diagnostics = options.diagnostics ?? snapshot.diagnostics;
+  snapshot.transfers = options.transfers ?? snapshot.transfers;
+  const api = {
+    ...makeApi(snapshot),
+    ...options.api,
+  } as BuckyApi;
+  Object.defineProperty(window, "bucky", {
+    configurable: true,
+    value: api,
+  });
+  const { default: App } = await import("../App.js");
+  render(
+    options.strictMode ? (
+      <StrictMode>
+        <App />
+      </StrictMode>
+    ) : (
+      <App />
+    ),
+  );
+  return { api };
+}
+
+export async function emitNativeMenuCommand(
+  api: BuckyApi,
+  command: NativeMenuCommand,
+): Promise<void> {
+  let listener: ((command: NativeMenuCommand) => void) | undefined;
+  await waitFor(() => {
+    listener = vi.mocked(api.onNativeMenuCommand).mock.calls.at(-1)?.[0];
+    expect(listener).toBeDefined();
+  });
+  await act(async () => {
+    listener?.(command);
+    await Promise.resolve();
+  });
+}

@@ -1,0 +1,86 @@
+import { type KeyboardEvent, type MouseEvent, type ReactElement, type RefObject } from "react";
+import type { ObjectRow } from "../../../../shared/types.js";
+import { ObjectTableEmptyState } from "./ObjectTableEmptyState.js";
+import { ObjectTableGrid } from "./ObjectTableGrid.js";
+import type { ObjectTableSortColumn, ObjectTableSortState } from "./objectTableTypes.js";
+import { useObjectTableRenderModel } from "./useObjectTableRenderModel.js";
+
+export {
+  OBJECT_TABLE_SORT_COLUMNS,
+  OBJECT_TABLE_SORT_COLUMN_SET,
+  type ObjectTableSortColumn,
+  type ObjectTableSortPatch,
+  type ObjectTableSortState,
+} from "./objectTableTypes.js";
+export { objectRowElementId } from "./ObjectTableRow.js";
+
+export interface ObjectTableProps {
+  activeRowElementId?: string;
+  canRefreshEmptyState: boolean;
+  emptyRefreshLabel: string;
+  focusedTableRef: RefObject<HTMLDivElement | null>;
+  loadingStatus: string;
+  rows: ObjectRow[];
+  selectedRowIds: ReadonlySet<string>;
+  sort?: ObjectTableSortState;
+  onKeyDown(event: KeyboardEvent<HTMLDivElement>): void;
+  onOpenRow(row: ObjectRow): void;
+  onRefresh(): void;
+  onRowContextMenu(row: ObjectRow, index: number, event: MouseEvent<HTMLTableRowElement>): void;
+  onRowSelect(row: ObjectRow, index: number, event: MouseEvent<HTMLTableRowElement>): void;
+  onScroll(): void;
+  onSort(column: ObjectTableSortColumn): Promise<void>;
+}
+
+export function ObjectTable({
+  activeRowElementId,
+  canRefreshEmptyState,
+  emptyRefreshLabel,
+  focusedTableRef,
+  loadingStatus,
+  rows,
+  selectedRowIds,
+  sort,
+  onKeyDown,
+  onOpenRow,
+  onRefresh,
+  onRowContextMenu,
+  onRowSelect,
+  onScroll,
+  onSort,
+}: ObjectTableProps): ReactElement {
+  const { headerGroups, leafColumns, tableRows, virtualizer } = useObjectTableRenderModel({
+    focusedTableRef,
+    rows,
+  });
+
+  return (
+    <ObjectTableGrid
+      activeRowElementId={activeRowElementId}
+      emptyState={
+        rows.length === 0 ? (
+          <ObjectTableEmptyState
+            canRefreshEmptyState={canRefreshEmptyState}
+            emptyRefreshLabel={emptyRefreshLabel}
+            loadingStatus={loadingStatus}
+            onRefresh={onRefresh}
+          />
+        ) : undefined
+      }
+      focusedTableRef={focusedTableRef}
+      headerGroups={headerGroups}
+      leafColumns={leafColumns}
+      rowCount={rows.length}
+      selectedRowIds={selectedRowIds}
+      sort={sort}
+      tableRows={tableRows}
+      virtualizer={virtualizer}
+      onKeyDown={onKeyDown}
+      onOpenRow={onOpenRow}
+      onRowContextMenu={onRowContextMenu}
+      onRowSelect={onRowSelect}
+      onScroll={onScroll}
+      onSort={onSort}
+    />
+  );
+}

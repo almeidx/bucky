@@ -1,0 +1,40 @@
+import type {
+  BrowseTabState,
+  ConnectionId,
+  ConnectionMetadata,
+  ObjectRow,
+} from "../../../shared/types.js";
+
+export interface PaletteCommandRunnerContext {
+  activeConnection?: ConnectionMetadata;
+  activeTab?: BrowseTabState;
+  importAvailable: boolean;
+  selectedRows: ObjectRow[];
+  chooseBucket(bucket: string): Promise<void>;
+  closeActiveTab(): Promise<void>;
+  copySelection(kind: "key" | "uri"): Promise<void>;
+  focusPathInput(): void;
+  jumpPath(path: string): Promise<void>;
+  loadImportCandidates(): Promise<void>;
+  openConnectionEditor(connection: ConnectionMetadata): void;
+  openCopySelectionDialog(rows: ObjectRow[]): void;
+  openManualBucketDialog(): void;
+  openMetadataDialog(key: string): Promise<void>;
+  openNewConnectionDialog(): void;
+  openNewTab(): Promise<void>;
+  openPresignDialog(key: string): Promise<void>;
+  openRenameDialog(): void;
+  openTagsDialog(key: string): Promise<void>;
+  previewObject(key: string): Promise<void>;
+  refreshBuckets(connection: ConnectionMetadata): Promise<void>;
+  refreshPrefix(tab: BrowseTabState): Promise<void>;
+  requestDelete(): Promise<void>;
+  requestDownload(forceOptions?: boolean): Promise<void>;
+  requestUpload(): Promise<void>;
+  selectAllLoaded(): Promise<void>;
+  selectConnection(connectionId: ConnectionId): Promise<void>;
+  setDiagnosticsOpen(open: boolean): Promise<void>;
+  testConnectionFromEditor(connection: ConnectionMetadata): Promise<void>;
+  toggleInspector(): Promise<void>;
+  toggleTransferDrawer(): Promise<void>;
+}

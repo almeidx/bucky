@@ -1,0 +1,20 @@
+@media (max-width: 760px) {
+  .preview-backdrop {
+    padding: 0;
+  }
+
+  .preview-popover {
+    width: 100vw;
+    height: 100vh;
+    border-radius: 0;
+  }
+
+  .preview-popover-header {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .preview-find {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+}

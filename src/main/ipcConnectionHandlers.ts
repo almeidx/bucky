@@ -1,0 +1,96 @@
+import { ipcMain } from "electron";
+import { PROVIDER_TEMPLATES } from "../shared/providers.js";
+import type {
+  ConnectionId,
+  ConnectionMetadata,
+  CreateConnectionInput,
+  RendererSnapshot,
+  SecretPayload,
+  UpdateConnectionInput,
+} from "../shared/types.js";
+import {
+  assertAcceptedHttpWarningForCreate,
+  assertAcceptedHttpWarningForUpdate,
+} from "./ipcConnectionHttpWarnings.js";
+import {
+  normalizeCreateConnectionInput,
+  normalizeUpdateConnectionInput,
+} from "./ipcConnectionInputs.js";
+import { registerConnectionImportIpc } from "./ipcConnectionImportHandlers.js";
+
+export interface ConnectionIpcHost {
+  configStore: {
+    upsertConnection(
+      input: CreateConnectionInput | UpdateConnectionInput,
+    ): Promise<ConnectionMetadata>;
+    findConnection(id: ConnectionId): ConnectionMetadata | undefined;
+    removeConnection(id: ConnectionId): Promise<void>;
+  };
+  secretStore: {
+    saveSecret(connection: ConnectionMetadata, secret: SecretPayload): Promise<ConnectionMetadata>;
+    deleteSecret(connection: ConnectionMetadata): Promise<void>;
+  };
+  s3: {
+    testConnection(connectionId: ConnectionId): Promise<unknown>;
+  };
+  broadcast(): Promise<void>;
+  snapshot(): Promise<RendererSnapshot>;
+}
+
+export function registerConnectionIpc(host: ConnectionIpcHost): void {
+  ipcMain.handle("providers", async () => PROVIDER_TEMPLATES);
+  ipcMain.handle("connection:create", async (_event, input: unknown) => {
+    const normalizedInput = normalizeCreateConnectionInput(input);
+    assertAcceptedHttpWarningForCreate(normalizedInput);
+    const connection = await host.configStore.upsertConnection(normalizedInput);
+    await host.secretStore.saveSecret(connection, normalizedInput.secret);
+    await host.broadcast();
+    return host.snapshot();
+  });
+  ipcMain.handle("connection:update", async (_event, input: unknown) => {
+    const normalizedInput = normalizeUpdateConnectionInput(input);
+    const existingConnection = host.configStore.findConnection(normalizedInput.id);
+    if (!existingConnection) {
+      throw new Error(CONNECTION_NOT_FOUND_ERROR);
+    }
+    assertAcceptedHttpWarningForUpdate(normalizedInput, existingConnection);
+    const connection = await host.configStore.upsertConnection(normalizedInput);
+    if (normalizedInput.secret) {
+      await host.secretStore.saveSecret(connection, normalizedInput.secret);
+    }
+    await host.broadcast();
+    return host.snapshot();
+  });
+  ipcMain.handle("connection:remove", async (_event, id: unknown) => {
+    const connectionId = normalizeConnectionId(id);
+    const connection = host.configStore.findConnection(connectionId);
+    if (connection) {
+      await host.secretStore.deleteSecret(connection);
+    }
+    await host.configStore.removeConnection(connectionId);
+    await host.broadcast();
+    return host.snapshot();
+  });
+  registerConnectionImportIpc(host);
+  ipcMain.handle("connection:test", async (_event, id: unknown) => {
+    const result = await host.s3.testConnection(normalizeConnectionId(id));
+    await host.broadcast();
+    return result;
+  });
+}
+
+const CONNECTION_NOT_FOUND_ERROR = "Connection not found.";
+function normalizeConnectionId(value: unknown): ConnectionId {
+  return normalizeRequiredString(value, "Connection id") as ConnectionId;
+}
+
+function normalizeRequiredString(value: unknown, label: string): string {
+  if (typeof value !== "string") {
+    throw new Error(`${label} must be a string.`);
+  }
+  const trimmed = value.trim();
+  if (!trimmed) {
+    throw new Error(`${label} must not be empty.`);
+  }
+  return trimmed;
+}

@@ -1,0 +1,39 @@
+.validation-result {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: center;
+  gap: 7px;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.validation-result.success {
+  border-color: var(--success);
+  background: var(--surface-subtle);
+}
+
+.validation-result.error {
+  border-color: var(--error);
+  background: var(--surface-subtle);
+}
+
+.validation-result span:last-of-type,
+.validation-result small {
+  grid-column: 1 / -1;
+}
+
+.validation-result small {
+  color: var(--text-muted);
+}
+
+.connection-form > .validation-result {
+  margin: 14px 28px 0;
+}
+
+.connection-field-error {
+  color: var(--error);
+  font-size: 0.78rem;
+  line-height: 1.25;
+}

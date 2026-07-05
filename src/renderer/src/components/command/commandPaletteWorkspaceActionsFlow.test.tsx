@@ -1,0 +1,74 @@
+/* @vitest-environment jsdom */
+/* oxlint-disable vitest/require-mock-type-parameters */
+import "@testing-library/jest-dom/vitest";
+import { screen, waitFor } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import {
+  installAppTestHooks,
+  renderWithMockApi,
+  runPaletteCommand,
+} from "../../test/appTestHarness.js";
+
+describe("command palette workspace actions flow", () => {
+  installAppTestHooks();
+
+  it("runs workspace commands from the command palette", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+
+    await runPaletteCommand(user, "Focus Path Bar", "focus");
+    expect(screen.getByRole("textbox", { name: "Path or S3 URI" })).toHaveFocus();
+
+    await runPaletteCommand(user, "Toggle Inspector", "inspector");
+    await waitFor(() =>
+      expect(api.setLayout).toHaveBeenLastCalledWith(
+        expect.objectContaining({ inspectorOpen: false }),
+      ),
+    );
+
+    await runPaletteCommand(user, "Toggle Transfers", "transfers");
+    await waitFor(() =>
+      expect(api.setLayout).toHaveBeenLastCalledWith(
+        expect.objectContaining({ transferDrawerOpen: false }),
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("region", { name: "Transfers" })).not.toBeInTheDocument(),
+    );
+
+    await runPaletteCommand(user, "Open Diagnostics", "diagnostics");
+    await waitFor(() =>
+      expect(api.setLayout).toHaveBeenLastCalledWith(
+        expect.objectContaining({ diagnosticsOpen: true }),
+      ),
+    );
+    expect(await screen.findByLabelText("Diagnostics")).toBeInTheDocument();
+
+    await runPaletteCommand(user, "Close Diagnostics", "diagnostics");
+    await waitFor(() =>
+      expect(api.setLayout).toHaveBeenLastCalledWith(
+        expect.objectContaining({ diagnosticsOpen: false }),
+      ),
+    );
+    expect(screen.queryByLabelText("Diagnostics")).not.toBeInTheDocument();
+
+    vi.mocked(api.updateTab).mockClear();
+    await runPaletteCommand(user, "New Tab", "new tab");
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          loaded: false,
+          prefix: "",
+        }),
+      ),
+    );
+    const newTab = vi.mocked(api.updateTab).mock.calls.at(-1)?.[0];
+    expect(newTab).toBeDefined();
+
+    vi.mocked(api.closeTab).mockClear();
+    await runPaletteCommand(user, "Close Tab", "close tab");
+    await waitFor(() => expect(api.closeTab).toHaveBeenLastCalledWith(newTab!.id));
+  });
+});

@@ -1,0 +1,51 @@
+import type { AppState, BrowseTabState } from "../../../../shared/types.js";
+import {
+  isActiveConnectionSelectionSource,
+  isTabActivationTargetInState,
+  shellStatusForTab,
+  userActionErrorMessage,
+} from "../../appHelpers.js";
+import type { ConnectionSelectionSource } from "../../state/dialogSources.js";
+import type { ObjectPageState } from "../../state/objectPageStore.js";
+import { STALE_TAB_ACTIVATION_STATUS } from "./tabLifecycleActionTypes.js";
+
+interface StaleActivationResponseOptions {
+  activeTab?: BrowseTabState;
+  source?: ConnectionSelectionSource;
+  state: AppState;
+  target: BrowseTabState;
+}
+
+export function activateTabFailureStatus(error: unknown): string {
+  return `Activate tab failed: ${userActionErrorMessage(error)}`;
+}
+
+export function isStaleActivationResponse({
+  activeTab,
+  source,
+  state,
+  target,
+}: StaleActivationResponseOptions): boolean {
+  return (
+    Boolean(source && !isActiveConnectionSelectionSource(activeTab, source)) ||
+    !isTabActivationTargetInState(state, target)
+  );
+}
+
+export function staleTabActivationObjectPageState(current: ObjectPageState): ObjectPageState {
+  return {
+    ...current,
+    loading: false,
+    status: STALE_TAB_ACTIVATION_STATUS,
+  };
+}
+
+export function activatedTabShellObjectPageState(tab: BrowseTabState): ObjectPageState {
+  return {
+    rows: [],
+    isTruncated: false,
+    loading: false,
+    status: shellStatusForTab(tab),
+    fullyLoaded: false,
+  };
+}

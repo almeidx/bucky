@@ -1,0 +1,118 @@
+/* @vitest-environment jsdom */
+/* oxlint-disable vitest/require-mock-type-parameters */
+import "@testing-library/jest-dom/vitest";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import {
+  connectionId,
+  installAppTestHooks,
+  renderWithMockApi,
+  selectManifest,
+} from "../../test/appTestHarness.js";
+
+describe("tag dialog flow", () => {
+  installAppTestHooks();
+
+  it("opens tag edits from a single-object context menu", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.headObject).mockClear();
+
+    fireEvent.contextMenu(screen.getByText("manifest.json"), { clientX: 140, clientY: 150 });
+
+    const menu = await screen.findByRole("menu", { name: "Selection actions" });
+    await user.click(within(menu).getByRole("menuitem", { name: "Edit Tags" }));
+
+    expect(await screen.findByText(/Tags are written in place/u)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(api.headObject).toHaveBeenCalledWith(
+        connectionId,
+        "example-backups",
+        "manifest.json",
+        true,
+      ),
+    );
+    expect(screen.getByLabelText("Tags")).toHaveValue("env=prod\nteam=platform");
+
+    await user.clear(screen.getByLabelText("Tags"));
+    await user.type(screen.getByLabelText("Tags"), "env=dev");
+    await user.click(screen.getByLabelText("Save Tags"));
+
+    await waitFor(() =>
+      expect(api.startTagEdit).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        key: "manifest.json",
+        tags: { env: "dev" },
+      }),
+    );
+  });
+
+  it("starts tag edits from an empty dialog when object details omit tags", async () => {
+    const { api } = await renderWithMockApi({
+      api: {
+        headObject: vi.fn(async () => ({
+          bucket: "example-backups",
+          key: "manifest.json",
+          escapedKey: "manifest.json",
+          s3Uri: "s3://example-backups/manifest.json",
+          size: 3481,
+          contentType: "application/json",
+          metadata: { owner: "ops" },
+        })),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+    vi.mocked(api.headObject).mockClear();
+
+    await user.click(screen.getByLabelText("Edit tags"));
+
+    expect(await screen.findByText(/Tags are written in place/u)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(api.headObject).toHaveBeenCalledWith(
+        connectionId,
+        "example-backups",
+        "manifest.json",
+        true,
+      ),
+    );
+    expect(screen.getByLabelText("Tags")).toHaveValue("");
+
+    await user.type(screen.getByLabelText("Tags"), "team=platform");
+    await user.click(screen.getByLabelText("Save Tags"));
+
+    await waitFor(() =>
+      expect(api.startTagEdit).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        key: "manifest.json",
+        tags: { team: "platform" },
+      }),
+    );
+  });
+
+  it("submits an empty tag set when clearing existing object tags", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Edit tags"));
+    expect(await screen.findByText(/Tags are written in place/u)).toBeInTheDocument();
+    expect(screen.getByLabelText("Tags")).toHaveValue("env=prod\nteam=platform");
+
+    await user.clear(screen.getByLabelText("Tags"));
+    await user.click(screen.getByLabelText("Save Tags"));
+
+    await waitFor(() =>
+      expect(api.startTagEdit).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        key: "manifest.json",
+        tags: {},
+      }),
+    );
+  });
+});

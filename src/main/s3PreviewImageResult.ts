@@ -1,0 +1,36 @@
+import { DEFAULT_IMAGE_PIXEL_LIMIT } from "../shared/constants.js";
+import type { PreviewResult } from "../shared/types.js";
+import { imagePreviewInfo } from "./s3PreviewImage.js";
+
+export function previewImageResult(input: {
+  bytes: Buffer;
+  contentType: string | undefined;
+  key: string;
+}): PreviewResult {
+  const image = imagePreviewInfo(input.bytes, input.contentType ?? "", input.key);
+  if (!image) {
+    return {
+      kind: "unsupported",
+      title: input.key,
+      contentType: input.contentType,
+      bytesFetched: input.bytes.byteLength,
+      message: "Unsupported image preview format. Download the object to inspect it.",
+    };
+  }
+  if (image.width * image.height > DEFAULT_IMAGE_PIXEL_LIMIT) {
+    return {
+      kind: "too-large",
+      title: input.key,
+      contentType: input.contentType,
+      bytesFetched: input.bytes.byteLength,
+      message: `Image dimensions ${image.width.toLocaleString()} x ${image.height.toLocaleString()} exceed the preview pixel cap. Download it to inspect the full content.`,
+    };
+  }
+  return {
+    kind: "image",
+    title: input.key,
+    contentType: input.contentType,
+    bytesFetched: input.bytes.byteLength,
+    dataUrl: `data:${image.mediaType};base64,${input.bytes.toString("base64")}`,
+  };
+}

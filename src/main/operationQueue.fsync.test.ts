@@ -62,100 +62,34 @@ const connectionId = "conn" as ConnectionId;
 
 describe("OperationQueue directory sync fallback", () => {
   it("keeps completed downloads succeeded when best-effort directory open fails", async () => {
-    const root = await mkdtemp(join(tmpdir(), "bucky-dir-sync-open-"));
-    fsMock.openFailPaths.add(root);
-    const send = vi
-      .fn()
-      .mockResolvedValueOnce({
-        ContentLength: 5,
-        ETag: '"5d41402abc4b2a76b9719d911017c592"',
-      })
-      .mockResolvedValueOnce({
-        Body: Readable.from(["hello"]),
-      });
-    const adapter = makeAdapter({
-      bundle: vi.fn(async () => ({
-        client: { send },
-        connection: {},
-        secret: {},
-      })) as unknown as S3Adapter["bundle"],
-    });
-    const queue = new OperationQueue(adapter, makeLogger());
-    try {
-      const report = await queue.startDownload({
-        connectionId,
-        bucket: "bucket",
-        keys: ["file.txt"],
-        prefixes: [],
-        destination: root,
-        conflictPolicy: "overwrite",
-      });
-
-      await waitForReport(queue, report.id);
-
-      expect(await readFile(join(root, "file.txt"), "utf8")).toBe("hello");
-      expect(queue.transfers[0]).toEqual(
-        expect.objectContaining({
-          status: "succeeded",
-          message: "Download complete.",
-        }),
-      );
-    } finally {
-      fsMock.openFailPaths.delete(root);
-      await rm(join(root, "file.txt"), { force: true });
-      await rm(root, { recursive: true, force: true });
-    }
+    await expectDownloadSucceedsWhenDirectorySyncFallbackFails(
+      "bucky-dir-sync-open-",
+      fsMock.openFailPaths,
+    );
   });
 
   it("keeps completed downloads succeeded when best-effort directory handle close fails", async () => {
-    const root = await mkdtemp(join(tmpdir(), "bucky-dir-sync-close-"));
-    fsMock.closeFailPaths.add(root);
-    const send = vi
-      .fn()
-      .mockResolvedValueOnce({
-        ContentLength: 5,
-        ETag: '"5d41402abc4b2a76b9719d911017c592"',
-      })
-      .mockResolvedValueOnce({
-        Body: Readable.from(["hello"]),
-      });
-    const adapter = makeAdapter({
-      bundle: vi.fn(async () => ({
-        client: { send },
-        connection: {},
-        secret: {},
-      })) as unknown as S3Adapter["bundle"],
-    });
-    const queue = new OperationQueue(adapter, makeLogger());
-    try {
-      const report = await queue.startDownload({
-        connectionId,
-        bucket: "bucket",
-        keys: ["file.txt"],
-        prefixes: [],
-        destination: root,
-        conflictPolicy: "overwrite",
-      });
-
-      await waitForReport(queue, report.id);
-
-      expect(await readFile(join(root, "file.txt"), "utf8")).toBe("hello");
-      expect(queue.transfers[0]).toEqual(
-        expect.objectContaining({
-          status: "succeeded",
-          message: "Download complete.",
-        }),
-      );
-    } finally {
-      fsMock.closeFailPaths.delete(root);
-      await rm(join(root, "file.txt"), { force: true });
-      await rm(root, { recursive: true, force: true });
-    }
+    await expectDownloadSucceedsWhenDirectorySyncFallbackFails(
+      "bucky-dir-sync-close-",
+      fsMock.closeFailPaths,
+    );
   });
 
   it("keeps completed downloads succeeded when best-effort directory sync fails", async () => {
-    const root = await mkdtemp(join(tmpdir(), "bucky-dir-sync-fail-"));
-    fsMock.syncFailPaths.add(root);
+    await expectDownloadSucceedsWhenDirectorySyncFallbackFails(
+      "bucky-dir-sync-fail-",
+      fsMock.syncFailPaths,
+    );
+  });
+});
+
+async function expectDownloadSucceedsWhenDirectorySyncFallbackFails(
+  tempPrefix: string,
+  failingPaths: Set<string>,
+): Promise<void> {
+  const root = await mkdtemp(join(tmpdir(), tempPrefix));
+  failingPaths.add(root);
+  try {
     const send = vi
       .fn()
       .mockResolvedValueOnce({
@@ -173,32 +107,30 @@ describe("OperationQueue directory sync fallback", () => {
       })) as unknown as S3Adapter["bundle"],
     });
     const queue = new OperationQueue(adapter, makeLogger());
-    try {
-      const report = await queue.startDownload({
-        connectionId,
-        bucket: "bucket",
-        keys: ["file.txt"],
-        prefixes: [],
-        destination: root,
-        conflictPolicy: "overwrite",
-      });
+    const report = await queue.startDownload({
+      connectionId,
+      bucket: "bucket",
+      keys: ["file.txt"],
+      prefixes: [],
+      destination: root,
+      conflictPolicy: "overwrite",
+    });
 
-      await waitForReport(queue, report.id);
+    await waitForReport(queue, report.id);
 
-      expect(await readFile(join(root, "file.txt"), "utf8")).toBe("hello");
-      expect(queue.transfers[0]).toEqual(
-        expect.objectContaining({
-          status: "succeeded",
-          message: "Download complete.",
-        }),
-      );
-    } finally {
-      fsMock.syncFailPaths.delete(root);
-      await rm(join(root, "file.txt"), { force: true });
-      await rm(root, { recursive: true, force: true });
-    }
-  });
-});
+    expect(await readFile(join(root, "file.txt"), "utf8")).toBe("hello");
+    expect(queue.transfers[0]).toEqual(
+      expect.objectContaining({
+        status: "succeeded",
+        message: "Download complete.",
+      }),
+    );
+  } finally {
+    failingPaths.delete(root);
+    await rm(join(root, "file.txt"), { force: true });
+    await rm(root, { recursive: true, force: true });
+  }
+}
 
 function makeAdapter(overrides: Partial<S3Adapter> = {}): S3Adapter {
   return {

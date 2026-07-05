@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, shell } from "electron";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import type { CapabilityStatus, IpcEvents, RendererSnapshot } from "../shared/types.js";
+import type { IpcEvents, RendererSnapshot } from "../shared/types.js";
 import { ConfigStore } from "./configStore.js";
 import { Logger, warnBestEffort } from "./logger.js";
 import { createAppPaths, sweepTemp } from "./paths.js";
@@ -15,16 +15,13 @@ import { discoverImportCandidates } from "./importers.js";
 import { PartialFileRegistry } from "./partialRegistry.js";
 import { createBeforeQuitHandler, installSingleInstanceGuard } from "./lifecycle.js";
 import { installCrashHandlers } from "./crashHandling.js";
-import {
-  mergeRecentReports,
-  operationReportsEqual,
-  reportDrawerItems,
-} from "./reportPersistence.js";
 import { installWindowSecurity } from "./windowSecurity.js";
 import { createMainWindowOptions } from "./windowOptions.js";
 import { markE2eRendererReady } from "./e2eReady.js";
 import { installApplicationMenu } from "./menu.js";
 import { configureAppMetadata } from "./appMetadata.js";
+import { createMainCapabilities } from "./mainCapabilities.js";
+import { installQueueBroadcast } from "./mainQueueBroadcast.js";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
 let mainWindow: BrowserWindow | undefined;
@@ -58,24 +55,11 @@ async function boot(): Promise<void> {
   const s3 = new S3Adapter(configStore, secretStore, logger);
   const queue = new OperationQueue(s3, logger, partialRegistry);
   appQueue = queue;
-  const capabilities = async (): Promise<CapabilityStatus> => {
-    const imports = await discoverImportCandidates();
-    const keyringAvailable = await secretStore.isKeyringAvailable();
-    const desktopIntegration = await detectDesktopIntegration();
-    return {
-      keyringAvailable,
-      importAwsReadable: imports.awsReadable,
-      importRcloneReadable: imports.rcloneReadable,
-      desktopIntegration,
-      warnings: [
-        ...(!keyringAvailable
-          ? ["Secret Service keyring is unavailable; new secrets use disclosed plaintext fallback."]
-          : []),
-        ...(!imports.awsReadable ? ["AWS CLI import files are unreadable or absent."] : []),
-        ...(!imports.rcloneReadable ? ["rclone import file is unreadable or absent."] : []),
-      ],
-    };
-  };
+  const capabilities = createMainCapabilities({
+    discoverImportCandidates,
+    isKeyringAvailable: () => secretStore.isKeyringAvailable(),
+    detectDesktopIntegration,
+  });
   const broadcast = async (): Promise<void> => {
     if (!mainWindow) {
       return;
@@ -97,22 +81,11 @@ async function boot(): Promise<void> {
   };
   registerIpc(context);
   installApplicationMenu(() => mainWindow);
-  queue.onChange(() => {
-    send("transfers:changed", queue.transfers);
-    send("reports:changed", reportDrawerItems(queue.reports, stateStore.snapshot.recentReports));
-    const nextRecentReports = mergeRecentReports(queue.reports, stateStore.snapshot.recentReports);
-    if (operationReportsEqual(nextRecentReports, stateStore.snapshot.recentReports)) {
-      return;
-    }
-    void stateStore
-      .setRecentReports(nextRecentReports)
-      .then((state) => {
-        send("state:changed", state);
-        send("reports:changed", reportDrawerItems(queue.reports, state.recentReports));
-      })
-      .catch((error) => {
-        warnBestEffort(logger, "Failed to persist recent operation reports", error);
-      });
+  installQueueBroadcast({
+    queue,
+    stateStore,
+    logger,
+    send,
   });
   const rendererEntry = join(__dirname, "../renderer/index.html");
   const rendererUrl = process.env.VITE_DEV_SERVER_URL ?? pathToFileURL(rendererEntry).href;

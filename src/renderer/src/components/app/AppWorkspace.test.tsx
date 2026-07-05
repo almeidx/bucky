@@ -1,0 +1,179 @@
+/* @vitest-environment jsdom */
+/* oxlint-disable vitest/require-mock-type-parameters */
+import { render } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ComponentProps } from "react";
+import type { HeadObjectDetails, ObjectRow } from "../../../../shared/types.js";
+import { resetObjectDetails, setInspector } from "../../state/objectDetailsStore.js";
+import { resetObjectListFocus, setFocusedRowId } from "../../state/objectListFocusStore.js";
+import { resetObjectPage, setObjectPage } from "../../state/objectPageStore.js";
+import {
+  resetRequestLifecycle,
+  setLoadAllRequest,
+  setPreviewRequest,
+} from "../../state/requestLifecycleStore.js";
+import { resetRendererSnapshot, setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
+import {
+  resetTransferActivity,
+  setDismissedWarningKeys,
+} from "../../state/transferActivityStore.js";
+import { objectRowElementId } from "../browser/objectTablePresentationModel.js";
+import { makeConnection, makeSnapshot, makeTab, objectPage } from "./appRenderPropsTestHelpers.js";
+import { AppWorkspace } from "./AppWorkspace.js";
+
+const workspaceMock = vi.hoisted(() =>
+  vi.fn((props: unknown) => {
+    void props;
+    return null;
+  }),
+);
+
+vi.mock("../workspace/Workspace.js", () => ({
+  Workspace: workspaceMock,
+}));
+
+type AppWorkspaceProps = ComponentProps<typeof AppWorkspace>;
+
+describe("AppWorkspace", () => {
+  afterEach(() => {
+    workspaceMock.mockClear();
+    resetObjectDetails();
+    resetObjectListFocus();
+    resetObjectPage();
+    resetRequestLifecycle();
+    resetRendererSnapshot();
+    resetTransferActivity();
+  });
+
+  it("builds workspace render state from store selectors", () => {
+    const connection = { ...makeConnection(), skipTlsVerify: true };
+    const selectedRow: ObjectRow = {
+      id: "object:logs/app.log",
+      type: "object",
+      key: "logs/app.log",
+      displayName: "app.log",
+    };
+    const details: HeadObjectDetails = {
+      bucket: "logs",
+      key: selectedRow.key,
+      escapedKey: selectedRow.key,
+      s3Uri: `s3://logs/${selectedRow.key}`,
+      metadata: {},
+    };
+    const tab = {
+      ...makeTab(connection.id),
+      selectedRowIds: [selectedRow.id],
+      sort: { column: "name" as const, direction: "asc" as const, complete: true },
+    };
+    const snapshot = makeSnapshot(connection, tab);
+    setRendererSnapshot({
+      ...snapshot,
+      state: {
+        ...snapshot.state,
+        layout: {
+          ...snapshot.state.layout,
+          inspectorOpen: false,
+          transferDrawerOpen: true,
+        },
+      },
+    });
+    setFocusedRowId(selectedRow.id);
+    setInspector(details);
+    setLoadAllRequest({ requestId: "load-all", loadedCount: 1, canceling: false });
+    setPreviewRequest({ requestId: "preview-1", key: selectedRow.key, canceling: false });
+    setObjectPage({
+      ...objectPage(),
+      rows: [selectedRow],
+      status: "Ready.",
+    });
+
+    render(<AppWorkspace {...appWorkspaceProps()} />);
+
+    expect(workspaceMock.mock.calls[0]?.[0]).toMatchObject({
+      browser: {
+        activeRowElementId: objectRowElementId(selectedRow.id),
+        browserStatusLocation: "AWS · us-east-1",
+        loadAllRequest: { requestId: "load-all", loadedCount: 1, canceling: false },
+        selectedRows: [selectedRow],
+        tableSort: { column: "name", direction: "asc" },
+        visibleRows: [selectedRow],
+      },
+      inspector: {
+        details,
+        previewPending: true,
+      },
+      layout: expect.objectContaining({
+        inspectorOpen: false,
+        transferDrawerOpen: true,
+      }),
+      page: expect.objectContaining({
+        rows: [selectedRow],
+        status: "Ready.",
+      }),
+      tab,
+      tabs: [tab],
+      warnings: {
+        items: [
+          {
+            key: `connection:${connection.id}:tls`,
+            message: "TLS verification is disabled for this connection.",
+          },
+        ],
+        onDismiss: expect.any(Function),
+      },
+    });
+  });
+
+  it("passes stable empty workspace state before the renderer snapshot is ready", () => {
+    render(<AppWorkspace {...appWorkspaceProps()} />);
+
+    expect(workspaceMock.mock.calls[0]?.[0]).toMatchObject({
+      browser: {
+        browserStatusLocation: undefined,
+        selectedRows: [],
+        visibleRows: [],
+      },
+      inspector: { details: undefined, previewPending: false },
+      layout: { inspectorOpen: false, transferDrawerOpen: false },
+      page: expect.objectContaining({
+        rows: [],
+        status: "No prefix loaded.",
+      }),
+      tab: undefined,
+      tabs: [],
+      warnings: { items: [], onDismiss: expect.any(Function) },
+    });
+  });
+
+  it("filters dismissed status warnings from store-backed workspace warnings", () => {
+    const connection = { ...makeConnection(), skipTlsVerify: true };
+    const tab = makeTab(connection.id);
+    setRendererSnapshot(makeSnapshot(connection, tab));
+    setDismissedWarningKeys(new Set([`connection:${connection.id}:tls`]));
+
+    render(<AppWorkspace {...appWorkspaceProps()} />);
+
+    expect(workspaceMock.mock.calls[0]?.[0]).toMatchObject({
+      warnings: { items: [], onDismiss: expect.any(Function) },
+    });
+  });
+});
+
+function appWorkspaceProps(overrides: Partial<AppWorkspaceProps> = {}): AppWorkspaceProps {
+  return {
+    actions: {
+      browser: {} as AppWorkspaceProps["actions"]["browser"],
+      inspector: {} as AppWorkspaceProps["actions"]["inspector"],
+      topBar: {} as AppWorkspaceProps["actions"]["topBar"],
+      transferActivity: {} as AppWorkspaceProps["actions"]["transferActivity"],
+      onToggleTransfers: vi.fn<() => void>(),
+    },
+    refs: {
+      filterInputRef: { current: null },
+      pathInputRef: { current: null },
+      tableRef: { current: null },
+    },
+    warnings: { onDismiss: vi.fn<(key: string) => void>() },
+    ...overrides,
+  };
+}

@@ -1,0 +1,60 @@
+import type { ReactElement } from "react";
+import { useBuckets } from "../../state/bucketListStore.js";
+import {
+  useCommandPaletteOpen,
+  useCommandPaletteQuery,
+  useCommandPaletteQuerySeeded,
+} from "../../state/commandPaletteStore.js";
+import {
+  useRendererActiveTab,
+  useRendererImportAvailable,
+  useRendererSnapshot,
+} from "../../state/rendererSnapshotStore.js";
+import { useBrowserViewModel } from "../browser/useBrowserViewModel.js";
+import { CommandPalette } from "../command/CommandPalette.js";
+import { buildAppShellPaletteActions } from "./appShellPalettePropSection.js";
+
+export interface AppCommandPaletteOverlayProps {
+  setQuery(value: string): void;
+  onClose(): void;
+  onAction(value: string): Promise<void>;
+}
+
+export function AppCommandPaletteOverlay({
+  onAction,
+  onClose,
+  setQuery,
+}: AppCommandPaletteOverlayProps): ReactElement | null {
+  const buckets = useBuckets();
+  const open = useCommandPaletteOpen();
+  const query = useCommandPaletteQuery();
+  const querySeeded = useCommandPaletteQuerySeeded();
+  const { selectedRows } = useBrowserViewModel();
+  const tab = useRendererActiveTab();
+  const importAvailable = useRendererImportAvailable();
+  const snapshot = useRendererSnapshot();
+
+  if (!open || !snapshot) {
+    return null;
+  }
+
+  const actions = buildAppShellPaletteActions({
+    buckets,
+    importAvailable,
+    query,
+    querySeeded,
+    selectedRows,
+    snapshot,
+    tab,
+  });
+
+  return (
+    <CommandPalette
+      actions={actions}
+      query={query}
+      setQuery={setQuery}
+      onClose={onClose}
+      onAction={onAction}
+    />
+  );
+}

@@ -1,0 +1,113 @@
+import type { BucketSummary } from "../../../shared/types.js";
+import type {
+  DownloadDialogState,
+  MetadataDialogState,
+  RegionMismatchDialogState,
+  UploadDialogState,
+} from "./dialogState.js";
+import {
+  bucketSummary,
+  connectionId,
+  connectionSource,
+  rows,
+  source,
+  tab,
+} from "./dialogSourceBaseTestFixtures.js";
+
+export function downloadDialog(patch: Partial<DownloadDialogState> = {}): DownloadDialogState {
+  return {
+    kind: "download",
+    keys: ["logs/manifest.json"],
+    prefixes: [],
+    source,
+    destination: "/tmp/downloads",
+    destinationKind: "directory",
+    conflictPolicy: "rename",
+    rememberDefault: false,
+    alwaysAsk: false,
+    ...patch,
+  };
+}
+
+export function uploadDialog(patch: Partial<UploadDialogState> = {}): UploadDialogState {
+  return {
+    kind: "upload",
+    paths: ["/tmp/manifest.json"],
+    source,
+    prefix: "logs/",
+    conflictPolicy: "overwrite",
+    ...patch,
+  };
+}
+
+export function metadataDialog(patch: Partial<MetadataDialogState> = {}): MetadataDialogState {
+  return {
+    kind: "metadata",
+    source,
+    key: "logs/manifest.json",
+    contentType: "application/json",
+    contentDisposition: "",
+    contentEncoding: "",
+    cacheControl: "",
+    userMetadata: "owner=ops",
+    storageClass: "STANDARD",
+    original: {
+      contentType: "application/json",
+      userMetadata: { owner: "ops" },
+    },
+    ...patch,
+  };
+}
+
+export function regionDialog(
+  patch: Partial<RegionMismatchDialogState> = {},
+): RegionMismatchDialogState {
+  return {
+    kind: "region-mismatch",
+    connectionId,
+    bucket: "example-backups",
+    currentRegion: "us-east-1",
+    correctRegion: "us-west-2",
+    retryTab: tab,
+    retryPath: "s3://example-backups/logs/",
+    ...patch,
+  };
+}
+
+export function deleteDialog() {
+  return {
+    kind: "confirm-delete" as const,
+    keys: ["logs/manifest.json"],
+    prefixes: [],
+    source,
+    typed: "",
+    plan: {
+      level: "plain" as const,
+      message: "Delete one object?",
+      examples: ["logs/manifest.json"],
+    },
+  };
+}
+
+export function deleteBucketDialog(bucket: BucketSummary = bucketSummary()) {
+  return {
+    kind: "confirm-delete-bucket" as const,
+    bucket,
+    source: connectionSource,
+    typed: "",
+  };
+}
+
+export function renameDialog() {
+  return {
+    kind: "rename" as const,
+    rows,
+    source,
+    operation: "move" as const,
+    destinationBucket: "archive",
+    destinationPrefix: "logs/",
+    remoteConflictPolicy: "cancel" as const,
+    singleObjectName: "manifest.json",
+    typed: "",
+  };
+}

@@ -1,0 +1,54 @@
+import type { RefObject } from "react";
+import type { AppState, BrowseTabState, HeadObjectDetails } from "../../../../shared/types.js";
+import type { ObjectPageState } from "../../state/objectPageStore.js";
+import type {
+  LoadAllRequestState,
+  PageListRequestState,
+} from "../../state/requestLifecycleStore.js";
+import type { BrowserPanelActions } from "../browser/useBrowserPanelActions.js";
+import type { BrowserViewModel } from "../browser/useBrowserViewModel.js";
+import type { InspectorPanelActions } from "../browser/useInspectorPanelActions.js";
+import type { StatusWarning } from "../chrome/StatusWarningStack.js";
+import type { WorkspaceTopBarActions } from "../chrome/useWorkspaceTopBarActions.js";
+import type { TransferActivityActions } from "../transfers/useTransferActivityActions.js";
+
+export interface WorkspaceProps {
+  actions: {
+    browser: BrowserPanelActions;
+    inspector: InspectorPanelActions;
+    onToggleTransfers(): void;
+    topBar: WorkspaceTopBarActions;
+    transferActivity: TransferActivityActions;
+  };
+  browser: Pick<
+    BrowserViewModel,
+    | "activeRowElementId"
+    | "browserStatusLocation"
+    | "canRefreshEmptyState"
+    | "emptyRefreshLabel"
+    | "selectedRowIdSet"
+    | "selectedRows"
+    | "tableSort"
+    | "visibleRows"
+  > & {
+    loadAllRequest?: LoadAllRequestState;
+    pageListRequest?: PageListRequestState;
+  };
+  inspector: {
+    details?: HeadObjectDetails;
+    previewPending: boolean;
+  };
+  layout: Pick<AppState["layout"], "inspectorOpen" | "transferDrawerOpen">;
+  page: ObjectPageState;
+  refs: {
+    filterInputRef: RefObject<HTMLInputElement | null>;
+    pathInputRef: RefObject<HTMLInputElement | null>;
+    tableRef: RefObject<HTMLDivElement | null>;
+  };
+  tab?: BrowseTabState;
+  tabs: BrowseTabState[];
+  warnings: {
+    items: readonly StatusWarning[];
+    onDismiss(key: string): void;
+  };
+}

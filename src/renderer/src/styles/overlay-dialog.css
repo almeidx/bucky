@@ -1,0 +1,54 @@
+.dialog-stack {
+  display: grid;
+  gap: 10px;
+}
+
+.download-path-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dialog-actions [data-slot="button"] {
+  min-height: 34px;
+  padding: 0 12px;
+}
+
+.result-summary {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 9px 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+  background: var(--surface-subtle);
+}
+
+.dialog-stack [data-slot="input"],
+.dialog-stack [data-slot="native-select-control"] {
+  min-height: 38px;
+}
+
+.dialog-stack [data-slot="native-select-control"] {
+  padding-right: 36px;
+}
+
+.dialog-stack [data-slot="textarea"] {
+  min-height: 110px;
+}
+
+.dialog-stack ul {
+  max-height: 160px;
+  margin: 0;
+  overflow: auto;
+  padding-left: 20px;
+}
+
+.dialog-stack li {
+  overflow-wrap: anywhere;
+}

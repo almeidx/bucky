@@ -1,0 +1,66 @@
+.connection-form {
+  display: grid;
+  gap: 0;
+}
+
+.connection-form-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 24px 64px 18px 28px;
+  border-bottom: 1px solid var(--border-soft);
+  background: var(--surface-subtle);
+}
+
+.connection-form-header h2 {
+  margin: 0;
+}
+
+.connection-form-header > div > span {
+  color: var(--text-muted);
+}
+
+.connection-form-status {
+  display: inline-flex;
+  height: 28px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-secondary);
+  background: var(--surface);
+}
+
+.connection-section {
+  display: grid;
+  gap: 12px;
+  padding: 18px 28px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.connection-section h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.connection-section h3 svg {
+  color: var(--accent);
+}
+
+.connection-field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 14px 18px;
+}
+
+.connection-field-grid.compact {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}

@@ -1,0 +1,61 @@
+import type { ListPrefixResult } from "../../../shared/types.js";
+import { userActionErrorMessage } from "../appHelpers.js";
+import type { ObjectPageState } from "../state/objectPageStore.js";
+
+export const STALE_DIRECT_JUMP_STATUS = "Path context changed. Submit the path again to continue.";
+
+export function directJumpObjectPageForRows(
+  rows: ListPrefixResult,
+  reachedCeiling: boolean,
+): ObjectPageState {
+  return {
+    rows: rows.rows,
+    continuationToken: rows.continuationToken,
+    isTruncated: rows.isTruncated,
+    loading: false,
+    status: reachedCeiling
+      ? `Loaded ${rows.rows.length.toLocaleString()} rows; row soft ceiling reached.`
+      : rows.statusMessage,
+    fullyLoaded: !rows.isTruncated,
+  };
+}
+
+export function resolvingDirectJumpObjectPage(current: ObjectPageState): ObjectPageState {
+  return {
+    ...current,
+    loading: true,
+    status: "Resolving path.",
+  };
+}
+
+export function resolvedDirectJumpObjectPage(current: ObjectPageState): ObjectPageState {
+  return {
+    ...current,
+    loading: false,
+    status: "Path resolved.",
+  };
+}
+
+export function failedDirectJumpObjectPage(
+  status: string,
+): (current: ObjectPageState) => ObjectPageState {
+  return (current) => ({
+    ...current,
+    loading: false,
+    status,
+  });
+}
+
+export function failedDirectJumpTabUpdateObjectPage(
+  error: unknown,
+): (current: ObjectPageState) => ObjectPageState {
+  return failedDirectJumpObjectPage(`Path update failed: ${userActionErrorMessage(error)}`);
+}
+
+export function staleDirectJumpObjectPage(current: ObjectPageState): ObjectPageState {
+  return {
+    ...current,
+    loading: false,
+    status: STALE_DIRECT_JUMP_STATUS,
+  };
+}

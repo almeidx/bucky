@@ -1,0 +1,36 @@
+import type { ReactElement } from "react";
+import type { RemoteConflictPolicy } from "../../../../shared/types.js";
+import { NativeSelect } from "../ui/native-select.js";
+import type { RenameDialogFormApi, RenameDialogFormFieldChange } from "./useRenameDialogForm.js";
+
+interface SingleObjectRenameConflictPolicyFieldProps {
+  form: RenameDialogFormApi;
+  onFieldChange: RenameDialogFormFieldChange;
+}
+
+export function SingleObjectRenameConflictPolicyField({
+  form,
+  onFieldChange,
+}: SingleObjectRenameConflictPolicyFieldProps): ReactElement {
+  return (
+    <form.Field name="remoteConflictPolicy">
+      {(field) => (
+        <NativeSelect
+          aria-label="Remote conflict policy"
+          name={field.name}
+          value={field.state.value}
+          onBlur={field.handleBlur}
+          onChange={(event) => {
+            const remoteConflictPolicy = event.currentTarget.value as RemoteConflictPolicy;
+            field.handleChange(remoteConflictPolicy);
+            onFieldChange("remoteConflictPolicy", remoteConflictPolicy);
+          }}
+        >
+          <option value="cancel">Cancel if the name exists</option>
+          <option value="skip">Skip if the name exists</option>
+          <option value="overwrite">Overwrite existing object</option>
+        </NativeSelect>
+      )}
+    </form.Field>
+  );
+}

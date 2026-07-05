@@ -1,0 +1,39 @@
+.transfer-drawer .transfer-list {
+  display: flex;
+  max-height: 132px;
+  flex-direction: column;
+  gap: 6px;
+  overflow: auto;
+  padding: 0 10px 10px;
+}
+
+.transfer-drawer .transfer-item {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.transfer-drawer .transfer-item strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.transfer-drawer .transfer-summary {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.transfer-drawer .transfer-summary small {
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

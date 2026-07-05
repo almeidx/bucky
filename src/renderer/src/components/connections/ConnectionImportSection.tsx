@@ -1,0 +1,64 @@
+import { Archive } from "lucide-react";
+import type { ReactElement } from "react";
+import type { ImportCandidate } from "../../../../shared/types.js";
+import { ConnectionImportPanel } from "./ConnectionImportPanel.js";
+import { buildConnectionImportSectionModel } from "./connectionImportSectionModel.js";
+
+interface ConnectionImportSectionProps {
+  importAvailable: boolean;
+  importCandidates?: ImportCandidate[];
+  importError?: string;
+  importHttpWarningCandidate?: ImportCandidate;
+  importLoading: boolean;
+  importUnavailableMessage: string;
+  importingCandidateId?: string;
+  onAcceptImportHttpWarning(candidate: ImportCandidate): Promise<void>;
+  onImportCandidate(candidate: ImportCandidate): Promise<void>;
+  onLoadImports(): Promise<void>;
+}
+
+export function ConnectionImportSection({
+  importAvailable,
+  importCandidates,
+  importError,
+  importHttpWarningCandidate,
+  importLoading,
+  importUnavailableMessage,
+  importingCandidateId,
+  onAcceptImportHttpWarning,
+  onImportCandidate,
+  onLoadImports,
+}: ConnectionImportSectionProps): ReactElement {
+  const model = buildConnectionImportSectionModel({
+    importAvailable,
+    importCandidates,
+    importError,
+    importHttpWarningCandidate,
+    importLoading,
+    importUnavailableMessage,
+    importingCandidateId,
+  });
+  const candidateById = new Map(importCandidates?.map((candidate) => [candidate.id, candidate]));
+
+  return (
+    <section className="connection-section connection-import-section">
+      <h3>
+        <Archive />
+        Import
+      </h3>
+      <ConnectionImportPanel
+        importAvailable={importAvailable}
+        importHttpWarningCandidate={importHttpWarningCandidate}
+        model={model}
+        onAcceptImportHttpWarning={onAcceptImportHttpWarning}
+        onImportCandidate={(candidateId) => {
+          const source = candidateById.get(candidateId);
+          if (source) {
+            void onImportCandidate(source);
+          }
+        }}
+        onLoadImports={onLoadImports}
+      />
+    </section>
+  );
+}

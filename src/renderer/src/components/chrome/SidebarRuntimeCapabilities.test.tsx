@@ -1,0 +1,45 @@
+/* @vitest-environment jsdom */
+import "@testing-library/jest-dom/vitest";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { resetRendererSnapshot, setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
+import { makeConnection, makeSnapshot, makeTab } from "../app/appRenderPropsStateTestFixtures.js";
+import { SidebarRuntimeCapabilities } from "./SidebarRuntimeCapabilities.js";
+
+describe("SidebarRuntimeCapabilities", () => {
+  afterEach(() => {
+    cleanup();
+    resetRendererSnapshot();
+  });
+
+  it("renders runtime capability labels from the renderer snapshot store", () => {
+    const connection = makeConnection();
+    const snapshot = makeSnapshot(connection, makeTab(connection.id));
+    setRendererSnapshot({
+      ...snapshot,
+      capabilities: {
+        ...snapshot.capabilities,
+        desktopIntegration: "portal",
+        keyringAvailable: false,
+      },
+    });
+
+    render(<SidebarRuntimeCapabilities />);
+
+    const capabilities = screen.getByLabelText("Runtime capabilities");
+    expect(within(capabilities).getByText("portal")).toHaveAttribute(
+      "title",
+      "Desktop integration: portal",
+    );
+    expect(within(capabilities).getByText("plaintext fallback")).toHaveAttribute(
+      "title",
+      "Secret storage: plaintext fallback",
+    );
+  });
+
+  it("omits capability badges before the renderer snapshot is ready", () => {
+    render(<SidebarRuntimeCapabilities />);
+
+    expect(screen.queryByLabelText("Runtime capabilities")).not.toBeInTheDocument();
+  });
+});

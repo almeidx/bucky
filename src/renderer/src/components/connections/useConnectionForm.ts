@@ -1,0 +1,58 @@
+import { useForm } from "@tanstack/react-form";
+import { useState } from "react";
+import type { ConnectionMetadata } from "../../../../shared/types.js";
+import {
+  connectionFormDefaultValues,
+  initialConnectionFormEditedFields,
+  providerTemplateFieldUpdates,
+} from "./connectionFormInitialState.js";
+import { validateConnectionFormSubmit } from "./connectionFormSubmitValidation.js";
+import type { ConnectionFormValues } from "./connectionFormTypes.js";
+
+interface UseConnectionFormOptions {
+  connection?: ConnectionMetadata;
+  onSubmit(values: ConnectionFormValues): Promise<void>;
+}
+
+export function useConnectionForm({ connection, onSubmit }: UseConnectionFormOptions) {
+  const initialEditedFields = initialConnectionFormEditedFields(connection);
+  const [endpointEdited, setEndpointEdited] = useState(initialEditedFields.endpoint);
+  const [regionEdited, setRegionEdited] = useState(initialEditedFields.region);
+  const [addressingEdited, setAddressingEdited] = useState(initialEditedFields.addressing);
+  const form = useForm({
+    defaultValues: connectionFormDefaultValues(connection),
+    onSubmit: async ({ value }) => {
+      await onSubmit(value);
+    },
+    validators: {
+      onSubmit: ({ value }) => validateConnectionFormSubmit(value, connection),
+    },
+  });
+
+  function applyProviderTemplate(provider: ConnectionFormValues["provider"]): void {
+    const updates = providerTemplateFieldUpdates(provider, {
+      addressing: addressingEdited,
+      endpoint: endpointEdited,
+      region: regionEdited,
+    });
+    if (updates.endpoint !== undefined) {
+      form.setFieldValue("endpoint", updates.endpoint);
+    }
+    if (updates.region !== undefined) {
+      form.setFieldValue("region", updates.region);
+    }
+    if (updates.addressing !== undefined) {
+      form.setFieldValue("addressing", updates.addressing);
+    }
+  }
+
+  return {
+    form,
+    applyProviderTemplate,
+    markAddressingEdited: () => setAddressingEdited(true),
+    markEndpointEdited: () => setEndpointEdited(true),
+    markRegionEdited: () => setRegionEdited(true),
+  };
+}
+
+export type ConnectionFormApi = ReturnType<typeof useConnectionForm>["form"];

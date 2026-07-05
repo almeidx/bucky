@@ -1,0 +1,52 @@
+import type { ReactElement } from "react";
+import type { ObjectDialogState } from "../../state/dialogState.js";
+import { ConfirmDeleteDialog } from "./DeleteDialogs.js";
+import { PresignDialogAdapter } from "./DialogContentAdapters.js";
+import { MetadataRewriteDialog } from "./MetadataRewriteDialog.js";
+import { RenameDialog } from "./RenameDialog.js";
+import type { ObjectDialogContentProps as ObjectDialogActions } from "./DialogRenderer.types.js";
+import { TagsDialog } from "./TagsDialog.js";
+import { assertNever } from "./dialogContentExhaustive.js";
+
+interface ObjectDialogContentProps {
+  dialog: ObjectDialogState;
+  props: ObjectDialogActions;
+}
+
+export function ObjectDialogContent({ dialog, props }: ObjectDialogContentProps): ReactElement {
+  const { setDialog } = props;
+  switch (dialog.kind) {
+    case "confirm-delete":
+      return (
+        <ConfirmDeleteDialog
+          dialog={dialog}
+          setDialog={setDialog}
+          confirmDelete={props.confirmDelete}
+        />
+      );
+    case "rename":
+      return (
+        <RenameDialog dialog={dialog} setDialog={setDialog} confirmRename={props.confirmRename} />
+      );
+    case "tags":
+      return <TagsDialog dialog={dialog} setDialog={setDialog} confirmTags={props.confirmTags} />;
+    case "metadata":
+      return (
+        <MetadataRewriteDialog
+          dialog={dialog}
+          setDialog={setDialog}
+          confirmMetadata={props.confirmMetadata}
+        />
+      );
+    case "presign":
+      return (
+        <PresignDialogAdapter
+          dialog={dialog}
+          setDialog={setDialog}
+          confirmPresign={props.confirmPresign}
+          copyPresignedUrl={props.copyPresignedUrl}
+        />
+      );
+  }
+  return assertNever(dialog);
+}

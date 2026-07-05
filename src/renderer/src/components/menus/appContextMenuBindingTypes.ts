@@ -1,0 +1,29 @@
+import type { BucketSummary, ObjectRow } from "../../../../shared/types.js";
+import type { CopyContextSource, DialogSource } from "../../state/dialogSources.js";
+import type { BucketContextMenuState, ContextMenuState } from "../../state/contextMenuStore.js";
+
+export interface AppContextMenuBindings {
+  copySelection(
+    format: "key" | "uri",
+    rows?: ObjectRow[],
+    source?: DialogSource,
+  ): void | Promise<void>;
+  copyText(label: string, value: string, source?: CopyContextSource): void | Promise<void>;
+  openBucketInNewTab(bucketName: string): void | Promise<void>;
+  openMetadataDialog(key: string): void | Promise<void>;
+  openPresignDialog(key: string): void | Promise<void>;
+  openRenameDialog(rows?: ObjectRow[], source?: DialogSource): void;
+  openCopyDialog(rows: ObjectRow[], source: DialogSource): void;
+  openTagsDialog(key: string): void | Promise<void>;
+  previewObject(key: string): void | Promise<void>;
+  requestDelete(rows?: ObjectRow[], source?: DialogSource): void | Promise<void>;
+  requestDeleteBucket(bucket: BucketSummary, source: BucketContextMenuState["source"]): void;
+  requestDownload(
+    showOptions?: boolean,
+    rows?: ObjectRow[],
+    source?: DialogSource,
+  ): void | Promise<void>;
+  runBucketContextMenuAction(action: (menu: BucketContextMenuState) => void): void;
+  runContextMenuAction(action: (menu: ContextMenuState) => void): void;
+  chooseBucket(bucketName: string): void | Promise<void>;
+}

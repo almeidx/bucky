@@ -1,0 +1,143 @@
+/* @vitest-environment jsdom */
+/* oxlint-disable vitest/require-mock-type-parameters */
+import "@testing-library/jest-dom/vitest";
+import { act, screen, waitFor, within } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import type { RendererSnapshot } from "../../../../shared/types.js";
+import {
+  deferred,
+  emitNativeMenuCommand,
+  installAppTestHooks,
+  makeSnapshot,
+  makeState,
+  nextTick,
+  renderWithMockApi,
+} from "../../test/appTestHarness.js";
+
+describe("command native menu flow", () => {
+  installAppTestHooks();
+
+  it("opens the command palette from the native menu with a fresh query", async () => {
+    const { api } = await renderWithMockApi({
+      state: {
+        bucket: undefined,
+        loaded: false,
+      },
+    });
+    const user = userEvent.setup();
+
+    await emitNativeMenuCommand(api, "command-palette");
+    const firstInput = await screen.findByRole("textbox", { name: "Command palette" });
+    await user.type(firstInput, "zzzzzz");
+    expect(screen.getByRole("status")).toHaveTextContent("No matching commands");
+
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("textbox", { name: "Command palette" })).not.toBeInTheDocument(),
+    );
+
+    await emitNativeMenuCommand(api, "command-palette");
+    const reopenedInput = await screen.findByRole("textbox", { name: "Command palette" });
+    const results = document.querySelector(".palette-results");
+    expect(results).toBeInstanceOf(HTMLElement);
+    const paletteResults = within(results as HTMLElement);
+
+    expect(reopenedInput).toHaveValue("");
+    expect(paletteResults.getByRole("button", { name: "Refresh" })).toBeInTheDocument();
+    expect(paletteResults.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("uses native menu commands without rendering a duplicate app menu", async () => {
+    const { api } = await renderWithMockApi();
+
+    expect(screen.queryByRole("button", { name: "Providers menu" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "File menu" })).not.toBeInTheDocument();
+
+    await emitNativeMenuCommand(api, "new-connection");
+
+    expect(
+      await screen.findByRole("dialog", { name: "New Connection dialog" }),
+    ).toBeInTheDocument();
+  });
+
+  it("ignores native layout commands before the startup snapshot loads", async () => {
+    const snapshotLoad = deferred<RendererSnapshot>();
+    const { api } = await renderWithMockApi({
+      api: {
+        snapshot: vi.fn(() => snapshotLoad.promise),
+      },
+    });
+
+    await emitNativeMenuCommand(api, "toggle-inspector");
+    await emitNativeMenuCommand(api, "toggle-transfers");
+    await emitNativeMenuCommand(api, "toggle-diagnostics");
+
+    await nextTick();
+    expect(api.setLayout).not.toHaveBeenCalled();
+    expect(screen.queryByText("Diagnostics")).not.toBeInTheDocument();
+
+    await act(async () => {
+      snapshotLoad.resolve(makeSnapshot(makeState()));
+      await snapshotLoad.promise;
+    });
+    expect(await screen.findByText("manifest.json")).toBeInTheDocument();
+  });
+
+  it("runs tab, path, and diagnostics commands from the native menu", async () => {
+    const { api } = await renderWithMockApi();
+    await screen.findByText("manifest.json");
+
+    await emitNativeMenuCommand(api, "focus-path");
+    await waitFor(() =>
+      expect(screen.getByRole("textbox", { name: "Path or S3 URI" })).toHaveFocus(),
+    );
+
+    await emitNativeMenuCommand(api, "toggle-diagnostics");
+
+    await waitFor(() =>
+      expect(api.setLayout).toHaveBeenLastCalledWith(
+        expect.objectContaining({ diagnosticsOpen: true }),
+      ),
+    );
+    expect(await screen.findByLabelText("Diagnostics")).toBeInTheDocument();
+
+    await emitNativeMenuCommand(api, "toggle-diagnostics");
+
+    await waitFor(() =>
+      expect(api.setLayout).toHaveBeenLastCalledWith(
+        expect.objectContaining({ diagnosticsOpen: false }),
+      ),
+    );
+    expect(screen.queryByLabelText("Diagnostics")).not.toBeInTheDocument();
+
+    await emitNativeMenuCommand(api, "toggle-inspector");
+
+    await waitFor(() =>
+      expect(api.setLayout).toHaveBeenLastCalledWith(
+        expect.objectContaining({ inspectorOpen: false }),
+      ),
+    );
+
+    await emitNativeMenuCommand(api, "new-tab");
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          historyBack: [],
+          historyForward: [],
+          loaded: false,
+          prefix: "",
+          selectedKeys: [],
+          selectedRowIds: [],
+        }),
+      ),
+    );
+    const newTab = vi.mocked(api.updateTab).mock.calls.at(-1)?.[0];
+    expect(newTab).toBeDefined();
+
+    await emitNativeMenuCommand(api, "close-tab");
+
+    await waitFor(() => expect(api.closeTab).toHaveBeenLastCalledWith(newTab!.id));
+  });
+});

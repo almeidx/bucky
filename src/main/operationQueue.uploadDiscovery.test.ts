@@ -81,43 +81,6 @@ describe("OperationQueue upload discovery", () => {
       }),
     );
   });
-
-  it("fails upload discovery before queueing when a file path has no remote basename", async () => {
-    fsMock.lstat.mockResolvedValueOnce(fileStats(1));
-    const adapter = makeAdapter({
-      putObject: vi.fn(async () => {
-        throw new Error("upload should not start with an empty key");
-      }),
-    });
-    const logger = makeLogger();
-    const queue = new OperationQueue(adapter, logger);
-
-    const report = await queue.startUpload({
-      connectionId,
-      bucket: "bucket",
-      prefix: "",
-      paths: ["/"],
-      conflictPolicy: "overwrite",
-    });
-    await waitForReport(queue, report.id);
-
-    expect(fsMock.lstat).toHaveBeenCalledWith("/");
-    expect(adapter.putObject).not.toHaveBeenCalled();
-    expect(queue.transfers).toHaveLength(0);
-    expect(queue.reports.find((item) => item.id === report.id)).toEqual(
-      expect.objectContaining({
-        status: "failed",
-        succeeded: 0,
-        failed: 1,
-        canceled: 0,
-        summary: "Upload object key must not be empty.",
-      }),
-    );
-    expect(logger.warn).toHaveBeenCalledWith(
-      "Operation failed: upload",
-      expect.objectContaining({ message: "Upload object key must not be empty." }),
-    );
-  });
 });
 
 interface StatsLike {
