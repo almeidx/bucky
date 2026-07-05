@@ -2,7 +2,12 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   linux:
@@ -28,7 +33,8 @@ jobs:
         run: pnpm run test:minio
       - name: Podman MinIO TLS integration tests
         run: pnpm run test:minio:tls
-      - run: pnpm run build
+      - name: Build Electron bundles
+        run: pnpm run build:main && pnpm run build:renderer
       - name: AppImage packaging
         run: pnpm run package:appimage:prepared
       - name: Verify AppImage contents

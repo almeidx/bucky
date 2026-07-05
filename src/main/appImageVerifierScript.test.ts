@@ -38,6 +38,31 @@ describe("AppImage verifier script", () => {
     expect(script).not.toContain('["exec", "asar"');
   });
 
+  it("keeps renderer-bundled packages out of production AppImage dependencies", async () => {
+    const packageMetadata = JSON.parse(await readFile("package.json", "utf8"));
+    const rendererBundledDependencies = [
+      "@tanstack/react-form",
+      "@tanstack/react-hotkeys",
+      "@tanstack/react-pacer",
+      "@tanstack/react-router",
+      "@tanstack/react-store",
+      "@tanstack/react-table",
+      "@tanstack/react-virtual",
+      "class-variance-authority",
+      "clsx",
+      "lucide-react",
+      "radix-ui",
+      "react",
+      "react-dom",
+      "tailwind-merge",
+    ];
+
+    for (const dependencyName of rendererBundledDependencies) {
+      expect(packageMetadata.dependencies[dependencyName]).toBeUndefined();
+      expect(packageMetadata.devDependencies[dependencyName]).toBeDefined();
+    }
+  });
+
   it("validates AppImage runtime metadata command output", async () => {
     const verifier = await loadVerifier();
     const failures: string[] = [];
