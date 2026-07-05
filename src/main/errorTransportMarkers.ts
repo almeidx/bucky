@@ -23,10 +23,12 @@ export function isNetworkFailure(lower: string): boolean {
 }
 
 export function isTlsFailure(lower: string): boolean {
+  const explicitTlsMarkers = [/\btls\b/u, /\btlsv\d/u, /\berr_(?:ssl_)?tls/u];
+
   return (
     lower.includes("certificate") ||
     lower.includes("self-signed") ||
     lower.includes("self signed") ||
-    /\btls\b/u.test(lower)
+    explicitTlsMarkers.some((marker) => marker.test(lower))
   );
 }

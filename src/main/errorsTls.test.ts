@@ -36,6 +36,18 @@ describe("normalizeError TLS failures", () => {
       "TLS certificate problem",
     ],
     [{ name: "Error", message: "TLS handshake failed" }, "TLS certificate problem"],
+    [
+      {
+        name: "Error",
+        code: "ERR_SSL_TLSV1_ALERT_PROTOCOL_VERSION",
+        message: "ssl routines:tlsv1 alert protocol version",
+      },
+      "TLS certificate problem",
+    ],
+    [
+      { name: "Error", code: "ERR_TLS_HANDSHAKE_TIMEOUT", message: "handshake timed out" },
+      "TLS certificate problem",
+    ],
   ])("maps certificate failures to CA guidance", (error, title) => {
     const result = normalizeError(error, "test connection");
 
