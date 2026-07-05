@@ -48,7 +48,10 @@ jobs:
           name: Bucky-AppImage
           path: release/*.AppImage
           if-no-files-found: error
-      - run: pnpm run test:e2e
+      - name: Electron e2e smoke tests
+        run: pnpm run test:e2e
+        env:
+          BUCKY_E2E_SKIP_BUILD: "1"
       - name: Optional MinIO integration tests
         if: ${{ env.BUCKY_TEST_S3_ENDPOINT != '' && env.BUCKY_TEST_S3_ACCESS_KEY != '' && env.BUCKY_TEST_S3_SECRET_KEY != '' && env.BUCKY_TEST_S3_BUCKET != '' }}
         run: pnpm run test:integration

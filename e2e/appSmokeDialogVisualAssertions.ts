@@ -7,15 +7,25 @@ export async function expectConnectionDialogPixels(page: Page): Promise<void> {
   const metrics = await dialog.evaluate((element) => {
     const close = element.querySelector(".modal-close");
     const nativeSelects = [...element.querySelectorAll("[data-slot='native-select-control']")];
+    if (!(element instanceof HTMLElement)) {
+      throw new Error("Connection dialog should be an HTML element.");
+    }
     if (!(close instanceof HTMLElement)) {
       throw new Error("Connection dialog should expose a close button.");
     }
     const dialogRect = element.getBoundingClientRect();
     const closeRect = close.getBoundingClientRect();
+    const style = getComputedStyle(element);
+    const borderLeftWidth = Number.parseFloat(style.borderLeftWidth) || 0;
+    const borderRightWidth = Number.parseFloat(style.borderRightWidth) || 0;
+    const scrollbarGutter = Math.max(
+      0,
+      element.offsetWidth - element.clientWidth - borderLeftWidth - borderRightWidth,
+    );
     return {
       clientHeight: element.clientHeight,
       clientWidth: element.clientWidth,
-      closeRightGap: dialogRect.right - closeRect.right,
+      closeRightInset: dialogRect.right - closeRect.right - scrollbarGutter - borderRightWidth,
       nativeSelectCount: nativeSelects.length,
       nativeSelectPaddingRight: nativeSelects.map((select) =>
         Number.parseFloat(getComputedStyle(select).paddingRight),
@@ -27,8 +37,8 @@ export async function expectConnectionDialogPixels(page: Page): Promise<void> {
   expect(metrics.clientWidth).toBeGreaterThanOrEqual(850);
   expect(metrics.clientHeight).toBeGreaterThanOrEqual(650);
   expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
-  expect(metrics.closeRightGap).toBeGreaterThanOrEqual(24);
-  expect(metrics.closeRightGap).toBeLessThanOrEqual(32);
+  expect(metrics.closeRightInset).toBeGreaterThanOrEqual(24);
+  expect(metrics.closeRightInset).toBeLessThanOrEqual(32);
   expect(metrics.nativeSelectCount).toBe(2);
   for (const paddingRight of metrics.nativeSelectPaddingRight) {
     expect(paddingRight).toBeGreaterThanOrEqual(32);
