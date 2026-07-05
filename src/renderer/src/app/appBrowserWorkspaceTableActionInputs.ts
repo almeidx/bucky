@@ -1,0 +1,69 @@
+import type { useBrowserPanelActions } from "../components/browser/useBrowserPanelActions.js";
+import type {
+  ObjectSelectionController,
+  useObjectSelectionController,
+} from "../components/browser/useObjectSelectionController.js";
+import type {
+  ObjectTableViewStateActions,
+  useObjectTableViewStateActions,
+} from "../components/browser/useObjectTableViewStateActions.js";
+import type { BrowseTabState, ObjectRow } from "../../../shared/types.js";
+import type { AppBrowserActionsOptions } from "./appBrowserActionTypes.js";
+import type { AppBrowserCoreActions } from "./useAppBrowserCoreActions.js";
+import type { LoadAllActions } from "./useLoadAllActions.js";
+
+type ObjectSelectionOptions = Parameters<typeof useObjectSelectionController>[0];
+type TableViewStateOptions = Parameters<typeof useObjectTableViewStateActions>[0];
+type BrowserPanelOptions = Parameters<typeof useBrowserPanelActions>[0];
+
+export function buildWorkspaceObjectSelectionOptions(
+  { browserRequests, contextMenuActions, refs }: AppBrowserActionsOptions,
+  { browserNavigationActions, objectDetailsActions, viewStateActions }: AppBrowserCoreActions,
+  activeTab: BrowseTabState | undefined,
+  rows: ObjectRow[],
+  visibleRows: ObjectRow[],
+): ObjectSelectionOptions {
+  return {
+    activeTab,
+    cleanupActions: browserRequests.cleanup,
+    focusActions: browserRequests.focus,
+    rows,
+    tableRef: refs.tableRef,
+    visibleRows,
+    closeContextMenus: contextMenuActions.closeContextMenus,
+    loadInspector: objectDetailsActions.loadInspector,
+    openRow: browserNavigationActions.openRow,
+    showContextMenu: contextMenuActions.showContextMenu,
+    updateViewState: viewStateActions.updateViewState,
+  };
+}
+
+export function buildWorkspaceTableViewStateOptions(
+  { requestLoadAll }: Pick<LoadAllActions, "requestLoadAll">,
+  { viewStateActions }: AppBrowserCoreActions,
+): TableViewStateOptions {
+  return {
+    requestLoadAll,
+    updateViewState: viewStateActions.updateViewState,
+  };
+}
+
+export function buildWorkspaceBrowserPanelOptions(
+  _options: AppBrowserActionsOptions,
+  { onTableScroll, prefixPageListActions, browserNavigationActions }: AppBrowserCoreActions,
+  { cancelLoadAllRows }: Pick<LoadAllActions, "cancelLoadAllRows">,
+  objectSelection: ObjectSelectionController,
+  { requestSort }: ObjectTableViewStateActions,
+  activeTab: BrowseTabState | undefined,
+): BrowserPanelOptions {
+  return {
+    activeTab,
+    cancelLoadAllRows,
+    cancelPageListRequest: prefixPageListActions.cancelPageListRequest,
+    objectSelection,
+    onTableScroll,
+    openRow: browserNavigationActions.openRow,
+    refreshPrefix: prefixPageListActions.refreshPrefix,
+    requestSort,
+  };
+}

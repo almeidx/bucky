@@ -1,0 +1,102 @@
+/* oxlint-disable vitest/require-mock-type-parameters */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { makeConnection, makeIpcConnectionInputHarness } from "./ipcConnectionInputsTestHarness.js";
+import { getIpcHandler, resetIpcTestHarnessMocks } from "./ipcTestHarness.js";
+
+describe("IPC connection input registration", () => {
+  const originalPath = process.env.PATH;
+
+  beforeEach(() => {
+    process.env.PATH = "";
+    resetIpcTestHarnessMocks();
+  });
+
+  afterEach(() => {
+    process.env.PATH = originalPath;
+  });
+
+  it("requires explicit HTTP warning acceptance for manually created connections with secrets", async () => {
+    const { registerIpc } = await import("./ipc.js");
+    const inputSecret = { accessKeyId: "AKIA", secretAccessKey: "secret" };
+    const connection = makeConnection({
+      displayName: "Local endpoint",
+      endpoint: "http://127.0.0.1:9000",
+      acceptedHttpWarning: true,
+    });
+    const { configStore, context, secretStore } = makeIpcConnectionInputHarness({
+      connection,
+      findConnection: vi.fn(),
+    });
+    const input = {
+      displayName: "Local endpoint",
+      provider: "custom",
+      endpoint: "http://127.0.0.1:9000",
+      region: "us-east-1",
+      addressing: "path",
+      skipTlsVerify: false,
+      acceptedHttpWarning: false,
+      pinnedBuckets: [],
+      secret: inputSecret,
+    };
+
+    registerIpc(context);
+    const handler = getIpcHandler("connection:create");
+
+    await expect(handler({}, input)).rejects.toThrow("explicit acceptance");
+    expect(configStore.upsertConnection).not.toHaveBeenCalled();
+    expect(secretStore.saveSecret).not.toHaveBeenCalled();
+
+    await expect(handler({}, { ...input, acceptedHttpWarning: "true" })).rejects.toThrow(
+      "explicit acceptance",
+    );
+    expect(configStore.upsertConnection).not.toHaveBeenCalled();
+    expect(secretStore.saveSecret).not.toHaveBeenCalled();
+
+    await handler({}, { ...input, acceptedHttpWarning: true });
+
+    expect(configStore.upsertConnection).toHaveBeenCalledWith(
+      expect.objectContaining({ endpoint: "http://127.0.0.1:9000", acceptedHttpWarning: true }),
+    );
+    expect(secretStore.saveSecret).toHaveBeenCalledWith(connection, inputSecret);
+    expect(context.broadcast).toHaveBeenCalled();
+  });
+
+  it("normalizes optional connection metadata updates before store writes", async () => {
+    const { registerIpc } = await import("./ipc.js");
+    const connection = makeConnection({
+      displayName: "Object storage",
+      endpoint: "https://objects.example.test",
+    });
+    const { configStore, context, secretStore } = makeIpcConnectionInputHarness({ connection });
+
+    registerIpc(context);
+    const updateHandler = getIpcHandler("connection:update");
+
+    await updateHandler(
+      {},
+      {
+        id: " conn ",
+        displayName: " Regional storage ",
+        provider: "aws-s3",
+        endpoint: " https://regional.example.test ",
+        region: " eu-west-1 ",
+        addressing: "virtual",
+        skipTlsVerify: "true",
+        acceptedHttpWarning: true,
+      },
+    );
+
+    expect(configStore.upsertConnection).toHaveBeenCalledWith({
+      id: connection.id,
+      displayName: "Regional storage",
+      provider: "aws-s3",
+      endpoint: "https://regional.example.test",
+      region: "eu-west-1",
+      addressing: "virtual",
+      skipTlsVerify: false,
+      acceptedHttpWarning: true,
+    });
+    expect(secretStore.saveSecret).not.toHaveBeenCalled();
+    expect(context.broadcast).toHaveBeenCalled();
+  });
+});

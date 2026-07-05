@@ -1,0 +1,119 @@
+import { describe, expect, it } from "vitest";
+import type { ConnectionId, ConnectionMetadata } from "../../../../shared/types.js";
+import type { ConnectionFormValues } from "./connectionFormTypes.js";
+import { connectionFormViewState } from "./connectionFormViewState.js";
+
+describe("connectionFormViewState", () => {
+  it("requires full credentials for new connections", () => {
+    expect(connectionFormViewState(formValues())).toEqual({
+      missingCredentialPair: false,
+      requiresCredentialPair: true,
+      requiresHttpWarning: false,
+    });
+  });
+
+  it("blocks partial stored-credential replacements while editing connections", () => {
+    expect(
+      connectionFormViewState(formValues({ accessKeyId: "AKIA_REPLACED" }), connectionMetadata()),
+    ).toEqual({
+      missingCredentialPair: true,
+      requiresCredentialPair: true,
+      requiresHttpWarning: false,
+    });
+
+    expect(
+      connectionFormViewState(
+        formValues({
+          accessKeyId: "AKIA_REPLACED",
+          secretAccessKey: "replacement-secret",
+        }),
+        connectionMetadata(),
+      ),
+    ).toMatchObject({
+      missingCredentialPair: false,
+      requiresCredentialPair: true,
+    });
+  });
+
+  it("keeps stored credentials optional while editing metadata-only fields", () => {
+    expect(connectionFormViewState(formValues(), connectionMetadata())).toEqual({
+      missingCredentialPair: false,
+      requiresCredentialPair: false,
+      requiresHttpWarning: false,
+    });
+  });
+
+  it("requires HTTP warnings for new HTTP connections with credential material", () => {
+    expect(
+      connectionFormViewState(
+        formValues({
+          accessKeyId: "MINIO_ACCESS",
+          endpoint: "HTTP://127.0.0.1:9000",
+          secretAccessKey: "MINIO_SECRET",
+        }),
+      ),
+    ).toMatchObject({
+      requiresHttpWarning: true,
+    });
+  });
+
+  it("requires HTTP warnings for edited HTTP connections with stored credential material", () => {
+    expect(
+      connectionFormViewState(
+        formValues({ endpoint: "http://127.0.0.1:9000" }),
+        connectionMetadata(),
+      ),
+    ).toMatchObject({
+      requiresHttpWarning: true,
+    });
+    expect(
+      connectionFormViewState(
+        formValues({ endpoint: "http://127.0.0.1:9000" }),
+        connectionMetadata({ maskedAccessKeyId: "", secretStorage: "keyring" }),
+      ),
+    ).toMatchObject({
+      requiresHttpWarning: false,
+    });
+  });
+});
+
+function formValues(overrides: Partial<ConnectionFormValues> = {}): ConnectionFormValues {
+  return {
+    displayName: "Local MinIO",
+    provider: "minio",
+    endpoint: "https://minio.example.test",
+    region: "us-east-1",
+    addressing: "path",
+    accessKeyId: "",
+    secretAccessKey: "",
+    sessionToken: "",
+    sessionExpiresAt: "",
+    customCaBundlePath: "",
+    skipTlsVerify: false,
+    acceptedHttpWarning: false,
+    pinnedBuckets: "",
+    ...overrides,
+  };
+}
+
+function connectionMetadata(overrides: Partial<ConnectionMetadata> = {}): ConnectionMetadata {
+  return {
+    id: "connection-1" as ConnectionId,
+    displayName: "Production",
+    provider: "aws-s3",
+    endpoint: "https://s3.us-east-1.amazonaws.com",
+    region: "us-east-1",
+    addressing: "virtual",
+    maskedAccessKeyId: "AKIA...TEST",
+    secretStorage: "keyring",
+    customCaBundlePath: undefined,
+    bucketRegions: {},
+    skipTlsVerify: false,
+    acceptedHttpWarning: false,
+    pinnedBuckets: [],
+    status: "unverified",
+    createdAt: "2026-06-21T12:00:00.000Z",
+    updatedAt: "2026-06-21T12:00:00.000Z",
+    ...overrides,
+  };
+}

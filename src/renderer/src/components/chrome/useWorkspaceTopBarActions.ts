@@ -1,0 +1,81 @@
+import type { MouseEvent } from "react";
+import type { BrowseTabState } from "../../../../shared/types.js";
+import type { DirectJumpActions } from "../../app/useDirectJumpActions.js";
+import type { LoadAllActions } from "../../app/useLoadAllActions.js";
+import type { PrefixPageListActions } from "../../app/prefixPageListTypes.js";
+import type { BrowserNavigationActions } from "../browser/useBrowserNavigationActions.js";
+import type { ObjectTableViewStateActions } from "../browser/useObjectTableViewStateActions.js";
+import type { TransferActions } from "../transfers/useTransferActions.js";
+import type { LayoutActions } from "./useLayoutActions.js";
+import type { TabLifecycleActions } from "./useTabLifecycleActions.js";
+import { useRendererActiveTab } from "../../state/rendererSnapshotStore.js";
+
+export interface WorkspaceTopBarActionsOptions {
+  activateTab: TabLifecycleActions["activateTab"];
+  closeTab: TabLifecycleActions["closeTab"];
+  closeTabFromAuxClick: TabLifecycleActions["closeTabFromAuxClick"];
+  jumpPath: DirectJumpActions["jumpPath"];
+  navigateHistory: BrowserNavigationActions["navigateHistory"];
+  navigateUp: BrowserNavigationActions["navigateUp"];
+  openNewTab: TabLifecycleActions["openNewTab"];
+  refreshPrefix: PrefixPageListActions["refreshPrefix"];
+  requestLoadAll: LoadAllActions["requestLoadAll"];
+  requestUpload: TransferActions["requestUpload"];
+  toggleInspector: LayoutActions["toggleInspector"];
+  toggleTransferDrawer: LayoutActions["toggleTransferDrawer"];
+  updateFilterText: ObjectTableViewStateActions["updateFilterText"];
+}
+
+export interface WorkspaceTopBarActions {
+  onActivateTab(tab: BrowseTabState): void;
+  onCloseTab(tab: BrowseTabState): void;
+  onCloseTabAuxClick(tab: BrowseTabState, event: MouseEvent): void;
+  onFilterTextChange(value: string): void;
+  onNavigateHistory(direction: "back" | "forward"): void;
+  onNavigateUp(): void;
+  onNewTab(): void;
+  onPathSubmit(value: string): Promise<void>;
+  onRefresh(): void;
+  onRequestLoadAll(reason: "filter" | "manual" | "sort"): void;
+  onToggleInspector(): void;
+  onToggleTransfers(): void;
+  onUpload(): void;
+}
+
+export function useWorkspaceTopBarActions({
+  activateTab,
+  closeTab,
+  closeTabFromAuxClick,
+  jumpPath,
+  navigateHistory,
+  navigateUp,
+  openNewTab,
+  refreshPrefix,
+  requestLoadAll,
+  requestUpload,
+  toggleInspector,
+  toggleTransferDrawer,
+  updateFilterText,
+}: WorkspaceTopBarActionsOptions): WorkspaceTopBarActions {
+  const activeTab = useRendererActiveTab();
+
+  return {
+    onActivateTab: (tab) => void activateTab(tab),
+    onCloseTab: (tab) => void closeTab(tab),
+    onCloseTabAuxClick: closeTabFromAuxClick,
+    onFilterTextChange: (value) => void updateFilterText(value),
+    onNavigateHistory: (direction) => void navigateHistory(direction),
+    onNavigateUp: () => void navigateUp(),
+    onNewTab: () => void openNewTab(),
+    onPathSubmit: jumpPath,
+    onRefresh: () => {
+      if (activeTab) {
+        void refreshPrefix(activeTab);
+      }
+    },
+    onRequestLoadAll: requestLoadAll,
+    onToggleInspector: () => void toggleInspector(),
+    onToggleTransfers: () => void toggleTransferDrawer(),
+    onUpload: () => void requestUpload(),
+  };
+}

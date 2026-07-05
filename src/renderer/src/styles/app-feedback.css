@@ -1,0 +1,47 @@
+.status-dot {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #9ca3af;
+}
+
+.status-dot.verified,
+.status-dot.succeeded,
+.status-dot.running {
+  background: var(--success);
+}
+
+.status-dot.error,
+.status-dot.failed {
+  background: var(--error);
+}
+
+.status-dot.loading {
+  background: var(--loading);
+}
+
+.status-dot.skipped {
+  background: var(--skipped);
+}
+
+.inline-warning {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--warning-border);
+  color: var(--warning-text);
+  background: var(--warning-bg);
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

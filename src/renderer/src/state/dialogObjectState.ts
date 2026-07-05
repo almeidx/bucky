@@ -1,0 +1,75 @@
+import type { deleteConfirmationPlan } from "../../../shared/model.js";
+import type {
+  ObjectRow,
+  PresignResult,
+  RemoteCopyMode,
+  RemoteConflictPolicy,
+} from "../../../shared/types.js";
+import type { DialogSource } from "./dialogSources.js";
+
+export interface MetadataDialogValues {
+  contentType?: string;
+  contentDisposition?: string;
+  contentEncoding?: string;
+  cacheControl?: string;
+  userMetadata: Record<string, string>;
+}
+
+export type ConfirmDeleteDialogState = {
+  kind: "confirm-delete";
+  keys: string[];
+  prefixes: string[];
+  source: DialogSource;
+  plan: ReturnType<typeof deleteConfirmationPlan>;
+  typed: string;
+};
+
+export type RenameDialogState = {
+  kind: "rename";
+  rows: ObjectRow[];
+  source: DialogSource;
+  operation: RemoteCopyMode;
+  destinationBucket: string;
+  destinationPrefix: string;
+  remoteConflictPolicy: RemoteConflictPolicy;
+  singleObjectName?: string;
+  typed: string;
+  typedTarget?: "bucket" | "prefix";
+  typedValue?: string;
+};
+
+export type TagsDialogState = {
+  kind: "tags";
+  source: DialogSource;
+  key: string;
+  tags: string;
+};
+
+export type MetadataDialogState = {
+  kind: "metadata";
+  source: DialogSource;
+  key: string;
+  contentType: string;
+  contentDisposition: string;
+  contentEncoding: string;
+  cacheControl: string;
+  userMetadata: string;
+  storageClass?: string;
+  original: MetadataDialogValues;
+};
+
+export type PresignDialogState = {
+  kind: "presign";
+  source: DialogSource;
+  key: string;
+  expires: number;
+  filename: string;
+  result?: PresignResult;
+};
+
+export type ObjectDialogState =
+  | ConfirmDeleteDialogState
+  | RenameDialogState
+  | TagsDialogState
+  | MetadataDialogState
+  | PresignDialogState;

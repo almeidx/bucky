@@ -1,0 +1,77 @@
+import type { BuckyApi } from "../../../../preload/api.js";
+import type { BrowseTabState } from "../../../../shared/types.js";
+import type { DialogSource } from "../../state/dialogSources.js";
+import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
+import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
+import {
+  applyPresignSubmitFailure,
+  applyPresignSubmitResult,
+  closeStalePresignSubmitDialog,
+  isPresignSubmitStale,
+  planPresignSubmit,
+  PRESIGN_SUBMIT_STALE_STATUS,
+  presignSubmitFailureStatus,
+} from "./objectDetailSubmitState.js";
+
+export type PresignSubmitApi = Pick<BuckyApi, "presign">;
+
+export interface PresignActions {
+  confirmPresign(): Promise<void>;
+}
+
+export interface PresignActionRunnerOptions {
+  api: PresignSubmitApi;
+  dialog: DialogState;
+  latestActiveTab(): BrowseTabState | undefined;
+  setDialog(update: DialogStateUpdater): void;
+  setObjectPage(update: ObjectPageUpdater): void;
+}
+
+export function createPresignActions({
+  api,
+  dialog,
+  latestActiveTab,
+  setDialog,
+  setObjectPage,
+}: PresignActionRunnerOptions): PresignActions {
+  async function confirmPresign(): Promise<void> {
+    const plan = planPresignSubmit(dialog, latestActiveTab());
+    if (plan.kind === "noop") {
+      return;
+    }
+    if (plan.kind === "stale") {
+      closeStalePresignDialog(plan.source);
+      return;
+    }
+    try {
+      const result = await api.presign(plan.request);
+      if (closeStalePresignDialog(plan.context.source)) {
+        return;
+      }
+      setDialog((current) => applyPresignSubmitResult(current, plan.context, result));
+    } catch (error) {
+      if (closeStalePresignDialog(plan.context.source)) {
+        return;
+      }
+      setDialog((current) => applyPresignSubmitFailure(current, plan.context));
+      setObjectPage((current) => ({
+        ...current,
+        status: presignSubmitFailureStatus(error),
+      }));
+    }
+  }
+
+  function closeStalePresignDialog(source: DialogSource): boolean {
+    if (!isPresignSubmitStale(source, latestActiveTab())) {
+      return false;
+    }
+    setDialog((current) => closeStalePresignSubmitDialog(current, source));
+    setObjectPage((current) => ({
+      ...current,
+      status: PRESIGN_SUBMIT_STALE_STATUS,
+    }));
+    return true;
+  }
+
+  return { confirmPresign };
+}

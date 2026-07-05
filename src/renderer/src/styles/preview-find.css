@@ -1,0 +1,26 @@
+.preview-find {
+  display: grid;
+  width: min(320px, 28vw);
+  height: 38px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.preview-find-count {
+  min-width: 64px;
+  color: var(--text-muted);
+  font-size: 12px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.preview-find-match {
+  border-radius: 2px;
+  color: var(--warning-text);
+  background: var(--warning-bg);
+}

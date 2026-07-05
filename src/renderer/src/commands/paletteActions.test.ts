@@ -1,0 +1,109 @@
+import { describe, expect, it } from "vitest";
+import { buildPaletteActions } from "./paletteActions.js";
+import {
+  bucket,
+  connection,
+  connectionId,
+  objectRow,
+  snapshot,
+  tab,
+} from "./paletteActionsTestHarness.js";
+
+describe("paletteActions", () => {
+  it("builds static, selection, connection, and bucket command groups in display order", () => {
+    const actions = buildPaletteActions({
+      buckets: [bucket("logs")],
+      includeJumpAction: false,
+      importAvailable: true,
+      query: "",
+      selectedRows: [objectRow("configs/app.json")],
+      snapshot: snapshot({
+        connections: [connection("aws", "AWS"), connection("r2", "R2")],
+      }),
+      tab: tab({ bucket: "logs", connectionId: connectionId("aws") }),
+    });
+
+    expect(actions.map((action) => action.value)).toEqual([
+      "refresh",
+      "new-tab",
+      "close-tab",
+      "focus-path",
+      "new-connection",
+      "edit-active-connection",
+      "test-active-connection",
+      "add-manual-bucket",
+      "refresh-buckets",
+      "import-connections",
+      "toggle-inspector",
+      "toggle-transfers",
+      "cycle-theme",
+      "open-diagnostics",
+      "select-all",
+      "upload",
+      "download",
+      "download-options",
+      "copy-key",
+      "copy-uri",
+      "copy-selection",
+      "delete-selection",
+      "rename-selection",
+      "preview-object",
+      "edit-tags",
+      "edit-metadata",
+      "presign-object",
+      "connection:aws",
+      "connection:r2",
+      "bucket:logs",
+    ]);
+  });
+
+  it("filters labels case-insensitively and appends jump commands after filtering", () => {
+    const actions = buildPaletteActions({
+      buckets: [bucket("archive")],
+      includeJumpAction: true,
+      importAvailable: false,
+      query: "CONFIGS/",
+      selectedRows: [],
+      snapshot: snapshot({ connections: [connection("aws", "AWS")] }),
+      tab: tab({ bucket: "logs", connectionId: connectionId("aws") }),
+    });
+
+    expect(actions).toEqual([{ value: "jump:CONFIGS/", label: "Jump to Path: CONFIGS/" }]);
+  });
+
+  it("hides connection-scoped static actions without an active connection", () => {
+    const actions = buildPaletteActions({
+      buckets: [],
+      includeJumpAction: true,
+      importAvailable: false,
+      query: "connection",
+      selectedRows: [],
+      snapshot: snapshot({
+        connections: [connection("aws", "AWS")],
+        diagnosticsOpen: true,
+      }),
+      tab: undefined,
+    });
+
+    expect(actions).toEqual([
+      { value: "new-connection", label: "New Connection" },
+      { value: "connection:aws", label: "Switch Connection: AWS" },
+    ]);
+  });
+
+  it("keeps prefix selections on batch commands only", () => {
+    const actions = buildPaletteActions({
+      buckets: [],
+      includeJumpAction: false,
+      importAvailable: false,
+      query: "",
+      selectedRows: [{ ...objectRow("photos/"), type: "prefix" }],
+      snapshot: snapshot(),
+      tab: tab({ bucket: "logs", connectionId: connectionId("aws") }),
+    });
+
+    expect(actions.map((action) => action.value)).toContain("rename-selection");
+    expect(actions.map((action) => action.value)).not.toContain("preview-object");
+    expect(actions.map((action) => action.value)).not.toContain("presign-object");
+  });
+});

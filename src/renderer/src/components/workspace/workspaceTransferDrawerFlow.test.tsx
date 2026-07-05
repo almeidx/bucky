@@ -1,0 +1,45 @@
+/* @vitest-environment jsdom */
+import "@testing-library/jest-dom/vitest";
+import { cleanup, screen } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  resetTransferActivity,
+  setReports,
+  setTransfers,
+} from "../../state/transferActivityStore.js";
+import { makeWorkspaceActions, renderWorkspace } from "./workspaceFlowTestHelpers.js";
+import { report, transfer } from "./workspaceFlowTestFixtures.js";
+
+describe("workspace transfer drawer flow", () => {
+  afterEach(() => {
+    cleanup();
+    resetTransferActivity();
+  });
+
+  it("renders open transfer drawer reports and forwards hide actions", async () => {
+    const user = userEvent.setup();
+    const actions = makeWorkspaceActions();
+    setReports([report]);
+    setTransfers([transfer]);
+    renderWorkspace({
+      actions,
+      layout: { inspectorOpen: false, transferDrawerOpen: true },
+    });
+
+    expect(screen.getByRole("region", { name: "Transfers" })).toBeInTheDocument();
+    expect(screen.getAllByText("Downloading 1 item.").length).toBeGreaterThan(0);
+
+    await user.click(screen.getByRole("button", { name: "Hide transfers" }));
+
+    expect(actions.onToggleTransfers).toHaveBeenCalledOnce();
+  });
+
+  it("does not render the transfer drawer while collapsed", () => {
+    renderWorkspace({
+      layout: { inspectorOpen: true, transferDrawerOpen: false },
+    });
+
+    expect(screen.queryByRole("region", { name: "Transfers" })).not.toBeInTheDocument();
+  });
+});

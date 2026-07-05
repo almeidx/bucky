@@ -1,0 +1,39 @@
+.connection-form label {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.connection-form .connection-field {
+  display: grid;
+  align-items: stretch;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.connection-form .connection-field.span-2 {
+  grid-column: 1 / -1;
+}
+
+.connection-form .connection-field > label,
+.connection-form .connection-field span {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.connection-form .connection-field [data-slot="input"],
+.connection-form .connection-field [data-slot="native-select-control"] {
+  min-height: 40px;
+}
+
+.connection-form .connection-field [data-slot="native-select-control"] {
+  padding-right: 36px;
+}
+
+.connection-form .connection-field [data-slot="textarea"] {
+  min-height: 86px;
+  resize: vertical;
+}

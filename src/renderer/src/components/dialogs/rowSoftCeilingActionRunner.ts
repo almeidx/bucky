@@ -1,0 +1,81 @@
+import type { BuckyApi } from "../../../../preload/api.js";
+import type { RendererSnapshot } from "../../../../shared/types.js";
+import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
+import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
+import {
+  isRowSoftCeilingReached as isRowSoftCeilingReachedState,
+  rowSoftCeilingConfirmValue,
+  rowSoftCeilingDialogState,
+  rowSoftCeilingSaveFailureStatus,
+  rowSoftCeilingSavedStatus,
+} from "./rowSoftCeilingState.js";
+
+export type RowSoftCeilingApi = Pick<BuckyApi, "setRowSoftCeiling">;
+
+export interface RowSoftCeilingActions {
+  confirmRowSoftCeiling(): Promise<void>;
+  isRowSoftCeilingReached(loadedCount: number, isTruncated: boolean, ceiling?: number): boolean;
+  openRowSoftCeilingDialog(loadedCount: number, ceiling?: number): void;
+}
+
+export interface RowSoftCeilingActionRunnerOptions {
+  api: RowSoftCeilingApi;
+  dialog: DialogState;
+  rowSoftCeiling?: number;
+  applyRowSoftCeilingSnapshot(next: RendererSnapshot): void;
+  setDialog(update: DialogStateUpdater): void;
+  setObjectPage(update: ObjectPageUpdater): void;
+}
+
+export function createRowSoftCeilingActions({
+  api,
+  dialog,
+  rowSoftCeiling,
+  applyRowSoftCeilingSnapshot,
+  setDialog,
+  setObjectPage,
+}: RowSoftCeilingActionRunnerOptions): RowSoftCeilingActions {
+  function isRowSoftCeilingReached(
+    loadedCount: number,
+    isTruncated: boolean,
+    ceiling = rowSoftCeiling ?? Number.POSITIVE_INFINITY,
+  ): boolean {
+    return isRowSoftCeilingReachedState(loadedCount, isTruncated, ceiling);
+  }
+
+  function openRowSoftCeilingDialog(
+    loadedCount: number,
+    ceiling = rowSoftCeiling ?? loadedCount,
+  ): void {
+    setDialog(rowSoftCeilingDialogState(loadedCount, ceiling));
+  }
+
+  async function confirmRowSoftCeiling(): Promise<void> {
+    const nextCeiling = rowSoftCeilingConfirmValue(dialog);
+    if (nextCeiling === undefined) {
+      return;
+    }
+    let next: RendererSnapshot;
+    try {
+      next = await api.setRowSoftCeiling(nextCeiling);
+    } catch (error) {
+      setObjectPage((current) => ({
+        ...current,
+        status: rowSoftCeilingSaveFailureStatus(error),
+      }));
+      return;
+    }
+    applyRowSoftCeilingSnapshot(next);
+    setDialog({ kind: "none" });
+    setObjectPage((current) => ({
+      ...current,
+      status: rowSoftCeilingSavedStatus(nextCeiling),
+    }));
+  }
+
+  return {
+    confirmRowSoftCeiling,
+    isRowSoftCeilingReached,
+    openRowSoftCeilingDialog,
+  };
+}

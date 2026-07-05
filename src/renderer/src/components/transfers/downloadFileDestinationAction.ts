@@ -1,0 +1,43 @@
+import {
+  downloadDestinationSelectionFailedStatus,
+  downloadFilePickerDefault,
+  selectedDownloadFileDialog,
+} from "./downloadDestinationState.js";
+import type { DownloadDestinationActionsOptions } from "./downloadDestinationActionTypes.js";
+
+type DownloadFileDestinationActionOptions = DownloadDestinationActionsOptions;
+
+export function createDownloadFileDestinationAction({
+  api,
+  dialog,
+  snapshot,
+  closeStaleDownloadDialog,
+  setDialog,
+  setObjectPage,
+}: DownloadFileDestinationActionOptions): () => Promise<void> {
+  return async function chooseDownloadFileDestination(): Promise<void> {
+    if (dialog.kind !== "download" || dialog.keys.length !== 1 || dialog.prefixes.length > 0) {
+      return;
+    }
+    const source = dialog.source;
+    try {
+      const destination = await api.chooseSavePath(
+        downloadFilePickerDefault(dialog, snapshot?.config.defaultDownloadDirectory),
+      );
+      if (closeStaleDownloadDialog(source)) {
+        return;
+      }
+      if (destination) {
+        setDialog((current) => selectedDownloadFileDialog(current, source, destination));
+      }
+    } catch (error) {
+      if (closeStaleDownloadDialog(source)) {
+        return;
+      }
+      setObjectPage((current) => ({
+        ...current,
+        status: downloadDestinationSelectionFailedStatus(error),
+      }));
+    }
+  };
+}

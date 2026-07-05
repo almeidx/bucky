@@ -1,0 +1,28 @@
+/* @vitest-environment jsdom */
+import { afterEach, describe, expect, it } from "vitest";
+import { cycleThemeMode, themeModeLabel, themeModeStore } from "./themeModeStore.js";
+
+describe("themeModeStore", () => {
+  afterEach(() => {
+    themeModeStore.actions.setThemeMode("system");
+  });
+
+  it("cycles theme modes through system, light, and dark", () => {
+    themeModeStore.actions.setThemeMode("system");
+
+    cycleThemeMode();
+    expect(themeModeStore.state).toBe("light");
+
+    cycleThemeMode();
+    expect(themeModeStore.state).toBe("dark");
+
+    cycleThemeMode();
+    expect(themeModeStore.state).toBe("system");
+  });
+
+  it("labels theme modes for toolbar and palette surfaces", () => {
+    expect(themeModeLabel("system")).toBe("System");
+    expect(themeModeLabel("light")).toBe("Light");
+    expect(themeModeLabel("dark")).toBe("Dark");
+  });
+});

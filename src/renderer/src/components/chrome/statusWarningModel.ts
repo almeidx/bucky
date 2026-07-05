@@ -1,0 +1,64 @@
+import type { ConnectionMetadata } from "../../../../shared/types.js";
+import { isSetupOnlyCapabilityWarning } from "../../app/appCapabilityWarnings.js";
+import { connectionHasStoredSecret, isHttpEndpoint } from "../connections/connectionHelpers.js";
+import type { StatusWarning } from "./StatusWarningStack.js";
+
+export interface StatusWarningModelOptions {
+  activeConnection?: ConnectionMetadata;
+  capabilityWarnings: readonly string[];
+  dismissedWarningKeys: ReadonlySet<string>;
+}
+
+export function buildStatusWarningModel({
+  activeConnection,
+  capabilityWarnings,
+  dismissedWarningKeys,
+}: StatusWarningModelOptions): StatusWarning[] {
+  return [
+    ...capabilityWarnings
+      .filter((message) => !isSetupOnlyCapabilityWarning(message))
+      .map((message) => ({
+        key: `capability:${message}`,
+        message,
+      })),
+    ...connectionTlsWarnings(activeConnection),
+    ...connectionHttpCredentialWarnings(activeConnection),
+  ].filter((warning) => !dismissedWarningKeys.has(warning.key));
+}
+
+function connectionTlsWarnings(connection: ConnectionMetadata | undefined): StatusWarning[] {
+  if (!connection?.skipTlsVerify) {
+    return [];
+  }
+  return [
+    {
+      key: `connection:${connection.id}:tls`,
+      message: "TLS verification is disabled for this connection.",
+    },
+  ];
+}
+
+function connectionHttpCredentialWarnings(
+  connection: ConnectionMetadata | undefined,
+): StatusWarning[] {
+  if (!shouldShowHttpCredentialWarning(connection)) {
+    return [];
+  }
+  return [
+    {
+      key: `connection:${connection.id}:http`,
+      message: "This endpoint sends credentials over unencrypted HTTP.",
+    },
+  ];
+}
+
+function shouldShowHttpCredentialWarning(
+  connection?: ConnectionMetadata,
+): connection is ConnectionMetadata {
+  return Boolean(
+    connection &&
+    isHttpEndpoint(connection.endpoint) &&
+    connectionHasStoredSecret(connection) &&
+    !connection.acceptedHttpWarning,
+  );
+}

@@ -1,0 +1,41 @@
+import type { ReactElement } from "react";
+import type { DialogStateUpdater, MetadataDialogState } from "../../state/dialogStore.js";
+import { MetadataRewriteTextFields } from "./MetadataRewriteTextFields.js";
+import { MetadataRewriteUserMetadataField } from "./MetadataRewriteUserMetadataField.js";
+import type {
+  MetadataRewriteFormApi,
+  MetadataRewriteFormValues,
+} from "./useMetadataRewriteForm.js";
+
+interface MetadataRewriteFieldsProps {
+  dialog: MetadataDialogState;
+  form: MetadataRewriteFormApi;
+  setDialog(value: DialogStateUpdater): void;
+}
+
+export function MetadataRewriteFields({
+  dialog,
+  form,
+  setDialog,
+}: MetadataRewriteFieldsProps): ReactElement {
+  function updateField<K extends keyof MetadataRewriteFormValues>(
+    name: K,
+    value: MetadataRewriteFormValues[K],
+  ): void {
+    setDialog((current) =>
+      current.kind === "metadata" && current.key === dialog.key
+        ? { ...current, [name]: value }
+        : current,
+    );
+  }
+
+  return (
+    <>
+      <MetadataRewriteTextFields form={form} updateField={updateField} />
+      <MetadataRewriteUserMetadataField
+        form={form}
+        updateUserMetadata={(value) => updateField("userMetadata", value)}
+      />
+    </>
+  );
+}

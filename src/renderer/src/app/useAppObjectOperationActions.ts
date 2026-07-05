@@ -1,0 +1,61 @@
+import { useObjectDeleteActions } from "../components/browser/useObjectDeleteActions.js";
+import { useObjectRenameActions } from "../components/browser/useObjectRenameActions.js";
+import { useMetadataActions } from "../components/dialogs/useMetadataActions.js";
+import { usePresignActions } from "../components/dialogs/usePresignActions.js";
+import { useTagActions } from "../components/dialogs/useTagActions.js";
+import {
+  buildOperationDeleteOptions,
+  buildOperationMetadataOptions,
+  buildOperationPresignOptions,
+  buildOperationRenameOptions,
+  buildOperationTagOptions,
+} from "./appObjectOperationActionInputs.js";
+import type {
+  AppObjectOperationActions,
+  AppObjectOperationActionsOptions,
+} from "./appObjectOperationActionTypes.js";
+
+export type {
+  AppObjectOperationActions,
+  AppObjectOperationActionsOptions,
+  ObjectListFocusActions,
+} from "./appObjectOperationActionTypes.js";
+
+export function useAppObjectOperationActions({
+  api,
+  contextMenuActions,
+  focusActions,
+  objectDetailsActions,
+  setters,
+  snapshotActions,
+  state,
+}: AppObjectOperationActionsOptions): AppObjectOperationActions {
+  const options = {
+    api,
+    contextMenuActions,
+    focusActions,
+    objectDetailsActions,
+    setters,
+    snapshotActions,
+    state,
+  };
+  const { confirmPresign } = usePresignActions(buildOperationPresignOptions(options));
+  const { confirmTags } = useTagActions(buildOperationTagOptions(options));
+  const { confirmMetadata } = useMetadataActions(buildOperationMetadataOptions(options));
+  const { confirmDelete, requestDelete } = useObjectDeleteActions(
+    buildOperationDeleteOptions(options),
+  );
+  const { confirmRename, openRenameDialog } = useObjectRenameActions(
+    buildOperationRenameOptions(options),
+  );
+
+  return {
+    confirmDelete,
+    confirmMetadata,
+    confirmPresign,
+    confirmRename,
+    confirmTags,
+    openRenameDialog,
+    requestDelete,
+  };
+}

@@ -1,0 +1,52 @@
+import type { RefObject } from "react";
+import type { BrowseTabState } from "../../../../shared/types.js";
+import type { ObjectPageState } from "../../state/objectPageStore.js";
+import type { WorkspaceTopBarActions } from "./useWorkspaceTopBarActions.js";
+
+export interface WorkspaceTopBarDataProps {
+  activeTab?: BrowseTabState;
+  filterInputRef?: RefObject<HTMLInputElement | null>;
+  inspectorOpen: boolean;
+  page: ObjectPageState;
+  pathInputRef?: RefObject<HTMLInputElement | null>;
+  tabs: BrowseTabState[];
+  transferDrawerOpen: boolean;
+  visibleRowCount: number;
+}
+
+export type WorkspaceTopBarProps = WorkspaceTopBarDataProps & WorkspaceTopBarActions;
+
+export interface WorkspaceTabStripProps {
+  activeTab?: BrowseTabState;
+  tabs: BrowseTabState[];
+  onActivateTab: WorkspaceTopBarActions["onActivateTab"];
+  onCloseTab: WorkspaceTopBarActions["onCloseTab"];
+  onCloseTabAuxClick: WorkspaceTopBarActions["onCloseTabAuxClick"];
+  onNewTab: WorkspaceTopBarActions["onNewTab"];
+}
+
+export interface WorkspaceToolbarLoadStatusProps {
+  filterText: string;
+  page: ObjectPageState;
+  visibleRowCount: number;
+  onRequestLoadAll: WorkspaceTopBarActions["onRequestLoadAll"];
+}
+
+export interface WorkspaceToolbarProps {
+  activeTab?: BrowseTabState;
+  filterInputRef?: RefObject<HTMLInputElement | null>;
+  inspectorOpen: boolean;
+  page: ObjectPageState;
+  pathInputRef?: RefObject<HTMLInputElement | null>;
+  transferDrawerOpen: boolean;
+  visibleRowCount: number;
+  onFilterTextChange: WorkspaceTopBarActions["onFilterTextChange"];
+  onNavigateHistory: WorkspaceTopBarActions["onNavigateHistory"];
+  onNavigateUp: WorkspaceTopBarActions["onNavigateUp"];
+  onPathSubmit: WorkspaceTopBarActions["onPathSubmit"];
+  onRefresh: WorkspaceTopBarActions["onRefresh"];
+  onRequestLoadAll: WorkspaceTopBarActions["onRequestLoadAll"];
+  onToggleInspector: WorkspaceTopBarActions["onToggleInspector"];
+  onToggleTransfers: WorkspaceTopBarActions["onToggleTransfers"];
+  onUpload: WorkspaceTopBarActions["onUpload"];
+}

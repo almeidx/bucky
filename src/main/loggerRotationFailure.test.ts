@@ -1,8 +1,6 @@
-import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { chmod, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import type { AppPaths } from "./paths.js";
 
 const fsMock = vi.hoisted(() => ({
   readdirFailPaths: new Set<string>(),
@@ -23,10 +21,11 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 });
 
 import { Logger } from "./logger.js";
+import { makeLoggerPaths } from "./loggerTestHarness.js";
 
 describe("Logger rotation scan fallback", () => {
   it("keeps logging when rotated-log cleanup cannot scan the log directory", async () => {
-    const { root, paths } = await makePaths();
+    const { root, paths } = await makeLoggerPaths("bucky-logger-rotation-");
     fsMock.readdirFailPaths.add(root);
     try {
       await writeFile(join(root, "bucky.log"), "current".repeat(350_000));
@@ -45,19 +44,3 @@ describe("Logger rotation scan fallback", () => {
     }
   });
 });
-
-async function makePaths(): Promise<{ root: string; paths: AppPaths }> {
-  const root = await mkdtemp(join(tmpdir(), "bucky-logger-rotation-"));
-  return {
-    root,
-    paths: {
-      configDir: root,
-      stateDir: root,
-      logDir: root,
-      tempDir: root,
-      configFile: join(root, "config.toml"),
-      stateFile: join(root, "state.json"),
-      partialRegistryFile: join(root, "partials.json"),
-    },
-  };
-}

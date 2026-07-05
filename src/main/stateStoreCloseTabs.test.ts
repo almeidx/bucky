@@ -1,0 +1,111 @@
+import { readFile, rm } from "node:fs/promises";
+import { describe, expect, it } from "vitest";
+import { StateStore } from "./stateStore.js";
+import { tempPaths } from "./stateStoreTestHarness.js";
+import type { TabId } from "../shared/types.js";
+
+describe("StateStore close-tab persistence", () => {
+  it("keeps at least one tab when closing the active tab", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      const store = new StateStore(paths);
+      const initial = await store.load();
+      const state = await store.closeTab(initial.tabs[0]!.id);
+
+      expect(state.tabs).toHaveLength(1);
+      expect(state.activeTabId).toBe(state.tabs[0]?.id);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("normalizes close-tab ids before mutating state", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      const store = new StateStore(paths);
+      const initial = await store.load();
+      const primaryTabId = initial.tabs[0]!.id;
+      await store.updateTab({
+        ...initial.tabs[0]!,
+        prefix: "",
+      });
+      await store.updateTab({
+        id: "tab_secondary" as TabId,
+        prefix: "logs/",
+        filterText: "",
+        selectedKeys: [],
+        selectedRowIds: [],
+        loaded: false,
+        historyBack: [],
+        historyForward: [],
+      });
+
+      const state = await store.closeTab(" tab_secondary " as TabId);
+
+      expect(state.activeTabId).toBe(primaryTabId);
+      expect(state.tabs.map((tab) => tab.id)).toEqual([primaryTabId]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps the active tab stable when closing an inactive tab", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      const store = new StateStore(paths);
+      const initial = await store.load();
+      const primaryTabId = initial.tabs[0]!.id;
+      await store.updateTab({
+        id: "tab_secondary" as TabId,
+        prefix: "logs/",
+        filterText: "",
+        selectedKeys: [],
+        selectedRowIds: [],
+        loaded: false,
+        historyBack: [],
+        historyForward: [],
+      });
+
+      const state = await store.closeTab(primaryTabId);
+
+      expect(state.activeTabId).toBe("tab_secondary");
+      expect(state.tabs.map((tab) => tab.id)).toEqual(["tab_secondary"]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("ignores blank close-tab ids without rewriting state", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      const store = new StateStore(paths);
+      const initial = await store.load();
+      const rawBefore = await readFile(paths.stateFile, "utf8");
+
+      const state = await store.closeTab(" " as TabId);
+      const rawAfter = await readFile(paths.stateFile, "utf8");
+
+      expect(state).toEqual(initial);
+      expect(rawAfter).toBe(rawBefore);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("ignores unknown close-tab ids without rewriting state", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      const store = new StateStore(paths);
+      const initial = await store.load();
+      const rawBefore = await readFile(paths.stateFile, "utf8");
+
+      const state = await store.closeTab("tab_missing" as TabId);
+      const rawAfter = await readFile(paths.stateFile, "utf8");
+
+      expect(state).toEqual(initial);
+      expect(rawAfter).toBe(rawBefore);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});

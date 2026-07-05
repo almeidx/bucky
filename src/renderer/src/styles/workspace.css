@@ -1,0 +1,6 @@
+/* Workspace layers load last from main.tsx so toolbar chrome can override shared controls. */
+@import "./workspace-shell.css";
+@import "./workspace-topbar.css";
+@import "./workspace-tabs.css";
+@import "./workspace-toolbar.css";
+@import "./workspace-warnings.css";

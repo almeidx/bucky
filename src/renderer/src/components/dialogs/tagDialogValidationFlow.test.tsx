@@ -1,0 +1,51 @@
+/* @vitest-environment jsdom */
+/* oxlint-disable vitest/require-mock-type-parameters */
+import "@testing-library/jest-dom/vitest";
+import { fireEvent, screen } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import {
+  installAppTestHooks,
+  renderWithMockApi,
+  selectManifest,
+} from "../../test/appTestHarness.js";
+
+describe("tag dialog validation flow", () => {
+  installAppTestHooks();
+
+  it("blocks tag edits that exceed the S3 object tag limit", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Edit tags"));
+    fireEvent.change(await screen.findByLabelText("Tags"), {
+      target: {
+        value: Array.from({ length: 11 }, (_, index) => `key${index}=value`).join("\n"),
+      },
+    });
+
+    expect(await screen.findByText(/at most 10 tags/u)).toBeInTheDocument();
+    expect(screen.getByLabelText("Save Tags")).toBeDisabled();
+    await user.click(screen.getByLabelText("Save Tags"));
+    expect(api.startTagEdit).not.toHaveBeenCalled();
+  });
+
+  it("blocks tag edits with duplicate tag keys before submit", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Edit tags"));
+    fireEvent.change(await screen.findByLabelText("Tags"), {
+      target: { value: "Env=stage\nenv=prod" },
+    });
+
+    expect(
+      await screen.findByText("Tag keys are case-insensitive and must be unique."),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Save Tags")).toBeDisabled();
+    await user.click(screen.getByLabelText("Save Tags"));
+    expect(api.startTagEdit).not.toHaveBeenCalled();
+  });
+});

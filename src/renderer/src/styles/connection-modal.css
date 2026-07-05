@@ -1,0 +1,8 @@
+.connection-modal {
+  width: min(900px, calc(100vw - 64px));
+  padding: 0;
+}
+
+.connection-modal .modal-close {
+  right: 24px;
+}

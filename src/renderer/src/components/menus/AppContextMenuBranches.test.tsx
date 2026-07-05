@@ -1,0 +1,73 @@
+/* @vitest-environment jsdom */
+import "@testing-library/jest-dom/vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { BucketSummary, ObjectRow } from "../../../../shared/types.js";
+import type { CopyContextSource, DialogSource } from "../../state/dialogSources.js";
+import type { BucketContextMenuState, ContextMenuState } from "../../state/contextMenuStore.js";
+import { AppBucketContextMenu } from "./AppBucketContextMenu.js";
+import type { AppContextMenuBindings } from "./appContextMenuBindings.js";
+import { AppSelectionContextMenu } from "./AppSelectionContextMenu.js";
+import { bucketMenu, objectMenu } from "./contextMenuTestFixtures.js";
+
+afterEach(() => {
+  cleanup();
+});
+
+describe("AppContextMenu branches", () => {
+  it("binds and renders the active selection context menu branch", async () => {
+    const menu = objectMenu();
+    const bindings = createBindings();
+    const onClose = vi.fn<() => void>();
+    vi.mocked(bindings.runContextMenuAction).mockImplementation((action) => action(menu));
+
+    render(<AppSelectionContextMenu bindings={bindings} contextMenu={menu} onClose={onClose} />);
+
+    await userEvent.click(screen.getByRole("menuitem", { name: "Copy S3 URIs" }));
+
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(bindings.copySelection).toHaveBeenCalledWith("uri", menu.rows, menu.source);
+  });
+
+  it("binds and renders the active bucket context menu branch", async () => {
+    const menu = bucketMenu();
+    const bindings = createBindings();
+    const onClose = vi.fn<() => void>();
+    vi.mocked(bindings.runBucketContextMenuAction).mockImplementation((action) => action(menu));
+
+    render(<AppBucketContextMenu bindings={bindings} bucketContextMenu={menu} onClose={onClose} />);
+
+    await userEvent.click(screen.getByRole("menuitem", { name: "Copy Bucket Name" }));
+
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(bindings.copyText).toHaveBeenCalledWith(
+      "Copy bucket name",
+      menu.bucket.name,
+      menu.source,
+    );
+  });
+});
+
+function createBindings(): AppContextMenuBindings {
+  return {
+    chooseBucket: vi.fn<(bucketName: string) => void>(),
+    copySelection:
+      vi.fn<(format: "key" | "uri", rows?: ObjectRow[], source?: DialogSource) => void>(),
+    copyText: vi.fn<(label: string, value: string, source?: CopyContextSource) => void>(),
+    openBucketInNewTab: vi.fn<(bucketName: string) => void>(),
+    openCopyDialog: vi.fn<(rows: ObjectRow[], source: DialogSource) => void>(),
+    openMetadataDialog: vi.fn<(key: string) => void>(),
+    openPresignDialog: vi.fn<(key: string) => void>(),
+    openRenameDialog: vi.fn<(rows?: ObjectRow[], source?: DialogSource) => void>(),
+    openTagsDialog: vi.fn<(key: string) => void>(),
+    previewObject: vi.fn<(key: string) => void>(),
+    requestDelete: vi.fn<(rows?: ObjectRow[], source?: DialogSource) => void>(),
+    requestDeleteBucket:
+      vi.fn<(bucket: BucketSummary, source: BucketContextMenuState["source"]) => void>(),
+    requestDownload:
+      vi.fn<(showOptions?: boolean, rows?: ObjectRow[], source?: DialogSource) => void>(),
+    runBucketContextMenuAction: vi.fn<(action: (menu: BucketContextMenuState) => void) => void>(),
+    runContextMenuAction: vi.fn<(action: (menu: ContextMenuState) => void) => void>(),
+  };
+}

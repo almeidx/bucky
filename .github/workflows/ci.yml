@@ -2,7 +2,12 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   linux:
@@ -22,13 +27,15 @@ jobs:
           sudo apt-get install -y xvfb podman openssl
           sudo apt-get install -y libfuse2t64 || sudo apt-get install -y libfuse2
       - run: pnpm install --frozen-lockfile
-      - run: pnpm run check
+      - name: Static checks
+        run: pnpm run check:static
       - run: pnpm run coverage
       - name: Podman MinIO integration tests
         run: pnpm run test:minio
       - name: Podman MinIO TLS integration tests
         run: pnpm run test:minio:tls
-      - run: pnpm run build
+      - name: Build Electron bundles
+        run: pnpm run build:main && pnpm run build:renderer
       - name: AppImage packaging
         run: pnpm run package:appimage:prepared
       - name: Verify AppImage contents
@@ -41,7 +48,10 @@ jobs:
           name: Bucky-AppImage
           path: release/*.AppImage
           if-no-files-found: error
-      - run: pnpm run test:e2e
+      - name: Electron e2e smoke tests
+        run: pnpm run test:e2e
+        env:
+          BUCKY_E2E_SKIP_BUILD: "1"
       - name: Optional MinIO integration tests
         if: ${{ env.BUCKY_TEST_S3_ENDPOINT != '' && env.BUCKY_TEST_S3_ACCESS_KEY != '' && env.BUCKY_TEST_S3_SECRET_KEY != '' && env.BUCKY_TEST_S3_BUCKET != '' }}
         run: pnpm run test:integration

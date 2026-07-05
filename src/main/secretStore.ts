@@ -1,7 +1,12 @@
-import { nowIso } from "../shared/model.js";
-import type { ConnectionMetadata, SecretPayload, StoredPlaintextSecret } from "../shared/types.js";
+import type { ConnectionMetadata, SecretPayload } from "../shared/types.js";
 import type { ConfigStore } from "./configStore.js";
 import { SERVICE_NAME } from "../shared/constants.js";
+import { normalizeSecretPayload } from "./secretPayloadNormalization.js";
+import {
+  normalizePlaintextSecret,
+  parseKeyringSecret,
+  writePlaintextSecret,
+} from "./secretStorePlaintext.js";
 
 interface KeytarModule {
   getPassword(service: string, account: string): Promise<string | null>;
@@ -101,70 +106,4 @@ export class SecretStore {
       this.keytar = undefined;
     }
   }
-}
-
-function writePlaintextSecret(connection: ConnectionMetadata, secret: SecretPayload): void {
-  connection.secretStorage = "plaintext";
-  connection.plaintextSecret = {
-    ...secret,
-    disclosureAcceptedAt: nowIso(),
-  };
-}
-
-function parseKeyringSecret(raw: string): SecretPayload | undefined {
-  try {
-    return normalizeSecretPayload(JSON.parse(raw) as unknown);
-  } catch {
-    return undefined;
-  }
-}
-
-function normalizePlaintextSecret(value: unknown): SecretPayload | undefined {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return undefined;
-  }
-  const disclosure = normalizeTimestamp(
-    (value as Partial<StoredPlaintextSecret>).disclosureAcceptedAt,
-  );
-  if (!disclosure) {
-    return undefined;
-  }
-  return normalizeSecretPayload(value);
-}
-
-function normalizeSecretPayload(value: unknown): SecretPayload | undefined {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return undefined;
-  }
-  const secret = value as Partial<SecretPayload>;
-  const accessKeyId = normalizeNonEmptyString(secret.accessKeyId);
-  const secretAccessKey = normalizeNonEmptyString(secret.secretAccessKey);
-  if (!accessKeyId || !secretAccessKey) {
-    return undefined;
-  }
-  const sessionToken = normalizeNonEmptyString(secret.sessionToken);
-  const sessionExpiresAt = normalizeTimestamp(secret.sessionExpiresAt);
-  return {
-    accessKeyId,
-    secretAccessKey,
-    ...(sessionToken ? { sessionToken } : {}),
-    ...(sessionExpiresAt ? { sessionExpiresAt } : {}),
-  };
-}
-
-function normalizeNonEmptyString(value: unknown): string | undefined {
-  if (typeof value !== "string") {
-    return undefined;
-  }
-  const trimmed = value.trim();
-  return trimmed ? trimmed : undefined;
-}
-
-function normalizeTimestamp(value: unknown): string | undefined {
-  const normalized = normalizeNonEmptyString(value);
-  if (!normalized) {
-    return undefined;
-  }
-  const timestamp = Date.parse(normalized);
-  return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : undefined;
 }

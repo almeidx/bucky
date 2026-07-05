@@ -1,0 +1,51 @@
+/* @vitest-environment jsdom */
+import "@testing-library/jest-dom/vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ConnectionId } from "../../../../shared/types.js";
+import { SidebarConnectionList } from "./SidebarConnectionList.js";
+
+afterEach(() => {
+  cleanup();
+});
+
+describe("SidebarConnectionList", () => {
+  it("renders connection row status and dispatches selection by id", async () => {
+    const onSelectConnection = vi.fn<(connectionId: ConnectionId) => void>();
+    const user = userEvent.setup();
+
+    render(
+      <SidebarConnectionList
+        rows={[
+          {
+            active: true,
+            displayName: "Archive",
+            id: "connection-archive" as ConnectionId,
+            providerSummary: "Backblaze B2 S3 · us-west-004",
+            status: "loading",
+            statusSummary: "B2...TEST · loading",
+          },
+          {
+            active: false,
+            displayName: "Audit",
+            errorDetail: "Provider denied validation.",
+            id: "connection-audit" as ConnectionId,
+            providerSummary: "AWS S3 · us-east-1",
+            status: "error",
+            statusSummary: "AKIA...TEST · error",
+          },
+        ]}
+        onSelectConnection={onSelectConnection}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Select connection Archive" })).toHaveClass("active");
+    expect(screen.getByText("B2...TEST · loading")).toBeInTheDocument();
+    expect(screen.getByText("Provider denied validation.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Select connection Audit" }));
+
+    expect(onSelectConnection).toHaveBeenCalledWith("connection-audit");
+  });
+});

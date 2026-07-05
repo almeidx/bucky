@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-pnpm run build:main
-pnpm run build:renderer
+if [[ "${BUCKY_E2E_SKIP_BUILD:-0}" == "1" ]]; then
+  test -f dist/preload/index.cjs
+  test -f dist/renderer/index.html
+else
+  pnpm run build:main
+  pnpm run build:renderer
+fi
 
 node scripts/ensure-electron-binary.mjs
 

@@ -1,0 +1,129 @@
+import { describe, expect, it, vi } from "vitest";
+import type { BucketSummary, ObjectRow } from "../../../../shared/types.js";
+import type { CopyContextSource, DialogSource } from "../../state/dialogSources.js";
+import type { BucketContextMenuState, ContextMenuState } from "../../state/contextMenuStore.js";
+import {
+  bindBucketContextMenuActions,
+  bindSelectionContextMenuActions,
+  type AppContextMenuBindings,
+} from "./appContextMenuBindings.js";
+import { bucketMenu, objectMenu } from "./contextMenuTestFixtures.js";
+
+describe("appContextMenuBindings", () => {
+  it("binds selection menu actions through the guarded object menu runner", () => {
+    const bindings = createBindings();
+    const handlers = bindSelectionContextMenuActions(bindings);
+    const menu = objectMenu();
+
+    handlers.onDownload();
+    runSelectionAction(bindings, menu);
+    expect(bindings.requestDownload).toHaveBeenLastCalledWith(false, menu.rows, menu.source);
+
+    handlers.onDownloadOptions();
+    runSelectionAction(bindings, menu);
+    expect(bindings.requestDownload).toHaveBeenLastCalledWith(true, menu.rows, menu.source);
+
+    handlers.onRename();
+    runSelectionAction(bindings, menu);
+    expect(bindings.openRenameDialog).toHaveBeenLastCalledWith(menu.rows, menu.source);
+
+    handlers.onCopyRemote();
+    runSelectionAction(bindings, menu);
+    expect(bindings.openCopyDialog).toHaveBeenLastCalledWith(menu.rows, menu.source);
+
+    handlers.onDelete();
+    runSelectionAction(bindings, menu);
+    expect(bindings.requestDelete).toHaveBeenLastCalledWith(menu.rows, menu.source);
+
+    handlers.onCopyKeys();
+    runSelectionAction(bindings, menu);
+    expect(bindings.copySelection).toHaveBeenLastCalledWith("key", menu.rows, menu.source);
+
+    handlers.onCopyUris();
+    runSelectionAction(bindings, menu);
+    expect(bindings.copySelection).toHaveBeenLastCalledWith("uri", menu.rows, menu.source);
+  });
+
+  it("binds single-object menu actions to the clicked key", () => {
+    const bindings = createBindings();
+    const handlers = bindSelectionContextMenuActions(bindings);
+    const menu = objectMenu();
+
+    handlers.onPreview("logs/app.json");
+    runSelectionAction(bindings, menu);
+    expect(bindings.previewObject).toHaveBeenLastCalledWith("logs/app.json");
+
+    handlers.onTags("logs/app.json");
+    runSelectionAction(bindings, menu);
+    expect(bindings.openTagsDialog).toHaveBeenLastCalledWith("logs/app.json");
+
+    handlers.onMetadata("logs/app.json");
+    runSelectionAction(bindings, menu);
+    expect(bindings.openMetadataDialog).toHaveBeenLastCalledWith("logs/app.json");
+
+    handlers.onPresign("logs/app.json");
+    runSelectionAction(bindings, menu);
+    expect(bindings.openPresignDialog).toHaveBeenLastCalledWith("logs/app.json");
+  });
+
+  it("binds bucket menu actions through the guarded bucket menu runner", () => {
+    const bindings = createBindings();
+    const handlers = bindBucketContextMenuActions(bindings);
+    const menu = bucketMenu();
+
+    handlers.onOpen();
+    runBucketAction(bindings, menu);
+    expect(bindings.chooseBucket).toHaveBeenLastCalledWith(menu.bucket.name);
+
+    handlers.onOpenNewTab();
+    runBucketAction(bindings, menu);
+    expect(bindings.openBucketInNewTab).toHaveBeenLastCalledWith(menu.bucket.name);
+
+    handlers.onCopyName();
+    runBucketAction(bindings, menu);
+    expect(bindings.copyText).toHaveBeenLastCalledWith(
+      "Copy bucket name",
+      menu.bucket.name,
+      menu.source,
+    );
+
+    handlers.onDelete();
+    runBucketAction(bindings, menu);
+    expect(bindings.requestDeleteBucket).toHaveBeenLastCalledWith(menu.bucket, menu.source);
+  });
+});
+
+function createBindings(): AppContextMenuBindings {
+  return {
+    chooseBucket: vi.fn<(bucketName: string) => void>(),
+    copySelection:
+      vi.fn<(format: "key" | "uri", rows?: ObjectRow[], source?: DialogSource) => void>(),
+    copyText: vi.fn<(label: string, value: string, source?: CopyContextSource) => void>(),
+    openBucketInNewTab: vi.fn<(bucketName: string) => void>(),
+    openCopyDialog: vi.fn<(rows: ObjectRow[], source: DialogSource) => void>(),
+    openMetadataDialog: vi.fn<(key: string) => void>(),
+    openPresignDialog: vi.fn<(key: string) => void>(),
+    openRenameDialog: vi.fn<(rows?: ObjectRow[], source?: DialogSource) => void>(),
+    openTagsDialog: vi.fn<(key: string) => void>(),
+    previewObject: vi.fn<(key: string) => void>(),
+    requestDelete: vi.fn<(rows?: ObjectRow[], source?: DialogSource) => void>(),
+    requestDeleteBucket:
+      vi.fn<(bucket: BucketSummary, source: BucketContextMenuState["source"]) => void>(),
+    requestDownload:
+      vi.fn<(showOptions?: boolean, rows?: ObjectRow[], source?: DialogSource) => void>(),
+    runBucketContextMenuAction: vi.fn<(action: (menu: BucketContextMenuState) => void) => void>(),
+    runContextMenuAction: vi.fn<(action: (menu: ContextMenuState) => void) => void>(),
+  };
+}
+
+function runSelectionAction(bindings: AppContextMenuBindings, menu: ContextMenuState): void {
+  const action = vi.mocked(bindings.runContextMenuAction).mock.lastCall?.[0];
+  expect(action).toBeDefined();
+  action?.(menu);
+}
+
+function runBucketAction(bindings: AppContextMenuBindings, menu: BucketContextMenuState): void {
+  const action = vi.mocked(bindings.runBucketContextMenuAction).mock.lastCall?.[0];
+  expect(action).toBeDefined();
+  action?.(menu);
+}

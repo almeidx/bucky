@@ -1,9 +1,10 @@
 import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, type Plugin } from "vite";
 
 export default defineConfig({
   root: "src/renderer",
-  plugins: [react(), packagedRendererCspPlugin()],
+  plugins: [react(), tailwindcss(), packagedRendererCspPlugin()],
   base: "./",
   build: {
     outDir: "../../dist/renderer",

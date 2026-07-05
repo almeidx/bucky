@@ -1,0 +1,141 @@
+.sort {
+  height: 30px;
+  justify-content: center;
+  padding: 0 8px;
+  border-color: transparent;
+  color: var(--text-secondary);
+  background: transparent;
+}
+
+.sort.active {
+  border-color: var(--accent-border);
+  color: var(--accent);
+  background: var(--accent-tool);
+}
+
+thead th .sort {
+  width: 100%;
+  justify-content: flex-start;
+  color: inherit;
+  font-weight: 600;
+}
+
+thead th .sort svg {
+  margin-left: auto;
+}
+
+.flip {
+  transform: rotate(180deg);
+}
+
+.object-table {
+  min-height: 0;
+  overflow: auto;
+}
+
+.object-table:focus-visible {
+  outline: 2px solid #0b65c2;
+  outline-offset: -2px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.object-table-name-column {
+  width: 62%;
+}
+
+.object-table-type-column {
+  width: 12%;
+}
+
+.object-table-size-column {
+  width: 8%;
+}
+
+.object-table-modified-column {
+  width: 18%;
+}
+
+th,
+td {
+  height: 38px;
+  border-bottom: 1px solid var(--border-soft);
+  overflow: hidden;
+  color: var(--text-secondary);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0 8px;
+  background: var(--surface);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+tbody th {
+  padding: 0 14px;
+  color: var(--text);
+  background: transparent;
+  font-weight: 400;
+}
+
+td {
+  padding: 0 14px;
+}
+
+td:first-child {
+  color: var(--text);
+}
+
+tbody th[scope="row"] {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.folder-row-icon {
+  color: var(--folder-icon);
+}
+
+.row-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.row-status {
+  flex: 0 1 auto;
+  max-width: 240px;
+  overflow: hidden;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-status.warning {
+  color: #805d12;
+  background: #fff7dc;
+}
+
+.row-status.error {
+  color: #b42318;
+  background: #fee2e2;
+}
+
+tr.selected td,
+tr.selected th[scope="row"] {
+  background: var(--selected);
+}

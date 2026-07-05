@@ -1,0 +1,72 @@
+import type { BuckyApi } from "../../../../preload/api.js";
+import type { BrowseTabState } from "../../../../shared/types.js";
+import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
+import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
+import {
+  closeCompletedTagSubmitDialog,
+  closeStaleTagSubmitDialog,
+  isTagSubmitStale,
+  planTagSubmit,
+  TAG_SUBMIT_STALE_STATUS,
+  tagSubmitFailureStatus,
+  type TagSubmitIdentity,
+} from "./objectDetailSubmitState.js";
+
+export type TagSubmitApi = Pick<BuckyApi, "startTagEdit">;
+
+export interface TagActions {
+  confirmTags(): Promise<void>;
+}
+
+export interface TagActionRunnerOptions {
+  api: TagSubmitApi;
+  dialog: DialogState;
+  latestActiveTab(): BrowseTabState | undefined;
+  setDialog(update: DialogStateUpdater): void;
+  setObjectPage(update: ObjectPageUpdater): void;
+}
+
+export function createTagActions({
+  api,
+  dialog,
+  latestActiveTab,
+  setDialog,
+  setObjectPage,
+}: TagActionRunnerOptions): TagActions {
+  async function confirmTags(): Promise<void> {
+    const plan = planTagSubmit(dialog, latestActiveTab());
+    if (plan.kind === "noop") {
+      return;
+    }
+    if (plan.kind === "stale") {
+      closeStaleTagsDialog(plan.identity);
+      return;
+    }
+    try {
+      await api.startTagEdit(plan.request);
+      setDialog((current) => closeCompletedTagSubmitDialog(current, plan.identity));
+    } catch (error) {
+      if (closeStaleTagsDialog(plan.identity)) {
+        return;
+      }
+      setObjectPage((current) => ({
+        ...current,
+        status: tagSubmitFailureStatus(error),
+      }));
+    }
+  }
+
+  function closeStaleTagsDialog(identity: TagSubmitIdentity): boolean {
+    if (!isTagSubmitStale(identity.source, latestActiveTab())) {
+      return false;
+    }
+    setDialog((current) => closeStaleTagSubmitDialog(current, identity));
+    setObjectPage((current) => ({
+      ...current,
+      status: TAG_SUBMIT_STALE_STATUS,
+    }));
+    return true;
+  }
+
+  return { confirmTags };
+}

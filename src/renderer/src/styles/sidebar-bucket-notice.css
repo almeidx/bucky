@@ -1,0 +1,40 @@
+.sidebar .bucket-status {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: start;
+  width: 100%;
+  gap: 9px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-muted);
+  background: var(--surface);
+  line-height: 1.35;
+}
+
+.sidebar .bucket-status.error {
+  border-color: var(--warning-border);
+  color: var(--warning-text);
+  background: var(--warning-bg);
+}
+
+.sidebar .bucket-status svg {
+  margin-top: 1px;
+}
+
+.sidebar .bucket-status-copy {
+  min-width: 0;
+}
+
+.sidebar .bucket-status strong,
+.sidebar .bucket-status span {
+  display: block;
+}
+
+.sidebar .bucket-status-action {
+  grid-column: 2;
+  justify-self: start;
+  height: 30px;
+  margin-top: 6px;
+  padding: 0 10px;
+}

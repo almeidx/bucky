@@ -1,0 +1,66 @@
+import { screen, waitFor } from "@testing-library/react";
+import type { UserEvent } from "@testing-library/user-event";
+import { expect } from "vitest";
+import type { BuckyApi } from "../../../../preload/api.js";
+import type { ConflictPolicy } from "../../../../shared/types.js";
+import { connectionId, selectManifest } from "../../test/appTestHarness.js";
+
+export const downloadDialogName = "Download dialog";
+
+export async function openManifestDownloadDialog(user: UserEvent): Promise<HTMLElement> {
+  await selectManifest(user);
+  await user.click(screen.getByLabelText("Download"));
+  return screen.findByRole("dialog", { name: downloadDialogName });
+}
+
+export async function chooseDownloadDestination(user: UserEvent): Promise<void> {
+  await user.click(screen.getByLabelText("Choose download destination"));
+}
+
+export async function chooseExactDownloadFile(user: UserEvent): Promise<void> {
+  await user.click(screen.getByLabelText("Choose exact download file"));
+}
+
+export async function submitDownload(user: UserEvent): Promise<void> {
+  await user.click(screen.getByLabelText("Start download"));
+}
+
+export async function expectManifestDownloadStarted(
+  api: BuckyApi,
+  {
+    conflictPolicy,
+    destination,
+  }: {
+    conflictPolicy: ConflictPolicy;
+    destination: string;
+  },
+): Promise<void> {
+  await waitFor(() =>
+    expect(api.startDownload).toHaveBeenCalledWith({
+      connectionId,
+      bucket: "example-backups",
+      keys: ["manifest.json"],
+      prefixes: [],
+      destination,
+      destinationKind: "directory",
+      conflictPolicy,
+    }),
+  );
+}
+
+export async function expectManifestFileDownloadStarted(
+  api: BuckyApi,
+  destination: string,
+): Promise<void> {
+  await waitFor(() =>
+    expect(api.startDownload).toHaveBeenCalledWith({
+      connectionId,
+      bucket: "example-backups",
+      keys: ["manifest.json"],
+      prefixes: [],
+      destination,
+      destinationKind: "file",
+      conflictPolicy: "rename",
+    }),
+  );
+}

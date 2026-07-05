@@ -1,0 +1,30 @@
+@media (max-width: 760px) {
+  .connection-modal {
+    width: 100vw;
+    max-height: 100vh;
+    border-radius: 0;
+  }
+
+  .connection-form-header,
+  .connection-section,
+  .connection-actions {
+    padding-right: 18px;
+    padding-left: 18px;
+  }
+
+  .connection-form-header {
+    /* Preserve close-button clearance after the grouped narrow padding rule. */
+    padding-right: 58px;
+  }
+
+  .connection-form > .validation-result {
+    margin-right: 18px;
+    margin-left: 18px;
+  }
+
+  .connection-field-grid,
+  .connection-field-grid.compact,
+  .connection-checks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

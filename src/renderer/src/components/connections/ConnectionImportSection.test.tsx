@@ -1,0 +1,46 @@
+/* @vitest-environment jsdom */
+import "@testing-library/jest-dom/vitest";
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import type { ImportCandidate } from "../../../../shared/types.js";
+import { ConnectionImportSection } from "./ConnectionImportSection.js";
+
+describe("ConnectionImportSection", () => {
+  it("applies in-flight scan, candidate, and HTTP warning disabled states", () => {
+    const candidate = importCandidate({
+      endpoint: "http://127.0.0.1:9000/private?X-Amz-Signature=RAW_IMPORT_SIGNATURE",
+      requiresHttpWarning: true,
+    });
+
+    render(
+      <ConnectionImportSection
+        importAvailable={true}
+        importCandidates={[candidate]}
+        importHttpWarningCandidate={candidate}
+        importLoading={true}
+        importUnavailableMessage=""
+        importingCandidateId={candidate.id}
+        onAcceptImportHttpWarning={vi.fn<(candidate: ImportCandidate) => Promise<void>>()}
+        onImportCandidate={vi.fn<(candidate: ImportCandidate) => Promise<void>>()}
+        onLoadImports={vi.fn<() => Promise<void>>()}
+      />,
+    );
+
+    const scanButton = screen.getByRole("button", { name: "Import connections" });
+    expect(scanButton).toBeDisabled();
+    expect(scanButton).toHaveTextContent("Scanning");
+    expect(screen.getByRole("button", { name: "Import AWS prod" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Accept HTTP import warning" })).toBeDisabled();
+  });
+});
+
+function importCandidate(patch: Partial<ImportCandidate> = {}): ImportCandidate {
+  return {
+    displayName: "AWS prod",
+    hasSecret: true,
+    id: "aws:prod",
+    profileName: "prod",
+    source: "aws",
+    ...patch,
+  };
+}

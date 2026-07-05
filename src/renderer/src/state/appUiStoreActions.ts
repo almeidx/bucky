@@ -1,0 +1,22 @@
+import {
+  appUiStore,
+  type BooleanUpdater,
+  type OptionalConnectionUpdater,
+  type OptionalStringUpdater,
+} from "./appUiStoreCore.js";
+
+export function resetAppUi(): void {
+  appUiStore.actions.resetAppUi();
+}
+
+export function setDraggingUpload(update: BooleanUpdater): void {
+  appUiStore.actions.setDraggingUpload(update);
+}
+
+export function setStartupError(update: OptionalStringUpdater): void {
+  appUiStore.actions.setStartupError(update);
+}
+
+export function setTestingConnectionId(update: OptionalConnectionUpdater): void {
+  appUiStore.actions.setTestingConnectionId(update);
+}

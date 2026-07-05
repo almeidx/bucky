@@ -1,0 +1,57 @@
+import type { BrowseTabState, ConnectionMetadata } from "../../../shared/types.js";
+import { normalizedProviderError } from "./appErrorState.js";
+import { shouldOfferRegionAdoption } from "./regionAdoptionEligibility.js";
+import type { DialogState } from "../state/dialogStore.js";
+
+export interface RegionAdoptionPromptInput {
+  connections: readonly ConnectionMetadata[];
+  error: unknown;
+  options?: RegionAdoptionPromptOptions;
+  retryTab: BrowseTabState;
+}
+
+export interface RegionAdoptionPromptState {
+  dialog: Extract<DialogState, { kind: "region-mismatch" }>;
+  objectPageStatus: string;
+}
+
+export interface RegionAdoptionPromptOptions {
+  bucket?: string;
+  retryPath?: string;
+  regionAdoptionAttempted?: boolean;
+}
+
+export function regionAdoptionPromptState({
+  connections,
+  error,
+  options = {},
+  retryTab,
+}: RegionAdoptionPromptInput): RegionAdoptionPromptState | undefined {
+  const normalized = normalizedProviderError(error);
+  const bucket = options.bucket ?? retryTab.bucket;
+  if (
+    options.regionAdoptionAttempted ||
+    normalized?.category !== "region-mismatch" ||
+    !normalized.correctRegion ||
+    !retryTab.connectionId ||
+    !bucket
+  ) {
+    return undefined;
+  }
+  const connection = connections.find((item) => item.id === retryTab.connectionId);
+  if (!shouldOfferRegionAdoption(connection, bucket, normalized.correctRegion)) {
+    return undefined;
+  }
+  return {
+    dialog: {
+      kind: "region-mismatch",
+      connectionId: retryTab.connectionId,
+      bucket,
+      currentRegion: connection?.bucketRegions[bucket] ?? connection?.region,
+      correctRegion: normalized.correctRegion,
+      retryTab,
+      retryPath: options.retryPath,
+    },
+    objectPageStatus: normalized.message,
+  };
+}

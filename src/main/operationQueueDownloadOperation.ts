@@ -1,0 +1,110 @@
+import type { DownloadRequest, OperationReport } from "../shared/types.js";
+import {
+  createDownloadOperationProgressState,
+  queueDirectDownload,
+  queuePrefixDownload,
+  updateDownloadOperationProgress,
+  updateDownloadPrefixListingProgress,
+} from "./operationQueueDownloadProgressState.js";
+import type { DownloadOperationHost } from "./operationQueueDownloadOperationTypes.js";
+import { enqueueDownloadTransfer } from "./operationQueueDownloadTransferExecution.js";
+
+export type {
+  ByteProgress,
+  DownloadOperationHost,
+} from "./operationQueueDownloadOperationTypes.js";
+export { runDownloadTransferRetry } from "./operationQueueDownloadTransferExecution.js";
+
+export async function runDownloadOperation(
+  host: DownloadOperationHost,
+  report: OperationReport,
+  request: DownloadRequest,
+): Promise<void> {
+  const signal = host.operationSignal(report);
+  const tasks: Promise<void>[] = [];
+  try {
+    host.markReportRunning(report);
+    const destination = request.destination;
+    if (!destination) {
+      throw new Error("No download destination selected.");
+    }
+    if (
+      request.destinationKind === "file" &&
+      (request.keys.length !== 1 || request.prefixes.length > 0)
+    ) {
+      throw new Error("Exact file destinations are only valid for a single object download.");
+    }
+    const progress = createDownloadOperationProgressState(request);
+    const updateProgress = () => {
+      updateDownloadOperationProgress(host, report, progress);
+    };
+    updateProgress();
+    for (const key of request.keys) {
+      if (signal.aborted) {
+        break;
+      }
+      queueDirectDownload(progress);
+      tasks.push(
+        enqueueDownloadTransfer(
+          host,
+          report,
+          request,
+          key,
+          destination,
+          "",
+          signal,
+          updateProgress,
+        ),
+      );
+      updateProgress();
+    }
+    for (const prefix of request.prefixes) {
+      if (signal.aborted) {
+        break;
+      }
+      updateDownloadPrefixListingProgress(host, report, prefix, progress);
+      for await (const object of host.adapter.listObjectsRecursive(
+        request.connectionId,
+        request.bucket,
+        prefix,
+        { abortSignal: signal },
+      )) {
+        if (signal.aborted) {
+          break;
+        }
+        if (!object.key.startsWith(prefix)) {
+          host.addReportDetail(report, {
+            key: object.key,
+            status: "skipped",
+            message: "Skipped object outside requested prefix.",
+          });
+          updateProgress();
+          continue;
+        }
+        queuePrefixDownload(progress);
+        tasks.push(
+          enqueueDownloadTransfer(
+            host,
+            report,
+            request,
+            object.key,
+            destination,
+            "",
+            signal,
+            updateProgress,
+          ),
+        );
+        updateProgress();
+      }
+    }
+    await Promise.all(tasks);
+    host.finishReport(report, { canceled: signal.aborted });
+  } catch (error) {
+    await Promise.allSettled(tasks);
+    if (signal.aborted) {
+      host.finishReport(report, { canceled: true });
+    } else {
+      host.failReport(report, error);
+    }
+  }
+}

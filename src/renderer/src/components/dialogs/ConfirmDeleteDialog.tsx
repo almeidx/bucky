@@ -1,0 +1,53 @@
+import type { ReactElement } from "react";
+import { Trash2 } from "lucide-react";
+import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
+import { AppButton } from "../ui/AppButton.js";
+import { Input } from "../ui/input.js";
+import { isConfirmDeleteDisabled, isDialogSubmitEvent } from "./deleteDialogState.js";
+
+interface ConfirmDeleteDialogProps {
+  dialog: Extract<DialogState, { kind: "confirm-delete" }>;
+  setDialog(value: DialogStateUpdater): void;
+  confirmDelete(): Promise<void>;
+}
+
+export function ConfirmDeleteDialog({
+  dialog,
+  setDialog,
+  confirmDelete,
+}: ConfirmDeleteDialogProps): ReactElement {
+  return (
+    <div className="dialog-stack">
+      <h2>Delete</h2>
+      <p>{dialog.plan.message}</p>
+      {dialog.plan.versioningWarning && <p className="danger">{dialog.plan.versioningWarning}</p>}
+      <ul>
+        {dialog.plan.examples.map((key) => (
+          <li key={key}>{key}</li>
+        ))}
+      </ul>
+      {dialog.plan.level === "typed" && (
+        <Input
+          aria-label="Typed delete confirmation"
+          value={dialog.typed}
+          onChange={(event) => setDialog({ ...dialog, typed: event.currentTarget.value })}
+          onKeyDown={(event) => {
+            if (isDialogSubmitEvent(event) && !isConfirmDeleteDisabled(dialog)) {
+              event.preventDefault();
+              void confirmDelete();
+            }
+          }}
+        />
+      )}
+      <AppButton
+        aria-label="Confirm delete"
+        disabled={isConfirmDeleteDisabled(dialog)}
+        onClick={() => void confirmDelete()}
+        variant="danger"
+      >
+        <Trash2 />
+        Delete
+      </AppButton>
+    </div>
+  );
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createE2eMockApi } from "./e2eMock.js";
-import type { OperationReport, RendererSnapshot, TabId, TransferItem } from "../shared/types.js";
+import type { OperationReport } from "../shared/types.js";
 
 describe("E2E preload mock", () => {
   it("emits live operation reports and honors listener unsubscription", async () => {
@@ -24,13 +24,11 @@ describe("E2E preload mock", () => {
     });
   });
 
-  it("returns deterministic shell data and updates mock preferences and tabs", async () => {
+  it("returns deterministic shell, object, and operation data", async () => {
     const api = createE2eMockApi();
     const snapshot = await api.snapshot();
     const connection = snapshot.config.connections[0];
     const activeTab = snapshot.state.tabs[0];
-    const transferCallback = vi.fn<(items: TransferItem[]) => void>();
-    const snapshotCallback = vi.fn<(next: typeof snapshot) => void>();
 
     if (!connection || !activeTab) {
       throw new Error("E2E mock should include a default connection and tab.");
@@ -134,316 +132,34 @@ describe("E2E preload mock", () => {
     await expect(
       api.retryOperation("operation-e2e" as Parameters<typeof api.retryOperation>[0]),
     ).resolves.toMatchObject({ kind: "rename", summary: "Retry queued." });
-
-    expect(await api.setDownloadPreferences("/tmp/bucky-e2e-downloads", true)).toMatchObject({
-      config: {
-        defaultDownloadDirectory: "/tmp/bucky-e2e-downloads",
-        alwaysAskDownloadDirectory: true,
-      },
-    });
-    expect(await api.setRowSoftCeiling(500_000)).toMatchObject({
-      config: { rowSoftCeiling: 500_000 },
-    });
-    expect(await api.setVerboseLogging(true)).toMatchObject({
-      config: { verboseLogging: true },
-    });
-    expect(await api.chooseDirectory("/tmp")).toBe("/tmp/bucky-e2e-downloads");
-    expect(await api.chooseSavePath("/tmp/manifest.json")).toBe(
-      "/tmp/bucky-e2e-downloads/manifest.json",
-    );
-    expect(await api.chooseUploadPaths()).toEqual([
-      "/tmp/bucky-e2e-uploads/manifest.json",
-      "/tmp/bucky-e2e-uploads/site",
-    ]);
-    const droppedFolder = new File([], "dropped-folder");
-    const droppedFolderItem = {
-      kind: "file",
-      getAsFile: () => droppedFolder,
-    } as unknown as DataTransferItem;
-    const emptyFolderItem = {
-      kind: "file",
-      getAsFile: () => null,
-    } as unknown as DataTransferItem;
-    const textItem = {
-      kind: "string",
-      getAsFile: () => new File(["ignored"], "ignored.txt"),
-    } as unknown as DataTransferItem;
-    await expect(
-      api.droppedFilePaths(
-        [new File(["x"], "dropped.txt")],
-        [droppedFolderItem, emptyFolderItem, textItem],
-      ),
-    ).resolves.toEqual(["dropped.txt", "dropped-folder"]);
-    expect(await api.localPathExists("/tmp/manifest.json")).toBe(false);
-    await expect(api.revealPath("/tmp/manifest.json")).resolves.toBeUndefined();
-    await expect(api.openPath("/tmp/manifest.json")).resolves.toBeUndefined();
-
-    const extraTab = { ...activeTab, id: "tab_extra" as TabId, prefix: "logs/" };
-    expect(await api.updateTab(extraTab)).toMatchObject({
-      activeTabId: extraTab.id,
-    });
-    expect(await api.updateTab({ ...extraTab, prefix: "configs/" })).toMatchObject({
-      activeTabId: extraTab.id,
-    });
-    expect(await api.closeTab(extraTab.id)).toMatchObject({
-      activeTabId: activeTab.id,
-    });
-    expect(await api.closeTab(activeTab.id)).toMatchObject({
-      activeTabId: activeTab.id,
-    });
-    expect(
-      await api.setLayout({
-        inspectorOpen: false,
-        transferDrawerOpen: false,
-        diagnosticsOpen: true,
-      }),
-    ).toMatchObject({
-      layout: {
-        inspectorOpen: false,
-        transferDrawerOpen: false,
-        diagnosticsOpen: true,
-      },
-    });
-
-    const unsubscribeTransfers = api.onTransfersChanged(transferCallback);
-    unsubscribeTransfers();
-    expect(transferCallback).toHaveBeenCalledWith([]);
-
-    const unsubscribeSnapshot = api.onSnapshotChanged(snapshotCallback);
-    const unsubscribeNativeMenu = api.onNativeMenuCommand(vi.fn());
-    await api.setVerboseLogging(false);
-    await api.setLayout({
-      inspectorOpen: true,
-      transferDrawerOpen: true,
-      diagnosticsOpen: false,
-    });
-    unsubscribeSnapshot();
-    unsubscribeNativeMenu();
-    await api.setRowSoftCeiling(750_000);
-
-    expect(snapshotCallback).toHaveBeenCalledTimes(2);
-    expect(snapshotCallback).toHaveBeenNthCalledWith(
-      1,
-      expect.objectContaining({ config: expect.objectContaining({ verboseLogging: false }) }),
-    );
-    expect(snapshotCallback).toHaveBeenNthCalledWith(
-      2,
-      expect.objectContaining({
-        state: expect.objectContaining({
-          layout: {
-            inspectorOpen: true,
-            transferDrawerOpen: true,
-            diagnosticsOpen: false,
-          },
-        }),
-      }),
-    );
   });
 
-  it("keeps the active tab when closing a different tab", async () => {
-    const api = createE2eMockApi();
-    const snapshot = await api.snapshot();
-    const initialTab = snapshot.state.tabs[0];
+  it("can return a large deterministic object listing for virtual-scroll e2e coverage", async () => {
+    const previousLargeListFlag = process.env.BUCKY_E2E_LARGE_LIST;
+    process.env.BUCKY_E2E_LARGE_LIST = "1";
+    try {
+      const api = createE2eMockApi();
+      const result = await api.listPrefix({
+        bucket: "example-backups",
+        prefix: "",
+      } as Parameters<typeof api.listPrefix>[0]);
 
-    if (!initialTab) {
-      throw new Error("E2E mock should include a default tab.");
+      expect(result.loadedCount).toBe(2_000);
+      expect(result.rows).toHaveLength(2_000);
+      expect(result.rows[0]).toMatchObject({
+        id: "object:large/object-0001.json",
+        displayName: "object-0001.json",
+      });
+      expect(result.rows.at(-1)).toMatchObject({
+        id: "object:large/object-2000.json",
+        displayName: "object-2000.json",
+      });
+    } finally {
+      if (previousLargeListFlag === undefined) {
+        delete process.env.BUCKY_E2E_LARGE_LIST;
+      } else {
+        process.env.BUCKY_E2E_LARGE_LIST = previousLargeListFlag;
+      }
     }
-
-    const activeTab = {
-      ...initialTab,
-      id: "tab_secondary" as TabId,
-      prefix: "configs/",
-    };
-    await api.updateTab(activeTab);
-
-    const state = await api.closeTab(initialTab.id);
-
-    expect(state.activeTabId).toBe(activeTab.id);
-    expect(state.tabs).toEqual([activeTab]);
-    await expect(api.snapshot()).resolves.toMatchObject({
-      state: {
-        activeTabId: activeTab.id,
-        tabs: [activeTab],
-      },
-    });
-  });
-
-  it("updates deterministic connection snapshots without exposing secrets", async () => {
-    const api = createE2eMockApi();
-    const snapshotCallback = vi.fn<(next: RendererSnapshot) => void>();
-    const unsubscribe = api.onSnapshotChanged(snapshotCallback);
-
-    const created = await api.createConnection({
-      displayName: "Archive account",
-      provider: "minio",
-      endpoint: "http://127.0.0.1:9000",
-      region: "us-east-1",
-      addressing: "path",
-      skipTlsVerify: false,
-      acceptedHttpWarning: true,
-      pinnedBuckets: [" reports ", "reports", "logs"],
-      secret: {
-        accessKeyId: "AKIAE2ETEST",
-        secretAccessKey: "secret",
-      },
-    });
-    const createdConnection = created.config.connections.at(-1);
-
-    if (!createdConnection) {
-      throw new Error("E2E mock should append created connections.");
-    }
-
-    expect(createdConnection).toMatchObject({
-      id: "conn_e2e_2",
-      displayName: "Archive account",
-      provider: "minio",
-      endpoint: "http://127.0.0.1:9000",
-      region: "us-east-1",
-      addressing: "path",
-      maskedAccessKeyId: "AKIA...TEST",
-      acceptedHttpWarning: true,
-      pinnedBuckets: ["reports", "logs"],
-      status: "unverified",
-      secretStorage: "keyring",
-    });
-    expect(createdConnection).not.toHaveProperty("plaintextSecret");
-
-    const updated = await api.updateConnection({
-      id: createdConnection.id,
-      displayName: "Archive account updated",
-      provider: "cloudflare-r2",
-      endpoint: "https://account.example.com",
-      region: "eu-west-1",
-      addressing: "virtual",
-      skipTlsVerify: true,
-      acceptedHttpWarning: false,
-      pinnedBuckets: ["logs"],
-      customCaBundlePath: "/tmp/bucky-ca.pem",
-      secret: {
-        accessKeyId: "UPDATEDKEY9999",
-        secretAccessKey: "rotated",
-      },
-    });
-    const updatedConnection = updated.config.connections.find(
-      (connection) => connection.id === createdConnection.id,
-    );
-
-    expect(updatedConnection).toMatchObject({
-      displayName: "Archive account updated",
-      provider: "cloudflare-r2",
-      endpoint: "https://account.example.com",
-      region: "eu-west-1",
-      addressing: "virtual",
-      maskedAccessKeyId: "UPDA...9999",
-      skipTlsVerify: true,
-      acceptedHttpWarning: false,
-      customCaBundlePath: "/tmp/bucky-ca.pem",
-      pinnedBuckets: ["logs"],
-    });
-
-    const cleared = await api.updateConnection({
-      id: createdConnection.id,
-      customCaBundlePath: undefined,
-    });
-    expect(
-      cleared.config.connections.find((connection) => connection.id === createdConnection.id)
-        ?.customCaBundlePath,
-    ).toBeUndefined();
-
-    const removed = await api.removeConnection(createdConnection.id);
-    expect(removed.config.connections.map((connection) => connection.id)).not.toContain(
-      createdConnection.id,
-    );
-
-    await expect(
-      api.updateConnection({
-        id: "conn_missing" as Parameters<typeof api.updateConnection>[0]["id"],
-        displayName: "Missing",
-      }),
-    ).rejects.toThrow("Connection not found.");
-    unsubscribe();
-
-    expect(snapshotCallback).toHaveBeenCalledTimes(4);
-    expect(snapshotCallback).toHaveBeenNthCalledWith(
-      1,
-      expect.objectContaining({
-        config: expect.objectContaining({
-          connections: expect.arrayContaining([
-            expect.objectContaining({ id: createdConnection.id }),
-          ]),
-        }),
-      }),
-    );
-    expect(snapshotCallback).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        config: expect.objectContaining({
-          connections: expect.not.arrayContaining([
-            expect.objectContaining({ id: createdConnection.id }),
-          ]),
-        }),
-      }),
-    );
-  });
-
-  it("normalizes fallback connection inputs in the deterministic mock", async () => {
-    const api = createE2eMockApi();
-    const created = await api.createConnection({
-      displayName: " ",
-      provider: "unknown-provider",
-      endpoint: 42,
-      region: "",
-      addressing: "virtual",
-      skipTlsVerify: "yes",
-      acceptedHttpWarning: "yes",
-      pinnedBuckets: "logs",
-      secret: undefined,
-    } as unknown as Parameters<typeof api.createConnection>[0]);
-    const createdConnection = created.config.connections.at(-1);
-
-    if (!createdConnection) {
-      throw new Error("E2E mock should append fallback-normalized connections.");
-    }
-
-    expect(createdConnection).toMatchObject({
-      displayName: "Untitled connection",
-      provider: "custom",
-      endpoint: "",
-      region: "us-east-1",
-      addressing: "virtual",
-      maskedAccessKeyId: "",
-      skipTlsVerify: false,
-      acceptedHttpWarning: false,
-      pinnedBuckets: [],
-    });
-
-    const remembered = await api.rememberBucketRegion(createdConnection.id, "logs", "us-west-2");
-    expect(remembered.config.connections[0]?.bucketRegions.logs).toBeUndefined();
-    expect(
-      remembered.config.connections.find((connection) => connection.id === createdConnection.id)
-        ?.bucketRegions.logs,
-    ).toBe("us-west-2");
-
-    const updated = await api.updateConnection({
-      id: createdConnection.id,
-      displayName: 7,
-      provider: "unknown-provider",
-      endpoint: 10,
-      region: "",
-      addressing: "invalid",
-      pinnedBuckets: [" logs ", 7, "", "logs"],
-      secret: {
-        accessKeyId: " ",
-        secretAccessKey: "rotated",
-      },
-    } as unknown as Parameters<typeof api.updateConnection>[0]);
-    expect(updated.config.connections.at(-1)).toMatchObject({
-      displayName: "Untitled connection",
-      provider: "custom",
-      endpoint: "",
-      region: "us-east-1",
-      addressing: "path",
-      maskedAccessKeyId: "",
-      pinnedBuckets: ["logs"],
-    });
   });
 });
