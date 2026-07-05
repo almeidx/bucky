@@ -27,7 +27,8 @@ jobs:
           sudo apt-get install -y xvfb podman openssl
           sudo apt-get install -y libfuse2t64 || sudo apt-get install -y libfuse2
       - run: pnpm install --frozen-lockfile
-      - run: pnpm run check
+      - name: Static checks
+        run: pnpm run check:static
       - run: pnpm run coverage
       - name: Podman MinIO integration tests
         run: pnpm run test:minio
