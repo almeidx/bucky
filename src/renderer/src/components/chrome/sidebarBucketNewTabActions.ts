@@ -1,5 +1,5 @@
 import type { AppState } from "../../../../shared/types.js";
-import { connectionDialogSourceFromTab } from "../../appHelpers.js";
+import { connectionDialogSourceFromTab } from "../../utils/appHelpers.js";
 import {
   bucketNewTabForSource,
   isCurrentBucketNewTabActivation,

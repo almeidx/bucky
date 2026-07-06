@@ -1,5 +1,5 @@
 import type { BrowseTabState } from "../../../../shared/types.js";
-import { connectionDialogSourceFromTab, dialogSourceFromTab } from "../../appHelpers.js";
+import { connectionDialogSourceFromTab, dialogSourceFromTab } from "../../utils/appHelpers.js";
 import {
   STALE_TAB_ACTIVATION_STATUS,
   type TabLifecycleActionsOptions,

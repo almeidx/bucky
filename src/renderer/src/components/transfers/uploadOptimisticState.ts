@@ -1,4 +1,4 @@
-import { mergeRows } from "../../app/appCollectionState.js";
+import { mergeRows } from "../../app/state/appCollectionState.js";
 import type { UploadDialogState } from "../../state/dialogStore.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
 import { optimisticUploadRows } from "./uploadPathHelpers.js";

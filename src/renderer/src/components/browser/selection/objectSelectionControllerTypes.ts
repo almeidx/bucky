@@ -1,0 +1,45 @@
+import type { KeyboardEvent, MouseEvent, RefObject } from "react";
+import type { BrowseTabState, ObjectRow } from "../../../../../shared/types.js";
+import type { ContextMenuState } from "../../../state/contextMenuStore.js";
+
+export interface ObjectSelectionCleanupActions {
+  clearInspectorDetails(): void;
+  clearPreview(): void;
+  isPreviewOverlayOpen(): boolean;
+}
+
+export interface ObjectSelectionFocusActions {
+  setFocusedRowId(rowId: string | undefined): void;
+  setSelectedIndexAnchor(index: number | undefined): void;
+}
+
+export interface ObjectSelectionControllerOptions {
+  activeTab?: BrowseTabState;
+  cleanupActions: ObjectSelectionCleanupActions;
+  focusActions: ObjectSelectionFocusActions;
+  rows: ObjectRow[];
+  tableRef: RefObject<HTMLDivElement | null>;
+  visibleRows: ObjectRow[];
+  closeContextMenus(): void;
+  loadInspector(key: string): Promise<void>;
+  openRow(row: ObjectRow): Promise<void>;
+  showContextMenu(menu: ContextMenuState): void;
+  updateViewState(patch: Partial<BrowseTabState>, failureLabel: string): Promise<boolean>;
+}
+
+export interface ObjectSelectionController {
+  applySelectedRows(rows: ObjectRow[]): Promise<boolean>;
+  applySelectedRowsByIds(rowIds: string[]): Promise<boolean>;
+  clearSelectedRows(): Promise<void>;
+  currentKeyboardRowIndex(tab: BrowseTabState): number | undefined;
+  handleTableKeyDown(event: KeyboardEvent<HTMLDivElement>): Promise<void>;
+  openContextMenuForRow(row: ObjectRow, index: number, x: number, y: number): Promise<void>;
+  openRowContextMenu(
+    row: ObjectRow,
+    index: number,
+    event: MouseEvent<HTMLTableRowElement>,
+  ): Promise<void>;
+  rowAtKeyboardFocus(tab: BrowseTabState): ObjectRow | undefined;
+  selectAllLoaded(): Promise<void>;
+  selectRow(row: ObjectRow, index: number, event: MouseEvent<HTMLTableRowElement>): Promise<void>;
+}

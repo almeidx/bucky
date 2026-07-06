@@ -1,5 +1,5 @@
 import type { UseHotkeyDefinition } from "@tanstack/react-hotkeys";
-export { isPreviewableObjectRow } from "../app/appCollectionState.js";
+export { isPreviewableObjectRow } from "../app/state/appCollectionState.js";
 
 export function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) {

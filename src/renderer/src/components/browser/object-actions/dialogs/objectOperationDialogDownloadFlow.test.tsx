@@ -1,0 +1,38 @@
+/* @vitest-environment jsdom */
+import "@testing-library/jest-dom/vitest";
+import { screen, waitFor } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { connectionId, installAppTestHooks } from "../../../../test/appTestHarness.js";
+import { renderSelectedManifest } from "./objectOperationDialogFlowTestHelpers.js";
+
+describe("object operation dialog download flow", () => {
+  installAppTestHooks();
+
+  it("starts downloads from the inspector", async () => {
+    const { api, user } = await renderSelectedManifest();
+
+    await user.click(screen.getByLabelText("Download"));
+    expect(await screen.findByRole("dialog", { name: "Download dialog" })).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Choose download destination"));
+    await user.selectOptions(screen.getByLabelText("Local conflict policy"), "overwrite");
+    await user.click(screen.getByLabelText("Start download"));
+
+    await waitFor(() =>
+      expect(api.setDownloadPreferences).toHaveBeenCalledWith("/tmp/bucky-downloads", false),
+    );
+    await waitFor(() =>
+      expect(api.startDownload).toHaveBeenCalledWith({
+        connectionId,
+        bucket: "example-backups",
+        keys: ["manifest.json"],
+        prefixes: [],
+        destination: "/tmp/bucky-downloads",
+        destinationKind: "directory",
+        conflictPolicy: "overwrite",
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Download dialog" })).not.toBeInTheDocument(),
+    );
+  });
+});

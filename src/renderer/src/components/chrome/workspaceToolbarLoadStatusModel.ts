@@ -1,5 +1,5 @@
 import { estimateLoadAll } from "../../../../shared/model.js";
-import type { LoadAllReason } from "../../app/loadAllTypes.js";
+import type { LoadAllReason } from "../../app/load-all/loadAllTypes.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
 
 export interface WorkspaceToolbarLoadStatusModel {

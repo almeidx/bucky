@@ -1,5 +1,5 @@
 import type { BrowseTabState } from "../../../../shared/types.js";
-import { connectionSelectionSourceFromTab } from "../../appHelpers.js";
+import { connectionSelectionSourceFromTab } from "../../utils/appHelpers.js";
 import type { ConnectionSelectionSource } from "../../state/dialogSources.js";
 
 export interface TabLifecycleCloseContext {

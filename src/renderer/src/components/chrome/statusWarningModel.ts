@@ -1,5 +1,5 @@
 import type { ConnectionMetadata } from "../../../../shared/types.js";
-import { isSetupOnlyCapabilityWarning } from "../../app/appCapabilityWarnings.js";
+import { isSetupOnlyCapabilityWarning } from "../../app/state/appCapabilityWarnings.js";
 import { connectionHasStoredSecret, isHttpEndpoint } from "../connections/connectionHelpers.js";
 import type { StatusWarning } from "./StatusWarningStack.js";
 

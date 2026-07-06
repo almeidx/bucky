@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { manualBucketDialog } from "../../app/manualBucketActionRunnerTestFixtures.js";
+import { manualBucketDialog } from "../../app/buckets/manualBucketActionRunnerTestFixtures.js";
 import { manualBucketDialogFormValues } from "./useManualBucketDialogForm.js";
 
 describe("useManualBucketDialogForm helpers", () => {

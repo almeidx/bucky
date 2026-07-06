@@ -1,4 +1,4 @@
-import { normalizedProviderError } from "../../app/appErrorState.js";
+import { normalizedProviderError } from "../../app/state/appErrorState.js";
 
 export function presignSubmitFailureStatus(error: unknown): string {
   return (

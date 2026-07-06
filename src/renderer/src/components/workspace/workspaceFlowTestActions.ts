@@ -1,7 +1,7 @@
 import { vi } from "vitest";
-import type { ObjectTableSortColumn } from "../browser/ObjectTable.js";
-import type { BrowserPanelActions } from "../browser/useBrowserPanelActions.js";
-import type { InspectorPanelActions } from "../browser/useInspectorPanelActions.js";
+import type { ObjectTableSortColumn } from "../browser/object-table/ObjectTable.js";
+import type { BrowserPanelActions } from "../browser/shell/useBrowserPanelActions.js";
+import type { InspectorPanelActions } from "../browser/details/useInspectorPanelActions.js";
 import type { WorkspaceTopBarActions } from "../chrome/useWorkspaceTopBarActions.js";
 import type { TransferActivityActions } from "../transfers/useTransferActivityActions.js";
 

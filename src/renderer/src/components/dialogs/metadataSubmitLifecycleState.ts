@@ -3,7 +3,7 @@ import {
   isActiveDialogSource,
   isSameMetadataDialog,
   userActionErrorMessage,
-} from "../../appHelpers.js";
+} from "../../utils/appHelpers.js";
 import type { DialogState, MetadataDialogState } from "../../state/dialogStore.js";
 
 export const METADATA_SUBMIT_STALE_STATUS =

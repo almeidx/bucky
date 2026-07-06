@@ -4,7 +4,7 @@ import { AppButton } from "../ui/AppButton.js";
 import { dialogAccessibleName } from "./dialogAccessibleName.js";
 import type { ActiveDialogState } from "./DialogRenderer.types.js";
 import type { DialogStateUpdater } from "../../state/dialogStore.js";
-import { useEscapeHotkey } from "../../shortcuts/useEscapeHotkey.js";
+import { useEscapeHotkey } from "../../hooks/shortcuts/useEscapeHotkey.js";
 
 interface DialogFrameProps {
   children: ReactNode;

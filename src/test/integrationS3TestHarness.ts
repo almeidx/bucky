@@ -3,9 +3,9 @@ import { Agent as HttpsAgent, get as httpsGet } from "node:https";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { expect } from "vitest";
-import type { OperationQueue } from "../main/operationQueue.js";
-import type { AppPaths } from "../main/paths.js";
-import type { S3Adapter } from "../main/s3Adapter.js";
+import type { OperationQueue } from "../main/operations/operationQueue.js";
+import type { AppPaths } from "../main/app/paths.js";
+import type { S3Adapter } from "../main/s3/s3Adapter.js";
 import type { ConnectionId } from "../shared/types.js";
 
 export const required = [

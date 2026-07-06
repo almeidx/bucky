@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { useAppController } from "./app/useAppController.js";
+import { useAppController } from "./app/controller/useAppController.js";
 import { AppShell } from "./components/app/AppShell.js";
 import { BootScreen } from "./components/chrome/BootScreen.js";
 

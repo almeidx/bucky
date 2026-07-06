@@ -1,6 +1,6 @@
-import type { ConnectionCommandActions } from "../../app/useConnectionCommandActions.js";
-import type { ConnectionEditorActions } from "../../app/useConnectionEditorActions.js";
-import type { ManualBucketActions } from "../../app/useManualBucketActions.js";
+import type { ConnectionCommandActions } from "../../app/connections/useConnectionCommandActions.js";
+import type { ConnectionEditorActions } from "../../app/connections/useConnectionEditorActions.js";
+import type { ManualBucketActions } from "../../app/buckets/useManualBucketActions.js";
 import type { SidebarBucketActions, SidebarConnectionActions } from "./sidebarTypes.js";
 import type { SidebarNavigationActions } from "./useSidebarNavigationActions.js";
 

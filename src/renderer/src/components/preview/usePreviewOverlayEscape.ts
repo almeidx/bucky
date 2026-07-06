@@ -1,4 +1,4 @@
-import { useEscapeHotkey } from "../../shortcuts/useEscapeHotkey.js";
+import { useEscapeHotkey } from "../../hooks/shortcuts/useEscapeHotkey.js";
 
 interface PreviewOverlayEscapeOptions {
   onClose(): void;

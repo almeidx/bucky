@@ -2,10 +2,10 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ConfigStore } from "../main/configStore.js";
-import { Logger } from "../main/logger.js";
-import { S3Adapter } from "../main/s3Adapter.js";
-import { SecretStore } from "../main/secretStore.js";
+import { ConfigStore } from "../main/config/configStore.js";
+import { Logger } from "../main/logging/logger.js";
+import { S3Adapter } from "../main/s3/s3Adapter.js";
+import { SecretStore } from "../main/security/secretStore.js";
 import { createIntegrationPaths, tlsRequired } from "./integrationS3TestHarness.js";
 
 describe.skipIf(tlsRequired.some((name) => !process.env[name]))("MinIO/S3 TLS integration", () => {

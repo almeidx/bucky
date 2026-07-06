@@ -2,11 +2,11 @@ import { S3Client } from "@aws-sdk/client-s3";
 import { NodeHttpHandler } from "@smithy/node-http-handler";
 import { readFile } from "node:fs/promises";
 import { Agent as HttpsAgent } from "node:https";
-import { ConfigStore } from "../main/configStore.js";
-import { Logger } from "../main/logger.js";
-import { OperationQueue } from "../main/operationQueue.js";
-import { S3Adapter } from "../main/s3Adapter.js";
-import { SecretStore } from "../main/secretStore.js";
+import { ConfigStore } from "../main/config/configStore.js";
+import { Logger } from "../main/logging/logger.js";
+import { OperationQueue } from "../main/operations/operationQueue.js";
+import { S3Adapter } from "../main/s3/s3Adapter.js";
+import { SecretStore } from "../main/security/secretStore.js";
 import type { ConnectionId } from "../shared/types.js";
 import {
   createIntegrationPaths,

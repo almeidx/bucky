@@ -7,7 +7,7 @@ import type {
   PreviewResult,
   RendererSnapshot,
 } from "../../../../shared/types.js";
-import type { RegionRetryOptions } from "../../app/prefixPageListTypes.js";
+import type { RegionRetryOptions } from "../../app/prefixes/prefixPageListTypes.js";
 import type { ConnectionDialogSource } from "../../state/dialogSources.js";
 import type { ObjectDetailsUpdater } from "../../state/objectDetailsStore.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";

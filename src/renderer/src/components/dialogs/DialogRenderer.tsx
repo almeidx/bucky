@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { connectionSelectionSourceFromTab } from "../../appHelpers.js";
+import { connectionSelectionSourceFromTab } from "../../utils/appHelpers.js";
 import { useDialogState } from "../../state/dialogStore.js";
 import {
   useRendererActiveTab,

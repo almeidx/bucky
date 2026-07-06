@@ -1,5 +1,5 @@
 import type { PresignResult } from "../../../../shared/types.js";
-import { isSameDialogSource } from "../../appHelpers.js";
+import { isSameDialogSource } from "../../utils/appHelpers.js";
 import type { DialogSource } from "../../state/dialogSources.js";
 import type { DialogState } from "../../state/dialogStore.js";
 import type { PresignSubmitContext } from "./presignSubmitPlanning.js";

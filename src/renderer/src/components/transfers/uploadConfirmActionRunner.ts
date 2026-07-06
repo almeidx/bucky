@@ -1,6 +1,6 @@
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { BrowseTabState } from "../../../../shared/types.js";
-import { isSameUploadDialog } from "../../appHelpers.js";
+import { isSameUploadDialog } from "../../utils/appHelpers.js";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
 import { applyOptimisticUpload } from "./uploadOptimisticActions.js";

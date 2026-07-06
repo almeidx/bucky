@@ -1,5 +1,5 @@
 import type { BrowseTabState } from "../../../../shared/types.js";
-import { isActiveConnectionDialogSource, isActiveDialogSource } from "../../appHelpers.js";
+import { isActiveConnectionDialogSource, isActiveDialogSource } from "../../utils/appHelpers.js";
 import type { BucketContextMenuState, ContextMenuState } from "../../state/contextMenuStore.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
 

@@ -1,4 +1,4 @@
-import { isSameDialogSource, isSameDownloadDialog } from "../../appHelpers.js";
+import { isSameDialogSource, isSameDownloadDialog } from "../../utils/appHelpers.js";
 import type { DialogSource } from "../../state/dialogSources.js";
 import type { DialogState, DownloadDialogState } from "../../state/dialogStore.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";

@@ -5,7 +5,7 @@ import {
   isActiveConnectionSelectionSource,
   isTabActivationTargetInState,
   userActionErrorMessage,
-} from "../../appHelpers.js";
+} from "../../utils/appHelpers.js";
 import {
   STALE_TAB_LIFECYCLE_STATUS,
   type TabLifecycleActions,

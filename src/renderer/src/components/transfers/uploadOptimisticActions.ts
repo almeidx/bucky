@@ -1,5 +1,5 @@
 import type { BrowseTabState } from "../../../../shared/types.js";
-import { isActiveDialogSource } from "../../appHelpers.js";
+import { isActiveDialogSource } from "../../utils/appHelpers.js";
 import type { UploadDialogState } from "../../state/dialogStore.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
 import { optimisticUploadObjectPage, uploadQueuedObjectPage } from "./uploadOptimisticState.js";

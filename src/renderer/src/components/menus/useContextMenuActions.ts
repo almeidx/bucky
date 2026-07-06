@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import type { BrowseTabState } from "../../../../shared/types.js";
-import { useEscapeHotkey } from "../../shortcuts/useEscapeHotkey.js";
+import { useEscapeHotkey } from "../../hooks/shortcuts/useEscapeHotkey.js";
 import { useBucketContextMenu, useContextMenu } from "../../state/contextMenuStore.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
 import { createContextMenuActions, type ContextMenuActions } from "./contextMenuActionRunner.js";

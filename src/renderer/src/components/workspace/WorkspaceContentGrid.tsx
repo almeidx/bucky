@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
-import { BrowserPanel } from "../browser/BrowserPanel.js";
-import { InspectorPanel } from "../browser/InspectorPanel.js";
+import { BrowserPanel } from "../browser/shell/BrowserPanel.js";
+import { InspectorPanel } from "../browser/details/InspectorPanel.js";
 import type { WorkspaceProps } from "./workspaceTypes.js";
 
 interface WorkspaceContentGridProps {

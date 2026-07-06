@@ -17,7 +17,7 @@ import {
   browserObjectPage,
   browserTab,
   browserViewObjectRows,
-} from "../components/browser/browserViewModelStateTestHelpers.js";
+} from "../components/browser/shell/browserViewModelStateTestHelpers.js";
 import { useClipboardActions, type ClipboardActions } from "./useClipboardActions.js";
 
 type ClipboardActionsOptions = Parameters<typeof useClipboardActions>[0];

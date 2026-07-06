@@ -3,7 +3,7 @@ import {
   bucketSelectionSourceFromTab,
   isActiveBucketSelectionSource,
   isActiveConnectionDialogSourceInState,
-} from "../../appHelpers.js";
+} from "../../utils/appHelpers.js";
 import {
   bucketSelectionFailedObjectPage,
   staleBucketSelectionObjectPage,

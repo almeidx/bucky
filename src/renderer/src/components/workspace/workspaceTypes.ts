@@ -5,9 +5,9 @@ import type {
   LoadAllRequestState,
   PageListRequestState,
 } from "../../state/requestLifecycleStore.js";
-import type { BrowserPanelActions } from "../browser/useBrowserPanelActions.js";
-import type { BrowserViewModel } from "../browser/useBrowserViewModel.js";
-import type { InspectorPanelActions } from "../browser/useInspectorPanelActions.js";
+import type { BrowserPanelActions } from "../browser/shell/useBrowserPanelActions.js";
+import type { BrowserViewModel } from "../browser/shell/useBrowserViewModel.js";
+import type { InspectorPanelActions } from "../browser/details/useInspectorPanelActions.js";
 import type { StatusWarning } from "../chrome/StatusWarningStack.js";
 import type { WorkspaceTopBarActions } from "../chrome/useWorkspaceTopBarActions.js";
 import type { TransferActivityActions } from "../transfers/useTransferActivityActions.js";

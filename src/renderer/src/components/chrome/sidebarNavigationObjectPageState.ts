@@ -1,4 +1,4 @@
-import { userActionErrorMessage } from "../../appHelpers.js";
+import { userActionErrorMessage } from "../../utils/appHelpers.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
 
 const BUCKET_SELECTION_CHANGED_STATUS =

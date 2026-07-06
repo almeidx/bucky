@@ -1,4 +1,4 @@
-import { userActionErrorMessage } from "../../app/appErrorState.js";
+import { userActionErrorMessage } from "../../app/state/appErrorState.js";
 
 export type DownloadTargetCheckIntent = "open-dialog" | "start-default";
 

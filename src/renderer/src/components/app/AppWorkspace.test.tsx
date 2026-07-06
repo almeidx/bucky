@@ -17,7 +17,7 @@ import {
   resetTransferActivity,
   setDismissedWarningKeys,
 } from "../../state/transferActivityStore.js";
-import { objectRowElementId } from "../browser/objectTablePresentationModel.js";
+import { objectRowElementId } from "../browser/object-table/objectTablePresentationModel.js";
 import { makeConnection, makeSnapshot, makeTab, objectPage } from "./appRenderPropsTestHelpers.js";
 import { AppWorkspace } from "./AppWorkspace.js";
 

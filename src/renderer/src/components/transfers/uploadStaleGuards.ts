@@ -1,5 +1,9 @@
 import type { BrowseTabState } from "../../../../shared/types.js";
-import { isActiveDialogSource, isSameDialogSource, isSameUploadDialog } from "../../appHelpers.js";
+import {
+  isActiveDialogSource,
+  isSameDialogSource,
+  isSameUploadDialog,
+} from "../../utils/appHelpers.js";
 import type { DialogSource } from "../../state/dialogSources.js";
 import type { DialogStateUpdater, UploadDialogState } from "../../state/dialogStore.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";

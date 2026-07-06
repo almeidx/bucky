@@ -1,6 +1,6 @@
 import { ListFilter } from "lucide-react";
 import type { ReactElement } from "react";
-import { PathBar } from "../browser/PathBar.js";
+import { PathBar } from "../browser/shell/PathBar.js";
 import { Input } from "../ui/input.js";
 import { WorkspaceToolbarLoadStatus } from "./WorkspaceToolbarLoadStatus.js";
 import { WorkspaceToolbarNavigationControls } from "./WorkspaceToolbarNavigationControls.js";

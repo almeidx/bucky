@@ -3,7 +3,7 @@ import {
   isActiveConnectionSelectionSource,
   shellStatusForTab,
   userActionErrorMessage,
-} from "../../appHelpers.js";
+} from "../../utils/appHelpers.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
 import type { ConnectionSelectionSource } from "../../state/dialogSources.js";
 import { STALE_TAB_LIFECYCLE_STATUS } from "./tabLifecycleActionTypes.js";

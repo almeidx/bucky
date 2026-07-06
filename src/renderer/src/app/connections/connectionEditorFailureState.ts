@@ -1,0 +1,38 @@
+import type { ValidationResult } from "../../../../shared/types.js";
+import { normalizedProviderError, userActionErrorMessage } from "../state/appErrorState.js";
+
+export interface ConnectionTestFailureState {
+  message: string;
+  status: string;
+  validation: ValidationResult;
+}
+
+export function connectionTestFailureState(
+  error: unknown,
+  checkedAt: string,
+): ConnectionTestFailureState {
+  const normalizedError = normalizedProviderError(error);
+  const message = normalizedError?.message.trim() || userActionErrorMessage(error);
+  return {
+    message,
+    status: connectionTestFailedStatus(message),
+    validation: {
+      ok: false,
+      checkedAt,
+      message,
+      ...(normalizedError ? { error: normalizedError } : {}),
+    },
+  };
+}
+
+export function connectionSaveFailedStatus(error: unknown): string {
+  return `Connection save failed: ${userActionErrorMessage(error)}`;
+}
+
+export function connectionSnapshotRefreshFailedStatus(error: unknown): string {
+  return `Connection snapshot refresh failed: ${userActionErrorMessage(error)}`;
+}
+
+export function connectionTestFailedStatus(message: string): string {
+  return `Connection test failed: ${message}`;
+}

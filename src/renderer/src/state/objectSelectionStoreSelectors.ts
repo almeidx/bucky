@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { BrowseTabState, ObjectRow } from "../../../shared/types.js";
-import { selectedRowsForTab } from "../app/appCollectionState.js";
+import { selectedRowsForTab } from "../app/state/appCollectionState.js";
 import { useObjectPageRows } from "./objectPageStore.js";
 import { useRendererActiveTab } from "./rendererSnapshotStore.js";
 

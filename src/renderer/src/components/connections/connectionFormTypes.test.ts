@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 import { describe, expectTypeOf, it } from "vitest";
-import type { ConnectionEditorActions } from "../../app/connectionEditorActionTypes.js";
+import type { ConnectionEditorActions } from "../../app/connections/connectionEditorActionTypes.js";
 import type { DialogRendererProps } from "../dialogs/DialogRenderer.types.js";
 import { ConnectionForm } from "./ConnectionForm.js";
 import type { ConnectionFormProps } from "./connectionFormTypes.js";

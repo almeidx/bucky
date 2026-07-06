@@ -4,7 +4,7 @@ import {
   isTabActivationTargetInState,
   shellStatusForTab,
   userActionErrorMessage,
-} from "../../appHelpers.js";
+} from "../../utils/appHelpers.js";
 import type { ConnectionSelectionSource } from "../../state/dialogSources.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
 import { STALE_TAB_ACTIVATION_STATUS } from "./tabLifecycleActionTypes.js";

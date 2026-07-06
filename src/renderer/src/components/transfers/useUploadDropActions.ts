@@ -1,6 +1,6 @@
 import type { DragEvent } from "react";
 import type { BrowseTabState } from "../../../../shared/types.js";
-import { dialogSourceFromTab } from "../../appHelpers.js";
+import { dialogSourceFromTab } from "../../utils/appHelpers.js";
 import type { DialogSource } from "../../state/dialogSources.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
 import { uploadDragLeavePlan, uploadDragOverPlan, uploadDropPlan } from "./uploadDropState.js";

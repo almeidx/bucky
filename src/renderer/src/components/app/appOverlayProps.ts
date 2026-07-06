@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import type { ObjectRenameActions } from "../browser/objectRenameActionTypes.js";
+import type { ObjectRenameActions } from "../browser/object-actions/rename/objectRenameActionTypes.js";
 import type { AppOverlayLayer } from "./AppOverlayLayer.js";
 
 type AppOverlayLayerProps = ComponentProps<typeof AppOverlayLayer>;

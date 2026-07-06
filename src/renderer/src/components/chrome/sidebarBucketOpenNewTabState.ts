@@ -1,5 +1,8 @@
 import type { AppState, BrowseTabState } from "../../../../shared/types.js";
-import { isActiveConnectionDialogSource, isTabActivationTargetInState } from "../../appHelpers.js";
+import {
+  isActiveConnectionDialogSource,
+  isTabActivationTargetInState,
+} from "../../utils/appHelpers.js";
 import type { ConnectionDialogSource } from "../../state/dialogSources.js";
 import { newBucketRootTab } from "./sidebarNavigationTabBuilders.js";
 

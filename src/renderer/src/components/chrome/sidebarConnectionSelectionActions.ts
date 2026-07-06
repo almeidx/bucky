@@ -3,7 +3,7 @@ import {
   connectionSelectionSourceFromTab,
   isActiveConnectionSelectionSource,
   isConnectionSelectionTargetInState,
-} from "../../appHelpers.js";
+} from "../../utils/appHelpers.js";
 import {
   connectionSwitchFailedObjectPage,
   emptyConnectionSelectionObjectPage,

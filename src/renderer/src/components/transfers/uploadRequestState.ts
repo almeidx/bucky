@@ -1,5 +1,5 @@
 import type { UploadRequest } from "../../../../shared/types.js";
-import { userActionErrorMessage } from "../../appHelpers.js";
+import { userActionErrorMessage } from "../../utils/appHelpers.js";
 import type { DialogSource } from "../../state/dialogSources.js";
 import type { UploadDialogState } from "../../state/dialogStore.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";

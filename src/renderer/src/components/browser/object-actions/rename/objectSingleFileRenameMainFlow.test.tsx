@@ -1,0 +1,81 @@
+/* @vitest-environment jsdom */
+import "@testing-library/jest-dom/vitest";
+import { screen, waitFor, within } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import { connectionId, installAppTestHooks } from "../../../../test/appTestHarness.js";
+import {
+  clearRenameMocks,
+  findObjectList,
+  openRenameFileDialogWithF2,
+  renameFileDialogName,
+  renderSingleFileRenameRows,
+  selectSourceRow,
+  sourceObjectRow,
+  submitRenameFile,
+  typeRenameTarget,
+} from "./objectSingleFileRenameFlowTestHelpers.js";
+
+describe("single-file object rename main flow", () => {
+  installAppTestHooks();
+
+  it("opens a focused single-file rename flow from F2", async () => {
+    const { api } = await renderSingleFileRenameRows([sourceObjectRow()]);
+    const user = userEvent.setup();
+
+    const objectList = await findObjectList();
+    await selectSourceRow(user, objectList);
+    clearRenameMocks(api);
+
+    const dialog = await openRenameFileDialogWithF2(user);
+    expect(within(dialog).getByRole("heading", { name: "Rename File" })).toBeInTheDocument();
+    expect(within(dialog).getByText("api/meta.json")).toBeInTheDocument();
+    expect(within(dialog).getByText("api/")).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText("Destination bucket")).not.toBeInTheDocument();
+    expect(within(dialog).queryByLabelText("Destination prefix")).not.toBeInTheDocument();
+
+    const nameInput = within(dialog).getByLabelText("New file name");
+    expect(nameInput).toHaveFocus();
+    expect(nameInput).toHaveValue("meta.json");
+    expect(within(dialog).getByLabelText("Rename file")).toBeDisabled();
+
+    await typeRenameTarget(user, dialog, "schema.json");
+    await submitRenameFile(user, dialog);
+
+    await waitFor(() =>
+      expect(api.startRename).toHaveBeenCalledWith(
+        connectionId,
+        expect.objectContaining({
+          operation: "move",
+          sourceBucket: "example-backups",
+          destinationBucket: "example-backups",
+          destinationPrefix: "api/",
+          remoteConflictPolicy: "cancel",
+          items: [
+            expect.objectContaining({
+              sourceKey: "api/meta.json",
+              destinationKey: "api/schema.json",
+              deleteOriginalAfterCopy: true,
+            }),
+          ],
+        }),
+      ),
+    );
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          selectedKeys: ["api/schema.json"],
+          selectedRowIds: ["object:api/schema.json"],
+        }),
+      ),
+    );
+    expect(
+      await within(objectList).findByRole("rowheader", { name: "schema.json" }),
+    ).toBeInTheDocument();
+    expect(
+      within(objectList).queryByRole("rowheader", { name: "meta.json" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("Rename queued; updated loaded row.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: renameFileDialogName })).not.toBeInTheDocument();
+  });
+});

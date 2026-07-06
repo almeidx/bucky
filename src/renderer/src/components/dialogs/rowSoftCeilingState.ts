@@ -1,5 +1,5 @@
 import type { DialogState } from "../../state/dialogStore.js";
-import { userActionErrorMessage } from "../../app/appErrorState.js";
+import { userActionErrorMessage } from "../../app/state/appErrorState.js";
 import { suggestedRowSoftCeiling } from "./rowSoftCeilingSuggestionState.js";
 
 export type RowCeilingDialogState = Extract<DialogState, { kind: "row-ceiling" }>;

@@ -12,7 +12,7 @@ import {
   useRendererTabs,
   useRendererWorkspaceLayout,
 } from "../../state/rendererSnapshotStore.js";
-import { useBrowserViewModel } from "../browser/useBrowserViewModel.js";
+import { useBrowserViewModel } from "../browser/shell/useBrowserViewModel.js";
 import { Workspace } from "../workspace/Workspace.js";
 
 type WorkspaceProps = ComponentProps<typeof Workspace>;

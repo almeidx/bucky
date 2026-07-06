@@ -1,10 +1,10 @@
 import type { MouseEvent } from "react";
 import type { BrowseTabState } from "../../../../shared/types.js";
-import type { DirectJumpActions } from "../../app/useDirectJumpActions.js";
-import type { LoadAllActions } from "../../app/useLoadAllActions.js";
-import type { PrefixPageListActions } from "../../app/prefixPageListTypes.js";
-import type { BrowserNavigationActions } from "../browser/useBrowserNavigationActions.js";
-import type { ObjectTableViewStateActions } from "../browser/useObjectTableViewStateActions.js";
+import type { DirectJumpActions } from "../../app/direct-jump/useDirectJumpActions.js";
+import type { LoadAllActions } from "../../app/load-all/useLoadAllActions.js";
+import type { PrefixPageListActions } from "../../app/prefixes/prefixPageListTypes.js";
+import type { BrowserNavigationActions } from "../browser/navigation/useBrowserNavigationActions.js";
+import type { ObjectTableViewStateActions } from "../browser/object-table/useObjectTableViewStateActions.js";
 import type { TransferActions } from "../transfers/useTransferActions.js";
 import type { LayoutActions } from "./useLayoutActions.js";
 import type { TabLifecycleActions } from "./useTabLifecycleActions.js";

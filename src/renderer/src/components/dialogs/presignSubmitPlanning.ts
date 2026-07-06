@@ -1,6 +1,6 @@
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { BrowseTabState } from "../../../../shared/types.js";
-import { isActiveDialogSource } from "../../appHelpers.js";
+import { isActiveDialogSource } from "../../utils/appHelpers.js";
 import type { DialogSource } from "../../state/dialogSources.js";
 import type { DialogState } from "../../state/dialogStore.js";
 import { boundedPresignExpiry } from "./presignExpiryState.js";

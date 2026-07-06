@@ -10,7 +10,7 @@ import {
   useRendererImportAvailable,
   useRendererSnapshot,
 } from "../../state/rendererSnapshotStore.js";
-import { useBrowserViewModel } from "../browser/useBrowserViewModel.js";
+import { useBrowserViewModel } from "../browser/shell/useBrowserViewModel.js";
 import { CommandPalette } from "../command/CommandPalette.js";
 import { buildAppShellPaletteActions } from "./appShellPalettePropSection.js";
 
