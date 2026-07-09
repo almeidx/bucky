@@ -1,3 +1,4 @@
+import { formatCount } from "../../../../shared/model.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
 import type { LoadAllFailureSnapshot, LoadAllProgressSnapshot } from "./loadAllPageSnapshots.js";
 
@@ -13,7 +14,7 @@ export function loadAllProgressObjectPage({
     isTruncated,
     loading: Boolean(continuationToken),
     status: continuationToken
-      ? `Loading all rows (${rows.length.toLocaleString()} loaded).`
+      ? `Loading all rows (${formatCount(rows.length)} loaded).`
       : statusMessage,
     fullyLoaded: !isTruncated,
   };

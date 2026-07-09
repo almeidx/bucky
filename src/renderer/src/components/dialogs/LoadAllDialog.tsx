@@ -1,5 +1,6 @@
 import { ListFilter } from "lucide-react";
 import { type ReactElement } from "react";
+import { formatCount } from "../../../../shared/model.js";
 import { AppButton } from "../ui/AppButton.js";
 
 export type LoadAllReason = "filter" | "manual" | "sort";
@@ -22,7 +23,7 @@ export function LoadAllDialog({
     <div className="dialog-stack">
       <h2>{loadAllDialogTitle(reason)}</h2>
       <p>
-        {loadedCount.toLocaleString()} rows are loaded, and this prefix may contain more.{" "}
+        {formatCount(loadedCount)} rows are loaded, and this prefix may contain more.{" "}
         {estimateMessage}
       </p>
       {filterText && (

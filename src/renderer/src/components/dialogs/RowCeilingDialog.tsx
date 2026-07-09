@@ -1,4 +1,5 @@
 import { type ReactElement } from "react";
+import { formatCount } from "../../../../shared/model.js";
 import type { RowCeilingDialogState } from "../../state/dialogState.js";
 import { RowCeilingDialogActions } from "./RowCeilingDialogActions.js";
 import { RowCeilingDialogField } from "./RowCeilingDialogField.js";
@@ -28,8 +29,8 @@ export function RowCeilingDialog({
     >
       <h2>Row Soft Ceiling</h2>
       <p>
-        {dialog.loadedCount.toLocaleString()} rows are loaded and more rows are available.
-        Continuing may use substantial memory.
+        {formatCount(dialog.loadedCount)} rows are loaded and more rows are available. Continuing
+        may use substantial memory.
       </p>
       <RowCeilingDialogField
         dialog={dialog}

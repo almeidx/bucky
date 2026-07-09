@@ -16,7 +16,7 @@ describe("loadAllTerminalState", () => {
       continuationToken: "next-page",
       isTruncated: true,
       loading: false,
-      status: `Load all canceled after ${rows.length.toLocaleString()} loaded.`,
+      status: "Load all canceled after 1,200 loaded.",
       fullyLoaded: false,
     });
     expect(loadAllSoftCeilingObjectPage(snapshot)).toEqual({
@@ -24,7 +24,7 @@ describe("loadAllTerminalState", () => {
       continuationToken: "next-page",
       isTruncated: true,
       loading: false,
-      status: `Loaded ${rows.length.toLocaleString()} rows; row soft ceiling reached.`,
+      status: "Loaded 1,200 rows; row soft ceiling reached.",
       fullyLoaded: false,
     });
   });

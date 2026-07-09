@@ -1,3 +1,4 @@
+import { formatCount } from "../../shared/model.js";
 import type { ConnectionId, OperationDetail, OperationReport } from "../../shared/types.js";
 import { deleteBatchDetails } from "./operationQueueDeleteBatch.js";
 import type { DeleteInput } from "./operationQueueInputs.js";
@@ -30,8 +31,8 @@ export async function runDeleteOperation(
       host.updateReportSummary(
         report,
         phase === "listing"
-          ? `Delete running: ${discovered.toLocaleString()} object(s) discovered, ${report.succeeded.toLocaleString()} deleted.`
-          : `Delete running: deleting ${report.succeeded.toLocaleString()} of ${discovered.toLocaleString()} discovered object(s).`,
+          ? `Delete running: ${formatCount(discovered)} object(s) discovered, ${formatCount(report.succeeded)} deleted.`
+          : `Delete running: deleting ${formatCount(report.succeeded)} of ${formatCount(discovered)} discovered object(s).`,
       );
     };
     const flushPending = async (): Promise<void> => {
@@ -58,7 +59,7 @@ export async function runDeleteOperation(
       }
       host.updateReportSummary(
         report,
-        `Delete running: listing ${prefix} (${discovered.toLocaleString()} object(s) discovered).`,
+        `Delete running: listing ${prefix} (${formatCount(discovered)} object(s) discovered).`,
       );
       for await (const object of host.adapter.listObjectsRecursive(
         input.connectionId,

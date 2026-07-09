@@ -1,4 +1,9 @@
-export { contentDispositionForFilename, formatBytes, formatDuration } from "./modelFormatting.js";
+export {
+  contentDispositionForFilename,
+  formatBytes,
+  formatCount,
+  formatDuration,
+} from "./modelFormatting.js";
 export {
   connectionConcurrency,
   createDefaultTab,

@@ -1,3 +1,4 @@
+import { formatCount } from "../../../../../../shared/model.js";
 import type { ObjectPageState } from "../../../../state/objectPageStore.js";
 import { isRowDeletedByRequest } from "../../../../app/state/appCollectionState.js";
 
@@ -20,7 +21,7 @@ export function optimisticDeleteObjectPage(
 }
 
 export function optimisticDeleteLoadedRowsStatus(removedCount: number): string {
-  return `Delete queued; removed ${removedCount.toLocaleString()} loaded ${
+  return `Delete queued; removed ${formatCount(removedCount)} loaded ${
     removedCount === 1 ? "row" : "rows"
   }.`;
 }

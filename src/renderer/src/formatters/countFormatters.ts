@@ -1,5 +1,7 @@
+import { formatCount } from "../../../shared/model.js";
+
 export function pluralize(count: number, singular: string, plural = `${singular}s`): string {
-  return `${count.toLocaleString()} ${count === 1 ? singular : plural}`;
+  return `${formatCount(count)} ${count === 1 ? singular : plural}`;
 }
 
 export function formatItemCount(count: number): string {
@@ -7,5 +9,5 @@ export function formatItemCount(count: number): string {
 }
 
 export function formatSelectionCount(count: number): string {
-  return count === 0 ? "No selection" : `${count.toLocaleString()} selected`;
+  return count === 0 ? "No selection" : `${formatCount(count)} selected`;
 }

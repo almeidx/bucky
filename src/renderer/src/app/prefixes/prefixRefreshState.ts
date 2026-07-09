@@ -1,3 +1,4 @@
+import { formatCount } from "../../../../shared/model.js";
 import type {
   BrowseTabState,
   ListPrefixResult,
@@ -41,7 +42,7 @@ export function refreshedPrefixObjectPage(
     isTruncated: result.isTruncated,
     loading: false,
     status: reachedCeiling
-      ? `Loaded ${result.rows.length.toLocaleString()} rows; row soft ceiling reached.`
+      ? `Loaded ${formatCount(result.rows.length)} rows; row soft ceiling reached.`
       : result.statusMessage,
     fullyLoaded: !result.isTruncated,
   };

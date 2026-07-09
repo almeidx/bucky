@@ -1,3 +1,4 @@
+import { formatCount } from "../../../../shared/model.js";
 import type { ListPrefixResult } from "../../../../shared/types.js";
 import { userActionErrorMessage } from "../../utils/appHelpers.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
@@ -14,7 +15,7 @@ export function directJumpObjectPageForRows(
     isTruncated: rows.isTruncated,
     loading: false,
     status: reachedCeiling
-      ? `Loaded ${rows.rows.length.toLocaleString()} rows; row soft ceiling reached.`
+      ? `Loaded ${formatCount(rows.rows.length)} rows; row soft ceiling reached.`
       : rows.statusMessage,
     fullyLoaded: !rows.isTruncated,
   };

@@ -1,3 +1,4 @@
+import { formatCount } from "../../../../shared/model.js";
 import { getProviderTemplate } from "../../../../shared/providers.js";
 import type { ConnectionMetadata } from "../../../../shared/types.js";
 
@@ -53,7 +54,7 @@ function sidebarConnectionRowModel(
 }
 
 function formatConnectionCount(count: number): string {
-  return count === 1 ? "1 connection" : `${count.toLocaleString()} connections`;
+  return count === 1 ? "1 connection" : `${formatCount(count)} connections`;
 }
 
 function connectionProviderSummary(connection: ConnectionMetadata): string {

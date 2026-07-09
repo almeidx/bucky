@@ -1,4 +1,4 @@
-import { estimateLoadAll } from "../../../../shared/model.js";
+import { estimateLoadAll, formatCount } from "../../../../shared/model.js";
 import type { LoadAllReason } from "../../app/load-all/loadAllTypes.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
 
@@ -32,7 +32,7 @@ export function buildWorkspaceToolbarLoadStatusModel({
   return {
     filterScopeText: filterScopeTextForPage(page, filtered),
     loadAllAction,
-    loadedCountText: `${visibleRowCount.toLocaleString()} / ${page.rows.length.toLocaleString()}`,
+    loadedCountText: `${formatCount(visibleRowCount)} / ${formatCount(page.rows.length)}`,
     loading: page.loading,
   };
 }
@@ -42,10 +42,10 @@ function filterScopeTextForPage(
   filtered: boolean,
 ): string | undefined {
   if (page.isTruncated && !page.fullyLoaded) {
-    return `${filtered ? "Filtering" : "Showing"} ${page.rows.length.toLocaleString()} loaded rows; more may exist.`;
+    return `${filtered ? "Filtering" : "Showing"} ${formatCount(page.rows.length)} loaded rows; more may exist.`;
   }
   if (page.fullyLoaded && filtered) {
-    return `Filtering all ${page.rows.length.toLocaleString()} rows`;
+    return `Filtering all ${formatCount(page.rows.length)} rows`;
   }
   return undefined;
 }

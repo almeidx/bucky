@@ -1,5 +1,6 @@
 import { Link } from "lucide-react";
 import { type ReactElement } from "react";
+import { formatCount } from "../../../../shared/model.js";
 import type { PresignResult } from "../../../../shared/types.js";
 import { AppButton } from "../ui/AppButton.js";
 import { Textarea } from "../ui/textarea.js";
@@ -21,7 +22,7 @@ export function PresignDialogResult({
     <>
       <dl className="result-summary">
         <dt>Effective expiry</dt>
-        <dd>{result.expiresInSeconds.toLocaleString()} seconds</dd>
+        <dd>{formatCount(result.expiresInSeconds)} seconds</dd>
       </dl>
       <Textarea aria-label="Presigned URL" readOnly value={result.url} />
       <AppButton aria-label="Copy presigned URL" onClick={() => copyPresignedUrl(result.url)}>

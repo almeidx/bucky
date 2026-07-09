@@ -116,7 +116,7 @@
   "optionalDependencies": {
     "keytar": "^7.9.0"
   },
-  "packageManager": "pnpm@11.5.2",
+  "packageManager": "pnpm@11.10.0",
   "build": {
     "appId": "dev.almeidx.bucky",
     "productName": "Bucky",

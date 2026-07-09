@@ -1,3 +1,4 @@
+import { formatCount } from "../../../../shared/model.js";
 import type { BrowseTabState, BucketSummary } from "../../../../shared/types.js";
 import type { BucketListNotice } from "../../state/bucketListStore.js";
 import {
@@ -36,5 +37,5 @@ export function buildSidebarBucketSectionModel({
 }
 
 function formatBucketCount(count: number): string {
-  return count === 1 ? "1 bucket" : `${count.toLocaleString()} buckets`;
+  return count === 1 ? "1 bucket" : `${formatCount(count)} buckets`;
 }

@@ -1,4 +1,5 @@
 import { DEFAULT_IMAGE_PIXEL_LIMIT } from "../../shared/constants.js";
+import { formatCount } from "../../shared/model.js";
 import type { PreviewResult } from "../../shared/types.js";
 import { imagePreviewInfo } from "./s3PreviewImage.js";
 
@@ -23,7 +24,7 @@ export function previewImageResult(input: {
       title: input.key,
       contentType: input.contentType,
       bytesFetched: input.bytes.byteLength,
-      message: `Image dimensions ${image.width.toLocaleString()} x ${image.height.toLocaleString()} exceed the preview pixel cap. Download it to inspect the full content.`,
+      message: `Image dimensions ${formatCount(image.width)} x ${formatCount(image.height)} exceed the preview pixel cap. Download it to inspect the full content.`,
     };
   }
   return {

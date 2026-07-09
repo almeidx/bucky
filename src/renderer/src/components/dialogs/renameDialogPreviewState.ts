@@ -1,4 +1,8 @@
-import { makeObjectRow, renameDestinationKeyForRow } from "../../../../shared/model.js";
+import {
+  formatCount,
+  makeObjectRow,
+  renameDestinationKeyForRow,
+} from "../../../../shared/model.js";
 import type { ObjectRow } from "../../../../shared/types.js";
 
 export function renamedObjectRow(
@@ -33,7 +37,5 @@ export function renameOverwriteExamples(
     return renameDestinationKeyForRow(row, destinationPrefix, currentPrefix);
   });
   const hiddenCount = rows.length - examples.length;
-  return hiddenCount > 0
-    ? [...examples, `${hiddenCount.toLocaleString()} more target(s)`]
-    : examples;
+  return hiddenCount > 0 ? [...examples, `${formatCount(hiddenCount)} more target(s)`] : examples;
 }

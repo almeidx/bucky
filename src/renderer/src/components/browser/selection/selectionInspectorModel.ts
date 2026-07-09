@@ -1,3 +1,4 @@
+import { formatCount } from "../../../../../shared/model.js";
 import type { ObjectRow } from "../../../../../shared/types.js";
 
 export const SELECTION_INSPECTOR_VISIBLE_ROW_LIMIT = 8;
@@ -31,7 +32,7 @@ export function buildSelectionInspectorModel(rows: ObjectRow[]): SelectionInspec
     showFolderMarkers: folderMarkerCount > 0,
     showLoadedSize: objectCount > 0,
     singleRow,
-    title: singleRow ? singleRow.key : `${rows.length.toLocaleString()} selected`,
+    title: singleRow ? singleRow.key : `${formatCount(rows.length)} selected`,
     visibleRows: rows.slice(0, SELECTION_INSPECTOR_VISIBLE_ROW_LIMIT),
   };
 }

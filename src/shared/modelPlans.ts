@@ -1,4 +1,4 @@
-import { formatBytes } from "./modelFormatting.js";
+import { formatBytes, formatCount } from "./modelFormatting.js";
 import type { ConfirmationLevel, DeletePlan, LoadAllEstimate } from "./types.js";
 
 export { buildRenamePlan, renameDestinationKeyForRow } from "./modelRenamePlan.js";
@@ -13,7 +13,7 @@ export function estimateLoadAll(loadedCount: number, isTruncated: boolean): Load
     estimatedObjects,
     estimatedListRequests,
     estimatedMemoryBytes,
-    message: `About ${estimatedObjects.toLocaleString()} objects, ${estimatedListRequests.toLocaleString()} LIST requests, and ${formatBytes(
+    message: `About ${formatCount(estimatedObjects)} objects, ${formatCount(estimatedListRequests)} LIST requests, and ${formatBytes(
       estimatedMemoryBytes,
     )} RAM may be needed.`,
   };
@@ -51,9 +51,9 @@ export function deleteConfirmationPlan(input: {
       level === "typed"
         ? `Recursive delete will enumerate ${input.prefixes.join(", ")} as it runs; the total is still being discovered. Type ${typedValue === input.bucket ? "the bucket name" : "the exact prefix"} before deleting.`
         : level === "count"
-          ? `Delete ${count.toLocaleString()} selected objects?`
+          ? `Delete ${formatCount(count)} selected objects?`
           : count > 1
-            ? `Delete ${count.toLocaleString()} selected objects?`
+            ? `Delete ${formatCount(count)} selected objects?`
             : `Delete ${examples[0] ?? "selected object"}?`,
   };
 }

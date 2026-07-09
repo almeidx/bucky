@@ -1,4 +1,4 @@
-import { formatBytes } from "../../shared/model.js";
+import { formatBytes, formatCount } from "../../shared/model.js";
 import type { ByteProgress } from "./operationQueueUploadOperationTypes.js";
 
 export function runningUploadSummary(input: {
@@ -6,7 +6,7 @@ export function runningUploadSummary(input: {
   completed: number;
   bytes: ByteProgress;
 }): string {
-  return `Upload running: ${input.queued.toLocaleString()} queued, ${input.completed.toLocaleString()} complete, ${formatByteProgress(input.bytes)} uploaded.`;
+  return `Upload running: ${formatCount(input.queued)} queued, ${formatCount(input.completed)} complete, ${formatByteProgress(input.bytes)} uploaded.`;
 }
 
 function formatByteProgress(progress: ByteProgress): string {

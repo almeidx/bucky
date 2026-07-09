@@ -34,6 +34,12 @@ export function formatBytes(bytes?: number): string {
   return `${value.toFixed(value >= 10 ? 1 : 2)} ${unit}`;
 }
 
+const COUNT_FORMATTER = new Intl.NumberFormat("en-US");
+
+export function formatCount(count: number): string {
+  return COUNT_FORMATTER.format(count);
+}
+
 export function formatDuration(seconds: number): string {
   if (seconds < 60) {
     return `${seconds}s`;

@@ -1,3 +1,4 @@
+import { formatCount } from "../../shared/model.js";
 import type {
   ConnectionId,
   OperationReport,
@@ -32,7 +33,7 @@ export async function runRenameOperation(
     const updateProgress = () => {
       host.updateReportSummary(
         report,
-        `${operationNoun} running: ${report.succeeded.toLocaleString()} copied, ${report.failed.toLocaleString()} failed, ${report.canceled.toLocaleString()} canceled, ${skippedCount().toLocaleString()} skipped, ${discoveredFromPrefixes.toLocaleString()} discovered from prefixes.`,
+        `${operationNoun} running: ${formatCount(report.succeeded)} copied, ${formatCount(report.failed)} failed, ${formatCount(report.canceled)} canceled, ${formatCount(skippedCount())} skipped, ${formatCount(discoveredFromPrefixes)} discovered from prefixes.`,
       );
     };
 

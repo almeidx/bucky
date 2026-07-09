@@ -1,3 +1,4 @@
+import { formatCount } from "../../../../shared/model.js";
 import type { DialogState } from "../../state/dialogStore.js";
 import { userActionErrorMessage } from "../../app/state/appErrorState.js";
 import { suggestedRowSoftCeiling } from "./rowSoftCeilingSuggestionState.js";
@@ -44,5 +45,5 @@ export function rowSoftCeilingSaveFailureStatus(error: unknown): string {
 }
 
 export function rowSoftCeilingSavedStatus(nextCeiling: number): string {
-  return `Row soft ceiling raised to ${nextCeiling.toLocaleString()} rows.`;
+  return `Row soft ceiling raised to ${formatCount(nextCeiling)} rows.`;
 }
