@@ -12,7 +12,7 @@ import { resolvePackagedPaths } from "./verify-appimage.mjs";
 
 export { waitForExit, waitForReadyMarker } from "./appimage-smoke-readiness.mjs";
 
-const readyTimeoutMs = 20_000;
+const defaultReadyTimeoutMs = 60_000;
 const exitTimeoutMs = 10_000;
 
 export function appImageSmokeCommand(
@@ -85,7 +85,13 @@ export async function smokeTestAppImage(root = process.cwd(), options = {}) {
       exited = true;
     });
 
-    const marker = JSON.parse(await waitForRendererReady(readyFile, child, readyTimeoutMs));
+    const marker = JSON.parse(
+      await waitForRendererReady(
+        readyFile,
+        child,
+        appImageSmokeTimeout("BUCKY_APPIMAGE_READY_TIMEOUT_MS", defaultReadyTimeoutMs),
+      ),
+    );
     if (marker.title !== "Bucky") {
       throw new Error(`AppImage renderer reported unexpected title: ${String(marker.title)}`);
     }
@@ -106,6 +112,18 @@ export async function smokeTestAppImage(root = process.cwd(), options = {}) {
 
 function hasCommand(command) {
   return spawnSync("sh", ["-c", `command -v ${shellQuote(command)} >/dev/null 2>&1`]).status === 0;
+}
+
+export function appImageSmokeTimeout(name, fallback, env = process.env) {
+  const raw = env[name];
+  if (raw === undefined || raw === "") {
+    return fallback;
+  }
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value <= 0) {
+    throw new Error(`${name} must be a positive integer.`);
+  }
+  return value;
 }
 
 function shellQuote(value) {

@@ -40,9 +40,26 @@ describe("AppImage smoke script", () => {
 
     expect(script).toContain("BUCKY_E2E_READY_FILE");
     expect(script).toContain("BUCKY_E2E_QUIT_AFTER_READY");
+    expect(script).toContain("BUCKY_APPIMAGE_READY_TIMEOUT_MS");
     expect(script).toContain("xvfb-run");
     expect(script).toContain("--ozone-platform=x11");
     expect(script).toContain("--no-sandbox");
+  });
+
+  it("parses the AppImage readiness timeout override", async () => {
+    const smoke = await loadSmokeScript();
+
+    expect(smoke.appImageSmokeTimeout("BUCKY_APPIMAGE_READY_TIMEOUT_MS", 60_000, {})).toBe(60_000);
+    expect(
+      smoke.appImageSmokeTimeout("BUCKY_APPIMAGE_READY_TIMEOUT_MS", 60_000, {
+        BUCKY_APPIMAGE_READY_TIMEOUT_MS: "90000",
+      }),
+    ).toBe(90_000);
+    expect(() =>
+      smoke.appImageSmokeTimeout("BUCKY_APPIMAGE_READY_TIMEOUT_MS", 60_000, {
+        BUCKY_APPIMAGE_READY_TIMEOUT_MS: "0",
+      }),
+    ).toThrow("BUCKY_APPIMAGE_READY_TIMEOUT_MS must be a positive integer.");
   });
 
   it("builds an Xvfb-backed Linux AppImage command", async () => {

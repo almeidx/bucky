@@ -37,6 +37,11 @@ export type SmokeModule = {
     readyFile: string,
     baseEnv?: Record<string, string | undefined>,
   ): Record<string, string>;
+  appImageSmokeTimeout(
+    name: string,
+    fallback: number,
+    env?: Record<string, string | undefined>,
+  ): number;
   smokeTestAppImage(root?: string, options?: SmokeTestOptions): Promise<void>;
   waitForReadyMarker(path: string, child: SmokeChild, timeoutMs: number): Promise<string>;
   waitForExit(child: SmokeChild, timeoutMs: number): Promise<void>;
