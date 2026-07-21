@@ -1,0 +1,653 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+## [0.1.0-alpha.2] - 2026-07-21
+
+- test: fix release CI failures
+- ci: align project automation
+- Prepare v0.1.0-alpha.1 release (#2)
+- fix: relax AppImage smoke readiness timeout
+- fix: use package manager pnpm in workflows
+- fix: use deterministic count formatting
+- chore: refresh repo artifacts
+- Modernize app smoke, verification, and config handling (#1)
+- test: cover continuation prefetch errors
+- test: cover r2 copy metadata defaults
+- test: stabilize native history commands
+- test: cover startup layout commands
+- fix: stabilize rename dialog control height
+- fix: avoid duplicate upload preview keys
+- test: harden minio resume integration
+- fix: widen object names in list
+- test: cover failed details fallback summary
+- test: cover rename inspector optimism
+- test: cover inert delete and directory drops
+- fix: prioritize object names in list
+- test: cover rename cleanup failure
+- test: cover overwrite rename optimism
+- test: cover metadata clearing fallback
+- test: cover hidden storage sort state
+- fix: handle stale pinned bucket removal
+- fix: close shell tabs from native menu
+- fix: widen object list name column
+- test: cover stale bucket delete races
+- test: cover upload drag hover retention
+- test: cover upload drag feedback
+- refactor: simplify preview match loops
+- test: cover malformed upload drop roots
+- test: cover copy tagging fallback helper
+- test: cover naming verifier root ignores
+- test: add rename dialog visual coverage
+- test: cover timestamp and preview search behavior
+- test: remove class-name assertions
+- test: label runtime capability badges
+- test: remove css-only contract suite
+- test: keep import guidance dialog scoped
+- test: cover full bleed chrome contract
+- test: cover dialog theme surfaces
+- test: cover optimistic upload dedupe
+- test: cover metadata copy fallback
+- test: cover superseded startup refresh
+- test: cover r2 copy header normalization
+- test: cover stale bucket and rename guards
+- test: cover renderer rename and upload edges
+- test: cover overlay stacking contract
+- test: cover release version branches
+- fix: align shared app id
+- chore: retire broad verifier scripts
+- test: fix dark theme css contract lookup
+- chore: set application id
+- test: cover loaded rename destinations
+- test: cover foreground minio cleanup
+- Add release version scripts and fix platform tests
+- test: cover unreadable provider error fields
+- fix: stream hidden r2 copy-tag errors
+- test: pin selected path list visuals
+- test: cover unsupported copy phrases
+- test: cover provider inference branches
+- test: cover focused row cleanup
+- fix: preserve r2 import capabilities
+- fix: stream r2 server-side copy fallbacks
+- test: cover provider error collector
+- fix: fall back from unsupported R2 copy
+- test: cover license verifier read fallback
+- test: cover upload guards and copy fallbacks
+- fix: stream R2 single-object copies
+- test: cover Windows directory drops
+- test: cover upload discovery cancellation
+- test: cover workflow commands and transfer surfaces
+- fix: handle R2 copy tagging error fields
+- test: cover portal option variants
+- fix: fall back for R2 copy tagging
+- fix: support R2 custom endpoint renames
+- test: pin modal close button padding
+- test: pin command palette label clipping
+- test: cover no-connection palette shell
+- fix: model R2 object tagging capabilities
+- fix: avoid unsupported R2 tag copy header
+- fix: make single-file rename immediate
+- test: cover upload report drawer
+- test: cover bucket name copy targets
+- test: cover bucket context menu visually
+- test: cover stale bucket name copy
+- feat: copy bucket names from context menu
+- feat: show queued uploads in loaded rows
+- test: cover no-connection shell dialog
+- test: cover context menu fallback positions
+- test: cover duplicate next-page scrolls
+- test: pin upload drop overlay visuals
+- test: cover upload drops without bucket target
+- test: cover nested upload cancellation
+- test: cover load-all continuation progress
+- upload: accept drops across app shell
+- test: cover inactive bucket deletion
+- test: cover dropped entry callback failures
+- upload: support dropped directory entries
+- test: cover refresh race during delete
+- test: cover completed preview delete cleanup
+- test: extend visual smoke timeout
+- test: cover stale copy dialogs
+- test: cover active pinned bucket removal
+- test: cover upload cancellation queueing
+- test: cover upload transfer progress wording
+- test: cover copy workflow branches
+- feat: support directory upload drops
+- test: cover upload retry cancellation
+- test: cover upload cancellation edge cases
+- test: cover stale upload failures
+- test: cover upload picker edge states
+- test: cover upload drag guardrails
+- test: cover upload cancellation edges
+- test: cover upload command entrypoints
+- test: cover upload visual affordances
+- test: broaden upload workflow coverage
+- test: cover drag drop upload smoke
+- feat: add object upload workflow
+- chore: allow first-party upload scope
+- test: pin minio seed fixture shape
+- test: cover connection dialog rendered structure
+- test: pin connection dialog visual alignment
+- test: cover bare pnpm v11 declarations
+- test: pin table and inspector visual contracts
+- test: pin dark table visual contract
+- test: cover whole-text preview find
+- test: wait for diagnostic log writes
+- test: cover empty selection download shortcut
+- test: cover empty selection shortcuts
+- test: cover bucket aux clicks and stale selection
+- test: cover appimage duplicate callbacks
+- test: cover verifier fallback branches
+- test: cover appimage readiness races
+- test: cover pagination and appimage guards
+- test: cover missing active tab guards
+- test: cover connection shell bucket discovery
+- test: cover load all without continuation
+- test: cover prefetch soft ceiling
+- test: guard batch download picker state
+- test: cover stale download picker failure
+- test: cover stale connection cleanup response
+- test: cover pinned bucket removal failure
+- test: cover selection cleanup failure
+- test: cover preview cleanup on delete
+- test: cover preview action css contract
+- test: cover preview close cancellation
+- test: cover button icon css contract
+- test: cover bucket discovery races
+- test: cover keyboard non-interception paths
+- test: cover prefix delete inspector cleanup
+- test: cover stale edit and delete cleanup paths
+- test: cover stale bucket menu actions
+- test: cover bucket new tab failures
+- test: cover restored delete selection
+- feat: close tabs on middle click
+- feat: streamline bucket sidebar navigation
+- feat: close dialogs from backdrop clicks
+- test: cover active bucket delete cleanup
+- test: cover transfer drawer header toggle
+- test: cover delete cleanup failure
+- test: cover preview popover behavior
+- test: cover rclone-only import availability
+- test: cover native menu empty browse state
+- test: cover renderer timestamp and preview find fallbacks
+- test: cover logger rotation scan fallback
+- test: cover operation queue durability edges
+- test: cover portal openuri child errors
+- test: pin result validation panel layout
+- test: cover row ceiling raise gating
+- test: cover prefix refresh cancellation guard
+- test: cover escape noop state guard
+- test: cover startup bucket stale guard
+- test: cover bucket refresh stale guard
+- test: cover stale view state guards
+- test: cover pagination cancellation guards
+- test: cover startup failure guards
+- test: cover startup persistence visual guard
+- test: cover rename retry fallback
+- test: cover appimage readiness edges
+- test: cover preload copy and status visuals
+- test: cover smoke defaults and filter visuals
+- test: cover appimage verifier and preview visuals
+- test: cover portal fallback and sidebar visuals
+- test: cover store repair and connection visuals
+- test: cover startup menu and transfer visuals
+- test: cover shell refresh and tab visuals
+- ci: declare electron downloader dependency
+- test: cover diagnostics and validation edges
+- ci: disable sandbox for appimage smoke
+- test: cover context menu copy paths
+- test: wait for native menu listener
+- test: cover palette and context interactions
+- test: cover bucket delete diagnostics
+- ci: install fuse for appimage smoke
+- test: cover native menu browser commands
+- test: cover verifier script edge cases
+- fix: theme object table colors
+- test: cover verifier edge cases
+- test: cover ipc readiness fallbacks
+- test: verify preview overlay visually
+- test: cover appimage smoke orchestration
+- test: cover native menu commands
+- fix: allow builtin appimage dependencies
+- ci: inspect appimage asar via declared api
+- fix: keep bucket refresh failures visible
+- fix: label mdx objects as documents
+- feat: find text within preview overlay
+- fix: use stable object timestamp format
+- feat: focus loaded-row filter with ctrl-f
+- fix: prune queued deletes from loaded rows
+- test: wait for operation reports by event
+- fix: show object previews in overlay
+- fix: align app button contents
+- fix: hide setup-only shell warnings
+- fix: make object previews visible
+- fix: set native about metadata
+- fix: preview selected objects with space
+- fix: open rename from F2
+- fix: tighten explorer delete and pane layout
+- fix: add explorer selection and history shortcuts
+- fix: remove duplicate loaded-row filter
+- fix: clean up shell bucket warnings
+- fix: bound diagnostics panel overflow
+- test: refresh tab layout contracts
+- test: seed empty minio buckets
+- fix: move imports into connection dialog
+- feat: add bucket context delete action
+- fix: hide closed transfers drawer
+- fix: add visible tab close controls
+- fix: release inspector layout track
+- fix: align connection dialog fields
+- fix: improve connection dialog layout
+- fix: make explorer shell full bleed
+- feat: route shell actions through native menu
+- test: cover live download range resume
+- test: cover remote copy with minio
+- feat: support same-connection remote copy
+- test: smoke packaged appimage launch
+- test: execute appimage runtime metadata
+- fix: clean stale appimage artifacts
+- fix: verify emitted appimage arch token
+- test: cover narrow electron layout
+- test: cover stale presign preflight
+- test: cover presign in electron smoke
+- test: cover diagnostics in electron smoke
+- test: add electron visual pixel smoke
+- test: guard connection test form behavior
+- test: cover stale exact-file picker failures
+- fix: suppress stale download picker failures
+- fix: validate portal picker URI result shapes
+- test: force multipart copy in minio harness
+- test: cover detected preview decoder fallback
+- fix: ignore malformed provider tag sets
+- test: reject rust toolchain artifacts
+- test: guard no-rust workflow commands
+- fix: normalize import section names
+- fix: bound preview encoding labels
+- fix: reject invalid partial registry paths
+- test: cover preview detector fallbacks
+- fix: reject malformed detected preview encodings
+- fix: secure app temp parent permissions
+- fix: avoid rewriting future partial registries
+- fix: preserve future partial registries
+- fix: fail closed on future local schemas
+- fix: report provider retries accurately
+- fix: redact unknown provider messages
+- fix: warn on expired presign sessions
+- fix: honor preview charset hints
+- fix: repair partial registry temp permissions
+- fix: repair log file permissions on write
+- fix: repair partial registry permissions on load
+- fix: repair persisted file permissions on load
+- fix: normalize ipc secret expiry metadata
+- fix: ignore malformed import home roots
+- fix: normalize secret session expiry metadata
+- fix: align user agent app metadata
+- fix: ignore malformed xdg roots
+- fix: preserve failed partial sweep entries
+- test: block version-specific mvp scope drift
+- fix: honor stored http warning acceptance
+- fix: tolerate malformed import source paths
+- test: cover malformed workflow scope path
+- fix: require linux appimage build metadata
+- fix: guard loaded-row search wording
+- fix: normalize region header arrays
+- fix: normalize list row metadata
+- fix: drop blank provider tag keys
+- fix: ignore blank provider integrity headers
+- fix: normalize multipart copy metadata
+- fix: ignore blank preview content types
+- fix: drop blank inspector metadata values
+- fix: normalize provider request ids
+- fix: normalize metadata rewrite headers
+- fix: normalize bucket region header casing
+- test: cover throttling refresh diagnostics
+- fix: classify rate-limit errors as throttling
+- fix: classify Linux socket failures
+- fix: classify invalid access keys
+- fix: flatten presign filename separators
+- fix: sanitize C1 controls in presign filenames
+- fix: redact structured presign diagnostics
+- fix: classify SlowDown before generic 403
+- test: lock explorer layout CSS contract
+- test: cover Electron E2E harness
+- chore: clean TLS MinIO cert teardown
+- test: cover HTTP import query redaction
+- test: cover prefetch scroll threshold
+- test: cover palette direct path jumps
+- test: cover username-only import redaction
+- test: cover empty inspector metadata
+- test: cover stored theme restoration
+- test: cover rename overwrite preview overflow
+- test: cover blank rename destination buckets
+- test: cover primitive bucket discovery failures
+- test: cover clearing object tags
+- test: cover presign Error failures
+- test: cover canceled exact-file picker
+- test: cover canceled download picker
+- test: cover blank exact-file download targets
+- test: cover generic presign failures
+- test: cover generic object detail failures
+- test: cover tag edits without returned tags
+- test: cover metadata rewrites without storage class
+- test: cover malformed direct path failures
+- test: cover filtered keyboard anchor selection
+- test: cover legacy spacebar row selection
+- test: cover unanchored enter in object list
+- test: cover initial space row selection
+- test: cover initial shift range selection
+- fix: anchor restored selection ranges
+- test: cover same-prefix empty history
+- test: cover restored selection context menu
+- test: cover forward navigation persistence failure
+- test: cover back navigation persistence failure
+- test: cover forward history discovery failure
+- test: cover cross-bucket history navigation
+- test: cover same-prefix path history
+- test: cover superseded tab activation
+- test: cover no-connection shell activation
+- test: cover connection shell tab close
+- test: cover missing active tab recovery
+- test: cover regionless custom connection chrome
+- test: cover partial registry cleanup failures
+- test: cover blocked log rotation cleanup
+- test: cover desktop command spawn fallbacks
+- test: cover log rotation filename filtering
+- refactor: simplify HTTP warning endpoint fallback
+- test: cover non-string transport error codes
+- test: cover metadata-less transport causes
+- test: cover nullish nested transport causes
+- test: cover portal introspection timeout
+- test: cover token-only plaintext HTTP warning
+- test: cover restored validation metadata
+- test: cover repeated connection id collisions
+- test: cover IPC optional connection metadata
+- test: cover repeated tab id collisions
+- test: cover portal save fallback
+- test: cover IPC optional path inputs
+- test: cover range resume length changes
+- test: enforce generic fixture naming
+- test: cover portal picker error fallback
+- fix: ignore stale clipboard failures
+- fix: ignore stale region adoption failures
+- fix: ignore stale download start failures
+- fix: ignore stale metadata rewrite failures
+- fix: ignore stale tag edit start failures
+- fix: ignore stale rename start failures
+- fix: ignore stale delete start failures
+- fix: ignore stale presign results
+- fix: ignore stale download picker results
+- fix: bind post-close bucket discovery to active source
+- fix: bind explicit bucket refreshes to active source
+- fix: bind startup bucket discovery to active source
+- fix: bind validation bucket refreshes to active source
+- fix: bind removal cleanup fallback to active source
+- fix: bind prefetch loads to active source
+- fix: bind prefix refreshes to active source
+- fix: ignore stale new tab responses
+- fix: ignore stale tab close responses
+- fix: bind startup prefix loads to active source
+- fix: bind connection removal fallback to source
+- fix: merge import config snapshots
+- fix: bind region adoption retries to active source
+- fix: merge connection config snapshots
+- test: stabilize operation queue report waits
+- fix: merge preference snapshots into latest state
+- fix: merge layout updates into latest state
+- fix: bind view state updates to source tab
+- chore: stabilize startup snapshot effect
+- fix: bind prefix navigation to source state
+- fix: bind direct path jumps to source prefix
+- fix: bind tab activation to source state
+- fix: bind connection selection to source tab
+- fix: bind bucket selection to source tab
+- fix: bind load-all dialogs to source prefix
+- fix: bind manual bucket dialogs to source connection
+- fix: bind context menus to source selection
+- fix: bind previews to source object
+- fix: bind presign dialogs to source object
+- fix: bind metadata dialogs to source object
+- fix: bind rename dialogs to source tab
+- fix: bind delete confirmations to source tab
+- fix: bind download dialogs to source tab
+- fix: skip stale region adoption retries
+- fix: avoid stale bucket refresh after validation
+- test: expose tls minio lifecycle scripts
+- test: cover import palette gating
+- test: cover stale connection removal
+- fix: skip duplicate manual bucket writes
+- fix: preserve manual bucket saves
+- fix: clear stale rows after removing connection
+- test: cover palette bucket pinning
+- test: guard explorer visual contract
+- test: cover first download default
+- test: guard external integration gates
+- test: require mvp ci gates
+- test: guard packaging workflow scope
+- test: guard appimage target metadata
+- security: tighten renderer csp
+- test: guard license metadata
+- test: guard rust package metadata
+- test: guard pnpm workflow usage
+- test: speed exhaustive rename conflict fixture
+- test: guard telemetry source paths
+- test: guard self-update scope
+- test: guard non-s3 provider scope
+- test: guard multi-window scope
+- test: guard multipart download scope
+- test: guard sync mirror scope
+- test: bound minio readiness polling
+- test: guard cross-connection transfer scope
+- fix: preserve storage class on metadata rewrite
+- test: cover file palette tab closing
+- test: cover restored tab id collision repair
+- test: cover connection removal cancel
+- test: cover transfer drawer palette toggle
+- feat: make transfer drawer collapsible
+- feat: remove connections from editor
+- feat: surface primary object inspector actions
+- test: guard loaded-filter wording
+- test: guard proxy configuration scope
+- test: guard appimage-only packaging scope
+- test: guard post-mvp preview scope
+- test: enforce pnpm v11 project guard
+- test: guard post-mvp scope boundaries
+- test: guard folder marker creation scope
+- fix: avoid dns substring error misclassification
+- test: guard visible upload labels
+- fix: strip dev csp from packaged renderer
+- test: cover chrome palette toggles
+- test: cover renderer image labels
+- fix: guard renderer stylesheet tokens
+- feat: expose more chrome commands
+- feat: wire top menu commands
+- fix: expose effective inspector region
+- fix: show fetched tags in inspector
+- feat: label renderer object types
+- test: guard mvp upload exclusion
+- test: guard against crash uploads
+- fix: submit typed confirmations with enter
+- test: verify packaged renderer csp
+- fix: scope http warnings to credentials
+- test: model e2e mock connection updates
+- test: cover e2e mock inactive tab close
+- fix: normalize diagnostic region metadata
+- fix: classify nested provider causes
+- fix: drop duplicate provider metadata keys
+- fix: normalize provider metadata keys
+- refactor: state local path split invariant
+- refactor: tighten report key redaction
+- test: cover malformed secret payloads
+- test: cover malformed versioning status
+- refactor: make download chunk conversion explicit
+- refactor: require download retry context
+- test: cover queued write cancellation race
+- test: cover local conflict exhaustion
+- fix: require retryable write reports
+- fix: restart complete retry parts
+- fix: ignore stale parts on fresh downloads
+- fix: require etag for range retry
+- fix: reset queued retry progress
+- fix: count actual partial sweep removals
+- fix: fail closed on local probe errors
+- fix: reject symlink part files
+- fix: detect symlink download conflicts
+- fix: reject non-file overwrite downloads
+- fix: bound blob preview reads
+- test: cover canceled delete batch rejection
+- ui: distinguish validation refresh failures
+- ui: preserve buckets on refresh failure
+- ui: keep prefix state failures local
+- ui: surface navigation state failures
+- ui: surface selection state failures
+- ui: surface loaded-row view failures
+- ui: surface tab lifecycle failures
+- ui: surface inspector layout failures
+- ui: surface request cancellation failures
+- ui: surface transfer drawer action failures
+- ui: surface diagnostics layout failures
+- ui: surface verbose logging failures
+- ui: keep failed row ceiling saves visible
+- ui: keep failed region adoption visible
+- ui: surface download picker failures
+- ui: fail closed on download target checks
+- ui: surface failed download starts
+- ui: keep failed metadata starts visible
+- ui: keep failed tag starts visible
+- ui: keep failed rename starts visible
+- ui: keep failed delete starts visible
+- ui: keep connection save failures visible
+- ui: keep manual bucket save failures visible
+- ui: surface rejected connection tests
+- test: cover blank region mismatch prompts
+- test: cover minio tls harness wiring
+- test: cover minio region mismatch refresh
+- test: cover command palette refresh
+- test: cover malformed node stream downloads
+- queue: isolate change listener failures
+- test: cover blank download destinations
+- queue: simplify download verifier invariants
+- test: cover created connection sidebar state
+- test: cover appimage architecture resolution
+- test: cover fallback id generation
+- test: cover separator-only rename destinations
+- test: cover stable missing-metadata sorting
+- test: cover malformed row ceiling strings
+- test: cover malformed restored tab lists
+- platform: fail closed without PATH
+- test: cover stable state persistence paths
+- test: cover callable download body iterables
+- queue: normalize download checksums once
+- adapter: simplify preview timeout cleanup
+- adapter: always report validation bucket count
+- adapter: type normalized provider tags
+- adapter: require limiter for multipart copy
+- queue: reject blank rename prefix context
+- test: cover omitted prefix rename plans
+- refactor: simplify direct jump prefix fallback
+- test: cover missing provider tag values
+- ui: keep new connection endpoint blank
+- test: cover palette connection editor
+- test: cover palette download selection
+- test: cover palette delete confirmation
+- test: cover palette rename flow
+- test: cover palette object preview
+- test: cover palette tag editing
+- test: cover palette metadata rewrite
+- test: cover palette select all
+- test: cover palette s3 uri copy
+- test: cover blank import warning endpoints
+- packaging: include arch in appimage artifact
+- test: cover terminal progress stability
+- ui: validate image preview data urls
+- test: cover recursive delete listing failure
+- test: cover download enqueue cancellation
+- test: cover recursive delete prefix cancellation
+- test: cover early rename cancellation
+- test: cover rename copy abort cancellation
+- test: cover recursive rename prefix cancellation
+- test: cover recursive rename stop paths
+- queue: encode operation controller invariant
+- test: cover sidebar count plurals
+- queue: keep canceled transfers terminal
+- ui: refine sidebar provider chrome
+- test: cover callable preview iterables
+- preview: tighten image helper contracts
+- test: tighten safety helper coverage
+- preview: detect common config text objects
+- preview: classify common extensionless text files
+- security: canonicalize external url handoffs
+- test: cover remaining meta accelerators
+- security: block external urls with userinfo
+- test: cover meta command palette shortcut
+- test: cover meta keyboard accelerators
+- state: ignore unknown closed tab ids
+- test: cover blank close tab requests
+- state: normalize closed tab ids
+- test: cover malformed portal picker uris
+- test: cover prefix refresh cancellation
+- checks: cover no rust verifier
+- checks: enforce no rust artifacts
+- ui: enrich browser status bar context
+- config: parse restored plaintext session expiry
+- state: cover malformed restored sort metadata
+- reports: trim restored report text
+- diagnostics: trim live diagnostic text
+- diagnostics: trim restored diagnostic text
+- reports: drop incomplete restored errors
+- state: drop incomplete restored history
+- reports: repair restored report timestamps
+- types: hide plaintext secrets from renderer config
+- ipc: strip plaintext secrets from snapshots
+- config: trim restored connection metadata
+- config: reject malformed row ceilings
+- secrets: validate plaintext disclosure timestamps
+- config: validate restored timestamps
+- config: deduplicate restored connection ids
+- config: require disclosed plaintext secrets
+- state: fail closed tab loaded state
+- state: fail closed restored sort completion
+- state: trim restored location ids
+- reports: drop malformed restored error metadata
+- reports: reject blank restored report ids
+- config: repair restored timestamps
+- config: drop restored loading status
+- config: normalize restored validation
+- config: repair malformed restored ids
+- config: drop malformed restored connections
+- state: drop malformed restored history
+- state: drop malformed restored tabs
+- state: repair duplicate restored tab ids
+- test: bound live drawer report restore
+- test: keep restored region hints
+- test: keep details with malformed errors
+- scripts: derive AppImage verifier path
+- main: prefer byte signatures for image previews
+- main: use detected image preview media types
+- test: cover malformed bucket region restore
+- test: cover malformed rename prefix destination
+- test: cover malformed diagnostic text
+- test: cover portal open cleanup failure
+- test: cover directory sync open failure
+- main: bundle preload for renderer sandbox
+- renderer: add region adoption loop guard
+- renderer: keep inert region prompts suppressed
+- main: normalize connection-only adapter ids
+- main: normalize direct jump identity
+- test: harden minio podman credential handoff
+- main: redact diagnostic transport fields
+- main: validate provider error metadata
+- main: validate restored report provider metadata
+- main: cover portal picker timeout fallback
+- renderer: cover normalized metadata no-op
+- renderer: cover metadata reorder no-op
+- test: preserve restored report error taxonomy
+- main: cover missing preview content-type inference
+- test: clean fsync fallback fixtures deterministically
+- main: cover direct preview body variants
+- main: cover preview body shape fallbacks
+- renderer: surface import workflow failures
+- renderer: make startup snapshot failures retryable
+- main: finish recursive write aborts as canceled
+- preload: contain snapshot refresh failures
+- main: contain best-effort warning writes
+- first commit
