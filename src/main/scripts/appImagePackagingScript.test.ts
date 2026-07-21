@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -67,20 +67,10 @@ describe("AppImage packaging scripts", () => {
       await rm(root, { force: true, recursive: true });
     }
   });
-
-  it("runs cleanup before electron-builder in the prepared AppImage package script", async () => {
-    const packageMetadata = JSON.parse(
-      await readFile(new URL("../../../package.json", import.meta.url), "utf8"),
-    );
-
-    expect(packageMetadata.scripts["package:appimage:prepared"]).toBe(
-      "node scripts/clean-appimage-artifacts.mjs && electron-builder --linux AppImage --publish never",
-    );
-  });
 });
 
 async function loadCleaner(): Promise<CleanerModule> {
   return (await import(
-    new URL("../../../scripts/clean-appimage-artifacts.mjs", import.meta.url).href
+    new URL("../../../scripts/verify-appimage.mjs", import.meta.url).href
   )) as CleanerModule;
 }

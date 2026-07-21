@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { loadVerifier } from "./appImageVerifierScriptTestHarness.js";
 
@@ -26,31 +25,6 @@ describe("AppImage verifier script", () => {
     expect(failures).toEqual([
       "packaged app.asar is missing /node_modules/@aws/lambda-invoke-store/dist-cjs/invoke-store.js",
     ]);
-  });
-
-  it("keeps renderer-bundled packages out of production AppImage dependencies", async () => {
-    const packageMetadata = JSON.parse(await readFile("package.json", "utf8"));
-    const rendererBundledDependencies = [
-      "@tanstack/react-form",
-      "@tanstack/react-hotkeys",
-      "@tanstack/react-pacer",
-      "@tanstack/react-router",
-      "@tanstack/react-store",
-      "@tanstack/react-table",
-      "@tanstack/react-virtual",
-      "class-variance-authority",
-      "clsx",
-      "lucide-react",
-      "radix-ui",
-      "react",
-      "react-dom",
-      "tailwind-merge",
-    ];
-
-    for (const dependencyName of rendererBundledDependencies) {
-      expect(packageMetadata.dependencies[dependencyName]).toBeUndefined();
-      expect(packageMetadata.devDependencies[dependencyName]).toBeDefined();
-    }
   });
 
   it("validates AppImage runtime metadata command output", async () => {

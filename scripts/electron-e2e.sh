@@ -9,7 +9,7 @@ else
   pnpm run build:renderer
 fi
 
-node scripts/ensure-electron-binary.mjs
+pnpm exec install-electron
 
 export BUCKY_E2E_MOCK=1
 export NODE_ENV=test
