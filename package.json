@@ -74,7 +74,7 @@
     "xml-naming": "0.1.0"
   },
   "devDependencies": {
-    "@electron/asar": "3.4.1",
+    "@electron/asar": "4.2.0",
     "@electron/get": "5.0.0",
     "@playwright/test": "^1.60.0",
     "@tailwindcss/vite": "^4.3.1",
