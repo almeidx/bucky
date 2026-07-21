@@ -11,6 +11,7 @@ import {
 } from "./stateStoreNormalization.js";
 
 export class StateStore {
+  private saveQueue: Promise<void> = Promise.resolve();
   private state: AppState = defaultState();
 
   constructor(private readonly paths: AppPaths) {}
@@ -32,8 +33,15 @@ export class StateStore {
   }
 
   async save(): Promise<void> {
+    const payload = JSON.stringify(this.state, null, 2);
+    const pending = this.saveQueue.then(() => this.writeState(payload));
+    this.saveQueue = pending.catch(() => undefined);
+    await pending;
+  }
+
+  private async writeState(payload: string): Promise<void> {
     const tmp = `${this.paths.stateFile}.tmp`;
-    await writeFile(tmp, JSON.stringify(this.state, null, 2), { mode: 0o600 });
+    await writeFile(tmp, payload, { mode: 0o600 });
     await chmod(tmp, 0o600);
     await rename(tmp, this.paths.stateFile);
   }

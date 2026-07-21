@@ -30,6 +30,28 @@ describe("StateStore", () => {
     }
   });
 
+  it("serializes overlapping state updates", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      const store = new StateStore(paths);
+      const initial = await store.load();
+      const tab = initial.tabs[0]!;
+
+      await Promise.all(
+        Array.from({ length: 32 }, (_, index) =>
+          store.updateTab({ ...tab, bucket: "bucket", prefix: `folder-${index}/` }),
+        ),
+      );
+
+      const persisted = JSON.parse(await readFile(paths.stateFile, "utf8")) as {
+        tabs: Array<{ prefix?: string }>;
+      };
+      expect(persisted.tabs[0]?.prefix).toBe("folder-31/");
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("repairs permissive existing state file permissions after load", async () => {
     const { root, paths } = await tempPaths();
     try {
