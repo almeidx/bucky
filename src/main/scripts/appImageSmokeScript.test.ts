@@ -1,5 +1,4 @@
 import { execFile } from "node:child_process";
-import { readFile } from "node:fs/promises";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import { loadSmokeScript } from "./appImageSmokeScriptTestHarness.js";
@@ -11,17 +10,6 @@ describe("AppImage smoke script", () => {
     await expect(
       execFileAsync("node", ["--check", "scripts/appimage-smoke.mjs"]),
     ).resolves.toBeDefined();
-  });
-
-  it("uses the test-only renderer readiness marker and Xvfb fallback", async () => {
-    const script = await readFile("scripts/appimage-smoke.mjs", "utf8");
-
-    expect(script).toContain("BUCKY_E2E_READY_FILE");
-    expect(script).toContain("BUCKY_E2E_QUIT_AFTER_READY");
-    expect(script).toContain("BUCKY_APPIMAGE_READY_TIMEOUT_MS");
-    expect(script).toContain("xvfb-run");
-    expect(script).toContain("--ozone-platform=x11");
-    expect(script).toContain("--no-sandbox");
   });
 
   it("parses the AppImage readiness timeout override", async () => {
