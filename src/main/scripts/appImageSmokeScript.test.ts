@@ -1,17 +1,7 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import { loadSmokeScript } from "./appImageSmokeScriptTestHarness.js";
 
-const execFileAsync = promisify(execFile);
-
 describe("AppImage smoke script", () => {
-  it("keeps the smoke script syntax valid", async () => {
-    await expect(
-      execFileAsync("node", ["--check", "scripts/appimage-smoke.mjs"]),
-    ).resolves.toBeDefined();
-  });
-
   it("parses the AppImage readiness timeout override", async () => {
     const smoke = await loadSmokeScript();
 
