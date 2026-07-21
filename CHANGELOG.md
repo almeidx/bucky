@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.0-alpha.4] - 2026-07-21
+
+- deps: remove unused Smithy packages (#19)
+- deps: Lock file maintenance (#14)
+- Remove minimumReleaseAgeExclude entries
+- deps: Update dependency electron to v43 (#7)
+- deps: Update patch/minor dependencies (#13)
+- ci: shard unit tests (#18)
+- deps: Update dependency @electron/asar to v4 (#3)
+- deps: Update dependency @testing-library/jest-dom to v7 (#16)
+- deps: Update dependency @smithy/is-array-buffer to v4 (#5)
+- deps: Update dependency @smithy/util-buffer-from to v4 (#6)
+- test: remove brittle script assertions (#17)
+- fix: remove stale AppImage CI assertion (#15)
+- deps: Update dependency typescript to v7 (#8)
+- deps: Update dependency @nodable/entities to v3 (#4)
+- ci: run unit tests in CI
+- ci: remove AppImage packaging from CI
+- deps: Update Node.js to v26.5.0 (#12)
+- fix: serialize overlapping state updates
+
 ## [0.1.0-alpha.3] - 2026-07-21
 
 - ci: support immutable releases
