@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.0-alpha.3] - 2026-07-21
+
+- ci: support immutable releases
+
 ## [0.1.0-alpha.2] - 2026-07-21
 
 - test: fix release CI failures
