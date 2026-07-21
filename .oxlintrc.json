@@ -1,7 +1,18 @@
 {
-  "ignorePatterns": ["dist/**", "release/**", "node_modules/**", "coverage/**"],
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": {
+    "correctness": "error"
+  },
+  "ignorePatterns": ["dist", "release", "node_modules", "coverage"],
   "rules": {
     "no-console": "off",
-    "react/jsx-no-useless-fragment": "warn"
+    "no-unused-vars": "error",
+    "react/jsx-no-useless-fragment": "warn",
+    "vitest/expect-expect": [
+      "error",
+      {
+        "assertFunctionNames": ["expect", "expect*"]
+      }
+    ]
   }
 }

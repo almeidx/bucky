@@ -1,85 +1,186 @@
-name: Prepare release
+name: Prepare Release
 
 on:
   workflow_dispatch:
     inputs:
-      version:
-        description: Release version, for example 0.2.0 or 0.2.0-beta.1
+      bump:
+        description: Version bump type
         required: true
-        type: string
-
-permissions:
-  contents: write
-  pull-requests: write
+        default: patch
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+          - prerelease
+      prerelease_tag:
+        description: Pre-release tag to use when bump is prerelease.
+        required: true
+        default: alpha
+        type: choice
+        options:
+          - alpha
+          - beta
+          - rc
 
 concurrency:
-  group: prepare-release-${{ github.event.inputs.version }}
+  group: release-prepare
   cancel-in-progress: false
 
 jobs:
   prepare:
+    name: Prepare Release PR
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
         with:
-          node-version: "26"
+          node-version-file: .node-version
           cache: pnpm
+
       - run: pnpm install --frozen-lockfile
-      - name: Prepare release metadata
-        id: release
-        run: |
-          version="$(pnpm --silent run release:prepare "${{ inputs.version }}")"
-          pnpm --silent run release:check "$version"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "tag=v$version" >> "$GITHUB_OUTPUT"
-          echo "branch=release/v$version" >> "$GITHUB_OUTPUT"
-      - name: Open release pull request
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_BRANCH: ${{ steps.release.outputs.branch }}
-          RELEASE_TAG: ${{ steps.release.outputs.tag }}
-          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+
+      - name: Configure Git
         run: |
           git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -B "$RELEASE_BRANCH"
-          git add package.json src/shared/constants.ts
-          git commit -m "Prepare $RELEASE_TAG release"
-          git fetch origin "$RELEASE_BRANCH" || true
-          git push --force-with-lease origin "HEAD:$RELEASE_BRANCH"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
 
-          cat > /tmp/release-pr-body.md <<EOF
-          <!-- bucky-release-pr -->
-          ## Release
+      - name: Bump version
+        env:
+          BUMP: ${{ inputs.bump }}
+          PRERELEASE_TAG: ${{ inputs.prerelease_tag }}
+        run: |
+          if [[ "$BUMP" == "prerelease" ]]; then
+            npm version "$BUMP" --preid "$PRERELEASE_TAG" --no-git-tag-version
+          else
+            npm version "$BUMP" --no-git-tag-version
+          fi
 
-          Prepares the $RELEASE_TAG release.
+          VERSION="$(node -p "require('./package.json').version")"
+          pnpm --silent run release:prepare "$VERSION"
+          pnpm --silent run release:check "$VERSION"
+          pnpm install --lockfile-only
 
-          ## Changes
+      - name: Get new version
+        id: release
+        run: |
+          VERSION="$(pnpm --silent run release:version)"
+          TAG="v$VERSION"
+          BRANCH="release/$TAG"
+          PRERELEASE="false"
 
-          - Bumps package metadata to $RELEASE_VERSION.
-          - Bumps the shared app version constant to $RELEASE_VERSION.
+          if [[ "$VERSION" == *-* ]]; then
+            PRERELEASE="true"
+          fi
 
-          ## Merge behavior
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$PRERELEASE" >> "$GITHUB_OUTPUT"
 
-          Merging this PR triggers the Release workflow, which rebuilds and verifies the AppImage before publishing the GitHub release.
+      - name: Generate changelog
+        run: |
+          VERSION="${{ steps.release.outputs.version }}"
+          TODAY=$(date +%Y-%m-%d)
 
-          Note: GitHub may require a maintainer to approve workflow runs for this bot-created PR before CI starts.
+          PREVIOUS_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
+
+          if [ -n "$PREVIOUS_TAG" ]; then
+            echo "Generating changelog from $PREVIOUS_TAG to HEAD"
+            COMMITS=$(git log --pretty=format:"- %s" "$PREVIOUS_TAG"..HEAD --no-merges | grep -v "^- chore: release" || true)
+          else
+            echo "No previous tag found, generating full changelog"
+            COMMITS=$(git log --pretty=format:"- %s" --no-merges | grep -v "^- chore: release" || true)
+          fi
+
+          {
+            echo "## [$VERSION] - $TODAY"
+            echo ""
+            if [ -n "$COMMITS" ]; then
+              echo "$COMMITS"
+            else
+              echo "- Initial release"
+            fi
+            echo ""
+          } > new_section.txt
+
+          cat new_section.txt
+
+      - name: Update CHANGELOG.md
+        run: |
+          if [ -f CHANGELOG.md ]; then
+            head -n 4 CHANGELOG.md > CHANGELOG.new.md
+            echo "" >> CHANGELOG.new.md
+            cat new_section.txt >> CHANGELOG.new.md
+            tail -n +5 CHANGELOG.md >> CHANGELOG.new.md
+            mv CHANGELOG.new.md CHANGELOG.md
+          else
+            {
+              echo "# Changelog"
+              echo ""
+              echo "All notable changes to this project will be documented in this file."
+              echo ""
+              cat new_section.txt
+            } > CHANGELOG.md
+          fi
+
+          rm new_section.txt
+          cat CHANGELOG.md
+
+      - name: Create release branch and push
+        run: |
+          TAG="${{ steps.release.outputs.tag }}"
+          BRANCH="${{ steps.release.outputs.branch }}"
+
+          git checkout -B "$BRANCH"
+          git add package.json pnpm-lock.yaml src/shared/constants.ts CHANGELOG.md
+          git commit -m "chore: release $TAG"
+          git fetch origin "$BRANCH" || true
+          git push --force-with-lease origin "$BRANCH"
+
+      - name: Ensure release label
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh label create release --description "Release preparation" --color 0E8A16 --force
+
+      - name: Create PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.release.outputs.version }}
+          TAG: ${{ steps.release.outputs.tag }}
+          PRERELEASE: ${{ steps.release.outputs.prerelease }}
+        run: |
+          TITLE="Release $TAG"
+          if [[ "$PRERELEASE" == "true" ]]; then
+            TITLE="Prerelease $TAG"
+          fi
+
+          cat > pr_body.md <<EOF
+          ## Release $TAG
+
+          This PR prepares version $VERSION.
+
+          ### Changes
+          - Updated version in package.json and the shared app constant to $VERSION
+          - Updated CHANGELOG.md with changes since the last release
+
+          ### After Merge
+          Merging this PR triggers the Publish Release workflow, which rebuilds and verifies the AppImage before publishing the GitHub release.
+
+          GitHub prerelease: \`$PRERELEASE\`
           EOF
 
-          existing_pr="$(gh pr list --base main --head "$RELEASE_BRANCH" --state open --json url --jq '.[0].url // ""')"
-          if [ -n "$existing_pr" ]; then
-            gh pr edit "$existing_pr" \
-              --title "Prepare $RELEASE_TAG release" \
-              --body-file /tmp/release-pr-body.md
-            echo "$existing_pr"
-          else
-            gh pr create \
-              --base main \
-              --head "$RELEASE_BRANCH" \
-              --title "Prepare $RELEASE_TAG release" \
-              --body-file /tmp/release-pr-body.md
-          fi
+          gh pr create \
+            --title "$TITLE" \
+            --body-file pr_body.md \
+            --label "release" \
+            --base main

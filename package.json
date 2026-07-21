@@ -13,13 +13,14 @@
     "build:main:tsc": "tsc -p tsconfig.main.json",
     "build:preload": "vite build --config vite.preload.config.ts",
     "build:renderer": "vite build",
-    "check": "pnpm run verify:naming && pnpm run fmt:check && pnpm run lint && pnpm run typecheck && pnpm run typecheck:e2e && pnpm test",
-    "check:static": "pnpm run verify:naming && pnpm run fmt:check && pnpm run lint && pnpm run typecheck && pnpm run typecheck:e2e",
+    "check": "pnpm run verify:naming && pnpm run lint && pnpm run typecheck && pnpm run typecheck:e2e && pnpm test",
+    "check:static": "pnpm run verify:naming && pnpm run lint && pnpm run typecheck && pnpm run typecheck:e2e",
     "typecheck": "tsc --noEmit",
     "typecheck:e2e": "tsc --noEmit -p tsconfig.e2e.json",
-    "lint": "oxlint --tsconfig tsconfig.json --react-plugin --jsx-a11y-plugin --vitest-plugin --import-plugin src e2e vite.config.ts vite.preload.config.ts playwright.config.ts",
-    "fmt": "oxfmt --write .",
-    "fmt:check": "oxfmt --check .",
+    "lint": "oxfmt --check && oxlint --tsconfig tsconfig.json --import-plugin --react-plugin --vitest-plugin --jsx-a11y-plugin src e2e scripts vite.config.ts vite.preload.config.ts playwright.config.ts",
+    "fmt": "oxfmt --write && oxlint --fix --tsconfig tsconfig.json --import-plugin --react-plugin --vitest-plugin --jsx-a11y-plugin src e2e scripts vite.config.ts vite.preload.config.ts playwright.config.ts",
+    "fmt:check": "oxfmt --check",
+    "prepare": "husky .github/husky",
     "verify:naming": "node scripts/verify-naming.mjs",
     "release:prepare": "node scripts/release-version.mjs prepare",
     "release:check": "node scripts/release-version.mjs check",
@@ -99,10 +100,12 @@
     "concurrently": "^10.0.3",
     "electron": "^42.3.3",
     "electron-builder": "^26.8.1",
+    "husky": "^9.1.7",
     "jsdom": "^29.1.1",
     "lucide-react": "^1.17.0",
-    "oxfmt": "^0.53.0",
-    "oxlint": "^1.68.0",
+    "nano-staged": "^1.0.2",
+    "oxfmt": "^0.59.0",
+    "oxlint": "^1.74.0",
     "radix-ui": "^1.6.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
@@ -116,7 +119,14 @@
   "optionalDependencies": {
     "keytar": "^7.9.0"
   },
-  "packageManager": "pnpm@11.10.0",
+  "nano-staged": {
+    "*.{js,mjs,cjs,jsx,ts,tsx,mts,cts}": [
+      "oxfmt --write",
+      "oxlint --fix --tsconfig tsconfig.json --import-plugin --react-plugin --vitest-plugin --jsx-a11y-plugin"
+    ],
+    "*.{css,html,json,jsonc,md,yaml,yml}": "oxfmt --write"
+  },
+  "packageManager": "pnpm@11.15.1",
   "build": {
     "appId": "dev.almeidx.bucky",
     "productName": "Bucky",

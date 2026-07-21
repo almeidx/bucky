@@ -1,109 +1,154 @@
-name: Release
+name: Publish Release
 
 on:
+  workflow_dispatch:
   pull_request:
-    types:
-      - closed
-
-permissions:
-  contents: write
+    types: [closed]
+    branches: [main]
 
 concurrency:
-  group: release-${{ github.event.pull_request.merge_commit_sha || github.event.pull_request.number }}
+  group: release-publish
   cancel-in-progress: false
 
 jobs:
-  github-release:
+  version:
+    name: Get Version
     if: >-
-      ${{
+      github.event_name == 'workflow_dispatch' ||
+      (
+        github.event_name == 'pull_request' &&
         github.event.pull_request.merged == true &&
-        startsWith(github.event.pull_request.head.ref, 'release/v') &&
-        contains(github.event.pull_request.body, '<!-- bucky-release-pr -->')
-      }}
+        (
+          contains(github.event.pull_request.labels.*.name, 'release') ||
+          startsWith(github.event.pull_request.head.ref, 'release/v')
+        )
+      )
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      tag: ${{ steps.release.outputs.tag }}
+      prerelease: ${{ steps.release.outputs.prerelease }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+
+      - name: Get version
+        id: release
+        run: |
+          VERSION="$(node scripts/release-version.mjs print)"
+          TAG="v$VERSION"
+          PRERELEASE="false"
+
+          if [[ "$VERSION" == *-* ]]; then
+            PRERELEASE="true"
+          fi
+
+          echo "Version: $VERSION"
+          echo "Tag: $TAG"
+          echo "Prerelease: $PRERELEASE"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$PRERELEASE" >> "$GITHUB_OUTPUT"
+
+  publish:
+    name: Publish
+    needs: version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
           fetch-depth: 0
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v6
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
         with:
-          node-version: "26"
+          node-version-file: .node-version
           cache: pnpm
+
       - name: Install Linux packaging dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb openssl
           sudo apt-get install -y libfuse2t64 || sudo apt-get install -y libfuse2
+
       - run: pnpm install --frozen-lockfile
-      - name: Resolve release metadata
-        id: release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_BRANCH: ${{ github.event.pull_request.head.ref }}
-          RELEASE_TARGET: ${{ github.event.pull_request.merge_commit_sha }}
-        run: |
-          version="$(pnpm --silent run release:version)"
-          expected_branch="release/v$version"
-          if [ "$RELEASE_BRANCH" != "$expected_branch" ]; then
-            echo "Release branch $RELEASE_BRANCH does not match package version $version." >&2
-            exit 1
-          fi
 
-          tag="v$version"
-          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
-            echo "Tag $tag already exists." >&2
-            exit 1
-          fi
-          if gh release view "$tag" >/dev/null 2>&1; then
-            echo "Release $tag already exists." >&2
-            exit 1
-          fi
+      - name: Static checks
+        run: pnpm run check:static
 
-          prerelease=false
-          if [[ "$version" == *-* ]]; then
-            prerelease=true
-          fi
+      - name: Build Electron bundles
+        run: pnpm run build:main && pnpm run build:renderer
 
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
       - name: Build AppImage
-        run: pnpm run package:appimage
+        run: pnpm run package:appimage:prepared
+
       - name: Verify AppImage contents
         run: pnpm run verify:appimage
+
       - name: Smoke test AppImage launch
         run: pnpm run test:appimage
+
       - name: Generate checksums
         run: |
           cd release
           sha256sum *.AppImage > SHA256SUMS
+
       - name: Upload workflow artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: Bucky-${{ steps.release.outputs.tag }}
+          name: Bucky-${{ needs.version.outputs.tag }}
           path: |
             release/*.AppImage
             release/SHA256SUMS
           if-no-files-found: error
-      - name: Publish GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_PRERELEASE: ${{ steps.release.outputs.prerelease }}
-          RELEASE_TAG: ${{ steps.release.outputs.tag }}
-          RELEASE_TARGET: ${{ github.event.pull_request.merge_commit_sha }}
+
+      - name: Extract changelog for this version
         run: |
-          args=(
-            "$RELEASE_TAG"
+          VERSION="${{ needs.version.outputs.version }}"
+
+          awk -v ver="$VERSION" '
+            /^## \[/ {
+              if (found) exit
+              if (index($0, "## [" ver "]") == 1) found=1
+            }
+            found { print }
+          ' CHANGELOG.md > release_notes.txt
+
+          if [ ! -s release_notes.txt ]; then
+            echo "## [$VERSION]" > release_notes.txt
+            echo "" >> release_notes.txt
+            echo "Release $VERSION" >> release_notes.txt
+          fi
+
+          cat release_notes.txt
+
+      - name: Configure Git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Create tag
+        run: |
+          TAG="${{ needs.version.outputs.tag }}"
+          git tag -a "$TAG" -m "Release $TAG"
+          git push origin "$TAG"
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ needs.version.outputs.tag }}
+          name: Bucky ${{ needs.version.outputs.tag }}
+          body_path: release_notes.txt
+          draft: false
+          prerelease: ${{ needs.version.outputs.prerelease }}
+          fail_on_unmatched_files: true
+          files: |
             release/*.AppImage
             release/SHA256SUMS
-            --target "$RELEASE_TARGET"
-            --title "Bucky $RELEASE_TAG"
-            --generate-notes
-            --fail-on-no-commits
-          )
-          if [ "$RELEASE_PRERELEASE" = "true" ]; then
-            args+=(--prerelease --latest=false)
-          fi
-          gh release create "${args[@]}"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

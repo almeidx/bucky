@@ -71,7 +71,7 @@ async function requireFile(path, label, failures) {
       failures.push(`${label} is empty: ${path}`);
     }
     return file;
-  } catch (error) {
+  } catch {
     failures.push(`${label} is missing: ${path}`);
     return undefined;
   }
