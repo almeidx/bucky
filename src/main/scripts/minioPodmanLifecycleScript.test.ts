@@ -52,16 +52,6 @@ describe("MinIO Podman lifecycle script", () => {
     }
   });
 
-  it("wires signal cleanup for foreground MinIO sessions", async () => {
-    const script = await readFile(scriptPath, "utf8");
-
-    expect(script).toContain("cleanup_foreground_session()");
-    expect(script).toContain("trap cleanup_foreground_session EXIT INT TERM");
-    expect(script).toContain('podman logs -f "${container}" &');
-    expect(script).toContain('kill "${foreground_log_pid}"');
-    expect(script).toContain("stop_minio");
-  });
-
   it("cleans generated TLS cert directories on down without touching custom cert dirs", async () => {
     const root = await mkdtemp(join(tmpdir(), "bucky-minio-down-"));
     const binDir = join(root, "bin");

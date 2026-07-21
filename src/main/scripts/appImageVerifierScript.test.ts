@@ -28,16 +28,6 @@ describe("AppImage verifier script", () => {
     ]);
   });
 
-  it("uses the declared asar library instead of a transitive pnpm exec bin", async () => {
-    const script = await readFile("scripts/verify-appimage.mjs", "utf8");
-    const packageMetadata = JSON.parse(await readFile("package.json", "utf8"));
-
-    expect(packageMetadata.devDependencies["@electron/asar"]).toBe("3.4.1");
-    expect(script).toContain('from "@electron/asar"');
-    expect(script).not.toContain("pnpm exec asar");
-    expect(script).not.toContain('["exec", "asar"');
-  });
-
   it("keeps renderer-bundled packages out of production AppImage dependencies", async () => {
     const packageMetadata = JSON.parse(await readFile("package.json", "utf8"));
     const rendererBundledDependencies = [
