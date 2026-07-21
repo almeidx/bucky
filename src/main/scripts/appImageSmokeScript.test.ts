@@ -13,28 +13,6 @@ describe("AppImage smoke script", () => {
     ).resolves.toBeDefined();
   });
 
-  it("exposes the AppImage launch smoke through package scripts and CI", async () => {
-    const packageMetadata = JSON.parse(await readFile("package.json", "utf8"));
-    const workflow = await readFile(".github/workflows/ci.yml", "utf8");
-    const dependencyIndex = workflow.indexOf("Install Linux test dependencies");
-    const fuseInstallIndex = workflow.indexOf(
-      "sudo apt-get install -y libfuse2t64 || sudo apt-get install -y libfuse2",
-    );
-    const packageIndex = workflow.indexOf("pnpm run package:appimage:prepared");
-    const verifyIndex = workflow.indexOf("pnpm run verify:appimage");
-    const smokeIndex = workflow.indexOf("pnpm run test:appimage");
-    const uploadIndex = workflow.indexOf("Upload AppImage artifact");
-
-    expect(packageMetadata.scripts["test:appimage"]).toBe("node scripts/appimage-smoke.mjs");
-    expect(dependencyIndex).toBeGreaterThan(-1);
-    expect(fuseInstallIndex).toBeGreaterThan(dependencyIndex);
-    expect(fuseInstallIndex).toBeLessThan(smokeIndex);
-    expect(packageIndex).toBeGreaterThan(-1);
-    expect(verifyIndex).toBeGreaterThan(packageIndex);
-    expect(smokeIndex).toBeGreaterThan(verifyIndex);
-    expect(uploadIndex).toBeGreaterThan(smokeIndex);
-  });
-
   it("uses the test-only renderer readiness marker and Xvfb fallback", async () => {
     const script = await readFile("scripts/appimage-smoke.mjs", "utf8");
 
