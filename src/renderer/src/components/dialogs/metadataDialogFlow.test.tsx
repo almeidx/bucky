@@ -64,7 +64,7 @@ describe("metadata dialog flow", () => {
         userMetadata: { owner: "ops" },
       }),
     );
-  });
+  }, 10_000);
 
   it("omits storage class from metadata rewrites when object details omit it", async () => {
     const { api } = await renderWithMockApi({

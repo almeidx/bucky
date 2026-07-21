@@ -2,6 +2,7 @@ import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/pr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { APP_NAME, APP_VERSION } from "../../shared/constants.js";
 
 const electronMock = vi.hoisted(() => ({
   app: {
@@ -133,7 +134,9 @@ describe("app paths", () => {
     try {
       expect(await pathExists(root)).toBe(true);
       expect(await pathExists(join(root, "missing"))).toBe(false);
-      expect(appUserAgent()).toMatch(/^Bucky\/0\.1\.0 Electron\/(?:unknown|\d)/u);
+      expect(appUserAgent()).toBe(
+        `${APP_NAME}/${APP_VERSION} Electron/${process.versions.electron ?? "unknown"}`,
+      );
     } finally {
       await rm(root, { recursive: true, force: true });
     }
