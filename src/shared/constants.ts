@@ -1,6 +1,6 @@
 export const APP_ID = "dev.almeidx.bucky";
 export const APP_NAME = "Bucky";
-export const APP_VERSION = "0.1.0-alpha.2";
+export const APP_VERSION = "0.1.0-alpha.3";
 export const CONFIG_SCHEMA_VERSION = 1;
 export const STATE_SCHEMA_VERSION = 1;
 export const MAX_LIST_KEYS = 1000;
