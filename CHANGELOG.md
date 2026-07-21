@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## [0.1.0-alpha.4] - 2026-07-21
 
+- chore: simplify project scripts and repair release verification (#21)
 - deps: remove unused Smithy packages (#19)
 - deps: Lock file maintenance (#14)
 - Remove minimumReleaseAgeExclude entries
