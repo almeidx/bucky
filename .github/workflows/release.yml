@@ -138,13 +138,13 @@ jobs:
           git tag -a "$TAG" -m "Release $TAG"
           git push origin "$TAG"
 
-      - name: Create Release
+      - name: Create Draft Release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.version.outputs.tag }}
           name: Bucky ${{ needs.version.outputs.tag }}
           body_path: release_notes.txt
-          draft: false
+          draft: true
           prerelease: ${{ needs.version.outputs.prerelease }}
           fail_on_unmatched_files: true
           files: |
@@ -152,3 +152,10 @@ jobs:
             release/SHA256SUMS
         env:
           GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Publish Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: gh release edit "$TAG" --draft=false
