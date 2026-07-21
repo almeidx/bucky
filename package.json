@@ -46,7 +46,7 @@
     "@aws-sdk/token-providers": "3.1063.0",
     "@aws-sdk/xml-builder": "3.972.28",
     "@aws/lambda-invoke-store": "0.2.4",
-    "@nodable/entities": "2.1.1",
+    "@nodable/entities": "3.0.0",
     "@smithy/is-array-buffer": "2.2.0",
     "@smithy/node-http-handler": "^4.7.7",
     "@smithy/signature-v4": "5.4.6",
