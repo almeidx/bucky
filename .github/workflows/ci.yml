@@ -30,7 +30,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Static checks
         run: pnpm run check:static
-      - run: pnpm run coverage
+      - run: pnpm test
       - name: Podman MinIO integration tests
         run: pnpm run test:minio
       - name: Podman MinIO TLS integration tests
