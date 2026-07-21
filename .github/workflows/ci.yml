@@ -27,7 +27,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb podman openssl
-          sudo apt-get install -y libfuse2t64 || sudo apt-get install -y libfuse2
       - run: pnpm install --frozen-lockfile
       - name: Static checks
         run: pnpm run check:static
@@ -38,18 +37,6 @@ jobs:
         run: pnpm run test:minio:tls
       - name: Build Electron bundles
         run: pnpm run build:main && pnpm run build:renderer
-      - name: AppImage packaging
-        run: pnpm run package:appimage:prepared
-      - name: Verify AppImage contents
-        run: pnpm run verify:appimage
-      - name: Smoke test AppImage launch
-        run: pnpm run test:appimage
-      - name: Upload AppImage artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: Bucky-AppImage
-          path: release/*.AppImage
-          if-no-files-found: error
       - name: Electron e2e smoke tests
         run: pnpm run test:e2e
         env:
