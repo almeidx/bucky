@@ -50,7 +50,7 @@
     "@smithy/is-array-buffer": "2.2.0",
     "@smithy/node-http-handler": "^4.7.7",
     "@smithy/signature-v4": "5.4.6",
-    "@smithy/util-buffer-from": "2.2.0",
+    "@smithy/util-buffer-from": "4.4.11",
     "bowser": "2.14.1",
     "chardet": "^2.1.1",
     "dbus-next": "^0.10.2",
