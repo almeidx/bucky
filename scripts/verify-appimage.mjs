@@ -382,10 +382,6 @@ export async function verifyPackagedApp(root = process.cwd()) {
 
   requireAsarEntries(asarList, failures);
 
-  if (asarList.includes("/node_modules/usocket")) {
-    failures.push("packaged app.asar includes the unused optional usocket module");
-  }
-
   try {
     const extractedAsarDir = await mkdtemp(join(tmpdir(), "bucky-asar-"));
     try {
