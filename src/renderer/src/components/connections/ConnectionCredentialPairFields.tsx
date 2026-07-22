@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import { Field, FieldGroup, FieldLabel } from "../ui/field.js";
 import { Input } from "../ui/input.js";
 import { ConnectionFieldError, connectionFieldHasError } from "./ConnectionFieldError.js";
 import type { ConnectionFormApi } from "./useConnectionForm.js";
@@ -13,14 +14,14 @@ export function ConnectionCredentialPairFields({
   requiresCredentialPair,
 }: ConnectionCredentialPairFieldsProps): ReactElement {
   return (
-    <div className="connection-field-grid">
+    <FieldGroup className="connection-field-grid">
       <form.Field name="accessKeyId">
         {(field) => {
           const errorId = "connection-access-key-id-error";
           const invalid = connectionFieldHasError(field.state.meta.errors);
           return (
-            <label className="connection-field" htmlFor="connection-access-key-id">
-              <span>Access key ID</span>
+            <Field className="connection-field" data-invalid={invalid || undefined}>
+              <FieldLabel htmlFor="connection-access-key-id">Access key ID</FieldLabel>
               <Input
                 aria-describedby={invalid ? errorId : undefined}
                 aria-invalid={invalid || undefined}
@@ -33,7 +34,7 @@ export function ConnectionCredentialPairFields({
                 onChange={(event) => field.handleChange(event.currentTarget.value)}
               />
               <ConnectionFieldError errors={field.state.meta.errors} id={errorId} />
-            </label>
+            </Field>
           );
         }}
       </form.Field>
@@ -42,8 +43,8 @@ export function ConnectionCredentialPairFields({
           const errorId = "connection-secret-access-key-error";
           const invalid = connectionFieldHasError(field.state.meta.errors);
           return (
-            <label className="connection-field" htmlFor="connection-secret-access-key">
-              <span>Secret access key</span>
+            <Field className="connection-field" data-invalid={invalid || undefined}>
+              <FieldLabel htmlFor="connection-secret-access-key">Secret access key</FieldLabel>
               <Input
                 aria-describedby={invalid ? errorId : undefined}
                 aria-invalid={invalid || undefined}
@@ -57,10 +58,10 @@ export function ConnectionCredentialPairFields({
                 onChange={(event) => field.handleChange(event.currentTarget.value)}
               />
               <ConnectionFieldError errors={field.state.meta.errors} id={errorId} />
-            </label>
+            </Field>
           );
         }}
       </form.Field>
-    </div>
+    </FieldGroup>
   );
 }

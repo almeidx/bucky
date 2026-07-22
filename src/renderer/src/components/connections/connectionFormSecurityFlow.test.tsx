@@ -30,10 +30,29 @@ describe("connection form security flow", () => {
     expect(
       await screen.findByText("Credentials will be sent over unencrypted HTTP."),
     ).toBeInTheDocument();
+    const acceptHttpWarning = screen.getByLabelText(
+      "Accept HTTP credential warning",
+    ) as HTMLInputElement;
+    expect(acceptHttpWarning).toHaveAttribute("type", "checkbox");
+    expect(acceptHttpWarning.labels?.[0]).toHaveTextContent("Accept HTTP credential warning");
+    expect(acceptHttpWarning).toBeRequired();
     await saveNewConnectionForm(user);
     expect(api.createConnection).not.toHaveBeenCalled();
+    const acceptHttpWarningError = await screen.findByText(
+      "Accept the HTTP credential warning to save this connection.",
+    );
+    expect(acceptHttpWarning).toHaveAttribute("aria-invalid", "true");
+    expect(acceptHttpWarning).toHaveAttribute(
+      "aria-describedby",
+      "connection-accept-http-warning-error",
+    );
+    expect(acceptHttpWarningError).toHaveAttribute("id", "connection-accept-http-warning-error");
+    expect(acceptHttpWarning.closest('[data-slot="field"]')).toHaveAttribute(
+      "data-invalid",
+      "true",
+    );
 
-    await user.click(screen.getByLabelText("Accept HTTP credential warning"));
+    await user.click(acceptHttpWarning);
     await saveNewConnectionForm(user);
 
     await waitFor(() =>
@@ -72,7 +91,11 @@ describe("connection form security flow", () => {
       ),
     ).not.toBeInTheDocument();
 
-    await user.click(screen.getByLabelText("Skip TLS verification"));
+    const skipTlsVerify = screen.getByLabelText("Skip TLS verification") as HTMLInputElement;
+    expect(skipTlsVerify).toHaveAttribute("type", "checkbox");
+    expect(skipTlsVerify.labels?.[0]).toHaveTextContent("Skip TLS verification");
+
+    await user.click(skipTlsVerify);
 
     expect(
       await screen.findByText(
@@ -104,7 +127,10 @@ describe("connection form security flow", () => {
     await user.type(screen.getByLabelText("Endpoint URL"), "https://minio.internal.test");
     await user.type(screen.getByLabelText("Access key ID"), "MINIO_ACCESS");
     await user.type(screen.getByLabelText("Secret access key"), "MINIO_SECRET");
-    await user.type(screen.getByLabelText("Custom CA bundle path"), "/etc/ssl/minio-ca.pem");
+    const customCaBundlePath = screen.getByLabelText("Custom CA bundle path") as HTMLInputElement;
+    expect(customCaBundlePath).toHaveAttribute("id", "connection-custom-ca-bundle-path");
+    expect(customCaBundlePath.labels?.[0]).toHaveTextContent("Custom CA bundle path");
+    await user.type(customCaBundlePath, "/etc/ssl/minio-ca.pem");
     await user.type(screen.getByLabelText("Pinned buckets"), "backups\nmedia");
 
     expect(screen.getByLabelText("Skip TLS verification")).not.toBeChecked();

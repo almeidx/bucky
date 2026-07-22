@@ -1,7 +1,7 @@
 /* @vitest-environment jsdom */
 import "@testing-library/jest-dom/vitest";
 import { useForm } from "@tanstack/react-form";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { afterEach, describe, expect, it } from "vitest";
@@ -28,10 +28,24 @@ describe("ConnectionCredentialsSection", () => {
       </CredentialsFieldHarness>,
     );
 
-    await user.type(screen.getByLabelText("Access key ID"), "AKIA_TEST");
-    await user.type(screen.getByLabelText("Secret access key"), "secret");
-    await user.type(screen.getByLabelText("Session token"), "session-token");
-    await user.type(screen.getByLabelText("Session expires at"), "2026-06-30T12:00:00Z");
+    const accessKeyId = screen.getByLabelText("Access key ID") as HTMLInputElement;
+    const secretAccessKey = screen.getByLabelText("Secret access key") as HTMLInputElement;
+    const sessionToken = screen.getByLabelText("Session token") as HTMLInputElement;
+    const sessionExpiresAt = screen.getByLabelText("Session expires at") as HTMLInputElement;
+
+    expect(accessKeyId).toHaveAttribute("id", "connection-access-key-id");
+    expect(accessKeyId.labels?.[0]).toHaveTextContent("Access key ID");
+    expect(secretAccessKey).toHaveAttribute("id", "connection-secret-access-key");
+    expect(secretAccessKey.labels?.[0]).toHaveTextContent("Secret access key");
+    expect(secretAccessKey).toHaveAttribute("type", "password");
+    expect(sessionToken.labels?.[0]).toHaveTextContent("Session token");
+    expect(sessionToken).toHaveAttribute("type", "password");
+    expect(sessionExpiresAt.labels?.[0]).toHaveTextContent("Session expires at");
+
+    await user.type(accessKeyId, "AKIA_TEST");
+    await user.type(secretAccessKey, "secret");
+    await user.type(sessionToken, "session-token");
+    await user.type(sessionExpiresAt, "2026-06-30T12:00:00Z");
 
     await waitFor(() =>
       expect(readConnectionValues()).toMatchObject({
@@ -43,6 +57,54 @@ describe("ConnectionCredentialsSection", () => {
     );
     expect(screen.getByLabelText("Access key ID")).toBeRequired();
     expect(screen.getByLabelText("Secret access key")).toBeRequired();
+  });
+
+  it("links credential validation errors to their shadcn fields", async () => {
+    let formApi: ConnectionFormApi | undefined;
+
+    render(
+      <CredentialsFieldHarness>
+        {(form) => {
+          formApi = form;
+          return (
+            <ConnectionCredentialsSection
+              form={form}
+              missingCredentialPair={false}
+              requiresCredentialPair
+            />
+          );
+        }}
+      </CredentialsFieldHarness>,
+    );
+
+    act(() => {
+      formApi?.setFieldMeta("accessKeyId", (meta) => ({
+        ...meta,
+        errorMap: { ...meta.errorMap, onSubmit: "Access key ID is required." },
+        errorSourceMap: { ...meta.errorSourceMap, onSubmit: "form" },
+      }));
+      formApi?.setFieldMeta("secretAccessKey", (meta) => ({
+        ...meta,
+        errorMap: { ...meta.errorMap, onSubmit: "Secret access key is required." },
+        errorSourceMap: { ...meta.errorSourceMap, onSubmit: "form" },
+      }));
+    });
+
+    const accessKeyId = screen.getByLabelText("Access key ID");
+    const secretAccessKey = screen.getByLabelText("Secret access key");
+    const accessKeyError = await screen.findByText("Access key ID is required.");
+    const secretAccessKeyError = screen.getByText("Secret access key is required.");
+
+    expect(accessKeyId).toHaveAttribute("aria-invalid", "true");
+    expect(accessKeyId).toHaveAttribute("aria-describedby", "connection-access-key-id-error");
+    expect(accessKeyError).toHaveAttribute("id", "connection-access-key-id-error");
+    expect(accessKeyId.closest('[data-slot="field"]')).toHaveAttribute("data-invalid", "true");
+    expect(secretAccessKey).toHaveAttribute("aria-invalid", "true");
+    expect(secretAccessKey).toHaveAttribute(
+      "aria-describedby",
+      "connection-secret-access-key-error",
+    );
+    expect(secretAccessKeyError).toHaveAttribute("id", "connection-secret-access-key-error");
   });
 
   it("shows the replacement warning without requiring optional session fields", () => {
