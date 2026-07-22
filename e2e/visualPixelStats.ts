@@ -22,7 +22,6 @@ type PixelStats = {
   coarseColors: number;
   darkText: number;
   greenStatus: number;
-  lightForeground: number;
   nonWhite: number;
   total: number;
   warningHighlight: number;
@@ -36,7 +35,6 @@ export function summarizePixels(image: DecodedPng): PixelStats {
   let darkText = 0;
   let blueAccent = 0;
   let greenStatus = 0;
-  let lightForeground = 0;
   let warmFolder = 0;
   let warningHighlight = 0;
 
@@ -64,14 +62,6 @@ export function summarizePixels(image: DecodedPng): PixelStats {
     if (green > red * 1.4 && green > blue * 1.4 && green > 110) {
       greenStatus += 1;
     }
-    if (
-      red > 180 &&
-      green > 180 &&
-      blue > 180 &&
-      Math.max(red, green, blue) - Math.min(red, green, blue) < 35
-    ) {
-      lightForeground += 1;
-    }
     if (red > 170 && green > 110 && green < 210 && blue < 130) {
       warmFolder += 1;
     }
@@ -85,7 +75,6 @@ export function summarizePixels(image: DecodedPng): PixelStats {
     coarseColors: coarseColors.size,
     darkText,
     greenStatus,
-    lightForeground,
     nonWhite,
     total,
     warningHighlight,

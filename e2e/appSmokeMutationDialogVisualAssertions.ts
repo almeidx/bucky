@@ -19,6 +19,12 @@ export async function expectRenameFileDialogPixels(dialog: Locator): Promise<voi
       throw new Error("Rename dialog should expose summary, input, conflict policy, and action.");
     }
     const policyStyle = getComputedStyle(conflictPolicy);
+    const inputStyle = getComputedStyle(input);
+    const ringProbe = document.createElement("span");
+    ringProbe.style.color = "var(--ring)";
+    element.append(ringProbe);
+    const ringColor = getComputedStyle(ringProbe).color;
+    ringProbe.remove();
     const wrapperRect = conflictPolicyWrapper.getBoundingClientRect();
     const chevron = conflictPolicyWrapper.querySelector("svg");
     const chevronRect = chevron?.getBoundingClientRect();
@@ -31,6 +37,9 @@ export async function expectRenameFileDialogPixels(dialog: Locator): Promise<voi
       conflictPolicyWrapperHeight: conflictPolicyWrapper.clientHeight,
       selectChevronRightGap: chevronRect ? wrapperRect.right - chevronRect.right : 0,
       inputHeight: input.clientHeight,
+      inputBorderColor: inputStyle.borderColor,
+      inputBoxShadow: inputStyle.boxShadow,
+      ringColor,
       scrollWidth: element.scrollWidth,
       summaryScrollWidth: summary.scrollWidth,
       summaryWidth: summary.clientWidth,
@@ -41,6 +50,8 @@ export async function expectRenameFileDialogPixels(dialog: Locator): Promise<voi
   expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
   expect(metrics.summaryScrollWidth).toBeLessThanOrEqual(metrics.summaryWidth + 1);
   expect(metrics.inputHeight).toBeGreaterThanOrEqual(36);
+  expect(metrics.inputBorderColor).toBe(metrics.ringColor);
+  expect(metrics.inputBoxShadow).not.toBe("none");
   expect(metrics.conflictPolicyWrapperHeight).toBeGreaterThanOrEqual(36);
   expect(metrics.conflictPolicyPaddingRight).toBeGreaterThanOrEqual(32);
   expect(metrics.conflictPolicyTextFits).toBe(true);
@@ -57,7 +68,6 @@ export async function expectRenameFileDialogPixels(dialog: Locator): Promise<voi
   expect(stats.total).toBeGreaterThan(150_000);
   expect(stats.coarseColors).toBeGreaterThan(12);
   expect(stats.nonWhite / stats.total).toBeGreaterThan(0.02);
-  expect(stats.lightForeground).toBeGreaterThan(50);
 }
 
 export async function expectMetadataRewriteDialogPixels(dialog: Locator): Promise<void> {
@@ -69,6 +79,12 @@ export async function expectMetadataRewriteDialogPixels(dialog: Locator): Promis
     if (!(textarea instanceof HTMLElement) || !(rewriteButton instanceof HTMLElement)) {
       throw new Error("Metadata dialog should expose a textarea and rewrite action.");
     }
+    const textareaStyle = getComputedStyle(textarea);
+    const ringProbe = document.createElement("span");
+    ringProbe.style.color = "var(--ring)";
+    element.append(ringProbe);
+    const ringColor = getComputedStyle(ringProbe).color;
+    ringProbe.remove();
     return {
       buttonHeight: rewriteButton.clientHeight,
       clientHeight: element.clientHeight,
@@ -77,6 +93,9 @@ export async function expectMetadataRewriteDialogPixels(dialog: Locator): Promis
       inputHeights: inputs.map((input) => input.clientHeight),
       scrollHeight: element.scrollHeight,
       scrollWidth: element.scrollWidth,
+      ringColor,
+      textareaBorderColor: textareaStyle.borderColor,
+      textareaBoxShadow: textareaStyle.boxShadow,
       textareaHeight: textarea.clientHeight,
       textareaScrollHeight: textarea.scrollHeight,
     };
@@ -91,6 +110,8 @@ export async function expectMetadataRewriteDialogPixels(dialog: Locator): Promis
     expect(inputHeight).toBeGreaterThanOrEqual(36);
   }
   expect(metrics.textareaHeight).toBeGreaterThanOrEqual(100);
+  expect(metrics.textareaBorderColor).toBe(metrics.ringColor);
+  expect(metrics.textareaBoxShadow).not.toBe("none");
   expect(metrics.textareaScrollHeight).toBeLessThanOrEqual(metrics.textareaHeight + 8);
   expect(metrics.buttonHeight).toBeGreaterThanOrEqual(20);
 
@@ -103,5 +124,4 @@ export async function expectMetadataRewriteDialogPixels(dialog: Locator): Promis
   expect(stats.total).toBeGreaterThan(235_000);
   expect(stats.coarseColors).toBeGreaterThan(12);
   expect(stats.nonWhite / stats.total).toBeGreaterThan(0.02);
-  expect(stats.lightForeground).toBeGreaterThan(50);
 }

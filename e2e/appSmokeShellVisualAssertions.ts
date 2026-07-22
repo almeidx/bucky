@@ -29,11 +29,26 @@ export async function expectExplorerShellPixels(page: Page): Promise<void> {
 export async function expectInspectorResponsivePixels(page: Page): Promise<void> {
   const inspector = page.locator("aside.inspector");
   await expect(inspector).toBeVisible();
-  const metrics = await inspector.evaluate((element) => ({
-    clientWidth: element.clientWidth,
-    scrollWidth: element.scrollWidth,
-  }));
+  const metrics = await inspector.evaluate((element) => {
+    const downloadButton = element.querySelector("button[aria-label='Download']");
+    const downloadIcon = downloadButton?.querySelector("svg");
+    if (!(downloadButton instanceof HTMLElement) || !(downloadIcon instanceof SVGElement)) {
+      throw new Error("Inspector should expose its shadcn download action and icon.");
+    }
+    const buttonStyle = getComputedStyle(downloadButton);
+    const iconStyle = getComputedStyle(downloadIcon);
+    return {
+      buttonFontSize: Number.parseFloat(buttonStyle.fontSize),
+      clientWidth: element.clientWidth,
+      iconHeight: Number.parseFloat(iconStyle.height),
+      iconWidth: Number.parseFloat(iconStyle.width),
+      scrollWidth: element.scrollWidth,
+    };
+  });
+  expect(metrics.buttonFontSize).toBe(12);
   expect(metrics.clientWidth).toBeGreaterThan(300);
+  expect(metrics.iconHeight).toBe(14);
+  expect(metrics.iconWidth).toBe(14);
   expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
 
   const screenshot = await inspector.screenshot({ animations: "disabled" });

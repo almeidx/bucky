@@ -18,15 +18,17 @@ body {
   background: var(--app-bg);
 }
 
-button,
-input,
-select,
-textarea {
-  font: inherit;
-}
+@layer base {
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
 
-svg {
-  width: 16px;
-  height: 16px;
-  flex: 0 0 auto;
+  svg {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 auto;
+  }
 }
