@@ -29,7 +29,9 @@ describe("workspace chrome status flow", () => {
     );
     expect(document.querySelector(".content-grid")).toHaveClass("inspector-closed");
     expect(document.querySelector("aside.inspector")).toHaveAttribute("aria-hidden", "true");
-    expect(screen.getByText("TLS validation is disabled.")).toBeInTheDocument();
+    const warning = screen.getByRole("alert");
+    expect(warning).toHaveAttribute("data-slot", "alert");
+    expect(warning).toHaveTextContent("TLS validation is disabled.");
 
     await user.click(screen.getByRole("button", { name: "Toggle inspector" }));
     await user.click(screen.getByRole("button", { name: "Toggle transfers" }));

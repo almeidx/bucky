@@ -1,7 +1,9 @@
-import { AlertTriangle, Loader2 } from "lucide-react";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "#components/ui/alert";
+import { Button } from "#components/ui/button";
+import { Spinner } from "#components/ui/spinner";
+import { AlertTriangle } from "lucide-react";
 import type { ReactElement } from "react";
 import { useStartupError } from "../../state/appUiStore.js";
-import { AppButton } from "../ui/AppButton.js";
 
 interface BootScreenProps {
   onRetry(): void;
@@ -13,14 +15,18 @@ export function BootScreen({ onRetry }: BootScreenProps): ReactElement {
   return (
     <main className="boot">
       {startupError ? (
-        <div className="boot-panel" role="alert">
+        <Alert className="boot-panel" variant="destructive">
           <AlertTriangle />
-          <strong>Startup failed.</strong>
-          <p>{startupError}</p>
-          <AppButton onClick={onRetry}>Retry</AppButton>
-        </div>
+          <AlertTitle>Startup failed.</AlertTitle>
+          <AlertDescription>{startupError}</AlertDescription>
+          <AlertAction>
+            <Button size="sm" variant="outline" onClick={onRetry}>
+              Retry
+            </Button>
+          </AlertAction>
+        </Alert>
       ) : (
-        <Loader2 className="spin" aria-label="Loading Bucky" />
+        <Spinner aria-label="Loading Bucky" />
       )}
     </main>
   );

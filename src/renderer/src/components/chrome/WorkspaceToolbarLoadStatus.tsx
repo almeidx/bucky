@@ -1,6 +1,6 @@
-import { Loader2 } from "lucide-react";
+import { Button } from "#components/ui/button";
+import { Spinner } from "#components/ui/spinner";
 import type { ReactElement } from "react";
-import { AppButton } from "../ui/AppButton.js";
 import { buildWorkspaceToolbarLoadStatusModel } from "./workspaceToolbarLoadStatusModel.js";
 import type { WorkspaceToolbarLoadStatusProps } from "./workspaceTopBarTypes.js";
 
@@ -17,17 +17,18 @@ export function WorkspaceToolbarLoadStatus({
     <div className="toolbar-filter-status">
       {model.filterScopeText && <span className="filter-scope">{model.filterScopeText}</span>}
       {loadAllAction && (
-        <AppButton
+        <Button
           aria-label={loadAllAction.ariaLabel}
-          className="h-8 px-2.5 py-0 whitespace-nowrap"
+          size="lg"
           title={loadAllAction.title}
+          variant="outline"
           onClick={() => onRequestLoadAll(loadAllAction.reason)}
         >
           {loadAllAction.label}
-        </AppButton>
+        </Button>
       )}
       <span className="loaded-count">
-        {model.loading && <Loader2 className="spin" />}
+        {model.loading && <Spinner aria-label="Loading rows" />}
         {model.loadedCountText}
       </span>
     </div>
