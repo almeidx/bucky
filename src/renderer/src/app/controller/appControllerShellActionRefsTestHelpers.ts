@@ -11,6 +11,7 @@ function mockAsyncAction(): () => Promise<void> {
 export function createShellActionRefs() {
   return {
     browserPanelActions: { marker: "browser-panel-actions" },
+    calculateFolderSize: mockAction(),
     cancelPreview: mockAction(),
     chooseBucket: mockAction(),
     chooseDownloadDestination: mockAction(),

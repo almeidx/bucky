@@ -59,5 +59,6 @@ export interface AppObjectOperationActions {
   confirmRename: ObjectRenameActions["confirmRename"];
   confirmTags: TagActions["confirmTags"];
   openRenameDialog: ObjectRenameActions["openRenameDialog"];
+  calculateFolderSize(row: ObjectRow): Promise<void>;
   requestDelete: ObjectDeleteActions["requestDelete"];
 }

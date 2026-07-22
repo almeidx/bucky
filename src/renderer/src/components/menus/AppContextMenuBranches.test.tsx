@@ -51,6 +51,7 @@ describe("AppContextMenu branches", () => {
 
 function createBindings(): AppContextMenuBindings {
   return {
+    calculateFolderSize: vi.fn<() => void>(),
     chooseBucket: vi.fn<(bucketName: string) => void>(),
     copySelection:
       vi.fn<(format: "key" | "uri", rows?: ObjectRow[], source?: DialogSource) => void>(),

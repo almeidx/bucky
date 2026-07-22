@@ -6,6 +6,7 @@ export function makeObjectApiMocks(): Pick<
   | "bucketVersioning"
   | "listPrefix"
   | "cancelListPrefixRequest"
+  | "calculateFolderSize"
   | "directJump"
   | "headObject"
   | "preview"
@@ -50,6 +51,12 @@ export function makeObjectApiMocks(): Pick<
       statusMessage: "End of prefix.",
     })),
     cancelListPrefixRequest: vi.fn<BuckyApi["cancelListPrefixRequest"]>(),
+    calculateFolderSize: vi.fn<BuckyApi["calculateFolderSize"]>(async (input) => ({
+      bucket: input.bucket,
+      prefix: input.prefix,
+      objectCount: 0,
+      totalBytes: 0,
+    })),
     directJump: vi.fn<BuckyApi["directJump"]>(async () => ({
       bucket: "example-backups",
       prefix: "configs/",

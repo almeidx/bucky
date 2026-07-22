@@ -42,6 +42,17 @@ describe("appContextMenuBindings", () => {
     handlers.onCopyUris();
     runSelectionAction(bindings, menu);
     expect(bindings.copySelection).toHaveBeenLastCalledWith("uri", menu.rows, menu.source);
+
+    const prefixRow: ObjectRow = {
+      id: "prefix:logs/",
+      type: "prefix",
+      key: "logs/",
+      displayName: "logs",
+    };
+    const prefixMenu = { ...menu, rows: [prefixRow] };
+    handlers.onCalculateSize("logs/");
+    runSelectionAction(bindings, prefixMenu);
+    expect(bindings.calculateFolderSize).toHaveBeenLastCalledWith(prefixRow);
   });
 
   it("binds single-object menu actions to the clicked key", () => {
@@ -95,6 +106,7 @@ describe("appContextMenuBindings", () => {
 
 function createBindings(): AppContextMenuBindings {
   return {
+    calculateFolderSize: vi.fn<() => void>(),
     chooseBucket: vi.fn<(bucketName: string) => void>(),
     copySelection:
       vi.fn<(format: "key" | "uri", rows?: ObjectRow[], source?: DialogSource) => void>(),

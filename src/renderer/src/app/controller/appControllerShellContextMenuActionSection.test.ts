@@ -11,6 +11,7 @@ describe("appControllerShellContextMenuActionSection", () => {
 
     expect(actions.closeBucketContextMenu).toBe(closeBucketContextMenu);
     expect(actions.closeContextMenu).toBe(closeContextMenu);
+    expect(actions.calculateFolderSize).toBe(refs.calculateFolderSize);
     expect(actions.copySelection).toBe(refs.copySelection);
     expect(actions.copyText).toBe(refs.copyText);
     expect(actions.openBucketInNewTab).toBe(refs.openBucketInNewTab);

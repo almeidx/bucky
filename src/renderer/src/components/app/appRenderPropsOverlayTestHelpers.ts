@@ -5,6 +5,7 @@ export function contextMenuProps(): ContextMenuProps {
   return {
     closeBucketContextMenu: vi.fn<() => void>(),
     closeContextMenu: vi.fn<() => void>(),
+    calculateFolderSize: vi.fn<ContextMenuProps["calculateFolderSize"]>(),
     copySelection: vi.fn<ContextMenuProps["copySelection"]>(),
     copyText: vi.fn<ContextMenuProps["copyText"]>(),
     openBucketInNewTab: vi.fn<ContextMenuProps["openBucketInNewTab"]>(),

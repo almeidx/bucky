@@ -2,6 +2,9 @@ import { useObjectDeleteActions } from "../../components/browser/object-actions/
 import { useObjectRenameActions } from "../../components/browser/object-actions/rename/useObjectRenameActions.js";
 import { useMetadataActions } from "../../components/dialogs/useMetadataActions.js";
 import { usePresignActions } from "../../components/dialogs/usePresignActions.js";
+import { formatBytes, formatCount } from "../../../../shared/model.js";
+import type { ObjectRow } from "../../../../shared/types.js";
+import { userActionErrorMessage } from "../../utils/appHelpers.js";
 import { useTagActions } from "../../components/dialogs/useTagActions.js";
 import {
   buildOperationDeleteOptions,
@@ -49,6 +52,30 @@ export function useAppObjectOperationActions({
     buildOperationRenameOptions(options),
   );
 
+  async function calculateFolderSize(row: ObjectRow) {
+    if (!state.activeTab?.connectionId || !state.activeTab.bucket || row.type !== "prefix") {
+      return;
+    }
+    const label = row.displayName || row.key;
+    setters.setObjectPage((page) => ({ ...page, status: `Calculating size for ${label}...` }));
+    try {
+      const result = await api.calculateFolderSize({
+        connectionId: state.activeTab.connectionId,
+        bucket: state.activeTab.bucket,
+        prefix: row.key,
+      });
+      setters.setObjectPage((page) => ({
+        ...page,
+        status: `${label}: ${formatBytes(result.totalBytes)} across ${formatCount(result.objectCount)} objects.`,
+      }));
+    } catch (error) {
+      setters.setObjectPage((page) => ({
+        ...page,
+        status: `Calculate folder size failed: ${userActionErrorMessage(error)}`,
+      }));
+    }
+  }
+
   return {
     confirmDelete,
     confirmMetadata,
@@ -56,6 +83,7 @@ export function useAppObjectOperationActions({
     confirmRename,
     confirmTags,
     openRenameDialog,
+    calculateFolderSize,
     requestDelete,
   };
 }

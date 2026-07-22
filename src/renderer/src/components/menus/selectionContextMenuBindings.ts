@@ -4,6 +4,7 @@ import type { SelectionContextMenuActionHandlers } from "./selectionContextMenuA
 export type { SelectionContextMenuActionHandlers } from "./selectionContextMenuActions.js";
 
 export function bindSelectionContextMenuActions({
+  calculateFolderSize,
   copySelection,
   openCopyDialog,
   openMetadataDialog,
@@ -21,6 +22,15 @@ export function bindSelectionContextMenuActions({
     onCopyRemote: () => runContextMenuAction((menu) => openCopyDialog(menu.rows, menu.source)),
     onCopyUris: () =>
       runContextMenuAction((menu) => void copySelection("uri", menu.rows, menu.source)),
+    onCalculateSize: (prefix) =>
+      runContextMenuAction((menu) => {
+        const row = menu.rows.find(
+          (candidate) => candidate.type === "prefix" && candidate.key === prefix,
+        );
+        if (row) {
+          void calculateFolderSize(row);
+        }
+      }),
     onDelete: () => runContextMenuAction((menu) => void requestDelete(menu.rows, menu.source)),
     onDownload: () =>
       runContextMenuAction((menu) => void requestDownload(false, menu.rows, menu.source)),

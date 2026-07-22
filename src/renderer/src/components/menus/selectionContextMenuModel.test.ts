@@ -7,6 +7,7 @@ describe("selectionContextMenuModel", () => {
     expect(sectionIds(buildSelectionContextMenuModel([row("prefix:configs/", "prefix")]))).toEqual([
       ["download", "download-options", "rename", "copy-remote", "delete"],
       ["copy-keys", "copy-uris"],
+      ["calculate-size"],
     ]);
   });
 
@@ -34,7 +35,7 @@ describe("selectionContextMenuModel", () => {
     expect(sectionIds(model)[2]).toEqual(["preview", "tags", "metadata", "presign"]);
   });
 
-  it("omits object-only actions for multi-row selections", () => {
+  it("omits object-only and folder-size actions for multi-row selections", () => {
     const model = buildSelectionContextMenuModel([
       row("object:manifest.json", "object"),
       row("object:README.md", "object"),

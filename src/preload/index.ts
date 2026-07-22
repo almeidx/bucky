@@ -57,6 +57,7 @@ function createIpcApi(): BuckyApi {
       invokeIpc("bucket:versioning", connectionId, bucket),
     listPrefix: (input) => invokeIpc("prefix:list", input),
     cancelListPrefixRequest: (requestId) => invokeIpc("prefix:list:cancel", requestId),
+    calculateFolderSize: (input) => invokeIpc("prefix:size", input),
     directJump: (connectionId, bucket, path) => invokeIpc("path:jump", connectionId, bucket, path),
     headObject: (connectionId, bucket, key, includeTags) =>
       invokeIpc("object:head", connectionId, bucket, key, includeTags),

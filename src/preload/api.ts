@@ -7,6 +7,8 @@ import type {
   CreateConnectionInput,
   DirectJumpResult,
   DownloadRequest,
+  FolderSizeInput,
+  FolderSizeResult,
   HeadObjectDetails,
   ImportCandidate,
   ListPrefixInput,
@@ -50,6 +52,7 @@ export interface BuckyApi {
   bucketVersioning(connectionId: ConnectionId, bucket: string): Promise<string | undefined>;
   listPrefix(input: ListPrefixInput): Promise<ListPrefixResult>;
   cancelListPrefixRequest(requestId: string): Promise<void>;
+  calculateFolderSize(input: FolderSizeInput): Promise<FolderSizeResult>;
   directJump(connectionId: ConnectionId, bucket: string, path: string): Promise<DirectJumpResult>;
   headObject(
     connectionId: ConnectionId,

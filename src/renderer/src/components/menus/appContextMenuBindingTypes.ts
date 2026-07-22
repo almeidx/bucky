@@ -3,6 +3,7 @@ import type { CopyContextSource, DialogSource } from "../../state/dialogSources.
 import type { BucketContextMenuState, ContextMenuState } from "../../state/contextMenuStore.js";
 
 export interface AppContextMenuBindings {
+  calculateFolderSize(row: ObjectRow): void | Promise<void>;
   copySelection(
     format: "key" | "uri",
     rows?: ObjectRow[],
