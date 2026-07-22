@@ -1,8 +1,0 @@
-.topbar {
-  grid-row: 1;
-  display: grid;
-  gap: 8px;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--border-soft);
-  background: var(--surface);
-}

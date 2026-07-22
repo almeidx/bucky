@@ -29,7 +29,7 @@ export function WorkspaceTopBar({
   onUpload,
 }: WorkspaceTopBarProps): ReactElement {
   return (
-    <header className="topbar">
+    <header className="topbar row-start-1 grid gap-2 border-b bg-background px-3.5 py-2.5">
       <WorkspaceTabStrip
         activeTab={activeTab}
         tabs={tabs}

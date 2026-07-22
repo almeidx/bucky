@@ -15,12 +15,16 @@ describe("workspace tab strip flow", () => {
     });
 
     expect(tabButton).toHaveAttribute("title", "example-backups · configs/");
+    expect(tabButton).toHaveAttribute("aria-current", "page");
     expect(within(tabButton).getByText("example-backups")).toBeInTheDocument();
     expect(tabButton.querySelector("small")).toBeNull();
 
-    const closeIcon = screen
-      .getByRole("button", { name: "Close tab example-backups" })
-      .querySelector("svg");
-    expect(closeIcon).toHaveClass("size-3.5");
+    const tabControls = tabButton.closest('[data-slot="button-group"]');
+    expect(tabControls).toHaveClass("tab", "active");
+    expect(tabControls).toHaveAttribute("data-active", "true");
+
+    const closeButton = screen.getByRole("button", { name: "Close tab example-backups" });
+    expect(closeButton).toHaveAttribute("data-slot", "button");
+    expect(closeButton.querySelector("svg")).toBeInTheDocument();
   });
 });
