@@ -78,6 +78,8 @@ describe("object selection single-object context-menu flow", () => {
     const user = userEvent.setup();
     await screen.findByText("manifest.json");
     vi.mocked(api.headObject).mockClear();
+    const objectList = screen.getByLabelText("Object list");
+    objectList.focus();
 
     fireEvent.contextMenu(screen.getByText("manifest.json"), { clientX: 140, clientY: 150 });
 
@@ -103,7 +105,15 @@ describe("object selection single-object context-menu flow", () => {
       ),
     );
     expect(screen.queryByRole("menu", { name: "Selection actions" })).not.toBeInTheDocument();
-    expectPreviewOverlay();
+    const dialog = expectPreviewOverlay();
+    await waitFor(() => expect(dialog).toHaveFocus());
+
+    await user.keyboard("{Escape}");
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Object preview" })).not.toBeInTheDocument(),
+    );
+    expect(objectList).toHaveFocus();
   });
 
   it("shows previews in an overlay without opening the inspector from a single-object context menu", async () => {

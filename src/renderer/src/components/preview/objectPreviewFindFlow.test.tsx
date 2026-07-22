@@ -55,6 +55,24 @@ describe("object preview find flow", () => {
     expect(screen.getByLabelText("Toolbar filter loaded rows")).not.toHaveFocus();
   });
 
+  it("closes the preview with Escape while the find input is focused", async () => {
+    await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.keyboard(" ");
+    const dialog = expectPreviewOverlay();
+    await waitFor(() => expect(dialog).toHaveFocus());
+    const findInput = within(dialog).getByRole("textbox", { name: "Find in preview" });
+    findInput.focus();
+
+    await user.keyboard("{Escape}");
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Object preview" })).not.toBeInTheDocument(),
+    );
+  });
+
   it("highlights preview find matches that span the whole text", async () => {
     await renderWithMockApi({
       api: {

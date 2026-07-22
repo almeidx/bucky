@@ -5,7 +5,7 @@ export async function expectConnectionDialogPixels(page: Page): Promise<void> {
   const dialog = page.locator(".connection-modal");
   await expect(dialog).toBeVisible();
   const metrics = await dialog.evaluate((element) => {
-    const close = element.querySelector(".modal-close");
+    const close = element.querySelector("[data-slot='dialog-close']");
     const nativeSelects = [...element.querySelectorAll("[data-slot='native-select-control']")];
     if (!(element instanceof HTMLElement)) {
       throw new Error("Connection dialog should be an HTML element.");

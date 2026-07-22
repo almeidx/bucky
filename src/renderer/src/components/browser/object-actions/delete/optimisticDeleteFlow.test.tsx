@@ -95,10 +95,12 @@ describe("optimistic delete flow", () => {
     await emitNativeMenuCommand(api, "refresh");
     await waitFor(() =>
       expect(
-        within(objectList).queryByRole("rowheader", { name: "manifest.json" }),
+        within(objectList).queryByRole("rowheader", { hidden: true, name: "manifest.json" }),
       ).not.toBeInTheDocument(),
     );
-    expect(within(objectList).getByRole("rowheader", { name: "README.md" })).toBeInTheDocument();
+    expect(
+      within(objectList).getByRole("rowheader", { hidden: true, name: "README.md" }),
+    ).toBeInTheDocument();
     expect(within(dialog).getByText("Delete manifest.json?")).toBeInTheDocument();
     vi.mocked(api.updateTab).mockClear();
 

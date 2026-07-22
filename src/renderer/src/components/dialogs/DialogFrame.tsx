@@ -1,10 +1,9 @@
-import { X } from "lucide-react";
-import type { ReactElement, ReactNode } from "react";
-import { AppButton } from "../ui/AppButton.js";
+import { useRef, type ReactElement, type ReactNode } from "react";
+import { cn } from "../../lib/utils.js";
+import { Dialog, DialogContent, DialogTitle } from "../ui/dialog.js";
 import { dialogAccessibleName } from "./dialogAccessibleName.js";
 import type { ActiveDialogState } from "./DialogRenderer.types.js";
 import type { DialogStateUpdater } from "../../state/dialogStore.js";
-import { useEscapeHotkey } from "../../hooks/shortcuts/useEscapeHotkey.js";
 
 interface DialogFrameProps {
   children: ReactNode;
@@ -13,34 +12,31 @@ interface DialogFrameProps {
 }
 
 export function DialogFrame({ children, dialog, setDialog }: DialogFrameProps): ReactElement {
-  useEscapeHotkey({ onEscape: () => setDialog({ kind: "none" }) });
-
   const dialogLabel = dialogAccessibleName(dialog);
+  const contentRef = useRef<HTMLDivElement>(null);
   return (
-    <div
-      className="modal-backdrop"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) {
+    <Dialog
+      key={dialog.kind}
+      open
+      onOpenChange={(open) => {
+        if (!open) {
           setDialog({ kind: "none" });
         }
       }}
-      role="presentation"
     >
-      <dialog
-        aria-label={`${dialogLabel} dialog`}
-        aria-modal="true"
-        className={dialog.kind === "connection" ? "modal connection-modal" : "modal"}
-        open
+      <DialogContent
+        ref={contentRef}
+        className={cn(
+          "max-h-[82vh] overflow-y-auto sm:max-w-[720px]",
+          dialog.kind === "connection" && "connection-modal sm:max-w-[900px]",
+        )}
+        initialFocus={() =>
+          contentRef.current?.querySelector<HTMLElement>("[data-slot='dialog-close']")
+        }
       >
-        <AppButton
-          aria-label="Close dialog"
-          className="modal-close"
-          onClick={() => setDialog({ kind: "none" })}
-        >
-          <X />
-        </AppButton>
+        <DialogTitle className="sr-only">{dialogLabel} dialog</DialogTitle>
         {children}
-      </dialog>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -44,7 +44,10 @@ describe("connection editor validation flow", () => {
     await user.click(screen.getByRole("button", { name: "Test connection" }));
 
     await waitFor(() => expect(testConnection).toHaveBeenCalledWith(connectionId));
-    const connectionRow = screen.getByRole("button", { name: "Select connection AWS" });
+    const connectionRow = screen.getByRole("button", {
+      hidden: true,
+      name: "Select connection AWS",
+    });
     expect(within(connectionRow).getByText("AKIA...TEST · loading")).toBeInTheDocument();
 
     validation.resolve({

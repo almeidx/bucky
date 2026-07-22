@@ -1,4 +1,5 @@
-import type { ReactElement } from "react";
+import { type ReactElement, useRef } from "react";
+import { Dialog, DialogContent, DialogTitle } from "../ui/dialog.js";
 import { PreviewOverlayBody } from "./PreviewOverlayBody.js";
 import { PreviewOverlayFooter } from "./PreviewOverlayFooter.js";
 import { PreviewOverlayHeader } from "./PreviewOverlayHeader.js";
@@ -18,6 +19,7 @@ export function PreviewOverlay({
   onClose,
   onDownload,
 }: PreviewOverlayProps): ReactElement {
+  const dialogRef = useRef<HTMLDivElement>(null);
   const { bodyRef, findInputRef, findQuery, setFindQuery } = usePreviewFind(preview?.text);
   const matchCount = countPreviewTextMatches(preview?.text, findQuery);
   const headerModel = buildPreviewOverlayHeaderModel({
@@ -30,16 +32,28 @@ export function PreviewOverlay({
   const footerModel = buildPreviewOverlayFooterModel(previewRequest);
 
   return (
-    <div
-      className="modal-backdrop preview-backdrop"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) {
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) {
           onClose();
         }
       }}
-      role="presentation"
     >
-      <dialog aria-label="Object preview" aria-modal="true" className="preview-popover" open>
+      <DialogContent
+        className="preview-popover"
+        initialFocus={() => dialogRef.current}
+        ref={dialogRef}
+        showCloseButton={false}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation();
+            onClose();
+          }
+        }}
+      >
+        <DialogTitle className="sr-only">Object preview</DialogTitle>
         <PreviewOverlayHeader
           findInputRef={findInputRef}
           findQuery={findQuery}
@@ -54,7 +68,7 @@ export function PreviewOverlay({
           onDownload={onDownload}
         />
         <PreviewOverlayFooter model={footerModel} onCancel={onCancel} onClose={onClose} />
-      </dialog>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

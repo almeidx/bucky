@@ -77,10 +77,10 @@ describe("object preview flow integration", () => {
     await waitFor(() =>
       expect(screen.getByRole("dialog", { name: "Object preview" })).toBeInTheDocument(),
     );
-    const backdrop = document.querySelector(".preview-backdrop");
+    const backdrop = document.querySelector("[data-slot='dialog-overlay']");
     expect(backdrop).toBeInstanceOf(HTMLElement);
 
-    fireEvent.mouseDown(backdrop as HTMLElement);
+    fireEvent.click(backdrop as HTMLElement);
 
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: "Object preview" })).not.toBeInTheDocument(),

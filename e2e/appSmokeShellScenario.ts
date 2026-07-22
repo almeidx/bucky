@@ -48,7 +48,9 @@ async function exerciseConnectionDialog(page: Page): Promise<void> {
   await page.getByLabel("New connection").click();
   const connectionDialog = page.getByRole("dialog", { name: "New Connection dialog" });
   await expect(connectionDialog).toBeVisible();
-  await expect(connectionDialog.getByRole("heading", { name: "New Connection" })).toBeVisible();
+  await expect(
+    connectionDialog.getByRole("heading", { exact: true, name: "New Connection" }),
+  ).toBeVisible();
   await connectionDialog.getByLabel("Provider").selectOption("cloudflare-r2");
   await expect(connectionDialog.getByLabel("Provider")).toHaveValue("cloudflare-r2");
   await expect(connectionDialog.getByLabel("Endpoint URL")).toHaveValue(
@@ -66,6 +68,13 @@ async function exerciseConnectionDialog(page: Page): Promise<void> {
   await connectionDialog.getByLabel("Accept HTTP credential warning").uncheck();
   await expect(connectionDialog.getByLabel("Accept HTTP credential warning")).not.toBeChecked();
   await expectConnectionDialogPixels(page);
+  await page.setViewportSize({ width: 720, height: 820 });
+  const narrowDialogBox = await visibleBox(connectionDialog, "narrow connection dialog");
+  expect(narrowDialogBox.x).toBeLessThanOrEqual(1);
+  expect(narrowDialogBox.y).toBeLessThanOrEqual(1);
+  expect(narrowDialogBox.width).toBeGreaterThanOrEqual(719);
+  expect(narrowDialogBox.height).toBeGreaterThanOrEqual(819);
+  await page.setViewportSize({ width: 1580, height: 1045 });
   await connectionDialog.getByLabel("Close dialog").click();
   await expect(connectionDialog).toHaveCount(0);
 }
@@ -105,7 +114,7 @@ async function verifyResponsiveShellLayout(page: Page): Promise<void> {
   expect(inspectorBox.width).toBeGreaterThan(300);
   expect(browserBox.x + browserBox.width).toBeLessThanOrEqual(inspectorBox.x + 2);
   expect(drawerBox.y).toBeGreaterThanOrEqual(contentBox.y + contentBox.height - 2);
-  await expect(page.locator(".modal-backdrop")).toHaveCount(0);
+  await expect(page.locator(".modal-backdrop, [data-slot='dialog-overlay']")).toHaveCount(0);
 
   await page.setViewportSize({ width: 1040, height: 900 });
   const narrowSidebarBox = await visibleBox(page.locator(".sidebar"), "narrow sidebar");

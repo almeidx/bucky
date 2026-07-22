@@ -1,12 +1,11 @@
 @media (max-width: 760px) {
-  .preview-backdrop {
-    padding: 0;
-  }
-
   .preview-popover {
+    top: 0;
+    left: 0;
     width: 100vw;
     height: 100vh;
     border-radius: 0;
+    translate: none;
   }
 
   .preview-popover-header {

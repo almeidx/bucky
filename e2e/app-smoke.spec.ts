@@ -30,7 +30,9 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     const manifestObjectRow = page.locator(".object-table").getByText("manifest.json").first();
     await page.keyboard.press("F2");
     const renameDialog = page.getByRole("dialog", { name: "Rename File dialog" });
-    await expect(renameDialog.getByRole("heading", { name: "Rename File" })).toBeVisible();
+    await expect(
+      renameDialog.getByRole("heading", { exact: true, name: "Rename File" }),
+    ).toBeVisible();
     await expect(renameDialog.getByText("Bucket root")).toBeVisible();
     await expect(renameDialog.getByLabel("New file name")).toHaveValue("manifest.json");
     await expect(renameDialog.getByLabel("Rename file")).toBeDisabled();
@@ -43,7 +45,9 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
 
     await inspector.getByLabel("Rewrite metadata").click();
     const metadataDialog = page.getByRole("dialog", { name: "Metadata Rewrite dialog" });
-    await expect(metadataDialog.getByRole("heading", { name: "Metadata Rewrite" })).toBeVisible();
+    await expect(
+      metadataDialog.getByRole("heading", { exact: true, name: "Metadata Rewrite" }),
+    ).toBeVisible();
     await metadataDialog
       .getByRole("textbox", { name: "User metadata" })
       .fill("x-amz-meta-owner=ops\nx-amz-meta-env=stage");
@@ -86,7 +90,9 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await objectList.focus();
     await page.keyboard.press("Control+D");
     const downloadDialog = page.getByRole("dialog", { name: "Download dialog" });
-    await expect(downloadDialog.getByRole("heading", { name: "Download" })).toBeVisible();
+    await expect(
+      downloadDialog.getByRole("heading", { exact: true, name: "Download" }),
+    ).toBeVisible();
     await expect(downloadDialog.getByLabel("Start download")).toBeVisible();
     await downloadDialog.getByLabel("Local conflict policy").selectOption("overwrite");
     await expect(downloadDialog.getByLabel("Local conflict policy")).toHaveValue("overwrite");
@@ -117,7 +123,7 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await expect(downloadReport.getByText("Download queued.")).toBeVisible();
     await expect(page.locator(".drawer-header")).toContainText("Download queued.");
     await expectTransferDrawerPixels(page);
-    await expect(page.locator(".modal-backdrop")).toHaveCount(0);
+    await expect(page.locator(".modal-backdrop, [data-slot='dialog-overlay']")).toHaveCount(0);
 
     const uploadReports = page.locator(".operation-report").filter({ hasText: "Upload · queued" });
     await page.getByLabel("Upload files or folders").click();

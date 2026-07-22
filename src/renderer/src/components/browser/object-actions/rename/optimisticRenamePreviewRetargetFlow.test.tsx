@@ -53,7 +53,9 @@ describe("optimistic rename preview retarget flow", () => {
       await previewDetails.promise;
     });
     await waitFor(() => expect(api.preview).toHaveBeenCalledTimes(1));
-    expect(await screen.findByRole("button", { name: "Cancel preview" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { hidden: true, name: "Cancel preview" }),
+    ).toBeInTheDocument();
 
     await user.click(within(dialog).getByLabelText("Rename file"));
     await waitFor(() =>

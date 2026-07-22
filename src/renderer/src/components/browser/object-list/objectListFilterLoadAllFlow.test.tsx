@@ -1,7 +1,7 @@
 /* @vitest-environment jsdom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
@@ -69,9 +69,10 @@ describe("object list filter load-all flow", () => {
 
     expect(await screen.findByText("Filtering 3 loaded rows; more may exist.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Load all and filter" }));
-    expect(await screen.findByText("Load All and Filter")).toBeInTheDocument();
+    const dialog = await screen.findByRole("dialog", { name: "Load All and Filter dialog" });
+    expect(dialog).toBeInTheDocument();
     expect(screen.getByText(/LIST requests/u)).toBeInTheDocument();
-    await user.click(screen.getAllByRole("button", { name: "Load all and filter" })[1]!);
+    await user.click(within(dialog).getByRole("button", { name: "Load all and filter" }));
 
     await waitFor(() =>
       expect(listPrefix).toHaveBeenLastCalledWith(

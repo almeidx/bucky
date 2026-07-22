@@ -49,7 +49,9 @@ describe("optimistic delete retained selection cleanup flow", () => {
         ),
       );
     });
-    expect(await screen.findByRole("heading", { name: "2 selected" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { hidden: true, name: "2 selected" }),
+    ).toBeInTheDocument();
 
     await user.click(within(dialog).getByLabelText("Confirm delete"));
 

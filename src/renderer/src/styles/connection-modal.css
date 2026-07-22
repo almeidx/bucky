@@ -3,6 +3,6 @@
   padding: 0;
 }
 
-.connection-modal .modal-close {
+.connection-modal [data-slot="dialog-close"] {
   right: 24px;
 }

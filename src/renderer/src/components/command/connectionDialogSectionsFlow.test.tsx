@@ -1,6 +1,6 @@
 /* @vitest-environment jsdom */
 import "@testing-library/jest-dom/vitest";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { installAppTestHooks, renderWithMockApi } from "../../test/appTestHarness.js";
@@ -40,11 +40,17 @@ describe("connection dialog sections flow", () => {
     expect(connectionDialog.getByRole("button", { name: "Test connection" })).toHaveTextContent(
       "Test",
     );
-    expect(connectionDialog.getByRole("button", { name: "Remove connection" })).toHaveTextContent(
-      "Remove",
-    );
+    const removeButton = connectionDialog.getByRole("button", { name: "Remove connection" });
+    expect(removeButton).toHaveTextContent("Remove");
     expect(connectionDialog.getByRole("button", { name: "Save connection" })).toHaveTextContent(
       "Save",
     );
+
+    await user.click(removeButton);
+
+    dialog = await screen.findByRole("dialog", { name: "Remove Connection dialog" });
+    await waitFor(() => expect(within(dialog).getByLabelText("Close dialog")).toHaveFocus());
+    expect(within(dialog).getByRole("button", { name: "Cancel remove connection" })).toBeEnabled();
+    expect(within(dialog).getByRole("button", { name: "Confirm remove connection" })).toBeEnabled();
   });
 });

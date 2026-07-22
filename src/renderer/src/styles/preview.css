@@ -1,4 +1,3 @@
-/* Preview layers load after overlay.css so preview-backdrop can specialize modal-backdrop. */
 @import "./preview-shell.css";
 @import "./preview-header.css";
 @import "./preview-find.css";

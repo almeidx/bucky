@@ -26,9 +26,10 @@ describe("command palette no-connection shell flow", () => {
     expect(connectionDialog.getByLabelText("Provider")).toHaveValue("custom");
     expect(connectionDialog.getByLabelText("Endpoint URL")).toHaveValue("");
 
-    const backdrop = dialog.closest(".modal-backdrop");
+    const backdrop = document.querySelector("[data-slot='dialog-overlay']");
     expect(backdrop).toBeInstanceOf(HTMLElement);
-    fireEvent.mouseDown(backdrop as HTMLElement);
+    await waitFor(() => expect(connectionDialog.getByLabelText("Close dialog")).toHaveFocus());
+    fireEvent.click(backdrop as HTMLElement);
 
     await waitFor(() =>
       expect(

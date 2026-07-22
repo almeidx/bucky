@@ -33,9 +33,14 @@ export function SelectionContextMenu({
   onClose(): void;
 }): ReactElement {
   const model = buildSelectionContextMenuModel(selectedRows);
-  const run = (action: () => void) => {
+  const run = (action: () => void, afterDismissal = false) => {
     onClose();
-    action();
+    if (afterDismissal) {
+      // Let Base UI release the menu's modal listeners before opening the preview dialog.
+      window.setTimeout(action, 0);
+    } else {
+      action();
+    }
   };
   const actions = {
     onCalculateSize,
@@ -63,7 +68,9 @@ export function SelectionContextMenu({
                 key={item.id}
                 closeOnClick={false}
                 variant={item.id === "delete" ? "destructive" : "default"}
-                onClick={() => run(selectionContextMenuAction(item, actions))}
+                onClick={() =>
+                  run(selectionContextMenuAction(item, actions), item.id === "preview")
+                }
               >
                 <SelectionContextMenuItemIcon item={item} />
                 {item.label}

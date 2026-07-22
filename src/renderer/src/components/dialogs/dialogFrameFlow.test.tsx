@@ -23,6 +23,7 @@ describe("dialog frame flow", () => {
     const dialog = await screen.findByRole("dialog", { name: "Delete dialog" });
     expect(within(dialog).getByText("Delete manifest.json?")).toBeInTheDocument();
     expect(within(dialog).getByLabelText("Confirm delete")).toBeInTheDocument();
+    await waitFor(() => expect(within(dialog).getByLabelText("Close dialog")).toHaveFocus());
 
     await user.keyboard("{Escape}");
 
@@ -39,13 +40,13 @@ describe("dialog frame flow", () => {
     await user.click(screen.getByLabelText("Delete"));
 
     const dialog = await screen.findByRole("dialog", { name: "Delete dialog" });
-    const backdrop = dialog.closest(".modal-backdrop");
+    const backdrop = document.querySelector("[data-slot='dialog-overlay']");
     expect(backdrop).toBeInstanceOf(HTMLElement);
 
     fireEvent.mouseDown(dialog);
     expect(screen.getByRole("dialog", { name: "Delete dialog" })).toBeInTheDocument();
 
-    fireEvent.mouseDown(backdrop as HTMLElement);
+    fireEvent.click(backdrop as HTMLElement);
 
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: "Delete dialog" })).not.toBeInTheDocument(),

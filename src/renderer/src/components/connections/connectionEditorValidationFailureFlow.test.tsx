@@ -55,7 +55,10 @@ describe("connection editor validation failure flow", () => {
         screen.getByText("Connection snapshot refresh failed: Snapshot refresh failed."),
       ).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Test connection" })).toBeEnabled();
-      const connectionRow = screen.getByRole("button", { name: "Select connection AWS" });
+      const connectionRow = screen.getByRole("button", {
+        hidden: true,
+        name: "Select connection AWS",
+      });
       expect(within(connectionRow).queryByText("AKIA...TEST · loading")).not.toBeInTheDocument();
       expect(api.listBuckets).not.toHaveBeenCalled();
       await nextTick();
@@ -96,7 +99,10 @@ describe("connection editor validation failure flow", () => {
       expect(screen.getByText("Certificate rejected.")).toBeInTheDocument();
       expect(screen.getByText("Connection test failed: Certificate rejected.")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Test connection" })).toBeEnabled();
-      const connectionRow = screen.getByRole("button", { name: "Select connection AWS" });
+      const connectionRow = screen.getByRole("button", {
+        hidden: true,
+        name: "Select connection AWS",
+      });
       expect(within(connectionRow).queryByText("AKIA...TEST · loading")).not.toBeInTheDocument();
       expect(within(connectionRow).getByText("AKIA...TEST · verified")).toBeInTheDocument();
       expect(api.snapshot).not.toHaveBeenCalled();

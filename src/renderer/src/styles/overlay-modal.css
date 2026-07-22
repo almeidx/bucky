@@ -8,19 +8,6 @@
   background: var(--overlay);
 }
 
-.modal {
-  position: relative;
-  width: min(720px, calc(100vw - 48px));
-  max-height: 82vh;
-  margin: 0;
-  overflow: auto;
-  padding: 18px;
-  border: 1px solid var(--app-border);
-  border-radius: 10px;
-  background: var(--surface);
-  box-shadow: 0 24px 80px var(--modal-shadow);
-}
-
 .modal-close {
   position: absolute;
   top: 12px;
