@@ -1,5 +1,8 @@
 import { AlertTriangle, File } from "lucide-react";
 import type { ReactElement } from "react";
+import { Alert, AlertDescription, AlertTitle } from "#components/ui/alert";
+import { Badge } from "#components/ui/badge";
+import { Separator } from "#components/ui/separator";
 import type { HeadObjectDetails } from "../../../../../shared/types.js";
 import { InspectorDetailsActions, InspectorDetailsCopyActions } from "./InspectorDetailsActions.js";
 import { InspectorDetailsFieldList } from "./InspectorDetailsFieldList.js";
@@ -46,8 +49,9 @@ export function InspectorDetails({
           <File />
         </span>
         <h2>{model.title}</h2>
-        <p>{model.kindLabel}</p>
+        <Badge variant="secondary">{model.kindLabel}</Badge>
       </div>
+      <Separator />
       <InspectorDetailsActions
         previewPending={previewPending}
         onCopyS3Uri={onCopyS3Uri}
@@ -61,9 +65,12 @@ export function InspectorDetails({
       />
       <InspectorDetailsFieldList fields={model.fields} />
       {model.versioningWarning && (
-        <div className="inline-warning">
-          <AlertTriangle />
-          {model.versioningWarning}
+        <div className="inspector-warning">
+          <Alert>
+            <AlertTriangle />
+            <AlertTitle>Versioning notice</AlertTitle>
+            <AlertDescription>{model.versioningWarning}</AlertDescription>
+          </Alert>
         </div>
       )}
       <InspectorDetailsCopyActions onCopyBucket={onCopyBucket} onCopyRawKey={onCopyRawKey} />

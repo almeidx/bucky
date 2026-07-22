@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import { Separator } from "#components/ui/separator";
 import type { ObjectRow } from "../../../../../shared/types.js";
 import type { InspectorActions } from "../details/inspectorTypes.js";
 import { SelectionInspectorCopyActions } from "./SelectionInspectorCopyActions.js";
@@ -34,13 +35,16 @@ export function SelectionInspector({
         onDownload={onDownload}
         onRename={onRename}
       />
+      <Separator />
       <SelectionInspectorSummary bucket={bucket} model={model} selectedCount={rows.length} />
+      <Separator />
       <SelectionInspectorCopyActions
         bucket={bucket}
         onCopyBucket={onCopyBucket}
         onCopyKeys={onCopyKeys}
         onCopyUris={onCopyUris}
       />
+      {rows.length > 1 && <Separator />}
       <SelectionInspectorRowList model={model} selectedCount={rows.length} />
     </>
   );

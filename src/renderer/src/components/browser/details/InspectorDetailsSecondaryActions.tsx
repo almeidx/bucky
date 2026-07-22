@@ -1,5 +1,6 @@
-import { Braces, Edit3, File, Link, Loader2, Tags, Trash2 } from "lucide-react";
+import { Braces, Edit3, File, Link, Tags, Trash2 } from "lucide-react";
 import type { ReactElement } from "react";
+import { Spinner } from "#components/ui/spinner";
 import { AppButton } from "../../ui/AppButton.js";
 import type { InspectorActions } from "./inspectorTypes.js";
 
@@ -21,28 +22,32 @@ export function InspectorDetailsSecondaryActions({
 }: InspectorDetailsSecondaryActionsProps): ReactElement {
   return (
     <div className="inspector-actions inspector-secondary-actions">
-      <AppButton aria-label="Preview object" disabled={previewPending} onClick={onPreview}>
-        {previewPending ? <Loader2 className="spin" /> : <File />}
+      <AppButton
+        aria-label="Preview object"
+        disabled={previewPending}
+        icon={previewPending ? <Spinner /> : <File />}
+        onClick={onPreview}
+      >
         {previewPending ? "Previewing" : "Preview"}
       </AppButton>
-      <AppButton aria-label="Edit tags" onClick={onTags}>
-        <Tags />
+      <AppButton aria-label="Edit tags" icon={<Tags />} onClick={onTags}>
         Tags
       </AppButton>
-      <AppButton aria-label="Rewrite metadata" onClick={onMetadata}>
-        <Braces />
+      <AppButton aria-label="Rewrite metadata" icon={<Braces />} onClick={onMetadata}>
         Metadata
       </AppButton>
-      <AppButton aria-label="Create presigned URL" onClick={onPresign}>
-        <Link />
+      <AppButton aria-label="Create presigned URL" icon={<Link />} onClick={onPresign}>
         Presign
       </AppButton>
-      <AppButton aria-label="Rename or move" onClick={onRename} title="Rename or move">
-        <Edit3 />
+      <AppButton
+        aria-label="Rename or move"
+        icon={<Edit3 />}
+        onClick={onRename}
+        title="Rename or move"
+      >
         Rename
       </AppButton>
-      <AppButton aria-label="Delete" onClick={onDelete} title="Delete">
-        <Trash2 />
+      <AppButton aria-label="Delete" icon={<Trash2 />} onClick={onDelete} title="Delete">
         Delete
       </AppButton>
     </div>

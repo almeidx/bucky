@@ -15,15 +15,20 @@ export function SelectionInspectorPrimaryActions({
 }: SelectionInspectorPrimaryActionsProps): ReactElement {
   return (
     <div className="inspector-actions">
-      <AppButton aria-label="Download" onClick={onDownload} title="Download" variant="primary">
-        <Download />
-      </AppButton>
-      <AppButton aria-label="Rename or move" onClick={onRename} title="Rename or move">
-        <Edit3 />
-      </AppButton>
-      <AppButton aria-label="Delete" onClick={onDelete} title="Delete">
-        <Trash2 />
-      </AppButton>
+      <AppButton
+        aria-label="Download"
+        icon={<Download />}
+        onClick={onDownload}
+        title="Download"
+        variant="primary"
+      />
+      <AppButton
+        aria-label="Rename or move"
+        icon={<Edit3 />}
+        onClick={onRename}
+        title="Rename or move"
+      />
+      <AppButton aria-label="Delete" icon={<Trash2 />} onClick={onDelete} title="Delete" />
     </div>
   );
 }

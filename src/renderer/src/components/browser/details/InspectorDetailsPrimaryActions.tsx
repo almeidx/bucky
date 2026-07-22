@@ -14,12 +14,16 @@ export function InspectorDetailsPrimaryActions({
 }: InspectorDetailsPrimaryActionsProps): ReactElement {
   return (
     <div className="inspector-actions inspector-primary-actions">
-      <AppButton aria-label="Download" onClick={onDownload} title="Download" variant="primary">
-        <Download />
+      <AppButton
+        aria-label="Download"
+        icon={<Download />}
+        onClick={onDownload}
+        title="Download"
+        variant="primary"
+      >
         Download
       </AppButton>
-      <AppButton aria-label="Copy S3 URI" onClick={onCopyS3Uri} title="Copy S3 URI">
-        <Link />
+      <AppButton aria-label="Copy S3 URI" icon={<Link />} onClick={onCopyS3Uri} title="Copy S3 URI">
         S3 URI
       </AppButton>
     </div>

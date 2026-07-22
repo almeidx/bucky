@@ -27,8 +27,3 @@
 .inspector-hero h2 {
   padding: 0;
 }
-
-.inspector-hero p {
-  margin: 0;
-  color: var(--text-muted);
-}

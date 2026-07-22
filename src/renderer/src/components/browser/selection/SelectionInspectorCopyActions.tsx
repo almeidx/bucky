@@ -21,18 +21,21 @@ export function SelectionInspectorCopyActions({
       <AppButton
         aria-label="Copy bucket name"
         disabled={!bucket}
+        icon={<Folder />}
         onClick={onCopyBucket}
         variant="primary"
       >
-        <Folder />
         Bucket
       </AppButton>
-      <AppButton aria-label="Copy selected keys" onClick={onCopyKeys}>
-        <KeyRound />
+      <AppButton aria-label="Copy selected keys" icon={<KeyRound />} onClick={onCopyKeys}>
         Keys
       </AppButton>
-      <AppButton aria-label="Copy selected S3 URIs" disabled={!bucket} onClick={onCopyUris}>
-        <Link />
+      <AppButton
+        aria-label="Copy selected S3 URIs"
+        disabled={!bucket}
+        icon={<Link />}
+        onClick={onCopyUris}
+      >
         S3 URIs
       </AppButton>
     </div>
