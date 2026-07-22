@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.0-alpha.6] - 2026-07-22
+
+- Keep context menus within the viewport (#27)
+- refactor: extract folder size action runner
+
 ## [0.1.0-alpha.5] - 2026-07-22
 
 - feat: add on-demand folder size calculation (#25)
