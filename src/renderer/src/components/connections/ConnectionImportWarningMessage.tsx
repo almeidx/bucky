@@ -1,5 +1,6 @@
 import { ShieldAlert } from "lucide-react";
 import type { ReactElement, ReactNode } from "react";
+import { Alert, AlertDescription } from "../ui/alert.js";
 
 interface ConnectionImportWarningMessageProps {
   children: ReactNode;
@@ -13,9 +14,9 @@ export function ConnectionImportWarningMessage({
   const warningClassName = ["inline-warning", className].filter(Boolean).join(" ");
 
   return (
-    <div className={warningClassName}>
-      <ShieldAlert />
-      {children}
-    </div>
+    <Alert className={warningClassName}>
+      <ShieldAlert aria-hidden="true" />
+      <AlertDescription>{children}</AlertDescription>
+    </Alert>
   );
 }

@@ -1,5 +1,6 @@
 import { ReactElement } from "react";
 import { Folder } from "lucide-react";
+import { Field, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "../ui/field.js";
 import { Textarea } from "../ui/textarea.js";
 import type { ConnectionFormApi } from "./useConnectionForm.js";
 
@@ -9,16 +10,16 @@ interface ConnectionBucketsSectionProps {
 
 export function ConnectionBucketsSection({ form }: ConnectionBucketsSectionProps): ReactElement {
   return (
-    <section className="connection-section">
-      <h3>
-        <Folder />
-        Buckets
-      </h3>
-      <div className="connection-field-grid">
+    <FieldSet className="connection-section">
+      <FieldLegend>
+        <Folder aria-hidden="true" />
+        <h3>Buckets</h3>
+      </FieldLegend>
+      <FieldGroup className="connection-field-grid">
         <form.Field name="pinnedBuckets">
           {(field) => (
-            <label className="connection-field span-2" htmlFor="connection-pinned-buckets">
-              <span>Pinned buckets</span>
+            <Field className="connection-field span-2">
+              <FieldLabel htmlFor="connection-pinned-buckets">Pinned buckets</FieldLabel>
               <Textarea
                 aria-label="Pinned buckets"
                 id="connection-pinned-buckets"
@@ -27,10 +28,10 @@ export function ConnectionBucketsSection({ form }: ConnectionBucketsSectionProps
                 value={field.state.value}
                 onChange={(event) => field.handleChange(event.currentTarget.value)}
               />
-            </label>
+            </Field>
           )}
         </form.Field>
-      </div>
-    </section>
+      </FieldGroup>
+    </FieldSet>
   );
 }

@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { Checkbox } from "../ui/checkbox.js";
+import { Field, FieldContent, FieldGroup, FieldLabel } from "../ui/field.js";
 import { ConnectionFieldError, connectionFieldHasError } from "./ConnectionFieldError.js";
 import type { ConnectionFormApi } from "./useConnectionForm.js";
 
@@ -13,10 +14,10 @@ export function ConnectionSecurityCheckFields({
   requiresHttpWarning,
 }: ConnectionSecurityCheckFieldsProps): ReactElement {
   return (
-    <div className="connection-checks span-2">
+    <FieldGroup className="connection-checks span-2">
       <form.Field name="skipTlsVerify">
         {(field) => (
-          <label htmlFor="connection-skip-tls-verify">
+          <Field orientation="horizontal">
             <Checkbox
               aria-label="Skip TLS verification"
               checked={field.state.value}
@@ -24,8 +25,10 @@ export function ConnectionSecurityCheckFields({
               name={field.name}
               onCheckedChange={(checked) => field.handleChange(checked)}
             />
-            <span>Skip TLS verification</span>
-          </label>
+            <FieldContent>
+              <FieldLabel htmlFor="connection-skip-tls-verify">Skip TLS verification</FieldLabel>
+            </FieldContent>
+          </Field>
         )}
       </form.Field>
       <form.Field name="acceptedHttpWarning">
@@ -33,7 +36,7 @@ export function ConnectionSecurityCheckFields({
           const errorId = "connection-accept-http-warning-error";
           const invalid = connectionFieldHasError(field.state.meta.errors);
           return (
-            <label htmlFor="connection-accept-http-warning">
+            <Field data-invalid={invalid || undefined} orientation="horizontal">
               <Checkbox
                 aria-describedby={invalid ? errorId : undefined}
                 aria-invalid={invalid || undefined}
@@ -44,12 +47,16 @@ export function ConnectionSecurityCheckFields({
                 required={requiresHttpWarning}
                 onCheckedChange={(checked) => field.handleChange(checked)}
               />
-              <span>Accept HTTP credential warning</span>
-              <ConnectionFieldError errors={field.state.meta.errors} id={errorId} />
-            </label>
+              <FieldContent>
+                <FieldLabel htmlFor="connection-accept-http-warning">
+                  Accept HTTP credential warning
+                </FieldLabel>
+                <ConnectionFieldError errors={field.state.meta.errors} id={errorId} />
+              </FieldContent>
+            </Field>
           );
         }}
       </form.Field>
-    </div>
+    </FieldGroup>
   );
 }

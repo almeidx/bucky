@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import { FieldError } from "../ui/field.js";
 
 interface ConnectionFieldErrorProps {
   errors: readonly unknown[];
@@ -14,9 +15,9 @@ export function ConnectionFieldError({
     return null;
   }
   return (
-    <small className="connection-field-error" id={id} role="alert">
+    <FieldError className="connection-field-error" id={id}>
       {message}
-    </small>
+    </FieldError>
   );
 }
 

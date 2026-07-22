@@ -26,9 +26,10 @@ describe("ConnectionImportSection", () => {
       />,
     );
 
-    const scanButton = screen.getByRole("button", { name: "Import connections" });
+    const scanButton = screen.getByRole("button", { name: "Scanning connections" });
     expect(scanButton).toBeDisabled();
     expect(scanButton).toHaveTextContent("Scanning");
+    expect(screen.getByRole("status", { name: "Loading" })).toHaveAttribute("data-slot", "spinner");
     expect(screen.getByRole("button", { name: "Import AWS prod" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Accept HTTP import warning" })).toBeDisabled();
   });

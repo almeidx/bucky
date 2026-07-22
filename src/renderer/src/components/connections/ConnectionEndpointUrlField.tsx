@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import { Field, FieldLabel } from "../ui/field.js";
 import { Input } from "../ui/input.js";
 import { ConnectionFieldError, connectionFieldHasError } from "./ConnectionFieldError.js";
 import type { ConnectionFormApi } from "./useConnectionForm.js";
@@ -18,8 +19,8 @@ export function ConnectionEndpointUrlField({
         const errorId = "connection-endpoint-url-error";
         const invalid = connectionFieldHasError(field.state.meta.errors);
         return (
-          <label className="connection-field span-2" htmlFor="connection-endpoint-url">
-            <span>Endpoint URL</span>
+          <Field className="connection-field span-2" data-invalid={invalid || undefined}>
+            <FieldLabel htmlFor="connection-endpoint-url">Endpoint URL</FieldLabel>
             <Input
               aria-describedby={invalid ? errorId : undefined}
               aria-invalid={invalid || undefined}
@@ -35,7 +36,7 @@ export function ConnectionEndpointUrlField({
               }}
             />
             <ConnectionFieldError errors={field.state.meta.errors} id={errorId} />
-          </label>
+          </Field>
         );
       }}
     </form.Field>

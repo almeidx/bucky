@@ -36,6 +36,7 @@ describe("connectionImportSectionModel", () => {
     ).toMatchObject({
       emptyMessage: undefined,
       scanButton: {
+        ariaLabel: "Scanning connections",
         disabled: true,
         icon: "loader",
         label: "Scanning",

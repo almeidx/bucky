@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import { Field, FieldGroup, FieldLabel } from "../ui/field.js";
 import { Input } from "../ui/input.js";
 import type { ConnectionFormApi } from "./useConnectionForm.js";
 
@@ -10,11 +11,13 @@ export function ConnectionCustomCaBundleField({
   form,
 }: ConnectionCustomCaBundleFieldProps): ReactElement {
   return (
-    <div className="connection-field-grid">
+    <FieldGroup className="connection-field-grid">
       <form.Field name="customCaBundlePath">
         {(field) => (
-          <label className="connection-field span-2" htmlFor="connection-custom-ca-bundle-path">
-            <span>Custom CA bundle path</span>
+          <Field className="connection-field span-2">
+            <FieldLabel htmlFor="connection-custom-ca-bundle-path">
+              Custom CA bundle path
+            </FieldLabel>
             <Input
               aria-label="Custom CA bundle path"
               id="connection-custom-ca-bundle-path"
@@ -23,9 +26,9 @@ export function ConnectionCustomCaBundleField({
               value={field.state.value}
               onChange={(event) => field.handleChange(event.currentTarget.value)}
             />
-          </label>
+          </Field>
         )}
       </form.Field>
-    </div>
+    </FieldGroup>
   );
 }

@@ -1,10 +1,11 @@
 /* @vitest-environment jsdom */
 import "@testing-library/jest-dom/vitest";
 import { useForm } from "@tanstack/react-form";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ConnectionBucketsSection } from "./ConnectionBucketsSection.js";
 import { ConnectionEndpointAddressFields } from "./ConnectionEndpointAddressFields.js";
 import { ConnectionEndpointIdentityFields } from "./ConnectionEndpointIdentityFields.js";
 import { connectionFormDefaultValues } from "./connectionFormInitialState.js";
@@ -29,8 +30,23 @@ describe("Connection endpoint fields", () => {
       </EndpointFieldHarness>,
     );
 
-    await user.type(screen.getByLabelText("Display name"), "Production");
-    await user.selectOptions(screen.getByLabelText("Provider"), "cloudflare-r2");
+    const displayName = screen.getByLabelText("Display name");
+    const provider = screen.getByLabelText("Provider");
+
+    expect(displayName).toBeRequired();
+    expect(displayName.closest('[data-slot="field"]')).toHaveAttribute("role", "group");
+    expect(screen.getByText("Display name", { selector: "label" })).toHaveAttribute(
+      "for",
+      "connection-display-name",
+    );
+    expect(provider).toBeInstanceOf(HTMLSelectElement);
+    expect(screen.getByText("Provider", { selector: "label" })).toHaveAttribute(
+      "for",
+      "connection-provider",
+    );
+
+    await user.type(displayName, "Production");
+    await user.selectOptions(provider, "cloudflare-r2");
 
     await waitFor(() =>
       expect(readConnectionValues()).toMatchObject({
@@ -60,10 +76,26 @@ describe("Connection endpoint fields", () => {
       </EndpointFieldHarness>,
     );
 
-    await user.type(screen.getByLabelText("Endpoint URL"), "https://objects.example.test");
-    await user.clear(screen.getByLabelText("Region"));
-    await user.type(screen.getByLabelText("Region"), "eu-custom-1");
-    await user.selectOptions(screen.getByLabelText("Addressing style"), "virtual");
+    const endpoint = screen.getByLabelText("Endpoint URL");
+    const region = screen.getByLabelText("Region");
+    const addressing = screen.getByLabelText("Addressing style");
+
+    expect(endpoint).toBeRequired();
+    expect(region).toBeRequired();
+    expect(screen.getByText("Endpoint URL", { selector: "label" })).toHaveAttribute(
+      "for",
+      "connection-endpoint-url",
+    );
+    expect(addressing).toBeInstanceOf(HTMLSelectElement);
+    expect(screen.getByText("Addressing style", { selector: "label" })).toHaveAttribute(
+      "for",
+      "connection-addressing-style",
+    );
+
+    await user.type(endpoint, "https://objects.example.test");
+    await user.clear(region);
+    await user.type(region, "eu-custom-1");
+    await user.selectOptions(addressing, "virtual");
 
     await waitFor(() =>
       expect(readConnectionValues()).toMatchObject({
@@ -75,6 +107,69 @@ describe("Connection endpoint fields", () => {
     expect(markEndpointEdited).toHaveBeenCalled();
     expect(markRegionEdited).toHaveBeenCalled();
     expect(markAddressingEdited).toHaveBeenCalled();
+  });
+
+  it("links endpoint validation errors to the invalid shadcn field", async () => {
+    let formApi: ConnectionFormApi | undefined;
+
+    render(
+      <EndpointFieldHarness>
+        {(form) => {
+          formApi = form;
+          return (
+            <ConnectionEndpointAddressFields
+              form={form}
+              markAddressingEdited={() => {}}
+              markEndpointEdited={() => {}}
+              markRegionEdited={() => {}}
+            />
+          );
+        }}
+      </EndpointFieldHarness>,
+    );
+
+    act(() => {
+      formApi?.setFieldMeta("endpoint", (meta) => ({
+        ...meta,
+        errorMap: { ...meta.errorMap, onSubmit: "Endpoint URL is required." },
+        errorSourceMap: { ...meta.errorSourceMap, onSubmit: "form" },
+      }));
+    });
+
+    const endpoint = screen.getByLabelText("Endpoint URL");
+    const error = await screen.findByText("Endpoint URL is required.");
+
+    expect(endpoint).toHaveAttribute("aria-invalid", "true");
+    expect(endpoint).toHaveAttribute("aria-describedby", "connection-endpoint-url-error");
+    expect(endpoint.closest('[data-slot="field"]')).toHaveAttribute("data-invalid", "true");
+    expect(error).toHaveAttribute("data-slot", "field-error");
+    expect(error).toHaveAttribute("id", "connection-endpoint-url-error");
+  });
+
+  it("associates the pinned buckets field while preserving its form wiring", async () => {
+    const user = userEvent.setup();
+
+    render(
+      <EndpointFieldHarness>
+        {(form) => <ConnectionBucketsSection form={form} />}
+      </EndpointFieldHarness>,
+    );
+
+    const pinnedBuckets = screen.getByLabelText("Pinned buckets");
+    expect(screen.getByText("Pinned buckets", { selector: "label" })).toHaveAttribute(
+      "for",
+      "connection-pinned-buckets",
+    );
+    expect(pinnedBuckets.closest('[data-slot="field-group"]')).toHaveAttribute(
+      "data-slot",
+      "field-group",
+    );
+
+    await user.type(pinnedBuckets, "logs\nreports");
+
+    await waitFor(() =>
+      expect(readConnectionValues()).toMatchObject({ pinnedBuckets: "logs\nreports" }),
+    );
   });
 });
 

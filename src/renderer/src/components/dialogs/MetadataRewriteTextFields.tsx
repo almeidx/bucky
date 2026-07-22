@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import { Field, FieldLabel } from "../ui/field.js";
 import { Input } from "../ui/input.js";
 import type {
   MetadataRewriteFormApi,
@@ -8,13 +9,22 @@ import type {
 type MetadataTextFieldName = Exclude<keyof MetadataRewriteFormValues, "userMetadata">;
 
 const METADATA_TEXT_FIELDS: ReadonlyArray<{
+  id: string;
   label: string;
   name: MetadataTextFieldName;
 }> = [
-  { label: "Content type", name: "contentType" },
-  { label: "Content disposition", name: "contentDisposition" },
-  { label: "Content encoding", name: "contentEncoding" },
-  { label: "Cache control", name: "cacheControl" },
+  { id: "metadata-rewrite-content-type", label: "Content type", name: "contentType" },
+  {
+    id: "metadata-rewrite-content-disposition",
+    label: "Content disposition",
+    name: "contentDisposition",
+  },
+  {
+    id: "metadata-rewrite-content-encoding",
+    label: "Content encoding",
+    name: "contentEncoding",
+  },
+  { id: "metadata-rewrite-cache-control", label: "Cache control", name: "cacheControl" },
 ];
 
 interface MetadataRewriteTextFieldsProps {
@@ -28,20 +38,25 @@ export function MetadataRewriteTextFields({
 }: MetadataRewriteTextFieldsProps): ReactElement {
   return (
     <>
-      {METADATA_TEXT_FIELDS.map(({ label, name }) => (
+      {METADATA_TEXT_FIELDS.map(({ id, label, name }) => (
         <form.Field key={name} name={name}>
           {(field) => (
-            <Input
-              aria-label={label}
-              name={field.name}
-              value={field.state.value}
-              onBlur={field.handleBlur}
-              onChange={(event) => {
-                const value = event.currentTarget.value;
-                field.handleChange(value);
-                updateField(name, value);
-              }}
-            />
+            <Field>
+              <FieldLabel htmlFor={id}>{label}</FieldLabel>
+              <Input
+                aria-label={label}
+                id={id}
+                name={field.name}
+                type="text"
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onChange={(event) => {
+                  const value = event.currentTarget.value;
+                  field.handleChange(value);
+                  updateField(name, value);
+                }}
+              />
+            </Field>
           )}
         </form.Field>
       ))}

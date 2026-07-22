@@ -1,6 +1,7 @@
-import { Archive, Loader2 } from "lucide-react";
+import { Archive } from "lucide-react";
 import type { ReactElement } from "react";
 import { AppButton } from "../ui/AppButton.js";
+import { Spinner } from "../ui/spinner.js";
 import type { ConnectionImportScanButtonModel } from "./connectionImportSectionModel.js";
 
 interface ConnectionImportScanButtonProps {
@@ -34,5 +35,9 @@ function ScanButtonIcon({
 }: {
   scanButton: ConnectionImportScanButtonModel;
 }): ReactElement {
-  return scanButton.icon === "loader" ? <Loader2 className="spin" /> : <Archive />;
+  return scanButton.icon === "loader" ? (
+    <Spinner data-icon="inline-start" />
+  ) : (
+    <Archive aria-hidden="true" data-icon="inline-start" />
+  );
 }

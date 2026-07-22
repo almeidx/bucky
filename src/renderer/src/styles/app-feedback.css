@@ -27,13 +27,13 @@
 }
 
 .inline-warning {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  border-bottom: 1px solid var(--warning-border);
+  border-color: var(--warning-border);
   color: var(--warning-text);
   background: var(--warning-bg);
+}
+
+.inline-warning [data-slot="alert-description"] {
+  color: inherit;
 }
 
 .spin {

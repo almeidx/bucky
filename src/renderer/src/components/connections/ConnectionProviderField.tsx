@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { PROVIDER_TEMPLATES } from "../../../../shared/providers.js";
+import { Field, FieldLabel } from "../ui/field.js";
 import { NativeSelect } from "../ui/native-select.js";
 import type { ConnectionFormValues } from "./connectionFormTypes.js";
 import type { ConnectionFormApi } from "./useConnectionForm.js";
@@ -16,8 +17,8 @@ export function ConnectionProviderField({
   return (
     <form.Field name="provider">
       {(field) => (
-        <div className="connection-field">
-          <label htmlFor="connection-provider">Provider</label>
+        <Field className="connection-field">
+          <FieldLabel htmlFor="connection-provider">Provider</FieldLabel>
           <NativeSelect
             aria-label="Provider"
             id="connection-provider"
@@ -35,7 +36,7 @@ export function ConnectionProviderField({
               </option>
             ))}
           </NativeSelect>
-        </div>
+        </Field>
       )}
     </form.Field>
   );

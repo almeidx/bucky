@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import { Field, FieldGroup, FieldLabel } from "../ui/field.js";
 import { Input } from "../ui/input.js";
 import type { ConnectionFormApi } from "./useConnectionForm.js";
 
@@ -10,11 +11,11 @@ export function ConnectionSessionCredentialFields({
   form,
 }: ConnectionSessionCredentialFieldsProps): ReactElement {
   return (
-    <div className="connection-field-grid compact">
+    <FieldGroup className="connection-field-grid compact">
       <form.Field name="sessionToken">
         {(field) => (
-          <label className="connection-field" htmlFor="connection-session-token">
-            <span>Session token</span>
+          <Field className="connection-field">
+            <FieldLabel htmlFor="connection-session-token">Session token</FieldLabel>
             <Input
               aria-label="Session token"
               id="connection-session-token"
@@ -24,13 +25,13 @@ export function ConnectionSessionCredentialFields({
               value={field.state.value}
               onChange={(event) => field.handleChange(event.currentTarget.value)}
             />
-          </label>
+          </Field>
         )}
       </form.Field>
       <form.Field name="sessionExpiresAt">
         {(field) => (
-          <label className="connection-field" htmlFor="connection-session-expires-at">
-            <span>Session expires at</span>
+          <Field className="connection-field">
+            <FieldLabel htmlFor="connection-session-expires-at">Session expires at</FieldLabel>
             <Input
               aria-label="Session expires at"
               id="connection-session-expires-at"
@@ -39,9 +40,9 @@ export function ConnectionSessionCredentialFields({
               value={field.state.value}
               onChange={(event) => field.handleChange(event.currentTarget.value)}
             />
-          </label>
+          </Field>
         )}
       </form.Field>
-    </div>
+    </FieldGroup>
   );
 }
