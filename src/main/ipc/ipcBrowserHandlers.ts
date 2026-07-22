@@ -5,6 +5,7 @@ import { normalizeError } from "../errors/errors.js";
 import {
   normalizeBucketName,
   normalizeConnectionId,
+  normalizeFolderSizeInput,
   normalizeListPrefixInput,
   normalizePresignRequest,
   normalizePreviewRequest,
@@ -25,6 +26,7 @@ export interface BrowserIpcHost {
     | "headObject"
     | "listBuckets"
     | "listPrefix"
+    | "calculateFolderSize"
     | "presign"
     | "preview"
     | "rememberBucketRegion"
@@ -75,6 +77,13 @@ export function registerBrowserIpc(host: BrowserIpcHost): void {
   });
   ipcMain.handle("prefix:list:cancel", async (_event, requestId: unknown) => {
     prefixListRequests.cancel(normalizeRequiredRequestId(requestId));
+  });
+  ipcMain.handle("prefix:size", async (_event, input: unknown) => {
+    try {
+      return await host.s3.calculateFolderSize(normalizeFolderSizeInput(input));
+    } catch (error) {
+      throwNormalizedIpcError(error, "calculate folder size");
+    }
   });
   ipcMain.handle(
     "path:jump",

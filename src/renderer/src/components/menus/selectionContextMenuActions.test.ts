@@ -16,6 +16,7 @@ describe("selectionContextMenuActions", () => {
       { id: "delete", label: "Delete" },
       { id: "copy-keys", label: "Copy Keys" },
       { id: "copy-uris", label: "Copy S3 URIs" },
+      { id: "calculate-size", label: "Calculate Folder Size", prefix: "logs/" },
     ];
 
     for (const item of items) {
@@ -29,6 +30,7 @@ describe("selectionContextMenuActions", () => {
     expect(handlers.onDelete).toHaveBeenCalledOnce();
     expect(handlers.onCopyKeys).toHaveBeenCalledOnce();
     expect(handlers.onCopyUris).toHaveBeenCalledOnce();
+    expect(handlers.onCalculateSize).toHaveBeenCalledWith("logs/");
   });
 
   it("maps object-only items to keyed handlers", () => {
@@ -53,6 +55,7 @@ describe("selectionContextMenuActions", () => {
 
 function createHandlers(): SelectionContextMenuActionHandlers {
   return {
+    onCalculateSize: vi.fn<(prefix: string) => void>(),
     onCopyKeys: vi.fn<() => void>(),
     onCopyRemote: vi.fn<() => void>(),
     onCopyUris: vi.fn<() => void>(),

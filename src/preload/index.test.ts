@@ -42,6 +42,9 @@ describe("preload bridge", () => {
     await api.bucketVersioning("conn" as Parameters<BuckyApi["bucketVersioning"]>[0], "bucket");
     await api.listPrefix({ prefix: "" } as Parameters<BuckyApi["listPrefix"]>[0]);
     await api.cancelListPrefixRequest("list-1");
+    await api.calculateFolderSize({ prefix: "logs/" } as Parameters<
+      BuckyApi["calculateFolderSize"]
+    >[0]);
     await api.directJump("conn" as Parameters<BuckyApi["directJump"]>[0], "bucket", "logs/");
     await api.headObject(
       "conn" as Parameters<BuckyApi["headObject"]>[0],
@@ -108,6 +111,7 @@ describe("preload bridge", () => {
       "bucket:versioning",
       "prefix:list",
       "prefix:list:cancel",
+      "prefix:size",
       "path:jump",
       "object:head",
       "object:preview",

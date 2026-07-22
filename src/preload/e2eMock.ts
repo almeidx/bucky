@@ -34,6 +34,12 @@ export function createE2eMockApi(): BuckyApi {
     bucketVersioning: async () => undefined,
     listPrefix: async (input) => makeListPrefixResult(input),
     cancelListPrefixRequest: async () => undefined,
+    calculateFolderSize: async (input) => ({
+      bucket: input.bucket,
+      prefix: input.prefix,
+      objectCount: 3,
+      totalBytes: 12_345,
+    }),
     directJump: async () => makeDirectJumpResult(),
     headObject: async (_headConnectionId, bucket, key) => makeHeadObjectDetails(bucket, key),
     preview: async (request) => makePreviewResult(request),

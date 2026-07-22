@@ -1,4 +1,15 @@
-import { Braces, Copy, Download, Edit3, File, KeyRound, Link, Tags, Trash2 } from "lucide-react";
+import {
+  Braces,
+  Calculator,
+  Copy,
+  Download,
+  Edit3,
+  File,
+  KeyRound,
+  Link,
+  Tags,
+  Trash2,
+} from "lucide-react";
 import type { ReactElement } from "react";
 import type { SelectionContextMenuItem } from "./selectionContextMenuModel.js";
 
@@ -15,6 +26,8 @@ export function SelectionContextMenuItemIcon({
       return <Edit3 />;
     case "copy-remote":
       return <Copy />;
+    case "calculate-size":
+      return <Calculator />;
     case "delete":
       return <Trash2 />;
     case "copy-keys":

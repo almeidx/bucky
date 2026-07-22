@@ -1,4 +1,9 @@
-import type { ListPrefixInput, PresignRequest, PreviewRequest } from "../../shared/types.js";
+import type {
+  FolderSizeInput,
+  ListPrefixInput,
+  PresignRequest,
+  PreviewRequest,
+} from "../../shared/types.js";
 import {
   isRecord,
   normalizeBucketName,
@@ -14,6 +19,7 @@ import {
 } from "./ipcBrowserInputPrimitives.js";
 
 const INVALID_LIST_PREFIX_INPUT_ERROR = "Prefix list input must be an object.";
+const INVALID_FOLDER_SIZE_INPUT_ERROR = "Folder size input must be an object.";
 const INVALID_PREVIEW_INPUT_ERROR = "Preview request input must be an object.";
 const INVALID_PRESIGN_INPUT_ERROR = "Presign request input must be an object.";
 
@@ -44,6 +50,17 @@ export function normalizeListPrefixInput(input: unknown): ListPrefixInput {
     request.requestId = requestId;
   }
   return request;
+}
+
+export function normalizeFolderSizeInput(input: unknown): FolderSizeInput {
+  if (!isRecord(input)) {
+    throw new Error(INVALID_FOLDER_SIZE_INPUT_ERROR);
+  }
+  return {
+    connectionId: normalizeConnectionId(input.connectionId),
+    bucket: normalizeBucketName(input.bucket),
+    prefix: normalizeRequiredPrefix(input.prefix),
+  };
 }
 
 export function normalizePreviewRequest(input: unknown): PreviewRequest {

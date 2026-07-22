@@ -5,6 +5,8 @@ import type {
   DeleteObjectOutcome,
   DirectJumpResult,
   HeadObjectDetails,
+  FolderSizeInput,
+  FolderSizeResult,
   ListPrefixInput,
   ListPrefixResult,
   MetadataRewriteInput,
@@ -40,6 +42,7 @@ import {
   rewriteMetadataFacade,
 } from "./s3AdapterFacadeMetadata.js";
 import { copyObjectFacade } from "./s3AdapterFacadeMutation.js";
+import { calculateFolderSizeOperation } from "./s3FolderSizeOperations.js";
 import {
   directJumpFacade,
   headObjectFacade,
@@ -86,6 +89,13 @@ export class S3Adapter {
     options: S3OperationOptions = {},
   ): Promise<ListPrefixResult> {
     return listPrefixFacade(this.runtime, this, input, options);
+  }
+
+  async calculateFolderSize(
+    input: FolderSizeInput,
+    options: S3OperationOptions = {},
+  ): Promise<FolderSizeResult> {
+    return calculateFolderSizeOperation(this, input, options);
   }
 
   async headObject(

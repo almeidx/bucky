@@ -66,6 +66,7 @@ export function surfaceOptions(): AppControllerSurfaceActionsOptions {
     } as unknown as AppConnectionActions,
     objectActions: {
       openRenameDialog: mockFn(),
+      calculateFolderSize: mockAsyncFn(),
       requestDelete: mockAsyncFn(),
     } as unknown as AppObjectActions,
     refs: {

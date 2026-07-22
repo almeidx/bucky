@@ -22,6 +22,7 @@ export function SelectionContextMenu({
   onDelete,
   onCopyKeys,
   onCopyUris,
+  onCalculateSize,
   onPreview,
   onTags,
   onMetadata,
@@ -37,6 +38,7 @@ export function SelectionContextMenu({
     action();
   };
   const actions = {
+    onCalculateSize,
     onCopyKeys,
     onCopyRemote,
     onCopyUris,

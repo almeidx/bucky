@@ -68,6 +68,7 @@ export function createShellActionsInputHarness(): {
         confirmTags: refs.confirmTags,
         inspectorPanelActions: refs.inspectorPanelActions,
         openRenameDialog: refs.openRenameDialog,
+        calculateFolderSize: refs.calculateFolderSize,
         requestDelete: refs.requestDelete,
       },
       paletteActions: { runPaletteAction: refs.runPaletteAction },

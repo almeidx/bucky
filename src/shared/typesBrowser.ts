@@ -65,6 +65,19 @@ export interface ListPrefixResult {
   statusMessage: string;
 }
 
+export interface FolderSizeInput {
+  connectionId: ConnectionId;
+  bucket: string;
+  prefix: string;
+}
+
+export interface FolderSizeResult {
+  bucket: string;
+  prefix: string;
+  objectCount: number;
+  totalBytes: number;
+}
+
 export interface HeadObjectDetails {
   bucket: string;
   key: string;

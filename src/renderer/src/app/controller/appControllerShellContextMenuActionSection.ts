@@ -15,6 +15,7 @@ export function buildShellContextMenuActions({
   return {
     closeBucketContextMenu,
     closeContextMenu,
+    calculateFolderSize: objectActions.calculateFolderSize,
     copySelection: clipboardActions.copySelection,
     copyText: clipboardActions.copyText,
     openBucketInNewTab: browserActions.sidebarNavigationActions.openBucketInNewTab,
