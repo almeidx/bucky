@@ -41,13 +41,26 @@ export async function expectToolbarFilterLayoutAndPixels(page: Page): Promise<vo
   const screenshot = await filter.screenshot({ animations: "disabled" });
   const image = decodePng(screenshot);
   const stats = summarizePixels(image);
+  let mutedText = 0;
+  for (let index = 0; index < image.pixels.length; index += 4) {
+    const alpha = image.pixels[index + 3] ?? 255;
+    if (alpha < 16) {
+      continue;
+    }
+    const red = image.pixels[index] ?? 0;
+    const green = image.pixels[index + 1] ?? 0;
+    const blue = image.pixels[index + 2] ?? 0;
+    if (red >= 80 && red <= 150 && green >= 85 && green <= 155 && blue >= 95 && blue <= 170) {
+      mutedText += 1;
+    }
+  }
 
   expect(image.width).toBeGreaterThanOrEqual(300);
   expect(image.height).toBeGreaterThanOrEqual(36);
   expect(stats.total).toBeGreaterThan(10_000);
   expect(stats.coarseColors).toBeGreaterThan(5);
   expect(stats.nonWhite / stats.total).toBeGreaterThan(0.02);
-  expect(stats.darkText).toBeGreaterThan(10);
+  expect(mutedText).toBeGreaterThan(10);
 }
 
 export async function expectBrowserStatusLayoutAndPixels(page: Page): Promise<void> {

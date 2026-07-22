@@ -14,8 +14,10 @@ export function WorkspaceToolbarLoadStatus({
   const loadAllAction = model.loadAllAction;
 
   return (
-    <div className="toolbar-filter-status">
-      {model.filterScopeText && <span className="filter-scope">{model.filterScopeText}</span>}
+    <div className="toolbar-filter-status inline-flex min-w-0 items-center gap-2 text-muted-foreground">
+      {model.filterScopeText && (
+        <span className="filter-scope max-w-[210px] truncate text-xs">{model.filterScopeText}</span>
+      )}
       {loadAllAction && (
         <Button
           aria-label={loadAllAction.ariaLabel}
@@ -27,7 +29,7 @@ export function WorkspaceToolbarLoadStatus({
           {loadAllAction.label}
         </Button>
       )}
-      <span className="loaded-count">
+      <span className="loaded-count inline-flex min-w-14 items-center justify-end gap-1.5 text-muted-foreground tabular-nums">
         {model.loading && <Spinner aria-label="Loading rows" />}
         {model.loadedCountText}
       </span>

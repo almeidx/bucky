@@ -1,7 +1,7 @@
 import { ListFilter } from "lucide-react";
 import type { ReactElement } from "react";
 import { PathBar } from "../browser/shell/PathBar.js";
-import { Input } from "../ui/input.js";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group.js";
 import { WorkspaceToolbarLoadStatus } from "./WorkspaceToolbarLoadStatus.js";
 import { WorkspaceToolbarNavigationControls } from "./WorkspaceToolbarNavigationControls.js";
 import { WorkspaceToolbarViewControls } from "./WorkspaceToolbarViewControls.js";
@@ -29,7 +29,7 @@ export function WorkspaceToolbar({
   const model = buildWorkspaceToolbarModel({ activeTab, inspectorOpen, transferDrawerOpen });
 
   return (
-    <div className="toolbar">
+    <div className="toolbar flex min-w-0 items-center gap-2">
       <WorkspaceToolbarNavigationControls
         model={model}
         onNavigateHistory={onNavigateHistory}
@@ -38,18 +38,21 @@ export function WorkspaceToolbar({
         onUpload={onUpload}
       />
       <PathBar inputRef={pathInputRef} value={model.pathValue} onSubmit={onPathSubmit} />
-      <label className="bucket-filter" htmlFor="toolbar-loaded-row-filter">
-        <ListFilter />
-        <Input
-          aria-label="Toolbar filter loaded rows"
-          className="h-full border-0 bg-transparent px-0 py-0 shadow-none focus-visible:border-transparent focus-visible:ring-0"
-          id="toolbar-loaded-row-filter"
-          ref={filterInputRef}
-          value={model.filterText}
-          onChange={(event) => onFilterTextChange(event.currentTarget.value)}
-          placeholder="Filter loaded rows"
-        />
-      </label>
+      <div className="bucket-filter w-[min(320px,28vw)] shrink-0">
+        <InputGroup className="h-[38px]">
+          <InputGroupInput
+            aria-label="Toolbar filter loaded rows"
+            id="toolbar-loaded-row-filter"
+            ref={filterInputRef}
+            value={model.filterText}
+            onChange={(event) => onFilterTextChange(event.currentTarget.value)}
+            placeholder="Filter loaded rows"
+          />
+          <InputGroupAddon>
+            <ListFilter />
+          </InputGroupAddon>
+        </InputGroup>
+      </div>
       <WorkspaceToolbarLoadStatus
         filterText={model.filterText}
         page={page}

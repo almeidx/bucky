@@ -1,6 +1,7 @@
 import { Monitor, Moon, Sun } from "lucide-react";
-import { ReactElement } from "react";
-import { AppButton } from "../ui/AppButton.js";
+import type { ReactElement } from "react";
+import { Button } from "../ui/button.js";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.js";
 import {
   cycleThemeMode,
   themeModeLabel,
@@ -11,25 +12,34 @@ import {
 export function ThemeToggle(): ReactElement {
   const themeMode = useThemeMode();
   const label = themeModeLabel(themeMode);
+  const accessibleLabel = `Theme: ${label}`;
 
   return (
-    <AppButton
-      aria-label={`Theme: ${label}`}
-      className="icon-button subtle"
-      onClick={cycleThemeMode}
-      title={`Theme: ${label}`}
-    >
-      <ThemeIcon mode={themeMode} />
-    </AppButton>
+    <Tooltip>
+      <TooltipTrigger
+        data-slot="button"
+        render={
+          <Button
+            aria-label={accessibleLabel}
+            onClick={cycleThemeMode}
+            size="icon-lg"
+            variant="outline"
+          />
+        }
+      >
+        <ThemeIcon mode={themeMode} />
+      </TooltipTrigger>
+      <TooltipContent>{accessibleLabel}</TooltipContent>
+    </Tooltip>
   );
 }
 
 function ThemeIcon({ mode }: { mode: ThemeMode }): ReactElement {
   if (mode === "system") {
-    return <Monitor />;
+    return <Monitor data-icon="inline-start" />;
   }
   if (mode === "light") {
-    return <Sun />;
+    return <Sun data-icon="inline-start" />;
   }
-  return <Moon />;
+  return <Moon data-icon="inline-start" />;
 }

@@ -1,6 +1,8 @@
 import { ArrowUp, ChevronLeft, ChevronRight, RefreshCw, Upload } from "lucide-react";
 import type { ReactElement } from "react";
-import { AppButton } from "../ui/AppButton.js";
+import { Button } from "../ui/button.js";
+import { ButtonGroup } from "../ui/button-group.js";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.js";
 import type { WorkspaceToolbarModel } from "./workspaceToolbarModel.js";
 import type { WorkspaceToolbarProps } from "./workspaceTopBarTypes.js";
 
@@ -21,45 +23,87 @@ export function WorkspaceToolbarNavigationControls({
 }: WorkspaceToolbarNavigationControlsProps): ReactElement {
   return (
     <>
-      <AppButton
-        aria-label={model.backButton.ariaLabel}
-        className={model.backButton.className}
-        disabled={model.backButton.disabled}
-        onClick={() => onNavigateHistory("back")}
-        title={model.backButton.title}
-      >
-        <ChevronLeft />
-      </AppButton>
-      <AppButton
-        aria-label={model.forwardButton.ariaLabel}
-        className={model.forwardButton.className}
-        disabled={model.forwardButton.disabled}
-        onClick={() => onNavigateHistory("forward")}
-        title={model.forwardButton.title}
-      >
-        <ChevronRight />
-      </AppButton>
-      <AppButton
-        aria-label={model.upButton.ariaLabel}
-        className={model.upButton.className}
-        disabled={model.upButton.disabled}
-        onClick={onNavigateUp}
-        title={model.upButton.title}
-      >
-        <ArrowUp />
-      </AppButton>
-      <AppButton aria-label="Refresh" className="icon-button" onClick={onRefresh} title="Refresh">
-        <RefreshCw />
-      </AppButton>
-      <AppButton
-        aria-label={model.uploadButton.ariaLabel}
-        className={model.uploadButton.className}
-        disabled={model.uploadButton.disabled}
-        onClick={onUpload}
-        title={model.uploadButton.title}
-      >
-        <Upload />
-      </AppButton>
+      <ButtonGroup aria-label="Browser navigation">
+        <Tooltip>
+          <TooltipTrigger
+            data-slot="button"
+            render={
+              <Button
+                aria-label={model.backButton.ariaLabel}
+                disabled={model.backButton.disabled}
+                onClick={() => onNavigateHistory("back")}
+                size="icon-lg"
+                variant="outline"
+              />
+            }
+          >
+            <ChevronLeft data-icon="inline-start" />
+          </TooltipTrigger>
+          <TooltipContent>{model.backButton.tooltip}</TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger
+            data-slot="button"
+            render={
+              <Button
+                aria-label={model.forwardButton.ariaLabel}
+                disabled={model.forwardButton.disabled}
+                onClick={() => onNavigateHistory("forward")}
+                size="icon-lg"
+                variant="outline"
+              />
+            }
+          >
+            <ChevronRight data-icon="inline-start" />
+          </TooltipTrigger>
+          <TooltipContent>{model.forwardButton.tooltip}</TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger
+            data-slot="button"
+            render={
+              <Button
+                aria-label={model.upButton.ariaLabel}
+                disabled={model.upButton.disabled}
+                onClick={onNavigateUp}
+                size="icon-lg"
+                variant="outline"
+              />
+            }
+          >
+            <ArrowUp data-icon="inline-start" />
+          </TooltipTrigger>
+          <TooltipContent>{model.upButton.tooltip}</TooltipContent>
+        </Tooltip>
+      </ButtonGroup>
+      <Tooltip>
+        <TooltipTrigger
+          data-slot="button"
+          render={
+            <Button aria-label="Refresh" onClick={onRefresh} size="icon-lg" variant="outline" />
+          }
+        >
+          <RefreshCw data-icon="inline-start" />
+        </TooltipTrigger>
+        <TooltipContent>Refresh</TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger
+          data-slot="button"
+          render={
+            <Button
+              aria-label={model.uploadButton.ariaLabel}
+              disabled={model.uploadButton.disabled}
+              onClick={onUpload}
+              size="icon-lg"
+              variant="outline"
+            />
+          }
+        >
+          <Upload data-icon="inline-start" />
+        </TooltipTrigger>
+        <TooltipContent>{model.uploadButton.tooltip}</TooltipContent>
+      </Tooltip>
     </>
   );
 }

@@ -34,43 +34,37 @@ describe("workspaceToolbarModel", () => {
     ).toEqual({
       backButton: {
         ariaLabel: "Back",
-        className: "icon-button subtle",
         disabled: false,
-        title: "Back",
+        tooltip: "Back",
       },
       filterText: "manifest",
       forwardButton: {
         ariaLabel: "Forward",
-        className: "icon-button subtle",
         disabled: false,
-        title: "Forward",
+        tooltip: "Forward",
       },
       inspectorButton: {
         ariaLabel: "Toggle inspector",
-        className: "icon-button active-tool",
         disabled: false,
         pressed: true,
-        title: "Toggle inspector",
+        tooltip: "Toggle inspector",
       },
       pathValue: "logs/",
       transferButton: {
         ariaLabel: "Toggle transfers",
-        className: "icon-button subtle",
         disabled: false,
         pressed: false,
-        title: "Toggle transfers",
+        tooltip: "Toggle transfers",
       },
       upButton: {
         ariaLabel: "Up",
-        className: "icon-button subtle",
         disabled: false,
-        title: "Up",
+        tooltip: "Up",
       },
       uploadButton: {
         ariaLabel: "Upload files or folders",
-        className: "icon-button",
         disabled: false,
-        title: "Upload files or folders",
+        tooltip: "Upload files or folders",
       },
     });
   });
@@ -86,9 +80,9 @@ describe("workspaceToolbarModel", () => {
       backButton: { disabled: true },
       filterText: "manifest",
       forwardButton: { disabled: true },
-      inspectorButton: { className: "icon-button subtle", pressed: false },
+      inspectorButton: { pressed: false },
       pathValue: "",
-      transferButton: { className: "icon-button active-tool", pressed: true },
+      transferButton: { pressed: true },
       upButton: { disabled: true },
       uploadButton: { disabled: true },
     });

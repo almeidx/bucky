@@ -28,6 +28,18 @@ describe("workspace browse surface flow", () => {
       "aria-pressed",
       "true",
     );
+    expect(screen.getByRole("group", { name: "Browser navigation" })).toHaveAttribute(
+      "data-slot",
+      "button-group",
+    );
+    expect(screen.getByRole("textbox", { name: "Path or S3 URI" })).toHaveAttribute(
+      "data-slot",
+      "input-group-control",
+    );
+    const filterInput = screen.getByRole("textbox", { name: "Toolbar filter loaded rows" });
+    expect(filterInput).toHaveAttribute("data-slot", "input-group-control");
+    expect(filterInput.closest(".bucket-filter")?.tagName).toBe("DIV");
+    expect(filterInput.closest("label")).toBeNull();
     expect(screen.getByRole("button", { name: "Sort by name" }).closest("th")).toHaveAttribute(
       "aria-sort",
       "ascending",

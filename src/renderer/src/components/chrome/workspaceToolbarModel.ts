@@ -13,9 +13,8 @@ export interface WorkspaceToolbarModel {
 
 export interface WorkspaceToolbarButtonModel {
   ariaLabel: string;
-  className: string;
   disabled: boolean;
-  title: string;
+  tooltip: string;
 }
 
 export interface WorkspaceToolbarToggleButtonModel extends WorkspaceToolbarButtonModel {
@@ -36,31 +35,27 @@ export function buildWorkspaceToolbarModel({
   return {
     backButton: {
       ariaLabel: "Back",
-      className: "icon-button subtle",
       disabled: !activeTab?.historyBack?.length,
-      title: "Back",
+      tooltip: "Back",
     },
     filterText: activeTab?.filterText ?? "",
     forwardButton: {
       ariaLabel: "Forward",
-      className: "icon-button subtle",
       disabled: !activeTab?.historyForward?.length,
-      title: "Forward",
+      tooltip: "Forward",
     },
     inspectorButton: toggleButtonModel("Toggle inspector", inspectorOpen),
     pathValue: activeTab?.prefix ?? "",
     transferButton: toggleButtonModel("Toggle transfers", transferDrawerOpen),
     upButton: {
       ariaLabel: "Up",
-      className: "icon-button subtle",
       disabled: !activeTab?.prefix,
-      title: "Up",
+      tooltip: "Up",
     },
     uploadButton: {
       ariaLabel: "Upload files or folders",
-      className: "icon-button",
       disabled: !activeTab?.connectionId || !activeTab.bucket,
-      title: "Upload files or folders",
+      tooltip: "Upload files or folders",
     },
   };
 }
@@ -68,9 +63,8 @@ export function buildWorkspaceToolbarModel({
 function toggleButtonModel(ariaLabel: string, pressed: boolean): WorkspaceToolbarToggleButtonModel {
   return {
     ariaLabel,
-    className: pressed ? "icon-button active-tool" : "icon-button subtle",
     disabled: false,
     pressed,
-    title: ariaLabel,
+    tooltip: ariaLabel,
   };
 }

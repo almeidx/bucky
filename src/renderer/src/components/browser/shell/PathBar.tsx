@@ -1,5 +1,10 @@
 import { FormEvent, ReactElement, RefObject, useEffect, useState } from "react";
-import { Input } from "../../ui/input.js";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+} from "../../ui/input-group.js";
 
 export function PathBar({
   inputRef,
@@ -22,15 +27,18 @@ export function PathBar({
   }
 
   return (
-    <form className="pathbar" onSubmit={submitPath}>
-      <span>/</span>
-      <Input
-        aria-label="Path or S3 URI"
-        className="h-full border-0 bg-transparent px-0 py-0 shadow-none focus-visible:border-transparent focus-visible:ring-0"
-        ref={inputRef}
-        value={draft}
-        onChange={(event) => setDraft(event.currentTarget.value)}
-      />
+    <form className="pathbar min-w-0 flex-1" onSubmit={submitPath}>
+      <InputGroup className="h-[38px]">
+        <InputGroupInput
+          aria-label="Path or S3 URI"
+          ref={inputRef}
+          value={draft}
+          onChange={(event) => setDraft(event.currentTarget.value)}
+        />
+        <InputGroupAddon>
+          <InputGroupText>/</InputGroupText>
+        </InputGroupAddon>
+      </InputGroup>
     </form>
   );
 }
