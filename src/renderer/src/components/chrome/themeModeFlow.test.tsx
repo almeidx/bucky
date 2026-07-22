@@ -1,7 +1,7 @@
 /* @vitest-environment jsdom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { installAppTestHooks, renderWithMockApi } from "../../test/appTestHarness.js";
@@ -15,24 +15,28 @@ describe("theme mode flow", () => {
 
     const system = await screen.findByRole("button", { name: "Theme: System" });
     expect(document.documentElement.dataset.theme).toBe("system");
+    expect(document.documentElement).not.toHaveClass("dark");
     expect(document.documentElement.style.colorScheme).toBe("light dark");
     expect(window.localStorage.getItem("bucky.themeMode")).toBe("system");
 
     await user.click(system);
     expect(screen.getByRole("button", { name: "Theme: Light" })).toBeInTheDocument();
     expect(document.documentElement.dataset.theme).toBe("light");
+    expect(document.documentElement).not.toHaveClass("dark");
     expect(document.documentElement.style.colorScheme).toBe("light");
     expect(window.localStorage.getItem("bucky.themeMode")).toBe("light");
 
     await user.click(screen.getByRole("button", { name: "Theme: Light" }));
     expect(screen.getByRole("button", { name: "Theme: Dark" })).toBeInTheDocument();
     expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(document.documentElement).toHaveClass("dark");
     expect(document.documentElement.style.colorScheme).toBe("dark");
     expect(window.localStorage.getItem("bucky.themeMode")).toBe("dark");
 
     await user.click(screen.getByRole("button", { name: "Theme: Dark" }));
     expect(screen.getByRole("button", { name: "Theme: System" })).toBeInTheDocument();
     expect(document.documentElement.dataset.theme).toBe("system");
+    expect(document.documentElement).not.toHaveClass("dark");
     expect(document.documentElement.style.colorScheme).toBe("light dark");
     expect(window.localStorage.getItem("bucky.themeMode")).toBe("system");
   });
@@ -44,6 +48,7 @@ describe("theme mode flow", () => {
 
     expect(await screen.findByRole("button", { name: "Theme: Dark" })).toBeInTheDocument();
     expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(document.documentElement).toHaveClass("dark");
     expect(document.documentElement.style.colorScheme).toBe("dark");
     expect(window.localStorage.getItem("bucky.themeMode")).toBe("dark");
   });
@@ -65,5 +70,34 @@ describe("theme mode flow", () => {
 
     expect(document.documentElement.dataset.theme).toBe("system");
     expect(document.documentElement.style.colorScheme).toBe("light dark");
+  });
+
+  it("keeps shadcn dark mode synchronized with the system color scheme", async () => {
+    let systemDark = true;
+    let changeListener: (() => void) | undefined;
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      value: vi.fn(() => ({
+        get matches() {
+          return systemDark;
+        },
+        addEventListener: vi.fn((_type: string, listener: () => void) => {
+          changeListener = listener;
+        }),
+        removeEventListener: vi.fn(),
+      })),
+    });
+
+    await renderWithMockApi();
+
+    expect(await screen.findByRole("button", { name: "Theme: System" })).toBeInTheDocument();
+    expect(document.documentElement).toHaveClass("dark");
+
+    act(() => {
+      systemDark = false;
+      changeListener?.();
+    });
+
+    expect(document.documentElement).not.toHaveClass("dark");
   });
 });

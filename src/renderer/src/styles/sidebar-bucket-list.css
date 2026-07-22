@@ -46,6 +46,6 @@
 
 .sidebar .bucket.active {
   border-color: var(--accent-border);
-  border-left: 4px solid var(--accent);
+  border-left: 4px solid var(--app-accent);
   background: var(--accent-soft);
 }

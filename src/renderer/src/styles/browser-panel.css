@@ -3,12 +3,12 @@
   min-width: 0;
   min-height: 0;
   grid-template-rows: minmax(0, 1fr);
-  border-color: var(--border);
+  border-color: var(--app-border);
   background: var(--surface);
 }
 
 .browser-panel.upload-dragging {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--app-accent);
   outline-offset: -6px;
   background: var(--accent-soft);
 }

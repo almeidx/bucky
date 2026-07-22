@@ -5,7 +5,7 @@
   --surface-muted: #f8f9fb;
   --surface-subtle: #f8fafc;
   --surface-hover: #f7fbff;
-  --border: #d8dde5;
+  --app-border: #d8dde5;
   --border-soft: #e1e5eb;
   --control-border: #d6d9de;
   --text: #111827;
@@ -13,7 +13,7 @@
   --text-muted: #6b7280;
   --text-subtle: #7a8492;
   --disabled-text: #b8c0cc;
-  --accent: #0b65c2;
+  --app-accent: #0b65c2;
   --accent-soft: #e8eef8;
   --accent-tool: #e8f1ff;
   --accent-border: #9cb6dc;
@@ -33,27 +33,6 @@
   --overlay: #0f172a66;
   --shadow: #47556935;
   --modal-shadow: #47556945;
-  --radius: 0.5rem;
-}
-
-@theme inline {
-  --color-accent: var(--surface-hover);
-  --color-accent-foreground: var(--text);
-  --color-background: var(--surface);
-  --color-border: var(--border);
-  --color-destructive: var(--danger);
-  --color-foreground: var(--text);
-  --color-input: var(--control-border);
-  --color-muted-foreground: var(--text-muted);
-  --color-primary: var(--primary-action);
-  --color-primary-foreground: var(--primary-action-text);
-  --color-ring: var(--accent);
-  --color-secondary: var(--surface-muted);
-  --color-secondary-foreground: var(--text);
-  --radius-lg: var(--radius);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-xl: calc(var(--radius) + 4px);
 }
 
 :root[data-theme="light"] {
@@ -68,7 +47,7 @@
     --surface-muted: #25262b;
     --surface-subtle: #2b2c31;
     --surface-hover: #30323a;
-    --border: #3a3b42;
+    --app-border: #3a3b42;
     --border-soft: #34363d;
     --control-border: #464852;
     --text: #f4f4f5;
@@ -76,7 +55,7 @@
     --text-muted: #a1a1aa;
     --text-subtle: #b8bac4;
     --disabled-text: #71717a;
-    --accent: #60a5fa;
+    --app-accent: #60a5fa;
     --accent-soft: #26344a;
     --accent-tool: #1d3b5f;
     --accent-border: #4f83c7;
@@ -106,7 +85,7 @@
   --surface-muted: #25262b;
   --surface-subtle: #2b2c31;
   --surface-hover: #30323a;
-  --border: #3a3b42;
+  --app-border: #3a3b42;
   --border-soft: #34363d;
   --control-border: #464852;
   --text: #f4f4f5;
@@ -114,7 +93,7 @@
   --text-muted: #a1a1aa;
   --text-subtle: #b8bac4;
   --disabled-text: #71717a;
-  --accent: #60a5fa;
+  --app-accent: #60a5fa;
   --accent-soft: #26344a;
   --accent-tool: #1d3b5f;
   --accent-border: #4f83c7;

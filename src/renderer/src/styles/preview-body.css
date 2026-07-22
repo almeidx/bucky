@@ -2,7 +2,7 @@
   max-width: calc(100% - 28px);
   max-height: 340px;
   margin: 14px;
-  border-color: var(--border);
+  border-color: var(--app-border);
   object-fit: contain;
   background: var(--surface);
 }
@@ -12,7 +12,7 @@
   margin: 14px;
   overflow: auto;
   padding: 10px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--app-border);
   border-radius: 6px;
   background: var(--surface);
   white-space: pre-wrap;
@@ -32,7 +32,7 @@
   min-height: 0;
   overflow: auto;
   padding: 16px;
-  border-color: var(--border);
+  border-color: var(--app-border);
   background: var(--surface);
 }
 

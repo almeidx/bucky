@@ -16,7 +16,7 @@
 
 .icon-button.active-tool {
   border-color: var(--accent-border);
-  color: var(--accent);
+  color: var(--app-accent);
   background: var(--accent-tool);
 }
 
