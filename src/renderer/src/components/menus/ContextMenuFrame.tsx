@@ -1,5 +1,5 @@
-import { ContextMenu } from "@base-ui/react/context-menu";
 import { useMemo, type ReactElement, type ReactNode } from "react";
+import { ContextMenu, ContextMenuContent } from "../ui/context-menu.js";
 
 export interface MenuPosition {
   x: number;
@@ -31,7 +31,7 @@ export function ContextMenuFrame({
   );
 
   return (
-    <ContextMenu.Root
+    <ContextMenu
       open
       onOpenChange={(open) => {
         if (!open) {
@@ -39,22 +39,17 @@ export function ContextMenuFrame({
         }
       }}
     >
-      <ContextMenu.Portal>
-        <ContextMenu.Positioner
-          anchor={anchor}
-          className="context-menu-positioner"
-          collisionPadding={8}
-        >
-          <ContextMenu.Popup
-            aria-label={ariaLabel}
-            className="context-menu"
-            onContextMenu={(event) => event.preventDefault()}
-            onMouseDown={(event) => event.stopPropagation()}
-          >
-            {children}
-          </ContextMenu.Popup>
-        </ContextMenu.Positioner>
-      </ContextMenu.Portal>
-    </ContextMenu.Root>
+      <ContextMenuContent
+        anchor={anchor}
+        aria-label={ariaLabel}
+        className="context-menu"
+        collisionPadding={8}
+        positionerClassName="context-menu-positioner"
+        onContextMenu={(event) => event.preventDefault()}
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        {children}
+      </ContextMenuContent>
+    </ContextMenu>
   );
 }

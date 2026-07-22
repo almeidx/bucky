@@ -32,14 +32,32 @@ describe("DownloadDialog", () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText("Download destination"), {
+    const destination = screen.getByLabelText("Download destination");
+    const conflictPolicy = screen.getByLabelText("Local conflict policy");
+    const rememberDefault = screen.getByLabelText("Remember as default download directory");
+    const alwaysAsk = screen.getByLabelText("Always ask for download destination");
+
+    expect(destination).toHaveAttribute("id", "download-destination");
+    expect(conflictPolicy).toBeInstanceOf(HTMLSelectElement);
+    expect(conflictPolicy).toHaveAttribute("id", "download-conflict-policy");
+    expect(rememberDefault).toHaveAttribute("type", "checkbox");
+    expect(alwaysAsk.closest('[data-slot="field"]')).toHaveAttribute(
+      "data-orientation",
+      "horizontal",
+    );
+    expect(screen.getByText("Always ask before downloads", { selector: "label" })).toHaveAttribute(
+      "for",
+      "always-ask-download-destination",
+    );
+
+    fireEvent.change(destination, {
       target: { value: "/tmp/one-off" },
     });
     await user.click(screen.getByLabelText("Choose download destination"));
     await user.click(screen.getByLabelText("Choose exact download file"));
-    await user.selectOptions(screen.getByLabelText("Local conflict policy"), "overwrite");
-    await user.click(screen.getByLabelText("Remember as default download directory"));
-    await user.click(screen.getByLabelText("Always ask for download destination"));
+    await user.selectOptions(conflictPolicy, "overwrite");
+    await user.click(rememberDefault);
+    await user.click(alwaysAsk);
     await user.click(screen.getByLabelText("Start download"));
 
     expect(actions.onDestinationChange).toHaveBeenCalledWith("/tmp/one-off");

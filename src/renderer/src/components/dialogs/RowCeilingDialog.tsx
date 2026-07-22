@@ -1,6 +1,7 @@
 import { type ReactElement } from "react";
 import { formatCount } from "../../../../shared/model.js";
 import type { RowCeilingDialogState } from "../../state/dialogState.js";
+import { FieldGroup } from "../ui/field.js";
 import { RowCeilingDialogActions } from "./RowCeilingDialogActions.js";
 import { RowCeilingDialogField } from "./RowCeilingDialogField.js";
 import { useRowCeilingDialogForm } from "./useRowCeilingDialogForm.js";
@@ -32,11 +33,13 @@ export function RowCeilingDialog({
         {formatCount(dialog.loadedCount)} rows are loaded and more rows are available. Continuing
         may use substantial memory.
       </p>
-      <RowCeilingDialogField
-        dialog={dialog}
-        form={form}
-        onNextCeilingChange={onNextCeilingChange}
-      />
+      <FieldGroup>
+        <RowCeilingDialogField
+          dialog={dialog}
+          form={form}
+          onNextCeilingChange={onNextCeilingChange}
+        />
+      </FieldGroup>
       <RowCeilingDialogActions dialog={dialog} form={form} onStop={onStop} />
     </form>
   );

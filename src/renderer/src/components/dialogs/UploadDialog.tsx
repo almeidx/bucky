@@ -3,6 +3,7 @@ import { type ReactElement } from "react";
 import type { UploadRequest } from "../../../../shared/types.js";
 import { pluralize } from "../../formatters.js";
 import { AppButton } from "../ui/AppButton.js";
+import { Field, FieldGroup, FieldLabel } from "../ui/field.js";
 import { NativeSelect } from "../ui/native-select.js";
 import { useUploadDialogForm } from "./useUploadDialogForm.js";
 
@@ -43,25 +44,33 @@ export function UploadDialog({
         ))}
         {paths.length > 6 && <li>{paths.length - 6} more item(s)</li>}
       </ul>
-      <form.Field name="conflictPolicy">
-        {(field) => (
-          <NativeSelect
-            aria-label="Remote conflict policy"
-            name={field.name}
-            value={field.state.value}
-            onBlur={field.handleBlur}
-            onChange={(event) => {
-              const policy = event.currentTarget.value as UploadRequest["conflictPolicy"];
-              field.handleChange(policy);
-              onConflictPolicyChange(policy);
-            }}
-          >
-            <option value="overwrite">Overwrite remote objects</option>
-            <option value="skip">Skip remote objects</option>
-            <option value="cancel">Cancel conflicting uploads</option>
-          </NativeSelect>
-        )}
-      </form.Field>
+      <FieldGroup>
+        <form.Field name="conflictPolicy">
+          {(field) => (
+            <Field>
+              <FieldLabel htmlFor="upload-remote-conflict-policy">
+                Remote conflict policy
+              </FieldLabel>
+              <NativeSelect
+                aria-label="Remote conflict policy"
+                id="upload-remote-conflict-policy"
+                name={field.name}
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onChange={(event) => {
+                  const policy = event.currentTarget.value as UploadRequest["conflictPolicy"];
+                  field.handleChange(policy);
+                  onConflictPolicyChange(policy);
+                }}
+              >
+                <option value="overwrite">Overwrite remote objects</option>
+                <option value="skip">Skip remote objects</option>
+                <option value="cancel">Cancel conflicting uploads</option>
+              </NativeSelect>
+            </Field>
+          )}
+        </form.Field>
+      </FieldGroup>
       <AppButton aria-label="Start upload" type="submit">
         <Upload />
         Start

@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
+import { FieldGroup } from "../ui/field.js";
 import { ManualBucketDialogActions } from "./ManualBucketDialogActions.js";
 import { ManualBucketDialogField } from "./ManualBucketDialogField.js";
 import { useManualBucketDialogForm } from "./useManualBucketDialogForm.js";
@@ -38,7 +39,9 @@ export function ManualBucketDialog({
     >
       <h2>Manual Bucket</h2>
       <p>Pin a bucket when bucket discovery is blocked or incomplete.</p>
-      <ManualBucketDialogField form={form} onBucketChange={updateBucket} />
+      <FieldGroup>
+        <ManualBucketDialogField form={form} onBucketChange={updateBucket} />
+      </FieldGroup>
       <ManualBucketDialogActions form={form} />
     </form>
   );

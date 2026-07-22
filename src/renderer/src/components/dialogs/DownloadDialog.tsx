@@ -1,6 +1,7 @@
 import { Download } from "lucide-react";
 import { type ReactElement } from "react";
 import { AppButton } from "../ui/AppButton.js";
+import { FieldGroup } from "../ui/field.js";
 import { DownloadDestinationControls } from "./DownloadDestinationControls.js";
 import { DownloadOptionsControls } from "./DownloadOptionsControls.js";
 import type { DownloadConflictPolicy, DownloadDialogModel } from "./dialogContentState.js";
@@ -50,20 +51,22 @@ export function DownloadDialog({
       <h2>Download</h2>
       <p>{model.summary}</p>
       {model.prefixDiscoveryMessage && <p>{model.prefixDiscoveryMessage}</p>}
-      <DownloadDestinationControls
-        form={form}
-        model={model}
-        chooseDestination={chooseDestination}
-        chooseFileDestination={chooseFileDestination}
-        onDestinationChange={onDestinationChange}
-      />
-      <DownloadOptionsControls
-        form={form}
-        model={model}
-        onAlwaysAskChange={onAlwaysAskChange}
-        onConflictPolicyChange={onConflictPolicyChange}
-        onRememberDefaultChange={onRememberDefaultChange}
-      />
+      <FieldGroup>
+        <DownloadDestinationControls
+          form={form}
+          model={model}
+          chooseDestination={chooseDestination}
+          chooseFileDestination={chooseFileDestination}
+          onDestinationChange={onDestinationChange}
+        />
+        <DownloadOptionsControls
+          form={form}
+          model={model}
+          onAlwaysAskChange={onAlwaysAskChange}
+          onConflictPolicyChange={onConflictPolicyChange}
+          onRememberDefaultChange={onRememberDefaultChange}
+        />
+      </FieldGroup>
       <AppButton aria-label={model.startButton.ariaLabel} type="submit">
         <Download />
         {model.startButton.label}

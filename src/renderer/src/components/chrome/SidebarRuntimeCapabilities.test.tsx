@@ -35,6 +35,7 @@ describe("SidebarRuntimeCapabilities", () => {
       "title",
       "Secret storage: plaintext fallback",
     );
+    expect(capabilities.querySelectorAll('[data-slot="badge"]')).toHaveLength(2);
   });
 
   it("omits capability badges before the renderer snapshot is ready", () => {

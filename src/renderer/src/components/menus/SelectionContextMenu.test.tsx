@@ -1,6 +1,6 @@
 /* @vitest-environment jsdom */
 import "@testing-library/jest-dom/vitest";
-import { createEvent, fireEvent, render, screen, within } from "@testing-library/react";
+import { createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import type { MouseEventHandler } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -25,6 +25,12 @@ describe("SelectionContextMenu", () => {
     const menu = screen.getByRole("menu", { name: "Selection actions" });
     expect(document.querySelector(".context-menu-positioner")).toBeInTheDocument();
     expect(menu).not.toHaveStyle({ left: "96px", top: "128px" });
+    expect(menu.querySelectorAll('[data-slot="context-menu-group"]')).toHaveLength(3);
+    expect(menu.querySelectorAll('[data-slot="context-menu-separator"]')).toHaveLength(2);
+    expect(within(menu).getByRole("menuitem", { name: "Delete" })).toHaveAttribute(
+      "data-variant",
+      "destructive",
+    );
     expect(within(menu).queryByRole("menuitem", { name: "Create Presigned URL" })).toBeNull();
 
     const nestedContextMenu = createEvent.contextMenu(menu);
@@ -52,6 +58,41 @@ describe("SelectionContextMenu", () => {
     await userEvent.click(screen.getByRole("menuitem", { name: "Create Presigned URL" }));
 
     expect(order).toEqual(["close", "presign:manifest.json"]);
+  });
+
+  it("requests dismissal from Escape", async () => {
+    const onClose = vi.fn<() => void>();
+    render(
+      <SelectionContextMenu
+        position={{ x: 24, y: 32 }}
+        selectedRows={[row("object:manifest.json", "object")]}
+        onClose={onClose}
+        {...actionHandlers()}
+      />,
+    );
+
+    await waitFor(() => expect(screen.getByRole("menu")).toHaveFocus());
+    await userEvent.keyboard("{Escape}");
+
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("requests dismissal from an outside pointer interaction", async () => {
+    const onClose = vi.fn<() => void>();
+    render(
+      <SelectionContextMenu
+        position={{ x: 24, y: 32 }}
+        selectedRows={[row("object:manifest.json", "object")]}
+        onClose={onClose}
+        {...actionHandlers()}
+      />,
+    );
+
+    await waitFor(() => expect(screen.getByRole("menu")).toHaveFocus());
+    await new Promise((resolve) => setTimeout(resolve, 550));
+    await userEvent.click(document.body);
+
+    expect(onClose).toHaveBeenCalled();
   });
 });
 

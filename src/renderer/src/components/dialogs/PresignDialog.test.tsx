@@ -29,6 +29,15 @@ describe("PresignDialog", () => {
       />,
     );
 
+    expect(screen.getByText("Expiration seconds")).toHaveAttribute(
+      "for",
+      "presign-expiration-seconds",
+    );
+    expect(screen.getByText("Download filename")).toHaveAttribute(
+      "for",
+      "presign-download-filename",
+    );
+
     await user.click(screen.getByLabelText("Copy presigned URL"));
 
     expect(copyPresignedUrl).toHaveBeenCalledWith("https://signed.example.test");
