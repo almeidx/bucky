@@ -1,5 +1,6 @@
 import { type ReactElement } from "react";
 import { AppButton } from "../ui/AppButton.js";
+import { Field, FieldDescription, FieldLabel } from "../ui/field.js";
 import { Input } from "../ui/input.js";
 import type { DownloadDialogModel } from "./dialogContentState.js";
 import type { DownloadDialogFormApi } from "./useDownloadDialogForm.js";
@@ -23,12 +24,14 @@ export function DownloadDestinationControls({
   onDestinationChange,
 }: DownloadDestinationControlsProps): ReactElement {
   return (
-    <>
-      <div className="download-path-row">
-        <form.Field name="destination">
-          {(field) => (
+    <form.Field name="destination">
+      {(field) => (
+        <Field>
+          <FieldLabel htmlFor="download-destination">Download destination</FieldLabel>
+          <div className="download-path-row">
             <Input
               aria-label="Download destination"
+              id="download-destination"
               name={field.name}
               value={field.state.value}
               onBlur={field.handleBlur}
@@ -39,26 +42,28 @@ export function DownloadDestinationControls({
               }}
               placeholder={model.destinationPlaceholder}
             />
+            <AppButton
+              aria-label="Choose download destination"
+              onClick={() => void chooseDestination()}
+              type="button"
+            >
+              Browse
+            </AppButton>
+            {model.showSaveAsFileButton && (
+              <AppButton
+                aria-label="Choose exact download file"
+                onClick={() => void chooseFileDestination()}
+                type="button"
+              >
+                Save as file
+              </AppButton>
+            )}
+          </div>
+          {model.exactFilePathMessage && (
+            <FieldDescription>{model.exactFilePathMessage}</FieldDescription>
           )}
-        </form.Field>
-        <AppButton
-          aria-label="Choose download destination"
-          onClick={() => void chooseDestination()}
-          type="button"
-        >
-          Browse
-        </AppButton>
-        {model.showSaveAsFileButton && (
-          <AppButton
-            aria-label="Choose exact download file"
-            onClick={() => void chooseFileDestination()}
-            type="button"
-          >
-            Save as file
-          </AppButton>
-        )}
-      </div>
-      {model.exactFilePathMessage && <small>{model.exactFilePathMessage}</small>}
-    </>
+        </Field>
+      )}
+    </form.Field>
   );
 }

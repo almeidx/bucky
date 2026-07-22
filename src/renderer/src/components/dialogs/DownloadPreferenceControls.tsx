@@ -1,5 +1,6 @@
 import { type ReactElement } from "react";
 import { Checkbox } from "../ui/checkbox.js";
+import { Field, FieldLabel } from "../ui/field.js";
 import type { DownloadDialogFormApi } from "./useDownloadDialogForm.js";
 
 interface DownloadPreferenceControlsProps {
@@ -20,7 +21,7 @@ export function DownloadPreferenceControls({
       {showRememberDefault && (
         <form.Field name="rememberDefault">
           {(field) => (
-            <label htmlFor="remember-default-download-directory">
+            <Field orientation="horizontal">
               <Checkbox
                 aria-label="Remember as default download directory"
                 checked={field.state.value}
@@ -32,14 +33,16 @@ export function DownloadPreferenceControls({
                   onRememberDefaultChange(rememberDefault);
                 }}
               />
-              Remember as default download directory
-            </label>
+              <FieldLabel htmlFor="remember-default-download-directory">
+                Remember as default download directory
+              </FieldLabel>
+            </Field>
           )}
         </form.Field>
       )}
       <form.Field name="alwaysAsk">
         {(field) => (
-          <label htmlFor="always-ask-download-destination">
+          <Field orientation="horizontal">
             <Checkbox
               aria-label="Always ask for download destination"
               checked={field.state.value}
@@ -51,8 +54,10 @@ export function DownloadPreferenceControls({
                 onAlwaysAskChange(alwaysAsk);
               }}
             />
-            Always ask before downloads
-          </label>
+            <FieldLabel htmlFor="always-ask-download-destination">
+              Always ask before downloads
+            </FieldLabel>
+          </Field>
         )}
       </form.Field>
     </>
