@@ -57,7 +57,7 @@ export async function expectRenameFileDialogPixels(dialog: Locator): Promise<voi
   expect(stats.total).toBeGreaterThan(150_000);
   expect(stats.coarseColors).toBeGreaterThan(12);
   expect(stats.nonWhite / stats.total).toBeGreaterThan(0.02);
-  expect(stats.blueAccent).toBeGreaterThan(10);
+  expect(stats.lightForeground).toBeGreaterThan(50);
 }
 
 export async function expectMetadataRewriteDialogPixels(dialog: Locator): Promise<void> {
@@ -103,5 +103,5 @@ export async function expectMetadataRewriteDialogPixels(dialog: Locator): Promis
   expect(stats.total).toBeGreaterThan(235_000);
   expect(stats.coarseColors).toBeGreaterThan(12);
   expect(stats.nonWhite / stats.total).toBeGreaterThan(0.02);
-  expect(stats.blueAccent).toBeGreaterThan(10);
+  expect(stats.lightForeground).toBeGreaterThan(50);
 }
