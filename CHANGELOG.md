@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.0-alpha.5] - 2026-07-22
+
+- feat: add on-demand folder size calculation (#25)
+- fix: hide current prefix folder rows (#24)
+
 ## [0.1.0-alpha.4] - 2026-07-21
 
 - ci: publish release assets without workflow-artifact storage
