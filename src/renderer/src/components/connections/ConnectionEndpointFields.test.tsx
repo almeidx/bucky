@@ -1,7 +1,7 @@
 /* @vitest-environment jsdom */
 import "@testing-library/jest-dom/vitest";
 import { useForm } from "@tanstack/react-form";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -107,6 +107,43 @@ describe("Connection endpoint fields", () => {
     expect(markEndpointEdited).toHaveBeenCalled();
     expect(markRegionEdited).toHaveBeenCalled();
     expect(markAddressingEdited).toHaveBeenCalled();
+  });
+
+  it("links endpoint validation errors to the invalid shadcn field", async () => {
+    let formApi: ConnectionFormApi | undefined;
+
+    render(
+      <EndpointFieldHarness>
+        {(form) => {
+          formApi = form;
+          return (
+            <ConnectionEndpointAddressFields
+              form={form}
+              markAddressingEdited={() => {}}
+              markEndpointEdited={() => {}}
+              markRegionEdited={() => {}}
+            />
+          );
+        }}
+      </EndpointFieldHarness>,
+    );
+
+    act(() => {
+      formApi?.setFieldMeta("endpoint", (meta) => ({
+        ...meta,
+        errorMap: { ...meta.errorMap, onSubmit: "Endpoint URL is required." },
+        errorSourceMap: { ...meta.errorSourceMap, onSubmit: "form" },
+      }));
+    });
+
+    const endpoint = screen.getByLabelText("Endpoint URL");
+    const error = await screen.findByText("Endpoint URL is required.");
+
+    expect(endpoint).toHaveAttribute("aria-invalid", "true");
+    expect(endpoint).toHaveAttribute("aria-describedby", "connection-endpoint-url-error");
+    expect(endpoint.closest('[data-slot="field"]')).toHaveAttribute("data-invalid", "true");
+    expect(error).toHaveAttribute("data-slot", "field-error");
+    expect(error).toHaveAttribute("id", "connection-endpoint-url-error");
   });
 
   it("associates the pinned buckets field while preserving its form wiring", async () => {

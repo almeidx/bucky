@@ -1,6 +1,6 @@
 import { ReactElement } from "react";
 import { Folder } from "lucide-react";
-import { Field, FieldGroup, FieldLabel } from "../ui/field.js";
+import { Field, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "../ui/field.js";
 import { Textarea } from "../ui/textarea.js";
 import type { ConnectionFormApi } from "./useConnectionForm.js";
 
@@ -10,11 +10,11 @@ interface ConnectionBucketsSectionProps {
 
 export function ConnectionBucketsSection({ form }: ConnectionBucketsSectionProps): ReactElement {
   return (
-    <section className="connection-section">
-      <h3>
-        <Folder />
-        Buckets
-      </h3>
+    <FieldSet className="connection-section">
+      <FieldLegend>
+        <Folder aria-hidden="true" />
+        <h3>Buckets</h3>
+      </FieldLegend>
       <FieldGroup className="connection-field-grid">
         <form.Field name="pinnedBuckets">
           {(field) => (
@@ -32,6 +32,6 @@ export function ConnectionBucketsSection({ form }: ConnectionBucketsSectionProps
           )}
         </form.Field>
       </FieldGroup>
-    </section>
+    </FieldSet>
   );
 }

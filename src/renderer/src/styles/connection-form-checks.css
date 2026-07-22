@@ -5,7 +5,7 @@
   width: 100%;
 }
 
-.connection-checks label {
+.connection-checks [data-slot="field"] {
   min-height: 40px;
   padding: 8px 10px;
   border: 1px solid var(--border-soft);
@@ -13,6 +13,6 @@
   background: var(--surface-subtle);
 }
 
-.connection-checks label span {
+.connection-checks [data-slot="field-content"] {
   min-width: 0;
 }
