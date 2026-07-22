@@ -13,7 +13,7 @@ export function commonPrefixToRow(
   currentPrefix: string,
 ): ObjectRow | undefined {
   const key = providerString(prefix.Prefix);
-  if (!key) {
+  if (!key || key === currentPrefix) {
     return undefined;
   }
   return makeObjectRow({
@@ -29,6 +29,9 @@ export function objectToRow(object: _Object, currentPrefix: string): ObjectRow |
     return undefined;
   }
   const size = providerNonNegativeNumber(object.Size);
+  if (key === currentPrefix && currentPrefix.endsWith("/") && size === 0) {
+    return undefined;
+  }
   return makeObjectRow({
     key,
     prefix: currentPrefix,
