@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import type { OperationReport } from "../../../../shared/types.js";
+import { Badge } from "../ui/badge.js";
 import { OperationReportItem } from "./OperationReportItem.js";
 import { visibleOperationReports } from "./transferDrawerListState.js";
 import type { TransferDrawerOperationActions } from "./transferDrawerTypes.js";
@@ -28,7 +29,11 @@ export function OperationReportList({
           onRetryOperation={onRetryOperation}
         />
       ))}
-      {hiddenCount > 0 && <small>{hiddenCount} more operation report(s)</small>}
+      {hiddenCount > 0 && (
+        <Badge className="operation-report-overflow-count" variant="outline">
+          {hiddenCount} more operation report(s)
+        </Badge>
+      )}
     </div>
   );
 }

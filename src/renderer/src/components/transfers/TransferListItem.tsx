@@ -1,7 +1,17 @@
+/* oxlint-disable jsx-a11y/prefer-tag-over-role -- shadcn ItemGroup is a role=list div, so composed Item children need role=listitem rather than invalid li children. */
 import { X } from "lucide-react";
 import type { ReactElement } from "react";
 import type { TransferItem } from "../../../../shared/types.js";
-import { AppButton } from "../ui/AppButton.js";
+import { Button } from "../ui/button.js";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemMedia,
+  ItemTitle,
+} from "../ui/item.js";
+import { Progress } from "../ui/progress.js";
 import { buildTransferItemModel } from "./transferDrawerTransferItemModel.js";
 import type { TransferDrawerTransferActions } from "./transferDrawerTypes.js";
 import { handleTransferLocalAction } from "./transferListItemActions.js";
@@ -19,38 +29,70 @@ export function TransferListItem({
   onRetry,
 }: TransferListItemProps): ReactElement {
   const model = buildTransferItemModel(transfer);
+  const progressValue = transferProgressValue(transfer);
   return (
-    <div className="transfer-item">
-      <span className={model.statusDotClassName} />
-      <span className="transfer-summary">
-        <strong>{model.keyLabel}</strong>
-        <small>{model.summary}</small>
-      </span>
-      {model.cancelAction && (
-        <AppButton aria-label={model.cancelAction.ariaLabel} onClick={() => onCancel(transfer.id)}>
-          <X />
-        </AppButton>
-      )}
-      {model.localActions.map((action) => (
-        <AppButton
-          aria-label={action.ariaLabel}
-          key={action.kind}
-          onClick={() =>
-            handleTransferLocalAction(action.kind, action.destination, {
-              onCopyPath,
-              onOpen,
-              onReveal,
-            })
-          }
-        >
-          {action.label}
-        </AppButton>
-      ))}
-      {model.retryAction && (
-        <AppButton aria-label={model.retryAction.ariaLabel} onClick={() => onRetry(transfer.id)}>
-          Retry
-        </AppButton>
-      )}
-    </div>
+    <Item className="transfer-item" role="listitem" size="xs" variant="outline">
+      <ItemMedia>
+        <span aria-hidden="true" className={model.statusDotClassName} />
+      </ItemMedia>
+      <ItemContent className="transfer-summary">
+        <ItemTitle>
+          <strong>{model.keyLabel}</strong>
+        </ItemTitle>
+        <ItemDescription>{model.summary}</ItemDescription>
+        {progressValue !== undefined && (
+          <Progress
+            aria-label={`Transfer progress for ${model.keyLabel}`}
+            className="transfer-progress"
+            value={progressValue}
+          />
+        )}
+      </ItemContent>
+      <ItemActions className="transfer-actions">
+        {model.cancelAction && (
+          <Button
+            aria-label={model.cancelAction.ariaLabel}
+            onClick={() => onCancel(transfer.id)}
+            size="icon"
+            variant="outline"
+          >
+            <X data-icon="inline-start" />
+          </Button>
+        )}
+        {model.localActions.map((action) => (
+          <Button
+            aria-label={action.ariaLabel}
+            key={action.kind}
+            onClick={() =>
+              handleTransferLocalAction(action.kind, action.destination, {
+                onCopyPath,
+                onOpen,
+                onReveal,
+              })
+            }
+            variant="outline"
+          >
+            {action.label}
+          </Button>
+        ))}
+        {model.retryAction && (
+          <Button
+            aria-label={model.retryAction.ariaLabel}
+            onClick={() => onRetry(transfer.id)}
+            variant="outline"
+          >
+            Retry
+          </Button>
+        )}
+      </ItemActions>
+    </Item>
   );
+}
+
+function transferProgressValue(transfer: TransferItem): number | undefined {
+  if (transfer.status !== "running" || !transfer.bytesTotal || transfer.bytesTotal <= 0) {
+    return undefined;
+  }
+
+  return Math.min(100, Math.max(0, (transfer.bytesDone / transfer.bytesTotal) * 100));
 }

@@ -2,22 +2,3 @@
   grid-row: 2;
   display: grid;
 }
-
-.warning-strip {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  border-bottom: 1px solid var(--warning-border);
-  color: var(--warning-text);
-  background: var(--warning-bg);
-}
-
-.warning-strip span {
-  min-width: 0;
-  flex: 1;
-}
-
-.warning-dismiss {
-  margin-left: auto;
-}

@@ -1,6 +1,7 @@
+import { Alert, AlertAction, AlertDescription } from "#components/ui/alert";
+import { Button } from "#components/ui/button";
 import { ShieldAlert, X } from "lucide-react";
 import type { ReactElement } from "react";
-import { AppButton } from "../ui/AppButton.js";
 
 export interface StatusWarning {
   key: string;
@@ -22,18 +23,22 @@ export function StatusWarningStack({
   return (
     <div className="warning-stack">
       {warnings.map((warning) => (
-        <div className="warning-strip" key={warning.key}>
+        <Alert className="warning-strip" key={warning.key} variant="destructive">
           <ShieldAlert />
-          <span>{warning.message}</span>
-          <AppButton
-            aria-label={`Dismiss warning: ${warning.message}`}
-            className="icon-button subtle warning-dismiss"
-            onClick={() => onDismiss(warning.key)}
-            title="Dismiss warning"
-          >
-            <X />
-          </AppButton>
-        </div>
+          <AlertDescription>{warning.message}</AlertDescription>
+          <AlertAction>
+            <Button
+              aria-label={`Dismiss warning: ${warning.message}`}
+              className="warning-dismiss"
+              onClick={() => onDismiss(warning.key)}
+              size="icon-xs"
+              title="Dismiss warning"
+              variant="ghost"
+            >
+              <X />
+            </Button>
+          </AlertAction>
+        </Alert>
       ))}
     </div>
   );

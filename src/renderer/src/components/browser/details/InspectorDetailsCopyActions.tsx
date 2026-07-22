@@ -14,12 +14,15 @@ export function InspectorDetailsCopyActions({
 }: InspectorDetailsCopyActionsProps): ReactElement {
   return (
     <div className="inspector-actions selection-copy-actions">
-      <AppButton aria-label="Copy bucket name" onClick={onCopyBucket} variant="primary">
-        <Folder />
+      <AppButton
+        aria-label="Copy bucket name"
+        icon={<Folder />}
+        onClick={onCopyBucket}
+        variant="primary"
+      >
         Bucket
       </AppButton>
-      <AppButton aria-label="Copy raw key" onClick={onCopyRawKey}>
-        <KeyRound />
+      <AppButton aria-label="Copy raw key" icon={<KeyRound />} onClick={onCopyRawKey}>
         Raw key
       </AppButton>
     </div>

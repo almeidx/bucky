@@ -16,7 +16,7 @@
   margin: 0;
   overflow: hidden;
   padding: 0;
-  border: 1px solid var(--border);
+  border: 1px solid var(--app-border);
   border-radius: 12px;
   color: inherit;
   background: var(--surface);

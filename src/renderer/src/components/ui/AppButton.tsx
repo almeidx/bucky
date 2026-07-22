@@ -1,4 +1,10 @@
-import { type ButtonHTMLAttributes, type ReactElement, type ReactNode } from "react";
+import {
+  cloneElement,
+  isValidElement,
+  type ButtonHTMLAttributes,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { cn } from "../../lib/utils.js";
 import { Button, type ButtonProps } from "./button.js";
 
@@ -28,10 +34,20 @@ export function AppButton({
       variant={appButtonVariant(variant)}
       {...props}
     >
-      {icon}
+      {withInlineStartIcon(icon)}
       {children}
     </Button>
   );
+}
+
+function withInlineStartIcon(icon: ReactNode): ReactNode {
+  if (!isValidElement(icon)) {
+    return icon;
+  }
+
+  return cloneElement(icon as ReactElement<{ "data-icon"?: string }>, {
+    "data-icon": "inline-start",
+  });
 }
 
 export function appButtonClassName(className: ButtonProps["className"]): string {

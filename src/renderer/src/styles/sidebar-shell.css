@@ -6,7 +6,7 @@
   overflow: hidden;
   padding: 12px;
   border: 0;
-  border-right: 1px solid var(--border);
+  border-right: 1px solid var(--app-border);
   border-radius: 0;
   background: var(--surface-muted);
 }

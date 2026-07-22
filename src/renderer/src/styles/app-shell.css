@@ -12,24 +12,7 @@
 }
 
 .boot-panel {
-  display: grid;
   max-width: 360px;
-  justify-items: center;
-  gap: 10px;
-  padding: 18px;
-  color: var(--text);
-  text-align: center;
-}
-
-.boot-panel svg {
-  width: 24px;
-  height: 24px;
-  color: var(--error);
-}
-
-.boot-panel p {
-  margin: 0;
-  color: var(--text-secondary);
 }
 
 .app-shell {
@@ -62,7 +45,7 @@
 .upload-drop-hint svg {
   width: 18px;
   height: 18px;
-  color: var(--accent);
+  color: var(--app-accent);
 }
 
 @media (max-width: 1100px) {

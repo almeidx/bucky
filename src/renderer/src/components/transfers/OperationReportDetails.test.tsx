@@ -16,6 +16,9 @@ describe("OperationReportDetails", () => {
     expect(screen.getByText("Check delete permissions.")).toBeInTheDocument();
     expect(screen.getByText("manifest.json")).toBeInTheDocument();
     expect(screen.getByText("Succeeded · Downloaded.")).toBeInTheDocument();
+    expect(screen.getByRole("list")).toHaveAttribute("data-slot", "item-group");
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getAllByRole("listitem")[0]).toHaveAttribute("data-slot", "item");
   });
 });
 

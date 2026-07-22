@@ -16,6 +16,10 @@ describe("InspectorDetailsActions", () => {
 
     render(<InspectorDetailsActions previewPending={false} {...actions} />);
 
+    expect(screen.getByRole("button", { name: "Download" }).querySelector("svg")).toHaveAttribute(
+      "data-icon",
+      "inline-start",
+    );
     await user.click(screen.getByRole("button", { name: "Download" }));
     await user.click(screen.getByRole("button", { name: "Copy S3 URI" }));
     await user.click(screen.getByRole("button", { name: "Preview object" }));
@@ -42,6 +46,9 @@ describe("InspectorDetailsActions", () => {
     render(<InspectorDetailsActions previewPending={true} {...actions} />);
 
     expect(screen.getByRole("button", { name: "Preview object" })).toBeDisabled();
+    const spinner = screen.getByRole("status", { name: "Loading" });
+    expect(spinner).toHaveAttribute("data-icon", "inline-start");
+    expect(spinner).toHaveAttribute("data-slot", "spinner");
     expect(screen.getByText("Previewing")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Preview object" }));
     expect(actions.onPreview).not.toHaveBeenCalled();

@@ -8,36 +8,90 @@
 }
 
 .transfer-drawer .operation-report {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 8px;
   padding: 8px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--app-border);
   border-radius: 6px;
   background: var(--surface);
+  box-shadow: none;
 }
 
-.transfer-drawer .operation-report header,
-.transfer-drawer .operation-report li {
+.transfer-drawer .operation-report [data-slot="card-header"] {
   display: grid;
   min-width: 0;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 6px 8px;
-}
-
-.transfer-drawer .operation-report ul {
-  display: grid;
-  gap: 6px;
-  margin: 0;
   padding: 0;
-  list-style: none;
 }
 
-.transfer-drawer .operation-report small {
-  grid-column: 2;
+.transfer-drawer .operation-report-title {
+  display: flex;
   min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.transfer-drawer .operation-report-title strong {
   overflow: hidden;
-  color: var(--text-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.transfer-drawer .operation-report [data-slot="card-action"] {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.transfer-drawer .operation-report [data-slot="card-description"] {
+  display: block;
+  min-width: 0;
+  grid-column: 1 / -1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.transfer-drawer .operation-report [data-slot="card-content"],
+.transfer-drawer .operation-report [data-slot="card-footer"] {
+  padding: 0;
+}
+
+.transfer-drawer .operation-report-details {
+  display: grid;
+  gap: 6px;
+}
+
+.transfer-drawer .operation-report-detail {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  padding: 0;
+  border: 0;
+}
+
+.transfer-drawer .operation-report-detail [data-slot="item-media"] {
+  align-self: center;
+  transform: none;
+}
+
+.transfer-drawer .operation-report-detail [data-slot="item-content"] {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.transfer-drawer .operation-report-detail [data-slot="item-title"],
+.transfer-drawer .operation-report-detail [data-slot="item-description"] {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.transfer-drawer .operation-report-overflow-count {
+  align-self: flex-start;
 }

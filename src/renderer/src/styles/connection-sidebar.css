@@ -14,10 +14,11 @@
   min-height: 58px;
   gap: 9px;
   padding: 7px 10px;
-  border-color: var(--border);
+  border-color: var(--app-border);
   border-radius: 8px;
   text-align: left;
   background: var(--surface);
+  line-height: 1.2;
 }
 
 .provider-icon {

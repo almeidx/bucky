@@ -97,7 +97,19 @@ describe("transfer drawer transfer list flow", () => {
     expect(transferList).toBeInstanceOf(HTMLElement);
     const transferView = within(transferList as HTMLElement);
 
+    expect(transferList?.querySelector('[data-slot="item-group"]')).toBeInTheDocument();
+    expect(transferView.getAllByRole("listitem")).toHaveLength(6);
     expect(transferView.getByText(/Running .* Downloading\./u)).toBeInTheDocument();
+    expect(
+      transferView.getByRole("progressbar", {
+        name: "Transfer progress for running-object.bin",
+      }),
+    ).toHaveAttribute("aria-valuenow", "25");
+    expect(
+      transferView.queryByRole("progressbar", {
+        name: "Transfer progress for unknown-size.bin",
+      }),
+    ).not.toBeInTheDocument();
     expect(
       transferView.getByText(/Running .* 512 B downloaded .* Resolving size\./u),
     ).toBeInTheDocument();
@@ -134,6 +146,6 @@ describe("transfer drawer transfer list flow", () => {
     expect(transferView.getByText("queued-object-8.bin")).toBeInTheDocument();
     expect(transferView.queryByText("queued-object-9.bin")).not.toBeInTheDocument();
     expect(transferView.queryByText("queued-object-10.bin")).not.toBeInTheDocument();
-    expect(transferView.getByText("2 more transfer(s)")).toBeInTheDocument();
+    expect(transferView.getByText("2 more transfer(s)")).toHaveAttribute("data-slot", "badge");
   });
 });

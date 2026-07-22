@@ -44,6 +44,8 @@ describe("object list selection inspector summary flow", () => {
     expect(api.updateTab).toHaveBeenCalledOnce();
     expect(await screen.findByRole("heading", { name: "9 selected" })).toBeInTheDocument();
     const selectedRows = screen.getByLabelText("Selected rows");
+    expect(selectedRows).toHaveAttribute("data-slot", "item-group");
+    expect(within(selectedRows).getAllByRole("listitem")).toHaveLength(9);
     expect(within(selectedRows).getByText("item-1.txt")).toBeInTheDocument();
     expect(within(selectedRows).getByText("item-8.txt")).toBeInTheDocument();
     expect(within(selectedRows).queryByText("item-9.txt")).not.toBeInTheDocument();

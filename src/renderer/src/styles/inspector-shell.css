@@ -1,9 +1,8 @@
 .inspector {
   min-width: 0;
   min-height: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
-  border-left: 1px solid var(--border);
+  overflow: hidden;
+  border-left: 1px solid var(--app-border);
   background: var(--surface-muted);
 }
 
@@ -12,12 +11,11 @@
 }
 
 .empty-inspector {
-  display: grid;
   min-height: 120px;
-  place-items: center;
-  gap: 10px;
-  color: var(--text-muted);
-  text-align: center;
+}
+
+.inspector-scroll-area {
+  height: 100%;
 }
 
 .inspector-body {
@@ -32,4 +30,9 @@
   padding: 16px 18px 6px;
   font-size: 18px;
   text-align: center;
+}
+
+.inspector-warning {
+  padding: 12px 18px;
+  background: var(--surface-muted);
 }

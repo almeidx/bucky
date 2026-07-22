@@ -16,7 +16,7 @@
   place-items: center;
   border: 1px solid var(--border-soft);
   border-radius: 8px;
-  color: var(--accent);
+  color: var(--app-accent);
   background: var(--surface-subtle);
 }
 

@@ -1,30 +1,30 @@
 import { ChevronDown } from "lucide-react";
 import type { ReactElement } from "react";
-import { AppButton } from "../ui/AppButton.js";
+import { Button } from "../ui/button.js";
+import { CollapsibleTrigger } from "../ui/collapsible.js";
 
 interface TransferDrawerHeaderProps {
   summary: string;
-  onToggle(): void;
 }
 
-export function TransferDrawerHeader({
-  summary,
-  onToggle,
-}: TransferDrawerHeaderProps): ReactElement {
+export function TransferDrawerHeader({ summary }: TransferDrawerHeaderProps): ReactElement {
   return (
     <div className="drawer-header">
       <span>Transfers</span>
       <small>{summary}</small>
-      <AppButton
-        aria-expanded="true"
-        aria-label="Hide transfers"
-        className="icon-button subtle"
-        onClick={onToggle}
-        title="Hide transfers"
-        type="button"
+      <CollapsibleTrigger
+        render={
+          <Button
+            aria-label="Hide transfers"
+            className="icon-button subtle"
+            size="icon"
+            title="Hide transfers"
+            variant="ghost"
+          />
+        }
       >
-        <ChevronDown className="flip" />
-      </AppButton>
+        <ChevronDown className="flip" data-icon="inline-start" />
+      </CollapsibleTrigger>
     </div>
   );
 }

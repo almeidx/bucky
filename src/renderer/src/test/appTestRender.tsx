@@ -22,7 +22,12 @@ export function installAppTestHooks(): void {
       value: makeLocalStorage(),
     });
     document.documentElement.removeAttribute("data-theme");
+    document.documentElement.classList.remove("dark");
     document.documentElement.style.colorScheme = "";
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      value: undefined,
+    });
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
       value: { writeText: vi.fn() },

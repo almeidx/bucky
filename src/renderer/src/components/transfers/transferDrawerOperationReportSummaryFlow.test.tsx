@@ -36,7 +36,7 @@ describe("transfer drawer operation report summary flow", () => {
     expect(screen.getAllByText("delete finished for batch 2.").length).toBeGreaterThan(0);
     expect(screen.getAllByText("delete finished for batch 3.").length).toBeGreaterThan(0);
     expect(screen.queryByText("delete finished for batch 4.")).not.toBeInTheDocument();
-    expect(screen.getByText("1 more operation report(s)")).toBeInTheDocument();
+    expect(screen.getByText("1 more operation report(s)")).toHaveAttribute("data-slot", "badge");
   });
 
   it("indicates when additional operation report details are hidden", async () => {
@@ -73,7 +73,7 @@ describe("transfer drawer operation report summary flow", () => {
     const reportView = within(reportList as HTMLElement);
     expect(reportView.getByText("prefix/item-8.txt")).toBeInTheDocument();
     expect(reportView.queryByText("prefix/item-9.txt")).not.toBeInTheDocument();
-    expect(reportView.getByText("1 more report item(s)")).toBeInTheDocument();
+    expect(reportView.getByText("1 more report item(s)")).toHaveAttribute("data-slot", "badge");
   });
 
   it("restores recent operation reports from persisted state", async () => {

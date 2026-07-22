@@ -100,6 +100,9 @@ describe("object details inspector flow", () => {
     await user.click(await screen.findByText("manifest.json"));
 
     const inspectorView = getInspectorView();
+    const alert = inspectorView.getByRole("alert");
+    expect(alert).toHaveAttribute("data-slot", "alert");
+    expect(alert).toHaveTextContent("Versioning notice");
     expect(
       inspectorView.getByText(
         /Deletes create delete markers and metadata rewrites create new versions/u,

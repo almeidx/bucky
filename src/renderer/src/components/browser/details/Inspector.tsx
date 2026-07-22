@@ -1,5 +1,6 @@
 import { Info } from "lucide-react";
 import type { ReactElement } from "react";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#components/ui/empty";
 import type { HeadObjectDetails, ObjectRow } from "../../../../../shared/types.js";
 import { InspectorDetails } from "./InspectorDetails.js";
 import type { InspectorActions } from "./inspectorTypes.js";
@@ -15,9 +16,15 @@ export interface InspectorProps extends InspectorActions {
 export function Inspector(props: InspectorProps): ReactElement {
   if (!props.details && props.selectedRows.length === 0) {
     return (
-      <div className="empty-inspector">
-        <Info />
-      </div>
+      <Empty className="empty-inspector">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <Info />
+          </EmptyMedia>
+          <EmptyTitle>Select an object</EmptyTitle>
+          <EmptyDescription>Object details will appear here.</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
     );
   }
   const details = props.selectedRows.length <= 1 ? props.details : undefined;

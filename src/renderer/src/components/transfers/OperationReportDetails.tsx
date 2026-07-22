@@ -1,4 +1,6 @@
+/* oxlint-disable jsx-a11y/prefer-tag-over-role -- shadcn ItemGroup is a role=list div, so composed Item children need role=listitem rather than invalid li children. */
 import type { ReactElement } from "react";
+import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "../ui/item.js";
 import type { OperationReportDetailModel } from "./transferDrawerOperationReportItemModel.js";
 
 interface OperationReportDetailsProps {
@@ -7,15 +9,19 @@ interface OperationReportDetailsProps {
 
 export function OperationReportDetails({ details }: OperationReportDetailsProps): ReactElement {
   return (
-    <ul>
+    <ItemGroup className="operation-report-details">
       {details.map((detail) => (
-        <li key={detail.key}>
-          <span className={detail.statusDotClassName} />
-          <span>{detail.targetLabel}</span>
-          <small>{detail.statusLine}</small>
-          {detail.hint && <small>{detail.hint}</small>}
-        </li>
+        <Item className="operation-report-detail" key={detail.key} role="listitem" size="xs">
+          <ItemMedia>
+            <span aria-hidden="true" className={detail.statusDotClassName} />
+          </ItemMedia>
+          <ItemContent>
+            <ItemTitle>{detail.targetLabel}</ItemTitle>
+            <ItemDescription>{detail.statusLine}</ItemDescription>
+            {detail.hint && <ItemDescription>{detail.hint}</ItemDescription>}
+          </ItemContent>
+        </Item>
       ))}
-    </ul>
+    </ItemGroup>
   );
 }

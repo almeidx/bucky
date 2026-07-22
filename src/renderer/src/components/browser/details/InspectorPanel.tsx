@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import { ScrollArea } from "#components/ui/scroll-area";
 import type { HeadObjectDetails, ObjectRow } from "../../../../../shared/types.js";
 import { Inspector } from "./Inspector.js";
 
@@ -46,24 +47,26 @@ export function InspectorPanel({
       aria-hidden={inspectorOpen ? undefined : "true"}
       className={inspectorOpen ? "inspector" : "inspector collapsed"}
     >
-      <Inspector
-        bucket={bucket}
-        details={details}
-        previewPending={previewPending}
-        selectedRows={selectedRows}
-        onPreview={onPreview}
-        onDownload={onDownload}
-        onDelete={onDelete}
-        onRename={onRename}
-        onTags={onTags}
-        onMetadata={onMetadata}
-        onPresign={onPresign}
-        onCopyBucket={onCopyBucket}
-        onCopyRawKey={onCopyRawKey}
-        onCopyS3Uri={onCopyS3Uri}
-        onCopyKeys={onCopyKeys}
-        onCopyUris={onCopyUris}
-      />
+      <ScrollArea className="inspector-scroll-area">
+        <Inspector
+          bucket={bucket}
+          details={details}
+          previewPending={previewPending}
+          selectedRows={selectedRows}
+          onPreview={onPreview}
+          onDownload={onDownload}
+          onDelete={onDelete}
+          onRename={onRename}
+          onTags={onTags}
+          onMetadata={onMetadata}
+          onPresign={onPresign}
+          onCopyBucket={onCopyBucket}
+          onCopyRawKey={onCopyRawKey}
+          onCopyS3Uri={onCopyS3Uri}
+          onCopyKeys={onCopyKeys}
+          onCopyUris={onCopyUris}
+        />
+      </ScrollArea>
     </aside>
   );
 }

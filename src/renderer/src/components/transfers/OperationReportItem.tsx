@@ -1,7 +1,18 @@
+/* oxlint-disable jsx-a11y/prefer-tag-over-role -- shadcn Card has a fixed div root, so role=article preserves the report's previous landmark semantics. */
 import { RefreshCw, X } from "lucide-react";
 import type { ReactElement } from "react";
 import type { OperationReport } from "../../../../shared/types.js";
-import { AppButton } from "../ui/AppButton.js";
+import { Badge } from "../ui/badge.js";
+import { Button } from "../ui/button.js";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "../ui/card.js";
 import { OperationReportDetails } from "./OperationReportDetails.js";
 import { buildOperationReportItemModel } from "./transferDrawerOperationReportItemModel.js";
 import type { TransferDrawerOperationActions } from "./transferDrawerTypes.js";
@@ -18,34 +29,52 @@ export function OperationReportItem({
   const model = buildOperationReportItemModel(report);
 
   return (
-    <article className="operation-report">
-      <header>
-        <span className={model.statusDotClassName} />
-        <strong>{model.title}</strong>
+    <Card aria-label={model.title} className="operation-report" role="article" size="sm">
+      <CardHeader>
+        <CardTitle className="operation-report-title">
+          <span aria-hidden="true" className={model.statusDotClassName} />
+          <strong>{model.title}</strong>
+        </CardTitle>
         {model.cancelAction && (
-          <AppButton
-            aria-label={model.cancelAction.ariaLabel}
-            className="icon-button subtle col-start-3"
-            onClick={() => onCancelOperation(report.id)}
-            title={model.cancelAction.title}
-          >
-            <X />
-          </AppButton>
+          <CardAction>
+            <Button
+              aria-label={model.cancelAction.ariaLabel}
+              className="icon-button subtle"
+              onClick={() => onCancelOperation(report.id)}
+              size="icon"
+              title={model.cancelAction.title}
+              variant="ghost"
+            >
+              <X data-icon="inline-start" />
+            </Button>
+          </CardAction>
         )}
         {model.retryAction && (
-          <AppButton
-            aria-label={model.retryAction.ariaLabel}
-            className="icon-button subtle col-start-3"
-            onClick={() => onRetryOperation(report.id)}
-            title={model.retryAction.title}
-          >
-            <RefreshCw />
-          </AppButton>
+          <CardAction>
+            <Button
+              aria-label={model.retryAction.ariaLabel}
+              className="icon-button subtle"
+              onClick={() => onRetryOperation(report.id)}
+              size="icon"
+              title={model.retryAction.title}
+              variant="ghost"
+            >
+              <RefreshCw data-icon="inline-start" />
+            </Button>
+          </CardAction>
         )}
-        <small>{model.summary}</small>
-      </header>
-      {model.details.length > 0 && <OperationReportDetails details={model.details} />}
-      {model.detailHiddenCount > 0 && <small>{model.detailHiddenCount} more report item(s)</small>}
-    </article>
+        <CardDescription>{model.summary}</CardDescription>
+      </CardHeader>
+      {model.details.length > 0 && (
+        <CardContent>
+          <OperationReportDetails details={model.details} />
+        </CardContent>
+      )}
+      {model.detailHiddenCount > 0 && (
+        <CardFooter>
+          <Badge variant="outline">{model.detailHiddenCount} more report item(s)</Badge>
+        </CardFooter>
+      )}
+    </Card>
   );
 }
