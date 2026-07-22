@@ -1,5 +1,6 @@
 import { ReactElement } from "react";
 import type { ConnectionMetadata } from "../../../../shared/types.js";
+import { Badge } from "../ui/badge.js";
 import { providerDisplayName } from "./connectionHelpers.js";
 import type { ConnectionFormValues } from "./connectionFormTypes.js";
 
@@ -19,11 +20,28 @@ export function ConnectionFormHeader({
         <span>{providerDisplayName(provider)}</span>
       </div>
       {connection && (
-        <span className={`connection-form-status ${connection.status}`}>
+        <Badge
+          className={`connection-form-status ${connection.status}`}
+          variant={connectionStatusBadgeVariant(connection.status)}
+        >
           <span className={`status-dot ${connection.status}`} />
           {connection.status}
-        </span>
+        </Badge>
       )}
     </div>
   );
+}
+
+function connectionStatusBadgeVariant(
+  status: ConnectionMetadata["status"],
+): "destructive" | "outline" | "secondary" {
+  if (status === "error") {
+    return "destructive";
+  }
+
+  if (status === "verified") {
+    return "secondary";
+  }
+
+  return "outline";
 }

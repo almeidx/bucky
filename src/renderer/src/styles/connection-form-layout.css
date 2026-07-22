@@ -22,15 +22,8 @@
 }
 
 .connection-form-status {
-  display: inline-flex;
   height: 28px;
-  align-items: center;
-  gap: 7px;
-  padding: 0 10px;
-  border: 1px solid var(--app-border);
-  border-radius: 999px;
-  color: var(--text-secondary);
-  background: var(--surface);
+  text-transform: capitalize;
 }
 
 .connection-section {
@@ -40,6 +33,7 @@
   border-bottom: 1px solid var(--border-soft);
 }
 
+.connection-section [data-slot="field-legend"],
 .connection-section h3 {
   display: flex;
   align-items: center;
@@ -50,6 +44,7 @@
   font-weight: 700;
 }
 
+.connection-section [data-slot="field-legend"] svg,
 .connection-section h3 svg {
   color: var(--app-accent);
 }

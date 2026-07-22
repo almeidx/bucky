@@ -18,7 +18,7 @@ export function buildConnectionImportScanButtonModel(
     };
   }
   return {
-    ariaLabel: "Import connections",
+    ariaLabel: importLoading ? "Scanning connections" : "Import connections",
     disabled: importLoading,
     icon: importLoading ? "loader" : "archive",
     label: importLoading ? "Scanning" : "Import connections",

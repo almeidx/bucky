@@ -1,5 +1,6 @@
 import { ReactElement } from "react";
 import { Monitor } from "lucide-react";
+import { FieldGroup, FieldLegend, FieldSet } from "../ui/field.js";
 import { ConnectionEndpointAddressFields } from "./ConnectionEndpointAddressFields.js";
 import { ConnectionEndpointIdentityFields } from "./ConnectionEndpointIdentityFields.js";
 import type { ConnectionFormValues } from "./connectionFormTypes.js";
@@ -21,12 +22,12 @@ export function ConnectionEndpointSection({
   markRegionEdited,
 }: ConnectionEndpointSectionProps): ReactElement {
   return (
-    <section className="connection-section">
-      <h3>
-        <Monitor />
-        Endpoint
-      </h3>
-      <div className="connection-field-grid">
+    <FieldSet className="connection-section">
+      <FieldLegend>
+        <Monitor aria-hidden="true" />
+        <h3>Endpoint</h3>
+      </FieldLegend>
+      <FieldGroup className="connection-field-grid">
         <ConnectionEndpointIdentityFields
           form={form}
           applyProviderTemplate={applyProviderTemplate}
@@ -37,7 +38,7 @@ export function ConnectionEndpointSection({
           markEndpointEdited={markEndpointEdited}
           markRegionEdited={markRegionEdited}
         />
-      </div>
-    </section>
+      </FieldGroup>
+    </FieldSet>
   );
 }

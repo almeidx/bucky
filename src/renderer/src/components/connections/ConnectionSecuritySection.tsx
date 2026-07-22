@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { ShieldAlert } from "lucide-react";
+import { FieldLegend, FieldSet } from "../ui/field.js";
 import { ConnectionCustomCaBundleField } from "./ConnectionCustomCaBundleField.js";
 import { ConnectionSecurityCheckFields } from "./ConnectionSecurityCheckFields.js";
 import { ConnectionSecurityWarnings } from "./ConnectionSecurityWarnings.js";
@@ -19,11 +20,11 @@ export function ConnectionSecuritySection({
   skipTlsVerify,
 }: ConnectionSecuritySectionProps): ReactElement {
   return (
-    <section className="connection-section">
-      <h3>
-        <ShieldAlert />
-        Security
-      </h3>
+    <FieldSet className="connection-section">
+      <FieldLegend>
+        <ShieldAlert aria-hidden="true" />
+        <h3>Security</h3>
+      </FieldLegend>
       <ConnectionCustomCaBundleField form={form} />
       <ConnectionSecurityCheckFields form={form} requiresHttpWarning={requiresHttpWarning} />
       <ConnectionSecurityWarnings
@@ -31,6 +32,6 @@ export function ConnectionSecuritySection({
         requiresHttpWarning={requiresHttpWarning}
         skipTlsVerify={skipTlsVerify}
       />
-    </section>
+    </FieldSet>
   );
 }
