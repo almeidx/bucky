@@ -1,7 +1,6 @@
-import { ContextMenu } from "@base-ui/react/context-menu";
 import { Fragment, type ReactElement } from "react";
 import type { ObjectRow } from "../../../../shared/types.js";
-import { AppButton } from "../ui/AppButton.js";
+import { ContextMenuGroup, ContextMenuItem, ContextMenuSeparator } from "../ui/context-menu.js";
 import { ContextMenuFrame, type MenuPosition } from "./ContextMenuFrame.js";
 import {
   selectionContextMenuAction,
@@ -57,19 +56,20 @@ export function SelectionContextMenu({
     <ContextMenuFrame ariaLabel="Selection actions" position={position} onClose={onClose}>
       {model.sections.map((section, sectionIndex) => (
         <Fragment key={sectionIndex}>
-          {sectionIndex > 0 && <ContextMenu.Separator className="context-menu-separator" />}
-          {section.map((item) => (
-            <ContextMenu.Item
-              key={item.id}
-              closeOnClick={false}
-              nativeButton
-              render={<AppButton />}
-              onClick={() => run(selectionContextMenuAction(item, actions))}
-            >
-              <SelectionContextMenuItemIcon item={item} />
-              {item.label}
-            </ContextMenu.Item>
-          ))}
+          {sectionIndex > 0 && <ContextMenuSeparator />}
+          <ContextMenuGroup>
+            {section.map((item) => (
+              <ContextMenuItem
+                key={item.id}
+                closeOnClick={false}
+                variant={item.id === "delete" ? "destructive" : "default"}
+                onClick={() => run(selectionContextMenuAction(item, actions))}
+              >
+                <SelectionContextMenuItemIcon item={item} />
+                {item.label}
+              </ContextMenuItem>
+            ))}
+          </ContextMenuGroup>
         </Fragment>
       ))}
     </ContextMenuFrame>

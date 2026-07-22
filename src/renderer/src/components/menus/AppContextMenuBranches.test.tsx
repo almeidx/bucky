@@ -1,6 +1,6 @@
 /* @vitest-environment jsdom */
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BucketSummary, ObjectRow } from "../../../../shared/types.js";
@@ -24,7 +24,12 @@ describe("AppContextMenu branches", () => {
 
     render(<AppSelectionContextMenu bindings={bindings} contextMenu={menu} onClose={onClose} />);
 
-    await userEvent.click(screen.getByRole("menuitem", { name: "Copy S3 URIs" }));
+    const renderedMenu = screen.getByRole("menu", { name: "Selection actions" });
+    expect(within(renderedMenu).getByRole("menuitem", { name: "Delete" })).toHaveAttribute(
+      "data-variant",
+      "destructive",
+    );
+    await userEvent.click(within(renderedMenu).getByRole("menuitem", { name: "Copy S3 URIs" }));
 
     expect(onClose).toHaveBeenCalledOnce();
     expect(bindings.copySelection).toHaveBeenCalledWith("uri", menu.rows, menu.source);
@@ -38,7 +43,12 @@ describe("AppContextMenu branches", () => {
 
     render(<AppBucketContextMenu bindings={bindings} bucketContextMenu={menu} onClose={onClose} />);
 
-    await userEvent.click(screen.getByRole("menuitem", { name: "Copy Bucket Name" }));
+    const renderedMenu = screen.getByRole("menu", { name: "Bucket actions" });
+    expect(within(renderedMenu).getByRole("menuitem", { name: "Delete Bucket" })).toHaveAttribute(
+      "data-variant",
+      "destructive",
+    );
+    await userEvent.click(within(renderedMenu).getByRole("menuitem", { name: "Copy Bucket Name" }));
 
     expect(onClose).toHaveBeenCalledOnce();
     expect(bindings.copyText).toHaveBeenCalledWith(
