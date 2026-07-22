@@ -35,7 +35,7 @@ describe("object selection prefix context-menu flow", () => {
     expect(screen.queryByRole("menu", { name: "Selection actions" })).not.toBeInTheDocument();
   });
 
-  it("positions row context menus away from zero-coordinate events", async () => {
+  it("uses the positioned menu primitive for zero-coordinate events", async () => {
     const { api } = await renderWithMockApi();
     await screen.findByText("configs");
     vi.mocked(api.updateTab).mockClear();
@@ -43,7 +43,8 @@ describe("object selection prefix context-menu flow", () => {
     fireEvent.contextMenu(screen.getByText("configs"), { clientX: 0, clientY: 0 });
 
     const menu = await screen.findByRole("menu", { name: "Selection actions" });
-    expect(menu).toHaveStyle({ left: "24px", top: "24px" });
+    expect(menu).not.toHaveAttribute("style");
+    expect(document.querySelector(".context-menu-positioner")).toBeInTheDocument();
     await waitFor(() =>
       expect(api.updateTab).toHaveBeenLastCalledWith(
         expect.objectContaining({

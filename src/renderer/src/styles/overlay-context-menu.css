@@ -1,8 +1,12 @@
-.context-menu {
-  position: fixed;
+.context-menu-positioner {
   z-index: 40;
+}
+
+.context-menu {
   display: grid;
   min-width: 218px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
   gap: 2px;
   padding: 6px;
   border: 1px solid var(--border);
@@ -24,13 +28,18 @@
   white-space: nowrap;
 }
 
+.context-menu [data-slot="button"][data-highlighted] {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
 .context-menu [data-slot="button"] svg {
   width: 16px;
   height: 16px;
   flex: 0 0 auto;
 }
 
-.context-menu hr {
+.context-menu-separator {
   width: 100%;
   height: 1px;
   margin: 4px 0;

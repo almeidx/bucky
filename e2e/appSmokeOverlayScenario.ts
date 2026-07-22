@@ -1,6 +1,9 @@
 import { expect, type Page } from "@playwright/test";
 import { expectCheckboxGeometry } from "./appSmokeDialogVisualAssertions.js";
-import { expectContextMenuPixels } from "./appSmokeMenuVisualAssertions.js";
+import {
+  expectContextMenuInsideViewport,
+  expectContextMenuPixels,
+} from "./appSmokeMenuVisualAssertions.js";
 import {
   expectDiagnosticsPanelPixels,
   expectPreviewPopoverLayout,
@@ -28,9 +31,20 @@ export async function exerciseOverlayScenario(page: Page): Promise<void> {
   await page.keyboard.press("Escape");
   await expect(previewDialog).toHaveCount(0);
 
-  await manifestObjectRow.click({ button: "right" });
+  const viewport = page.viewportSize();
+  if (!viewport) {
+    throw new Error("Expected a configured viewport for the context-menu scenario.");
+  }
+  await manifestObjectRow.dispatchEvent("contextmenu", {
+    bubbles: true,
+    button: 2,
+    cancelable: true,
+    clientX: viewport.width - 1,
+    clientY: viewport.height - 1,
+  });
   const selectionMenu = page.getByRole("menu", { name: "Selection actions" });
   await expect(selectionMenu).toBeVisible();
+  await expectContextMenuInsideViewport(page);
   await expectContextMenuPixels(page);
   await selectionMenu.getByRole("menuitem", { name: "Preview" }).click();
   await expect(previewDialog.locator(".preview-text")).toContainText('"status": "ok"');

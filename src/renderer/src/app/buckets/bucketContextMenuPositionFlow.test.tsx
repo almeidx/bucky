@@ -7,7 +7,7 @@ import { openBucketContextMenu } from "./bucketContextMenuFlowTestHelpers.js";
 describe("bucket context menu positioning flow", () => {
   installAppTestHooks();
 
-  it("positions bucket context menus away from zero-coordinate events", async () => {
+  it("uses the positioned menu primitive for zero-coordinate events", async () => {
     await renderWithMockApi();
 
     const menu = await openBucketContextMenu("example-backups", {
@@ -15,6 +15,7 @@ describe("bucket context menu positioning flow", () => {
       clientY: 0,
     });
 
-    expect(menu).toHaveStyle({ left: "24px", top: "24px" });
+    expect(menu).not.toHaveAttribute("style");
+    expect(document.querySelector(".context-menu-positioner")).toBeInTheDocument();
   });
 });

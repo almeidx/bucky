@@ -46,6 +46,20 @@ export async function expectContextMenuPixels(page: Page): Promise<void> {
   expect(brightPixels).toBeGreaterThan(100);
 }
 
+export async function expectContextMenuInsideViewport(page: Page): Promise<void> {
+  const menu = page.getByRole("menu", { name: "Selection actions" });
+  const viewport = page.viewportSize();
+  const bounds = await menu.boundingBox();
+
+  if (!viewport || !bounds) {
+    throw new Error("Expected a visible context menu inside a configured viewport.");
+  }
+  expect(bounds.x).toBeGreaterThanOrEqual(0);
+  expect(bounds.y).toBeGreaterThanOrEqual(0);
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width);
+  expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height);
+}
+
 export async function expectBucketContextMenuPixels(page: Page): Promise<void> {
   const menu = page.getByRole("menu", { name: "Bucket actions" });
   await expect(menu).toBeVisible();
