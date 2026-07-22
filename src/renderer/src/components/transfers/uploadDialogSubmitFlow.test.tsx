@@ -27,7 +27,14 @@ describe("upload dialog submit flow", () => {
     const dialog = await screen.findByRole("dialog", { name: uploadDialogName });
     expect(within(dialog).getByText(/1 local item/u)).toBeInTheDocument();
     expect(within(dialog).getByText("/tmp/README.md")).toBeInTheDocument();
-    await user.selectOptions(within(dialog).getByLabelText("Remote conflict policy"), "skip");
+    const conflictPolicy = within(dialog).getByLabelText("Remote conflict policy");
+
+    expect(
+      within(dialog).getByText("Remote conflict policy", { selector: "label" }),
+    ).toHaveAttribute("for", "upload-remote-conflict-policy");
+    expect(conflictPolicy).toBeInstanceOf(HTMLSelectElement);
+
+    await user.selectOptions(conflictPolicy, "skip");
     await user.click(within(dialog).getByLabelText("Start upload"));
 
     await waitFor(() =>
