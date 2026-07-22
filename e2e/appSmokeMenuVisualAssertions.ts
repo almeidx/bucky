@@ -66,6 +66,15 @@ export async function expectContextMenuInsideViewport(page: Page): Promise<void>
 export async function expectBucketContextMenuPixels(page: Page): Promise<void> {
   const menu = page.getByRole("menu", { name: "Bucket actions" });
   await expect(menu).toBeVisible();
+  await expect
+    .poll(() =>
+      menu
+        .locator('[data-slot="context-menu-item"]')
+        .evaluateAll((items) =>
+          Math.min(...items.map((item) => item.getBoundingClientRect().height)),
+        ),
+    )
+    .toBeGreaterThanOrEqual(27);
   const metrics = await menu.evaluate((element) => {
     const items = [...element.querySelectorAll('[data-slot="context-menu-item"]')];
     const icons = [...element.querySelectorAll('[data-slot="context-menu-item"] svg')];
