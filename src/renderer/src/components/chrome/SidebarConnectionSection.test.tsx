@@ -35,11 +35,11 @@ describe("SidebarConnectionSection", () => {
     expect(screen.getByText("1 connection")).toHaveAttribute("data-slot", "badge");
 
     const edit = screen.getByRole("button", { name: "Edit active connection" });
-    expect(edit).toHaveAttribute("data-slot", "button");
+    expect(edit).toHaveAttribute("type", "button");
     expect(edit).toHaveAttribute("title", "Edit active connection");
 
     const create = screen.getByRole("button", { name: "New connection" });
-    expect(create).toHaveAttribute("data-slot", "button");
+    expect(create).toHaveAttribute("type", "button");
     expect(create).toHaveAttribute("title", "New connection");
 
     await user.click(edit);

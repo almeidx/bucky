@@ -33,11 +33,11 @@ describe("SidebarBucketSectionHeader", () => {
     expect(screen.getByText("2 buckets")).toHaveAttribute("data-slot", "badge");
 
     const add = screen.getByRole("button", { name: "Add manual bucket" });
-    expect(add).toHaveAttribute("data-slot", "button");
+    expect(add).toHaveAttribute("type", "button");
     expect(add).toHaveAttribute("title", "Add manual bucket");
 
     const refresh = screen.getByRole("button", { name: "Refresh buckets" });
-    expect(refresh).toHaveAttribute("data-slot", "button");
+    expect(refresh).toHaveAttribute("type", "button");
     expect(refresh).toHaveAttribute("title", "Refresh buckets");
 
     await user.click(add);
@@ -52,8 +52,8 @@ describe("SidebarBucketSectionHeader", () => {
       <TooltipProvider>
         <SidebarBucketSectionHeader
           countLabel="0 buckets"
-          onAddManualBucket={vi.fn()}
-          onRefreshBuckets={vi.fn()}
+          onAddManualBucket={vi.fn<() => void>()}
+          onRefreshBuckets={vi.fn<(connection: ConnectionMetadata) => void>()}
         />
       </TooltipProvider>,
     );

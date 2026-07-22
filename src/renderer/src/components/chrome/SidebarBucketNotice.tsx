@@ -33,7 +33,7 @@ export function SidebarBucketNotice({
       {isError ? (
         <AlertTriangle aria-hidden="true" />
       ) : (
-        <Spinner aria-hidden="true" aria-label={undefined} role={undefined} />
+        <Spinner aria-hidden="true" aria-label={undefined} role="presentation" />
       )}
       {notice.title && <AlertTitle>{notice.title}</AlertTitle>}
       <AlertDescription>{notice.message}</AlertDescription>

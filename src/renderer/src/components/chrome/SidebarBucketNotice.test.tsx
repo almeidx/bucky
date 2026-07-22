@@ -23,7 +23,7 @@ describe("SidebarBucketNotice", () => {
           role: "status",
           showRetry: false,
         }}
-        onRefreshBuckets={vi.fn()}
+        onRefreshBuckets={vi.fn<(connection: ConnectionMetadata) => void>()}
       />,
     );
 
@@ -38,7 +38,7 @@ describe("SidebarBucketNotice", () => {
     const spinner = notice.querySelector('[data-slot="spinner"]');
     expect(spinner).toHaveAttribute("aria-hidden", "true");
     expect(spinner).not.toHaveAttribute("aria-label");
-    expect(spinner).not.toHaveAttribute("role");
+    expect(spinner).toHaveAttribute("role", "presentation");
     expect(screen.queryByRole("button", { name: "Retry bucket refresh" })).not.toBeInTheDocument();
   });
 
