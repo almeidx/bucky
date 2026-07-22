@@ -68,6 +68,10 @@ describe("transfer drawer operation report flow", () => {
     const reportList = document.querySelector(".operation-report-list");
     expect(reportList).toBeInstanceOf(HTMLElement);
     const reportView = within(reportList as HTMLElement);
+    expect(reportView.getByRole("article", { name: "Rename · failed" })).toHaveAttribute(
+      "data-slot",
+      "card",
+    );
     expect(reportView.getByText(report.summary)).toBeInTheDocument();
     expect(reportView.getByText("old/source.txt -> new/source.txt")).toBeInTheDocument();
     expect(reportView.getByText(/Failed .* original delete failed/u)).toBeInTheDocument();

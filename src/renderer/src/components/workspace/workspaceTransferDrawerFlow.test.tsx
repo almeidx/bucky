@@ -27,10 +27,14 @@ describe("workspace transfer drawer flow", () => {
       layout: { inspectorOpen: false, transferDrawerOpen: true },
     });
 
-    expect(screen.getByRole("region", { name: "Transfers" })).toBeInTheDocument();
+    const transferDrawer = screen.getByRole("region", { name: "Transfers" });
+    expect(transferDrawer.querySelector('[data-slot="collapsible"]')).toBeInTheDocument();
+    expect(transferDrawer.querySelector('[data-slot="collapsible-content"]')).toBeInTheDocument();
     expect(screen.getAllByText("Downloading 1 item.").length).toBeGreaterThan(0);
 
-    await user.click(screen.getByRole("button", { name: "Hide transfers" }));
+    const hideTransfers = screen.getByRole("button", { name: "Hide transfers" });
+    expect(hideTransfers).toHaveAttribute("aria-expanded", "true");
+    await user.click(hideTransfers);
 
     expect(actions.onToggleTransfers).toHaveBeenCalledOnce();
   });

@@ -7,16 +7,25 @@
   padding: 0 10px 10px;
 }
 
+.transfer-drawer .transfer-item-group {
+  gap: 6px;
+}
+
 .transfer-drawer .transfer-item {
   display: grid;
   min-width: 0;
-  grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
   padding: 8px;
   border: 1px solid var(--app-border);
   border-radius: 6px;
   background: var(--surface);
+}
+
+.transfer-drawer .transfer-item [data-slot="item-media"] {
+  align-self: center;
+  transform: none;
 }
 
 .transfer-drawer .transfer-item strong {
@@ -31,9 +40,24 @@
   gap: 2px;
 }
 
-.transfer-drawer .transfer-summary small {
+.transfer-drawer .transfer-summary [data-slot="item-title"],
+.transfer-drawer .transfer-summary [data-slot="item-description"] {
+  display: block;
+  min-width: 0;
   overflow: hidden;
-  color: var(--text-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.transfer-drawer .transfer-progress {
+  gap: 0;
+  margin-top: 2px;
+}
+
+.transfer-drawer .transfer-actions {
+  align-self: center;
+}
+
+.transfer-drawer .transfer-overflow-count {
+  align-self: flex-start;
 }
