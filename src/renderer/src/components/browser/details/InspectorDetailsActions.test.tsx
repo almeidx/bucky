@@ -16,10 +16,16 @@ describe("InspectorDetailsActions", () => {
 
     render(<InspectorDetailsActions previewPending={false} {...actions} />);
 
-    expect(screen.getByRole("button", { name: "Download" }).querySelector("svg")).toHaveAttribute(
-      "data-icon",
-      "inline-start",
-    );
+    const buttons = screen.getAllByRole("button");
+    for (const button of buttons) {
+      expect(button).toHaveAttribute("data-slot", "button");
+      expect(button).toHaveAttribute("type", "button");
+      expect(button.querySelector("svg")).toHaveAttribute("data-icon", "inline-start");
+    }
+    expect(screen.getByRole("button", { name: "Download" })).toHaveClass("bg-primary");
+    expect(screen.getByRole("button", { name: "Copy S3 URI" })).toHaveClass("border-border");
+    expect(screen.getByRole("button", { name: "Delete" })).toHaveClass("bg-destructive/10");
+
     await user.click(screen.getByRole("button", { name: "Download" }));
     await user.click(screen.getByRole("button", { name: "Copy S3 URI" }));
     await user.click(screen.getByRole("button", { name: "Preview object" }));
@@ -60,6 +66,13 @@ describe("InspectorDetailsActions", () => {
     const user = userEvent.setup();
 
     render(<InspectorDetailsCopyActions onCopyBucket={onCopyBucket} onCopyRawKey={onCopyRawKey} />);
+
+    expect(screen.getByRole("button", { name: "Copy bucket name" })).toHaveClass("bg-primary");
+    expect(screen.getByRole("button", { name: "Copy raw key" })).toHaveClass("border-border");
+    for (const button of screen.getAllByRole("button")) {
+      expect(button).toHaveAttribute("type", "button");
+      expect(button.querySelector("svg")).toHaveAttribute("data-icon", "inline-start");
+    }
 
     await user.click(screen.getByRole("button", { name: "Copy bucket name" }));
     await user.click(screen.getByRole("button", { name: "Copy raw key" }));

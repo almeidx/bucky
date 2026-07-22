@@ -1,6 +1,6 @@
 import { Folder, KeyRound, Link } from "lucide-react";
 import type { ReactElement } from "react";
-import { AppButton } from "../../ui/AppButton.js";
+import { Button } from "#components/ui/button";
 import type { InspectorActions } from "../details/inspectorTypes.js";
 
 interface SelectionInspectorCopyActionsProps extends Pick<
@@ -18,26 +18,24 @@ export function SelectionInspectorCopyActions({
 }: SelectionInspectorCopyActionsProps): ReactElement {
   return (
     <div className="inspector-actions selection-copy-actions">
-      <AppButton
-        aria-label="Copy bucket name"
-        disabled={!bucket}
-        icon={<Folder />}
-        onClick={onCopyBucket}
-        variant="primary"
-      >
+      <Button aria-label="Copy bucket name" disabled={!bucket} onClick={onCopyBucket} type="button">
+        <Folder data-icon="inline-start" />
         Bucket
-      </AppButton>
-      <AppButton aria-label="Copy selected keys" icon={<KeyRound />} onClick={onCopyKeys}>
+      </Button>
+      <Button aria-label="Copy selected keys" onClick={onCopyKeys} type="button" variant="outline">
+        <KeyRound data-icon="inline-start" />
         Keys
-      </AppButton>
-      <AppButton
+      </Button>
+      <Button
         aria-label="Copy selected S3 URIs"
         disabled={!bucket}
-        icon={<Link />}
         onClick={onCopyUris}
+        type="button"
+        variant="outline"
       >
+        <Link data-icon="inline-start" />
         S3 URIs
-      </AppButton>
+      </Button>
     </div>
   );
 }

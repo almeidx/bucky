@@ -1,7 +1,7 @@
 import { Braces, Edit3, File, Link, Tags, Trash2 } from "lucide-react";
 import type { ReactElement } from "react";
+import { Button } from "#components/ui/button";
 import { Spinner } from "#components/ui/spinner";
-import { AppButton } from "../../ui/AppButton.js";
 import type { InspectorActions } from "./inspectorTypes.js";
 
 interface InspectorDetailsSecondaryActionsProps extends Pick<
@@ -22,34 +22,36 @@ export function InspectorDetailsSecondaryActions({
 }: InspectorDetailsSecondaryActionsProps): ReactElement {
   return (
     <div className="inspector-actions inspector-secondary-actions">
-      <AppButton
+      <Button
         aria-label="Preview object"
         disabled={previewPending}
-        icon={previewPending ? <Spinner /> : <File />}
         onClick={onPreview}
+        type="button"
+        variant="outline"
       >
+        {previewPending ? <Spinner data-icon="inline-start" /> : <File data-icon="inline-start" />}
         {previewPending ? "Previewing" : "Preview"}
-      </AppButton>
-      <AppButton aria-label="Edit tags" icon={<Tags />} onClick={onTags}>
+      </Button>
+      <Button aria-label="Edit tags" onClick={onTags} type="button" variant="outline">
+        <Tags data-icon="inline-start" />
         Tags
-      </AppButton>
-      <AppButton aria-label="Rewrite metadata" icon={<Braces />} onClick={onMetadata}>
+      </Button>
+      <Button aria-label="Rewrite metadata" onClick={onMetadata} type="button" variant="outline">
+        <Braces data-icon="inline-start" />
         Metadata
-      </AppButton>
-      <AppButton aria-label="Create presigned URL" icon={<Link />} onClick={onPresign}>
+      </Button>
+      <Button aria-label="Create presigned URL" onClick={onPresign} type="button" variant="outline">
+        <Link data-icon="inline-start" />
         Presign
-      </AppButton>
-      <AppButton
-        aria-label="Rename or move"
-        icon={<Edit3 />}
-        onClick={onRename}
-        title="Rename or move"
-      >
+      </Button>
+      <Button aria-label="Rename or move" onClick={onRename} type="button" variant="outline">
+        <Edit3 data-icon="inline-start" />
         Rename
-      </AppButton>
-      <AppButton aria-label="Delete" icon={<Trash2 />} onClick={onDelete} title="Delete">
+      </Button>
+      <Button aria-label="Delete" onClick={onDelete} type="button" variant="destructive">
+        <Trash2 data-icon="inline-start" />
         Delete
-      </AppButton>
+      </Button>
     </div>
   );
 }

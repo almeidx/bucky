@@ -1,6 +1,6 @@
 import { Download, Link } from "lucide-react";
 import type { ReactElement } from "react";
-import { AppButton } from "../../ui/AppButton.js";
+import { Button } from "#components/ui/button";
 import type { InspectorActions } from "./inspectorTypes.js";
 
 interface InspectorDetailsPrimaryActionsProps extends Pick<
@@ -14,18 +14,14 @@ export function InspectorDetailsPrimaryActions({
 }: InspectorDetailsPrimaryActionsProps): ReactElement {
   return (
     <div className="inspector-actions inspector-primary-actions">
-      <AppButton
-        aria-label="Download"
-        icon={<Download />}
-        onClick={onDownload}
-        title="Download"
-        variant="primary"
-      >
+      <Button aria-label="Download" onClick={onDownload} type="button">
+        <Download data-icon="inline-start" />
         Download
-      </AppButton>
-      <AppButton aria-label="Copy S3 URI" icon={<Link />} onClick={onCopyS3Uri} title="Copy S3 URI">
+      </Button>
+      <Button aria-label="Copy S3 URI" onClick={onCopyS3Uri} type="button" variant="outline">
+        <Link data-icon="inline-start" />
         S3 URI
-      </AppButton>
+      </Button>
     </div>
   );
 }
