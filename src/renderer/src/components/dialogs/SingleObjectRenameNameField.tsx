@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import type { RenameDialogState } from "../../state/dialogStore.js";
+import { Field, FieldLabel } from "../ui/field.js";
 import { Input } from "../ui/input.js";
 import { isDialogSubmitEvent } from "./renameDialogSubmit.js";
 import { isRenameDisabled } from "./renameDialogSubmitState.js";
@@ -21,10 +22,10 @@ export function SingleObjectRenameNameField({
   onFieldChange,
 }: SingleObjectRenameNameFieldProps): ReactElement {
   return (
-    <label className="rename-file-field" htmlFor="single-object-rename-name">
-      <span>New name</span>
-      <form.Field name="singleObjectName">
-        {(field) => (
+    <form.Field name="singleObjectName">
+      {(field) => (
+        <Field>
+          <FieldLabel htmlFor="single-object-rename-name">New name</FieldLabel>
           <Input
             aria-label="New file name"
             // eslint-disable-next-line jsx-a11y/no-autofocus -- Opening the focused rename dialog should select the editable filename immediately.
@@ -48,8 +49,8 @@ export function SingleObjectRenameNameField({
               }
             }}
           />
-        )}
-      </form.Field>
-    </label>
+        </Field>
+      )}
+    </form.Field>
   );
 }

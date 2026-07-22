@@ -35,8 +35,19 @@ describe("single-file object rename main flow", () => {
     expect(within(dialog).queryByLabelText("Destination prefix")).not.toBeInTheDocument();
 
     const nameInput = within(dialog).getByLabelText("New file name");
+    const conflictPolicy = within(dialog).getByLabelText("Remote conflict policy");
+
+    expect(within(dialog).getByText("New name", { selector: "label" })).toHaveAttribute(
+      "for",
+      "single-object-rename-name",
+    );
+    expect(
+      within(dialog).getByText("Remote conflict policy", { selector: "label" }),
+    ).toHaveAttribute("for", "single-object-rename-conflict-policy");
     expect(nameInput).toHaveFocus();
     expect(nameInput).toHaveValue("meta.json");
+    expect(conflictPolicy).toBeInstanceOf(HTMLSelectElement);
+    expect(conflictPolicy).toHaveValue("cancel");
     expect(within(dialog).getByLabelText("Rename file")).toBeDisabled();
 
     await typeRenameTarget(user, dialog, "schema.json");
