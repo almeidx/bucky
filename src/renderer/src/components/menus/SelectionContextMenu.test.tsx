@@ -23,7 +23,8 @@ describe("SelectionContextMenu", () => {
     );
 
     const menu = screen.getByRole("menu", { name: "Selection actions" });
-    expect(menu).toHaveStyle({ left: "96px", top: "128px" });
+    expect(document.querySelector(".context-menu-positioner")).toBeInTheDocument();
+    expect(menu).not.toHaveStyle({ left: "96px", top: "128px" });
     expect(within(menu).queryByRole("menuitem", { name: "Create Presigned URL" })).toBeNull();
 
     const nestedContextMenu = createEvent.contextMenu(menu);

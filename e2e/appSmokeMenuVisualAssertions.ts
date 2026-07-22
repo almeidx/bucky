@@ -1,6 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 import { decodePng, luminance, summarizePixels } from "./visualPixelStats.js";
 
+const VIEWPORT_EDGE_EPSILON = 1;
+
 export async function expectContextMenuPixels(page: Page): Promise<void> {
   const menu = page.locator(".context-menu");
   await expect(menu).toBeVisible();
@@ -44,6 +46,21 @@ export async function expectContextMenuPixels(page: Page): Promise<void> {
   expect(stats.nonWhite / stats.total).toBeGreaterThan(0.85);
   expect(darkPixels / stats.total).toBeGreaterThan(0.35);
   expect(brightPixels).toBeGreaterThan(100);
+}
+
+export async function expectContextMenuInsideViewport(page: Page): Promise<void> {
+  const menu = page.getByRole("menu", { name: "Selection actions" });
+  await expect(menu).toBeVisible();
+  const viewport = page.viewportSize();
+  const bounds = await menu.boundingBox();
+
+  if (!viewport || !bounds) {
+    throw new Error("Expected a visible context menu inside a configured viewport.");
+  }
+  expect(bounds.x).toBeGreaterThanOrEqual(-VIEWPORT_EDGE_EPSILON);
+  expect(bounds.y).toBeGreaterThanOrEqual(-VIEWPORT_EDGE_EPSILON);
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width + VIEWPORT_EDGE_EPSILON);
+  expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height + VIEWPORT_EDGE_EPSILON);
 }
 
 export async function expectBucketContextMenuPixels(page: Page): Promise<void> {

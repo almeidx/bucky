@@ -1,3 +1,4 @@
+import { ContextMenu } from "@base-ui/react/context-menu";
 import { Fragment, type ReactElement } from "react";
 import type { ObjectRow } from "../../../../shared/types.js";
 import { AppButton } from "../ui/AppButton.js";
@@ -53,20 +54,21 @@ export function SelectionContextMenu({
   };
 
   return (
-    <ContextMenuFrame ariaLabel="Selection actions" position={position}>
+    <ContextMenuFrame ariaLabel="Selection actions" position={position} onClose={onClose}>
       {model.sections.map((section, sectionIndex) => (
         <Fragment key={sectionIndex}>
-          {sectionIndex > 0 && <hr />}
+          {sectionIndex > 0 && <ContextMenu.Separator className="context-menu-separator" />}
           {section.map((item) => (
-            <AppButton
+            <ContextMenu.Item
               key={item.id}
-              role="menuitem"
-              tabIndex={-1}
+              closeOnClick={false}
+              nativeButton
+              render={<AppButton />}
               onClick={() => run(selectionContextMenuAction(item, actions))}
             >
               <SelectionContextMenuItemIcon item={item} />
               {item.label}
-            </AppButton>
+            </ContextMenu.Item>
           ))}
         </Fragment>
       ))}
