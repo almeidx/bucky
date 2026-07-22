@@ -1,7 +1,9 @@
 import { Plus, RefreshCw } from "lucide-react";
 import type { ReactElement } from "react";
 import type { ConnectionMetadata } from "../../../../shared/types.js";
-import { AppButton } from "../ui/AppButton.js";
+import { Badge } from "../ui/badge.js";
+import { Button } from "../ui/button.js";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.js";
 import type { SidebarBucketActions } from "./sidebarTypes.js";
 
 interface SidebarBucketSectionHeaderProps extends Pick<
@@ -22,26 +24,44 @@ export function SidebarBucketSectionHeader({
     <div className="section-title">
       <span className="section-heading">
         <span>Buckets</span>
-        <span className="section-count">{countLabel}</span>
+        <Badge variant="secondary">{countLabel}</Badge>
       </span>
       {activeConnection && (
         <div className="section-actions">
-          <AppButton
-            aria-label="Add manual bucket"
-            className="icon-button"
-            onClick={onAddManualBucket}
-            title="Add manual bucket"
-          >
-            <Plus />
-          </AppButton>
-          <AppButton
-            aria-label="Refresh buckets"
-            className="icon-button"
-            onClick={() => onRefreshBuckets(activeConnection)}
-            title="Refresh buckets"
-          >
-            <RefreshCw />
-          </AppButton>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  aria-label="Add manual bucket"
+                  onClick={onAddManualBucket}
+                  size="icon"
+                  title="Add manual bucket"
+                  type="button"
+                  variant="ghost"
+                />
+              }
+            >
+              <Plus data-icon="inline-start" />
+            </TooltipTrigger>
+            <TooltipContent>Add manual bucket</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  aria-label="Refresh buckets"
+                  onClick={() => onRefreshBuckets(activeConnection)}
+                  size="icon"
+                  title="Refresh buckets"
+                  type="button"
+                  variant="ghost"
+                />
+              }
+            >
+              <RefreshCw data-icon="inline-start" />
+            </TooltipTrigger>
+            <TooltipContent>Refresh buckets</TooltipContent>
+          </Tooltip>
         </div>
       )}
     </div>

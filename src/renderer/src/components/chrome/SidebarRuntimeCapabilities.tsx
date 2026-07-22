@@ -3,6 +3,7 @@ import {
   useRendererDesktopIntegration,
   useRendererKeyringAvailable,
 } from "../../state/rendererSnapshotStore.js";
+import { Badge } from "../ui/badge.js";
 
 export function SidebarRuntimeCapabilities(): ReactElement | null {
   const desktopIntegration = useRendererDesktopIntegration();
@@ -16,10 +17,15 @@ export function SidebarRuntimeCapabilities(): ReactElement | null {
 
   return (
     <div className="capabilities" aria-label="Runtime capabilities">
-      <span title={`Desktop integration: ${desktopIntegration}`}>{desktopIntegration}</span>
-      <span title={`Secret storage: ${keyringAvailable ? "system keyring" : "plaintext fallback"}`}>
+      <Badge title={`Desktop integration: ${desktopIntegration}`} variant="outline">
+        {desktopIntegration}
+      </Badge>
+      <Badge
+        title={`Secret storage: ${keyringAvailable ? "system keyring" : "plaintext fallback"}`}
+        variant="outline"
+      >
         {secretStorageLabel}
-      </span>
+      </Badge>
     </div>
   );
 }

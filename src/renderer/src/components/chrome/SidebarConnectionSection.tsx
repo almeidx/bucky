@@ -1,7 +1,9 @@
 import { Edit3, Plus } from "lucide-react";
 import type { ReactElement } from "react";
 import type { ConnectionMetadata } from "../../../../shared/types.js";
-import { AppButton } from "../ui/AppButton.js";
+import { Badge } from "../ui/badge.js";
+import { Button } from "../ui/button.js";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.js";
 import { SidebarConnectionList } from "./SidebarConnectionList.js";
 import { buildSidebarConnectionSectionModel } from "./sidebarConnectionSectionModel.js";
 import type { SidebarConnectionActions } from "./sidebarTypes.js";
@@ -31,27 +33,45 @@ export function SidebarConnectionSection({
       <div className="section-title">
         <span className="section-heading">
           <span>Connections</span>
-          <span className="section-count">{model.countLabel}</span>
+          <Badge variant="secondary">{model.countLabel}</Badge>
         </span>
         <div className="section-actions">
           {activeConnection && (
-            <AppButton
-              aria-label="Edit active connection"
-              className="icon-button"
-              onClick={() => onEditConnection(activeConnection)}
-              title="Edit active connection"
-            >
-              <Edit3 />
-            </AppButton>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    aria-label="Edit active connection"
+                    onClick={() => onEditConnection(activeConnection)}
+                    size="icon"
+                    title="Edit active connection"
+                    type="button"
+                    variant="ghost"
+                  />
+                }
+              >
+                <Edit3 data-icon="inline-start" />
+              </TooltipTrigger>
+              <TooltipContent>Edit active connection</TooltipContent>
+            </Tooltip>
           )}
-          <AppButton
-            aria-label="New connection"
-            className="icon-button"
-            onClick={onNewConnection}
-            title="New connection"
-          >
-            <Plus />
-          </AppButton>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  aria-label="New connection"
+                  onClick={onNewConnection}
+                  size="icon"
+                  title="New connection"
+                  type="button"
+                  variant="ghost"
+                />
+              }
+            >
+              <Plus data-icon="inline-start" />
+            </TooltipTrigger>
+            <TooltipContent>New connection</TooltipContent>
+          </Tooltip>
         </div>
       </div>
       <SidebarConnectionList rows={model.rows} onSelectConnection={onSelectConnection} />

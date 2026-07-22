@@ -8,18 +8,8 @@
 
 .sidebar .section-title {
   justify-content: space-between;
-  color: var(--text-subtle);
-  font-size: 12px;
-  letter-spacing: 0;
-  text-transform: uppercase;
 }
 
 .sidebar .section-heading {
   min-width: 0;
-}
-
-.sidebar .section-count {
-  color: #7a8492;
-  font-weight: 600;
-  text-transform: none;
 }
