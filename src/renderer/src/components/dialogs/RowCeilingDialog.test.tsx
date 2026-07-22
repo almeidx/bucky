@@ -22,14 +22,21 @@ describe("RowCeilingDialog", () => {
       />,
     );
 
-    expect(screen.getByLabelText("New row soft ceiling")).toHaveValue(10_000);
+    const input = screen.getByLabelText("New row soft ceiling");
+    const field = input.closest('[data-slot="field"]');
+
+    expect(input).toHaveValue(10_000);
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(field).toHaveAttribute("data-invalid", "true");
     expect(screen.getByRole("button", { name: "Raise row soft ceiling" })).toBeDisabled();
 
-    fireEvent.change(screen.getByLabelText("New row soft ceiling"), {
+    fireEvent.change(input, {
       target: { value: "20000" },
     });
 
     expect(onNextCeilingChange).toHaveBeenCalledWith(20_000);
+    expect(input).toHaveAttribute("aria-invalid", "false");
+    expect(field).toHaveAttribute("data-invalid", "false");
     expect(screen.getByRole("button", { name: "Raise row soft ceiling" })).toBeEnabled();
   });
 
