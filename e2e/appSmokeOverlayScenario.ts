@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { expectCheckboxGeometry } from "./appSmokeDialogVisualAssertions.js";
+import { expectSwitchGeometry } from "./appSmokeDialogVisualAssertions.js";
 import {
   expectContextMenuInsideViewport,
   expectContextMenuPixels,
@@ -66,9 +66,9 @@ export async function exerciseOverlayScenario(page: Page): Promise<void> {
   await expect(diagnostics.locator("pre")).toContainText("[REDACTED]");
   await expect(diagnostics.locator("pre")).not.toContainText("RAW_E2E_SECRET");
   await expectDiagnosticsPanelPixels(page);
-  await diagnostics.getByLabel("Verbose logging").check();
+  await diagnostics.getByRole("switch", { name: "Verbose logging" }).click();
   await expect(diagnostics.getByText("Debug log lines are enabled.")).toBeVisible();
-  await expectCheckboxGeometry(diagnostics, 1);
+  await expectSwitchGeometry(diagnostics, 1);
   await page.getByLabel("Close diagnostics").click();
   await expect(diagnostics).toHaveCount(0);
 }

@@ -79,6 +79,26 @@ export async function expectCheckboxGeometry(scope: Locator, expectedCount: numb
   }
 }
 
+export async function expectSwitchGeometry(scope: Locator, expectedCount: number): Promise<void> {
+  const metrics = await scope.evaluate((element) =>
+    [...element.querySelectorAll("[data-slot='switch']")].map((toggle) => {
+      const rect = toggle.getBoundingClientRect();
+      return {
+        height: rect.height,
+        width: rect.width,
+      };
+    }),
+  );
+
+  expect(metrics).toHaveLength(expectedCount);
+  for (const metric of metrics) {
+    expect(metric.width).toBeGreaterThanOrEqual(24);
+    expect(metric.width).toBeLessThanOrEqual(32);
+    expect(metric.height).toBeGreaterThanOrEqual(14);
+    expect(metric.height).toBeLessThanOrEqual(20);
+  }
+}
+
 export async function expectUploadDragHighlightPixels(page: Page): Promise<void> {
   const panel = page.locator(".browser-panel");
   const colors = await panel.evaluate((element) => {

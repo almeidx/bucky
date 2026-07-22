@@ -1,4 +1,1 @@
-@import "./diagnostics-toggle.css";
-@import "./diagnostics-panel.css";
-@import "./diagnostics-controls.css";
-@import "./diagnostics-entries.css";
+/* Diagnostics presentation is composed from shadcn primitives in the renderer. */

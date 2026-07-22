@@ -33,13 +33,19 @@ describe("diagnostics verbose logging flow", () => {
       await user.click(await screen.findByLabelText("Open diagnostics"));
       expect(await screen.findByText("Only warnings are written.")).toBeInTheDocument();
 
-      await user.click(screen.getByLabelText("Verbose logging"));
+      const verboseLogging = screen.getByRole("switch", { name: "Verbose logging" });
+      expect(verboseLogging).toHaveAttribute("data-slot", "switch");
+      expect(verboseLogging.closest('[data-slot="field"]')).toHaveAttribute(
+        "data-orientation",
+        "horizontal",
+      );
+      await user.click(verboseLogging);
 
       expect(api.setVerboseLogging).toHaveBeenCalledWith(true);
       expect(
         await screen.findByText("Verbose logging update failed: Logger settings unavailable."),
       ).toBeInTheDocument();
-      expect(screen.getByLabelText("Verbose logging")).not.toBeChecked();
+      expect(screen.getByRole("switch", { name: "Verbose logging" })).not.toBeChecked();
       expect(screen.getByText("Only warnings are written.")).toBeInTheDocument();
       await nextTick();
       expect(unhandled).toEqual([]);
@@ -61,11 +67,11 @@ describe("diagnostics verbose logging flow", () => {
 
     expect(await screen.findByText("Only warnings are written.")).toBeInTheDocument();
 
-    await user.click(screen.getByLabelText("Verbose logging"));
+    await user.click(screen.getByRole("switch", { name: "Verbose logging" }));
 
     await waitFor(() => expect(api.setVerboseLogging).toHaveBeenCalledWith(true));
     expect(await screen.findByText("Debug log lines are enabled.")).toBeInTheDocument();
-    expect(screen.getByLabelText("Verbose logging")).toBeChecked();
+    expect(screen.getByRole("switch", { name: "Verbose logging" })).toBeChecked();
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("");
   });
 });

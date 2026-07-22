@@ -64,7 +64,9 @@ describe("diagnostics layout flow", () => {
     const user = userEvent.setup();
     process.on("unhandledRejection", onUnhandled);
     try {
-      expect(await screen.findByRole("complementary", { name: "Diagnostics" })).toBeInTheDocument();
+      const panel = await screen.findByRole("complementary", { name: "Diagnostics" });
+      expect(panel.querySelector('[data-slot="card"]')).toBeInTheDocument();
+      expect(document.querySelector('[data-slot="dialog-overlay"]')).not.toBeInTheDocument();
 
       await user.click(screen.getByLabelText("Close diagnostics"));
 
