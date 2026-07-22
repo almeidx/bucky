@@ -17,7 +17,7 @@ export function MetadataRewriteUserMetadataField({
   return (
     <form.Field name="userMetadata">
       {(field) => (
-        <Field>
+        <Field className="sm:col-span-2">
           <FieldLabel htmlFor={USER_METADATA_FIELD_ID}>User metadata</FieldLabel>
           <Textarea
             aria-label="User metadata"
