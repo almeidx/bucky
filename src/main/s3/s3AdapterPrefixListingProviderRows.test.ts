@@ -68,6 +68,30 @@ describe("S3Adapter prefix listing provider rows", () => {
     expect(result.rows.map((row) => [row.type, row.key])).toEqual([["prefix", "logs/"]]);
   });
 
+  it("hides self-referential folder rows for the current prefix", async () => {
+    const adapter = await createAdapter();
+    awsMock.send.mockResolvedValueOnce({
+      CommonPrefixes: [{ Prefix: "logs/" }, { Prefix: "logs/daily/" }],
+      Contents: [
+        { Key: "logs/", Size: 0 },
+        { Key: "logs/readme.txt", Size: 12 },
+      ],
+      IsTruncated: false,
+    });
+
+    const result = await adapter.listPrefix({
+      connectionId: "conn" as ConnectionId,
+      bucket: "bucket",
+      prefix: "logs/",
+    });
+
+    expect(result.rows.map((row) => [row.type, row.key, row.displayName])).toEqual([
+      ["prefix", "logs/daily/", "daily"],
+      ["object", "logs/readme.txt", "readme.txt"],
+    ]);
+    expect(result.loadedCount).toBe(2);
+  });
+
   it("keeps list rows when provider timestamps are malformed", async () => {
     const adapter = await createAdapter();
     awsMock.send.mockResolvedValueOnce({
