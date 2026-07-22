@@ -5,6 +5,7 @@ import { tagDialogWarnings } from "./tagDialogState.js";
 import { useTagDialogForm } from "./useTagDialogForm.js";
 import type { DialogStateUpdater } from "../../state/dialogStore.js";
 import { AppButton } from "../ui/AppButton.js";
+import { Field, FieldError, FieldGroup, FieldLabel } from "../ui/field.js";
 import { Textarea } from "../ui/textarea.js";
 
 interface TagsDialogProps {
@@ -36,22 +37,25 @@ export function TagsDialog({ dialog, setDialog, confirmTags }: TagsDialogProps):
           const blocked = warnings.length > 0;
           return (
             <>
-              <Textarea
-                aria-label="Tags"
-                name={field.name}
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(event) => {
-                  const tags = event.currentTarget.value;
-                  field.handleChange(tags);
-                  setDialog({ ...dialog, tags });
-                }}
-              />
-              {warnings.map((warning) => (
-                <p className="danger" key={warning}>
-                  {warning}
-                </p>
-              ))}
+              <FieldGroup>
+                <Field data-invalid={blocked}>
+                  <FieldLabel htmlFor="object-tags">Tags</FieldLabel>
+                  <Textarea
+                    aria-invalid={blocked}
+                    aria-label="Tags"
+                    id="object-tags"
+                    name={field.name}
+                    value={field.state.value}
+                    onBlur={field.handleBlur}
+                    onChange={(event) => {
+                      const tags = event.currentTarget.value;
+                      field.handleChange(tags);
+                      setDialog({ ...dialog, tags });
+                    }}
+                  />
+                  <FieldError errors={warnings.map((message) => ({ message }))} />
+                </Field>
+              </FieldGroup>
               <AppButton aria-label="Save Tags" disabled={blocked} type="submit">
                 <Check />
                 Save
