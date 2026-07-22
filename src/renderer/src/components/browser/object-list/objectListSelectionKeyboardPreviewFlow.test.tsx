@@ -81,7 +81,7 @@ describe("object list selection keyboard preview flow", () => {
       ),
     );
     const manifestRow = within(objectList)
-      .getByRole("rowheader", { name: "manifest.json" })
+      .getByRole("rowheader", { hidden: true, name: "manifest.json" })
       .closest("tr");
     expect(manifestRow).toHaveAttribute("aria-selected", "false");
     expect(api.updateTab).not.toHaveBeenCalled();
