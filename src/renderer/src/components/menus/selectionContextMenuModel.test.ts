@@ -36,7 +36,7 @@ describe("selectionContextMenuModel", () => {
     expect(sectionIds(model)[2]).toEqual(["preview", "tags", "metadata", "presign"]);
   });
 
-  it("omits object-only and folder-size actions for multi-row selections", () => {
+  it("omits object-only and folder-size actions for multi-object selections", () => {
     const model = buildSelectionContextMenuModel([
       row("object:manifest.json", "object"),
       row("object:README.md", "object"),
@@ -46,6 +46,21 @@ describe("selectionContextMenuModel", () => {
     expect(sectionIds(model)).toEqual([
       ["download", "download-options", "rename", "copy-remote", "delete"],
       ["copy-keys", "copy-uris"],
+    ]);
+  });
+
+  it("adds folder-size actions for multi-row selections containing prefixes", () => {
+    const model = buildSelectionContextMenuModel([
+      row("prefix:configs/", "prefix"),
+      row("object:manifest.json", "object"),
+      row("prefix:volumes/", "prefix"),
+    ]);
+
+    expect(model.singleObject).toBeUndefined();
+    expect(sectionIds(model)).toEqual([
+      ["download", "download-options", "rename", "copy-remote", "delete"],
+      ["copy-keys", "copy-uris"],
+      ["calculate-size"],
     ]);
   });
 });
