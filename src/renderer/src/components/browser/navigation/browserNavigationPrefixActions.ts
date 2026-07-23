@@ -5,6 +5,7 @@ import type { BrowserNavigationActionsOptions } from "./browserNavigationActionT
 import { STALE_PREFIX_NAVIGATION_STATUS } from "./browserNavigationState.js";
 import {
   parentPrefixNavigationTab,
+  prefixRowNewTab,
   prefixRowNavigationTab,
 } from "./browserPrefixNavigationTargets.js";
 
@@ -46,16 +47,42 @@ export async function openBrowserPrefixRow(
   await refreshBrowserPrefixNavigation(options, nextTab);
 }
 
+export async function openBrowserPrefixRowInNewTab(
+  options: BrowserNavigationActionsOptions,
+  row: ObjectRow,
+): Promise<void> {
+  const tab = options.activeTab;
+  if (!tab) {
+    return;
+  }
+  const source = dialogSourceFromTab(tab);
+  if (!source) {
+    return;
+  }
+  const nextTab = prefixRowNewTab(tab, row);
+  if (!nextTab) {
+    return;
+  }
+  if (
+    !(await persistBrowserPrefixNavigation(
+      options,
+      source,
+      nextTab,
+      "Open folder in new tab failed",
+    ))
+  ) {
+    return;
+  }
+  await refreshBrowserPrefixNavigation(options, nextTab);
+}
+
 export async function persistBrowserPrefixNavigation(
   { cleanupActions, navigationStateActions }: BrowserNavigationActionsOptions,
   source: DialogSource,
   nextTab: BrowseTabState,
+  failureLabel = "Navigation update failed",
 ): Promise<boolean> {
-  const updated = await navigationStateActions.updateNavigationState(
-    source,
-    nextTab,
-    "Navigation update failed",
-  );
+  const updated = await navigationStateActions.updateNavigationState(source, nextTab, failureLabel);
   if (!updated) {
     return false;
   }

@@ -11,6 +11,7 @@ import type { BrowserNavigationDirection } from "./browserHistoryNavigationTarge
 export interface BrowserNavigationActions {
   navigateHistory(direction: BrowserNavigationDirection): Promise<void>;
   navigateUp(): Promise<void>;
+  openFolderInNewTab(row: ObjectRow): Promise<void>;
   openRow(row: ObjectRow): Promise<void>;
 }
 

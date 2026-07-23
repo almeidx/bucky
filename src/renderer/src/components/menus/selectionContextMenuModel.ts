@@ -1,6 +1,7 @@
 import type { ObjectRow } from "../../../../shared/types.js";
 
 export type SelectionContextMenuItem =
+  | { id: "open-new-tab"; label: "Open in New Tab"; prefix: string }
   | { id: "download"; label: "Download" }
   | { id: "download-options"; label: "Download Options" }
   | { id: "rename"; label: "Rename or Move" }
@@ -43,6 +44,9 @@ export function buildSelectionContextMenuModel(
   const sections: SelectionContextMenuSection[] = [selectionActionSection, copyActionSection];
 
   if (prefixActionRow) {
+    sections.unshift([
+      { id: "open-new-tab", label: "Open in New Tab", prefix: prefixActionRow.key },
+    ]);
     sections.push([
       { id: "calculate-size", label: "Calculate Folder Size", prefix: prefixActionRow.key },
     ]);

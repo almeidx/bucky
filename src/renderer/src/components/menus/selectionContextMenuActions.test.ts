@@ -9,6 +9,7 @@ describe("selectionContextMenuActions", () => {
   it("maps selection items to their handlers", () => {
     const handlers = createHandlers();
     const items: SelectionContextMenuItem[] = [
+      { id: "open-new-tab", label: "Open in New Tab", prefix: "logs/" },
       { id: "download", label: "Download" },
       { id: "download-options", label: "Download Options" },
       { id: "rename", label: "Rename or Move" },
@@ -23,6 +24,7 @@ describe("selectionContextMenuActions", () => {
       selectionContextMenuAction(item, handlers)();
     }
 
+    expect(handlers.onOpenNewTab).toHaveBeenCalledWith("logs/");
     expect(handlers.onDownload).toHaveBeenCalledOnce();
     expect(handlers.onDownloadOptions).toHaveBeenCalledOnce();
     expect(handlers.onRename).toHaveBeenCalledOnce();
@@ -63,6 +65,7 @@ function createHandlers(): SelectionContextMenuActionHandlers {
     onDownload: vi.fn<() => void>(),
     onDownloadOptions: vi.fn<() => void>(),
     onMetadata: vi.fn<(key: string) => void>(),
+    onOpenNewTab: vi.fn<(prefix: string) => void>(),
     onPresign: vi.fn<(key: string) => void>(),
     onPreview: vi.fn<(key: string) => void>(),
     onRename: vi.fn<() => void>(),

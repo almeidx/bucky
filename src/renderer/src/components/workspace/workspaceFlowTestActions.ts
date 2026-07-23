@@ -21,6 +21,7 @@ export function makeWorkspaceActions(): WorkspaceActions {
       onKeyDown: vi.fn<BrowserPanelActions["onKeyDown"]>(),
       onOpenRow: vi.fn<BrowserPanelActions["onOpenRow"]>(),
       onRefresh: vi.fn<BrowserPanelActions["onRefresh"]>(),
+      onRowAuxClick: vi.fn<BrowserPanelActions["onRowAuxClick"]>(),
       onRowContextMenu: vi.fn<BrowserPanelActions["onRowContextMenu"]>(),
       onRowSelect: vi.fn<BrowserPanelActions["onRowSelect"]>(),
       onScroll: vi.fn<BrowserPanelActions["onScroll"]>(),

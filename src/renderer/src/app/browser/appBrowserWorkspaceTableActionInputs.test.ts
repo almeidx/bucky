@@ -78,6 +78,7 @@ describe("app browser workspace table action input builders", () => {
     expect(input.cancelPageListRequest).toBe(core.prefixPageListActions.cancelPageListRequest);
     expect(input.objectSelection).toBe(objectSelection);
     expect(input.onTableScroll).toBe(core.onTableScroll);
+    expect(input.openFolderInNewTab).toBe(core.browserNavigationActions.openFolderInNewTab);
     expect(input.openRow).toBe(core.browserNavigationActions.openRow);
     expect(input.refreshPrefix).toBe(core.prefixPageListActions.refreshPrefix);
     expect(input.requestSort).toBe(tableViewStateActions.requestSort);

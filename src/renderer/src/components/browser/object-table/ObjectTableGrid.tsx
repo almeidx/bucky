@@ -26,6 +26,7 @@ export function ObjectTableGrid({
   virtualizer,
   onKeyDown,
   onOpenRow,
+  onRowAuxClick,
   onRowContextMenu,
   onRowSelect,
   onScroll,
@@ -55,6 +56,7 @@ export function ObjectTableGrid({
         tableRows={tableRows}
         virtualizer={virtualizer}
         onOpenRow={onOpenRow}
+        onRowAuxClick={onRowAuxClick}
         onRowContextMenu={onRowContextMenu}
         onRowSelect={onRowSelect}
         onSort={onSort}

@@ -15,6 +15,7 @@ describe("appControllerShellContextMenuActionSection", () => {
     expect(actions.copySelection).toBe(refs.copySelection);
     expect(actions.copyText).toBe(refs.copyText);
     expect(actions.openBucketInNewTab).toBe(refs.openBucketInNewTab);
+    expect(actions.openFolderInNewTab).toBe(refs.openFolderInNewTab);
     expect(actions.openMetadataDialog).toBe(refs.openMetadataDialog);
     expect(actions.openPresignDialog).toBe(refs.openPresignDialog);
     expect(actions.openRenameDialog).toBe(refs.openRenameDialog);

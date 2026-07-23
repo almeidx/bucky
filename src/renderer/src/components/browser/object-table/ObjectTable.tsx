@@ -26,6 +26,7 @@ export interface ObjectTableProps {
   onKeyDown(event: KeyboardEvent<HTMLDivElement>): void;
   onOpenRow(row: ObjectRow): void;
   onRefresh(): void;
+  onRowAuxClick(row: ObjectRow, event: MouseEvent<HTMLTableRowElement>): void;
   onRowContextMenu(row: ObjectRow, index: number, event: MouseEvent<HTMLTableRowElement>): void;
   onRowSelect(row: ObjectRow, index: number, event: MouseEvent<HTMLTableRowElement>): void;
   onScroll(): void;
@@ -44,6 +45,7 @@ export function ObjectTable({
   onKeyDown,
   onOpenRow,
   onRefresh,
+  onRowAuxClick,
   onRowContextMenu,
   onRowSelect,
   onScroll,
@@ -77,6 +79,7 @@ export function ObjectTable({
       virtualizer={virtualizer}
       onKeyDown={onKeyDown}
       onOpenRow={onOpenRow}
+      onRowAuxClick={onRowAuxClick}
       onRowContextMenu={onRowContextMenu}
       onRowSelect={onRowSelect}
       onScroll={onScroll}

@@ -19,6 +19,7 @@ export function buildShellContextMenuActions({
     copySelection: clipboardActions.copySelection,
     copyText: clipboardActions.copyText,
     openBucketInNewTab: browserActions.sidebarNavigationActions.openBucketInNewTab,
+    openFolderInNewTab: browserActions.browserNavigationActions.openFolderInNewTab,
     openMetadataDialog: browserActions.objectDetailsActions.openMetadataDialog,
     openPresignDialog: browserActions.objectDetailsActions.openPresignDialog,
     openRenameDialog: objectActions.openRenameDialog,

@@ -67,6 +67,7 @@ export function activeTab(): BrowseTabState {
 export function coreActions(): AppBrowserCoreActions {
   return {
     browserNavigationActions: {
+      openFolderInNewTab: mockAsyncFn(),
       openRow: mockAsyncFn(),
     } as unknown as AppBrowserCoreActions["browserNavigationActions"],
     directJumpActions: {

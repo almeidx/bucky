@@ -13,6 +13,7 @@ interface ObjectTableRowProps {
   virtualized: boolean;
   measureElement(element: HTMLTableRowElement | null): void;
   onOpenRow(row: ObjectRow): void;
+  onRowAuxClick(row: ObjectRow, event: MouseEvent<HTMLTableRowElement>): void;
   onRowContextMenu(row: ObjectRow, index: number, event: MouseEvent<HTMLTableRowElement>): void;
   onRowSelect(row: ObjectRow, index: number, event: MouseEvent<HTMLTableRowElement>): void;
 }
@@ -24,6 +25,7 @@ export function ObjectTableRow({
   virtualized,
   measureElement,
   onOpenRow,
+  onRowAuxClick,
   onRowContextMenu,
   onRowSelect,
 }: ObjectTableRowProps): ReactElement {
@@ -42,6 +44,7 @@ export function ObjectTableRow({
         }
       }}
       onClick={(event) => onRowSelect(row, index, event)}
+      onAuxClick={(event) => onRowAuxClick(row, event)}
       onContextMenu={(event) => onRowContextMenu(row, index, event)}
       onDoubleClick={() => onOpenRow(row)}
     >

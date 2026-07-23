@@ -62,6 +62,7 @@ export function buildWorkspaceBrowserPanelOptions(
     cancelPageListRequest: prefixPageListActions.cancelPageListRequest,
     objectSelection,
     onTableScroll,
+    openFolderInNewTab: browserNavigationActions.openFolderInNewTab,
     openRow: browserNavigationActions.openRow,
     refreshPrefix: prefixPageListActions.refreshPrefix,
     requestSort,

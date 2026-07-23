@@ -10,6 +10,7 @@ export function contextMenuProps(): ContextMenuProps {
     copyText: vi.fn<ContextMenuProps["copyText"]>(),
     openBucketInNewTab: vi.fn<ContextMenuProps["openBucketInNewTab"]>(),
     openCopyDialog: vi.fn<ContextMenuProps["openCopyDialog"]>(),
+    openFolderInNewTab: vi.fn<ContextMenuProps["openFolderInNewTab"]>(),
     openMetadataDialog: vi.fn<ContextMenuProps["openMetadataDialog"]>(),
     openPresignDialog: vi.fn<ContextMenuProps["openPresignDialog"]>(),
     openRenameDialog: vi.fn<ContextMenuProps["openRenameDialog"]>(),

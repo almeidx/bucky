@@ -3,7 +3,10 @@ import type {
   BrowserNavigationActionsOptions,
 } from "./browserNavigationActionTypes.js";
 import { navigateBrowserHistory } from "./browserNavigationHistoryActions.js";
-import { navigateBrowserUp } from "./browserNavigationPrefixActions.js";
+import {
+  navigateBrowserUp,
+  openBrowserPrefixRowInNewTab,
+} from "./browserNavigationPrefixActions.js";
 import { openBrowserRow } from "./browserNavigationRowActions.js";
 
 export type { BrowserNavigationActions, BrowserNavigationActionsOptions };
@@ -14,6 +17,7 @@ export function createBrowserNavigationActions(
   return {
     navigateHistory: (direction) => navigateBrowserHistory(options, direction),
     navigateUp: () => navigateBrowserUp(options),
+    openFolderInNewTab: (row) => openBrowserPrefixRowInNewTab(options, row),
     openRow: (row) => openBrowserRow(options, row),
   };
 }

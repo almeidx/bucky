@@ -12,6 +12,9 @@ export function createShellActionsInputHarness(): {
   return {
     input: {
       browserActions: {
+        browserNavigationActions: {
+          openFolderInNewTab: refs.openFolderInNewTab,
+        },
         browserPanelActions: refs.browserPanelActions,
         loadAllActions: { confirmLoadAll: refs.confirmLoadAll },
         objectDetailsActions: {
