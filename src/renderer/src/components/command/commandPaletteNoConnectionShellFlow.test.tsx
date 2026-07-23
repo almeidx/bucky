@@ -50,20 +50,19 @@ describe("command palette no-connection shell flow", () => {
     vi.mocked(api.listPrefix).mockClear();
 
     await user.keyboard("{Control>}k{/Control}");
-    const palette = await screen.findByRole("textbox", { name: "Command palette" });
+    const palette = await screen.findByRole("combobox", { name: "Command palette" });
     await user.type(palette, "bucket");
 
-    const results = document.querySelector(".palette-results");
-    expect(results).toBeInstanceOf(HTMLElement);
-    const resultView = within(results as HTMLElement);
+    const results = screen.getByRole("listbox", { name: "Command results" });
+    const resultView = within(results);
     expect(resultView.getByText("No matching commands")).toBeInTheDocument();
-    expect(resultView.queryByRole("button", { name: "Add Manual Bucket" })).not.toBeInTheDocument();
-    expect(resultView.queryByRole("button", { name: "Refresh Buckets" })).not.toBeInTheDocument();
-    expect(resultView.queryByRole("button", { name: /Open Bucket:/u })).not.toBeInTheDocument();
+    expect(resultView.queryByRole("option", { name: "Add Manual Bucket" })).not.toBeInTheDocument();
+    expect(resultView.queryByRole("option", { name: "Refresh Buckets" })).not.toBeInTheDocument();
+    expect(resultView.queryByRole("option", { name: /Open Bucket:/u })).not.toBeInTheDocument();
 
     await user.clear(palette);
     await user.type(palette, "connection");
-    expect(resultView.getByRole("button", { name: "New Connection" })).toBeInTheDocument();
+    expect(resultView.getByRole("option", { name: "New Connection" })).toBeInTheDocument();
     expect(api.updateTab).not.toHaveBeenCalled();
     expect(api.listBuckets).not.toHaveBeenCalled();
     expect(api.listPrefix).not.toHaveBeenCalled();

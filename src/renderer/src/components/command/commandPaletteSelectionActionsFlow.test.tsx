@@ -28,15 +28,15 @@ describe("command palette selection actions flow", () => {
     expect(await screen.findByText("Delete Selection")).toBeInTheDocument();
     expect(screen.getByText("Rename or Move Selection")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Copy Keys" }));
+    await user.click(screen.getByRole("option", { name: "Copy Keys" }));
     expect(writeText).toHaveBeenLastCalledWith("manifest.json");
 
     await openCommandPalette(user);
-    await user.click(screen.getByRole("button", { name: "Copy S3 URIs" }));
+    await user.click(screen.getByRole("option", { name: "Copy S3 URIs" }));
     expect(writeText).toHaveBeenLastCalledWith("s3://example-backups/manifest.json");
 
     await openCommandPalette(user);
-    await user.click(screen.getByRole("button", { name: "Download Options" }));
+    await user.click(screen.getByRole("option", { name: "Download Options" }));
 
     expect(await screen.findByRole("heading", { name: "Download" })).toBeInTheDocument();
   });
@@ -48,7 +48,7 @@ describe("command palette selection actions flow", () => {
     const user = userEvent.setup();
 
     await openCommandPaletteForSelectedManifest(user);
-    await user.click(screen.getByRole("button", { name: "Download Selection" }));
+    await user.click(screen.getByRole("option", { name: "Download Selection" }));
 
     await waitFor(() =>
       expect(api.localPathExists).toHaveBeenCalledWith("/tmp/default-downloads/manifest.json"),
@@ -74,7 +74,7 @@ describe("command palette selection actions flow", () => {
     vi.mocked(api.updateTab).mockClear();
 
     await openCommandPalette(user);
-    await user.click(screen.getByRole("button", { name: "Select All Loaded" }));
+    await user.click(screen.getByRole("option", { name: "Select All Loaded" }));
 
     await waitFor(() =>
       expect(api.updateTab).toHaveBeenCalledWith(

@@ -16,8 +16,7 @@ export function TransferDrawerHeader({ summary }: TransferDrawerHeaderProps): Re
         render={
           <Button
             aria-label="Hide transfers"
-            className="icon-button subtle"
-            size="icon"
+            size="icon-lg"
             title="Hide transfers"
             type="button"
             variant="ghost"

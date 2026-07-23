@@ -20,7 +20,7 @@ describe("command palette theme actions flow", () => {
 
     const themeInput = await openCommandPaletteWithControlK(user);
     await user.type(themeInput, "Theme");
-    await user.click(commandPaletteResults().getByRole("button", { name: "Cycle Theme" }));
+    await user.click(commandPaletteResults().getByRole("option", { name: "Cycle Theme" }));
 
     await expectCommandPaletteClosed();
     expect(document.documentElement.dataset.theme).toBe("light");

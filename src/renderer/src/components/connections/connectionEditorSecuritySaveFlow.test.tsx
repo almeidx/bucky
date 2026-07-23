@@ -41,7 +41,7 @@ describe("connection editor security save flow", () => {
     await saveConnection(user);
     expect(api.updateConnection).not.toHaveBeenCalled();
 
-    await user.click(screen.getByLabelText("Accept HTTP credential warning"));
+    await user.click(screen.getByRole("checkbox", { name: "Accept HTTP credential warning" }));
     await saveConnection(user);
 
     await waitFor(() =>
@@ -115,14 +115,14 @@ describe("connection editor security save flow", () => {
     ).toBeInTheDocument();
 
     await openActiveConnectionEditor(user);
-    expect(screen.getByLabelText("Skip TLS verification")).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Skip TLS verification" })).toBeChecked();
     expect(
       await screen.findByText(
         "TLS certificate verification is disabled. Prefer a custom CA bundle whenever possible.",
       ),
     ).toBeInTheDocument();
 
-    await user.click(screen.getByLabelText("Skip TLS verification"));
+    await user.click(screen.getByRole("checkbox", { name: "Skip TLS verification" }));
     await saveConnection(user);
 
     await waitFor(() =>

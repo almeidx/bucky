@@ -116,23 +116,13 @@ tbody th[scope="row"] {
 .row-status {
   flex: 0 1 auto;
   max-width: 240px;
-  overflow: hidden;
-  padding: 2px 6px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
 }
 
-.row-status.warning {
-  color: #805d12;
-  background: #fff7dc;
-}
-
-.row-status.error {
-  color: #b42318;
-  background: #fee2e2;
+.row-status[data-status="warning"] {
+  border-color: var(--warning-border);
+  color: var(--warning-text);
+  background: var(--warning-bg);
 }
 
 tr.selected td,

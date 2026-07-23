@@ -4,22 +4,20 @@ import { expect } from "vitest";
 
 export async function openCommandPaletteWithControlK(user: UserEvent): Promise<HTMLElement> {
   await user.keyboard("{Control>}k{/Control}");
-  return screen.findByRole("textbox", { name: "Command palette" });
+  return screen.findByRole("combobox", { name: "Command palette" });
 }
 
 export async function openCommandPaletteWithMetaK(user: UserEvent): Promise<HTMLElement> {
   await user.keyboard("{Meta>}k{/Meta}");
-  return screen.findByRole("textbox", { name: "Command palette" });
+  return screen.findByRole("combobox", { name: "Command palette" });
 }
 
 export function commandPaletteResults(): ReturnType<typeof within> {
-  const results = document.querySelector(".palette-results");
-  expect(results).toBeInstanceOf(HTMLElement);
-  return within(results as HTMLElement);
+  return within(screen.getByRole("listbox", { name: "Command results" }));
 }
 
 export async function expectCommandPaletteClosed(): Promise<void> {
   await waitFor(() =>
-    expect(screen.queryByRole("textbox", { name: "Command palette" })).not.toBeInTheDocument(),
+    expect(screen.queryByRole("combobox", { name: "Command palette" })).not.toBeInTheDocument(),
   );
 }

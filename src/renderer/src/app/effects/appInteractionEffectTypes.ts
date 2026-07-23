@@ -63,7 +63,4 @@ export interface AppInteractionEffectsOptions {
     requestDownload: TransferActions["requestDownload"];
     requestUpload: TransferActions["requestUpload"];
   };
-  previewActions: {
-    closePreviewOverlay: ObjectDetailsActions["closePreviewOverlay"];
-  };
 }

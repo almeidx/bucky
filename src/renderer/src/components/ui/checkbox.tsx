@@ -1,31 +1,26 @@
-import { type ChangeEvent, type ComponentProps, type ReactElement } from "react";
-import { cn } from "../../lib/utils.js";
+import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox";
 
-export interface CheckboxProps extends Omit<ComponentProps<"input">, "onChange" | "type"> {
-  onChange?(event: ChangeEvent<HTMLInputElement>): void;
-  onCheckedChange?(checked: boolean): void;
-}
+import { cn } from "#lib/utils";
+import { CheckIcon } from "lucide-react";
 
-export function Checkbox({
-  className,
-  onChange,
-  onCheckedChange,
-  ...props
-}: CheckboxProps): ReactElement {
+function Checkbox({ className, ...props }: CheckboxPrimitive.Root.Props) {
   return (
-    <input
+    <CheckboxPrimitive.Root
+      data-slot="checkbox"
       className={cn(
-        "border-input text-primary focus-visible:border-ring focus-visible:ring-ring/50 size-4 shrink-0 rounded-[4px] border shadow-xs outline-none transition-[color,box-shadow] accent-primary disabled:cursor-not-allowed disabled:opacity-50",
-        "focus-visible:ring-[3px]",
+        "peer relative flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-input transition-shadow outline-none group-has-disabled/field:opacity-50 after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 aria-invalid:aria-checked:border-primary dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground dark:data-checked:bg-primary",
         className,
       )}
-      data-slot="checkbox"
-      type="checkbox"
-      onChange={(event) => {
-        onChange?.(event);
-        onCheckedChange?.(event.currentTarget.checked);
-      }}
       {...props}
-    />
+    >
+      <CheckboxPrimitive.Indicator
+        data-slot="checkbox-indicator"
+        className="grid place-content-center text-current transition-none [&>svg]:size-3.5"
+      >
+        <CheckIcon />
+      </CheckboxPrimitive.Indicator>
+    </CheckboxPrimitive.Root>
   );
 }
+
+export { Checkbox };

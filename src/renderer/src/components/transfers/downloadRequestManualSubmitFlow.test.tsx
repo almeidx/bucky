@@ -60,7 +60,9 @@ describe("download request manual submit flow", () => {
     await openManifestDownloadDialog(user);
     await user.clear(screen.getByLabelText("Download destination"));
     await user.type(screen.getByLabelText("Download destination"), "/tmp/one-off-downloads");
-    await user.click(screen.getByLabelText("Remember as default download directory"));
+    await user.click(
+      screen.getByRole("checkbox", { name: "Remember as default download directory" }),
+    );
     await user.selectOptions(screen.getByLabelText("Local conflict policy"), "overwrite");
     await submitDownload(user);
 

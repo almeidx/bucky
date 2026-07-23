@@ -14,18 +14,21 @@ describe("command palette result keyboard flow", () => {
     const user = userEvent.setup();
 
     await user.keyboard("{Control>}k{/Control}");
-    const input = await screen.findByRole("textbox", { name: "Command palette" });
-    const results = document.querySelector(".palette-results");
-    expect(results).toBeInstanceOf(HTMLElement);
-    const paletteResults = within(results as HTMLElement);
-    const refresh = paletteResults.getByRole("button", { name: "Refresh" });
-    expect(input).toHaveAttribute("aria-activedescendant", refresh.id);
-    expect(refresh).toHaveAttribute("data-active", "true");
+    const dialog = await screen.findByRole("dialog", { name: "Command palette" });
+    const input = within(dialog).getByRole("combobox", { name: "Command palette" });
+    const results = within(dialog).getByRole("listbox", { name: "Command results" });
+    const paletteResults = within(results);
+    const refresh = paletteResults.getByRole("option", { name: "Refresh" });
+    expect(input).toHaveAttribute("aria-controls", results.id);
+    await waitFor(() => expect(input).toHaveAttribute("aria-activedescendant", refresh.id));
+    expect(refresh).toHaveAttribute("aria-selected", "true");
 
     await user.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}");
-    const testConnection = paletteResults.getByRole("button", { name: "Test Active Connection" });
+    const testConnection = paletteResults.getByRole("option", {
+      name: "Test Active Connection",
+    });
     await waitFor(() => expect(input).toHaveAttribute("aria-activedescendant", testConnection.id));
-    expect(testConnection).toHaveAttribute("data-active", "true");
+    expect(testConnection).toHaveAttribute("aria-selected", "true");
 
     await user.keyboard("{Enter}");
 
@@ -37,28 +40,52 @@ describe("command palette result keyboard flow", () => {
     const user = userEvent.setup();
 
     await user.keyboard("{Control>}k{/Control}");
-    const input = await screen.findByRole("textbox", { name: "Command palette" });
-    const results = document.querySelector(".palette-results");
-    expect(results).toBeInstanceOf(HTMLElement);
-    const paletteButtons = within(results as HTMLElement).getAllByRole("button");
-    expect(paletteButtons.length).toBeGreaterThan(1);
-    const firstResult = paletteButtons[0]!;
-    const lastResult = paletteButtons[paletteButtons.length - 1]!;
+    const input = await screen.findByRole("combobox", { name: "Command palette" });
+    const results = screen.getByRole("listbox", { name: "Command results" });
+    const paletteOptions = within(results).getAllByRole("option");
+    expect(paletteOptions.length).toBeGreaterThan(1);
+    const firstResult = paletteOptions[0]!;
+    const lastResult = paletteOptions[paletteOptions.length - 1]!;
 
     await user.keyboard("{End}");
 
     await waitFor(() => expect(input).toHaveAttribute("aria-activedescendant", lastResult.id));
-    expect(lastResult).toHaveAttribute("data-active", "true");
+    expect(lastResult).toHaveAttribute("aria-selected", "true");
 
     await user.keyboard("{Home}");
 
     await waitFor(() => expect(input).toHaveAttribute("aria-activedescendant", firstResult.id));
-    expect(firstResult).toHaveAttribute("data-active", "true");
+    expect(firstResult).toHaveAttribute("aria-selected", "true");
 
     await user.keyboard("{ArrowUp}");
 
     await waitFor(() => expect(input).toHaveAttribute("aria-activedescendant", lastResult.id));
-    expect(lastResult).toHaveAttribute("data-active", "true");
+    expect(lastResult).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("resets the active result when the query changes without moving focus", async () => {
+    await renderWithMockApi();
+    const user = userEvent.setup();
+
+    await user.keyboard("{Control>}k{/Control}");
+    const input = await screen.findByRole("combobox", { name: "Command palette" });
+    await user.type(input, "active");
+    const results = screen.getByRole("listbox", { name: "Command results" });
+
+    await user.keyboard("{ArrowDown}");
+    const testConnection = within(results).getByRole("option", {
+      name: "Test Active Connection",
+    });
+    await waitFor(() => expect(input).toHaveAttribute("aria-activedescendant", testConnection.id));
+
+    await user.type(input, " connection");
+    const editConnection = within(results).getByRole("option", {
+      name: "Edit Active Connection",
+    });
+
+    await waitFor(() => expect(editConnection).toHaveAttribute("aria-selected", "true"));
+    expect(input).toHaveAttribute("aria-activedescendant", editConnection.id);
+    expect(input).toHaveFocus();
   });
 
   it("keeps command palette keyboard handling safe when no commands match", async () => {
@@ -71,20 +98,25 @@ describe("command palette result keyboard flow", () => {
     const user = userEvent.setup();
 
     await user.keyboard("{Control>}k{/Control}");
-    const input = await screen.findByRole("textbox", { name: "Command palette" });
+    const input = await screen.findByRole("combobox", { name: "Command palette" });
     await user.type(input, "zzzzzz");
-    const results = document.querySelector(".palette-results");
-    expect(results).toBeInstanceOf(HTMLElement);
-    const paletteResults = within(results as HTMLElement);
+    const paletteResults = within(screen.getByRole("listbox", { name: "Command results" }));
 
     expect(paletteResults.getByRole("status")).toHaveTextContent("No matching commands");
-    expect(paletteResults.queryAllByRole("button")).toHaveLength(0);
+    expect(paletteResults.queryAllByRole("option")).toHaveLength(0);
     expect(input).not.toHaveAttribute("aria-activedescendant");
 
     await user.keyboard("{ArrowDown}{ArrowUp}{Enter}");
 
     expect(input).toHaveFocus();
     expect(paletteResults.getByRole("status")).toHaveTextContent("No matching commands");
+
+    await user.clear(input);
+    const refresh = await paletteResults.findByRole("option", { name: "Refresh" });
+
+    await waitFor(() => expect(input).toHaveAttribute("aria-activedescendant", refresh.id));
+    expect(refresh).toHaveAttribute("aria-selected", "true");
+    expect(input).toHaveFocus();
   });
 
   it("closes the command palette with Escape", async () => {
@@ -92,12 +124,29 @@ describe("command palette result keyboard flow", () => {
     const user = userEvent.setup();
 
     await user.keyboard("{Control>}k{/Control}");
-    expect(await screen.findByRole("textbox", { name: "Command palette" })).toHaveFocus();
+    const input = await screen.findByRole("combobox", { name: "Command palette" });
+    await waitFor(() => expect(input).toHaveFocus());
 
     await user.keyboard("{Escape}");
 
     await waitFor(() =>
-      expect(screen.queryByRole("textbox", { name: "Command palette" })).not.toBeInTheDocument(),
+      expect(screen.queryByRole("combobox", { name: "Command palette" })).not.toBeInTheDocument(),
+    );
+  });
+
+  it("closes the command palette when the backdrop is pressed", async () => {
+    await renderWithMockApi();
+    const user = userEvent.setup();
+
+    await user.keyboard("{Control>}k{/Control}");
+    await screen.findByRole("dialog", { name: "Command palette" });
+    const backdrop = document.querySelector("[data-slot='dialog-overlay']");
+    expect(backdrop).toBeInstanceOf(HTMLElement);
+
+    await user.click(backdrop as HTMLElement);
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Command palette" })).not.toBeInTheDocument(),
     );
   });
 });

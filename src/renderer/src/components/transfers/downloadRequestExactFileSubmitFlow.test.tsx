@@ -28,7 +28,7 @@ describe("download request exact-file submit flow", () => {
     );
     expect(screen.getByText("Exact file path selected.")).toBeInTheDocument();
     expect(
-      screen.queryByLabelText("Remember as default download directory"),
+      screen.queryByRole("checkbox", { name: "Remember as default download directory" }),
     ).not.toBeInTheDocument();
 
     await submitDownload(user);

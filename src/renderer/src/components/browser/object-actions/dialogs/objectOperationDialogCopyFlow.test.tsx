@@ -12,7 +12,7 @@ describe("object operation dialog copy flow", () => {
     const { api, user } = await renderSelectedManifest();
 
     await user.keyboard("{Control>}k{/Control}");
-    await user.click(screen.getByRole("button", { name: "Copy Selection to Prefix" }));
+    await user.click(screen.getByRole("option", { name: "Copy Selection to Prefix" }));
     expect(await screen.findByRole("heading", { name: "Copy" })).toBeInTheDocument();
     expect(screen.getByText(/S3 copy leaves originals in place/u)).toBeInTheDocument();
     await user.clear(screen.getByLabelText("Destination prefix"));

@@ -44,13 +44,19 @@ describe("form control primitives", () => {
     expect(select).toHaveValue("skip");
   });
 
-  it("renders native-backed checkboxes with predictable slots", () => {
+  it("renders Base UI checkboxes with predictable root, indicator, and input contracts", () => {
     render(<Checkbox aria-label="Verbose logging" defaultChecked />);
 
     const checkbox = screen.getByRole("checkbox", { name: "Verbose logging" });
     expect(checkbox).toHaveAttribute("data-slot", "checkbox");
-    expect(checkbox).toHaveAttribute("type", "checkbox");
-    expect(checkbox).toHaveClass("accent-primary", "border-input");
+    expect(checkbox).toHaveAttribute("aria-checked", "true");
+    expect(checkbox).toHaveAttribute("data-checked");
+    expect(checkbox).toHaveClass("border-input", "data-checked:bg-primary");
+    expect(checkbox.querySelector('[data-slot="checkbox-indicator"]')).toBeInTheDocument();
     expect(checkbox).toBeChecked();
+
+    const input = document.querySelector('input[type="checkbox"]');
+    expect(input).toBeInstanceOf(HTMLInputElement);
+    expect(input).toBeChecked();
   });
 });

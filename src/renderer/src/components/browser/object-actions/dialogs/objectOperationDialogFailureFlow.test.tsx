@@ -82,7 +82,7 @@ describe("object operation dialog failure flow", () => {
       await selectManifest(user);
 
       await user.keyboard("{Control>}k{/Control}");
-      await user.click(screen.getByRole("button", { name: "Copy Selection to Prefix" }));
+      await user.click(screen.getByRole("option", { name: "Copy Selection to Prefix" }));
       await user.clear(screen.getByLabelText("Destination prefix"));
       await user.type(screen.getByLabelText("Destination prefix"), "archive/");
       await user.click(screen.getByLabelText("Start copy"));

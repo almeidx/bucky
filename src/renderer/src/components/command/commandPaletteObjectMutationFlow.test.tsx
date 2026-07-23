@@ -15,7 +15,7 @@ describe("command palette object mutation flow", () => {
     const user = userEvent.setup();
 
     await openCommandPaletteForSelectedManifest(user);
-    await user.click(screen.getByRole("button", { name: "Rename or Move Selection" }));
+    await user.click(screen.getByRole("option", { name: "Rename or Move Selection" }));
 
     expect(await screen.findByRole("heading", { name: "Rename / Move" })).toBeInTheDocument();
     expect(screen.getByLabelText("Destination bucket")).toHaveValue("example-backups");
@@ -29,7 +29,7 @@ describe("command palette object mutation flow", () => {
     const user = userEvent.setup();
 
     await openCommandPaletteForSelectedManifest(user);
-    await user.click(screen.getByRole("button", { name: "Delete Selection" }));
+    await user.click(screen.getByRole("option", { name: "Delete Selection" }));
 
     const dialog = await screen.findByRole("dialog", { name: "Delete dialog" });
     expect(within(dialog).getByText("Delete manifest.json?")).toBeInTheDocument();

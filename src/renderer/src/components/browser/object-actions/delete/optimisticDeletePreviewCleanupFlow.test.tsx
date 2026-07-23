@@ -78,7 +78,7 @@ describe("optimistic delete preview cleanup flow", () => {
     expect(within(previewDialog).getByText(/"ok": true/u)).toBeInTheDocument();
 
     await user.keyboard("{Control>}k{/Control}");
-    await user.click(screen.getByRole("button", { hidden: true, name: "Delete Selection" }));
+    await user.click(screen.getByRole("option", { hidden: true, name: "Delete Selection" }));
     const deleteDialog = await screen.findByRole("dialog", { name: "Delete dialog" });
     await user.click(within(deleteDialog).getByLabelText("Confirm delete"));
 

@@ -103,10 +103,10 @@ describe("download request stored-default options flow", () => {
     expect(await screen.findByLabelText("Download destination")).toHaveValue(
       "/tmp/default-downloads",
     );
-    expect(screen.getByLabelText("Always ask for download destination")).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Always ask before downloads" })).toBeChecked();
     expect(api.startDownload).not.toHaveBeenCalled();
 
-    await user.click(screen.getByLabelText("Always ask for download destination"));
+    await user.click(screen.getByRole("checkbox", { name: "Always ask before downloads" }));
     await user.selectOptions(screen.getByLabelText("Local conflict policy"), "skip");
     await user.click(screen.getByLabelText("Start download"));
 

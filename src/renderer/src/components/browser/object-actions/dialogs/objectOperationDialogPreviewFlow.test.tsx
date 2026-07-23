@@ -45,15 +45,16 @@ describe("object operation dialog preview flow", () => {
     expect(await screen.findByRole("heading", { name: "4 selected" })).toBeInTheDocument();
 
     await user.keyboard("{Control>}k{/Control}");
-    await user.click(screen.getByRole("button", { name: "Rename or Move Selection" }));
+    await user.click(screen.getByRole("option", { name: "Rename or Move Selection" }));
     await user.clear(screen.getByLabelText("Destination prefix"));
     await user.type(screen.getByLabelText("Destination prefix"), "archive/");
     await user.selectOptions(screen.getByLabelText("Remote conflict policy"), "overwrite");
 
     const warning = screen
       .getByText(/Overwrite policy may replace existing destination objects/u)
-      .closest(".danger");
+      .closest('[data-slot="alert"]');
     expect(warning).toBeInstanceOf(HTMLElement);
+    expect(warning).toHaveAttribute("role", "alert");
     const warningView = within(warning as HTMLElement);
     expect(warningView.getByText("archive/object-1.txt")).toBeInTheDocument();
     expect(warningView.getByText("archive/object-2.txt")).toBeInTheDocument();

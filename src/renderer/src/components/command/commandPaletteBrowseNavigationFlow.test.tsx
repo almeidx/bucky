@@ -81,7 +81,7 @@ describe("command palette browse navigation flow", () => {
 
     await screen.findByText("example-backups.json");
     await user.keyboard("{Control>}k{/Control}");
-    await user.click(screen.getByRole("button", { name: "Switch Connection: Backblaze" }));
+    await user.click(screen.getByRole("option", { name: "Switch Connection: Backblaze" }));
 
     await waitFor(() =>
       expect(api.updateTab).toHaveBeenLastCalledWith(
@@ -96,8 +96,8 @@ describe("command palette browse navigation flow", () => {
     expect(await screen.findByLabelText("Open bucket archive")).toBeInTheDocument();
 
     await user.keyboard("{Control>}k{/Control}");
-    await user.type(screen.getByRole("textbox", { name: "Command palette" }), "archive");
-    await user.click(screen.getByRole("button", { name: "Open Bucket: archive" }));
+    await user.type(screen.getByRole("combobox", { name: "Command palette" }), "archive");
+    await user.click(screen.getByRole("option", { name: "Open Bucket: archive" }));
 
     await waitFor(() =>
       expect(listPrefix).toHaveBeenLastCalledWith(
@@ -111,7 +111,7 @@ describe("command palette browse navigation flow", () => {
     expect(await screen.findByText("archive.json")).toBeInTheDocument();
 
     await user.keyboard("{Control>}k{/Control}");
-    await user.type(screen.getByRole("textbox", { name: "Command palette" }), "logs/");
+    await user.type(screen.getByRole("combobox", { name: "Command palette" }), "logs/");
     await user.keyboard("{Enter}");
 
     await waitFor(() =>

@@ -22,7 +22,7 @@ describe("command palette prefix actions flow", () => {
     vi.mocked(api.listPrefix).mockClear();
 
     await openCommandPaletteWithControlK(user);
-    await user.click(commandPaletteResults().getByRole("button", { name: "Refresh" }));
+    await user.click(commandPaletteResults().getByRole("option", { name: "Refresh" }));
 
     await waitFor(() =>
       expect(api.listPrefix).toHaveBeenCalledWith(
@@ -64,7 +64,7 @@ describe("command palette prefix actions flow", () => {
 
     const input = await openCommandPaletteWithControlK(user);
     await user.type(input, "configs/");
-    await user.click(screen.getByRole("button", { name: "Jump to Path: configs/" }));
+    await user.click(screen.getByRole("option", { name: "Jump to Path: configs/" }));
 
     await waitFor(() =>
       expect(api.directJump).toHaveBeenCalledWith(connectionId, "example-backups", "configs/"),

@@ -8,14 +8,13 @@ export async function runPaletteCommand(
   query: string,
 ): Promise<void> {
   await user.keyboard("{Control>}k{/Control}");
-  const input = await screen.findByRole("textbox", { name: "Command palette" });
+  const input = await screen.findByRole("combobox", { name: "Command palette" });
   await user.clear(input);
   await user.type(input, query);
-  const results = document.querySelector(".palette-results");
-  expect(results).toBeInstanceOf(HTMLElement);
-  await user.click(within(results as HTMLElement).getByRole("button", { name: label }));
+  const results = screen.getByRole("listbox", { name: "Command results" });
+  await user.click(within(results).getByRole("option", { name: label }));
   await waitFor(() =>
-    expect(screen.queryByRole("textbox", { name: "Command palette" })).not.toBeInTheDocument(),
+    expect(screen.queryByRole("combobox", { name: "Command palette" })).not.toBeInTheDocument(),
   );
 }
 

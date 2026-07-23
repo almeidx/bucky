@@ -14,11 +14,11 @@ describe("manual bucket command-palette flow", () => {
     await screen.findByText("manifest.json");
 
     await user.keyboard("{Control>}k{/Control}");
-    await user.type(screen.getByRole("textbox", { name: "Command palette" }), "manual");
-    await user.click(screen.getByRole("button", { name: "Add Manual Bucket" }));
+    await user.type(screen.getByRole("combobox", { name: "Command palette" }), "manual");
+    await user.click(screen.getByRole("option", { name: "Add Manual Bucket" }));
 
     expect(await screen.findByRole("dialog", { name: "Manual Bucket dialog" })).toBeInTheDocument();
-    expect(screen.queryByRole("textbox", { name: "Command palette" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Command palette" })).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText("Manual bucket name"), "logs");
     await user.click(screen.getByRole("button", { name: "Save manual bucket" }));

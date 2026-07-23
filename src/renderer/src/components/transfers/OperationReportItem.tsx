@@ -39,9 +39,8 @@ export function OperationReportItem({
           <CardAction>
             <Button
               aria-label={model.cancelAction.ariaLabel}
-              className="icon-button subtle"
               onClick={() => onCancelOperation(report.id)}
-              size="icon"
+              size="icon-lg"
               title={model.cancelAction.title}
               type="button"
               variant="ghost"
@@ -54,9 +53,8 @@ export function OperationReportItem({
           <CardAction>
             <Button
               aria-label={model.retryAction.ariaLabel}
-              className="icon-button subtle"
               onClick={() => onRetryOperation(report.id)}
-              size="icon"
+              size="icon-lg"
               title={model.retryAction.title}
               type="button"
               variant="ghost"

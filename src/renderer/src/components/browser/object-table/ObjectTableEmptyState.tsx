@@ -1,6 +1,7 @@
 import { RefreshCw } from "lucide-react";
 import type { ReactElement } from "react";
 import { Button } from "#components/ui/button";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader } from "#components/ui/empty";
 
 interface ObjectTableEmptyStateProps {
   canRefreshEmptyState: boolean;
@@ -16,20 +17,24 @@ export function ObjectTableEmptyState({
   onRefresh,
 }: ObjectTableEmptyStateProps): ReactElement {
   return (
-    <div className="empty-state">
-      <span>{loadingStatus}</span>
+    <Empty className="min-h-[120px] gap-2.5 p-0">
+      <EmptyHeader>
+        <EmptyDescription>{loadingStatus}</EmptyDescription>
+      </EmptyHeader>
       {canRefreshEmptyState && (
-        <Button
-          aria-label={emptyRefreshLabel}
-          className="empty-state-action"
-          onClick={onRefresh}
-          type="button"
-          variant="outline"
-        >
-          <RefreshCw data-icon="inline-start" />
-          {emptyRefreshLabel}
-        </Button>
+        <EmptyContent>
+          <Button
+            aria-label={emptyRefreshLabel}
+            onClick={onRefresh}
+            size="lg"
+            type="button"
+            variant="outline"
+          >
+            <RefreshCw data-icon="inline-start" />
+            {emptyRefreshLabel}
+          </Button>
+        </EmptyContent>
       )}
-    </div>
+    </Empty>
   );
 }

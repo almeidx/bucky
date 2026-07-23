@@ -17,10 +17,33 @@ describe("ObjectTableGridTable", () => {
     expect(screen.getByText("app.log")).toBeVisible();
     expect(container.querySelector("tbody tr")?.getAttribute("aria-selected")).toBe("true");
   });
+
+  it("renders warning and error row statuses with semantic badges", () => {
+    const { rerender } = render(<ObjectTableGridTableProbe status="warning" />);
+
+    expect(screen.getByText("Warning").closest('[data-slot="badge"]')).toHaveAttribute(
+      "data-status",
+      "warning",
+    );
+    expect(screen.getByText("Warning").closest('[data-slot="badge"]')).toHaveAttribute(
+      "data-variant",
+      "outline",
+    );
+    expect(screen.getByText("Warning")).toHaveClass("min-w-0", "truncate");
+
+    rerender(<ObjectTableGridTableProbe status="error" />);
+
+    expect(screen.getByText("Error").closest('[data-slot="badge"]')).toHaveAttribute(
+      "data-variant",
+      "destructive",
+    );
+  });
 });
 
-function ObjectTableGridTableProbe(): ReactElement {
-  const { headerGroups, leafColumns, tableRows } = useObjectTableModel({ rows: [objectRow()] });
+function ObjectTableGridTableProbe({ status }: { status?: ObjectRow["status"] }): ReactElement {
+  const { headerGroups, leafColumns, tableRows } = useObjectTableModel({
+    rows: [objectRow(status)],
+  });
   return (
     <ObjectTableGridTable
       columnCount={leafColumns.length}
@@ -47,11 +70,12 @@ function virtualizerModel(): ObjectTableVirtualizerModel {
   };
 }
 
-function objectRow(): ObjectRow {
+function objectRow(status?: ObjectRow["status"]): ObjectRow {
   return {
     displayName: "app.log",
     id: "object:logs/app.log",
     key: "logs/app.log",
+    status,
     type: "object",
   };
 }

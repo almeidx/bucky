@@ -60,10 +60,10 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await manifestObjectRow.click();
     await objectList.focus();
     await page.keyboard.press("Control+K");
-    await page.getByRole("textbox", { name: "Command palette" }).fill("presigned");
+    await page.getByRole("combobox", { name: "Command palette" }).fill("presigned");
     await page
-      .locator(".palette-results")
-      .getByRole("button", { name: "Create Presigned URL" })
+      .getByRole("listbox", { name: "Command results" })
+      .getByRole("option", { name: "Create Presigned URL" })
       .click();
     const presignDialog = page.getByRole("dialog", { name: "Presigned GET dialog" });
     await expect(presignDialog).toBeVisible();
@@ -82,8 +82,8 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await manifestObjectRow.click();
     await objectList.focus();
     await page.keyboard.press("Control+K");
-    await page.getByRole("textbox", { name: "Command palette" }).fill("download");
-    await expect(page.getByRole("button", { name: "Download Selection" })).toBeVisible();
+    await page.getByRole("combobox", { name: "Command palette" }).fill("download");
+    await expect(page.getByRole("option", { name: "Download Selection" })).toBeVisible();
     await page.keyboard.press("Escape");
 
     await manifestObjectRow.click();
@@ -96,15 +96,16 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await expect(downloadDialog.getByLabel("Start download")).toBeVisible();
     await downloadDialog.getByLabel("Local conflict policy").selectOption("overwrite");
     await expect(downloadDialog.getByLabel("Local conflict policy")).toHaveValue("overwrite");
-    await downloadDialog.getByLabel("Always ask for download destination").check();
-    await expect(downloadDialog.getByLabel("Always ask for download destination")).toBeChecked();
-    await downloadDialog.getByLabel("Always ask for download destination").uncheck();
-    await expect(
-      downloadDialog.getByLabel("Always ask for download destination"),
-    ).not.toBeChecked();
-    const rememberDefaultDownloadDirectory = downloadDialog.getByLabel(
-      "Remember as default download directory",
-    );
+    const alwaysAskBeforeDownloads = downloadDialog.getByRole("checkbox", {
+      name: "Always ask before downloads",
+    });
+    await alwaysAskBeforeDownloads.check();
+    await expect(alwaysAskBeforeDownloads).toBeChecked();
+    await alwaysAskBeforeDownloads.uncheck();
+    await expect(alwaysAskBeforeDownloads).not.toBeChecked();
+    const rememberDefaultDownloadDirectory = downloadDialog.getByRole("checkbox", {
+      name: "Remember as default download directory",
+    });
     if ((await rememberDefaultDownloadDirectory.count()) > 0) {
       await rememberDefaultDownloadDirectory.check();
       await expect(rememberDefaultDownloadDirectory).toBeChecked();
@@ -123,7 +124,7 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await expect(downloadReport.getByText("Download queued.")).toBeVisible();
     await expect(page.locator(".drawer-header")).toContainText("Download queued.");
     await expectTransferDrawerPixels(page);
-    await expect(page.locator(".modal-backdrop, [data-slot='dialog-overlay']")).toHaveCount(0);
+    await expect(page.locator("[data-slot='dialog-overlay']")).toHaveCount(0);
 
     const uploadReports = page.locator(".operation-report").filter({ hasText: "Upload · queued" });
     await page.getByLabel("Upload files or folders").click();

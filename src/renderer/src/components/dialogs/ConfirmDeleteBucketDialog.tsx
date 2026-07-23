@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { Trash2, X } from "lucide-react";
+import { Alert, AlertDescription } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
 import { Input } from "../ui/input.js";
@@ -30,12 +31,14 @@ export function ConfirmDeleteBucketDialog({
           delete it.
         </p>
       )}
-      <p className="danger">
-        {isLocalPinnedBucketRemoval(dialog.bucket)
-          ? "This only removes the local pin."
-          : "This cannot be undone."}{" "}
-        Type {dialog.bucket.name} to confirm.
-      </p>
+      <Alert variant="destructive">
+        <AlertDescription>
+          {isLocalPinnedBucketRemoval(dialog.bucket)
+            ? "This only removes the local pin."
+            : "This cannot be undone."}{" "}
+          Type {dialog.bucket.name} to confirm.
+        </AlertDescription>
+      </Alert>
       <Input
         aria-label="Typed bucket delete confirmation"
         value={dialog.typed}

@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { Trash2 } from "lucide-react";
+import { Alert, AlertDescription } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
 import { Input } from "../ui/input.js";
@@ -20,7 +21,11 @@ export function ConfirmDeleteDialog({
     <div className="dialog-stack">
       <h2>Delete</h2>
       <p>{dialog.plan.message}</p>
-      {dialog.plan.versioningWarning && <p className="danger">{dialog.plan.versioningWarning}</p>}
+      {dialog.plan.versioningWarning && (
+        <Alert variant="destructive">
+          <AlertDescription>{dialog.plan.versioningWarning}</AlertDescription>
+        </Alert>
+      )}
       <ul>
         {dialog.plan.examples.map((key) => (
           <li key={key}>{key}</li>

@@ -25,7 +25,7 @@ describe("command palette object detail actions flow", () => {
     expect(screen.getByText("Edit Tags")).toBeInTheDocument();
     expect(screen.getByText("Edit Metadata")).toBeInTheDocument();
     expect(screen.getByText("Create Presigned URL")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Create Presigned URL" }));
+    await user.click(screen.getByRole("option", { name: "Create Presigned URL" }));
 
     expect(await screen.findByRole("heading", { name: "Presigned GET" })).toBeInTheDocument();
     await waitFor(() =>
@@ -44,7 +44,7 @@ describe("command palette object detail actions flow", () => {
     await openCommandPaletteForSelectedManifest(user);
     vi.mocked(api.headObject).mockClear();
 
-    await user.click(screen.getByRole("button", { name: "Edit Metadata" }));
+    await user.click(screen.getByRole("option", { name: "Edit Metadata" }));
 
     expect(await screen.findByRole("heading", { name: "Metadata Rewrite" })).toBeInTheDocument();
     expect(screen.getByText(/CopyObject and MetadataDirective=REPLACE/u)).toBeInTheDocument();
@@ -66,7 +66,7 @@ describe("command palette object detail actions flow", () => {
     await openCommandPaletteForSelectedManifest(user);
     vi.mocked(api.headObject).mockClear();
 
-    await user.click(screen.getByRole("button", { name: "Edit Tags" }));
+    await user.click(screen.getByRole("option", { name: "Edit Tags" }));
 
     expect(await screen.findByText(/Tags are written in place/u)).toBeInTheDocument();
     expect(screen.getByText(/does not rewrite the object or change the ETag/u)).toBeInTheDocument();
@@ -92,7 +92,7 @@ describe("command palette object detail actions flow", () => {
     await openCommandPaletteForSelectedManifest(user);
     vi.mocked(api.headObject).mockClear();
 
-    await user.click(screen.getByRole("button", { name: "Preview Object" }));
+    await user.click(screen.getByRole("option", { name: "Preview Object" }));
 
     await waitFor(() =>
       expect(api.headObject).toHaveBeenCalledWith(

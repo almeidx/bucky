@@ -1,7 +1,12 @@
 import { File, ListFilter, X } from "lucide-react";
 import type { Dispatch, ReactElement, RefObject, SetStateAction } from "react";
 import { Button } from "#components/ui/button";
-import { Input } from "../ui/input.js";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+} from "#components/ui/input-group";
 import type { PreviewOverlayHeaderModel } from "./previewOverlayHeaderModel.js";
 
 interface PreviewOverlayHeaderProps {
@@ -28,25 +33,29 @@ export function PreviewOverlayHeader({
         <h2>{model.title}</h2>
         <p>{model.subtitle}</p>
       </div>
-      <label className="preview-find" htmlFor="preview-find-input">
-        <ListFilter />
-        <Input
+      <InputGroup className="preview-find">
+        <InputGroupInput
           aria-label={model.findInputLabel}
-          className="h-full border-0 bg-transparent px-0 py-0 shadow-none focus-visible:border-transparent focus-visible:ring-0"
           id="preview-find-input"
           ref={findInputRef}
           value={findQuery}
           onChange={(event) => setFindQuery(event.currentTarget.value)}
           placeholder={model.findInputPlaceholder}
         />
-        <span aria-live="polite" className="preview-find-count">
-          {model.findCountLabel}
-        </span>
-      </label>
+        <InputGroupAddon align="inline-start">
+          <ListFilter aria-hidden="true" />
+        </InputGroupAddon>
+        <InputGroupAddon align="inline-end">
+          <InputGroupText aria-live="polite" className="preview-find-count">
+            {model.findCountLabel}
+          </InputGroupText>
+        </InputGroupAddon>
+      </InputGroup>
       <Button
         aria-label="Dismiss preview"
-        className="modal-close"
+        className="absolute top-3 right-3"
         onClick={onClose}
+        size="icon-lg"
         type="button"
         variant="outline"
       >

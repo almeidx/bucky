@@ -72,7 +72,7 @@ describe("object operation dialog stale flow", () => {
     await selectManifest(user);
 
     await user.keyboard("{Control>}k{/Control}");
-    await user.click(screen.getByRole("button", { name: "Copy Selection to Prefix" }));
+    await user.click(screen.getByRole("option", { name: "Copy Selection to Prefix" }));
     const dialog = await screen.findByRole("dialog", { name: "Copy dialog" });
     await user.clear(within(dialog).getByLabelText("Destination prefix"));
     await user.type(within(dialog).getByLabelText("Destination prefix"), "archive/");

@@ -34,13 +34,24 @@ describe("DownloadDialog", () => {
 
     const destination = screen.getByLabelText("Download destination");
     const conflictPolicy = screen.getByLabelText("Local conflict policy");
-    const rememberDefault = screen.getByLabelText("Remember as default download directory");
-    const alwaysAsk = screen.getByLabelText("Always ask for download destination");
+    const rememberDefault = screen.getByRole("checkbox", {
+      name: "Remember as default download directory",
+    });
+    const alwaysAsk = screen.getByRole("checkbox", { name: "Always ask before downloads" });
 
     expect(destination).toHaveAttribute("id", "download-destination");
     expect(conflictPolicy).toBeInstanceOf(HTMLSelectElement);
     expect(conflictPolicy).toHaveAttribute("id", "download-conflict-policy");
-    expect(rememberDefault).toHaveAttribute("type", "checkbox");
+    expect(rememberDefault).toHaveAttribute("data-slot", "checkbox");
+    expect(rememberDefault).toHaveAttribute("aria-checked", "false");
+    expect(document.querySelector("input#remember-default-download-directory")).toHaveAttribute(
+      "name",
+      "rememberDefault",
+    );
+    expect(document.querySelector("input#always-ask-download-destination")).toHaveAttribute(
+      "name",
+      "alwaysAsk",
+    );
     expect(alwaysAsk.closest('[data-slot="field"]')).toHaveAttribute(
       "data-orientation",
       "horizontal",
@@ -93,9 +104,11 @@ describe("DownloadDialog", () => {
 
     expect(screen.queryByLabelText("Choose exact download file")).not.toBeInTheDocument();
     expect(
-      screen.queryByLabelText("Remember as default download directory"),
+      screen.queryByRole("checkbox", { name: "Remember as default download directory" }),
     ).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Always ask for download destination")).toBeInTheDocument();
+    expect(
+      screen.getByRole("checkbox", { name: "Always ask before downloads" }),
+    ).toBeInTheDocument();
   });
 });
 

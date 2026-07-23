@@ -1,5 +1,4 @@
-/* Keep the browser table layer before empty and statusbar layers to preserve selector order. */
+/* Keep the browser table layer before the statusbar layer to preserve selector order. */
 @import "./browser-panel.css";
 @import "./browser-table.css";
-@import "./browser-empty-state.css";
 @import "./browser-statusbar.css";

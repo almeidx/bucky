@@ -30,12 +30,18 @@ describe("connection form security flow", () => {
     expect(
       await screen.findByText("Credentials will be sent over unencrypted HTTP."),
     ).toBeInTheDocument();
-    const acceptHttpWarning = screen.getByLabelText(
-      "Accept HTTP credential warning",
-    ) as HTMLInputElement;
-    expect(acceptHttpWarning).toHaveAttribute("type", "checkbox");
-    expect(acceptHttpWarning.labels?.[0]).toHaveTextContent("Accept HTTP credential warning");
-    expect(acceptHttpWarning).toBeRequired();
+    const acceptHttpWarning = screen.getByRole("checkbox", {
+      name: "Accept HTTP credential warning",
+    });
+    expect(acceptHttpWarning).toHaveAttribute("data-slot", "checkbox");
+    expect(acceptHttpWarning).toHaveAttribute("aria-required", "true");
+    expect(
+      screen.getByText("Accept HTTP credential warning", { selector: "label" }),
+    ).toHaveAttribute("for", "connection-accept-http-warning");
+    const acceptHttpWarningInput = document.querySelector("input#connection-accept-http-warning");
+    expect(acceptHttpWarningInput).toBeInstanceOf(HTMLInputElement);
+    expect(acceptHttpWarningInput).toHaveAttribute("name", "acceptedHttpWarning");
+    expect(acceptHttpWarningInput).toBeRequired();
     await saveNewConnectionForm(user);
     expect(api.createConnection).not.toHaveBeenCalled();
     const acceptHttpWarningError = await screen.findByText(
@@ -91,9 +97,16 @@ describe("connection form security flow", () => {
       ),
     ).not.toBeInTheDocument();
 
-    const skipTlsVerify = screen.getByLabelText("Skip TLS verification") as HTMLInputElement;
-    expect(skipTlsVerify).toHaveAttribute("type", "checkbox");
-    expect(skipTlsVerify.labels?.[0]).toHaveTextContent("Skip TLS verification");
+    const skipTlsVerify = screen.getByRole("checkbox", { name: "Skip TLS verification" });
+    expect(skipTlsVerify).toHaveAttribute("data-slot", "checkbox");
+    expect(screen.getByText("Skip TLS verification", { selector: "label" })).toHaveAttribute(
+      "for",
+      "connection-skip-tls-verify",
+    );
+    expect(document.querySelector("input#connection-skip-tls-verify")).toHaveAttribute(
+      "name",
+      "skipTlsVerify",
+    );
 
     await user.click(skipTlsVerify);
 
@@ -133,7 +146,7 @@ describe("connection form security flow", () => {
     await user.type(customCaBundlePath, "/etc/ssl/minio-ca.pem");
     await user.type(screen.getByLabelText("Pinned buckets"), "backups\nmedia");
 
-    expect(screen.getByLabelText("Skip TLS verification")).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Skip TLS verification" })).not.toBeChecked();
     await user.click(screen.getByLabelText("Save connection"));
 
     await waitFor(() =>

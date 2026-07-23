@@ -46,7 +46,6 @@ describe("app controller domain base action input builders", () => {
     expect(clipboardInput.setObjectPage).toBe(options.store.setObjectPage);
     expect(contextMenuInput.closeBucketContextMenu).toBe(closeBucketContextMenu);
     expect(contextMenuInput.closeContextMenu).toBe(closeContextMenu);
-    expect(contextMenuInput.closeContextMenus).toBe(closeContextMenus);
     expect(contextMenuInput.latestActiveTab).toBe(options.store.latestActiveTab);
     expect(contextMenuInput.setObjectPage).toBe(options.store.setObjectPage);
     expect(bucketInput.api).toBe(options.api);

@@ -17,7 +17,6 @@ export function buildSurfaceInteractionEffectsOptions(
     refs,
     navigationActions: buildSurfaceNavigationActions(options),
     commandActions: buildSurfaceCommandActions(options),
-    objectActions: objectInteractionActions.objectActions,
-    previewActions: objectInteractionActions.previewActions,
+    objectActions: objectInteractionActions,
   };
 }

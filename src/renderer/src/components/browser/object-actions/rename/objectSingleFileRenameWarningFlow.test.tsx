@@ -32,8 +32,9 @@ describe("single-file object rename warning flow", () => {
 
     const warning = within(dialog)
       .getByText(/Overwrite policy may replace this object/u)
-      .closest(".danger");
+      .closest('[data-slot="alert"]');
     expect(warning).toBeInstanceOf(HTMLElement);
+    expect(warning).toHaveAttribute("role", "alert");
     expect(within(warning as HTMLElement).getByText("api/schema.json")).toBeInTheDocument();
 
     await user.click(nameInput);

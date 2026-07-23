@@ -23,7 +23,7 @@ export async function expectPreviewPopoverLayout(page: Page): Promise<void> {
     const header = element.querySelector(".preview-popover-header");
     const body = element.querySelector(".preview-popover-body");
     const find = element.querySelector(".preview-find");
-    const close = element.querySelector(".modal-close");
+    const close = element.querySelector("[data-slot='button'][aria-label='Dismiss preview']");
     const title = element.querySelector(".preview-popover-title");
     if (
       !(header instanceof HTMLElement) ||

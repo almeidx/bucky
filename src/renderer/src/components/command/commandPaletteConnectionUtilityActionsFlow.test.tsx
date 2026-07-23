@@ -39,10 +39,10 @@ describe("command palette connection utility actions flow", () => {
     await user.type(bucketInput, "Bucket");
     const bucketCommands = commandPaletteResults();
     expect(bucketInput).toHaveValue("Bucket");
-    expect(bucketCommands.getByRole("button", { name: "Add Manual Bucket" })).toBeInTheDocument();
-    expect(bucketCommands.getByRole("button", { name: "Open Bucket: logs" })).toBeInTheDocument();
+    expect(bucketCommands.getByRole("option", { name: "Add Manual Bucket" })).toBeInTheDocument();
+    expect(bucketCommands.getByRole("option", { name: "Open Bucket: logs" })).toBeInTheDocument();
     vi.mocked(api.listPrefix).mockClear();
-    await user.click(bucketCommands.getByRole("button", { name: "Refresh Buckets" }));
+    await user.click(bucketCommands.getByRole("option", { name: "Refresh Buckets" }));
 
     await waitFor(() => expect(api.listBuckets).toHaveBeenLastCalledWith(connectionId));
     await expectCommandPaletteClosed();

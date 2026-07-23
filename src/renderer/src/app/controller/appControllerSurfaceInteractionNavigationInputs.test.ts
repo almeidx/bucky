@@ -15,7 +15,6 @@ describe("app controller surface interaction navigation input builder", () => {
       "navigationActions",
       "objectActions",
       "objectSelection",
-      "previewActions",
       "refs",
     ]);
     expect(input.api).toBe(options.api);

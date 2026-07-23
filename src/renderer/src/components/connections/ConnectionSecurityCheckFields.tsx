@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { Checkbox } from "../ui/checkbox.js";
+import { Checkbox } from "#components/ui/checkbox";
 import { Field, FieldContent, FieldGroup, FieldLabel } from "../ui/field.js";
 import { ConnectionFieldError, connectionFieldHasError } from "./ConnectionFieldError.js";
 import type { ConnectionFormApi } from "./useConnectionForm.js";

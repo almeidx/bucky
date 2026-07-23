@@ -1,5 +1,6 @@
 import { Link } from "lucide-react";
 import { type ReactElement } from "react";
+import { Alert, AlertDescription } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { formatCount } from "../../../../shared/model.js";
 import type { PresignResult } from "../../../../shared/types.js";
@@ -35,9 +36,9 @@ export function PresignDialogResult({
         Copy URL
       </Button>
       {result.warnings.map((warning) => (
-        <p className="danger" key={warning}>
-          {warning}
-        </p>
+        <Alert key={warning} variant="destructive">
+          <AlertDescription>{warning}</AlertDescription>
+        </Alert>
       ))}
     </>
   );

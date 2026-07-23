@@ -13,7 +13,7 @@ describe("command palette connection open flow", () => {
     const user = userEvent.setup();
 
     await user.keyboard("{Control>}k{/Control}");
-    await user.click(screen.getByRole("button", { name: "Edit Active Connection" }));
+    await user.click(screen.getByRole("option", { name: "Edit Active Connection" }));
 
     const dialog = await screen.findByRole("dialog", { name: "Connection dialog" });
     const connectionDialog = within(dialog);
@@ -30,7 +30,7 @@ describe("command palette connection open flow", () => {
     const user = userEvent.setup();
 
     await user.keyboard("{Control>}k{/Control}");
-    await user.click(screen.getByRole("button", { name: "New Connection" }));
+    await user.click(screen.getByRole("option", { name: "New Connection" }));
 
     const dialog = await screen.findByRole("dialog", { name: "New Connection dialog" });
     const connectionDialog = within(dialog);

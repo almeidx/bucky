@@ -30,7 +30,7 @@ describe("objectTablePresentationModel", () => {
       className: "selected",
       elementId: objectRowElementId("object:reports/manifest.json"),
       iconKind: "file",
-      status: { className: "row-status error", label: "Error: Access denied." },
+      status: { label: "Error: Access denied.", variant: "destructive" },
     });
   });
 
@@ -65,6 +65,18 @@ describe("objectTablePresentationModel", () => {
         false,
       ).iconKind,
     ).toBe("folder");
+    expect(
+      buildObjectTableRowPresentationModel(
+        objectRow({
+          status: "warning",
+        }),
+        0,
+        false,
+      ).status,
+    ).toEqual({
+      label: "Warning",
+      variant: "warning",
+    });
   });
 
   it("builds inactive and active sort header presentation state", () => {

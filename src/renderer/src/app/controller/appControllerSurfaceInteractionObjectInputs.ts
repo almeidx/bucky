@@ -1,10 +1,7 @@
 import type { AppInteractionEffectsOptions } from "../effects/appInteractionEffectTypes.js";
 import type { AppControllerSurfaceActionsOptions } from "./appControllerSurfaceActionTypes.js";
 
-type SurfaceObjectInteractionActions = Pick<
-  AppInteractionEffectsOptions,
-  "objectActions" | "previewActions"
->;
+type SurfaceObjectInteractionActions = AppInteractionEffectsOptions["objectActions"];
 
 export function buildSurfaceObjectInteractionActions({
   browserActions,
@@ -13,31 +10,20 @@ export function buildSurfaceObjectInteractionActions({
   transferActions,
 }: AppControllerSurfaceActionsOptions): SurfaceObjectInteractionActions {
   const {
-    objectDetailsActions: {
-      closePreviewOverlay,
-      openMetadataDialog,
-      openPresignDialog,
-      openTagsDialog,
-      previewObject,
-    },
+    objectDetailsActions: { openMetadataDialog, openPresignDialog, openTagsDialog, previewObject },
   } = browserActions;
   const { openRenameDialog, requestDelete } = objectActions;
   const { requestDownload, requestUpload } = transferActions;
 
   return {
-    objectActions: {
-      copySelection: clipboardActions.copySelection,
-      openMetadataDialog,
-      openPresignDialog,
-      openRenameDialog,
-      openTagsDialog,
-      previewObject,
-      requestDelete,
-      requestDownload,
-      requestUpload,
-    },
-    previewActions: {
-      closePreviewOverlay,
-    },
+    copySelection: clipboardActions.copySelection,
+    openMetadataDialog,
+    openPresignDialog,
+    openRenameDialog,
+    openTagsDialog,
+    previewObject,
+    requestDelete,
+    requestDownload,
+    requestUpload,
   };
 }

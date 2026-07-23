@@ -1,6 +1,7 @@
 import { Download } from "lucide-react";
 import type { ReactElement, RefObject } from "react";
 import { Button } from "#components/ui/button";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader } from "#components/ui/empty";
 import { Spinner } from "#components/ui/spinner";
 import { highlightPreviewText } from "./previewFind.js";
 import type { PreviewOverlayBodyModel } from "./previewOverlayBodyModel.js";
@@ -48,18 +49,22 @@ function PreviewPane({
     return <pre className="preview-text">{highlightPreviewText(model.text, findQuery)}</pre>;
   }
   return (
-    <div className="preview-message">
-      <span>{model.message}</span>
-      <Button
-        aria-label={model.downloadAriaLabel}
-        className="gap-1.5 px-2.5 py-1.5"
-        onClick={onDownload}
-        type="button"
-        variant="outline"
-      >
-        <Download data-icon="inline-start" />
-        {model.downloadLabel}
-      </Button>
-    </div>
+    <Empty className="h-full min-h-[120px]">
+      <EmptyHeader>
+        <EmptyDescription>{model.message}</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <Button
+          aria-label={model.downloadAriaLabel}
+          className="gap-1.5 px-2.5 py-1.5"
+          onClick={onDownload}
+          type="button"
+          variant="outline"
+        >
+          <Download data-icon="inline-start" />
+          {model.downloadLabel}
+        </Button>
+      </EmptyContent>
+    </Empty>
   );
 }

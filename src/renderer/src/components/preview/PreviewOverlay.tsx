@@ -45,13 +45,6 @@ export function PreviewOverlay({
         initialFocus={() => dialogRef.current}
         ref={dialogRef}
         showCloseButton={false}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            event.preventDefault();
-            event.stopPropagation();
-            onClose();
-          }
-        }}
       >
         <DialogTitle className="sr-only">Object preview</DialogTitle>
         <PreviewOverlayHeader

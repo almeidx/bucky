@@ -26,6 +26,8 @@ describe("object preview find flow", () => {
 
     const findInput = within(dialog).getByRole("textbox", { name: "Find in preview" });
     expect(findInput).toHaveFocus();
+    expect(findInput).toHaveAttribute("data-slot", "input-group-control");
+    expect(findInput.closest('[data-slot="input-group"]')).toBeInTheDocument();
     expect(screen.getByLabelText("Toolbar filter loaded rows")).not.toHaveFocus();
 
     await user.type(findInput, "ok");

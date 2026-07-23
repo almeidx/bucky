@@ -28,23 +28,22 @@ describe("command native menu flow", () => {
     const user = userEvent.setup();
 
     await emitNativeMenuCommand(api, "command-palette");
-    const firstInput = await screen.findByRole("textbox", { name: "Command palette" });
+    const firstInput = await screen.findByRole("combobox", { name: "Command palette" });
     await user.type(firstInput, "zzzzzz");
     expect(screen.getByRole("status")).toHaveTextContent("No matching commands");
 
     await user.keyboard("{Escape}");
     await waitFor(() =>
-      expect(screen.queryByRole("textbox", { name: "Command palette" })).not.toBeInTheDocument(),
+      expect(screen.queryByRole("combobox", { name: "Command palette" })).not.toBeInTheDocument(),
     );
 
     await emitNativeMenuCommand(api, "command-palette");
-    const reopenedInput = await screen.findByRole("textbox", { name: "Command palette" });
-    const results = document.querySelector(".palette-results");
-    expect(results).toBeInstanceOf(HTMLElement);
-    const paletteResults = within(results as HTMLElement);
+    const reopenedInput = await screen.findByRole("combobox", { name: "Command palette" });
+    const results = screen.getByRole("listbox", { name: "Command results" });
+    const paletteResults = within(results);
 
     expect(reopenedInput).toHaveValue("");
-    expect(paletteResults.getByRole("button", { name: "Refresh" })).toBeInTheDocument();
+    expect(paletteResults.getByRole("option", { name: "Refresh" })).toBeInTheDocument();
     expect(paletteResults.queryByRole("status")).not.toBeInTheDocument();
   });
 

@@ -1,5 +1,6 @@
 import { ReactElement } from "react";
 import { Check } from "lucide-react";
+import { Alert, AlertDescription } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { metadataRewriteRestoreWarning } from "../../../../shared/model.js";
 import type { DialogStateUpdater, MetadataDialogState } from "../../state/dialogStore.js";
@@ -42,9 +43,9 @@ export function MetadataRewriteDialog({
           return (
             <>
               {metadataDialogWarnings(currentDialog).map((warning) => (
-                <p className="danger" key={warning}>
-                  {warning}
-                </p>
+                <Alert key={warning} variant="destructive">
+                  <AlertDescription>{warning}</AlertDescription>
+                </Alert>
               ))}
               <Button
                 aria-label="Confirm metadata rewrite"

@@ -2,6 +2,7 @@ import type { ObjectRow } from "../../../../../shared/types.js";
 import { formatRowStatus } from "../../../formatters.js";
 
 export type ObjectTableRowIconKind = "file" | "folder" | "folder-open";
+export type ObjectTableRowStatusVariant = "destructive" | "warning";
 
 export interface ObjectTableRowPresentationModel {
   ariaRowIndex: number;
@@ -9,8 +10,8 @@ export interface ObjectTableRowPresentationModel {
   elementId: string;
   iconKind: ObjectTableRowIconKind;
   status?: {
-    className: string;
     label: string;
+    variant: ObjectTableRowStatusVariant;
   };
 }
 
@@ -49,7 +50,7 @@ function objectTableRowStatus(
     return undefined;
   }
   return {
-    className: `row-status ${row.status}`,
     label: formatRowStatus(row),
+    variant: row.status === "error" ? "destructive" : "warning",
   };
 }

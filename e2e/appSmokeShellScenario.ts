@@ -59,14 +59,20 @@ async function exerciseConnectionDialog(page: Page): Promise<void> {
   await expect(connectionDialog.getByLabel("Region")).toHaveValue("auto");
   await connectionDialog.getByLabel("Addressing style").selectOption("virtual");
   await expect(connectionDialog.getByLabel("Addressing style")).toHaveValue("virtual");
-  await connectionDialog.getByLabel("Skip TLS verification").check();
-  await expect(connectionDialog.getByLabel("Skip TLS verification")).toBeChecked();
-  await connectionDialog.getByLabel("Skip TLS verification").uncheck();
-  await expect(connectionDialog.getByLabel("Skip TLS verification")).not.toBeChecked();
-  await connectionDialog.getByLabel("Accept HTTP credential warning").check();
-  await expect(connectionDialog.getByLabel("Accept HTTP credential warning")).toBeChecked();
-  await connectionDialog.getByLabel("Accept HTTP credential warning").uncheck();
-  await expect(connectionDialog.getByLabel("Accept HTTP credential warning")).not.toBeChecked();
+  const skipTlsVerification = connectionDialog.getByRole("checkbox", {
+    name: "Skip TLS verification",
+  });
+  await skipTlsVerification.check();
+  await expect(skipTlsVerification).toBeChecked();
+  await skipTlsVerification.uncheck();
+  await expect(skipTlsVerification).not.toBeChecked();
+  const acceptHttpCredentialWarning = connectionDialog.getByRole("checkbox", {
+    name: "Accept HTTP credential warning",
+  });
+  await acceptHttpCredentialWarning.check();
+  await expect(acceptHttpCredentialWarning).toBeChecked();
+  await acceptHttpCredentialWarning.uncheck();
+  await expect(acceptHttpCredentialWarning).not.toBeChecked();
   await expectConnectionDialogPixels(page);
   await page.setViewportSize({ width: 720, height: 820 });
   const narrowDialogBox = await visibleBox(connectionDialog, "narrow connection dialog");
@@ -114,7 +120,7 @@ async function verifyResponsiveShellLayout(page: Page): Promise<void> {
   expect(inspectorBox.width).toBeGreaterThan(300);
   expect(browserBox.x + browserBox.width).toBeLessThanOrEqual(inspectorBox.x + 2);
   expect(drawerBox.y).toBeGreaterThanOrEqual(contentBox.y + contentBox.height - 2);
-  await expect(page.locator(".modal-backdrop, [data-slot='dialog-overlay']")).toHaveCount(0);
+  await expect(page.locator("[data-slot='dialog-overlay']")).toHaveCount(0);
 
   await page.setViewportSize({ width: 1040, height: 900 });
   const narrowSidebarBox = await visibleBox(page.locator(".sidebar"), "narrow sidebar");

@@ -1,6 +1,3 @@
-/* Imported after app.css and before domain styles so modal and backdrop overrides cascade correctly. */
-@import "./overlay-modal.css";
+/* Imported after app.css and before domain styles so dialog overrides cascade correctly. */
 @import "./overlay-dialog.css";
 @import "./overlay-rename.css";
-@import "./overlay-palette.css";
-@import "./overlay-responsive.css";

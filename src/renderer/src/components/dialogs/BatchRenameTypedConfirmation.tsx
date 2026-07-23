@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import { Alert, AlertDescription } from "#components/ui/alert";
 import type { RenameDialogState } from "../../state/dialogStore.js";
 import { Input } from "../ui/input.js";
 import { isRenameDisabled } from "./renameDialogSubmitState.js";
@@ -25,12 +26,14 @@ export function BatchRenameTypedConfirmation({
   }
   return (
     <>
-      <p className="danger">
-        Recursive prefix {dialog.operation === "copy" ? "copies" : "moves"} enumerate objects as the
-        operation runs; the total is still being discovered. Type{" "}
-        {dialog.typedTarget === "bucket" ? "the bucket name" : "the exact source prefix"} before
-        starting.
-      </p>
+      <Alert variant="destructive">
+        <AlertDescription>
+          Recursive prefix {dialog.operation === "copy" ? "copies" : "moves"} enumerate objects as
+          the operation runs; the total is still being discovered. Type{" "}
+          {dialog.typedTarget === "bucket" ? "the bucket name" : "the exact source prefix"} before
+          starting.
+        </AlertDescription>
+      </Alert>
       <form.Field name="typed">
         {(field) => (
           <Input

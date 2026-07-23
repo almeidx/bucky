@@ -1,6 +1,7 @@
 import { flexRender, type Row } from "@tanstack/react-table";
 import { File, Folder, FolderOpen } from "lucide-react";
 import type { ReactElement } from "react";
+import { Badge } from "#components/ui/badge";
 import type { ObjectRow } from "../../../../../shared/types.js";
 import { objectTableColumnMeta } from "./objectTableColumnMetadata.js";
 import type {
@@ -28,9 +29,15 @@ export function ObjectTableRowCells({
               <ObjectTableRowIcon kind={rowPresentation.iconKind} />
               <span className="row-name">{renderedCell}</span>
               {rowPresentation.status && (
-                <span className={rowPresentation.status.className}>
-                  {rowPresentation.status.label}
-                </span>
+                <Badge
+                  className="row-status"
+                  data-status={rowPresentation.status.variant}
+                  variant={
+                    rowPresentation.status.variant === "destructive" ? "destructive" : "outline"
+                  }
+                >
+                  <span className="min-w-0 truncate">{rowPresentation.status.label}</span>
+                </Badge>
               )}
             </th>
           );

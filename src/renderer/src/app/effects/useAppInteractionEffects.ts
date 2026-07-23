@@ -2,7 +2,6 @@ import type { PaletteCommandActions } from "../../commands/usePaletteCommandActi
 import { useAppCommandInteractionActions } from "../commands/useAppCommandInteractionActions.js";
 import { useAppHistoryInteractionEffects } from "./useAppHistoryInteractionEffects.js";
 import { useAppKeyboardInteractionEffects } from "./useAppKeyboardInteractionEffects.js";
-import { useAppPreviewInteractionEffects } from "./useAppPreviewInteractionEffects.js";
 import type { AppInteractionEffectsOptions } from "./appInteractionEffectTypes.js";
 
 export function useAppInteractionEffects({
@@ -13,7 +12,6 @@ export function useAppInteractionEffects({
   navigationActions,
   commandActions,
   objectActions,
-  previewActions,
 }: AppInteractionEffectsOptions): PaletteCommandActions {
   useAppKeyboardInteractionEffects({
     commandActions,
@@ -36,8 +34,6 @@ export function useAppInteractionEffects({
     objectSelection,
     refs,
   });
-
-  useAppPreviewInteractionEffects({ previewActions });
 
   return paletteActions;
 }

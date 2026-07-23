@@ -3,7 +3,7 @@ import { buildSurfaceInteractionEffectsOptions } from "./appControllerSurfaceAct
 import { surfaceOptions } from "./appControllerSurfaceActionInputsTestHelpers.js";
 
 describe("app controller surface interaction object input builder", () => {
-  it("builds interaction-effect object and preview inputs from domain action groups", () => {
+  it("builds interaction-effect object inputs from domain action groups", () => {
     const options = surfaceOptions();
 
     const input = buildSurfaceInteractionEffectsOptions(options);
@@ -36,9 +36,5 @@ describe("app controller surface interaction object input builder", () => {
     expect(input.objectActions.requestDelete).toBe(options.objectActions.requestDelete);
     expect(input.objectActions.requestDownload).toBe(options.transferActions.requestDownload);
     expect(input.objectActions.requestUpload).toBe(options.transferActions.requestUpload);
-    expect(Object.keys(input.previewActions)).toEqual(["closePreviewOverlay"]);
-    expect(input.previewActions.closePreviewOverlay).toBe(
-      options.browserActions.objectDetailsActions.closePreviewOverlay,
-    );
   });
 });
