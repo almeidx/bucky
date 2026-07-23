@@ -71,10 +71,9 @@ describe("object list next-page recovery flow", () => {
     makeScrollableNearEnd(objectList);
     fireEvent.scroll(objectList);
 
-    expect(await screen.findAllByText("The provider is offline.")).toHaveLength(2);
+    expect(await screen.findByText("The provider is offline.")).toBeInTheDocument();
     bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
-    expect(within(bucketButton).getByText("error")).toBeInTheDocument();
-    expect(within(bucketButton).getByText("The provider is offline.")).toBeInTheDocument();
+    expect(bucketButton).toHaveTextContent("error · The provider is offline.");
     expect(screen.getByText("More available")).toBeInTheDocument();
     expect(listPrefix).toHaveBeenCalledTimes(2);
 

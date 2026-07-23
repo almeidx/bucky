@@ -53,13 +53,13 @@ describe("object preview flow integration", () => {
 
     await user.keyboard(" ");
     await waitFor(() =>
-      expect(screen.getByRole("dialog", { name: "Object preview" })).toBeInTheDocument(),
+      expect(screen.getByRole("dialog", { name: "manifest.json" })).toBeInTheDocument(),
     );
 
     await user.keyboard("{Escape}");
 
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Object preview" })).not.toBeInTheDocument(),
+      expect(screen.queryByRole("dialog", { name: "manifest.json" })).not.toBeInTheDocument(),
     );
     expect(screen.getByRole("rowheader", { name: "manifest.json" }).closest("tr")).toHaveAttribute(
       "aria-selected",
@@ -75,7 +75,7 @@ describe("object preview flow integration", () => {
 
     await user.keyboard(" ");
     await waitFor(() =>
-      expect(screen.getByRole("dialog", { name: "Object preview" })).toBeInTheDocument(),
+      expect(screen.getByRole("dialog", { name: "manifest.json" })).toBeInTheDocument(),
     );
     const backdrop = document.querySelector("[data-slot='dialog-overlay']");
     expect(backdrop).toBeInstanceOf(HTMLElement);
@@ -83,7 +83,7 @@ describe("object preview flow integration", () => {
     fireEvent.click(backdrop as HTMLElement);
 
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Object preview" })).not.toBeInTheDocument(),
+      expect(screen.queryByRole("dialog", { name: "manifest.json" })).not.toBeInTheDocument(),
     );
     expect(screen.getByRole("rowheader", { name: "manifest.json" }).closest("tr")).toHaveAttribute(
       "aria-selected",

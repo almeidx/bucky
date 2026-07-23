@@ -67,6 +67,6 @@ describe("command restored active tab guard flow", () => {
     expect(api.headObject).not.toHaveBeenCalled();
     expect(api.preview).not.toHaveBeenCalled();
     expect(screen.getByLabelText("Browser status")).toHaveTextContent("No selection");
-    expect(screen.queryByRole("dialog", { name: "Object preview" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

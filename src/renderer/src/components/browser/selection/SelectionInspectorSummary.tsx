@@ -1,4 +1,6 @@
 import type { ReactElement } from "react";
+import { DescriptionList, type DescriptionListItem } from "#components/DescriptionList";
+import { Item, ItemContent, ItemTitle } from "#components/ui/item";
 import { formatBytes } from "../../../../../shared/model.js";
 import {
   formatRowTypeForDisplay,
@@ -19,45 +21,41 @@ export function SelectionInspectorSummary({
   model,
   selectedCount,
 }: SelectionInspectorSummaryProps): ReactElement {
+  const items: DescriptionListItem[] = [
+    { label: "Bucket", value: bucket ?? "" },
+    { label: "Selected", value: pluralize(selectedCount, "item") },
+    { label: "Objects", value: pluralize(model.objectCount, "object") },
+    { label: "Prefixes", value: pluralize(model.prefixCount, "prefix", "prefixes") },
+  ];
+  if (model.showFolderMarkers) {
+    items.push({
+      label: "Folder markers",
+      value: pluralize(model.folderMarkerCount, "marker"),
+    });
+  }
+  if (model.showLoadedSize) {
+    items.push({ label: "Loaded size", value: formatBytes(model.loadedBytes) });
+  }
+  if (model.singleRow) {
+    items.push(
+      { label: "Type", value: formatRowTypeForDisplay(model.singleRow) },
+      { label: "Key", value: model.singleRow.key },
+      { label: "S3 URI", value: formatS3UriForDisplay(bucket, model.singleRow.key) },
+      { label: "Storage class", value: model.singleRow.storageClass ?? "" },
+      { label: "Last modified", value: formatTimestamp(model.singleRow.lastModified) },
+    );
+  }
+
   return (
     <>
-      <h2>{model.title}</h2>
-      <dl>
-        <dt>Bucket</dt>
-        <dd>{bucket ?? ""}</dd>
-        <dt>Selected</dt>
-        <dd>{pluralize(selectedCount, "item")}</dd>
-        <dt>Objects</dt>
-        <dd>{pluralize(model.objectCount, "object")}</dd>
-        <dt>Prefixes</dt>
-        <dd>{pluralize(model.prefixCount, "prefix", "prefixes")}</dd>
-        {model.showFolderMarkers && (
-          <>
-            <dt>Folder markers</dt>
-            <dd>{pluralize(model.folderMarkerCount, "marker")}</dd>
-          </>
-        )}
-        {model.showLoadedSize && (
-          <>
-            <dt>Loaded size</dt>
-            <dd>{formatBytes(model.loadedBytes)}</dd>
-          </>
-        )}
-        {model.singleRow && (
-          <>
-            <dt>Type</dt>
-            <dd>{formatRowTypeForDisplay(model.singleRow)}</dd>
-            <dt>Key</dt>
-            <dd>{model.singleRow.key}</dd>
-            <dt>S3 URI</dt>
-            <dd>{formatS3UriForDisplay(bucket, model.singleRow.key)}</dd>
-            <dt>Storage class</dt>
-            <dd>{model.singleRow.storageClass ?? ""}</dd>
-            <dt>Last modified</dt>
-            <dd>{formatTimestamp(model.singleRow.lastModified)}</dd>
-          </>
-        )}
-      </dl>
+      <Item size="sm">
+        <ItemContent>
+          <ItemTitle>
+            <h2>{model.title}</h2>
+          </ItemTitle>
+        </ItemContent>
+      </Item>
+      <DescriptionList items={items} />
     </>
   );
 }

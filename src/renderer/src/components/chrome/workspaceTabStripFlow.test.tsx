@@ -10,21 +10,25 @@ describe("workspace tab strip flow", () => {
   it("keeps browser tabs to one visible label line", async () => {
     await renderWithMockApi({ state: { prefix: "configs/" } });
 
-    const tabButton = await screen.findByRole("button", {
+    const tabButton = await screen.findByRole("tab", {
       name: "Activate tab example-backups",
     });
 
-    expect(tabButton).toHaveAttribute("title", "example-backups · configs/");
-    expect(tabButton).toHaveAttribute("aria-current", "page");
+    expect(tabButton).not.toHaveAttribute("title");
+    expect(tabButton).toHaveAttribute("aria-selected", "true");
+    expect(tabButton).toHaveAttribute("data-active", "");
     expect(within(tabButton).getByText("example-backups")).toBeInTheDocument();
     expect(tabButton.querySelector("small")).toBeNull();
+    expect(screen.getByRole("tablist")).toContainElement(tabButton);
+    expect(screen.getByRole("banner").parentElement?.lastElementChild).toHaveAttribute(
+      "data-slot",
+      "separator",
+    );
 
     const tabControls = tabButton.closest('[data-slot="button-group"]');
-    expect(tabControls).toHaveClass("tab", "active");
-    expect(tabControls).toHaveAttribute("data-active", "true");
+    expect(tabControls).toHaveAttribute("aria-label", "example-backups tab controls");
 
     const closeButton = screen.getByRole("button", { name: "Close tab example-backups" });
-    expect(closeButton).toHaveAttribute("data-slot", "button");
     expect(closeButton.querySelector("svg")).toBeInTheDocument();
   });
 });

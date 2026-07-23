@@ -1,12 +1,11 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { decodePng, luminance, rgbTriplet, summarizePixels } from "./visualPixelStats.js";
+import { decodePng, summarizePixels } from "./visualPixelStats.js";
 
-export async function expectConnectionDialogPixels(page: Page): Promise<void> {
-  const dialog = page.locator(".connection-modal");
+export async function expectConnectionDialogPixels(dialog: Locator): Promise<void> {
   await expect(dialog).toBeVisible();
   const metrics = await dialog.evaluate((element) => {
     const close = element.querySelector("[data-slot='dialog-close']");
-    const nativeSelects = [...element.querySelectorAll("[data-slot='native-select-control']")];
+    const nativeSelects = [...element.querySelectorAll("[data-slot='native-select']")];
     if (!(element instanceof HTMLElement)) {
       throw new Error("Connection dialog should be an HTML element.");
     }
@@ -30,18 +29,18 @@ export async function expectConnectionDialogPixels(page: Page): Promise<void> {
       nativeSelectPaddingRight: nativeSelects.map((select) =>
         Number.parseFloat(getComputedStyle(select).paddingRight),
       ),
-      sectionCount: element.querySelectorAll(".connection-section").length,
+      sectionCount: element.querySelectorAll("[data-slot='field-set']").length,
       scrollWidth: element.scrollWidth,
     };
   });
   expect(metrics.clientWidth).toBeGreaterThanOrEqual(850);
   expect(metrics.clientHeight).toBeGreaterThanOrEqual(650);
   expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
-  expect(metrics.closeRightInset).toBeGreaterThanOrEqual(24);
-  expect(metrics.closeRightInset).toBeLessThanOrEqual(32);
+  expect(metrics.closeRightInset).toBeGreaterThanOrEqual(6);
+  expect(metrics.closeRightInset).toBeLessThanOrEqual(10);
   expect(metrics.nativeSelectCount).toBe(2);
   for (const paddingRight of metrics.nativeSelectPaddingRight) {
-    expect(paddingRight).toBeGreaterThanOrEqual(32);
+    expect(paddingRight).toBeGreaterThanOrEqual(20);
   }
   expect(metrics.sectionCount).toBeGreaterThanOrEqual(4);
   await expectCheckboxGeometry(dialog, 2);
@@ -56,7 +55,6 @@ export async function expectConnectionDialogPixels(page: Page): Promise<void> {
   expect(stats.coarseColors).toBeGreaterThan(18);
   expect(stats.nonWhite / stats.total).toBeGreaterThan(0.03);
   expect(stats.darkText / stats.total).toBeGreaterThan(0.001);
-  expect(stats.blueAccent).toBeGreaterThan(15);
 }
 
 export async function expectCheckboxGeometry(scope: Locator, expectedCount: number): Promise<void> {
@@ -99,28 +97,19 @@ export async function expectSwitchGeometry(scope: Locator, expectedCount: number
   }
 }
 
-export async function expectUploadDragHighlightPixels(page: Page): Promise<void> {
-  const panel = page.locator(".browser-panel");
-  const colors = await panel.evaluate((element) => {
-    const style = getComputedStyle(element);
-    return {
-      background: style.backgroundColor,
-      outlineColor: style.outlineColor,
-      outlineWidth: style.outlineWidth,
-    };
-  });
-  const background = rgbTriplet(colors.background);
-  const outline = rgbTriplet(colors.outlineColor);
+export async function expectUploadDropHintPixels(page: Page): Promise<void> {
+  const hint = page.getByRole("status");
+  await expect(hint).toContainText("Drop files or folders to upload");
+  const alert = hint.locator("[data-slot='alert']");
+  await expect(alert).toBeVisible();
 
-  expect(colors.outlineWidth).toBe("2px");
-  expect(luminance(background)).toBeLessThan(250);
-  expect(outline[2]).toBeGreaterThan(outline[0]);
-
-  const screenshot = await panel.screenshot({ animations: "disabled" });
+  const screenshot = await alert.screenshot({ animations: "disabled" });
   const image = decodePng(screenshot);
   const stats = summarizePixels(image);
-  expect(stats.total).toBeGreaterThan(350_000);
-  expect(stats.coarseColors).toBeGreaterThan(12);
+  expect(image.width).toBeGreaterThan(180);
+  expect(image.height).toBeGreaterThanOrEqual(28);
+  expect(stats.total).toBeGreaterThan(5_000);
+  expect(stats.coarseColors).toBeGreaterThan(5);
   expect(stats.nonWhite / stats.total).toBeGreaterThan(0.02);
 }
 

@@ -52,5 +52,5 @@ export async function renderDownloadConfirmationStaleHarness(
 
 export async function expectDownloadDialogClosedWithStaleStatus(): Promise<void> {
   await screen.findByText(STALE_DOWNLOAD_SELECTION_STATUS);
-  expect(screen.queryByRole("dialog", { name: "Download dialog" })).toBeNull();
+  expect(screen.queryByRole("dialog", { name: "Download" })).toBeNull();
 }

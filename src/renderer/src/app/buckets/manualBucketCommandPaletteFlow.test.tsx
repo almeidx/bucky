@@ -17,7 +17,7 @@ describe("manual bucket command-palette flow", () => {
     await user.type(screen.getByRole("combobox", { name: "Command palette" }), "manual");
     await user.click(screen.getByRole("option", { name: "Add Manual Bucket" }));
 
-    expect(await screen.findByRole("dialog", { name: "Manual Bucket dialog" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Manual Bucket" })).toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "Command palette" })).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText("Manual bucket name"), "logs");
@@ -31,7 +31,7 @@ describe("manual bucket command-palette flow", () => {
         }),
       ),
     );
-    expect(screen.queryByRole("dialog", { name: "Manual Bucket dialog" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Manual Bucket" })).not.toBeInTheDocument();
     expect(await screen.findByLabelText("Open bucket logs")).toBeInTheDocument();
   });
 });

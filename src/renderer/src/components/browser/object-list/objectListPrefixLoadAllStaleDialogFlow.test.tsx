@@ -71,7 +71,7 @@ describe("object list prefix load-all stale dialog integration", () => {
 
     await screen.findByText("a.bin");
     await user.click(screen.getByRole("button", { name: "Load all rows" }));
-    const dialog = await screen.findByRole("dialog", { name: "Load All Rows dialog" });
+    const dialog = await screen.findByRole("dialog", { name: "Load All Rows" });
     listPrefix.mockClear();
 
     await waitFor(() => expect(pushSnapshot).toBeDefined());

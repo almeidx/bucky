@@ -54,7 +54,7 @@ describe("download request stored-default stale guard flow", () => {
         "Download selection changed. Select the items again to start a download.",
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Download dialog" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Download" })).not.toBeInTheDocument();
     expect(api.startDownload).not.toHaveBeenCalled();
   });
 
@@ -96,7 +96,7 @@ describe("download request stored-default stale guard flow", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText("Download target check failed: Path probe unavailable.")).toBeNull();
-    expect(screen.queryByRole("dialog", { name: "Download dialog" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Download" })).not.toBeInTheDocument();
     expect(api.startDownload).not.toHaveBeenCalled();
   });
 
@@ -137,7 +137,7 @@ describe("download request stored-default stale guard flow", () => {
         "Download selection changed. Select the items again to start a download.",
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Download dialog" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Download" })).not.toBeInTheDocument();
     expect(api.startDownload).not.toHaveBeenCalled();
   });
 });

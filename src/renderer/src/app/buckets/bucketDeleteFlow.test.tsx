@@ -24,7 +24,7 @@ describe("bucket delete flow", () => {
     expect(within(menu).getByRole("menuitem", { name: "Open Bucket" })).toBeInTheDocument();
     await chooseBucketDeleteMenuItem(user, menu);
 
-    const dialog = await screen.findByRole("dialog", { name: "Delete Bucket dialog" });
+    const dialog = await screen.findByRole("alertdialog", { name: "Delete Bucket" });
     expect(within(dialog).getByText(/The bucket must be empty/u)).toBeInTheDocument();
     const confirm = within(dialog).getByRole("button", { name: "Confirm delete bucket" });
     expect(confirm).toBeDisabled();
@@ -36,9 +36,7 @@ describe("bucket delete flow", () => {
       expect(api.deleteBucket).toHaveBeenCalledWith(connectionId, "example-backups"),
     );
     await waitFor(() =>
-      expect(
-        screen.queryByRole("dialog", { name: "Delete Bucket dialog" }),
-      ).not.toBeInTheDocument(),
+      expect(screen.queryByRole("alertdialog", { name: "Delete Bucket" })).not.toBeInTheDocument(),
     );
     expect(screen.queryByLabelText("Open bucket example-backups")).not.toBeInTheDocument();
     expect(
@@ -70,9 +68,7 @@ describe("bucket delete flow", () => {
       ),
     );
     await waitFor(() =>
-      expect(
-        screen.queryByRole("dialog", { name: "Delete Bucket dialog" }),
-      ).not.toBeInTheDocument(),
+      expect(screen.queryByRole("alertdialog", { name: "Delete Bucket" })).not.toBeInTheDocument(),
     );
     expect(screen.queryByLabelText("Open bucket example-backups")).not.toBeInTheDocument();
     expect(
@@ -98,7 +94,7 @@ describe("bucket delete flow", () => {
 
     await waitFor(() => expect(api.deleteBucket).toHaveBeenCalledWith(connectionId, "logs"));
     expect(api.updateTab).not.toHaveBeenCalled();
-    expect(screen.queryByRole("dialog", { name: "Delete Bucket dialog" })).toBeNull();
+    expect(screen.queryByRole("alertdialog", { name: "Delete Bucket" })).toBeNull();
     expect(screen.queryByLabelText("Open bucket logs")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Open bucket example-backups")).toBeInTheDocument();
     expect(screen.getByText("manifest.json")).toBeInTheDocument();

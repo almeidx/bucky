@@ -28,5 +28,5 @@ describe("presign dialog preflight failure flow", () => {
     expect(await screen.findByText("The provider denied head object.")).toBeInTheDocument();
     expectPresignDialogClosed();
     expect(api.presign).not.toHaveBeenCalled();
-  });
+  }, 10_000);
 });

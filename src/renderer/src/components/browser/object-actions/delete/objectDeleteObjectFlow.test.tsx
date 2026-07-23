@@ -50,9 +50,8 @@ describe("object delete object flow", () => {
 
     expect(api.bucketVersioning).toHaveBeenCalledWith(connectionId, "example-backups");
     expect(await screen.findByText(/Delete creates a delete marker/u)).toBeInTheDocument();
-    const deleteDialog = screen.getByRole("heading", { name: "Delete" }).closest(".dialog-stack");
-    expect(deleteDialog).toBeInstanceOf(HTMLElement);
-    const deleteDialogView = within(deleteDialog as HTMLElement);
+    const deleteDialog = screen.getByRole("alertdialog", { name: "Delete" });
+    const deleteDialogView = within(deleteDialog);
     expect(deleteDialogView.getByText("Delete 2 selected objects?")).toBeInTheDocument();
     expect(deleteDialogView.getByText("manifest.json")).toBeInTheDocument();
     expect(deleteDialogView.getByText("README.md")).toBeInTheDocument();

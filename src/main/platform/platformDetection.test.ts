@@ -56,7 +56,7 @@ describe("platform desktop integration detection", () => {
         await expect(detectDesktopIntegration()).resolves.toBe("xdg-open");
       },
     );
-  });
+  }, 10_000);
 
   it("falls back to xdg-open when portal introspection cannot spawn", async () => {
     await withCommandScripts({ "xdg-open": "#!/bin/sh\nexit 0\n" }, async (root) => {

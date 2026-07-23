@@ -76,6 +76,16 @@ vi.mock("node:child_process", async (importOriginal) => {
   };
 });
 
+vi.mock("./platformCommands.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./platformCommands.js")>();
+  return {
+    ...actual,
+    runCommandOutput: vi.fn<typeof actual.runCommandOutput>((command, args, timeoutMs) =>
+      actual.runCommandOutput(command, args, timeoutMs ?? 3000),
+    ),
+  };
+});
+
 vi.mock("electron", () => ({
   shell: {
     showItemInFolder: electronMock.showItemInFolder,

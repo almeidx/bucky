@@ -1,5 +1,5 @@
-import { useMemo, type ReactElement, type ReactNode } from "react";
-import { ContextMenu, ContextMenuContent } from "../ui/context-menu.js";
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "../ui/context-menu.js";
 
 export interface MenuPosition {
   x: number;
@@ -17,34 +17,33 @@ export function ContextMenuFrame({
   onClose(): void;
   position: MenuPosition;
 }): ReactElement {
-  const anchor = useMemo(
-    () => ({
-      getBoundingClientRect: () =>
-        DOMRect.fromRect({
-          height: 0,
-          width: 0,
-          x: position.x,
-          y: position.y,
-        }),
-    }),
-    [position.x, position.y],
-  );
+  const triggerRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    triggerRef.current?.dispatchEvent(
+      new MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+        clientX: position.x,
+        clientY: position.y,
+      }),
+    );
+  }, [position.x, position.y]);
 
   return (
     <ContextMenu
-      open
+      open={open}
       onOpenChange={(open) => {
+        setOpen(open);
         if (!open) {
           onClose();
         }
       }}
     >
+      <ContextMenuTrigger ref={triggerRef} hidden />
       <ContextMenuContent
-        anchor={anchor}
         aria-label={ariaLabel}
-        className="context-menu"
-        collisionPadding={8}
-        positionerClassName="context-menu-positioner"
         onContextMenu={(event) => event.preventDefault()}
         onMouseDown={(event) => event.stopPropagation()}
       >

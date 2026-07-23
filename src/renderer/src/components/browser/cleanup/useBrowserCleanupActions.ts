@@ -59,7 +59,7 @@ export function useBrowserCleanupActions({
     isCurrentObjectDetailsRequest,
     paletteOpen,
     previewOpen,
-    previewPopoverOpen: () => Boolean(document.querySelector(".preview-popover")),
+    previewPopoverOpen: () => Boolean(document.querySelector("[data-preview-overlay]")),
     previewRequestOpen,
     setFocusedRowId,
     setInspector,

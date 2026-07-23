@@ -4,11 +4,8 @@
 @import "@fontsource-variable/geist";
 
 /* These shared layers must load before the domain CSS files imported from main.tsx. */
-@import "./app-theme.css";
 @import "./app-base.css";
 @import "./app-shell.css";
-@import "./app-feedback.css";
-@import "./app-description-list.css";
 
 @custom-variant dark (&:is(.dark *));
 

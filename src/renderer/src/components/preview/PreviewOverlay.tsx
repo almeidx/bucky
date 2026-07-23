@@ -1,5 +1,5 @@
 import { type ReactElement, useRef } from "react";
-import { Dialog, DialogContent, DialogTitle } from "../ui/dialog.js";
+import { Dialog, DialogContent } from "../ui/dialog.js";
 import { PreviewOverlayBody } from "./PreviewOverlayBody.js";
 import { PreviewOverlayFooter } from "./PreviewOverlayFooter.js";
 import { PreviewOverlayHeader } from "./PreviewOverlayHeader.js";
@@ -41,18 +41,16 @@ export function PreviewOverlay({
       }}
     >
       <DialogContent
-        className="preview-popover"
+        className="h-[min(760px,calc(100vh-4rem))] w-[min(1040px,calc(100vw-4rem))] max-w-none grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-none"
+        data-preview-overlay=""
         initialFocus={() => dialogRef.current}
         ref={dialogRef}
-        showCloseButton={false}
       >
-        <DialogTitle className="sr-only">Object preview</DialogTitle>
         <PreviewOverlayHeader
           findInputRef={findInputRef}
           findQuery={findQuery}
           model={headerModel}
           setFindQuery={setFindQuery}
-          onClose={onClose}
         />
         <PreviewOverlayBody
           bodyRef={bodyRef}

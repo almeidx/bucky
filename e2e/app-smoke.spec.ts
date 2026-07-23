@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import {
   expectCheckboxGeometry,
   expectUploadDialogPixels,
-  expectUploadDragHighlightPixels,
+  expectUploadDropHintPixels,
 } from "./appSmokeDialogVisualAssertions.js";
 import {
   expectMetadataRewriteDialogPixels,
@@ -29,7 +29,7 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     const objectList = page.getByLabel("Object list");
     const manifestObjectRow = page.locator(".object-table").getByText("manifest.json").first();
     await page.keyboard.press("F2");
-    const renameDialog = page.getByRole("dialog", { name: "Rename File dialog" });
+    const renameDialog = page.getByRole("dialog", { name: "Rename File" });
     await expect(
       renameDialog.getByRole("heading", { exact: true, name: "Rename File" }),
     ).toBeVisible();
@@ -44,7 +44,7 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await expect(renameDialog).toHaveCount(0);
 
     await inspector.getByLabel("Rewrite metadata").click();
-    const metadataDialog = page.getByRole("dialog", { name: "Metadata Rewrite dialog" });
+    const metadataDialog = page.getByRole("dialog", { name: "Metadata Rewrite" });
     await expect(
       metadataDialog.getByRole("heading", { exact: true, name: "Metadata Rewrite" }),
     ).toBeVisible();
@@ -65,7 +65,7 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
       .getByRole("listbox", { name: "Command results" })
       .getByRole("option", { name: "Create Presigned URL" })
       .click();
-    const presignDialog = page.getByRole("dialog", { name: "Presigned GET dialog" });
+    const presignDialog = page.getByRole("dialog", { name: "Presigned GET" });
     await expect(presignDialog).toBeVisible();
     await presignDialog.getByLabel("Download filename").fill("manifest.json");
     await presignDialog.getByLabel("Generate presigned URL").click();
@@ -89,7 +89,7 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await manifestObjectRow.click();
     await objectList.focus();
     await page.keyboard.press("Control+D");
-    const downloadDialog = page.getByRole("dialog", { name: "Download dialog" });
+    const downloadDialog = page.getByRole("dialog", { name: "Download" });
     await expect(
       downloadDialog.getByRole("heading", { exact: true, name: "Download" }),
     ).toBeVisible();
@@ -117,18 +117,19 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await expectCheckboxGeometry(downloadDialog, downloadCheckboxCount);
     await downloadDialog.getByLabel("Start download").click();
 
-    const downloadReport = page
-      .locator(".operation-report")
-      .filter({ hasText: "Download · queued" });
+    const downloadReport = page.getByRole("article", { exact: true, name: "Download" });
     await expect(downloadReport).toBeVisible();
     await expect(downloadReport.getByText("Download queued.")).toBeVisible();
-    await expect(page.locator(".drawer-header")).toContainText("Download queued.");
+    const transferHeader = page
+      .getByRole("button", { name: "Hide transfers" })
+      .locator("xpath=ancestor::*[@data-slot='item'][1]");
+    await expect(transferHeader).toContainText("Download queued.");
     await expectTransferDrawerPixels(page);
     await expect(page.locator("[data-slot='dialog-overlay']")).toHaveCount(0);
 
-    const uploadReports = page.locator(".operation-report").filter({ hasText: "Upload · queued" });
+    const uploadReports = page.getByRole("article", { exact: true, name: "Upload" });
     await page.getByLabel("Upload files or folders").click();
-    const pickerUploadDialog = page.getByRole("dialog", { name: "Upload dialog" });
+    const pickerUploadDialog = page.getByRole("dialog", { name: "Upload" });
     await expect(pickerUploadDialog).toBeVisible();
     await expect(
       pickerUploadDialog.getByText("/tmp/bucky-e2e-uploads/manifest.json"),
@@ -152,7 +153,7 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
         }),
       );
     });
-    await expectUploadDragHighlightPixels(page);
+    await expectUploadDropHintPixels(page);
     await sidebar.evaluate((element) => {
       const data = new DataTransfer();
       data.items.add(new File(["upload"], "drop-upload.txt"));
@@ -164,7 +165,7 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
         }),
       );
     });
-    const uploadDialog = page.getByRole("dialog", { name: "Upload dialog" });
+    const uploadDialog = page.getByRole("dialog", { name: "Upload" });
     await expect(uploadDialog).toBeVisible();
     await expect(uploadDialog.getByText("drop-upload.txt")).toBeVisible();
     await expectUploadDialogPixels(uploadDialog);

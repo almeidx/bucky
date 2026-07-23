@@ -1,7 +1,7 @@
 /* @vitest-environment jsdom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { installAppTestHooks, renderWithMockApi } from "../../test/appTestHarness.js";
@@ -65,11 +65,11 @@ describe("connection import HTTP warning flow", () => {
     expect(
       await screen.findByText(/Blank endpoint import uses an unencrypted HTTP endpoint/u),
     ).toBeInTheDocument();
-    const summary = document.querySelector(".result-summary");
-    expect(summary).toBeInstanceOf(HTMLElement);
     expect(
-      within(summary as HTMLElement).getByText("Endpoint").nextElementSibling,
-    ).toHaveTextContent("");
+      screen
+        .getByText("Endpoint", { exact: true, selector: '[data-slot="item-title"]' })
+        .closest('[data-slot="item"]'),
+    ).toHaveTextContent("Endpoint");
     expect(screen.queryByText("undefined")).not.toBeInTheDocument();
     expect(api.importConnection).not.toHaveBeenCalled();
   });

@@ -2,6 +2,7 @@ import { Check } from "lucide-react";
 import type { ReactElement } from "react";
 import type { RowCeilingDialogState } from "../../state/dialogState.js";
 import { Button } from "#components/ui/button";
+import { DialogFooter } from "../ui/dialog.js";
 import {
   isValidRowCeilingDialogFormValues,
   type RowCeilingDialogFormApi,
@@ -19,7 +20,7 @@ export function RowCeilingDialogActions({
   onStop,
 }: RowCeilingDialogActionsProps): ReactElement {
   return (
-    <>
+    <DialogFooter>
       <form.Subscribe selector={(state) => state.values}>
         {(values) => (
           <Button
@@ -36,6 +37,6 @@ export function RowCeilingDialogActions({
       <Button aria-label="Keep row soft ceiling" onClick={onStop} type="button" variant="outline">
         Stop
       </Button>
-    </>
+    </DialogFooter>
   );
 }

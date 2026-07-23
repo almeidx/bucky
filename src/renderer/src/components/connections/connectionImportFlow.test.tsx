@@ -52,7 +52,7 @@ describe("connection import flow", () => {
       expect.objectContaining({ diagnosticsOpen: false }),
     );
     await waitFor(() =>
-      expect(screen.queryByRole("complementary", { name: "Diagnostics" })).not.toBeInTheDocument(),
+      expect(screen.queryByRole("dialog", { name: "Diagnostics" })).not.toBeInTheDocument(),
     );
     expect(screen.getByLabelText("Open diagnostics")).toBeInTheDocument();
   });
@@ -124,9 +124,12 @@ describe("connection import flow", () => {
     const candidateButton = await screen.findByRole("button", {
       name: "Import AWS default",
     });
-    expect(within(candidateButton).getByText("AWS default")).toBeInTheDocument();
-    expect(within(candidateButton).getByText("AKIA...VIEW")).toBeInTheDocument();
-    expect(within(candidateButton).queryByText("aws")).not.toBeInTheDocument();
+    const candidateItem = candidateButton.closest('[data-slot="item"]');
+    expect(candidateItem).toBeInstanceOf(HTMLElement);
+    const candidateView = within(candidateItem as HTMLElement);
+    expect(candidateView.getByText("AWS default")).toBeInTheDocument();
+    expect(candidateView.getByText("AKIA...VIEW")).toBeInTheDocument();
+    expect(candidateView.queryByText("aws")).not.toBeInTheDocument();
     expect(screen.queryByText(/RAW_IMPORT_SECRET/u)).not.toBeInTheDocument();
     expect(screen.queryByText(/X-Amz-Signature/u)).not.toBeInTheDocument();
   });

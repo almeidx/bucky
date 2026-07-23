@@ -1,7 +1,14 @@
 import { Download } from "lucide-react";
 import type { ReactElement, RefObject } from "react";
 import { Button } from "#components/ui/button";
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader } from "#components/ui/empty";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+} from "#components/ui/empty";
+import { ScrollArea } from "#components/ui/scroll-area";
 import { Spinner } from "#components/ui/spinner";
 import { highlightPreviewText } from "./previewFind.js";
 import type { PreviewOverlayBodyModel } from "./previewOverlayBodyModel.js";
@@ -20,16 +27,22 @@ export function PreviewOverlayBody({
   onDownload,
 }: PreviewOverlayBodyProps): ReactElement {
   return (
-    <div className="preview-popover-body" ref={bodyRef}>
-      {model.kind !== "loading" ? (
-        <PreviewPane findQuery={findQuery} model={model} onDownload={onDownload} />
-      ) : (
-        <div className="preview-loading">
-          <Spinner />
-          <span>{model.message}</span>
-        </div>
-      )}
-    </div>
+    <ScrollArea className="min-h-0">
+      <div className="h-full" data-preview-body="" ref={bodyRef}>
+        {model.kind !== "loading" ? (
+          <PreviewPane findQuery={findQuery} model={model} onDownload={onDownload} />
+        ) : (
+          <Empty className="h-full min-h-[120px]">
+            <EmptyHeader>
+              <EmptyMedia>
+                <Spinner />
+              </EmptyMedia>
+              <EmptyDescription>{model.message}</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        )}
+      </div>
+    </ScrollArea>
   );
 }
 
@@ -43,10 +56,20 @@ function PreviewPane({
   onDownload(): void;
 }): ReactElement {
   if (model.kind === "image") {
-    return <img className="preview-image" src={model.dataUrl} alt={model.alt} />;
+    return (
+      <img
+        className="mx-auto max-h-full max-w-full object-contain"
+        src={model.dataUrl}
+        alt={model.alt}
+      />
+    );
   }
   if (model.kind === "text") {
-    return <pre className="preview-text">{highlightPreviewText(model.text, findQuery)}</pre>;
+    return (
+      <pre className="preview-text whitespace-pre-wrap">
+        {highlightPreviewText(model.text, findQuery)}
+      </pre>
+    );
   }
   return (
     <Empty className="h-full min-h-[120px]">
@@ -56,7 +79,6 @@ function PreviewPane({
       <EmptyContent>
         <Button
           aria-label={model.downloadAriaLabel}
-          className="gap-1.5 px-2.5 py-1.5"
           onClick={onDownload}
           type="button"
           variant="outline"

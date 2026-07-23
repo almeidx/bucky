@@ -2,6 +2,14 @@ import { AlertTriangle, File } from "lucide-react";
 import type { ReactElement } from "react";
 import { Alert, AlertDescription, AlertTitle } from "#components/ui/alert";
 import { Badge } from "#components/ui/badge";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemMedia,
+  ItemTitle,
+} from "#components/ui/item";
 import { Separator } from "#components/ui/separator";
 import type { HeadObjectDetails } from "../../../../../shared/types.js";
 import { InspectorDetailsActions, InspectorDetailsCopyActions } from "./InspectorDetailsActions.js";
@@ -44,12 +52,21 @@ export function InspectorDetails({
 
   return (
     <>
-      <div className="inspector-hero">
-        <span className="inspector-hero-icon" aria-hidden="true">
-          <File />
-        </span>
-        <h2>{model.title}</h2>
-        <Badge variant="secondary">{model.kindLabel}</Badge>
+      <div className="p-4">
+        <Item size="sm" variant="muted">
+          <ItemMedia variant="icon">
+            <File />
+          </ItemMedia>
+          <ItemContent>
+            <ItemTitle>
+              <h2>{model.title}</h2>
+            </ItemTitle>
+            <ItemDescription>Selected object</ItemDescription>
+          </ItemContent>
+          <ItemActions>
+            <Badge variant="secondary">{model.kindLabel}</Badge>
+          </ItemActions>
+        </Item>
       </div>
       <Separator />
       <InspectorDetailsActions
@@ -65,7 +82,7 @@ export function InspectorDetails({
       />
       <InspectorDetailsFieldList fields={model.fields} />
       {model.versioningWarning && (
-        <div className="inspector-warning">
+        <div className="p-4">
           <Alert>
             <AlertTriangle />
             <AlertTitle>Versioning notice</AlertTitle>

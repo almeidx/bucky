@@ -28,11 +28,11 @@ describe("SidebarRuntimeCapabilities", () => {
 
     const capabilities = screen.getByLabelText("Runtime capabilities");
     expect(within(capabilities).getByText("portal")).toHaveAttribute(
-      "title",
+      "aria-label",
       "Desktop integration: portal",
     );
     expect(within(capabilities).getByText("plaintext fallback")).toHaveAttribute(
-      "title",
+      "aria-label",
       "Secret storage: plaintext fallback",
     );
     expect(capabilities.querySelectorAll('[data-slot="badge"]')).toHaveLength(2);

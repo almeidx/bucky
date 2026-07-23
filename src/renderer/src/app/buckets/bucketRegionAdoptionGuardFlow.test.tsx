@@ -77,9 +77,7 @@ describe("bucket region adoption guard flow", () => {
         "eu-west-1",
       ),
     );
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Bucket Region dialog" })).toBeNull(),
-    );
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Bucket Region" })).toBeNull());
     await nextTick();
     expect(listPrefix).toHaveBeenCalledTimes(1);
     expect(screen.getByLabelText("Select connection Archive Account")).toBeInTheDocument();
@@ -146,9 +144,7 @@ describe("bucket region adoption guard flow", () => {
       await rememberedRegion.promise;
     });
 
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Bucket Region dialog" })).toBeNull(),
-    );
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Bucket Region" })).toBeNull());
     await nextTick();
     expect(listPrefix).toHaveBeenCalledTimes(1);
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("archive/");

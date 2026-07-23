@@ -1,6 +1,7 @@
 import { ReactElement } from "react";
 import { Check, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "#components/ui/button";
+import { DialogFooter } from "#components/ui/dialog";
 import type { ConnectionMetadata } from "../../../../shared/types.js";
 import { Spinner } from "../ui/spinner.js";
 
@@ -18,7 +19,7 @@ export function ConnectionFormActions({
   onTest,
 }: ConnectionFormActionsProps): ReactElement {
   return (
-    <div className="dialog-actions connection-actions">
+    <DialogFooter>
       {connection && (
         <Button
           aria-label={testing ? "Testing connection" : "Test connection"}
@@ -51,6 +52,6 @@ export function ConnectionFormActions({
         <Check data-icon="inline-start" />
         Save
       </Button>
-    </div>
+    </DialogFooter>
   );
 }

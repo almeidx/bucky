@@ -17,7 +17,7 @@ export function ObjectTableEmptyState({
   onRefresh,
 }: ObjectTableEmptyStateProps): ReactElement {
   return (
-    <Empty className="min-h-[120px] gap-2.5 p-0">
+    <Empty className="min-h-[120px]">
       <EmptyHeader>
         <EmptyDescription>{loadingStatus}</EmptyDescription>
       </EmptyHeader>

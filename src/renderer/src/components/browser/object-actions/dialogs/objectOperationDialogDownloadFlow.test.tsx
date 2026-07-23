@@ -12,7 +12,7 @@ describe("object operation dialog download flow", () => {
     const { api, user } = await renderSelectedManifest();
 
     await user.click(screen.getByLabelText("Download"));
-    expect(await screen.findByRole("dialog", { name: "Download dialog" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Download" })).toBeInTheDocument();
     await user.click(screen.getByLabelText("Choose download destination"));
     await user.selectOptions(screen.getByLabelText("Local conflict policy"), "overwrite");
     await user.click(screen.getByLabelText("Start download"));
@@ -32,7 +32,7 @@ describe("object operation dialog download flow", () => {
       }),
     );
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Download dialog" })).not.toBeInTheDocument(),
+      expect(screen.queryByRole("dialog", { name: "Download" })).not.toBeInTheDocument(),
     );
   });
 });

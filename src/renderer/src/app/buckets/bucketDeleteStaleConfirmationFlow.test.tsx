@@ -51,7 +51,7 @@ describe("bucket delete stale confirmation flow", () => {
     expect(
       await screen.findByText("Bucket context changed. Open the bucket menu again to continue."),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Delete Bucket dialog" })).toBeNull();
+    expect(screen.queryByRole("alertdialog", { name: "Delete Bucket" })).toBeNull();
     expect(api.deleteBucket).not.toHaveBeenCalled();
     expect(screen.queryByRole("menu", { name: "Bucket actions" })).not.toBeInTheDocument();
   });
@@ -83,7 +83,7 @@ describe("bucket delete stale confirmation flow", () => {
     expect(
       await screen.findByText("Bucket context changed. Open the bucket menu again to continue."),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Delete Bucket dialog" })).toBeNull();
+    expect(screen.queryByRole("alertdialog", { name: "Delete Bucket" })).toBeNull();
     expect(api.deleteBucket).not.toHaveBeenCalled();
   });
 });

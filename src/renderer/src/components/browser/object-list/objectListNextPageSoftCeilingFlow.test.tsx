@@ -125,7 +125,7 @@ describe("object list next-page soft-ceiling flow", () => {
 
     expect(await screen.findByText("second-page.log")).toBeInTheDocument();
     expect(screen.getByText("Loaded 2 rows; row soft ceiling reached.")).toBeInTheDocument();
-    expect(screen.getByRole("dialog", { name: "Row Soft Ceiling dialog" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Row Soft Ceiling" })).toBeInTheDocument();
     expect(screen.getByText("More available")).toBeInTheDocument();
     await settleVirtualScrollEnd();
   });

@@ -77,10 +77,9 @@ describe("object details flow", () => {
     await screen.findByText("manifest.json");
     await user.click(screen.getByText("manifest.json"));
 
-    expect(await screen.findAllByText("The provider is offline.")).toHaveLength(2);
+    expect(await screen.findByText("The provider is offline.")).toBeInTheDocument();
     let bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
-    expect(within(bucketButton).getByText("error")).toBeInTheDocument();
-    expect(within(bucketButton).getByText("The provider is offline.")).toBeInTheDocument();
+    expect(bucketButton).toHaveTextContent("error · The provider is offline.");
 
     await user.click(screen.getByText("README.md"));
 

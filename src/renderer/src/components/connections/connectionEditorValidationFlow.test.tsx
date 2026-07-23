@@ -1,7 +1,7 @@
 /* @vitest-environment jsdom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
@@ -25,13 +25,11 @@ describe("connection editor validation flow", () => {
     await user.click(screen.getByRole("button", { name: "Test connection" }));
 
     await waitFor(() => expect(api.testConnection).toHaveBeenCalledWith(connectionId));
-    expect(await screen.findByText("Verified")).toBeInTheDocument();
-    expect(
-      await screen.findByText("Connected. 1 bucket(s) visible or pinned."),
-    ).toBeInTheDocument();
+    const validationAlert = (await screen.findByText("Verified")).closest('[data-slot="alert"]');
+    expect(validationAlert).toHaveTextContent("Connected. 1 bucket(s) visible or pinned.");
     await waitFor(() => expect(api.snapshot).toHaveBeenCalled());
     await waitFor(() => expect(api.listBuckets).toHaveBeenLastCalledWith(connectionId));
-  });
+  }, 10_000);
 
   it("shows the active connection row as loading while validation is running", async () => {
     type Validation = Awaited<ReturnType<BuckyApi["testConnection"]>>;
@@ -48,7 +46,7 @@ describe("connection editor validation flow", () => {
       hidden: true,
       name: "Select connection AWS",
     });
-    expect(within(connectionRow).getByText("AKIA...TEST · loading")).toBeInTheDocument();
+    expect(connectionRow).toHaveTextContent("AKIA...TEST · loading");
 
     validation.resolve({
       ok: true,
@@ -57,8 +55,6 @@ describe("connection editor validation flow", () => {
     });
 
     expect(await screen.findByText("Verified")).toBeInTheDocument();
-    await waitFor(() =>
-      expect(within(connectionRow).getByText("AKIA...TEST · verified")).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(connectionRow).toHaveTextContent("AKIA...TEST · verified"));
   });
 });

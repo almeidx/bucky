@@ -150,8 +150,8 @@ describe("command keyboard accelerators flow", () => {
     expect(api.startDownload).not.toHaveBeenCalled();
     expect(api.closeTab).not.toHaveBeenCalled();
     expect(api.startDelete).not.toHaveBeenCalled();
-    expect(screen.queryByRole("dialog", { name: "Delete dialog" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Rename / Move dialog" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog", { name: "Delete" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Rename / Move" })).not.toBeInTheDocument();
     expect(filterInput).toHaveFocus();
   });
 });

@@ -29,7 +29,7 @@ describe("upload drop failure flow", () => {
     expect(
       await screen.findByText("Dropped items did not expose local paths for upload."),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Upload dialog" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Upload" })).toBeNull();
   });
 
   it("surfaces dropped upload path inspection failures without opening a dialog", async () => {
@@ -55,6 +55,6 @@ describe("upload drop failure flow", () => {
     expect(
       await screen.findByText("Dropped upload inspection failed: Local file access denied."),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Upload dialog" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Upload" })).toBeNull();
   });
 });

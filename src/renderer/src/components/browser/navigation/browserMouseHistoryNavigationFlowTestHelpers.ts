@@ -37,7 +37,16 @@ export function mouseHistoryListPrefix({ withContentType = false } = {}) {
 
 export async function renderAtConfigsPrefix({ withContentType = false } = {}) {
   const listPrefix = mouseHistoryListPrefix({ withContentType });
-  const { api } = await renderWithMockApi({ api: { listPrefix } });
+  const headObject = vi.fn<BuckyApi["headObject"]>(async (_connectionId, bucket, key) => ({
+    bucket,
+    contentType: "application/json",
+    escapedKey: key,
+    key,
+    metadata: {},
+    s3Uri: `s3://${bucket}/${key}`,
+    size: 128,
+  }));
+  const { api } = await renderWithMockApi({ api: { headObject, listPrefix } });
   const user = userEvent.setup();
 
   await screen.findByText("configs");

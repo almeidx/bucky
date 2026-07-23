@@ -54,7 +54,7 @@ describe("tag dialog submit guard flow", () => {
         await screen.findByText("Tag edit start failed: Tag queue unavailable."),
       ).toBeInTheDocument();
       expect(screen.getByRole("dialog", { name: tagsDialogName })).toBeInTheDocument();
-      expect(screen.getByLabelText("Tags")).toHaveValue("env=stage");
+      expect(screen.getByRole("textbox", { name: "Tags" })).toHaveValue("env=stage");
       expect(screen.getByLabelText("Save Tags")).toBeEnabled();
       await nextTick();
       expect(unhandled).toEqual([]);

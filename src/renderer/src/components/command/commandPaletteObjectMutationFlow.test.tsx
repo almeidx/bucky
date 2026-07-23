@@ -31,7 +31,7 @@ describe("command palette object mutation flow", () => {
     await openCommandPaletteForSelectedManifest(user);
     await user.click(screen.getByRole("option", { name: "Delete Selection" }));
 
-    const dialog = await screen.findByRole("dialog", { name: "Delete dialog" });
+    const dialog = await screen.findByRole("alertdialog", { name: "Delete" });
     expect(within(dialog).getByText("Delete manifest.json?")).toBeInTheDocument();
     expect(within(dialog).getByText("manifest.json")).toBeInTheDocument();
     expect(within(dialog).getByLabelText("Confirm delete")).toBeEnabled();

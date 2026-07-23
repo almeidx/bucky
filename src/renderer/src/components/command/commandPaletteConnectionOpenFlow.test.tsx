@@ -15,7 +15,7 @@ describe("command palette connection open flow", () => {
     await user.keyboard("{Control>}k{/Control}");
     await user.click(screen.getByRole("option", { name: "Edit Active Connection" }));
 
-    const dialog = await screen.findByRole("dialog", { name: "Connection dialog" });
+    const dialog = await screen.findByRole("dialog", { name: "Connection" });
     const connectionDialog = within(dialog);
     expect(connectionDialog.getByRole("heading", { name: "Connection" })).toBeInTheDocument();
     expect(connectionDialog.getByLabelText("Display name")).toHaveValue("AWS");
@@ -32,7 +32,7 @@ describe("command palette connection open flow", () => {
     await user.keyboard("{Control>}k{/Control}");
     await user.click(screen.getByRole("option", { name: "New Connection" }));
 
-    const dialog = await screen.findByRole("dialog", { name: "New Connection dialog" });
+    const dialog = await screen.findByRole("dialog", { name: "New Connection" });
     const connectionDialog = within(dialog);
     expect(connectionDialog.getByRole("heading", { name: "New Connection" })).toBeInTheDocument();
     expect(connectionDialog.getByLabelText("Display name")).toHaveValue("");

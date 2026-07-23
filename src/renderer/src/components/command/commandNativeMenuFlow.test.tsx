@@ -55,9 +55,7 @@ describe("command native menu flow", () => {
 
     await emitNativeMenuCommand(api, "new-connection");
 
-    expect(
-      await screen.findByRole("dialog", { name: "New Connection dialog" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "New Connection" })).toBeInTheDocument();
   });
 
   it("ignores native layout commands before the startup snapshot loads", async () => {
@@ -108,7 +106,10 @@ describe("command native menu flow", () => {
         expect.objectContaining({ diagnosticsOpen: false }),
       ),
     );
-    expect(screen.queryByLabelText("Diagnostics")).not.toBeInTheDocument();
+    await waitFor(() => {
+      const diagnostics = screen.queryByLabelText("Diagnostics");
+      expect(diagnostics?.hasAttribute("data-closed") ?? true).toBe(true);
+    });
 
     await emitNativeMenuCommand(api, "toggle-inspector");
 

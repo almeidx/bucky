@@ -38,7 +38,7 @@ describe("optimistic delete retained selection cleanup flow", () => {
     vi.mocked(api.updateTab).mockClear();
 
     await user.click(screen.getByLabelText("Delete"));
-    const dialog = await screen.findByRole("dialog", { name: "Delete dialog" });
+    const dialog = await screen.findByRole("alertdialog", { name: "Delete" });
     const applySnapshot = await waitForSnapshotListener(() => pushSnapshot);
     act(() => {
       applySnapshot(

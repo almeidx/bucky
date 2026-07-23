@@ -69,7 +69,7 @@ describe("object list filter load-all flow", () => {
 
     expect(await screen.findByText("Filtering 3 loaded rows; more may exist.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Load all and filter" }));
-    const dialog = await screen.findByRole("dialog", { name: "Load All and Filter dialog" });
+    const dialog = await screen.findByRole("dialog", { name: "Load All and Filter" });
     expect(dialog).toBeInTheDocument();
     expect(screen.getByText(/LIST requests/u)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Load all and filter" }));

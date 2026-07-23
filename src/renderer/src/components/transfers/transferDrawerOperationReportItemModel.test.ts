@@ -13,8 +13,9 @@ describe("transfer drawer operation report item model", () => {
         {
           hint: "Check that the credentials allow s3:DeleteObject.",
           key: "operation-1:old/source.txt:new/source.txt",
-          statusDotClassName: "status-dot failed",
+          statusLabel: "Failed",
           statusLine: "Failed · Copied destination, but original delete failed.",
+          statusVariant: "destructive",
           targetLabel: "old/source.txt -> new/source.txt",
         },
       ],
@@ -22,9 +23,10 @@ describe("transfer drawer operation report item model", () => {
         ariaLabel: "Retry rename operation",
         title: "Retry failed operation items",
       },
-      statusDotClassName: "status-dot failed",
+      statusLabel: "Failed",
+      statusVariant: "destructive",
       summary: "rename finished: 0 succeeded, 1 failed, 0 canceled, 0 skipped.",
-      title: "Rename · failed",
+      title: "Rename",
     });
   });
 
@@ -52,7 +54,7 @@ describe("transfer drawer operation report item model", () => {
       },
       detailHiddenCount: 2,
       retryAction: undefined,
-      title: "Upload · running",
+      title: "Upload",
     });
   });
 
@@ -101,13 +103,14 @@ describe("transfer drawer operation report item model", () => {
         {
           hint: undefined,
           key: "operation-1:manifest.json:",
-          statusDotClassName: "status-dot succeeded",
+          statusLabel: "Succeeded",
           statusLine: "Succeeded · Downloaded.",
+          statusVariant: "default",
           targetLabel: "manifest.json",
         },
       ],
       retryAction: undefined,
-      title: "Metadata Rewrite · succeeded",
+      title: "Metadata Rewrite",
     });
   });
 });

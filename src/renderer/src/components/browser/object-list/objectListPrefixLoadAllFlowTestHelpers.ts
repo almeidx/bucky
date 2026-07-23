@@ -7,7 +7,7 @@ import type { ObjectRow } from "../../../../../shared/types.js";
 export type ListPrefixRequest = Parameters<BuckyApi["listPrefix"]>[0];
 export type ListPrefixResult = Awaited<ReturnType<BuckyApi["listPrefix"]>>;
 
-export const loadAllRowsDialogName = "Load All Rows dialog";
+export const loadAllRowsDialogName = "Load All Rows";
 export const loadAllBucketName = "example-backups";
 
 export function loadAllObjectRow(key: string, size = 1, prefix = ""): ObjectRow {

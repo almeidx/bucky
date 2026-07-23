@@ -31,7 +31,7 @@ describe("optimistic delete preview cleanup flow", () => {
     await user.click(screen.getByRole("button", { name: "Preview object" }));
     await waitFor(() => expect(api.preview).toHaveBeenCalled());
     const requestId = vi.mocked(api.preview).mock.calls[0]?.[0].requestId;
-    expect(await screen.findByRole("dialog", { name: "Object preview" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "manifest.json" })).toBeInTheDocument();
 
     await user.click(screen.getByLabelText("Delete"));
     expect(await screen.findByText("Delete manifest.json?")).toBeInTheDocument();
@@ -47,7 +47,7 @@ describe("optimistic delete preview cleanup flow", () => {
     );
     expect(api.cancelPreviewRequest).toHaveBeenCalledWith(requestId);
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Object preview" })).not.toBeInTheDocument(),
+      expect(screen.queryByRole("dialog", { name: "manifest.json" })).not.toBeInTheDocument(),
     );
     expect(screen.queryByRole("button", { name: "Cancel preview" })).not.toBeInTheDocument();
     expect(screen.queryByText("s3://example-backups/manifest.json")).not.toBeInTheDocument();
@@ -74,12 +74,12 @@ describe("optimistic delete preview cleanup flow", () => {
     vi.mocked(api.updateTab).mockClear();
 
     await user.click(screen.getByRole("button", { name: "Preview object" }));
-    const previewDialog = await screen.findByRole("dialog", { name: "Object preview" });
+    const previewDialog = await screen.findByRole("dialog", { name: "manifest.json" });
     expect(within(previewDialog).getByText(/"ok": true/u)).toBeInTheDocument();
 
     await user.keyboard("{Control>}k{/Control}");
     await user.click(screen.getByRole("option", { hidden: true, name: "Delete Selection" }));
-    const deleteDialog = await screen.findByRole("dialog", { name: "Delete dialog" });
+    const deleteDialog = await screen.findByRole("alertdialog", { name: "Delete" });
     await user.click(within(deleteDialog).getByLabelText("Confirm delete"));
 
     await waitFor(() =>
@@ -91,7 +91,7 @@ describe("optimistic delete preview cleanup flow", () => {
       }),
     );
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Object preview" })).not.toBeInTheDocument(),
+      expect(screen.queryByRole("dialog", { name: "manifest.json" })).not.toBeInTheDocument(),
     );
     expect(screen.queryByText(/"ok": true/u)).not.toBeInTheDocument();
     expect(api.cancelPreviewRequest).not.toHaveBeenCalled();

@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import { DescriptionList } from "#components/DescriptionList";
 import type { ObjectRow } from "../../../../shared/types.js";
 import type { RenameDialogState } from "../../state/dialogStore.js";
 
@@ -12,11 +13,11 @@ export function SingleObjectRenameSummary({
   singleObject,
 }: SingleObjectRenameSummaryProps): ReactElement {
   return (
-    <dl className="rename-file-summary">
-      <dt>Current key</dt>
-      <dd>{singleObject.key}</dd>
-      <dt>Folder</dt>
-      <dd>{dialog.source.prefix || "Bucket root"}</dd>
-    </dl>
+    <DescriptionList
+      items={[
+        { label: "Current key", value: singleObject.key },
+        { label: "Folder", value: dialog.source.prefix || "Bucket root" },
+      ]}
+    />
   );
 }

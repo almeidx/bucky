@@ -78,15 +78,15 @@ describe("connection shell status flow", () => {
     });
 
     await screen.findByText("portal");
-    const sidebar = document.querySelector(".sidebar");
+    const sidebar = document.querySelector('[data-slot="sidebar"]');
     expect(sidebar).toBeInstanceOf(HTMLElement);
     const capabilities = within(sidebar as HTMLElement).getByLabelText("Runtime capabilities");
     expect(within(capabilities).getByText("portal")).toHaveAttribute(
-      "title",
+      "aria-label",
       "Desktop integration: portal",
     );
     expect(within(capabilities).getByText("plaintext fallback")).toHaveAttribute(
-      "title",
+      "aria-label",
       "Secret storage: plaintext fallback",
     );
   });

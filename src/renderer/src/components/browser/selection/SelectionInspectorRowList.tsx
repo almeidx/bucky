@@ -28,13 +28,13 @@ export function SelectionInspectorRowList({
   }
 
   return (
-    <ItemGroup className="selection-list" aria-label="Selected rows">
+    <ItemGroup aria-label="Selected rows">
       {model.visibleRows.map((row) => (
         <Item key={row.id} role="listitem" size="xs" variant="outline">
           <ItemMedia variant="icon">{row.type === "prefix" ? <FolderOpen /> : <File />}</ItemMedia>
           <ItemContent className="min-w-0">
             <ItemTitle>
-              <code>{row.key}</code>
+              <code className="block truncate">{row.key}</code>
             </ItemTitle>
           </ItemContent>
           <ItemActions>

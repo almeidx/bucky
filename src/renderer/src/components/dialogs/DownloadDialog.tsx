@@ -1,6 +1,7 @@
 import { Download } from "lucide-react";
 import { type ReactElement } from "react";
 import { Button } from "#components/ui/button";
+import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { FieldGroup } from "../ui/field.js";
 import { DownloadDestinationControls } from "./DownloadDestinationControls.js";
 import { DownloadOptionsControls } from "./DownloadOptionsControls.js";
@@ -41,16 +42,20 @@ export function DownloadDialog({
 
   return (
     <form
-      className="dialog-stack"
+      className="flex flex-col gap-4"
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
         void form.handleSubmit();
       }}
     >
-      <h2>Download</h2>
-      <p>{model.summary}</p>
-      {model.prefixDiscoveryMessage && <p>{model.prefixDiscoveryMessage}</p>}
+      <DialogHeader>
+        <DialogTitle>Download</DialogTitle>
+        <DialogDescription>
+          {model.summary}
+          {model.prefixDiscoveryMessage && ` ${model.prefixDiscoveryMessage}`}
+        </DialogDescription>
+      </DialogHeader>
       <FieldGroup>
         <DownloadDestinationControls
           form={form}
@@ -67,10 +72,12 @@ export function DownloadDialog({
           onRememberDefaultChange={onRememberDefaultChange}
         />
       </FieldGroup>
-      <Button aria-label={model.startButton.ariaLabel} type="submit" variant="outline">
-        <Download data-icon="inline-start" />
-        {model.startButton.label}
-      </Button>
+      <DialogFooter>
+        <Button aria-label={model.startButton.ariaLabel} type="submit" variant="outline">
+          <Download data-icon="inline-start" />
+          {model.startButton.label}
+        </Button>
+      </DialogFooter>
     </form>
   );
 }

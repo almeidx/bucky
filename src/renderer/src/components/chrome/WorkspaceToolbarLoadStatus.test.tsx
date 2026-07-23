@@ -6,6 +6,7 @@ import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { LoadAllReason } from "../../app/load-all/loadAllTypes.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
+import { TooltipProvider } from "../ui/tooltip.js";
 import { WorkspaceToolbarLoadStatus } from "./WorkspaceToolbarLoadStatus.js";
 
 describe("WorkspaceToolbarLoadStatus", () => {
@@ -18,16 +19,18 @@ describe("WorkspaceToolbarLoadStatus", () => {
     const user = userEvent.setup();
 
     render(
-      <WorkspaceToolbarLoadStatus
-        filterText=""
-        onRequestLoadAll={onRequestLoadAll}
-        page={objectPage({ fullyLoaded: false, isTruncated: true })}
-        visibleRowCount={1}
-      />,
+      <TooltipProvider>
+        <WorkspaceToolbarLoadStatus
+          filterText=""
+          onRequestLoadAll={onRequestLoadAll}
+          page={objectPage({ fullyLoaded: false, isTruncated: true })}
+          visibleRowCount={1}
+        />
+      </TooltipProvider>,
     );
 
     const loadAll = screen.getByRole("button", { name: "Load all rows" });
-    expect(loadAll).toHaveAttribute("data-slot", "button");
+    expect(loadAll).not.toHaveAttribute("title");
 
     await user.click(loadAll);
 

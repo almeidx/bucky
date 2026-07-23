@@ -1,6 +1,6 @@
 /* @vitest-environment jsdom */
 import "@testing-library/jest-dom/vitest";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { installAppTestHooks, nextTick } from "../../../test/appTestHarness.js";
 import {
@@ -15,9 +15,23 @@ describe("browser mouse history preview guard flow", () => {
     const { api, listPrefix, user } = await renderAtConfigsPrefix({ withContentType: true });
     const objectList = screen.getByLabelText("Object list");
     await user.click(await screen.findByText("item.json"));
-    await objectList.focus();
-    await user.keyboard(" ");
-    expect(await screen.findByRole("dialog", { name: "Object preview" })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({ selectedKeys: ["configs/item.json"] }),
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.getByText("item.json").closest("tr")).toHaveAttribute("aria-selected", "true"),
+    );
+    await nextTick();
+    objectList.focus();
+    fireEvent.keyDown(objectList, { key: " " });
+    await waitFor(() =>
+      expect(api.preview).toHaveBeenCalledWith(
+        expect.objectContaining({ key: "configs/item.json" }),
+      ),
+    );
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
 
     vi.mocked(api.updateTab).mockClear();
     listPrefix.mockClear();

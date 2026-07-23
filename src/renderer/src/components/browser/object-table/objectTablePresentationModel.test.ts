@@ -75,7 +75,7 @@ describe("objectTablePresentationModel", () => {
       ).status,
     ).toEqual({
       label: "Warning",
-      variant: "warning",
+      variant: "secondary",
     });
   });
 
@@ -83,7 +83,7 @@ describe("objectTablePresentationModel", () => {
     expect(buildObjectTableSortHeaderModel("name", 1, undefined)).toEqual({
       ariaLabel: "Sort by name",
       ariaSort: "none",
-      buttonClassName: "sort",
+      buttonVariant: "ghost",
       column: "name",
       columnIndex: 1,
       iconClassName: "",
@@ -93,7 +93,7 @@ describe("objectTablePresentationModel", () => {
       buildObjectTableSortHeaderModel("size", 3, { column: "size", direction: "asc" }),
     ).toMatchObject({
       ariaSort: "ascending",
-      buttonClassName: "sort active",
+      buttonVariant: "secondary",
       iconClassName: "",
     });
     expect(
@@ -104,8 +104,8 @@ describe("objectTablePresentationModel", () => {
     ).toMatchObject({
       ariaLabel: "Sort by last modified",
       ariaSort: "descending",
-      buttonClassName: "sort active",
-      iconClassName: "flip",
+      buttonVariant: "secondary",
+      iconClassName: "rotate-180",
     });
   });
 });

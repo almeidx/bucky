@@ -1,4 +1,3 @@
-import type { KeyboardEvent } from "react";
 import type { DialogState } from "../../state/dialogStore.js";
 
 export function isConfirmDeleteDisabled(
@@ -12,14 +11,3 @@ export function isDeleteBucketDisabled(
 ): boolean {
   return dialog.typed !== dialog.bucket.name;
 }
-
-export function isDialogSubmitEvent(event: DialogSubmitEvent): boolean {
-  return (
-    event.key === "Enter" && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
-  );
-}
-
-type DialogSubmitEvent = Pick<
-  KeyboardEvent<HTMLInputElement>,
-  "altKey" | "ctrlKey" | "key" | "metaKey" | "shiftKey"
->;

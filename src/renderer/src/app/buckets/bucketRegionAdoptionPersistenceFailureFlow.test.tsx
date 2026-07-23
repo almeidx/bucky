@@ -58,7 +58,7 @@ describe("bucket region adoption persistence failure flow", () => {
           screen.getAllByText("Bucket region save failed: Config store unavailable.").length,
         ).toBeGreaterThan(0),
       );
-      expect(screen.getByRole("dialog", { name: "Bucket Region dialog" })).toBeInTheDocument();
+      expect(screen.getByRole("dialog", { name: "Bucket Region" })).toBeInTheDocument();
       expect(listPrefix).toHaveBeenCalledTimes(1);
       await nextTick();
       expect(unhandled).toEqual([]);
@@ -120,7 +120,7 @@ describe("bucket region adoption persistence failure flow", () => {
       ).length,
     ).toBeGreaterThan(0);
     expect(screen.queryByText("Bucket region save failed: Config store unavailable.")).toBeNull();
-    expect(screen.queryByRole("dialog", { name: "Bucket Region dialog" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Bucket Region" })).toBeNull();
     expect(listPrefix).toHaveBeenCalledTimes(1);
   });
 });

@@ -22,8 +22,8 @@ describe("metadata dialog flow", () => {
     await user.click(screen.getByLabelText("Edit tags"));
     expect(await screen.findByText(/Tags are written in place/u)).toBeInTheDocument();
     expect(screen.getByText(/does not rewrite the object or change the ETag/u)).toBeInTheDocument();
-    await user.clear(await screen.findByLabelText("Tags"));
-    await user.type(screen.getByLabelText("Tags"), "env=stage\nteam=platform");
+    await user.clear(await screen.findByRole("textbox", { name: "Tags" }));
+    await user.type(screen.getByRole("textbox", { name: "Tags" }), "env=stage\nteam=platform");
     await user.click(screen.getByLabelText("Save Tags"));
 
     await waitFor(() =>

@@ -1,3 +1,0 @@
-/* Imported after app.css and before domain styles so dialog overrides cascade correctly. */
-@import "./overlay-dialog.css";
-@import "./overlay-rename.css";

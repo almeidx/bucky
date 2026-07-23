@@ -46,7 +46,7 @@ describe("bucket pinned removal persistence failure flow", () => {
     expect(
       await screen.findByText("Remove pinned bucket failed: Config store unavailable."),
     ).toBeInTheDocument();
-    expect(screen.getByRole("dialog", { name: "Remove Pinned Bucket dialog" })).toBeInTheDocument();
+    expect(screen.getByRole("alertdialog", { name: "Remove Pinned Bucket" })).toBeInTheDocument();
     expect(screen.getByLabelText("Open bucket missing-archive")).toBeInTheDocument();
   });
 });

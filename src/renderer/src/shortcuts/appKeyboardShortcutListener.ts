@@ -14,7 +14,9 @@ export function createAppKeyboardShortcutListener(
 
   function isPreviewOverlayOpen(): boolean {
     return Boolean(
-      options.previewOpen || options.previewRequest || document.querySelector(".preview-popover"),
+      options.previewOpen ||
+      options.previewRequest ||
+      document.querySelector("[data-preview-overlay]"),
     );
   }
 

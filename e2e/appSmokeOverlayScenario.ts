@@ -13,7 +13,7 @@ import {
 export async function exerciseOverlayScenario(page: Page): Promise<void> {
   const inspector = page.locator("aside.inspector");
   const manifestObjectRow = page.locator(".object-table").getByText("manifest.json").first();
-  const previewDialog = page.getByRole("dialog", { name: "Object preview" });
+  const previewDialog = page.getByRole("dialog", { name: "manifest.json" });
 
   await page.keyboard.press("Control+I");
   await expect(inspector).toHaveAttribute("aria-hidden", "true");
@@ -26,8 +26,8 @@ export async function exerciseOverlayScenario(page: Page): Promise<void> {
   await previewFind.fill("status");
   await expect(previewDialog.getByText("1 match")).toBeVisible();
   await expect(previewDialog.locator(".preview-find-match")).toContainText("status");
-  await expectPreviewPopoverLayout(page);
-  await expectPreviewPopoverPixels(page);
+  await expectPreviewPopoverLayout(previewDialog);
+  await expectPreviewPopoverPixels(previewDialog);
   await page.keyboard.press("Escape");
   await expect(previewDialog).toHaveCount(0);
 
@@ -52,20 +52,29 @@ export async function exerciseOverlayScenario(page: Page): Promise<void> {
   await expect(previewDialog).toHaveCount(0);
 
   await page.getByLabel("Open diagnostics").click();
-  const diagnostics = page.getByRole("complementary", { name: "Diagnostics" });
+  const diagnostics = page.getByRole("dialog", { name: "Diagnostics" });
   await expect(diagnostics).toBeVisible();
   await expect(diagnostics.getByText("list-prefix")).toBeVisible();
   await expect(diagnostics.getByText("The provider denied list prefix.")).toBeVisible();
   await expect(diagnostics.getByText("https://s3.amazonaws.com")).toBeVisible();
   await expect(diagnostics.getByText("us-east-1")).toBeVisible();
-  await expect(diagnostics.locator("dd").filter({ hasText: /^403$/u })).toBeVisible();
+  const statusDetail = diagnostics
+    .getByText("Status", { exact: true })
+    .locator("xpath=ancestor::*[@data-slot='item'][1]");
+  await expect(statusDetail).toContainText("403");
   await expect(diagnostics.getByText("REQ-E2E-LIST")).toBeVisible();
-  await expect(diagnostics.locator("dd").filter({ hasText: /^18 ms$/u })).toBeVisible();
-  await expect(diagnostics.locator("dd").filter({ hasText: /^1$/u })).toBeVisible();
+  const durationDetail = diagnostics
+    .getByText("Duration", { exact: true })
+    .locator("xpath=ancestor::*[@data-slot='item'][1]");
+  const retriesDetail = diagnostics
+    .getByText("Retries", { exact: true })
+    .locator("xpath=ancestor::*[@data-slot='item'][1]");
+  await expect(durationDetail).toContainText("18 ms");
+  await expect(retriesDetail).toContainText("1");
   await expect(diagnostics.locator("pre")).toContainText("X-Amz-Signature");
   await expect(diagnostics.locator("pre")).toContainText("[REDACTED]");
   await expect(diagnostics.locator("pre")).not.toContainText("RAW_E2E_SECRET");
-  await expectDiagnosticsPanelPixels(page);
+  await expectDiagnosticsPanelPixels(diagnostics);
   await diagnostics.getByRole("switch", { name: "Verbose logging" }).click();
   await expect(diagnostics.getByText("Debug log lines are enabled.")).toBeVisible();
   await expectSwitchGeometry(diagnostics, 1);

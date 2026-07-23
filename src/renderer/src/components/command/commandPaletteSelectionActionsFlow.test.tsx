@@ -64,7 +64,7 @@ describe("command palette selection actions flow", () => {
         conflictPolicy: "ask",
       }),
     );
-    expect(screen.queryByRole("dialog", { name: "Download dialog" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Download" })).not.toBeInTheDocument();
   });
 
   it("selects all loaded rows from the command palette", async () => {

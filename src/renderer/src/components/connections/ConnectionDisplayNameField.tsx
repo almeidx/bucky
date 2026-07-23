@@ -17,7 +17,7 @@ export function ConnectionDisplayNameField({
         const errorId = "connection-display-name-error";
         const invalid = connectionFieldHasError(field.state.meta.errors);
         return (
-          <Field className="connection-field" data-invalid={invalid || undefined}>
+          <Field data-invalid={invalid || undefined}>
             <FieldLabel htmlFor="connection-display-name">Display name</FieldLabel>
             <Input
               aria-describedby={invalid ? errorId : undefined}

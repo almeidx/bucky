@@ -1,8 +1,0 @@
-.connection-actions {
-  position: sticky;
-  bottom: 0;
-  justify-content: flex-end;
-  padding: 14px 28px;
-  border-top: 1px solid var(--border-soft);
-  background: var(--surface);
-}

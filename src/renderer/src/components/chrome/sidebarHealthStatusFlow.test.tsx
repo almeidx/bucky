@@ -1,7 +1,7 @@
 /* @vitest-environment jsdom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { screen, within } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { NormalizedError } from "../../../../shared/types.js";
 import {
@@ -60,19 +60,15 @@ describe("sidebar health status flow", () => {
     });
 
     const connectionRow = await screen.findByRole("button", { name: "Select connection AWS" });
-    expect(within(connectionRow).getByText("AKIA...TEST · error")).toBeInTheDocument();
-    expect(
-      within(connectionRow).getByText("The request signature did not match."),
-    ).toBeInTheDocument();
+    expect(connectionRow).toHaveTextContent("AKIA...TEST · error");
+    expect(connectionRow).toHaveTextContent("The request signature did not match.");
 
     const pinnedBucket = await screen.findByRole("button", { name: "Open bucket manual-archive" });
-    expect(within(pinnedBucket).getByText("pinned · unverified")).toBeInTheDocument();
+    expect(pinnedBucket).toHaveTextContent("pinned · unverified");
 
     const errorBucket = await screen.findByRole("button", { name: "Open bucket blocked-data" });
-    expect(within(errorBucket).getByText("error")).toBeInTheDocument();
-    expect(
-      within(errorBucket).getByText("Access denied while validating bucket."),
-    ).toBeInTheDocument();
+    expect(errorBucket).toHaveTextContent("error");
+    expect(errorBucket).toHaveTextContent("Access denied while validating bucket.");
   });
 
   it("falls back to validation messages for connection error details", async () => {
@@ -95,8 +91,6 @@ describe("sidebar health status flow", () => {
     });
 
     const connectionRow = await screen.findByRole("button", { name: "Select connection AWS" });
-    expect(
-      within(connectionRow).getByText("Validation failed without provider detail."),
-    ).toBeInTheDocument();
+    expect(connectionRow).toHaveTextContent("Validation failed without provider detail.");
   });
 });

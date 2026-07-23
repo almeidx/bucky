@@ -1,4 +1,5 @@
-import { Fragment, type ReactElement } from "react";
+import type { ReactElement } from "react";
+import { DescriptionList } from "#components/DescriptionList";
 import type { InspectorDetailsField } from "./inspectorDetailsModel.js";
 
 interface InspectorDetailsFieldListProps {
@@ -8,14 +9,5 @@ interface InspectorDetailsFieldListProps {
 export function InspectorDetailsFieldList({
   fields,
 }: InspectorDetailsFieldListProps): ReactElement {
-  return (
-    <dl>
-      {fields.map((field) => (
-        <Fragment key={field.label}>
-          <dt>{field.label}</dt>
-          <dd>{field.value}</dd>
-        </Fragment>
-      ))}
-    </dl>
-  );
+  return <DescriptionList items={fields} />;
 }

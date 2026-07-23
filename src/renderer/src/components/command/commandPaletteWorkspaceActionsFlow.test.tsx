@@ -52,7 +52,10 @@ describe("command palette workspace actions flow", () => {
         expect.objectContaining({ diagnosticsOpen: false }),
       ),
     );
-    expect(screen.queryByLabelText("Diagnostics")).not.toBeInTheDocument();
+    await waitFor(() => {
+      const diagnostics = screen.queryByLabelText("Diagnostics");
+      expect(diagnostics?.hasAttribute("data-closed") ?? true).toBe(true);
+    });
 
     vi.mocked(api.updateTab).mockClear();
     await runPaletteCommand(user, "New Tab", "new tab");

@@ -18,15 +18,15 @@ export function ConnectionCredentialsSection({
   requiresCredentialPair,
 }: ConnectionCredentialsSectionProps): ReactElement {
   return (
-    <FieldSet className="connection-section">
+    <FieldSet>
       <FieldLegend>
-        <KeyRound aria-hidden="true" />
-        <h3>Credentials</h3>
+        <KeyRound data-icon="inline-start" />
+        Credentials
       </FieldLegend>
       <ConnectionCredentialPairFields form={form} requiresCredentialPair={requiresCredentialPair} />
       {missingCredentialPair && (
-        <Alert className="inline-warning">
-          <ShieldAlert aria-hidden="true" />
+        <Alert>
+          <ShieldAlert data-icon="inline-start" />
           <AlertDescription>
             Enter both access key ID and secret access key to replace stored credentials.
           </AlertDescription>

@@ -58,7 +58,7 @@ describe("command native menu object action flow", () => {
     );
 
     await emitNativeMenuCommand(api, "edit-connection");
-    const dialog = await screen.findByRole("dialog", { name: "Connection dialog" });
+    const dialog = await screen.findByRole("dialog", { name: "Connection" });
     expect(within(dialog).getByLabelText("Display name")).toHaveValue("AWS");
   });
 });

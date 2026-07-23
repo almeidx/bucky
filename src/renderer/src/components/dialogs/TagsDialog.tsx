@@ -5,6 +5,7 @@ import type { ActiveDialogState } from "./DialogRenderer.types.js";
 import { tagDialogWarnings } from "./tagDialogState.js";
 import { useTagDialogForm } from "./useTagDialogForm.js";
 import type { DialogStateUpdater } from "../../state/dialogStore.js";
+import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { Field, FieldError, FieldGroup, FieldLabel } from "../ui/field.js";
 import { Textarea } from "../ui/textarea.js";
 
@@ -19,18 +20,20 @@ export function TagsDialog({ dialog, setDialog, confirmTags }: TagsDialogProps):
 
   return (
     <form
-      className="dialog-stack"
+      className="flex flex-col gap-4"
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
         void form.handleSubmit();
       }}
     >
-      <h2>Tags</h2>
-      <p>
-        Tags are written in place with S3 object tagging. This does not rewrite the object or change
-        the ETag.
-      </p>
+      <DialogHeader>
+        <DialogTitle>Tags</DialogTitle>
+        <DialogDescription>
+          Tags are written in place with S3 object tagging. This does not rewrite the object or
+          change the ETag.
+        </DialogDescription>
+      </DialogHeader>
       <form.Field name="tags">
         {(field) => {
           const warnings = tagDialogWarnings(field.state.value);
@@ -56,10 +59,12 @@ export function TagsDialog({ dialog, setDialog, confirmTags }: TagsDialogProps):
                   <FieldError errors={warnings.map((message) => ({ message }))} />
                 </Field>
               </FieldGroup>
-              <Button aria-label="Save Tags" disabled={blocked} type="submit" variant="outline">
-                <Check data-icon="inline-start" />
-                Save
-              </Button>
+              <DialogFooter>
+                <Button aria-label="Save Tags" disabled={blocked} type="submit" variant="outline">
+                  <Check data-icon="inline-start" />
+                  Save
+                </Button>
+              </DialogFooter>
             </>
           );
         }}

@@ -42,7 +42,9 @@ describe("sidebar connection summary flow", () => {
 
     expect(await screen.findByText("2 buckets")).toBeInTheDocument();
     expect(screen.getByText("2 connections")).toBeInTheDocument();
-    expect(screen.getByText("Backblaze B2 S3 · us-west-004")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Select connection Archive Account" }),
+    ).toHaveTextContent("Backblaze B2 S3 · us-west-004");
     expect(screen.getByLabelText("Open bucket logs")).toBeInTheDocument();
   });
 
@@ -64,8 +66,11 @@ describe("sidebar connection summary flow", () => {
     });
 
     expect(await screen.findByText("manifest.json")).toBeInTheDocument();
-    expect(screen.getByText("Custom S3-compatible")).toBeInTheDocument();
-    expect(screen.queryByText(/Custom S3-compatible ·/u)).not.toBeInTheDocument();
+    const connectionRow = screen.getByRole("button", {
+      name: "Select connection Local Object Store",
+    });
+    expect(connectionRow).toHaveTextContent("Custom S3-compatible");
+    expect(connectionRow).not.toHaveTextContent(/Custom S3-compatible · ·/u);
     const browserStatus = screen.getByLabelText("Browser status");
     expect(within(browserStatus).getByText("Local Object Store")).toBeInTheDocument();
     expect(within(browserStatus).queryByText(/Local Object Store ·/u)).not.toBeInTheDocument();
@@ -88,6 +93,6 @@ describe("sidebar connection summary flow", () => {
     });
 
     const connectionRow = await screen.findByRole("button", { name: "Select connection AWS" });
-    expect(within(connectionRow).getByText("custom · unverified")).toBeInTheDocument();
+    expect(connectionRow).toHaveTextContent("custom · unverified");
   });
 });

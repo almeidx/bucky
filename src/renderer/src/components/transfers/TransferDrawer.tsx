@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { Collapsible, CollapsibleContent } from "../ui/collapsible.js";
+import { Item } from "../ui/item.js";
 import { Separator } from "../ui/separator.js";
 import { OperationReportList } from "./OperationReportList.js";
 import { TransferDrawerHeader } from "./TransferDrawerHeader.js";
@@ -26,10 +27,11 @@ export function TransferDrawer({
   }
 
   return (
-    <section aria-label="Transfers" className="transfer-drawer">
-      <Collapsible open onOpenChange={(nextOpen) => !nextOpen && onToggle()}>
+    <Item render={<section aria-label="Transfers" />} className="transfer-drawer" variant="muted">
+      <Collapsible className="contents" open onOpenChange={(nextOpen) => !nextOpen && onToggle()}>
         <TransferDrawerHeader summary={reports[0]?.summary ?? ""} />
-        <CollapsibleContent className="transfer-drawer-content">
+        <Separator className="basis-full" />
+        <CollapsibleContent className="contents">
           <TransferList
             transfers={transfers}
             onCancel={onCancel}
@@ -38,9 +40,7 @@ export function TransferDrawer({
             onReveal={onReveal}
             onRetry={onRetry}
           />
-          {transfers.length > 0 && reports.length > 0 && (
-            <Separator className="transfer-drawer-separator" />
-          )}
+          {transfers.length > 0 && reports.length > 0 && <Separator className="basis-full" />}
           <OperationReportList
             reports={reports}
             onCancelOperation={onCancelOperation}
@@ -48,6 +48,6 @@ export function TransferDrawer({
           />
         </CollapsibleContent>
       </Collapsible>
-    </section>
+    </Item>
   );
 }

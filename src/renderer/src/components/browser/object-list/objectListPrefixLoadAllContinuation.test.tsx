@@ -75,7 +75,7 @@ describe("object list prefix load-all continuation integration", () => {
 
     expect(await screen.findByText("first-page.log")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Load all rows" }));
-    const dialog = await screen.findByRole("dialog", { name: "Load All Rows dialog" });
+    const dialog = await screen.findByRole("dialog", { name: "Load All Rows" });
     await user.click(within(dialog).getByRole("button", { name: "Load all rows" }));
 
     await waitFor(() =>

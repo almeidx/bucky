@@ -1,46 +1,65 @@
-import { HardDriveDownload } from "lucide-react";
+import { Edit3, HardDriveDownload } from "lucide-react";
 import type { ReactElement } from "react";
-import { Button } from "#components/ui/button";
+import {
+  SidebarMenu,
+  SidebarMenuAction,
+  SidebarMenuButton,
+  SidebarMenuItem,
+} from "#components/ui/sidebar";
+import { Tooltip, TooltipContent, TooltipTrigger } from "#components/ui/tooltip";
 import type { SidebarConnectionRowModel } from "./sidebarConnectionSectionModel.js";
 import type { SidebarConnectionActions } from "./sidebarTypes.js";
 
 interface SidebarConnectionListProps extends Pick<SidebarConnectionActions, "onSelectConnection"> {
+  onEditActiveConnection?: () => void;
   rows: SidebarConnectionRowModel[];
 }
 
 export function SidebarConnectionList({
+  onEditActiveConnection,
   rows,
   onSelectConnection,
 }: SidebarConnectionListProps): ReactElement {
   return (
-    <div className="connection-list">
+    <SidebarMenu>
       {rows.map((connection) => (
-        <Button
-          aria-label={`Select connection ${connection.displayName}`}
-          className={connection.active ? "connection active" : "connection"}
-          key={connection.id}
-          onClick={() => onSelectConnection(connection.id)}
-          type="button"
-          variant="outline"
-        >
-          <span className="provider-icon">
-            <HardDriveDownload data-icon="inline-start" />
-          </span>
-          <span>
-            <strong>{connection.displayName}</strong>
-            <small>{connection.providerSummary}</small>
-            <small className="connection-status-line">
-              <span aria-hidden="true" className={`connection-status-dot ${connection.status}`}>
-                ●
+        <SidebarMenuItem key={connection.id}>
+          <SidebarMenuButton
+            aria-current={connection.active ? "page" : undefined}
+            aria-label={`Select connection ${connection.displayName}`}
+            isActive={connection.active}
+            onClick={() => onSelectConnection(connection.id)}
+            size="lg"
+            type="button"
+          >
+            <HardDriveDownload />
+            <span className="flex min-w-0 flex-1 flex-col items-start">
+              <span className="w-full truncate">{connection.displayName}</span>
+              <span className="w-full truncate">
+                {[connection.providerSummary, connection.statusSummary, connection.errorDetail]
+                  .filter(Boolean)
+                  .join(" · ")}
               </span>
-              {connection.statusSummary}
-            </small>
-            {connection.errorDetail && (
-              <small className="status-detail">{connection.errorDetail}</small>
-            )}
-          </span>
-        </Button>
+            </span>
+          </SidebarMenuButton>
+          {connection.active && onEditActiveConnection && (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <SidebarMenuAction
+                    aria-label="Edit active connection"
+                    onClick={onEditActiveConnection}
+                    type="button"
+                  />
+                }
+              >
+                <Edit3 />
+              </TooltipTrigger>
+              <TooltipContent>Edit active connection</TooltipContent>
+            </Tooltip>
+          )}
+        </SidebarMenuItem>
       ))}
-    </div>
+    </SidebarMenu>
   );
 }

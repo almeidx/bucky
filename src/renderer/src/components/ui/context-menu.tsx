@@ -26,27 +26,17 @@ function ContextMenuContent({
   className,
   align = "start",
   alignOffset = 4,
-  anchor,
-  collisionPadding,
-  positionerClassName,
   side = "right",
   sideOffset = 0,
   ...props
 }: ContextMenuPrimitive.Popup.Props &
-  Pick<
-    ContextMenuPrimitive.Positioner.Props,
-    "align" | "alignOffset" | "anchor" | "collisionPadding" | "side" | "sideOffset"
-  > & {
-    positionerClassName?: string;
-  }) {
+  Pick<ContextMenuPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset">) {
   return (
     <ContextMenuPrimitive.Portal>
       <ContextMenuPrimitive.Positioner
-        className={cn("isolate z-50 outline-none", positionerClassName)}
+        className="isolate z-50 outline-none"
         align={align}
         alignOffset={alignOffset}
-        anchor={anchor}
-        collisionPadding={collisionPadding}
         side={side}
         sideOffset={sideOffset}
       >

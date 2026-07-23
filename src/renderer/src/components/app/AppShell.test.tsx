@@ -66,9 +66,10 @@ describe("AppShell", () => {
 
     const { container } = render(<AppShell {...props} />);
 
-    const shell = container.querySelector("main.app-shell");
+    const shell = container.querySelector('[data-slot="sidebar-wrapper"].app-shell');
     expect(shell).toBeInstanceOf(HTMLElement);
-    expect(shell).toHaveClass("upload-dragging");
+    expect(shell).toHaveClass("app-shell");
+    expect(container.querySelector('main[data-slot="sidebar-inset"]')).toBeInstanceOf(HTMLElement);
     fireEvent.dragLeave(shell as HTMLElement);
     fireEvent.dragOver(shell as HTMLElement);
     fireEvent.drop(shell as HTMLElement);
@@ -81,7 +82,7 @@ describe("AppShell", () => {
     expect(componentMocks.AppOverlayLayer.mock.calls[0]?.[0]).toEqual(props.overlays);
   });
 
-  it("removes the upload dragging class while keeping the drop hint mounted hidden", () => {
+  it("keeps the drop hint mounted hidden without adding shell appearance hooks", () => {
     const props: AppShellProps = {
       overlays: {} as AppShellProps["overlays"],
       sidebar: {} as AppShellProps["sidebar"],
@@ -91,9 +92,9 @@ describe("AppShell", () => {
 
     const { container } = render(<AppShell {...props} />);
 
-    const shell = container.querySelector("main.app-shell");
+    const shell = container.querySelector('[data-slot="sidebar-wrapper"].app-shell');
     expect(shell).toBeInstanceOf(HTMLElement);
-    expect(shell).not.toHaveClass("upload-dragging");
+    expect(shell).toHaveClass("app-shell");
     expect(componentMocks.UploadDropHint.mock.calls[0]?.[0]).toEqual({ visible: false });
   });
 });

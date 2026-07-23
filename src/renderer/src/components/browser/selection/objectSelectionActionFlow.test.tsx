@@ -42,7 +42,7 @@ describe("object selection action flow", () => {
 
     await user.keyboard("{Delete}");
 
-    const dialog = await screen.findByRole("dialog", { name: "Delete dialog" });
+    const dialog = await screen.findByRole("alertdialog", { name: "Delete" });
     expect(within(dialog).getByText("Delete manifest.json?")).toBeInTheDocument();
     expect(api.startDelete).not.toHaveBeenCalled();
 
@@ -81,10 +81,10 @@ describe("object selection action flow", () => {
     expect(api.startDelete).not.toHaveBeenCalled();
     expect(api.startDownload).not.toHaveBeenCalled();
     expect(api.startRename).not.toHaveBeenCalled();
-    expect(screen.queryByRole("dialog", { name: "Download dialog" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Delete dialog" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Rename / Move dialog" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Rename File dialog" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Download" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog", { name: "Delete" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Rename / Move" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Rename File" })).not.toBeInTheDocument();
     expect(screen.getByLabelText("Browser status")).toHaveTextContent("No selection");
   });
 });

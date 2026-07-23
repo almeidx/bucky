@@ -2,7 +2,6 @@ import type { BucketListNotice } from "../../state/bucketListStore.js";
 
 export interface SidebarBucketNoticeModel {
   ariaLive: "assertive" | "polite";
-  className: string;
   kind: BucketListNotice["kind"];
   message: string;
   role: "alert" | "status";
@@ -19,7 +18,6 @@ export function buildSidebarBucketNoticeModel(
   }
   return {
     ariaLive: notice.kind === "error" ? "assertive" : "polite",
-    className: `bucket-status ${notice.kind}`,
     kind: notice.kind,
     message: notice.message,
     role: notice.kind === "error" ? "alert" : "status",

@@ -3,7 +3,10 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ReactElement } from "react";
 import type { BucketSummary } from "../../../../shared/types.js";
+import { AlertDialog, AlertDialogContent } from "#components/ui/alert-dialog";
+import { Dialog, DialogContent } from "#components/ui/dialog";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
 import { makeConnection, makeTab } from "../app/appRenderPropsStateTestFixtures.js";
 import { ConfirmDeleteBucketDialog } from "./ConfirmDeleteBucketDialog.js";
@@ -16,12 +19,12 @@ afterEach(() => {
 });
 
 describe("confirmation dialog actions", () => {
-  it("preserves bucket deletion guards, labels, variants, icons, and callbacks", async () => {
+  it("preserves bucket deletion guards, labels, icons, and callbacks", async () => {
     const user = userEvent.setup();
     const setDialog = vi.fn<(value: DialogStateUpdater) => void>();
     const confirmDeleteBucket = vi.fn<() => Promise<void>>(async () => undefined);
     const dialog = deleteBucketDialog();
-    const { rerender } = render(
+    const { rerender } = renderConfirmation(
       <ConfirmDeleteBucketDialog
         confirmDeleteBucket={confirmDeleteBucket}
         dialog={dialog}
@@ -31,20 +34,18 @@ describe("confirmation dialog actions", () => {
 
     const cancelButton = screen.getByRole("button", { name: "Cancel delete bucket" });
     let deleteButton = screen.getByRole("button", { name: "Confirm delete bucket" });
-    expectButtonContract(cancelButton, "outline");
-    expectButtonContract(deleteButton, "destructive");
+    expectButtonContract(cancelButton, "alert-dialog-cancel", "button");
+    expectButtonContract(deleteButton, "alert-dialog-action", "submit");
     expect(deleteButton).toBeDisabled();
 
-    await user.click(cancelButton);
-    expect(setDialog).toHaveBeenCalledWith({ kind: "none" });
-    expect(confirmDeleteBucket).not.toHaveBeenCalled();
-
     rerender(
-      <ConfirmDeleteBucketDialog
-        confirmDeleteBucket={confirmDeleteBucket}
-        dialog={{ ...dialog, typed: dialog.bucket.name }}
-        setDialog={setDialog}
-      />,
+      <ConfirmationHarness>
+        <ConfirmDeleteBucketDialog
+          confirmDeleteBucket={confirmDeleteBucket}
+          dialog={{ ...dialog, typed: dialog.bucket.name }}
+          setDialog={setDialog}
+        />
+      </ConfirmationHarness>,
     );
     deleteButton = screen.getByRole("button", { name: "Confirm delete bucket" });
     expect(deleteButton).toBeEnabled();
@@ -60,22 +61,26 @@ describe("confirmation dialog actions", () => {
       typed: "manual-archive",
     });
     rerender(
-      <ConfirmDeleteBucketDialog
-        confirmDeleteBucket={confirmDeleteBucket}
-        dialog={pinnedDialog}
-        setDialog={setDialog}
-      />,
+      <ConfirmationHarness>
+        <ConfirmDeleteBucketDialog
+          confirmDeleteBucket={confirmDeleteBucket}
+          dialog={pinnedDialog}
+          setDialog={setDialog}
+        />
+      </ConfirmationHarness>,
     );
     expect(screen.getByRole("button", { name: "Confirm remove pinned bucket" })).toHaveTextContent(
       "Remove Pin",
     );
+    await user.click(screen.getByRole("button", { name: "Cancel delete bucket" }));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
-  it("preserves typed object deletion guards and the destructive callback", async () => {
+  it("submits typed object deletion through its form", async () => {
     const user = userEvent.setup();
     const confirmDelete = vi.fn<() => Promise<void>>(async () => undefined);
     const dialog = deleteObjectDialog();
-    const { rerender } = render(
+    const { rerender } = renderConfirmation(
       <ConfirmDeleteDialog
         confirmDelete={confirmDelete}
         dialog={dialog}
@@ -84,63 +89,70 @@ describe("confirmation dialog actions", () => {
     );
 
     let deleteButton = screen.getByRole("button", { name: "Confirm delete" });
-    expectButtonContract(deleteButton, "destructive");
+    expectButtonContract(deleteButton, "alert-dialog-action", "submit");
     expect(deleteButton).toBeDisabled();
     await user.click(deleteButton);
     expect(confirmDelete).not.toHaveBeenCalled();
 
     rerender(
-      <ConfirmDeleteDialog
-        confirmDelete={confirmDelete}
-        dialog={{ ...dialog, typed: dialog.plan.typedValue! }}
-        setDialog={vi.fn<(value: DialogStateUpdater) => void>()}
-      />,
+      <ConfirmationHarness>
+        <ConfirmDeleteDialog
+          confirmDelete={confirmDelete}
+          dialog={{ ...dialog, typed: dialog.plan.typedValue! }}
+          setDialog={vi.fn<(value: DialogStateUpdater) => void>()}
+        />
+      </ConfirmationHarness>,
     );
     deleteButton = screen.getByRole("button", { name: "Confirm delete" });
     expect(deleteButton).toBeEnabled();
-    await user.click(deleteButton);
+    await user.click(screen.getByLabelText("Typed delete confirmation"));
+    await user.keyboard("{Enter}");
     expect(confirmDelete).toHaveBeenCalledOnce();
   });
 
-  it("preserves connection removal action variants and callbacks", async () => {
+  it("preserves connection removal actions and callbacks", async () => {
     const user = userEvent.setup();
-    const setDialog = vi.fn<(value: DialogStateUpdater) => void>();
     const confirmRemoveConnection = vi.fn<() => Promise<void>>(async () => undefined);
 
-    render(
+    renderConfirmation(
       <ConfirmRemoveConnectionDialog
         confirmRemoveConnection={confirmRemoveConnection}
         dialog={{ connection: makeConnection(), kind: "confirm-remove-connection" }}
-        setDialog={setDialog}
       />,
     );
 
     const cancelButton = screen.getByRole("button", { name: "Cancel remove connection" });
     const removeButton = screen.getByRole("button", { name: "Confirm remove connection" });
-    expectButtonContract(cancelButton, "outline");
-    expectButtonContract(removeButton, "destructive");
+    expectButtonContract(cancelButton, "alert-dialog-cancel", "button");
+    expectButtonContract(removeButton, "alert-dialog-action", "submit");
 
-    await user.click(cancelButton);
-    expect(setDialog).toHaveBeenCalledWith({ kind: "none" });
     await user.click(removeButton);
     expect(confirmRemoveConnection).toHaveBeenCalledOnce();
+    await user.click(cancelButton);
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
-  it("preserves the region adoption label, outline variant, icon, and callback", async () => {
+  it("preserves the region adoption label, icon, and callback", async () => {
     const user = userEvent.setup();
     const confirmRegionAdoption = vi.fn<() => Promise<void>>(async () => undefined);
 
     render(
-      <RegionMismatchDialog
-        bucket="example-backups"
-        confirmRegionAdoption={confirmRegionAdoption}
-        correctRegion="eu-west-1"
-        currentRegion="us-east-1"
-      />,
+      <Dialog defaultOpen>
+        <DialogContent>
+          <RegionMismatchDialog
+            bucket="example-backups"
+            confirmRegionAdoption={confirmRegionAdoption}
+            correctRegion="eu-west-1"
+            currentRegion="us-east-1"
+          />
+        </DialogContent>
+      </Dialog>,
     );
 
     const button = screen.getByRole("button", { name: "Use detected bucket region" });
-    expectButtonContract(button, "outline");
+    expect(button).toHaveAttribute("data-slot", "button");
+    expect(button).toHaveAttribute("type", "button");
+    expect(button.querySelector("svg")).toHaveAttribute("data-icon", "inline-start");
     expect(button).toHaveTextContent("Use eu-west-1");
     await user.click(button);
     expect(confirmRegionAdoption).toHaveBeenCalledOnce();
@@ -195,9 +207,24 @@ function deleteObjectDialog(): DeleteObjectDialog {
   };
 }
 
-function expectButtonContract(button: HTMLElement, variant: "destructive" | "outline"): void {
-  expect(button).toHaveAttribute("data-slot", "button");
-  expect(button).toHaveAttribute("type", "button");
-  expect(button).toHaveClass(variant === "destructive" ? "bg-destructive/10" : "border-border");
+function renderConfirmation(children: ReactElement): ReturnType<typeof render> {
+  return render(<ConfirmationHarness>{children}</ConfirmationHarness>);
+}
+
+function ConfirmationHarness({ children }: { children: ReactElement }): ReactElement {
+  return (
+    <AlertDialog defaultOpen>
+      <AlertDialogContent>{children}</AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+function expectButtonContract(
+  button: HTMLElement,
+  slot: "alert-dialog-action" | "alert-dialog-cancel",
+  type: "button" | "submit",
+): void {
+  expect(button).toHaveAttribute("data-slot", slot);
+  expect(button).toHaveAttribute("type", type);
   expect(button.querySelector("svg")).toHaveAttribute("data-icon", "inline-start");
 }

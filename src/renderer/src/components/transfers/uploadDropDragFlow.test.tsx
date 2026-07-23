@@ -112,6 +112,6 @@ describe("upload drop drag flow", () => {
     });
 
     expect(droppedFilePaths).not.toHaveBeenCalled();
-    expect(screen.queryByRole("dialog", { name: "Upload dialog" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Upload" })).not.toBeInTheDocument();
   });
 });

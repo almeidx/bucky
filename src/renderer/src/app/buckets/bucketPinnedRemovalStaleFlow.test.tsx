@@ -59,7 +59,7 @@ describe("bucket pinned removal stale flow", () => {
     expect(
       await screen.findByText("Bucket context changed. Open the bucket menu again to continue."),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Remove Pinned Bucket dialog" })).toBeNull();
+    expect(screen.queryByRole("alertdialog", { name: "Remove Pinned Bucket" })).toBeNull();
     expect(api.updateConnection).not.toHaveBeenCalled();
     expect(api.deleteBucket).not.toHaveBeenCalled();
   });

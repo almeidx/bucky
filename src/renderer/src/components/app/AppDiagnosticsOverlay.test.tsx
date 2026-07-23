@@ -42,7 +42,7 @@ describe("AppDiagnosticsOverlay", () => {
       />,
     );
 
-    const panel = screen.getByRole("complementary", { name: "Diagnostics" });
+    const panel = screen.getByRole("dialog", { name: "Diagnostics" });
     expect(within(panel).getByLabelText("Verbose logging")).toBeChecked();
     expect(within(panel).getByText("Debug log lines are enabled.")).toBeInTheDocument();
     expect(within(panel).getByText("list-prefix")).toBeInTheDocument();
@@ -58,6 +58,6 @@ describe("AppDiagnosticsOverlay", () => {
     );
 
     expect(screen.getByLabelText("Open diagnostics")).toBeInTheDocument();
-    expect(screen.queryByRole("complementary", { name: "Diagnostics" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Diagnostics" })).not.toBeInTheDocument();
   });
 });

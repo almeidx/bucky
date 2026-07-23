@@ -1,8 +1,9 @@
 import type { ObjectRow } from "../../../../../shared/types.js";
 import { formatRowStatus } from "../../../formatters.js";
+import { cn } from "../../../lib/utils.js";
 
 export type ObjectTableRowIconKind = "file" | "folder" | "folder-open";
-export type ObjectTableRowStatusVariant = "destructive" | "warning";
+export type ObjectTableRowStatusVariant = "destructive" | "secondary";
 
 export interface ObjectTableRowPresentationModel {
   ariaRowIndex: number;
@@ -22,7 +23,7 @@ export function buildObjectTableRowPresentationModel(
 ): ObjectTableRowPresentationModel {
   return {
     ariaRowIndex: index + 2,
-    className: selected ? "selected" : "",
+    className: cn(selected && "selected"),
     elementId: objectRowElementId(row.id),
     iconKind: objectTableRowIconKind(row),
     status: objectTableRowStatus(row),
@@ -51,6 +52,6 @@ function objectTableRowStatus(
   }
   return {
     label: formatRowStatus(row),
-    variant: row.status === "error" ? "destructive" : "warning",
+    variant: row.status === "error" ? "destructive" : "secondary",
   };
 }

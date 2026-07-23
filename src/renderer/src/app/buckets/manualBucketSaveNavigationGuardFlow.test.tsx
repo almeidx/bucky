@@ -50,9 +50,7 @@ describe("manual bucket save navigation guard flow", () => {
       expect(api.updateTab).toHaveBeenLastCalledWith(
         expect.objectContaining({ bucket: "logs", prefix: "" }),
       );
-      expect(
-        screen.queryByRole("dialog", { name: "Manual Bucket dialog" }),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByRole("dialog", { name: "Manual Bucket" })).not.toBeInTheDocument();
       expect(screen.queryByText("Manual bucket save failed: State store unavailable.")).toBeNull();
       expect(await screen.findByLabelText("Open bucket logs")).toBeInTheDocument();
       expect(screen.getByText("manifest.json")).toBeInTheDocument();

@@ -27,14 +27,16 @@ function details(): OperationReportDetailModel[] {
     {
       hint: "Check delete permissions.",
       key: "operation-1:old/source.txt:new/source.txt",
-      statusDotClassName: "status-dot failed",
+      statusLabel: "Failed",
       statusLine: "Failed · Copied destination, but original delete failed.",
+      statusVariant: "destructive",
       targetLabel: "old/source.txt -> new/source.txt",
     },
     {
       key: "operation-1:manifest.json:",
-      statusDotClassName: "status-dot succeeded",
+      statusLabel: "Succeeded",
       statusLine: "Succeeded · Downloaded.",
+      statusVariant: "default",
       targetLabel: "manifest.json",
     },
   ];

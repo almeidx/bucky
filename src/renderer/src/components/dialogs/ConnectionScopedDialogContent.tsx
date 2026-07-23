@@ -24,7 +24,6 @@ export function ConnectionScopedDialogContent({
       return (
         <ConfirmRemoveConnectionDialog
           dialog={dialog}
-          setDialog={setDialog}
           confirmRemoveConnection={props.confirmRemoveConnection}
         />
       );

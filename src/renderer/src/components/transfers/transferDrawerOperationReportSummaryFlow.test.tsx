@@ -67,10 +67,12 @@ describe("transfer drawer operation report summary flow", () => {
       },
     });
 
-    expect(await screen.findByText("Delete · succeeded")).toBeInTheDocument();
-    const reportList = document.querySelector(".operation-report-list");
-    expect(reportList).toBeInstanceOf(HTMLElement);
-    const reportView = within(reportList as HTMLElement);
+    const reportView = within(await screen.findByRole("article", { name: "Delete" }));
+    expect(
+      reportView.getByText("Succeeded", {
+        selector: '[data-slot="card-title"] [data-slot="badge"]',
+      }),
+    ).toBeVisible();
     expect(reportView.getByText("prefix/item-8.txt")).toBeInTheDocument();
     expect(reportView.queryByText("prefix/item-9.txt")).not.toBeInTheDocument();
     expect(reportView.getByText("1 more report item(s)")).toHaveAttribute("data-slot", "badge");
@@ -101,9 +103,14 @@ describe("transfer drawer operation report summary flow", () => {
 
     await renderWithMockApi({ appState: state });
 
-    expect(await screen.findByText("Delete · succeeded")).toBeInTheDocument();
-    expect(screen.getAllByText(report.summary).length).toBeGreaterThan(0);
-    expect(screen.getByText("old/a.txt")).toBeInTheDocument();
+    const reportView = within(await screen.findByRole("article", { name: "Delete" }));
+    expect(
+      reportView.getByText("Succeeded", {
+        selector: '[data-slot="card-title"] [data-slot="badge"]',
+      }),
+    ).toBeVisible();
+    expect(reportView.getByText(report.summary)).toBeInTheDocument();
+    expect(reportView.getByText("old/a.txt")).toBeInTheDocument();
   });
 
   it("shows recursive download unknown-total summaries in the transfer drawer", async () => {
@@ -130,7 +137,12 @@ describe("transfer drawer operation report summary flow", () => {
       },
     });
 
-    expect(await screen.findByText("Download · running")).toBeInTheDocument();
+    const reportView = within(await screen.findByRole("article", { name: "Download" }));
+    expect(
+      reportView.getByText("Running", {
+        selector: '[data-slot="card-title"] [data-slot="badge"]',
+      }),
+    ).toBeVisible();
     expect(screen.getAllByText(/Prefix totals are still being discovered/u)).toHaveLength(2);
   });
 
@@ -157,7 +169,12 @@ describe("transfer drawer operation report summary flow", () => {
       },
     });
 
-    expect(await screen.findByText("Download · running")).toBeInTheDocument();
+    const reportView = within(await screen.findByRole("article", { name: "Download" }));
+    expect(
+      reportView.getByText("Running", {
+        selector: '[data-slot="card-title"] [data-slot="badge"]',
+      }),
+    ).toBeVisible();
     expect(screen.getAllByText(report.summary)).toHaveLength(2);
     expect(screen.queryByText(/Prefix totals are still being discovered/u)).not.toBeInTheDocument();
   });

@@ -53,10 +53,9 @@ describe("direct jump recovery flow", () => {
 
     await user.type(pathInput, "restricted/{Enter}");
 
-    expect(await screen.findAllByText("The provider denied direct jump.")).toHaveLength(2);
+    expect(await screen.findByText("The provider denied direct jump.")).toBeInTheDocument();
     let bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
-    expect(within(bucketButton).getByText("error")).toBeInTheDocument();
-    expect(within(bucketButton).getByText("The provider denied direct jump.")).toBeInTheDocument();
+    expect(bucketButton).toHaveTextContent("error · The provider denied direct jump.");
     expect(screen.getByText("manifest.json")).toBeInTheDocument();
     expect(api.updateTab).not.toHaveBeenCalled();
 

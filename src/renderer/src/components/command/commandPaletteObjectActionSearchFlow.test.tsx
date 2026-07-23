@@ -40,49 +40,41 @@ describe("command palette object action search flow", () => {
     expectPreviewOverlay();
     await user.keyboard("{Escape}");
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Object preview" })).not.toBeInTheDocument(),
+      expect(screen.queryByRole("dialog", { name: "manifest.json" })).not.toBeInTheDocument(),
     );
 
     await runPaletteCommand(user, "Create Presigned URL", "presigned");
-    expect(await screen.findByRole("dialog", { name: "Presigned GET dialog" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Presigned GET" })).toBeInTheDocument();
     await user.click(screen.getByLabelText("Close dialog"));
     await waitFor(() =>
-      expect(
-        screen.queryByRole("dialog", { name: "Presigned GET dialog" }),
-      ).not.toBeInTheDocument(),
+      expect(screen.queryByRole("dialog", { name: "Presigned GET" })).not.toBeInTheDocument(),
     );
 
     await runPaletteCommand(user, "Edit Metadata", "metadata");
-    expect(
-      await screen.findByRole("dialog", { name: "Metadata Rewrite dialog" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Metadata Rewrite" })).toBeInTheDocument();
     await user.click(screen.getByLabelText("Close dialog"));
     await waitFor(() =>
-      expect(
-        screen.queryByRole("dialog", { name: "Metadata Rewrite dialog" }),
-      ).not.toBeInTheDocument(),
+      expect(screen.queryByRole("dialog", { name: "Metadata Rewrite" })).not.toBeInTheDocument(),
     );
 
     await runPaletteCommand(user, "Rename or Move Selection", "rename");
-    expect(await screen.findByRole("dialog", { name: "Rename / Move dialog" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Rename / Move" })).toBeInTheDocument();
     await user.click(screen.getByLabelText("Close dialog"));
     await waitFor(() =>
-      expect(
-        screen.queryByRole("dialog", { name: "Rename / Move dialog" }),
-      ).not.toBeInTheDocument(),
+      expect(screen.queryByRole("dialog", { name: "Rename / Move" })).not.toBeInTheDocument(),
     );
 
     await selectManifest(user);
     await runPaletteCommand(user, "Download Options", "download options");
-    expect(await screen.findByRole("dialog", { name: "Download dialog" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Download" })).toBeInTheDocument();
     await user.click(screen.getByLabelText("Close dialog"));
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Download dialog" })).not.toBeInTheDocument(),
+      expect(screen.queryByRole("dialog", { name: "Download" })).not.toBeInTheDocument(),
     );
 
     await selectManifest(user);
     await runPaletteCommand(user, "Delete Selection", "delete selection");
-    expect(await screen.findByRole("dialog", { name: "Delete dialog" })).toBeInTheDocument();
-    await user.click(screen.getByLabelText("Close dialog"));
+    expect(await screen.findByRole("alertdialog", { name: "Delete" })).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Cancel delete"));
   });
 });

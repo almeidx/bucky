@@ -1,5 +1,6 @@
 import { Alert, AlertAction, AlertDescription } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "#components/ui/tooltip";
 import { ShieldAlert, X } from "lucide-react";
 import type { ReactElement } from "react";
 
@@ -23,21 +24,26 @@ export function StatusWarningStack({
   return (
     <div className="warning-stack">
       {warnings.map((warning) => (
-        <Alert className="warning-strip" key={warning.key} variant="destructive">
-          <ShieldAlert />
+        <Alert key={warning.key} variant="destructive">
+          <ShieldAlert data-icon="inline-start" />
           <AlertDescription>{warning.message}</AlertDescription>
           <AlertAction>
-            <Button
-              aria-label={`Dismiss warning: ${warning.message}`}
-              className="warning-dismiss"
-              onClick={() => onDismiss(warning.key)}
-              size="icon-xs"
-              title="Dismiss warning"
-              type="button"
-              variant="ghost"
-            >
-              <X data-icon="inline-start" />
-            </Button>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    aria-label={`Dismiss warning: ${warning.message}`}
+                    onClick={() => onDismiss(warning.key)}
+                    size="icon-xs"
+                    type="button"
+                    variant="ghost"
+                  />
+                }
+              >
+                <X data-icon="inline-start" />
+              </TooltipTrigger>
+              <TooltipContent>Dismiss warning</TooltipContent>
+            </Tooltip>
           </AlertAction>
         </Alert>
       ))}

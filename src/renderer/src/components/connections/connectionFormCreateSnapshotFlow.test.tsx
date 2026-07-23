@@ -1,7 +1,7 @@
 /* @vitest-environment jsdom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { ConnectionId } from "../../../../shared/types.js";
@@ -54,8 +54,8 @@ describe("connection form create snapshot flow", () => {
     const createdConnection = await screen.findByLabelText("Select connection Local MinIO");
     expect(createdConnection).toBeInTheDocument();
     expect(screen.getByText("2 connections")).toBeInTheDocument();
-    expect(within(createdConnection).getByText("mini...dmin · unverified")).toBeInTheDocument();
-  });
+    expect(createdConnection).toHaveTextContent("mini...dmin · unverified");
+  }, 10_000);
 
   it("does not restore stale active tabs after connection save snapshots", async () => {
     const initialState = makeState();

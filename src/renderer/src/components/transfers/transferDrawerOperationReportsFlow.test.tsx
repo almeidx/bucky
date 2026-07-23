@@ -64,21 +64,68 @@ describe("transfer drawer operation report flow", () => {
       },
     });
 
-    expect(await screen.findByText("Rename · failed")).toBeInTheDocument();
-    const reportList = document.querySelector(".operation-report-list");
-    expect(reportList).toBeInstanceOf(HTMLElement);
-    const reportView = within(reportList as HTMLElement);
-    expect(reportView.getByRole("article", { name: "Rename · failed" })).toHaveAttribute(
-      "data-slot",
-      "card",
-    );
+    const reportElement = await screen.findByRole("article", { name: "Rename" });
+    expect(reportElement).toHaveAttribute("data-slot", "card");
+    const reportView = within(reportElement);
+    expect(
+      reportView.getByText("Failed", {
+        selector: '[data-slot="card-title"] [data-slot="badge"]',
+      }),
+    ).toBeVisible();
     expect(reportView.getByText(report.summary)).toBeInTheDocument();
-    expect(reportView.getByText("old/source.txt -> new/source.txt")).toBeInTheDocument();
-    expect(reportView.getByText(/Failed .* original delete failed/u)).toBeInTheDocument();
-    expect(reportView.getByText(/Succeeded .* deleted original/u)).toBeInTheDocument();
-    expect(reportView.getByText(/Skipped .* existing destination/u)).toBeInTheDocument();
-    expect(reportView.getByText(/Canceled .* before copy/u)).toBeInTheDocument();
-    expect(reportView.getByText(/s3:DeleteObject/u)).toBeInTheDocument();
+    const failedItem = reportView
+      .getByText("old/source.txt -> new/source.txt", { selector: '[data-slot="item-title"]' })
+      .closest('[data-slot="item"]');
+    const succeededItem = reportView
+      .getByText("old/copied.txt -> new/copied.txt", { selector: '[data-slot="item-title"]' })
+      .closest('[data-slot="item"]');
+    const skippedItem = reportView
+      .getByText("old/existing.txt -> new/existing.txt", { selector: '[data-slot="item-title"]' })
+      .closest('[data-slot="item"]');
+    const canceledItem = reportView
+      .getByText("old/canceled.txt -> new/canceled.txt", { selector: '[data-slot="item-title"]' })
+      .closest('[data-slot="item"]');
+    expect(failedItem).toBeInstanceOf(HTMLElement);
+    expect(succeededItem).toBeInstanceOf(HTMLElement);
+    expect(skippedItem).toBeInstanceOf(HTMLElement);
+    expect(canceledItem).toBeInstanceOf(HTMLElement);
+    const failedItemView = within(failedItem as HTMLElement);
+    const succeededItemView = within(succeededItem as HTMLElement);
+    const skippedItemView = within(skippedItem as HTMLElement);
+    const canceledItemView = within(canceledItem as HTMLElement);
+    expect(failedItemView.getByText("Failed", { selector: '[data-slot="badge"]' })).toBeVisible();
+    expect(
+      failedItemView.getByText(/original delete failed/u, {
+        selector: '[data-slot="item-description"]',
+      }),
+    ).toBeVisible();
+    expect(
+      succeededItemView.getByText("Succeeded", { selector: '[data-slot="badge"]' }),
+    ).toBeVisible();
+    expect(
+      succeededItemView.getByText(/deleted original/u, {
+        selector: '[data-slot="item-description"]',
+      }),
+    ).toBeVisible();
+    expect(skippedItemView.getByText("Skipped", { selector: '[data-slot="badge"]' })).toBeVisible();
+    expect(
+      skippedItemView.getByText(/existing destination/u, {
+        selector: '[data-slot="item-description"]',
+      }),
+    ).toBeVisible();
+    expect(
+      canceledItemView.getByText("Canceled", { selector: '[data-slot="badge"]' }),
+    ).toBeVisible();
+    expect(
+      canceledItemView.getByText(/before copy/u, {
+        selector: '[data-slot="item-description"]',
+      }),
+    ).toBeVisible();
+    expect(
+      failedItemView.getByText(/s3:DeleteObject/u, {
+        selector: '[data-slot="item-description"]',
+      }),
+    ).toBeVisible();
     expect(reportView.getByLabelText("Retry rename operation")).toBeInTheDocument();
     expect(api.retryOperation).not.toHaveBeenCalled();
     expect(api.onReportsChanged).toHaveBeenCalled();
@@ -118,15 +165,37 @@ describe("transfer drawer operation report flow", () => {
       },
     });
 
-    expect(await screen.findByText("Upload · succeeded")).toBeInTheDocument();
-    const reportList = document.querySelector(".operation-report-list");
-    expect(reportList).toBeInstanceOf(HTMLElement);
-    const reportView = within(reportList as HTMLElement);
+    const reportView = within(await screen.findByRole("article", { name: "Upload" }));
+    expect(
+      reportView.getByText("Succeeded", {
+        selector: '[data-slot="card-title"] [data-slot="badge"]',
+      }),
+    ).toBeVisible();
     expect(reportView.getByText(report.summary)).toBeInTheDocument();
-    expect(reportView.getByText("uploads/new-report.csv")).toBeInTheDocument();
-    expect(reportView.getByText(/Succeeded .* Upload complete\./u)).toBeInTheDocument();
-    expect(reportView.getByText("uploads/existing-report.csv")).toBeInTheDocument();
-    expect(reportView.getByText(/Skipped .* existing destination/u)).toBeInTheDocument();
+    const succeededItem = reportView
+      .getByText("uploads/new-report.csv", { selector: '[data-slot="item-title"]' })
+      .closest('[data-slot="item"]');
+    const skippedItem = reportView
+      .getByText("uploads/existing-report.csv", { selector: '[data-slot="item-title"]' })
+      .closest('[data-slot="item"]');
+    expect(succeededItem).toBeInstanceOf(HTMLElement);
+    expect(skippedItem).toBeInstanceOf(HTMLElement);
+    const succeededItemView = within(succeededItem as HTMLElement);
+    const skippedItemView = within(skippedItem as HTMLElement);
+    expect(
+      succeededItemView.getByText("Succeeded", { selector: '[data-slot="badge"]' }),
+    ).toBeVisible();
+    expect(
+      succeededItemView.getByText(/Upload complete\./u, {
+        selector: '[data-slot="item-description"]',
+      }),
+    ).toBeVisible();
+    expect(skippedItemView.getByText("Skipped", { selector: '[data-slot="badge"]' })).toBeVisible();
+    expect(
+      skippedItemView.getByText(/existing destination/u, {
+        selector: '[data-slot="item-description"]',
+      }),
+    ).toBeVisible();
     expect(reportView.queryByLabelText("Retry upload operation")).not.toBeInTheDocument();
     expect(reportView.queryByLabelText("Cancel upload operation")).not.toBeInTheDocument();
   });

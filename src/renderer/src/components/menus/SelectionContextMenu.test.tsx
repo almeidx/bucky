@@ -23,8 +23,7 @@ describe("SelectionContextMenu", () => {
     );
 
     const menu = screen.getByRole("menu", { name: "Selection actions" });
-    expect(document.querySelector(".context-menu-positioner")).toBeInTheDocument();
-    expect(menu).not.toHaveStyle({ left: "96px", top: "128px" });
+    expect(menu.parentElement).toHaveStyle({ position: "fixed" });
     expect(menu.querySelectorAll('[data-slot="context-menu-group"]')).toHaveLength(3);
     expect(menu.querySelectorAll('[data-slot="context-menu-separator"]')).toHaveLength(2);
     expect(within(menu).getByRole("menuitem", { name: "Delete" })).toHaveAttribute(

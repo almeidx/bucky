@@ -1,6 +1,11 @@
 import { Folder } from "lucide-react";
 import type { ReactElement } from "react";
-import { Button } from "#components/ui/button";
+import {
+  SidebarMenu,
+  SidebarMenuBadge,
+  SidebarMenuButton,
+  SidebarMenuItem,
+} from "#components/ui/sidebar";
 import type { BucketSummary } from "../../../../shared/types.js";
 import type { SidebarBucketRowModel } from "./sidebarBucketRowModel.js";
 import type { SidebarBucketActions } from "./sidebarTypes.js";
@@ -21,30 +26,33 @@ export function SidebarBucketList({
   onChooseBucket,
 }: SidebarBucketListProps): ReactElement {
   return (
-    <div className="bucket-list">
+    <SidebarMenu>
       {rows.map((bucket) => {
         const sourceBucket = buckets.find((item) => item.name === bucket.name);
         return sourceBucket ? (
-          <Button
-            aria-current={bucket.active ? "page" : undefined}
-            aria-label={`Open bucket ${bucket.name}`}
-            className={bucket.active ? "bucket active" : "bucket"}
-            key={bucket.name}
-            onAuxClick={(event) => onBucketAuxClick(bucket.name, event)}
-            onClick={() => onChooseBucket(bucket.name)}
-            onContextMenu={(event) => onBucketContextMenu(sourceBucket, event)}
-            type="button"
-            variant="outline"
-          >
-            <Folder data-icon="inline-start" />
-            <span>
-              <span>{bucket.name}</span>
-              <small>{bucket.statusSummary}</small>
-              {bucket.errorDetail && <small className="status-detail">{bucket.errorDetail}</small>}
-            </span>
-          </Button>
+          <SidebarMenuItem key={bucket.name}>
+            <SidebarMenuButton
+              aria-current={bucket.active ? "page" : undefined}
+              aria-label={`Open bucket ${bucket.name}`}
+              isActive={bucket.active}
+              onAuxClick={(event) => onBucketAuxClick(bucket.name, event)}
+              onClick={() => onChooseBucket(bucket.name)}
+              onContextMenu={(event) => onBucketContextMenu(sourceBucket, event)}
+              size="lg"
+              type="button"
+            >
+              <Folder />
+              <span className="flex min-w-0 flex-1 flex-col items-start">
+                <span className="w-full truncate">{bucket.name}</span>
+                <span className="w-full truncate">
+                  {[bucket.statusSummary, bucket.errorDetail].filter(Boolean).join(" · ")}
+                </span>
+              </span>
+            </SidebarMenuButton>
+            <SidebarMenuBadge>{sourceBucket.status}</SidebarMenuBadge>
+          </SidebarMenuItem>
         ) : undefined;
       })}
-    </div>
+    </SidebarMenu>
   );
 }

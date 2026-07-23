@@ -22,7 +22,7 @@ describe("connection import failure flow", () => {
       await user.click(await screen.findByLabelText("New connection"));
       await user.click(await screen.findByLabelText("Import connections"));
 
-      const dialog = await screen.findByRole("dialog", { name: "New Connection dialog" });
+      const dialog = await screen.findByRole("dialog", { name: "New Connection" });
       expect(
         await within(dialog).findByText("Import discovery failed: Import scan failed."),
       ).toBeInTheDocument();
@@ -57,7 +57,7 @@ describe("connection import failure flow", () => {
       await user.click(await screen.findByLabelText("Import connections"));
       await user.click(await screen.findByLabelText("Import AWS prod"));
 
-      const dialog = await screen.findByRole("dialog", { name: "New Connection dialog" });
+      const dialog = await screen.findByRole("dialog", { name: "New Connection" });
       expect(
         await within(dialog).findByText("Import failed: Import write failed."),
       ).toBeInTheDocument();

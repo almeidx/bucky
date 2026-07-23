@@ -18,7 +18,7 @@ export function ConnectionImportScanButton({
   return (
     <Button
       aria-label={scanButton.ariaLabel}
-      className="connection-import-scan"
+      className="w-fit"
       disabled={scanButton.disabled}
       onClick={importAvailable ? () => void onLoadImports() : undefined}
       type="button"

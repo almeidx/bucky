@@ -4,7 +4,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Checkbox } from "./checkbox.js";
 import { Input } from "./input.js";
-import { NativeSelect } from "./native-select.js";
+import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "./native-select.js";
 import { Textarea } from "./textarea.js";
 
 describe("form control primitives", () => {
@@ -31,16 +31,26 @@ describe("form control primitives", () => {
   it("renders native selects with predictable slots and merged classes", () => {
     render(
       <NativeSelect aria-label="Policy" className="px-2 px-4" defaultValue="skip">
-        <option value="cancel">Cancel</option>
-        <option value="skip">Skip</option>
+        <NativeSelectOptGroup label="Policies">
+          <NativeSelectOption value="cancel">Cancel</NativeSelectOption>
+          <NativeSelectOption value="skip">Skip</NativeSelectOption>
+        </NativeSelectOptGroup>
       </NativeSelect>,
     );
 
     const select = screen.getByRole("combobox", { name: "Policy" });
-    expect(select).toHaveAttribute("data-slot", "native-select-control");
-    expect(select.parentElement).toHaveAttribute("data-slot", "native-select");
-    expect(select).toHaveClass("border-input", "px-4");
-    expect(select).not.toHaveClass("px-2");
+    expect(select).toHaveAttribute("data-slot", "native-select");
+    expect(select.parentElement).toHaveAttribute("data-slot", "native-select-wrapper");
+    expect(select.parentElement).toHaveClass("px-4");
+    expect(select.parentElement).not.toHaveClass("px-2");
+    expect(screen.getByRole("group", { name: "Policies" })).toHaveAttribute(
+      "data-slot",
+      "native-select-optgroup",
+    );
+    expect(screen.getByRole("option", { name: "Cancel" })).toHaveAttribute(
+      "data-slot",
+      "native-select-option",
+    );
     expect(select).toHaveValue("skip");
   });
 

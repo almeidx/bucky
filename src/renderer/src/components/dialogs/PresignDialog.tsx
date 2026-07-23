@@ -2,6 +2,7 @@ import { KeyRound } from "lucide-react";
 import { type ReactElement } from "react";
 import { Button } from "#components/ui/button";
 import type { PresignResult } from "../../../../shared/types.js";
+import { DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { PresignDialogFields } from "./PresignDialogFields.js";
 import { PresignDialogResult } from "./PresignDialogResult.js";
 import { usePresignDialogForm } from "./usePresignDialogForm.js";
@@ -27,24 +28,28 @@ export function PresignDialog({
 
   return (
     <form
-      className="dialog-stack"
+      className="flex flex-col gap-4"
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
         void form.handleSubmit();
       }}
     >
-      <h2>Presigned GET</h2>
+      <DialogHeader>
+        <DialogTitle>Presigned GET</DialogTitle>
+      </DialogHeader>
       <PresignDialogFields
         form={form}
         onExpiresChange={onExpiresChange}
         onFilenameChange={onFilenameChange}
       />
-      <Button aria-label="Generate presigned URL" type="submit" variant="outline">
-        <KeyRound data-icon="inline-start" />
-        Generate
-      </Button>
       <PresignDialogResult result={result} copyPresignedUrl={copyPresignedUrl} />
+      <DialogFooter>
+        <Button aria-label="Generate presigned URL" type="submit" variant="outline">
+          <KeyRound data-icon="inline-start" />
+          Generate
+        </Button>
+      </DialogFooter>
     </form>
   );
 }

@@ -9,6 +9,7 @@ import { DialogRenderer } from "./DialogRenderer.js";
 import type { DialogRendererContentProps, DialogRendererProps } from "./DialogRenderer.types.js";
 
 const dialogContentMock = vi.hoisted(() => vi.fn<(props: DialogRendererContentProps) => void>());
+const confirmationFrameMock = vi.hoisted(() => vi.fn<(kind: string) => void>());
 
 vi.mock("./DialogContent.js", () => ({
   DialogContent({ props }: { props: DialogRendererContentProps }) {
@@ -23,10 +24,18 @@ vi.mock("./DialogFrame.js", () => ({
   },
 }));
 
+vi.mock("./ConfirmationDialogFrame.js", () => ({
+  ConfirmationDialogFrame({ children, dialog }: { children: ReactNode; dialog: { kind: string } }) {
+    confirmationFrameMock(dialog.kind);
+    return children;
+  },
+}));
+
 describe("DialogRenderer", () => {
   afterEach(() => {
     cleanup();
     dialogContentMock.mockClear();
+    confirmationFrameMock.mockClear();
     resetDialog();
     resetRendererSnapshot();
   });
@@ -46,6 +55,19 @@ describe("DialogRenderer", () => {
       bucket: tab.bucket,
       prefix: tab.prefix,
     });
+    expect(confirmationFrameMock).not.toHaveBeenCalled();
+  });
+
+  it("routes destructive confirmations through the alert dialog frame", () => {
+    const connection = makeConnection();
+    const tab = makeTab(connection.id);
+    setRendererSnapshot(makeSnapshot(connection, tab));
+    setDialog({ connection, kind: "confirm-remove-connection" });
+
+    render(<DialogRenderer {...dialogProps()} />);
+
+    expect(confirmationFrameMock).toHaveBeenCalledOnce();
+    expect(confirmationFrameMock).toHaveBeenCalledWith("confirm-remove-connection");
   });
 });
 

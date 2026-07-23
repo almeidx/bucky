@@ -1,6 +1,7 @@
 import { Archive } from "lucide-react";
 import type { ReactElement } from "react";
 import type { ImportCandidate } from "../../../../shared/types.js";
+import { FieldLegend, FieldSet } from "../ui/field.js";
 import { ConnectionImportPanel } from "./ConnectionImportPanel.js";
 import { buildConnectionImportSectionModel } from "./connectionImportSectionModel.js";
 
@@ -41,11 +42,11 @@ export function ConnectionImportSection({
   const candidateById = new Map(importCandidates?.map((candidate) => [candidate.id, candidate]));
 
   return (
-    <section className="connection-section connection-import-section">
-      <h3>
-        <Archive />
+    <FieldSet>
+      <FieldLegend>
+        <Archive data-icon="inline-start" />
         Import
-      </h3>
+      </FieldLegend>
       <ConnectionImportPanel
         importAvailable={importAvailable}
         importHttpWarningCandidate={importHttpWarningCandidate}
@@ -59,6 +60,6 @@ export function ConnectionImportSection({
         }}
         onLoadImports={onLoadImports}
       />
-    </section>
+    </FieldSet>
   );
 }

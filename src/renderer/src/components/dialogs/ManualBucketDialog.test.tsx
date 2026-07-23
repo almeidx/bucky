@@ -3,6 +3,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
+import { Dialog, DialogContent } from "#components/ui/dialog";
 import { manualBucketDialog } from "../../app/buckets/manualBucketActionRunnerTestFixtures.js";
 import { ManualBucketDialog } from "./ManualBucketDialog.js";
 
@@ -13,11 +14,15 @@ describe("ManualBucketDialog", () => {
     const user = userEvent.setup();
 
     render(
-      <ManualBucketDialog
-        dialog={manualBucketDialog("")}
-        saveManualBucket={() => Promise.resolve()}
-        setDialog={() => undefined}
-      />,
+      <Dialog defaultOpen>
+        <DialogContent>
+          <ManualBucketDialog
+            dialog={manualBucketDialog("")}
+            saveManualBucket={() => Promise.resolve()}
+            setDialog={() => undefined}
+          />
+        </DialogContent>
+      </Dialog>,
     );
 
     const input = screen.getByLabelText("Manual bucket name");

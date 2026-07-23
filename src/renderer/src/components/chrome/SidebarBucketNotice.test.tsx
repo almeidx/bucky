@@ -17,7 +17,6 @@ describe("SidebarBucketNotice", () => {
       <SidebarBucketNotice
         notice={{
           ariaLive: "polite",
-          className: "bucket-status loading",
           kind: "loading",
           message: "Loading buckets.",
           role: "status",
@@ -52,7 +51,6 @@ describe("SidebarBucketNotice", () => {
         activeConnection={activeConnection}
         notice={{
           ariaLive: "assertive",
-          className: "bucket-status error",
           kind: "error",
           message: "Bucket discovery denied.",
           role: "alert",

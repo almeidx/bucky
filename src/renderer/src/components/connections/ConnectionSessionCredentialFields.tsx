@@ -11,10 +11,10 @@ export function ConnectionSessionCredentialFields({
   form,
 }: ConnectionSessionCredentialFieldsProps): ReactElement {
   return (
-    <FieldGroup className="connection-field-grid compact">
+    <FieldGroup className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <form.Field name="sessionToken">
         {(field) => (
-          <Field className="connection-field">
+          <Field>
             <FieldLabel htmlFor="connection-session-token">Session token</FieldLabel>
             <Input
               aria-label="Session token"
@@ -30,7 +30,7 @@ export function ConnectionSessionCredentialFields({
       </form.Field>
       <form.Field name="sessionExpiresAt">
         {(field) => (
-          <Field className="connection-field">
+          <Field>
             <FieldLabel htmlFor="connection-session-expires-at">Session expires at</FieldLabel>
             <Input
               aria-label="Session expires at"

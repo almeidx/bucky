@@ -1,6 +1,6 @@
 import { Download, PanelRight } from "lucide-react";
 import type { ReactElement } from "react";
-import { Toggle } from "../ui/toggle.js";
+import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group.js";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.js";
 import type { WorkspaceToolbarModel } from "./workspaceToolbarModel.js";
 import type { WorkspaceToolbarProps } from "./workspaceTopBarTypes.js";
@@ -17,42 +17,57 @@ export function WorkspaceToolbarViewControls({
   onToggleInspector,
   onToggleTransfers,
 }: WorkspaceToolbarViewControlsProps): ReactElement {
+  const value = [
+    ...(model.inspectorButton.pressed ? ["inspector"] : []),
+    ...(model.transferButton.pressed ? ["transfers"] : []),
+  ];
+
   return (
     <div className="flex items-center gap-2">
-      <Tooltip>
-        <TooltipTrigger
-          data-slot="toggle"
-          render={
-            <Toggle
-              aria-label={model.inspectorButton.ariaLabel}
-              pressed={model.inspectorButton.pressed}
-              size="lg"
-              variant="outline"
-              onPressedChange={onToggleInspector}
-            />
+      <ToggleGroup
+        aria-label="Workspace views"
+        multiple
+        size="lg"
+        value={value}
+        variant="outline"
+        onValueChange={(nextValue) => {
+          if (nextValue.includes("inspector") !== model.inspectorButton.pressed) {
+            onToggleInspector();
           }
-        >
-          <PanelRight data-icon="inline-start" />
-        </TooltipTrigger>
-        <TooltipContent>{model.inspectorButton.tooltip}</TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger
-          data-slot="toggle"
-          render={
-            <Toggle
-              aria-label={model.transferButton.ariaLabel}
-              pressed={model.transferButton.pressed}
-              size="lg"
-              variant="outline"
-              onPressedChange={onToggleTransfers}
-            />
+          if (nextValue.includes("transfers") !== model.transferButton.pressed) {
+            onToggleTransfers();
           }
-        >
-          <Download data-icon="inline-start" />
-        </TooltipTrigger>
-        <TooltipContent>{model.transferButton.tooltip}</TooltipContent>
-      </Tooltip>
+        }}
+      >
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <ToggleGroupItem
+                aria-label={model.inspectorButton.ariaLabel}
+                disabled={model.inspectorButton.disabled}
+                value="inspector"
+              />
+            }
+          >
+            <PanelRight data-icon="inline-start" />
+          </TooltipTrigger>
+          <TooltipContent>{model.inspectorButton.tooltip}</TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <ToggleGroupItem
+                aria-label={model.transferButton.ariaLabel}
+                disabled={model.transferButton.disabled}
+                value="transfers"
+              />
+            }
+          >
+            <Download data-icon="inline-start" />
+          </TooltipTrigger>
+          <TooltipContent>{model.transferButton.tooltip}</TooltipContent>
+        </Tooltip>
+      </ToggleGroup>
       <ThemeToggle />
     </div>
   );

@@ -36,7 +36,7 @@ describe("download request destination stale guard flow", () => {
     await selectManifest(user);
 
     await user.click(screen.getByLabelText("Download"));
-    expect(await screen.findByRole("dialog", { name: "Download dialog" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Download" })).toBeInTheDocument();
     await user.click(screen.getByLabelText("Choose download destination"));
 
     await waitFor(() => expect(api.chooseDirectory).toHaveBeenCalledWith(undefined));
@@ -54,7 +54,7 @@ describe("download request destination stale guard flow", () => {
         "Download selection changed. Select the items again to start a download.",
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Download dialog" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Download" })).toBeNull();
     expect(api.startDownload).not.toHaveBeenCalled();
   });
 
@@ -77,7 +77,7 @@ describe("download request destination stale guard flow", () => {
     await selectManifest(user);
 
     await user.click(screen.getByLabelText("Download"));
-    expect(await screen.findByRole("dialog", { name: "Download dialog" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Download" })).toBeInTheDocument();
     await user.click(screen.getByLabelText("Choose download destination"));
 
     await waitFor(() => expect(api.chooseDirectory).toHaveBeenCalledWith(undefined));
@@ -98,7 +98,7 @@ describe("download request destination stale guard flow", () => {
     expect(
       screen.queryByText("Download destination selection failed: Portal picker unavailable."),
     ).toBeNull();
-    expect(screen.queryByRole("dialog", { name: "Download dialog" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Download" })).toBeNull();
     expect(api.startDownload).not.toHaveBeenCalled();
   });
 
@@ -138,7 +138,7 @@ describe("download request destination stale guard flow", () => {
         "Download selection changed. Select the items again to start a download.",
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Download dialog" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Download" })).toBeNull();
     expect(api.startDownload).not.toHaveBeenCalled();
   });
 });

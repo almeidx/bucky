@@ -26,7 +26,6 @@ export function SidebarBucketNotice({
   return (
     <Alert
       aria-live={notice.ariaLive}
-      className={notice.className}
       role={notice.role}
       variant={isError ? "destructive" : "default"}
     >
@@ -38,7 +37,7 @@ export function SidebarBucketNotice({
       {notice.title && <AlertTitle>{notice.title}</AlertTitle>}
       <AlertDescription>{notice.message}</AlertDescription>
       {notice.showRetry && activeConnection && (
-        <AlertAction className="bucket-status-action">
+        <AlertAction>
           <Button
             aria-label="Retry bucket refresh"
             onClick={() => onRefreshBuckets(activeConnection)}

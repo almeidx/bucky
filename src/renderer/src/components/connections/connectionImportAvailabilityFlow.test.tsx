@@ -51,16 +51,14 @@ describe("connection import availability flow", () => {
 
     await user.click(await screen.findByLabelText("New connection"));
 
-    const dialog = await screen.findByRole("dialog", { name: "New Connection dialog" });
+    const dialog = await screen.findByRole("dialog", { name: "New Connection" });
     expect(within(dialog).getByText(importUnavailable)).toBeInTheDocument();
     expect(document.querySelector(".warning-stack")).toBeNull();
 
     await user.click(within(dialog).getByLabelText("Close dialog"));
 
     await waitFor(() =>
-      expect(
-        screen.queryByRole("dialog", { name: "New Connection dialog" }),
-      ).not.toBeInTheDocument(),
+      expect(screen.queryByRole("dialog", { name: "New Connection" })).not.toBeInTheDocument(),
     );
     expect(screen.queryByText(importUnavailable)).not.toBeInTheDocument();
     expect(api.importCandidates).not.toHaveBeenCalled();

@@ -1,7 +1,7 @@
 /* @vitest-environment jsdom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -30,24 +30,20 @@ describe("bucket delete dialog flow", () => {
     );
 
     await waitFor(() =>
-      expect(
-        screen.queryByRole("dialog", { name: "Delete Bucket dialog" }),
-      ).not.toBeInTheDocument(),
+      expect(screen.queryByRole("alertdialog", { name: "Delete Bucket" })).not.toBeInTheDocument(),
     );
     expect(api.deleteBucket).not.toHaveBeenCalled();
 
     const firstDialog = await openBucketDeleteDialog(user);
     const firstInput = within(firstDialog).getByLabelText("Typed bucket delete confirmation");
     await user.type(firstInput, "example-backups");
-    fireEvent.keyDown(firstInput, { key: "Enter" });
+    await user.keyboard("{Enter}");
 
     await waitFor(() =>
       expect(api.deleteBucket).toHaveBeenCalledWith(connectionId, "example-backups"),
     );
     await waitFor(() =>
-      expect(
-        screen.queryByRole("dialog", { name: "Delete Bucket dialog" }),
-      ).not.toBeInTheDocument(),
+      expect(screen.queryByRole("alertdialog", { name: "Delete Bucket" })).not.toBeInTheDocument(),
     );
     expect(api.deleteBucket).toHaveBeenCalledTimes(1);
   });
@@ -59,12 +55,12 @@ describe("bucket delete dialog flow", () => {
     const dialog = await openBucketDeleteDialog(user);
     const input = within(dialog).getByLabelText("Typed bucket delete confirmation");
     await user.type(input, "example");
-    fireEvent.keyDown(input, { key: "Enter" });
+    await user.keyboard("{Enter}");
 
     await nextTick();
 
     expect(api.deleteBucket).not.toHaveBeenCalled();
-    expect(screen.getByRole("dialog", { name: "Delete Bucket dialog" })).toBeInTheDocument();
+    expect(screen.getByRole("alertdialog", { name: "Delete Bucket" })).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "Confirm delete bucket" })).toBeDisabled();
   });
 
@@ -85,7 +81,7 @@ describe("bucket delete dialog flow", () => {
     await waitFor(() =>
       expect(api.deleteBucket).toHaveBeenCalledWith(connectionId, "example-backups"),
     );
-    expect(screen.getByRole("dialog", { name: "Delete Bucket dialog" })).toBeInTheDocument();
+    expect(screen.getByRole("alertdialog", { name: "Delete Bucket" })).toBeInTheDocument();
     expect(screen.getByText("Delete bucket failed: Bucket is not empty.")).toBeInTheDocument();
   });
 });

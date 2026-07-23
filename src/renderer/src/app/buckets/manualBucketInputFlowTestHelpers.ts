@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 
-export const manualBucketDialogName = "Manual Bucket dialog";
+export const manualBucketDialogName = "Manual Bucket";
 export const manualBucketHeadingName = "Manual Bucket";
 export const manualBucketInputName = "Manual bucket name";
 

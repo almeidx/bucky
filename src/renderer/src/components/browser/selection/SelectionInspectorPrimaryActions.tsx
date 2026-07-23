@@ -1,6 +1,7 @@
 import { Download, Edit3, Trash2 } from "lucide-react";
 import type { ReactElement } from "react";
 import { Button } from "#components/ui/button";
+import { ButtonGroup } from "#components/ui/button-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#components/ui/tooltip";
 import type { InspectorActions } from "../details/inspectorTypes.js";
 
@@ -15,11 +16,18 @@ export function SelectionInspectorPrimaryActions({
   onRename,
 }: SelectionInspectorPrimaryActionsProps): ReactElement {
   return (
-    <div className="inspector-actions">
+    <ButtonGroup className="m-4 w-[calc(100%-2rem)]">
       <Tooltip>
         <TooltipTrigger
-          data-slot="button"
-          render={<Button aria-label="Download" onClick={onDownload} type="button" />}
+          render={
+            <Button
+              aria-label="Download"
+              className="flex-1"
+              onClick={onDownload}
+              size="icon"
+              type="button"
+            />
+          }
         >
           <Download data-icon="inline-start" />
         </TooltipTrigger>
@@ -27,11 +35,12 @@ export function SelectionInspectorPrimaryActions({
       </Tooltip>
       <Tooltip>
         <TooltipTrigger
-          data-slot="button"
           render={
             <Button
               aria-label="Rename or move"
+              className="flex-1"
               onClick={onRename}
+              size="icon"
               type="button"
               variant="outline"
             />
@@ -43,15 +52,21 @@ export function SelectionInspectorPrimaryActions({
       </Tooltip>
       <Tooltip>
         <TooltipTrigger
-          data-slot="button"
           render={
-            <Button aria-label="Delete" onClick={onDelete} type="button" variant="destructive" />
+            <Button
+              aria-label="Delete"
+              className="flex-1"
+              onClick={onDelete}
+              size="icon"
+              type="button"
+              variant="destructive"
+            />
           }
         >
           <Trash2 data-icon="inline-start" />
         </TooltipTrigger>
         <TooltipContent>Delete</TooltipContent>
       </Tooltip>
-    </div>
+    </ButtonGroup>
   );
 }

@@ -43,8 +43,7 @@ describe("object selection prefix context-menu flow", () => {
     fireEvent.contextMenu(screen.getByText("configs"), { clientX: 0, clientY: 0 });
 
     const menu = await screen.findByRole("menu", { name: "Selection actions" });
-    expect(menu).not.toHaveAttribute("style");
-    expect(document.querySelector(".context-menu-positioner")).toBeInTheDocument();
+    expect(menu.parentElement).toHaveStyle({ position: "fixed" });
     await waitFor(() =>
       expect(api.updateTab).toHaveBeenLastCalledWith(
         expect.objectContaining({

@@ -1,7 +1,7 @@
 /* @vitest-environment jsdom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { installAppTestHooks, nextTick } from "../../test/appTestHarness.js";
@@ -111,9 +111,24 @@ describe("transfer drawer operation cancel actions flow", () => {
     ];
     const { api } = await renderLiveOperationReports(reports);
 
-    expect(await screen.findByText("Delete · canceling")).toBeInTheDocument();
-    expect(screen.getByText("Rename · succeeded")).toBeInTheDocument();
-    expect(screen.getByText("Metadata Rewrite · failed")).toBeInTheDocument();
+    const deleteReport = await screen.findByRole("article", { name: "Delete" });
+    const renameReport = screen.getByRole("article", { name: "Rename" });
+    const metadataRewriteReport = screen.getByRole("article", { name: "Metadata Rewrite" });
+    expect(
+      within(deleteReport).getByText("Canceling", {
+        selector: '[data-slot="card-title"] [data-slot="badge"]',
+      }),
+    ).toBeVisible();
+    expect(
+      within(renameReport).getByText("Succeeded", {
+        selector: '[data-slot="card-title"] [data-slot="badge"]',
+      }),
+    ).toBeVisible();
+    expect(
+      within(metadataRewriteReport).getByText("Failed", {
+        selector: '[data-slot="card-title"] [data-slot="badge"]',
+      }),
+    ).toBeVisible();
     expect(screen.queryByLabelText("Cancel delete operation")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Cancel rename operation")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Cancel metadata rewrite operation")).not.toBeInTheDocument();

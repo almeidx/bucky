@@ -90,7 +90,7 @@ describe("bucket list failure flow", () => {
       const failureAlert = await screen.findByRole("alert");
       expect(within(failureAlert).getByText("Bucket refresh failed")).toBeInTheDocument();
       expect(within(failureAlert).getByText("Bucket discovery denied.")).toBeInTheDocument();
-      expect(failureAlert.closest(".bucket-list")).toBeNull();
+      expect(failureAlert.closest('[data-slot="sidebar-menu"]')).toBeNull();
       expect(screen.getByLabelText("Open bucket example-backups")).toBeInTheDocument();
       expect(screen.getByLabelText("Open bucket logs")).toBeInTheDocument();
       expect(api.listBuckets).toHaveBeenCalledTimes(2);

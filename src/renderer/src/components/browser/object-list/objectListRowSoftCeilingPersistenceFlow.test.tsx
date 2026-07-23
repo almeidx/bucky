@@ -49,7 +49,7 @@ describe("object list row soft-ceiling persistence flow", () => {
           screen.getAllByText("Row soft ceiling save failed: Config store unavailable.").length,
         ).toBeGreaterThan(0),
       );
-      expect(screen.getByRole("dialog", { name: "Row Soft Ceiling dialog" })).toBeInTheDocument();
+      expect(screen.getByRole("dialog", { name: "Row Soft Ceiling" })).toBeInTheDocument();
       expect(screen.getByLabelText("New row soft ceiling")).toHaveValue(6000);
       await nextTick();
       expect(unhandled).toEqual([]);
@@ -76,9 +76,7 @@ describe("object list row soft-ceiling persistence flow", () => {
     await user.click(screen.getByRole("button", { name: "Raise row soft ceiling" }));
 
     await waitFor(() => expect(api.setRowSoftCeiling).toHaveBeenCalledWith(6000));
-    expect(
-      screen.queryByRole("dialog", { name: "Row Soft Ceiling dialog" }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Row Soft Ceiling" })).not.toBeInTheDocument();
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("logs/");
   });
 });

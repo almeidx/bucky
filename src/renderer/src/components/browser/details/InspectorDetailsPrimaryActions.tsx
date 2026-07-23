@@ -1,6 +1,7 @@
 import { Download, Link } from "lucide-react";
 import type { ReactElement } from "react";
 import { Button } from "#components/ui/button";
+import { ButtonGroup } from "#components/ui/button-group";
 import type { InspectorActions } from "./inspectorTypes.js";
 
 interface InspectorDetailsPrimaryActionsProps extends Pick<
@@ -13,15 +14,21 @@ export function InspectorDetailsPrimaryActions({
   onDownload,
 }: InspectorDetailsPrimaryActionsProps): ReactElement {
   return (
-    <div className="inspector-actions inspector-primary-actions">
-      <Button aria-label="Download" onClick={onDownload} type="button">
+    <ButtonGroup className="m-4 w-[calc(100%-2rem)]">
+      <Button aria-label="Download" className="flex-1" onClick={onDownload} type="button">
         <Download data-icon="inline-start" />
         Download
       </Button>
-      <Button aria-label="Copy S3 URI" onClick={onCopyS3Uri} type="button" variant="outline">
+      <Button
+        aria-label="Copy S3 URI"
+        className="flex-1"
+        onClick={onCopyS3Uri}
+        type="button"
+        variant="outline"
+      >
         <Link data-icon="inline-start" />
         S3 URI
       </Button>
-    </div>
+    </ButtonGroup>
   );
 }

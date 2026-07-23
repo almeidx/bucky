@@ -5,7 +5,7 @@ import type { BuckyApi } from "../../../../preload/api.js";
 import type { ConflictPolicy } from "../../../../shared/types.js";
 import { connectionId, selectManifest } from "../../test/appTestHarness.js";
 
-export const downloadDialogName = "Download dialog";
+export const downloadDialogName = "Download";
 
 export async function openManifestDownloadDialog(user: UserEvent): Promise<HTMLElement> {
   await selectManifest(user);

@@ -36,10 +36,10 @@ describe("diagnostics entries flow", () => {
       diagnostics: [diagnostic],
     });
 
-    const panel = await screen.findByRole("complementary", { name: "Diagnostics" });
+    const panel = await screen.findByRole("dialog", { name: "Diagnostics" });
     const diagnostics = within(panel);
     const entries = diagnostics.getByRole("list", { name: "Diagnostic entries" });
-    expect(within(entries).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(entries).getByRole("listitem", { name: "list-prefix" })).toBeInTheDocument();
     expect(diagnostics.getByText("list-prefix")).toBeInTheDocument();
     expect(diagnostics.getByText("The provider denied list prefix.")).toBeInTheDocument();
     expect(diagnostics.getByText("https://s3.amazonaws.com")).toBeInTheDocument();
@@ -64,7 +64,7 @@ describe("diagnostics entries flow", () => {
         }),
       },
     });
-    await screen.findByRole("complementary", { name: "Diagnostics" });
+    await screen.findByRole("dialog", { name: "Diagnostics" });
     expect(screen.queryByText("Live provider failure.")).not.toBeInTheDocument();
 
     const nextSnapshot = makeSnapshot(initialState);
@@ -91,10 +91,10 @@ describe("diagnostics entries flow", () => {
       pushSnapshot?.(nextSnapshot);
     });
 
-    const panel = await screen.findByRole("complementary", { name: "Diagnostics" });
+    const panel = await screen.findByRole("dialog", { name: "Diagnostics" });
     const diagnostics = within(panel);
     const entries = diagnostics.getByRole("list", { name: "Diagnostic entries" });
-    expect(within(entries).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(entries).getByRole("listitem", { name: "head-object" })).toBeInTheDocument();
     expect(diagnostics.getByText("head-object")).toBeInTheDocument();
     expect(diagnostics.getByText("Live provider failure.")).toBeInTheDocument();
     expect(diagnostics.getByText("404")).toBeInTheDocument();

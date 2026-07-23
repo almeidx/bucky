@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import { Check, FolderOpen } from "lucide-react";
 import { Button } from "#components/ui/button";
+import { DialogFooter } from "../ui/dialog.js";
 import { normalizeManualBucketName } from "./dialogHelpers.js";
 import type { ManualBucketDialogFormApi } from "./useManualBucketDialogForm.js";
 
@@ -14,7 +15,7 @@ export function ManualBucketDialogActions({ form }: ManualBucketDialogActionsPro
       {(bucket) => {
         const hasValidBucketName = Boolean(normalizeManualBucketName(bucket));
         return (
-          <div className="dialog-actions">
+          <DialogFooter>
             <Button
               aria-label="Save manual bucket"
               disabled={!hasValidBucketName}
@@ -34,7 +35,7 @@ export function ManualBucketDialogActions({ form }: ManualBucketDialogActionsPro
               <FolderOpen data-icon="inline-start" />
               Save and Open
             </Button>
-          </div>
+          </DialogFooter>
         );
       }}
     </form.Subscribe>

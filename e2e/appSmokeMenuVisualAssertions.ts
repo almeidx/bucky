@@ -4,7 +4,7 @@ import { decodePng, luminance, summarizePixels } from "./visualPixelStats.js";
 const VIEWPORT_EDGE_EPSILON = 1;
 
 export async function expectContextMenuPixels(page: Page): Promise<void> {
-  const menu = page.locator(".context-menu");
+  const menu = page.locator('[data-slot="context-menu-content"]:visible');
   await expect(menu).toBeVisible();
   const metrics = await menu.evaluate((element) => ({
     clientHeight: element.clientHeight,

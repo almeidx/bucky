@@ -5,6 +5,7 @@ import {
   InputGroupInput,
   InputGroupText,
 } from "../../ui/input-group.js";
+import { Field, FieldGroup, FieldLabel } from "../../ui/field.js";
 
 export function PathBar({
   inputRef,
@@ -27,18 +28,26 @@ export function PathBar({
   }
 
   return (
-    <form className="pathbar min-w-0 flex-1" onSubmit={submitPath}>
-      <InputGroup className="h-[38px]">
-        <InputGroupInput
-          aria-label="Path or S3 URI"
-          ref={inputRef}
-          value={draft}
-          onChange={(event) => setDraft(event.currentTarget.value)}
-        />
-        <InputGroupAddon>
-          <InputGroupText>/</InputGroupText>
-        </InputGroupAddon>
-      </InputGroup>
+    <form aria-label="Path navigation" className="min-w-0 flex-1" onSubmit={submitPath}>
+      <FieldGroup>
+        <Field>
+          <FieldLabel className="sr-only" htmlFor="workspace-path">
+            Path or S3 URI
+          </FieldLabel>
+          <InputGroup>
+            <InputGroupInput
+              aria-label="Path or S3 URI"
+              id="workspace-path"
+              ref={inputRef}
+              value={draft}
+              onChange={(event) => setDraft(event.currentTarget.value)}
+            />
+            <InputGroupAddon>
+              <InputGroupText>/</InputGroupText>
+            </InputGroupAddon>
+          </InputGroup>
+        </Field>
+      </FieldGroup>
     </form>
   );
 }

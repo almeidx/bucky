@@ -59,9 +59,9 @@ describe("tab activation restored bucket flow", () => {
     expect(listPrefix).toHaveBeenCalledTimes(1);
     expect(await screen.findByText("db.sql")).toBeInTheDocument();
     expect(screen.queryByText("manifest.json")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Activate tab db-snapshots" })).toHaveAttribute(
-      "aria-current",
-      "page",
+    expect(screen.getByRole("tab", { name: "Activate tab db-snapshots" })).toHaveAttribute(
+      "aria-selected",
+      "true",
     );
   });
 });

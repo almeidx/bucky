@@ -17,7 +17,7 @@ export async function openBucketDeleteDialog(
 ): Promise<HTMLElement> {
   await chooseBucketDeleteMenuItem(user, await openBucketContextMenu(bucketName));
 
-  return screen.findByRole("dialog", { name: "Delete Bucket dialog" });
+  return screen.findByRole("alertdialog", { name: "Delete Bucket" });
 }
 
 export async function typeBucketDeleteConfirmation(

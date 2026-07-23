@@ -5,9 +5,15 @@ import {
   useRendererActiveTab,
   useRendererImportAvailable,
 } from "../../state/rendererSnapshotStore.js";
+import { ConfirmationDialogFrame } from "./ConfirmationDialogFrame.js";
 import { DialogContent } from "./DialogContent.js";
 import { DialogFrame } from "./DialogFrame.js";
-import type { DialogRendererContentProps, DialogRendererProps } from "./DialogRenderer.types.js";
+import type {
+  ActiveDialogState,
+  ConfirmationDialogState,
+  DialogRendererContentProps,
+  DialogRendererProps,
+} from "./DialogRenderer.types.js";
 
 export type {
   ActiveDialogState,
@@ -16,6 +22,8 @@ export type {
   DialogRendererProps,
   LoadDialogContentProps,
   ObjectDialogContentProps,
+  ConfirmationDialogState,
+  StandardDialogState,
   TransferDialogContentProps,
 } from "./DialogRenderer.types.js";
 
@@ -32,9 +40,27 @@ export function DialogRenderer(props: DialogRendererProps): ReactElement | null 
     connectionRemovalSource: connectionSelectionSourceFromTab(activeTab),
     importAvailable,
   };
+  const content = <DialogContent dialog={dialog} props={contentProps} />;
+
+  if (isConfirmationDialog(dialog)) {
+    return (
+      <ConfirmationDialogFrame dialog={dialog} setDialog={setDialog}>
+        {content}
+      </ConfirmationDialogFrame>
+    );
+  }
+
   return (
     <DialogFrame dialog={dialog} setDialog={setDialog}>
-      <DialogContent dialog={dialog} props={contentProps} />
+      {content}
     </DialogFrame>
+  );
+}
+
+function isConfirmationDialog(dialog: ActiveDialogState): dialog is ConfirmationDialogState {
+  return (
+    dialog.kind === "confirm-delete" ||
+    dialog.kind === "confirm-delete-bucket" ||
+    dialog.kind === "confirm-remove-connection"
   );
 }

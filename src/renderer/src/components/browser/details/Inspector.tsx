@@ -16,7 +16,7 @@ export interface InspectorProps extends InspectorActions {
 export function Inspector(props: InspectorProps): ReactElement {
   if (!props.details && props.selectedRows.length === 0) {
     return (
-      <Empty className="empty-inspector">
+      <Empty className="min-h-[120px]">
         <EmptyHeader>
           <EmptyMedia variant="icon">
             <Info />

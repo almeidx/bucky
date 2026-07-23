@@ -39,7 +39,7 @@ describe("diagnostics layout flow", () => {
           screen.getAllByText("Open diagnostics failed: Layout store unavailable.").length,
         ).toBeGreaterThan(0),
       );
-      expect(screen.queryByRole("complementary", { name: "Diagnostics" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("dialog", { name: "Diagnostics" })).not.toBeInTheDocument();
       expect(screen.getByLabelText("Open diagnostics")).toBeInTheDocument();
       await nextTick();
       expect(unhandled).toEqual([]);
@@ -64,9 +64,9 @@ describe("diagnostics layout flow", () => {
     const user = userEvent.setup();
     process.on("unhandledRejection", onUnhandled);
     try {
-      const panel = await screen.findByRole("complementary", { name: "Diagnostics" });
-      expect(panel.querySelector('[data-slot="card"]')).toBeInTheDocument();
-      expect(document.querySelector('[data-slot="dialog-overlay"]')).not.toBeInTheDocument();
+      const panel = await screen.findByRole("dialog", { name: "Diagnostics" });
+      expect(panel).toHaveAttribute("data-slot", "sheet-content");
+      expect(document.querySelector('[data-slot="sheet-overlay"]')).toBeInTheDocument();
 
       await user.click(screen.getByLabelText("Close diagnostics"));
 
@@ -78,7 +78,7 @@ describe("diagnostics layout flow", () => {
           screen.getAllByText("Close diagnostics failed: Layout store unavailable.").length,
         ).toBeGreaterThan(0),
       );
-      expect(screen.getByRole("complementary", { name: "Diagnostics" })).toBeInTheDocument();
+      expect(screen.getByRole("dialog", { name: "Diagnostics" })).toBeInTheDocument();
       await nextTick();
       expect(unhandled).toEqual([]);
     } finally {

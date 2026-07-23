@@ -3,6 +3,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ConnectionMetadata } from "../../../../shared/types.js";
+import { Dialog, DialogContent } from "#components/ui/dialog";
 import { makeSnapshot, makeState } from "../../test/appTestFixtures.js";
 import { ConnectionFieldError } from "./ConnectionFieldError.js";
 import { ConnectionFormActions } from "./ConnectionFormActions.js";
@@ -18,10 +19,14 @@ describe("connection presentation", () => {
 
   it("renders connection state through the shared badge", () => {
     render(
-      <ConnectionFormHeader
-        connection={connectionMetadata({ status: "verified" })}
-        provider="aws-s3"
-      />,
+      <Dialog defaultOpen>
+        <DialogContent>
+          <ConnectionFormHeader
+            connection={connectionMetadata({ status: "verified" })}
+            provider="aws-s3"
+          />
+        </DialogContent>
+      </Dialog>,
     );
 
     expect(screen.getByText("verified").closest('[data-slot="badge"]')).toBeInTheDocument();

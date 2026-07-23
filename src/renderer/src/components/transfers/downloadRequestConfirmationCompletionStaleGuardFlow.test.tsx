@@ -32,7 +32,7 @@ describe("download request confirmation completion stale guard flow", () => {
     await selectManifest(user);
 
     await user.click(screen.getByLabelText("Download"));
-    const dialog = await screen.findByRole("dialog", { name: "Download dialog" });
+    const dialog = await screen.findByRole("dialog", { name: "Download" });
     await user.click(within(dialog).getByLabelText("Choose download destination"));
     await user.selectOptions(within(dialog).getByLabelText("Local conflict policy"), "overwrite");
     await user.click(within(dialog).getByLabelText("Start download"));

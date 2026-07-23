@@ -1,7 +1,15 @@
-import { ChevronDown } from "lucide-react";
+import { ChevronUp } from "lucide-react";
 import type { ReactElement } from "react";
 import { Button } from "../ui/button.js";
 import { CollapsibleTrigger } from "../ui/collapsible.js";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemHeader,
+  ItemTitle,
+} from "../ui/item.js";
 
 interface TransferDrawerHeaderProps {
   summary: string;
@@ -9,22 +17,22 @@ interface TransferDrawerHeaderProps {
 
 export function TransferDrawerHeader({ summary }: TransferDrawerHeaderProps): ReactElement {
   return (
-    <div className="drawer-header">
-      <span>Transfers</span>
-      <small>{summary}</small>
-      <CollapsibleTrigger
-        render={
-          <Button
-            aria-label="Hide transfers"
-            size="icon-lg"
-            title="Hide transfers"
-            type="button"
-            variant="ghost"
-          />
-        }
-      >
-        <ChevronDown className="flip" data-icon="inline-start" />
-      </CollapsibleTrigger>
-    </div>
+    <Item className="min-w-0 flex-nowrap" size="xs">
+      <ItemContent className="min-w-0">
+        <ItemHeader>
+          <ItemTitle>Transfers</ItemTitle>
+          <ItemDescription className="min-w-0 truncate">{summary}</ItemDescription>
+        </ItemHeader>
+      </ItemContent>
+      <ItemActions>
+        <CollapsibleTrigger
+          render={
+            <Button aria-label="Hide transfers" size="icon-lg" type="button" variant="ghost" />
+          }
+        >
+          <ChevronUp data-icon="inline-start" />
+        </CollapsibleTrigger>
+      </ItemActions>
+    </Item>
   );
 }

@@ -99,7 +99,6 @@ describe("sidebarBucketSectionModel", () => {
       }).notice,
     ).toEqual({
       ariaLive: "polite",
-      className: "bucket-status loading",
       kind: "loading",
       message: "Loading buckets.",
       role: "status",
@@ -118,7 +117,6 @@ describe("sidebarBucketSectionModel", () => {
       }).notice,
     ).toEqual({
       ariaLive: "assertive",
-      className: "bucket-status error",
       kind: "error",
       message: "Bucket discovery denied.",
       role: "alert",

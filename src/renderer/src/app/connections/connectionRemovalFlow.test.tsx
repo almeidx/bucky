@@ -49,7 +49,7 @@ describe("connection removal flow", () => {
     await user.click(screen.getByRole("button", { name: "Edit active connection" }));
     await user.click(screen.getByRole("button", { name: "Remove connection" }));
 
-    const dialog = await screen.findByRole("dialog", { name: "Remove Connection dialog" });
+    const dialog = await screen.findByRole("alertdialog", { name: "Remove Connection" });
     expect(within(dialog).getByText(/Remove AWS/u)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Confirm remove connection" }));
 
@@ -79,12 +79,12 @@ describe("connection removal flow", () => {
     await user.click(await screen.findByRole("button", { name: "Edit active connection" }));
     await user.click(screen.getByRole("button", { name: "Remove connection" }));
 
-    const dialog = await screen.findByRole("dialog", { name: "Remove Connection dialog" });
+    const dialog = await screen.findByRole("alertdialog", { name: "Remove Connection" });
     await user.click(within(dialog).getByRole("button", { name: "Cancel remove connection" }));
 
     await waitFor(() =>
       expect(
-        screen.queryByRole("dialog", { name: "Remove Connection dialog" }),
+        screen.queryByRole("alertdialog", { name: "Remove Connection" }),
       ).not.toBeInTheDocument(),
     );
     expect(api.removeConnection).not.toHaveBeenCalled();
@@ -118,7 +118,7 @@ describe("connection removal flow", () => {
       expect(
         await screen.findByText("Connection removal failed: Secret deletion failed."),
       ).toBeInTheDocument();
-      expect(screen.getByRole("dialog", { name: "Remove Connection dialog" })).toBeInTheDocument();
+      expect(screen.getByRole("alertdialog", { name: "Remove Connection" })).toBeInTheDocument();
       expect(screen.getByLabelText("Select connection AWS")).toBeInTheDocument();
       await nextTick();
       expect(unhandled).toEqual([]);

@@ -20,10 +20,10 @@ export function ConnectionSecuritySection({
   skipTlsVerify,
 }: ConnectionSecuritySectionProps): ReactElement {
   return (
-    <FieldSet className="connection-section">
+    <FieldSet>
       <FieldLegend>
-        <ShieldAlert aria-hidden="true" />
-        <h3>Security</h3>
+        <ShieldAlert data-icon="inline-start" />
+        Security
       </FieldLegend>
       <ConnectionCustomCaBundleField form={form} />
       <ConnectionSecurityCheckFields form={form} requiresHttpWarning={requiresHttpWarning} />

@@ -58,7 +58,7 @@ describe("command native menu guard flow", () => {
     await emitNativeMenuCommand(api, "import-connections");
 
     await waitFor(() => expect(api.importCandidates).toHaveBeenCalledOnce());
-    const dialog = await screen.findByRole("dialog", { name: "New Connection dialog" });
+    const dialog = await screen.findByRole("dialog", { name: "New Connection" });
     expect(within(dialog).getByText("No importable connections found.")).toBeInTheDocument();
   });
 });

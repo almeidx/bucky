@@ -19,14 +19,14 @@ describe("tag dialog validation flow", () => {
     await selectManifest(user);
 
     await user.click(screen.getByLabelText("Edit tags"));
-    fireEvent.change(await screen.findByLabelText("Tags"), {
+    fireEvent.change(await screen.findByRole("textbox", { name: "Tags" }), {
       target: {
         value: Array.from({ length: 11 }, (_, index) => `key${index}=value`).join("\n"),
       },
     });
 
     expect(await screen.findByText(/at most 10 tags/u)).toBeInTheDocument();
-    expect(screen.getByLabelText("Tags")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("textbox", { name: "Tags" })).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByRole("alert")).toHaveTextContent(/at most 10 tags/u);
     expect(screen.getByLabelText("Save Tags")).toBeDisabled();
     await user.click(screen.getByLabelText("Save Tags"));
@@ -39,7 +39,7 @@ describe("tag dialog validation flow", () => {
     await selectManifest(user);
 
     await user.click(screen.getByLabelText("Edit tags"));
-    fireEvent.change(await screen.findByLabelText("Tags"), {
+    fireEvent.change(await screen.findByRole("textbox", { name: "Tags" }), {
       target: { value: "Env=stage\nenv=prod" },
     });
 

@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RowCeilingDialogState } from "../../state/dialogState.js";
+import { Dialog, DialogContent } from "../ui/dialog.js";
 import { RowCeilingDialog } from "./RowCeilingDialog.js";
 
 describe("RowCeilingDialog", () => {
@@ -14,12 +15,16 @@ describe("RowCeilingDialog", () => {
   it("renders the split field and keeps invalid ceilings blocked", () => {
     const onNextCeilingChange = vi.fn<(nextCeiling: number) => void>();
     render(
-      <RowCeilingDialog
-        confirmRowCeiling={() => {}}
-        dialog={rowCeilingDialog({ nextCeiling: 10_000 })}
-        onNextCeilingChange={onNextCeilingChange}
-        onStop={() => {}}
-      />,
+      <Dialog open>
+        <DialogContent>
+          <RowCeilingDialog
+            confirmRowCeiling={() => {}}
+            dialog={rowCeilingDialog({ nextCeiling: 10_000 })}
+            onNextCeilingChange={onNextCeilingChange}
+            onStop={() => {}}
+          />
+        </DialogContent>
+      </Dialog>,
     );
 
     const input = screen.getByLabelText("New row soft ceiling");
@@ -45,12 +50,16 @@ describe("RowCeilingDialog", () => {
     const confirmRowCeiling = vi.fn<() => Promise<void>>(async () => undefined);
     const onStop = vi.fn<() => void>();
     render(
-      <RowCeilingDialog
-        confirmRowCeiling={confirmRowCeiling}
-        dialog={rowCeilingDialog({ nextCeiling: 20_000 })}
-        onNextCeilingChange={() => {}}
-        onStop={onStop}
-      />,
+      <Dialog open>
+        <DialogContent>
+          <RowCeilingDialog
+            confirmRowCeiling={confirmRowCeiling}
+            dialog={rowCeilingDialog({ nextCeiling: 20_000 })}
+            onNextCeilingChange={() => {}}
+            onStop={onStop}
+          />
+        </DialogContent>
+      </Dialog>,
     );
 
     await user.click(screen.getByRole("button", { name: "Raise row soft ceiling" }));

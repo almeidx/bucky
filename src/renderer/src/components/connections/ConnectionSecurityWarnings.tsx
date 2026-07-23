@@ -16,16 +16,16 @@ export function ConnectionSecurityWarnings({
   return (
     <>
       {skipTlsVerify && (
-        <Alert className="inline-warning">
-          <ShieldAlert aria-hidden="true" />
+        <Alert>
+          <ShieldAlert data-icon="inline-start" />
           <AlertDescription>
             TLS certificate verification is disabled. Prefer a custom CA bundle whenever possible.
           </AlertDescription>
         </Alert>
       )}
       {requiresHttpWarning && !acceptedHttpWarning && (
-        <Alert className="inline-warning">
-          <ShieldAlert aria-hidden="true" />
+        <Alert>
+          <ShieldAlert data-icon="inline-start" />
           <AlertDescription>Credentials will be sent over unencrypted HTTP.</AlertDescription>
         </Alert>
       )}

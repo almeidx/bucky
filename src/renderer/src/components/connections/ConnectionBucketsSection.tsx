@@ -10,15 +10,15 @@ interface ConnectionBucketsSectionProps {
 
 export function ConnectionBucketsSection({ form }: ConnectionBucketsSectionProps): ReactElement {
   return (
-    <FieldSet className="connection-section">
+    <FieldSet>
       <FieldLegend>
-        <Folder aria-hidden="true" />
-        <h3>Buckets</h3>
+        <Folder data-icon="inline-start" />
+        Buckets
       </FieldLegend>
-      <FieldGroup className="connection-field-grid">
+      <FieldGroup>
         <form.Field name="pinnedBuckets">
           {(field) => (
-            <Field className="connection-field span-2">
+            <Field>
               <FieldLabel htmlFor="connection-pinned-buckets">Pinned buckets</FieldLabel>
               <Textarea
                 aria-label="Pinned buckets"

@@ -32,13 +32,11 @@ describe("SelectionInspectorActions", () => {
     const rename = screen.getByRole("button", { name: "Rename or move" });
     const deleteButton = screen.getByRole("button", { name: "Delete" });
     for (const button of [download, rename, deleteButton]) {
-      expect(button).toHaveAttribute("data-slot", "button");
+      expect(button).toHaveAttribute("data-slot", "tooltip-trigger");
+      expect(button).toHaveAttribute("data-base-ui-tooltip-trigger");
       expect(button).toHaveAttribute("type", "button");
       expect(button.querySelector("svg")).toHaveAttribute("data-icon", "inline-start");
     }
-    expect(download).toHaveClass("bg-primary");
-    expect(rename).toHaveClass("border-border");
-    expect(deleteButton).toHaveClass("bg-destructive/10");
 
     for (const [button, label] of [
       [download, "Download"],
@@ -92,11 +90,6 @@ describe("SelectionInspectorActions", () => {
       expect(button.querySelector("svg")).toHaveAttribute("data-icon", "inline-start");
       expect(button).toBeEnabled();
     }
-    expect(screen.getByRole("button", { name: "Copy bucket name" })).toHaveClass("bg-primary");
-    expect(screen.getByRole("button", { name: "Copy selected keys" })).toHaveClass("border-border");
-    expect(screen.getByRole("button", { name: "Copy selected S3 URIs" })).toHaveClass(
-      "border-border",
-    );
     await user.click(screen.getByRole("button", { name: "Copy bucket name" }));
     await user.click(screen.getByRole("button", { name: "Copy selected keys" }));
     await user.click(screen.getByRole("button", { name: "Copy selected S3 URIs" }));

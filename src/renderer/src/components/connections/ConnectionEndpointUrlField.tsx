@@ -19,7 +19,7 @@ export function ConnectionEndpointUrlField({
         const errorId = "connection-endpoint-url-error";
         const invalid = connectionFieldHasError(field.state.meta.errors);
         return (
-          <Field className="connection-field span-2" data-invalid={invalid || undefined}>
+          <Field className="sm:col-span-2" data-invalid={invalid || undefined}>
             <FieldLabel htmlFor="connection-endpoint-url">Endpoint URL</FieldLabel>
             <Input
               aria-describedby={invalid ? errorId : undefined}

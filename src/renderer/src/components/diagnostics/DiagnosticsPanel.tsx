@@ -2,9 +2,17 @@ import { TerminalSquare, X } from "lucide-react";
 import type { ReactElement } from "react";
 import type { DiagnosticEntry } from "../../../../shared/types.js";
 import { Button } from "../ui/button.js";
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "../ui/card.js";
 import { Field, FieldContent, FieldDescription, FieldTitle } from "../ui/field.js";
 import { Separator } from "../ui/separator.js";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "../ui/sheet.js";
 import { Switch } from "../ui/switch.js";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.js";
 import { DiagnosticsEntriesList } from "./DiagnosticsEntriesList.js";
@@ -25,57 +33,66 @@ export function DiagnosticsPanel({
 }): ReactElement {
   const model = buildDiagnosticsPanelModel(diagnostics, verboseLogging);
 
-  if (!open) {
-    return (
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              aria-label="Open diagnostics"
-              className="fixed right-6 bottom-14 size-10"
-              onClick={() => void onSetOpen(true)}
-              size="icon-lg"
-              type="button"
-              variant="outline"
-            />
-          }
-        >
-          <TerminalSquare data-icon="inline-start" />
-        </TooltipTrigger>
-        <TooltipContent>Open diagnostics</TooltipContent>
-      </Tooltip>
-    );
-  }
-
   return (
-    <aside
-      aria-label="Diagnostics"
-      className="diagnostics-panel fixed top-3 right-3 bottom-3 z-20 w-[420px] max-w-[calc(100vw-1.5rem)]"
+    <Sheet
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (nextOpen !== open) {
+          void onSetOpen(nextOpen);
+        }
+      }}
     >
-      <Card className="h-full gap-0 py-0" size="sm">
-        <CardHeader className="py-3">
-          <CardTitle>Diagnostics</CardTitle>
-          <CardAction>
-            <Tooltip>
+      {!open && (
+        <Tooltip>
+          <SheetTrigger
+            render={
               <TooltipTrigger
                 render={
                   <Button
-                    aria-label="Close diagnostics"
-                    onClick={() => void onSetOpen(false)}
-                    size="icon-sm"
+                    aria-label="Open diagnostics"
+                    className="fixed right-6 bottom-14"
+                    size="icon-lg"
                     type="button"
-                    variant="ghost"
+                    variant="outline"
                   />
                 }
-              >
-                <X data-icon="inline-start" />
-              </TooltipTrigger>
-              <TooltipContent>Close diagnostics</TooltipContent>
-            </Tooltip>
-          </CardAction>
-        </CardHeader>
+              />
+            }
+          >
+            <TerminalSquare data-icon="inline-start" />
+          </SheetTrigger>
+          <TooltipContent>Open diagnostics</TooltipContent>
+        </Tooltip>
+      )}
+      <SheetContent showCloseButton={false}>
+        <SheetHeader className="relative">
+          <SheetTitle>Diagnostics</SheetTitle>
+          <SheetDescription>
+            Inspect runtime warnings and provider request details.
+          </SheetDescription>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <SheetClose
+                  render={
+                    <Button
+                      aria-label="Close diagnostics"
+                      className="absolute top-4 right-4"
+                      size="icon-sm"
+                      type="button"
+                      variant="ghost"
+                    />
+                  }
+                />
+              }
+            >
+              <X data-icon="inline-start" />
+            </TooltipTrigger>
+            <TooltipContent>Close diagnostics</TooltipContent>
+          </Tooltip>
+        </SheetHeader>
         <Separator />
-        <CardContent className="flex min-h-0 flex-1 flex-col px-0">
+        <div className="flex min-h-0 flex-1 flex-col">
           <div className="p-3">
             <Field orientation="horizontal">
               <FieldContent>
@@ -91,8 +108,8 @@ export function DiagnosticsPanel({
           </div>
           <Separator />
           <DiagnosticsEntriesList entries={model.entries} />
-        </CardContent>
-      </Card>
-    </aside>
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 }

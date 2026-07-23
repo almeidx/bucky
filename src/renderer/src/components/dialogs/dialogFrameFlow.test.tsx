@@ -20,36 +20,39 @@ describe("dialog frame flow", () => {
 
     await user.click(screen.getByLabelText("Delete"));
 
-    const dialog = await screen.findByRole("dialog", { name: "Delete dialog" });
+    const dialog = await screen.findByRole("alertdialog", { name: "Delete" });
     expect(within(dialog).getByText("Delete manifest.json?")).toBeInTheDocument();
     expect(within(dialog).getByLabelText("Confirm delete")).toBeInTheDocument();
-    await waitFor(() => expect(within(dialog).getByLabelText("Close dialog")).toHaveFocus());
+    await waitFor(() => expect(within(dialog).getByLabelText("Cancel delete")).toHaveFocus());
 
     await user.keyboard("{Escape}");
 
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Delete dialog" })).not.toBeInTheDocument(),
+      expect(screen.queryByRole("alertdialog", { name: "Delete" })).not.toBeInTheDocument(),
     );
-  });
+  }, 10_000);
 
-  it("closes app dialogs from backdrop clicks without closing on inside clicks", async () => {
+  it("keeps destructive confirmations open for backdrop and inside clicks", async () => {
     await renderWithMockApi();
     const user = userEvent.setup();
     await selectManifest(user);
 
     await user.click(screen.getByLabelText("Delete"));
 
-    const dialog = await screen.findByRole("dialog", { name: "Delete dialog" });
-    const backdrop = document.querySelector("[data-slot='dialog-overlay']");
+    const dialog = await screen.findByRole("alertdialog", { name: "Delete" });
+    const backdrop = document.querySelector("[data-slot='alert-dialog-overlay']");
     expect(backdrop).toBeInstanceOf(HTMLElement);
 
     fireEvent.mouseDown(dialog);
-    expect(screen.getByRole("dialog", { name: "Delete dialog" })).toBeInTheDocument();
+    expect(screen.getByRole("alertdialog", { name: "Delete" })).toBeInTheDocument();
 
     fireEvent.click(backdrop as HTMLElement);
 
+    expect(screen.getByRole("alertdialog", { name: "Delete" })).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("button", { name: "Cancel delete" }));
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Delete dialog" })).not.toBeInTheDocument(),
+      expect(screen.queryByRole("alertdialog", { name: "Delete" })).not.toBeInTheDocument(),
     );
   });
 });

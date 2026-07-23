@@ -3,6 +3,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { Dialog, DialogContent } from "../ui/dialog.js";
 import { PresignDialog } from "./PresignDialog.js";
 
 describe("PresignDialog", () => {
@@ -14,19 +15,23 @@ describe("PresignDialog", () => {
     const copyPresignedUrl = vi.fn<(url: string) => void>();
 
     render(
-      <PresignDialog
-        expires={120}
-        filename="manifest.json"
-        result={{
-          expiresInSeconds: 120,
-          url: "https://signed.example.test",
-          warnings: [],
-        }}
-        confirmPresign={confirmPresign}
-        copyPresignedUrl={copyPresignedUrl}
-        onExpiresChange={() => undefined}
-        onFilenameChange={() => undefined}
-      />,
+      <Dialog open>
+        <DialogContent>
+          <PresignDialog
+            expires={120}
+            filename="manifest.json"
+            result={{
+              expiresInSeconds: 120,
+              url: "https://signed.example.test",
+              warnings: [],
+            }}
+            confirmPresign={confirmPresign}
+            copyPresignedUrl={copyPresignedUrl}
+            onExpiresChange={() => undefined}
+            onFilenameChange={() => undefined}
+          />
+        </DialogContent>
+      </Dialog>,
     );
 
     expect(screen.getByText("Expiration seconds")).toHaveAttribute(

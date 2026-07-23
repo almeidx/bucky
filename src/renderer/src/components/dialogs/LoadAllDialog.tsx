@@ -2,6 +2,7 @@ import { ListFilter } from "lucide-react";
 import { type ReactElement } from "react";
 import { formatCount } from "../../../../shared/model.js";
 import { Button } from "#components/ui/button";
+import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog.js";
 
 export type LoadAllReason = "filter" | "manual" | "sort";
 
@@ -20,26 +21,31 @@ export function LoadAllDialog({
 }): ReactElement {
   const confirmLabel = loadAllConfirmLabel(reason);
   return (
-    <div className="dialog-stack">
-      <h2>{loadAllDialogTitle(reason)}</h2>
-      <p>
-        {formatCount(loadedCount)} rows are loaded, and this prefix may contain more.{" "}
-        {estimateMessage}
-      </p>
-      {filterText && (
-        <p>
-          Current filter: <strong>{filterText}</strong>
-        </p>
-      )}
-      <Button
-        aria-label={confirmLabel}
-        onClick={() => void confirmLoadAll()}
-        type="button"
-        variant="outline"
-      >
-        <ListFilter data-icon="inline-start" />
-        {confirmLabel}
-      </Button>
+    <div className="flex flex-col gap-4">
+      <DialogHeader>
+        <DialogTitle>{loadAllDialogTitle(reason)}</DialogTitle>
+        <DialogDescription>
+          {formatCount(loadedCount)} rows are loaded, and this prefix may contain more.{" "}
+          {estimateMessage}
+          {filterText && (
+            <>
+              {" "}
+              Current filter: <strong>{filterText}</strong>
+            </>
+          )}
+        </DialogDescription>
+      </DialogHeader>
+      <DialogFooter>
+        <Button
+          aria-label={confirmLabel}
+          onClick={() => void confirmLoadAll()}
+          type="button"
+          variant="outline"
+        >
+          <ListFilter data-icon="inline-start" />
+          {confirmLabel}
+        </Button>
+      </DialogFooter>
     </div>
   );
 }

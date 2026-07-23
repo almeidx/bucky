@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import type { ImportCandidate } from "../../../../shared/types.js";
+import { Empty, EmptyHeader, EmptyTitle } from "#components/ui/empty";
 import { ConnectionImportCandidateList } from "./ConnectionImportCandidateList.js";
 import { ConnectionImportHttpWarning } from "./ConnectionImportHttpWarning.js";
 import { ConnectionImportScanButton } from "./ConnectionImportScanButton.js";
@@ -24,7 +25,7 @@ export function ConnectionImportPanel({
   onLoadImports,
 }: ConnectionImportPanelProps): ReactElement {
   return (
-    <div className="connection-import-panel">
+    <div className="flex flex-col gap-2.5">
       <ConnectionImportScanButton
         importAvailable={importAvailable}
         scanButton={model.scanButton}
@@ -36,7 +37,13 @@ export function ConnectionImportPanel({
       {model.errorMessage && (
         <ConnectionImportWarningMessage>{model.errorMessage}</ConnectionImportWarningMessage>
       )}
-      {model.emptyMessage && <p className="import-unavailable">{model.emptyMessage}</p>}
+      {model.emptyMessage && (
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>{model.emptyMessage}</EmptyTitle>
+          </EmptyHeader>
+        </Empty>
+      )}
       <ConnectionImportCandidateList
         rows={model.candidateRows}
         onImportCandidate={onImportCandidate}

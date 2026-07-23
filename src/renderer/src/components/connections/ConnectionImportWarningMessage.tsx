@@ -4,19 +4,15 @@ import { Alert, AlertDescription } from "../ui/alert.js";
 
 interface ConnectionImportWarningMessageProps {
   children: ReactNode;
-  className?: string;
 }
 
 export function ConnectionImportWarningMessage({
   children,
-  className,
 }: ConnectionImportWarningMessageProps): ReactElement {
-  const warningClassName = ["inline-warning", className].filter(Boolean).join(" ");
-
   return (
-    <Alert className={warningClassName}>
-      <ShieldAlert aria-hidden="true" />
-      <AlertDescription>{children}</AlertDescription>
+    <Alert>
+      <ShieldAlert data-icon="inline-start" />
+      <AlertDescription className="grid gap-2">{children}</AlertDescription>
     </Alert>
   );
 }

@@ -24,8 +24,11 @@ export async function selectManifest(user: ReturnType<typeof userEvent.setup>): 
   await screen.findByText("s3://example-backups/manifest.json");
 }
 
-export function expectPreviewOverlay(expectedText = '"ok": true'): HTMLElement {
-  const dialog = screen.getByRole("dialog", { name: "Object preview" });
+export function expectPreviewOverlay(
+  expectedText = '"ok": true',
+  expectedTitle = "manifest.json",
+): HTMLElement {
+  const dialog = screen.getByRole("dialog", { name: expectedTitle });
   const preview = dialog.querySelector(".preview-text");
   expect(preview).toBeInstanceOf(HTMLElement);
   expect(preview).toHaveTextContent(expectedText);

@@ -46,10 +46,9 @@ describe("object list refresh bucket health flow", () => {
 
     await user.click(screen.getByRole("button", { name: "Refresh" }));
 
-    expect(await screen.findAllByText("The provider is offline.")).toHaveLength(2);
+    expect(await screen.findByText("The provider is offline.")).toBeInTheDocument();
     bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
-    expect(within(bucketButton).getByText("error")).toBeInTheDocument();
-    expect(within(bucketButton).getByText("The provider is offline.")).toBeInTheDocument();
+    expect(bucketButton).toHaveTextContent("error · The provider is offline.");
     expect(screen.getByText("manifest.json")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Refresh" }));
@@ -96,12 +95,9 @@ describe("object list refresh bucket health flow", () => {
 
     await user.click(screen.getByRole("button", { name: "Refresh" }));
 
-    expect(await screen.findAllByText("The provider is slowing requests down.")).toHaveLength(2);
+    expect(await screen.findByText("The provider is slowing requests down.")).toBeInTheDocument();
     const bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
-    expect(within(bucketButton).getByText("error")).toBeInTheDocument();
-    expect(
-      within(bucketButton).getByText("The provider is slowing requests down."),
-    ).toBeInTheDocument();
+    expect(bucketButton).toHaveTextContent("error · The provider is slowing requests down.");
     expect(screen.getByText("manifest.json")).toBeInTheDocument();
   });
 });

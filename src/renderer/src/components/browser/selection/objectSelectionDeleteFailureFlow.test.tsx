@@ -47,7 +47,7 @@ describe("object selection delete failure flow", () => {
       expect(
         await screen.findByText("Delete start failed: Delete queue unavailable."),
       ).toBeInTheDocument();
-      expect(screen.getByRole("dialog", { name: "Delete dialog" })).toBeInTheDocument();
+      expect(screen.getByRole("alertdialog", { name: "Delete" })).toBeInTheDocument();
       expect(screen.getByLabelText("Confirm delete")).toBeEnabled();
       await nextTick();
       expect(unhandled).toEqual([]);

@@ -1,6 +1,5 @@
 import type { KeyboardEvent, MouseEvent, ReactElement, RefObject } from "react";
 import type { ObjectRow } from "../../../../../shared/types.js";
-import { useDraggingUpload } from "../../../state/appUiStore.js";
 import type { ObjectPageState } from "../../../state/objectPageStore.js";
 import type {
   LoadAllRequestState,
@@ -60,10 +59,8 @@ export function BrowserPanel({
   onScroll,
   onSort,
 }: BrowserPanelProps): ReactElement {
-  const draggingUpload = useDraggingUpload();
-
   return (
-    <section className={draggingUpload ? "browser-panel upload-dragging" : "browser-panel"}>
+    <section className="browser-panel">
       <ObjectTable
         activeRowElementId={activeRowElementId}
         canRefreshEmptyState={canRefreshEmptyState}

@@ -51,10 +51,11 @@ function SortHeader({
     <th aria-colindex={model.columnIndex} aria-sort={model.ariaSort} scope="col">
       <Button
         aria-label={model.ariaLabel}
-        className={model.buttonClassName}
+        className="w-full justify-start"
         onClick={() => void onSort(model.column)}
+        size="sm"
         type="button"
-        variant="outline"
+        variant={model.buttonVariant}
       >
         <span>{flexRender(header.column.columnDef.header, header.getContext())}</span>
         <ChevronDown aria-hidden="true" className={model.iconClassName} data-icon="inline-end" />

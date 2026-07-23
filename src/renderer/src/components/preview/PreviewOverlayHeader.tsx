@@ -1,6 +1,7 @@
-import { File, ListFilter, X } from "lucide-react";
+import { ListFilter } from "lucide-react";
 import type { Dispatch, ReactElement, RefObject, SetStateAction } from "react";
-import { Button } from "#components/ui/button";
+import { DialogDescription, DialogHeader, DialogTitle } from "#components/ui/dialog";
+import { Field, FieldGroup, FieldLabel } from "#components/ui/field";
 import {
   InputGroup,
   InputGroupAddon,
@@ -14,7 +15,6 @@ interface PreviewOverlayHeaderProps {
   findQuery: string;
   model: PreviewOverlayHeaderModel;
   setFindQuery: Dispatch<SetStateAction<string>>;
-  onClose(): void;
 }
 
 export function PreviewOverlayHeader({
@@ -22,45 +22,34 @@ export function PreviewOverlayHeader({
   findQuery,
   model,
   setFindQuery,
-  onClose,
 }: PreviewOverlayHeaderProps): ReactElement {
   return (
-    <header className="preview-popover-header">
-      <span aria-hidden="true" className="preview-popover-icon">
-        <File />
-      </span>
-      <div className="preview-popover-title">
-        <h2>{model.title}</h2>
-        <p>{model.subtitle}</p>
-      </div>
-      <InputGroup className="preview-find">
-        <InputGroupInput
-          aria-label={model.findInputLabel}
-          id="preview-find-input"
-          ref={findInputRef}
-          value={findQuery}
-          onChange={(event) => setFindQuery(event.currentTarget.value)}
-          placeholder={model.findInputPlaceholder}
-        />
-        <InputGroupAddon align="inline-start">
-          <ListFilter aria-hidden="true" />
-        </InputGroupAddon>
-        <InputGroupAddon align="inline-end">
-          <InputGroupText aria-live="polite" className="preview-find-count">
-            {model.findCountLabel}
-          </InputGroupText>
-        </InputGroupAddon>
-      </InputGroup>
-      <Button
-        aria-label="Dismiss preview"
-        className="absolute top-3 right-3"
-        onClick={onClose}
-        size="icon-lg"
-        type="button"
-        variant="outline"
-      >
-        <X data-icon="inline-start" />
-      </Button>
-    </header>
+    <DialogHeader>
+      <DialogTitle>{model.title}</DialogTitle>
+      <DialogDescription>{model.subtitle}</DialogDescription>
+      <FieldGroup className="mt-2 max-w-sm">
+        <Field>
+          <FieldLabel className="sr-only" htmlFor="preview-find-input">
+            {model.findInputLabel}
+          </FieldLabel>
+          <InputGroup>
+            <InputGroupInput
+              aria-label={model.findInputLabel}
+              id="preview-find-input"
+              ref={findInputRef}
+              value={findQuery}
+              onChange={(event) => setFindQuery(event.currentTarget.value)}
+              placeholder={model.findInputPlaceholder}
+            />
+            <InputGroupAddon align="inline-start">
+              <ListFilter data-icon="inline-start" />
+            </InputGroupAddon>
+            <InputGroupAddon align="inline-end">
+              <InputGroupText aria-live="polite">{model.findCountLabel}</InputGroupText>
+            </InputGroupAddon>
+          </InputGroup>
+        </Field>
+      </FieldGroup>
+    </DialogHeader>
   );
 }

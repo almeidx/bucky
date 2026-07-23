@@ -10,6 +10,9 @@ interface ObjectTableGridProps extends Omit<ObjectTableGridTableProps, "columnCo
   onScroll(): void;
 }
 
+// Deliberate shadcn boundary: TanStack Virtual must own this native table's scroll and
+// measurement element. Wrapping it in Table/ScrollArea changes that contract; controls,
+// feedback, and row status inside the grid still use stock shadcn primitives.
 export function ObjectTableGrid({
   activeRowElementId,
   emptyState,

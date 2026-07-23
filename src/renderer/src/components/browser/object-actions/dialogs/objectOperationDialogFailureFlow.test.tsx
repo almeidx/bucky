@@ -55,7 +55,7 @@ describe("object operation dialog failure flow", () => {
       expect(
         await screen.findByText("Rename start failed: Rename queue unavailable."),
       ).toBeInTheDocument();
-      expect(screen.getByRole("dialog", { name: "Rename / Move dialog" })).toBeInTheDocument();
+      expect(screen.getByRole("dialog", { name: "Rename / Move" })).toBeInTheDocument();
       expect(screen.getByLabelText("Start rename or move")).toBeEnabled();
       await nextTick();
       expect(unhandled).toEqual([]);
@@ -107,7 +107,7 @@ describe("object operation dialog failure flow", () => {
       expect(
         await screen.findByText("Copy start failed: Copy queue unavailable."),
       ).toBeInTheDocument();
-      expect(screen.getByRole("dialog", { name: "Copy dialog" })).toBeInTheDocument();
+      expect(screen.getByRole("dialog", { name: "Copy" })).toBeInTheDocument();
       expect(screen.getByLabelText("Start copy")).toBeEnabled();
       await nextTick();
       expect(unhandled).toEqual([]);

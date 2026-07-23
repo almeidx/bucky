@@ -14,7 +14,7 @@ export function ConnectionSecurityCheckFields({
   requiresHttpWarning,
 }: ConnectionSecurityCheckFieldsProps): ReactElement {
   return (
-    <FieldGroup className="connection-checks span-2">
+    <FieldGroup className="grid grid-cols-1 gap-4 sm:col-span-2 sm:grid-cols-2">
       <form.Field name="skipTlsVerify">
         {(field) => (
           <Field orientation="horizontal">

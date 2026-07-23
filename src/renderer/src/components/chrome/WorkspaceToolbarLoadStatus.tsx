@@ -1,5 +1,8 @@
+import { Badge } from "#components/ui/badge";
 import { Button } from "#components/ui/button";
+import { Item, ItemActions, ItemContent, ItemDescription } from "#components/ui/item";
 import { Spinner } from "#components/ui/spinner";
+import { Tooltip, TooltipContent, TooltipTrigger } from "#components/ui/tooltip";
 import type { ReactElement } from "react";
 import { buildWorkspaceToolbarLoadStatusModel } from "./workspaceToolbarLoadStatusModel.js";
 import type { WorkspaceToolbarLoadStatusProps } from "./workspaceTopBarTypes.js";
@@ -14,26 +17,38 @@ export function WorkspaceToolbarLoadStatus({
   const loadAllAction = model.loadAllAction;
 
   return (
-    <div className="toolbar-filter-status inline-flex min-w-0 items-center gap-2 text-muted-foreground">
+    <Item className="w-auto min-w-0 flex-nowrap" size="xs">
       {model.filterScopeText && (
-        <span className="filter-scope max-w-[210px] truncate text-xs">{model.filterScopeText}</span>
+        <ItemContent className="min-w-0">
+          <ItemDescription className="max-w-[210px] truncate">
+            {model.filterScopeText}
+          </ItemDescription>
+        </ItemContent>
       )}
-      {loadAllAction && (
-        <Button
-          aria-label={loadAllAction.ariaLabel}
-          size="lg"
-          title={loadAllAction.title}
-          type="button"
-          variant="outline"
-          onClick={() => onRequestLoadAll(loadAllAction.reason)}
-        >
-          {loadAllAction.label}
-        </Button>
-      )}
-      <span className="loaded-count inline-flex min-w-14 items-center justify-end gap-1.5 text-muted-foreground tabular-nums">
-        {model.loading && <Spinner aria-label="Loading rows" />}
-        {model.loadedCountText}
-      </span>
-    </div>
+      <ItemActions>
+        {loadAllAction && (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  aria-label={loadAllAction.ariaLabel}
+                  size="lg"
+                  type="button"
+                  variant="outline"
+                  onClick={() => onRequestLoadAll(loadAllAction.reason)}
+                />
+              }
+            >
+              {loadAllAction.label}
+            </TooltipTrigger>
+            <TooltipContent>{loadAllAction.title}</TooltipContent>
+          </Tooltip>
+        )}
+        <Badge aria-live="polite" variant="secondary">
+          {model.loading && <Spinner aria-label="Loading rows" data-icon="inline-start" />}
+          {model.loadedCountText}
+        </Badge>
+      </ItemActions>
+    </Item>
   );
 }

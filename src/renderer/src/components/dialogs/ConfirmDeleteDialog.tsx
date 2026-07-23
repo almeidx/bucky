@@ -1,10 +1,18 @@
-import type { ReactElement } from "react";
 import { Trash2 } from "lucide-react";
+import type { FormEvent, ReactElement } from "react";
 import { Alert, AlertDescription } from "#components/ui/alert";
-import { Button } from "#components/ui/button";
+import {
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "#components/ui/alert-dialog";
+import { Field, FieldGroup, FieldLabel } from "#components/ui/field";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
 import { Input } from "../ui/input.js";
-import { isConfirmDeleteDisabled, isDialogSubmitEvent } from "./deleteDialogState.js";
+import { isConfirmDeleteDisabled } from "./deleteDialogState.js";
 
 interface ConfirmDeleteDialogProps {
   dialog: Extract<DialogState, { kind: "confirm-delete" }>;
@@ -17,10 +25,21 @@ export function ConfirmDeleteDialog({
   setDialog,
   confirmDelete,
 }: ConfirmDeleteDialogProps): ReactElement {
+  const deleteDisabled = isConfirmDeleteDisabled(dialog);
+
+  function submitDelete(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    if (!deleteDisabled) {
+      void confirmDelete();
+    }
+  }
+
   return (
-    <div className="dialog-stack">
-      <h2>Delete</h2>
-      <p>{dialog.plan.message}</p>
+    <form className="contents" onSubmit={submitDelete}>
+      <AlertDialogHeader>
+        <AlertDialogTitle>Delete</AlertDialogTitle>
+        <AlertDialogDescription>{dialog.plan.message}</AlertDialogDescription>
+      </AlertDialogHeader>
       {dialog.plan.versioningWarning && (
         <Alert variant="destructive">
           <AlertDescription>{dialog.plan.versioningWarning}</AlertDescription>
@@ -32,28 +51,34 @@ export function ConfirmDeleteDialog({
         ))}
       </ul>
       {dialog.plan.level === "typed" && (
-        <Input
-          aria-label="Typed delete confirmation"
-          value={dialog.typed}
-          onChange={(event) => setDialog({ ...dialog, typed: event.currentTarget.value })}
-          onKeyDown={(event) => {
-            if (isDialogSubmitEvent(event) && !isConfirmDeleteDisabled(dialog)) {
-              event.preventDefault();
-              void confirmDelete();
-            }
-          }}
-        />
+        <FieldGroup>
+          <Field data-invalid={deleteDisabled}>
+            <FieldLabel className="sr-only" htmlFor="typed-delete-confirmation">
+              Typed delete confirmation
+            </FieldLabel>
+            <Input
+              aria-invalid={deleteDisabled}
+              id="typed-delete-confirmation"
+              value={dialog.typed}
+              onChange={(event) => setDialog({ ...dialog, typed: event.currentTarget.value })}
+            />
+          </Field>
+        </FieldGroup>
       )}
-      <Button
-        aria-label="Confirm delete"
-        disabled={isConfirmDeleteDisabled(dialog)}
-        onClick={() => void confirmDelete()}
-        type="button"
-        variant="destructive"
-      >
-        <Trash2 data-icon="inline-start" />
-        Delete
-      </Button>
-    </div>
+      <AlertDialogFooter>
+        <AlertDialogCancel aria-label="Cancel delete" type="button">
+          Cancel
+        </AlertDialogCancel>
+        <AlertDialogAction
+          aria-label="Confirm delete"
+          disabled={deleteDisabled}
+          type="submit"
+          variant="destructive"
+        >
+          <Trash2 data-icon="inline-start" />
+          Delete
+        </AlertDialogAction>
+      </AlertDialogFooter>
+    </form>
   );
 }

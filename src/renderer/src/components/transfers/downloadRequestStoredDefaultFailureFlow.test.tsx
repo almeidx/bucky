@@ -41,7 +41,7 @@ describe("download request stored-default failure flow", () => {
       expect(
         await screen.findByText("Download target check failed: Path probe unavailable."),
       ).toBeInTheDocument();
-      expect(screen.getByRole("dialog", { name: "Download dialog" })).toBeInTheDocument();
+      expect(screen.getByRole("dialog", { name: "Download" })).toBeInTheDocument();
       expect(screen.getByLabelText("Download destination")).toHaveValue("/tmp/default-downloads");
       expect(screen.getByLabelText("Local conflict policy")).toHaveValue("rename");
       expect(api.startDownload).not.toHaveBeenCalled();
@@ -89,7 +89,7 @@ describe("download request stored-default failure flow", () => {
       expect(
         await screen.findByText("Download start failed: Download queue unavailable."),
       ).toBeInTheDocument();
-      expect(screen.queryByRole("dialog", { name: "Download dialog" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("dialog", { name: "Download" })).not.toBeInTheDocument();
       await nextTick();
       expect(unhandled).toEqual([]);
     } finally {

@@ -29,13 +29,7 @@ export function ObjectTableRowCells({
               <ObjectTableRowIcon kind={rowPresentation.iconKind} />
               <span className="row-name">{renderedCell}</span>
               {rowPresentation.status && (
-                <Badge
-                  className="row-status"
-                  data-status={rowPresentation.status.variant}
-                  variant={
-                    rowPresentation.status.variant === "destructive" ? "destructive" : "outline"
-                  }
-                >
+                <Badge className="row-status" variant={rowPresentation.status.variant}>
                   <span className="min-w-0 truncate">{rowPresentation.status.label}</span>
                 </Badge>
               )}
@@ -55,10 +49,10 @@ export function ObjectTableRowCells({
 function ObjectTableRowIcon({ kind }: { kind: ObjectTableRowIconKind }): ReactElement {
   switch (kind) {
     case "file":
-      return <File />;
+      return <File data-icon="inline-start" />;
     case "folder":
-      return <Folder className="folder-row-icon" />;
+      return <Folder data-icon="inline-start" />;
     case "folder-open":
-      return <FolderOpen className="folder-row-icon" />;
+      return <FolderOpen data-icon="inline-start" />;
   }
 }

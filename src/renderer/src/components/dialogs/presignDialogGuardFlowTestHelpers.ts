@@ -12,7 +12,7 @@ import {
 
 export const stalePresignSelectionMessage =
   "Presign selection changed. Select the object again to create a presigned URL.";
-export const presignDialogName = "Presigned GET dialog";
+export const presignDialogName = "Presigned GET";
 
 type SnapshotChanged = BuckyApi["onSnapshotChanged"];
 type SnapshotCallback = Parameters<SnapshotChanged>[0];

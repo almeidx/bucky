@@ -3,6 +3,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { Dialog, DialogContent } from "../ui/dialog.js";
 import { DownloadDialog } from "./DownloadDialog.js";
 import type { DownloadConflictPolicy, DownloadDialogModel } from "./dialogContentState.js";
 
@@ -22,14 +23,18 @@ describe("DownloadDialog", () => {
     };
 
     render(
-      <DownloadDialog
-        alwaysAsk={false}
-        conflictPolicy="rename"
-        destination="/tmp/downloads"
-        model={downloadModel()}
-        rememberDefault={false}
-        {...actions}
-      />,
+      <Dialog open>
+        <DialogContent>
+          <DownloadDialog
+            alwaysAsk={false}
+            conflictPolicy="rename"
+            destination="/tmp/downloads"
+            model={downloadModel()}
+            rememberDefault={false}
+            {...actions}
+          />
+        </DialogContent>
+      </Dialog>,
     );
 
     const destination = screen.getByLabelText("Download destination");
@@ -82,24 +87,28 @@ describe("DownloadDialog", () => {
 
   it("hides exact-file and remember-default controls when the model disables them", () => {
     render(
-      <DownloadDialog
-        alwaysAsk={false}
-        conflictPolicy="rename"
-        destination=""
-        model={downloadModel({
-          exactFilePathMessage: undefined,
-          showRememberDefault: false,
-          showSaveAsFileButton: false,
-        })}
-        rememberDefault={false}
-        chooseDestination={() => undefined}
-        chooseFileDestination={() => undefined}
-        confirmDownload={() => undefined}
-        onAlwaysAskChange={() => undefined}
-        onConflictPolicyChange={() => undefined}
-        onDestinationChange={() => undefined}
-        onRememberDefaultChange={() => undefined}
-      />,
+      <Dialog open>
+        <DialogContent>
+          <DownloadDialog
+            alwaysAsk={false}
+            conflictPolicy="rename"
+            destination=""
+            model={downloadModel({
+              exactFilePathMessage: undefined,
+              showRememberDefault: false,
+              showSaveAsFileButton: false,
+            })}
+            rememberDefault={false}
+            chooseDestination={() => undefined}
+            chooseFileDestination={() => undefined}
+            confirmDownload={() => undefined}
+            onAlwaysAskChange={() => undefined}
+            onConflictPolicyChange={() => undefined}
+            onDestinationChange={() => undefined}
+            onRememberDefaultChange={() => undefined}
+          />
+        </DialogContent>
+      </Dialog>,
     );
 
     expect(screen.queryByLabelText("Choose exact download file")).not.toBeInTheDocument();

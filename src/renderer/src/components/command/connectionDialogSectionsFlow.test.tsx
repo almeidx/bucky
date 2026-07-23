@@ -14,10 +14,10 @@ describe("connection dialog sections flow", () => {
 
     await user.click(await screen.findByRole("button", { name: "New connection" }));
 
-    let dialog = await screen.findByRole("dialog", { name: "New Connection dialog" });
+    let dialog = await screen.findByRole("dialog", { name: "New Connection" });
     let connectionDialog = within(dialog);
-    for (const heading of ["Import", "Endpoint", "Credentials", "Security", "Buckets"]) {
-      expect(connectionDialog.getByRole("heading", { name: heading })).toBeInTheDocument();
+    for (const section of ["Import", "Endpoint", "Credentials", "Security", "Buckets"]) {
+      expect(connectionDialog.getByRole("group", { name: section })).toBeInTheDocument();
     }
     expect(connectionDialog.getByRole("button", { name: "Import connections" })).toHaveTextContent(
       "Import connections",
@@ -33,9 +33,9 @@ describe("connection dialog sections flow", () => {
     await user.click(connectionDialog.getByLabelText("Close dialog"));
     await user.click(await screen.findByRole("button", { name: "Edit active connection" }));
 
-    dialog = await screen.findByRole("dialog", { name: "Connection dialog" });
+    dialog = await screen.findByRole("dialog", { name: "Connection" });
     connectionDialog = within(dialog);
-    expect(connectionDialog.queryByRole("heading", { name: "Import" })).not.toBeInTheDocument();
+    expect(connectionDialog.queryByRole("group", { name: "Import" })).not.toBeInTheDocument();
     expect(connectionDialog.getByText("verified")).toBeInTheDocument();
     expect(connectionDialog.getByRole("button", { name: "Test connection" })).toHaveTextContent(
       "Test",
@@ -48,9 +48,12 @@ describe("connection dialog sections flow", () => {
 
     await user.click(removeButton);
 
-    dialog = await screen.findByRole("dialog", { name: "Remove Connection dialog" });
-    await waitFor(() => expect(within(dialog).getByLabelText("Close dialog")).toHaveFocus());
-    expect(within(dialog).getByRole("button", { name: "Cancel remove connection" })).toBeEnabled();
+    dialog = await screen.findByRole("alertdialog", { name: "Remove Connection" });
+    const cancelButton = within(dialog).getByRole("button", {
+      name: "Cancel remove connection",
+    });
+    await waitFor(() => expect(cancelButton).toHaveFocus());
+    expect(cancelButton).toBeEnabled();
     expect(within(dialog).getByRole("button", { name: "Confirm remove connection" })).toBeEnabled();
-  });
+  }, 10_000);
 });

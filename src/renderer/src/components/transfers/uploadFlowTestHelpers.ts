@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { userEvent, type UserEvent } from "@testing-library/user-event";
 import { renderWithMockApi } from "../../test/appTestHarness.js";
 
-export const uploadDialogName = "Upload dialog";
+export const uploadDialogName = "Upload";
 
 export async function renderUploadReady(options: Parameters<typeof renderWithMockApi>[0] = {}) {
   const result = await renderWithMockApi(options);

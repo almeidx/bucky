@@ -1,6 +1,7 @@
 import { Braces, Edit3, File, Link, Tags, Trash2 } from "lucide-react";
 import type { ReactElement } from "react";
 import { Button } from "#components/ui/button";
+import { ButtonGroup } from "#components/ui/button-group";
 import { Spinner } from "#components/ui/spinner";
 import type { InspectorActions } from "./inspectorTypes.js";
 
@@ -21,7 +22,7 @@ export function InspectorDetailsSecondaryActions({
   onTags,
 }: InspectorDetailsSecondaryActionsProps): ReactElement {
   return (
-    <div className="inspector-actions inspector-secondary-actions">
+    <ButtonGroup className="m-4 w-[calc(100%-2rem)]" orientation="vertical">
       <Button
         aria-label="Preview object"
         disabled={previewPending}
@@ -52,6 +53,6 @@ export function InspectorDetailsSecondaryActions({
         <Trash2 data-icon="inline-start" />
         Delete
       </Button>
-    </div>
+    </ButtonGroup>
   );
 }

@@ -34,10 +34,10 @@ describe("tag dialog flow", () => {
         true,
       ),
     );
-    expect(screen.getByLabelText("Tags")).toHaveValue("env=prod\nteam=platform");
+    expect(screen.getByRole("textbox", { name: "Tags" })).toHaveValue("env=prod\nteam=platform");
 
-    await user.clear(screen.getByLabelText("Tags"));
-    await user.type(screen.getByLabelText("Tags"), "env=dev");
+    await user.clear(screen.getByRole("textbox", { name: "Tags" }));
+    await user.type(screen.getByRole("textbox", { name: "Tags" }), "env=dev");
     await user.click(screen.getByLabelText("Save Tags"));
 
     await waitFor(() =>
@@ -79,9 +79,9 @@ describe("tag dialog flow", () => {
         true,
       ),
     );
-    expect(screen.getByLabelText("Tags")).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: "Tags" })).toHaveValue("");
 
-    await user.type(screen.getByLabelText("Tags"), "team=platform");
+    await user.type(screen.getByRole("textbox", { name: "Tags" }), "team=platform");
     await user.click(screen.getByLabelText("Save Tags"));
 
     await waitFor(() =>
@@ -101,9 +101,9 @@ describe("tag dialog flow", () => {
 
     await user.click(screen.getByLabelText("Edit tags"));
     expect(await screen.findByText(/Tags are written in place/u)).toBeInTheDocument();
-    expect(screen.getByLabelText("Tags")).toHaveValue("env=prod\nteam=platform");
+    expect(screen.getByRole("textbox", { name: "Tags" })).toHaveValue("env=prod\nteam=platform");
 
-    await user.clear(screen.getByLabelText("Tags"));
+    await user.clear(screen.getByRole("textbox", { name: "Tags" }));
     await user.click(screen.getByLabelText("Save Tags"));
 
     await waitFor(() =>

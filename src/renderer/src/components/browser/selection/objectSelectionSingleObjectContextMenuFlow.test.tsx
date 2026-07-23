@@ -111,7 +111,7 @@ describe("object selection single-object context-menu flow", () => {
     await user.keyboard("{Escape}");
 
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Object preview" })).not.toBeInTheDocument(),
+      expect(screen.queryByRole("dialog", { name: "manifest.json" })).not.toBeInTheDocument(),
     );
     expect(objectList).toHaveFocus();
   });

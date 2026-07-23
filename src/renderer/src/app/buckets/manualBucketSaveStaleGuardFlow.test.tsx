@@ -62,7 +62,7 @@ describe("manual bucket save stale guard flow", () => {
         "Manual bucket context changed. Open the bucket dialog again to continue.",
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Manual Bucket dialog" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Manual Bucket" })).toBeNull();
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("archive/");
     expect(api.updateTab).not.toHaveBeenCalled();
     expect(api.listPrefix).not.toHaveBeenCalled();
@@ -102,7 +102,7 @@ describe("manual bucket save stale guard flow", () => {
         "Manual bucket context changed. Open the bucket dialog again to continue.",
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Manual Bucket dialog" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Manual Bucket" })).toBeNull();
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("");
     expect(api.updateTab).not.toHaveBeenCalled();
     expect(api.listPrefix).not.toHaveBeenCalled();

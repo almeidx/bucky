@@ -11,7 +11,7 @@ import {
   selectManifest,
 } from "../../test/appTestHarness.js";
 
-export const tagsDialogName = "Tags dialog";
+export const tagsDialogName = "Tags";
 export const staleTagSelectionStatus =
   "Tag edit selection changed. Select the object again to edit tags.";
 
@@ -63,8 +63,8 @@ export async function editTags(
   dialog: HTMLElement,
   value = "env=stage",
 ): Promise<void> {
-  await user.clear(within(dialog).getByLabelText("Tags"));
-  await user.type(within(dialog).getByLabelText("Tags"), value);
+  await user.clear(within(dialog).getByRole("textbox", { name: "Tags" }));
+  await user.type(within(dialog).getByRole("textbox", { name: "Tags" }), value);
 }
 
 export async function submitTags(user: UserEvent, dialog: HTMLElement): Promise<void> {

@@ -2,6 +2,7 @@ import { Check } from "lucide-react";
 import type { ReactElement } from "react";
 import { Button } from "#components/ui/button";
 import type { RenameDialogState } from "../../state/dialogStore.js";
+import { DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { BatchRenameDestinationControls } from "./BatchRenameDestinationControls.js";
 import { BatchRenameRiskNotice } from "./BatchRenameRiskNotice.js";
 import { BatchRenameTypedConfirmation } from "./BatchRenameTypedConfirmation.js";
@@ -25,30 +26,34 @@ export function BatchRenameDialog({
 }: BatchRenameDialogProps): ReactElement {
   return (
     <form
-      className="dialog-stack"
+      className="flex flex-col gap-4"
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
         void form.handleSubmit();
       }}
     >
-      <h2>{dialog.operation === "copy" ? "Copy" : "Rename / Move"}</h2>
+      <DialogHeader>
+        <DialogTitle>{dialog.operation === "copy" ? "Copy" : "Rename / Move"}</DialogTitle>
+      </DialogHeader>
       <BatchRenameDestinationControls form={form} onFieldChange={onFieldChange} />
       <BatchRenameRiskNotice dialog={dialog} />
       <BatchRenameTypedConfirmation dialog={dialog} form={form} onFieldChange={onFieldChange} />
-      <form.Subscribe selector={(state) => state.values}>
-        {(values) => (
-          <Button
-            aria-label={dialog.operation === "copy" ? "Start copy" : "Start rename or move"}
-            disabled={isRenameDisabled(renameDialogWithFormValues(dialog, values))}
-            type="submit"
-            variant="outline"
-          >
-            <Check data-icon="inline-start" />
-            Start
-          </Button>
-        )}
-      </form.Subscribe>
+      <DialogFooter>
+        <form.Subscribe selector={(state) => state.values}>
+          {(values) => (
+            <Button
+              aria-label={dialog.operation === "copy" ? "Start copy" : "Start rename or move"}
+              disabled={isRenameDisabled(renameDialogWithFormValues(dialog, values))}
+              type="submit"
+              variant="outline"
+            >
+              <Check data-icon="inline-start" />
+              Start
+            </Button>
+          )}
+        </form.Subscribe>
+      </DialogFooter>
     </form>
   );
 }

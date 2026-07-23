@@ -10,18 +10,13 @@ interface BatchRenameRiskNoticeProps {
 export function BatchRenameRiskNotice({ dialog }: BatchRenameRiskNoticeProps): ReactElement {
   return (
     <>
-      {dialog.operation === "copy" ? (
-        <p>
-          S3 copy leaves originals in place. Partial failure may leave only some destination objects
-          copied. Destination conflicts use the batch policy above.
-        </p>
-      ) : (
-        <p>
-          S3 move is copy followed by delete. Originals are deleted only after their copy succeeds.
-          This is not atomic; partial failure may leave data in both the source and destination.
-          Destination conflicts use the batch policy above.
-        </p>
-      )}
+      <Alert>
+        <AlertDescription>
+          {dialog.operation === "copy"
+            ? "S3 copy leaves originals in place. Partial failure may leave only some destination objects copied. Destination conflicts use the batch policy above."
+            : "S3 move is copy followed by delete. Originals are deleted only after their copy succeeds. This is not atomic; partial failure may leave data in both the source and destination. Destination conflicts use the batch policy above."}
+        </AlertDescription>
+      </Alert>
       {dialog.remoteConflictPolicy === "overwrite" && (
         <Alert variant="destructive">
           <AlertDescription>

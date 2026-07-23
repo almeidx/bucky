@@ -22,12 +22,8 @@ describe("ObjectTableGridTable", () => {
     const { rerender } = render(<ObjectTableGridTableProbe status="warning" />);
 
     expect(screen.getByText("Warning").closest('[data-slot="badge"]')).toHaveAttribute(
-      "data-status",
-      "warning",
-    );
-    expect(screen.getByText("Warning").closest('[data-slot="badge"]')).toHaveAttribute(
       "data-variant",
-      "outline",
+      "secondary",
     );
     expect(screen.getByText("Warning")).toHaveClass("min-w-0", "truncate");
 

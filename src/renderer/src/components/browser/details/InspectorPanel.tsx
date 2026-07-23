@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { ScrollArea } from "#components/ui/scroll-area";
+import { cn } from "../../../lib/utils.js";
 import type { HeadObjectDetails, ObjectRow } from "../../../../../shared/types.js";
 import { Inspector } from "./Inspector.js";
 
@@ -23,6 +24,8 @@ interface InspectorPanelProps {
   onTags(): void;
 }
 
+// This is a persistent inline workspace region, not an overlay, so Sheet would change the
+// interaction model. Its contents are composed from stock shadcn primitives.
 export function InspectorPanel({
   bucket,
   details,
@@ -45,7 +48,7 @@ export function InspectorPanel({
   return (
     <aside
       aria-hidden={inspectorOpen ? undefined : "true"}
-      className={inspectorOpen ? "inspector" : "inspector collapsed"}
+      className={cn("inspector", !inspectorOpen && "collapsed")}
     >
       <ScrollArea className="inspector-scroll-area">
         <Inspector

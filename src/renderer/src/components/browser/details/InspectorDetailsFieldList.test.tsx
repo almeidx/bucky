@@ -20,8 +20,16 @@ describe("InspectorDetailsFieldList", () => {
       />,
     );
 
-    expect(textFor(container, "dt")).toEqual(["Bucket", "Content type", "User metadata"]);
-    expect(textFor(container, "dd")).toEqual(["example-backups", "", "owner=ops"]);
+    expect(textFor(container, '[data-slot="item-title"]')).toEqual([
+      "Bucket",
+      "Content type",
+      "User metadata",
+    ]);
+    expect(textFor(container, '[data-slot="item-description"]')).toEqual([
+      "example-backups",
+      "",
+      "owner=ops",
+    ]);
   });
 });
 

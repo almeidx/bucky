@@ -19,7 +19,7 @@ describe("command palette no-connection shell flow", () => {
 
     await user.click(screen.getByRole("button", { name: "New connection" }));
 
-    const dialog = await screen.findByRole("dialog", { name: "New Connection dialog" });
+    const dialog = await screen.findByRole("dialog", { name: "New Connection" });
     const connectionDialog = within(dialog);
     expect(connectionDialog.getByRole("heading", { name: "New Connection" })).toBeInTheDocument();
     expect(connectionDialog.getByLabelText("Display name")).toHaveValue("");
@@ -32,9 +32,7 @@ describe("command palette no-connection shell flow", () => {
     fireEvent.click(backdrop as HTMLElement);
 
     await waitFor(() =>
-      expect(
-        screen.queryByRole("dialog", { name: "New Connection dialog" }),
-      ).not.toBeInTheDocument(),
+      expect(screen.queryByRole("dialog", { name: "New Connection" })).not.toBeInTheDocument(),
     );
     expect(screen.getByText("0 connections")).toBeInTheDocument();
     expect(screen.getByText("0 buckets")).toBeInTheDocument();

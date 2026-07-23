@@ -77,12 +77,14 @@ describe("theme mode flow", () => {
     let changeListener: (() => void) | undefined;
     Object.defineProperty(window, "matchMedia", {
       configurable: true,
-      value: vi.fn(() => ({
+      value: vi.fn((query: string) => ({
         get matches() {
-          return systemDark;
+          return query === "(prefers-color-scheme: dark)" && systemDark;
         },
         addEventListener: vi.fn((_type: string, listener: () => void) => {
-          changeListener = listener;
+          if (query === "(prefers-color-scheme: dark)") {
+            changeListener = listener;
+          }
         }),
         removeEventListener: vi.fn(),
       })),

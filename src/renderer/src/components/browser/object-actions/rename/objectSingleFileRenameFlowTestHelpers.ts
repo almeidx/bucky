@@ -7,7 +7,7 @@ import { makeObjectRow } from "../../../../../../shared/model.js";
 import type { ObjectRow } from "../../../../../../shared/types.js";
 import { renderWithMockApi } from "../../../../test/appTestHarness.js";
 
-export const renameFileDialogName = "Rename File dialog";
+export const renameFileDialogName = "Rename File";
 
 type SourceObjectRowOverrides = Partial<Parameters<typeof makeObjectRow>[0]>;
 

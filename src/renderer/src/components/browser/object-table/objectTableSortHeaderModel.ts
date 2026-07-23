@@ -3,11 +3,12 @@ import {
   type ObjectTableSortColumn,
   type ObjectTableSortState,
 } from "./objectTableTypes.js";
+import { cn } from "../../../lib/utils.js";
 
 export interface ObjectTableSortHeaderModel {
   ariaLabel: string;
   ariaSort: "ascending" | "descending" | "none";
-  buttonClassName: string;
+  buttonVariant: "ghost" | "secondary";
   column: ObjectTableSortColumn;
   columnIndex: number;
   iconClassName: string;
@@ -24,10 +25,10 @@ export function buildObjectTableSortHeaderModel(
   return {
     ariaLabel: `Sort by ${label.toLowerCase()}`,
     ariaSort: active ? (sort.direction === "desc" ? "descending" : "ascending") : "none",
-    buttonClassName: active ? "sort active" : "sort",
+    buttonVariant: active ? "secondary" : "ghost",
     column,
     columnIndex,
-    iconClassName: active && sort.direction === "desc" ? "flip" : "",
+    iconClassName: cn(active && sort.direction === "desc" && "rotate-180"),
     label,
   };
 }

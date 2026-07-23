@@ -1,5 +1,7 @@
 import { formatBytes } from "../../../../shared/model.js";
-import type { OperationReport, TransferItem } from "../../../../shared/types.js";
+import type { OperationReport, TransferItem, TransferStatus } from "../../../../shared/types.js";
+
+export type StatusBadgeVariant = "default" | "destructive" | "outline" | "secondary";
 
 export function formatOperationKind(kind: OperationReport["kind"]): string {
   return kind
@@ -10,6 +12,19 @@ export function formatOperationKind(kind: OperationReport["kind"]): string {
 
 export function formatStatusLabel(status: string): string {
   return status.slice(0, 1).toUpperCase() + status.slice(1);
+}
+
+export function statusBadgeVariant(status: TransferStatus): StatusBadgeVariant {
+  if (status === "failed") {
+    return "destructive";
+  }
+  if (status === "succeeded") {
+    return "default";
+  }
+  if (status === "running" || status === "canceling") {
+    return "secondary";
+  }
+  return "outline";
 }
 
 export function isCancelableReport(report: OperationReport): boolean {

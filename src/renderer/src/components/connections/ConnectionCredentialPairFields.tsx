@@ -14,13 +14,13 @@ export function ConnectionCredentialPairFields({
   requiresCredentialPair,
 }: ConnectionCredentialPairFieldsProps): ReactElement {
   return (
-    <FieldGroup className="connection-field-grid">
+    <FieldGroup className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <form.Field name="accessKeyId">
         {(field) => {
           const errorId = "connection-access-key-id-error";
           const invalid = connectionFieldHasError(field.state.meta.errors);
           return (
-            <Field className="connection-field" data-invalid={invalid || undefined}>
+            <Field data-invalid={invalid || undefined}>
               <FieldLabel htmlFor="connection-access-key-id">Access key ID</FieldLabel>
               <Input
                 aria-describedby={invalid ? errorId : undefined}
@@ -43,7 +43,7 @@ export function ConnectionCredentialPairFields({
           const errorId = "connection-secret-access-key-error";
           const invalid = connectionFieldHasError(field.state.meta.errors);
           return (
-            <Field className="connection-field" data-invalid={invalid || undefined}>
+            <Field data-invalid={invalid || undefined}>
               <FieldLabel htmlFor="connection-secret-access-key">Secret access key</FieldLabel>
               <Input
                 aria-describedby={invalid ? errorId : undefined}

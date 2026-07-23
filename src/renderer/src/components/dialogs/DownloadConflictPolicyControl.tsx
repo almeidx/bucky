@@ -1,6 +1,6 @@
 import { type ReactElement } from "react";
 import { Field, FieldLabel } from "../ui/field.js";
-import { NativeSelect } from "../ui/native-select.js";
+import { NativeSelect, NativeSelectOption } from "../ui/native-select.js";
 import type { DownloadConflictPolicy, DownloadDialogModel } from "./dialogContentState.js";
 import type { DownloadDialogFormApi } from "./useDownloadDialogForm.js";
 
@@ -33,9 +33,9 @@ export function DownloadConflictPolicyControl({
             }}
           >
             {options.map((option) => (
-              <option key={option.value} value={option.value}>
+              <NativeSelectOption key={option.value} value={option.value}>
                 {option.label}
-              </option>
+              </NativeSelectOption>
             ))}
           </NativeSelect>
         </Field>

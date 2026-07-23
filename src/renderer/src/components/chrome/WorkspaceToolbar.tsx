@@ -1,6 +1,7 @@
 import { ListFilter } from "lucide-react";
 import type { ReactElement } from "react";
 import { PathBar } from "../browser/shell/PathBar.js";
+import { Field, FieldGroup, FieldLabel } from "../ui/field.js";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group.js";
 import { WorkspaceToolbarLoadStatus } from "./WorkspaceToolbarLoadStatus.js";
 import { WorkspaceToolbarNavigationControls } from "./WorkspaceToolbarNavigationControls.js";
@@ -29,7 +30,7 @@ export function WorkspaceToolbar({
   const model = buildWorkspaceToolbarModel({ activeTab, inspectorOpen, transferDrawerOpen });
 
   return (
-    <div className="toolbar flex min-w-0 items-center gap-2">
+    <div aria-label="Object browser" className="flex min-w-0 items-center gap-2" role="toolbar">
       <WorkspaceToolbarNavigationControls
         model={model}
         onNavigateHistory={onNavigateHistory}
@@ -38,21 +39,26 @@ export function WorkspaceToolbar({
         onUpload={onUpload}
       />
       <PathBar inputRef={pathInputRef} value={model.pathValue} onSubmit={onPathSubmit} />
-      <div className="bucket-filter w-[min(320px,28vw)] shrink-0">
-        <InputGroup className="h-[38px]">
-          <InputGroupInput
-            aria-label="Toolbar filter loaded rows"
-            id="toolbar-loaded-row-filter"
-            ref={filterInputRef}
-            value={model.filterText}
-            onChange={(event) => onFilterTextChange(event.currentTarget.value)}
-            placeholder="Filter loaded rows"
-          />
-          <InputGroupAddon>
-            <ListFilter />
-          </InputGroupAddon>
-        </InputGroup>
-      </div>
+      <FieldGroup className="bucket-filter w-[min(320px,28vw)] shrink-0">
+        <Field>
+          <FieldLabel className="sr-only" htmlFor="toolbar-loaded-row-filter">
+            Filter loaded rows
+          </FieldLabel>
+          <InputGroup>
+            <InputGroupInput
+              aria-label="Toolbar filter loaded rows"
+              id="toolbar-loaded-row-filter"
+              ref={filterInputRef}
+              value={model.filterText}
+              onChange={(event) => onFilterTextChange(event.currentTarget.value)}
+              placeholder="Filter loaded rows"
+            />
+            <InputGroupAddon>
+              <ListFilter data-icon="inline-start" />
+            </InputGroupAddon>
+          </InputGroup>
+        </Field>
+      </FieldGroup>
       <WorkspaceToolbarLoadStatus
         filterText={model.filterText}
         page={page}

@@ -17,8 +17,9 @@ describe("object list filter loaded rows flow", () => {
     expect(screen.queryByPlaceholderText("Search current bucket")).not.toBeInTheDocument();
     expect(screen.queryByPlaceholderText("Filter current bucket")).not.toBeInTheDocument();
     expect(screen.getAllByPlaceholderText("Filter loaded rows")).toHaveLength(1);
-    expect(screen.getByLabelText("Toolbar filter loaded rows")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Filter loaded rows")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Filter loaded rows")).toBe(
+      screen.getByLabelText("Toolbar filter loaded rows"),
+    );
 
     await user.type(screen.getByLabelText("Toolbar filter loaded rows"), "readme");
 

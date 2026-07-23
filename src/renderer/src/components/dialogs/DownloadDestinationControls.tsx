@@ -1,7 +1,11 @@
 import { type ReactElement } from "react";
-import { Button } from "#components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "../ui/field.js";
-import { Input } from "../ui/input.js";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "../ui/input-group.js";
 import type { DownloadDialogModel } from "./dialogContentState.js";
 import type { DownloadDialogFormApi } from "./useDownloadDialogForm.js";
 
@@ -28,8 +32,8 @@ export function DownloadDestinationControls({
       {(field) => (
         <Field>
           <FieldLabel htmlFor="download-destination">Download destination</FieldLabel>
-          <div className="download-path-row">
-            <Input
+          <InputGroup>
+            <InputGroupInput
               aria-label="Download destination"
               id="download-destination"
               name={field.name}
@@ -42,25 +46,25 @@ export function DownloadDestinationControls({
               }}
               placeholder={model.destinationPlaceholder}
             />
-            <Button
-              aria-label="Choose download destination"
-              onClick={() => void chooseDestination()}
-              type="button"
-              variant="outline"
-            >
-              Browse
-            </Button>
-            {model.showSaveAsFileButton && (
-              <Button
-                aria-label="Choose exact download file"
-                onClick={() => void chooseFileDestination()}
+            <InputGroupAddon align="inline-end">
+              <InputGroupButton
+                aria-label="Choose download destination"
+                onClick={() => void chooseDestination()}
                 type="button"
-                variant="outline"
               >
-                Save as file
-              </Button>
-            )}
-          </div>
+                Browse
+              </InputGroupButton>
+              {model.showSaveAsFileButton && (
+                <InputGroupButton
+                  aria-label="Choose exact download file"
+                  onClick={() => void chooseFileDestination()}
+                  type="button"
+                >
+                  Save as file
+                </InputGroupButton>
+              )}
+            </InputGroupAddon>
+          </InputGroup>
           {model.exactFilePathMessage && (
             <FieldDescription>{model.exactFilePathMessage}</FieldDescription>
           )}

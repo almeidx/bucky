@@ -14,7 +14,10 @@ describe("DiagnosticsEntriesList", () => {
     const list = screen.getByRole("list", { name: "Diagnostic entries" });
     expect(document.querySelector('[data-slot="scroll-area"]')).toBeInTheDocument();
     expect(list).toHaveAttribute("data-slot", "item-group");
-    expect(within(list).getByRole("listitem")).toHaveAttribute("data-slot", "item");
+    expect(within(list).getByRole("listitem", { name: "list-prefix" })).toHaveAttribute(
+      "data-slot",
+      "item",
+    );
     expect(within(list).getByText("list-prefix")).toBeInTheDocument();
     expect(within(list).getByText("The provider denied list prefix.")).toBeInTheDocument();
     expect(within(list).getByText("Endpoint")).toBeInTheDocument();

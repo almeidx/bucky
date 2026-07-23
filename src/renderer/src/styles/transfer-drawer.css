@@ -1,16 +1,8 @@
 .transfer-drawer {
   grid-row: 4;
   min-height: 0;
-  border-top: 1px solid var(--app-border);
-  background: var(--surface-muted);
-}
-
-.transfer-drawer > [data-slot="collapsible"],
-.transfer-drawer .transfer-drawer-content {
-  display: contents;
-}
-
-.transfer-drawer .transfer-drawer-separator {
-  width: auto;
-  margin: 0 10px 10px;
+  align-items: stretch;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  overflow: hidden;
 }

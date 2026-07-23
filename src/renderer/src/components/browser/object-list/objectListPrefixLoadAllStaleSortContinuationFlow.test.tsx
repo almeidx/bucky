@@ -24,7 +24,7 @@ describe("object list prefix load-all stale sort continuation integration", () =
     await screen.findByText("b.bin");
     vi.mocked(api.updateTab).mockClear();
     await user.click(screen.getByRole("button", { name: "Sort by size" }));
-    const dialog = await screen.findByRole("dialog", { name: "Load All and Sort dialog" });
+    const dialog = await screen.findByRole("dialog", { name: "Load All and Sort" });
     await user.click(within(dialog).getByRole("button", { name: "Load all and sort" }));
     await waitFor(() =>
       expect(listPrefix).toHaveBeenLastCalledWith(

@@ -1,7 +1,7 @@
 /* @vitest-environment jsdom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { installAppTestHooks } from "../../test/appTestHarness.js";
@@ -83,7 +83,12 @@ describe("transfer drawer operation retry actions flow", () => {
 
     await renderRestoredOperationReports([report]);
 
-    expect(await screen.findByText("Rename · failed")).toBeInTheDocument();
+    const reportView = within(await screen.findByRole("article", { name: "Rename" }));
+    expect(
+      reportView.getByText("Failed", {
+        selector: '[data-slot="card-title"] [data-slot="badge"]',
+      }),
+    ).toBeVisible();
     expect(screen.queryByLabelText("Retry rename operation")).not.toBeInTheDocument();
   });
 });

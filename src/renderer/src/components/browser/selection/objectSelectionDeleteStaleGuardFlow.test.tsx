@@ -53,7 +53,7 @@ describe("object selection delete stale-guard flow", () => {
     expect(
       await screen.findByText("Delete selection changed. Select the items again to delete."),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Delete dialog" })).toBeNull();
+    expect(screen.queryByRole("alertdialog", { name: "Delete" })).toBeNull();
     expect(api.startDelete).not.toHaveBeenCalled();
   });
 
@@ -74,7 +74,7 @@ describe("object selection delete stale-guard flow", () => {
     await selectManifest(user);
 
     await user.click(screen.getByLabelText("Delete"));
-    const dialog = await screen.findByRole("dialog", { name: "Delete dialog" });
+    const dialog = await screen.findByRole("alertdialog", { name: "Delete" });
     expect(within(dialog).getByText("Delete manifest.json?")).toBeInTheDocument();
 
     await waitFor(() => expect(pushSnapshot).toBeDefined());
@@ -86,7 +86,7 @@ describe("object selection delete stale-guard flow", () => {
     expect(
       await screen.findByText("Delete selection changed. Select the items again to delete."),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Delete dialog" })).toBeNull();
+    expect(screen.queryByRole("alertdialog", { name: "Delete" })).toBeNull();
     expect(api.startDelete).not.toHaveBeenCalled();
   });
 
@@ -109,7 +109,7 @@ describe("object selection delete stale-guard flow", () => {
     await selectManifest(user);
 
     await user.click(screen.getByLabelText("Delete"));
-    const dialog = await screen.findByRole("dialog", { name: "Delete dialog" });
+    const dialog = await screen.findByRole("alertdialog", { name: "Delete" });
     await user.click(within(dialog).getByLabelText("Confirm delete"));
 
     await waitFor(() =>
@@ -133,6 +133,6 @@ describe("object selection delete stale-guard flow", () => {
       await screen.findByText("Delete selection changed. Select the items again to delete."),
     ).toBeInTheDocument();
     expect(screen.queryByText("Delete start failed: Delete queue unavailable.")).toBeNull();
-    expect(screen.queryByRole("dialog", { name: "Delete dialog" })).toBeNull();
+    expect(screen.queryByRole("alertdialog", { name: "Delete" })).toBeNull();
   });
 });

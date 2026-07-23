@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { decodePng, summarizePixels } from "./visualPixelStats.js";
 
 export async function expectToolbarFilterLayoutAndPixels(page: Page): Promise<void> {
-  const toolbar = page.locator(".toolbar").first();
+  const toolbar = page.getByRole("toolbar", { name: "Object browser" });
   const filter = page.locator(".bucket-filter");
   await expect(toolbar).toBeVisible();
   await expect(filter).toHaveCount(1);
@@ -10,7 +10,7 @@ export async function expectToolbarFilterLayoutAndPixels(page: Page): Promise<vo
   await expect(page.getByPlaceholder("Filter loaded rows")).toHaveCount(1);
   const metrics = await toolbar.evaluate((element) => {
     const filterElement = element.querySelector(".bucket-filter");
-    const pathbar = element.querySelector(".pathbar");
+    const pathbar = element.querySelector("form[aria-label='Path navigation']");
     if (!(filterElement instanceof HTMLElement) || !(pathbar instanceof HTMLElement)) {
       throw new Error("Toolbar should expose one path bar and one filter control.");
     }
@@ -33,7 +33,8 @@ export async function expectToolbarFilterLayoutAndPixels(page: Page): Promise<vo
   expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.toolbarWidth + 1);
   expect(metrics.pathbarWidth).toBeGreaterThan(350);
   expect(metrics.filterWidth).toBeGreaterThanOrEqual(300);
-  expect(metrics.filterHeight).toBeGreaterThanOrEqual(36);
+  expect(metrics.filterHeight).toBeGreaterThanOrEqual(28);
+  expect(metrics.filterHeight).toBeLessThanOrEqual(30);
   expect(metrics.pathbarToFilterGap).toBeGreaterThanOrEqual(8);
   expect(metrics.filterRightGap).toBeGreaterThanOrEqual(0);
   expect(metrics.verticalOffset).toBeLessThanOrEqual(1);
@@ -56,8 +57,8 @@ export async function expectToolbarFilterLayoutAndPixels(page: Page): Promise<vo
   }
 
   expect(image.width).toBeGreaterThanOrEqual(300);
-  expect(image.height).toBeGreaterThanOrEqual(36);
-  expect(stats.total).toBeGreaterThan(10_000);
+  expect(image.height).toBeGreaterThanOrEqual(28);
+  expect(stats.total).toBeGreaterThan(8_000);
   expect(stats.coarseColors).toBeGreaterThan(5);
   expect(stats.nonWhite / stats.total).toBeGreaterThan(0.02);
   expect(mutedText).toBeGreaterThan(10);
@@ -67,8 +68,8 @@ export async function expectBrowserStatusLayoutAndPixels(page: Page): Promise<vo
   const statusbar = page.getByLabel("Browser status");
   await expect(statusbar).toBeVisible();
   const metrics = await statusbar.evaluate((element) => {
-    const groups = [...element.querySelectorAll(".statusbar-group")];
-    const labels = [...element.querySelectorAll(".statusbar-group span")];
+    const groups = [...element.querySelectorAll("[data-slot='item-content']")];
+    const labels = [...element.querySelectorAll("[data-slot='item-description']")];
     if (groups.length !== 2 || labels.length < 5) {
       throw new Error("Browser status should render primary and context status groups.");
     }

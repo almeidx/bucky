@@ -6,6 +6,7 @@ import {
   useRendererActiveTab,
   useRendererConnections,
 } from "../../state/rendererSnapshotStore.js";
+import { Sidebar as SidebarSurface, SidebarContent } from "../ui/sidebar.js";
 import { SidebarBucketSection } from "./SidebarBucketSection.js";
 import { SidebarConnectionSection } from "./SidebarConnectionSection.js";
 import { SidebarRuntimeCapabilities } from "./SidebarRuntimeCapabilities.js";
@@ -31,27 +32,29 @@ export function Sidebar({
   const testingConnectionId = useTestingConnectionId();
 
   return (
-    <aside className="sidebar">
-      <SidebarConnectionSection
-        activeConnection={activeConnection}
-        connections={connections}
-        testingConnectionId={testingConnectionId}
-        onEditConnection={onEditConnection}
-        onNewConnection={onNewConnection}
-        onSelectConnection={onSelectConnection}
-      />
-      <SidebarBucketSection
-        activeConnection={activeConnection}
-        activeTab={activeTab}
-        buckets={buckets}
-        bucketListNotice={bucketListNotice}
-        onAddManualBucket={onAddManualBucket}
-        onBucketAuxClick={onBucketAuxClick}
-        onBucketContextMenu={onBucketContextMenu}
-        onChooseBucket={onChooseBucket}
-        onRefreshBuckets={onRefreshBuckets}
-      />
+    <SidebarSurface className="sidebar" collapsible="none">
+      <SidebarContent>
+        <SidebarConnectionSection
+          activeConnection={activeConnection}
+          connections={connections}
+          testingConnectionId={testingConnectionId}
+          onEditConnection={onEditConnection}
+          onNewConnection={onNewConnection}
+          onSelectConnection={onSelectConnection}
+        />
+        <SidebarBucketSection
+          activeConnection={activeConnection}
+          activeTab={activeTab}
+          buckets={buckets}
+          bucketListNotice={bucketListNotice}
+          onAddManualBucket={onAddManualBucket}
+          onBucketAuxClick={onBucketAuxClick}
+          onBucketContextMenu={onBucketContextMenu}
+          onChooseBucket={onChooseBucket}
+          onRefreshBuckets={onRefreshBuckets}
+        />
+      </SidebarContent>
       <SidebarRuntimeCapabilities />
-    </aside>
+    </SidebarSurface>
   );
 }

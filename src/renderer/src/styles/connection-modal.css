@@ -1,8 +1,0 @@
-.connection-modal {
-  width: min(900px, calc(100vw - 64px));
-  padding: 0;
-}
-
-.connection-modal [data-slot="dialog-close"] {
-  right: 24px;
-}

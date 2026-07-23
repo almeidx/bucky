@@ -19,7 +19,7 @@ export function ConnectionRegionField({
         const errorId = "connection-region-error";
         const invalid = connectionFieldHasError(field.state.meta.errors);
         return (
-          <Field className="connection-field" data-invalid={invalid || undefined}>
+          <Field data-invalid={invalid || undefined}>
             <FieldLabel htmlFor="connection-region">Region</FieldLabel>
             <Input
               aria-describedby={invalid ? errorId : undefined}

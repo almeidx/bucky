@@ -24,12 +24,12 @@ describe("workspace chrome status flow", () => {
     });
 
     const inspectorToggle = screen.getByRole("button", { name: "Toggle inspector" });
+    const transferToggle = screen.getByRole("button", { name: "Toggle transfers" });
+    const viewControls = screen.getByRole("group", { name: "Workspace views" });
     expect(inspectorToggle).toHaveAttribute("aria-pressed", "false");
-    expect(inspectorToggle).toHaveAttribute("data-slot", "toggle");
-    expect(screen.getByRole("button", { name: "Toggle transfers" })).toHaveAttribute(
-      "data-slot",
-      "toggle",
-    );
+    expect(transferToggle).toHaveAttribute("aria-pressed", "true");
+    expect(viewControls).toContainElement(inspectorToggle);
+    expect(viewControls).toContainElement(transferToggle);
     expect(document.querySelector(".content-grid")).toHaveClass("inspector-closed");
     expect(document.querySelector("aside.inspector")).toHaveAttribute("aria-hidden", "true");
     const warning = screen.getByRole("alert");
@@ -37,7 +37,7 @@ describe("workspace chrome status flow", () => {
     expect(warning).toHaveTextContent("TLS validation is disabled.");
 
     await user.click(inspectorToggle);
-    await user.click(screen.getByRole("button", { name: "Toggle transfers" }));
+    await user.click(transferToggle);
     await user.click(
       screen.getByRole("button", { name: "Dismiss warning: TLS validation is disabled." }),
     );

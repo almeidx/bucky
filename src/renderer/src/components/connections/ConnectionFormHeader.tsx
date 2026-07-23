@@ -1,6 +1,7 @@
 import { ReactElement } from "react";
 import type { ConnectionMetadata } from "../../../../shared/types.js";
 import { Badge } from "../ui/badge.js";
+import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { providerDisplayName } from "./connectionHelpers.js";
 import type { ConnectionFormValues } from "./connectionFormTypes.js";
 
@@ -14,21 +15,17 @@ export function ConnectionFormHeader({
   provider,
 }: ConnectionFormHeaderProps): ReactElement {
   return (
-    <div className="connection-form-header">
-      <div>
-        <h2>{connection ? "Connection" : "New Connection"}</h2>
-        <span>{providerDisplayName(provider)}</span>
+    <DialogHeader>
+      <DialogTitle>{connection ? "Connection" : "New Connection"}</DialogTitle>
+      <div className="flex items-center justify-between gap-2">
+        <DialogDescription>{providerDisplayName(provider)}</DialogDescription>
+        {connection && (
+          <Badge variant={connectionStatusBadgeVariant(connection.status)}>
+            {connection.status}
+          </Badge>
+        )}
       </div>
-      {connection && (
-        <Badge
-          className={`connection-form-status ${connection.status}`}
-          variant={connectionStatusBadgeVariant(connection.status)}
-        >
-          <span className={`status-dot ${connection.status}`} />
-          {connection.status}
-        </Badge>
-      )}
-    </div>
+    </DialogHeader>
   );
 }
 

@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
+import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { FieldGroup } from "../ui/field.js";
 import { ManualBucketDialogActions } from "./ManualBucketDialogActions.js";
 import { ManualBucketDialogField } from "./ManualBucketDialogField.js";
@@ -30,15 +31,19 @@ export function ManualBucketDialog({
 
   return (
     <form
-      className="dialog-stack"
+      className="flex flex-col gap-4"
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
         void form.handleSubmit();
       }}
     >
-      <h2>Manual Bucket</h2>
-      <p>Pin a bucket when bucket discovery is blocked or incomplete.</p>
+      <DialogHeader>
+        <DialogTitle>Manual Bucket</DialogTitle>
+        <DialogDescription>
+          Pin a bucket when bucket discovery is blocked or incomplete.
+        </DialogDescription>
+      </DialogHeader>
       <FieldGroup>
         <ManualBucketDialogField form={form} onBucketChange={updateBucket} />
       </FieldGroup>

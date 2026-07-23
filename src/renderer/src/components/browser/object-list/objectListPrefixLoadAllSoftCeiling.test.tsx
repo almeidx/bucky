@@ -81,9 +81,7 @@ describe("object list prefix load-all soft-ceiling integration", () => {
     expect(await screen.findByText("Row Soft Ceiling")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Keep row soft ceiling" }));
     await waitFor(() =>
-      expect(
-        screen.queryByRole("dialog", { name: "Row Soft Ceiling dialog" }),
-      ).not.toBeInTheDocument(),
+      expect(screen.queryByRole("dialog", { name: "Row Soft Ceiling" })).not.toBeInTheDocument(),
     );
     listPrefix.mockClear();
 

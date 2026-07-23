@@ -3,6 +3,8 @@ import {
   formatStatusLabel,
   formatTransferByteProgress,
   isCancelableTransfer,
+  statusBadgeVariant,
+  type StatusBadgeVariant,
 } from "./transferDrawerFormatters.js";
 
 export type TransferLocalActionKind = "copy" | "open" | "reveal";
@@ -12,7 +14,8 @@ export interface TransferItemModel {
   keyLabel: string;
   localActions: TransferLocalActionModel[];
   retryAction?: { ariaLabel: string };
-  statusDotClassName: string;
+  statusLabel: string;
+  statusVariant: StatusBadgeVariant;
   summary: string;
 }
 
@@ -31,7 +34,8 @@ export function buildTransferItemModel(transfer: TransferItem): TransferItemMode
     keyLabel: transfer.key,
     localActions: transferLocalActions(transfer),
     retryAction: transfer.status === "failed" ? { ariaLabel: `Retry ${transfer.key}` } : undefined,
-    statusDotClassName: `status-dot ${transfer.status}`,
+    statusLabel: formatStatusLabel(transfer.status),
+    statusVariant: statusBadgeVariant(transfer.status),
     summary: transferSummary(transfer),
   };
 }

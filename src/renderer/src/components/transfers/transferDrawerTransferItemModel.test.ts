@@ -37,7 +37,8 @@ describe("transfer drawer transfer item model", () => {
         },
       ],
       retryAction: undefined,
-      statusDotClassName: "status-dot succeeded",
+      statusLabel: "Succeeded",
+      statusVariant: "default",
     });
   });
 

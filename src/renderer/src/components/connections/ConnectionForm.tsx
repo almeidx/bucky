@@ -31,7 +31,7 @@ export function ConnectionForm({
 
   return (
     <form
-      className="connection-form"
+      className="grid gap-4"
       noValidate
       onSubmit={(event) => {
         event.preventDefault();

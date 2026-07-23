@@ -4,6 +4,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+    maxWorkers: "60%",
     coverage: {
       reporter: ["text", "html"],
       thresholds: {

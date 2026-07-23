@@ -35,7 +35,7 @@ export async function exerciseShellScenario(page: Page): Promise<void> {
   await expectBucketContextMenuPixels(page);
   await bucketMenu.getByRole("menuitem", { name: "Open Bucket" }).click();
   await expect(bucketMenu).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Activate tab example-backups" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Activate tab example-backups" })).toBeVisible();
   await expect(page.getByText("manifest.json").first()).toBeVisible();
 
   await exerciseConnectionDialog(page);
@@ -46,7 +46,7 @@ export async function exerciseShellScenario(page: Page): Promise<void> {
 
 async function exerciseConnectionDialog(page: Page): Promise<void> {
   await page.getByLabel("New connection").click();
-  const connectionDialog = page.getByRole("dialog", { name: "New Connection dialog" });
+  const connectionDialog = page.getByRole("dialog", { name: "New Connection" });
   await expect(connectionDialog).toBeVisible();
   await expect(
     connectionDialog.getByRole("heading", { exact: true, name: "New Connection" }),
@@ -73,13 +73,14 @@ async function exerciseConnectionDialog(page: Page): Promise<void> {
   await expect(acceptHttpCredentialWarning).toBeChecked();
   await acceptHttpCredentialWarning.uncheck();
   await expect(acceptHttpCredentialWarning).not.toBeChecked();
-  await expectConnectionDialogPixels(page);
+  await expectConnectionDialogPixels(connectionDialog);
   await page.setViewportSize({ width: 720, height: 820 });
   const narrowDialogBox = await visibleBox(connectionDialog, "narrow connection dialog");
-  expect(narrowDialogBox.x).toBeLessThanOrEqual(1);
-  expect(narrowDialogBox.y).toBeLessThanOrEqual(1);
+  expect(narrowDialogBox.x).toBeLessThanOrEqual(2);
+  expect(narrowDialogBox.y).toBeLessThanOrEqual(2);
   expect(narrowDialogBox.width).toBeGreaterThanOrEqual(719);
-  expect(narrowDialogBox.height).toBeGreaterThanOrEqual(819);
+  expect(narrowDialogBox.height).toBeGreaterThanOrEqual(816);
+  expect(narrowDialogBox.y + narrowDialogBox.height).toBeGreaterThanOrEqual(818);
   await page.setViewportSize({ width: 1580, height: 1045 });
   await connectionDialog.getByLabel("Close dialog").click();
   await expect(connectionDialog).toHaveCount(0);
@@ -93,9 +94,9 @@ async function verifyBrowserChrome(page: Page): Promise<void> {
   await expectBrowserStatusLayoutAndPixels(page);
   await expectTabCloseGeometryAndPixels(page);
   await page.getByLabel("New tab").click();
-  const newTab = page.getByRole("button", { name: "Activate tab New tab" });
+  const newTab = page.getByRole("tab", { name: "Activate tab New tab" });
   await expect(newTab).toBeVisible();
-  await page.getByRole("button", { name: "Activate tab example-backups" }).click();
+  await page.getByRole("tab", { name: "Activate tab example-backups" }).click();
   await expect(page.getByText("manifest.json").first()).toBeVisible();
   await newTab.click({ button: "middle" });
   await expect(newTab).toHaveCount(0);
@@ -104,7 +105,10 @@ async function verifyBrowserChrome(page: Page): Promise<void> {
 async function verifyResponsiveShellLayout(page: Page): Promise<void> {
   const sidebarBox = await visibleBox(page.locator(".sidebar"), "sidebar");
   const workspaceBox = await visibleBox(page.locator(".workspace"), "workspace");
-  const topbarBox = await visibleBox(page.locator(".topbar"), "topbar");
+  const topbarBox = await visibleBox(
+    page.locator("header[aria-label='Workspace controls']"),
+    "topbar",
+  );
   const contentBox = await visibleBox(page.locator(".content-grid"), "content grid");
   const browserBox = await visibleBox(page.locator(".browser-panel"), "browser panel");
   const inspectorBox = await visibleBox(page.locator("aside.inspector"), "inspector");

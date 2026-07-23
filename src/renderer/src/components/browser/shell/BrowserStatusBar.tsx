@@ -5,6 +5,8 @@ import type {
   PageListRequestState,
 } from "../../../state/requestLifecycleStore.js";
 import { Button } from "#components/ui/button";
+import { Item, ItemActions, ItemContent, ItemDescription } from "#components/ui/item";
+import { Separator } from "#components/ui/separator";
 import { buildBrowserStatusBarModel } from "./browserStatusBarModel.js";
 
 interface BrowserStatusBarProps {
@@ -36,40 +38,51 @@ export function BrowserStatusBar({
 
   return (
     <footer aria-label="Browser status" className="statusbar">
-      <span className="statusbar-group">
-        {statusBar.summaryItems.map((item) => (
-          <span key={item.key}>{item.label}</span>
-        ))}
-      </span>
-      {statusBar.pageListCancelButton && (
-        <Button
-          aria-label={statusBar.pageListCancelButton.ariaLabel}
-          className="min-h-[22px] px-2 py-0.5"
-          disabled={statusBar.pageListCancelButton.disabled}
-          onClick={onCancelPageList}
-          type="button"
-          variant="outline"
-        >
-          {statusBar.pageListCancelButton.label}
-        </Button>
-      )}
-      {statusBar.loadAllCancelButton && (
-        <Button
-          aria-label={statusBar.loadAllCancelButton.ariaLabel}
-          className="min-h-[22px] px-2 py-0.5"
-          disabled={statusBar.loadAllCancelButton.disabled}
-          onClick={onCancelLoadAll}
-          type="button"
-          variant="outline"
-        >
-          {statusBar.loadAllCancelButton.label}
-        </Button>
-      )}
-      <span className="statusbar-group statusbar-context">
-        {statusBar.contextItems.map((item) => (
-          <span key={item.key}>{item.label}</span>
-        ))}
-      </span>
+      <Separator />
+      <Item className="statusbar-content min-w-0 flex-nowrap" size="xs">
+        <ItemContent className="statusbar-group min-w-0 flex-row items-center">
+          {statusBar.summaryItems.map((item) => (
+            <ItemDescription className="min-w-0 truncate" key={item.key}>
+              {item.label}
+            </ItemDescription>
+          ))}
+        </ItemContent>
+        {(statusBar.pageListCancelButton || statusBar.loadAllCancelButton) && (
+          <ItemActions>
+            {statusBar.pageListCancelButton && (
+              <Button
+                aria-label={statusBar.pageListCancelButton.ariaLabel}
+                disabled={statusBar.pageListCancelButton.disabled}
+                onClick={onCancelPageList}
+                size="xs"
+                type="button"
+                variant="outline"
+              >
+                {statusBar.pageListCancelButton.label}
+              </Button>
+            )}
+            {statusBar.loadAllCancelButton && (
+              <Button
+                aria-label={statusBar.loadAllCancelButton.ariaLabel}
+                disabled={statusBar.loadAllCancelButton.disabled}
+                onClick={onCancelLoadAll}
+                size="xs"
+                type="button"
+                variant="outline"
+              >
+                {statusBar.loadAllCancelButton.label}
+              </Button>
+            )}
+          </ItemActions>
+        )}
+        <ItemContent className="statusbar-context min-w-0 flex-none flex-row items-center justify-end">
+          {statusBar.contextItems.map((item) => (
+            <ItemDescription className="min-w-0 truncate" key={item.key}>
+              {item.label}
+            </ItemDescription>
+          ))}
+        </ItemContent>
+      </Item>
     </footer>
   );
 }

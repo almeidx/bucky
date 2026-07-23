@@ -69,10 +69,16 @@ describe("object details inspector flow", () => {
     await user.click(await screen.findByText("manifest.json"));
 
     const inspectorView = getInspectorView();
-    const contentTypeLabel = inspectorView.getByText("Content type", { selector: "dt" });
-    expect(contentTypeLabel.nextElementSibling).toHaveTextContent("");
-    expect(inspectorView.getByText("Tags", { selector: "dt" })).toBeInTheDocument();
-    expect(inspectorView.getByText("None", { selector: "dd" })).toBeInTheDocument();
+    const contentTypeItem = inspectorView
+      .getByText("Content type", { selector: '[data-slot="item-title"]' })
+      .closest('[data-slot="item"]');
+    expect(contentTypeItem?.querySelector('[data-slot="item-description"]')).toHaveTextContent("");
+    expect(
+      inspectorView.getByText("Tags", { selector: '[data-slot="item-title"]' }),
+    ).toBeInTheDocument();
+    expect(
+      inspectorView.getByText("None", { selector: '[data-slot="item-description"]' }),
+    ).toBeInTheDocument();
   });
 
   it("renders object versioning warnings in the inspector", async () => {

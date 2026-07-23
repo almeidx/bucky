@@ -1,6 +1,6 @@
 /* @vitest-environment jsdom */
 import "@testing-library/jest-dom/vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ImportCandidate } from "../../../../shared/types.js";
 import { ConnectionImportSection } from "./ConnectionImportSection.js";
@@ -29,8 +29,21 @@ describe("ConnectionImportSection", () => {
     const scanButton = screen.getByRole("button", { name: "Scanning connections" });
     expect(scanButton).toBeDisabled();
     expect(scanButton).toHaveTextContent("Scanning");
-    expect(screen.getByRole("status", { name: "Loading" })).toHaveAttribute("data-slot", "spinner");
-    expect(screen.getByRole("button", { name: "Import AWS prod" })).toBeDisabled();
+    expect(within(scanButton).getByRole("status", { name: "Loading" })).toHaveAttribute(
+      "data-slot",
+      "spinner",
+    );
+    const candidateButton = screen.getByRole("button", { name: "Import AWS prod" });
+    expect(candidateButton).toBeDisabled();
+    expect(candidateButton).toHaveTextContent("Importing");
+    expect(within(candidateButton).getByRole("status", { name: "Loading" })).toHaveAttribute(
+      "data-slot",
+      "spinner",
+    );
+    expect(screen.getByRole("list", { name: "Importable connections" })).toHaveAttribute(
+      "data-slot",
+      "item-group",
+    );
     expect(screen.getByRole("button", { name: "Accept HTTP import warning" })).toBeDisabled();
   });
 });

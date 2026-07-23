@@ -22,12 +22,12 @@ export function ConnectionEndpointSection({
   markRegionEdited,
 }: ConnectionEndpointSectionProps): ReactElement {
   return (
-    <FieldSet className="connection-section">
+    <FieldSet>
       <FieldLegend>
-        <Monitor aria-hidden="true" />
-        <h3>Endpoint</h3>
+        <Monitor data-icon="inline-start" />
+        Endpoint
       </FieldLegend>
-      <FieldGroup className="connection-field-grid">
+      <FieldGroup className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <ConnectionEndpointIdentityFields
           form={form}
           applyProviderTemplate={applyProviderTemplate}

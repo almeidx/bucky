@@ -57,7 +57,7 @@ describe("manual bucket keyboard open flow", () => {
         }),
       ),
     );
-    expect(screen.queryByRole("dialog", { name: "Manual Bucket dialog" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Manual Bucket" })).not.toBeInTheDocument();
     expect(await screen.findByText("readme.txt")).toBeInTheDocument();
   });
 });

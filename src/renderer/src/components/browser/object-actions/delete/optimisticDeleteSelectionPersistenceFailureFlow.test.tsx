@@ -24,7 +24,7 @@ describe("optimistic delete selection persistence failure flow", () => {
 
     await user.click(screen.getByLabelText("Delete"));
     expect(await screen.findByText("Delete 2 selected objects?")).toBeInTheDocument();
-    const dialog = await screen.findByRole("dialog", { name: "Delete dialog" });
+    const dialog = await screen.findByRole("alertdialog", { name: "Delete" });
     vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
     await user.click(within(dialog).getByLabelText("Confirm delete"));
 

@@ -15,7 +15,6 @@ describe("bucket context menu positioning flow", () => {
       clientY: 0,
     });
 
-    expect(menu).not.toHaveAttribute("style");
-    expect(document.querySelector(".context-menu-positioner")).toBeInTheDocument();
+    expect(menu.parentElement).toHaveStyle({ position: "fixed" });
   });
 });

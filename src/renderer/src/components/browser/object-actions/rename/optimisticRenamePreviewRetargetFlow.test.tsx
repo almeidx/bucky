@@ -43,7 +43,7 @@ describe("optimistic rename preview retarget flow", () => {
     );
 
     await user.keyboard("{F2}");
-    const dialog = await screen.findByRole("dialog", { name: "Rename File dialog" });
+    const dialog = await screen.findByRole("dialog", { name: "Rename File" });
     const nameInput = within(dialog).getByLabelText("New file name");
     await user.clear(nameInput);
     await user.type(nameInput, "renamed.json");

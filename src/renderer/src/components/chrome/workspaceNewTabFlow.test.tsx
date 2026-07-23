@@ -36,9 +36,9 @@ describe("workspace new tab flow", () => {
     expect(within(objectList).queryByText("manifest.json")).not.toBeInTheDocument();
     expect(within(objectList).getByText("Choose a connection.")).toBeInTheDocument();
     expect(screen.queryByLabelText("Open bucket example-backups")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Activate tab New tab" })).toHaveAttribute(
-      "aria-current",
-      "page",
+    expect(screen.getByRole("tab", { name: "Activate tab New tab" })).toHaveAttribute(
+      "aria-selected",
+      "true",
     );
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("");
     expect(screen.getByLabelText("Back")).toBeDisabled();

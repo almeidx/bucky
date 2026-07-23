@@ -13,6 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from "../ui/card.js";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.js";
 import { OperationReportDetails } from "./OperationReportDetails.js";
 import { buildOperationReportItemModel } from "./transferDrawerOperationReportItemModel.js";
 import type { TransferDrawerOperationActions } from "./transferDrawerTypes.js";
@@ -29,38 +30,49 @@ export function OperationReportItem({
   const model = buildOperationReportItemModel(report);
 
   return (
-    <Card aria-label={model.title} className="operation-report" role="article" size="sm">
+    <Card aria-label={model.title} role="article" size="sm">
       <CardHeader>
-        <CardTitle className="operation-report-title">
-          <span aria-hidden="true" className={model.statusDotClassName} />
-          <strong>{model.title}</strong>
+        <CardTitle>
+          {model.title} <Badge variant={model.statusVariant}>{model.statusLabel}</Badge>
         </CardTitle>
         {model.cancelAction && (
           <CardAction>
-            <Button
-              aria-label={model.cancelAction.ariaLabel}
-              onClick={() => onCancelOperation(report.id)}
-              size="icon-lg"
-              title={model.cancelAction.title}
-              type="button"
-              variant="ghost"
-            >
-              <X data-icon="inline-start" />
-            </Button>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    aria-label={model.cancelAction.ariaLabel}
+                    onClick={() => onCancelOperation(report.id)}
+                    size="icon-lg"
+                    type="button"
+                    variant="ghost"
+                  />
+                }
+              >
+                <X data-icon="inline-start" />
+              </TooltipTrigger>
+              <TooltipContent>{model.cancelAction.title}</TooltipContent>
+            </Tooltip>
           </CardAction>
         )}
         {model.retryAction && (
           <CardAction>
-            <Button
-              aria-label={model.retryAction.ariaLabel}
-              onClick={() => onRetryOperation(report.id)}
-              size="icon-lg"
-              title={model.retryAction.title}
-              type="button"
-              variant="ghost"
-            >
-              <RefreshCw data-icon="inline-start" />
-            </Button>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    aria-label={model.retryAction.ariaLabel}
+                    onClick={() => onRetryOperation(report.id)}
+                    size="icon-lg"
+                    type="button"
+                    variant="ghost"
+                  />
+                }
+              >
+                <RefreshCw data-icon="inline-start" />
+              </TooltipTrigger>
+              <TooltipContent>{model.retryAction.title}</TooltipContent>
+            </Tooltip>
           </CardAction>
         )}
         <CardDescription>{model.summary}</CardDescription>

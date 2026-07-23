@@ -3,8 +3,9 @@ import { type ReactElement } from "react";
 import type { UploadRequest } from "../../../../shared/types.js";
 import { pluralize } from "../../formatters.js";
 import { Button } from "#components/ui/button";
+import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { Field, FieldGroup, FieldLabel } from "../ui/field.js";
-import { NativeSelect } from "../ui/native-select.js";
+import { NativeSelect, NativeSelectOption } from "../ui/native-select.js";
 import { useUploadDialogForm } from "./useUploadDialogForm.js";
 
 export function UploadDialog({
@@ -26,18 +27,20 @@ export function UploadDialog({
 
   return (
     <form
-      className="dialog-stack"
+      className="flex flex-col gap-4"
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
         void form.handleSubmit();
       }}
     >
-      <h2>Upload</h2>
-      <p>
-        Upload {pluralize(paths.length, "local item")} to {bucket}
-        {prefix ? ` under ${prefix}` : ""}.
-      </p>
+      <DialogHeader>
+        <DialogTitle>Upload</DialogTitle>
+        <DialogDescription>
+          Upload {pluralize(paths.length, "local item")} to {bucket}
+          {prefix ? ` under ${prefix}` : ""}.
+        </DialogDescription>
+      </DialogHeader>
       <ul>
         {paths.slice(0, 6).map((path, index) => (
           <li key={`${index}:${path}`}>{path}</li>
@@ -63,18 +66,20 @@ export function UploadDialog({
                   onConflictPolicyChange(policy);
                 }}
               >
-                <option value="overwrite">Overwrite remote objects</option>
-                <option value="skip">Skip remote objects</option>
-                <option value="cancel">Cancel conflicting uploads</option>
+                <NativeSelectOption value="overwrite">Overwrite remote objects</NativeSelectOption>
+                <NativeSelectOption value="skip">Skip remote objects</NativeSelectOption>
+                <NativeSelectOption value="cancel">Cancel conflicting uploads</NativeSelectOption>
               </NativeSelect>
             </Field>
           )}
         </form.Field>
       </FieldGroup>
-      <Button aria-label="Start upload" type="submit" variant="outline">
-        <Upload data-icon="inline-start" />
-        Start
-      </Button>
+      <DialogFooter>
+        <Button aria-label="Start upload" type="submit" variant="outline">
+          <Upload data-icon="inline-start" />
+          Start
+        </Button>
+      </DialogFooter>
     </form>
   );
 }

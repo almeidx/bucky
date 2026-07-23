@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 import { Field, FieldLabel } from "../ui/field.js";
-import { NativeSelect } from "../ui/native-select.js";
+import { NativeSelect, NativeSelectOption } from "../ui/native-select.js";
 import type { ConnectionFormValues } from "./connectionFormTypes.js";
 import type { ConnectionFormApi } from "./useConnectionForm.js";
 
@@ -16,7 +16,7 @@ export function ConnectionAddressingField({
   return (
     <form.Field name="addressing">
       {(field) => (
-        <Field className="connection-field">
+        <Field>
           <FieldLabel htmlFor="connection-addressing-style">Addressing style</FieldLabel>
           <NativeSelect
             aria-label="Addressing style"
@@ -28,8 +28,8 @@ export function ConnectionAddressingField({
               field.handleChange(event.currentTarget.value as ConnectionFormValues["addressing"]);
             }}
           >
-            <option value="path">Path-style</option>
-            <option value="virtual">Virtual-hosted</option>
+            <NativeSelectOption value="path">Path-style</NativeSelectOption>
+            <NativeSelectOption value="virtual">Virtual-hosted</NativeSelectOption>
           </NativeSelect>
         </Field>
       )}

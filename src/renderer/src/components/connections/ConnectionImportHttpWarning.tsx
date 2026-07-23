@@ -1,5 +1,6 @@
 import { ShieldAlert } from "lucide-react";
 import type { ReactElement } from "react";
+import { DescriptionList } from "#components/DescriptionList";
 import { Button } from "#components/ui/button";
 import type { ImportCandidate } from "../../../../shared/types.js";
 import type { ConnectionImportHttpWarningModel } from "./connectionImportSectionModel.js";
@@ -21,14 +22,12 @@ export function ConnectionImportHttpWarning({
   }
 
   return (
-    <ConnectionImportWarningMessage className="connection-import-warning">
+    <ConnectionImportWarningMessage>
       <span>{warning.message}</span>
-      <dl className="result-summary">
-        <dt>Endpoint</dt>
-        <dd>{warning.endpointPreview}</dd>
-      </dl>
+      <DescriptionList items={[{ label: "Endpoint", value: warning.endpointPreview }]} />
       <Button
         aria-label={warning.acceptAriaLabel}
+        className="justify-self-start"
         disabled={warning.acceptDisabled}
         onClick={() => void onAcceptImportHttpWarning(candidate)}
         type="button"

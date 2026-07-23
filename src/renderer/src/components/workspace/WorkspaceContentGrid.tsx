@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import { cn } from "../../lib/utils.js";
 import { BrowserPanel } from "../browser/shell/BrowserPanel.js";
 import { InspectorPanel } from "../browser/details/InspectorPanel.js";
 import type { WorkspaceProps } from "./workspaceTypes.js";
@@ -23,7 +24,7 @@ export function WorkspaceContentGrid({
   tab,
 }: WorkspaceContentGridProps): ReactElement {
   return (
-    <div className={inspectorOpen ? "content-grid" : "content-grid inspector-closed"}>
+    <div className={cn("content-grid", !inspectorOpen && "inspector-closed")}>
       <BrowserPanel
         activeRowElementId={browser.activeRowElementId}
         canRefreshEmptyState={browser.canRefreshEmptyState}

@@ -1,8 +1,8 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { decodePng, luminance, summarizePixels } from "./visualPixelStats.js";
 
-export async function expectPreviewPopoverPixels(page: Page): Promise<void> {
-  const screenshot = await page.locator(".preview-popover").screenshot({ animations: "disabled" });
+export async function expectPreviewPopoverPixels(popover: Locator): Promise<void> {
+  const screenshot = await popover.screenshot({ animations: "disabled" });
   const image = decodePng(screenshot);
   const stats = summarizePixels(image);
 
@@ -12,19 +12,18 @@ export async function expectPreviewPopoverPixels(page: Page): Promise<void> {
   expect(stats.coarseColors).toBeGreaterThan(20);
   expect(stats.nonWhite / stats.total).toBeGreaterThan(0.015);
   expect(stats.darkText / stats.total).toBeGreaterThan(0.0005);
-  expect(stats.blueAccent).toBeGreaterThan(20);
   expect(stats.warningHighlight).toBeGreaterThan(5);
 }
 
-export async function expectPreviewPopoverLayout(page: Page): Promise<void> {
-  const popover = page.locator(".preview-popover");
+export async function expectPreviewPopoverLayout(popover: Locator): Promise<void> {
   await expect(popover).toBeVisible();
+  await popover.screenshot({ animations: "disabled" });
   const metrics = await popover.evaluate((element) => {
-    const header = element.querySelector(".preview-popover-header");
-    const body = element.querySelector(".preview-popover-body");
-    const find = element.querySelector(".preview-find");
-    const close = element.querySelector("[data-slot='button'][aria-label='Dismiss preview']");
-    const title = element.querySelector(".preview-popover-title");
+    const header = element.querySelector("[data-slot='dialog-header']");
+    const body = element.querySelector("[data-preview-body]");
+    const find = element.querySelector("#preview-find-input")?.closest("[data-slot='input-group']");
+    const close = element.querySelector("button[aria-label='Close preview']");
+    const title = element.querySelector("[data-slot='dialog-title']");
     if (
       !(header instanceof HTMLElement) ||
       !(body instanceof HTMLElement) ||
@@ -32,7 +31,9 @@ export async function expectPreviewPopoverLayout(page: Page): Promise<void> {
       !(close instanceof HTMLElement) ||
       !(title instanceof HTMLElement)
     ) {
-      throw new Error("Preview popover should expose header, find, close, title, and body.");
+      throw new Error(
+        "Preview dialog should expose its stock header, find field, title, body, and close action.",
+      );
     }
     const popoverRect = element.getBoundingClientRect();
     const headerRect = header.getBoundingClientRect();
@@ -42,18 +43,21 @@ export async function expectPreviewPopoverLayout(page: Page): Promise<void> {
     return {
       bodyClientHeight: body.clientHeight,
       bodyClientWidth: body.clientWidth,
+      bodyBottom: body.getBoundingClientRect().bottom,
+      bodyTop: body.getBoundingClientRect().top,
       bodyScrollWidth: body.scrollWidth,
-      closeBottomGap: headerRect.bottom - closeRect.bottom,
+      closeBottomGap: popoverRect.bottom - closeRect.bottom,
       closeRightGap: popoverRect.right - closeRect.right,
-      closeTopGap: closeRect.top - headerRect.top,
-      findRightGap: closeRect.left - findRect.right,
+      closeTop: closeRect.top,
+      findTopGap: findRect.top - titleRect.bottom,
+      findWidth: findRect.width,
+      headerBottom: headerRect.bottom,
       headerHeight: headerRect.height,
       popoverClientHeight: element.clientHeight,
       popoverClientWidth: element.clientWidth,
       popoverScrollWidth: element.scrollWidth,
       titleClientWidth: title.clientWidth,
       titleScrollWidth: title.scrollWidth,
-      titleToFindGap: findRect.left - titleRect.right,
       viewportHeight: window.innerHeight,
       viewportWidth: window.innerWidth,
     };
@@ -67,18 +71,19 @@ export async function expectPreviewPopoverLayout(page: Page): Promise<void> {
   expect(metrics.bodyScrollWidth).toBeLessThanOrEqual(metrics.bodyClientWidth + 1);
   expect(metrics.bodyClientHeight).toBeGreaterThan(500);
   expect(metrics.headerHeight).toBeGreaterThanOrEqual(60);
-  expect(metrics.closeTopGap).toBeGreaterThanOrEqual(0);
-  expect(metrics.closeBottomGap).toBeGreaterThanOrEqual(0);
-  expect(metrics.closeRightGap).toBeGreaterThanOrEqual(8);
-  expect(metrics.closeRightGap).toBeLessThanOrEqual(20);
-  expect(metrics.titleClientWidth).toBeGreaterThan(250);
+  expect(metrics.bodyTop).toBeGreaterThanOrEqual(metrics.headerBottom - 1);
+  expect(metrics.closeTop).toBeGreaterThanOrEqual(metrics.bodyBottom - 1);
+  expect(metrics.closeBottomGap).toBeGreaterThanOrEqual(16);
+  expect(metrics.closeBottomGap).toBeLessThanOrEqual(32);
+  expect(metrics.closeRightGap).toBeGreaterThanOrEqual(16);
+  expect(metrics.closeRightGap).toBeLessThanOrEqual(32);
+  expect(metrics.findTopGap).toBeGreaterThanOrEqual(4);
+  expect(metrics.findWidth).toBeGreaterThanOrEqual(250);
+  expect(metrics.titleClientWidth).toBeGreaterThan(80);
   expect(metrics.titleScrollWidth).toBeGreaterThanOrEqual(metrics.titleClientWidth);
-  expect(metrics.titleToFindGap).toBeGreaterThanOrEqual(10);
-  expect(metrics.findRightGap).toBeGreaterThanOrEqual(10);
 }
 
-export async function expectDiagnosticsPanelPixels(page: Page): Promise<void> {
-  const panel = page.locator(".diagnostics-panel");
+export async function expectDiagnosticsPanelPixels(panel: Locator): Promise<void> {
   await expect(panel).toBeVisible();
   const metrics = await panel.evaluate((element) => ({
     clientHeight: element.clientHeight,

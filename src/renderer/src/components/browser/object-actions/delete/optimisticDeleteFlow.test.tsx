@@ -90,7 +90,7 @@ describe("optimistic delete flow", () => {
 
     await selectManifest(user);
     await user.click(screen.getByLabelText("Delete"));
-    const dialog = await screen.findByRole("dialog", { name: "Delete dialog" });
+    const dialog = await screen.findByRole("alertdialog", { name: "Delete" });
 
     await emitNativeMenuCommand(api, "refresh");
     await waitFor(() =>

@@ -4,6 +4,8 @@ import {
   formatStatusLabel,
   isCancelableReport,
   isRetryableReport,
+  statusBadgeVariant,
+  type StatusBadgeVariant,
 } from "./transferDrawerFormatters.js";
 import { visibleOperationDetails } from "./transferDrawerListState.js";
 
@@ -12,7 +14,8 @@ export interface OperationReportItemModel {
   detailHiddenCount: number;
   details: OperationReportDetailModel[];
   retryAction?: { ariaLabel: string; title: string };
-  statusDotClassName: string;
+  statusLabel: string;
+  statusVariant: StatusBadgeVariant;
   summary: string;
   title: string;
 }
@@ -20,8 +23,9 @@ export interface OperationReportItemModel {
 export interface OperationReportDetailModel {
   hint?: string;
   key: string;
-  statusDotClassName: string;
+  statusLabel: string;
   statusLine: string;
+  statusVariant: StatusBadgeVariant;
   targetLabel: string;
 }
 
@@ -44,9 +48,10 @@ export function buildOperationReportItemModel(report: OperationReport): Operatio
           title: "Retry failed operation items",
         }
       : undefined,
-    statusDotClassName: `status-dot ${report.status}`,
+    statusLabel: formatStatusLabel(report.status),
+    statusVariant: statusBadgeVariant(report.status),
     summary: report.summary,
-    title: `${operationKind} · ${report.status}`,
+    title: operationKind,
   };
 }
 
@@ -57,8 +62,9 @@ function operationReportDetailModel(
   return {
     hint: detail.error?.hint,
     key: `${report.id}:${detail.key}:${detail.targetKey ?? ""}`,
-    statusDotClassName: `status-dot ${detail.status}`,
+    statusLabel: formatStatusLabel(detail.status),
     statusLine: `${formatStatusLabel(detail.status)} · ${detail.message}`,
+    statusVariant: statusBadgeVariant(detail.status),
     targetLabel: detail.targetKey ? `${detail.key} -> ${detail.targetKey}` : detail.key,
   };
 }

@@ -70,11 +70,13 @@ describe("command palette object detail actions flow", () => {
 
     expect(await screen.findByText(/Tags are written in place/u)).toBeInTheDocument();
     expect(screen.getByText(/does not rewrite the object or change the ETag/u)).toBeInTheDocument();
-    expect(screen.getByLabelText("Tags")).toHaveValue("env=prod\nteam=platform");
+    expect(screen.getByRole("textbox", { name: "Tags" })).toHaveValue("env=prod\nteam=platform");
     const inspectorPane = document.querySelector(".inspector");
     expect(inspectorPane).toBeInstanceOf(HTMLElement);
     const inspectorView = within(inspectorPane as HTMLElement);
-    expect(inspectorView.getByText("Tags", { selector: "dt" })).toBeInTheDocument();
+    expect(
+      inspectorView.getByText("Tags", { selector: '[data-slot="item-title"]' }),
+    ).toBeInTheDocument();
     expect(inspectorView.getByText("env=prod, team=platform")).toBeInTheDocument();
     await waitFor(() =>
       expect(api.headObject).toHaveBeenCalledWith(

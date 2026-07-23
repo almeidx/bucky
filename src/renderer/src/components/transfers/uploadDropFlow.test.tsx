@@ -43,7 +43,7 @@ describe("upload drop flow", () => {
       },
     });
 
-    const dialog = await screen.findByRole("dialog", { name: "Upload dialog" });
+    const dialog = await screen.findByRole("dialog", { name: "Upload" });
     expect(within(dialog).getByText("/tmp/app-drop.txt")).toBeInTheDocument();
     await user.click(within(dialog).getByLabelText("Start upload"));
 
@@ -89,7 +89,7 @@ describe("upload drop flow", () => {
       },
     });
 
-    const dialog = await screen.findByRole("dialog", { name: "Upload dialog" });
+    const dialog = await screen.findByRole("dialog", { name: "Upload" });
     expect(within(dialog).getByText(/under configs/u)).toBeInTheDocument();
     await user.click(within(dialog).getByLabelText("Start upload"));
 
@@ -141,7 +141,7 @@ describe("upload drop flow", () => {
       },
     });
 
-    const dialog = await screen.findByRole("dialog", { name: "Upload dialog" });
+    const dialog = await screen.findByRole("dialog", { name: "Upload" });
     expect(within(dialog).getByText("/tmp/local-site")).toBeInTheDocument();
     await user.click(within(dialog).getByLabelText("Start upload"));
 

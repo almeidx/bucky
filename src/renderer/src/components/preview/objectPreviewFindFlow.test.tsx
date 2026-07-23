@@ -71,7 +71,7 @@ describe("object preview find flow", () => {
     await user.keyboard("{Escape}");
 
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Object preview" })).not.toBeInTheDocument(),
+      expect(screen.queryByRole("dialog", { name: "manifest.json" })).not.toBeInTheDocument(),
     );
   });
 

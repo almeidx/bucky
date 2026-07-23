@@ -2,6 +2,7 @@
 import { X } from "lucide-react";
 import type { ReactElement } from "react";
 import type { TransferItem } from "../../../../shared/types.js";
+import { Badge } from "../ui/badge.js";
 import { Button } from "../ui/button.js";
 import {
   Item,
@@ -12,6 +13,7 @@ import {
   ItemTitle,
 } from "../ui/item.js";
 import { Progress } from "../ui/progress.js";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.js";
 import { buildTransferItemModel } from "./transferDrawerTransferItemModel.js";
 import type { TransferDrawerTransferActions } from "./transferDrawerTypes.js";
 import { handleTransferLocalAction } from "./transferListItemActions.js";
@@ -31,34 +33,35 @@ export function TransferListItem({
   const model = buildTransferItemModel(transfer);
   const progressValue = transferProgressValue(transfer);
   return (
-    <Item className="transfer-item" role="listitem" size="xs" variant="outline">
+    <Item role="listitem" size="xs" variant="outline">
       <ItemMedia>
-        <span aria-hidden="true" className={model.statusDotClassName} />
+        <Badge variant={model.statusVariant}>{model.statusLabel}</Badge>
       </ItemMedia>
-      <ItemContent className="transfer-summary">
-        <ItemTitle>
-          <strong>{model.keyLabel}</strong>
-        </ItemTitle>
+      <ItemContent>
+        <ItemTitle>{model.keyLabel}</ItemTitle>
         <ItemDescription>{model.summary}</ItemDescription>
         {progressValue !== undefined && (
-          <Progress
-            aria-label={`Transfer progress for ${model.keyLabel}`}
-            className="transfer-progress"
-            value={progressValue}
-          />
+          <Progress aria-label={`Transfer progress for ${model.keyLabel}`} value={progressValue} />
         )}
       </ItemContent>
-      <ItemActions className="transfer-actions">
+      <ItemActions>
         {model.cancelAction && (
-          <Button
-            aria-label={model.cancelAction.ariaLabel}
-            onClick={() => onCancel(transfer.id)}
-            size="icon"
-            type="button"
-            variant="outline"
-          >
-            <X data-icon="inline-start" />
-          </Button>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  aria-label={model.cancelAction.ariaLabel}
+                  onClick={() => onCancel(transfer.id)}
+                  size="icon"
+                  type="button"
+                  variant="outline"
+                />
+              }
+            >
+              <X data-icon="inline-start" />
+            </TooltipTrigger>
+            <TooltipContent>Cancel transfer</TooltipContent>
+          </Tooltip>
         )}
         {model.localActions.map((action) => (
           <Button

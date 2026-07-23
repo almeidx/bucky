@@ -18,7 +18,7 @@ describe("AppPreviewOverlay", () => {
   it("renders nothing without preview state", () => {
     render(<AppPreviewOverlay {...previewActions()} />);
 
-    expect(screen.queryByRole("dialog", { name: "Object preview" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("subscribes to object preview state and wraps download actions", () => {
@@ -27,7 +27,7 @@ describe("AppPreviewOverlay", () => {
 
     render(<AppPreviewOverlay {...actions} />);
 
-    expect(screen.getByRole("dialog", { name: "Object preview" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "archive.bin" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "archive.bin" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Download object" }));
@@ -40,7 +40,7 @@ describe("AppPreviewOverlay", () => {
 
     render(<AppPreviewOverlay {...previewActions()} />);
 
-    expect(screen.getByRole("dialog", { name: "Object preview" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "logs/app.log" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "logs/app.log" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cancel preview" })).toBeEnabled();
   });

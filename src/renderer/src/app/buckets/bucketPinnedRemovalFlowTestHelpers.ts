@@ -39,7 +39,7 @@ export async function openPinnedRemovalDialog(user: UserEvent): Promise<HTMLElem
   const menu = await screen.findByRole("menu", { name: "Bucket actions" });
   await user.click(within(menu).getByRole("menuitem", { name: "Remove Pinned Bucket" }));
 
-  return screen.findByRole("dialog", { name: "Remove Pinned Bucket dialog" });
+  return screen.findByRole("alertdialog", { name: "Remove Pinned Bucket" });
 }
 
 export async function typePinnedRemovalConfirmation(

@@ -17,9 +17,7 @@ export interface WorkspaceTopBarDataProps {
 export type WorkspaceTopBarProps = WorkspaceTopBarDataProps & WorkspaceTopBarActions;
 
 export interface WorkspaceTabStripProps {
-  activeTab?: BrowseTabState;
   tabs: BrowseTabState[];
-  onActivateTab: WorkspaceTopBarActions["onActivateTab"];
   onCloseTab: WorkspaceTopBarActions["onCloseTab"];
   onCloseTabAuxClick: WorkspaceTopBarActions["onCloseTabAuxClick"];
   onNewTab: WorkspaceTopBarActions["onNewTab"];

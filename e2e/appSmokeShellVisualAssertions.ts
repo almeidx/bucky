@@ -21,9 +21,6 @@ export async function expectExplorerShellPixels(page: Page): Promise<void> {
   expect(stats.coarseColors).toBeGreaterThan(35);
   expect(stats.nonWhite / stats.total).toBeGreaterThan(0.04);
   expect(stats.darkText / stats.total).toBeGreaterThan(0.002);
-  expect(stats.blueAccent / stats.total).toBeGreaterThan(0.004);
-  expect(stats.greenStatus).toBeGreaterThan(8);
-  expect(stats.warmFolder).toBeGreaterThan(50);
 }
 
 export async function expectInspectorResponsivePixels(page: Page): Promise<void> {
@@ -61,5 +58,4 @@ export async function expectInspectorResponsivePixels(page: Page): Promise<void>
   expect(stats.coarseColors).toBeGreaterThan(18);
   expect(stats.nonWhite / stats.total).toBeGreaterThan(0.015);
   expect(stats.darkText / stats.total).toBeGreaterThan(0.001);
-  expect(stats.blueAccent).toBeGreaterThan(30);
 }

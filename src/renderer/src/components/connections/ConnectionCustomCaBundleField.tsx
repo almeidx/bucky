@@ -11,10 +11,10 @@ export function ConnectionCustomCaBundleField({
   form,
 }: ConnectionCustomCaBundleFieldProps): ReactElement {
   return (
-    <FieldGroup className="connection-field-grid">
+    <FieldGroup>
       <form.Field name="customCaBundlePath">
         {(field) => (
-          <Field className="connection-field span-2">
+          <Field>
             <FieldLabel htmlFor="connection-custom-ca-bundle-path">
               Custom CA bundle path
             </FieldLabel>
