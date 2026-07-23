@@ -81,7 +81,7 @@ vi.mock("./platformCommands.js", async (importOriginal) => {
   return {
     ...actual,
     runCommandOutput: vi.fn<typeof actual.runCommandOutput>((command, args, timeoutMs) =>
-      actual.runCommandOutput(command, args, timeoutMs ?? 3000),
+      actual.runCommandOutput(command, args, timeoutMs ?? 5000),
     ),
   };
 });

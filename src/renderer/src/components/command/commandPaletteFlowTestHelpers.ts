@@ -4,12 +4,12 @@ import { expect } from "vitest";
 
 export async function openCommandPaletteWithControlK(user: UserEvent): Promise<HTMLElement> {
   await user.keyboard("{Control>}k{/Control}");
-  return screen.findByRole("combobox", { name: "Command palette" });
+  return focusedCommandPaletteInput();
 }
 
 export async function openCommandPaletteWithMetaK(user: UserEvent): Promise<HTMLElement> {
   await user.keyboard("{Meta>}k{/Meta}");
-  return screen.findByRole("combobox", { name: "Command palette" });
+  return focusedCommandPaletteInput();
 }
 
 export function commandPaletteResults(): ReturnType<typeof within> {
@@ -20,4 +20,10 @@ export async function expectCommandPaletteClosed(): Promise<void> {
   await waitFor(() =>
     expect(screen.queryByRole("combobox", { name: "Command palette" })).not.toBeInTheDocument(),
   );
+}
+
+async function focusedCommandPaletteInput(): Promise<HTMLElement> {
+  const input = await screen.findByRole("combobox", { name: "Command palette" });
+  await waitFor(() => expect(input).toHaveFocus());
+  return input;
 }

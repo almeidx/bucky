@@ -64,9 +64,13 @@ export function CommandPalette({
   const inputRef = useRef<HTMLInputElement>(null);
   const resultSetKey = JSON.stringify([query, actions.map((action) => action.value)]);
 
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => inputRef.current?.focus());
+    return () => window.clearTimeout(timeoutId);
+  }, []);
+
   return (
     <CommandDialog
-      className="top-[9vh] max-h-[82vh] translate-y-0 sm:max-w-[720px]"
       description="Search for a command to run."
       open
       title="Command palette"
@@ -78,7 +82,7 @@ export function CommandPalette({
     >
       <Command label="Command palette" loop shouldFilter={false} vimBindings={false}>
         <CommandInput ref={inputRef} value={query} onValueChange={setQuery} />
-        <CommandList className="max-h-[calc(82vh-2.25rem)]" label="Command results">
+        <CommandList label="Command results">
           <CommandEmpty>
             <output>No matching commands</output>
           </CommandEmpty>

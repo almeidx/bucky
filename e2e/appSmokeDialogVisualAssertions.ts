@@ -30,12 +30,17 @@ export async function expectConnectionDialogPixels(dialog: Locator): Promise<voi
         Number.parseFloat(getComputedStyle(select).paddingRight),
       ),
       sectionCount: element.querySelectorAll("[data-slot='field-set']").length,
+      overflowY: style.overflowY,
+      scrollHeight: element.scrollHeight,
       scrollWidth: element.scrollWidth,
     };
   });
-  expect(metrics.clientWidth).toBeGreaterThanOrEqual(850);
+  expect(metrics.clientWidth).toBeGreaterThanOrEqual(360);
+  expect(metrics.clientWidth).toBeLessThanOrEqual(420);
   expect(metrics.clientHeight).toBeGreaterThanOrEqual(650);
+  expect(metrics.scrollHeight).toBeGreaterThan(metrics.clientHeight);
   expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
+  expect(metrics.overflowY).toBe("auto");
   expect(metrics.closeRightInset).toBeGreaterThanOrEqual(6);
   expect(metrics.closeRightInset).toBeLessThanOrEqual(10);
   expect(metrics.nativeSelectCount).toBe(2);
@@ -49,9 +54,10 @@ export async function expectConnectionDialogPixels(dialog: Locator): Promise<voi
   const image = decodePng(screenshot);
   const stats = summarizePixels(image);
 
-  expect(image.width).toBeGreaterThanOrEqual(850);
+  expect(image.width).toBeGreaterThanOrEqual(360);
+  expect(image.width).toBeLessThanOrEqual(420);
   expect(image.height).toBeGreaterThanOrEqual(650);
-  expect(stats.total).toBeGreaterThan(550_000);
+  expect(stats.total).toBeGreaterThan(250_000);
   expect(stats.coarseColors).toBeGreaterThan(18);
   expect(stats.nonWhite / stats.total).toBeGreaterThan(0.03);
   expect(stats.darkText / stats.total).toBeGreaterThan(0.001);

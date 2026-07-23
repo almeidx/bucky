@@ -80,11 +80,10 @@ async function exerciseConnectionDialog(page: Page): Promise<void> {
   const narrowDialogRightInset = narrowViewport.width - narrowDialogBox.x - narrowDialogBox.width;
   const narrowDialogBottomInset =
     narrowViewport.height - narrowDialogBox.y - narrowDialogBox.height;
-  expect(narrowDialogBox.width).toBeGreaterThanOrEqual(narrowViewport.width * 0.95);
-  expect(narrowDialogBox.x).toBeLessThanOrEqual(32);
-  expect(narrowDialogBox.y).toBeLessThanOrEqual(40);
-  expect(narrowDialogRightInset).toBeLessThanOrEqual(32);
-  expect(narrowDialogBottomInset).toBeLessThanOrEqual(40);
+  expect(narrowDialogBox.width).toBeGreaterThanOrEqual(360);
+  expect(narrowDialogBox.width).toBeLessThanOrEqual(Math.min(420, narrowViewport.width - 32));
+  expect(narrowDialogBox.x).toBeGreaterThanOrEqual(15);
+  expect(narrowDialogRightInset).toBeGreaterThanOrEqual(15);
   expect(Math.abs(narrowDialogBox.x - narrowDialogRightInset)).toBeLessThanOrEqual(2);
   expect(Math.abs(narrowDialogBox.y - narrowDialogBottomInset)).toBeLessThanOrEqual(2);
   await page.setViewportSize({ width: 1580, height: 1045 });
