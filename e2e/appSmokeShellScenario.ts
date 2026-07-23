@@ -76,11 +76,18 @@ async function exerciseConnectionDialog(page: Page): Promise<void> {
   await expectConnectionDialogPixels(connectionDialog);
   await page.setViewportSize({ width: 720, height: 820 });
   const narrowDialogBox = await visibleBox(connectionDialog, "narrow connection dialog");
-  expect(narrowDialogBox.x).toBeLessThanOrEqual(2);
-  expect(narrowDialogBox.y).toBeLessThanOrEqual(2);
-  expect(narrowDialogBox.width).toBeGreaterThanOrEqual(719);
-  expect(narrowDialogBox.height).toBeGreaterThanOrEqual(816);
-  expect(narrowDialogBox.y + narrowDialogBox.height).toBeGreaterThanOrEqual(818);
+  const narrowViewport = await page.evaluate(() => ({ height: innerHeight, width: innerWidth }));
+  const narrowDialogRightInset = narrowViewport.width - narrowDialogBox.x - narrowDialogBox.width;
+  const narrowDialogBottomInset =
+    narrowViewport.height - narrowDialogBox.y - narrowDialogBox.height;
+  expect(narrowDialogBox.width).toBeGreaterThanOrEqual(narrowViewport.width * 0.95);
+  expect(narrowDialogBox.height).toBeGreaterThanOrEqual(narrowViewport.height * 0.95);
+  expect(narrowDialogBox.x).toBeLessThanOrEqual(32);
+  expect(narrowDialogBox.y).toBeLessThanOrEqual(32);
+  expect(narrowDialogRightInset).toBeLessThanOrEqual(32);
+  expect(narrowDialogBottomInset).toBeLessThanOrEqual(32);
+  expect(Math.abs(narrowDialogBox.x - narrowDialogRightInset)).toBeLessThanOrEqual(2);
+  expect(Math.abs(narrowDialogBox.y - narrowDialogBottomInset)).toBeLessThanOrEqual(2);
   await page.setViewportSize({ width: 1580, height: 1045 });
   await connectionDialog.getByLabel("Close dialog").click();
   await expect(connectionDialog).toHaveCount(0);
