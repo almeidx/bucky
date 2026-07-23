@@ -43,16 +43,24 @@ describe("appContextMenuBindings", () => {
     runSelectionAction(bindings, menu);
     expect(bindings.copySelection).toHaveBeenLastCalledWith("uri", menu.rows, menu.source);
 
-    const prefixRow: ObjectRow = {
+    const firstPrefixRow: ObjectRow = {
       id: "prefix:logs/",
       type: "prefix",
       key: "logs/",
       displayName: "logs",
     };
-    const prefixMenu = { ...menu, rows: [prefixRow] };
-    handlers.onCalculateSize("logs/");
+    const secondPrefixRow: ObjectRow = {
+      id: "prefix:archives/",
+      type: "prefix",
+      key: "archives/",
+      displayName: "archives",
+    };
+    const prefixMenu = { ...menu, rows: [firstPrefixRow, menu.rows[0]!, secondPrefixRow] };
+    handlers.onCalculateSize();
     runSelectionAction(bindings, prefixMenu);
-    expect(bindings.calculateFolderSize).toHaveBeenLastCalledWith(prefixRow);
+    expect(bindings.calculateFolderSize).toHaveBeenCalledTimes(2);
+    expect(bindings.calculateFolderSize).toHaveBeenNthCalledWith(1, firstPrefixRow);
+    expect(bindings.calculateFolderSize).toHaveBeenNthCalledWith(2, secondPrefixRow);
   });
 
   it("binds single-object menu actions to the clicked key", () => {
