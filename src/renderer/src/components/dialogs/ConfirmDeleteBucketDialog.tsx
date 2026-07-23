@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import { Trash2, X } from "lucide-react";
+import { Button } from "#components/ui/button";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
-import { AppButton } from "../ui/AppButton.js";
 import { Input } from "../ui/input.js";
 import { isDeleteBucketDisabled, isDialogSubmitEvent } from "./deleteDialogState.js";
 import { isLocalPinnedBucketRemoval } from "./dialogHelpers.js";
@@ -48,11 +48,16 @@ export function ConfirmDeleteBucketDialog({
         }}
       />
       <div className="dialog-actions">
-        <AppButton aria-label="Cancel delete bucket" onClick={() => setDialog({ kind: "none" })}>
-          <X />
+        <Button
+          aria-label="Cancel delete bucket"
+          onClick={() => setDialog({ kind: "none" })}
+          type="button"
+          variant="outline"
+        >
+          <X data-icon="inline-start" />
           Cancel
-        </AppButton>
-        <AppButton
+        </Button>
+        <Button
           aria-label={
             isLocalPinnedBucketRemoval(dialog.bucket)
               ? "Confirm remove pinned bucket"
@@ -60,11 +65,12 @@ export function ConfirmDeleteBucketDialog({
           }
           disabled={isDeleteBucketDisabled(dialog)}
           onClick={() => void confirmDeleteBucket()}
-          variant="danger"
+          type="button"
+          variant="destructive"
         >
-          <Trash2 />
+          <Trash2 data-icon="inline-start" />
           {isLocalPinnedBucketRemoval(dialog.bucket) ? "Remove Pin" : "Delete Bucket"}
-        </AppButton>
+        </Button>
       </div>
     </div>
   );

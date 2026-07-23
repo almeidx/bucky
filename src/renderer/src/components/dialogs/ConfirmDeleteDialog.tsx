@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import { Trash2 } from "lucide-react";
+import { Button } from "#components/ui/button";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
-import { AppButton } from "../ui/AppButton.js";
 import { Input } from "../ui/input.js";
 import { isConfirmDeleteDisabled, isDialogSubmitEvent } from "./deleteDialogState.js";
 
@@ -39,15 +39,16 @@ export function ConfirmDeleteDialog({
           }}
         />
       )}
-      <AppButton
+      <Button
         aria-label="Confirm delete"
         disabled={isConfirmDeleteDisabled(dialog)}
         onClick={() => void confirmDelete()}
-        variant="danger"
+        type="button"
+        variant="destructive"
       >
-        <Trash2 />
+        <Trash2 data-icon="inline-start" />
         Delete
-      </AppButton>
+      </Button>
     </div>
   );
 }

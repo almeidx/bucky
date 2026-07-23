@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import { Trash2, X } from "lucide-react";
+import { Button } from "#components/ui/button";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
-import { AppButton } from "../ui/AppButton.js";
 
 interface ConfirmRemoveConnectionDialogProps {
   dialog: Extract<DialogState, { kind: "confirm-remove-connection" }>;
@@ -21,21 +21,24 @@ export function ConfirmRemoveConnectionDialog({
         Remove {dialog.connection.displayName}? Its stored secret will be deleted from this app.
       </p>
       <div className="dialog-actions">
-        <AppButton
+        <Button
           aria-label="Cancel remove connection"
           onClick={() => setDialog({ kind: "none" })}
+          type="button"
+          variant="outline"
         >
-          <X />
+          <X data-icon="inline-start" />
           Cancel
-        </AppButton>
-        <AppButton
+        </Button>
+        <Button
           aria-label="Confirm remove connection"
           onClick={() => void confirmRemoveConnection()}
-          variant="danger"
+          type="button"
+          variant="destructive"
         >
-          <Trash2 />
+          <Trash2 data-icon="inline-start" />
           Remove
-        </AppButton>
+        </Button>
       </div>
     </div>
   );

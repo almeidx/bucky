@@ -1,6 +1,6 @@
 import { Check } from "lucide-react";
 import { type ReactElement } from "react";
-import { AppButton } from "../ui/AppButton.js";
+import { Button } from "#components/ui/button";
 
 export function RegionMismatchDialog({
   bucket,
@@ -20,13 +20,15 @@ export function RegionMismatchDialog({
         {bucket} is configured for {currentRegion ?? "the current region"}, but the provider reports{" "}
         {correctRegion}. Use and remember that region for this bucket?
       </p>
-      <AppButton
+      <Button
         aria-label="Use detected bucket region"
         onClick={() => void confirmRegionAdoption()}
+        type="button"
+        variant="outline"
       >
-        <Check />
+        <Check data-icon="inline-start" />
         Use {correctRegion}
-      </AppButton>
+      </Button>
     </div>
   );
 }
