@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { AppButton } from "../ui/AppButton.js";
+import { Button } from "#components/ui/button";
 import type { ConnectionImportCandidateRowModel } from "./connectionImportSectionModel.js";
 
 interface ConnectionImportCandidateListProps {
@@ -18,16 +18,18 @@ export function ConnectionImportCandidateList({
   return (
     <div className="import-list connection-import-list">
       {rows.map((candidate) => (
-        <AppButton
+        <Button
           aria-label={candidate.ariaLabel}
+          className="min-w-0"
           disabled={candidate.disabled}
           key={candidate.id}
           onClick={() => onImportCandidate(candidate.id)}
           type="button"
+          variant="outline"
         >
           {candidate.title}
           <small>{candidate.subtitle}</small>
-        </AppButton>
+        </Button>
       ))}
     </div>
   );

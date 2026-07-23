@@ -1,6 +1,6 @@
 import { Archive } from "lucide-react";
 import type { ReactElement } from "react";
-import { AppButton } from "../ui/AppButton.js";
+import { Button } from "#components/ui/button";
 import { Spinner } from "../ui/spinner.js";
 import type { ConnectionImportScanButtonModel } from "./connectionImportSectionModel.js";
 
@@ -16,7 +16,7 @@ export function ConnectionImportScanButton({
   onLoadImports,
 }: ConnectionImportScanButtonProps): ReactElement {
   return (
-    <AppButton
+    <Button
       aria-label={scanButton.ariaLabel}
       className="connection-import-scan"
       disabled={scanButton.disabled}
@@ -26,7 +26,7 @@ export function ConnectionImportScanButton({
     >
       <ScanButtonIcon scanButton={scanButton} />
       {scanButton.label}
-    </AppButton>
+    </Button>
   );
 }
 

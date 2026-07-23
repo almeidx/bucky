@@ -1,6 +1,7 @@
-import { Download, Loader2 } from "lucide-react";
+import { Download } from "lucide-react";
 import type { ReactElement, RefObject } from "react";
-import { AppButton } from "../ui/AppButton.js";
+import { Button } from "#components/ui/button";
+import { Spinner } from "#components/ui/spinner";
 import { highlightPreviewText } from "./previewFind.js";
 import type { PreviewOverlayBodyModel } from "./previewOverlayBodyModel.js";
 
@@ -23,7 +24,7 @@ export function PreviewOverlayBody({
         <PreviewPane findQuery={findQuery} model={model} onDownload={onDownload} />
       ) : (
         <div className="preview-loading">
-          <Loader2 className="spin" />
+          <Spinner />
           <span>{model.message}</span>
         </div>
       )}
@@ -49,15 +50,16 @@ function PreviewPane({
   return (
     <div className="preview-message">
       <span>{model.message}</span>
-      <AppButton
+      <Button
         aria-label={model.downloadAriaLabel}
         className="gap-1.5 px-2.5 py-1.5"
         onClick={onDownload}
         type="button"
+        variant="outline"
       >
-        <Download />
+        <Download data-icon="inline-start" />
         {model.downloadLabel}
-      </AppButton>
+      </Button>
     </div>
   );
 }

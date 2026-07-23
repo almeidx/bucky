@@ -54,6 +54,7 @@ export function TransferListItem({
             aria-label={model.cancelAction.ariaLabel}
             onClick={() => onCancel(transfer.id)}
             size="icon"
+            type="button"
             variant="outline"
           >
             <X data-icon="inline-start" />
@@ -70,6 +71,7 @@ export function TransferListItem({
                 onReveal,
               })
             }
+            type="button"
             variant="outline"
           >
             {action.label}
@@ -79,6 +81,7 @@ export function TransferListItem({
           <Button
             aria-label={model.retryAction.ariaLabel}
             onClick={() => onRetry(transfer.id)}
+            type="button"
             variant="outline"
           >
             Retry

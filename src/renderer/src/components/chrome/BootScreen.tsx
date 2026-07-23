@@ -20,7 +20,7 @@ export function BootScreen({ onRetry }: BootScreenProps): ReactElement {
           <AlertTitle>Startup failed.</AlertTitle>
           <AlertDescription>{startupError}</AlertDescription>
           <AlertAction>
-            <Button size="sm" variant="outline" onClick={onRetry}>
+            <Button size="sm" type="button" variant="outline" onClick={onRetry}>
               Retry
             </Button>
           </AlertAction>

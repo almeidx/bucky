@@ -33,6 +33,7 @@ export function WorkspaceToolbarNavigationControls({
                 disabled={model.backButton.disabled}
                 onClick={() => onNavigateHistory("back")}
                 size="icon-lg"
+                type="button"
                 variant="outline"
               />
             }
@@ -50,6 +51,7 @@ export function WorkspaceToolbarNavigationControls({
                 disabled={model.forwardButton.disabled}
                 onClick={() => onNavigateHistory("forward")}
                 size="icon-lg"
+                type="button"
                 variant="outline"
               />
             }
@@ -67,6 +69,7 @@ export function WorkspaceToolbarNavigationControls({
                 disabled={model.upButton.disabled}
                 onClick={onNavigateUp}
                 size="icon-lg"
+                type="button"
                 variant="outline"
               />
             }
@@ -80,7 +83,13 @@ export function WorkspaceToolbarNavigationControls({
         <TooltipTrigger
           data-slot="button"
           render={
-            <Button aria-label="Refresh" onClick={onRefresh} size="icon-lg" variant="outline" />
+            <Button
+              aria-label="Refresh"
+              onClick={onRefresh}
+              size="icon-lg"
+              type="button"
+              variant="outline"
+            />
           }
         >
           <RefreshCw data-icon="inline-start" />
@@ -96,6 +105,7 @@ export function WorkspaceToolbarNavigationControls({
               disabled={model.uploadButton.disabled}
               onClick={onUpload}
               size="icon-lg"
+              type="button"
               variant="outline"
             />
           }

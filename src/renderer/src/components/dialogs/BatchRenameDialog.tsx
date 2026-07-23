@@ -1,7 +1,7 @@
 import { Check } from "lucide-react";
 import type { ReactElement } from "react";
+import { Button } from "#components/ui/button";
 import type { RenameDialogState } from "../../state/dialogStore.js";
-import { AppButton } from "../ui/AppButton.js";
 import { BatchRenameDestinationControls } from "./BatchRenameDestinationControls.js";
 import { BatchRenameRiskNotice } from "./BatchRenameRiskNotice.js";
 import { BatchRenameTypedConfirmation } from "./BatchRenameTypedConfirmation.js";
@@ -38,14 +38,15 @@ export function BatchRenameDialog({
       <BatchRenameTypedConfirmation dialog={dialog} form={form} onFieldChange={onFieldChange} />
       <form.Subscribe selector={(state) => state.values}>
         {(values) => (
-          <AppButton
+          <Button
             aria-label={dialog.operation === "copy" ? "Start copy" : "Start rename or move"}
             disabled={isRenameDisabled(renameDialogWithFormValues(dialog, values))}
             type="submit"
+            variant="outline"
           >
-            <Check />
+            <Check data-icon="inline-start" />
             Start
-          </AppButton>
+          </Button>
         )}
       </form.Subscribe>
     </form>

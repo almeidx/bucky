@@ -1,6 +1,6 @@
 import { RefreshCw } from "lucide-react";
 import type { ReactElement } from "react";
-import { AppButton } from "../../ui/AppButton.js";
+import { Button } from "#components/ui/button";
 
 interface ObjectTableEmptyStateProps {
   canRefreshEmptyState: boolean;
@@ -19,15 +19,16 @@ export function ObjectTableEmptyState({
     <div className="empty-state">
       <span>{loadingStatus}</span>
       {canRefreshEmptyState && (
-        <AppButton
+        <Button
           aria-label={emptyRefreshLabel}
           className="empty-state-action"
           onClick={onRefresh}
           type="button"
+          variant="outline"
         >
-          <RefreshCw />
+          <RefreshCw data-icon="inline-start" />
           {emptyRefreshLabel}
-        </AppButton>
+        </Button>
       )}
     </div>
   );

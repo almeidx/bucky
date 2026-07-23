@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { AppButton } from "../ui/AppButton.js";
+import { Button } from "#components/ui/button";
 import type { CommandPaletteItem } from "./commandPaletteModel.js";
 
 interface CommandPaletteResultsProps {
@@ -19,15 +19,17 @@ export function CommandPaletteResults({
         <output className="palette-empty">No matching commands</output>
       ) : (
         items.map((item) => (
-          <AppButton
+          <Button
             aria-label={item.action.label}
             data-active={item.active ? "true" : undefined}
             id={item.id}
             key={item.action.value}
             onClick={() => void onAction(item.action.value)}
+            type="button"
+            variant="outline"
           >
             {item.action.label}
-          </AppButton>
+          </Button>
         ))
       )}
     </div>

@@ -19,6 +19,7 @@ export function TransferDrawerHeader({ summary }: TransferDrawerHeaderProps): Re
             className="icon-button subtle"
             size="icon"
             title="Hide transfers"
+            type="button"
             variant="ghost"
           />
         }

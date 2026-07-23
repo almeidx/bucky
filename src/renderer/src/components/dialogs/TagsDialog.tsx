@@ -1,10 +1,10 @@
 import { Check } from "lucide-react";
 import type { ReactElement } from "react";
+import { Button } from "#components/ui/button";
 import type { ActiveDialogState } from "./DialogRenderer.types.js";
 import { tagDialogWarnings } from "./tagDialogState.js";
 import { useTagDialogForm } from "./useTagDialogForm.js";
 import type { DialogStateUpdater } from "../../state/dialogStore.js";
-import { AppButton } from "../ui/AppButton.js";
 import { Field, FieldError, FieldGroup, FieldLabel } from "../ui/field.js";
 import { Textarea } from "../ui/textarea.js";
 
@@ -56,10 +56,10 @@ export function TagsDialog({ dialog, setDialog, confirmTags }: TagsDialogProps):
                   <FieldError errors={warnings.map((message) => ({ message }))} />
                 </Field>
               </FieldGroup>
-              <AppButton aria-label="Save Tags" disabled={blocked} type="submit">
-                <Check />
+              <Button aria-label="Save Tags" disabled={blocked} type="submit" variant="outline">
+                <Check data-icon="inline-start" />
                 Save
-              </AppButton>
+              </Button>
             </>
           );
         }}

@@ -1,6 +1,6 @@
 import { File, ListFilter, X } from "lucide-react";
 import type { Dispatch, ReactElement, RefObject, SetStateAction } from "react";
-import { AppButton } from "../ui/AppButton.js";
+import { Button } from "#components/ui/button";
 import { Input } from "../ui/input.js";
 import type { PreviewOverlayHeaderModel } from "./previewOverlayHeaderModel.js";
 
@@ -43,9 +43,15 @@ export function PreviewOverlayHeader({
           {model.findCountLabel}
         </span>
       </label>
-      <AppButton aria-label="Dismiss preview" className="modal-close" onClick={onClose}>
-        <X />
-      </AppButton>
+      <Button
+        aria-label="Dismiss preview"
+        className="modal-close"
+        onClick={onClose}
+        type="button"
+        variant="outline"
+      >
+        <X data-icon="inline-start" />
+      </Button>
     </header>
   );
 }

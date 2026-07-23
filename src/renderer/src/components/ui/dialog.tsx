@@ -62,11 +62,12 @@ function DialogContent({
                 aria-label="Close dialog"
                 className="absolute top-2 right-2"
                 size="icon-sm"
+                type="button"
                 variant="ghost"
               />
             }
           >
-            <XIcon />
+            <XIcon data-icon="inline-start" />
             <span className="sr-only">Close dialog</span>
           </DialogPrimitive.Close>
         )}
@@ -97,7 +98,9 @@ function DialogFooter({
     >
       {children}
       {showCloseButton && (
-        <DialogPrimitive.Close render={<Button variant="outline" />}>Close</DialogPrimitive.Close>
+        <DialogPrimitive.Close render={<Button type="button" variant="outline" />}>
+          Close
+        </DialogPrimitive.Close>
       )}
     </div>
   );

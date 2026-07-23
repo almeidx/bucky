@@ -23,6 +23,7 @@ export function WorkspaceToolbarLoadStatus({
           aria-label={loadAllAction.ariaLabel}
           size="lg"
           title={loadAllAction.title}
+          type="button"
           variant="outline"
           onClick={() => onRequestLoadAll(loadAllAction.reason)}
         >

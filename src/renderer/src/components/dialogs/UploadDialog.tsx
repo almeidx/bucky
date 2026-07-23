@@ -2,7 +2,7 @@ import { Upload } from "lucide-react";
 import { type ReactElement } from "react";
 import type { UploadRequest } from "../../../../shared/types.js";
 import { pluralize } from "../../formatters.js";
-import { AppButton } from "../ui/AppButton.js";
+import { Button } from "#components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "../ui/field.js";
 import { NativeSelect } from "../ui/native-select.js";
 import { useUploadDialogForm } from "./useUploadDialogForm.js";
@@ -71,10 +71,10 @@ export function UploadDialog({
           )}
         </form.Field>
       </FieldGroup>
-      <AppButton aria-label="Start upload" type="submit">
-        <Upload />
+      <Button aria-label="Start upload" type="submit" variant="outline">
+        <Upload data-icon="inline-start" />
         Start
-      </AppButton>
+      </Button>
     </form>
   );
 }

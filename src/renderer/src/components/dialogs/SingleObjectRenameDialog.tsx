@@ -1,8 +1,8 @@
 import { Check } from "lucide-react";
 import type { ReactElement } from "react";
+import { Button } from "#components/ui/button";
 import type { ObjectRow } from "../../../../shared/types.js";
 import type { RenameDialogState } from "../../state/dialogStore.js";
-import { AppButton } from "../ui/AppButton.js";
 import { isRenameDisabled } from "./renameDialogSubmitState.js";
 import { SingleObjectRenameFields } from "./SingleObjectRenameFields.js";
 import { SingleObjectRenameOverwriteWarning } from "./SingleObjectRenameOverwriteWarning.js";
@@ -41,14 +41,15 @@ export function SingleObjectRenameDialog({
       <SingleObjectRenameOverwriteWarning dialog={dialog} singleObject={singleObject} />
       <form.Subscribe selector={(state) => state.values}>
         {(values) => (
-          <AppButton
+          <Button
             aria-label="Rename file"
             disabled={isRenameDisabled(renameDialogWithFormValues(dialog, values))}
             type="submit"
+            variant="outline"
           >
-            <Check />
+            <Check data-icon="inline-start" />
             Rename
-          </AppButton>
+          </Button>
         )}
       </form.Subscribe>
     </form>

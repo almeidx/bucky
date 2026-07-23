@@ -1,8 +1,8 @@
 import { Link } from "lucide-react";
 import { type ReactElement } from "react";
+import { Button } from "#components/ui/button";
 import { formatCount } from "../../../../shared/model.js";
 import type { PresignResult } from "../../../../shared/types.js";
-import { AppButton } from "../ui/AppButton.js";
 import { Textarea } from "../ui/textarea.js";
 
 interface PresignDialogResultProps {
@@ -25,10 +25,15 @@ export function PresignDialogResult({
         <dd>{formatCount(result.expiresInSeconds)} seconds</dd>
       </dl>
       <Textarea aria-label="Presigned URL" readOnly value={result.url} />
-      <AppButton aria-label="Copy presigned URL" onClick={() => copyPresignedUrl(result.url)}>
-        <Link />
+      <Button
+        aria-label="Copy presigned URL"
+        onClick={() => copyPresignedUrl(result.url)}
+        type="button"
+        variant="outline"
+      >
+        <Link data-icon="inline-start" />
         Copy URL
-      </AppButton>
+      </Button>
       {result.warnings.map((warning) => (
         <p className="danger" key={warning}>
           {warning}

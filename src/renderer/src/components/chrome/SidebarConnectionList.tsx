@@ -1,6 +1,6 @@
 import { HardDriveDownload } from "lucide-react";
 import type { ReactElement } from "react";
-import { AppButton } from "../ui/AppButton.js";
+import { Button } from "#components/ui/button";
 import type { SidebarConnectionRowModel } from "./sidebarConnectionSectionModel.js";
 import type { SidebarConnectionActions } from "./sidebarTypes.js";
 
@@ -15,14 +15,16 @@ export function SidebarConnectionList({
   return (
     <div className="connection-list">
       {rows.map((connection) => (
-        <AppButton
+        <Button
           aria-label={`Select connection ${connection.displayName}`}
           className={connection.active ? "connection active" : "connection"}
           key={connection.id}
           onClick={() => onSelectConnection(connection.id)}
+          type="button"
+          variant="outline"
         >
           <span className="provider-icon">
-            <HardDriveDownload />
+            <HardDriveDownload data-icon="inline-start" />
           </span>
           <span>
             <strong>{connection.displayName}</strong>
@@ -37,7 +39,7 @@ export function SidebarConnectionList({
               <small className="status-detail">{connection.errorDetail}</small>
             )}
           </span>
-        </AppButton>
+        </Button>
       ))}
     </div>
   );

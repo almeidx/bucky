@@ -1,5 +1,5 @@
 import { type ReactElement } from "react";
-import { AppButton } from "../ui/AppButton.js";
+import { Button } from "#components/ui/button";
 import { Field, FieldDescription, FieldLabel } from "../ui/field.js";
 import { Input } from "../ui/input.js";
 import type { DownloadDialogModel } from "./dialogContentState.js";
@@ -42,21 +42,23 @@ export function DownloadDestinationControls({
               }}
               placeholder={model.destinationPlaceholder}
             />
-            <AppButton
+            <Button
               aria-label="Choose download destination"
               onClick={() => void chooseDestination()}
               type="button"
+              variant="outline"
             >
               Browse
-            </AppButton>
+            </Button>
             {model.showSaveAsFileButton && (
-              <AppButton
+              <Button
                 aria-label="Choose exact download file"
                 onClick={() => void chooseFileDestination()}
                 type="button"
+                variant="outline"
               >
                 Save as file
-              </AppButton>
+              </Button>
             )}
           </div>
           {model.exactFilePathMessage && (

@@ -1,6 +1,6 @@
 import { Download } from "lucide-react";
 import { type ReactElement } from "react";
-import { AppButton } from "../ui/AppButton.js";
+import { Button } from "#components/ui/button";
 import { FieldGroup } from "../ui/field.js";
 import { DownloadDestinationControls } from "./DownloadDestinationControls.js";
 import { DownloadOptionsControls } from "./DownloadOptionsControls.js";
@@ -67,10 +67,10 @@ export function DownloadDialog({
           onRememberDefaultChange={onRememberDefaultChange}
         />
       </FieldGroup>
-      <AppButton aria-label={model.startButton.ariaLabel} type="submit">
-        <Download />
+      <Button aria-label={model.startButton.ariaLabel} type="submit" variant="outline">
+        <Download data-icon="inline-start" />
         {model.startButton.label}
-      </AppButton>
+      </Button>
     </form>
   );
 }

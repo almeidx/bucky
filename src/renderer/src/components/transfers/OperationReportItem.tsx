@@ -43,6 +43,7 @@ export function OperationReportItem({
               onClick={() => onCancelOperation(report.id)}
               size="icon"
               title={model.cancelAction.title}
+              type="button"
               variant="ghost"
             >
               <X data-icon="inline-start" />
@@ -57,6 +58,7 @@ export function OperationReportItem({
               onClick={() => onRetryOperation(report.id)}
               size="icon"
               title={model.retryAction.title}
+              type="button"
               variant="ghost"
             >
               <RefreshCw data-icon="inline-start" />

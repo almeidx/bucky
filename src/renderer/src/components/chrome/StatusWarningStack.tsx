@@ -33,9 +33,10 @@ export function StatusWarningStack({
               onClick={() => onDismiss(warning.key)}
               size="icon-xs"
               title="Dismiss warning"
+              type="button"
               variant="ghost"
             >
-              <X />
+              <X data-icon="inline-start" />
             </Button>
           </AlertAction>
         </Alert>

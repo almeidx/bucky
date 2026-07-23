@@ -1,7 +1,7 @@
 import { Folder } from "lucide-react";
 import type { ReactElement } from "react";
+import { Button } from "#components/ui/button";
 import type { BucketSummary } from "../../../../shared/types.js";
-import { AppButton } from "../ui/AppButton.js";
 import type { SidebarBucketRowModel } from "./sidebarBucketRowModel.js";
 import type { SidebarBucketActions } from "./sidebarTypes.js";
 
@@ -25,7 +25,7 @@ export function SidebarBucketList({
       {rows.map((bucket) => {
         const sourceBucket = buckets.find((item) => item.name === bucket.name);
         return sourceBucket ? (
-          <AppButton
+          <Button
             aria-current={bucket.active ? "page" : undefined}
             aria-label={`Open bucket ${bucket.name}`}
             className={bucket.active ? "bucket active" : "bucket"}
@@ -33,14 +33,16 @@ export function SidebarBucketList({
             onAuxClick={(event) => onBucketAuxClick(bucket.name, event)}
             onClick={() => onChooseBucket(bucket.name)}
             onContextMenu={(event) => onBucketContextMenu(sourceBucket, event)}
+            type="button"
+            variant="outline"
           >
-            <Folder />
+            <Folder data-icon="inline-start" />
             <span>
               <span>{bucket.name}</span>
               <small>{bucket.statusSummary}</small>
               {bucket.errorDetail && <small className="status-detail">{bucket.errorDetail}</small>}
             </span>
-          </AppButton>
+          </Button>
         ) : undefined;
       })}
     </div>

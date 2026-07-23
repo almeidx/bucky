@@ -1,7 +1,7 @@
 import { ListFilter } from "lucide-react";
 import { type ReactElement } from "react";
 import { formatCount } from "../../../../shared/model.js";
-import { AppButton } from "../ui/AppButton.js";
+import { Button } from "#components/ui/button";
 
 export type LoadAllReason = "filter" | "manual" | "sort";
 
@@ -31,10 +31,15 @@ export function LoadAllDialog({
           Current filter: <strong>{filterText}</strong>
         </p>
       )}
-      <AppButton aria-label={confirmLabel} onClick={() => void confirmLoadAll()}>
-        <ListFilter />
+      <Button
+        aria-label={confirmLabel}
+        onClick={() => void confirmLoadAll()}
+        type="button"
+        variant="outline"
+      >
+        <ListFilter data-icon="inline-start" />
         {confirmLabel}
-      </AppButton>
+      </Button>
     </div>
   );
 }

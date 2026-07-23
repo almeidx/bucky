@@ -4,7 +4,7 @@ import type {
   LoadAllRequestState,
   PageListRequestState,
 } from "../../../state/requestLifecycleStore.js";
-import { AppButton } from "../../ui/AppButton.js";
+import { Button } from "#components/ui/button";
 import { buildBrowserStatusBarModel } from "./browserStatusBarModel.js";
 
 interface BrowserStatusBarProps {
@@ -42,26 +42,28 @@ export function BrowserStatusBar({
         ))}
       </span>
       {statusBar.pageListCancelButton && (
-        <AppButton
+        <Button
           aria-label={statusBar.pageListCancelButton.ariaLabel}
           className="min-h-[22px] px-2 py-0.5"
           disabled={statusBar.pageListCancelButton.disabled}
           onClick={onCancelPageList}
           type="button"
+          variant="outline"
         >
           {statusBar.pageListCancelButton.label}
-        </AppButton>
+        </Button>
       )}
       {statusBar.loadAllCancelButton && (
-        <AppButton
+        <Button
           aria-label={statusBar.loadAllCancelButton.ariaLabel}
           className="min-h-[22px] px-2 py-0.5"
           disabled={statusBar.loadAllCancelButton.disabled}
           onClick={onCancelLoadAll}
           type="button"
+          variant="outline"
         >
           {statusBar.loadAllCancelButton.label}
-        </AppButton>
+        </Button>
       )}
       <span className="statusbar-group statusbar-context">
         {statusBar.contextItems.map((item) => (

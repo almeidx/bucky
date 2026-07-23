@@ -1,6 +1,6 @@
 import { Check, X } from "lucide-react";
 import type { ReactElement } from "react";
-import { AppButton } from "../ui/AppButton.js";
+import { Button } from "#components/ui/button";
 import type { PreviewOverlayFooterModel } from "./previewOverlayFooterModel.js";
 
 interface PreviewOverlayFooterProps {
@@ -17,20 +17,21 @@ export function PreviewOverlayFooter({
   return (
     <footer className="preview-popover-actions">
       {model.cancelButton && (
-        <AppButton
+        <Button
           aria-label={model.cancelButton.ariaLabel}
           disabled={model.cancelButton.disabled}
           onClick={onCancel}
+          type="button"
           variant="secondary"
         >
-          <X />
+          <X data-icon="inline-start" />
           {model.cancelButton.label}
-        </AppButton>
+        </Button>
       )}
-      <AppButton aria-label={model.closeButton.ariaLabel} onClick={onClose} variant="primary">
-        <Check />
+      <Button aria-label={model.closeButton.ariaLabel} onClick={onClose} type="button">
+        <Check data-icon="inline-start" />
         {model.closeButton.label}
-      </AppButton>
+      </Button>
     </footer>
   );
 }

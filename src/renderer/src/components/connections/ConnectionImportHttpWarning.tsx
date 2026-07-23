@@ -1,7 +1,7 @@
 import { ShieldAlert } from "lucide-react";
 import type { ReactElement } from "react";
+import { Button } from "#components/ui/button";
 import type { ImportCandidate } from "../../../../shared/types.js";
-import { AppButton } from "../ui/AppButton.js";
 import type { ConnectionImportHttpWarningModel } from "./connectionImportSectionModel.js";
 import { ConnectionImportWarningMessage } from "./ConnectionImportWarningMessage.js";
 
@@ -27,15 +27,16 @@ export function ConnectionImportHttpWarning({
         <dt>Endpoint</dt>
         <dd>{warning.endpointPreview}</dd>
       </dl>
-      <AppButton
+      <Button
         aria-label={warning.acceptAriaLabel}
         disabled={warning.acceptDisabled}
         onClick={() => void onAcceptImportHttpWarning(candidate)}
         type="button"
+        variant="outline"
       >
-        <ShieldAlert />
+        <ShieldAlert data-icon="inline-start" />
         {warning.acceptLabel}
-      </AppButton>
+      </Button>
     </ConnectionImportWarningMessage>
   );
 }

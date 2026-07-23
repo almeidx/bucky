@@ -1,7 +1,7 @@
 import { KeyRound } from "lucide-react";
 import { type ReactElement } from "react";
+import { Button } from "#components/ui/button";
 import type { PresignResult } from "../../../../shared/types.js";
-import { AppButton } from "../ui/AppButton.js";
 import { PresignDialogFields } from "./PresignDialogFields.js";
 import { PresignDialogResult } from "./PresignDialogResult.js";
 import { usePresignDialogForm } from "./usePresignDialogForm.js";
@@ -40,10 +40,10 @@ export function PresignDialog({
         onExpiresChange={onExpiresChange}
         onFilenameChange={onFilenameChange}
       />
-      <AppButton aria-label="Generate presigned URL" type="submit">
-        <KeyRound />
+      <Button aria-label="Generate presigned URL" type="submit" variant="outline">
+        <KeyRound data-icon="inline-start" />
         Generate
-      </AppButton>
+      </Button>
       <PresignDialogResult result={result} copyPresignedUrl={copyPresignedUrl} />
     </form>
   );

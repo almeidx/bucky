@@ -1,7 +1,7 @@
 import { ReactElement } from "react";
 import { Check } from "lucide-react";
+import { Button } from "#components/ui/button";
 import { metadataRewriteRestoreWarning } from "../../../../shared/model.js";
-import { AppButton } from "../ui/AppButton.js";
 import type { DialogStateUpdater, MetadataDialogState } from "../../state/dialogStore.js";
 import { MetadataRewriteFields } from "./MetadataRewriteFields.js";
 import {
@@ -46,7 +46,7 @@ export function MetadataRewriteDialog({
                   {warning}
                 </p>
               ))}
-              <AppButton
+              <Button
                 aria-label="Confirm metadata rewrite"
                 disabled={
                   Boolean(metadataRewriteRestoreWarning(currentDialog.storageClass)) ||
@@ -55,10 +55,11 @@ export function MetadataRewriteDialog({
                   !metadataDialogHasChanges(currentDialog)
                 }
                 type="submit"
+                variant="outline"
               >
-                <Check />
+                <Check data-icon="inline-start" />
                 Rewrite
-              </AppButton>
+              </Button>
             </>
           );
         }}

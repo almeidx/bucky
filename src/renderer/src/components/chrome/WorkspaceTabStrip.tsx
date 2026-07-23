@@ -38,6 +38,7 @@ export function WorkspaceTabStrip({
               onClick={() => onActivateTab(item)}
               size="sm"
               title={item.prefix ? `${label} · ${item.prefix}` : label}
+              type="button"
               variant={active ? "secondary" : "outline"}
             >
               <span className="tab-title min-w-0 flex-1 truncate text-left">{label}</span>
@@ -72,6 +73,7 @@ export function WorkspaceTabStrip({
               className="new-tab"
               onClick={onNewTab}
               size="icon"
+              type="button"
               variant="outline"
             />
           }

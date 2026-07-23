@@ -23,6 +23,7 @@ export function ThemeToggle(): ReactElement {
             aria-label={accessibleLabel}
             onClick={cycleThemeMode}
             size="icon-lg"
+            type="button"
             variant="outline"
           />
         }

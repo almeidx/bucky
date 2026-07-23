@@ -1,7 +1,7 @@
 import { ReactElement } from "react";
 import { Check, RefreshCw, Trash2 } from "lucide-react";
+import { Button } from "#components/ui/button";
 import type { ConnectionMetadata } from "../../../../shared/types.js";
-import { AppButton } from "../ui/AppButton.js";
 import { Spinner } from "../ui/spinner.js";
 
 interface ConnectionFormActionsProps {
@@ -20,31 +20,37 @@ export function ConnectionFormActions({
   return (
     <div className="dialog-actions connection-actions">
       {connection && (
-        <AppButton
+        <Button
           aria-label={testing ? "Testing connection" : "Test connection"}
           className="mr-auto"
           disabled={testing}
-          icon={testing ? <Spinner /> : <RefreshCw aria-hidden="true" />}
           onClick={() => void onTest()}
           type="button"
+          variant="outline"
         >
+          {testing ? (
+            <Spinner data-icon="inline-start" />
+          ) : (
+            <RefreshCw aria-hidden="true" data-icon="inline-start" />
+          )}
           {testing ? "Testing" : "Test"}
-        </AppButton>
+        </Button>
       )}
       {connection && (
-        <AppButton
+        <Button
           aria-label="Remove connection"
-          icon={<Trash2 />}
           onClick={() => onRemove(connection)}
           type="button"
-          variant="danger"
+          variant="destructive"
         >
+          <Trash2 data-icon="inline-start" />
           Remove
-        </AppButton>
+        </Button>
       )}
-      <AppButton aria-label="Save connection" icon={<Check />} type="submit" variant="primary">
+      <Button aria-label="Save connection" type="submit">
+        <Check data-icon="inline-start" />
         Save
-      </AppButton>
+      </Button>
     </div>
   );
 }
