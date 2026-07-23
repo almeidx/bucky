@@ -2,6 +2,7 @@ import { Check, X } from "lucide-react";
 import type { ReactElement } from "react";
 import { Button } from "#components/ui/button";
 import { DialogFooter } from "#components/ui/dialog";
+import { Spinner } from "#components/ui/spinner";
 import type { PreviewOverlayFooterModel } from "./previewOverlayFooterModel.js";
 
 interface PreviewOverlayFooterProps {
@@ -25,7 +26,11 @@ export function PreviewOverlayFooter({
           type="button"
           variant="secondary"
         >
-          <X data-icon="inline-start" />
+          {model.cancelButton.disabled ? (
+            <Spinner data-icon="inline-start" />
+          ) : (
+            <X data-icon="inline-start" />
+          )}
           {model.cancelButton.label}
         </Button>
       )}

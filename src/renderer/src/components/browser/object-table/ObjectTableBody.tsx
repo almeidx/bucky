@@ -1,5 +1,6 @@
 import type { Row } from "@tanstack/react-table";
 import type { MouseEvent, ReactElement } from "react";
+import { TableBody } from "#components/ui/table";
 import type { ObjectRow } from "../../../../../shared/types.js";
 import { ObjectTableRow } from "./ObjectTableRow.js";
 import { VirtualPaddingRow } from "./ObjectTableVirtualPaddingRow.js";
@@ -35,7 +36,7 @@ export function ObjectTableBody({
   onRowSelect,
 }: ObjectTableBodyProps): ReactElement {
   return (
-    <tbody>
+    <TableBody>
       {topPadding > 0 && <VirtualPaddingRow colSpan={columnCount} height={topPadding} />}
       {virtualRowsToRender.map((virtualRow) => {
         const rowModel = tableRows[virtualRow.index];
@@ -59,6 +60,6 @@ export function ObjectTableBody({
         );
       })}
       {bottomPadding > 0 && <VirtualPaddingRow colSpan={columnCount} height={bottomPadding} />}
-    </tbody>
+    </TableBody>
   );
 }

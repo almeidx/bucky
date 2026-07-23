@@ -19,6 +19,7 @@ export interface ObjectTableProps {
   canRefreshEmptyState: boolean;
   emptyRefreshLabel: string;
   focusedTableRef: RefObject<HTMLDivElement | null>;
+  loading: boolean;
   loadingStatus: string;
   rows: ObjectRow[];
   selectedRowIds: ReadonlySet<string>;
@@ -38,6 +39,7 @@ export function ObjectTable({
   canRefreshEmptyState,
   emptyRefreshLabel,
   focusedTableRef,
+  loading,
   loadingStatus,
   rows,
   selectedRowIds,
@@ -64,6 +66,7 @@ export function ObjectTable({
           <ObjectTableEmptyState
             canRefreshEmptyState={canRefreshEmptyState}
             emptyRefreshLabel={emptyRefreshLabel}
+            loading={loading}
             loadingStatus={loadingStatus}
             onRefresh={onRefresh}
           />

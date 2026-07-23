@@ -4,6 +4,7 @@ import type { ReactElement } from "react";
 import type { TransferItem } from "../../../../shared/types.js";
 import { Badge } from "../ui/badge.js";
 import { Button } from "../ui/button.js";
+import { ButtonGroup } from "../ui/button-group.js";
 import {
   Item,
   ItemActions,
@@ -63,23 +64,27 @@ export function TransferListItem({
             <TooltipContent>Cancel transfer</TooltipContent>
           </Tooltip>
         )}
-        {model.localActions.map((action) => (
-          <Button
-            aria-label={action.ariaLabel}
-            key={action.kind}
-            onClick={() =>
-              handleTransferLocalAction(action.kind, action.destination, {
-                onCopyPath,
-                onOpen,
-                onReveal,
-              })
-            }
-            type="button"
-            variant="outline"
-          >
-            {action.label}
-          </Button>
-        ))}
+        {model.localActions.length > 0 && (
+          <ButtonGroup aria-label="Local transfer actions">
+            {model.localActions.map((action) => (
+              <Button
+                aria-label={action.ariaLabel}
+                key={action.kind}
+                onClick={() =>
+                  handleTransferLocalAction(action.kind, action.destination, {
+                    onCopyPath,
+                    onOpen,
+                    onReveal,
+                  })
+                }
+                type="button"
+                variant="outline"
+              >
+                {action.label}
+              </Button>
+            ))}
+          </ButtonGroup>
+        )}
         {model.retryAction && (
           <Button
             aria-label={model.retryAction.ariaLabel}

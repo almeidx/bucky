@@ -15,7 +15,11 @@ describe("ObjectTableGridTable", () => {
     expect(container.querySelectorAll("col")).toHaveLength(4);
     expect(screen.getByRole("columnheader", { name: "Name" })).toBeVisible();
     expect(screen.getByText("app.log")).toBeVisible();
-    expect(container.querySelector("tbody tr")?.getAttribute("aria-selected")).toBe("true");
+    expect(container.querySelector("thead")).toHaveAttribute("data-slot", "table-header");
+    expect(container.querySelector("tbody")).toHaveAttribute("data-slot", "table-body");
+    expect(container.querySelector("tbody tr")).toHaveAttribute("data-slot", "table-row");
+    expect(container.querySelector("tbody tr")).toHaveAttribute("aria-selected", "true");
+    expect(container.querySelector("tbody tr")).toHaveAttribute("data-state", "selected");
   });
 
   it("renders warning and error row statuses with semantic badges", () => {

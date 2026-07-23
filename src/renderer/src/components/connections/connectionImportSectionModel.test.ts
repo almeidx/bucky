@@ -110,7 +110,8 @@ describe("connectionImportSectionModel", () => {
     ).toEqual({
       acceptAriaLabel: "Accept HTTP import warning",
       acceptDisabled: true,
-      acceptLabel: "Accept and Import",
+      acceptLabel: "Importing",
+      acceptPending: true,
       endpointPreview:
         "http://[REDACTED]:[REDACTED]@127.0.0.1:9000/private?X-Amz-Signature=[REDACTED]&safe=1",
       message:

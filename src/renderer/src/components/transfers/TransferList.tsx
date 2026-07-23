@@ -18,10 +18,13 @@ export function TransferList({
   onOpen,
   onReveal,
   onRetry,
-}: TransferListProps): ReactElement {
+}: TransferListProps): ReactElement | null {
+  if (transfers.length === 0) {
+    return null;
+  }
   const { hiddenCount, visibleItems } = visibleTransfers(transfers);
   return (
-    <ScrollArea className="transfer-list max-h-[132px]">
+    <ScrollArea className="transfer-list h-[132px]">
       <div className="flex flex-col gap-2 px-2.5 pb-2.5">
         <ItemGroup>
           {visibleItems.map((transfer) => (

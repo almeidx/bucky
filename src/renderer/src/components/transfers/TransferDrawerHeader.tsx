@@ -10,6 +10,7 @@ import {
   ItemHeader,
   ItemTitle,
 } from "../ui/item.js";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.js";
 
 interface TransferDrawerHeaderProps {
   summary: string;
@@ -25,13 +26,25 @@ export function TransferDrawerHeader({ summary }: TransferDrawerHeaderProps): Re
         </ItemHeader>
       </ItemContent>
       <ItemActions>
-        <CollapsibleTrigger
-          render={
-            <Button aria-label="Hide transfers" size="icon-lg" type="button" variant="ghost" />
-          }
-        >
-          <ChevronUp data-icon="inline-start" />
-        </CollapsibleTrigger>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <CollapsibleTrigger
+                render={
+                  <Button
+                    aria-label="Hide transfers"
+                    size="icon-lg"
+                    type="button"
+                    variant="ghost"
+                  />
+                }
+              />
+            }
+          >
+            <ChevronUp data-icon="inline-start" />
+          </TooltipTrigger>
+          <TooltipContent>Hide transfers</TooltipContent>
+        </Tooltip>
       </ItemActions>
     </Item>
   );

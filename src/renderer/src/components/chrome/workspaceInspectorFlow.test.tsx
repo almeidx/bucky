@@ -43,7 +43,7 @@ describe("workspace inspector flow", () => {
     expect(api.setLayout).toHaveBeenLastCalledWith(
       expect.objectContaining({ inspectorOpen: false }),
     );
-    await waitFor(() => expect(inspectorPane).toHaveAttribute("aria-hidden", "true"));
+    await waitFor(() => expect(document.querySelector("aside.inspector")).not.toBeInTheDocument());
     expect(toggleButton).toHaveAttribute("aria-pressed", "false");
   });
 
@@ -125,6 +125,6 @@ describe("workspace inspector flow", () => {
     });
 
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("archive/");
-    expect(document.querySelector("aside.inspector")).toHaveAttribute("aria-hidden", "true");
+    expect(document.querySelector("aside.inspector")).not.toBeInTheDocument();
   });
 });

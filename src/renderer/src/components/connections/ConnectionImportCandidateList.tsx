@@ -1,3 +1,4 @@
+/* oxlint-disable jsx-a11y/prefer-tag-over-role -- The stock ItemGroup is a div role=list, so its Item children need listitem roles rather than invalid li children. */
 import type { ReactElement } from "react";
 import { Button } from "#components/ui/button";
 import {
@@ -26,10 +27,10 @@ export function ConnectionImportCandidateList({
   }
 
   return (
-    <ScrollArea className="max-h-36">
+    <ScrollArea className="h-36">
       <ItemGroup aria-label="Importable connections">
         {rows.map((candidate) => (
-          <Item key={candidate.id} render={<li />} size="sm" variant="outline">
+          <Item key={candidate.id} role="listitem" size="sm" variant="outline">
             <ItemContent>
               <ItemTitle>{candidate.title}</ItemTitle>
               <ItemDescription>{candidate.subtitle}</ItemDescription>

@@ -111,8 +111,7 @@ describe("object preview flow integration", () => {
     vi.mocked(api.headObject).mockClear();
     vi.mocked(api.preview).mockClear();
 
-    const inspectorPane = document.querySelector("aside.inspector");
-    expect(inspectorPane).toHaveAttribute("aria-hidden", "true");
+    expect(document.querySelector("aside.inspector")).not.toBeInTheDocument();
 
     await user.keyboard(" ");
 
@@ -127,7 +126,7 @@ describe("object preview flow integration", () => {
       ),
     );
     expect(api.setLayout).not.toHaveBeenCalled();
-    expect(inspectorPane).toHaveAttribute("aria-hidden", "true");
+    expect(document.querySelector("aside.inspector")).not.toBeInTheDocument();
     expectPreviewOverlay();
   });
 });

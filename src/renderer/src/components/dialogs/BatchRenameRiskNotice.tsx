@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import { PreviewItemList } from "#components/PreviewItemList";
 import { Alert, AlertDescription } from "#components/ui/alert";
 import type { RenameDialogState } from "../../state/dialogStore.js";
 import { renameOverwriteExamples } from "./renameDialogPreviewState.js";
@@ -22,15 +23,14 @@ export function BatchRenameRiskNotice({ dialog }: BatchRenameRiskNoticeProps): R
           <AlertDescription>
             Overwrite policy may replace existing destination objects in{" "}
             {dialog.destinationBucket || "the current bucket"}.
-            <ul>
-              {renameOverwriteExamples(
+            <PreviewItemList
+              aria-label="Objects that may be overwritten"
+              items={renameOverwriteExamples(
                 dialog.rows,
                 dialog.destinationPrefix,
                 dialog.source.prefix,
-              ).map((target) => (
-                <li key={target}>{target}</li>
-              ))}
-            </ul>
+              )}
+            />
           </AlertDescription>
         </Alert>
       )}

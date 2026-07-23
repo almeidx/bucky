@@ -33,7 +33,9 @@ export function DiagnosticsEntriesList({ entries }: DiagnosticsEntriesListProps)
                 </ItemDescription>
                 <DescriptionList items={entry.details} />
                 {entry.raw && (
-                  <pre className="max-h-30 overflow-auto whitespace-pre-wrap">{entry.raw}</pre>
+                  <ScrollArea className="h-30">
+                    <pre className="break-all whitespace-pre-wrap">{entry.raw}</pre>
+                  </ScrollArea>
                 )}
               </ItemContent>
             </Item>

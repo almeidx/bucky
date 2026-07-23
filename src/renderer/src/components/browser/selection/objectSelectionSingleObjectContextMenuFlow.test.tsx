@@ -126,8 +126,7 @@ describe("object selection single-object context-menu flow", () => {
     vi.mocked(api.headObject).mockClear();
     vi.mocked(api.preview).mockClear();
 
-    const inspectorPane = document.querySelector("aside.inspector");
-    expect(inspectorPane).toHaveAttribute("aria-hidden", "true");
+    expect(document.querySelector("aside.inspector")).not.toBeInTheDocument();
 
     fireEvent.contextMenu(screen.getByText("manifest.json"), { clientX: 140, clientY: 150 });
 
@@ -145,7 +144,7 @@ describe("object selection single-object context-menu flow", () => {
       ),
     );
     expect(api.setLayout).not.toHaveBeenCalled();
-    expect(inspectorPane).toHaveAttribute("aria-hidden", "true");
+    expect(document.querySelector("aside.inspector")).not.toBeInTheDocument();
     expectPreviewOverlay();
   });
 });

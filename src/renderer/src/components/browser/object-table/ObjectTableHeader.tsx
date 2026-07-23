@@ -2,6 +2,7 @@ import { flexRender, type Header, type HeaderGroup } from "@tanstack/react-table
 import { ChevronDown } from "lucide-react";
 import type { ReactElement } from "react";
 import { Button } from "#components/ui/button";
+import { TableHead, TableHeader, TableRow } from "#components/ui/table";
 import type { ObjectRow } from "../../../../../shared/types.js";
 import { objectTableColumnMeta } from "./objectTableColumnMetadata.js";
 import { buildObjectTableSortHeaderModel } from "./objectTableSortHeaderModel.js";
@@ -19,15 +20,15 @@ export function ObjectTableHeader({
   onSort,
 }: ObjectTableHeaderProps): ReactElement {
   return (
-    <thead>
+    <TableHeader className="sticky top-0 z-1 bg-background">
       {headerGroups.map((headerGroup) => (
-        <tr aria-rowindex={1} key={headerGroup.id}>
+        <TableRow aria-rowindex={1} key={headerGroup.id}>
           {headerGroup.headers.map((header) => (
             <SortHeader header={header} key={header.id} sort={sort} onSort={onSort} />
           ))}
-        </tr>
+        </TableRow>
       ))}
-    </thead>
+    </TableHeader>
   );
 }
 
@@ -48,7 +49,7 @@ function SortHeader({
     columnMeta.label,
   );
   return (
-    <th aria-colindex={model.columnIndex} aria-sort={model.ariaSort} scope="col">
+    <TableHead aria-colindex={model.columnIndex} aria-sort={model.ariaSort} scope="col">
       <Button
         aria-label={model.ariaLabel}
         className="w-full justify-start"
@@ -60,6 +61,6 @@ function SortHeader({
         <span>{flexRender(header.column.columnDef.header, header.getContext())}</span>
         <ChevronDown aria-hidden="true" className={model.iconClassName} data-icon="inline-end" />
       </Button>
-    </th>
+    </TableHead>
   );
 }

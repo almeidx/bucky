@@ -13,6 +13,8 @@ import { makeApi } from "./appTestApi.js";
 import { makeSnapshot, makeState } from "./appTestFixtures.js";
 import { makeLocalStorage } from "./appTestStorage.js";
 
+const nativeGetBoundingClientRect = Element.prototype.getBoundingClientRect;
+
 export function installAppTestHooks(): void {
   beforeEach(async () => {
     vi.resetModules();
@@ -40,6 +42,15 @@ export function installAppTestHooks(): void {
       configurable: true,
       value: () => [],
     });
+    Object.defineProperty(Element.prototype, "getBoundingClientRect", {
+      configurable: true,
+      value(this: Element): DOMRect {
+        if (this.getAttribute("data-slot") === "resizable-handle") {
+          return new DOMRect(10_000, 0, 1, 1_000);
+        }
+        return nativeGetBoundingClientRect.call(this);
+      },
+    });
     Object.defineProperty(Element.prototype, "scrollIntoView", {
       configurable: true,
       value: () => undefined,
@@ -52,6 +63,10 @@ export function installAppTestHooks(): void {
 
   afterEach(async () => {
     cleanup();
+    Object.defineProperty(Element.prototype, "getBoundingClientRect", {
+      configurable: true,
+      value: nativeGetBoundingClientRect,
+    });
     await resetTanStackHotkeyManagers();
   });
 }

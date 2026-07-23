@@ -19,6 +19,18 @@ export function renderWorkspace({
   page?: WorkspaceProps["page"];
   warnings?: { items: { key: string; message: string }[]; onDismiss(key: string): void };
 } = {}): void {
+  Object.defineProperty(globalThis, "ResizeObserver", {
+    configurable: true,
+    value: class ResizeObserver {
+      disconnect(): void {}
+      observe(): void {}
+      unobserve(): void {}
+    },
+  });
+  Object.defineProperty(Element.prototype, "getAnimations", {
+    configurable: true,
+    value: () => [],
+  });
   render(
     <Workspace
       actions={actions}

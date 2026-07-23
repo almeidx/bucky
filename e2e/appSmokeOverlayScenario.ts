@@ -16,9 +16,9 @@ export async function exerciseOverlayScenario(page: Page): Promise<void> {
   const previewDialog = page.getByRole("dialog", { name: "manifest.json" });
 
   await page.keyboard.press("Control+I");
-  await expect(inspector).toHaveAttribute("aria-hidden", "true");
+  await expect(inspector).toHaveCount(0);
   await page.keyboard.press("Space");
-  await expect(inspector).toHaveAttribute("aria-hidden", "true");
+  await expect(inspector).toHaveCount(0);
   await expect(previewDialog.locator(".preview-text")).toContainText('"status": "ok"');
   await page.keyboard.press("Control+F");
   const previewFind = previewDialog.getByRole("textbox", { name: "Find in preview" });

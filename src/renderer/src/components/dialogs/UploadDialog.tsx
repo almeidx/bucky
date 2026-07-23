@@ -2,6 +2,7 @@ import { Upload } from "lucide-react";
 import { type ReactElement } from "react";
 import type { UploadRequest } from "../../../../shared/types.js";
 import { pluralize } from "../../formatters.js";
+import { PreviewItemList } from "#components/PreviewItemList";
 import { Button } from "#components/ui/button";
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { Field, FieldGroup, FieldLabel } from "../ui/field.js";
@@ -41,12 +42,13 @@ export function UploadDialog({
           {prefix ? ` under ${prefix}` : ""}.
         </DialogDescription>
       </DialogHeader>
-      <ul>
-        {paths.slice(0, 6).map((path, index) => (
-          <li key={`${index}:${path}`}>{path}</li>
-        ))}
-        {paths.length > 6 && <li>{paths.length - 6} more item(s)</li>}
-      </ul>
+      <PreviewItemList
+        aria-label="Items to upload"
+        items={[
+          ...paths.slice(0, 6),
+          ...(paths.length > 6 ? [`${paths.length - 6} more item(s)`] : []),
+        ]}
+      />
       <FieldGroup>
         <form.Field name="conflictPolicy">
           {(field) => (

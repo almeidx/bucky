@@ -2,6 +2,7 @@ import { ShieldAlert } from "lucide-react";
 import type { ReactElement } from "react";
 import { DescriptionList } from "#components/DescriptionList";
 import { Button } from "#components/ui/button";
+import { Spinner } from "#components/ui/spinner";
 import type { ImportCandidate } from "../../../../shared/types.js";
 import type { ConnectionImportHttpWarningModel } from "./connectionImportSectionModel.js";
 import { ConnectionImportWarningMessage } from "./ConnectionImportWarningMessage.js";
@@ -33,7 +34,11 @@ export function ConnectionImportHttpWarning({
         type="button"
         variant="outline"
       >
-        <ShieldAlert data-icon="inline-start" />
+        {warning.acceptPending ? (
+          <Spinner data-icon="inline-start" />
+        ) : (
+          <ShieldAlert data-icon="inline-start" />
+        )}
         {warning.acceptLabel}
       </Button>
     </ConnectionImportWarningMessage>

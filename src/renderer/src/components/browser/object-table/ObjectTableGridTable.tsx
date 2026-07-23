@@ -37,7 +37,7 @@ export function ObjectTableGridTable({
   onSort,
 }: ObjectTableGridTableProps): ReactElement {
   return (
-    <table>
+    <table className="w-full table-fixed text-xs">
       <ObjectTableColGroup leafColumns={leafColumns} />
       <ObjectTableHeader headerGroups={headerGroups} sort={sort} onSort={onSort} />
       <ObjectTableBody

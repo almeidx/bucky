@@ -12,7 +12,7 @@ describe("DiagnosticsEntriesList", () => {
     render(<DiagnosticsEntriesList entries={entries()} />);
 
     const list = screen.getByRole("list", { name: "Diagnostic entries" });
-    expect(document.querySelector('[data-slot="scroll-area"]')).toBeInTheDocument();
+    expect(document.querySelectorAll('[data-slot="scroll-area"]')).toHaveLength(2);
     expect(list).toHaveAttribute("data-slot", "item-group");
     expect(within(list).getByRole("listitem", { name: "list-prefix" })).toHaveAttribute(
       "data-slot",
@@ -22,7 +22,9 @@ describe("DiagnosticsEntriesList", () => {
     expect(within(list).getByText("The provider denied list prefix.")).toBeInTheDocument();
     expect(within(list).getByText("Endpoint")).toBeInTheDocument();
     expect(within(list).getByText("https://s3.amazonaws.com")).toBeInTheDocument();
-    expect(within(list).getByText('{"Authorization":"[REDACTED]"}')).toBeInTheDocument();
+    expect(
+      within(list).getByText('{"Authorization":"[REDACTED]"}').closest('[data-slot="scroll-area"]'),
+    ).toBeInTheDocument();
   });
 
   it("uses the shared empty state while preserving the diagnostic list landmark", () => {

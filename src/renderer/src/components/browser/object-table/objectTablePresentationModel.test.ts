@@ -23,11 +23,9 @@ describe("objectTablePresentationModel", () => {
           status: "error",
         }),
         3,
-        true,
       ),
     ).toEqual({
       ariaRowIndex: 5,
-      className: "selected",
       elementId: objectRowElementId("object:reports/manifest.json"),
       iconKind: "file",
       status: { label: "Error: Access denied.", variant: "destructive" },
@@ -45,11 +43,9 @@ describe("objectTablePresentationModel", () => {
           type: "prefix",
         }),
         0,
-        false,
       ),
     ).toMatchObject({
       ariaRowIndex: 2,
-      className: "",
       iconKind: "folder-open",
       status: undefined,
     });
@@ -62,7 +58,6 @@ describe("objectTablePresentationModel", () => {
           type: "folder-marker",
         }),
         0,
-        false,
       ).iconKind,
     ).toBe("folder");
     expect(
@@ -71,7 +66,6 @@ describe("objectTablePresentationModel", () => {
           status: "warning",
         }),
         0,
-        false,
       ).status,
     ).toEqual({
       label: "Warning",

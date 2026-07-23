@@ -1,5 +1,6 @@
 @media (max-width: 1100px) {
-  .inspector {
-    display: none;
+  #workspace-inspector,
+  #workspace-inspector-handle {
+    display: none !important;
   }
 }

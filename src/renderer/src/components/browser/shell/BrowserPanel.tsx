@@ -68,6 +68,7 @@ export function BrowserPanel({
         canRefreshEmptyState={canRefreshEmptyState}
         emptyRefreshLabel={emptyRefreshLabel}
         focusedTableRef={focusedTableRef}
+        loading={page.loading}
         loadingStatus={page.status}
         rows={rows}
         selectedRowIds={selectedRowIds}

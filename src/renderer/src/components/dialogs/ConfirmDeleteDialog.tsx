@@ -10,6 +10,7 @@ import {
   AlertDialogTitle,
 } from "#components/ui/alert-dialog";
 import { Field, FieldGroup, FieldLabel } from "#components/ui/field";
+import { PreviewItemList } from "#components/PreviewItemList";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
 import { Input } from "../ui/input.js";
 import { isConfirmDeleteDisabled } from "./deleteDialogState.js";
@@ -45,11 +46,7 @@ export function ConfirmDeleteDialog({
           <AlertDescription>{dialog.plan.versioningWarning}</AlertDescription>
         </Alert>
       )}
-      <ul>
-        {dialog.plan.examples.map((key) => (
-          <li key={key}>{key}</li>
-        ))}
-      </ul>
+      <PreviewItemList aria-label="Objects to delete" items={dialog.plan.examples} />
       {dialog.plan.level === "typed" && (
         <FieldGroup>
           <Field data-invalid={deleteDisabled}>

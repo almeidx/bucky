@@ -67,6 +67,7 @@
     "path-expression-matcher": "1.6.2",
     "proxy-agent": "^8.0.2",
     "proxy-from-env": "2.1.0",
+    "react-resizable-panels": "^4.12.2",
     "smart-buffer": "4.2.0",
     "smol-toml": "^1.7.0",
     "socks": "2.8.9",

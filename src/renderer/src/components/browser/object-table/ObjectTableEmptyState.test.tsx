@@ -13,6 +13,7 @@ describe("ObjectTableEmptyState", () => {
       <ObjectTableEmptyState
         canRefreshEmptyState
         emptyRefreshLabel="Refresh objects"
+        loading={false}
         loadingStatus="No objects found."
         onRefresh={onRefresh}
       />,
@@ -31,11 +32,13 @@ describe("ObjectTableEmptyState", () => {
       <ObjectTableEmptyState
         canRefreshEmptyState={false}
         emptyRefreshLabel="Refresh objects"
+        loading
         loadingStatus="Loading objects."
         onRefresh={onRefresh}
       />,
     );
 
     expect(screen.queryByRole("button", { name: "Refresh objects" })).not.toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Loading" })).toHaveAttribute("data-slot", "spinner");
   });
 });

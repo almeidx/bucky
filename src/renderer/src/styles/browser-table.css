@@ -8,10 +8,8 @@
   outline-offset: -2px;
 }
 
-table {
-  width: 100%;
+.object-table > table {
   border-collapse: collapse;
-  table-layout: fixed;
 }
 
 .object-table-name-column {
@@ -28,64 +26,4 @@ table {
 
 .object-table-modified-column {
   width: 18%;
-}
-
-th,
-td {
-  height: 38px;
-  border-bottom: 1px solid var(--border);
-  overflow: hidden;
-  color: var(--muted-foreground);
-  text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-thead th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  padding: 0 8px;
-  background: var(--background);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-tbody th {
-  padding: 0 14px;
-  color: var(--foreground);
-  background: transparent;
-  font-weight: 400;
-}
-
-td {
-  padding: 0 14px;
-}
-
-td:first-child {
-  color: var(--foreground);
-}
-
-tbody th[scope="row"] {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
-
-.row-name {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.row-status {
-  flex: 0 1 auto;
-  max-width: 240px;
-  min-width: 0;
-}
-
-tr.selected td,
-tr.selected th[scope="row"] {
-  background: var(--accent);
 }

@@ -7,6 +7,7 @@ import type {
 import { Button } from "#components/ui/button";
 import { Item, ItemActions, ItemContent, ItemDescription } from "#components/ui/item";
 import { Separator } from "#components/ui/separator";
+import { Spinner } from "#components/ui/spinner";
 import { buildBrowserStatusBarModel } from "./browserStatusBarModel.js";
 
 interface BrowserStatusBarProps {
@@ -58,6 +59,7 @@ export function BrowserStatusBar({
                 type="button"
                 variant="outline"
               >
+                {statusBar.pageListCancelButton.disabled && <Spinner data-icon="inline-start" />}
                 {statusBar.pageListCancelButton.label}
               </Button>
             )}
@@ -70,6 +72,7 @@ export function BrowserStatusBar({
                 type="button"
                 variant="outline"
               >
+                {statusBar.loadAllCancelButton.disabled && <Spinner data-icon="inline-start" />}
                 {statusBar.loadAllCancelButton.label}
               </Button>
             )}

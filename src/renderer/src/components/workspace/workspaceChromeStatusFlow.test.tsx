@@ -30,8 +30,9 @@ describe("workspace chrome status flow", () => {
     expect(transferToggle).toHaveAttribute("aria-pressed", "true");
     expect(viewControls).toContainElement(inspectorToggle);
     expect(viewControls).toContainElement(transferToggle);
-    expect(document.querySelector(".content-grid")).toHaveClass("inspector-closed");
-    expect(document.querySelector("aside.inspector")).toHaveAttribute("aria-hidden", "true");
+    expect(document.querySelector('[data-slot="resizable-panel-group"]')).toBeInTheDocument();
+    expect(screen.queryByRole("separator", { name: "Resize inspector" })).not.toBeInTheDocument();
+    expect(document.querySelector("aside.inspector")).not.toBeInTheDocument();
     const warning = screen.getByRole("alert");
     expect(warning).toHaveAttribute("data-slot", "alert");
     expect(warning).toHaveTextContent("TLS validation is disabled.");
@@ -46,5 +47,16 @@ describe("workspace chrome status flow", () => {
     expect(actions.topBar.onToggleTransfers).toHaveBeenCalledOnce();
     expect(actions.onToggleTransfers).not.toHaveBeenCalled();
     expect(onDismiss).toHaveBeenCalledWith("tls");
+  });
+
+  it("uses the stock resizable composition while the inspector is open", () => {
+    renderWorkspace({ layout: { inspectorOpen: true, transferDrawerOpen: false } });
+
+    expect(document.querySelectorAll('[data-slot="resizable-panel"]')).toHaveLength(2);
+    expect(screen.getByRole("separator", { name: "Resize inspector" })).toHaveAttribute(
+      "data-slot",
+      "resizable-handle",
+    );
+    expect(document.querySelector("aside.inspector")).not.toHaveAttribute("aria-hidden");
   });
 });

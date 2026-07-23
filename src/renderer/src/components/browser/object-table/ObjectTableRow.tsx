@@ -1,5 +1,6 @@
 import type { Row } from "@tanstack/react-table";
 import type { MouseEvent, ReactElement } from "react";
+import { TableRow } from "#components/ui/table";
 import type { ObjectRow } from "../../../../../shared/types.js";
 import { ObjectTableRowCells } from "./ObjectTableRowCells.js";
 import { buildObjectTableRowPresentationModel } from "./objectTableRowPresentationModel.js";
@@ -30,12 +31,12 @@ export function ObjectTableRow({
   onRowSelect,
 }: ObjectTableRowProps): ReactElement {
   const row = rowModel.original;
-  const model = buildObjectTableRowPresentationModel(row, index, selected);
+  const model = buildObjectTableRowPresentationModel(row, index);
   return (
-    <tr
+    <TableRow
       aria-rowindex={model.ariaRowIndex}
       aria-selected={selected}
-      className={model.className}
+      data-state={selected ? "selected" : undefined}
       data-index={index}
       id={model.elementId}
       ref={(element) => {
@@ -49,6 +50,6 @@ export function ObjectTableRow({
       onDoubleClick={() => onOpenRow(row)}
     >
       <ObjectTableRowCells rowModel={rowModel} rowPresentation={model} />
-    </tr>
+    </TableRow>
   );
 }

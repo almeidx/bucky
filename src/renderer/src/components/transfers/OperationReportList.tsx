@@ -21,7 +21,7 @@ export function OperationReportList({
   const { hiddenCount, visibleItems } = visibleOperationReports(reports);
 
   return (
-    <ScrollArea className="operation-report-list max-h-[172px]">
+    <ScrollArea className="operation-report-list h-[172px]">
       <div className="flex flex-col gap-2 px-2.5 pb-2.5">
         {visibleItems.map((report) => (
           <OperationReportItem
