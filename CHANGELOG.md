@@ -2,6 +2,28 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.0-alpha.7] - 2026-07-23
+
+- refactor: keep shadcn component appearance stock
+- test: assert responsive dialog geometry
+- test: allow platform dialog height variance
+- test: make dialog layout assertion cross-platform
+- refactor: standardize the interface on shadcn
+- refactor: complete shadcn renderer migration
+- refactor: complete shadcn button migration
+- deps: Update patch/minor dependencies (#32)
+- refactor: migrate confirmation actions to shadcn
+- refactor: migrate inspector actions to shadcn
+- refactor: migrate diagnostics to shadcn
+- refactor: migrate workspace tabs to shadcn
+- refactor: migrate workspace toolbar to shadcn
+- test: query inert preview background explicitly
+- refactor: migrate dialogs and previews to shadcn
+- test: wait for context menu animation
+- feat: adopt shadcn across connection and metadata forms (#31)
+- feat(shadcn): Migrate renderer forms, menus, and sidebar chrome to shadcn (#30)
+- Adopt shadcn foundation and migrate the renderer UI (#29)
+
 ## [0.1.0-alpha.6] - 2026-07-22
 
 - Keep context menus within the viewport (#27)
