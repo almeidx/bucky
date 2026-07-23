@@ -99,7 +99,7 @@ function actionHandlers(
   overrides: Partial<SelectionContextMenuActionHandlers> = {},
 ): SelectionContextMenuActionHandlers {
   return {
-    onCalculateSize: vi.fn<(prefix: string) => void>(),
+    onCalculateSize: vi.fn<() => void>(),
     onCopyKeys: vi.fn<() => void>(),
     onCopyRemote: vi.fn<() => void>(),
     onCopyUris: vi.fn<() => void>(),

@@ -22,13 +22,12 @@ export function bindSelectionContextMenuActions({
     onCopyRemote: () => runContextMenuAction((menu) => openCopyDialog(menu.rows, menu.source)),
     onCopyUris: () =>
       runContextMenuAction((menu) => void copySelection("uri", menu.rows, menu.source)),
-    onCalculateSize: (prefix) =>
+    onCalculateSize: () =>
       runContextMenuAction((menu) => {
-        const row = menu.rows.find(
-          (candidate) => candidate.type === "prefix" && candidate.key === prefix,
-        );
-        if (row) {
-          void calculateFolderSize(row);
+        for (const row of menu.rows) {
+          if (row.type === "prefix") {
+            void calculateFolderSize(row);
+          }
         }
       }),
     onDelete: () => runContextMenuAction((menu) => void requestDelete(menu.rows, menu.source)),

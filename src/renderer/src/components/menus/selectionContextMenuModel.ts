@@ -5,7 +5,7 @@ export type SelectionContextMenuItem =
   | { id: "download-options"; label: "Download Options" }
   | { id: "rename"; label: "Rename or Move" }
   | { id: "copy-remote"; label: "Copy to Prefix" }
-  | { id: "calculate-size"; label: "Calculate Folder Size"; prefix: string }
+  | { id: "calculate-size"; label: "Calculate Folder Size" }
   | { id: "delete"; label: "Delete" }
   | { id: "copy-keys"; label: "Copy Keys" }
   | { id: "copy-uris"; label: "Copy S3 URIs" }
@@ -39,13 +39,11 @@ export function buildSelectionContextMenuModel(
 ): SelectionContextMenuModel {
   const singleObject = selectedRows.length === 1 ? selectedRows[0] : undefined;
   const objectActionRow = singleObject?.type !== "prefix" ? singleObject : undefined;
-  const prefixActionRow = singleObject?.type === "prefix" ? singleObject : undefined;
+  const hasSelectedPrefixes = selectedRows.some((row) => row.type === "prefix");
   const sections: SelectionContextMenuSection[] = [selectionActionSection, copyActionSection];
 
-  if (prefixActionRow) {
-    sections.push([
-      { id: "calculate-size", label: "Calculate Folder Size", prefix: prefixActionRow.key },
-    ]);
+  if (hasSelectedPrefixes) {
+    sections.push([{ id: "calculate-size", label: "Calculate Folder Size" }]);
   }
 
   if (objectActionRow) {

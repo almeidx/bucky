@@ -4,7 +4,7 @@ export interface SelectionContextMenuActionHandlers {
   onCopyKeys(): void;
   onCopyRemote(): void;
   onCopyUris(): void;
-  onCalculateSize(prefix: string): void;
+  onCalculateSize(): void;
   onDelete(): void;
   onDownload(): void;
   onDownloadOptions(): void;
@@ -29,7 +29,7 @@ export function selectionContextMenuAction(
     case "copy-remote":
       return actions.onCopyRemote;
     case "calculate-size":
-      return () => actions.onCalculateSize(item.prefix);
+      return actions.onCalculateSize;
     case "delete":
       return actions.onDelete;
     case "copy-keys":
