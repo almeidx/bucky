@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.0-alpha.8] - 2026-07-23
+
+- feat: open folders in new tabs (#35)
+- feat: support bulk folder size calculation (#34)
+
 ## [0.1.0-alpha.7] - 2026-07-23
 
 - refactor: keep shadcn component appearance stock
