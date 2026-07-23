@@ -1,7 +1,7 @@
 /* @vitest-environment jsdom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { act, screen } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { installAppTestHooks, renderWithMockApi } from "../../test/appTestHarness.js";
@@ -9,31 +9,31 @@ import { installAppTestHooks, renderWithMockApi } from "../../test/appTestHarnes
 describe("theme mode flow", () => {
   installAppTestHooks();
 
-  it("cycles toolbar theme modes and persists the local renderer preference", async () => {
+  it("selects toolbar theme modes and persists the local renderer preference", async () => {
     await renderWithMockApi();
     const user = userEvent.setup();
 
-    const system = await screen.findByRole("button", { name: "Theme: System" });
+    expect(await screen.findByRole("button", { name: "Theme: System" })).toBeInTheDocument();
     expect(document.documentElement.dataset.theme).toBe("system");
     expect(document.documentElement).not.toHaveClass("dark");
     expect(document.documentElement.style.colorScheme).toBe("light dark");
     expect(window.localStorage.getItem("bucky.themeMode")).toBe("system");
 
-    await user.click(system);
+    await selectThemeMode(user, "Theme: System", "Light");
     expect(screen.getByRole("button", { name: "Theme: Light" })).toBeInTheDocument();
     expect(document.documentElement.dataset.theme).toBe("light");
     expect(document.documentElement).not.toHaveClass("dark");
     expect(document.documentElement.style.colorScheme).toBe("light");
     expect(window.localStorage.getItem("bucky.themeMode")).toBe("light");
 
-    await user.click(screen.getByRole("button", { name: "Theme: Light" }));
+    await selectThemeMode(user, "Theme: Light", "Dark");
     expect(screen.getByRole("button", { name: "Theme: Dark" })).toBeInTheDocument();
     expect(document.documentElement.dataset.theme).toBe("dark");
     expect(document.documentElement).toHaveClass("dark");
     expect(document.documentElement.style.colorScheme).toBe("dark");
     expect(window.localStorage.getItem("bucky.themeMode")).toBe("dark");
 
-    await user.click(screen.getByRole("button", { name: "Theme: Dark" }));
+    await selectThemeMode(user, "Theme: Dark", "System");
     expect(screen.getByRole("button", { name: "Theme: System" })).toBeInTheDocument();
     expect(document.documentElement.dataset.theme).toBe("system");
     expect(document.documentElement).not.toHaveClass("dark");
@@ -79,7 +79,10 @@ describe("theme mode flow", () => {
       configurable: true,
       value: vi.fn((query: string) => ({
         get matches() {
-          return query === "(prefers-color-scheme: dark)" && systemDark;
+          return (
+            query === "(min-width: 1280px)" ||
+            (query === "(prefers-color-scheme: dark)" && systemDark)
+          );
         },
         addEventListener: vi.fn((_type: string, listener: () => void) => {
           if (query === "(prefers-color-scheme: dark)") {
@@ -103,3 +106,14 @@ describe("theme mode flow", () => {
     expect(document.documentElement).not.toHaveClass("dark");
   });
 });
+
+async function selectThemeMode(
+  user: ReturnType<typeof userEvent.setup>,
+  triggerName: string,
+  optionName: string,
+): Promise<void> {
+  screen.getByRole("button", { name: triggerName }).focus();
+  await user.keyboard("{ArrowDown}");
+  await user.click(await screen.findByRole("menuitemradio", { name: optionName }));
+  await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+}

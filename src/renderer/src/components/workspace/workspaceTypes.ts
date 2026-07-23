@@ -3,6 +3,7 @@ import type { AppState, BrowseTabState, HeadObjectDetails } from "../../../../sh
 import type { ObjectPageState } from "../../state/objectPageStore.js";
 import type {
   LoadAllRequestState,
+  ObjectDetailsRequestState,
   PageListRequestState,
 } from "../../state/requestLifecycleStore.js";
 import type { BrowserPanelActions } from "../browser/shell/useBrowserPanelActions.js";
@@ -36,7 +37,9 @@ export interface WorkspaceProps {
   };
   inspector: {
     details?: HeadObjectDetails;
+    modalOverlayOpen: boolean;
     previewPending: boolean;
+    request?: ObjectDetailsRequestState;
   };
   layout: Pick<AppState["layout"], "inspectorOpen" | "transferDrawerOpen">;
   page: ObjectPageState;

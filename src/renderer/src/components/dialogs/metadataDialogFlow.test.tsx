@@ -5,6 +5,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import {
+  chooseInspectorAction,
   connectionId,
   installAppTestHooks,
   renderWithMockApi,
@@ -19,7 +20,7 @@ describe("metadata dialog flow", () => {
     const user = userEvent.setup();
     await selectManifest(user);
 
-    await user.click(screen.getByLabelText("Edit tags"));
+    await chooseInspectorAction(user, "Edit tags");
     expect(await screen.findByText(/Tags are written in place/u)).toBeInTheDocument();
     expect(screen.getByText(/does not rewrite the object or change the ETag/u)).toBeInTheDocument();
     await user.clear(await screen.findByRole("textbox", { name: "Tags" }));
@@ -35,7 +36,7 @@ describe("metadata dialog flow", () => {
       }),
     );
 
-    await user.click(screen.getByLabelText("Rewrite metadata"));
+    await chooseInspectorAction(user, "Rewrite metadata");
     expect(await screen.findByText(/no in-place API/u)).toBeInTheDocument();
     expect(screen.getByText(/CopyObject and MetadataDirective=REPLACE/u)).toBeInTheDocument();
     expect(screen.getByText(/creates a new version on versioned buckets/u)).toBeInTheDocument();
@@ -86,7 +87,7 @@ describe("metadata dialog flow", () => {
     const user = userEvent.setup();
     await selectManifest(user);
 
-    await user.click(screen.getByLabelText("Rewrite metadata"));
+    await chooseInspectorAction(user, "Rewrite metadata");
     fireEvent.change(await screen.findByLabelText("Content type"), {
       target: { value: "application/octet-stream" },
     });

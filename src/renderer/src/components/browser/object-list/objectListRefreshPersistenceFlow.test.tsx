@@ -39,7 +39,11 @@ describe("object list refresh persistence flow", () => {
       ).toBeGreaterThan(0);
       expect(screen.getByText("manifest.json")).toBeInTheDocument();
       const bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
-      expect(within(bucketButton).getByText("verified")).toBeInTheDocument();
+      expect(
+        within(
+          bucketButton.closest('[data-slot="sidebar-menu-item"]') as HTMLElement,
+        ).getByLabelText("Bucket status: verified"),
+      ).toHaveTextContent("verified");
       expect(within(bucketButton).queryByText("State store unavailable.")).not.toBeInTheDocument();
       await nextTick();
       expect(unhandled).toEqual([]);

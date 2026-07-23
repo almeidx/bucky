@@ -85,9 +85,8 @@ describe("connection shell status flow", () => {
       "aria-label",
       "Desktop integration: portal",
     );
-    expect(within(capabilities).getByText("plaintext fallback")).toHaveAttribute(
-      "aria-label",
-      "Secret storage: plaintext fallback",
-    );
+    expect(
+      within(capabilities).getByLabelText("Secret storage: plaintext fallback"),
+    ).toHaveTextContent("Plaintext secret storage");
   });
 });

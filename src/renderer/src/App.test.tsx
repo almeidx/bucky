@@ -46,6 +46,6 @@ describe("Bucky renderer", () => {
       ),
     );
     expect(within(browserStatus).getByText("1 selected")).toBeInTheDocument();
-    expect(await screen.findByText("s3://example-backups/manifest.json")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "manifest.json" })).toBeInTheDocument();
   });
 });

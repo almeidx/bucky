@@ -39,7 +39,12 @@ export async function expectReportsBucketActiveAndVerified(): Promise<void> {
   const reportsBucket = await screen.findByRole("button", { name: "Open bucket reports" });
 
   expect(reportsBucket).toHaveAttribute("aria-current", "page");
-  expect(within(reportsBucket).getByText("pinned · verified")).toBeInTheDocument();
+  expect(within(reportsBucket).getByText("pinned")).toBeInTheDocument();
+  expect(
+    within(reportsBucket.closest('[data-slot="sidebar-menu-item"]') as HTMLElement).getByLabelText(
+      "Bucket status: verified",
+    ),
+  ).toHaveTextContent("verified");
 }
 
 export function exactObjectDirectJump() {

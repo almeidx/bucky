@@ -5,6 +5,7 @@ import { act, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import {
+  chooseInspectorAction,
   deferred,
   installAppTestHooks,
   makeState,
@@ -43,7 +44,7 @@ describe("metadata dialog submit guard flow", () => {
     try {
       await selectManifest(user);
 
-      await user.click(screen.getByLabelText("Rewrite metadata"));
+      await chooseInspectorAction(user, "Rewrite metadata");
       expect(await screen.findByText(/no in-place API/u)).toBeInTheDocument();
       await editMetadataContentType(user);
       await submitMetadataRewrite(user);

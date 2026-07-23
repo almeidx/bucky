@@ -1,6 +1,6 @@
 /* @vitest-environment jsdom */
 import "@testing-library/jest-dom/vitest";
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -45,5 +45,33 @@ describe("workspace transfer drawer flow", () => {
     });
 
     expect(screen.queryByRole("region", { name: "Transfers" })).not.toBeInTheDocument();
+  });
+
+  it("summarizes active transfers instead of surfacing a stale history report", () => {
+    setReports([
+      {
+        ...report,
+        status: "succeeded",
+        summary: "An earlier download finished.",
+      },
+    ]);
+    setTransfers([transfer]);
+    renderWorkspace({
+      layout: { inspectorOpen: false, transferDrawerOpen: true },
+    });
+
+    expect(screen.getByText("1 in progress")).toBeInTheDocument();
+    expect(screen.queryByText("An earlier download finished.")).not.toBeInTheDocument();
+  });
+
+  it("keeps an open drawer compact when there is no activity", () => {
+    renderWorkspace({
+      layout: { inspectorOpen: false, transferDrawerOpen: true },
+    });
+
+    const transferDrawer = screen.getByRole("region", { name: "Transfers" });
+    expect(screen.getByText("No transfer activity")).toBeInTheDocument();
+    expect(within(transferDrawer).queryByRole("tab")).not.toBeInTheDocument();
+    expect(transferDrawer.querySelector('[data-slot="separator"]')).not.toBeInTheDocument();
   });
 });

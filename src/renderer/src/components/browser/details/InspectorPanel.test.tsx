@@ -41,6 +41,7 @@ function inspectorPanelProps(): ComponentProps<typeof InspectorPanel> {
     onPresign: vi.fn<() => void>(),
     onPreview: vi.fn<() => void>(),
     onRename: vi.fn<() => void>(),
+    onRetryDetails: vi.fn<(key: string) => void>(),
     onTags: vi.fn<() => void>(),
   };
 }

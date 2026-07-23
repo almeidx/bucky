@@ -42,6 +42,7 @@ export function buildBrowserRequestControllerSections({
       beginObjectDetailsLoad: cleanup.beginObjectDetailsLoad,
       isCurrentObjectDetailsLoad: cleanup.isCurrentObjectDetailsLoad,
       nextPreviewRequestId: () => guards.nextRequestId("preview"),
+      setObjectDetailsRequest: controllerState.setObjectDetailsRequest,
     },
     pageList: {
       beginPageListRequest: guards.beginPageListRequest,

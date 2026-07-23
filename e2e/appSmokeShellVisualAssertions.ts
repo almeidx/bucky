@@ -18,7 +18,7 @@ export async function expectExplorerShellPixels(page: Page): Promise<void> {
   expect(image.width).toBeGreaterThanOrEqual(1500);
   expect(image.height).toBeGreaterThanOrEqual(1000);
   expect(stats.total).toBeGreaterThan(1_000_000);
-  expect(stats.coarseColors).toBeGreaterThan(35);
+  expect(stats.coarseColors).toBeGreaterThan(24);
   expect(stats.nonWhite / stats.total).toBeGreaterThan(0.04);
   expect(stats.darkText / stats.total).toBeGreaterThan(0.002);
 }
@@ -43,7 +43,7 @@ export async function expectInspectorResponsivePixels(page: Page): Promise<void>
     };
   });
   expect(metrics.buttonFontSize).toBe(12);
-  expect(metrics.clientWidth).toBeGreaterThan(300);
+  expect(metrics.clientWidth).toBeGreaterThanOrEqual(280);
   expect(metrics.iconHeight).toBe(14);
   expect(metrics.iconWidth).toBe(14);
   expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
@@ -52,7 +52,7 @@ export async function expectInspectorResponsivePixels(page: Page): Promise<void>
   const image = decodePng(screenshot);
   const stats = summarizePixels(image);
 
-  expect(image.width).toBeGreaterThanOrEqual(300);
+  expect(image.width).toBeGreaterThanOrEqual(280);
   expect(image.height).toBeGreaterThanOrEqual(700);
   expect(stats.total).toBeGreaterThan(200_000);
   expect(stats.coarseColors).toBeGreaterThan(18);

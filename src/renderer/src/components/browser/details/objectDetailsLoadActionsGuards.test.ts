@@ -25,6 +25,7 @@ describe("objectDetailsLoadActions guards", () => {
 
     expect(harness.headObject).toHaveBeenCalledWith(connectionId, bucket, key, false);
     expect(harness.setInspector).not.toHaveBeenCalled();
+    expect(harness.request).toBeUndefined();
     expect(harness.updateVisibleBucketStatus).not.toHaveBeenCalled();
     expect(harness.setObjectPage).not.toHaveBeenCalled();
   });
@@ -41,6 +42,7 @@ describe("objectDetailsLoadActions guards", () => {
 
     expect(harness.headObject).toHaveBeenCalledWith(connectionId, bucket, key, false);
     expect(harness.setInspector).not.toHaveBeenCalled();
+    expect(harness.request).toBeUndefined();
     expect(harness.updateVisibleBucketStatus).not.toHaveBeenCalled();
     expect(harness.setObjectPage).not.toHaveBeenCalled();
   });
@@ -92,6 +94,7 @@ describe("objectDetailsLoadActions guards", () => {
 
     expect(harness.setInspector).toHaveBeenCalledTimes(1);
     expect(harness.setInspector).toHaveBeenCalledWith(currentDetails);
+    expect(harness.request).toBeUndefined();
     expect(harness.updateVisibleBucketStatus).toHaveBeenCalledTimes(1);
     expect(harness.updateVisibleBucketStatus).toHaveBeenCalledWith(bucket, "verified");
     expect(harness.setObjectPage).not.toHaveBeenCalled();
@@ -112,6 +115,7 @@ describe("objectDetailsLoadActions guards", () => {
 
     expect(harness.headObject).toHaveBeenCalledWith(connectionId, bucket, key, false);
     expect(harness.setInspector).not.toHaveBeenCalled();
+    expect(harness.request).toBeUndefined();
     expect(harness.updateVisibleBucketStatus).not.toHaveBeenCalled();
     expect(harness.setObjectPage).not.toHaveBeenCalled();
   });
@@ -131,6 +135,7 @@ describe("objectDetailsLoadActions guards", () => {
 
     expect(harness.headObject).toHaveBeenCalledWith(connectionId, bucket, key, false);
     expect(harness.setInspector).not.toHaveBeenCalled();
+    expect(harness.request).toBeUndefined();
     expect(harness.updateVisibleBucketStatus).not.toHaveBeenCalled();
     expect(harness.setObjectPage).not.toHaveBeenCalled();
   });

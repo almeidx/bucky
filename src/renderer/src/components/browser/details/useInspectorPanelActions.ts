@@ -6,6 +6,7 @@ export interface InspectorPanelActionsOptions {
   copyInspectorRawKey(): void | Promise<void>;
   copyInspectorS3Uri(): void | Promise<void>;
   copySelection(kind: "key" | "uri"): void | Promise<void>;
+  loadInspector(key: string): void | Promise<void>;
   openMetadataDialog(key: string): void | Promise<void>;
   openPresignDialog(key: string): void | Promise<void>;
   openRenameDialog(): void;
@@ -27,6 +28,7 @@ export interface InspectorPanelActions {
   onPresign(): void;
   onPreview(): void;
   onRename(): void;
+  onRetryDetails(key: string): void;
   onTags(): void;
 }
 
@@ -36,6 +38,7 @@ export function useInspectorPanelActions({
   copyInspectorRawKey,
   copyInspectorS3Uri,
   copySelection,
+  loadInspector,
   openMetadataDialog,
   openPresignDialog,
   openRenameDialog,
@@ -47,8 +50,16 @@ export function useInspectorPanelActions({
   return {
     onCopyBucket: () => void copyBucketName(),
     onCopyKeys: () => void copySelection("key"),
-    onCopyRawKey: () => void copyInspectorRawKey(),
-    onCopyS3Uri: () => void copyInspectorS3Uri(),
+    onCopyRawKey: () => {
+      if (inspector) {
+        void copyInspectorRawKey();
+      }
+    },
+    onCopyS3Uri: () => {
+      if (inspector) {
+        void copyInspectorS3Uri();
+      }
+    },
     onCopyUris: () => void copySelection("uri"),
     onDelete: () => void requestDelete(),
     onDownload: () => void requestDownload(),
@@ -68,6 +79,7 @@ export function useInspectorPanelActions({
       }
     },
     onRename: () => openRenameDialog(),
+    onRetryDetails: (key) => void loadInspector(key),
     onTags: () => {
       if (inspector) {
         void openTagsDialog(inspector.key);

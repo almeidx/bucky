@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
 import type {
   BrowseTabState,
+  ConnectionId,
   HeadObjectDetails,
   ObjectRow,
   RendererSnapshot,
@@ -18,13 +19,21 @@ describe("app object inspector action input builder", () => {
     const options = objectOptions();
     const operationActions = objectOperationActions();
 
-    const input = buildObjectInspectorPanelActionsOptions(options, operationActions, objectDetails);
+    const input = buildObjectInspectorPanelActionsOptions(
+      options,
+      operationActions,
+      activeTab,
+      [objectRow],
+      objectDetails,
+      undefined,
+    );
 
     expect(input.inspector).toBe(objectDetails);
     expect(input.copyBucketName).toBe(options.clipboardActions.copyBucketName);
     expect(input.copyInspectorRawKey).toBe(options.clipboardActions.copyInspectorRawKey);
     expect(input.copyInspectorS3Uri).toBe(options.clipboardActions.copyInspectorS3Uri);
     expect(input.copySelection).toBe(options.clipboardActions.copySelection);
+    expect(input.loadInspector).toBe(options.objectDetailsActions.loadInspector);
     expect(input.openMetadataDialog).toBe(options.objectDetailsActions.openMetadataDialog);
     expect(input.openPresignDialog).toBe(options.objectDetailsActions.openPresignDialog);
     expect(input.openRenameDialog).toBe(operationActions.openRenameDialog);
@@ -38,7 +47,42 @@ describe("app object inspector action input builder", () => {
     const input = buildObjectInspectorPanelActionsOptions(
       objectOptions(),
       objectOperationActions(),
+      activeTab,
+      [objectRow],
       undefined,
+      undefined,
+    );
+
+    expect(input.inspector).toBeUndefined();
+  });
+
+  it("withholds inspector-key actions when details do not match the current selection", () => {
+    const input = buildObjectInspectorPanelActionsOptions(
+      objectOptions(),
+      objectOperationActions(),
+      activeTab,
+      [{ ...objectRow, id: "object:README.md", key: "README.md" }],
+      objectDetails,
+      undefined,
+    );
+
+    expect(input.inspector).toBeUndefined();
+  });
+
+  it("withholds inspector-key actions while matching details are being refreshed", () => {
+    const input = buildObjectInspectorPanelActionsOptions(
+      objectOptions(),
+      objectOperationActions(),
+      activeTab,
+      [objectRow],
+      objectDetails,
+      {
+        bucket: activeTab.bucket!,
+        connectionId: activeTab.connectionId!,
+        key: objectRow.key,
+        requestId: 2,
+        status: "loading",
+      },
     );
 
     expect(input.inspector).toBeUndefined();
@@ -74,6 +118,7 @@ function objectOptions(): AppObjectActionsOptions {
     },
     objectDetailsActions: {
       clearDeletedPreviewState: vi.fn<() => void>(),
+      loadInspector: vi.fn<() => Promise<void>>(async () => undefined),
       openMetadataDialog: vi.fn<() => Promise<void>>(async () => undefined),
       openPresignDialog: vi.fn<() => Promise<void>>(async () => undefined),
       openTagsDialog: vi.fn<() => Promise<void>>(async () => undefined),
@@ -101,6 +146,17 @@ const objectRow: ObjectRow = {
   displayName: "report.txt",
   size: 1024,
 };
+
+const activeTab = {
+  bucket: "example-backups",
+  connectionId: "connection-1" as ConnectionId,
+  filterText: "",
+  id: "tab-1",
+  loaded: true,
+  prefix: "",
+  selectedKeys: [objectRow.key],
+  selectedRowIds: [objectRow.id],
+} as BrowseTabState;
 
 const objectDetails: HeadObjectDetails = {
   bucket: "example-backups",

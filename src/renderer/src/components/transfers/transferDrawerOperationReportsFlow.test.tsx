@@ -2,6 +2,7 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
 import { screen, within } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { OperationId, OperationReport } from "../../../../shared/types.js";
 import { installAppTestHooks, renderWithMockApi } from "../../test/appTestHarness.js";
@@ -132,6 +133,7 @@ describe("transfer drawer operation report flow", () => {
   });
 
   it("renders upload operation report details in the transfer drawer", async () => {
+    const user = userEvent.setup();
     const report: OperationReport = {
       id: "op_upload_report" as OperationId,
       kind: "upload",
@@ -172,6 +174,7 @@ describe("transfer drawer operation report flow", () => {
       }),
     ).toBeVisible();
     expect(reportView.getByText(report.summary)).toBeInTheDocument();
+    await user.click(reportView.getByRole("button", { name: "Toggle upload report details" }));
     const succeededItem = reportView
       .getByText("uploads/new-report.csv", { selector: '[data-slot="item-title"]' })
       .closest('[data-slot="item"]');

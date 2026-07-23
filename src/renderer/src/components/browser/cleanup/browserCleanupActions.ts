@@ -1,5 +1,9 @@
 import type { HeadObjectDetails, PreviewResult } from "../../../../../shared/types.js";
 import type { ObjectDetailsUpdater } from "../../../state/objectDetailsStore.js";
+import type {
+  ObjectDetailsRequestState,
+  RequestUpdater,
+} from "../../../state/requestLifecycleStore.js";
 import { createBrowserObjectDetailsCleanupActions } from "./browserObjectDetailsCleanupActions.js";
 import { createBrowserOverlayCleanupGuards } from "./browserOverlayCleanupGuards.js";
 import { createBrowserPreviewCleanupActions } from "../preview/browserPreviewCleanupActions.js";
@@ -22,6 +26,7 @@ export interface BrowserCleanupActionsOptions {
   previewRequestOpen: boolean;
   setFocusedRowId(rowId: string | undefined): void;
   setInspector(update: ObjectDetailsUpdater<HeadObjectDetails>): void;
+  setObjectDetailsRequest(update: RequestUpdater<ObjectDetailsRequestState>): void;
   setPreview(update: ObjectDetailsUpdater<PreviewResult>): void;
   setSelectedIndexAnchor(index: number | undefined): void;
 }
@@ -53,6 +58,7 @@ export function createBrowserCleanupActions({
   previewRequestOpen,
   setFocusedRowId,
   setInspector,
+  setObjectDetailsRequest,
   setPreview,
   setSelectedIndexAnchor,
 }: BrowserCleanupActionsOptions): BrowserCleanupActions {
@@ -61,6 +67,7 @@ export function createBrowserCleanupActions({
     invalidateObjectDetailsRequest,
     isCurrentObjectDetailsRequest,
     setInspector,
+    setObjectDetailsRequest,
   });
   const preview = createBrowserPreviewCleanupActions({ setPreview });
   const selection = createBrowserSelectionCleanupActions({

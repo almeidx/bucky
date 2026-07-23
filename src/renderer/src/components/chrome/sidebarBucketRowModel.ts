@@ -20,9 +20,7 @@ export function buildSidebarBucketRowModel(
 }
 
 function bucketStatusSummary(bucket: BucketSummary): string {
-  const parts = [bucket.manuallyPinned ? "pinned" : undefined, bucket.status, bucket.region].filter(
-    Boolean,
-  );
+  const parts = [bucket.manuallyPinned ? "pinned" : undefined, bucket.region].filter(Boolean);
   return parts.join(" · ");
 }
 

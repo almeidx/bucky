@@ -2,7 +2,11 @@
 import "@testing-library/jest-dom/vitest";
 import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { connectionId, installAppTestHooks } from "../../../../test/appTestHarness.js";
+import {
+  chooseInspectorAction,
+  connectionId,
+  installAppTestHooks,
+} from "../../../../test/appTestHarness.js";
 import { renderSelectedManifest } from "./objectOperationDialogFlowTestHelpers.js";
 
 describe("object operation dialog rename flow", () => {
@@ -11,7 +15,7 @@ describe("object operation dialog rename flow", () => {
   it("starts same-bucket rename plans from the inspector", async () => {
     const { api, user } = await renderSelectedManifest();
 
-    await user.click(screen.getByLabelText("Rename or move"));
+    await chooseInspectorAction(user, "Rename or move");
     expect(screen.queryByLabelText("Typed rename confirmation")).not.toBeInTheDocument();
     expect(screen.getByText(/This is not atomic/u)).toBeInTheDocument();
     expect(screen.getByText(/partial failure may leave data in both/u)).toBeInTheDocument();
@@ -50,7 +54,7 @@ describe("object operation dialog rename flow", () => {
   it("starts cross-bucket rename plans from the inspector", async () => {
     const { api, user } = await renderSelectedManifest();
 
-    await user.click(screen.getByLabelText("Rename or move"));
+    await chooseInspectorAction(user, "Rename or move");
     await user.clear(screen.getByLabelText("Destination bucket"));
     await user.type(screen.getByLabelText("Destination bucket"), "archive-bucket");
     await user.clear(screen.getByLabelText("Destination prefix"));
@@ -83,7 +87,7 @@ describe("object operation dialog rename flow", () => {
   it("treats a blank rename destination bucket as the current bucket", async () => {
     const { api, user } = await renderSelectedManifest();
 
-    await user.click(screen.getByLabelText("Rename or move"));
+    await chooseInspectorAction(user, "Rename or move");
     await user.clear(screen.getByLabelText("Destination bucket"));
     await user.clear(screen.getByLabelText("Destination prefix"));
     await user.type(screen.getByLabelText("Destination prefix"), "archive/");

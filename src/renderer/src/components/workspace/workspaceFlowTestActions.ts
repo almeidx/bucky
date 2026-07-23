@@ -39,6 +39,7 @@ export function makeWorkspaceActions(): WorkspaceActions {
       onPresign: vi.fn<InspectorPanelActions["onPresign"]>(),
       onPreview: vi.fn<InspectorPanelActions["onPreview"]>(),
       onRename: vi.fn<InspectorPanelActions["onRename"]>(),
+      onRetryDetails: vi.fn<InspectorPanelActions["onRetryDetails"]>(),
       onTags: vi.fn<InspectorPanelActions["onTags"]>(),
     },
     onToggleTransfers: vi.fn<() => void>(),

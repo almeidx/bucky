@@ -6,6 +6,7 @@ import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { makeObjectRow } from "../../../../../../shared/model.js";
 import {
+  chooseInspectorAction,
   connectionId,
   emitNativeMenuCommand,
   installAppTestHooks,
@@ -89,7 +90,7 @@ describe("optimistic delete flow", () => {
     const objectList = await screen.findByRole("grid", { name: "Object list" });
 
     await selectManifest(user);
-    await user.click(screen.getByLabelText("Delete"));
+    await chooseInspectorAction(user, "Delete object");
     const dialog = await screen.findByRole("alertdialog", { name: "Delete" });
 
     await emitNativeMenuCommand(api, "refresh");

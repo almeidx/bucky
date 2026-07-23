@@ -67,6 +67,29 @@ describe("tabLifecycleActivationState", () => {
     ).toBe(true);
   });
 
+  it("accepts the target snapshot arriving before the activation promise settles", () => {
+    const sourceTab = tab({
+      bucket: undefined,
+      connectionId: undefined,
+      id: "tab-source" as TabId,
+    });
+    const target = tab({ id: "tab-target" as TabId });
+
+    expect(
+      isStaleActivationResponse({
+        activeTab: target,
+        source: {
+          tabId: sourceTab.id,
+          connectionId: sourceTab.connectionId,
+          bucket: sourceTab.bucket,
+          prefix: sourceTab.prefix,
+        },
+        state: appState(target),
+        target,
+      }),
+    ).toBe(false);
+  });
+
   it("builds stale and activated shell object-page states", () => {
     const current = {
       ...INITIAL_OBJECT_PAGE_STATE,

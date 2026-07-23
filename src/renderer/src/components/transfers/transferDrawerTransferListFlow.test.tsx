@@ -1,7 +1,8 @@
 /* @vitest-environment jsdom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import type { OperationId, RendererSnapshot, TransferId } from "../../../../shared/types.js";
 import { connectionId, installAppTestHooks, renderWithMockApi } from "../../test/appTestHarness.js";
@@ -10,6 +11,7 @@ describe("transfer drawer transfer list flow", () => {
   installAppTestHooks();
 
   it("renders transfer statuses as visible labels", async () => {
+    const user = userEvent.setup();
     await renderWithMockApi({
       transfers: [
         {
@@ -98,7 +100,7 @@ describe("transfer drawer transfer list flow", () => {
     const transferView = within(transferList as HTMLElement);
 
     expect(transferList?.querySelector('[data-slot="item-group"]')).toBeInTheDocument();
-    expect(transferView.getAllByRole("listitem")).toHaveLength(6);
+    expect(transferView.getAllByRole("listitem")).toHaveLength(5);
     expect(transferView.getByText(/Running .* Downloading\./u)).toBeInTheDocument();
     expect(
       transferView.getByRole("progressbar", {
@@ -118,11 +120,16 @@ describe("transfer drawer transfer list flow", () => {
     ).toBeInTheDocument();
     expect(transferView.queryByText(/512 B \/ -/u)).not.toBeInTheDocument();
     expect(transferView.getByText(/Failed .* Network dropped\./u)).toBeInTheDocument();
-    expect(transferView.getByText(/Succeeded .* Download complete\./u)).toBeInTheDocument();
+    expect(transferView.queryByText(/Succeeded .* Download complete\./u)).not.toBeInTheDocument();
     expect(transferView.getByText("Queued · 0 B downloaded")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: /History/u }));
+    await user.click(screen.getByRole("button", { name: "Toggle recent transfers (1)" }));
+
+    expect(screen.getByText(/Succeeded .* Download complete\./u)).toBeInTheDocument();
   });
 
-  it("indicates when additional transfers are hidden", async () => {
+  it("keeps every queued transfer accessible in the active list", async () => {
     const transfers: RendererSnapshot["transfers"] = Array.from({ length: 10 }, (_, index) => ({
       id: `transfer_overflow_${index}` as TransferId,
       operationId: "op_overflow" as OperationId,
@@ -144,8 +151,35 @@ describe("transfer drawer transfer list flow", () => {
 
     expect(transferView.getByText("queued-object-1.bin")).toBeInTheDocument();
     expect(transferView.getByText("queued-object-8.bin")).toBeInTheDocument();
-    expect(transferView.queryByText("queued-object-9.bin")).not.toBeInTheDocument();
-    expect(transferView.queryByText("queued-object-10.bin")).not.toBeInTheDocument();
-    expect(transferView.getByText("2 more transfer(s)")).toHaveAttribute("data-slot", "badge");
+    expect(transferView.getByText("queued-object-9.bin")).toBeInTheDocument();
+    expect(transferView.getByText("queued-object-10.bin")).toBeInTheDocument();
+    expect(transferView.getAllByRole("listitem")).toHaveLength(10);
+    expect(transferView.queryByText(/more transfer/u)).not.toBeInTheDocument();
+
+    const scrollArea = (transferList as HTMLElement).closest<HTMLElement>(
+      '[data-slot="scroll-area"]',
+    );
+    expect(scrollArea).toBeInTheDocument();
+    const viewport = (scrollArea as HTMLElement).querySelector<HTMLElement>(
+      '[data-slot="scroll-area-viewport"]',
+    );
+    expect(viewport).toHaveClass("max-h-[min(40vh,24rem)]");
+    expect(viewport).toContainElement(transferList as HTMLElement);
+    expect(viewport).toBeInstanceOf(HTMLElement);
+    Object.defineProperties(viewport as HTMLElement, {
+      clientHeight: { configurable: true, value: 200 },
+      clientWidth: { configurable: true, value: 400 },
+      scrollHeight: { configurable: true, value: 800 },
+      scrollWidth: { configurable: true, value: 400 },
+    });
+    fireEvent.scroll(viewport as HTMLElement);
+    await waitFor(() => {
+      const verticalScrollbar = (scrollArea as HTMLElement).querySelector<HTMLElement>(
+        '[data-slot="scroll-area-scrollbar"]',
+      );
+      expect(verticalScrollbar).toHaveAttribute("data-orientation", "vertical");
+      expect(scrollArea).toContainElement(verticalScrollbar);
+      expect(viewport).not.toContainElement(verticalScrollbar);
+    });
   });
 });

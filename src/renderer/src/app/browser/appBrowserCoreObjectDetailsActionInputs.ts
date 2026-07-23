@@ -15,6 +15,7 @@ export function buildCoreObjectDetailsOptions(
     objectDetailsRequests: browserRequests.objectDetails,
     setDialog: setters.setDialog,
     setInspector: setters.setInspector,
+    setObjectDetailsRequest: browserRequests.objectDetails.setObjectDetailsRequest,
     setObjectPage: setters.setObjectPage,
     setPreview: setters.setPreview,
     setPreviewRequest: setters.setPreviewRequest,

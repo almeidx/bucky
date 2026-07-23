@@ -5,6 +5,7 @@ import { fireEvent, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import {
+  chooseInspectorAction,
   installAppTestHooks,
   renderWithMockApi,
   selectManifest,
@@ -18,7 +19,7 @@ describe("tag dialog validation flow", () => {
     const user = userEvent.setup();
     await selectManifest(user);
 
-    await user.click(screen.getByLabelText("Edit tags"));
+    await chooseInspectorAction(user, "Edit tags");
     fireEvent.change(await screen.findByRole("textbox", { name: "Tags" }), {
       target: {
         value: Array.from({ length: 11 }, (_, index) => `key${index}=value`).join("\n"),
@@ -38,7 +39,7 @@ describe("tag dialog validation flow", () => {
     const user = userEvent.setup();
     await selectManifest(user);
 
-    await user.click(screen.getByLabelText("Edit tags"));
+    await chooseInspectorAction(user, "Edit tags");
     fireEvent.change(await screen.findByRole("textbox", { name: "Tags" }), {
       target: { value: "Env=stage\nenv=prod" },
     });

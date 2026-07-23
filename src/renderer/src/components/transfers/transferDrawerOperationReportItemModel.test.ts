@@ -1,14 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { OperationStatus } from "../../../../shared/types.js";
 import { buildOperationReportItemModel } from "./transferDrawerOperationReportItemModel.js";
-import { VISIBLE_OPERATION_DETAIL_LIMIT } from "./transferDrawerListState.js";
 import { report } from "./transferDrawerItemModelTestFixtures.js";
 
 describe("transfer drawer operation report item model", () => {
   it("builds retryable operation report action labels and detail rows", () => {
     expect(buildOperationReportItemModel(report())).toMatchObject({
       cancelAction: undefined,
-      detailHiddenCount: 0,
       details: [
         {
           hint: "Check that the credentials allow s3:DeleteObject.",
@@ -30,8 +28,8 @@ describe("transfer drawer operation report item model", () => {
     });
   });
 
-  it("builds cancelable report actions and hidden detail counts", () => {
-    const details = Array.from({ length: VISIBLE_OPERATION_DETAIL_LIMIT + 2 }, (_, index) => ({
+  it("builds cancelable report actions without dropping detail rows", () => {
+    const details = Array.from({ length: 10 }, (_, index) => ({
       key: `queued-${index}.txt`,
       status: "succeeded" as const,
       message: "Uploaded.",
@@ -52,10 +50,24 @@ describe("transfer drawer operation report item model", () => {
         ariaLabel: "Cancel upload operation",
         title: "Cancel operation",
       },
-      detailHiddenCount: 2,
+      details: expect.arrayContaining([
+        expect.objectContaining({ targetLabel: "queued-0.txt" }),
+        expect.objectContaining({ targetLabel: "queued-9.txt" }),
+      ]),
       retryAction: undefined,
       title: "Upload",
     });
+    expect(
+      buildOperationReportItemModel(
+        report({
+          details,
+          kind: "upload",
+          retryable: false,
+          status: "running",
+          summary: "upload running.",
+        }),
+      ).details,
+    ).toHaveLength(10);
   });
 
   it("builds operation action visibility from status and retryability", () => {

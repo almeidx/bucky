@@ -1,8 +1,7 @@
 /* @vitest-environment jsdom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { screen, within } from "@testing-library/react";
-import { userEvent } from "@testing-library/user-event";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { NormalizedError } from "../../../../shared/types.js";
 import { connectionId, installAppTestHooks, renderWithMockApi } from "../../test/appTestHarness.js";
@@ -46,25 +45,34 @@ describe("direct jump recovery flow", () => {
         directJump,
       },
     });
-    const user = userEvent.setup();
     await screen.findByText("manifest.json");
     vi.mocked(api.updateTab).mockClear();
     const pathInput = screen.getByLabelText("Path or S3 URI");
 
-    await user.type(pathInput, "restricted/{Enter}");
+    fireEvent.change(pathInput, { target: { value: "restricted/" } });
+    fireEvent.submit(screen.getByRole("form", { name: "Path navigation" }));
 
-    expect(await screen.findByText("The provider denied direct jump.")).toBeInTheDocument();
+    expect(await screen.findAllByText("The provider denied direct jump.")).not.toHaveLength(0);
     let bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
-    expect(bucketButton).toHaveTextContent("error · The provider denied direct jump.");
+    expect(bucketButton).toHaveTextContent("The provider denied direct jump.");
+    expect(
+      within(bucketButton.closest('[data-slot="sidebar-menu-item"]') as HTMLElement).getByLabelText(
+        "Bucket status: error",
+      ),
+    ).toHaveTextContent("error");
     expect(screen.getByText("manifest.json")).toBeInTheDocument();
     expect(api.updateTab).not.toHaveBeenCalled();
 
-    await user.clear(pathInput);
-    await user.type(pathInput, "configs/{Enter}");
+    fireEvent.change(pathInput, { target: { value: "configs/" } });
+    fireEvent.submit(screen.getByRole("form", { name: "Path navigation" }));
 
     expect(await screen.findByText("app.json")).toBeInTheDocument();
     bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
-    expect(within(bucketButton).getByText("verified")).toBeInTheDocument();
+    expect(
+      within(bucketButton.closest('[data-slot="sidebar-menu-item"]') as HTMLElement).getByLabelText(
+        "Bucket status: verified",
+      ),
+    ).toHaveTextContent("verified");
     expect(
       within(bucketButton).queryByText("The provider denied direct jump."),
     ).not.toBeInTheDocument();
@@ -78,16 +86,22 @@ describe("direct jump recovery flow", () => {
         directJump,
       },
     });
-    const user = userEvent.setup();
     await screen.findByText("manifest.json");
     vi.mocked(api.updateTab).mockClear();
 
-    await user.type(screen.getByLabelText("Path or S3 URI"), "s3:///restricted{Enter}");
+    fireEvent.change(screen.getByLabelText("Path or S3 URI"), {
+      target: { value: "s3:///restricted" },
+    });
+    fireEvent.submit(screen.getByRole("form", { name: "Path navigation" }));
 
     expect(await screen.findByText("Path jump failed.")).toBeInTheDocument();
     expect(directJump).toHaveBeenCalledWith(connectionId, "example-backups", "s3:///restricted");
     const bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
-    expect(within(bucketButton).getByText("error")).toBeInTheDocument();
+    expect(
+      within(bucketButton.closest('[data-slot="sidebar-menu-item"]') as HTMLElement).getByLabelText(
+        "Bucket status: error",
+      ),
+    ).toHaveTextContent("error");
     expect(within(bucketButton).queryByText("Path jump failed.")).not.toBeInTheDocument();
     expect(screen.getByText("manifest.json")).toBeInTheDocument();
     expect(api.updateTab).not.toHaveBeenCalled();

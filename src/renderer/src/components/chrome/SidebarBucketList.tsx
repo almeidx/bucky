@@ -44,12 +44,16 @@ export function SidebarBucketList({
               <Folder />
               <span className="flex min-w-0 flex-1 flex-col items-start">
                 <span className="w-full truncate">{bucket.name}</span>
-                <span className="w-full truncate">
-                  {[bucket.statusSummary, bucket.errorDetail].filter(Boolean).join(" · ")}
-                </span>
+                {(bucket.statusSummary || bucket.errorDetail) && (
+                  <span className="w-full truncate">
+                    {[bucket.statusSummary, bucket.errorDetail].filter(Boolean).join(" · ")}
+                  </span>
+                )}
               </span>
             </SidebarMenuButton>
-            <SidebarMenuBadge>{sourceBucket.status}</SidebarMenuBadge>
+            <SidebarMenuBadge aria-label={`Bucket status: ${sourceBucket.status}`}>
+              {sourceBucket.status}
+            </SidebarMenuBadge>
           </SidebarMenuItem>
         ) : undefined;
       })}

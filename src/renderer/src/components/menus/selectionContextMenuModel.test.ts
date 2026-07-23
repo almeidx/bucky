@@ -6,9 +6,10 @@ describe("selectionContextMenuModel", () => {
   it("builds base selection and copy sections for prefix selections", () => {
     expect(sectionIds(buildSelectionContextMenuModel([row("prefix:configs/", "prefix")]))).toEqual([
       ["open-new-tab"],
-      ["download", "download-options", "rename", "copy-remote", "delete"],
+      ["download", "download-options", "rename", "copy-remote"],
       ["copy-keys", "copy-uris"],
       ["calculate-size"],
+      ["delete"],
     ]);
   });
 
@@ -17,9 +18,10 @@ describe("selectionContextMenuModel", () => {
 
     expect(model.singleObject?.key).toBe("manifest.json");
     expect(sectionIds(model)).toEqual([
-      ["download", "download-options", "rename", "copy-remote", "delete"],
+      ["download", "download-options", "rename", "copy-remote"],
       ["copy-keys", "copy-uris"],
       ["preview", "tags", "metadata", "presign"],
+      ["delete"],
     ]);
     expect(model.sections[2]).toEqual([
       { id: "preview", label: "Preview", objectKey: "manifest.json" },
@@ -34,6 +36,7 @@ describe("selectionContextMenuModel", () => {
 
     expect(model.singleObject?.key).toBe("logs/");
     expect(sectionIds(model)[2]).toEqual(["preview", "tags", "metadata", "presign"]);
+    expect(sectionIds(model)[3]).toEqual(["delete"]);
   });
 
   it("omits object-only and folder-size actions for multi-object selections", () => {
@@ -44,8 +47,9 @@ describe("selectionContextMenuModel", () => {
 
     expect(model.singleObject).toBeUndefined();
     expect(sectionIds(model)).toEqual([
-      ["download", "download-options", "rename", "copy-remote", "delete"],
+      ["download", "download-options", "rename", "copy-remote"],
       ["copy-keys", "copy-uris"],
+      ["delete"],
     ]);
   });
 
@@ -58,9 +62,10 @@ describe("selectionContextMenuModel", () => {
 
     expect(model.singleObject).toBeUndefined();
     expect(sectionIds(model)).toEqual([
-      ["download", "download-options", "rename", "copy-remote", "delete"],
+      ["download", "download-options", "rename", "copy-remote"],
       ["copy-keys", "copy-uris"],
       ["calculate-size"],
+      ["delete"],
     ]);
   });
 });

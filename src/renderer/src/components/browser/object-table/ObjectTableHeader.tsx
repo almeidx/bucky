@@ -1,5 +1,4 @@
 import { flexRender, type Header, type HeaderGroup } from "@tanstack/react-table";
-import { ChevronDown } from "lucide-react";
 import type { ReactElement } from "react";
 import { Button } from "#components/ui/button";
 import { TableHead, TableHeader, TableRow } from "#components/ui/table";
@@ -48,6 +47,7 @@ function SortHeader({
     sort,
     columnMeta.label,
   );
+  const SortIcon = model.icon;
   return (
     <TableHead aria-colindex={model.columnIndex} aria-sort={model.ariaSort} scope="col">
       <Button
@@ -59,7 +59,7 @@ function SortHeader({
         variant={model.buttonVariant}
       >
         <span>{flexRender(header.column.columnDef.header, header.getContext())}</span>
-        <ChevronDown aria-hidden="true" className={model.iconClassName} data-icon="inline-end" />
+        <SortIcon aria-hidden="true" data-icon="inline-end" />
       </Button>
     </TableHead>
   );

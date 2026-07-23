@@ -60,6 +60,7 @@ describe("optimistic rename inspector retarget flow", () => {
     const inspectorPane = document.querySelector(".inspector");
     expect(inspectorPane).toBeInstanceOf(HTMLElement);
     const inspectorView = within(inspectorPane as HTMLElement);
+    await user.click(inspectorView.getByRole("button", { name: "Object address" }));
     expect(
       await inspectorView.findByText("s3://example-backups/api/meta.json"),
     ).toBeInTheDocument();
@@ -85,6 +86,8 @@ describe("optimistic rename inspector retarget flow", () => {
         }),
       ),
     );
+    expect(await inspectorView.findByRole("heading", { name: "schema.json" })).toBeInTheDocument();
+    await user.click(inspectorView.getByRole("button", { name: "Object address" }));
     expect(
       await inspectorView.findByText("s3://example-backups/api/schema.json"),
     ).toBeInTheDocument();

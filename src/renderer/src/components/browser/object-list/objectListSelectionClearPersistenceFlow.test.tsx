@@ -41,7 +41,7 @@ describe("object list selection clear persistence flow", () => {
       await screen.findByText("Selection clear failed: State store unavailable."),
     ).toBeInTheDocument();
     expect(screen.getByText("1 selected")).toBeInTheDocument();
-    expect(screen.getByText("s3://example-backups/manifest.json")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "manifest.json" })).toBeInTheDocument();
     expect(manifestTableRow()).toHaveAttribute("aria-selected", "true");
     expect(api.headObject).not.toHaveBeenCalled();
   });

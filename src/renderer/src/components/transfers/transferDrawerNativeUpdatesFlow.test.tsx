@@ -2,6 +2,7 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
 import { act, cleanup, screen, waitFor } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { OperationId, RendererSnapshot, TransferId } from "../../../../shared/types.js";
 import { connectionId, installAppTestHooks, renderWithMockApi } from "../../test/appTestHarness.js";
@@ -35,6 +36,7 @@ describe("transfer drawer native updates flow", () => {
       },
     });
 
+    const user = userEvent.setup();
     await waitFor(() => expect(api.onTransfersChanged).toHaveBeenCalledOnce());
     await act(async () => {
       pushTransfers?.([transfer]);
@@ -44,6 +46,37 @@ describe("transfer drawer native updates flow", () => {
     expect(await screen.findByText("event-object.bin")).toBeInTheDocument();
     const { transferActivityStore } = await import("../../state/transferActivityStore.js");
     expect(transferActivityStore.state.transfers).toEqual([transfer]);
+
+    await act(async () => {
+      pushTransfers?.([
+        {
+          ...transfer,
+          bytesDone: 256,
+          message: "Download complete.",
+          status: "succeeded",
+        },
+      ]);
+      await Promise.resolve();
+    });
+
+    expect(screen.getByRole("tab", { name: /History/u })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByText("event-object.bin")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Toggle recent transfers (1)" }));
+    expect(screen.getByText("event-object.bin")).toBeInTheDocument();
+
+    await act(async () => {
+      pushTransfers?.([
+        {
+          ...transfer,
+          message: "Download failed.",
+          status: "failed",
+        },
+      ]);
+      await Promise.resolve();
+    });
+
+    expect(screen.getByRole("tab", { name: /Active/u })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("event-object.bin")).toBeInTheDocument();
 
     cleanup();
     expect(unsubscribeTransfers).toHaveBeenCalledOnce();

@@ -1,15 +1,17 @@
 /* @vitest-environment jsdom */
 /* oxlint-disable vitest/require-mock-type-parameters */
-import { render } from "@testing-library/react";
+import { render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ComponentProps } from "react";
 import type { HeadObjectDetails, ObjectRow } from "../../../../shared/types.js";
+import { resetDialog, setDialog } from "../../state/dialogStore.js";
 import { resetObjectDetails, setInspector } from "../../state/objectDetailsStore.js";
 import { resetObjectListFocus, setFocusedRowId } from "../../state/objectListFocusStore.js";
 import { resetObjectPage, setObjectPage } from "../../state/objectPageStore.js";
 import {
   resetRequestLifecycle,
   setLoadAllRequest,
+  setObjectDetailsRequest,
   setPreviewRequest,
 } from "../../state/requestLifecycleStore.js";
 import { resetRendererSnapshot, setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
@@ -37,6 +39,7 @@ type AppWorkspaceProps = ComponentProps<typeof AppWorkspace>;
 describe("AppWorkspace", () => {
   afterEach(() => {
     workspaceMock.mockClear();
+    resetDialog();
     resetObjectDetails();
     resetObjectListFocus();
     resetObjectPage();
@@ -80,6 +83,13 @@ describe("AppWorkspace", () => {
     setFocusedRowId(selectedRow.id);
     setInspector(details);
     setLoadAllRequest({ requestId: "load-all", loadedCount: 1, canceling: false });
+    setObjectDetailsRequest({
+      bucket: details.bucket,
+      connectionId: connection.id,
+      key: details.key,
+      requestId: 2,
+      status: "loading",
+    });
     setPreviewRequest({ requestId: "preview-1", key: selectedRow.key, canceling: false });
     setObjectPage({
       ...objectPage(),
@@ -100,7 +110,15 @@ describe("AppWorkspace", () => {
       },
       inspector: {
         details,
+        modalOverlayOpen: true,
         previewPending: true,
+        request: {
+          bucket: details.bucket,
+          connectionId: connection.id,
+          key: details.key,
+          requestId: 2,
+          status: "loading",
+        },
       },
       layout: expect.objectContaining({
         inspectorOpen: false,
@@ -133,7 +151,12 @@ describe("AppWorkspace", () => {
         selectedRows: [],
         visibleRows: [],
       },
-      inspector: { details: undefined, previewPending: false },
+      inspector: {
+        details: undefined,
+        modalOverlayOpen: false,
+        previewPending: false,
+        request: undefined,
+      },
       layout: { inspectorOpen: false, transferDrawerOpen: false },
       page: expect.objectContaining({
         rows: [],
@@ -156,6 +179,18 @@ describe("AppWorkspace", () => {
     expect(workspaceMock.mock.calls[0]?.[0]).toMatchObject({
       warnings: { items: [], onDismiss: expect.any(Function) },
     });
+  });
+
+  it("suppresses the compact inspector sheet while an app dialog is active", async () => {
+    setDialog({ kind: "connection" });
+
+    render(<AppWorkspace {...appWorkspaceProps()} />);
+
+    await waitFor(() =>
+      expect(workspaceMock.mock.calls.at(-1)?.[0]).toMatchObject({
+        inspector: { modalOverlayOpen: true },
+      }),
+    );
   });
 });
 

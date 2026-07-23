@@ -1,9 +1,17 @@
 import { Monitor, Moon, Sun } from "lucide-react";
 import type { ReactElement } from "react";
 import { Button } from "../ui/button.js";
-import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.js";
 import {
-  cycleThemeMode,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "../ui/dropdown-menu.js";
+import {
+  setThemeMode,
   themeModeLabel,
   useThemeMode,
   type ThemeMode,
@@ -15,23 +23,37 @@ export function ThemeToggle(): ReactElement {
   const accessibleLabel = `Theme: ${label}`;
 
   return (
-    <Tooltip>
-      <TooltipTrigger
-        data-slot="button"
+    <DropdownMenu>
+      <DropdownMenuTrigger
         render={
-          <Button
-            aria-label={accessibleLabel}
-            onClick={cycleThemeMode}
-            size="icon-lg"
-            type="button"
-            variant="outline"
-          />
+          <Button aria-label={accessibleLabel} size="icon-lg" type="button" variant="outline" />
         }
       >
         <ThemeIcon mode={themeMode} />
-      </TooltipTrigger>
-      <TooltipContent>{accessibleLabel}</TooltipContent>
-    </Tooltip>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Theme</DropdownMenuLabel>
+          <DropdownMenuRadioGroup
+            onValueChange={(value) => setThemeMode(value as ThemeMode)}
+            value={themeMode}
+          >
+            <DropdownMenuRadioItem closeOnClick value="system">
+              <Monitor />
+              System
+            </DropdownMenuRadioItem>
+            <DropdownMenuRadioItem closeOnClick value="light">
+              <Sun />
+              Light
+            </DropdownMenuRadioItem>
+            <DropdownMenuRadioItem closeOnClick value="dark">
+              <Moon />
+              Dark
+            </DropdownMenuRadioItem>
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

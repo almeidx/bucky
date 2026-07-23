@@ -31,7 +31,7 @@ describe("object list selection Escape flow", () => {
     await waitFor(() =>
       expect(screen.getByLabelText("Browser status")).toHaveTextContent("No selection"),
     );
-    expect(screen.queryByText("s3://example-backups/manifest.json")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "manifest.json" })).not.toBeInTheDocument();
     expect(manifestTableRow()).toHaveAttribute("aria-selected", "false");
   });
 
@@ -41,7 +41,7 @@ describe("object list selection Escape flow", () => {
     await selectManifest(user);
 
     expect(screen.getByText("1 selected")).toBeInTheDocument();
-    expect(screen.getByText("s3://example-backups/manifest.json")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "manifest.json" })).toBeInTheDocument();
     expect(manifestTableRow()).toHaveAttribute("aria-selected", "true");
 
     vi.mocked(api.updateTab).mockClear();
@@ -57,7 +57,7 @@ describe("object list selection Escape flow", () => {
     );
     expect(api.updateTab).toHaveBeenCalledOnce();
     expect(screen.getByText("No selection")).toBeInTheDocument();
-    expect(screen.queryByText("s3://example-backups/manifest.json")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "manifest.json" })).not.toBeInTheDocument();
     expect(manifestTableRow()).toHaveAttribute("aria-selected", "false");
   });
 

@@ -2,6 +2,7 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
 import { screen, within } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { OperationId, OperationReport } from "../../../../shared/types.js";
 import { installAppTestHooks, makeState, renderWithMockApi } from "../../test/appTestHarness.js";
@@ -9,7 +10,7 @@ import { installAppTestHooks, makeState, renderWithMockApi } from "../../test/ap
 describe("transfer drawer operation report summary flow", () => {
   installAppTestHooks();
 
-  it("indicates when additional operation reports are hidden", async () => {
+  it("keeps every recent operation report accessible in history", async () => {
     const reports: OperationReport[] = Array.from({ length: 4 }, (_, index) => ({
       id: `op_overflow_${index}` as OperationId,
       kind: "delete",
@@ -35,11 +36,13 @@ describe("transfer drawer operation report summary flow", () => {
     expect((await screen.findAllByText("delete finished for batch 1.")).length).toBeGreaterThan(0);
     expect(screen.getAllByText("delete finished for batch 2.").length).toBeGreaterThan(0);
     expect(screen.getAllByText("delete finished for batch 3.").length).toBeGreaterThan(0);
-    expect(screen.queryByText("delete finished for batch 4.")).not.toBeInTheDocument();
-    expect(screen.getByText("1 more operation report(s)")).toHaveAttribute("data-slot", "badge");
+    expect(screen.getAllByText("delete finished for batch 4.").length).toBeGreaterThan(0);
+    expect(screen.getByRole("tab", { name: /History/u })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByText(/more operation report/u)).not.toBeInTheDocument();
   });
 
-  it("indicates when additional operation report details are hidden", async () => {
+  it("discloses every operation report detail without inert overflow badges", async () => {
+    const user = userEvent.setup();
     const details = Array.from({ length: 9 }, (_item, index) => ({
       key: `prefix/item-${index + 1}.txt`,
       status: "succeeded" as const,
@@ -73,12 +76,16 @@ describe("transfer drawer operation report summary flow", () => {
         selector: '[data-slot="card-title"] [data-slot="badge"]',
       }),
     ).toBeVisible();
+    expect(reportView.queryByText("prefix/item-1.txt")).not.toBeInTheDocument();
+    await user.click(reportView.getByRole("button", { name: "Toggle delete report details" }));
+
     expect(reportView.getByText("prefix/item-8.txt")).toBeInTheDocument();
-    expect(reportView.queryByText("prefix/item-9.txt")).not.toBeInTheDocument();
-    expect(reportView.getByText("1 more report item(s)")).toHaveAttribute("data-slot", "badge");
+    expect(reportView.getByText("prefix/item-9.txt")).toBeInTheDocument();
+    expect(reportView.queryByText(/more report item/u)).not.toBeInTheDocument();
   });
 
   it("restores recent operation reports from persisted state", async () => {
+    const user = userEvent.setup();
     const report: OperationReport = {
       id: "op_recent" as OperationId,
       kind: "delete",
@@ -110,6 +117,7 @@ describe("transfer drawer operation report summary flow", () => {
       }),
     ).toBeVisible();
     expect(reportView.getByText(report.summary)).toBeInTheDocument();
+    await user.click(reportView.getByRole("button", { name: "Toggle delete report details" }));
     expect(reportView.getByText("old/a.txt")).toBeInTheDocument();
   });
 

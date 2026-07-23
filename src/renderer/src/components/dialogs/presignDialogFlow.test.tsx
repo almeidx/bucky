@@ -5,6 +5,7 @@ import { screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import {
+  chooseInspectorAction,
   connectionId,
   installAppTestHooks,
   renderWithMockApi,
@@ -27,7 +28,7 @@ describe("presign dialog flow", () => {
     });
     await selectManifest(user);
 
-    await user.click(screen.getByLabelText("Create presigned URL"));
+    await chooseInspectorAction(user, "Create presigned URL");
     await user.clear(screen.getByLabelText("Expiration seconds"));
     await user.type(screen.getByLabelText("Expiration seconds"), "900");
     await user.type(screen.getByLabelText("Download filename"), "manifest.json");
@@ -59,7 +60,7 @@ describe("presign dialog flow", () => {
     writeText.mockRejectedValueOnce(new Error("Clipboard locked."));
     await user.click(screen.getByLabelText("Copy presigned URL"));
     expect(
-      await screen.findByText("Copy presigned URL failed: Clipboard locked."),
-    ).toBeInTheDocument();
+      await screen.findAllByText("Copy presigned URL failed: Clipboard locked."),
+    ).not.toHaveLength(0);
   }, 10_000);
 });

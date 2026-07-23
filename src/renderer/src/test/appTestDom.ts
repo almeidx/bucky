@@ -21,7 +21,16 @@ export async function runPaletteCommand(
 export async function selectManifest(user: ReturnType<typeof userEvent.setup>): Promise<void> {
   const objectList = await screen.findByRole("grid", { name: "Object list" });
   await user.click(within(objectList).getByRole("rowheader", { name: "manifest.json" }));
-  await screen.findByText("s3://example-backups/manifest.json");
+  await screen.findByRole("heading", { name: "manifest.json" });
+}
+
+export async function chooseInspectorAction(
+  user: ReturnType<typeof userEvent.setup>,
+  name: string,
+): Promise<void> {
+  screen.getByRole("button", { name: "More object actions" }).focus();
+  await user.keyboard("{ArrowDown}");
+  await user.click(screen.getByRole("menuitem", { name }));
 }
 
 export function expectPreviewOverlay(

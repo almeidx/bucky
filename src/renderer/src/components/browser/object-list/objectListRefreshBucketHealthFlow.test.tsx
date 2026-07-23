@@ -1,8 +1,7 @@
 /* @vitest-environment jsdom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { screen, waitFor, within } from "@testing-library/react";
-import { userEvent } from "@testing-library/user-event";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { NormalizedError } from "../../../../../shared/types.js";
 import { installAppTestHooks, renderWithMockApi } from "../../../test/appTestHarness.js";
@@ -38,24 +37,36 @@ describe("object list refresh bucket health flow", () => {
       } satisfies NormalizedError)
       .mockResolvedValueOnce(prefixResult);
     await renderWithMockApi({ api: { listPrefix } });
-    const user = userEvent.setup();
 
     expect(await screen.findByText("manifest.json")).toBeInTheDocument();
     let bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
-    expect(within(bucketButton).getByText("verified")).toBeInTheDocument();
+    expect(
+      within(bucketButton.closest('[data-slot="sidebar-menu-item"]') as HTMLElement).getByLabelText(
+        "Bucket status: verified",
+      ),
+    ).toHaveTextContent("verified");
 
-    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
 
-    expect(await screen.findByText("The provider is offline.")).toBeInTheDocument();
+    expect(await screen.findAllByText("The provider is offline.")).not.toHaveLength(0);
     bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
-    expect(bucketButton).toHaveTextContent("error · The provider is offline.");
+    expect(bucketButton).toHaveTextContent("The provider is offline.");
+    expect(
+      within(bucketButton.closest('[data-slot="sidebar-menu-item"]') as HTMLElement).getByLabelText(
+        "Bucket status: error",
+      ),
+    ).toHaveTextContent("error");
     expect(screen.getByText("manifest.json")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
 
     await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(3));
     bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
-    expect(within(bucketButton).getByText("verified")).toBeInTheDocument();
+    expect(
+      within(bucketButton.closest('[data-slot="sidebar-menu-item"]') as HTMLElement).getByLabelText(
+        "Bucket status: verified",
+      ),
+    ).toHaveTextContent("verified");
     expect(within(bucketButton).queryByText("The provider is offline.")).not.toBeInTheDocument();
   });
 
@@ -89,15 +100,21 @@ describe("object list refresh bucket health flow", () => {
         retryCount: 2,
       } satisfies NormalizedError);
     await renderWithMockApi({ api: { listPrefix } });
-    const user = userEvent.setup();
 
     expect(await screen.findByText("manifest.json")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
 
-    expect(await screen.findByText("The provider is slowing requests down.")).toBeInTheDocument();
+    expect(await screen.findAllByText("The provider is slowing requests down.")).not.toHaveLength(
+      0,
+    );
     const bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
-    expect(bucketButton).toHaveTextContent("error · The provider is slowing requests down.");
+    expect(bucketButton).toHaveTextContent("The provider is slowing requests down.");
+    expect(
+      within(bucketButton.closest('[data-slot="sidebar-menu-item"]') as HTMLElement).getByLabelText(
+        "Bucket status: error",
+      ),
+    ).toHaveTextContent("error");
     expect(screen.getByText("manifest.json")).toBeInTheDocument();
   });
 });

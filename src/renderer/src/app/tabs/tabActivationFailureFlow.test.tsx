@@ -32,7 +32,7 @@ describe("tab activation failure flow", () => {
     vi.mocked(api.listPrefix).mockClear();
     process.on("unhandledRejection", onUnhandled);
     try {
-      await user.click(screen.getByLabelText("Activate tab db-snapshots"));
+      await user.click(screen.getByLabelText("Activate tab s3://db-snapshots/nightly/"));
 
       await waitFor(() => expect(api.updateTab).toHaveBeenLastCalledWith(secondTab));
       expect(api.updateTab).toHaveBeenCalledTimes(1);

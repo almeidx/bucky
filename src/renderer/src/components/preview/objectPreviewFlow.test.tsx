@@ -65,7 +65,7 @@ describe("object preview flow integration", () => {
       "aria-selected",
       "true",
     );
-    expect(screen.getByText("s3://example-backups/manifest.json")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "manifest.json" })).toBeInTheDocument();
   });
 
   it("closes the preview overlay from the backdrop without clearing selection", async () => {
@@ -89,7 +89,7 @@ describe("object preview flow integration", () => {
       "aria-selected",
       "true",
     );
-    expect(screen.getByText("s3://example-backups/manifest.json")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "manifest.json" })).toBeInTheDocument();
   });
 
   it("shows the selected object preview in an overlay without opening the inspector from Space", async () => {

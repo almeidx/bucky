@@ -1,7 +1,7 @@
 /* @vitest-environment jsdom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { NormalizedError } from "../../../../shared/types.js";
 import {
@@ -64,11 +64,20 @@ describe("sidebar health status flow", () => {
     expect(connectionRow).toHaveTextContent("The request signature did not match.");
 
     const pinnedBucket = await screen.findByRole("button", { name: "Open bucket manual-archive" });
-    expect(pinnedBucket).toHaveTextContent("pinned · unverified");
+    expect(pinnedBucket).toHaveTextContent("pinned");
+    expect(
+      within(pinnedBucket.closest('[data-slot="sidebar-menu-item"]') as HTMLElement).getByLabelText(
+        "Bucket status: unverified",
+      ),
+    ).toHaveTextContent("unverified");
 
     const errorBucket = await screen.findByRole("button", { name: "Open bucket blocked-data" });
-    expect(errorBucket).toHaveTextContent("error");
     expect(errorBucket).toHaveTextContent("Access denied while validating bucket.");
+    expect(
+      within(errorBucket.closest('[data-slot="sidebar-menu-item"]') as HTMLElement).getByLabelText(
+        "Bucket status: error",
+      ),
+    ).toHaveTextContent("error");
   });
 
   it("falls back to validation messages for connection error details", async () => {

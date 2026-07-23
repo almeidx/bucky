@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { Separator } from "../ui/separator.js";
+import { SidebarTrigger } from "../ui/sidebar.js";
 import { WorkspaceTabStrip } from "./WorkspaceTabStrip.js";
 import { WorkspaceToolbar } from "./WorkspaceToolbar.js";
 import type { WorkspaceTopBarProps } from "./workspaceTopBarTypes.js";
@@ -31,12 +32,15 @@ export function WorkspaceTopBar({
   return (
     <div className="row-start-1">
       <header aria-label="Workspace controls" className="grid gap-2 px-3.5 py-2.5">
-        <WorkspaceTabStrip
-          tabs={tabs}
-          onCloseTab={onCloseTab}
-          onCloseTabAuxClick={onCloseTabAuxClick}
-          onNewTab={onNewTab}
-        />
+        <div className="flex min-w-0 items-center gap-2">
+          <SidebarTrigger className="shrink-0" />
+          <WorkspaceTabStrip
+            tabs={tabs}
+            onCloseTab={onCloseTab}
+            onCloseTabAuxClick={onCloseTabAuxClick}
+            onNewTab={onNewTab}
+          />
+        </div>
         <WorkspaceToolbar
           activeTab={activeTab}
           filterInputRef={filterInputRef}

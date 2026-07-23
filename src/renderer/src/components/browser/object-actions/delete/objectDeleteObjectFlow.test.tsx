@@ -5,6 +5,7 @@ import { screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import {
+  chooseInspectorAction,
   connectionId,
   installAppTestHooks,
   renderWithMockApi,
@@ -22,7 +23,7 @@ describe("object delete object flow", () => {
     const user = userEvent.setup();
     await selectManifest(user);
 
-    await user.click(screen.getByLabelText("Delete"));
+    await chooseInspectorAction(user, "Delete object");
 
     expect(api.bucketVersioning).toHaveBeenCalledWith(connectionId, "example-backups");
     expect(await screen.findByText(/Delete creates a delete marker/u)).toBeInTheDocument();

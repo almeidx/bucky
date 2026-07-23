@@ -10,7 +10,6 @@ import {
   exactObjectBucket,
   exactObjectDirectJump,
   exactObjectKey,
-  exactObjectPath,
   exactObjectPrefix,
   renderExactObjectJump,
   submitExactObjectJump,
@@ -37,13 +36,14 @@ describe("direct jump exact object details failure flow", () => {
     });
 
     await user.click(screen.getByText("manifest.json"));
-    expect(await screen.findByText("s3://example-backups/manifest.json")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "manifest.json" })).toBeInTheDocument();
 
     await submitExactObjectJump(user);
 
-    expect(await screen.findByText("The provider denied head object.")).toBeInTheDocument();
-    expect(screen.queryByText("s3://example-backups/manifest.json")).not.toBeInTheDocument();
-    expect(screen.getByText(exactObjectPath)).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("The provider denied head object.");
+    expect(screen.queryByRole("heading", { name: "manifest.json" })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue(exactObjectPrefix);
+    expect(screen.getByRole("rowheader", { name: "report.csv" })).toBeInTheDocument();
     await waitFor(() =>
       expect(api.updateTab).toHaveBeenLastCalledWith(
         expect.objectContaining({

@@ -69,8 +69,15 @@ export async function expectBrowserStatusLayoutAndPixels(page: Page): Promise<vo
   await expect(statusbar).toBeVisible();
   const metrics = await statusbar.evaluate((element) => {
     const groups = [...element.querySelectorAll("[data-slot='item-content']")];
-    const labels = [...element.querySelectorAll("[data-slot='item-description']")];
-    if (groups.length !== 2 || labels.length < 5) {
+    const descriptions = [...element.querySelectorAll("[data-slot='item-description']")];
+    const badges = [...element.querySelectorAll("[data-slot='badge']")];
+    const separators = [...element.querySelectorAll("[data-slot='separator']")];
+    if (
+      groups.length !== 2 ||
+      descriptions.length < 3 ||
+      badges.length < 2 ||
+      separators.length < 3
+    ) {
       throw new Error("Browser status should render primary and context status groups.");
     }
     const rect = element.getBoundingClientRect();
@@ -80,9 +87,11 @@ export async function expectBrowserStatusLayoutAndPixels(page: Page): Promise<vo
       throw new Error("Browser status groups should have layout boxes.");
     }
     return {
+      badgeCount: badges.length,
+      descriptionCount: descriptions.length,
       groupGap: second.left - first.right,
       height: rect.height,
-      labelCount: labels.length,
+      separatorCount: separators.length,
       scrollWidth: element.scrollWidth,
       text: element.textContent ?? "",
       width: element.clientWidth,
@@ -93,7 +102,9 @@ export async function expectBrowserStatusLayoutAndPixels(page: Page): Promise<vo
   expect(metrics.height).toBeGreaterThanOrEqual(28);
   expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.width + 1);
   expect(metrics.groupGap).toBeGreaterThanOrEqual(8);
-  expect(metrics.labelCount).toBeGreaterThanOrEqual(5);
+  expect(metrics.badgeCount).toBeGreaterThanOrEqual(2);
+  expect(metrics.descriptionCount).toBeGreaterThanOrEqual(3);
+  expect(metrics.separatorCount).toBeGreaterThanOrEqual(3);
   expect(metrics.text).toContain("5 items");
   expect(metrics.text).toContain("No selection");
   expect(metrics.text).toContain("End of prefix.");

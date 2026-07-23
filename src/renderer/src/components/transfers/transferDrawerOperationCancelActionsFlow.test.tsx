@@ -84,6 +84,7 @@ describe("transfer drawer operation cancel actions flow", () => {
   });
 
   it("does not offer operation cancellation for canceling or terminal reports", async () => {
+    const user = userEvent.setup();
     const reports = [
       operationReport({
         id: "op_canceling",
@@ -112,15 +113,9 @@ describe("transfer drawer operation cancel actions flow", () => {
     const { api } = await renderLiveOperationReports(reports);
 
     const deleteReport = await screen.findByRole("article", { name: "Delete" });
-    const renameReport = screen.getByRole("article", { name: "Rename" });
     const metadataRewriteReport = screen.getByRole("article", { name: "Metadata Rewrite" });
     expect(
       within(deleteReport).getByText("Canceling", {
-        selector: '[data-slot="card-title"] [data-slot="badge"]',
-      }),
-    ).toBeVisible();
-    expect(
-      within(renameReport).getByText("Succeeded", {
         selector: '[data-slot="card-title"] [data-slot="badge"]',
       }),
     ).toBeVisible();
@@ -132,6 +127,15 @@ describe("transfer drawer operation cancel actions flow", () => {
     expect(screen.queryByLabelText("Cancel delete operation")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Cancel rename operation")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Cancel metadata rewrite operation")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: /History/u }));
+    const renameReport = screen.getByRole("article", { name: "Rename" });
+    expect(
+      within(renameReport).getByText("Succeeded", {
+        selector: '[data-slot="card-title"] [data-slot="badge"]',
+      }),
+    ).toBeVisible();
+    expect(screen.queryByLabelText("Cancel rename operation")).not.toBeInTheDocument();
     expect(api.cancelOperation).not.toHaveBeenCalled();
   });
 });

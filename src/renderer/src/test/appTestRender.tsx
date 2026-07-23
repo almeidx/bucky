@@ -28,7 +28,18 @@ export function installAppTestHooks(): void {
     document.documentElement.style.colorScheme = "";
     Object.defineProperty(window, "matchMedia", {
       configurable: true,
-      value: undefined,
+      value: vi.fn(
+        (media: string): MediaQueryList => ({
+          addEventListener: vi.fn(),
+          addListener: vi.fn(),
+          dispatchEvent: vi.fn(() => true),
+          matches: media === "(min-width: 1280px)",
+          media,
+          onchange: null,
+          removeEventListener: vi.fn(),
+          removeListener: vi.fn(),
+        }),
+      ),
     });
     Object.defineProperty(globalThis, "ResizeObserver", {
       configurable: true,

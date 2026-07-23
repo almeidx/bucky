@@ -6,6 +6,7 @@ import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { NormalizedError } from "../../../../shared/types.js";
 import {
+  chooseInspectorAction,
   installAppTestHooks,
   renderWithMockApi,
   selectManifest,
@@ -26,7 +27,7 @@ describe("presign dialog failure flow", () => {
     vi.mocked(api.presign).mockRejectedValueOnce(presignError);
     await selectManifest(user);
 
-    await user.click(screen.getByLabelText("Create presigned URL"));
+    await chooseInspectorAction(user, "Create presigned URL");
     await user.clear(screen.getByLabelText("Expiration seconds"));
     await user.type(screen.getByLabelText("Expiration seconds"), "0");
     await user.click(screen.getByLabelText("Generate presigned URL"));
@@ -50,7 +51,7 @@ describe("presign dialog failure flow", () => {
     vi.mocked(api.presign).mockRejectedValueOnce("signer closed unexpectedly");
     await selectManifest(user);
 
-    await user.click(screen.getByLabelText("Create presigned URL"));
+    await chooseInspectorAction(user, "Create presigned URL");
     await user.click(screen.getByLabelText("Generate presigned URL"));
 
     expect(await screen.findByText("Presigned URL generation failed.")).toBeInTheDocument();
@@ -65,7 +66,7 @@ describe("presign dialog failure flow", () => {
     vi.mocked(api.presign).mockRejectedValueOnce(new Error("Signing key unavailable."));
     await selectManifest(user);
 
-    await user.click(screen.getByLabelText("Create presigned URL"));
+    await chooseInspectorAction(user, "Create presigned URL");
     await user.click(screen.getByLabelText("Generate presigned URL"));
 
     expect(await screen.findByText("Signing key unavailable.")).toBeInTheDocument();

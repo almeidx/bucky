@@ -44,7 +44,7 @@ describe("tab activation restored bucket flow", () => {
     vi.mocked(api.updateTab).mockClear();
     listPrefix.mockClear();
 
-    await user.click(screen.getByLabelText("Activate tab db-snapshots"));
+    await user.click(screen.getByLabelText("Activate tab s3://db-snapshots/nightly/"));
 
     await waitFor(() => expect(api.updateTab).toHaveBeenCalledWith(secondTab));
     await waitFor(() =>
@@ -59,9 +59,8 @@ describe("tab activation restored bucket flow", () => {
     expect(listPrefix).toHaveBeenCalledTimes(1);
     expect(await screen.findByText("db.sql")).toBeInTheDocument();
     expect(screen.queryByText("manifest.json")).not.toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Activate tab db-snapshots" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    expect(
+      screen.getByRole("tab", { name: "Activate tab s3://db-snapshots/nightly/" }),
+    ).toHaveAttribute("aria-selected", "true");
   });
 });

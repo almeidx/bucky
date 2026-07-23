@@ -25,13 +25,13 @@ describe("inspectorDetailsModel", () => {
     expect(model.versioningWarning).toBe("This bucket is versioned.");
     expect(model.fields).toEqual([
       { label: "Bucket", value: "example-backups" },
+      { label: "Size", value: "3.40 KiB" },
+      { label: "Last modified", value: "2026-06-21 12:34:56" },
+      { label: "Content type", value: "application/json" },
+      { label: "Storage class", value: "STANDARD" },
       { label: "Raw key", value: "manifest.json" },
       { label: "S3 URI", value: "s3://example-backups/manifest.json" },
       { label: "Escaped key", value: "manifest.json" },
-      { label: "Size", value: "3.40 KiB" },
-      { label: "Last modified", value: "2026-06-21 12:34:56" },
-      { label: "Storage class", value: "STANDARD" },
-      { label: "Content type", value: "application/json" },
       { label: "Content disposition", value: "attachment" },
       { label: "Content encoding", value: "gzip" },
       { label: "Cache control", value: "max-age=3600" },
@@ -41,6 +41,13 @@ describe("inspectorDetailsModel", () => {
       { label: "Bucket region", value: "us-east-1" },
       { label: "User metadata", value: "owner=ops" },
       { label: "Tags", value: "env=prod" },
+    ]);
+    expect(model.sections.map((section) => section.title)).toEqual([
+      "Overview",
+      "Object address",
+      "HTTP metadata",
+      "Integrity",
+      "Provider data",
     ]);
   });
 
@@ -60,13 +67,27 @@ describe("inspectorDetailsModel", () => {
     expect(model.fields.map((field) => field.label)).not.toContain("Cache control");
     expect(model.fields.map((field) => field.label)).not.toContain("ETag note");
     expect(model.fields.map((field) => field.label)).not.toContain("Tags");
-    expect(fieldValue(model, "ETag")).toBe("");
+    expect(fieldValue(model, "ETag")).toBe("Not set");
+    expect(fieldValue(model, "Storage class")).toBe("Not set");
+    expect(fieldValue(model, "Checksums")).toBe("Not set");
   });
 
   it("shows empty tag objects as None", () => {
     const model = buildInspectorDetailsModel(headDetails({ tags: {} }));
 
     expect(fieldValue(model, "Tags")).toBe("None");
+  });
+
+  it("uses the basename for the title and parent prefix for context", () => {
+    const model = buildInspectorDetailsModel(
+      headDetails({
+        key: "backups/database/manifest.json",
+        escapedKey: "backups/database/manifest.json",
+      }),
+    );
+
+    expect(model.title).toBe("manifest.json");
+    expect(model.subtitle).toBe("example-backups · backups/database/");
   });
 });
 

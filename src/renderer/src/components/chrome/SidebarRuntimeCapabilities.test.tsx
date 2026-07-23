@@ -31,11 +31,11 @@ describe("SidebarRuntimeCapabilities", () => {
       "aria-label",
       "Desktop integration: portal",
     );
-    expect(within(capabilities).getByText("plaintext fallback")).toHaveAttribute(
-      "aria-label",
-      "Secret storage: plaintext fallback",
-    );
-    expect(capabilities.querySelectorAll('[data-slot="badge"]')).toHaveLength(2);
+    const warning = within(capabilities).getByLabelText("Secret storage: plaintext fallback");
+    expect(warning).toHaveAttribute("data-slot", "alert");
+    expect(warning).toHaveTextContent("Plaintext secret storage");
+    expect(warning).toHaveTextContent("Stored credentials are not encrypted.");
+    expect(capabilities.querySelectorAll('[data-slot="badge"]')).toHaveLength(1);
   });
 
   it("omits capability badges before the renderer snapshot is ready", () => {

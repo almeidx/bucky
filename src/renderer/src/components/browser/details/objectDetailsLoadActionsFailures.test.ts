@@ -23,6 +23,14 @@ describe("objectDetailsLoadActions failures", () => {
     ).resolves.toBeUndefined();
 
     expect(harness.setInspector).not.toHaveBeenCalled();
+    expect(harness.request).toEqual({
+      bucket,
+      connectionId,
+      key,
+      message: "The provider is offline.",
+      requestId: 1,
+      status: "error",
+    });
     expect(harness.updateVisibleBucketStatus).toHaveBeenCalledWith(bucket, "error", error);
     expect(harness.page).toEqual({
       ...objectPage(),
@@ -43,6 +51,14 @@ describe("objectDetailsLoadActions failures", () => {
     ).resolves.toBeUndefined();
 
     expect(harness.setInspector).not.toHaveBeenCalled();
+    expect(harness.request).toEqual({
+      bucket,
+      connectionId,
+      key,
+      message: "Object details failed.",
+      requestId: 1,
+      status: "error",
+    });
     expect(harness.updateVisibleBucketStatus).not.toHaveBeenCalled();
     expect(harness.page).toEqual({
       ...objectPage(),
@@ -64,6 +80,14 @@ describe("objectDetailsLoadActions failures", () => {
     ).resolves.toBeUndefined();
 
     expect(harness.setInspector).not.toHaveBeenCalled();
+    expect(harness.request).toEqual({
+      bucket,
+      connectionId,
+      key,
+      message: "The object is private.",
+      requestId: 1,
+      status: "error",
+    });
     expect(harness.updateVisibleBucketStatus).not.toHaveBeenCalled();
     expect(harness.page).toEqual({
       ...objectPage(),

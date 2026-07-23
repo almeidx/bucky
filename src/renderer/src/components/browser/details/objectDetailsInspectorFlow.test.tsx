@@ -41,6 +41,7 @@ describe("object details inspector flow", () => {
     await user.click(await screen.findByText("manifest.json"));
 
     const inspectorView = getInspectorView();
+    await user.click(inspectorView.getByRole("button", { name: "HTTP metadata" }));
     expect(inspectorView.getByText("Content disposition")).toBeInTheDocument();
     expect(inspectorView.getByText('attachment; filename="manifest.json"')).toBeInTheDocument();
     expect(inspectorView.getByText("Content encoding")).toBeInTheDocument();
@@ -69,16 +70,11 @@ describe("object details inspector flow", () => {
     await user.click(await screen.findByText("manifest.json"));
 
     const inspectorView = getInspectorView();
-    const contentTypeItem = inspectorView
-      .getByText("Content type", { selector: '[data-slot="item-title"]' })
-      .closest('[data-slot="item"]');
-    expect(contentTypeItem?.querySelector('[data-slot="item-description"]')).toHaveTextContent("");
-    expect(
-      inspectorView.getByText("Tags", { selector: '[data-slot="item-title"]' }),
-    ).toBeInTheDocument();
-    expect(
-      inspectorView.getByText("None", { selector: '[data-slot="item-description"]' }),
-    ).toBeInTheDocument();
+    const contentTypeItem = inspectorView.getByText("Content type").closest('[data-slot="item"]');
+    expect(contentTypeItem).toHaveTextContent("Not set");
+    await user.click(inspectorView.getByRole("button", { name: "Provider data" }));
+    const tagsItem = inspectorView.getByText("Tags").closest('[data-slot="item"]');
+    expect(tagsItem).toHaveTextContent("None");
   });
 
   it("renders object versioning warnings in the inspector", async () => {
@@ -145,11 +141,17 @@ describe("object details inspector flow", () => {
 
     const inspectorView = getInspectorView();
     expect(inspectorView.getByRole("button", { name: "Download" })).toBeEnabled();
-    expect(inspectorView.getByRole("button", { name: "Rename or move" })).toBeEnabled();
-    expect(inspectorView.getByRole("button", { name: "Delete" })).toBeEnabled();
     expect(inspectorView.getByRole("button", { name: "Preview object" })).toBeEnabled();
-    expect(inspectorView.getByRole("button", { name: "Edit tags" })).toBeEnabled();
-    expect(inspectorView.getByRole("button", { name: "Rewrite metadata" })).toBeEnabled();
-    expect(inspectorView.getByRole("button", { name: "Create presigned URL" })).toBeEnabled();
+    inspectorView.getByRole("button", { name: "More object actions" }).focus();
+    await user.keyboard("{ArrowDown}");
+    for (const action of [
+      "Rename or move",
+      "Delete object",
+      "Edit tags",
+      "Rewrite metadata",
+      "Create presigned URL",
+    ]) {
+      expect(screen.getByRole("menuitem", { name: action })).toBeEnabled();
+    }
   });
 });

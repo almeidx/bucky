@@ -2,6 +2,7 @@ import { useSelector } from "@tanstack/react-store";
 import {
   requestLifecycleStore,
   type LoadAllRequestState,
+  type ObjectDetailsRequestState,
   type PageListRequestState,
   type PreviewRequestState,
   type RequestLifecycleState,
@@ -13,6 +14,10 @@ export function useRequestLifecycleState(): RequestLifecycleState {
 
 export function useLoadAllRequest(): LoadAllRequestState | undefined {
   return useSelector(requestLifecycleStore, (state) => state.loadAllRequest);
+}
+
+export function useObjectDetailsRequest(): ObjectDetailsRequestState | undefined {
+  return useSelector(requestLifecycleStore, (state) => state.objectDetailsRequest);
 }
 
 export function usePageListRequest(): PageListRequestState | undefined {

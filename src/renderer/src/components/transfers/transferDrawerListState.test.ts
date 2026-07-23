@@ -3,92 +3,119 @@ import type {
   ConnectionId,
   OperationId,
   OperationReport,
+  OperationStatus,
   TransferId,
   TransferItem,
+  TransferStatus,
 } from "../../../../shared/types.js";
 import {
-  VISIBLE_OPERATION_DETAIL_LIMIT,
-  VISIBLE_OPERATION_REPORT_LIMIT,
-  VISIBLE_TRANSFER_LIMIT,
-  visibleOperationDetails,
-  visibleOperationReports,
-  visibleTransfers,
+  defaultTransferActivityTab,
+  partitionTransferActivity,
+  transferActivityEntryCount,
+  transferActivitySummary,
+  transferActivityTabHasEntries,
 } from "./transferDrawerListState.js";
 
 const connectionId = "connection-1" as ConnectionId;
 
 describe("transferDrawerListState", () => {
-  it("limits visible transfers and reports hidden transfer counts", () => {
-    const transfers = Array.from({ length: VISIBLE_TRANSFER_LIMIT + 2 }, (_, index) =>
-      transfer(index),
-    );
+  it("keeps queued, running, canceling, and failed activity visible together", () => {
+    const statuses: TransferStatus[] = [
+      "queued",
+      "running",
+      "canceling",
+      "succeeded",
+      "failed",
+      "canceled",
+      "skipped",
+    ];
+    const transfers = statuses.map((status, index) => transfer(index, status));
+    const reports = statuses.map((status, index) => report(index, status));
 
-    expect(visibleTransfers(transfers)).toEqual({
-      hiddenCount: 2,
-      visibleItems: transfers.slice(0, VISIBLE_TRANSFER_LIMIT),
-    });
-    expect(visibleTransfers(transfers.slice(0, VISIBLE_TRANSFER_LIMIT))).toEqual({
-      hiddenCount: 0,
-      visibleItems: transfers.slice(0, VISIBLE_TRANSFER_LIMIT),
-    });
+    const sections = partitionTransferActivity(transfers, reports);
+
+    expect(sections.active.transfers.map(({ status }) => status)).toEqual([
+      "queued",
+      "running",
+      "canceling",
+      "failed",
+    ]);
+    expect(sections.active.reports.map(({ status }) => status)).toEqual([
+      "queued",
+      "running",
+      "canceling",
+      "failed",
+    ]);
+    expect(sections.history.transfers.map(({ status }) => status)).toEqual([
+      "succeeded",
+      "canceled",
+      "skipped",
+    ]);
+    expect(sections.history.reports.map(({ status }) => status)).toEqual([
+      "succeeded",
+      "canceled",
+      "skipped",
+    ]);
   });
 
-  it("limits visible operation reports and reports hidden report counts", () => {
-    const reports = Array.from({ length: VISIBLE_OPERATION_REPORT_LIMIT + 1 }, (_, index) =>
-      report(index),
-    );
+  it("defaults to active work and falls back to history when work is complete", () => {
+    const active = partitionTransferActivity([transfer(1, "running")], [report(1, "succeeded")]);
+    const history = partitionTransferActivity([transfer(1, "succeeded")], [report(1, "canceled")]);
 
-    expect(visibleOperationReports(reports)).toEqual({
-      hiddenCount: 1,
-      visibleItems: reports.slice(0, VISIBLE_OPERATION_REPORT_LIMIT),
-    });
-    expect(visibleOperationReports([])).toEqual({
-      hiddenCount: 0,
-      visibleItems: [],
-    });
+    expect(defaultTransferActivityTab(active)).toBe("active");
+    expect(transferActivityTabHasEntries(active, "active")).toBe(true);
+    expect(transferActivityTabHasEntries(active, "history")).toBe(true);
+    expect(defaultTransferActivityTab(history)).toBe("history");
+    expect(transferActivityTabHasEntries(history, "active")).toBe(false);
+    expect(transferActivityEntryCount(history.history)).toBe(2);
   });
 
-  it("limits visible operation details and reports hidden detail counts", () => {
-    const details = report(1).details;
-
-    expect(visibleOperationDetails(details)).toEqual({
-      hiddenCount: 1,
-      visibleItems: details.slice(0, VISIBLE_OPERATION_DETAIL_LIMIT),
-    });
+  it("summarizes progress, attention, history, and empty activity", () => {
+    expect(
+      transferActivitySummary(
+        partitionTransferActivity(
+          [transfer(1, "running"), transfer(2, "failed")],
+          [report(1, "failed")],
+        ),
+      ),
+    ).toBe("1 in progress · 2 need attention");
+    expect(transferActivitySummary(partitionTransferActivity([], [report(1, "failed")]))).toBe(
+      "1 needs attention",
+    );
+    expect(transferActivitySummary(partitionTransferActivity([], [report(1, "succeeded")]))).toBe(
+      "1 recent entry",
+    );
+    expect(transferActivitySummary(partitionTransferActivity([], []))).toBe("No transfer activity");
   });
 });
 
-function transfer(index: number): TransferItem {
+function transfer(index: number, status: TransferStatus): TransferItem {
   return {
     id: `transfer-${index}` as TransferId,
     operationId: "operation-1" as OperationId,
     kind: "download",
-    status: "queued",
+    status,
     connectionId,
     bucket: "example-backups",
     key: `object-${index}.txt`,
     bytesDone: 0,
     attempts: 0,
-    message: "Queued.",
+    message: "Transfer update.",
   };
 }
 
-function report(index: number): OperationReport {
+function report(index: number, status: OperationStatus): OperationReport {
   return {
     id: `operation-${index}` as OperationId,
     kind: "download",
-    status: "succeeded",
+    status,
     createdAt: "2026-06-21T00:00:00.000Z",
     updatedAt: "2026-06-21T00:00:01.000Z",
-    summary: "download finished.",
-    itemCount: VISIBLE_OPERATION_DETAIL_LIMIT + 1,
-    succeeded: VISIBLE_OPERATION_DETAIL_LIMIT + 1,
-    failed: 0,
-    canceled: 0,
-    details: Array.from({ length: VISIBLE_OPERATION_DETAIL_LIMIT + 1 }, (_, detailIndex) => ({
-      key: `object-${index}-${detailIndex}.txt`,
-      status: "succeeded",
-      message: "Downloaded.",
-    })),
+    summary: "Download update.",
+    itemCount: 0,
+    succeeded: 0,
+    failed: status === "failed" ? 1 : 0,
+    canceled: status === "canceled" ? 1 : 0,
+    details: [],
   };
 }

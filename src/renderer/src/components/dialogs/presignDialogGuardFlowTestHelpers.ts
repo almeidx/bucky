@@ -4,6 +4,7 @@ import { expect, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { AppState, RendererSnapshot } from "../../../../shared/types.js";
 import {
+  chooseInspectorAction,
   makeActiveTabSwitchSnapshot,
   makeState,
   renderWithMockApi,
@@ -75,7 +76,7 @@ export async function renderPresignStaleHarness(
 }
 
 export async function openPresignDialog(user: UserEvent): Promise<HTMLElement> {
-  await user.click(screen.getByLabelText("Create presigned URL"));
+  await chooseInspectorAction(user, "Create presigned URL");
   return screen.findByRole("dialog", { name: presignDialogName });
 }
 

@@ -156,12 +156,12 @@ describe("object preview request flow", () => {
 
     await user.click(screen.getByRole("button", { name: "Preview object" }));
 
-    expect(await screen.findByText("The provider denied head object.")).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("The provider denied head object.");
     expect(api.preview).not.toHaveBeenCalled();
     const inspectorPane = document.querySelector(".inspector");
     expect(inspectorPane).toBeInstanceOf(HTMLElement);
     const inspectorView = within(inspectorPane as HTMLElement);
     expect(inspectorView.queryByText("Raw key", { selector: "dt" })).not.toBeInTheDocument();
-    expect(inspectorView.getByText("s3://example-backups/manifest.json")).toBeInTheDocument();
+    expect(inspectorView.queryByRole("heading", { name: "manifest.json" })).not.toBeInTheDocument();
   });
 });

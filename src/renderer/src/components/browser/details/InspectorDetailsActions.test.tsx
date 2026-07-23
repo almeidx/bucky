@@ -3,7 +3,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { InspectorDetailsActions, InspectorDetailsCopyActions } from "./InspectorDetailsActions.js";
+import { InspectorDetailsActions } from "./InspectorDetailsActions.js";
 
 afterEach(() => {
   cleanup();
@@ -16,27 +16,32 @@ describe("InspectorDetailsActions", () => {
 
     render(<InspectorDetailsActions previewPending={false} {...actions} />);
 
-    const buttons = screen.getAllByRole("button");
-    for (const button of buttons) {
-      expect(button).toHaveAttribute("data-slot", "button");
+    for (const button of screen.getAllByRole("button")) {
+      expect(["button", "dropdown-menu-trigger"]).toContain(button.getAttribute("data-slot"));
       expect(button).toHaveAttribute("type", "button");
       expect(button.querySelector("svg")).toHaveAttribute("data-icon", "inline-start");
     }
     expect(screen.getByRole("button", { name: "Download" })).toHaveClass("bg-primary");
-    expect(screen.getByRole("button", { name: "Copy S3 URI" })).toHaveClass("border-border");
-    expect(screen.getByRole("button", { name: "Delete" })).toHaveClass("bg-destructive/10");
+    expect(screen.getByRole("button", { name: "Preview object" })).toHaveClass("border-border");
+    expect(screen.getByRole("button", { name: "More object actions" })).toHaveClass(
+      "border-border",
+    );
 
     await user.click(screen.getByRole("button", { name: "Download" }));
-    await user.click(screen.getByRole("button", { name: "Copy S3 URI" }));
     await user.click(screen.getByRole("button", { name: "Preview object" }));
-    await user.click(screen.getByRole("button", { name: "Edit tags" }));
-    await user.click(screen.getByRole("button", { name: "Rewrite metadata" }));
-    await user.click(screen.getByRole("button", { name: "Create presigned URL" }));
-    await user.click(screen.getByRole("button", { name: "Rename or move" }));
-    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await chooseMenuAction(user, "Edit tags");
+    await chooseMenuAction(user, "Rewrite metadata");
+    await chooseMenuAction(user, "Create presigned URL");
+    await chooseMenuAction(user, "Rename or move");
+    await chooseMenuAction(user, "Copy S3 URI");
+    await chooseMenuAction(user, "Copy bucket name");
+    await chooseMenuAction(user, "Copy raw key");
+    await chooseMenuAction(user, "Delete object");
 
     expect(actions.onDownload).toHaveBeenCalledOnce();
     expect(actions.onCopyS3Uri).toHaveBeenCalledOnce();
+    expect(actions.onCopyBucket).toHaveBeenCalledOnce();
+    expect(actions.onCopyRawKey).toHaveBeenCalledOnce();
     expect(actions.onPreview).toHaveBeenCalledOnce();
     expect(actions.onTags).toHaveBeenCalledOnce();
     expect(actions.onMetadata).toHaveBeenCalledOnce();
@@ -59,31 +64,12 @@ describe("InspectorDetailsActions", () => {
     await user.click(screen.getByRole("button", { name: "Preview object" }));
     expect(actions.onPreview).not.toHaveBeenCalled();
   });
-
-  it("renders copy actions and dispatches identity copy callbacks", async () => {
-    const onCopyBucket = vi.fn<() => void>();
-    const onCopyRawKey = vi.fn<() => void>();
-    const user = userEvent.setup();
-
-    render(<InspectorDetailsCopyActions onCopyBucket={onCopyBucket} onCopyRawKey={onCopyRawKey} />);
-
-    expect(screen.getByRole("button", { name: "Copy bucket name" })).toHaveClass("bg-primary");
-    expect(screen.getByRole("button", { name: "Copy raw key" })).toHaveClass("border-border");
-    for (const button of screen.getAllByRole("button")) {
-      expect(button).toHaveAttribute("type", "button");
-      expect(button.querySelector("svg")).toHaveAttribute("data-icon", "inline-start");
-    }
-
-    await user.click(screen.getByRole("button", { name: "Copy bucket name" }));
-    await user.click(screen.getByRole("button", { name: "Copy raw key" }));
-
-    expect(onCopyBucket).toHaveBeenCalledOnce();
-    expect(onCopyRawKey).toHaveBeenCalledOnce();
-  });
 });
 
 function actionCallbacks(): Omit<Parameters<typeof InspectorDetailsActions>[0], "previewPending"> {
   return {
+    onCopyBucket: vi.fn<() => void>(),
+    onCopyRawKey: vi.fn<() => void>(),
     onCopyS3Uri: vi.fn<() => void>(),
     onDelete: vi.fn<() => void>(),
     onDownload: vi.fn<() => void>(),
@@ -93,4 +79,13 @@ function actionCallbacks(): Omit<Parameters<typeof InspectorDetailsActions>[0], 
     onRename: vi.fn<() => void>(),
     onTags: vi.fn<() => void>(),
   };
+}
+
+async function chooseMenuAction(
+  user: ReturnType<typeof userEvent.setup>,
+  name: string,
+): Promise<void> {
+  screen.getByRole("button", { name: "More object actions" }).focus();
+  await user.keyboard("{ArrowDown}");
+  await user.click(screen.getByRole("menuitem", { name }));
 }

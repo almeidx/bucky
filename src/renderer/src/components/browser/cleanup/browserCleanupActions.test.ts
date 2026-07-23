@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import type { HeadObjectDetails, PreviewResult } from "../../../../../shared/types.js";
 import type { ObjectDetailsUpdater } from "../../../state/objectDetailsStore.js";
+import type {
+  ObjectDetailsRequestState,
+  RequestUpdater,
+} from "../../../state/requestLifecycleStore.js";
 import {
   createBrowserCleanupActions,
   type BrowserCleanupActionsOptions,
@@ -34,6 +38,7 @@ describe("browserCleanupActions", () => {
       "invalidateLoadAllRequest",
       "invalidateObjectDetailsRequest",
       "setInspector",
+      "setObjectDetailsRequest",
       "setPreview",
       "setSelectedIndexAnchor",
       "setFocusedRowId",
@@ -57,6 +62,11 @@ function createHarness(options: Partial<BrowserCleanupActionsOptions> & { order?
   });
   const setPreview = vi.fn<(update: ObjectDetailsUpdater<PreviewResult>) => void>(() => {
     order.push("setPreview");
+  });
+  const setObjectDetailsRequest = vi.fn<
+    (update: RequestUpdater<ObjectDetailsRequestState>) => void
+  >(() => {
+    order.push("setObjectDetailsRequest");
   });
   const setSelectedIndexAnchor = vi.fn<(index: number | undefined) => void>(() => {
     order.push("setSelectedIndexAnchor");
@@ -96,6 +106,7 @@ function createHarness(options: Partial<BrowserCleanupActionsOptions> & { order?
     previewRequestOpen: options.previewRequestOpen ?? false,
     setFocusedRowId: options.setFocusedRowId ?? setFocusedRowId,
     setInspector: options.setInspector ?? setInspector,
+    setObjectDetailsRequest: options.setObjectDetailsRequest ?? setObjectDetailsRequest,
     setPreview: options.setPreview ?? setPreview,
     setSelectedIndexAnchor: options.setSelectedIndexAnchor ?? setSelectedIndexAnchor,
   });
@@ -109,6 +120,7 @@ function createHarness(options: Partial<BrowserCleanupActionsOptions> & { order?
     invalidatePageListRequest,
     setFocusedRowId,
     setInspector,
+    setObjectDetailsRequest,
     setPreview,
     setSelectedIndexAnchor,
   };

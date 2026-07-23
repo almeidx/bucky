@@ -1,9 +1,11 @@
+import { AlertTriangle } from "lucide-react";
 import type { ReactElement } from "react";
 import {
   useRendererDesktopIntegration,
   useRendererKeyringAvailable,
 } from "../../state/rendererSnapshotStore.js";
 import { Badge } from "../ui/badge.js";
+import { Alert, AlertDescription, AlertTitle } from "../ui/alert.js";
 import { SidebarFooter } from "../ui/sidebar.js";
 
 export function SidebarRuntimeCapabilities(): ReactElement | null {
@@ -14,19 +16,24 @@ export function SidebarRuntimeCapabilities(): ReactElement | null {
     return null;
   }
 
-  const secretStorageLabel = keyringAvailable ? "keyring" : "plaintext fallback";
-
   return (
     <SidebarFooter aria-label="Runtime capabilities">
       <Badge aria-label={`Desktop integration: ${desktopIntegration}`} variant="outline">
         {desktopIntegration}
       </Badge>
-      <Badge
-        aria-label={`Secret storage: ${keyringAvailable ? "system keyring" : "plaintext fallback"}`}
-        variant="outline"
-      >
-        {secretStorageLabel}
-      </Badge>
+      {keyringAvailable ? (
+        <Badge aria-label="Secret storage: system keyring" variant="outline">
+          keyring
+        </Badge>
+      ) : (
+        <Alert aria-label="Secret storage: plaintext fallback" variant="destructive">
+          <AlertTriangle />
+          <AlertTitle>Plaintext secret storage</AlertTitle>
+          <AlertDescription>
+            The system keyring is unavailable. Stored credentials are not encrypted.
+          </AlertDescription>
+        </Alert>
+      )}
     </SidebarFooter>
   );
 }

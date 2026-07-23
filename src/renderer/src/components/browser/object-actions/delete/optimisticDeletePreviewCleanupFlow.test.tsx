@@ -33,7 +33,8 @@ describe("optimistic delete preview cleanup flow", () => {
     const requestId = vi.mocked(api.preview).mock.calls[0]?.[0].requestId;
     expect(await screen.findByRole("dialog", { name: "manifest.json" })).toBeInTheDocument();
 
-    await user.click(screen.getByLabelText("Delete"));
+    await user.keyboard("{Control>}k{/Control}");
+    await user.click(screen.getByRole("option", { hidden: true, name: "Delete Selection" }));
     expect(await screen.findByText("Delete manifest.json?")).toBeInTheDocument();
     await user.click(screen.getByLabelText("Confirm delete"));
 
@@ -50,7 +51,7 @@ describe("optimistic delete preview cleanup flow", () => {
       expect(screen.queryByRole("dialog", { name: "manifest.json" })).not.toBeInTheDocument(),
     );
     expect(screen.queryByRole("button", { name: "Cancel preview" })).not.toBeInTheDocument();
-    expect(screen.queryByText("s3://example-backups/manifest.json")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "manifest.json" })).not.toBeInTheDocument();
 
     await act(async () => {
       previewResult.resolve({
@@ -95,7 +96,7 @@ describe("optimistic delete preview cleanup flow", () => {
     );
     expect(screen.queryByText(/"ok": true/u)).not.toBeInTheDocument();
     expect(api.cancelPreviewRequest).not.toHaveBeenCalled();
-    expect(screen.queryByText("s3://example-backups/manifest.json")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "manifest.json" })).not.toBeInTheDocument();
     const objectList = screen.getByRole("grid", { name: "Object list" });
     expect(within(objectList).queryByRole("rowheader", { name: "manifest.json" })).toBeNull();
   });

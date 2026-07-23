@@ -3,14 +3,18 @@ import { userEvent, type UserEvent } from "@testing-library/user-event";
 import { expect } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { HeadObjectDetails } from "../../../../shared/types.js";
-import { renderWithMockApi, selectManifest } from "../../test/appTestHarness.js";
+import {
+  chooseInspectorAction,
+  renderWithMockApi,
+  selectManifest,
+} from "../../test/appTestHarness.js";
 
 export async function openMetadataValidationDialog(options: { api?: Partial<BuckyApi> } = {}) {
   const { api } = await renderWithMockApi({ api: options.api });
   const user = userEvent.setup();
   await selectManifest(user);
 
-  await user.click(screen.getByLabelText("Rewrite metadata"));
+  await chooseInspectorAction(user, "Rewrite metadata");
 
   return { api, user };
 }

@@ -27,7 +27,6 @@ const selectionActionSection = [
   { id: "download-options", label: "Download Options" },
   { id: "rename", label: "Rename or Move" },
   { id: "copy-remote", label: "Copy to Prefix" },
-  { id: "delete", label: "Delete" },
 ] as const satisfies SelectionContextMenuSection;
 
 const copyActionSection = [
@@ -61,8 +60,10 @@ export function buildSelectionContextMenuModel(
       { id: "metadata", label: "Edit Metadata", objectKey: objectActionRow.key },
       { id: "presign", label: "Create Presigned URL", objectKey: objectActionRow.key },
     ]);
+    sections.push([{ id: "delete", label: "Delete" }]);
     return { sections, singleObject: objectActionRow };
   }
 
+  sections.push([{ id: "delete", label: "Delete" }]);
   return { sections };
 }

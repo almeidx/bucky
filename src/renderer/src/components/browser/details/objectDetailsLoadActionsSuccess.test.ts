@@ -21,6 +21,14 @@ describe("objectDetailsLoadActions success", () => {
 
     expect(harness.headObject).toHaveBeenCalledWith(connectionId, bucket, key, true);
     expect(harness.setInspector).toHaveBeenCalledWith(details);
+    expect(harness.setObjectDetailsRequest).toHaveBeenNthCalledWith(1, {
+      bucket,
+      connectionId,
+      key,
+      requestId: 1,
+      status: "loading",
+    });
+    expect(harness.request).toBeUndefined();
     expect(harness.updateVisibleBucketStatus).toHaveBeenCalledWith(bucket, "verified");
     expect(harness.setObjectPage).not.toHaveBeenCalled();
   });
@@ -33,5 +41,6 @@ describe("objectDetailsLoadActions success", () => {
 
     expect(isCurrentObjectDetailsLoad).toHaveBeenCalledWith(1);
     expect(harness.setInspector).toHaveBeenCalledWith(objectDetails());
+    expect(harness.request).toBeUndefined();
   });
 });

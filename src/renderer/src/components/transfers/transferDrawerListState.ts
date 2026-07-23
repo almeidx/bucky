@@ -1,33 +1,82 @@
-import type { OperationDetail, OperationReport, TransferItem } from "../../../../shared/types.js";
+import type {
+  OperationReport,
+  OperationStatus,
+  TransferItem,
+  TransferStatus,
+} from "../../../../shared/types.js";
 
-export const VISIBLE_TRANSFER_LIMIT = 8;
-export const VISIBLE_OPERATION_REPORT_LIMIT = 3;
-export const VISIBLE_OPERATION_DETAIL_LIMIT = 8;
+export type TransferActivityTab = "active" | "history";
 
-export interface TransferDrawerListSlice<T> {
-  hiddenCount: number;
-  visibleItems: T[];
+export interface TransferActivitySection {
+  reports: OperationReport[];
+  transfers: TransferItem[];
 }
 
-export function visibleTransfers(transfers: TransferItem[]): TransferDrawerListSlice<TransferItem> {
-  return visibleListSlice(transfers, VISIBLE_TRANSFER_LIMIT);
+export interface TransferActivitySections {
+  active: TransferActivitySection;
+  history: TransferActivitySection;
 }
 
-export function visibleOperationReports(
+export function partitionTransferActivity(
+  transfers: TransferItem[],
   reports: OperationReport[],
-): TransferDrawerListSlice<OperationReport> {
-  return visibleListSlice(reports, VISIBLE_OPERATION_REPORT_LIMIT);
-}
-
-export function visibleOperationDetails(
-  details: OperationDetail[],
-): TransferDrawerListSlice<OperationDetail> {
-  return visibleListSlice(details, VISIBLE_OPERATION_DETAIL_LIMIT);
-}
-
-function visibleListSlice<T>(items: T[], limit: number): TransferDrawerListSlice<T> {
+): TransferActivitySections {
   return {
-    hiddenCount: Math.max(0, items.length - limit),
-    visibleItems: items.slice(0, limit),
+    active: {
+      transfers: transfers.filter((transfer) => isActiveActivityStatus(transfer.status)),
+      reports: reports.filter((report) => isActiveActivityStatus(report.status)),
+    },
+    history: {
+      transfers: transfers.filter((transfer) => !isActiveActivityStatus(transfer.status)),
+      reports: reports.filter((report) => !isActiveActivityStatus(report.status)),
+    },
   };
+}
+
+export function transferActivityEntryCount(section: TransferActivitySection): number {
+  return section.transfers.length + section.reports.length;
+}
+
+export function defaultTransferActivityTab(
+  sections: TransferActivitySections,
+): TransferActivityTab {
+  return transferActivityEntryCount(sections.active) > 0 ? "active" : "history";
+}
+
+export function transferActivityTabHasEntries(
+  sections: TransferActivitySections,
+  tab: TransferActivityTab,
+): boolean {
+  return transferActivityEntryCount(sections[tab]) > 0;
+}
+
+export function transferActivitySummary(sections: TransferActivitySections): string {
+  const inProgressCount =
+    sections.active.transfers.filter((transfer) => transfer.status !== "failed").length +
+    sections.active.reports.filter((report) => report.status !== "failed").length;
+  const attentionCount =
+    sections.active.transfers.filter((transfer) => transfer.status === "failed").length +
+    sections.active.reports.filter((report) => report.status === "failed").length;
+
+  if (inProgressCount > 0 && attentionCount > 0) {
+    return `${inProgressCount} in progress · ${attentionCount} ${attentionCount === 1 ? "needs" : "need"} attention`;
+  }
+  if (inProgressCount > 0) {
+    return `${inProgressCount} in progress`;
+  }
+  if (attentionCount > 0) {
+    return `${attentionCount} ${attentionCount === 1 ? "needs" : "need"} attention`;
+  }
+
+  const historyCount = transferActivityEntryCount(sections.history);
+  if (historyCount > 0) {
+    return `${historyCount} recent ${historyCount === 1 ? "entry" : "entries"}`;
+  }
+  return "No transfer activity";
+}
+
+function isActiveActivityStatus(status: TransferStatus | OperationStatus): boolean {
+  return (
+    status === "queued" || status === "running" || status === "canceling" || status === "failed"
+  );
 }

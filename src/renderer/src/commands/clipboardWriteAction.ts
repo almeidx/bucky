@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import type { BrowseTabState } from "../../../shared/types.js";
 import { isActiveCopyContextSource } from "../utils/appHelpers.js";
 import type { CopyContextSource } from "../state/dialogSources.js";
@@ -28,12 +29,24 @@ export function createClipboardWriteAction({
   ): Promise<void> {
     try {
       await writeText(text);
+      if (!source || isActiveCopyContextSource(latestActiveTab(), source)) {
+        toast.success(copySuccessMessage(label));
+      }
     } catch (error) {
       if (source && !isActiveCopyContextSource(latestActiveTab(), source)) {
         setObjectPage(staleCopyObjectPage);
         return;
       }
-      setObjectPage((current) => copyFailedObjectPage(current, label, error));
+      setObjectPage((current) => {
+        const next = copyFailedObjectPage(current, label, error);
+        toast.error(next.status);
+        return next;
+      });
     }
   };
+}
+
+function copySuccessMessage(label: string): string {
+  const subject = label.replace(/^Copy\s+/u, "");
+  return `${subject.charAt(0).toUpperCase()}${subject.slice(1)} copied`;
 }

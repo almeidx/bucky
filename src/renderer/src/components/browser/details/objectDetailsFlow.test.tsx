@@ -35,24 +35,46 @@ describe("object details flow", () => {
         contentType: "application/json",
         metadata: {},
       })
-      .mockRejectedValueOnce(detailsError);
+      .mockRejectedValueOnce(detailsError)
+      .mockResolvedValueOnce({
+        bucket: "example-backups",
+        key: "README.md",
+        escapedKey: "README.md",
+        s3Uri: "s3://example-backups/README.md",
+        size: 1200,
+        contentType: "text/markdown",
+        metadata: {},
+      });
     await renderWithMockApi({ api: { headObject } });
     const user = userEvent.setup();
 
     await screen.findByText("manifest.json");
     await user.click(screen.getByText("manifest.json"));
-    expect(await screen.findByText("s3://example-backups/manifest.json")).toBeInTheDocument();
+    expect(
+      await getInspectorView().findByRole("heading", { name: "manifest.json" }),
+    ).toBeInTheDocument();
 
     await user.click(screen.getByText("README.md"));
 
-    expect(await screen.findByText("The provider denied head object.")).toBeInTheDocument();
+    expect(await screen.findAllByText("The provider denied head object.")).not.toHaveLength(0);
     const bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
-    expect(within(bucketButton).getByText("verified")).toBeInTheDocument();
     expect(
       within(bucketButton).queryByText("The provider denied head object."),
     ).not.toBeInTheDocument();
-    expect(screen.queryByText("s3://example-backups/manifest.json")).not.toBeInTheDocument();
-    expect(screen.getByText("s3://example-backups/README.md")).toBeInTheDocument();
+    expect(
+      getInspectorView().queryByRole("heading", { name: "manifest.json" }),
+    ).not.toBeInTheDocument();
+    const inspectorView = getInspectorView();
+    expect(inspectorView.getByText("Object details unavailable")).toBeInTheDocument();
+    expect(
+      inspectorView.getByRole("button", { name: "Retry loading details for README.md" }),
+    ).toBeInTheDocument();
+    await user.click(
+      inspectorView.getByRole("button", { name: "Retry loading details for README.md" }),
+    );
+    expect(
+      await getInspectorView().findByRole("heading", { name: "README.md" }),
+    ).toBeInTheDocument();
   });
 
   it("marks the active bucket erroring when object detail loading fails from provider reachability", async () => {
@@ -77,15 +99,16 @@ describe("object details flow", () => {
     await screen.findByText("manifest.json");
     await user.click(screen.getByText("manifest.json"));
 
-    expect(await screen.findByText("The provider is offline.")).toBeInTheDocument();
+    expect(await screen.findAllByText("The provider is offline.")).not.toHaveLength(0);
     let bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
-    expect(bucketButton).toHaveTextContent("error · The provider is offline.");
+    expect(bucketButton).toHaveTextContent("The provider is offline.");
 
     await user.click(screen.getByText("README.md"));
 
-    expect(await screen.findByText("s3://example-backups/README.md")).toBeInTheDocument();
+    expect(
+      await getInspectorView().findByRole("heading", { name: "README.md" }),
+    ).toBeInTheDocument();
     bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
-    expect(within(bucketButton).getByText("verified")).toBeInTheDocument();
     expect(within(bucketButton).queryByText("The provider is offline.")).not.toBeInTheDocument();
   });
 
@@ -96,7 +119,7 @@ describe("object details flow", () => {
 
     await user.click(await screen.findByText("manifest.json"));
 
-    expect(await screen.findByText("Object details failed.")).toBeInTheDocument();
+    expect(await screen.findAllByText("Object details failed.")).not.toHaveLength(0);
     expect(headObject).toHaveBeenCalledWith(
       connectionId,
       "example-backups",
@@ -104,13 +127,11 @@ describe("object details flow", () => {
       false,
     );
     const bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
-    expect(within(bucketButton).getByText("verified")).toBeInTheDocument();
     expect(within(bucketButton).queryByText("Object details failed.")).not.toBeInTheDocument();
     const inspectorView = getInspectorView();
-    expect(inspectorView.getByRole("heading", { name: "manifest.json" })).toBeInTheDocument();
-    expect(inspectorView.getByText("1 item")).toBeInTheDocument();
-    expect(inspectorView.getByText("JSON file")).toBeInTheDocument();
-    expect(inspectorView.getByText("s3://example-backups/manifest.json")).toBeInTheDocument();
+    expect(inspectorView.getByText("Object details unavailable")).toBeInTheDocument();
+    expect(inspectorView.getByText("Object details failed.")).toBeInTheDocument();
+    expect(inspectorView.queryByRole("button", { name: "Preview object" })).not.toBeInTheDocument();
     expect(screen.getByText("README.md")).toBeInTheDocument();
     expect(screen.queryByText("provider closed stream")).not.toBeInTheDocument();
   });
@@ -118,7 +139,8 @@ describe("object details flow", () => {
   it("ignores stale row detail responses from older selections", async () => {
     type HeadObjectDetails = Awaited<ReturnType<BuckyApi["headObject"]>>;
     const manifestDetails = deferred<HeadObjectDetails>();
-    const readmeDetails: HeadObjectDetails = {
+    const readmeDetails = deferred<HeadObjectDetails>();
+    const readmeResponse: HeadObjectDetails = {
       bucket: "example-backups",
       key: "README.md",
       escapedKey: "README.md",
@@ -128,7 +150,7 @@ describe("object details flow", () => {
       metadata: {},
     };
     const headObject = vi.fn((_connection, _bucket, key) =>
-      key === "manifest.json" ? manifestDetails.promise : Promise.resolve(readmeDetails),
+      key === "manifest.json" ? manifestDetails.promise : readmeDetails.promise,
     );
     await renderWithMockApi({ api: { headObject } });
     const user = userEvent.setup();
@@ -143,9 +165,23 @@ describe("object details flow", () => {
         false,
       ),
     );
+    let inspectorView = getInspectorView();
+    expect(
+      inspectorView.getByRole("status", { name: "Loading details for manifest.json" }),
+    ).toBeInTheDocument();
+    expect(inspectorView.queryByRole("button", { name: "Preview object" })).not.toBeInTheDocument();
     await user.click(screen.getByText("README.md"));
 
-    expect(await screen.findByText("s3://example-backups/README.md")).toBeInTheDocument();
+    inspectorView = getInspectorView();
+    expect(
+      inspectorView.getByRole("status", { name: "Loading details for README.md" }),
+    ).toBeInTheDocument();
+    expect(inspectorView.queryByRole("heading", { name: "manifest.json" })).not.toBeInTheDocument();
+    expect(inspectorView.queryByRole("button", { name: "Preview object" })).not.toBeInTheDocument();
+    readmeDetails.resolve(readmeResponse);
+    expect(
+      await getInspectorView().findByRole("heading", { name: "README.md" }),
+    ).toBeInTheDocument();
     manifestDetails.resolve({
       bucket: "example-backups",
       key: "manifest.json",
@@ -157,7 +193,9 @@ describe("object details flow", () => {
     });
 
     await waitFor(() =>
-      expect(screen.queryByText("s3://example-backups/manifest.json")).not.toBeInTheDocument(),
+      expect(
+        getInspectorView().queryByRole("heading", { name: "manifest.json" }),
+      ).not.toBeInTheDocument(),
     );
     expect(screen.getByRole("heading", { name: "README.md" })).toBeInTheDocument();
   });

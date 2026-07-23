@@ -1,13 +1,30 @@
 import type { ReactElement } from "react";
 import { DescriptionList } from "#components/DescriptionList";
-import type { InspectorDetailsField } from "./inspectorDetailsModel.js";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "#components/ui/accordion";
+import type { InspectorDetailsSection } from "./inspectorDetailsModel.js";
 
 interface InspectorDetailsFieldListProps {
-  fields: InspectorDetailsField[];
+  sections: InspectorDetailsSection[];
 }
 
 export function InspectorDetailsFieldList({
-  fields,
+  sections,
 }: InspectorDetailsFieldListProps): ReactElement {
-  return <DescriptionList items={fields} />;
+  return (
+    <Accordion className="m-4 w-[calc(100%-2rem)]" defaultValue={["overview"]}>
+      {sections.map((section) => (
+        <AccordionItem key={section.id} value={section.id}>
+          <AccordionTrigger>{section.title}</AccordionTrigger>
+          <AccordionContent>
+            <DescriptionList emphasis="value" items={section.fields} />
+          </AccordionContent>
+        </AccordionItem>
+      ))}
+    </Accordion>
+  );
 }

@@ -3,9 +3,11 @@ export {
   requestLifecycleStore,
   resetRequestLifecycle,
   setLoadAllRequest,
+  setObjectDetailsRequest,
   setPageListRequest,
   setPreviewRequest,
   type LoadAllRequestState,
+  type ObjectDetailsRequestState,
   type PageListRequestState,
   type PreviewRequestState,
   type RequestLifecycleState,
@@ -13,6 +15,7 @@ export {
 } from "./requestLifecycleStoreCore.js";
 export {
   useLoadAllRequest,
+  useObjectDetailsRequest,
   usePageListRequest,
   usePreviewRequest,
   useRequestLifecycleState,

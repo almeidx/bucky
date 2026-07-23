@@ -1,6 +1,6 @@
 /* @vitest-environment jsdom */
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BrowseTabState, TabId } from "../../../../shared/types.js";
@@ -51,8 +51,30 @@ describe("WorkspaceTabStrip", () => {
     );
 
     const tabList = screen.getByRole("tablist");
-    const activeTrigger = screen.getByRole("tab", { name: "Activate tab logs" });
-    const inactiveTrigger = screen.getByRole("tab", { name: "Activate tab backups" });
+    const activeTrigger = screen.getByRole("tab", { name: "Activate tab s3://logs/archive/" });
+    const inactiveTrigger = screen.getByRole("tab", { name: "Activate tab s3://backups/" });
+    const scrollArea = tabList.closest<HTMLElement>('[data-slot="scroll-area"]');
+    expect(scrollArea).toBeInTheDocument();
+    const viewport = (scrollArea as HTMLElement).querySelector<HTMLElement>(
+      '[data-slot="scroll-area-viewport"]',
+    );
+    expect(viewport).toContainElement(tabList);
+    expect(viewport).toBeInstanceOf(HTMLElement);
+    defineScrollSize(viewport as HTMLElement, {
+      clientHeight: 40,
+      clientWidth: 200,
+      scrollHeight: 40,
+      scrollWidth: 400,
+    });
+    fireEvent.scroll(viewport as HTMLElement);
+    await waitFor(() => {
+      const horizontalScrollbar = (scrollArea as HTMLElement).querySelector<HTMLElement>(
+        '[data-slot="scroll-area-scrollbar"]',
+      );
+      expect(horizontalScrollbar).toHaveAttribute("data-orientation", "horizontal");
+      expect(scrollArea).toContainElement(horizontalScrollbar);
+      expect(viewport).not.toContainElement(horizontalScrollbar);
+    });
     expect(tabList).toContainElement(activeTrigger);
     expect(activeTrigger).toHaveAttribute("aria-selected", "true");
     expect(inactiveTrigger).toHaveAttribute("aria-selected", "false");
@@ -63,7 +85,7 @@ describe("WorkspaceTabStrip", () => {
 
     await user.click(inactiveTrigger);
     expect(screen.getByRole("tabpanel")).toHaveTextContent("Backups workspace");
-    await user.click(screen.getByRole("button", { name: "Close tab backups" }));
+    await user.click(screen.getByRole("button", { name: "Close tab s3://backups/" }));
     await user.click(screen.getByRole("button", { name: "New tab" }));
     fireEvent(activeTrigger, new MouseEvent("auxclick", { bubbles: true, button: 1 }));
 
@@ -84,4 +106,18 @@ function tab(id: string, bucket: string, prefix = ""): BrowseTabState {
     selectedRowIds: [],
     loaded: true,
   };
+}
+
+function defineScrollSize(
+  element: HTMLElement,
+  size: {
+    clientHeight: number;
+    clientWidth: number;
+    scrollHeight: number;
+    scrollWidth: number;
+  },
+): void {
+  for (const [property, value] of Object.entries(size)) {
+    Object.defineProperty(element, property, { configurable: true, value });
+  }
 }

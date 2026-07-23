@@ -53,7 +53,7 @@ describe("tab activation stale source flow", () => {
     vi.mocked(api.updateTab).mockImplementationOnce(() => tabActivation.promise);
     listPrefix.mockClear();
 
-    await user.click(screen.getByLabelText("Activate tab db-snapshots"));
+    await user.click(screen.getByLabelText("Activate tab s3://db-snapshots/nightly/"));
 
     await waitFor(() => expect(api.updateTab).toHaveBeenLastCalledWith(secondTab));
     await waitFor(() => expect(pushSnapshot).toBeDefined());

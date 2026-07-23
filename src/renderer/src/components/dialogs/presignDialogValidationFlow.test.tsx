@@ -9,6 +9,7 @@ import {
   MAX_SIGV4_PRESIGN_SECONDS,
 } from "../../../../shared/constants.js";
 import {
+  chooseInspectorAction,
   installAppTestHooks,
   renderWithMockApi,
   selectManifest,
@@ -22,7 +23,7 @@ describe("presign dialog validation flow", () => {
     const user = userEvent.setup();
     await selectManifest(user);
 
-    await user.click(screen.getByLabelText("Create presigned URL"));
+    await chooseInspectorAction(user, "Create presigned URL");
     const expirationInput = await screen.findByLabelText("Expiration seconds");
     expect(expirationInput).toHaveAttribute("min", "1");
     expect(expirationInput).toHaveAttribute("max", String(MAX_SIGV4_PRESIGN_SECONDS));
@@ -44,7 +45,7 @@ describe("presign dialog validation flow", () => {
     const user = userEvent.setup();
     await selectManifest(user);
 
-    await user.click(screen.getByLabelText("Create presigned URL"));
+    await chooseInspectorAction(user, "Create presigned URL");
     const expirationInput = await screen.findByLabelText("Expiration seconds");
     await user.clear(expirationInput);
     await user.click(screen.getByLabelText("Generate presigned URL"));

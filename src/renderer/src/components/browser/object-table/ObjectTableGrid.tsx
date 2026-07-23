@@ -33,6 +33,10 @@ export function ObjectTableGrid({
   onSort,
 }: ObjectTableGridProps): ReactElement {
   const columnCount = leafColumns.length;
+  const selectRowAndFocus: ObjectTableGridTableProps["onRowSelect"] = (row, index, event) => {
+    focusedTableRef.current?.focus({ preventScroll: true });
+    onRowSelect(row, index, event);
+  };
 
   return (
     <div
@@ -58,7 +62,7 @@ export function ObjectTableGrid({
         onOpenRow={onOpenRow}
         onRowAuxClick={onRowAuxClick}
         onRowContextMenu={onRowContextMenu}
-        onRowSelect={onRowSelect}
+        onRowSelect={selectRowAndFocus}
         onSort={onSort}
       />
       {emptyState}

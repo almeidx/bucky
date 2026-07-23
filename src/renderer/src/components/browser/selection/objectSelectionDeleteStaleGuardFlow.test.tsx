@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
 import type { RendererSnapshot } from "../../../../../shared/types.js";
 import {
+  chooseInspectorAction,
   connectionId,
   deferred,
   installAppTestHooks,
@@ -37,7 +38,7 @@ describe("object selection delete stale-guard flow", () => {
     const user = userEvent.setup();
     await selectManifest(user);
 
-    await user.click(screen.getByLabelText("Delete"));
+    await chooseInspectorAction(user, "Delete object");
     await waitFor(() =>
       expect(api.bucketVersioning).toHaveBeenCalledWith(connectionId, "example-backups"),
     );
@@ -73,7 +74,7 @@ describe("object selection delete stale-guard flow", () => {
     const user = userEvent.setup();
     await selectManifest(user);
 
-    await user.click(screen.getByLabelText("Delete"));
+    await chooseInspectorAction(user, "Delete object");
     const dialog = await screen.findByRole("alertdialog", { name: "Delete" });
     expect(within(dialog).getByText("Delete manifest.json?")).toBeInTheDocument();
 
@@ -108,7 +109,7 @@ describe("object selection delete stale-guard flow", () => {
     const user = userEvent.setup();
     await selectManifest(user);
 
-    await user.click(screen.getByLabelText("Delete"));
+    await chooseInspectorAction(user, "Delete object");
     const dialog = await screen.findByRole("alertdialog", { name: "Delete" });
     await user.click(within(dialog).getByLabelText("Confirm delete"));
 

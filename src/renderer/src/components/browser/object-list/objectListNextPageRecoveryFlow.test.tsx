@@ -66,14 +66,23 @@ describe("object list next-page recovery flow", () => {
 
     await screen.findByText("first-page.log");
     let bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
-    expect(within(bucketButton).getByText("verified")).toBeInTheDocument();
+    expect(
+      within(bucketButton.closest('[data-slot="sidebar-menu-item"]') as HTMLElement).getByLabelText(
+        "Bucket status: verified",
+      ),
+    ).toHaveTextContent("verified");
     const objectList = screen.getByLabelText("Object list");
     makeScrollableNearEnd(objectList);
     fireEvent.scroll(objectList);
 
-    expect(await screen.findByText("The provider is offline.")).toBeInTheDocument();
+    expect(await screen.findAllByText("The provider is offline.")).not.toHaveLength(0);
     bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
-    expect(bucketButton).toHaveTextContent("error · The provider is offline.");
+    expect(bucketButton).toHaveTextContent("The provider is offline.");
+    expect(
+      within(bucketButton.closest('[data-slot="sidebar-menu-item"]') as HTMLElement).getByLabelText(
+        "Bucket status: error",
+      ),
+    ).toHaveTextContent("error");
     expect(screen.getByText("More available")).toBeInTheDocument();
     expect(listPrefix).toHaveBeenCalledTimes(2);
 
@@ -81,7 +90,11 @@ describe("object list next-page recovery flow", () => {
 
     expect(await screen.findByText("next-page.log")).toBeInTheDocument();
     bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
-    expect(within(bucketButton).getByText("verified")).toBeInTheDocument();
+    expect(
+      within(bucketButton.closest('[data-slot="sidebar-menu-item"]') as HTMLElement).getByLabelText(
+        "Bucket status: verified",
+      ),
+    ).toHaveTextContent("verified");
     expect(within(bucketButton).queryByText("The provider is offline.")).not.toBeInTheDocument();
     expect(listPrefix).toHaveBeenCalledTimes(3);
   });

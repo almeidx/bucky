@@ -57,7 +57,7 @@ describe("browser cross-bucket Forward history flow", () => {
     );
     const reportsBucket = await screen.findByRole("button", { name: "Open bucket reports" });
     expect(reportsBucket).toHaveAttribute("aria-current", "page");
-    expect(within(reportsBucket).getByText("pinned · verified")).toBeInTheDocument();
+    expect(within(reportsBucket).getByText("pinned")).toBeInTheDocument();
     expect(screen.queryByText("Bucket discovery denied.")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("archive/");
     expect(screen.getByLabelText("Back")).toBeEnabled();

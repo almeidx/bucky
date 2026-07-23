@@ -59,12 +59,15 @@ describe("object list inspector formatting", () => {
     const inspectorPane = document.querySelector(".inspector");
     expect(inspectorPane).toBeInstanceOf(HTMLElement);
     const inspectorView = within(inspectorPane as HTMLElement);
+    await user.click(inspectorView.getByRole("button", { name: "Object address" }));
     expect(inspectorView.getByText(escapeKeyForDisplay(rawKey))).toBeInTheDocument();
     expect(
       inspectorView.getByText(`s3://example-backups/${escapeKeyForDisplay(rawKey)}`),
     ).toBeInTheDocument();
 
-    await user.click(inspectorView.getByRole("button", { name: "Copy S3 URI" }));
+    inspectorView.getByRole("button", { name: "More object actions" }).focus();
+    await user.keyboard("{ArrowDown}");
+    await user.click(screen.getByRole("menuitem", { name: "Copy S3 URI" }));
     expect(writeText).toHaveBeenLastCalledWith(`s3://example-backups/${rawKey}`);
   });
 

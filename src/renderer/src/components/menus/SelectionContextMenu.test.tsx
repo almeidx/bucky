@@ -24,8 +24,8 @@ describe("SelectionContextMenu", () => {
 
     const menu = screen.getByRole("menu", { name: "Selection actions" });
     expect(menu.parentElement).toHaveStyle({ position: "fixed" });
-    expect(menu.querySelectorAll('[data-slot="context-menu-group"]')).toHaveLength(4);
-    expect(menu.querySelectorAll('[data-slot="context-menu-separator"]')).toHaveLength(3);
+    expect(menu.querySelectorAll('[data-slot="context-menu-group"]')).toHaveLength(5);
+    expect(menu.querySelectorAll('[data-slot="context-menu-separator"]')).toHaveLength(4);
     expect(within(menu).getByRole("menuitem", { name: "Open in New Tab" })).toBeInTheDocument();
     expect(within(menu).getByRole("menuitem", { name: "Delete" })).toHaveAttribute(
       "data-variant",

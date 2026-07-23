@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../../preload/api.js";
 import type { RendererSnapshot } from "../../../../../../shared/types.js";
 import {
+  chooseInspectorAction,
   connectionId,
   deferred,
   installAppTestHooks,
@@ -35,7 +36,7 @@ describe("object operation dialog stale flow", () => {
     const user = userEvent.setup();
     await selectManifest(user);
 
-    await user.click(screen.getByLabelText("Rename or move"));
+    await chooseInspectorAction(user, "Rename or move");
     const dialog = await screen.findByRole("dialog", { name: "Rename / Move" });
     await user.clear(within(dialog).getByLabelText("Destination prefix"));
     await user.type(within(dialog).getByLabelText("Destination prefix"), "archive/");
@@ -108,7 +109,7 @@ describe("object operation dialog stale flow", () => {
     const user = userEvent.setup();
     await selectManifest(user);
 
-    await user.click(screen.getByLabelText("Rename or move"));
+    await chooseInspectorAction(user, "Rename or move");
     const dialog = await screen.findByRole("dialog", { name: "Rename / Move" });
     await user.clear(within(dialog).getByLabelText("Destination prefix"));
     await user.type(within(dialog).getByLabelText("Destination prefix"), "archive/");

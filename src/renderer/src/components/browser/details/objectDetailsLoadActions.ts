@@ -6,6 +6,10 @@ import type {
 } from "../../../../../shared/types.js";
 import type { ObjectDetailsUpdater } from "../../../state/objectDetailsStore.js";
 import type { ObjectPageUpdater } from "../../../state/objectPageStore.js";
+import type {
+  ObjectDetailsRequestState,
+  RequestUpdater,
+} from "../../../state/requestLifecycleStore.js";
 import type { LoadObjectDetailsForLocation } from "./objectDetailsTypes.js";
 import {
   runObjectDetailsLoad,
@@ -20,6 +24,7 @@ interface ObjectDetailsLoadActionsOptions {
   latestActiveTab(): BrowseTabState | undefined;
   objectDetailsRequests: ObjectDetailsLoadRequests;
   setInspector(update: ObjectDetailsUpdater<HeadObjectDetails>): void;
+  setObjectDetailsRequest(update: RequestUpdater<ObjectDetailsRequestState>): void;
   setObjectPage(update: ObjectPageUpdater): void;
   updateVisibleBucketStatus(
     bucketName: string,
@@ -37,6 +42,7 @@ export function createObjectDetailsLoadActions({
   latestActiveTab,
   objectDetailsRequests,
   setInspector,
+  setObjectDetailsRequest,
   setObjectPage,
   updateVisibleBucketStatus,
 }: ObjectDetailsLoadActionsOptions): ObjectDetailsLoadActions {
@@ -57,6 +63,7 @@ export function createObjectDetailsLoadActions({
       latestActiveTab,
       objectDetailsRequests,
       setInspector,
+      setObjectDetailsRequest,
       setObjectPage,
       updateVisibleBucketStatus,
     });

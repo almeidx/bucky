@@ -1,14 +1,17 @@
 import type { ReactElement } from "react";
 import { ScrollArea } from "#components/ui/scroll-area";
 import { cn } from "../../../lib/utils.js";
-import type { HeadObjectDetails, ObjectRow } from "../../../../../shared/types.js";
+import type { ConnectionId, HeadObjectDetails, ObjectRow } from "../../../../../shared/types.js";
+import type { ObjectDetailsRequestState } from "../../../state/requestLifecycleStore.js";
 import { Inspector } from "./Inspector.js";
 
 interface InspectorPanelProps {
   bucket?: string;
+  connectionId?: ConnectionId;
   details?: HeadObjectDetails;
   inspectorOpen: boolean;
   previewPending: boolean;
+  request?: ObjectDetailsRequestState;
   selectedRows: ObjectRow[];
   onCopyBucket(): void;
   onCopyKeys(): void;
@@ -21,6 +24,7 @@ interface InspectorPanelProps {
   onPresign(): void;
   onPreview(): void;
   onRename(): void;
+  onRetryDetails(key: string): void;
   onTags(): void;
 }
 
@@ -28,9 +32,11 @@ interface InspectorPanelProps {
 // interaction model. Its contents are composed from stock shadcn primitives.
 export function InspectorPanel({
   bucket,
+  connectionId,
   details,
   inspectorOpen,
   previewPending,
+  request,
   selectedRows,
   onCopyBucket,
   onCopyKeys,
@@ -43,6 +49,7 @@ export function InspectorPanel({
   onPresign,
   onPreview,
   onRename,
+  onRetryDetails,
   onTags,
 }: InspectorPanelProps): ReactElement {
   return (
@@ -53,13 +60,16 @@ export function InspectorPanel({
       <ScrollArea className="inspector-scroll-area">
         <Inspector
           bucket={bucket}
+          connectionId={connectionId}
           details={details}
           previewPending={previewPending}
+          request={request}
           selectedRows={selectedRows}
           onPreview={onPreview}
           onDownload={onDownload}
           onDelete={onDelete}
           onRename={onRename}
+          onRetryDetails={onRetryDetails}
           onTags={onTags}
           onMetadata={onMetadata}
           onPresign={onPresign}

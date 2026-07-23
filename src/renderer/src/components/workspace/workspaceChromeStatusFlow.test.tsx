@@ -1,6 +1,6 @@
 /* @vitest-environment jsdom */
 import "@testing-library/jest-dom/vitest";
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeWorkspaceActions, renderWorkspace } from "./workspaceFlowTestHelpers.js";
@@ -49,8 +49,11 @@ describe("workspace chrome status flow", () => {
     expect(onDismiss).toHaveBeenCalledWith("tls");
   });
 
-  it("uses the stock resizable composition while the inspector is open", () => {
-    renderWorkspace({ layout: { inspectorOpen: true, transferDrawerOpen: false } });
+  it("uses the stock resizable composition at the wide-layout boundary", () => {
+    renderWorkspace({
+      layout: { inspectorOpen: true, transferDrawerOpen: false },
+      viewportWidth: 1280,
+    });
 
     expect(document.querySelectorAll('[data-slot="resizable-panel"]')).toHaveLength(2);
     expect(screen.getByRole("separator", { name: "Resize inspector" })).toHaveAttribute(
@@ -58,5 +61,55 @@ describe("workspace chrome status flow", () => {
       "resizable-handle",
     );
     expect(document.querySelector("aside.inspector")).not.toHaveAttribute("aria-hidden");
+  });
+
+  it.each([720, 960, 1040, 1100, 1101])(
+    "uses one truthful inspector state in a constrained sheet at %ipx",
+    async (viewportWidth) => {
+      const user = userEvent.setup();
+      const actions = makeWorkspaceActions();
+      renderWorkspace({
+        actions,
+        layout: { inspectorOpen: true, transferDrawerOpen: false },
+        viewportWidth,
+      });
+
+      const inspectorSheet = screen.getByRole("dialog", { name: "Object details" });
+      expect(inspectorSheet).toHaveAttribute("data-slot", "sheet-content");
+      expect(inspectorSheet).toHaveAttribute("id", "workspace-inspector-sheet");
+      const sheetHeader = inspectorSheet.querySelector('[data-slot="sheet-header"]');
+      expect(sheetHeader).toContainElement(
+        within(inspectorSheet).getByRole("heading", { name: "Object details" }),
+      );
+      expect(document.querySelector("#workspace-inspector")).not.toBeInTheDocument();
+      expect(screen.queryByRole("separator", { name: "Resize inspector" })).not.toBeInTheDocument();
+      const inspectorBody = within(inspectorSheet).getByRole("complementary");
+      expect(sheetHeader?.nextElementSibling).toHaveAttribute("data-slot", "separator");
+      expect(sheetHeader?.nextElementSibling?.nextElementSibling).toBe(inspectorBody);
+      expect(inspectorBody).not.toHaveAttribute("aria-hidden");
+      expect(document.querySelector('[aria-label="Toggle inspector"]')).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+
+      await user.click(within(inspectorSheet).getByRole("button", { name: "Close" }));
+
+      expect(actions.topBar.onToggleInspector).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("does not stack the compact inspector sheet over another modal overlay", () => {
+    renderWorkspace({
+      inspector: { modalOverlayOpen: true },
+      layout: { inspectorOpen: true, transferDrawerOpen: false },
+      viewportWidth: 960,
+    });
+
+    expect(screen.queryByRole("dialog", { name: "Object details" })).not.toBeInTheDocument();
+    expect(document.querySelector("aside.inspector")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Toggle inspector" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 });

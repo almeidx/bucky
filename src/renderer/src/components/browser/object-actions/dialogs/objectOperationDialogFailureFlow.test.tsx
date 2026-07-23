@@ -5,6 +5,7 @@ import { screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import {
+  chooseInspectorAction,
   connectionId,
   installAppTestHooks,
   nextTick,
@@ -32,7 +33,7 @@ describe("object operation dialog failure flow", () => {
     try {
       await selectManifest(user);
 
-      await user.click(screen.getByLabelText("Rename or move"));
+      await chooseInspectorAction(user, "Rename or move");
       await user.clear(screen.getByLabelText("Destination prefix"));
       await user.type(screen.getByLabelText("Destination prefix"), "archive/");
       await user.click(screen.getByLabelText("Start rename or move"));

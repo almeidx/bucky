@@ -1,3 +1,4 @@
+import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
 import { describe, expect, it } from "vitest";
 import type { ObjectRow } from "../../../../../shared/types.js";
 import {
@@ -80,7 +81,7 @@ describe("objectTablePresentationModel", () => {
       buttonVariant: "ghost",
       column: "name",
       columnIndex: 1,
-      iconClassName: "",
+      icon: ChevronsUpDown,
       label: "Name",
     });
     expect(
@@ -88,7 +89,7 @@ describe("objectTablePresentationModel", () => {
     ).toMatchObject({
       ariaSort: "ascending",
       buttonVariant: "secondary",
-      iconClassName: "",
+      icon: ArrowUp,
     });
     expect(
       buildObjectTableSortHeaderModel("lastModified", 4, {
@@ -99,7 +100,7 @@ describe("objectTablePresentationModel", () => {
       ariaLabel: "Sort by last modified",
       ariaSort: "descending",
       buttonVariant: "secondary",
-      iconClassName: "rotate-180",
+      icon: ArrowDown,
     });
   });
 });

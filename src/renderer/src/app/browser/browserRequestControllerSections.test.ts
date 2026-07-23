@@ -44,6 +44,7 @@ describe("browserRequestControllerSections", () => {
       "beginObjectDetailsLoad",
       "isCurrentObjectDetailsLoad",
       "nextPreviewRequestId",
+      "setObjectDetailsRequest",
     ]);
     expect(Object.keys(controller.pageList)).toEqual([
       "beginPageListRequest",
@@ -63,6 +64,9 @@ describe("browserRequestControllerSections", () => {
     expect(controller.objectDetails.isCurrentObjectDetailsLoad).toBe(
       cleanup.isCurrentObjectDetailsLoad,
     );
+    expect(controller.objectDetails.setObjectDetailsRequest).toBe(
+      controllerState.setObjectDetailsRequest,
+    );
     expect(controller.state).toBe(controllerState.state);
     expect(controller.objectDetails.nextPreviewRequestId()).toBe("preview-1");
     expect(controller.loadAll.nextLoadAllPageRequestId()).toBe("load-all-2");
@@ -73,11 +77,14 @@ function testControllerState(): BrowserRequestControllerStoreAccess {
   return {
     setFocusedRowId: vi.fn<BrowserRequestControllerStoreAccess["setFocusedRowId"]>(),
     setLoadAllRequest: vi.fn<BrowserRequestControllerStoreAccess["setLoadAllRequest"]>(),
+    setObjectDetailsRequest:
+      vi.fn<BrowserRequestControllerStoreAccess["setObjectDetailsRequest"]>(),
     setPageListRequest: vi.fn<BrowserRequestControllerStoreAccess["setPageListRequest"]>(),
     setSelectedIndexAnchor: vi.fn<BrowserRequestControllerStoreAccess["setSelectedIndexAnchor"]>(),
     state: {
       focusedRowId: "row-1",
       loadAllRequest: undefined,
+      objectDetailsRequest: undefined,
       pageListRequest: undefined,
       previewRequest: undefined,
       selectedIndexAnchor: 1,

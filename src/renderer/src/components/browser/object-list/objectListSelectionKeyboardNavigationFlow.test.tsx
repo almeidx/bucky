@@ -2,8 +2,13 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
 import { screen, waitFor, within } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { connectionId, installAppTestHooks } from "../../../test/appTestHarness.js";
+import {
+  connectionId,
+  installAppTestHooks,
+  renderWithMockApi,
+} from "../../../test/appTestHarness.js";
 import { renderFocusedObjectList } from "./objectListSelectionKeyboardFlowTestHelpers.js";
 
 describe("object list selection keyboard navigation flow", () => {
@@ -57,7 +62,7 @@ describe("object list selection keyboard navigation flow", () => {
         false,
       ),
     );
-    expect(await screen.findByText("s3://example-backups/manifest.json")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "manifest.json" })).toBeInTheDocument();
 
     await user.keyboard("{Shift>}{ArrowDown}{/Shift}");
 
@@ -91,5 +96,24 @@ describe("object list selection keyboard navigation flow", () => {
     expect(objectList).toHaveAttribute("aria-activedescendant", configsRow?.id);
     expect(configsRow).toHaveAttribute("aria-selected", "true");
     expect(api.headObject).not.toHaveBeenCalled();
+  });
+
+  it("continues keyboard navigation after a pointer selects a row", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    const objectList = await screen.findByRole("grid", { name: "Object list" });
+
+    await user.click(within(objectList).getByRole("rowheader", { name: "manifest.json" }));
+    expect(objectList).toHaveFocus();
+
+    await user.keyboard("{ArrowDown}");
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          selectedKeys: ["README.md"],
+          selectedRowIds: ["object:README.md"],
+        }),
+      ),
+    );
   });
 });

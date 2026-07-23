@@ -5,6 +5,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import {
+  chooseInspectorAction,
   connectionId,
   installAppTestHooks,
   nextTick,
@@ -20,7 +21,7 @@ describe("object selection action flow", () => {
     const user = userEvent.setup();
     await selectManifest(user);
 
-    await user.click(screen.getByLabelText("Delete"));
+    await chooseInspectorAction(user, "Delete object");
     expect(await screen.findByText("Delete manifest.json?")).toBeInTheDocument();
     await user.click(screen.getByLabelText("Confirm delete"));
 

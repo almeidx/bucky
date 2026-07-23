@@ -63,7 +63,13 @@ describe("optimistic delete prefix inspector cleanup flow", () => {
     const objectList = await screen.findByRole("grid", { name: "Object list" });
 
     await user.click(within(objectList).getByRole("rowheader", { name: "app.json" }));
-    expect(await screen.findByText("s3://example-backups/configs/app.json")).toBeInTheDocument();
+    const inspectorPane = document.querySelector(".inspector");
+    expect(inspectorPane).toBeInstanceOf(HTMLElement);
+    const inspectorView = within(inspectorPane as HTMLElement);
+    await user.click(inspectorView.getByRole("button", { name: "Object address" }));
+    expect(
+      await inspectorView.findByText("s3://example-backups/configs/app.json"),
+    ).toBeInTheDocument();
     await waitFor(() => expect(pushSnapshot).toBeDefined());
     vi.mocked(api.updateTab).mockClear();
     act(() => {
@@ -103,7 +109,9 @@ describe("optimistic delete prefix inspector cleanup flow", () => {
       expect(within(objectList).queryByRole("rowheader", { name: "configs" })).toBeNull(),
     );
     expect(within(objectList).queryByRole("rowheader", { name: "app.json" })).toBeNull();
-    expect(screen.queryByText("s3://example-backups/configs/app.json")).not.toBeInTheDocument();
+    expect(
+      inspectorView.queryByText("s3://example-backups/configs/app.json"),
+    ).not.toBeInTheDocument();
     await waitFor(() =>
       expect(api.updateTab).toHaveBeenLastCalledWith(
         expect.objectContaining({

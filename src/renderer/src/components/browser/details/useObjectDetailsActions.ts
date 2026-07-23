@@ -22,6 +22,7 @@ export function useObjectDetailsActions({
   objectDetailsRequests,
   setDialog,
   setInspector,
+  setObjectDetailsRequest,
   setObjectPage,
   setPreview,
   setPreviewRequest,
@@ -32,6 +33,7 @@ export function useObjectDetailsActions({
     latestActiveTab,
     objectDetailsRequests,
     setInspector,
+    setObjectDetailsRequest,
     setObjectPage,
     updateVisibleBucketStatus,
   });

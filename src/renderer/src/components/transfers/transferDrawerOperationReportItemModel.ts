@@ -7,11 +7,9 @@ import {
   statusBadgeVariant,
   type StatusBadgeVariant,
 } from "./transferDrawerFormatters.js";
-import { visibleOperationDetails } from "./transferDrawerListState.js";
 
 export interface OperationReportItemModel {
   cancelAction?: { ariaLabel: string; title: string };
-  detailHiddenCount: number;
   details: OperationReportDetailModel[];
   retryAction?: { ariaLabel: string; title: string };
   statusLabel: string;
@@ -32,7 +30,6 @@ export interface OperationReportDetailModel {
 export function buildOperationReportItemModel(report: OperationReport): OperationReportItemModel {
   const operationKind = formatOperationKind(report.kind);
   const operationLabel = operationKind.toLowerCase();
-  const details = visibleOperationDetails(report.details);
   return {
     cancelAction: isCancelableReport(report)
       ? {
@@ -40,8 +37,7 @@ export function buildOperationReportItemModel(report: OperationReport): Operatio
           title: "Cancel operation",
         }
       : undefined,
-    detailHiddenCount: details.hiddenCount,
-    details: details.visibleItems.map((detail) => operationReportDetailModel(report, detail)),
+    details: report.details.map((detail) => operationReportDetailModel(report, detail)),
     retryAction: isRetryableReport(report)
       ? {
           ariaLabel: `Retry ${operationLabel} operation`,

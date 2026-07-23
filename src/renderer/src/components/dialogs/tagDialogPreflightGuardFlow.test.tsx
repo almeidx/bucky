@@ -1,11 +1,12 @@
 /* @vitest-environment jsdom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { act, screen } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { NormalizedError } from "../../../../shared/types.js";
 import {
+  chooseInspectorAction,
   deferred,
   installAppTestHooks,
   makeManifestDetails,
@@ -37,9 +38,11 @@ describe("tag dialog preflight guard flow", () => {
     vi.mocked(api.headObject).mockClear();
     vi.mocked(api.headObject).mockRejectedValueOnce(detailsError);
 
-    await user.click(screen.getByLabelText("Edit tags"));
+    await chooseInspectorAction(user, "Edit tags");
 
-    expect(await screen.findByText("The provider denied head object.")).toBeInTheDocument();
+    expect(
+      within(await screen.findByRole("alert")).getByText("The provider denied head object."),
+    ).toBeInTheDocument();
     expectTagsDialogClosed();
     expect(api.startTagEdit).not.toHaveBeenCalled();
   });

@@ -1,9 +1,10 @@
 /* @vitest-environment jsdom */
 import "@testing-library/jest-dom/vitest";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
 import {
+  chooseInspectorAction,
   connectionId,
   deferred,
   installAppTestHooks,
@@ -25,7 +26,7 @@ describe("presign dialog preflight stale flow", () => {
     vi.mocked(api.presign).mockClear();
     vi.mocked(api.headObject).mockImplementationOnce(() => detailsResult.promise);
 
-    await user.click(screen.getByLabelText("Create presigned URL"));
+    await chooseInspectorAction(user, "Create presigned URL");
     await waitFor(() =>
       expect(api.headObject).toHaveBeenCalledWith(
         connectionId,

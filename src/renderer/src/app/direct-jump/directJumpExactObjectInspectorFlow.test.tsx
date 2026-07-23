@@ -39,6 +39,7 @@ describe("direct jump exact object inspector flow", () => {
       ),
     );
     await expectReportsBucketActiveAndVerified();
+    await user.click(screen.getByRole("button", { name: "Object address" }));
     expect(await screen.findByText(exactObjectPath)).toBeInTheDocument();
   });
 });

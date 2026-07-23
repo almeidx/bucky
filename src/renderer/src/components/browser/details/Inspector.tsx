@@ -1,20 +1,35 @@
 import { Info } from "lucide-react";
 import type { ReactElement } from "react";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#components/ui/empty";
-import type { HeadObjectDetails, ObjectRow } from "../../../../../shared/types.js";
+import type { ConnectionId, HeadObjectDetails, ObjectRow } from "../../../../../shared/types.js";
+import type { ObjectDetailsRequestState } from "../../../state/requestLifecycleStore.js";
 import { InspectorDetails } from "./InspectorDetails.js";
+import { InspectorErrorState } from "./InspectorErrorState.js";
+import { InspectorLoadingState } from "./InspectorLoadingState.js";
+import { buildInspectorSelectionModel } from "./inspectorSelectionModel.js";
 import type { InspectorActions } from "./inspectorTypes.js";
 import { SelectionInspector } from "../selection/SelectionInspector.js";
 
 export interface InspectorProps extends InspectorActions {
   bucket?: string;
+  connectionId?: ConnectionId;
   details?: HeadObjectDetails;
   previewPending: boolean;
+  request?: ObjectDetailsRequestState;
   selectedRows: ObjectRow[];
+  onRetryDetails(key: string): void;
 }
 
 export function Inspector(props: InspectorProps): ReactElement {
-  if (!props.details && props.selectedRows.length === 0) {
+  const model = buildInspectorSelectionModel({
+    bucket: props.bucket,
+    connectionId: props.connectionId,
+    details: props.details,
+    request: props.request,
+    selectedRows: props.selectedRows,
+  });
+
+  if (model.kind === "empty") {
     return (
       <Empty className="min-h-[120px]">
         <EmptyHeader>
@@ -27,12 +42,12 @@ export function Inspector(props: InspectorProps): ReactElement {
       </Empty>
     );
   }
-  const details = props.selectedRows.length <= 1 ? props.details : undefined;
+
   return (
     <div className="inspector-body">
-      {details ? (
+      {model.kind === "details" ? (
         <InspectorDetails
-          details={details}
+          details={model.details}
           previewPending={props.previewPending}
           onCopyBucket={props.onCopyBucket}
           onCopyRawKey={props.onCopyRawKey}
@@ -45,7 +60,7 @@ export function Inspector(props: InspectorProps): ReactElement {
           onRename={props.onRename}
           onTags={props.onTags}
         />
-      ) : (
+      ) : model.kind === "selection" ? (
         <SelectionInspector
           bucket={props.bucket}
           rows={props.selectedRows}
@@ -56,6 +71,14 @@ export function Inspector(props: InspectorProps): ReactElement {
           onDownload={props.onDownload}
           onRename={props.onRename}
         />
+      ) : model.kind === "error" ? (
+        <InspectorErrorState
+          message={model.message}
+          objectKey={model.key}
+          onRetry={props.onRetryDetails}
+        />
+      ) : (
+        <InspectorLoadingState objectKey={model.key} />
       )}
     </div>
   );

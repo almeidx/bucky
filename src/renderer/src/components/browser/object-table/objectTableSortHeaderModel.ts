@@ -1,9 +1,9 @@
+import { ArrowDown, ArrowUp, ChevronsUpDown, type LucideIcon } from "lucide-react";
 import {
   OBJECT_TABLE_SORT_LABELS,
   type ObjectTableSortColumn,
   type ObjectTableSortState,
 } from "./objectTableTypes.js";
-import { cn } from "../../../lib/utils.js";
 
 export interface ObjectTableSortHeaderModel {
   ariaLabel: string;
@@ -11,7 +11,7 @@ export interface ObjectTableSortHeaderModel {
   buttonVariant: "ghost" | "secondary";
   column: ObjectTableSortColumn;
   columnIndex: number;
-  iconClassName: string;
+  icon: LucideIcon;
   label: string;
 }
 
@@ -28,7 +28,7 @@ export function buildObjectTableSortHeaderModel(
     buttonVariant: active ? "secondary" : "ghost",
     column,
     columnIndex,
-    iconClassName: cn(active && sort.direction === "desc" && "rotate-180"),
+    icon: !active ? ChevronsUpDown : sort.direction === "desc" ? ArrowDown : ArrowUp,
     label,
   };
 }

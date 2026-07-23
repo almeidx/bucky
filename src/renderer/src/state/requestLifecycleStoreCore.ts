@@ -1,4 +1,5 @@
 import { createStore } from "@tanstack/react-store";
+import type { ConnectionId } from "../../../shared/types.js";
 
 export interface LoadAllRequestState {
   requestId: string;
@@ -18,8 +19,27 @@ export interface PreviewRequestState {
   canceling: boolean;
 }
 
+interface ObjectDetailsRequestTarget {
+  requestId: number;
+  connectionId: ConnectionId;
+  bucket: string;
+  key: string;
+}
+
+export type ObjectDetailsRequestState = ObjectDetailsRequestTarget &
+  (
+    | {
+        status: "loading";
+      }
+    | {
+        status: "error";
+        message: string;
+      }
+  );
+
 export interface RequestLifecycleState {
   loadAllRequest?: LoadAllRequestState;
+  objectDetailsRequest?: ObjectDetailsRequestState;
   pageListRequest?: PageListRequestState;
   previewRequest?: PreviewRequestState;
 }
@@ -36,6 +56,14 @@ export const requestLifecycleStore = createStore(INITIAL_REQUEST_LIFECYCLE_STATE
     store.setState((state) => {
       const loadAllRequest = resolveRequestUpdate(state.loadAllRequest, update);
       return loadAllRequest === state.loadAllRequest ? state : { ...state, loadAllRequest };
+    });
+  },
+  setObjectDetailsRequest(update: RequestUpdater<ObjectDetailsRequestState>): void {
+    store.setState((state) => {
+      const objectDetailsRequest = resolveRequestUpdate(state.objectDetailsRequest, update);
+      return objectDetailsRequest === state.objectDetailsRequest
+        ? state
+        : { ...state, objectDetailsRequest };
     });
   },
   setPageListRequest(update: RequestUpdater<PageListRequestState>): void {
@@ -57,6 +85,10 @@ export const requestLifecycleStore = createStore(INITIAL_REQUEST_LIFECYCLE_STATE
 
 export function setLoadAllRequest(update: RequestUpdater<LoadAllRequestState>): void {
   requestLifecycleStore.actions.setLoadAllRequest(update);
+}
+
+export function setObjectDetailsRequest(update: RequestUpdater<ObjectDetailsRequestState>): void {
+  requestLifecycleStore.actions.setObjectDetailsRequest(update);
 }
 
 export function setPageListRequest(update: RequestUpdater<PageListRequestState>): void {

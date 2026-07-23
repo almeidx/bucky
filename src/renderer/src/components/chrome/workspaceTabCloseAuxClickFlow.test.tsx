@@ -25,7 +25,7 @@ describe("workspace tab close auxiliary-click flow", () => {
     });
 
     const activeTabButton = await screen.findByRole("tab", {
-      name: "Activate tab example-backups",
+      name: "Activate tab s3://example-backups/",
     });
     fireEvent(activeTabButton, new MouseEvent("auxclick", { bubbles: true, button: 2 }));
     await nextTick();

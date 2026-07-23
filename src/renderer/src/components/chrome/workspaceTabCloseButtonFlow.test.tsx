@@ -16,15 +16,17 @@ describe("workspace tab close button flow", () => {
     const user = userEvent.setup();
 
     expect(
-      await screen.findByRole("button", { name: "Close tab example-backups" }),
+      await screen.findByRole("button", { name: "Close tab s3://example-backups/" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Close tab db-snapshots" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Close tab s3://db-snapshots/daily/" }),
+    ).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Close tab db-snapshots" }));
+    await user.click(screen.getByRole("button", { name: "Close tab s3://db-snapshots/daily/" }));
 
     await waitFor(() => expect(api.closeTab).toHaveBeenCalledWith(inactiveTab.id));
     expect(
-      screen.queryByRole("button", { name: "Close tab db-snapshots" }),
+      screen.queryByRole("button", { name: "Close tab s3://db-snapshots/daily/" }),
     ).not.toBeInTheDocument();
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("");
   });

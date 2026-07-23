@@ -41,6 +41,7 @@ export function useBrowserRequestControllerCleanup({
     previewRequestOpen: Boolean(controllerState.state.previewRequest),
     setFocusedRowId: controllerState.setFocusedRowId,
     setInspector: controllerOptions.setInspector,
+    setObjectDetailsRequest: controllerState.setObjectDetailsRequest,
     setPreview: controllerOptions.setPreview,
     setSelectedIndexAnchor: controllerState.setSelectedIndexAnchor,
   });

@@ -36,10 +36,10 @@ describe("tab activation superseded flow", () => {
     listPrefix.mockClear();
     vi.mocked(api.updateTab).mockImplementationOnce(() => firstActivation.promise);
 
-    await user.click(screen.getByLabelText("Activate tab db-snapshots"));
+    await user.click(screen.getByLabelText("Activate tab s3://db-snapshots/nightly/"));
     await waitFor(() => expect(api.updateTab).toHaveBeenLastCalledWith(secondTab));
 
-    await user.click(screen.getByLabelText("Activate tab logs"));
+    await user.click(screen.getByLabelText("Activate tab s3://logs/archive/"));
     await waitFor(() => expect(api.updateTab).toHaveBeenCalledWith(thirdTab));
     await waitFor(() =>
       expect(listPrefix).toHaveBeenCalledWith(

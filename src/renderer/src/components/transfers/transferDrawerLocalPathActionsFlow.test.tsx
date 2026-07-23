@@ -32,6 +32,7 @@ describe("transfer drawer local path actions flow", () => {
     const user = userEvent.setup();
     const writeText = vi.spyOn(navigator.clipboard, "writeText");
 
+    await user.click(await screen.findByRole("button", { name: "Toggle recent transfers (1)" }));
     await screen.findByLabelText("Reveal manifest.json");
     await user.click(screen.getByLabelText("Reveal manifest.json"));
     await user.click(screen.getByLabelText("Open manifest.json"));
@@ -81,6 +82,7 @@ describe("transfer drawer local path actions flow", () => {
       new Error("Clipboard denied."),
     );
 
+    await user.click(await screen.findByRole("button", { name: "Toggle recent transfers (1)" }));
     await screen.findByLabelText("Reveal manifest.json");
     await user.click(screen.getByLabelText("Open manifest.json"));
 

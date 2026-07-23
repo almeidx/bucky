@@ -28,21 +28,23 @@ describe("object details clipboard flow", () => {
     expect(await screen.findByRole("heading", { name: "manifest.json" })).toBeInTheDocument();
 
     writeText.mockRejectedValueOnce(new Error("Clipboard denied."));
-    await user.click(inspectorView.getByRole("button", { name: "Copy raw key" }));
-    expect(await screen.findByText("Copy raw key failed: Clipboard denied.")).toBeInTheDocument();
+    await chooseInspectorAction(user, inspectorView, "Copy raw key");
+    expect(await screen.findAllByText("Copy raw key failed: Clipboard denied.")).not.toHaveLength(
+      0,
+    );
 
     writeText.mockRejectedValueOnce("Clipboard service unavailable.");
-    await user.click(inspectorView.getByRole("button", { name: "Copy S3 URI" }));
+    await chooseInspectorAction(user, inspectorView, "Copy S3 URI");
     expect(
-      await screen.findByText("Copy S3 URI failed: Clipboard service unavailable."),
-    ).toBeInTheDocument();
+      await screen.findAllByText("Copy S3 URI failed: Clipboard service unavailable."),
+    ).not.toHaveLength(0);
 
     writeText.mockRejectedValueOnce(new Error());
     await user.keyboard("{Control>}a{/Control}");
     await user.click(screen.getByRole("button", { name: "Copy selected keys" }));
     expect(
-      await screen.findByText("Copy selected keys failed: Action failed."),
-    ).toBeInTheDocument();
+      await screen.findAllByText("Copy selected keys failed: Action failed."),
+    ).not.toHaveLength(0);
   });
 
   it("does not surface clipboard failures after active tab changes", async () => {
@@ -68,7 +70,7 @@ describe("object details clipboard flow", () => {
     const inspectorView = getInspectorView();
     expect(await screen.findByRole("heading", { name: "manifest.json" })).toBeInTheDocument();
 
-    await user.click(inspectorView.getByRole("button", { name: "Copy raw key" }));
+    await chooseInspectorAction(user, inspectorView, "Copy raw key");
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("manifest.json"));
     await waitFor(() => expect(pushSnapshot).toBeDefined());
     act(() => {
@@ -85,3 +87,13 @@ describe("object details clipboard flow", () => {
     expect(screen.queryByText("Copy raw key failed: Clipboard denied.")).toBeNull();
   });
 });
+
+async function chooseInspectorAction(
+  user: ReturnType<typeof userEvent.setup>,
+  inspectorView: ReturnType<typeof getInspectorView>,
+  name: string,
+): Promise<void> {
+  inspectorView.getByRole("button", { name: "More object actions" }).focus();
+  await user.keyboard("{ArrowDown}");
+  await user.click(screen.getByRole("menuitem", { name }));
+}

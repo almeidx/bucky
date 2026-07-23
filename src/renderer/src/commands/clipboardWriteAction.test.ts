@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { toast } from "sonner";
 import type { BrowseTabState, ConnectionId, TabId } from "../../../shared/types.js";
 import type { CopyContextSource } from "../state/dialogSources.js";
 import type { ObjectPageState, ObjectPageUpdater } from "../state/objectPageStore.js";
@@ -8,7 +9,12 @@ const connectionId = "connection-1" as ConnectionId;
 const tabId = "tab-1" as TabId;
 
 describe("clipboardWriteAction", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("writes clipboard text without mutating object-page status", async () => {
+    const toastSuccess = vi.spyOn(toast, "success").mockImplementation(() => "toast-id");
     const setObjectPage = vi.fn<(update: ObjectPageUpdater) => void>();
     const writeText = vi.fn<(text: string) => Promise<void>>(async () => undefined);
     const copyText = createClipboardWriteAction({
@@ -21,6 +27,7 @@ describe("clipboardWriteAction", () => {
 
     expect(writeText).toHaveBeenCalledWith("docs/report.txt");
     expect(setObjectPage).not.toHaveBeenCalled();
+    expect(toastSuccess).toHaveBeenCalledWith("Selected keys copied");
   });
 
   it("marks copy requests stale when the source tab changed before write failure", async () => {
@@ -42,6 +49,7 @@ describe("clipboardWriteAction", () => {
   });
 
   it("surfaces write failures while the copy source is still current", async () => {
+    const toastError = vi.spyOn(toast, "error").mockImplementation(() => "toast-id");
     const setObjectPage = vi.fn<(update: ObjectPageUpdater) => void>();
     const copyText = createClipboardWriteAction({
       latestActiveTab: () => tab(),
@@ -57,6 +65,7 @@ describe("clipboardWriteAction", () => {
       ...objectPage(),
       status: "Copy selected keys failed: Denied",
     });
+    expect(toastError).toHaveBeenCalledWith("Copy selected keys failed: Denied");
   });
 });
 

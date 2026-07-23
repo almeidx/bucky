@@ -60,7 +60,7 @@ describe("tab activation load guard flow", () => {
     vi.mocked(api.updateTab).mockClear();
     listPrefix.mockClear();
 
-    await user.click(screen.getByLabelText("Activate tab db-snapshots"));
+    await user.click(screen.getByLabelText("Activate tab s3://db-snapshots/nightly/"));
 
     await waitFor(() =>
       expect(listPrefix).toHaveBeenLastCalledWith(

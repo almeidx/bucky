@@ -18,7 +18,11 @@ export interface AppObjectActionsOptions extends Omit<
   objectDetailsActions: AppObjectOperationActionsOptions["objectDetailsActions"] &
     Pick<
       ObjectDetailsActions,
-      "openMetadataDialog" | "openPresignDialog" | "openTagsDialog" | "previewObject"
+      | "loadInspector"
+      | "openMetadataDialog"
+      | "openPresignDialog"
+      | "openTagsDialog"
+      | "previewObject"
     >;
   requestDownload: TransferActions["requestDownload"];
 }

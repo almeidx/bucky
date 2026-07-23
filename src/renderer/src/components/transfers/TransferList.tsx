@@ -1,17 +1,20 @@
+import { ChevronDown } from "lucide-react";
 import type { ReactElement } from "react";
 import type { TransferItem } from "../../../../shared/types.js";
 import { Badge } from "../ui/badge.js";
+import { Button } from "../ui/button.js";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../ui/collapsible.js";
 import { ItemGroup } from "../ui/item.js";
-import { ScrollArea } from "../ui/scroll-area.js";
 import { TransferListItem } from "./TransferListItem.js";
-import { visibleTransfers } from "./transferDrawerListState.js";
 import type { TransferDrawerTransferActions } from "./transferDrawerTypes.js";
 
 interface TransferListProps extends TransferDrawerTransferActions {
+  collapse?: boolean;
   transfers: TransferItem[];
 }
 
 export function TransferList({
+  collapse = false,
   transfers,
   onCancel,
   onCopyPath,
@@ -22,25 +25,50 @@ export function TransferList({
   if (transfers.length === 0) {
     return null;
   }
-  const { hiddenCount, visibleItems } = visibleTransfers(transfers);
-  return (
-    <ScrollArea className="transfer-list h-[132px]">
-      <div className="flex flex-col gap-2 px-2.5 pb-2.5">
-        <ItemGroup>
-          {visibleItems.map((transfer) => (
-            <TransferListItem
-              key={transfer.id}
-              transfer={transfer}
-              onCancel={onCancel}
-              onCopyPath={onCopyPath}
-              onOpen={onOpen}
-              onReveal={onReveal}
-              onRetry={onRetry}
-            />
-          ))}
-        </ItemGroup>
-        {hiddenCount > 0 && <Badge variant="outline">{hiddenCount} more transfer(s)</Badge>}
-      </div>
-    </ScrollArea>
+
+  const transferItems = (
+    <ItemGroup>
+      {transfers.map((transfer) => (
+        <TransferListItem
+          key={transfer.id}
+          transfer={transfer}
+          onCancel={onCancel}
+          onCopyPath={onCopyPath}
+          onOpen={onOpen}
+          onReveal={onReveal}
+          onRetry={onRetry}
+        />
+      ))}
+    </ItemGroup>
   );
+
+  if (collapse) {
+    return (
+      <Collapsible className="transfer-list group/transfer-list">
+        <CollapsibleTrigger
+          render={
+            <Button
+              aria-label={`Toggle recent transfers (${transfers.length})`}
+              className="w-full justify-between"
+              size="sm"
+              type="button"
+              variant="ghost"
+            />
+          }
+        >
+          Recent transfers
+          <span className="flex items-center gap-1.5">
+            <Badge variant="secondary">{transfers.length}</Badge>
+            <ChevronDown
+              className="transition-transform group-data-open/transfer-list:rotate-180"
+              data-icon="inline-end"
+            />
+          </span>
+        </CollapsibleTrigger>
+        <CollapsibleContent className="pt-2">{transferItems}</CollapsibleContent>
+      </Collapsible>
+    );
+  }
+
+  return <div className="transfer-list">{transferItems}</div>;
 }

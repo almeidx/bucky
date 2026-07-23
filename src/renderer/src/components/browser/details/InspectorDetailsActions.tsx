@@ -1,5 +1,4 @@
 import type { ReactElement } from "react";
-import { Separator } from "#components/ui/separator";
 import { InspectorDetailsPrimaryActions } from "./InspectorDetailsPrimaryActions.js";
 import { InspectorDetailsSecondaryActions } from "./InspectorDetailsSecondaryActions.js";
 import type { InspectorActions } from "./inspectorTypes.js";
@@ -7,6 +6,8 @@ import type { InspectorActions } from "./inspectorTypes.js";
 interface InspectorDetailsActionsProps extends Pick<
   InspectorActions,
   | "onCopyS3Uri"
+  | "onCopyBucket"
+  | "onCopyRawKey"
   | "onDelete"
   | "onDownload"
   | "onMetadata"
@@ -18,10 +19,10 @@ interface InspectorDetailsActionsProps extends Pick<
   previewPending: boolean;
 }
 
-export { InspectorDetailsCopyActions } from "./InspectorDetailsCopyActions.js";
-
 export function InspectorDetailsActions({
   previewPending,
+  onCopyBucket,
+  onCopyRawKey,
   onCopyS3Uri,
   onDelete,
   onDownload,
@@ -32,18 +33,22 @@ export function InspectorDetailsActions({
   onTags,
 }: InspectorDetailsActionsProps): ReactElement {
   return (
-    <>
-      <InspectorDetailsPrimaryActions onCopyS3Uri={onCopyS3Uri} onDownload={onDownload} />
-      <Separator />
-      <InspectorDetailsSecondaryActions
+    <div className="m-4 flex min-w-0 gap-2">
+      <InspectorDetailsPrimaryActions
         previewPending={previewPending}
+        onDownload={onDownload}
+        onPreview={onPreview}
+      />
+      <InspectorDetailsSecondaryActions
+        onCopyBucket={onCopyBucket}
+        onCopyRawKey={onCopyRawKey}
+        onCopyS3Uri={onCopyS3Uri}
         onDelete={onDelete}
         onMetadata={onMetadata}
         onPresign={onPresign}
-        onPreview={onPreview}
         onRename={onRename}
         onTags={onTags}
       />
-    </>
+    </div>
   );
 }

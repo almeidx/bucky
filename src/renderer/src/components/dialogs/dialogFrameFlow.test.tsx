@@ -5,6 +5,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import {
+  chooseInspectorAction,
   installAppTestHooks,
   renderWithMockApi,
   selectManifest,
@@ -18,7 +19,7 @@ describe("dialog frame flow", () => {
     const user = userEvent.setup();
     await selectManifest(user);
 
-    await user.click(screen.getByLabelText("Delete"));
+    await chooseInspectorAction(user, "Delete object");
 
     const dialog = await screen.findByRole("alertdialog", { name: "Delete" });
     expect(within(dialog).getByText("Delete manifest.json?")).toBeInTheDocument();
@@ -37,7 +38,7 @@ describe("dialog frame flow", () => {
     const user = userEvent.setup();
     await selectManifest(user);
 
-    await user.click(screen.getByLabelText("Delete"));
+    await chooseInspectorAction(user, "Delete object");
 
     const dialog = await screen.findByRole("alertdialog", { name: "Delete" });
     const backdrop = document.querySelector("[data-slot='alert-dialog-overlay']");

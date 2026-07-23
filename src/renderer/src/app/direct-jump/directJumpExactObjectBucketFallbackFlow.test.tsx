@@ -26,6 +26,7 @@ describe("direct jump exact object bucket fallback flow", () => {
 
     await waitFor(() => expect(api.listBuckets).toHaveBeenCalledTimes(2));
     await expectReportsBucketActiveAndVerified();
+    await user.click(screen.getByRole("button", { name: "Object address" }));
     expect(await screen.findByText(exactObjectPath)).toBeInTheDocument();
     expect(screen.queryByText("Bucket discovery denied.")).not.toBeInTheDocument();
   });

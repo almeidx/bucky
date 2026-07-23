@@ -2,14 +2,7 @@ import { ChevronUp } from "lucide-react";
 import type { ReactElement } from "react";
 import { Button } from "../ui/button.js";
 import { CollapsibleTrigger } from "../ui/collapsible.js";
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemHeader,
-  ItemTitle,
-} from "../ui/item.js";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "../ui/item.js";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.js";
 
 interface TransferDrawerHeaderProps {
@@ -20,10 +13,8 @@ export function TransferDrawerHeader({ summary }: TransferDrawerHeaderProps): Re
   return (
     <Item className="min-w-0 flex-nowrap" size="xs">
       <ItemContent className="min-w-0">
-        <ItemHeader>
-          <ItemTitle>Transfers</ItemTitle>
-          <ItemDescription className="min-w-0 truncate">{summary}</ItemDescription>
-        </ItemHeader>
+        <ItemTitle>Transfers</ItemTitle>
+        <ItemDescription className="min-w-0 truncate">{summary}</ItemDescription>
       </ItemContent>
       <ItemActions>
         <Tooltip>
@@ -31,12 +22,7 @@ export function TransferDrawerHeader({ summary }: TransferDrawerHeaderProps): Re
             render={
               <CollapsibleTrigger
                 render={
-                  <Button
-                    aria-label="Hide transfers"
-                    size="icon-lg"
-                    type="button"
-                    variant="ghost"
-                  />
+                  <Button aria-label="Hide transfers" size="icon" type="button" variant="ghost" />
                 }
               />
             }

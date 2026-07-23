@@ -18,13 +18,13 @@ describe("sidebarBucketSectionModel", () => {
           active: false,
           errorDetail: undefined,
           name: "example-backups",
-          statusSummary: "verified",
+          statusSummary: "",
         },
         {
           active: true,
           errorDetail: undefined,
           name: "logs",
-          statusSummary: "verified",
+          statusSummary: "",
         },
       ],
     });
@@ -37,7 +37,7 @@ describe("sidebarBucketSectionModel", () => {
     );
   });
 
-  it("preserves pinned status and region summary ordering", () => {
+  it("keeps only supporting pinned and region context outside the status badge", () => {
     expect(
       buildSidebarBucketSectionModel({
         buckets: [
@@ -49,7 +49,7 @@ describe("sidebarBucketSectionModel", () => {
         ],
         canRetryNotice: false,
       }).rows[0]?.statusSummary,
-    ).toBe("pinned · unverified · us-west-2");
+    ).toBe("pinned · us-west-2");
   });
 
   it("selects error detail only for error buckets", () => {
@@ -70,7 +70,7 @@ describe("sidebarBucketSectionModel", () => {
       }).rows[0],
     ).toMatchObject({
       errorDetail: "Access denied while validating bucket.",
-      statusSummary: "error",
+      statusSummary: "",
     });
     expect(
       buildSidebarBucketSectionModel({

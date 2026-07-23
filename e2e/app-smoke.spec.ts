@@ -43,7 +43,8 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await page.keyboard.press("Escape");
     await expect(renameDialog).toHaveCount(0);
 
-    await inspector.getByLabel("Rewrite metadata").click();
+    await inspector.getByRole("button", { name: "More object actions" }).click();
+    await page.getByRole("menuitem", { name: "Rewrite metadata" }).click();
     const metadataDialog = page.getByRole("dialog", { name: "Metadata Rewrite" });
     await expect(
       metadataDialog.getByRole("heading", { exact: true, name: "Metadata Rewrite" }),

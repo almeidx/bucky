@@ -19,7 +19,9 @@ describe("objectDetailsLoadActionsHarness", () => {
       "actions",
       "headObject",
       "page",
+      "request",
       "setInspector",
+      "setObjectDetailsRequest",
       "setObjectPage",
       "updateVisibleBucketStatus",
     ]);

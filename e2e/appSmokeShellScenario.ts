@@ -35,7 +35,7 @@ export async function exerciseShellScenario(page: Page): Promise<void> {
   await expectBucketContextMenuPixels(page);
   await bucketMenu.getByRole("menuitem", { name: "Open Bucket" }).click();
   await expect(bucketMenu).toHaveCount(0);
-  await expect(page.getByRole("tab", { name: "Activate tab example-backups" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Activate tab s3://example-backups/" })).toBeVisible();
   await expect(page.getByText("manifest.json").first()).toBeVisible();
 
   await exerciseConnectionDialog(page);
@@ -101,13 +101,17 @@ async function verifyBrowserChrome(page: Page): Promise<void> {
   await page.getByLabel("New tab").click();
   const newTab = page.getByRole("tab", { name: "Activate tab New tab" });
   await expect(newTab).toBeVisible();
-  await page.getByRole("tab", { name: "Activate tab example-backups" }).click();
+  await expect(newTab).toHaveAttribute("aria-selected", "true");
+  const bucketTab = page.getByRole("tab", { name: "Activate tab s3://example-backups/" });
+  await bucketTab.click();
+  await expect(bucketTab).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText("manifest.json").first()).toBeVisible();
+  await expect(page.getByLabel("Browser status")).toContainText("End of prefix.");
   await newTab.click({ button: "middle" });
   await expect(newTab).toHaveCount(0);
 }
 
-async function verifyResponsiveShellLayout(page: Page): Promise<void> {
+export async function verifyResponsiveShellLayout(page: Page): Promise<void> {
   const sidebarBox = await visibleBox(page.locator(".sidebar"), "sidebar");
   const workspaceBox = await visibleBox(page.locator(".workspace"), "workspace");
   const topbarBox = await visibleBox(
@@ -129,46 +133,114 @@ async function verifyResponsiveShellLayout(page: Page): Promise<void> {
   expect(inspectorBox.width).toBeGreaterThan(300);
   expect(browserBox.x + browserBox.width).toBeLessThanOrEqual(inspectorBox.x + 2);
   expect(drawerBox.y).toBeGreaterThanOrEqual(contentBox.y + contentBox.height - 2);
+  await expect(page.locator("#workspace-inspector")).toBeVisible();
+  await expect(page.locator("#workspace-inspector-sheet")).toHaveCount(0);
+  const sidebarTrigger = page.locator("[data-slot='sidebar-trigger']");
+  const sidebarRail = page.locator("[data-slot='sidebar-rail']");
+  const sidebarState = page.locator("[data-slot='sidebar'][data-state]");
+  await expect(sidebarTrigger).toBeVisible();
+  await expect(sidebarRail).toHaveCount(1);
+  await expect(sidebarState).toHaveAttribute("data-state", "expanded");
+  await sidebarRail.click();
+  await expect(sidebarState).toHaveAttribute("data-state", "collapsed");
+  await sidebarTrigger.click();
+  await expect(sidebarState).toHaveAttribute("data-state", "expanded");
   await expect(page.locator("[data-slot='dialog-overlay']")).toHaveCount(0);
 
-  await page.setViewportSize({ width: 1040, height: 900 });
-  const narrowSidebarBox = await visibleBox(page.locator(".sidebar"), "narrow sidebar");
-  const narrowWorkspaceBox = await visibleBox(page.locator(".workspace"), "narrow workspace");
-  const narrowContentBox = await visibleBox(page.locator(".content-grid"), "narrow content grid");
-  const narrowBrowserBox = await visibleBox(page.locator(".browser-panel"), "narrow browser panel");
-  const narrowDrawerBox = await visibleBox(
-    page.locator(".transfer-drawer"),
-    "narrow transfer drawer",
-  );
-
-  expect(narrowSidebarBox.width).toBeGreaterThan(230);
-  expect(narrowSidebarBox.width).toBeLessThan(270);
-  expect(narrowWorkspaceBox.x).toBeGreaterThanOrEqual(
-    narrowSidebarBox.x + narrowSidebarBox.width - 1,
-  );
-  await expect(page.locator("aside.inspector")).toBeHidden();
-  expect(narrowBrowserBox.width).toBeGreaterThan(650);
-  expect(narrowBrowserBox.x).toBeGreaterThanOrEqual(narrowContentBox.x - 1);
-  expect(narrowBrowserBox.x + narrowBrowserBox.width).toBeLessThanOrEqual(
-    narrowContentBox.x + narrowContentBox.width + 1,
-  );
-  expect(narrowDrawerBox.y).toBeGreaterThanOrEqual(
-    narrowContentBox.y + narrowContentBox.height - 2,
-  );
+  await expectCompactWorkspace(page, 960, 640);
+  await expectCompactWorkspace(page, 1040, 900);
+  await expectCompactWorkspace(page, 1100, 900);
+  await expectCompactWorkspace(page, 1101, 900);
+  await expectWideWorkspaceBoundary(page);
 
   await page.setViewportSize({ width: 1580, height: 1045 });
-  await expect(page.locator("aside.inspector")).toBeVisible();
+  await expect(page.locator("#workspace-inspector")).toBeVisible();
+  await expect(page.locator("#workspace-inspector-sheet")).toHaveCount(0);
+}
+
+async function expectCompactWorkspace(page: Page, width: number, height: number): Promise<void> {
+  await page.setViewportSize({ width, height });
+  const sidebarBox = await visibleBox(page.locator(".sidebar"), `${width}px sidebar`);
+  const workspaceBox = await visibleBox(page.locator(".workspace"), `${width}px workspace`);
+  const contentBox = await visibleBox(page.locator(".content-grid"), `${width}px content grid`);
+  const browserBox = await visibleBox(page.locator(".browser-panel"), `${width}px browser panel`);
+  const sheetBox = await visibleBox(
+    page.locator("#workspace-inspector-sheet"),
+    `${width}px inspector sheet`,
+  );
+  const sheetHeaderBox = await visibleBox(
+    page.locator("#workspace-inspector-sheet [data-slot='sheet-header']"),
+    `${width}px inspector sheet header`,
+  );
+  const sheetCloseBox = await visibleBox(
+    page.locator("#workspace-inspector-sheet [data-slot='sheet-close']"),
+    `${width}px inspector sheet close`,
+  );
+  const sheetInspectorBox = await visibleBox(
+    page.locator("#workspace-inspector-sheet aside.inspector"),
+    `${width}px inspector sheet body`,
+  );
+  const toolbar = page.locator("[role='toolbar'][aria-label='Object browser']");
+  const toolbarMetrics = await toolbar.evaluate((element) => ({
+    clientWidth: element.clientWidth,
+    scrollWidth: element.scrollWidth,
+  }));
+  const pathBox = await visibleBox(page.locator("#workspace-path"), `${width}px path input`);
+  const filterBox = await visibleBox(
+    page.locator("#toolbar-loaded-row-filter"),
+    `${width}px filter input`,
+  );
+
+  expect(sidebarBox.width).toBeGreaterThan(230);
+  expect(sidebarBox.width).toBeLessThan(270);
+  expect(workspaceBox.x).toBeGreaterThanOrEqual(sidebarBox.x + sidebarBox.width - 1);
+  expect(browserBox.width).toBeGreaterThan(650);
+  expect(browserBox.x).toBeGreaterThanOrEqual(contentBox.x - 1);
+  expect(browserBox.x + browserBox.width).toBeLessThanOrEqual(contentBox.x + contentBox.width + 1);
+  expect(sheetBox.width).toBeGreaterThanOrEqual(300);
+  expect(sheetBox.width).toBeLessThanOrEqual(400);
+  expect(Math.abs(sheetBox.x + sheetBox.width - width)).toBeLessThanOrEqual(2);
+  expect(sheetCloseBox.y).toBeGreaterThanOrEqual(sheetHeaderBox.y);
+  expect(sheetCloseBox.y + sheetCloseBox.height).toBeLessThanOrEqual(
+    sheetHeaderBox.y + sheetHeaderBox.height + 1,
+  );
+  expect(sheetInspectorBox.y).toBeGreaterThanOrEqual(sheetHeaderBox.y + sheetHeaderBox.height - 1);
+  expect(toolbarMetrics.scrollWidth).toBeLessThanOrEqual(toolbarMetrics.clientWidth + 1);
+  expect(pathBox.width).toBeGreaterThan(300);
+  expect(filterBox.y).toBeGreaterThan(pathBox.y + 2);
+  await expect(page.locator("#workspace-inspector")).toHaveCount(0);
+  await expect(page.getByRole("separator", { name: "Resize inspector" })).toHaveCount(0);
+}
+
+async function expectWideWorkspaceBoundary(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const browserBox = await visibleBox(page.locator(".browser-panel"), "1280px browser panel");
+  const pathBox = await visibleBox(
+    page.getByRole("textbox", { name: "Path or S3 URI" }),
+    "1280px path input",
+  );
+  const filterBox = await visibleBox(
+    page.getByRole("textbox", { name: "Toolbar filter loaded rows" }),
+    "1280px filter input",
+  );
+
+  expect(browserBox.width).toBeGreaterThan(600);
+  expect(Math.abs(filterBox.y - pathBox.y)).toBeLessThanOrEqual(1);
+  await expect(page.locator("#workspace-inspector")).toBeVisible();
+  await expect(page.locator("#workspace-inspector-sheet")).toHaveCount(0);
+  await expect(page.getByRole("separator", { name: "Resize inspector" })).toBeVisible();
 }
 
 async function selectManifestAndVerifyShellPixels(page: Page): Promise<void> {
   await expect(page.getByText("2026-06-05 03:15:00")).toBeVisible();
   await page.getByText("manifest.json").first().click();
-  await expect(page.getByText("s3://example-backups/manifest.json")).toBeVisible();
-  await expect(page.locator("aside.inspector").getByText("2026-06-05 03:15:00")).toBeVisible();
+  const inspector = page.locator("aside.inspector");
+  await expect(inspector.getByRole("heading", { name: "manifest.json" })).toBeVisible();
+  await expect(inspector.getByText("2026-06-05 03:15:00")).toBeVisible();
   await expectExplorerShellPixels(page);
   await expectInspectorResponsivePixels(page);
   await page.getByLabel("Theme: System").click();
-  await page.getByLabel("Theme: Light").click();
+  await page.getByRole("menuitemradio", { name: "Dark" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expectDarkObjectTableHeader(page);
 }

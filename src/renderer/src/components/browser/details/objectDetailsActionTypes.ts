@@ -9,6 +9,10 @@ import type {
 import type { DialogStateUpdater } from "../../../state/dialogStore.js";
 import type { ObjectDetailsUpdater } from "../../../state/objectDetailsStore.js";
 import type { ObjectPageUpdater } from "../../../state/objectPageStore.js";
+import type {
+  ObjectDetailsRequestState,
+  RequestUpdater,
+} from "../../../state/requestLifecycleStore.js";
 import type { LoadObjectDetailsForLocation } from "./objectDetailsTypes.js";
 import type { ObjectDetailsLoadRequests } from "./objectDetailsLoadActions.js";
 import type { PreviewApi, PreviewRequestUpdater } from "../preview/previewActionTypes.js";
@@ -26,6 +30,7 @@ export interface ObjectDetailsActionsOptions {
   objectDetailsRequests: ObjectDetailsRequests;
   setDialog(update: DialogStateUpdater): void;
   setInspector(update: ObjectDetailsUpdater<HeadObjectDetails>): void;
+  setObjectDetailsRequest(update: RequestUpdater<ObjectDetailsRequestState>): void;
   setObjectPage(update: ObjectPageUpdater): void;
   setPreview(update: ObjectDetailsUpdater<PreviewResult>): void;
   setPreviewRequest(update: PreviewRequestUpdater): void;

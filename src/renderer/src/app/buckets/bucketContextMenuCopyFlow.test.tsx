@@ -76,8 +76,8 @@ describe("bucket context menu copy flow", () => {
 
     expect(writeText).toHaveBeenCalledWith("example-backups");
     expect(
-      await screen.findByText("Copy bucket name failed: Clipboard denied."),
-    ).toBeInTheDocument();
+      await screen.findAllByText("Copy bucket name failed: Clipboard denied."),
+    ).not.toHaveLength(0);
     expect(api.updateTab).not.toHaveBeenCalled();
     await waitForBucketContextMenuClosed();
   });

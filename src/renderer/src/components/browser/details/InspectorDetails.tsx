@@ -12,7 +12,7 @@ import {
 } from "#components/ui/item";
 import { Separator } from "#components/ui/separator";
 import type { HeadObjectDetails } from "../../../../../shared/types.js";
-import { InspectorDetailsActions, InspectorDetailsCopyActions } from "./InspectorDetailsActions.js";
+import { InspectorDetailsActions } from "./InspectorDetailsActions.js";
 import { InspectorDetailsFieldList } from "./InspectorDetailsFieldList.js";
 import { buildInspectorDetailsModel } from "./inspectorDetailsModel.js";
 import type { InspectorActions } from "./inspectorTypes.js";
@@ -57,11 +57,11 @@ export function InspectorDetails({
           <ItemMedia variant="icon">
             <File />
           </ItemMedia>
-          <ItemContent>
-            <ItemTitle>
-              <h2>{model.title}</h2>
+          <ItemContent className="min-w-0">
+            <ItemTitle className="max-w-full">
+              <h2 className="truncate">{model.title}</h2>
             </ItemTitle>
-            <ItemDescription>Selected object</ItemDescription>
+            <ItemDescription className="line-clamp-1">{model.subtitle}</ItemDescription>
           </ItemContent>
           <ItemActions>
             <Badge variant="secondary">{model.kindLabel}</Badge>
@@ -71,6 +71,8 @@ export function InspectorDetails({
       <Separator />
       <InspectorDetailsActions
         previewPending={previewPending}
+        onCopyBucket={onCopyBucket}
+        onCopyRawKey={onCopyRawKey}
         onCopyS3Uri={onCopyS3Uri}
         onDelete={onDelete}
         onDownload={onDownload}
@@ -80,7 +82,7 @@ export function InspectorDetails({
         onRename={onRename}
         onTags={onTags}
       />
-      <InspectorDetailsFieldList fields={model.fields} />
+      <InspectorDetailsFieldList sections={model.sections} />
       {model.versioningWarning && (
         <div className="p-4">
           <Alert>
@@ -90,7 +92,6 @@ export function InspectorDetails({
           </Alert>
         </div>
       )}
-      <InspectorDetailsCopyActions onCopyBucket={onCopyBucket} onCopyRawKey={onCopyRawKey} />
     </>
   );
 }

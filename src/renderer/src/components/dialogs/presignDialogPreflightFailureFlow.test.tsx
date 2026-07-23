@@ -1,9 +1,9 @@
 /* @vitest-environment jsdom */
 import "@testing-library/jest-dom/vitest";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { NormalizedError } from "../../../../shared/types.js";
-import { installAppTestHooks } from "../../test/appTestHarness.js";
+import { chooseInspectorAction, installAppTestHooks } from "../../test/appTestHarness.js";
 import {
   expectPresignDialogClosed,
   renderSelectedManifest,
@@ -23,9 +23,11 @@ describe("presign dialog preflight failure flow", () => {
     vi.mocked(api.headObject).mockClear();
     vi.mocked(api.headObject).mockRejectedValueOnce(detailsError);
 
-    await user.click(screen.getByLabelText("Create presigned URL"));
+    await chooseInspectorAction(user, "Create presigned URL");
 
-    expect(await screen.findByText("The provider denied head object.")).toBeInTheDocument();
+    expect(
+      within(await screen.findByRole("alert")).getByText("The provider denied head object."),
+    ).toBeInTheDocument();
     expectPresignDialogClosed();
     expect(api.presign).not.toHaveBeenCalled();
   }, 10_000);

@@ -15,21 +15,33 @@ export interface DescriptionListItem {
 }
 
 interface DescriptionListProps extends Omit<ComponentProps<typeof ItemGroup>, "children"> {
+  emphasis?: "label" | "value";
   items: readonly DescriptionListItem[];
 }
 
-export function DescriptionList({ items, ...props }: DescriptionListProps): ReactElement {
+export function DescriptionList({
+  emphasis = "label",
+  items,
+  ...props
+}: DescriptionListProps): ReactElement {
   return (
     <ItemGroup {...props}>
       {items.map((item) => (
         <Item key={item.label} role="listitem" size="xs">
           <ItemContent className="min-w-0">
-            <ItemHeader>
-              <ItemTitle className="shrink-0">{item.label}</ItemTitle>
-              <ItemDescription className="line-clamp-none min-w-0 break-words">
-                {item.value}
-              </ItemDescription>
-            </ItemHeader>
+            {emphasis === "value" ? (
+              <>
+                <ItemDescription className="line-clamp-1">{item.label}</ItemDescription>
+                <ItemTitle className="line-clamp-none min-w-0 break-words">{item.value}</ItemTitle>
+              </>
+            ) : (
+              <ItemHeader>
+                <ItemTitle className="shrink-0">{item.label}</ItemTitle>
+                <ItemDescription className="line-clamp-none min-w-0 break-words">
+                  {item.value}
+                </ItemDescription>
+              </ItemHeader>
+            )}
           </ItemContent>
         </Item>
       ))}

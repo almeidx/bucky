@@ -1,5 +1,6 @@
 import type { AppState, BrowseTabState } from "../../../../shared/types.js";
 import {
+  areBrowseTabsSameLocation,
   isActiveConnectionSelectionSource,
   isTabActivationTargetInState,
   shellStatusForTab,
@@ -27,8 +28,11 @@ export function isStaleActivationResponse({
   target,
 }: StaleActivationResponseOptions): boolean {
   return (
-    Boolean(source && !isActiveConnectionSelectionSource(activeTab, source)) ||
-    !isTabActivationTargetInState(state, target)
+    Boolean(
+      source &&
+      !isActiveConnectionSelectionSource(activeTab, source) &&
+      !areBrowseTabsSameLocation(activeTab, target),
+    ) || !isTabActivationTargetInState(state, target)
   );
 }
 

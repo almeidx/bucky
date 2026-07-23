@@ -12,23 +12,29 @@ describe("InspectorDetailsFieldList", () => {
   it("renders inspector fields as ordered description pairs", () => {
     const { container } = render(
       <InspectorDetailsFieldList
-        fields={[
-          { label: "Bucket", value: "example-backups" },
-          { label: "Content type", value: "" },
-          { label: "User metadata", value: "owner=ops" },
+        sections={[
+          {
+            id: "overview",
+            title: "Overview",
+            fields: [
+              { label: "Bucket", value: "example-backups" },
+              { label: "Content type", value: "Not set" },
+            ],
+          },
+          {
+            id: "provider",
+            title: "Provider data",
+            fields: [{ label: "User metadata", value: "owner=ops" }],
+          },
         ]}
       />,
     );
 
-    expect(textFor(container, '[data-slot="item-title"]')).toEqual([
+    expect(container.querySelector('[data-slot="accordion"]')).toBeInTheDocument();
+    expect(textFor(container, '[data-slot="item-title"]')).toEqual(["example-backups", "Not set"]);
+    expect(textFor(container, '[data-slot="item-description"]')).toEqual([
       "Bucket",
       "Content type",
-      "User metadata",
-    ]);
-    expect(textFor(container, '[data-slot="item-description"]')).toEqual([
-      "example-backups",
-      "",
-      "owner=ops",
     ]);
   });
 });

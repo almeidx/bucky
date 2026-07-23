@@ -6,6 +6,7 @@ import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { RendererSnapshot } from "../../../../../../shared/types.js";
 import {
+  chooseInspectorAction,
   installAppTestHooks,
   makeState,
   renderWithMockApi,
@@ -37,7 +38,7 @@ describe("optimistic delete retained selection cleanup flow", () => {
     await selectManifest(user);
     vi.mocked(api.updateTab).mockClear();
 
-    await user.click(screen.getByLabelText("Delete"));
+    await chooseInspectorAction(user, "Delete object");
     const dialog = await screen.findByRole("alertdialog", { name: "Delete" });
     const applySnapshot = await waitForSnapshotListener(() => pushSnapshot);
     act(() => {

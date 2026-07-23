@@ -5,6 +5,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import {
+  chooseInspectorAction,
   connectionId,
   installAppTestHooks,
   renderWithMockApi,
@@ -68,7 +69,7 @@ describe("tag dialog flow", () => {
     await selectManifest(user);
     vi.mocked(api.headObject).mockClear();
 
-    await user.click(screen.getByLabelText("Edit tags"));
+    await chooseInspectorAction(user, "Edit tags");
 
     expect(await screen.findByText(/Tags are written in place/u)).toBeInTheDocument();
     await waitFor(() =>
@@ -99,7 +100,7 @@ describe("tag dialog flow", () => {
     const user = userEvent.setup();
     await selectManifest(user);
 
-    await user.click(screen.getByLabelText("Edit tags"));
+    await chooseInspectorAction(user, "Edit tags");
     expect(await screen.findByText(/Tags are written in place/u)).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Tags" })).toHaveValue("env=prod\nteam=platform");
 

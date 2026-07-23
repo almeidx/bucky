@@ -5,6 +5,7 @@ import { expect, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { AppState, RendererSnapshot } from "../../../../shared/types.js";
 import {
+  chooseInspectorAction,
   connectionId,
   makeActiveTabSwitchSnapshot,
   renderWithMockApi,
@@ -54,7 +55,7 @@ export async function renderMetadataSwitchHarness(options: {
 }
 
 export async function openMetadataRewriteDialog(user: UserEvent): Promise<HTMLElement> {
-  await user.click(screen.getByLabelText("Rewrite metadata"));
+  await chooseInspectorAction(user, "Rewrite metadata");
   return screen.findByRole("dialog", { name: "Metadata Rewrite" });
 }
 
@@ -83,7 +84,7 @@ export async function startPendingMetadataPreflight(options: {
   vi.mocked(options.api.startMetadataRewrite).mockClear();
   vi.mocked(options.api.headObject).mockImplementationOnce(() => options.detailsResult.promise);
 
-  await options.user.click(screen.getByLabelText("Rewrite metadata"));
+  await chooseInspectorAction(options.user, "Rewrite metadata");
   await waitFor(() =>
     expect(options.api.headObject).toHaveBeenCalledWith(
       connectionId,
