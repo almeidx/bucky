@@ -30,6 +30,7 @@ interface BrowserPanelProps {
   onKeyDown(event: KeyboardEvent<HTMLDivElement>): void;
   onOpenRow(row: ObjectRow): void;
   onRefresh(): void;
+  onRowAuxClick(row: ObjectRow, event: MouseEvent<HTMLTableRowElement>): void;
   onRowContextMenu(row: ObjectRow, index: number, event: MouseEvent<HTMLTableRowElement>): void;
   onRowSelect(row: ObjectRow, index: number, event: MouseEvent<HTMLTableRowElement>): void;
   onScroll(): void;
@@ -54,6 +55,7 @@ export function BrowserPanel({
   onKeyDown,
   onOpenRow,
   onRefresh,
+  onRowAuxClick,
   onRowContextMenu,
   onRowSelect,
   onScroll,
@@ -73,6 +75,7 @@ export function BrowserPanel({
         onKeyDown={onKeyDown}
         onOpenRow={onOpenRow}
         onRefresh={onRefresh}
+        onRowAuxClick={onRowAuxClick}
         onRowContextMenu={onRowContextMenu}
         onRowSelect={onRowSelect}
         onScroll={onScroll}

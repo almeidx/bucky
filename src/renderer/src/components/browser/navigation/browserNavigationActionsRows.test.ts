@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { STALE_PREFIX_NAVIGATION_STATUS } from "./browserNavigationState.js";
 import {
+  connectionId,
   createHarness,
   objectRow,
   prefixRow,
@@ -32,5 +33,51 @@ describe("browserNavigationActions row opening", () => {
     );
     expect(harness.clearBrowserSelection).toHaveBeenCalledOnce();
     expect(harness.loadInspector).toHaveBeenCalledWith("configs/manifest.json", true);
+  });
+
+  it("opens prefix rows in fresh tabs without carrying the source view state", async () => {
+    const currentTab = tab({
+      prefix: "",
+      filterText: "config",
+      selectedKeys: ["manifest.json"],
+      selectedRowIds: ["object:manifest.json"],
+      historyBack: [{ connectionId, bucket: "archive", prefix: "old/" }],
+    });
+    const harness = createHarness({ activeTab: currentTab });
+
+    await harness.actions.openFolderInNewTab(prefixRow("configs/"));
+
+    expect(harness.updateNavigationState).toHaveBeenCalledWith(
+      source(""),
+      expect.objectContaining({
+        bucket: "example-backups",
+        connectionId,
+        filterText: "",
+        historyBack: [],
+        historyForward: [],
+        loaded: false,
+        prefix: "configs/",
+        selectedKeys: [],
+        selectedRowIds: [],
+      }),
+      "Open folder in new tab failed",
+    );
+    const target = harness.updateNavigationState.mock.calls[0]?.[1];
+    expect(target?.id).not.toBe(currentTab.id);
+    expect(harness.refreshPrefix).toHaveBeenCalledWith(target, {
+      source: expect.objectContaining({ prefix: "configs/" }),
+      staleStatus: STALE_PREFIX_NAVIGATION_STATUS,
+    });
+    expect(harness.clearBrowserSelection).toHaveBeenCalledOnce();
+  });
+
+  it("ignores new-tab requests for object rows", async () => {
+    const harness = createHarness();
+
+    await harness.actions.openFolderInNewTab(objectRow());
+
+    expect(harness.updateNavigationState).not.toHaveBeenCalled();
+    expect(harness.refreshPrefix).not.toHaveBeenCalled();
+    expect(harness.clearBrowserSelection).not.toHaveBeenCalled();
   });
 });

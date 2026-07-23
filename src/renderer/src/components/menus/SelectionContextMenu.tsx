@@ -26,6 +26,7 @@ export function SelectionContextMenu({
   onPreview,
   onTags,
   onMetadata,
+  onOpenNewTab,
   onPresign,
 }: SelectionContextMenuActionHandlers & {
   position: MenuPosition;
@@ -51,6 +52,7 @@ export function SelectionContextMenu({
     onDownload,
     onDownloadOptions,
     onMetadata,
+    onOpenNewTab,
     onPresign,
     onPreview,
     onRename,

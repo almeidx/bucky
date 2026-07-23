@@ -7,6 +7,7 @@ import {
   File,
   KeyRound,
   Link,
+  Plus,
   Tags,
   Trash2,
 } from "lucide-react";
@@ -19,6 +20,8 @@ export function SelectionContextMenuItemIcon({
   item: SelectionContextMenuItem;
 }): ReactElement {
   switch (item.id) {
+    case "open-new-tab":
+      return <Plus />;
     case "download":
     case "download-options":
       return <Download />;

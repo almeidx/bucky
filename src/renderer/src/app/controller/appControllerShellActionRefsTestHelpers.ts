@@ -38,6 +38,7 @@ export function createShellActionRefs() {
     inspectorPanelActions: { marker: "inspector-panel-actions" },
     loadImportCandidates: mockAction(),
     openBucketInNewTab: mockAction(),
+    openFolderInNewTab: mockAction(),
     openMetadataDialog: mockAction(),
     openPresignDialog: mockAction(),
     openRenameDialog: mockAction(),

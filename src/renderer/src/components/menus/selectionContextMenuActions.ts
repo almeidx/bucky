@@ -9,6 +9,7 @@ export interface SelectionContextMenuActionHandlers {
   onDownload(): void;
   onDownloadOptions(): void;
   onMetadata(key: string): void;
+  onOpenNewTab(prefix: string): void;
   onPresign(key: string): void;
   onPreview(key: string): void;
   onRename(): void;
@@ -20,6 +21,8 @@ export function selectionContextMenuAction(
   actions: SelectionContextMenuActionHandlers,
 ): () => void {
   switch (item.id) {
+    case "open-new-tab":
+      return () => actions.onOpenNewTab(item.prefix);
     case "download":
       return actions.onDownload;
     case "download-options":

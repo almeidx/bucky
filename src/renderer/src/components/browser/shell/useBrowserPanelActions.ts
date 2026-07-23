@@ -16,6 +16,7 @@ interface BrowserPanelActionsOptions {
     "handleTableKeyDown" | "openRowContextMenu" | "selectRow"
   >;
   onTableScroll(): void;
+  openFolderInNewTab: BrowserNavigationActions["openFolderInNewTab"];
   openRow: BrowserNavigationActions["openRow"];
   refreshPrefix: PrefixPageListActions["refreshPrefix"];
   requestSort: ObjectTableViewStateActions["requestSort"];
@@ -27,6 +28,7 @@ export interface BrowserPanelActions {
   onKeyDown(event: KeyboardEvent<HTMLDivElement>): void;
   onOpenRow(row: ObjectRow): void;
   onRefresh(): void;
+  onRowAuxClick(row: ObjectRow, event: MouseEvent<HTMLTableRowElement>): void;
   onRowContextMenu(row: ObjectRow, index: number, event: MouseEvent<HTMLTableRowElement>): void;
   onRowSelect(row: ObjectRow, index: number, event: MouseEvent<HTMLTableRowElement>): void;
   onScroll(): void;
@@ -39,6 +41,7 @@ export function useBrowserPanelActions({
   cancelPageListRequest,
   objectSelection,
   onTableScroll,
+  openFolderInNewTab,
   openRow,
   refreshPrefix,
   requestSort,
@@ -52,6 +55,14 @@ export function useBrowserPanelActions({
       if (activeTab) {
         void refreshPrefix(activeTab);
       }
+    },
+    onRowAuxClick: (row, event) => {
+      if (row.type !== "prefix" || event.button !== 1) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      void openFolderInNewTab(row);
     },
     onRowContextMenu: (row, index, event) =>
       void objectSelection.openRowContextMenu(row, index, event),

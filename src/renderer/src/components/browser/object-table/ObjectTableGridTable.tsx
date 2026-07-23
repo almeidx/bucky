@@ -16,6 +16,7 @@ export interface ObjectTableGridTableProps {
   tableRows: Row<ObjectRow>[];
   virtualizer: ObjectTableVirtualizerModel;
   onOpenRow(row: ObjectRow): void;
+  onRowAuxClick(row: ObjectRow, event: MouseEvent<HTMLTableRowElement>): void;
   onRowContextMenu(row: ObjectRow, index: number, event: MouseEvent<HTMLTableRowElement>): void;
   onRowSelect(row: ObjectRow, index: number, event: MouseEvent<HTMLTableRowElement>): void;
   onSort(column: ObjectTableSortColumn): Promise<void>;
@@ -30,6 +31,7 @@ export function ObjectTableGridTable({
   tableRows,
   virtualizer,
   onOpenRow,
+  onRowAuxClick,
   onRowContextMenu,
   onRowSelect,
   onSort,
@@ -48,6 +50,7 @@ export function ObjectTableGridTable({
         virtualized={virtualizer.virtualized}
         virtualRowsToRender={virtualizer.virtualRowsToRender}
         onOpenRow={onOpenRow}
+        onRowAuxClick={onRowAuxClick}
         onRowContextMenu={onRowContextMenu}
         onRowSelect={onRowSelect}
       />

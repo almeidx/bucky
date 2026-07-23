@@ -12,6 +12,7 @@ export interface AppContextMenuBindings {
   copyText(label: string, value: string, source?: CopyContextSource): void | Promise<void>;
   openBucketInNewTab(bucketName: string): void | Promise<void>;
   openMetadataDialog(key: string): void | Promise<void>;
+  openFolderInNewTab(row: ObjectRow): void | Promise<void>;
   openPresignDialog(key: string): void | Promise<void>;
   openRenameDialog(rows?: ObjectRow[], source?: DialogSource): void;
   openCopyDialog(rows: ObjectRow[], source: DialogSource): void;

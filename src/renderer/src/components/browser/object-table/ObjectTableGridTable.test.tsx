@@ -49,6 +49,7 @@ function ObjectTableGridTableProbe({ status }: { status?: ObjectRow["status"] })
       tableRows={tableRows}
       virtualizer={virtualizerModel()}
       onOpenRow={() => {}}
+      onRowAuxClick={() => {}}
       onRowContextMenu={() => {}}
       onRowSelect={() => {}}
       onSort={() => Promise.resolve()}

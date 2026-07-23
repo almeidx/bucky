@@ -61,6 +61,10 @@ describe("appContextMenuBindings", () => {
     expect(bindings.calculateFolderSize).toHaveBeenCalledTimes(2);
     expect(bindings.calculateFolderSize).toHaveBeenNthCalledWith(1, firstPrefixRow);
     expect(bindings.calculateFolderSize).toHaveBeenNthCalledWith(2, secondPrefixRow);
+
+    handlers.onOpenNewTab("logs/");
+    runSelectionAction(bindings, prefixMenu);
+    expect(bindings.openFolderInNewTab).toHaveBeenLastCalledWith(firstPrefixRow);
   });
 
   it("binds single-object menu actions to the clicked key", () => {
@@ -121,6 +125,7 @@ function createBindings(): AppContextMenuBindings {
     copyText: vi.fn<(label: string, value: string, source?: CopyContextSource) => void>(),
     openBucketInNewTab: vi.fn<(bucketName: string) => void>(),
     openCopyDialog: vi.fn<(rows: ObjectRow[], source: DialogSource) => void>(),
+    openFolderInNewTab: vi.fn<(row: ObjectRow) => void>(),
     openMetadataDialog: vi.fn<(key: string) => void>(),
     openPresignDialog: vi.fn<(key: string) => void>(),
     openRenameDialog: vi.fn<(rows?: ObjectRow[], source?: DialogSource) => void>(),

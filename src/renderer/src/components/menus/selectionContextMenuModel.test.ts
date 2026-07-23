@@ -5,6 +5,7 @@ import { buildSelectionContextMenuModel } from "./selectionContextMenuModel.js";
 describe("selectionContextMenuModel", () => {
   it("builds base selection and copy sections for prefix selections", () => {
     expect(sectionIds(buildSelectionContextMenuModel([row("prefix:configs/", "prefix")]))).toEqual([
+      ["open-new-tab"],
       ["download", "download-options", "rename", "copy-remote", "delete"],
       ["copy-keys", "copy-uris"],
       ["calculate-size"],

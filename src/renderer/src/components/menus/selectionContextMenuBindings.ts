@@ -7,6 +7,7 @@ export function bindSelectionContextMenuActions({
   calculateFolderSize,
   copySelection,
   openCopyDialog,
+  openFolderInNewTab,
   openMetadataDialog,
   openPresignDialog,
   openRenameDialog,
@@ -36,6 +37,15 @@ export function bindSelectionContextMenuActions({
     onDownloadOptions: () =>
       runContextMenuAction((menu) => void requestDownload(true, menu.rows, menu.source)),
     onMetadata: (key) => runContextMenuAction(() => void openMetadataDialog(key)),
+    onOpenNewTab: (prefix) =>
+      runContextMenuAction((menu) => {
+        const row = menu.rows.find(
+          (candidate) => candidate.type === "prefix" && candidate.key === prefix,
+        );
+        if (row) {
+          void openFolderInNewTab(row);
+        }
+      }),
     onPresign: (key) => runContextMenuAction(() => void openPresignDialog(key)),
     onPreview: (key) => runContextMenuAction(() => void previewObject(key)),
     onRename: () => runContextMenuAction((menu) => openRenameDialog(menu.rows, menu.source)),

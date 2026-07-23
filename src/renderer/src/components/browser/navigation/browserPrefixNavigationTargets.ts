@@ -1,4 +1,4 @@
-import { parentPrefixFor } from "../../../../../shared/model.js";
+import { createDefaultTab, parentPrefixFor } from "../../../../../shared/model.js";
 import type { BrowseTabState, ObjectRow } from "../../../../../shared/types.js";
 import { historyForDestination } from "../../../state/browseTabNavigationHelpers.js";
 
@@ -35,5 +35,17 @@ export function prefixRowNavigationTab(
     selectedRowIds: [],
     loaded: false,
     ...historyForDestination(tab, destination),
+  };
+}
+
+export function prefixRowNewTab(tab: BrowseTabState, row: ObjectRow): BrowseTabState | undefined {
+  if (row.type !== "prefix" || !tab.connectionId || !tab.bucket) {
+    return undefined;
+  }
+  return {
+    ...createDefaultTab(),
+    connectionId: tab.connectionId,
+    bucket: tab.bucket,
+    prefix: row.key,
   };
 }
