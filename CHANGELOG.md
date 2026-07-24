@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.0-alpha.9] - 2026-07-24
+
+- feat: polish and harden the workspace UI
+- refactor: finish shadcn workspace composition
+
 ## [0.1.0-alpha.8] - 2026-07-23
 
 - feat: open folders in new tabs (#35)
