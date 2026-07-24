@@ -22,6 +22,6 @@ export interface ObjectSelectionKeyboardContext {
 
 export interface ObjectSelectionKeyboardController {
   currentKeyboardRowIndex(tab: BrowseTabState): number | undefined;
-  handleTableKeyDown(event: KeyboardEvent<HTMLDivElement>): Promise<void>;
+  handleTableKeyDown(event: KeyboardEvent<HTMLElement>): Promise<void>;
   rowAtKeyboardFocus(tab: BrowseTabState): ObjectRow | undefined;
 }

@@ -44,8 +44,8 @@ export async function expectInspectorResponsivePixels(page: Page): Promise<void>
   });
   expect(metrics.buttonFontSize).toBe(12);
   expect(metrics.clientWidth).toBeGreaterThanOrEqual(280);
-  expect(metrics.iconHeight).toBe(14);
-  expect(metrics.iconWidth).toBe(14);
+  expect(metrics.iconHeight).toBe(12);
+  expect(metrics.iconWidth).toBe(12);
   expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
 
   const screenshot = await inspector.screenshot({ animations: "disabled" });

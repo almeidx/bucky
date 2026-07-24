@@ -29,6 +29,8 @@ describe("presign dialog flow", () => {
     await selectManifest(user);
 
     await chooseInspectorAction(user, "Create presigned URL");
+    await waitFor(() => expect(screen.getByLabelText("Expiration seconds")).toHaveFocus());
+    expect(screen.getByLabelText("Close dialog")).not.toHaveFocus();
     await user.clear(screen.getByLabelText("Expiration seconds"));
     await user.type(screen.getByLabelText("Expiration seconds"), "900");
     await user.type(screen.getByLabelText("Download filename"), "manifest.json");

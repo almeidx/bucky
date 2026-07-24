@@ -13,6 +13,8 @@ describe("object operation dialog download flow", () => {
 
     await user.click(screen.getByLabelText("Download"));
     expect(await screen.findByRole("dialog", { name: "Download" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText("Download destination")).toHaveFocus());
+    expect(screen.getByLabelText("Close dialog")).not.toHaveFocus();
     await user.click(screen.getByLabelText("Choose download destination"));
     await user.selectOptions(screen.getByLabelText("Local conflict policy"), "overwrite");
     await user.click(screen.getByLabelText("Start download"));

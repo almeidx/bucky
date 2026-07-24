@@ -1,3 +1,4 @@
+/* oxlint-disable jsx-a11y/prefer-tag-over-role -- A data-cell in an interactive ARIA grid is explicitly a gridcell. */
 import { flexRender, type Row } from "@tanstack/react-table";
 import { File, Folder, FolderOpen } from "lucide-react";
 import type { ReactElement } from "react";
@@ -9,13 +10,16 @@ import type {
   ObjectTableRowIconKind,
   ObjectTableRowPresentationModel,
 } from "./objectTableRowPresentationModel.js";
+import { objectTableCellElementId } from "./objectTableRowPresentationModel.js";
 
 interface ObjectTableRowCellsProps {
+  activeCellElementId?: string;
   rowModel: Row<ObjectRow>;
   rowPresentation: ObjectTableRowPresentationModel;
 }
 
 export function ObjectTableRowCells({
+  activeCellElementId,
   rowModel,
   rowPresentation,
 }: ObjectTableRowCellsProps): ReactElement {
@@ -23,10 +27,21 @@ export function ObjectTableRowCells({
     <>
       {rowModel.getVisibleCells().map((cell) => {
         const columnMeta = objectTableColumnMeta(cell.column);
+        const cellElementId = objectTableCellElementId(
+          rowPresentation.elementId,
+          columnMeta.ariaColIndex,
+        );
         const renderedCell = flexRender(cell.column.columnDef.cell, cell.getContext());
         if (columnMeta.cellRole === "rowheader") {
           return (
-            <TableHead aria-colindex={columnMeta.ariaColIndex} key={cell.id} scope="row">
+            <TableHead
+              aria-colindex={columnMeta.ariaColIndex}
+              className={columnMeta.colClassName}
+              data-active-cell={activeCellElementId === cellElementId ? "true" : undefined}
+              id={cellElementId}
+              key={cell.id}
+              scope="row"
+            >
               <div className="flex min-w-0 items-center gap-2.5">
                 <ObjectTableRowIcon kind={rowPresentation.iconKind} />
                 <span className="min-w-0 truncate">{renderedCell}</span>
@@ -40,7 +55,14 @@ export function ObjectTableRowCells({
           );
         }
         return (
-          <TableCell aria-colindex={columnMeta.ariaColIndex} key={cell.id}>
+          <TableCell
+            aria-colindex={columnMeta.ariaColIndex}
+            className={columnMeta.colClassName}
+            data-active-cell={activeCellElementId === cellElementId ? "true" : undefined}
+            id={cellElementId}
+            key={cell.id}
+            role="gridcell"
+          >
             {renderedCell}
           </TableCell>
         );

@@ -124,7 +124,7 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await expect(downloadReport.getByText("Download queued.")).toBeVisible();
     const transferHeader = page
       .getByRole("button", { name: "Hide transfers" })
-      .locator("xpath=ancestor::*[@data-slot='item'][1]");
+      .locator("xpath=ancestor::*[@data-slot='card-header'][1]");
     await expect(transferHeader).toContainText("Download queued.");
     await expectTransferDrawerPixels(page);
     await expect(page.locator("[data-slot='dialog-overlay']")).toHaveCount(0);

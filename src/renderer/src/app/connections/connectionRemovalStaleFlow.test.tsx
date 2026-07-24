@@ -121,7 +121,7 @@ describe("connection removal stale flow", () => {
     expect(
       screen.queryByText("Connection removal cleanup failed: State store unavailable."),
     ).not.toBeInTheDocument();
-    expect(screen.getByText("0 connections")).toBeInTheDocument();
+    expect(screen.getByLabelText("Connection count: 0")).toHaveTextContent("0");
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("archive/");
     expect(screen.queryByText("manifest.json")).toBeInTheDocument();
   });
@@ -153,7 +153,7 @@ describe("connection removal stale flow", () => {
     expect(
       await screen.findByText("View state changed. Repeat the action to continue."),
     ).toBeInTheDocument();
-    expect(screen.getByText("0 connections")).toBeInTheDocument();
+    expect(screen.getByLabelText("Connection count: 0")).toHaveTextContent("0");
     expect(screen.queryByRole("alertdialog", { name: "Remove Connection" })).toBeNull();
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("");
     expect(screen.queryByText("manifest.json")).toBeInTheDocument();

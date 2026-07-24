@@ -3,7 +3,7 @@ import type { BucketSummary } from "../../../../shared/types.js";
 import { buildSidebarBucketSectionModel } from "./sidebarBucketSectionModel.js";
 
 describe("sidebarBucketSectionModel", () => {
-  it("builds bucket count labels and active row state", () => {
+  it("builds numeric bucket count labels and active row state", () => {
     expect(
       buildSidebarBucketSectionModel({
         activeBucket: "logs",
@@ -11,7 +11,7 @@ describe("sidebarBucketSectionModel", () => {
         canRetryNotice: false,
       }),
     ).toEqual({
-      countLabel: "2 buckets",
+      countLabel: "2",
       notice: undefined,
       rows: [
         {
@@ -31,9 +31,9 @@ describe("sidebarBucketSectionModel", () => {
     expect(
       buildSidebarBucketSectionModel({ buckets: [bucket("logs")], canRetryNotice: false })
         .countLabel,
-    ).toBe("1 bucket");
+    ).toBe("1");
     expect(buildSidebarBucketSectionModel({ buckets: [], canRetryNotice: false }).countLabel).toBe(
-      "0 buckets",
+      "0",
     );
   });
 

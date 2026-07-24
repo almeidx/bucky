@@ -4,7 +4,12 @@ import "@testing-library/jest-dom/vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { installAppTestHooks, nextTick, renderWithMockApi } from "../../test/appTestHarness.js";
+import {
+  getObjectTableScrollElement,
+  installAppTestHooks,
+  nextTick,
+  renderWithMockApi,
+} from "../../test/appTestHarness.js";
 
 describe("workspace new tab flow", () => {
   installAppTestHooks();
@@ -34,7 +39,9 @@ describe("workspace new tab flow", () => {
     expect(newTab).not.toHaveProperty("bucket");
     const objectList = screen.getByLabelText("Object list");
     expect(within(objectList).queryByText("manifest.json")).not.toBeInTheDocument();
-    expect(within(objectList).getByText("Choose a connection.")).toBeInTheDocument();
+    expect(
+      within(getObjectTableScrollElement(objectList)).getByText("Choose a connection."),
+    ).toBeInTheDocument();
     expect(screen.queryByLabelText("Open bucket example-backups")).not.toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Activate tab New tab" })).toHaveAttribute(
       "aria-selected",

@@ -38,7 +38,7 @@ describe("connection removal last connection flow", () => {
       ),
     );
     expect(screen.queryByLabelText("Select connection AWS")).not.toBeInTheDocument();
-    expect(screen.getByText("0 connections")).toBeInTheDocument();
+    expect(screen.getByLabelText("Connection count: 0")).toHaveTextContent("0");
     expect(await screen.findAllByText("Choose a connection.")).not.toHaveLength(0);
     expect(screen.queryByText("manifest.json")).not.toBeInTheDocument();
   });
@@ -66,7 +66,7 @@ describe("connection removal last connection flow", () => {
         ).toBeGreaterThan(0),
       );
       expect(screen.queryByLabelText("Select connection AWS")).not.toBeInTheDocument();
-      expect(screen.getByText("0 connections")).toBeInTheDocument();
+      expect(screen.getByLabelText("Connection count: 0")).toHaveTextContent("0");
       expect(screen.queryByText("manifest.json")).not.toBeInTheDocument();
       expect(screen.queryByRole("alertdialog", { name: "Remove Connection" })).toBeNull();
       expect(screen.queryByRole("button", { name: "Retry refresh" })).not.toBeInTheDocument();

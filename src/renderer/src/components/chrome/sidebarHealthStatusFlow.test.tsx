@@ -60,11 +60,18 @@ describe("sidebar health status flow", () => {
     });
 
     const connectionRow = await screen.findByRole("button", { name: "Select connection AWS" });
-    expect(connectionRow).toHaveTextContent("AKIA...TEST · error");
+    expect(connectionRow).toHaveTextContent("AKIA...TEST");
     expect(connectionRow).toHaveTextContent("The request signature did not match.");
+    expect(connectionRow).toHaveAccessibleDescription(
+      "AWS S3 · us-east-1 · AKIA...TEST · The request signature did not match. error",
+    );
 
     const pinnedBucket = await screen.findByRole("button", { name: "Open bucket manual-archive" });
     expect(pinnedBucket).toHaveTextContent("pinned");
+    expect(pinnedBucket).toHaveAccessibleDescription("pinned unverified");
+    const pinnedDescriptionIds = pinnedBucket.getAttribute("aria-describedby")?.split(" ") ?? [];
+    expect(pinnedDescriptionIds).toHaveLength(2);
+    expect(document.getElementById(pinnedDescriptionIds[0] ?? "")).toHaveTextContent("pinned");
     expect(
       within(pinnedBucket.closest('[data-slot="sidebar-menu-item"]') as HTMLElement).getByLabelText(
         "Bucket status: unverified",
@@ -73,11 +80,30 @@ describe("sidebar health status flow", () => {
 
     const errorBucket = await screen.findByRole("button", { name: "Open bucket blocked-data" });
     expect(errorBucket).toHaveTextContent("Access denied while validating bucket.");
+    expect(errorBucket).toHaveAccessibleDescription("Access denied while validating bucket. error");
     expect(
       within(errorBucket.closest('[data-slot="sidebar-menu-item"]') as HTMLElement).getByLabelText(
         "Bucket status: error",
       ),
     ).toHaveTextContent("error");
+  });
+
+  it("describes a bucket with no supporting summary by status alone", async () => {
+    await renderWithMockApi({
+      api: {
+        listBuckets: vi.fn(async () => [
+          {
+            name: "plain-data",
+            status: "verified" as const,
+            manuallyPinned: false,
+          },
+        ]),
+      },
+    });
+
+    const bucketRow = await screen.findByRole("button", { name: "Open bucket plain-data" });
+    expect(bucketRow).toHaveAccessibleDescription("verified");
+    expect(bucketRow.getAttribute("aria-describedby")?.split(" ")).toHaveLength(1);
   });
 
   it("falls back to validation messages for connection error details", async () => {

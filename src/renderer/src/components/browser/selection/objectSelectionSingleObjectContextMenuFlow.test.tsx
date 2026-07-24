@@ -104,7 +104,9 @@ describe("object selection single-object context-menu flow", () => {
         }),
       ),
     );
-    expect(screen.queryByRole("menu", { name: "Selection actions" })).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole("menu", { name: "Selection actions" })).not.toBeInTheDocument(),
+    );
     const dialog = expectPreviewOverlay();
     await waitFor(() => expect(dialog).toHaveFocus());
 

@@ -7,7 +7,9 @@ import {
   SidebarMenuItem,
 } from "#components/ui/sidebar";
 import type { BucketSummary } from "../../../../shared/types.js";
+import { BucketContextMenuTrigger } from "../menus/BucketContextMenuTrigger.js";
 import type { SidebarBucketRowModel } from "./sidebarBucketRowModel.js";
+import { buildSidebarRowDescriptionModel } from "./sidebarRowDescriptionModel.js";
 import type { SidebarBucketActions } from "./sidebarTypes.js";
 
 interface SidebarBucketListProps extends Pick<
@@ -29,29 +31,43 @@ export function SidebarBucketList({
     <SidebarMenu>
       {rows.map((bucket) => {
         const sourceBucket = buckets.find((item) => item.name === bucket.name);
+        const description = buildSidebarRowDescriptionModel("bucket", bucket.name, [
+          bucket.statusSummary,
+          bucket.errorDetail,
+        ]);
         return sourceBucket ? (
           <SidebarMenuItem key={bucket.name}>
-            <SidebarMenuButton
-              aria-current={bucket.active ? "page" : undefined}
-              aria-label={`Open bucket ${bucket.name}`}
-              isActive={bucket.active}
-              onAuxClick={(event) => onBucketAuxClick(bucket.name, event)}
-              onClick={() => onChooseBucket(bucket.name)}
-              onContextMenu={(event) => onBucketContextMenu(sourceBucket, event)}
-              size="lg"
-              type="button"
-            >
-              <Folder />
-              <span className="flex min-w-0 flex-1 flex-col items-start">
-                <span className="w-full truncate">{bucket.name}</span>
-                {(bucket.statusSummary || bucket.errorDetail) && (
-                  <span className="w-full truncate">
-                    {[bucket.statusSummary, bucket.errorDetail].filter(Boolean).join(" · ")}
+            <BucketContextMenuTrigger
+              bucket={sourceBucket}
+              trigger={
+                <SidebarMenuButton
+                  aria-current={bucket.active ? "page" : undefined}
+                  aria-describedby={description.ariaDescribedBy}
+                  aria-label={`Open bucket ${bucket.name}`}
+                  className="pr-20"
+                  isActive={bucket.active}
+                  onAuxClick={(event) => onBucketAuxClick(bucket.name, event)}
+                  onClick={() => onChooseBucket(bucket.name)}
+                  onContextMenu={(event) => onBucketContextMenu(sourceBucket, event)}
+                  size="lg"
+                  type="button"
+                >
+                  <Folder />
+                  <span className="flex min-w-0 flex-1 flex-col items-start">
+                    <span className="w-full truncate">{bucket.name}</span>
+                    {description.summary && (
+                      <span className="w-full truncate" id={description.summary.id}>
+                        {description.summary.text}
+                      </span>
+                    )}
                   </span>
-                )}
-              </span>
-            </SidebarMenuButton>
-            <SidebarMenuBadge aria-label={`Bucket status: ${sourceBucket.status}`}>
+                </SidebarMenuButton>
+              }
+            />
+            <SidebarMenuBadge
+              aria-label={`Bucket status: ${sourceBucket.status}`}
+              id={description.statusId}
+            >
               {sourceBucket.status}
             </SidebarMenuBadge>
           </SidebarMenuItem>

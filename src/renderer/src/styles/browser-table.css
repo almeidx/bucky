@@ -1,29 +1,103 @@
 .object-table {
+  container-name: object-table;
+  container-type: inline-size;
   min-height: 0;
   overflow: auto;
 }
 
-.object-table:focus-visible {
+.object-table:has(.object-table-grid:focus-visible) {
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
 
-.object-table > table {
+.object-table table {
   border-collapse: collapse;
 }
 
+.object-table-grid {
+  min-width: 0;
+}
+
+.object-table-grid [data-active-row="true"] > :is(th, td) {
+  box-shadow:
+    inset 0 1px 0 var(--ring),
+    inset 0 -1px 0 var(--ring);
+}
+
+.object-table-grid [data-active-cell="true"] {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
 .object-table-name-column {
-  width: 62%;
+  width: 100%;
 }
 
 .object-table-type-column {
-  width: 12%;
+  display: none;
 }
 
 .object-table-size-column {
-  width: 8%;
+  display: none;
 }
 
 .object-table-modified-column {
-  width: 18%;
+  display: none;
+}
+
+@container object-table (min-width: 30rem) {
+  .object-table-name-column {
+    width: 66%;
+  }
+
+  .object-table-modified-column {
+    display: table-cell;
+    width: 34%;
+  }
+
+  col.object-table-modified-column {
+    display: table-column;
+  }
+}
+
+@container object-table (min-width: 42rem) {
+  .object-table-name-column {
+    width: 60%;
+  }
+
+  .object-table-size-column {
+    display: table-cell;
+    width: 14%;
+  }
+
+  col.object-table-size-column {
+    display: table-column;
+  }
+
+  .object-table-modified-column {
+    width: 26%;
+  }
+}
+
+@container object-table (min-width: 56rem) {
+  .object-table-name-column {
+    width: 62%;
+  }
+
+  .object-table-type-column {
+    display: table-cell;
+    width: 12%;
+  }
+
+  col.object-table-type-column {
+    display: table-column;
+  }
+
+  .object-table-size-column {
+    width: 8%;
+  }
+
+  .object-table-modified-column {
+    width: 18%;
+  }
 }

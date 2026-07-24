@@ -32,6 +32,7 @@ describe("objectSelectionContextMenuController", () => {
         x: 24,
         y: 24,
         rows: [objectRow("a")],
+        triggerId: objectRow("a").id,
       }),
     );
   });

@@ -46,7 +46,7 @@ describe("connection import flow", () => {
     expect(api.setVerboseLogging).toHaveBeenCalledWith(true);
     expect(await screen.findByText("Debug log lines are enabled.")).toBeInTheDocument();
 
-    await user.click(screen.getByLabelText("Close diagnostics"));
+    await user.click(screen.getByRole("button", { name: "Close" }));
 
     expect(api.setLayout).toHaveBeenLastCalledWith(
       expect.objectContaining({ diagnosticsOpen: false }),

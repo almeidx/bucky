@@ -1,8 +1,0 @@
-.transfer-drawer {
-  grid-row: 4;
-  min-height: 0;
-  align-items: stretch;
-  flex-direction: column;
-  flex-wrap: nowrap;
-  overflow: hidden;
-}

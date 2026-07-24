@@ -59,7 +59,9 @@ describe("connection editor validation failure flow", () => {
         hidden: true,
         name: "Select connection AWS",
       });
-      expect(connectionRow).not.toHaveTextContent("AKIA...TEST · loading");
+      expect(connectionRow).toHaveAccessibleDescription(
+        "AWS S3 · us-east-1 · AKIA...TEST verified",
+      );
       expect(api.listBuckets).not.toHaveBeenCalled();
       await nextTick();
       expect(unhandled).toEqual([]);
@@ -103,8 +105,9 @@ describe("connection editor validation failure flow", () => {
         hidden: true,
         name: "Select connection AWS",
       });
-      expect(connectionRow).not.toHaveTextContent("AKIA...TEST · loading");
-      expect(connectionRow).toHaveTextContent("AKIA...TEST · verified");
+      expect(connectionRow).toHaveAccessibleDescription(
+        "AWS S3 · us-east-1 · AKIA...TEST verified",
+      );
       expect(api.snapshot).not.toHaveBeenCalled();
       expect(api.listBuckets).not.toHaveBeenCalled();
       expect(api.createConnection).not.toHaveBeenCalled();

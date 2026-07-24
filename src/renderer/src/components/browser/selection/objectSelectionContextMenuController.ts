@@ -46,7 +46,7 @@ export function createObjectSelectionContextMenuController({
   ): Promise<void> {
     event.preventDefault();
     event.stopPropagation();
-    await openContextMenuForRow(row, index, event.clientX || 24, event.clientY || 24);
+    await openContextMenuForRow(row, index, event.clientX || 24, event.clientY || 24, row.id);
   }
 
   return { openContextMenuForRow, openRowContextMenu };

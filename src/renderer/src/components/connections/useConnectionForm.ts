@@ -12,9 +12,14 @@ import type { ConnectionFormValues } from "./connectionFormTypes.js";
 interface UseConnectionFormOptions {
   connection?: ConnectionMetadata;
   onSubmit(values: ConnectionFormValues): Promise<void>;
+  onSubmitInvalid(values: ConnectionFormValues): void;
 }
 
-export function useConnectionForm({ connection, onSubmit }: UseConnectionFormOptions) {
+export function useConnectionForm({
+  connection,
+  onSubmit,
+  onSubmitInvalid,
+}: UseConnectionFormOptions) {
   const initialEditedFields = initialConnectionFormEditedFields(connection);
   const [endpointEdited, setEndpointEdited] = useState(initialEditedFields.endpoint);
   const [regionEdited, setRegionEdited] = useState(initialEditedFields.region);
@@ -24,6 +29,7 @@ export function useConnectionForm({ connection, onSubmit }: UseConnectionFormOpt
     onSubmit: async ({ value }) => {
       await onSubmit(value);
     },
+    onSubmitInvalid: ({ value }) => onSubmitInvalid(value),
     validators: {
       onSubmit: ({ value }) => validateConnectionFormSubmit(value, connection),
     },

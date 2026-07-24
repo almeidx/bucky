@@ -6,15 +6,20 @@ export async function expectConnectionDialogPixels(dialog: Locator): Promise<voi
   const metrics = await dialog.evaluate((element) => {
     const close = element.querySelector("[data-slot='dialog-close']");
     const nativeSelects = [...element.querySelectorAll("[data-slot='native-select']")];
+    const scrollViewport = element.querySelector("[data-slot='scroll-area-viewport']");
     if (!(element instanceof HTMLElement)) {
       throw new Error("Connection dialog should be an HTML element.");
     }
     if (!(close instanceof HTMLElement)) {
       throw new Error("Connection dialog should expose a close button.");
     }
+    if (!(scrollViewport instanceof HTMLElement)) {
+      throw new Error("Connection dialog should expose a scrollable form viewport.");
+    }
     const dialogRect = element.getBoundingClientRect();
     const closeRect = close.getBoundingClientRect();
     const style = getComputedStyle(element);
+    const scrollViewportStyle = getComputedStyle(scrollViewport);
     const borderLeftWidth = Number.parseFloat(style.borderLeftWidth) || 0;
     const borderRightWidth = Number.parseFloat(style.borderRightWidth) || 0;
     const scrollbarGutter = Math.max(
@@ -32,15 +37,25 @@ export async function expectConnectionDialogPixels(dialog: Locator): Promise<voi
       sectionCount: element.querySelectorAll("[data-slot='field-set']").length,
       overflowY: style.overflowY,
       scrollHeight: element.scrollHeight,
+      scrollViewportClientHeight: scrollViewport.clientHeight,
+      scrollViewportOverflowY: scrollViewportStyle.overflowY,
+      scrollViewportScrollHeight: scrollViewport.scrollHeight,
+      scrollViewportScrollWidth: scrollViewport.scrollWidth,
+      scrollViewportClientWidth: scrollViewport.clientWidth,
       scrollWidth: element.scrollWidth,
     };
   });
   expect(metrics.clientWidth).toBeGreaterThanOrEqual(360);
   expect(metrics.clientWidth).toBeLessThanOrEqual(420);
   expect(metrics.clientHeight).toBeGreaterThanOrEqual(650);
-  expect(metrics.scrollHeight).toBeGreaterThan(metrics.clientHeight);
+  expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.clientHeight + 1);
   expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
-  expect(metrics.overflowY).toBe("auto");
+  expect(metrics.overflowY).toBe("hidden");
+  expect(metrics.scrollViewportScrollHeight).toBeGreaterThan(metrics.scrollViewportClientHeight);
+  expect(metrics.scrollViewportScrollWidth).toBeLessThanOrEqual(
+    metrics.scrollViewportClientWidth + 1,
+  );
+  expect(["auto", "scroll"]).toContain(metrics.scrollViewportOverflowY);
   expect(metrics.closeRightInset).toBeGreaterThanOrEqual(6);
   expect(metrics.closeRightInset).toBeLessThanOrEqual(10);
   expect(metrics.nativeSelectCount).toBe(2);

@@ -26,7 +26,13 @@ export function ThemeToggle(): ReactElement {
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button aria-label={accessibleLabel} size="icon-lg" type="button" variant="outline" />
+          <Button
+            aria-label={accessibleLabel}
+            data-workspace-toolbar-control="theme"
+            size="icon-lg"
+            type="button"
+            variant="outline"
+          />
         }
       >
         <ThemeIcon mode={themeMode} />
@@ -38,15 +44,23 @@ export function ThemeToggle(): ReactElement {
             onValueChange={(value) => setThemeMode(value as ThemeMode)}
             value={themeMode}
           >
-            <DropdownMenuRadioItem closeOnClick value="system">
+            <DropdownMenuRadioItem
+              closeOnClick
+              data-workspace-toolbar-control="theme"
+              value="system"
+            >
               <Monitor />
               System
             </DropdownMenuRadioItem>
-            <DropdownMenuRadioItem closeOnClick value="light">
+            <DropdownMenuRadioItem
+              closeOnClick
+              data-workspace-toolbar-control="theme"
+              value="light"
+            >
               <Sun />
               Light
             </DropdownMenuRadioItem>
-            <DropdownMenuRadioItem closeOnClick value="dark">
+            <DropdownMenuRadioItem closeOnClick data-workspace-toolbar-control="theme" value="dark">
               <Moon />
               Dark
             </DropdownMenuRadioItem>

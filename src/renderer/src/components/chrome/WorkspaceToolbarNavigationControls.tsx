@@ -12,6 +12,7 @@ interface WorkspaceToolbarNavigationControlsProps {
   onNavigateUp: WorkspaceToolbarProps["onNavigateUp"];
   onRefresh: WorkspaceToolbarProps["onRefresh"];
   onUpload: WorkspaceToolbarProps["onUpload"];
+  showSecondaryActions?: boolean;
 }
 
 export function WorkspaceToolbarNavigationControls({
@@ -20,6 +21,7 @@ export function WorkspaceToolbarNavigationControls({
   onNavigateUp,
   onRefresh,
   onUpload,
+  showSecondaryActions = true,
 }: WorkspaceToolbarNavigationControlsProps): ReactElement {
   return (
     <>
@@ -79,41 +81,47 @@ export function WorkspaceToolbarNavigationControls({
           <TooltipContent>{model.upButton.tooltip}</TooltipContent>
         </Tooltip>
       </ButtonGroup>
-      <Tooltip>
-        <TooltipTrigger
-          data-slot="button"
-          render={
-            <Button
-              aria-label="Refresh"
-              onClick={onRefresh}
-              size="icon-lg"
-              type="button"
-              variant="outline"
-            />
-          }
-        >
-          <RefreshCw data-icon="inline-start" />
-        </TooltipTrigger>
-        <TooltipContent>Refresh</TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger
-          data-slot="button"
-          render={
-            <Button
-              aria-label={model.uploadButton.ariaLabel}
-              disabled={model.uploadButton.disabled}
-              onClick={onUpload}
-              size="icon-lg"
-              type="button"
-              variant="outline"
-            />
-          }
-        >
-          <Upload data-icon="inline-start" />
-        </TooltipTrigger>
-        <TooltipContent>{model.uploadButton.tooltip}</TooltipContent>
-      </Tooltip>
+      {showSecondaryActions && (
+        <>
+          <Tooltip>
+            <TooltipTrigger
+              data-slot="button"
+              render={
+                <Button
+                  aria-label="Refresh"
+                  data-workspace-toolbar-control="refresh"
+                  onClick={onRefresh}
+                  size="icon-lg"
+                  type="button"
+                  variant="outline"
+                />
+              }
+            >
+              <RefreshCw data-icon="inline-start" />
+            </TooltipTrigger>
+            <TooltipContent>Refresh</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger
+              data-slot="button"
+              render={
+                <Button
+                  aria-label={model.uploadButton.ariaLabel}
+                  data-workspace-toolbar-control="upload"
+                  disabled={model.uploadButton.disabled}
+                  onClick={onUpload}
+                  size="icon-lg"
+                  type="button"
+                  variant="outline"
+                />
+              }
+            >
+              <Upload data-icon="inline-start" />
+            </TooltipTrigger>
+            <TooltipContent>{model.uploadButton.tooltip}</TooltipContent>
+          </Tooltip>
+        </>
+      )}
     </>
   );
 }

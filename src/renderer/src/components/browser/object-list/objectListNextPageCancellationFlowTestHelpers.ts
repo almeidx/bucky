@@ -35,8 +35,8 @@ export async function startCancelableNextPage(apiOverrides: Partial<BuckyApi> = 
 
   await screen.findByText("first-page.log");
   const objectList = screen.getByLabelText("Object list");
-  makeScrollableNearEnd(objectList);
-  fireEvent.scroll(objectList);
+  const objectListScroll = makeScrollableNearEnd(objectList);
+  fireEvent.scroll(objectListScroll);
 
   await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(2));
   expect(listPrefix).toHaveBeenLastCalledWith(

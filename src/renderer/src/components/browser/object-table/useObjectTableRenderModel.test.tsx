@@ -3,6 +3,7 @@ import { render } from "@testing-library/react";
 import type { ReactElement, RefObject } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ObjectRow } from "../../../../../shared/types.js";
+import { objectRowElementId } from "./objectTableRowPresentationModel.js";
 import { useObjectTableRenderModel } from "./useObjectTableRenderModel.js";
 
 interface VirtualizerOptionsProbe {
@@ -16,14 +17,19 @@ interface VirtualizerProbe {
   getVirtualItems(): [];
   measureElement(element: HTMLTableRowElement | null): void;
   options: VirtualizerOptionsProbe;
+  scrollToIndex(index: number, options: { align: "auto" }): void;
 }
 
+const scrollToIndexMock = vi.hoisted(() =>
+  vi.fn<(index: number, options: { align: "auto" }) => void>(),
+);
 const useVirtualizerMock = vi.hoisted(() =>
   vi.fn<(options: VirtualizerOptionsProbe) => VirtualizerProbe>((options) => ({
     getTotalSize: () => 0,
     getVirtualItems: () => [],
     measureElement: vi.fn<(element: HTMLTableRowElement | null) => void>(),
     options,
+    scrollToIndex: scrollToIndexMock,
   })),
 );
 
@@ -33,6 +39,7 @@ vi.mock("@tanstack/react-virtual", () => ({
 
 describe("useObjectTableRenderModel", () => {
   afterEach(() => {
+    scrollToIndexMock.mockClear();
     useVirtualizerMock.mockClear();
   });
 
@@ -42,6 +49,7 @@ describe("useObjectTableRenderModel", () => {
 
     render(
       <ObjectTableRenderModelProbe
+        activeRowElementId={objectRowElementId("prefix:logs/")}
         focusedTableRef={{ current: scrollElement }}
         rows={[objectRow("object:logs/app.log", "app.log"), objectRow("prefix:logs/", "logs/")]}
         onModel={(nextModel) => {
@@ -58,6 +66,7 @@ describe("useObjectTableRenderModel", () => {
       "lastModified",
     ]);
     expect(model?.virtualizer).toMatchObject({
+      activeRowRendered: true,
       bottomPadding: 0,
       topPadding: 0,
       virtualized: false,
@@ -69,19 +78,22 @@ describe("useObjectTableRenderModel", () => {
     expect(options.count).toBe(2);
     expect(options.getItemKey(0)).toBe("object:logs/app.log");
     expect(options.getScrollElement()).toBe(scrollElement);
+    expect(scrollToIndexMock).toHaveBeenCalledWith(1, { align: "auto" });
   });
 });
 
 function ObjectTableRenderModelProbe({
+  activeRowElementId,
   focusedTableRef,
   onModel,
   rows,
 }: {
+  activeRowElementId?: string;
   focusedTableRef: RefObject<HTMLDivElement | null>;
   onModel(model: ReturnType<typeof useObjectTableRenderModel>): void;
   rows: ObjectRow[];
 }): ReactElement | null {
-  onModel(useObjectTableRenderModel({ focusedTableRef, rows }));
+  onModel(useObjectTableRenderModel({ activeRowElementId, focusedTableRef, rows }));
   return null;
 }
 

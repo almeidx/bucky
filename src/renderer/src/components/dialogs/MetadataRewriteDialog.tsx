@@ -6,6 +6,7 @@ import { DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { metadataRewriteRestoreWarning } from "../../../../shared/model.js";
 import type { DialogStateUpdater, MetadataDialogState } from "../../state/dialogStore.js";
 import { MetadataRewriteFields } from "./MetadataRewriteFields.js";
+import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
 import {
   metadataDialogHasChanges,
   metadataDialogHasDuplicateUserMetadata,
@@ -29,7 +30,7 @@ export function MetadataRewriteDialog({
 
   return (
     <form
-      className="flex flex-col gap-4"
+      className={DIALOG_FORM_LAYOUT_CLASS_NAME}
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
@@ -39,17 +40,19 @@ export function MetadataRewriteDialog({
       <DialogHeader>
         <DialogTitle>Metadata Rewrite</DialogTitle>
       </DialogHeader>
-      <MetadataRewriteFields dialog={dialog} form={form} setDialog={setDialog} />
       <form.Subscribe selector={(state) => state.values}>
         {(values) => {
           const currentDialog = metadataDialogWithFormValues(dialog, values);
           return (
             <>
-              {metadataDialogWarnings(currentDialog).map((warning) => (
-                <Alert key={warning} variant="destructive">
-                  <AlertDescription>{warning}</AlertDescription>
-                </Alert>
-              ))}
+              <DialogScrollableBody>
+                <MetadataRewriteFields dialog={dialog} form={form} setDialog={setDialog} />
+                {metadataDialogWarnings(currentDialog).map((warning) => (
+                  <Alert key={warning} variant="destructive">
+                    <AlertDescription>{warning}</AlertDescription>
+                  </Alert>
+                ))}
+              </DialogScrollableBody>
               <DialogFooter>
                 <Button
                   aria-label="Confirm metadata rewrite"

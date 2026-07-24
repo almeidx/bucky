@@ -27,7 +27,7 @@ interface BrowserPanelProps {
   tableSort?: ObjectTableSortState;
   onCancelLoadAll(): void;
   onCancelPageList(): void;
-  onKeyDown(event: KeyboardEvent<HTMLDivElement>): void;
+  onKeyDown(event: KeyboardEvent<HTMLElement>): void;
   onOpenRow(row: ObjectRow): void;
   onRefresh(): void;
   onRowAuxClick(row: ObjectRow, event: MouseEvent<HTMLTableRowElement>): void;

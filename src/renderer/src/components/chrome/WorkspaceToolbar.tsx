@@ -1,11 +1,14 @@
 import { ListFilter } from "lucide-react";
 import type { ReactElement } from "react";
+import { cn } from "../../lib/utils.js";
 import { PathBar } from "../browser/shell/PathBar.js";
 import { Field, FieldGroup, FieldLabel } from "../ui/field.js";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group.js";
+import { WorkspaceToolbarActionsMenu } from "./WorkspaceToolbarActionsMenu.js";
 import { WorkspaceToolbarLoadStatus } from "./WorkspaceToolbarLoadStatus.js";
 import { WorkspaceToolbarNavigationControls } from "./WorkspaceToolbarNavigationControls.js";
 import { WorkspaceToolbarViewControls } from "./WorkspaceToolbarViewControls.js";
+import { useWorkspaceToolbarLayout } from "./useWorkspaceToolbarLayout.js";
 import { buildWorkspaceToolbarModel } from "./workspaceToolbarModel.js";
 import type { WorkspaceToolbarProps } from "./workspaceTopBarTypes.js";
 
@@ -28,11 +31,19 @@ export function WorkspaceToolbar({
   onUpload,
 }: WorkspaceToolbarProps): ReactElement {
   const model = buildWorkspaceToolbarModel({ activeTab, inspectorOpen, transferDrawerOpen });
+  const { compact, toolbarRef } = useWorkspaceToolbarLayout();
 
   return (
     <div
       aria-label="Object browser"
-      className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-2 xl:grid-cols-[auto_minmax(0,1fr)_minmax(200px,320px)_auto_auto]"
+      className={cn(
+        "grid min-w-0 items-center gap-2",
+        compact
+          ? "grid-cols-[auto_minmax(0,1fr)_auto]"
+          : "grid-cols-[auto_minmax(0,1fr)] xl:grid-cols-[auto_minmax(0,1fr)_minmax(200px,320px)_auto_auto]",
+      )}
+      data-layout={compact ? "compact" : "wide"}
+      ref={toolbarRef}
       role="toolbar"
     >
       <div className="flex shrink-0 items-center gap-2">
@@ -42,10 +53,27 @@ export function WorkspaceToolbar({
           onNavigateUp={onNavigateUp}
           onRefresh={onRefresh}
           onUpload={onUpload}
+          showSecondaryActions={!compact}
         />
       </div>
       <PathBar inputRef={pathInputRef} value={model.pathValue} onSubmit={onPathSubmit} />
-      <div className="col-span-2 grid min-w-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 xl:contents">
+      {compact && (
+        <WorkspaceToolbarActionsMenu
+          model={model}
+          onRefresh={onRefresh}
+          onToggleInspector={onToggleInspector}
+          onToggleTransfers={onToggleTransfers}
+          onUpload={onUpload}
+        />
+      )}
+      <div
+        className={cn(
+          "grid min-w-0 items-center gap-2",
+          compact
+            ? "col-span-3 grid-cols-1 min-[640px]:grid-cols-[minmax(0,1fr)_auto]"
+            : "col-span-2 grid-cols-[minmax(0,1fr)_auto_auto] xl:contents",
+        )}
+      >
         <FieldGroup className="bucket-filter min-w-0">
           <Field>
             <FieldLabel className="sr-only" htmlFor="toolbar-loaded-row-filter">
@@ -72,11 +100,13 @@ export function WorkspaceToolbar({
           visibleRowCount={visibleRowCount}
           onRequestLoadAll={onRequestLoadAll}
         />
-        <WorkspaceToolbarViewControls
-          model={model}
-          onToggleInspector={onToggleInspector}
-          onToggleTransfers={onToggleTransfers}
-        />
+        {!compact && (
+          <WorkspaceToolbarViewControls
+            model={model}
+            onToggleInspector={onToggleInspector}
+            onToggleTransfers={onToggleTransfers}
+          />
+        )}
       </div>
     </div>
   );

@@ -50,7 +50,9 @@ describe("bucket context menu stale navigation flow", () => {
       await screen.findByText("Bucket context changed. Open the bucket menu again to continue."),
     ).toBeInTheDocument();
     expect(api.updateTab).not.toHaveBeenCalled();
-    expect(screen.queryByRole("menu", { name: "Bucket actions" })).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole("menu", { name: "Bucket actions" })).not.toBeInTheDocument(),
+    );
   });
 
   it("ignores stale visible buckets after the active tab loses its connection", async () => {

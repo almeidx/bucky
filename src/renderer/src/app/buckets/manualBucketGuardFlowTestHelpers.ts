@@ -1,5 +1,6 @@
 import { screen } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
+import { chooseSidebarBucketAction } from "../../components/chrome/sidebarBucketActionsTestHelpers.js";
 
 export async function saveAndOpenManualBucket(user: UserEvent, bucketName: string): Promise<void> {
   await fillManualBucketDialog(user, bucketName);
@@ -12,6 +13,6 @@ export async function saveManualBucket(user: UserEvent, bucketName: string): Pro
 }
 
 async function fillManualBucketDialog(user: UserEvent, bucketName: string): Promise<void> {
-  await user.click(await screen.findByLabelText("Add manual bucket"));
+  await chooseSidebarBucketAction(user, "Add manual bucket");
   await user.type(screen.getByLabelText("Manual bucket name"), bucketName);
 }

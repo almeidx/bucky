@@ -32,7 +32,7 @@ export interface ObjectSelectionController {
   applySelectedRowsByIds(rowIds: string[]): Promise<boolean>;
   clearSelectedRows(): Promise<void>;
   currentKeyboardRowIndex(tab: BrowseTabState): number | undefined;
-  handleTableKeyDown(event: KeyboardEvent<HTMLDivElement>): Promise<void>;
+  handleTableKeyDown(event: KeyboardEvent<HTMLElement>): Promise<void>;
   openContextMenuForRow(row: ObjectRow, index: number, x: number, y: number): Promise<void>;
   openRowContextMenu(
     row: ObjectRow,

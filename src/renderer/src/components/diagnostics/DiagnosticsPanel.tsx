@@ -1,4 +1,4 @@
-import { TerminalSquare, X } from "lucide-react";
+import { TerminalSquare } from "lucide-react";
 import type { ReactElement } from "react";
 import type { DiagnosticEntry } from "../../../../shared/types.js";
 import { Button } from "../ui/button.js";
@@ -6,7 +6,6 @@ import { Field, FieldContent, FieldDescription, FieldTitle } from "../ui/field.j
 import { Separator } from "../ui/separator.js";
 import {
   Sheet,
-  SheetClose,
   SheetContent,
   SheetDescription,
   SheetHeader,
@@ -64,32 +63,12 @@ export function DiagnosticsPanel({
           <TooltipContent>Open diagnostics</TooltipContent>
         </Tooltip>
       )}
-      <SheetContent showCloseButton={false}>
-        <SheetHeader className="relative">
+      <SheetContent>
+        <SheetHeader>
           <SheetTitle>Diagnostics</SheetTitle>
           <SheetDescription>
             Inspect runtime warnings and provider request details.
           </SheetDescription>
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <SheetClose
-                  render={
-                    <Button
-                      aria-label="Close diagnostics"
-                      className="absolute top-4 right-4"
-                      size="icon-sm"
-                      type="button"
-                      variant="ghost"
-                    />
-                  }
-                />
-              }
-            >
-              <X data-icon="inline-start" />
-            </TooltipTrigger>
-            <TooltipContent>Close diagnostics</TooltipContent>
-          </Tooltip>
         </SheetHeader>
         <Separator />
         <div className="flex min-h-0 flex-1 flex-col">

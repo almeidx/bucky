@@ -72,8 +72,8 @@ describe("object list next-page recovery flow", () => {
       ),
     ).toHaveTextContent("verified");
     const objectList = screen.getByLabelText("Object list");
-    makeScrollableNearEnd(objectList);
-    fireEvent.scroll(objectList);
+    const objectListScroll = makeScrollableNearEnd(objectList);
+    fireEvent.scroll(objectListScroll);
 
     expect(await screen.findAllByText("The provider is offline.")).not.toHaveLength(0);
     bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
@@ -86,7 +86,7 @@ describe("object list next-page recovery flow", () => {
     expect(screen.getByText("More available")).toBeInTheDocument();
     expect(listPrefix).toHaveBeenCalledTimes(2);
 
-    fireEvent.scroll(objectList);
+    fireEvent.scroll(objectListScroll);
 
     expect(await screen.findByText("next-page.log")).toBeInTheDocument();
     bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
@@ -126,8 +126,8 @@ describe("object list next-page recovery flow", () => {
 
     await screen.findByText("first-page.log");
     const objectList = screen.getByLabelText("Object list");
-    makeScrollableNearEnd(objectList);
-    fireEvent.scroll(objectList);
+    const objectListScroll = makeScrollableNearEnd(objectList);
+    fireEvent.scroll(objectListScroll);
 
     expect(await screen.findByText("Next page load failed.")).toBeInTheDocument();
     expect(screen.getByText("first-page.log")).toBeInTheDocument();
@@ -162,8 +162,8 @@ describe("object list next-page recovery flow", () => {
 
     await screen.findByText("first-page.log");
     const objectList = screen.getByLabelText("Object list");
-    makeScrollableNearEnd(objectList);
-    fireEvent.scroll(objectList);
+    const objectListScroll = makeScrollableNearEnd(objectList);
+    fireEvent.scroll(objectListScroll);
 
     expect(await screen.findByText("Continuation token expired.")).toBeInTheDocument();
     expect(screen.getByText("first-page.log")).toBeInTheDocument();

@@ -68,7 +68,7 @@ describe("diagnostics layout flow", () => {
       expect(panel).toHaveAttribute("data-slot", "sheet-content");
       expect(document.querySelector('[data-slot="sheet-overlay"]')).toBeInTheDocument();
 
-      await user.click(screen.getByLabelText("Close diagnostics"));
+      await user.click(screen.getByRole("button", { name: "Close" }));
 
       expect(api.setLayout).toHaveBeenCalledWith(
         expect.objectContaining({ diagnosticsOpen: false }),

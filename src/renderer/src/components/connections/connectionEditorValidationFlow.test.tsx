@@ -46,7 +46,8 @@ describe("connection editor validation flow", () => {
       hidden: true,
       name: "Select connection AWS",
     });
-    expect(connectionRow).toHaveTextContent("AKIA...TEST · loading");
+    expect(connectionRow).toHaveTextContent("AKIA...TEST");
+    expect(connectionRow).toHaveAccessibleDescription("AWS S3 · us-east-1 · AKIA...TEST loading");
 
     validation.resolve({
       ok: true,
@@ -55,6 +56,10 @@ describe("connection editor validation flow", () => {
     });
 
     expect(await screen.findByText("Verified")).toBeInTheDocument();
-    await waitFor(() => expect(connectionRow).toHaveTextContent("AKIA...TEST · verified"));
+    await waitFor(() =>
+      expect(connectionRow).toHaveAccessibleDescription(
+        "AWS S3 · us-east-1 · AKIA...TEST verified",
+      ),
+    );
   });
 });

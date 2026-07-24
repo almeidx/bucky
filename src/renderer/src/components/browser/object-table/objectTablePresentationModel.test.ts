@@ -77,10 +77,11 @@ describe("objectTablePresentationModel", () => {
   it("builds inactive and active sort header presentation state", () => {
     expect(buildObjectTableSortHeaderModel("name", 1, undefined)).toEqual({
       ariaLabel: "Sort by name",
-      ariaSort: "none",
+      ariaSort: undefined,
       buttonVariant: "ghost",
       column: "name",
       columnIndex: 1,
+      description: "Not currently sorted by name. Activating sorts ascending.",
       icon: ChevronsUpDown,
       label: "Name",
     });
@@ -89,6 +90,7 @@ describe("objectTablePresentationModel", () => {
     ).toMatchObject({
       ariaSort: "ascending",
       buttonVariant: "secondary",
+      description: "Currently sorted by size, ascending. Activating reverses to descending.",
       icon: ArrowUp,
     });
     expect(
@@ -100,6 +102,8 @@ describe("objectTablePresentationModel", () => {
       ariaLabel: "Sort by last modified",
       ariaSort: "descending",
       buttonVariant: "secondary",
+      description:
+        "Currently sorted by last modified, descending. Activating reverses to ascending.",
       icon: ArrowDown,
     });
   });

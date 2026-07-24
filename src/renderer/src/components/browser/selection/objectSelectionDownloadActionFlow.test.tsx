@@ -47,7 +47,9 @@ describe("object selection download action flow", () => {
         conflictPolicy: "ask",
       }),
     );
-    expect(screen.queryByRole("menu", { name: "Selection actions" })).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole("menu", { name: "Selection actions" })).not.toBeInTheDocument(),
+    );
 
     vi.mocked(api.localPathExists).mockClear();
     vi.mocked(api.startDownload).mockClear();

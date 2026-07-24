@@ -45,10 +45,10 @@ describe("object list next-page flow", () => {
 
     await screen.findByText("first-page.log");
     const objectList = screen.getByLabelText("Object list");
-    makeScrollableNearEnd(objectList);
+    const objectListScroll = makeScrollableNearEnd(objectList);
 
-    fireEvent.scroll(objectList);
-    fireEvent.scroll(objectList);
+    fireEvent.scroll(objectListScroll);
+    fireEvent.scroll(objectListScroll);
 
     await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(2));
     expect(listPrefix).toHaveBeenLastCalledWith(
@@ -56,7 +56,7 @@ describe("object list next-page flow", () => {
     );
     expect(await screen.findByText("Loading next page.")).toBeInTheDocument();
 
-    fireEvent.scroll(objectList);
+    fireEvent.scroll(objectListScroll);
     await nextTick();
 
     expect(listPrefix).toHaveBeenCalledTimes(2);
@@ -104,9 +104,9 @@ describe("object list next-page flow", () => {
 
     await screen.findByText("first-page.log");
     const objectList = screen.getByLabelText("Object list");
-    makeScrollableAwayFromEnd(objectList);
+    const objectListScroll = makeScrollableAwayFromEnd(objectList);
 
-    fireEvent.scroll(objectList);
+    fireEvent.scroll(objectListScroll);
     await nextTick();
 
     expect(listPrefix).toHaveBeenCalledTimes(1);
@@ -136,9 +136,9 @@ describe("object list next-page flow", () => {
     await screen.findByText("complete.log");
     const objectList = screen.getByLabelText("Object list");
     listPrefix.mockClear();
-    makeScrollableNearEnd(objectList);
+    const objectListScroll = makeScrollableNearEnd(objectList);
 
-    fireEvent.scroll(objectList);
+    fireEvent.scroll(objectListScroll);
     await nextTick();
 
     expect(listPrefix).not.toHaveBeenCalled();

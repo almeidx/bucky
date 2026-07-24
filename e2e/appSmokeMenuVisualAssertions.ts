@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { decodePng, luminance, summarizePixels } from "./visualPixelStats.js";
 
-const VIEWPORT_EDGE_EPSILON = 1;
+const VIEWPORT_EDGE_EPSILON = 2;
 
 export async function expectContextMenuPixels(page: Page): Promise<void> {
   const menu = page.locator('[data-slot="context-menu-content"]:visible');

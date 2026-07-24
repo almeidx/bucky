@@ -1,5 +1,5 @@
 import { flexRender, type Header, type HeaderGroup } from "@tanstack/react-table";
-import type { ReactElement } from "react";
+import { type ReactElement, useId } from "react";
 import { Button } from "#components/ui/button";
 import { TableHead, TableHeader, TableRow } from "#components/ui/table";
 import type { ObjectRow } from "../../../../../shared/types.js";
@@ -8,22 +8,30 @@ import { buildObjectTableSortHeaderModel } from "./objectTableSortHeaderModel.js
 import type { ObjectTableSortColumn, ObjectTableSortState } from "./objectTableTypes.js";
 
 interface ObjectTableHeaderProps {
+  controlOwnerId: string;
   headerGroups: HeaderGroup<ObjectRow>[];
   sort?: ObjectTableSortState;
   onSort(column: ObjectTableSortColumn): Promise<void>;
 }
 
 export function ObjectTableHeader({
+  controlOwnerId,
   headerGroups,
   sort,
   onSort,
 }: ObjectTableHeaderProps): ReactElement {
   return (
-    <TableHeader className="sticky top-0 z-1 bg-background">
+    <TableHeader className="bg-background" role="presentation">
       {headerGroups.map((headerGroup) => (
-        <TableRow aria-rowindex={1} key={headerGroup.id}>
+        <TableRow key={headerGroup.id} role="presentation">
           {headerGroup.headers.map((header) => (
-            <SortHeader header={header} key={header.id} sort={sort} onSort={onSort} />
+            <SortHeader
+              controlOwnerId={controlOwnerId}
+              header={header}
+              key={header.id}
+              sort={sort}
+              onSort={onSort}
+            />
           ))}
         </TableRow>
       ))}
@@ -32,15 +40,18 @@ export function ObjectTableHeader({
 }
 
 function SortHeader({
+  controlOwnerId,
   header,
   sort,
   onSort,
 }: {
+  controlOwnerId: string;
   header: Header<ObjectRow, unknown>;
   sort?: ObjectTableSortState;
   onSort(column: ObjectTableSortColumn): Promise<void>;
 }): ReactElement {
   const columnMeta = objectTableColumnMeta(header.column);
+  const descriptionId = useId();
   const model = buildObjectTableSortHeaderModel(
     columnMeta.sortColumn,
     columnMeta.ariaColIndex,
@@ -49,10 +60,14 @@ function SortHeader({
   );
   const SortIcon = model.icon;
   return (
-    <TableHead aria-colindex={model.columnIndex} aria-sort={model.ariaSort} scope="col">
+    <TableHead className={columnMeta.colClassName} role="presentation">
       <Button
+        aria-describedby={descriptionId}
         aria-label={model.ariaLabel}
         className="w-full justify-start"
+        data-object-table-sort-column={model.column}
+        data-object-table-sort-control="wide"
+        data-object-table-sort-owner={controlOwnerId}
         onClick={() => void onSort(model.column)}
         size="sm"
         type="button"
@@ -61,6 +76,9 @@ function SortHeader({
         <span>{flexRender(header.column.columnDef.header, header.getContext())}</span>
         <SortIcon aria-hidden="true" data-icon="inline-end" />
       </Button>
+      <span className="sr-only" id={descriptionId}>
+        {model.description}
+      </span>
     </TableHead>
   );
 }

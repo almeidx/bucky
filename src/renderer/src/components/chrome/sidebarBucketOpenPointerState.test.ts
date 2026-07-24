@@ -27,6 +27,7 @@ describe("sidebar bucket open pointer state", () => {
       y: 260,
       bucket: menuBucket,
       source: menuSource,
+      triggerId: "logs",
     });
   });
 });

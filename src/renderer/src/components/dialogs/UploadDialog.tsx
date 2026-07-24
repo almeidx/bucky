@@ -7,6 +7,7 @@ import { Button } from "#components/ui/button";
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { Field, FieldGroup, FieldLabel } from "../ui/field.js";
 import { NativeSelect, NativeSelectOption } from "../ui/native-select.js";
+import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
 import { useUploadDialogForm } from "./useUploadDialogForm.js";
 
 export function UploadDialog({
@@ -28,7 +29,7 @@ export function UploadDialog({
 
   return (
     <form
-      className="flex flex-col gap-4"
+      className={DIALOG_FORM_LAYOUT_CLASS_NAME}
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
@@ -42,40 +43,44 @@ export function UploadDialog({
           {prefix ? ` under ${prefix}` : ""}.
         </DialogDescription>
       </DialogHeader>
-      <PreviewItemList
-        aria-label="Items to upload"
-        items={[
-          ...paths.slice(0, 6),
-          ...(paths.length > 6 ? [`${paths.length - 6} more item(s)`] : []),
-        ]}
-      />
-      <FieldGroup>
-        <form.Field name="conflictPolicy">
-          {(field) => (
-            <Field>
-              <FieldLabel htmlFor="upload-remote-conflict-policy">
-                Remote conflict policy
-              </FieldLabel>
-              <NativeSelect
-                aria-label="Remote conflict policy"
-                id="upload-remote-conflict-policy"
-                name={field.name}
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(event) => {
-                  const policy = event.currentTarget.value as UploadRequest["conflictPolicy"];
-                  field.handleChange(policy);
-                  onConflictPolicyChange(policy);
-                }}
-              >
-                <NativeSelectOption value="overwrite">Overwrite remote objects</NativeSelectOption>
-                <NativeSelectOption value="skip">Skip remote objects</NativeSelectOption>
-                <NativeSelectOption value="cancel">Cancel conflicting uploads</NativeSelectOption>
-              </NativeSelect>
-            </Field>
-          )}
-        </form.Field>
-      </FieldGroup>
+      <DialogScrollableBody>
+        <PreviewItemList
+          aria-label="Items to upload"
+          items={[
+            ...paths.slice(0, 6),
+            ...(paths.length > 6 ? [`${paths.length - 6} more item(s)`] : []),
+          ]}
+        />
+        <FieldGroup>
+          <form.Field name="conflictPolicy">
+            {(field) => (
+              <Field>
+                <FieldLabel htmlFor="upload-remote-conflict-policy">
+                  Remote conflict policy
+                </FieldLabel>
+                <NativeSelect
+                  aria-label="Remote conflict policy"
+                  id="upload-remote-conflict-policy"
+                  name={field.name}
+                  value={field.state.value}
+                  onBlur={field.handleBlur}
+                  onChange={(event) => {
+                    const policy = event.currentTarget.value as UploadRequest["conflictPolicy"];
+                    field.handleChange(policy);
+                    onConflictPolicyChange(policy);
+                  }}
+                >
+                  <NativeSelectOption value="overwrite">
+                    Overwrite remote objects
+                  </NativeSelectOption>
+                  <NativeSelectOption value="skip">Skip remote objects</NativeSelectOption>
+                  <NativeSelectOption value="cancel">Cancel conflicting uploads</NativeSelectOption>
+                </NativeSelect>
+              </Field>
+            )}
+          </form.Field>
+        </FieldGroup>
+      </DialogScrollableBody>
       <DialogFooter>
         <Button aria-label="Start upload" type="submit" variant="outline">
           <Upload data-icon="inline-start" />

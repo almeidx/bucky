@@ -5,7 +5,7 @@ import { buildSidebarConnectionSectionModel } from "./sidebarConnectionSectionMo
 const connectionId = "connection-1" as ConnectionId;
 
 describe("sidebarConnectionSectionModel", () => {
-  it("builds pluralized count labels and active connection rows", () => {
+  it("builds numeric count labels and active connection rows", () => {
     const first = connection();
     const second = connection({
       displayName: "Archive",
@@ -20,37 +20,35 @@ describe("sidebarConnectionSectionModel", () => {
         connections: [first, second],
       }),
     ).toEqual({
-      countLabel: "2 connections",
+      countLabel: "2",
       rows: [
         {
           active: false,
+          credentialSummary: "AKIA...TEST",
           displayName: "AWS",
           errorDetail: undefined,
           id: connectionId,
           providerSummary: "AWS S3 · us-east-1",
           status: "verified",
-          statusSummary: "AKIA...TEST · verified",
         },
         {
           active: true,
+          credentialSummary: "AKIA...TEST",
           displayName: "Archive",
           errorDetail: undefined,
           id: "connection-2",
           providerSummary: "Backblaze B2 S3 · us-west-004",
           status: "verified",
-          statusSummary: "AKIA...TEST · verified",
         },
       ],
     });
   });
 
-  it("renders singular and zero connection counts", () => {
+  it("renders singular and zero numeric connection counts", () => {
     expect(buildSidebarConnectionSectionModel({ connections: [connection()] }).countLabel).toBe(
-      "1 connection",
+      "1",
     );
-    expect(buildSidebarConnectionSectionModel({ connections: [] }).countLabel).toBe(
-      "0 connections",
-    );
+    expect(buildSidebarConnectionSectionModel({ connections: [] }).countLabel).toBe("0");
   });
 
   it("omits region separators for regionless custom connections", () => {
@@ -66,8 +64,8 @@ describe("sidebarConnectionSectionModel", () => {
         ],
       }).rows[0],
     ).toMatchObject({
+      credentialSummary: "custom",
       providerSummary: "Custom S3-compatible",
-      statusSummary: "custom · unverified",
     });
   });
 
@@ -78,9 +76,9 @@ describe("sidebarConnectionSectionModel", () => {
         testingConnectionId: connectionId,
       }).rows[0],
     ).toMatchObject({
+      credentialSummary: "AKIA...TEST",
       errorDetail: undefined,
       status: "loading",
-      statusSummary: "AKIA...TEST · loading",
     });
   });
 

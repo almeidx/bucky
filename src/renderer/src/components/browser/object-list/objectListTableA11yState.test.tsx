@@ -42,6 +42,9 @@ describe("object list table a11y state", () => {
     });
 
     const objectList = await screen.findByLabelText("Object list");
+    expect(objectList).toHaveAttribute("aria-multiselectable", "true");
+    expect(screen.getByText("No selection")).toHaveAttribute("aria-atomic", "true");
+    expect(screen.getByText("No selection")).toHaveAttribute("aria-live", "polite");
     expect(within(objectList).getByText("Warning")).toBeVisible();
     expect(
       within(objectList).getByText("Error: The provider returned malformed object metadata."),
@@ -59,7 +62,7 @@ describe("object list table a11y state", () => {
     );
   });
 
-  it("exposes every sortable table column as a human-labeled header control", async () => {
+  it("keeps sortable controls outside the single-tab-stop grid", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
 
@@ -77,15 +80,16 @@ describe("object list table a11y state", () => {
     ).toEqual(["1", "2", "3", "4"]);
 
     for (const label of ["name", "type", "size", "last modified"]) {
-      expect(within(objectList).getByRole("button", { name: `Sort by ${label}` })).toBeVisible();
+      expect(screen.getByRole("button", { name: `Sort by ${label}` })).toBeVisible();
     }
+    expect(within(objectList).queryByRole("button")).not.toBeInTheDocument();
     expect(within(objectList).queryByRole("button", { name: "Sort by lastModified" })).toBeNull();
     expect(within(objectList).queryByRole("button", { name: "Sort by storage class" })).toBeNull();
     expect(within(objectList).queryByText("Modified")).not.toBeInTheDocument();
     expect(within(objectList).queryByText("Storage class")).not.toBeInTheDocument();
 
     vi.mocked(api.updateTab).mockClear();
-    await user.click(within(objectList).getByRole("button", { name: "Sort by last modified" }));
+    await user.click(screen.getByRole("button", { name: "Sort by last modified" }));
 
     await waitFor(() =>
       expect(api.updateTab).toHaveBeenLastCalledWith(

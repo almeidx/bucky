@@ -19,6 +19,7 @@ describe("sidebar bucket open pointer actions", () => {
       y: 260,
       bucket: bucket("logs"),
       source: { tabId, connectionId },
+      triggerId: "logs",
     });
     expect(noSource.showBucketContextMenu).not.toHaveBeenCalled();
   });

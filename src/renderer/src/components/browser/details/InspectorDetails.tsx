@@ -7,10 +7,11 @@ import {
   ItemActions,
   ItemContent,
   ItemDescription,
+  ItemFooter,
+  ItemHeader,
   ItemMedia,
   ItemTitle,
 } from "#components/ui/item";
-import { Separator } from "#components/ui/separator";
 import type { HeadObjectDetails } from "../../../../../shared/types.js";
 import { InspectorDetailsActions } from "./InspectorDetailsActions.js";
 import { InspectorDetailsFieldList } from "./InspectorDetailsFieldList.js";
@@ -52,39 +53,42 @@ export function InspectorDetails({
 
   return (
     <>
-      <div className="p-4">
-        <Item size="sm" variant="muted">
-          <ItemMedia variant="icon">
-            <File />
-          </ItemMedia>
-          <ItemContent className="min-w-0">
-            <ItemTitle className="max-w-full">
-              <h2 className="truncate">{model.title}</h2>
-            </ItemTitle>
-            <ItemDescription className="line-clamp-1">{model.subtitle}</ItemDescription>
-          </ItemContent>
-          <ItemActions>
-            <Badge variant="secondary">{model.kindLabel}</Badge>
-          </ItemActions>
+      <div className="p-2">
+        <Item size="xs" variant="muted">
+          <ItemHeader>
+            <ItemMedia variant="icon">
+              <File />
+            </ItemMedia>
+            <ItemContent className="min-w-0">
+              <ItemTitle className="max-w-full">
+                <h2 className="truncate">{model.title}</h2>
+              </ItemTitle>
+              <ItemDescription className="line-clamp-1">{model.subtitle}</ItemDescription>
+            </ItemContent>
+            <ItemActions>
+              <Badge variant="secondary">{model.kindLabel}</Badge>
+            </ItemActions>
+          </ItemHeader>
+          <ItemFooter className="min-w-0">
+            <InspectorDetailsActions
+              previewPending={previewPending}
+              onCopyBucket={onCopyBucket}
+              onCopyRawKey={onCopyRawKey}
+              onCopyS3Uri={onCopyS3Uri}
+              onDelete={onDelete}
+              onDownload={onDownload}
+              onMetadata={onMetadata}
+              onPresign={onPresign}
+              onPreview={onPreview}
+              onRename={onRename}
+              onTags={onTags}
+            />
+          </ItemFooter>
         </Item>
       </div>
-      <Separator />
-      <InspectorDetailsActions
-        previewPending={previewPending}
-        onCopyBucket={onCopyBucket}
-        onCopyRawKey={onCopyRawKey}
-        onCopyS3Uri={onCopyS3Uri}
-        onDelete={onDelete}
-        onDownload={onDownload}
-        onMetadata={onMetadata}
-        onPresign={onPresign}
-        onPreview={onPreview}
-        onRename={onRename}
-        onTags={onTags}
-      />
       <InspectorDetailsFieldList sections={model.sections} />
       {model.versioningWarning && (
-        <div className="p-4">
+        <div className="px-2 pb-2">
           <Alert>
             <AlertTriangle />
             <AlertTitle>Versioning notice</AlertTitle>

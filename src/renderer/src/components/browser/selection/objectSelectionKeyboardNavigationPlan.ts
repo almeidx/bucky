@@ -7,13 +7,14 @@ import type {
 } from "./objectSelectionKeyboardPlanTypes.js";
 
 export function isKeyboardNavigationKey(key: string): boolean {
-  return key === "ArrowDown" || key === "ArrowUp";
+  return ["ArrowDown", "ArrowUp", "End", "Home", "PageDown", "PageUp"].includes(key);
 }
 
 export function objectSelectionNavigationKeyboardPlan({
   activeTab,
   focusedRowId,
   key,
+  pageSize,
   rows,
   selectedIndexAnchor,
   shiftKey,
@@ -22,7 +23,6 @@ export function objectSelectionNavigationKeyboardPlan({
   if (!activeTab || visibleRows.length === 0 || !isKeyboardNavigationKey(key)) {
     return noopKeyboardPlan();
   }
-  const direction = key === "ArrowDown" ? 1 : -1;
   const currentIndex = currentKeyboardRowIndex({
     focusedRowId,
     rows,
@@ -30,8 +30,12 @@ export function objectSelectionNavigationKeyboardPlan({
     tab: activeTab,
     visibleRows,
   });
-  const baseIndex = currentIndex ?? (direction > 0 ? -1 : visibleRows.length);
-  const nextIndex = clampedVisibleRowIndex(baseIndex + direction, visibleRows);
+  const nextIndex = keyboardNavigationTargetIndex({
+    currentIndex,
+    key,
+    pageSize,
+    visibleRows,
+  });
   const nextRow = visibleRows[nextIndex];
   if (!nextRow) {
     return noopKeyboardPlan();
@@ -49,4 +53,42 @@ export function objectSelectionNavigationKeyboardPlan({
     selectedRows: shiftKey ? rowRange(visibleRows, anchor, nextIndex) : [nextRow],
     stopPropagation: false,
   };
+}
+
+function keyboardNavigationTargetIndex({
+  currentIndex,
+  key,
+  pageSize,
+  visibleRows,
+}: {
+  currentIndex?: number;
+  key: string;
+  pageSize: number;
+  visibleRows: ObjectSelectionKeyboardPlanOptions["visibleRows"];
+}): number {
+  const lastIndex = visibleRows.length - 1;
+  const pageStep = Math.max(1, Math.floor(pageSize));
+
+  if (key === "Home") {
+    return 0;
+  }
+  if (key === "End") {
+    return lastIndex;
+  }
+  if (key === "PageDown") {
+    return clampedVisibleRowIndex(
+      currentIndex === undefined ? 0 : currentIndex + pageStep,
+      visibleRows,
+    );
+  }
+  if (key === "PageUp") {
+    return clampedVisibleRowIndex(
+      currentIndex === undefined ? lastIndex : currentIndex - pageStep,
+      visibleRows,
+    );
+  }
+
+  const direction = key === "ArrowDown" ? 1 : -1;
+  const baseIndex = currentIndex ?? (direction > 0 ? -1 : visibleRows.length);
+  return clampedVisibleRowIndex(baseIndex + direction, visibleRows);
 }

@@ -1,7 +1,10 @@
-import type { ReactElement } from "react";
+import { useRef, type ReactElement } from "react";
+import type { ConnectionMetadata } from "../../../../shared/types.js";
+import { DIALOG_FORM_LAYOUT_CLASS_NAME } from "../dialogs/DialogScrollableBody.js";
 import { ConnectionFormContent } from "./ConnectionFormContent.js";
+import { validateConnectionFormSubmit } from "./connectionFormSubmitValidation.js";
 import { useConnectionForm } from "./useConnectionForm.js";
-import type { ConnectionFormProps } from "./connectionFormTypes.js";
+import type { ConnectionFormProps, ConnectionFormValues } from "./connectionFormTypes.js";
 
 export function ConnectionForm({
   connection,
@@ -21,18 +24,29 @@ export function ConnectionForm({
   onTest,
   onRemove,
 }: ConnectionFormProps): ReactElement {
+  const formElementRef = useRef<HTMLFormElement>(null);
   const {
     form,
     applyProviderTemplate,
     markAddressingEdited,
     markEndpointEdited,
     markRegionEdited,
-  } = useConnectionForm({ connection, onSubmit });
+  } = useConnectionForm({
+    connection,
+    onSubmit,
+    onSubmitInvalid: (values) => {
+      const formElement = formElementRef.current;
+      if (formElement) {
+        focusFirstInvalidConnectionControl(formElement, values, connection);
+      }
+    },
+  });
 
   return (
     <form
-      className="grid gap-4"
+      className={DIALOG_FORM_LAYOUT_CLASS_NAME}
       noValidate
+      ref={formElementRef}
       onSubmit={(event) => {
         event.preventDefault();
         void form.handleSubmit();
@@ -62,4 +76,31 @@ export function ConnectionForm({
       />
     </form>
   );
+}
+
+function focusFirstInvalidConnectionControl(
+  formElement: HTMLFormElement,
+  values: ConnectionFormValues,
+  connection?: ConnectionMetadata,
+): void {
+  const submitErrors = validateConnectionFormSubmit(values, connection);
+  if (!submitErrors) {
+    return;
+  }
+
+  const invalidFieldNames = new Set(Object.keys(submitErrors.fields));
+  const invalidControl = Array.from(formElement.elements).find(
+    (control): control is HTMLElement =>
+      control instanceof HTMLElement && invalidFieldNames.has(control.getAttribute("name") ?? ""),
+  );
+  if (!invalidControl) {
+    return;
+  }
+
+  invalidControl.focus({ preventScroll: true });
+  const focusedControl =
+    document.activeElement instanceof HTMLElement && formElement.contains(document.activeElement)
+      ? document.activeElement
+      : invalidControl;
+  focusedControl.scrollIntoView({ block: "nearest" });
 }

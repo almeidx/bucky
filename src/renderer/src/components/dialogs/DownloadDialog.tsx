@@ -3,6 +3,7 @@ import { type ReactElement } from "react";
 import { Button } from "#components/ui/button";
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { FieldGroup } from "../ui/field.js";
+import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
 import { DownloadDestinationControls } from "./DownloadDestinationControls.js";
 import { DownloadOptionsControls } from "./DownloadOptionsControls.js";
 import type { DownloadConflictPolicy, DownloadDialogModel } from "./dialogContentState.js";
@@ -42,7 +43,7 @@ export function DownloadDialog({
 
   return (
     <form
-      className="flex flex-col gap-4"
+      className={DIALOG_FORM_LAYOUT_CLASS_NAME}
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
@@ -56,22 +57,24 @@ export function DownloadDialog({
           {model.prefixDiscoveryMessage && ` ${model.prefixDiscoveryMessage}`}
         </DialogDescription>
       </DialogHeader>
-      <FieldGroup>
-        <DownloadDestinationControls
-          form={form}
-          model={model}
-          chooseDestination={chooseDestination}
-          chooseFileDestination={chooseFileDestination}
-          onDestinationChange={onDestinationChange}
-        />
-        <DownloadOptionsControls
-          form={form}
-          model={model}
-          onAlwaysAskChange={onAlwaysAskChange}
-          onConflictPolicyChange={onConflictPolicyChange}
-          onRememberDefaultChange={onRememberDefaultChange}
-        />
-      </FieldGroup>
+      <DialogScrollableBody>
+        <FieldGroup>
+          <DownloadDestinationControls
+            form={form}
+            model={model}
+            chooseDestination={chooseDestination}
+            chooseFileDestination={chooseFileDestination}
+            onDestinationChange={onDestinationChange}
+          />
+          <DownloadOptionsControls
+            form={form}
+            model={model}
+            onAlwaysAskChange={onAlwaysAskChange}
+            onConflictPolicyChange={onConflictPolicyChange}
+            onRememberDefaultChange={onRememberDefaultChange}
+          />
+        </FieldGroup>
+      </DialogScrollableBody>
       <DialogFooter>
         <Button aria-label={model.startButton.ariaLabel} type="submit" variant="outline">
           <Download data-icon="inline-start" />

@@ -13,8 +13,8 @@ describe("command palette no-connection shell flow", () => {
     await renderNoConnectionShell();
     const user = userEvent.setup();
 
-    expect(await screen.findByText("0 connections")).toBeInTheDocument();
-    expect(screen.getByText("0 buckets")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Connection count: 0")).toHaveTextContent("0");
+    expect(screen.getByLabelText("Bucket count: 0")).toHaveTextContent("0");
     expect(screen.queryByLabelText("Open bucket example-backups")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "New connection" }));
@@ -28,21 +28,24 @@ describe("command palette no-connection shell flow", () => {
 
     const backdrop = document.querySelector("[data-slot='dialog-overlay']");
     expect(backdrop).toBeInstanceOf(HTMLElement);
-    await waitFor(() => expect(connectionDialog.getByLabelText("Close dialog")).toHaveFocus());
+    await waitFor(() =>
+      expect(connectionDialog.getByRole("button", { name: "Import connections" })).toHaveFocus(),
+    );
+    expect(connectionDialog.getByLabelText("Close dialog")).not.toHaveFocus();
     fireEvent.click(backdrop as HTMLElement);
 
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: "New Connection" })).not.toBeInTheDocument(),
     );
-    expect(screen.getByText("0 connections")).toBeInTheDocument();
-    expect(screen.getByText("0 buckets")).toBeInTheDocument();
+    expect(screen.getByLabelText("Connection count: 0")).toHaveTextContent("0");
+    expect(screen.getByLabelText("Bucket count: 0")).toHaveTextContent("0");
   });
 
   it("limits command palette actions in restored no-connection shells", async () => {
     const { api } = await renderNoConnectionShell();
     const user = userEvent.setup();
 
-    expect(await screen.findByText("0 connections")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Connection count: 0")).toHaveTextContent("0");
     vi.mocked(api.updateTab).mockClear();
     vi.mocked(api.listBuckets).mockClear();
     vi.mocked(api.listPrefix).mockClear();

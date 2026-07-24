@@ -22,20 +22,20 @@ describe("SidebarConnectionList", () => {
           rows={[
             {
               active: true,
+              credentialSummary: "B2...TEST",
               displayName: "Archive",
               id: "connection-archive" as ConnectionId,
               providerSummary: "Backblaze B2 S3 · us-west-004",
               status: "loading",
-              statusSummary: "B2...TEST · loading",
             },
             {
               active: false,
+              credentialSummary: "AKIA...TEST",
               displayName: "Audit",
               errorDetail: "Provider denied validation.",
               id: "connection-audit" as ConnectionId,
               providerSummary: "AWS S3 · us-east-1",
               status: "error",
-              statusSummary: "AKIA...TEST · error",
             },
           ]}
           onSelectConnection={onSelectConnection}
@@ -46,8 +46,22 @@ describe("SidebarConnectionList", () => {
     const archive = screen.getByRole("button", { name: "Select connection Archive" });
     const audit = screen.getByRole("button", { name: "Select connection Audit" });
     expect(archive).toHaveAttribute("data-active", "");
-    expect(archive).toHaveTextContent("Backblaze B2 S3 · us-west-004 · B2...TEST · loading");
+    expect(archive).toHaveTextContent("Backblaze B2 S3 · us-west-004 · B2...TEST");
     expect(audit).toHaveTextContent("Provider denied validation.");
+    expect(screen.getByText("loading")).toHaveAttribute("data-slot", "badge");
+    expect(screen.getByText("error")).toHaveAttribute("data-variant", "destructive");
+    expect(archive).toHaveAccessibleDescription(
+      "Backblaze B2 S3 · us-west-004 · B2...TEST loading",
+    );
+    expect(audit).toHaveAccessibleDescription(
+      "AWS S3 · us-east-1 · AKIA...TEST · Provider denied validation. error",
+    );
+    const archiveDescriptionIds = archive.getAttribute("aria-describedby")?.split(" ") ?? [];
+    expect(archiveDescriptionIds).toHaveLength(2);
+    expect(document.getElementById(archiveDescriptionIds[0] ?? "")).toHaveTextContent(
+      "Backblaze B2 S3 · us-west-004 · B2...TEST",
+    );
+    expect(document.getElementById(archiveDescriptionIds[1] ?? "")).toHaveTextContent("loading");
 
     await user.click(audit);
 

@@ -35,7 +35,8 @@ describe("SidebarConnectionSection", () => {
       </TooltipProvider>,
     );
 
-    expect(screen.getByText("1 connection")).toHaveAttribute("data-slot", "badge");
+    expect(screen.getByLabelText("Connection count: 1")).toHaveAttribute("data-slot", "badge");
+    expect(screen.getByLabelText("Connection count: 1")).toHaveTextContent("1");
 
     const edit = screen.getByRole("button", { name: "Edit active connection" });
     expect(edit).toHaveAttribute("type", "button");

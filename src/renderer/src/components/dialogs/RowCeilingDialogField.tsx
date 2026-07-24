@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
+import { formatCount } from "../../../../shared/model.js";
 import type { RowCeilingDialogState } from "../../state/dialogState.js";
-import { Field, FieldLabel } from "../ui/field.js";
+import { Field, FieldError, FieldLabel } from "../ui/field.js";
 import { Input } from "../ui/input.js";
 import {
   isValidRowCeilingDialogFormValues,
@@ -11,6 +12,15 @@ interface RowCeilingDialogFieldProps {
   dialog: RowCeilingDialogState;
   form: RowCeilingDialogFormApi;
   onNextCeilingChange(nextCeiling: number): void;
+}
+
+const ROW_CEILING_ERROR_ID = "row-soft-ceiling-error";
+
+function rowCeilingErrorMessage(dialog: RowCeilingDialogState): string {
+  if (dialog.loadedCount > dialog.ceiling) {
+    return `Enter a finite value of at least ${formatCount(dialog.loadedCount)}.`;
+  }
+  return `Enter a finite value greater than ${formatCount(dialog.ceiling)}.`;
 }
 
 export function RowCeilingDialogField({
@@ -29,6 +39,7 @@ export function RowCeilingDialogField({
           <Field data-invalid={!isValid}>
             <FieldLabel htmlFor="row-soft-ceiling-input">New row ceiling</FieldLabel>
             <Input
+              aria-describedby={!isValid ? ROW_CEILING_ERROR_ID : undefined}
               aria-invalid={!isValid}
               aria-label="New row soft ceiling"
               id="row-soft-ceiling-input"
@@ -43,6 +54,9 @@ export function RowCeilingDialogField({
                 onNextCeilingChange(nextCeiling);
               }}
             />
+            {!isValid && (
+              <FieldError id={ROW_CEILING_ERROR_ID}>{rowCeilingErrorMessage(dialog)}</FieldError>
+            )}
           </Field>
         );
       }}

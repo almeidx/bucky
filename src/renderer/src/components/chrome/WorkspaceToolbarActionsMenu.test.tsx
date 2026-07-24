@@ -1,0 +1,110 @@
+/* @vitest-environment jsdom */
+import "@testing-library/jest-dom/vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { setThemeMode } from "../../state/themeModeStore.js";
+import { WorkspaceToolbarActionsMenu } from "./WorkspaceToolbarActionsMenu.js";
+
+afterEach(() => {
+  cleanup();
+  setThemeMode("system");
+});
+
+describe("WorkspaceToolbarActionsMenu", () => {
+  it("composes compact actions and panel toggles without duplicate controls", async () => {
+    const onRefresh = vi.fn<() => void>();
+    const onToggleInspector = vi.fn<() => void>();
+    const onToggleTransfers = vi.fn<() => void>();
+    const onUpload = vi.fn<() => void>();
+    const user = userEvent.setup();
+
+    render(
+      <WorkspaceToolbarActionsMenu
+        model={{
+          inspectorButton: buttonModel(true),
+          transferButton: buttonModel(false),
+          uploadButton: buttonModel(false),
+        }}
+        onRefresh={onRefresh}
+        onToggleInspector={onToggleInspector}
+        onToggleTransfers={onToggleTransfers}
+        onUpload={onUpload}
+      />,
+    );
+
+    const trigger = screen.getByRole("button", { name: "More workspace actions" });
+    expect(trigger).toHaveAttribute("data-workspace-transfer-toggle");
+    await openActionsMenu(user, trigger);
+
+    expect(screen.getAllByText(/Workspace (actions|panels)/u)).toHaveLength(2);
+    expect(screen.getByRole("menuitemcheckbox", { name: "Inspector" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    expect(screen.getByRole("menuitemcheckbox", { name: "Transfers" })).toHaveAttribute(
+      "aria-checked",
+      "false",
+    );
+    expect(screen.getByRole("menuitem", { name: "Theme: System" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("menuitemcheckbox", { name: "Transfers" }));
+    expect(onToggleTransfers).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+
+    await openActionsMenu(user, trigger);
+    await user.click(screen.getByRole("menuitem", { name: "Refresh" }));
+    expect(onRefresh).toHaveBeenCalledOnce();
+
+    await openActionsMenu(user, trigger);
+    await user.click(screen.getByRole("menuitem", { name: "Upload files or folders" }));
+    expect(onUpload).toHaveBeenCalledOnce();
+
+    await openActionsMenu(user, trigger);
+    await user.click(screen.getByRole("menuitemcheckbox", { name: "Inspector" }));
+    expect(onToggleInspector).toHaveBeenCalledOnce();
+  });
+
+  it("preserves the upload action's disabled state", async () => {
+    const user = userEvent.setup();
+
+    render(
+      <WorkspaceToolbarActionsMenu
+        model={{
+          inspectorButton: buttonModel(false),
+          transferButton: buttonModel(false),
+          uploadButton: buttonModel(false, true),
+        }}
+        onRefresh={vi.fn<() => void>()}
+        onToggleInspector={vi.fn<() => void>()}
+        onToggleTransfers={vi.fn<() => void>()}
+        onUpload={vi.fn<() => void>()}
+      />,
+    );
+
+    const trigger = screen.getByRole("button", { name: "More workspace actions" });
+    await openActionsMenu(user, trigger);
+
+    expect(screen.getByRole("menuitem", { name: "Upload files or folders" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+  });
+});
+
+function buttonModel(pressed: boolean, disabled = false) {
+  return {
+    ariaLabel: "Action",
+    disabled,
+    pressed,
+    tooltip: "Action",
+  };
+}
+
+async function openActionsMenu(
+  user: ReturnType<typeof userEvent.setup>,
+  trigger: HTMLElement,
+): Promise<void> {
+  trigger.focus();
+  await user.keyboard("{ArrowDown}");
+}

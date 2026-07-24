@@ -37,7 +37,9 @@ export function InspectorDetailsSecondaryActions({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<Button aria-label="More object actions" type="button" variant="outline" />}
+        render={
+          <Button aria-label="More object actions" size="sm" type="button" variant="outline" />
+        }
       >
         <Ellipsis data-icon="inline-start" />
         More

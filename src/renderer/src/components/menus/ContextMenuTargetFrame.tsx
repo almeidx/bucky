@@ -1,0 +1,68 @@
+import { useRef, type ReactElement, type ReactNode } from "react";
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "../ui/context-menu.js";
+
+export function ContextMenuTargetFrame({
+  ariaLabel,
+  children,
+  open,
+  trigger,
+  onOpenChange,
+  onOpenChangeComplete,
+}: {
+  ariaLabel: string;
+  children: ReactNode;
+  open: boolean;
+  trigger: ReactElement;
+  onOpenChange(open: boolean): void;
+  onOpenChangeComplete?(open: boolean): void;
+}): ReactElement {
+  const focusedBeforeOpenRef = useRef<HTMLElement | null>(null);
+  const triggerRef = useRef<HTMLDivElement>(null);
+
+  return (
+    <ContextMenu
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (nextOpen) {
+          const activeElement = document.activeElement;
+          focusedBeforeOpenRef.current =
+            activeElement instanceof HTMLElement && activeElement !== document.body
+              ? activeElement
+              : null;
+        }
+        onOpenChange(nextOpen);
+      }}
+      onOpenChangeComplete={onOpenChangeComplete}
+    >
+      <ContextMenuTrigger ref={triggerRef} render={trigger} />
+      <ContextMenuContent
+        aria-label={ariaLabel}
+        finalFocus={(interactionType) => {
+          if (
+            interactionType === "mouse" ||
+            interactionType === "touch" ||
+            interactionType === "pen"
+          ) {
+            return false;
+          }
+          const focusedBeforeOpen = focusedBeforeOpenRef.current;
+          if (focusedBeforeOpen?.isConnected) {
+            return focusedBeforeOpen;
+          }
+          const triggerElement = triggerRef.current;
+          if (!triggerElement) {
+            return false;
+          }
+          if (triggerElement.matches("button, a, input, select, textarea, [tabindex]")) {
+            return triggerElement;
+          }
+          return triggerElement.closest<HTMLElement>('[role="grid"]') ?? false;
+        }}
+        onContextMenu={(event) => event.preventDefault()}
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        {children}
+      </ContextMenuContent>
+    </ContextMenu>
+  );
+}

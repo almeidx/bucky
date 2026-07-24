@@ -4,6 +4,7 @@ import { userEvent } from "@testing-library/user-event";
 import { expect, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { RendererSnapshot } from "../../../../shared/types.js";
+import { chooseSidebarBucketAction } from "../../components/chrome/sidebarBucketActionsTestHelpers.js";
 import {
   connectionId,
   deferred,
@@ -49,7 +50,7 @@ export async function renderStaleExplicitBucketRefresh(): Promise<{
   const user = userEvent.setup();
 
   expect(await screen.findByLabelText("Open bucket example-backups")).toBeInTheDocument();
-  await user.click(screen.getByLabelText("Refresh buckets"));
+  await chooseSidebarBucketAction(user, "Refresh buckets");
   await waitFor(() => expect(listBuckets).toHaveBeenCalledTimes(2));
   expect(await screen.findByText("Loading buckets.")).toBeInTheDocument();
 

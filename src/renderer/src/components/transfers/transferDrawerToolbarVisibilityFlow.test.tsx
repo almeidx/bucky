@@ -53,4 +53,28 @@ describe("transfer drawer toolbar visibility flow", () => {
     await waitFor(expectTransferDrawerHidden);
     await expectTogglePressed(false);
   });
+
+  it("returns keyboard focus to the toolbar transfer toggle after hiding the drawer", async () => {
+    await renderWithMockApi({ transfers: [runningTransfer()] });
+    const user = userEvent.setup();
+
+    await expectTransferDrawerVisible();
+    const hideTransfers = screen.getByRole("button", { name: "Hide transfers" });
+    hideTransfers.focus();
+    await user.keyboard("{Enter}");
+
+    await waitFor(expectTransferDrawerHidden);
+    expect(screen.getByRole("button", { name: toggleTransfersButtonName })).toHaveFocus();
+  });
+
+  it("does not move focus to the toolbar transfer toggle after a pointer hide", async () => {
+    await renderWithMockApi({ transfers: [runningTransfer()] });
+    const user = userEvent.setup();
+
+    await expectTransferDrawerVisible();
+    await user.click(screen.getByRole("button", { name: "Hide transfers" }));
+
+    await waitFor(expectTransferDrawerHidden);
+    expect(screen.getByRole("button", { name: toggleTransfersButtonName })).not.toHaveFocus();
+  });
 });

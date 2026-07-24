@@ -44,11 +44,11 @@ export function TransferActivityTabs({
 
   return (
     <Tabs
-      className="min-h-0 gap-0"
+      className="min-h-0 flex-1"
       value={selectedTab}
       onValueChange={(value) => setPreferredTab(value as TransferActivityTab)}
     >
-      <TabsList aria-label="Transfer activity" className="mx-2.5 mt-2.5">
+      <TabsList aria-label="Transfer activity">
         <TabsTrigger disabled={activeCount === 0} value="active">
           Active
           <Badge variant="secondary">{activeCount}</Badge>
@@ -106,9 +106,9 @@ function TransferActivityPanel({
   onRetryOperation,
 }: TransferActivityPanelProps): ReactElement {
   return (
-    <TabsContent className="pt-2" value={value}>
-      <ScrollArea viewportClassName="max-h-[min(40vh,24rem)]">
-        <div className="flex flex-col gap-2 px-2.5 pb-2.5">
+    <TabsContent className="min-h-0" value={value}>
+      <ScrollArea className="h-full min-h-0">
+        <div className="flex flex-col gap-2">
           <TransferList
             collapse={history}
             transfers={section.transfers}

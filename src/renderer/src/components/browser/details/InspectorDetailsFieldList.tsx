@@ -16,7 +16,7 @@ export function InspectorDetailsFieldList({
   sections,
 }: InspectorDetailsFieldListProps): ReactElement {
   return (
-    <Accordion className="m-4 w-[calc(100%-2rem)]" defaultValue={["overview"]}>
+    <Accordion className="mx-2 mb-2 w-[calc(100%-1rem)]" defaultValue={["overview"]}>
       {sections.map((section) => (
         <AccordionItem key={section.id} value={section.id}>
           <AccordionTrigger>{section.title}</AccordionTrigger>

@@ -53,8 +53,11 @@ describe("connection form create snapshot flow", () => {
     expect(await screen.findByLabelText("Select connection AWS")).toBeInTheDocument();
     const createdConnection = await screen.findByLabelText("Select connection Local MinIO");
     expect(createdConnection).toBeInTheDocument();
-    expect(screen.getByText("2 connections")).toBeInTheDocument();
-    expect(createdConnection).toHaveTextContent("mini...dmin · unverified");
+    expect(screen.getByLabelText("Connection count: 2")).toHaveTextContent("2");
+    expect(createdConnection).toHaveTextContent("mini...dmin");
+    expect(createdConnection).toHaveAccessibleDescription(
+      "Custom S3-compatible · us-east-1 · mini...dmin unverified",
+    );
   }, 10_000);
 
   it("does not restore stale active tabs after connection save snapshots", async () => {

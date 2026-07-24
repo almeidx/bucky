@@ -29,6 +29,7 @@ export function keyboardPlanOptions(
   return {
     activeTab: keyboardPlanTab,
     key: "ArrowDown",
+    pageSize: 10,
     previewOverlayOpen: false,
     rows: keyboardPlanRows,
     shiftKey: false,

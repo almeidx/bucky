@@ -8,6 +8,7 @@ import type { DialogStateUpdater } from "../../state/dialogStore.js";
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { Field, FieldError, FieldGroup, FieldLabel } from "../ui/field.js";
 import { Textarea } from "../ui/textarea.js";
+import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
 
 interface TagsDialogProps {
   dialog: Extract<ActiveDialogState, { kind: "tags" }>;
@@ -20,7 +21,7 @@ export function TagsDialog({ dialog, setDialog, confirmTags }: TagsDialogProps):
 
   return (
     <form
-      className="flex flex-col gap-4"
+      className={DIALOG_FORM_LAYOUT_CLASS_NAME}
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
@@ -40,25 +41,27 @@ export function TagsDialog({ dialog, setDialog, confirmTags }: TagsDialogProps):
           const blocked = warnings.length > 0;
           return (
             <>
-              <FieldGroup>
-                <Field data-invalid={blocked}>
-                  <FieldLabel htmlFor="object-tags">Tags</FieldLabel>
-                  <Textarea
-                    aria-invalid={blocked}
-                    aria-label="Tags"
-                    id="object-tags"
-                    name={field.name}
-                    value={field.state.value}
-                    onBlur={field.handleBlur}
-                    onChange={(event) => {
-                      const tags = event.currentTarget.value;
-                      field.handleChange(tags);
-                      setDialog({ ...dialog, tags });
-                    }}
-                  />
-                  <FieldError errors={warnings.map((message) => ({ message }))} />
-                </Field>
-              </FieldGroup>
+              <DialogScrollableBody>
+                <FieldGroup>
+                  <Field data-invalid={blocked}>
+                    <FieldLabel htmlFor="object-tags">Tags</FieldLabel>
+                    <Textarea
+                      aria-invalid={blocked}
+                      aria-label="Tags"
+                      id="object-tags"
+                      name={field.name}
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      onChange={(event) => {
+                        const tags = event.currentTarget.value;
+                        field.handleChange(tags);
+                        setDialog({ ...dialog, tags });
+                      }}
+                    />
+                    <FieldError errors={warnings.map((message) => ({ message }))} />
+                  </Field>
+                </FieldGroup>
+              </DialogScrollableBody>
               <DialogFooter>
                 <Button aria-label="Save Tags" disabled={blocked} type="submit" variant="outline">
                   <Check data-icon="inline-start" />

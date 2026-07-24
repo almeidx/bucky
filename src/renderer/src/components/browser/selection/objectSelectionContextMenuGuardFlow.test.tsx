@@ -16,7 +16,7 @@ import {
 describe("object selection context-menu guard flow", () => {
   installAppTestHooks();
 
-  it("does not run context menu actions after active tab changes", async () => {
+  it("does not run row context menu actions after active tab changes", async () => {
     let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
     const initialState = makeState();
     const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
@@ -35,7 +35,7 @@ describe("object selection context-menu guard flow", () => {
     vi.mocked(api.updateTab).mockClear();
 
     fireEvent.contextMenu(screen.getByText("configs"), { clientX: 96, clientY: 128 });
-    const menu = await screen.findByRole("menu", { name: "Selection actions" });
+    await screen.findByRole("menu", { name: "Selection actions" });
     await waitFor(() =>
       expect(api.updateTab).toHaveBeenLastCalledWith(
         expect.objectContaining({ selectedKeys: ["configs/"] }),
@@ -46,15 +46,19 @@ describe("object selection context-menu guard flow", () => {
     act(() => {
       pushSnapshot?.(switchedSnapshot);
     });
-    await user.click(within(menu).getByRole("menuitem", { name: "Copy S3 URIs" }));
+
+    const currentMenu = await screen.findByRole("menu", { name: "Selection actions" });
+    await user.click(within(currentMenu).getByRole("menuitem", { name: "Copy S3 URIs" }));
 
     expect(
       await screen.findByText(
         "Context menu selection changed. Open the menu again to act on items.",
       ),
     ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole("menu", { name: "Selection actions" })).not.toBeInTheDocument(),
+    );
     expect(writeText).not.toHaveBeenCalled();
-    expect(screen.queryByRole("menu", { name: "Selection actions" })).not.toBeInTheDocument();
   });
 
   it("surfaces context-menu selection persistence failures without opening the menu", async () => {

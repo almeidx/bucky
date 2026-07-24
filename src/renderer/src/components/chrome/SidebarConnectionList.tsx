@@ -1,5 +1,7 @@
 import { Edit3, HardDriveDownload } from "lucide-react";
 import type { ReactElement } from "react";
+import type { ConnectionStatus } from "../../../../shared/types.js";
+import { Badge } from "#components/ui/badge";
 import {
   SidebarMenu,
   SidebarMenuAction,
@@ -8,6 +10,7 @@ import {
 } from "#components/ui/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#components/ui/tooltip";
 import type { SidebarConnectionRowModel } from "./sidebarConnectionSectionModel.js";
+import { buildSidebarRowDescriptionModel } from "./sidebarRowDescriptionModel.js";
 import type { SidebarConnectionActions } from "./sidebarTypes.js";
 
 interface SidebarConnectionListProps extends Pick<SidebarConnectionActions, "onSelectConnection"> {
@@ -22,44 +25,69 @@ export function SidebarConnectionList({
 }: SidebarConnectionListProps): ReactElement {
   return (
     <SidebarMenu>
-      {rows.map((connection) => (
-        <SidebarMenuItem key={connection.id}>
-          <SidebarMenuButton
-            aria-current={connection.active ? "page" : undefined}
-            aria-label={`Select connection ${connection.displayName}`}
-            isActive={connection.active}
-            onClick={() => onSelectConnection(connection.id)}
-            size="lg"
-            type="button"
-          >
-            <HardDriveDownload />
-            <span className="flex min-w-0 flex-1 flex-col items-start">
-              <span className="w-full truncate">{connection.displayName}</span>
-              <span className="w-full truncate">
-                {[connection.providerSummary, connection.statusSummary, connection.errorDetail]
-                  .filter(Boolean)
-                  .join(" · ")}
+      {rows.map((connection) => {
+        const description = buildSidebarRowDescriptionModel("connection", connection.id, [
+          connection.providerSummary,
+          connection.credentialSummary,
+          connection.errorDetail,
+        ]);
+        return (
+          <SidebarMenuItem key={connection.id}>
+            <SidebarMenuButton
+              aria-current={connection.active ? "page" : undefined}
+              aria-describedby={description.ariaDescribedBy}
+              aria-label={`Select connection ${connection.displayName}`}
+              isActive={connection.active}
+              onClick={() => onSelectConnection(connection.id)}
+              size="lg"
+              type="button"
+            >
+              <HardDriveDownload />
+              <span className="flex min-w-0 flex-1 flex-col items-start">
+                <span className="w-full truncate">{connection.displayName}</span>
+                <span className="flex w-full min-w-0 items-center gap-1">
+                  {description.summary && (
+                    <span className="min-w-0 flex-1 truncate" id={description.summary.id}>
+                      {description.summary.text}
+                    </span>
+                  )}
+                  <Badge
+                    id={description.statusId}
+                    variant={connectionStatusBadgeVariant(connection.status)}
+                  >
+                    {connection.status}
+                  </Badge>
+                </span>
               </span>
-            </span>
-          </SidebarMenuButton>
-          {connection.active && onEditActiveConnection && (
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <SidebarMenuAction
-                    aria-label="Edit active connection"
-                    onClick={onEditActiveConnection}
-                    type="button"
-                  />
-                }
-              >
-                <Edit3 />
-              </TooltipTrigger>
-              <TooltipContent>Edit active connection</TooltipContent>
-            </Tooltip>
-          )}
-        </SidebarMenuItem>
-      ))}
+            </SidebarMenuButton>
+            {connection.active && onEditActiveConnection && (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <SidebarMenuAction
+                      aria-label="Edit active connection"
+                      onClick={onEditActiveConnection}
+                      type="button"
+                    />
+                  }
+                >
+                  <Edit3 />
+                </TooltipTrigger>
+                <TooltipContent>Edit active connection</TooltipContent>
+              </Tooltip>
+            )}
+          </SidebarMenuItem>
+        );
+      })}
     </SidebarMenu>
   );
+}
+
+function connectionStatusBadgeVariant(
+  status: ConnectionStatus,
+): "destructive" | "outline" | "secondary" {
+  if (status === "error") {
+    return "destructive";
+  }
+  return status === "unverified" ? "outline" : "secondary";
 }

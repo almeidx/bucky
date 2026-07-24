@@ -6,6 +6,7 @@ import { DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { BatchRenameDestinationControls } from "./BatchRenameDestinationControls.js";
 import { BatchRenameRiskNotice } from "./BatchRenameRiskNotice.js";
 import { BatchRenameTypedConfirmation } from "./BatchRenameTypedConfirmation.js";
+import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
 import { isRenameDisabled } from "./renameDialogSubmitState.js";
 import {
   renameDialogWithFormValues,
@@ -26,7 +27,7 @@ export function BatchRenameDialog({
 }: BatchRenameDialogProps): ReactElement {
   return (
     <form
-      className="flex flex-col gap-4"
+      className={DIALOG_FORM_LAYOUT_CLASS_NAME}
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
@@ -36,9 +37,11 @@ export function BatchRenameDialog({
       <DialogHeader>
         <DialogTitle>{dialog.operation === "copy" ? "Copy" : "Rename / Move"}</DialogTitle>
       </DialogHeader>
-      <BatchRenameDestinationControls form={form} onFieldChange={onFieldChange} />
-      <BatchRenameRiskNotice dialog={dialog} />
-      <BatchRenameTypedConfirmation dialog={dialog} form={form} onFieldChange={onFieldChange} />
+      <DialogScrollableBody>
+        <BatchRenameDestinationControls form={form} onFieldChange={onFieldChange} />
+        <BatchRenameRiskNotice dialog={dialog} />
+        <BatchRenameTypedConfirmation dialog={dialog} form={form} onFieldChange={onFieldChange} />
+      </DialogScrollableBody>
       <DialogFooter>
         <form.Subscribe selector={(state) => state.values}>
           {(values) => (

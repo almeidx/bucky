@@ -1,29 +1,37 @@
 import { ChevronUp } from "lucide-react";
 import type { ReactElement } from "react";
 import { Button } from "../ui/button.js";
-import { CollapsibleTrigger } from "../ui/collapsible.js";
-import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "../ui/item.js";
+import { CardAction, CardDescription, CardHeader, CardTitle } from "../ui/card.js";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.js";
 
 interface TransferDrawerHeaderProps {
   summary: string;
+  onHideActivation(trigger: HTMLButtonElement, keyboard: boolean): void;
+  onToggle(): void;
 }
 
-export function TransferDrawerHeader({ summary }: TransferDrawerHeaderProps): ReactElement {
+export function TransferDrawerHeader({
+  summary,
+  onHideActivation,
+  onToggle,
+}: TransferDrawerHeaderProps): ReactElement {
   return (
-    <Item className="min-w-0 flex-nowrap" size="xs">
-      <ItemContent className="min-w-0">
-        <ItemTitle>Transfers</ItemTitle>
-        <ItemDescription className="min-w-0 truncate">{summary}</ItemDescription>
-      </ItemContent>
-      <ItemActions>
+    <CardHeader className="min-w-0">
+      <CardTitle>Transfers</CardTitle>
+      <CardDescription className="min-w-0 truncate">{summary}</CardDescription>
+      <CardAction>
         <Tooltip>
           <TooltipTrigger
             render={
-              <CollapsibleTrigger
-                render={
-                  <Button aria-label="Hide transfers" size="icon" type="button" variant="ghost" />
-                }
+              <Button
+                aria-label="Hide transfers"
+                size="icon"
+                type="button"
+                variant="ghost"
+                onClick={(event) => {
+                  onHideActivation(event.currentTarget, event.detail === 0);
+                  onToggle();
+                }}
               />
             }
           >
@@ -31,7 +39,7 @@ export function TransferDrawerHeader({ summary }: TransferDrawerHeaderProps): Re
           </TooltipTrigger>
           <TooltipContent>Hide transfers</TooltipContent>
         </Tooltip>
-      </ItemActions>
-    </Item>
+      </CardAction>
+    </CardHeader>
   );
 }

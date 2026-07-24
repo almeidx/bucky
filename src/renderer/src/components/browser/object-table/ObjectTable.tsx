@@ -24,7 +24,7 @@ export interface ObjectTableProps {
   rows: ObjectRow[];
   selectedRowIds: ReadonlySet<string>;
   sort?: ObjectTableSortState;
-  onKeyDown(event: KeyboardEvent<HTMLDivElement>): void;
+  onKeyDown(event: KeyboardEvent<HTMLElement>): void;
   onOpenRow(row: ObjectRow): void;
   onRefresh(): void;
   onRowAuxClick(row: ObjectRow, event: MouseEvent<HTMLTableRowElement>): void;
@@ -54,6 +54,7 @@ export function ObjectTable({
   onSort,
 }: ObjectTableProps): ReactElement {
   const { headerGroups, leafColumns, tableRows, virtualizer } = useObjectTableRenderModel({
+    activeRowElementId,
     focusedTableRef,
     rows,
   });
@@ -61,6 +62,7 @@ export function ObjectTable({
   return (
     <ObjectTableGrid
       activeRowElementId={activeRowElementId}
+      activeRowRendered={virtualizer.activeRowRendered}
       emptyState={
         rows.length === 0 ? (
           <ObjectTableEmptyState
@@ -75,7 +77,6 @@ export function ObjectTable({
       focusedTableRef={focusedTableRef}
       headerGroups={headerGroups}
       leafColumns={leafColumns}
-      rowCount={rows.length}
       selectedRowIds={selectedRowIds}
       sort={sort}
       tableRows={tableRows}

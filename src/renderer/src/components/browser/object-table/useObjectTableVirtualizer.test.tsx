@@ -4,7 +4,7 @@ import type { ReactElement, RefObject } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   useObjectTableVirtualizer,
-  type ObjectTableVirtualizerModel,
+  type ObjectTableFocusedVirtualizerModel,
   type ObjectTableVirtualizerRow,
 } from "./useObjectTableVirtualizer.js";
 
@@ -28,9 +28,13 @@ interface VirtualizerProbe {
   getTotalSize(): number;
   getVirtualItems(): VirtualItemProbe[];
   measureElement(element: HTMLTableRowElement | null): void;
+  scrollToIndex(index: number, options: { align: "auto" }): void;
 }
 
 const measureElementMock = vi.hoisted(() => vi.fn<(element: HTMLTableRowElement | null) => void>());
+const scrollToIndexMock = vi.hoisted(() =>
+  vi.fn<(index: number, options: { align: "auto" }) => void>(),
+);
 const virtualItemsMock = vi.hoisted(() => ({
   rows: [] as VirtualItemProbe[],
   totalSize: 0,
@@ -40,6 +44,7 @@ const useVirtualizerMock = vi.hoisted(() =>
     getTotalSize: () => virtualItemsMock.totalSize,
     getVirtualItems: () => virtualItemsMock.rows,
     measureElement: measureElementMock,
+    scrollToIndex: scrollToIndexMock,
   })),
 );
 
@@ -50,6 +55,7 @@ vi.mock("@tanstack/react-virtual", () => ({
 describe("useObjectTableVirtualizer", () => {
   afterEach(() => {
     measureElementMock.mockClear();
+    scrollToIndexMock.mockClear();
     useVirtualizerMock.mockClear();
     virtualItemsMock.rows = [];
     virtualItemsMock.totalSize = 0;
@@ -79,7 +85,7 @@ describe("useObjectTableVirtualizer", () => {
   });
 
   it("renders all rows without padding while jsdom has no measured virtual items", () => {
-    let model: ObjectTableVirtualizerModel | undefined;
+    let model: ObjectTableFocusedVirtualizerModel | undefined;
 
     render(
       <ObjectTableVirtualizerProbe
@@ -102,7 +108,7 @@ describe("useObjectTableVirtualizer", () => {
   it("passes measured virtual item padding through to the table body", () => {
     virtualItemsMock.rows = [{ index: 2, start: 68, end: 102 }];
     virtualItemsMock.totalSize = 170;
-    let model: ObjectTableVirtualizerModel | undefined;
+    let model: ObjectTableFocusedVirtualizerModel | undefined;
 
     render(
       <ObjectTableVirtualizerProbe
@@ -124,7 +130,7 @@ describe("useObjectTableVirtualizer", () => {
 
   it("forwards measured row elements to the TanStack Virtual instance", () => {
     const measuredRow = document.createElement("tr");
-    let model: ObjectTableVirtualizerModel | undefined;
+    let model: ObjectTableFocusedVirtualizerModel | undefined;
 
     render(
       <ObjectTableVirtualizerProbe
@@ -140,18 +146,74 @@ describe("useObjectTableVirtualizer", () => {
 
     expect(measureElementMock).toHaveBeenCalledWith(measuredRow);
   });
+
+  it("scrolls logical keyboard focus into view and exposes it only while rendered", () => {
+    virtualItemsMock.rows = [{ index: 2, start: 68, end: 102 }];
+    virtualItemsMock.totalSize = 170;
+    let model: ObjectTableFocusedVirtualizerModel | undefined;
+    const rows = [tableRow("0"), tableRow("1"), tableRow("2"), tableRow("3"), tableRow("4")];
+    const focusedTableRef = { current: document.createElement("div") };
+    const { rerender } = render(
+      <ObjectTableVirtualizerProbe
+        activeRowIndex={4}
+        focusedTableRef={focusedTableRef}
+        tableRows={rows}
+        onModel={(nextModel) => {
+          model = nextModel;
+        }}
+      />,
+    );
+
+    expect(scrollToIndexMock).toHaveBeenCalledWith(4, { align: "auto" });
+    expect(model?.activeRowRendered).toBe(false);
+
+    virtualItemsMock.rows = [{ index: 4, start: 136, end: 170 }];
+    rerender(
+      <ObjectTableVirtualizerProbe
+        activeRowIndex={4}
+        focusedTableRef={focusedTableRef}
+        tableRows={rows}
+        onModel={(nextModel) => {
+          model = nextModel;
+        }}
+      />,
+    );
+
+    expect(model?.activeRowRendered).toBe(true);
+  });
+
+  it("does not scroll for missing or out-of-range logical focus", () => {
+    const rows = [tableRow("0")];
+    const focusedTableRef = { current: document.createElement("div") };
+    const { rerender } = render(
+      <ObjectTableVirtualizerProbe focusedTableRef={focusedTableRef} tableRows={rows} />,
+    );
+
+    expect(scrollToIndexMock).not.toHaveBeenCalled();
+
+    rerender(
+      <ObjectTableVirtualizerProbe
+        activeRowIndex={-1}
+        focusedTableRef={focusedTableRef}
+        tableRows={rows}
+      />,
+    );
+    expect(scrollToIndexMock).not.toHaveBeenCalled();
+  });
 });
 
 function ObjectTableVirtualizerProbe({
+  activeRowIndex,
   focusedTableRef,
   onModel,
   tableRows,
 }: {
+  activeRowIndex?: number;
   focusedTableRef: RefObject<HTMLDivElement | null>;
-  onModel?(model: ObjectTableVirtualizerModel): void;
+  onModel?(model: ObjectTableFocusedVirtualizerModel): void;
   tableRows: ObjectTableVirtualizerRow[];
 }): ReactElement | null {
-  const model = useObjectTableVirtualizer({ focusedTableRef, tableRows });
+  const model = useObjectTableVirtualizer({ activeRowIndex, focusedTableRef, tableRows });
   onModel?.(model);
   return null;
 }

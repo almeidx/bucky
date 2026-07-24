@@ -14,7 +14,13 @@ export interface ObjectSelectionContextMenuActionsOptions {
 }
 
 export interface ObjectSelectionContextMenuActions {
-  openContextMenuForRow(row: ObjectRow, index: number, x: number, y: number): Promise<void>;
+  openContextMenuForRow(
+    row: ObjectRow,
+    index: number,
+    x: number,
+    y: number,
+    triggerId?: string,
+  ): Promise<void>;
 }
 
 export function createObjectSelectionContextMenuActions({
@@ -30,6 +36,7 @@ export function createObjectSelectionContextMenuActions({
     index: number,
     x: number,
     y: number,
+    triggerId?: string,
   ): Promise<void> {
     const tab = activeTab;
     if (!tab) {
@@ -53,6 +60,7 @@ export function createObjectSelectionContextMenuActions({
       x,
       y,
       source,
+      ...(triggerId ? { triggerId } : {}),
       rows: currentSelection.includes(row.id)
         ? visibleRows.filter((visibleRow) => currentSelection.includes(visibleRow.id))
         : [row],

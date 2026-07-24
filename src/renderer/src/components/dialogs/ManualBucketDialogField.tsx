@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { Field, FieldLabel } from "../ui/field.js";
+import { Field, FieldError, FieldLabel } from "../ui/field.js";
 import { Input } from "../ui/input.js";
 import { normalizeManualBucketName } from "./dialogHelpers.js";
 import type { ManualBucketDialogFormApi } from "./useManualBucketDialogForm.js";
@@ -8,6 +8,8 @@ interface ManualBucketDialogFieldProps {
   form: ManualBucketDialogFormApi;
   onBucketChange(bucket: string): void;
 }
+
+const MANUAL_BUCKET_ERROR_ID = "manual-bucket-name-error";
 
 export function ManualBucketDialogField({
   form,
@@ -22,6 +24,7 @@ export function ManualBucketDialogField({
           <Field data-invalid={invalid}>
             <FieldLabel htmlFor="manual-bucket-name">Bucket name</FieldLabel>
             <Input
+              aria-describedby={invalid ? MANUAL_BUCKET_ERROR_ID : undefined}
               aria-invalid={invalid}
               aria-label="Manual bucket name"
               id="manual-bucket-name"
@@ -35,6 +38,11 @@ export function ManualBucketDialogField({
               }}
               placeholder="bucket-name"
             />
+            {invalid && (
+              <FieldError id={MANUAL_BUCKET_ERROR_ID}>
+                Enter a bucket name or an S3 URI containing one.
+              </FieldError>
+            )}
           </Field>
         );
       }}

@@ -1,7 +1,6 @@
+/* oxlint-disable jsx-a11y/prefer-tag-over-role -- shadcn Card has a fixed div root, so role=region preserves the transfer panel landmark. */
 import type { ReactElement } from "react";
-import { Collapsible, CollapsibleContent } from "../ui/collapsible.js";
-import { Item } from "../ui/item.js";
-import { Separator } from "../ui/separator.js";
+import { Card, CardContent } from "../ui/card.js";
 import { TransferActivityTabs } from "./TransferActivityTabs.js";
 import { TransferDrawerHeader } from "./TransferDrawerHeader.js";
 import {
@@ -12,6 +11,10 @@ import {
 import type { TransferDrawerProps } from "./transferDrawerTypes.js";
 
 export type { TransferDrawerProps } from "./transferDrawerTypes.js";
+
+interface TransferDrawerComponentProps extends TransferDrawerProps {
+  onHideActivation(trigger: HTMLButtonElement, keyboard: boolean): void;
+}
 
 export function TransferDrawer({
   open,
@@ -25,7 +28,8 @@ export function TransferDrawer({
   onReveal,
   onRetry,
   onRetryOperation,
-}: TransferDrawerProps): ReactElement | null {
+  onHideActivation,
+}: TransferDrawerComponentProps): ReactElement | null {
   if (!open) {
     return null;
   }
@@ -41,31 +45,31 @@ export function TransferDrawer({
       : (sections.history.reports[0]?.summary ?? activeSummary));
 
   return (
-    <Item
-      render={<section aria-label="Transfers" />}
-      className="transfer-drawer gap-0 p-0"
-      variant="muted"
+    <Card
+      aria-label="Transfers"
+      className="transfer-drawer row-start-4 max-h-[min(40vh,24rem)] min-h-0"
+      role="region"
+      size="sm"
     >
-      <Collapsible className="contents" open onOpenChange={(nextOpen) => !nextOpen && onToggle()}>
-        <TransferDrawerHeader summary={summary} />
-        <CollapsibleContent className="contents">
-          {hasActivity && (
-            <>
-              <Separator className="basis-full" />
-              <TransferActivityTabs
-                sections={sections}
-                onCancel={onCancel}
-                onCancelOperation={onCancelOperation}
-                onCopyPath={onCopyPath}
-                onOpen={onOpen}
-                onReveal={onReveal}
-                onRetry={onRetry}
-                onRetryOperation={onRetryOperation}
-              />
-            </>
-          )}
-        </CollapsibleContent>
-      </Collapsible>
-    </Item>
+      <TransferDrawerHeader
+        summary={summary}
+        onHideActivation={onHideActivation}
+        onToggle={onToggle}
+      />
+      {hasActivity && (
+        <CardContent className="flex min-h-0 flex-1">
+          <TransferActivityTabs
+            sections={sections}
+            onCancel={onCancel}
+            onCancelOperation={onCancelOperation}
+            onCopyPath={onCopyPath}
+            onOpen={onOpen}
+            onReveal={onReveal}
+            onRetry={onRetry}
+            onRetryOperation={onRetryOperation}
+          />
+        </CardContent>
+      )}
+    </Card>
   );
 }

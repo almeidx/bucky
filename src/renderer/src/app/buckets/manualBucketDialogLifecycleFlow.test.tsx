@@ -75,6 +75,9 @@ describe("manual bucket dialog lifecycle flow", () => {
     expect(api.updateConnection).not.toHaveBeenCalled();
 
     const reopenedDialog = await openManualBucketDialog(user);
-    expect(within(reopenedDialog).getByLabelText(manualBucketInputName)).toHaveValue("");
+    const reopenedInput = within(reopenedDialog).getByLabelText(manualBucketInputName);
+    await nextTick();
+    expect(reopenedInput).toHaveFocus();
+    expect(reopenedInput).toHaveValue("");
   });
 });

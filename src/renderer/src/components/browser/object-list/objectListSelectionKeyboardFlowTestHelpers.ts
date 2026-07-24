@@ -72,3 +72,9 @@ export function objectListRow(objectList: HTMLElement, name: string): HTMLTableR
   expect(row).toBeInstanceOf(HTMLTableRowElement);
   return row as HTMLTableRowElement;
 }
+
+export function objectListCell(row: HTMLTableRowElement, columnIndex = 1): HTMLTableCellElement {
+  const cell = row.querySelector<HTMLTableCellElement>(`[aria-colindex="${columnIndex}"]`);
+  expect(cell).toBeInstanceOf(HTMLTableCellElement);
+  return cell as HTMLTableCellElement;
+}

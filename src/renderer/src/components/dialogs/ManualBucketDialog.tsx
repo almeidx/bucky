@@ -2,6 +2,8 @@ import type { ReactElement } from "react";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
 import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { FieldGroup } from "../ui/field.js";
+import { normalizeManualBucketName } from "./dialogHelpers.js";
+import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
 import { ManualBucketDialogActions } from "./ManualBucketDialogActions.js";
 import { ManualBucketDialogField } from "./ManualBucketDialogField.js";
 import { useManualBucketDialogForm } from "./useManualBucketDialogForm.js";
@@ -31,10 +33,15 @@ export function ManualBucketDialog({
 
   return (
     <form
-      className="flex flex-col gap-4"
+      className={DIALOG_FORM_LAYOUT_CLASS_NAME}
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
+        if (!normalizeManualBucketName(form.state.values.bucket)) {
+          form.setFieldMeta("bucket", (meta) => ({ ...meta, isTouched: true }));
+          event.currentTarget.querySelector<HTMLInputElement>("#manual-bucket-name")?.focus();
+          return;
+        }
         void form.handleSubmit();
       }}
     >
@@ -44,9 +51,11 @@ export function ManualBucketDialog({
           Pin a bucket when bucket discovery is blocked or incomplete.
         </DialogDescription>
       </DialogHeader>
-      <FieldGroup>
-        <ManualBucketDialogField form={form} onBucketChange={updateBucket} />
-      </FieldGroup>
+      <DialogScrollableBody>
+        <FieldGroup>
+          <ManualBucketDialogField form={form} onBucketChange={updateBucket} />
+        </FieldGroup>
+      </DialogScrollableBody>
       <ManualBucketDialogActions form={form} />
     </form>
   );

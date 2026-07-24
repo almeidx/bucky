@@ -1,0 +1,170 @@
+import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
+import { OBJECT_TABLE_SORT_COLUMN_SET, type ObjectTableSortColumn } from "./objectTableTypes.js";
+
+const OBJECT_TABLE_WIDE_SORT_MIN_REM = 56;
+const DEFAULT_ROOT_FONT_SIZE = 16;
+
+type ObjectTableSortControlKind = "compact" | "compact-item" | "wide";
+
+interface FocusedObjectTableSortControl {
+  column?: ObjectTableSortColumn;
+  kind: ObjectTableSortControlKind;
+}
+
+interface PendingObjectTableSortFocus {
+  column?: ObjectTableSortColumn;
+  kind: "compact" | "wide";
+}
+
+export interface ObjectTableSortLayout {
+  compact: boolean;
+  controlOwnerId: string;
+  menuOpen: boolean;
+  setMenuOpen(open: boolean): void;
+  surfaceRef(element: HTMLDivElement | null): void;
+}
+
+export function useObjectTableSortLayout(
+  currentSortColumn: ObjectTableSortColumn | undefined,
+): ObjectTableSortLayout {
+  const controlOwnerId = useId();
+  const [surface, setSurface] = useState<HTMLDivElement | null>(null);
+  const [compact, setCompact] = useState(initialCompactSortLayout);
+  const [menuOpen, setMenuOpenState] = useState(false);
+  const compactRef = useRef(compact);
+  const currentSortColumnRef = useRef(currentSortColumn);
+  const menuOpenRef = useRef(menuOpen);
+  const pendingFocusRef = useRef<PendingObjectTableSortFocus | undefined>(undefined);
+  currentSortColumnRef.current = currentSortColumn;
+
+  const setMenuOpen = useCallback((open: boolean): void => {
+    const nextOpen = compactRef.current && open;
+    menuOpenRef.current = nextOpen;
+    setMenuOpenState(nextOpen);
+  }, []);
+  const surfaceRef = useCallback((element: HTMLDivElement | null): void => {
+    setSurface(element);
+  }, []);
+
+  useLayoutEffect(() => {
+    const objectTable = surface?.parentElement;
+    if (!surface || !objectTable?.classList.contains("object-table")) {
+      return;
+    }
+
+    const update = (width: number): void => {
+      if (width <= 0) {
+        return;
+      }
+      const nextCompact = width < objectTableWideSortMinWidth();
+      if (nextCompact === compactRef.current) {
+        return;
+      }
+
+      const focusedControl = focusedObjectTableSortControl(controlOwnerId);
+      if (nextCompact) {
+        if (focusedControl?.kind === "wide") {
+          pendingFocusRef.current = { kind: "compact" };
+        }
+      } else {
+        if (
+          focusedControl?.kind === "compact" ||
+          focusedControl?.kind === "compact-item" ||
+          menuOpenRef.current
+        ) {
+          pendingFocusRef.current = {
+            column: focusedControl?.column ?? currentSortColumnRef.current ?? "name",
+            kind: "wide",
+          };
+        }
+        setMenuOpen(false);
+      }
+
+      compactRef.current = nextCompact;
+      setCompact(nextCompact);
+    };
+    const updateFromElement = (): void => {
+      update(objectTable.getBoundingClientRect().width);
+    };
+
+    updateFromElement();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", updateFromElement);
+      return () => window.removeEventListener("resize", updateFromElement);
+    }
+
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries.find((item) => item.target === objectTable);
+      if (entry) {
+        update(entry.contentRect.width);
+      }
+    });
+    observer.observe(objectTable);
+    return () => observer.disconnect();
+  }, [controlOwnerId, setMenuOpen, surface]);
+
+  useLayoutEffect(() => {
+    const pendingFocus = pendingFocusRef.current;
+    pendingFocusRef.current = undefined;
+    if (!pendingFocus || !surface) {
+      return;
+    }
+
+    const target =
+      pendingFocus.kind === "compact"
+        ? surface.querySelector<HTMLElement>('[data-object-table-sort-control="compact"]')
+        : surface.querySelector<HTMLElement>(
+            `[data-object-table-sort-control="wide"][data-object-table-sort-column="${pendingFocus.column ?? "name"}"]`,
+          );
+    target?.focus();
+  }, [compact, surface]);
+
+  return {
+    compact,
+    controlOwnerId,
+    menuOpen,
+    setMenuOpen,
+    surfaceRef,
+  };
+}
+
+function initialCompactSortLayout(): boolean {
+  return typeof window === "undefined" || window.innerWidth < objectTableWideSortMinWidth();
+}
+
+function objectTableWideSortMinWidth(): number {
+  if (typeof document === "undefined") {
+    return OBJECT_TABLE_WIDE_SORT_MIN_REM * DEFAULT_ROOT_FONT_SIZE;
+  }
+  const rootFontSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+  return (
+    OBJECT_TABLE_WIDE_SORT_MIN_REM *
+    (Number.isFinite(rootFontSize) && rootFontSize > 0 ? rootFontSize : DEFAULT_ROOT_FONT_SIZE)
+  );
+}
+
+function focusedObjectTableSortControl(
+  controlOwnerId: string,
+): FocusedObjectTableSortControl | undefined {
+  const activeElement = document.activeElement;
+  if (!(activeElement instanceof HTMLElement)) {
+    return undefined;
+  }
+  const control = activeElement.closest<HTMLElement>("[data-object-table-sort-control]");
+  if (!control || control.dataset.objectTableSortOwner !== controlOwnerId) {
+    return undefined;
+  }
+
+  const kind = control.dataset.objectTableSortControl;
+  if (kind !== "compact" && kind !== "compact-item" && kind !== "wide") {
+    return undefined;
+  }
+  const column = control.dataset.objectTableSortColumn;
+  return {
+    column:
+      column && (OBJECT_TABLE_SORT_COLUMN_SET as ReadonlySet<string>).has(column)
+        ? (column as ObjectTableSortColumn)
+        : undefined,
+    kind,
+  };
+}

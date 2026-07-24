@@ -21,10 +21,10 @@ test("virtualized object table scrolls a large mock listing without React flushS
     await page.setViewportSize({ width: 1580, height: 1045 });
     await expect(page).toHaveTitle("Bucky");
     const objectTable = page.locator(".object-table");
+    const objectGrid = page.getByRole("grid", { name: "Object list" });
     await expect(objectTable).toBeVisible();
-    await expect(objectTable).toHaveAttribute("role", "grid");
-    await expect(objectTable).toHaveAttribute("aria-rowcount", String(LARGE_LIST_ROW_COUNT + 1));
-    await expect(objectTable.getByText("object-0001.json")).toBeVisible();
+    await expect(objectGrid).toHaveAttribute("aria-rowcount", String(LARGE_LIST_ROW_COUNT + 1));
+    await expect(objectGrid.getByText("object-0001.json")).toBeVisible();
     await expect(page.getByText("2,000 items")).toBeVisible();
 
     let metrics = await objectTableMetrics(objectTable);

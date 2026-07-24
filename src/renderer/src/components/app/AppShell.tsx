@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactElement } from "react";
 import { useDraggingUpload } from "../../state/appUiStore.js";
 import { Sidebar } from "../chrome/Sidebar.js";
+import { AppContextMenuLayer } from "../menus/AppContextMenuLayer.js";
 import { UploadDropHint } from "../transfers/UploadDropHint.js";
 import { SidebarInset, SidebarProvider } from "../ui/sidebar.js";
 import { AppOverlayLayer } from "./AppOverlayLayer.js";
@@ -22,13 +23,15 @@ export function AppShell({
   const draggingUpload = useDraggingUpload();
 
   return (
-    <SidebarProvider className="app-shell" {...uploadHandlers}>
-      <UploadDropHint visible={draggingUpload} />
-      <Sidebar {...sidebar} />
-      <SidebarInset className="min-h-0 min-w-0">
-        <AppWorkspace {...workspace} />
-      </SidebarInset>
-      <AppOverlayLayer {...overlays} />
-    </SidebarProvider>
+    <AppContextMenuLayer {...overlays.contextMenus}>
+      <SidebarProvider className="app-shell" {...uploadHandlers}>
+        <UploadDropHint visible={draggingUpload} />
+        <Sidebar {...sidebar} />
+        <SidebarInset className="min-h-0 min-w-0">
+          <AppWorkspace {...workspace} />
+        </SidebarInset>
+        <AppOverlayLayer {...overlays} />
+      </SidebarProvider>
+    </AppContextMenuLayer>
   );
 }

@@ -3,9 +3,13 @@ import { formatCount } from "../../../../shared/model.js";
 import type { RowCeilingDialogState } from "../../state/dialogState.js";
 import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { FieldGroup } from "../ui/field.js";
+import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
 import { RowCeilingDialogActions } from "./RowCeilingDialogActions.js";
 import { RowCeilingDialogField } from "./RowCeilingDialogField.js";
-import { useRowCeilingDialogForm } from "./useRowCeilingDialogForm.js";
+import {
+  isValidRowCeilingDialogFormValues,
+  useRowCeilingDialogForm,
+} from "./useRowCeilingDialogForm.js";
 
 export function RowCeilingDialog({
   dialog,
@@ -22,10 +26,14 @@ export function RowCeilingDialog({
 
   return (
     <form
-      className="flex flex-col gap-4"
+      className={DIALOG_FORM_LAYOUT_CLASS_NAME}
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
+        if (!isValidRowCeilingDialogFormValues(dialog, form.state.values)) {
+          event.currentTarget.querySelector<HTMLInputElement>("#row-soft-ceiling-input")?.focus();
+          return;
+        }
         void form.handleSubmit();
       }}
     >
@@ -36,13 +44,15 @@ export function RowCeilingDialog({
           may use substantial memory.
         </DialogDescription>
       </DialogHeader>
-      <FieldGroup>
-        <RowCeilingDialogField
-          dialog={dialog}
-          form={form}
-          onNextCeilingChange={onNextCeilingChange}
-        />
-      </FieldGroup>
+      <DialogScrollableBody>
+        <FieldGroup>
+          <RowCeilingDialogField
+            dialog={dialog}
+            form={form}
+            onNextCeilingChange={onNextCeilingChange}
+          />
+        </FieldGroup>
+      </DialogScrollableBody>
       <RowCeilingDialogActions dialog={dialog} form={form} onStop={onStop} />
     </form>
   );

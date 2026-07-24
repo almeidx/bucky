@@ -84,7 +84,7 @@ export async function expectActiveBucketRowPixels(page: Page): Promise<void> {
 }
 
 export async function expectDarkObjectTableHeader(page: Page): Promise<void> {
-  const header = page.locator(".object-table thead");
+  const header = page.locator(".object-table [data-object-table-sort-header] thead");
   await expect(header).toBeVisible();
   const screenshot = await header.screenshot({ animations: "disabled" });
   const image = decodePng(screenshot);

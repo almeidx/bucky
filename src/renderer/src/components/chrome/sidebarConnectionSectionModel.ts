@@ -9,12 +9,12 @@ export interface SidebarConnectionSectionModel {
 
 export interface SidebarConnectionRowModel {
   active: boolean;
+  credentialSummary: string;
   displayName: string;
   errorDetail?: string;
   id: ConnectionMetadata["id"];
   providerSummary: string;
   status: ConnectionMetadata["status"];
-  statusSummary: string;
 }
 
 export interface SidebarConnectionSectionModelOptions {
@@ -44,29 +44,22 @@ function sidebarConnectionRowModel(
   const status = connection.id === testingConnectionId ? "loading" : connection.status;
   return {
     active: connection.id === activeConnection?.id,
+    credentialSummary: connection.maskedAccessKeyId || connection.provider,
     displayName: connection.displayName,
     errorDetail: connectionErrorDetail(connection, status),
     id: connection.id,
     providerSummary: connectionProviderSummary(connection),
     status,
-    statusSummary: connectionStatusSummary(connection, status),
   };
 }
 
 function formatConnectionCount(count: number): string {
-  return count === 1 ? "1 connection" : `${formatCount(count)} connections`;
+  return formatCount(count);
 }
 
 function connectionProviderSummary(connection: ConnectionMetadata): string {
   const providerName = getProviderTemplate(connection.provider).name;
   return connection.region ? `${providerName} · ${connection.region}` : providerName;
-}
-
-function connectionStatusSummary(
-  connection: ConnectionMetadata,
-  status: ConnectionMetadata["status"] = connection.status,
-): string {
-  return `${connection.maskedAccessKeyId || connection.provider} · ${status}`;
 }
 
 function connectionErrorDetail(

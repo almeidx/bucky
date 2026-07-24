@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import type { TabId } from "../../../../shared/types.js";
 import {
   connectionId,
+  getObjectTableScrollElement,
   installAppTestHooks,
   makeState,
   renderWithMockApi,
@@ -41,7 +42,9 @@ describe("workspace active tab recovery flow", () => {
       ),
     );
     const objectList = screen.getByLabelText("Object list");
-    expect(within(objectList).getByText("Choose a bucket.")).toBeInTheDocument();
+    expect(
+      within(getObjectTableScrollElement(objectList)).getByText("Choose a bucket."),
+    ).toBeInTheDocument();
     expect(await screen.findByLabelText("Open bucket example-backups")).toBeInTheDocument();
     expect(api.listPrefix).not.toHaveBeenCalled();
   });

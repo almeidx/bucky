@@ -5,6 +5,7 @@ import { screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
+import { chooseSidebarBucketAction } from "../../components/chrome/sidebarBucketActionsTestHelpers.js";
 import { deferred, installAppTestHooks, renderWithMockApi } from "../../test/appTestHarness.js";
 import {
   archiveBuckets,
@@ -38,7 +39,7 @@ describe("connection selection stale bucket discovery", () => {
     const user = userEvent.setup();
 
     expect(await screen.findByLabelText("Open bucket example-backups")).toBeInTheDocument();
-    await user.click(screen.getByLabelText("Refresh buckets"));
+    await chooseSidebarBucketAction(user, "Refresh buckets");
     await waitFor(() => expect(listBuckets).toHaveBeenCalledTimes(2));
     vi.mocked(api.updateTab).mockClear();
 

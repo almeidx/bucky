@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import { DialogScrollableBody } from "../dialogs/DialogScrollableBody.js";
 import { ConnectionFormActions } from "./ConnectionFormActions.js";
 import { ConnectionFormFieldGroups } from "./ConnectionFormFieldGroups.js";
 import { ConnectionFormHeader } from "./ConnectionFormHeader.js";
@@ -45,30 +46,31 @@ export function ConnectionFormSections({
   return (
     <>
       <ConnectionFormHeader connection={connection} provider={values.provider} />
-
-      <ConnectionFormImportSlot
-        connection={connection}
-        importAvailable={importAvailable}
-        importCandidates={importCandidates}
-        importError={importError}
-        importHttpWarningCandidate={importHttpWarningCandidate}
-        importLoading={importLoading}
-        importUnavailableMessage={importUnavailableMessage}
-        importingCandidateId={importingCandidateId}
-        onAcceptImportHttpWarning={onAcceptImportHttpWarning}
-        onImportCandidate={onImportCandidate}
-        onLoadImports={onLoadImports}
-      />
-      <ConnectionFormFieldGroups
-        form={form}
-        values={values}
-        viewState={viewState}
-        applyProviderTemplate={applyProviderTemplate}
-        markAddressingEdited={markAddressingEdited}
-        markEndpointEdited={markEndpointEdited}
-        markRegionEdited={markRegionEdited}
-      />
-      <ConnectionValidationResult connection={connection} validation={validation} />
+      <DialogScrollableBody>
+        <ConnectionFormImportSlot
+          connection={connection}
+          importAvailable={importAvailable}
+          importCandidates={importCandidates}
+          importError={importError}
+          importHttpWarningCandidate={importHttpWarningCandidate}
+          importLoading={importLoading}
+          importUnavailableMessage={importUnavailableMessage}
+          importingCandidateId={importingCandidateId}
+          onAcceptImportHttpWarning={onAcceptImportHttpWarning}
+          onImportCandidate={onImportCandidate}
+          onLoadImports={onLoadImports}
+        />
+        <ConnectionFormFieldGroups
+          form={form}
+          values={values}
+          viewState={viewState}
+          applyProviderTemplate={applyProviderTemplate}
+          markAddressingEdited={markAddressingEdited}
+          markEndpointEdited={markEndpointEdited}
+          markRegionEdited={markRegionEdited}
+        />
+        <ConnectionValidationResult connection={connection} validation={validation} />
+      </DialogScrollableBody>
       <ConnectionFormActions
         connection={connection}
         testing={testing}

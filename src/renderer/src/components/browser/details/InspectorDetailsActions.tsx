@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import { ItemActions } from "#components/ui/item";
 import { InspectorDetailsPrimaryActions } from "./InspectorDetailsPrimaryActions.js";
 import { InspectorDetailsSecondaryActions } from "./InspectorDetailsSecondaryActions.js";
 import type { InspectorActions } from "./inspectorTypes.js";
@@ -33,7 +34,7 @@ export function InspectorDetailsActions({
   onTags,
 }: InspectorDetailsActionsProps): ReactElement {
   return (
-    <div className="m-4 flex min-w-0 gap-2">
+    <ItemActions className="w-full min-w-0">
       <InspectorDetailsPrimaryActions
         previewPending={previewPending}
         onDownload={onDownload}
@@ -49,6 +50,6 @@ export function InspectorDetailsActions({
         onRename={onRename}
         onTags={onTags}
       />
-    </div>
+    </ItemActions>
   );
 }

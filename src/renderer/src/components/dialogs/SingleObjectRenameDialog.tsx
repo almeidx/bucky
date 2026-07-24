@@ -4,6 +4,7 @@ import { Button } from "#components/ui/button";
 import type { ObjectRow } from "../../../../shared/types.js";
 import type { RenameDialogState } from "../../state/dialogStore.js";
 import { DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog.js";
+import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
 import { isRenameDisabled } from "./renameDialogSubmitState.js";
 import { SingleObjectRenameFields } from "./SingleObjectRenameFields.js";
 import { SingleObjectRenameOverwriteWarning } from "./SingleObjectRenameOverwriteWarning.js";
@@ -29,7 +30,7 @@ export function SingleObjectRenameDialog({
 }: SingleObjectRenameDialogProps): ReactElement {
   return (
     <form
-      className="flex flex-col gap-4"
+      className={DIALOG_FORM_LAYOUT_CLASS_NAME}
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
@@ -39,9 +40,11 @@ export function SingleObjectRenameDialog({
       <DialogHeader>
         <DialogTitle>Rename File</DialogTitle>
       </DialogHeader>
-      <SingleObjectRenameSummary dialog={dialog} singleObject={singleObject} />
-      <SingleObjectRenameFields dialog={dialog} form={form} onFieldChange={onFieldChange} />
-      <SingleObjectRenameOverwriteWarning dialog={dialog} singleObject={singleObject} />
+      <DialogScrollableBody>
+        <SingleObjectRenameSummary dialog={dialog} singleObject={singleObject} />
+        <SingleObjectRenameFields dialog={dialog} form={form} onFieldChange={onFieldChange} />
+        <SingleObjectRenameOverwriteWarning dialog={dialog} singleObject={singleObject} />
+      </DialogScrollableBody>
       <DialogFooter>
         <form.Subscribe selector={(state) => state.values}>
           {(values) => (

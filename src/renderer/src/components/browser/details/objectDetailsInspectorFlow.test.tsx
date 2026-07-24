@@ -15,6 +15,36 @@ import {
 describe("object details inspector flow", () => {
   installAppTestHooks();
 
+  it("composes the compact object summary and actions before the details accordion", async () => {
+    await renderWithMockApi();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByText("manifest.json"));
+
+    const inspectorView = getInspectorView();
+    const heading = await inspectorView.findByRole("heading", { name: "manifest.json" });
+    const summary = heading.closest('[data-slot="item"]');
+    expect(summary).toHaveAttribute("data-size", "xs");
+    expect(summary).toHaveAttribute("data-variant", "muted");
+    expect(summary?.querySelector('[data-slot="item-header"]')).toContainElement(heading);
+
+    const footer = summary?.querySelector('[data-slot="item-footer"]');
+    const primaryActions = inspectorView.getByRole("group", {
+      name: "Primary object actions",
+    });
+    expect(primaryActions).toHaveAttribute("data-slot", "button-group");
+    expect(footer).toContainElement(primaryActions);
+    expect(footer).toContainElement(
+      inspectorView.getByRole("button", { name: "More object actions" }),
+    );
+
+    const overviewTrigger = inspectorView.getByRole("button", { name: "Overview" });
+    expect(overviewTrigger.closest('[data-slot="accordion"]')).toHaveAttribute(
+      "data-slot",
+      "accordion",
+    );
+  });
+
   it("renders provider HEAD metadata headers in the inspector", async () => {
     await renderWithMockApi({
       api: {

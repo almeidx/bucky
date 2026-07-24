@@ -38,7 +38,9 @@ describe("object selection prefix new-tab flow", () => {
     await user.click(within(menu).getByRole("menuitem", { name: "Open in New Tab" }));
 
     await expectFolderTabOpen(api);
-    expect(screen.queryByRole("menu", { name: "Selection actions" })).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole("menu", { name: "Selection actions" })).not.toBeInTheDocument(),
+    );
   });
 });
 

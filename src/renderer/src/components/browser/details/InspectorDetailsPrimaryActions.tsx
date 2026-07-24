@@ -18,8 +18,8 @@ export function InspectorDetailsPrimaryActions({
   previewPending,
 }: InspectorDetailsPrimaryActionsProps): ReactElement {
   return (
-    <ButtonGroup className="min-w-0 flex-1">
-      <Button aria-label="Download" className="flex-1" onClick={onDownload} type="button">
+    <ButtonGroup aria-label="Primary object actions" className="min-w-0 flex-1">
+      <Button aria-label="Download" className="flex-1" onClick={onDownload} size="sm" type="button">
         <Download data-icon="inline-start" />
         Download
       </Button>
@@ -28,6 +28,7 @@ export function InspectorDetailsPrimaryActions({
         className="flex-1"
         disabled={previewPending}
         onClick={onPreview}
+        size="sm"
         type="button"
         variant="outline"
       >

@@ -5,6 +5,7 @@ import { screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
+import { chooseSidebarBucketAction } from "../../components/chrome/sidebarBucketActionsTestHelpers.js";
 import {
   connectionId,
   installAppTestHooks,
@@ -45,7 +46,7 @@ describe("manual bucket sidebar open flow", () => {
     const { api } = await renderWithMockApi({ api: { listBuckets, listPrefix } });
     const user = userEvent.setup();
 
-    await user.click(await screen.findByLabelText("Add manual bucket"));
+    await chooseSidebarBucketAction(user, "Add manual bucket");
     await user.type(screen.getByLabelText("Manual bucket name"), "s3://reports/archive/2026.csv");
     await user.click(screen.getByRole("button", { name: "Save and open manual bucket" }));
 
@@ -107,7 +108,7 @@ describe("manual bucket sidebar open flow", () => {
     vi.mocked(api.updateTab).mockClear();
     listPrefix.mockClear();
 
-    await user.click(await screen.findByLabelText("Add manual bucket"));
+    await chooseSidebarBucketAction(user, "Add manual bucket");
     await user.type(screen.getByLabelText("Manual bucket name"), "logs");
     await user.click(screen.getByRole("button", { name: "Save and open manual bucket" }));
 

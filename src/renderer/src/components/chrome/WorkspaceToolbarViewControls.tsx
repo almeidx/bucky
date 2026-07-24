@@ -44,6 +44,7 @@ export function WorkspaceToolbarViewControls({
             render={
               <ToggleGroupItem
                 aria-label={model.inspectorButton.ariaLabel}
+                data-workspace-toolbar-control="inspector"
                 disabled={model.inspectorButton.disabled}
                 value="inspector"
               />
@@ -58,6 +59,8 @@ export function WorkspaceToolbarViewControls({
             render={
               <ToggleGroupItem
                 aria-label={model.transferButton.ariaLabel}
+                data-workspace-toolbar-control="transfers"
+                data-workspace-transfer-toggle=""
                 disabled={model.transferButton.disabled}
                 value="transfers"
               />

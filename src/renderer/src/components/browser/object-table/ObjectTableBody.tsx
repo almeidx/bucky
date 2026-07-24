@@ -7,6 +7,8 @@ import { VirtualPaddingRow } from "./ObjectTableVirtualPaddingRow.js";
 import type { ObjectTableVirtualRow } from "./objectTableTypes.js";
 
 export interface ObjectTableBodyProps {
+  activeCellElementId?: string;
+  activeRowElementId?: string;
   bottomPadding: number;
   columnCount: number;
   selectedRowIds: ReadonlySet<string>;
@@ -22,6 +24,8 @@ export interface ObjectTableBodyProps {
 }
 
 export function ObjectTableBody({
+  activeCellElementId,
+  activeRowElementId,
   bottomPadding,
   columnCount,
   selectedRowIds,
@@ -46,6 +50,8 @@ export function ObjectTableBody({
         const row = rowModel.original;
         return (
           <ObjectTableRow
+            activeCellElementId={activeCellElementId}
+            activeRowElementId={activeRowElementId}
             index={virtualRow.index}
             key={row.id}
             measureElement={measureElement}

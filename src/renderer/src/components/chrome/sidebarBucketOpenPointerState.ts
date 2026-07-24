@@ -35,5 +35,6 @@ export function bucketContextMenuState(
     ...bucketContextMenuPosition(position),
     bucket,
     source,
+    triggerId: bucket.name,
   };
 }

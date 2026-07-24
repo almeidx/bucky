@@ -33,6 +33,10 @@ export function objectRowElementId(rowId: string): string {
   return `object-row-${encoded}`;
 }
 
+export function objectTableCellElementId(rowElementId: string, columnIndex: number): string {
+  return `${rowElementId}-cell-${columnIndex}`;
+}
+
 function objectTableRowIconKind(row: ObjectRow): ObjectTableRowIconKind {
   if (row.type === "prefix") {
     return "folder-open";

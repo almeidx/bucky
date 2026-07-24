@@ -40,8 +40,8 @@ describe("sidebar connection summary flow", () => {
       },
     });
 
-    expect(await screen.findByText("2 buckets")).toBeInTheDocument();
-    expect(screen.getByText("2 connections")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Bucket count: 2")).toHaveTextContent("2");
+    expect(screen.getByLabelText("Connection count: 2")).toHaveTextContent("2");
     expect(
       screen.getByRole("button", { name: "Select connection Archive Account" }),
     ).toHaveTextContent("Backblaze B2 S3 · us-west-004");
@@ -93,6 +93,9 @@ describe("sidebar connection summary flow", () => {
     });
 
     const connectionRow = await screen.findByRole("button", { name: "Select connection AWS" });
-    expect(connectionRow).toHaveTextContent("custom · unverified");
+    expect(connectionRow).toHaveTextContent("custom");
+    expect(connectionRow).toHaveAccessibleDescription(
+      "Custom S3-compatible · us-east-1 · custom unverified",
+    );
   });
 });

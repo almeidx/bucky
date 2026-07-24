@@ -105,6 +105,7 @@ describe("object selection move flow", () => {
     );
     await user.click(within(menu).getByRole("menuitem", { name: "Rename or Move" }));
 
+    expect(await screen.findByRole("heading", { name: "Rename / Move" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Typed rename confirmation")).not.toBeInTheDocument();
     await user.clear(screen.getByLabelText("Destination prefix"));
     await user.type(screen.getByLabelText("Destination prefix"), "archive/");

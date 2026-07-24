@@ -4,6 +4,7 @@ import "@testing-library/jest-dom/vitest";
 import { screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { chooseSidebarBucketAction } from "../../components/chrome/sidebarBucketActionsTestHelpers.js";
 import { connectionId, installAppTestHooks, renderWithMockApi } from "../../test/appTestHarness.js";
 
 describe("manual bucket sidebar save flow", () => {
@@ -22,7 +23,7 @@ describe("manual bucket sidebar save flow", () => {
     await screen.findByText("manifest.json");
     vi.mocked(api.listPrefix).mockClear();
 
-    await user.click(await screen.findByLabelText("Add manual bucket"));
+    await chooseSidebarBucketAction(user, "Add manual bucket");
     expect(screen.getByRole("button", { name: "Save manual bucket" })).toBeDisabled();
     await user.type(screen.getByLabelText("Manual bucket name"), "logs/archive/");
     await user.click(screen.getByRole("button", { name: "Save manual bucket" }));

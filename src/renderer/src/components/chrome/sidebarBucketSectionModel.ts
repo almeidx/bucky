@@ -37,5 +37,5 @@ export function buildSidebarBucketSectionModel({
 }
 
 function formatBucketCount(count: number): string {
-  return count === 1 ? "1 bucket" : `${formatCount(count)} buckets`;
+  return formatCount(count);
 }

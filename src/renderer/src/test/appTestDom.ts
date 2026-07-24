@@ -44,32 +44,44 @@ export function expectPreviewOverlay(
   return dialog;
 }
 
-export function makeScrollableNearEnd(element: HTMLElement): void {
-  Object.defineProperty(element, "clientHeight", {
+export function getObjectTableScrollElement(element: HTMLElement): HTMLElement {
+  const scrollElement = element.closest<HTMLElement>('[data-slot="object-table-scroll"]');
+  if (!scrollElement) {
+    throw new Error("Object table grid is not inside its scroll container.");
+  }
+  return scrollElement;
+}
+
+export function makeScrollableNearEnd(element: HTMLElement): HTMLElement {
+  const scrollElement = getObjectTableScrollElement(element);
+  Object.defineProperty(scrollElement, "clientHeight", {
     configurable: true,
     value: 500,
   });
-  Object.defineProperty(element, "scrollHeight", {
+  Object.defineProperty(scrollElement, "scrollHeight", {
     configurable: true,
     value: 900,
   });
-  Object.defineProperty(element, "scrollTop", {
+  Object.defineProperty(scrollElement, "scrollTop", {
     configurable: true,
     value: 180,
   });
+  return scrollElement;
 }
 
-export function makeScrollableAwayFromEnd(element: HTMLElement): void {
-  Object.defineProperty(element, "clientHeight", {
+export function makeScrollableAwayFromEnd(element: HTMLElement): HTMLElement {
+  const scrollElement = getObjectTableScrollElement(element);
+  Object.defineProperty(scrollElement, "clientHeight", {
     configurable: true,
     value: 500,
   });
-  Object.defineProperty(element, "scrollHeight", {
+  Object.defineProperty(scrollElement, "scrollHeight", {
     configurable: true,
     value: 1200,
   });
-  Object.defineProperty(element, "scrollTop", {
+  Object.defineProperty(scrollElement, "scrollTop", {
     configurable: true,
     value: 100,
   });
+  return scrollElement;
 }

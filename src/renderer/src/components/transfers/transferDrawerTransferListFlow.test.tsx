@@ -163,7 +163,9 @@ describe("transfer drawer transfer list flow", () => {
     const viewport = (scrollArea as HTMLElement).querySelector<HTMLElement>(
       '[data-slot="scroll-area-viewport"]',
     );
-    expect(viewport).toHaveClass("max-h-[min(40vh,24rem)]");
+    expect(screen.getByRole("region", { name: "Transfers" })).toHaveClass(
+      "max-h-[min(40vh,24rem)]",
+    );
     expect(viewport).toContainElement(transferList as HTMLElement);
     expect(viewport).toBeInstanceOf(HTMLElement);
     Object.defineProperties(viewport as HTMLElement, {

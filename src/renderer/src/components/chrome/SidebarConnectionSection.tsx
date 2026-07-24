@@ -37,7 +37,9 @@ export function SidebarConnectionSection({
     <SidebarGroup>
       <SidebarGroupLabel className="gap-2">
         <span>Connections</span>
-        <Badge variant="secondary">{model.countLabel}</Badge>
+        <Badge aria-label={`Connection count: ${model.countLabel}`} variant="secondary">
+          {model.countLabel}
+        </Badge>
       </SidebarGroupLabel>
       <Tooltip>
         <TooltipTrigger

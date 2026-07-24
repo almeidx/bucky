@@ -28,12 +28,14 @@ describe("workspace transfer drawer flow", () => {
     });
 
     const transferDrawer = screen.getByRole("region", { name: "Transfers" });
-    expect(transferDrawer.querySelector('[data-slot="collapsible"]')).toBeInTheDocument();
-    expect(transferDrawer.querySelector('[data-slot="collapsible-content"]')).toBeInTheDocument();
+    expect(transferDrawer).toHaveAttribute("data-slot", "card");
+    expect(transferDrawer).toHaveAttribute("data-size", "sm");
+    expect(transferDrawer.querySelector('[data-slot="card-header"]')).toBeInTheDocument();
+    expect(transferDrawer.querySelector('[data-slot="card-title"]')).toHaveTextContent("Transfers");
+    expect(transferDrawer.querySelector('[data-slot="card-content"]')).toBeInTheDocument();
     expect(screen.getAllByText("Downloading 1 item.").length).toBeGreaterThan(0);
 
     const hideTransfers = screen.getByRole("button", { name: "Hide transfers" });
-    expect(hideTransfers).toHaveAttribute("aria-expanded", "true");
     await user.click(hideTransfers);
 
     expect(actions.onToggleTransfers).toHaveBeenCalledOnce();
@@ -72,6 +74,7 @@ describe("workspace transfer drawer flow", () => {
     const transferDrawer = screen.getByRole("region", { name: "Transfers" });
     expect(screen.getByText("No transfer activity")).toBeInTheDocument();
     expect(within(transferDrawer).queryByRole("tab")).not.toBeInTheDocument();
+    expect(transferDrawer.querySelector('[data-slot="card-content"]')).not.toBeInTheDocument();
     expect(transferDrawer.querySelector('[data-slot="separator"]')).not.toBeInTheDocument();
   });
 });

@@ -32,7 +32,9 @@ describe("object selection prefix context-menu flow", () => {
     await user.click(within(menu).getByRole("menuitem", { name: "Copy S3 URIs" }));
 
     expect(writeText).toHaveBeenLastCalledWith("s3://example-backups/configs/");
-    expect(screen.queryByRole("menu", { name: "Selection actions" })).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole("menu", { name: "Selection actions" })).not.toBeInTheDocument(),
+    );
   });
 
   it("uses the positioned menu primitive for zero-coordinate events", async () => {

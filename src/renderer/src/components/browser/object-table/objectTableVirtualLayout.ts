@@ -1,5 +1,7 @@
 import type { ObjectTableVirtualRow } from "./objectTableTypes.js";
 
+export const OBJECT_TABLE_ESTIMATED_ROW_HEIGHT = 34;
+
 interface ObjectTableMeasuredVirtualRow extends ObjectTableVirtualRow {
   end: number;
   start: number;

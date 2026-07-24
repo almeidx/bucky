@@ -16,9 +16,15 @@ describe("InspectorDetailsActions", () => {
 
     render(<InspectorDetailsActions previewPending={false} {...actions} />);
 
+    const primaryActions = screen.getByRole("group", { name: "Primary object actions" });
+    expect(primaryActions).toHaveAttribute("data-slot", "button-group");
+    expect(primaryActions).toContainElement(screen.getByRole("button", { name: "Download" }));
+    expect(primaryActions).toContainElement(screen.getByRole("button", { name: "Preview object" }));
+
     for (const button of screen.getAllByRole("button")) {
       expect(["button", "dropdown-menu-trigger"]).toContain(button.getAttribute("data-slot"));
       expect(button).toHaveAttribute("type", "button");
+      expect(button).toHaveClass("h-6");
       expect(button.querySelector("svg")).toHaveAttribute("data-icon", "inline-start");
     }
     expect(screen.getByRole("button", { name: "Download" })).toHaveClass("bg-primary");

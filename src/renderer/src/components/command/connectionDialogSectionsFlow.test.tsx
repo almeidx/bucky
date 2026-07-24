@@ -29,6 +29,15 @@ describe("connection dialog sections flow", () => {
     expect(
       connectionDialog.queryByRole("button", { name: "Remove connection" }),
     ).not.toBeInTheDocument();
+    const scrollViewport = dialog.querySelector("[data-slot='scroll-area-viewport']");
+    expect(scrollViewport).toBeInstanceOf(HTMLElement);
+    expect(scrollViewport).toContainElement(connectionDialog.getByLabelText("Provider"));
+    expect(scrollViewport).not.toContainElement(
+      connectionDialog.getByRole("heading", { name: "New Connection" }),
+    );
+    expect(scrollViewport).not.toContainElement(
+      connectionDialog.getByRole("button", { name: "Save connection" }),
+    );
 
     await user.click(connectionDialog.getByLabelText("Close dialog"));
     await user.click(await screen.findByRole("button", { name: "Edit active connection" }));

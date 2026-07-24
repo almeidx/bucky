@@ -19,7 +19,11 @@ import {
 export async function exerciseShellScenario(page: Page): Promise<void> {
   await expect(page.locator(".sidebar").getByText("Connections")).toBeVisible();
   await expect(page.locator(".sidebar").getByText("Bucky", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("AKIA...E2E · verified")).toBeVisible();
+  const connectionRow = page.getByRole("button", { name: "Select connection AWS" });
+  await expect(connectionRow).toContainText("AKIA...E2E");
+  await expect(connectionRow).toHaveAccessibleDescription(
+    "AWS S3 · us-east-1 · AKIA...E2E verified",
+  );
   await expect(page.getByRole("button", { name: "Providers menu" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Open bucket example-backups" })).toBeVisible();
   await expect(page.getByText("manifest.json").first()).toBeVisible();
@@ -209,7 +213,13 @@ async function expectCompactWorkspace(page: Page, width: number, height: number)
   expect(handleBox.y + handleBox.height).toBeLessThanOrEqual(inspectorBox.y + 2);
   expect(toolbarMetrics.scrollWidth).toBeLessThanOrEqual(toolbarMetrics.clientWidth + 1);
   expect(pathBox.width).toBeGreaterThan(300);
+  expect(filterBox.width).toBeGreaterThan(300);
   expect(filterBox.y).toBeGreaterThan(pathBox.y + 2);
+  if (width <= 1040) {
+    await expect(toolbar).toHaveAttribute("data-layout", "compact");
+    await expect(page.getByRole("button", { name: "More workspace actions" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Toggle inspector" })).toHaveCount(0);
+  }
   await expect(page.locator(".content-grid")).toHaveCSS("flex-direction", "column");
   await expect(page.locator("[data-slot='sheet-overlay']")).toHaveCount(0);
   await expect(page.locator("#workspace-inspector-sheet")).toHaveCount(0);
@@ -249,13 +259,18 @@ async function verifyCompactInspectorInteraction(page: Page): Promise<void> {
   await expect(page.getByRole("menuitem", { name: "Rewrite metadata" })).toBeVisible();
   await page.keyboard.press("Escape");
 
-  await page.getByRole("button", { name: "Toggle inspector" }).click();
+  await toggleCompactInspector(page);
   await expect(inspector).toHaveCount(0);
   await page.locator(".object-table").getByText("manifest.json").first().click();
-  await page.getByRole("button", { name: "Toggle inspector" }).click();
+  await toggleCompactInspector(page);
   const reopenedInspector = page.locator("#workspace-inspector");
   await expect(reopenedInspector).toBeVisible();
   await expect(reopenedInspector.getByRole("heading", { name: "manifest.json" })).toBeVisible();
+}
+
+async function toggleCompactInspector(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "More workspace actions" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Inspector" }).click();
 }
 
 async function verifySidebarAwareInspectorLayout(page: Page): Promise<void> {

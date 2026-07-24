@@ -5,6 +5,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { installAppTestHooks } from "../../../test/appTestHarness.js";
 import {
+  objectListCell,
   objectListRow,
   renderSnapshotBackedObjectList,
 } from "./objectListSelectionKeyboardFlowTestHelpers.js";
@@ -28,7 +29,9 @@ describe("object list selection restored keyboard flow", () => {
 
     expect(api.updateTab).not.toHaveBeenCalled();
     expect(writeText).toHaveBeenLastCalledWith("README.md");
-    expect(screen.queryByRole("menu", { name: "Selection actions" })).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole("menu", { name: "Selection actions" })).not.toBeInTheDocument(),
+    );
   });
 
   it("extends restored row selection from the restored row with Shift-arrow", async () => {
@@ -51,7 +54,7 @@ describe("object list selection restored keyboard flow", () => {
     );
     expect(objectList).toHaveAttribute(
       "aria-activedescendant",
-      objectListRow(objectList, "README.md").id,
+      objectListCell(objectListRow(objectList, "README.md")).id,
     );
   });
 });

@@ -7,6 +7,7 @@ export interface ContextMenuState {
   y: number;
   source: DialogSource;
   rows: ObjectRow[];
+  triggerId?: string;
 }
 
 export interface BucketContextMenuState {
@@ -14,6 +15,7 @@ export interface BucketContextMenuState {
   y: number;
   bucket: BucketSummary;
   source: ConnectionDialogSource;
+  triggerId?: string;
 }
 
 export interface ContextMenusState {

@@ -8,6 +8,7 @@ import type { BrowseTabState, TabId } from "../../../../shared/types.js";
 import {
   connectionId,
   emitNativeMenuCommand,
+  getObjectTableScrollElement,
   installAppTestHooks,
   makeState,
   renderWithMockApi,
@@ -39,7 +40,9 @@ describe("workspace tab close shell flow", () => {
     await waitFor(() => expect(api.closeTab).toHaveBeenCalledWith(tabId));
     const objectList = screen.getByLabelText("Object list");
     expect(within(objectList).queryByText("manifest.json")).not.toBeInTheDocument();
-    expect(within(objectList).getByText("Choose a connection.")).toBeInTheDocument();
+    expect(
+      within(getObjectTableScrollElement(objectList)).getByText("Choose a connection."),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Refresh to load" })).not.toBeInTheDocument();
     expect(api.listPrefix).not.toHaveBeenCalled();
   });
@@ -70,7 +73,9 @@ describe("workspace tab close shell flow", () => {
 
     await waitFor(() => expect(api.closeTab).toHaveBeenCalledWith(tabId));
     const objectList = screen.getByLabelText("Object list");
-    expect(within(objectList).getByText("Choose a bucket.")).toBeInTheDocument();
+    expect(
+      within(getObjectTableScrollElement(objectList)).getByText("Choose a bucket."),
+    ).toBeInTheDocument();
     expect(await screen.findByLabelText("Open bucket example-backups")).toBeInTheDocument();
     expect(api.listBuckets).toHaveBeenCalledWith(connectionId);
     expect(api.listPrefix).not.toHaveBeenCalled();

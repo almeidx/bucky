@@ -45,6 +45,7 @@ describe("single-file object rename main flow", () => {
       within(dialog).getByText("Remote conflict policy", { selector: "label" }),
     ).toHaveAttribute("for", "single-object-rename-conflict-policy");
     expect(nameInput).toHaveFocus();
+    expect(within(dialog).getByLabelText("Close dialog")).not.toHaveFocus();
     expect(nameInput).toHaveValue("meta.json");
     expect(conflictPolicy).toBeInstanceOf(HTMLSelectElement);
     expect(conflictPolicy).toHaveValue("cancel");

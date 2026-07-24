@@ -2,6 +2,7 @@ export { deferred, nextTick } from "./appTestAsync.js";
 export {
   chooseInspectorAction,
   expectPreviewOverlay,
+  getObjectTableScrollElement,
   makeScrollableAwayFromEnd,
   makeScrollableNearEnd,
   runPaletteCommand,

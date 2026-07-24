@@ -8,6 +8,51 @@ import type { BucketContextMenuModel } from "./bucketContextMenuModel.js";
 import { BucketContextMenuItemIcon } from "./BucketContextMenuItemIcon.js";
 import { ContextMenuFrame, type MenuPosition } from "./ContextMenuFrame.js";
 
+interface BucketContextMenuItemsProps extends BucketContextMenuActionHandlers {
+  dismissBeforeAction?(): void;
+  model: BucketContextMenuModel;
+  runAfterDismissal?(action: () => void): void;
+}
+
+export function BucketContextMenuItems({
+  dismissBeforeAction,
+  model,
+  runAfterDismissal,
+  onOpen,
+  onOpenNewTab,
+  onCopyName,
+  onDelete,
+}: BucketContextMenuItemsProps): ReactElement {
+  const run = (action: () => void) => {
+    dismissBeforeAction?.();
+    action();
+  };
+  const actions = { onCopyName, onDelete, onOpen, onOpenNewTab };
+
+  return (
+    <ContextMenuGroup>
+      {model.items.map((item) => (
+        <ContextMenuItem
+          key={item.id}
+          {...(dismissBeforeAction ? { closeOnClick: false } : {})}
+          variant={item.id === "delete" ? "destructive" : "default"}
+          onClick={() => {
+            const action = bucketContextMenuAction(item, actions);
+            if (item.id === "delete" && runAfterDismissal) {
+              runAfterDismissal(action);
+            } else {
+              run(action);
+            }
+          }}
+        >
+          <BucketContextMenuItemIcon item={item} />
+          {item.label}
+        </ContextMenuItem>
+      ))}
+    </ContextMenuGroup>
+  );
+}
+
 export function BucketContextMenu({
   position,
   model,
@@ -21,27 +66,16 @@ export function BucketContextMenu({
   model: BucketContextMenuModel;
   onClose(): void;
 }): ReactElement {
-  const run = (action: () => void) => {
-    onClose();
-    action();
-  };
-  const actions = { onCopyName, onDelete, onOpen, onOpenNewTab };
-
   return (
     <ContextMenuFrame ariaLabel="Bucket actions" position={position} onClose={onClose}>
-      <ContextMenuGroup>
-        {model.items.map((item) => (
-          <ContextMenuItem
-            key={item.id}
-            closeOnClick={false}
-            variant={item.id === "delete" ? "destructive" : "default"}
-            onClick={() => run(bucketContextMenuAction(item, actions))}
-          >
-            <BucketContextMenuItemIcon item={item} />
-            {item.label}
-          </ContextMenuItem>
-        ))}
-      </ContextMenuGroup>
+      <BucketContextMenuItems
+        dismissBeforeAction={onClose}
+        model={model}
+        onCopyName={onCopyName}
+        onDelete={onDelete}
+        onOpen={onOpen}
+        onOpenNewTab={onOpenNewTab}
+      />
     </ContextMenuFrame>
   );
 }

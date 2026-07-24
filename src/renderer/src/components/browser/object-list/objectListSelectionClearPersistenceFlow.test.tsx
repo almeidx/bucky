@@ -58,14 +58,19 @@ describe("object list selection clear persistence flow", () => {
     await user.click(screen.getByRole("rowheader", { name: "manifest.json" }));
 
     await screen.findByText("Selection update failed: State store unavailable.");
-    expect(objectList).toHaveAttribute("aria-activedescendant", manifestRow.id);
+    const manifestCell = manifestRow.querySelector('[aria-colindex="1"]');
+    expect(manifestCell).toBeInstanceOf(HTMLTableCellElement);
+    expect(objectList).toHaveAttribute("aria-activedescendant", manifestCell?.id);
     expect(manifestRow).toHaveAttribute("aria-selected", "false");
     expect(screen.getByLabelText("Browser status")).toHaveTextContent("No selection");
     expect(api.updateTab).toHaveBeenCalledOnce();
 
     fireEvent.keyDown(objectList, { key: "Escape" });
 
-    await waitFor(() => expect(objectList).not.toHaveAttribute("aria-activedescendant"));
+    await waitFor(() =>
+      expect(objectList).toHaveAttribute("aria-activedescendant", manifestCell?.id),
+    );
+    expect(manifestCell).toHaveAttribute("data-active-cell", "true");
     expect(api.updateTab).toHaveBeenCalledOnce();
     expect(screen.getByLabelText("Browser status")).toHaveTextContent("No selection");
     expect(

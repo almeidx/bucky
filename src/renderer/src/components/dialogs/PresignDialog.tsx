@@ -3,6 +3,7 @@ import { type ReactElement } from "react";
 import { Button } from "#components/ui/button";
 import type { PresignResult } from "../../../../shared/types.js";
 import { DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog.js";
+import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
 import { PresignDialogFields } from "./PresignDialogFields.js";
 import { PresignDialogResult } from "./PresignDialogResult.js";
 import { usePresignDialogForm } from "./usePresignDialogForm.js";
@@ -28,7 +29,7 @@ export function PresignDialog({
 
   return (
     <form
-      className="flex flex-col gap-4"
+      className={DIALOG_FORM_LAYOUT_CLASS_NAME}
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
@@ -38,12 +39,14 @@ export function PresignDialog({
       <DialogHeader>
         <DialogTitle>Presigned GET</DialogTitle>
       </DialogHeader>
-      <PresignDialogFields
-        form={form}
-        onExpiresChange={onExpiresChange}
-        onFilenameChange={onFilenameChange}
-      />
-      <PresignDialogResult result={result} copyPresignedUrl={copyPresignedUrl} />
+      <DialogScrollableBody>
+        <PresignDialogFields
+          form={form}
+          onExpiresChange={onExpiresChange}
+          onFilenameChange={onFilenameChange}
+        />
+        <PresignDialogResult result={result} copyPresignedUrl={copyPresignedUrl} />
+      </DialogScrollableBody>
       <DialogFooter>
         <Button aria-label="Generate presigned URL" type="submit" variant="outline">
           <KeyRound data-icon="inline-start" />

@@ -4,7 +4,16 @@ import { keyboardPlanOptions } from "./objectSelectionKeyboardPlanTestHelpers.js
 
 describe("objectSelectionKeyboardPlan", () => {
   it("ignores handled keys while the preview overlay is open", () => {
-    for (const key of ["Escape", "ContextMenu", "ArrowDown", "Enter"]) {
+    for (const key of [
+      "Escape",
+      "ContextMenu",
+      "ArrowDown",
+      "Home",
+      "End",
+      "PageUp",
+      "PageDown",
+      "Enter",
+    ]) {
       expect(
         objectSelectionKeyboardPlan(
           keyboardPlanOptions({

@@ -88,16 +88,41 @@ describe("workspace chrome status flow", () => {
       expect(document.querySelector("aside.inspector")).not.toHaveAttribute("aria-hidden");
       expect(screen.queryByRole("dialog", { name: "Object details" })).not.toBeInTheDocument();
       expect(document.querySelector('[data-slot="sheet-overlay"]')).not.toBeInTheDocument();
-      expect(document.querySelector('[aria-label="Toggle inspector"]')).toHaveAttribute(
-        "aria-pressed",
-        "true",
-      );
 
-      await user.click(screen.getByRole("button", { name: "Toggle inspector" }));
+      await toggleInspectorFromToolbar(user);
 
       expect(actions.topBar.onToggleInspector).toHaveBeenCalledOnce();
     },
   );
+
+  it("prioritizes navigation, path, and filtering at the 960px minimum window", async () => {
+    const user = userEvent.setup();
+    const actions = makeWorkspaceActions();
+    renderWorkspace({
+      actions,
+      layout: { inspectorOpen: true, transferDrawerOpen: false },
+      viewportWidth: 960,
+    });
+
+    const toolbar = screen.getByRole("toolbar", { name: "Object browser" });
+    expect(toolbar).toHaveAttribute("data-layout", "compact");
+    expect(screen.getByRole("group", { name: "Browser navigation" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Path or S3 URI" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Toolbar filter loaded rows" })).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Workspace views" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Refresh" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Upload files or folders" }),
+    ).not.toBeInTheDocument();
+
+    const trigger = screen.getByRole("button", { name: "More workspace actions" });
+    expect(trigger).toHaveAttribute("data-workspace-transfer-toggle");
+    trigger.focus();
+    await user.keyboard("{ArrowDown}");
+
+    await user.click(screen.getByRole("menuitem", { name: "Refresh" }));
+    expect(actions.topBar.onRefresh).toHaveBeenCalledOnce();
+  });
 
   it("keeps the mobile inspector in the reserved vertical layout", () => {
     renderWorkspace({
@@ -128,7 +153,7 @@ describe("workspace chrome status flow", () => {
     expect(screen.getByRole("separator", { name: "Resize inspector" })).toBeInTheDocument();
   });
 
-  it("keeps a single layout inspector while another modal overlay is open", () => {
+  it("keeps a single layout inspector while another modal overlay is open", async () => {
     renderWorkspace({
       inspector: { modalOverlayOpen: true },
       layout: { inspectorOpen: true, transferDrawerOpen: false },
@@ -140,9 +165,25 @@ describe("workspace chrome status flow", () => {
     expect(document.querySelector("#workspace-inspector")).toContainElement(
       document.querySelector("aside.inspector"),
     );
-    expect(screen.getByRole("button", { name: "Toggle inspector" })).toHaveAttribute(
-      "aria-pressed",
+    const actionsTrigger = screen.getByRole("button", { name: "More workspace actions" });
+    actionsTrigger.focus();
+    await userEvent.setup().keyboard("{ArrowDown}");
+    expect(screen.getByRole("menuitemcheckbox", { name: "Inspector" })).toHaveAttribute(
+      "aria-checked",
       "true",
     );
   });
 });
+
+async function toggleInspectorFromToolbar(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  const directToggle = screen.queryByRole("button", { name: "Toggle inspector" });
+  if (directToggle) {
+    await user.click(directToggle);
+    return;
+  }
+
+  const actionsTrigger = screen.getByRole("button", { name: "More workspace actions" });
+  actionsTrigger.focus();
+  await user.keyboard("{ArrowDown}");
+  await user.click(screen.getByRole("menuitemcheckbox", { name: "Inspector" }));
+}

@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactElement } from "react";
 import { DialogRenderer } from "../dialogs/DialogRenderer.js";
-import { AppContextMenuLayer } from "../menus/AppContextMenuLayer.js";
+import type { AppContextMenuLayer } from "../menus/AppContextMenuLayer.js";
 import { AppCommandPaletteOverlay } from "./AppCommandPaletteOverlay.js";
 import { AppDiagnosticsOverlay } from "./AppDiagnosticsOverlay.js";
 import { AppPreviewOverlay } from "./AppPreviewOverlay.js";
@@ -14,7 +14,6 @@ interface AppOverlayLayerProps {
 }
 
 export function AppOverlayLayer({
-  contextMenus,
   diagnostics,
   dialogs,
   palette,
@@ -24,7 +23,6 @@ export function AppOverlayLayer({
     <>
       <AppDiagnosticsOverlay {...diagnostics} />
       <AppCommandPaletteOverlay {...palette} />
-      <AppContextMenuLayer {...contextMenus} />
       <AppPreviewOverlay {...preview} />
       <DialogRenderer {...dialogs} />
     </>

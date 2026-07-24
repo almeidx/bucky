@@ -78,6 +78,6 @@ export async function exerciseOverlayScenario(page: Page): Promise<void> {
   await diagnostics.getByRole("switch", { name: "Verbose logging" }).click();
   await expect(diagnostics.getByText("Debug log lines are enabled.")).toBeVisible();
   await expectSwitchGeometry(diagnostics, 1);
-  await page.getByLabel("Close diagnostics").click();
+  await diagnostics.getByRole("button", { name: "Close" }).click();
   await expect(diagnostics).toHaveCount(0);
 }

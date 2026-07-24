@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import { useLayoutEffect, useRef, type ReactElement } from "react";
 import { useTransferReports, useTransfers } from "../../state/transferActivityStore.js";
 import { TransferDrawer } from "../transfers/TransferDrawer.js";
 import type { WorkspaceProps } from "./workspaceTypes.js";
@@ -14,12 +14,32 @@ export function WorkspaceTransferDrawer({
 }: WorkspaceTransferDrawerProps): ReactElement | null {
   const transfers = useTransfers();
   const reports = useTransferReports();
+  const keyboardHideTriggerRef = useRef<HTMLButtonElement | null>(null);
+
+  useLayoutEffect(() => {
+    if (open) {
+      return;
+    }
+    const hideTrigger = keyboardHideTriggerRef.current;
+    keyboardHideTriggerRef.current = null;
+    if (!hideTrigger) {
+      return;
+    }
+    const activeElement = document.activeElement;
+    if (activeElement !== hideTrigger && activeElement !== document.body) {
+      return;
+    }
+    document.querySelector<HTMLElement>("[data-workspace-transfer-toggle]")?.focus();
+  }, [open]);
 
   return (
     <TransferDrawer
       open={open}
       transfers={transfers}
       reports={reports}
+      onHideActivation={(trigger, keyboard) => {
+        keyboardHideTriggerRef.current = keyboard ? trigger : null;
+      }}
       onToggle={actions.onToggleTransfers}
       {...actions.transferActivity}
     />

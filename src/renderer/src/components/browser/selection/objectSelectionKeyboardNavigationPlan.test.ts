@@ -7,8 +7,9 @@ import { keyboardPlanOptions, keyboardPlanRows } from "./objectSelectionKeyboard
 
 describe("objectSelectionNavigationKeyboardPlan", () => {
   it("identifies keyboard navigation keys", () => {
-    expect(isKeyboardNavigationKey("ArrowDown")).toBe(true);
-    expect(isKeyboardNavigationKey("ArrowUp")).toBe(true);
+    for (const key of ["ArrowDown", "ArrowUp", "End", "Home", "PageDown", "PageUp"]) {
+      expect(isKeyboardNavigationKey(key)).toBe(true);
+    }
     expect(isKeyboardNavigationKey("Enter")).toBe(false);
   });
 
@@ -46,6 +47,109 @@ describe("objectSelectionNavigationKeyboardPlan", () => {
       kind: "select-rows",
       selectedIndexAnchor: 0,
       selectedRows: keyboardPlanRows,
+    });
+  });
+
+  it("preserves the range anchor for shifted boundary and page jumps", () => {
+    expect(
+      objectSelectionNavigationKeyboardPlan(
+        keyboardPlanOptions({
+          focusedRowId: "object:manifest.json",
+          key: "Home",
+          selectedIndexAnchor: 1,
+          shiftKey: true,
+        }),
+      ),
+    ).toMatchObject({
+      focusedRow: keyboardPlanRows[0],
+      selectedIndexAnchor: 1,
+      selectedRows: keyboardPlanRows.slice(0, 2),
+    });
+    expect(
+      objectSelectionNavigationKeyboardPlan(
+        keyboardPlanOptions({
+          focusedRowId: "object:manifest.json",
+          key: "PageDown",
+          pageSize: 1,
+          selectedIndexAnchor: 1,
+          shiftKey: true,
+        }),
+      ),
+    ).toMatchObject({
+      focusedRow: keyboardPlanRows[2],
+      selectedIndexAnchor: 1,
+      selectedRows: keyboardPlanRows.slice(1),
+    });
+  });
+
+  it("jumps to the first and last visible rows with Home and End", () => {
+    expect(
+      objectSelectionNavigationKeyboardPlan(
+        keyboardPlanOptions({
+          focusedRowId: "object:manifest.json",
+          key: "Home",
+        }),
+      ),
+    ).toMatchObject({
+      focusedRow: keyboardPlanRows[0],
+      selectedIndexAnchor: 0,
+      selectedRows: [keyboardPlanRows[0]],
+    });
+    expect(
+      objectSelectionNavigationKeyboardPlan(
+        keyboardPlanOptions({
+          focusedRowId: "object:manifest.json",
+          key: "End",
+        }),
+      ),
+    ).toMatchObject({
+      focusedRow: keyboardPlanRows[2],
+      selectedIndexAnchor: 2,
+      selectedRows: [keyboardPlanRows[2]],
+    });
+  });
+
+  it("moves by the viewport page size and clamps at the list edges", () => {
+    expect(
+      objectSelectionNavigationKeyboardPlan(
+        keyboardPlanOptions({
+          focusedRowId: keyboardPlanRows[0]!.id,
+          key: "PageDown",
+          pageSize: 2,
+        }),
+      ),
+    ).toMatchObject({
+      focusedRow: keyboardPlanRows[2],
+      selectedIndexAnchor: 2,
+      selectedRows: [keyboardPlanRows[2]],
+    });
+    expect(
+      objectSelectionNavigationKeyboardPlan(
+        keyboardPlanOptions({
+          focusedRowId: keyboardPlanRows[2]!.id,
+          key: "PageUp",
+          pageSize: 2,
+        }),
+      ),
+    ).toMatchObject({
+      focusedRow: keyboardPlanRows[0],
+      selectedIndexAnchor: 0,
+      selectedRows: [keyboardPlanRows[0]],
+    });
+  });
+
+  it("enters an unfocused grid at the directional page edge", () => {
+    expect(
+      objectSelectionNavigationKeyboardPlan(keyboardPlanOptions({ key: "PageDown", pageSize: 2 })),
+    ).toMatchObject({
+      focusedRow: keyboardPlanRows[0],
+      selectedRows: [keyboardPlanRows[0]],
+    });
+    expect(
+      objectSelectionNavigationKeyboardPlan(keyboardPlanOptions({ key: "PageUp", pageSize: 2 })),
+    ).toMatchObject({
+      focusedRow: keyboardPlanRows[2],
+      selectedRows: [keyboardPlanRows[2]],
     });
   });
 

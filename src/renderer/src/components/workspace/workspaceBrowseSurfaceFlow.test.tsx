@@ -48,10 +48,11 @@ describe("workspace browse surface flow", () => {
     expect(filterInput).toHaveAttribute("data-slot", "input-group-control");
     expect(filterInput.closest(".bucket-filter")?.tagName).toBe("DIV");
     expect(filterInput.closest("label")).toBeNull();
-    expect(screen.getByRole("button", { name: "Sort by name" }).closest("th")).toHaveAttribute(
-      "aria-sort",
-      "ascending",
-    );
+    expect(
+      within(screen.getByRole("grid", { name: "Object list" })).getByRole("columnheader", {
+        name: "Name",
+      }),
+    ).toHaveAttribute("aria-sort", "ascending");
 
     await user.click(screen.getByRole("button", { name: "Refresh" }));
     await user.click(screen.getByRole("button", { name: "Upload files or folders" }));

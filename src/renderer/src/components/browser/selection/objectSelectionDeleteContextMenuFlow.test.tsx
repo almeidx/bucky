@@ -33,7 +33,9 @@ describe("object selection delete context-menu flow", () => {
     await user.click(within(menu).getByRole("menuitem", { name: "Copy Keys" }));
 
     expect(writeText).toHaveBeenLastCalledWith("manifest.json");
-    expect(screen.queryByRole("menu", { name: "Selection actions" })).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole("menu", { name: "Selection actions" })).not.toBeInTheDocument(),
+    );
 
     fireEvent.contextMenu(manifestRow(), { clientX: 140, clientY: 150 });
 

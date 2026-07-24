@@ -1,4 +1,4 @@
-import { useRef, type ReactElement, type ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { Dialog, DialogContent } from "../ui/dialog.js";
 import type { StandardDialogState } from "./DialogRenderer.types.js";
 import type { DialogStateUpdater } from "../../state/dialogStore.js";
@@ -10,7 +10,6 @@ interface DialogFrameProps {
 }
 
 export function DialogFrame({ children, dialog, setDialog }: DialogFrameProps): ReactElement {
-  const contentRef = useRef<HTMLDivElement>(null);
   return (
     <Dialog
       key={dialog.kind}
@@ -21,15 +20,7 @@ export function DialogFrame({ children, dialog, setDialog }: DialogFrameProps): 
         }
       }}
     >
-      <DialogContent
-        ref={contentRef}
-        className="max-h-[82vh] overflow-y-auto"
-        initialFocus={() =>
-          contentRef.current?.querySelector<HTMLElement>("[data-slot='dialog-close']")
-        }
-      >
-        {children}
-      </DialogContent>
+      <DialogContent className="max-h-[82vh] overflow-hidden">{children}</DialogContent>
     </Dialog>
   );
 }

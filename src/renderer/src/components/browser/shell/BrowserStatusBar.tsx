@@ -47,7 +47,13 @@ export function BrowserStatusBar({
             <Fragment key={item.key}>
               {index > 0 && <Separator orientation="vertical" />}
               {item.key === "selection" ? (
-                <Badge variant={selectedRowCount > 0 ? "secondary" : "outline"}>{item.label}</Badge>
+                <Badge
+                  aria-atomic="true"
+                  aria-live="polite"
+                  variant={selectedRowCount > 0 ? "secondary" : "outline"}
+                >
+                  {item.label}
+                </Badge>
               ) : (
                 <ItemDescription
                   aria-live={item.key === "status" ? "polite" : undefined}

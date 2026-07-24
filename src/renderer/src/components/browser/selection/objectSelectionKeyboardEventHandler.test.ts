@@ -1,5 +1,6 @@
+/* @vitest-environment jsdom */
 import type { KeyboardEvent, RefObject } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
   BrowseTabState,
   ConnectionId,
@@ -9,13 +10,20 @@ import type {
 import type { ObjectSelectionCleanupActions } from "./objectSelectionControllerTypes.js";
 import {
   createObjectSelectionKeyboardEventHandler,
+  dispatchKeyboardContextMenu,
   keyboardContextMenuPosition,
+  objectSelectionKeyboardPageSize,
 } from "./objectSelectionKeyboardEventHandler.js";
+import { objectRowElementId } from "../object-table/objectTableRowPresentationModel.js";
 import type { ObjectSelectionKeyboardActions } from "./objectSelectionKeyboardActions.js";
 
 const tabId = "tab-1" as TabId;
 const connectionId = "connection-1" as ConnectionId;
 const rows = [objectRow("a"), objectRow("b")];
+
+afterEach(() => {
+  document.body.replaceChildren();
+});
 
 describe("objectSelectionKeyboardEventHandler", () => {
   it("applies event disposition and table-bound context menu coordinates", async () => {
@@ -45,6 +53,42 @@ describe("objectSelectionKeyboardEventHandler", () => {
 
   it("uses fallback coordinates when table bounds are unavailable", () => {
     expect(keyboardContextMenuPosition({ current: null })).toEqual({ x: 24, y: 48 });
+  });
+
+  it("dispatches keyboard context menus through the active row trigger", async () => {
+    const executeKeyboardPlan = executeKeyboardPlanMock();
+    const rowElement = document.createElement("tr");
+    const received = vi.fn<(event: MouseEvent) => void>();
+    rowElement.id = objectRowElementId(objectRow("a").id);
+    rowElement.addEventListener("contextmenu", received);
+    document.body.append(rowElement);
+    const handler = createObjectSelectionKeyboardEventHandler({
+      ...handlerOptions(),
+      tableRef: tableRefWithBounds({ left: 100, top: 200 }),
+      executeKeyboardPlan,
+    });
+
+    await handler.handleTableKeyDown(keyEvent({ key: "F10", shiftKey: true }));
+
+    expect(executeKeyboardPlan).not.toHaveBeenCalled();
+    expect(received).toHaveBeenCalledOnce();
+    expect(received.mock.lastCall?.[0]).toMatchObject({
+      bubbles: true,
+      cancelable: true,
+      clientX: 124,
+      clientY: 248,
+    });
+  });
+
+  it("returns false when an active row trigger is not mounted", () => {
+    expect(dispatchKeyboardContextMenu(objectRow("a"), { x: 12, y: 34 })).toBe(false);
+  });
+
+  it("derives page movement from the visible data-row capacity", () => {
+    const table = { clientHeight: 340 } as HTMLDivElement;
+
+    expect(objectSelectionKeyboardPageSize({ current: table })).toBe(9);
+    expect(objectSelectionKeyboardPageSize({ current: null })).toBe(10);
   });
 
   it("stops propagation for escape clear-selection plans", async () => {

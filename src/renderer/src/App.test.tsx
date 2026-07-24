@@ -23,9 +23,9 @@ describe("Bucky renderer", () => {
     const sidebar = document.querySelector(".sidebar");
     expect(sidebar).toBeInstanceOf(HTMLElement);
     expect(within(sidebar as HTMLElement).getByText("Connections")).toBeInTheDocument();
-    expect(screen.getByText("1 connection")).toBeInTheDocument();
+    expect(screen.getByLabelText("Connection count: 1")).toHaveTextContent("1");
     expect((await screen.findAllByText("example-backups")).length).toBeGreaterThan(0);
-    expect(screen.getByText("1 bucket")).toBeInTheDocument();
+    expect(screen.getByLabelText("Bucket count: 1")).toHaveTextContent("1");
 
     const objectList = screen.getByRole("grid", { name: "Object list" });
     expect(within(objectList).getByText("manifest.json")).toBeInTheDocument();

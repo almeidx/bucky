@@ -5,6 +5,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { NormalizedError } from "../../../../shared/types.js";
+import { chooseSidebarBucketAction } from "../../components/chrome/sidebarBucketActionsTestHelpers.js";
 import { installAppTestHooks, nextTick, renderWithMockApi } from "../../test/appTestHarness.js";
 
 describe("bucket list failure flow", () => {
@@ -85,7 +86,7 @@ describe("bucket list failure flow", () => {
     expect(screen.getByLabelText("Open bucket logs")).toBeInTheDocument();
     process.on("unhandledRejection", onUnhandled);
     try {
-      await user.click(screen.getByLabelText("Refresh buckets"));
+      await chooseSidebarBucketAction(user, "Refresh buckets");
 
       const failureAlert = await screen.findByRole("alert");
       expect(within(failureAlert).getByText("Bucket refresh failed")).toBeInTheDocument();
