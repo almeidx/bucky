@@ -56,6 +56,9 @@ export function installAppTestHooks(): void {
     Object.defineProperty(Element.prototype, "getBoundingClientRect", {
       configurable: true,
       value(this: Element): DOMRect {
+        if (this.getAttribute("data-slot") === "resizable-panel-group") {
+          return new DOMRect(0, 0, 1_184, 1_000);
+        }
         if (this.getAttribute("data-slot") === "resizable-handle") {
           return new DOMRect(10_000, 0, 1, 1_000);
         }

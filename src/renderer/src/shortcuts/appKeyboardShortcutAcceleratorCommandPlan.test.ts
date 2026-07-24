@@ -60,6 +60,17 @@ describe("app keyboard shortcut accelerator command plan", () => {
       commands: [{ command: "select-all-loaded" }],
       preventDefault: true,
     });
+    for (const key of ["d", "u", "c", "a"]) {
+      expect(
+        resolveShortcutPlan({
+          event: keyEvent(key, { ctrlKey: true }),
+          objectContextHasKeyboardFocus: false,
+        }),
+      ).toEqual({
+        commands: [],
+        preventDefault: false,
+      });
+    }
     expect(resolveShortcutPlan({ event: keyEvent("x", { ctrlKey: true }) })).toEqual({
       commands: [],
       preventDefault: false,

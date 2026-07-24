@@ -13,6 +13,7 @@ export function renderWorkspace({
   inspector = {},
   layout = { inspectorOpen: true, transferDrawerOpen: true },
   page: pageOverride = page,
+  sidebarDefaultOpen = true,
   viewportWidth = 1440,
   warnings = { items: [], onDismiss: vi.fn<(key: string) => void>() },
 }: {
@@ -21,15 +22,51 @@ export function renderWorkspace({
   inspector?: Partial<WorkspaceProps["inspector"]>;
   layout?: { inspectorOpen: boolean; transferDrawerOpen: boolean };
   page?: WorkspaceProps["page"];
+  sidebarDefaultOpen?: boolean;
   viewportWidth?: number;
   warnings?: { items: { key: string; message: string }[]; onDismiss(key: string): void };
 } = {}): void {
   installMatchMedia(viewportWidth);
+  Object.defineProperty(window, "innerWidth", {
+    configurable: true,
+    value: viewportWidth,
+  });
+  const workspaceWidth =
+    viewportWidth < 768 || !sidebarDefaultOpen ? viewportWidth : viewportWidth - 256;
   Object.defineProperty(globalThis, "ResizeObserver", {
     configurable: true,
     value: class ResizeObserver {
+      readonly #callback: ResizeObserverCallback;
+
+      constructor(callback: ResizeObserverCallback) {
+        this.#callback = callback;
+      }
+
       disconnect(): void {}
-      observe(): void {}
+      observe(target: Element): void {
+        this.#callback(
+          [
+            {
+              borderBoxSize: [],
+              contentBoxSize: [],
+              contentRect: {
+                bottom: 0,
+                height: 0,
+                left: 0,
+                right: workspaceWidth,
+                toJSON: () => ({}),
+                top: 0,
+                width: workspaceWidth,
+                x: 0,
+                y: 0,
+              },
+              devicePixelContentBoxSize: [],
+              target,
+            },
+          ],
+          this,
+        );
+      }
       unobserve(): void {}
     },
   });
@@ -38,7 +75,7 @@ export function renderWorkspace({
     value: () => [],
   });
   render(
-    <SidebarProvider>
+    <SidebarProvider defaultOpen={sidebarDefaultOpen}>
       <Workspace
         actions={actions}
         browser={{

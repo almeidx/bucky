@@ -10,7 +10,12 @@ import type {
   TransferItem,
   UpdateConnectionInput,
 } from "../shared/types.js";
-import { makeReport, makeSnapshot, makeState } from "./e2eMockFixtures.js";
+import {
+  makeReport,
+  makeSnapshot,
+  makeState,
+  makeTransferStressFixtures,
+} from "./e2eMockFixtures.js";
 import {
   addMockConnection,
   rememberMockBucketRegion,
@@ -53,8 +58,12 @@ export interface E2eMockStore {
 export function createE2eMockStore(): E2eMockStore {
   let state = makeState();
   let snapshot = makeSnapshot(state);
-  let transfers: TransferItem[] = [];
-  let reports: OperationReport[] = [];
+  const stressFixtures =
+    process.env.BUCKY_E2E_TRANSFER_STRESS === "1"
+      ? makeTransferStressFixtures()
+      : { reports: [], transfers: [] };
+  let transfers: TransferItem[] = stressFixtures.transfers;
+  let reports: OperationReport[] = stressFixtures.reports;
   let operationSequence = 0;
   let connectionSequence = 1;
   const transferListeners = createE2eMockListenerChannel<TransferItem[]>();

@@ -24,6 +24,7 @@ describe("command keyboard accelerators flow", () => {
     await user.keyboard("{Control>}c{/Control}");
     expect(writeText).toHaveBeenLastCalledWith("manifest.json");
 
+    screen.getByRole("button", { name: "More object actions" }).focus();
     await user.keyboard("{Control>}{Shift>}c{/Shift}{/Control}");
     expect(writeText).toHaveBeenLastCalledWith("s3://example-backups/manifest.json");
 
@@ -41,12 +42,17 @@ describe("command keyboard accelerators flow", () => {
       expect.objectContaining({ inspectorOpen: false }),
     );
 
+    screen.getByLabelText("Object list").focus();
     await user.keyboard("{Control>}d{/Control}");
     expect(await screen.findByLabelText("Download destination")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByLabelText("Download destination")).not.toBeInTheDocument(),
+    );
 
     vi.mocked(api.listPrefix).mockClear();
+    screen.getByLabelText("Object list").focus();
     await user.keyboard("{Control>}r{/Control}");
-
     await waitFor(() =>
       expect(api.listPrefix).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -78,6 +84,7 @@ describe("command keyboard accelerators flow", () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
     await screen.findByText("manifest.json");
+    screen.getByLabelText("Object list").focus();
 
     vi.mocked(api.updateTab).mockClear();
     await user.keyboard("{Meta>}a{/Meta}");
@@ -117,6 +124,41 @@ describe("command keyboard accelerators flow", () => {
 
     await user.keyboard("{Meta>}w{/Meta}");
     await waitFor(() => expect(api.closeTab).toHaveBeenCalledWith(tabId));
+  });
+
+  it("does not route object shortcuts from workspace chrome or menu controls", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+    await selectManifest(user);
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.chooseUploadPaths).mockClear();
+    writeText.mockClear();
+
+    screen.getByRole("button", { name: "Open bucket example-backups" }).focus();
+    await user.keyboard("{Delete}");
+
+    screen.getByRole("button", { name: "Close tab s3://example-backups/" }).focus();
+    await user.keyboard("{F2}");
+
+    const themeButton = screen.getByRole("button", { name: /Theme:/u });
+    themeButton.focus();
+    await user.keyboard("{Control>}d{/Control}");
+    await user.click(themeButton);
+    const themeMenuItem = await screen.findByRole("menuitemradio", { name: "Dark" });
+    themeMenuItem.focus();
+    await user.keyboard("{Control>}u{/Control}");
+    await user.keyboard("{Control>}c{/Control}");
+    await user.keyboard("{Control>}a{/Control}");
+
+    expect(screen.queryByRole("alertdialog", { name: "Delete" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Rename / Move" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Rename File" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Download" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Upload" })).not.toBeInTheDocument();
+    expect(api.chooseUploadPaths).not.toHaveBeenCalled();
+    expect(api.updateTab).not.toHaveBeenCalled();
+    expect(writeText).not.toHaveBeenCalled();
   });
 
   it("does not hijack text-editing shortcuts inside editable controls", async () => {

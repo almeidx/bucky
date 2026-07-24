@@ -28,7 +28,7 @@ export interface WorkspaceTopBarActionsOptions {
 
 export interface WorkspaceTopBarActions {
   onActivateTab(tab: BrowseTabState): void;
-  onCloseTab(tab: BrowseTabState): void;
+  onCloseTab(tab: BrowseTabState): Promise<void>;
   onCloseTabAuxClick(tab: BrowseTabState, event: MouseEvent): void;
   onFilterTextChange(value: string): void;
   onNavigateHistory(direction: "back" | "forward"): void;
@@ -61,7 +61,7 @@ export function useWorkspaceTopBarActions({
 
   return {
     onActivateTab: (tab) => void activateTab(tab),
-    onCloseTab: (tab) => void closeTab(tab),
+    onCloseTab: closeTab,
     onCloseTabAuxClick: closeTabFromAuxClick,
     onFilterTextChange: (value) => void updateFilterText(value),
     onNavigateHistory: (direction) => void navigateHistory(direction),

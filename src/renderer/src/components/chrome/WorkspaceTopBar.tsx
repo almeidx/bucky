@@ -35,6 +35,7 @@ export function WorkspaceTopBar({
         <div className="flex min-w-0 items-center gap-2">
           <SidebarTrigger className="shrink-0" />
           <WorkspaceTabStrip
+            activeTab={activeTab}
             tabs={tabs}
             onCloseTab={onCloseTab}
             onCloseTabAuxClick={onCloseTabAuxClick}

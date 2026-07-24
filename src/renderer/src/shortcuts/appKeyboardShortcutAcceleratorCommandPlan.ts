@@ -1,5 +1,8 @@
 import { isEditableTarget } from "./appKeyboardShortcutHelpers.js";
-import { isAppObjectSelectionShortcutAllowed } from "./appKeyboardShortcutCommandGuards.js";
+import {
+  isAppObjectActionShortcutAllowed,
+  isAppObjectSelectionShortcutAllowed,
+} from "./appKeyboardShortcutCommandGuards.js";
 import type {
   AppKeyboardShortcutCommand,
   AppKeyboardShortcutCommandPlan,
@@ -42,16 +45,16 @@ export function resolveAcceleratorShortcutCommands(
   if (key === "i" && !isEditableTarget(event.target)) {
     pushPreventedCommand({ command: "toggle-inspector" });
   }
-  if (key === "d" && !isEditableTarget(event.target)) {
+  if (key === "d" && isAppObjectActionShortcutAllowed(options)) {
     pushPreventedCommand({ command: "request-download" });
   }
-  if (key === "u" && !isEditableTarget(event.target)) {
+  if (key === "u" && isAppObjectActionShortcutAllowed(options)) {
     pushPreventedCommand({ command: "request-upload" });
   }
-  if (key === "c" && !isEditableTarget(event.target)) {
+  if (key === "c" && isAppObjectActionShortcutAllowed(options)) {
     pushPreventedCommand({ command: "copy-selection", kind: event.shiftKey ? "uri" : "key" });
   }
-  if (key === "a" && !isEditableTarget(event.target)) {
+  if (key === "a" && isAppObjectActionShortcutAllowed(options)) {
     pushPreventedCommand({ command: "select-all-loaded" });
   }
 

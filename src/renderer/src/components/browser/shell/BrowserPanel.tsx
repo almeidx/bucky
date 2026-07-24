@@ -62,7 +62,7 @@ export function BrowserPanel({
   onSort,
 }: BrowserPanelProps): ReactElement {
   return (
-    <section className="browser-panel">
+    <section className="browser-panel" data-object-shortcut-scope>
       <ObjectTable
         activeRowElementId={activeRowElementId}
         canRefreshEmptyState={canRefreshEmptyState}

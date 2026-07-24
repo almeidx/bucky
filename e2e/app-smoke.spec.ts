@@ -28,6 +28,7 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     const inspector = page.locator("aside.inspector");
     const objectList = page.getByLabel("Object list");
     const manifestObjectRow = page.locator(".object-table").getByText("manifest.json").first();
+    await objectList.focus();
     await page.keyboard.press("F2");
     const renameDialog = page.getByRole("dialog", { name: "Rename File" });
     await expect(

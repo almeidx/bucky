@@ -1,5 +1,6 @@
 export {
   hasActiveObjectSelection,
+  isObjectContextKeyboardFocus,
   isTableKeyboardFocus,
   shouldHandleObjectSelectionShortcut,
 } from "./appKeyboardShortcutResolutionGuards.js";

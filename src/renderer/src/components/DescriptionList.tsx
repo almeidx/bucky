@@ -8,22 +8,46 @@ import {
   ItemHeader,
   ItemTitle,
 } from "#components/ui/item";
+import { Table, TableBody, TableCell, TableHead, TableRow } from "#components/ui/table";
 
 export interface DescriptionListItem {
   label: string;
   value: ReactNode;
 }
 
-interface DescriptionListProps extends Omit<ComponentProps<typeof ItemGroup>, "children"> {
+interface DescriptionListProps extends Omit<ComponentProps<"div">, "children"> {
   emphasis?: "label" | "value";
   items: readonly DescriptionListItem[];
+  presentation?: "items" | "table";
 }
 
 export function DescriptionList({
   emphasis = "label",
   items,
+  presentation = "items",
   ...props
 }: DescriptionListProps): ReactElement {
+  if (presentation === "table") {
+    return (
+      <div {...props}>
+        <Table>
+          <TableBody>
+            {items.map((item) => (
+              <TableRow key={item.label}>
+                <TableHead className="w-2/5 align-top whitespace-normal" scope="row">
+                  {item.label}
+                </TableHead>
+                <TableCell className="min-w-0 align-top whitespace-normal break-words">
+                  {item.value}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    );
+  }
+
   return (
     <ItemGroup {...props}>
       {items.map((item) => (

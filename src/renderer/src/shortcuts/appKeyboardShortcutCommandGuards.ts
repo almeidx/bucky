@@ -28,3 +28,10 @@ export function isAppObjectSelectionShortcutAllowed({
     target: event.target,
   });
 }
+
+export function isAppObjectActionShortcutAllowed(
+  options: ObjectSelectionShortcutGateOptions &
+    Pick<AppKeyboardShortcutCommandPlanOptions, "objectContextHasKeyboardFocus">,
+): boolean {
+  return options.objectContextHasKeyboardFocus && isAppObjectSelectionShortcutAllowed(options);
+}

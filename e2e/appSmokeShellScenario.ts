@@ -145,12 +145,21 @@ export async function verifyResponsiveShellLayout(page: Page): Promise<void> {
   await expect(sidebarState).toHaveAttribute("data-state", "collapsed");
   await sidebarTrigger.click();
   await expect(sidebarState).toHaveAttribute("data-state", "expanded");
+  await expect
+    .poll(async () => {
+      const restoredWorkspaceBox = await page.locator(".workspace").boundingBox();
+      return Math.abs((restoredWorkspaceBox?.width ?? 0) - workspaceBox.width);
+    })
+    .toBeLessThanOrEqual(2);
   await expect(page.locator("[data-slot='dialog-overlay']")).toHaveCount(0);
+  await verifyInspectorResize(page);
 
   await expectCompactWorkspace(page, 960, 640);
   await expectCompactWorkspace(page, 1040, 900);
   await expectCompactWorkspace(page, 1100, 900);
   await expectCompactWorkspace(page, 1101, 900);
+  await verifyCompactInspectorInteraction(page);
+  await verifySidebarAwareInspectorLayout(page);
   await expectWideWorkspaceBoundary(page);
 
   await page.setViewportSize({ width: 1580, height: 1045 });
@@ -164,21 +173,13 @@ async function expectCompactWorkspace(page: Page, width: number, height: number)
   const workspaceBox = await visibleBox(page.locator(".workspace"), `${width}px workspace`);
   const contentBox = await visibleBox(page.locator(".content-grid"), `${width}px content grid`);
   const browserBox = await visibleBox(page.locator(".browser-panel"), `${width}px browser panel`);
-  const sheetBox = await visibleBox(
-    page.locator("#workspace-inspector-sheet"),
-    `${width}px inspector sheet`,
+  const inspectorBox = await visibleBox(
+    page.locator("#workspace-inspector"),
+    `${width}px inspector panel`,
   );
-  const sheetHeaderBox = await visibleBox(
-    page.locator("#workspace-inspector-sheet [data-slot='sheet-header']"),
-    `${width}px inspector sheet header`,
-  );
-  const sheetCloseBox = await visibleBox(
-    page.locator("#workspace-inspector-sheet [data-slot='sheet-close']"),
-    `${width}px inspector sheet close`,
-  );
-  const sheetInspectorBox = await visibleBox(
-    page.locator("#workspace-inspector-sheet aside.inspector"),
-    `${width}px inspector sheet body`,
+  const handleBox = await visibleBox(
+    page.getByRole("separator", { name: "Resize inspector" }),
+    `${width}px inspector handle`,
   );
   const toolbar = page.locator("[role='toolbar'][aria-label='Object browser']");
   const toolbarMetrics = await toolbar.evaluate((element) => ({
@@ -197,19 +198,97 @@ async function expectCompactWorkspace(page: Page, width: number, height: number)
   expect(browserBox.width).toBeGreaterThan(650);
   expect(browserBox.x).toBeGreaterThanOrEqual(contentBox.x - 1);
   expect(browserBox.x + browserBox.width).toBeLessThanOrEqual(contentBox.x + contentBox.width + 1);
-  expect(sheetBox.width).toBeGreaterThanOrEqual(300);
-  expect(sheetBox.width).toBeLessThanOrEqual(400);
-  expect(Math.abs(sheetBox.x + sheetBox.width - width)).toBeLessThanOrEqual(2);
-  expect(sheetCloseBox.y).toBeGreaterThanOrEqual(sheetHeaderBox.y);
-  expect(sheetCloseBox.y + sheetCloseBox.height).toBeLessThanOrEqual(
-    sheetHeaderBox.y + sheetHeaderBox.height + 1,
+  expect(browserBox.height).toBeGreaterThan(100);
+  expect(inspectorBox.width).toBeGreaterThan(650);
+  expect(inspectorBox.x).toBeGreaterThanOrEqual(contentBox.x - 1);
+  expect(inspectorBox.x + inspectorBox.width).toBeLessThanOrEqual(
+    contentBox.x + contentBox.width + 1,
   );
-  expect(sheetInspectorBox.y).toBeGreaterThanOrEqual(sheetHeaderBox.y + sheetHeaderBox.height - 1);
+  expect(inspectorBox.y).toBeGreaterThanOrEqual(browserBox.y + browserBox.height - 1);
+  expect(handleBox.y).toBeGreaterThanOrEqual(browserBox.y + browserBox.height - 2);
+  expect(handleBox.y + handleBox.height).toBeLessThanOrEqual(inspectorBox.y + 2);
   expect(toolbarMetrics.scrollWidth).toBeLessThanOrEqual(toolbarMetrics.clientWidth + 1);
   expect(pathBox.width).toBeGreaterThan(300);
   expect(filterBox.y).toBeGreaterThan(pathBox.y + 2);
-  await expect(page.locator("#workspace-inspector")).toHaveCount(0);
-  await expect(page.getByRole("separator", { name: "Resize inspector" })).toHaveCount(0);
+  await expect(page.locator(".content-grid")).toHaveCSS("flex-direction", "column");
+  await expect(page.locator("[data-slot='sheet-overlay']")).toHaveCount(0);
+  await expect(page.locator("#workspace-inspector-sheet")).toHaveCount(0);
+}
+
+async function verifyInspectorResize(page: Page): Promise<void> {
+  const handle = page.getByRole("separator", { name: "Resize inspector" });
+  const browser = page.locator(".browser-panel");
+  const inspector = page.locator("#workspace-inspector");
+  const handleBox = await visibleBox(handle, "inspector resize handle");
+  const browserBefore = await visibleBox(browser, "browser before inspector resize");
+  const inspectorBefore = await visibleBox(inspector, "inspector before resize");
+
+  await page.mouse.move(handleBox.x + handleBox.width / 2, handleBox.y + handleBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(handleBox.x - 96, handleBox.y + handleBox.height / 2, { steps: 5 });
+  await page.mouse.up();
+
+  const browserAfter = await visibleBox(browser, "browser after inspector resize");
+  const inspectorAfter = await visibleBox(inspector, "inspector after resize");
+  expect(browserAfter.width).toBeLessThan(browserBefore.width - 70);
+  expect(inspectorAfter.width).toBeGreaterThan(inspectorBefore.width + 70);
+  expect(browserAfter.width + inspectorAfter.width).toBeGreaterThan(
+    browserBefore.width + inspectorBefore.width - 4,
+  );
+}
+
+async function verifyCompactInspectorInteraction(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 960, height: 640 });
+  const inspector = page.locator("#workspace-inspector");
+  await expect(inspector).toBeVisible();
+  await expect(page.locator(".content-grid")).toHaveCSS("flex-direction", "column");
+
+  await page.locator(".object-table").getByText("README.md").first().click();
+  await expect(inspector.getByRole("heading", { name: "README.md" })).toBeVisible();
+  await inspector.getByRole("button", { name: "More object actions" }).click();
+  await expect(page.getByRole("menuitem", { name: "Rewrite metadata" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "Toggle inspector" }).click();
+  await expect(inspector).toHaveCount(0);
+  await page.locator(".object-table").getByText("manifest.json").first().click();
+  await page.getByRole("button", { name: "Toggle inspector" }).click();
+  const reopenedInspector = page.locator("#workspace-inspector");
+  await expect(reopenedInspector).toBeVisible();
+  await expect(reopenedInspector.getByRole("heading", { name: "manifest.json" })).toBeVisible();
+}
+
+async function verifySidebarAwareInspectorLayout(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 1101, height: 900 });
+  const sidebarTrigger = page.locator("[data-slot='sidebar-trigger']");
+  const sidebarState = page.locator("[data-slot='sidebar'][data-state]");
+  const contentGrid = page.locator(".content-grid");
+  const inspector = page.locator("aside.inspector");
+  await expect(contentGrid).toHaveCSS("flex-direction", "column");
+  await inspector.evaluate((element) => {
+    element.dataset.persistenceProbe = "same-inspector";
+  });
+
+  await sidebarTrigger.click();
+  await expect(sidebarState).toHaveAttribute("data-state", "collapsed");
+  await expect(contentGrid).toHaveCSS("flex-direction", "row");
+  await expect(page.locator("#workspace-inspector")).toBeVisible();
+  await expect(inspector).toHaveAttribute("data-persistence-probe", "same-inspector");
+
+  await sidebarTrigger.click();
+  await expect(sidebarState).toHaveAttribute("data-state", "expanded");
+  await expect(contentGrid).toHaveCSS("flex-direction", "column");
+  await expect(inspector).toHaveAttribute("data-persistence-probe", "same-inspector");
+
+  const objectAddress = inspector.getByRole("button", { name: "Object address" });
+  await objectAddress.click();
+  await expect(objectAddress).toHaveAttribute("aria-expanded", "true");
+  await objectAddress.focus();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(contentGrid).toHaveCSS("flex-direction", "row");
+  await expect(inspector).toHaveAttribute("data-persistence-probe", "same-inspector");
+  await expect(objectAddress).toHaveAttribute("aria-expanded", "true");
+  await expect(objectAddress).toBeFocused();
 }
 
 async function expectWideWorkspaceBoundary(page: Page): Promise<void> {
@@ -232,8 +311,9 @@ async function expectWideWorkspaceBoundary(page: Page): Promise<void> {
 }
 
 async function selectManifestAndVerifyShellPixels(page: Page): Promise<void> {
-  await expect(page.getByText("2026-06-05 03:15:00")).toBeVisible();
-  await page.getByText("manifest.json").first().click();
+  const objectTable = page.locator(".object-table");
+  await expect(objectTable.getByText("2026-06-05 03:15:00")).toBeVisible();
+  await objectTable.getByText("manifest.json").first().click();
   const inspector = page.locator("aside.inspector");
   await expect(inspector.getByRole("heading", { name: "manifest.json" })).toBeVisible();
   await expect(inspector.getByText("2026-06-05 03:15:00")).toBeVisible();

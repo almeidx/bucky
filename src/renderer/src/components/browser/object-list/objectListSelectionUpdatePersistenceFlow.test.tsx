@@ -56,6 +56,7 @@ describe("object list selection update persistence flow", () => {
     vi.mocked(api.headObject).mockClear();
     vi.mocked(api.updateTab).mockRejectedValueOnce(new Error(stateStoreUnavailableMessage));
     try {
+      screen.getByLabelText("Object list").focus();
       await user.keyboard("{Control>}a{/Control}");
 
       await waitFor(() =>

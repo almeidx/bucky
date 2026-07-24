@@ -29,11 +29,9 @@ export function Workspace({
         browser={browser}
         inspector={inspector}
         inspectorOpen={layout.inspectorOpen}
-        modalOverlayOpen={inspector.modalOverlayOpen}
         page={page}
         refs={refs}
         tab={tab}
-        onToggleInspector={actions.topBar.onToggleInspector}
       />
 
       <WorkspaceTransferDrawer

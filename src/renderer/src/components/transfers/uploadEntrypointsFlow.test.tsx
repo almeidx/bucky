@@ -23,6 +23,7 @@ describe("upload entrypoint flow", () => {
       },
     });
 
+    screen.getByLabelText("Object list").focus();
     await user.keyboard("{Control>}u{/Control}");
     expect(await screen.findByRole("dialog", { name: uploadDialogName })).toBeInTheDocument();
     await user.click(screen.getByLabelText("Close dialog"));

@@ -37,6 +37,7 @@ export interface AppKeyboardShortcutCommandPlanOptions {
   dialogOpen: boolean;
   event: AppKeyboardShortcutCommandPlanEvent;
   keyboardRowIndex?: number;
+  objectContextHasKeyboardFocus: boolean;
   paletteOpen: boolean;
   previewOverlayOpen: boolean;
   selectedRows: readonly ObjectRow[];

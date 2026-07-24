@@ -39,6 +39,7 @@ describe("object details selection summary flow", () => {
     const writeText = vi.spyOn(navigator.clipboard, "writeText");
     await screen.findByText("manifest.json");
     vi.mocked(api.headObject).mockClear();
+    screen.getByLabelText("Object list").focus();
 
     await user.keyboard("{Control>}a{/Control}");
 
@@ -77,6 +78,7 @@ describe("object details selection summary flow", () => {
     const user = userEvent.setup();
 
     await screen.findByText("manifest.json");
+    screen.getByLabelText("Object list").focus();
     await user.keyboard("{Control>}a{/Control}");
 
     const inspectorView = getInspectorView();

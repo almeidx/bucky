@@ -21,7 +21,11 @@ export function InspectorDetailsFieldList({
         <AccordionItem key={section.id} value={section.id}>
           <AccordionTrigger>{section.title}</AccordionTrigger>
           <AccordionContent>
-            <DescriptionList emphasis="value" items={section.fields} />
+            <DescriptionList
+              emphasis="value"
+              items={section.fields}
+              presentation={section.id === "overview" || section.id === "http" ? "table" : "items"}
+            />
           </AccordionContent>
         </AccordionItem>
       ))}

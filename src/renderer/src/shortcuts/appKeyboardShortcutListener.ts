@@ -1,7 +1,10 @@
 import { createAppKeyboardShortcutCommandRunner } from "./appKeyboardShortcutCommandRunner.js";
 import { resolveAppKeyboardShortcutCommands } from "./appKeyboardShortcutCommandPlan.js";
 import { createInputFocusActions } from "./appKeyboardShortcutFocusActions.js";
-import { isTableKeyboardFocus } from "./appKeyboardShortcutResolution.js";
+import {
+  isObjectContextKeyboardFocus,
+  isTableKeyboardFocus,
+} from "./appKeyboardShortcutResolution.js";
 import type { AppKeyboardShortcutListenerOptions } from "./appKeyboardShortcutTypes.js";
 
 export function createAppKeyboardShortcutListener(
@@ -36,6 +39,7 @@ export function createAppKeyboardShortcutListener(
         options.activeTab && hasTableFocus
           ? options.currentKeyboardRowIndex(options.activeTab)
           : undefined,
+      objectContextHasKeyboardFocus: isObjectContextKeyboardFocus(document.activeElement),
       paletteOpen: options.paletteOpen,
       previewOverlayOpen: isPreviewOverlayOpen(),
       selectedRows: options.selectedRows,

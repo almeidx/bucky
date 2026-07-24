@@ -42,6 +42,7 @@ describe("optimistic rename preview retarget flow", () => {
       within(inspectorPane as HTMLElement).getByRole("button", { name: "Preview object" }),
     );
 
+    screen.getByRole("grid", { name: "Object list" }).focus();
     await user.keyboard("{F2}");
     const dialog = await screen.findByRole("dialog", { name: "Rename File" });
     const nameInput = within(dialog).getByLabelText("New file name");

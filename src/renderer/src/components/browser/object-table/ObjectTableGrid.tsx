@@ -46,7 +46,11 @@ export function ObjectTableGrid({
       aria-rowcount={rowCount + 1}
       className="object-table"
       ref={focusedTableRef}
-      onKeyDown={onKeyDown}
+      onKeyDown={(event) => {
+        if (event.target === event.currentTarget) {
+          onKeyDown(event);
+        }
+      }}
       onScroll={onScroll}
       role="grid"
       tabIndex={0}

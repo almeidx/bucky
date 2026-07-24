@@ -1,5 +1,8 @@
 import { hasActiveObjectSelection } from "./appKeyboardShortcutResolution.js";
-import { isAppObjectSelectionShortcutAllowed } from "./appKeyboardShortcutCommandGuards.js";
+import {
+  isAppObjectActionShortcutAllowed,
+  isAppObjectSelectionShortcutAllowed,
+} from "./appKeyboardShortcutCommandGuards.js";
 import type {
   AppKeyboardShortcutCommand,
   AppKeyboardShortcutCommandPlan,
@@ -19,10 +22,14 @@ export function resolveObjectSelectionShortcutCommands(
   if (event.key === "Escape" && hasActiveObjectSelection(activeTab)) {
     commands.push({ command: "clear-selected-rows" });
   }
-  if (event.key === "Delete" && selectedRows.length > 0) {
+  if (
+    event.key === "Delete" &&
+    selectedRows.length > 0 &&
+    isAppObjectActionShortcutAllowed(options)
+  ) {
     commands.push({ command: "request-delete" });
   }
-  if (event.key === "F2" && selectedRows.length > 0) {
+  if (event.key === "F2" && selectedRows.length > 0 && isAppObjectActionShortcutAllowed(options)) {
     commands.push({ command: "open-single-object-rename" });
   }
 

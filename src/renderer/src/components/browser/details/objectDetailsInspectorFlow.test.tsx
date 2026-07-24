@@ -70,7 +70,9 @@ describe("object details inspector flow", () => {
     await user.click(await screen.findByText("manifest.json"));
 
     const inspectorView = getInspectorView();
-    const contentTypeItem = inspectorView.getByText("Content type").closest('[data-slot="item"]');
+    const contentTypeItem = inspectorView
+      .getByText("Content type")
+      .closest('[data-slot="table-row"]');
     expect(contentTypeItem).toHaveTextContent("Not set");
     await user.click(inspectorView.getByRole("button", { name: "Provider data" }));
     const tagsItem = inspectorView.getByText("Tags").closest('[data-slot="item"]');

@@ -38,6 +38,7 @@ describe("object list bulk folder-size flow", () => {
     const user = userEvent.setup();
 
     await screen.findByText("manifest.json");
+    screen.getByLabelText("Object list").focus();
     await user.keyboard("{Control>}a{/Control}");
     expect(await screen.findByRole("heading", { name: "3 selected" })).toBeInTheDocument();
 

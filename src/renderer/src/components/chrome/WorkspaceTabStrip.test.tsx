@@ -18,7 +18,7 @@ describe("WorkspaceTabStrip", () => {
     const activeTab = tab("tab-one", "logs", "archive/");
     const inactiveTab = tab("tab-two", "backups");
     const onActivateTab = vi.fn<(tab: BrowseTabState) => void>();
-    const onCloseTab = vi.fn<(tab: BrowseTabState) => void>();
+    const onCloseTab = vi.fn<WorkspaceTabStripProps["onCloseTab"]>(async () => undefined);
     const onCloseTabAuxClick = vi.fn<WorkspaceTabStripProps["onCloseTabAuxClick"]>();
     const onNewTab = vi.fn<() => void>();
     const user = userEvent.setup();
@@ -35,6 +35,7 @@ describe("WorkspaceTabStrip", () => {
           }}
         >
           <WorkspaceTabStrip
+            activeTab={activeTab}
             tabs={[activeTab, inactiveTab]}
             onCloseTab={onCloseTab}
             onCloseTabAuxClick={onCloseTabAuxClick}
@@ -53,7 +54,14 @@ describe("WorkspaceTabStrip", () => {
     const tabList = screen.getByRole("tablist");
     const activeTrigger = screen.getByRole("tab", { name: "Activate tab s3://logs/archive/" });
     const inactiveTrigger = screen.getByRole("tab", { name: "Activate tab s3://backups/" });
+    const activeCloseButton = screen.getByRole("button", {
+      name: "Close tab s3://logs/archive/",
+    });
+    const inactiveCloseButton = screen.getByRole("button", {
+      name: "Close tab s3://backups/",
+    });
     const scrollArea = tabList.closest<HTMLElement>('[data-slot="scroll-area"]');
+    expect(tabList).toHaveAttribute("data-variant", "default");
     expect(scrollArea).toBeInTheDocument();
     const viewport = (scrollArea as HTMLElement).querySelector<HTMLElement>(
       '[data-slot="scroll-area-viewport"]',
@@ -78,6 +86,8 @@ describe("WorkspaceTabStrip", () => {
     expect(tabList).toContainElement(activeTrigger);
     expect(activeTrigger).toHaveAttribute("aria-selected", "true");
     expect(inactiveTrigger).toHaveAttribute("aria-selected", "false");
+    expect(activeCloseButton).toHaveAttribute("tabindex", "0");
+    expect(inactiveCloseButton).toHaveAttribute("tabindex", "-1");
     expect(activeTrigger).not.toHaveAttribute("title");
     expect(
       document.getElementById(activeTrigger.getAttribute("aria-controls") ?? ""),
@@ -85,7 +95,7 @@ describe("WorkspaceTabStrip", () => {
 
     await user.click(inactiveTrigger);
     expect(screen.getByRole("tabpanel")).toHaveTextContent("Backups workspace");
-    await user.click(screen.getByRole("button", { name: "Close tab s3://backups/" }));
+    await user.click(inactiveCloseButton);
     await user.click(screen.getByRole("button", { name: "New tab" }));
     fireEvent(activeTrigger, new MouseEvent("auxclick", { bubbles: true, button: 1 }));
 
@@ -94,9 +104,43 @@ describe("WorkspaceTabStrip", () => {
     expect(onNewTab).toHaveBeenCalledOnce();
     expect(onCloseTabAuxClick).toHaveBeenCalledWith(activeTab, expect.any(Object));
   });
+
+  it("distinguishes colliding visible labels and otherwise identical blank tabs", () => {
+    const firstNewTab = tab("new-one");
+    const secondNewTab = tab("new-two");
+    const hotArchive = tab("hot-archive", "logs", "hot/archive/");
+    const coldArchive = tab("cold-archive", "logs", "cold/archive/");
+
+    render(
+      <TooltipProvider>
+        <Tabs defaultValue={firstNewTab.id}>
+          <WorkspaceTabStrip
+            tabs={[firstNewTab, secondNewTab, hotArchive, coldArchive]}
+            onCloseTab={vi.fn<WorkspaceTabStripProps["onCloseTab"]>()}
+            onCloseTabAuxClick={vi.fn<WorkspaceTabStripProps["onCloseTabAuxClick"]>()}
+            onNewTab={vi.fn<WorkspaceTabStripProps["onNewTab"]>()}
+          />
+        </Tabs>
+      </TooltipProvider>,
+    );
+
+    expect(screen.getByRole("tab", { name: "Activate tab New tab" })).toHaveTextContent("New tab");
+    expect(screen.getByRole("tab", { name: "Activate tab New tab (2)" })).toHaveTextContent(
+      "New tab (2)",
+    );
+    expect(
+      screen.getByRole("tab", { name: "Activate tab s3://logs/hot/archive/" }),
+    ).toHaveTextContent("logs / archive");
+    expect(
+      screen.getByRole("tab", { name: "Activate tab s3://logs/cold/archive/" }),
+    ).toHaveTextContent("logs / archive (2)");
+    expect(
+      screen.getByRole("button", { name: "Close tab s3://logs/cold/archive/" }),
+    ).toHaveAttribute("tabindex", "-1");
+  });
 });
 
-function tab(id: string, bucket: string, prefix = ""): BrowseTabState {
+function tab(id: string, bucket?: string, prefix = ""): BrowseTabState {
   return {
     id: id as TabId,
     bucket,

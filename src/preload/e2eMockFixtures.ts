@@ -7,5 +7,5 @@ export {
   makePresignResult,
   makePreviewResult,
 } from "./e2eMockObjectFixtures.js";
-export { makeReport } from "./e2eMockOperationFixtures.js";
+export { makeReport, makeTransferStressFixtures } from "./e2eMockOperationFixtures.js";
 export { makeSnapshot, makeState } from "./e2eMockSnapshotFixtures.js";

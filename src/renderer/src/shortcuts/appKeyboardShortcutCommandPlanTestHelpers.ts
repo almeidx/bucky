@@ -60,6 +60,7 @@ function shortcutOptions(patch: Partial<ShortcutOptions> = {}): ShortcutOptions 
     contextMenuOpen: false,
     dialogOpen: false,
     event: keyEvent("Escape"),
+    objectContextHasKeyboardFocus: true,
     paletteOpen: false,
     previewOverlayOpen: false,
     selectedRows: [],

@@ -40,3 +40,7 @@ export function isTableKeyboardFocus(
 ): boolean {
   return Boolean(activeElement && tableElement?.contains(activeElement));
 }
+
+export function isObjectContextKeyboardFocus(activeElement: Element | null): boolean {
+  return Boolean(activeElement?.closest("[data-object-shortcut-scope]"));
+}

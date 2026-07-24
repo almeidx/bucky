@@ -1,66 +1,120 @@
 import { Plus, X } from "lucide-react";
-import type { ReactElement } from "react";
+import { type MouseEvent, type ReactElement, useLayoutEffect, useRef } from "react";
+import type { BrowseTabState } from "../../../../shared/types.js";
 import { Button } from "../ui/button.js";
 import { ButtonGroup } from "../ui/button-group.js";
 import { ScrollArea } from "../ui/scroll-area.js";
 import { TabsList, TabsTrigger } from "../ui/tabs.js";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.js";
+import { buildWorkspaceTabStripModel } from "./workspaceTabStripModel.js";
 import type { WorkspaceTabStripProps } from "./workspaceTopBarTypes.js";
 
 export function WorkspaceTabStrip({
+  activeTab,
   tabs,
   onCloseTab,
   onCloseTabAuxClick,
   onNewTab,
 }: WorkspaceTabStripProps): ReactElement {
+  const tabItems = buildWorkspaceTabStripModel(tabs);
+  const newTabButtonRef = useRef<HTMLButtonElement>(null);
+  const tabTriggerRefs = useRef(new Map<BrowseTabState["id"], HTMLButtonElement>());
+  const pendingCloseFocusRef = useRef<
+    { button: HTMLButtonElement; tabId: BrowseTabState["id"] } | undefined
+  >(undefined);
+
+  useLayoutEffect(() => {
+    const pending = pendingCloseFocusRef.current;
+    if (!pending || tabs.some((tab) => tab.id === pending.tabId)) {
+      return;
+    }
+
+    const activeTrigger = activeTab ? tabTriggerRefs.current.get(activeTab.id) : undefined;
+    const focusTarget = activeTrigger ?? (tabs.length === 0 ? newTabButtonRef.current : undefined);
+    if (!focusTarget) {
+      return;
+    }
+
+    pendingCloseFocusRef.current = undefined;
+    if (document.activeElement === pending.button || document.activeElement === document.body) {
+      focusTarget.focus();
+    }
+  }, [activeTab, tabs]);
+
+  function closeTab(tab: BrowseTabState, event: MouseEvent<HTMLButtonElement>): void {
+    const button = event.currentTarget;
+    const restoreFocus = document.activeElement === button;
+    if (restoreFocus) {
+      pendingCloseFocusRef.current = { button, tabId: tab.id };
+    }
+
+    void onCloseTab(tab).finally(() => {
+      if (!restoreFocus) {
+        return;
+      }
+      window.setTimeout(() => {
+        const pending = pendingCloseFocusRef.current;
+        if (pending?.tabId === tab.id && button.isConnected) {
+          pendingCloseFocusRef.current = undefined;
+          if (document.activeElement === button || document.activeElement === document.body) {
+            button.focus();
+          }
+        }
+      }, 0);
+    });
+  }
+
   return (
     <div className="flex min-w-0 flex-1 items-center gap-1">
       <ScrollArea className="min-w-0 flex-1 whitespace-nowrap" orientation="horizontal">
-        <TabsList className="min-w-max justify-start" variant="line">
-          {tabs.map((item) => {
-            const label = workspaceTabLabel(item);
-            const location = workspaceTabLocation(item);
-
-            return (
-              <ButtonGroup
-                aria-label={`${location} tab controls`}
-                className="min-w-[118px] max-w-[220px] flex-none"
-                key={item.id}
-                onAuxClick={(event) => onCloseTabAuxClick(item, event)}
-              >
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <TabsTrigger
-                        aria-label={`Activate tab ${location}`}
-                        className="min-w-0 flex-1 overflow-hidden"
-                        value={item.id}
-                      />
-                    }
-                  >
-                    <span className="truncate">{label}</span>
-                  </TooltipTrigger>
-                  <TooltipContent>{location}</TooltipContent>
-                </Tooltip>
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Button
-                        aria-label={`Close tab ${location}`}
-                        onClick={() => onCloseTab(item)}
-                        size="icon-sm"
-                        type="button"
-                        variant="ghost"
-                      />
-                    }
-                  >
-                    <X data-icon="inline-start" />
-                  </TooltipTrigger>
-                  <TooltipContent>Close tab</TooltipContent>
-                </Tooltip>
-              </ButtonGroup>
-            );
-          })}
+        <TabsList className="min-w-max justify-start">
+          {tabItems.map(({ accessibleIdentity, label, tab, tooltip }) => (
+            <ButtonGroup
+              aria-label={`${accessibleIdentity} tab controls`}
+              className="min-w-[118px] max-w-[220px] flex-none"
+              key={tab.id}
+              onAuxClick={(event) => onCloseTabAuxClick(tab, event)}
+            >
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <TabsTrigger
+                      aria-label={`Activate tab ${accessibleIdentity}`}
+                      className="min-w-0 flex-1 overflow-hidden"
+                      ref={(element) => {
+                        if (element) {
+                          tabTriggerRefs.current.set(tab.id, element);
+                        } else {
+                          tabTriggerRefs.current.delete(tab.id);
+                        }
+                      }}
+                      value={tab.id}
+                    />
+                  }
+                >
+                  <span className="truncate">{label}</span>
+                </TooltipTrigger>
+                <TooltipContent>{tooltip}</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      aria-label={`Close tab ${accessibleIdentity}`}
+                      onClick={(event) => closeTab(tab, event)}
+                      size="icon-sm"
+                      tabIndex={tab.id === activeTab?.id ? 0 : -1}
+                      type="button"
+                      variant="ghost"
+                    />
+                  }
+                >
+                  <X data-icon="inline-start" />
+                </TooltipTrigger>
+                <TooltipContent>Close tab</TooltipContent>
+              </Tooltip>
+            </ButtonGroup>
+          ))}
         </TabsList>
       </ScrollArea>
       <Tooltip>
@@ -70,6 +124,7 @@ export function WorkspaceTabStrip({
               aria-label="New tab"
               className="flex-none"
               onClick={onNewTab}
+              ref={newTabButtonRef}
               size="icon"
               type="button"
               variant="outline"
@@ -82,16 +137,4 @@ export function WorkspaceTabStrip({
       </Tooltip>
     </div>
   );
-}
-
-function workspaceTabLabel(item: WorkspaceTabStripProps["tabs"][number]): string {
-  if (!item.bucket) {
-    return "New tab";
-  }
-  const prefixSegment = item.prefix?.split("/").filter(Boolean).at(-1);
-  return prefixSegment ? `${item.bucket} / ${prefixSegment}` : item.bucket;
-}
-
-function workspaceTabLocation(item: WorkspaceTabStripProps["tabs"][number]): string {
-  return item.bucket ? `s3://${item.bucket}/${item.prefix ?? ""}` : "New tab";
 }

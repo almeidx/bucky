@@ -14,6 +14,7 @@ describe("download request prefix selection flow", () => {
     const user = userEvent.setup();
     await screen.findByText("manifest.json");
     vi.mocked(api.updateTab).mockClear();
+    screen.getByLabelText("Object list").focus();
 
     await user.keyboard("{Control>}a{/Control}");
 

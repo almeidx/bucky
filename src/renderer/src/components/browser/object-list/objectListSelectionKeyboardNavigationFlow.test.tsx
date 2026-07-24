@@ -116,4 +116,17 @@ describe("object list selection keyboard navigation flow", () => {
       ),
     );
   });
+
+  it("does not treat arrow keys from nested header controls as row navigation", async () => {
+    const { api, objectList, user } = await renderFocusedObjectList();
+    const sortButton = within(objectList).getByRole("button", { name: "Sort by name" });
+    sortButton.focus();
+    expect(sortButton).toHaveFocus();
+
+    await user.keyboard("{ArrowDown}");
+
+    expect(sortButton).toHaveFocus();
+    expect(api.updateTab).not.toHaveBeenCalled();
+    expect(objectList).not.toHaveAttribute("aria-activedescendant");
+  });
 });

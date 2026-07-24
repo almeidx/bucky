@@ -56,6 +56,7 @@ export function InspectorPanel({
     <aside
       aria-hidden={inspectorOpen ? undefined : "true"}
       className={cn("inspector", !inspectorOpen && "collapsed")}
+      data-object-shortcut-scope
     >
       <ScrollArea className="inspector-scroll-area">
         <Inspector

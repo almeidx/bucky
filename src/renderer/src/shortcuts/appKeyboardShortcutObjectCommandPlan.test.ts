@@ -36,6 +36,30 @@ describe("app keyboard shortcut object command plan", () => {
     expect(
       resolveShortcutPlan({
         activeTab: selectedTab,
+        event: keyEvent("Delete"),
+        objectContextHasKeyboardFocus: false,
+        selectedRows: [objectRow],
+      }),
+    ).toEqual({ commands: [], preventDefault: false });
+    expect(
+      resolveShortcutPlan({
+        activeTab: selectedTab,
+        event: keyEvent("F2"),
+        objectContextHasKeyboardFocus: false,
+        selectedRows: [objectRow],
+      }),
+    ).toEqual({ commands: [], preventDefault: false });
+    expect(
+      resolveShortcutPlan({
+        activeTab: selectedTab,
+        event: keyEvent("Escape"),
+        objectContextHasKeyboardFocus: false,
+        selectedRows: [objectRow],
+      }),
+    ).toEqual({ commands: [{ command: "clear-selected-rows" }], preventDefault: true });
+    expect(
+      resolveShortcutPlan({
+        activeTab: selectedTab,
         event: keyEvent("F2"),
         selectedRows: [objectRow, { ...objectRow, id: "object:README.md", key: "README.md" }],
       }),
