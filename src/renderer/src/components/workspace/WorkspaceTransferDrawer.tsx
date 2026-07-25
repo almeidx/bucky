@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type ReactElement } from "react";
 import { useTransferReports, useTransfers } from "../../state/transferActivityStore.js";
 import { TransferDrawer } from "../transfers/TransferDrawer.js";
+import { TransferActivityAnnouncer } from "../transfers/TransferActivityAnnouncer.js";
 import type { WorkspaceProps } from "./workspaceTypes.js";
 
 interface WorkspaceTransferDrawerProps {
@@ -33,15 +34,18 @@ export function WorkspaceTransferDrawer({
   }, [open]);
 
   return (
-    <TransferDrawer
-      open={open}
-      transfers={transfers}
-      reports={reports}
-      onHideActivation={(trigger, keyboard) => {
-        keyboardHideTriggerRef.current = keyboard ? trigger : null;
-      }}
-      onToggle={actions.onToggleTransfers}
-      {...actions.transferActivity}
-    />
+    <>
+      <TransferActivityAnnouncer reports={reports} transfers={transfers} />
+      <TransferDrawer
+        open={open}
+        transfers={transfers}
+        reports={reports}
+        onHideActivation={(trigger, keyboard) => {
+          keyboardHideTriggerRef.current = keyboard ? trigger : null;
+        }}
+        onToggle={actions.onToggleTransfers}
+        {...actions.transferActivity}
+      />
+    </>
   );
 }

@@ -1,7 +1,9 @@
 import { Check } from "lucide-react";
 import { type ReactElement } from "react";
 import { Button } from "#components/ui/button";
+import { Spinner } from "#components/ui/spinner";
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog.js";
+import { usePendingDialogAction } from "./usePendingDialogAction.js";
 
 export function RegionMismatchDialog({
   bucket,
@@ -14,8 +16,10 @@ export function RegionMismatchDialog({
   currentRegion?: string;
   confirmRegionAdoption(): void | Promise<void>;
 }): ReactElement {
+  const { pending, run } = usePendingDialogAction(confirmRegionAdoption);
+
   return (
-    <div className="flex flex-col gap-4">
+    <div aria-busy={pending} className="flex flex-col gap-4">
       <DialogHeader>
         <DialogTitle>Bucket Region</DialogTitle>
         <DialogDescription>
@@ -25,13 +29,13 @@ export function RegionMismatchDialog({
       </DialogHeader>
       <DialogFooter>
         <Button
-          aria-label="Use detected bucket region"
-          onClick={() => void confirmRegionAdoption()}
+          aria-label={pending ? "Applying detected bucket region" : "Use detected bucket region"}
+          disabled={pending}
+          onClick={() => void run()}
           type="button"
-          variant="outline"
         >
-          <Check data-icon="inline-start" />
-          Use {correctRegion}
+          {pending ? <Spinner data-icon="inline-start" /> : <Check data-icon="inline-start" />}
+          {pending ? "Applying" : `Use ${correctRegion}`}
         </Button>
       </DialogFooter>
     </div>

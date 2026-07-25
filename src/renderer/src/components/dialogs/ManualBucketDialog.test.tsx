@@ -44,7 +44,10 @@ describe("ManualBucketDialog", () => {
     expect(input).toHaveAttribute("aria-invalid", "false");
     expect(input).not.toHaveAttribute("aria-describedby");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save and open manual bucket" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Save manual bucket" })).toHaveClass("bg-secondary");
+    const saveAndOpen = screen.getByRole("button", { name: "Save and open manual bucket" });
+    expect(saveAndOpen).toBeEnabled();
+    expect(saveAndOpen).toHaveClass("bg-primary");
   });
 
   it("describes blocked submission and returns focus to the invalid bucket field", () => {

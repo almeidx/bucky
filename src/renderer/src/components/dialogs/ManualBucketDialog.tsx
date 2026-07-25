@@ -19,7 +19,7 @@ export function ManualBucketDialog({
   setDialog,
   saveManualBucket,
 }: ManualBucketDialogProps): ReactElement {
-  const form = useManualBucketDialogForm({ dialog, saveManualBucket });
+  const { form, submitIntent } = useManualBucketDialogForm({ dialog, saveManualBucket });
 
   function updateBucket(bucket: string): void {
     setDialog((current) =>
@@ -37,6 +37,9 @@ export function ManualBucketDialog({
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
+        if (form.state.isSubmitting) {
+          return;
+        }
         if (!normalizeManualBucketName(form.state.values.bucket)) {
           form.setFieldMeta("bucket", (meta) => ({ ...meta, isTouched: true }));
           event.currentTarget.querySelector<HTMLInputElement>("#manual-bucket-name")?.focus();
@@ -56,7 +59,7 @@ export function ManualBucketDialog({
           <ManualBucketDialogField form={form} onBucketChange={updateBucket} />
         </FieldGroup>
       </DialogScrollableBody>
-      <ManualBucketDialogActions form={form} />
+      <ManualBucketDialogActions form={form} submitIntent={submitIntent} />
     </form>
   );
 }

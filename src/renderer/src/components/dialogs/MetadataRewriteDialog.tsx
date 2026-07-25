@@ -2,6 +2,7 @@ import { ReactElement } from "react";
 import { Check } from "lucide-react";
 import { Alert, AlertDescription } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
+import { Spinner } from "#components/ui/spinner";
 import { DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { metadataRewriteRestoreWarning } from "../../../../shared/model.js";
 import type { DialogStateUpdater, MetadataDialogState } from "../../state/dialogStore.js";
@@ -34,14 +35,19 @@ export function MetadataRewriteDialog({
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
+        if (form.state.isSubmitting) {
+          return;
+        }
         void form.handleSubmit();
       }}
     >
       <DialogHeader>
         <DialogTitle>Metadata Rewrite</DialogTitle>
       </DialogHeader>
-      <form.Subscribe selector={(state) => state.values}>
-        {(values) => {
+      <form.Subscribe
+        selector={(state) => [state.values, state.canSubmit, state.isSubmitting] as const}
+      >
+        {([values, canSubmit, isSubmitting]) => {
           const currentDialog = metadataDialogWithFormValues(dialog, values);
           return (
             <>
@@ -55,18 +61,23 @@ export function MetadataRewriteDialog({
               </DialogScrollableBody>
               <DialogFooter>
                 <Button
-                  aria-label="Confirm metadata rewrite"
+                  aria-label={isSubmitting ? "Rewriting metadata" : "Confirm metadata rewrite"}
                   disabled={
+                    !canSubmit ||
+                    isSubmitting ||
                     Boolean(metadataRewriteRestoreWarning(currentDialog.storageClass)) ||
                     metadataDialogHasInvalidUserMetadata(currentDialog) ||
                     metadataDialogHasDuplicateUserMetadata(currentDialog) ||
                     !metadataDialogHasChanges(currentDialog)
                   }
                   type="submit"
-                  variant="outline"
                 >
-                  <Check data-icon="inline-start" />
-                  Rewrite
+                  {isSubmitting ? (
+                    <Spinner data-icon="inline-start" />
+                  ) : (
+                    <Check data-icon="inline-start" />
+                  )}
+                  {isSubmitting ? "Rewriting" : "Rewrite"}
                 </Button>
               </DialogFooter>
             </>

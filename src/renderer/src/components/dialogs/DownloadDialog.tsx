@@ -1,6 +1,7 @@
 import { Download } from "lucide-react";
 import { type ReactElement } from "react";
 import { Button } from "#components/ui/button";
+import { Spinner } from "#components/ui/spinner";
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { FieldGroup } from "../ui/field.js";
 import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
@@ -47,6 +48,9 @@ export function DownloadDialog({
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
+        if (form.state.isSubmitting) {
+          return;
+        }
         void form.handleSubmit();
       }}
     >
@@ -57,30 +61,45 @@ export function DownloadDialog({
           {model.prefixDiscoveryMessage && ` ${model.prefixDiscoveryMessage}`}
         </DialogDescription>
       </DialogHeader>
-      <DialogScrollableBody>
-        <FieldGroup>
-          <DownloadDestinationControls
-            form={form}
-            model={model}
-            chooseDestination={chooseDestination}
-            chooseFileDestination={chooseFileDestination}
-            onDestinationChange={onDestinationChange}
-          />
-          <DownloadOptionsControls
-            form={form}
-            model={model}
-            onAlwaysAskChange={onAlwaysAskChange}
-            onConflictPolicyChange={onConflictPolicyChange}
-            onRememberDefaultChange={onRememberDefaultChange}
-          />
-        </FieldGroup>
-      </DialogScrollableBody>
-      <DialogFooter>
-        <Button aria-label={model.startButton.ariaLabel} type="submit" variant="outline">
-          <Download data-icon="inline-start" />
-          {model.startButton.label}
-        </Button>
-      </DialogFooter>
+      <form.Subscribe selector={(state) => [state.canSubmit, state.isSubmitting] as const}>
+        {([canSubmit, isSubmitting]) => (
+          <>
+            <DialogScrollableBody>
+              <FieldGroup>
+                <DownloadDestinationControls
+                  disabled={isSubmitting}
+                  form={form}
+                  model={model}
+                  chooseDestination={chooseDestination}
+                  chooseFileDestination={chooseFileDestination}
+                  onDestinationChange={onDestinationChange}
+                />
+                <DownloadOptionsControls
+                  form={form}
+                  model={model}
+                  onAlwaysAskChange={onAlwaysAskChange}
+                  onConflictPolicyChange={onConflictPolicyChange}
+                  onRememberDefaultChange={onRememberDefaultChange}
+                />
+              </FieldGroup>
+            </DialogScrollableBody>
+            <DialogFooter>
+              <Button
+                aria-label={isSubmitting ? "Starting download" : model.startButton.ariaLabel}
+                disabled={!canSubmit || isSubmitting}
+                type="submit"
+              >
+                {isSubmitting ? (
+                  <Spinner data-icon="inline-start" />
+                ) : (
+                  <Download data-icon="inline-start" />
+                )}
+                {isSubmitting ? "Starting" : model.startButton.label}
+              </Button>
+            </DialogFooter>
+          </>
+        )}
+      </form.Subscribe>
     </form>
   );
 }

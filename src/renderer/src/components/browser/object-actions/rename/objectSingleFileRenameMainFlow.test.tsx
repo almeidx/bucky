@@ -19,6 +19,22 @@ import {
 describe("single-file object rename main flow", () => {
   installAppTestHooks();
 
+  it("returns keyboard focus to the object list when rename is canceled", async () => {
+    await renderSingleFileRenameRows([sourceObjectRow()]);
+    const user = userEvent.setup();
+    const objectList = await findObjectList();
+    await selectSourceRow(user, objectList);
+    objectList.focus();
+
+    const dialog = await openRenameFileDialogWithF2(user);
+    await waitFor(() => expect(within(dialog).getByLabelText("New file name")).toHaveFocus());
+
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    await waitFor(() => expect(objectList).toHaveFocus());
+  });
+
   it("opens a focused single-file rename flow from F2", async () => {
     const { api } = await renderSingleFileRenameRows([sourceObjectRow()]);
     const user = userEvent.setup();
@@ -44,7 +60,7 @@ describe("single-file object rename main flow", () => {
     expect(
       within(dialog).getByText("Remote conflict policy", { selector: "label" }),
     ).toHaveAttribute("for", "single-object-rename-conflict-policy");
-    expect(nameInput).toHaveFocus();
+    await waitFor(() => expect(nameInput).toHaveFocus());
     expect(within(dialog).getByLabelText("Close dialog")).not.toHaveFocus();
     expect(nameInput).toHaveValue("meta.json");
     expect(conflictPolicy).toBeInstanceOf(HTMLSelectElement);

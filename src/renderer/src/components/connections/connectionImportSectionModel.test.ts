@@ -18,8 +18,8 @@ describe("connectionImportSectionModel", () => {
       scanButton: {
         ariaLabel: "Import connections",
         disabled: true,
-        icon: "archive",
         label: "Import unavailable",
+        loading: false,
       },
       unavailableWarning: "AWS CLI import files are unavailable.",
     });
@@ -38,8 +38,8 @@ describe("connectionImportSectionModel", () => {
       scanButton: {
         ariaLabel: "Scanning connections",
         disabled: true,
-        icon: "loader",
         label: "Scanning",
+        loading: true,
       },
     });
     expect(
@@ -53,8 +53,8 @@ describe("connectionImportSectionModel", () => {
       emptyMessage: "No importable connections found.",
       scanButton: {
         disabled: false,
-        icon: "archive",
         label: "Import connections",
+        loading: false,
       },
     });
   });

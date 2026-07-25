@@ -6,14 +6,18 @@ import type { ConnectionMetadata } from "../../../../shared/types.js";
 import { Spinner } from "../ui/spinner.js";
 
 interface ConnectionFormActionsProps {
+  canSubmit: boolean;
   connection?: ConnectionMetadata;
+  isSubmitting: boolean;
   testing: boolean;
   onRemove(connection: ConnectionMetadata): void;
   onTest(): Promise<void>;
 }
 
 export function ConnectionFormActions({
+  canSubmit,
   connection,
+  isSubmitting,
   testing,
   onRemove,
   onTest,
@@ -24,7 +28,7 @@ export function ConnectionFormActions({
         <Button
           aria-label={testing ? "Testing connection" : "Test connection"}
           className="mr-auto"
-          disabled={testing}
+          disabled={testing || isSubmitting}
           onClick={() => void onTest()}
           type="button"
           variant="outline"
@@ -40,6 +44,7 @@ export function ConnectionFormActions({
       {connection && (
         <Button
           aria-label="Remove connection"
+          disabled={testing || isSubmitting}
           onClick={() => onRemove(connection)}
           type="button"
           variant="destructive"
@@ -48,9 +53,13 @@ export function ConnectionFormActions({
           Remove
         </Button>
       )}
-      <Button aria-label="Save connection" type="submit">
-        <Check data-icon="inline-start" />
-        Save
+      <Button
+        aria-label={isSubmitting ? "Saving connection" : "Save connection"}
+        disabled={!canSubmit || testing || isSubmitting}
+        type="submit"
+      >
+        {isSubmitting ? <Spinner data-icon="inline-start" /> : <Check data-icon="inline-start" />}
+        {isSubmitting ? "Saving" : "Save"}
       </Button>
     </DialogFooter>
   );

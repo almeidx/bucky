@@ -56,6 +56,7 @@ export function BatchRenameTypedConfirmation({
                 onKeyDown={(event) => {
                   if (
                     isDialogSubmitEvent(event) &&
+                    !form.state.isSubmitting &&
                     !isRenameDisabled(renameDialogWithFormValues(dialog, form.state.values))
                   ) {
                     event.preventDefault();

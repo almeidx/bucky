@@ -71,6 +71,20 @@ describe("paletteActions", () => {
     expect(actions).toEqual([{ value: "jump:CONFIGS/", label: "Jump to Path: CONFIGS/" }]);
   });
 
+  it("matches command vocabulary beyond the visible label", () => {
+    const actions = buildPaletteActions({
+      buckets: [],
+      includeJumpAction: false,
+      importAvailable: false,
+      query: "generate url",
+      selectedRows: [objectRow("configs/app.json")],
+      snapshot: snapshot(),
+      tab: tab({ bucket: "logs", connectionId: connectionId("aws") }),
+    });
+
+    expect(actions).toEqual([{ value: "presign-object", label: "Create Presigned URL" }]);
+  });
+
   it("hides connection-scoped static actions without an active connection", () => {
     const actions = buildPaletteActions({
       buckets: [],

@@ -10,6 +10,7 @@ import type { DownloadDialogModel } from "./dialogContentState.js";
 import type { DownloadDialogFormApi } from "./useDownloadDialogForm.js";
 
 interface DownloadDestinationControlsProps {
+  disabled?: boolean;
   form: DownloadDialogFormApi;
   model: Pick<
     DownloadDialogModel,
@@ -21,6 +22,7 @@ interface DownloadDestinationControlsProps {
 }
 
 export function DownloadDestinationControls({
+  disabled = false,
   form,
   model,
   chooseDestination,
@@ -49,6 +51,7 @@ export function DownloadDestinationControls({
             <InputGroupAddon align="inline-end">
               <InputGroupButton
                 aria-label="Choose download destination"
+                disabled={disabled}
                 onClick={() => void chooseDestination()}
                 type="button"
               >
@@ -57,6 +60,7 @@ export function DownloadDestinationControls({
               {model.showSaveAsFileButton && (
                 <InputGroupButton
                   aria-label="Choose exact download file"
+                  disabled={disabled}
                   onClick={() => void chooseFileDestination()}
                   type="button"
                 >

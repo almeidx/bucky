@@ -35,9 +35,12 @@ export function ConnectionFormContent({
   onTest,
 }: ConnectionFormContentProps): ReactElement {
   return (
-    <form.Subscribe selector={(state) => state.values}>
-      {(values) => (
+    <form.Subscribe
+      selector={(state) => [state.values, state.canSubmit, state.isSubmitting] as const}
+    >
+      {([values, canSubmit, isSubmitting]) => (
         <ConnectionFormSections
+          canSubmit={canSubmit}
           connection={connection}
           form={form}
           importAvailable={importAvailable}
@@ -47,6 +50,7 @@ export function ConnectionFormContent({
           importLoading={importLoading}
           importUnavailableMessage={importUnavailableMessage}
           importingCandidateId={importingCandidateId}
+          isSubmitting={isSubmitting}
           testing={testing}
           validation={validation}
           values={values}

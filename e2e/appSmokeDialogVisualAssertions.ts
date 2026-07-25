@@ -45,8 +45,8 @@ export async function expectConnectionDialogPixels(dialog: Locator): Promise<voi
       scrollWidth: element.scrollWidth,
     };
   });
-  expect(metrics.clientWidth).toBeGreaterThanOrEqual(360);
-  expect(metrics.clientWidth).toBeLessThanOrEqual(420);
+  expect(metrics.clientWidth).toBeGreaterThanOrEqual(640);
+  expect(metrics.clientWidth).toBeLessThanOrEqual(700);
   expect(metrics.clientHeight).toBeGreaterThanOrEqual(650);
   expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.clientHeight + 1);
   expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
@@ -69,8 +69,8 @@ export async function expectConnectionDialogPixels(dialog: Locator): Promise<voi
   const image = decodePng(screenshot);
   const stats = summarizePixels(image);
 
-  expect(image.width).toBeGreaterThanOrEqual(360);
-  expect(image.width).toBeLessThanOrEqual(420);
+  expect(image.width).toBeGreaterThanOrEqual(640);
+  expect(image.width).toBeLessThanOrEqual(700);
   expect(image.height).toBeGreaterThanOrEqual(650);
   expect(stats.total).toBeGreaterThan(250_000);
   expect(stats.coarseColors).toBeGreaterThan(18);
@@ -119,7 +119,7 @@ export async function expectSwitchGeometry(scope: Locator, expectedCount: number
 }
 
 export async function expectUploadDropHintPixels(page: Page): Promise<void> {
-  const hint = page.getByRole("status");
+  const hint = page.getByRole("status").filter({ hasText: "Drop files or folders to upload" });
   await expect(hint).toContainText("Drop files or folders to upload");
   const alert = hint.locator("[data-slot='alert']");
   await expect(alert).toBeVisible();

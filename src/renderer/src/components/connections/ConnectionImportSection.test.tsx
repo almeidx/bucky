@@ -6,6 +6,24 @@ import type { ImportCandidate } from "../../../../shared/types.js";
 import { ConnectionImportSection } from "./ConnectionImportSection.js";
 
 describe("ConnectionImportSection", () => {
+  it("renders the archive action until a scan starts", () => {
+    render(
+      <ConnectionImportSection
+        importAvailable={true}
+        importLoading={false}
+        importUnavailableMessage=""
+        onAcceptImportHttpWarning={vi.fn<(candidate: ImportCandidate) => Promise<void>>()}
+        onImportCandidate={vi.fn<(candidate: ImportCandidate) => Promise<void>>()}
+        onLoadImports={vi.fn<() => Promise<void>>()}
+      />,
+    );
+
+    const scanButton = screen.getByRole("button", { name: "Import connections" });
+    expect(scanButton).toBeEnabled();
+    expect(scanButton.querySelector("svg")).toHaveAttribute("data-icon", "inline-start");
+    expect(within(scanButton).queryByRole("status", { name: "Loading" })).not.toBeInTheDocument();
+  });
+
   it("applies in-flight scan, candidate, and HTTP warning disabled states", () => {
     const candidate = importCandidate({
       endpoint: "http://127.0.0.1:9000/private?X-Amz-Signature=RAW_IMPORT_SIGNATURE",

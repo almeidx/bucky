@@ -4,6 +4,7 @@ import type { UploadRequest } from "../../../../shared/types.js";
 import { pluralize } from "../../formatters.js";
 import { PreviewItemList } from "#components/PreviewItemList";
 import { Button } from "#components/ui/button";
+import { Spinner } from "#components/ui/spinner";
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { Field, FieldGroup, FieldLabel } from "../ui/field.js";
 import { NativeSelect, NativeSelectOption } from "../ui/native-select.js";
@@ -33,6 +34,9 @@ export function UploadDialog({
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
+        if (form.state.isSubmitting) {
+          return;
+        }
         void form.handleSubmit();
       }}
     >
@@ -82,10 +86,22 @@ export function UploadDialog({
         </FieldGroup>
       </DialogScrollableBody>
       <DialogFooter>
-        <Button aria-label="Start upload" type="submit" variant="outline">
-          <Upload data-icon="inline-start" />
-          Start
-        </Button>
+        <form.Subscribe selector={(state) => [state.canSubmit, state.isSubmitting] as const}>
+          {([canSubmit, isSubmitting]) => (
+            <Button
+              aria-label={isSubmitting ? "Starting upload" : "Start upload"}
+              disabled={!canSubmit || isSubmitting}
+              type="submit"
+            >
+              {isSubmitting ? (
+                <Spinner data-icon="inline-start" />
+              ) : (
+                <Upload data-icon="inline-start" />
+              )}
+              {isSubmitting ? "Starting" : "Start"}
+            </Button>
+          )}
+        </form.Subscribe>
       </DialogFooter>
     </form>
   );

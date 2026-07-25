@@ -49,6 +49,9 @@ export function ConnectionForm({
       ref={formElementRef}
       onSubmit={(event) => {
         event.preventDefault();
+        if (form.state.isSubmitting) {
+          return;
+        }
         void form.handleSubmit();
       }}
     >

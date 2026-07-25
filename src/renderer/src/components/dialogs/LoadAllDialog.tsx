@@ -36,12 +36,7 @@ export function LoadAllDialog({
         </DialogDescription>
       </DialogHeader>
       <DialogFooter>
-        <Button
-          aria-label={confirmLabel}
-          onClick={() => void confirmLoadAll()}
-          type="button"
-          variant="outline"
-        >
+        <Button aria-label={confirmLabel} onClick={() => void confirmLoadAll()} type="button">
           <ListFilter data-icon="inline-start" />
           {confirmLabel}
         </Button>

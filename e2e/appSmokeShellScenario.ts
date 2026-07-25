@@ -78,14 +78,16 @@ async function exerciseConnectionDialog(page: Page): Promise<void> {
   await acceptHttpCredentialWarning.uncheck();
   await expect(acceptHttpCredentialWarning).not.toBeChecked();
   await expectConnectionDialogPixels(connectionDialog);
+  const wideDialogBox = await visibleBox(connectionDialog, "wide connection dialog");
+  expect(wideDialogBox.width).toBeGreaterThanOrEqual(640);
   await page.setViewportSize({ width: 720, height: 820 });
   const narrowDialogBox = await visibleBox(connectionDialog, "narrow connection dialog");
   const narrowViewport = await page.evaluate(() => ({ height: innerHeight, width: innerWidth }));
   const narrowDialogRightInset = narrowViewport.width - narrowDialogBox.x - narrowDialogBox.width;
   const narrowDialogBottomInset =
     narrowViewport.height - narrowDialogBox.y - narrowDialogBox.height;
-  expect(narrowDialogBox.width).toBeGreaterThanOrEqual(360);
-  expect(narrowDialogBox.width).toBeLessThanOrEqual(Math.min(420, narrowViewport.width - 32));
+  expect(narrowDialogBox.width).toBeGreaterThanOrEqual(640);
+  expect(narrowDialogBox.width).toBeLessThanOrEqual(Math.min(700, narrowViewport.width - 32));
   expect(narrowDialogBox.x).toBeGreaterThanOrEqual(15);
   expect(narrowDialogRightInset).toBeGreaterThanOrEqual(15);
   expect(Math.abs(narrowDialogBox.x - narrowDialogRightInset)).toBeLessThanOrEqual(2);
@@ -173,9 +175,11 @@ export async function verifyResponsiveShellLayout(page: Page): Promise<void> {
 
 async function expectCompactWorkspace(page: Page, width: number, height: number): Promise<void> {
   await page.setViewportSize({ width, height });
+  const contentGrid = page.locator(".content-grid");
+  await expect(contentGrid).toHaveCSS("flex-direction", "column");
   const sidebarBox = await visibleBox(page.locator(".sidebar"), `${width}px sidebar`);
   const workspaceBox = await visibleBox(page.locator(".workspace"), `${width}px workspace`);
-  const contentBox = await visibleBox(page.locator(".content-grid"), `${width}px content grid`);
+  const contentBox = await visibleBox(contentGrid, `${width}px content grid`);
   const browserBox = await visibleBox(page.locator(".browser-panel"), `${width}px browser panel`);
   const inspectorBox = await visibleBox(
     page.locator("#workspace-inspector"),
@@ -220,7 +224,6 @@ async function expectCompactWorkspace(page: Page, width: number, height: number)
     await expect(page.getByRole("button", { name: "More workspace actions" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Toggle inspector" })).toHaveCount(0);
   }
-  await expect(page.locator(".content-grid")).toHaveCSS("flex-direction", "column");
   await expect(page.locator("[data-slot='sheet-overlay']")).toHaveCount(0);
   await expect(page.locator("#workspace-inspector-sheet")).toHaveCount(0);
 }
@@ -274,7 +277,7 @@ async function toggleCompactInspector(page: Page): Promise<void> {
 }
 
 async function verifySidebarAwareInspectorLayout(page: Page): Promise<void> {
-  await page.setViewportSize({ width: 1101, height: 900 });
+  await page.setViewportSize({ width: 1400, height: 900 });
   const sidebarTrigger = page.locator("[data-slot='sidebar-trigger']");
   const sidebarState = page.locator("[data-slot='sidebar'][data-state]");
   const contentGrid = page.locator(".content-grid");
@@ -300,6 +303,12 @@ async function verifySidebarAwareInspectorLayout(page: Page): Promise<void> {
   await expect(objectAddress).toHaveAttribute("aria-expanded", "true");
   await objectAddress.focus();
   await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(contentGrid).toHaveCSS("flex-direction", "column");
+  await expect(inspector).toHaveAttribute("data-persistence-probe", "same-inspector");
+  await expect(objectAddress).toHaveAttribute("aria-expanded", "true");
+  await expect(objectAddress).toBeFocused();
+
+  await page.setViewportSize({ width: 1580, height: 1045 });
   await expect(contentGrid).toHaveCSS("flex-direction", "row");
   await expect(inspector).toHaveAttribute("data-persistence-probe", "same-inspector");
   await expect(objectAddress).toHaveAttribute("aria-expanded", "true");
@@ -308,14 +317,25 @@ async function verifySidebarAwareInspectorLayout(page: Page): Promise<void> {
 
 async function expectWideWorkspaceBoundary(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1280, height: 900 });
-  const browserBox = await visibleBox(page.locator(".browser-panel"), "1280px browser panel");
+  await expect(page.locator(".content-grid")).toHaveCSS("flex-direction", "column");
+  await expect(page.getByRole("button", { name: "Sort by type" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sort by size" })).toBeVisible();
+
+  const sizeSort = page.getByRole("button", { name: "Sort by size" });
+  await sizeSort.focus();
+  await page.setViewportSize({ width: 960, height: 640 });
+  await expect(page.getByRole("button", { name: /Sort objects\. Current sort:/u })).toBeFocused();
+
+  await page.setViewportSize({ width: 1580, height: 1045 });
+  await expect(page.getByRole("button", { name: "Sort by size" })).toBeFocused();
+  const browserBox = await visibleBox(page.locator(".browser-panel"), "1580px browser panel");
   const pathBox = await visibleBox(
     page.getByRole("textbox", { name: "Path or S3 URI" }),
-    "1280px path input",
+    "1580px path input",
   );
   const filterBox = await visibleBox(
     page.getByRole("textbox", { name: "Toolbar filter loaded rows" }),
-    "1280px filter input",
+    "1580px filter input",
   );
 
   expect(browserBox.width).toBeGreaterThan(600);

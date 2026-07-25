@@ -36,6 +36,7 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     ).toBeVisible();
     await expect(renameDialog.getByText("Bucket root")).toBeVisible();
     await expect(renameDialog.getByLabel("New file name")).toHaveValue("manifest.json");
+    await expect(renameDialog.getByLabel("New file name")).toBeFocused();
     await expect(renameDialog.getByLabel("Rename file")).toBeDisabled();
     await renameDialog.getByLabel("Remote conflict policy").selectOption("overwrite");
     await expect(renameDialog.getByLabel("Remote conflict policy")).toHaveValue("overwrite");
@@ -43,6 +44,7 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await expectRenameFileDialogPixels(renameDialog);
     await page.keyboard.press("Escape");
     await expect(renameDialog).toHaveCount(0);
+    await expect(objectList).toBeFocused();
 
     await inspector.getByRole("button", { name: "More object actions" }).click();
     await page.getByRole("menuitem", { name: "Rewrite metadata" }).click();

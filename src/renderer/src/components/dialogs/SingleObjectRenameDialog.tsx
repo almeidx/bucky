@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
 import type { ReactElement } from "react";
 import { Button } from "#components/ui/button";
+import { Spinner } from "#components/ui/spinner";
 import type { ObjectRow } from "../../../../shared/types.js";
 import type { RenameDialogState } from "../../state/dialogStore.js";
 import { DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog.js";
@@ -34,6 +35,9 @@ export function SingleObjectRenameDialog({
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
+        if (form.state.isSubmitting) {
+          return;
+        }
         void form.handleSubmit();
       }}
     >
@@ -46,16 +50,25 @@ export function SingleObjectRenameDialog({
         <SingleObjectRenameOverwriteWarning dialog={dialog} singleObject={singleObject} />
       </DialogScrollableBody>
       <DialogFooter>
-        <form.Subscribe selector={(state) => state.values}>
-          {(values) => (
+        <form.Subscribe
+          selector={(state) => [state.values, state.canSubmit, state.isSubmitting] as const}
+        >
+          {([values, canSubmit, isSubmitting]) => (
             <Button
-              aria-label="Rename file"
-              disabled={isRenameDisabled(renameDialogWithFormValues(dialog, values))}
+              aria-label={isSubmitting ? "Renaming file" : "Rename file"}
+              disabled={
+                !canSubmit ||
+                isSubmitting ||
+                isRenameDisabled(renameDialogWithFormValues(dialog, values))
+              }
               type="submit"
-              variant="outline"
             >
-              <Check data-icon="inline-start" />
-              Rename
+              {isSubmitting ? (
+                <Spinner data-icon="inline-start" />
+              ) : (
+                <Check data-icon="inline-start" />
+              )}
+              {isSubmitting ? "Renaming" : "Rename"}
             </Button>
           )}
         </form.Subscribe>

@@ -93,7 +93,9 @@ describe("connection presentation", () => {
   it("exposes connection-test progress while replacing the action icon with a spinner", () => {
     render(
       <ConnectionFormActions
+        canSubmit
         connection={connectionMetadata()}
+        isSubmitting={false}
         testing
         onRemove={() => {}}
         onTest={async () => {}}
@@ -102,6 +104,26 @@ describe("connection presentation", () => {
 
     expect(screen.getByRole("button", { name: "Testing connection" })).toBeDisabled();
     expect(screen.getByRole("status", { name: "Loading" })).toHaveAttribute("data-slot", "spinner");
+  });
+
+  it("exposes connection-save progress and blocks competing actions", () => {
+    render(
+      <ConnectionFormActions
+        canSubmit
+        connection={connectionMetadata()}
+        isSubmitting
+        testing={false}
+        onRemove={() => {}}
+        onTest={async () => {}}
+      />,
+    );
+
+    const save = screen.getByRole("button", { name: "Saving connection" });
+    expect(save).toBeDisabled();
+    expect(save).toHaveTextContent("Saving");
+    expect(screen.getByRole("status", { name: "Loading" })).toHaveAttribute("data-slot", "spinner");
+    expect(screen.getByRole("button", { name: "Test connection" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Remove connection" })).toBeDisabled();
   });
 });
 

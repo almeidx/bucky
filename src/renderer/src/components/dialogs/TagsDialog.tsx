@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
 import type { ReactElement } from "react";
 import { Button } from "#components/ui/button";
+import { Spinner } from "#components/ui/spinner";
 import type { ActiveDialogState } from "./DialogRenderer.types.js";
 import { tagDialogWarnings } from "./tagDialogState.js";
 import { useTagDialogForm } from "./useTagDialogForm.js";
@@ -25,6 +26,9 @@ export function TagsDialog({ dialog, setDialog, confirmTags }: TagsDialogProps):
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
+        if (form.state.isSubmitting) {
+          return;
+        }
         void form.handleSubmit();
       }}
     >
@@ -63,10 +67,24 @@ export function TagsDialog({ dialog, setDialog, confirmTags }: TagsDialogProps):
                 </FieldGroup>
               </DialogScrollableBody>
               <DialogFooter>
-                <Button aria-label="Save Tags" disabled={blocked} type="submit" variant="outline">
-                  <Check data-icon="inline-start" />
-                  Save
-                </Button>
+                <form.Subscribe
+                  selector={(state) => [state.canSubmit, state.isSubmitting] as const}
+                >
+                  {([canSubmit, isSubmitting]) => (
+                    <Button
+                      aria-label={isSubmitting ? "Saving tags" : "Save Tags"}
+                      disabled={blocked || !canSubmit || isSubmitting}
+                      type="submit"
+                    >
+                      {isSubmitting ? (
+                        <Spinner data-icon="inline-start" />
+                      ) : (
+                        <Check data-icon="inline-start" />
+                      )}
+                      {isSubmitting ? "Saving" : "Save"}
+                    </Button>
+                  )}
+                </form.Subscribe>
               </DialogFooter>
             </>
           );

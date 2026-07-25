@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
 import type { ReactElement } from "react";
 import { Button } from "#components/ui/button";
+import { Spinner } from "#components/ui/spinner";
 import type { RenameDialogState } from "../../state/dialogStore.js";
 import { DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { BatchRenameDestinationControls } from "./BatchRenameDestinationControls.js";
@@ -31,6 +32,9 @@ export function BatchRenameDialog({
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
+        if (form.state.isSubmitting) {
+          return;
+        }
         void form.handleSubmit();
       }}
     >
@@ -43,16 +47,33 @@ export function BatchRenameDialog({
         <BatchRenameTypedConfirmation dialog={dialog} form={form} onFieldChange={onFieldChange} />
       </DialogScrollableBody>
       <DialogFooter>
-        <form.Subscribe selector={(state) => state.values}>
-          {(values) => (
+        <form.Subscribe
+          selector={(state) => [state.values, state.canSubmit, state.isSubmitting] as const}
+        >
+          {([values, canSubmit, isSubmitting]) => (
             <Button
-              aria-label={dialog.operation === "copy" ? "Start copy" : "Start rename or move"}
-              disabled={isRenameDisabled(renameDialogWithFormValues(dialog, values))}
+              aria-label={
+                isSubmitting
+                  ? dialog.operation === "copy"
+                    ? "Starting copy"
+                    : "Starting rename or move"
+                  : dialog.operation === "copy"
+                    ? "Start copy"
+                    : "Start rename or move"
+              }
+              disabled={
+                !canSubmit ||
+                isSubmitting ||
+                isRenameDisabled(renameDialogWithFormValues(dialog, values))
+              }
               type="submit"
-              variant="outline"
             >
-              <Check data-icon="inline-start" />
-              Start
+              {isSubmitting ? (
+                <Spinner data-icon="inline-start" />
+              ) : (
+                <Check data-icon="inline-start" />
+              )}
+              {isSubmitting ? "Starting" : "Start"}
             </Button>
           )}
         </form.Subscribe>

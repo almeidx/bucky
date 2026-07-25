@@ -1,6 +1,7 @@
 import { KeyRound } from "lucide-react";
 import { type ReactElement } from "react";
 import { Button } from "#components/ui/button";
+import { Spinner } from "#components/ui/spinner";
 import type { PresignResult } from "../../../../shared/types.js";
 import { DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
@@ -33,6 +34,9 @@ export function PresignDialog({
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
+        if (form.state.isSubmitting) {
+          return;
+        }
         void form.handleSubmit();
       }}
     >
@@ -48,10 +52,22 @@ export function PresignDialog({
         <PresignDialogResult result={result} copyPresignedUrl={copyPresignedUrl} />
       </DialogScrollableBody>
       <DialogFooter>
-        <Button aria-label="Generate presigned URL" type="submit" variant="outline">
-          <KeyRound data-icon="inline-start" />
-          Generate
-        </Button>
+        <form.Subscribe selector={(state) => [state.canSubmit, state.isSubmitting] as const}>
+          {([canSubmit, isSubmitting]) => (
+            <Button
+              aria-label={isSubmitting ? "Generating presigned URL" : "Generate presigned URL"}
+              disabled={!canSubmit || isSubmitting}
+              type="submit"
+            >
+              {isSubmitting ? (
+                <Spinner data-icon="inline-start" />
+              ) : (
+                <KeyRound data-icon="inline-start" />
+              )}
+              {isSubmitting ? "Generating" : "Generate"}
+            </Button>
+          )}
+        </form.Subscribe>
       </DialogFooter>
     </form>
   );

@@ -7,13 +7,16 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
+  AlertDialogMedia,
   AlertDialogTitle,
 } from "#components/ui/alert-dialog";
 import { Field, FieldGroup, FieldLabel } from "#components/ui/field";
+import { Spinner } from "#components/ui/spinner";
 import { PreviewItemList } from "#components/PreviewItemList";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
 import { Input } from "../ui/input.js";
 import { isConfirmDeleteDisabled } from "./deleteDialogState.js";
+import { usePendingDialogAction } from "./usePendingDialogAction.js";
 
 interface ConfirmDeleteDialogProps {
   dialog: Extract<DialogState, { kind: "confirm-delete" }>;
@@ -27,17 +30,21 @@ export function ConfirmDeleteDialog({
   confirmDelete,
 }: ConfirmDeleteDialogProps): ReactElement {
   const deleteDisabled = isConfirmDeleteDisabled(dialog);
+  const { pending, run } = usePendingDialogAction(confirmDelete);
 
   function submitDelete(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     if (!deleteDisabled) {
-      void confirmDelete();
+      void run();
     }
   }
 
   return (
-    <form className="contents" onSubmit={submitDelete}>
+    <form aria-busy={pending} className="contents" onSubmit={submitDelete}>
       <AlertDialogHeader>
+        <AlertDialogMedia>
+          <Trash2 aria-hidden="true" />
+        </AlertDialogMedia>
         <AlertDialogTitle>Delete</AlertDialogTitle>
         <AlertDialogDescription>{dialog.plan.message}</AlertDialogDescription>
       </AlertDialogHeader>
@@ -49,12 +56,13 @@ export function ConfirmDeleteDialog({
       <PreviewItemList aria-label="Objects to delete" items={dialog.plan.examples} />
       {dialog.plan.level === "typed" && (
         <FieldGroup>
-          <Field data-invalid={deleteDisabled}>
+          <Field data-disabled={pending} data-invalid={deleteDisabled}>
             <FieldLabel className="sr-only" htmlFor="typed-delete-confirmation">
               Typed delete confirmation
             </FieldLabel>
             <Input
               aria-invalid={deleteDisabled}
+              disabled={pending}
               id="typed-delete-confirmation"
               value={dialog.typed}
               onChange={(event) => setDialog({ ...dialog, typed: event.currentTarget.value })}
@@ -63,17 +71,17 @@ export function ConfirmDeleteDialog({
         </FieldGroup>
       )}
       <AlertDialogFooter>
-        <AlertDialogCancel aria-label="Cancel delete" type="button">
+        <AlertDialogCancel aria-label="Cancel delete" disabled={pending} type="button">
           Cancel
         </AlertDialogCancel>
         <AlertDialogAction
-          aria-label="Confirm delete"
-          disabled={deleteDisabled}
+          aria-label={pending ? "Deleting objects" : "Confirm delete"}
+          disabled={deleteDisabled || pending}
           type="submit"
           variant="destructive"
         >
-          <Trash2 data-icon="inline-start" />
-          Delete
+          {pending ? <Spinner data-icon="inline-start" /> : <Trash2 data-icon="inline-start" />}
+          {pending ? "Deleting" : "Delete"}
         </AlertDialogAction>
       </AlertDialogFooter>
     </form>

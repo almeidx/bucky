@@ -10,7 +10,9 @@ import type { ConnectionFormViewState } from "./connectionFormViewState.js";
 import type { ConnectionFormApi } from "./useConnectionForm.js";
 
 interface ConnectionFormSectionsProps extends Omit<ConnectionFormProps, "onSubmit"> {
+  canSubmit: boolean;
   form: ConnectionFormApi;
+  isSubmitting: boolean;
   values: ConnectionFormValues;
   viewState: ConnectionFormViewState;
   applyProviderTemplate(provider: ConnectionFormValues["provider"]): void;
@@ -20,6 +22,7 @@ interface ConnectionFormSectionsProps extends Omit<ConnectionFormProps, "onSubmi
 }
 
 export function ConnectionFormSections({
+  canSubmit,
   connection,
   form,
   importAvailable,
@@ -29,6 +32,7 @@ export function ConnectionFormSections({
   importLoading,
   importUnavailableMessage,
   importingCandidateId,
+  isSubmitting,
   testing,
   validation,
   values,
@@ -72,7 +76,9 @@ export function ConnectionFormSections({
         <ConnectionValidationResult connection={connection} validation={validation} />
       </DialogScrollableBody>
       <ConnectionFormActions
+        canSubmit={canSubmit}
         connection={connection}
+        isSubmitting={isSubmitting}
         testing={testing}
         onRemove={onRemove}
         onTest={onTest}

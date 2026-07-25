@@ -6,9 +6,12 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
+  AlertDialogMedia,
   AlertDialogTitle,
 } from "#components/ui/alert-dialog";
+import { Spinner } from "#components/ui/spinner";
 import type { DialogState } from "../../state/dialogStore.js";
+import { usePendingDialogAction } from "./usePendingDialogAction.js";
 
 interface ConfirmRemoveConnectionDialogProps {
   dialog: Extract<DialogState, { kind: "confirm-remove-connection" }>;
@@ -19,31 +22,37 @@ export function ConfirmRemoveConnectionDialog({
   dialog,
   confirmRemoveConnection,
 }: ConfirmRemoveConnectionDialogProps): ReactElement {
+  const { pending, run } = usePendingDialogAction(confirmRemoveConnection);
+
   function submitRemoval(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
-    void confirmRemoveConnection();
+    void run();
   }
 
   return (
-    <form className="contents" onSubmit={submitRemoval}>
+    <form aria-busy={pending} className="contents" onSubmit={submitRemoval}>
       <AlertDialogHeader>
+        <AlertDialogMedia>
+          <Trash2 aria-hidden="true" />
+        </AlertDialogMedia>
         <AlertDialogTitle>Remove Connection</AlertDialogTitle>
         <AlertDialogDescription>
           Remove {dialog.connection.displayName}? Its stored secret will be deleted from this app.
         </AlertDialogDescription>
       </AlertDialogHeader>
       <AlertDialogFooter>
-        <AlertDialogCancel aria-label="Cancel remove connection" type="button">
+        <AlertDialogCancel aria-label="Cancel remove connection" disabled={pending} type="button">
           <X data-icon="inline-start" />
           Cancel
         </AlertDialogCancel>
         <AlertDialogAction
-          aria-label="Confirm remove connection"
+          aria-label={pending ? "Removing connection" : "Confirm remove connection"}
+          disabled={pending}
           type="submit"
           variant="destructive"
         >
-          <Trash2 data-icon="inline-start" />
-          Remove
+          {pending ? <Spinner data-icon="inline-start" /> : <Trash2 data-icon="inline-start" />}
+          {pending ? "Removing" : "Remove"}
         </AlertDialogAction>
       </AlertDialogFooter>
     </form>

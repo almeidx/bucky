@@ -1,8 +1,8 @@
 export interface ConnectionImportScanButtonModel {
   ariaLabel: string;
   disabled: boolean;
-  icon: "archive" | "loader";
   label: string;
+  loading: boolean;
 }
 
 export function buildConnectionImportScanButtonModel(
@@ -13,14 +13,14 @@ export function buildConnectionImportScanButtonModel(
     return {
       ariaLabel: "Import connections",
       disabled: true,
-      icon: "archive",
       label: "Import unavailable",
+      loading: false,
     };
   }
   return {
     ariaLabel: importLoading ? "Scanning connections" : "Import connections",
     disabled: importLoading,
-    icon: importLoading ? "loader" : "archive",
     label: importLoading ? "Scanning" : "Import connections",
+    loading: importLoading,
   };
 }

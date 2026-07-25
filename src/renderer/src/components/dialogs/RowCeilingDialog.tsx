@@ -30,6 +30,9 @@ export function RowCeilingDialog({
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
+        if (form.state.isSubmitting) {
+          return;
+        }
         if (!isValidRowCeilingDialogFormValues(dialog, form.state.values)) {
           event.currentTarget.querySelector<HTMLInputElement>("#row-soft-ceiling-input")?.focus();
           return;

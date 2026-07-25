@@ -1,6 +1,6 @@
 /* @vitest-environment jsdom */
 import "@testing-library/jest-dom/vitest";
-import { cleanup, screen, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -47,6 +47,59 @@ describe("workspace transfer drawer flow", () => {
     });
 
     expect(screen.queryByRole("region", { name: "Transfers" })).not.toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Transfer updates" })).toBeEmptyDOMElement();
+  });
+
+  it("announces status transitions without repeating byte-progress updates", async () => {
+    renderWorkspace({ layout: { inspectorOpen: true, transferDrawerOpen: false } });
+    const status = screen.getByRole("status", { name: "Transfer updates" });
+
+    act(() => setTransfers([transfer]));
+    await waitFor(() => expect(status).toHaveTextContent("Transfer activity updated: 1 running."));
+    let mutationCount = 0;
+    const observer = new MutationObserver((mutations) => {
+      mutationCount += mutations.length;
+    });
+    observer.observe(status, { childList: true, subtree: true });
+
+    await act(async () => {
+      setTransfers([{ ...transfer, bytesDone: transfer.bytesDone + 1 }]);
+      await Promise.resolve();
+    });
+    expect(status).toHaveTextContent("Transfer activity updated: 1 running.");
+    expect(mutationCount).toBe(0);
+
+    act(() => setTransfers([{ ...transfer, status: "succeeded" }]));
+    await waitFor(() =>
+      expect(status).toHaveTextContent("Transfer activity updated: 1 succeeded."),
+    );
+    mutationCount = 0;
+    act(() =>
+      setTransfers([
+        { ...transfer, status: "succeeded" },
+        {
+          ...transfer,
+          id: "transfer_workspace_2" as typeof transfer.id,
+          operationId: "op_workspace_2" as typeof transfer.operationId,
+          status: "succeeded",
+        },
+      ]),
+    );
+    await waitFor(() => expect(mutationCount).toBeGreaterThan(0));
+    expect(status).toHaveTextContent("Transfer activity updated: 1 succeeded.");
+    observer.disconnect();
+  });
+
+  it("announces an item failure while its operation report is still running", async () => {
+    setReports([report]);
+    setTransfers([transfer]);
+    renderWorkspace({ layout: { inspectorOpen: true, transferDrawerOpen: false } });
+    const status = screen.getByRole("status", { name: "Transfer updates" });
+    expect(status).toBeEmptyDOMElement();
+
+    act(() => setTransfers([{ ...transfer, status: "failed" }]));
+
+    await waitFor(() => expect(status).toHaveTextContent("Transfer activity updated: 1 failed."));
   });
 
   it("summarizes active transfers instead of surfacing a stale history report", () => {

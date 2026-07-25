@@ -19,6 +19,13 @@ describe("command palette result keyboard flow", () => {
     const results = within(dialog).getByRole("listbox", { name: "Command results" });
     const paletteResults = within(results);
     const refresh = paletteResults.getByRole("option", { name: "Refresh" });
+    expect(within(dialog).getByRole("combobox", { name: "Command palette" })).toHaveAttribute(
+      "placeholder",
+      "Type a command or search…",
+    );
+    expect(within(results).getByText("Workspace")).toBeInTheDocument();
+    expect(within(results).getByText("Connections")).toBeInTheDocument();
+    expect(refresh).toHaveTextContent(/(?:⌘|Ctrl) R/u);
     expect(input).toHaveAttribute("aria-controls", results.id);
     await waitFor(() => expect(input).toHaveAttribute("aria-activedescendant", refresh.id));
     expect(refresh).toHaveAttribute("aria-selected", "true");

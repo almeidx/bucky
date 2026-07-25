@@ -32,7 +32,6 @@ export function ConnectionImportHttpWarning({
         disabled={warning.acceptDisabled}
         onClick={() => void onAcceptImportHttpWarning(candidate)}
         type="button"
-        variant="outline"
       >
         {warning.acceptPending ? (
           <Spinner data-icon="inline-start" />

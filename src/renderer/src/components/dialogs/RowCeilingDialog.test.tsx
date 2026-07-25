@@ -95,6 +95,9 @@ describe("RowCeilingDialog", () => {
     await user.click(screen.getByRole("button", { name: "Raise row soft ceiling" }));
     await user.click(screen.getByRole("button", { name: "Keep row soft ceiling" }));
 
+    expect(screen.getByRole("button", { name: "Raise row soft ceiling" })).toHaveClass(
+      "bg-primary",
+    );
     expect(confirmRowCeiling).toHaveBeenCalledOnce();
     expect(onStop).toHaveBeenCalledOnce();
   });

@@ -28,8 +28,6 @@ export function SingleObjectRenameNameField({
           <FieldLabel htmlFor="single-object-rename-name">New name</FieldLabel>
           <Input
             aria-label="New file name"
-            // eslint-disable-next-line jsx-a11y/no-autofocus -- Opening the focused rename dialog should select the editable filename immediately.
-            autoFocus
             id="single-object-rename-name"
             name={field.name}
             value={field.state.value}
@@ -42,6 +40,7 @@ export function SingleObjectRenameNameField({
             onKeyDown={(event) => {
               if (
                 isDialogSubmitEvent(event) &&
+                !form.state.isSubmitting &&
                 !isRenameDisabled(renameDialogWithFormValues(dialog, form.state.values))
               ) {
                 event.preventDefault();

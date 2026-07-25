@@ -35,7 +35,7 @@ function ScanButtonIcon({
 }: {
   scanButton: ConnectionImportScanButtonModel;
 }): ReactElement {
-  return scanButton.icon === "loader" ? (
+  return scanButton.loading ? (
     <Spinner data-icon="inline-start" />
   ) : (
     <Archive aria-hidden="true" data-icon="inline-start" />

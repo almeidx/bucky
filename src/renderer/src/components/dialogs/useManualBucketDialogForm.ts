@@ -1,5 +1,5 @@
 import { useForm } from "@tanstack/react-form";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type { ManualBucketDialogState } from "../../state/dialogState.js";
 
 export interface ManualBucketDialogFormValues {
@@ -9,6 +9,8 @@ export interface ManualBucketDialogFormValues {
 interface ManualBucketSubmitMeta {
   openAfterSave: boolean;
 }
+
+export type ManualBucketSubmitIntent = "save" | "save-and-open";
 
 interface UseManualBucketDialogFormOptions {
   dialog: ManualBucketDialogState;
@@ -23,11 +25,17 @@ export function useManualBucketDialogForm({
   dialog,
   saveManualBucket,
 }: UseManualBucketDialogFormOptions) {
+  const [submitIntent, setSubmitIntent] = useState<ManualBucketSubmitIntent>();
   const form = useForm({
     defaultValues: manualBucketDialogFormValues(dialog),
     onSubmitMeta: DEFAULT_MANUAL_BUCKET_SUBMIT_META,
     onSubmit: async ({ meta }) => {
-      await saveManualBucket(meta.openAfterSave);
+      setSubmitIntent(meta.openAfterSave ? "save-and-open" : "save");
+      try {
+        await saveManualBucket(meta.openAfterSave);
+      } finally {
+        setSubmitIntent(undefined);
+      }
     },
   });
 
@@ -38,10 +46,10 @@ export function useManualBucketDialogForm({
     }
   }, [dialog, form]);
 
-  return form;
+  return { form, submitIntent };
 }
 
-export type ManualBucketDialogFormApi = ReturnType<typeof useManualBucketDialogForm>;
+export type ManualBucketDialogFormApi = ReturnType<typeof useManualBucketDialogForm>["form"];
 
 export function manualBucketDialogFormValues(
   dialog: ManualBucketDialogState,

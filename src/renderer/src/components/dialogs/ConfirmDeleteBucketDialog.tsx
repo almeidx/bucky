@@ -7,13 +7,16 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
+  AlertDialogMedia,
   AlertDialogTitle,
 } from "#components/ui/alert-dialog";
 import { Field, FieldGroup, FieldLabel } from "#components/ui/field";
+import { Spinner } from "#components/ui/spinner";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
 import { Input } from "../ui/input.js";
 import { isDeleteBucketDisabled } from "./deleteDialogState.js";
 import { isLocalPinnedBucketRemoval } from "./dialogHelpers.js";
+import { usePendingDialogAction } from "./usePendingDialogAction.js";
 
 interface ConfirmDeleteBucketDialogProps {
   dialog: Extract<DialogState, { kind: "confirm-delete-bucket" }>;
@@ -28,17 +31,21 @@ export function ConfirmDeleteBucketDialog({
 }: ConfirmDeleteBucketDialogProps): ReactElement {
   const localPinRemoval = isLocalPinnedBucketRemoval(dialog.bucket);
   const deleteDisabled = isDeleteBucketDisabled(dialog);
+  const { pending, run } = usePendingDialogAction(confirmDeleteBucket);
 
   function submitDelete(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     if (!deleteDisabled) {
-      void confirmDeleteBucket();
+      void run();
     }
   }
 
   return (
-    <form className="contents" onSubmit={submitDelete}>
+    <form aria-busy={pending} className="contents" onSubmit={submitDelete}>
       <AlertDialogHeader>
+        <AlertDialogMedia>
+          <Trash2 aria-hidden="true" />
+        </AlertDialogMedia>
         <AlertDialogTitle>
           {localPinRemoval ? "Remove Pinned Bucket" : "Delete Bucket"}
         </AlertDialogTitle>
@@ -55,12 +62,13 @@ export function ConfirmDeleteBucketDialog({
         </AlertDescription>
       </Alert>
       <FieldGroup>
-        <Field data-invalid={deleteDisabled}>
+        <Field data-disabled={pending} data-invalid={deleteDisabled}>
           <FieldLabel className="sr-only" htmlFor="typed-bucket-delete-confirmation">
             Typed bucket delete confirmation
           </FieldLabel>
           <Input
             aria-invalid={deleteDisabled}
+            disabled={pending}
             id="typed-bucket-delete-confirmation"
             value={dialog.typed}
             onChange={(event) => setDialog({ ...dialog, typed: event.currentTarget.value })}
@@ -68,18 +76,26 @@ export function ConfirmDeleteBucketDialog({
         </Field>
       </FieldGroup>
       <AlertDialogFooter>
-        <AlertDialogCancel aria-label="Cancel delete bucket" type="button">
+        <AlertDialogCancel aria-label="Cancel delete bucket" disabled={pending} type="button">
           <X data-icon="inline-start" />
           Cancel
         </AlertDialogCancel>
         <AlertDialogAction
-          aria-label={localPinRemoval ? "Confirm remove pinned bucket" : "Confirm delete bucket"}
-          disabled={deleteDisabled}
+          aria-label={
+            pending
+              ? localPinRemoval
+                ? "Removing pinned bucket"
+                : "Deleting bucket"
+              : localPinRemoval
+                ? "Confirm remove pinned bucket"
+                : "Confirm delete bucket"
+          }
+          disabled={deleteDisabled || pending}
           type="submit"
           variant="destructive"
         >
-          <Trash2 data-icon="inline-start" />
-          {localPinRemoval ? "Remove Pin" : "Delete Bucket"}
+          {pending ? <Spinner data-icon="inline-start" /> : <Trash2 data-icon="inline-start" />}
+          {pending ? "Working" : localPinRemoval ? "Remove Pin" : "Delete Bucket"}
         </AlertDialogAction>
       </AlertDialogFooter>
     </form>

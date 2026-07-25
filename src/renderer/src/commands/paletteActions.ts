@@ -12,6 +12,7 @@ import {
 } from "./paletteDynamicActions.js";
 import { buildSelectionPaletteActions } from "./paletteSelectionActions.js";
 import { buildStaticPaletteActions } from "./paletteStaticActions.js";
+import { paletteActionMatchesQuery } from "./paletteActionPresentation.js";
 
 export type { PaletteAction } from "./paletteActionTypes.js";
 
@@ -43,8 +44,5 @@ export function buildPaletteActions(input: {
 }
 
 function filterPaletteActions(actions: PaletteAction[], query: string): PaletteAction[] {
-  const queryLower = query.toLowerCase();
-  return queryLower
-    ? actions.filter((action) => action.label.toLowerCase().includes(queryLower))
-    : actions;
+  return actions.filter((action) => paletteActionMatchesQuery(action, query));
 }

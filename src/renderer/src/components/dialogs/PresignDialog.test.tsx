@@ -1,6 +1,6 @@
 /* @vitest-environment jsdom */
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Dialog, DialogContent } from "../ui/dialog.js";
@@ -9,30 +9,27 @@ import { PresignDialog } from "./PresignDialog.js";
 describe("PresignDialog", () => {
   afterEach(cleanup);
 
-  it("copies generated URLs without submitting the form again", async () => {
+  it("announces each generated URL without exposing it and copies the latest result", async () => {
     const user = userEvent.setup();
     const confirmPresign = vi.fn<() => void>();
     const copyPresignedUrl = vi.fn<(url: string) => void>();
 
-    render(
+    const resultView = (url?: string) => (
       <Dialog open>
         <DialogContent>
           <PresignDialog
             expires={120}
             filename="manifest.json"
-            result={{
-              expiresInSeconds: 120,
-              url: "https://signed.example.test",
-              warnings: [],
-            }}
+            result={url ? { expiresInSeconds: 120, url, warnings: [] } : undefined}
             confirmPresign={confirmPresign}
             copyPresignedUrl={copyPresignedUrl}
             onExpiresChange={() => undefined}
             onFilenameChange={() => undefined}
           />
         </DialogContent>
-      </Dialog>,
+      </Dialog>
     );
+    const { rerender } = render(resultView());
 
     expect(screen.getByText("Expiration seconds")).toHaveAttribute(
       "for",
@@ -42,10 +39,27 @@ describe("PresignDialog", () => {
       "for",
       "presign-download-filename",
     );
+    const resultStatus = screen.getByRole("status", { name: "Presigned URL status" });
+    expect(resultStatus).toBeEmptyDOMElement();
+
+    rerender(resultView("https://signed.example.test/first"));
+    await waitFor(() => expect(resultStatus).toHaveTextContent("Presigned URL generated."));
+    expect(resultStatus).not.toHaveTextContent("https://signed.example.test");
+    let mutationCount = 0;
+    const observer = new MutationObserver((mutations) => {
+      mutationCount += mutations.length;
+    });
+    observer.observe(resultStatus, { childList: true, subtree: true });
+
+    rerender(resultView("https://signed.example.test/second"));
+    await waitFor(() => expect(mutationCount).toBeGreaterThan(0));
+    expect(resultStatus).toHaveTextContent("Presigned URL generated.");
+    expect(resultStatus).not.toHaveTextContent("https://signed.example.test");
+    observer.disconnect();
 
     await user.click(screen.getByLabelText("Copy presigned URL"));
 
-    expect(copyPresignedUrl).toHaveBeenCalledWith("https://signed.example.test");
+    expect(copyPresignedUrl).toHaveBeenCalledWith("https://signed.example.test/second");
     expect(confirmPresign).not.toHaveBeenCalled();
   });
 });

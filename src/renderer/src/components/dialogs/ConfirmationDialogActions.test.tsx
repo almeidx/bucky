@@ -1,6 +1,6 @@
 /* @vitest-environment jsdom */
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReactElement } from "react";
@@ -34,6 +34,7 @@ describe("confirmation dialog actions", () => {
 
     const cancelButton = screen.getByRole("button", { name: "Cancel delete bucket" });
     let deleteButton = screen.getByRole("button", { name: "Confirm delete bucket" });
+    expectDialogMedia();
     expectButtonContract(cancelButton, "alert-dialog-cancel", "button");
     expectButtonContract(deleteButton, "alert-dialog-action", "submit");
     expect(deleteButton).toBeDisabled();
@@ -89,6 +90,7 @@ describe("confirmation dialog actions", () => {
     );
 
     let deleteButton = screen.getByRole("button", { name: "Confirm delete" });
+    expectDialogMedia();
     expectButtonContract(deleteButton, "alert-dialog-action", "submit");
     expect(deleteButton).toBeDisabled();
     await user.click(deleteButton);
@@ -123,6 +125,7 @@ describe("confirmation dialog actions", () => {
 
     const cancelButton = screen.getByRole("button", { name: "Cancel remove connection" });
     const removeButton = screen.getByRole("button", { name: "Confirm remove connection" });
+    expectDialogMedia();
     expectButtonContract(cancelButton, "alert-dialog-cancel", "button");
     expectButtonContract(removeButton, "alert-dialog-action", "submit");
 
@@ -130,6 +133,103 @@ describe("confirmation dialog actions", () => {
     expect(confirmRemoveConnection).toHaveBeenCalledOnce();
     await user.click(cancelButton);
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    {
+      initialLabel: "Confirm delete",
+      name: "object deletion",
+      pendingLabel: "Deleting objects",
+      renderScenario: (confirm: () => Promise<void>) =>
+        renderConfirmation(
+          <ConfirmDeleteDialog
+            confirmDelete={confirm}
+            dialog={{ ...deleteObjectDialog(), typed: "logs/" }}
+            setDialog={vi.fn<(value: DialogStateUpdater) => void>()}
+          />,
+        ),
+    },
+    {
+      initialLabel: "Confirm delete bucket",
+      name: "bucket deletion",
+      pendingLabel: "Deleting bucket",
+      renderScenario: (confirm: () => Promise<void>) =>
+        renderConfirmation(
+          <ConfirmDeleteBucketDialog
+            confirmDeleteBucket={confirm}
+            dialog={deleteBucketDialog({ typed: "example-backups" })}
+            setDialog={vi.fn<(value: DialogStateUpdater) => void>()}
+          />,
+        ),
+    },
+    {
+      initialLabel: "Confirm remove connection",
+      name: "connection removal",
+      pendingLabel: "Removing connection",
+      renderScenario: (confirm: () => Promise<void>) =>
+        renderConfirmation(
+          <ConfirmRemoveConnectionDialog
+            confirmRemoveConnection={confirm}
+            dialog={{ connection: makeConnection(), kind: "confirm-remove-connection" }}
+          />,
+        ),
+    },
+  ])("guards pending $name from repeat submission", async (scenario) => {
+    const pending = deferred<void>();
+    const confirm = vi.fn<() => Promise<void>>(() => pending.promise);
+    const user = userEvent.setup();
+    scenario.renderScenario(confirm);
+
+    await user.click(screen.getByRole("button", { name: scenario.initialLabel }));
+
+    const pendingButton = screen.getByRole("button", { name: scenario.pendingLabel });
+    expect(pendingButton).toBeDisabled();
+    expect(pendingButton.querySelector('[data-slot="spinner"]')).toBeInTheDocument();
+    const form = pendingButton.closest("form");
+    expect(form).toHaveAttribute("aria-busy", "true");
+    fireEvent.submit(form as HTMLFormElement);
+    expect(confirm).toHaveBeenCalledOnce();
+
+    await act(async () => pending.resolve());
+  });
+
+  it.each([
+    {
+      fieldLabel: "Typed delete confirmation",
+      name: "object deletion",
+      renderScenario: (confirm: () => Promise<void>) =>
+        renderConfirmation(
+          <ConfirmDeleteDialog
+            confirmDelete={confirm}
+            dialog={{ ...deleteObjectDialog(), typed: "logs/" }}
+            setDialog={vi.fn<(value: DialogStateUpdater) => void>()}
+          />,
+        ),
+    },
+    {
+      fieldLabel: "Typed bucket delete confirmation",
+      name: "bucket deletion",
+      renderScenario: (confirm: () => Promise<void>) =>
+        renderConfirmation(
+          <ConfirmDeleteBucketDialog
+            confirmDeleteBucket={confirm}
+            dialog={deleteBucketDialog({ typed: "example-backups" })}
+            setDialog={vi.fn<(value: DialogStateUpdater) => void>()}
+          />,
+        ),
+    },
+  ])("marks the typed $name field disabled while pending", async (scenario) => {
+    const pending = deferred<void>();
+    const user = userEvent.setup();
+    scenario.renderScenario(() => pending.promise);
+
+    await user.click(screen.getByRole("button", { name: /^Confirm/u }));
+
+    const typedField = screen.getByLabelText(scenario.fieldLabel);
+    expect(typedField).toBeDisabled();
+    expect(typedField.closest('[data-slot="field"]')).toHaveAttribute("data-disabled", "true");
+
+    await act(async () => pending.resolve());
   });
 
   it("preserves the region adoption label, icon, and callback", async () => {
@@ -152,10 +252,40 @@ describe("confirmation dialog actions", () => {
     const button = screen.getByRole("button", { name: "Use detected bucket region" });
     expect(button).toHaveAttribute("data-slot", "button");
     expect(button).toHaveAttribute("type", "button");
+    expect(button).toHaveClass("bg-primary");
     expect(button.querySelector("svg")).toHaveAttribute("data-icon", "inline-start");
     expect(button).toHaveTextContent("Use eu-west-1");
     await user.click(button);
     expect(confirmRegionAdoption).toHaveBeenCalledOnce();
+  });
+
+  it("guards region adoption while the remote update is pending", async () => {
+    const pending = deferred<void>();
+    const confirmRegionAdoption = vi.fn<() => Promise<void>>(() => pending.promise);
+    const user = userEvent.setup();
+
+    render(
+      <Dialog defaultOpen>
+        <DialogContent>
+          <RegionMismatchDialog
+            bucket="example-backups"
+            confirmRegionAdoption={confirmRegionAdoption}
+            correctRegion="eu-west-1"
+            currentRegion="us-east-1"
+          />
+        </DialogContent>
+      </Dialog>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Use detected bucket region" }));
+    const pendingButton = screen.getByRole("button", {
+      name: "Applying detected bucket region",
+    });
+    expect(pendingButton).toBeDisabled();
+    await user.click(pendingButton);
+    expect(confirmRegionAdoption).toHaveBeenCalledOnce();
+
+    await act(async () => pending.resolve());
   });
 });
 
@@ -227,4 +357,22 @@ function expectButtonContract(
   expect(button).toHaveAttribute("data-slot", slot);
   expect(button).toHaveAttribute("type", type);
   expect(button.querySelector("svg")).toHaveAttribute("data-icon", "inline-start");
+}
+
+function expectDialogMedia(): void {
+  const dialog = screen.getByRole("alertdialog");
+  const media = dialog.querySelector('[data-slot="alert-dialog-media"]');
+  expect(media).toBeInTheDocument();
+  expect(media?.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+}
+
+function deferred<T>(): { promise: Promise<T>; resolve(value?: T): void } {
+  let resolvePromise!: (value: T | PromiseLike<T>) => void;
+  const promise = new Promise<T>((resolve) => {
+    resolvePromise = resolve;
+  });
+  return {
+    promise,
+    resolve: (value) => resolvePromise(value as T),
+  };
 }

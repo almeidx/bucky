@@ -43,6 +43,7 @@ describe("DownloadDialog", () => {
       name: "Remember as default download directory",
     });
     const alwaysAsk = screen.getByRole("checkbox", { name: "Always ask before downloads" });
+    const startDownload = screen.getByRole("button", { name: "Start download" });
 
     expect(destination).toHaveAttribute("id", "download-destination");
     expect(conflictPolicy).toBeInstanceOf(HTMLSelectElement);
@@ -61,6 +62,7 @@ describe("DownloadDialog", () => {
       "data-orientation",
       "horizontal",
     );
+    expect(startDownload).toHaveClass("bg-primary");
     expect(screen.getByText("Always ask before downloads", { selector: "label" })).toHaveAttribute(
       "for",
       "always-ask-download-destination",

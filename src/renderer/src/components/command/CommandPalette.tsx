@@ -1,7 +1,12 @@
 import { useCommandState } from "cmdk";
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import type { ReactElement, RefObject } from "react";
 import type { PaletteAction } from "../../commands/paletteActions.js";
+import {
+  paletteActionGroup,
+  paletteActionShortcut,
+  PALETTE_ACTION_GROUPS,
+} from "../../commands/paletteActionPresentation.js";
 import {
   Command,
   CommandDialog,
@@ -10,6 +15,8 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
+  CommandSeparator,
+  CommandShortcut,
 } from "../ui/command.js";
 
 function CommandActiveDescendantSync({
@@ -63,6 +70,10 @@ export function CommandPalette({
 }): ReactElement {
   const inputRef = useRef<HTMLInputElement>(null);
   const resultSetKey = JSON.stringify([query, actions.map((action) => action.value)]);
+  const groupedActions = PALETTE_ACTION_GROUPS.map((group) => ({
+    actions: actions.filter((action) => paletteActionGroup(action.value) === group),
+    group,
+  })).filter((entry) => entry.actions.length > 0);
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => inputRef.current?.focus());
@@ -81,22 +92,36 @@ export function CommandPalette({
       }}
     >
       <Command label="Command palette" loop shouldFilter={false} vimBindings={false}>
-        <CommandInput ref={inputRef} value={query} onValueChange={setQuery} />
+        <CommandInput
+          ref={inputRef}
+          placeholder="Type a command or search…"
+          value={query}
+          onValueChange={setQuery}
+        />
         <CommandList label="Command results">
           <CommandEmpty>
             <output>No matching commands</output>
           </CommandEmpty>
-          <CommandGroup key={resultSetKey}>
-            {actions.map((action) => (
-              <CommandItem
-                key={action.value}
-                value={action.value}
-                onSelect={() => void onAction(action.value)}
-              >
-                {action.label}
-              </CommandItem>
-            ))}
-          </CommandGroup>
+          {groupedActions.map((entry, index) => (
+            <Fragment key={`${resultSetKey}:${entry.group}`}>
+              {index > 0 && <CommandSeparator />}
+              <CommandGroup heading={entry.group}>
+                {entry.actions.map((action) => {
+                  const shortcut = paletteActionShortcut(action.value, navigator.platform);
+                  return (
+                    <CommandItem
+                      key={action.value}
+                      value={action.value}
+                      onSelect={() => void onAction(action.value)}
+                    >
+                      {action.label}
+                      {shortcut && <CommandShortcut aria-hidden="true">{shortcut}</CommandShortcut>}
+                    </CommandItem>
+                  );
+                })}
+              </CommandGroup>
+            </Fragment>
+          ))}
         </CommandList>
         <CommandActiveDescendantSync inputRef={inputRef} resultSetKey={resultSetKey} />
       </Command>
