@@ -4,6 +4,7 @@ import {
   browserConnection,
   browserObjectPage,
   browserTab,
+  browserViewObjectRows,
 } from "./browserViewModelStateTestHelpers.js";
 
 describe("browser view model empty state", () => {
@@ -43,5 +44,28 @@ describe("browser view model empty state", () => {
         page: browserObjectPage([], { loading: true, status: "Loading..." }),
       }),
     ).toMatchObject({ canRefreshEmptyState: false });
+  });
+
+  it("distinguishes no loaded-row filter matches from a genuinely empty prefix", () => {
+    expect(
+      buildBrowserViewModel({
+        activeTab: browserTab({ filterText: "missing" }),
+        connections: [browserConnection()],
+        page: browserObjectPage(browserViewObjectRows()),
+      }).emptyState,
+    ).toEqual({
+      description:
+        "Filtering applies only to loaded rows. Clear the filter to show the rows currently loaded.",
+      kind: "filtered",
+      title: "No matches in loaded rows",
+    });
+
+    expect(
+      buildBrowserViewModel({
+        activeTab: browserTab({ filterText: "missing" }),
+        connections: [browserConnection()],
+        page: browserObjectPage([], { status: "End of prefix." }),
+      }).emptyState,
+    ).toEqual({ description: "End of prefix.", kind: "prefix" });
   });
 });

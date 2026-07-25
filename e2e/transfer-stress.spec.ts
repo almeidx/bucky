@@ -6,11 +6,18 @@ test("keeps dense transfer activity bounded and reachable in a compact workspace
 
   try {
     const page = await app.firstWindow();
-    await page.setViewportSize({ width: 960, height: 640 });
     await expect(page).toHaveTitle("Bucky");
     await expect(page.getByText("manifest.json").first()).toBeVisible();
 
     const drawer = page.getByRole("region", { name: "Transfers" });
+    for (const width of [960, 1280, 1360]) {
+      await page.setViewportSize({ width, height: 640 });
+      await expect(page.locator(".content-grid")).toHaveCSS("flex-direction", "column");
+      const drawerBox = await drawer.boundingBox();
+      expect(drawerBox?.height).toBeLessThanOrEqual(145);
+      const browserBox = await page.locator(".browser-panel").boundingBox();
+      expect(browserBox?.height).toBeGreaterThan(140);
+    }
     const activityTabs = drawer.getByRole("tablist", { name: "Transfer activity" });
     const activeTab = activityTabs.getByRole("tab", { name: /Active/u });
     const historyTab = activityTabs.getByRole("tab", { name: /History/u });

@@ -26,6 +26,7 @@ export interface WorkspaceProps {
     | "activeRowElementId"
     | "browserStatusLocation"
     | "canRefreshEmptyState"
+    | "emptyState"
     | "emptyRefreshLabel"
     | "selectedRowIdSet"
     | "selectedRows"

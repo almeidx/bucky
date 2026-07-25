@@ -1,6 +1,6 @@
 /* @vitest-environment jsdom */
 import "@testing-library/jest-dom/vitest";
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeWorkspaceActions, renderWorkspace } from "./workspaceFlowTestHelpers.js";
@@ -49,16 +49,18 @@ describe("workspace chrome status flow", () => {
     expect(onDismiss).toHaveBeenCalledWith("tls");
   });
 
-  it("uses the stock resizable composition at the wide-layout boundary", () => {
+  it("uses the stock resizable composition when both browser and inspector fit", async () => {
     renderWorkspace({
       layout: { inspectorOpen: true, transferDrawerOpen: false },
-      viewportWidth: 1280,
+      viewportWidth: 1580,
     });
 
     expect(document.querySelectorAll('[data-slot="resizable-panel"]')).toHaveLength(2);
-    expect(document.querySelector('[data-slot="resizable-panel-group"]')).toHaveStyle({
-      flexDirection: "row",
-    });
+    await waitFor(() =>
+      expect(document.querySelector('[data-slot="resizable-panel-group"]')).toHaveStyle({
+        flexDirection: "row",
+      }),
+    );
     expect(screen.getByRole("separator", { name: "Resize inspector" })).toHaveAttribute(
       "data-slot",
       "resizable-handle",
@@ -66,7 +68,7 @@ describe("workspace chrome status flow", () => {
     expect(document.querySelector("aside.inspector")).not.toHaveAttribute("aria-hidden");
   });
 
-  it.each([960, 1040, 1100, 1101, 1279])(
+  it.each([960, 1040, 1100, 1101, 1280, 1527])(
     "stacks one persistent inspector below the browser at %ipx",
     async (viewportWidth) => {
       const user = userEvent.setup();
@@ -139,17 +141,19 @@ describe("workspace chrome status flow", () => {
     expect(document.querySelector('[data-slot="sheet-overlay"]')).not.toBeInTheDocument();
   });
 
-  it("uses available workspace width after the sidebar collapses", () => {
+  it("uses available workspace width after the sidebar collapses", async () => {
     renderWorkspace({
       layout: { inspectorOpen: true, transferDrawerOpen: false },
       sidebarDefaultOpen: false,
-      viewportWidth: 1101,
+      viewportWidth: 1272,
     });
 
     expect(document.querySelectorAll('[data-slot="resizable-panel"]')).toHaveLength(2);
-    expect(document.querySelector('[data-slot="resizable-panel-group"]')).toHaveStyle({
-      flexDirection: "row",
-    });
+    await waitFor(() =>
+      expect(document.querySelector('[data-slot="resizable-panel-group"]')).toHaveStyle({
+        flexDirection: "row",
+      }),
+    );
     expect(screen.getByRole("separator", { name: "Resize inspector" })).toBeInTheDocument();
   });
 

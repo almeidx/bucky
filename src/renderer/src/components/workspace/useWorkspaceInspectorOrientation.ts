@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useLayoutEffect, useState } from "react";
 
-export const WORKSPACE_HORIZONTAL_INSPECTOR_MIN_WIDTH = 1024;
-const WORKSPACE_HORIZONTAL_INSPECTOR_INITIAL_QUERY = "(min-width: 1280px)";
+export const WORKSPACE_HORIZONTAL_INSPECTOR_MIN_WIDTH = 1272;
+const WORKSPACE_HORIZONTAL_INSPECTOR_INITIAL_QUERY = "(min-width: 1528px)";
 
 export interface WorkspaceInspectorOrientation {
   containerRef(element: HTMLDivElement | null): void;
@@ -15,7 +15,7 @@ export function useWorkspaceInspectorOrientation(): WorkspaceInspectorOrientatio
     setContainer(element);
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!container) {
       return;
     }
@@ -33,14 +33,26 @@ export function useWorkspaceInspectorOrientation(): WorkspaceInspectorOrientatio
       return () => window.removeEventListener("resize", updateFromElement);
     }
 
+    let animationFrameId: number | undefined;
     const observer = new ResizeObserver((entries) => {
       const entry = entries.find((item) => item.target === container);
       if (entry) {
-        update(entry.contentRect.width);
+        if (animationFrameId !== undefined) {
+          window.cancelAnimationFrame(animationFrameId);
+        }
+        animationFrameId = window.requestAnimationFrame(() => {
+          animationFrameId = undefined;
+          update(entry.contentRect.width);
+        });
       }
     });
     observer.observe(container);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      if (animationFrameId !== undefined) {
+        window.cancelAnimationFrame(animationFrameId);
+      }
+    };
   }, [container]);
 
   return { containerRef, horizontalInspector };

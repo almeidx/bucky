@@ -33,8 +33,19 @@ export function useObjectTableSortLayout(
   const [menuOpen, setMenuOpenState] = useState(false);
   const compactRef = useRef(compact);
   const currentSortColumnRef = useRef(currentSortColumn);
+  const resizeFocusedControlRef = useRef<FocusedObjectTableSortControl | undefined>(undefined);
+  const preservedFocusColumnRef = useRef<ObjectTableSortColumn | undefined>(currentSortColumn);
+  const previousSortColumnRef = useRef(currentSortColumn);
   const menuOpenRef = useRef(menuOpen);
   const pendingFocusRef = useRef<PendingObjectTableSortFocus | undefined>(undefined);
+  if (
+    compactRef.current &&
+    currentSortColumn !== undefined &&
+    currentSortColumn !== previousSortColumnRef.current
+  ) {
+    preservedFocusColumnRef.current = currentSortColumn;
+  }
+  previousSortColumnRef.current = currentSortColumn;
   currentSortColumnRef.current = currentSortColumn;
 
   const setMenuOpen = useCallback((open: boolean): void => {
@@ -45,6 +56,30 @@ export function useObjectTableSortLayout(
   const surfaceRef = useCallback((element: HTMLDivElement | null): void => {
     setSurface(element);
   }, []);
+
+  useLayoutEffect(() => {
+    if (!surface) {
+      return;
+    }
+    let clearFocusSnapshotFrame: number | undefined;
+    const captureFocusedControlForResize = (): void => {
+      resizeFocusedControlRef.current = focusedObjectTableSortControl(controlOwnerId);
+      if (clearFocusSnapshotFrame !== undefined) {
+        window.cancelAnimationFrame(clearFocusSnapshotFrame);
+      }
+      clearFocusSnapshotFrame = window.requestAnimationFrame(() => {
+        clearFocusSnapshotFrame = undefined;
+        resizeFocusedControlRef.current = undefined;
+      });
+    };
+    window.addEventListener("resize", captureFocusedControlForResize);
+    return () => {
+      window.removeEventListener("resize", captureFocusedControlForResize);
+      if (clearFocusSnapshotFrame !== undefined) {
+        window.cancelAnimationFrame(clearFocusSnapshotFrame);
+      }
+    };
+  }, [controlOwnerId, surface]);
 
   useLayoutEffect(() => {
     const objectTable = surface?.parentElement;
@@ -61,10 +96,13 @@ export function useObjectTableSortLayout(
         return;
       }
 
-      const focusedControl = focusedObjectTableSortControl(controlOwnerId);
+      const focusedControl =
+        focusedObjectTableSortControl(controlOwnerId) ?? resizeFocusedControlRef.current;
+      resizeFocusedControlRef.current = undefined;
       if (nextCompact) {
         if (focusedControl?.kind === "wide") {
-          pendingFocusRef.current = { kind: "compact" };
+          preservedFocusColumnRef.current = focusedControl.column;
+          pendingFocusRef.current = { column: focusedControl.column, kind: "compact" };
         }
       } else {
         if (
@@ -73,7 +111,11 @@ export function useObjectTableSortLayout(
           menuOpenRef.current
         ) {
           pendingFocusRef.current = {
-            column: focusedControl?.column ?? currentSortColumnRef.current ?? "name",
+            column:
+              focusedControl?.column ??
+              preservedFocusColumnRef.current ??
+              currentSortColumnRef.current ??
+              "name",
             kind: "wide",
           };
         }
@@ -110,14 +152,26 @@ export function useObjectTableSortLayout(
       return;
     }
 
-    const target =
-      pendingFocus.kind === "compact"
-        ? surface.querySelector<HTMLElement>('[data-object-table-sort-control="compact"]')
-        : surface.querySelector<HTMLElement>(
-            `[data-object-table-sort-control="wide"][data-object-table-sort-column="${pendingFocus.column ?? "name"}"]`,
-          );
-    target?.focus();
-  }, [compact, surface]);
+    const restoreFocus = (): void => {
+      const target =
+        pendingFocus.kind === "compact"
+          ? surface.querySelector<HTMLElement>('[data-object-table-sort-control="compact"]')
+          : surface.querySelector<HTMLElement>(
+              `[data-object-table-sort-control="wide"][data-object-table-sort-column="${pendingFocus.column ?? "name"}"]`,
+            );
+      target?.focus();
+    };
+    restoreFocus();
+    if (typeof window.requestAnimationFrame !== "function") {
+      return;
+    }
+    const animationFrameId = window.requestAnimationFrame(() => {
+      if (document.activeElement === document.body) {
+        restoreFocus();
+      }
+    });
+    return () => window.cancelAnimationFrame(animationFrameId);
+  }, [compact, controlOwnerId, surface]);
 
   return {
     compact,
@@ -150,7 +204,14 @@ function focusedObjectTableSortControl(
   if (!(activeElement instanceof HTMLElement)) {
     return undefined;
   }
-  const control = activeElement.closest<HTMLElement>("[data-object-table-sort-control]");
+  return objectTableSortControlFromElement(activeElement, controlOwnerId);
+}
+
+function objectTableSortControlFromElement(
+  element: HTMLElement,
+  controlOwnerId: string,
+): FocusedObjectTableSortControl | undefined {
+  const control = element.closest<HTMLElement>("[data-object-table-sort-control]");
   if (!control || control.dataset.objectTableSortOwner !== controlOwnerId) {
     return undefined;
   }

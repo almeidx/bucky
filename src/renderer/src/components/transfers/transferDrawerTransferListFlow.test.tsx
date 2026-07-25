@@ -164,7 +164,8 @@ describe("transfer drawer transfer list flow", () => {
       '[data-slot="scroll-area-viewport"]',
     );
     expect(screen.getByRole("region", { name: "Transfers" })).toHaveClass(
-      "max-h-[min(40vh,24rem)]",
+      "transfer-drawer",
+      "min-h-0",
     );
     expect(viewport).toContainElement(transferList as HTMLElement);
     expect(viewport).toBeInstanceOf(HTMLElement);

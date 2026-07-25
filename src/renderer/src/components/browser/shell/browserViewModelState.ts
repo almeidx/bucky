@@ -4,7 +4,12 @@ import {
   activeConnectionForTab,
   browserStatusLocationForTab,
 } from "./browserViewConnectionState.js";
-import { browserEmptyRefreshLabel, canRefreshBrowserEmptyState } from "./browserViewEmptyState.js";
+import {
+  browserEmptyRefreshLabel,
+  browserEmptyStateModel,
+  type BrowserEmptyStateModel,
+  canRefreshBrowserEmptyState,
+} from "./browserViewEmptyState.js";
 import { browserViewRowsStateForTab } from "./browserViewRowsState.js";
 import type { ObjectTableSortState } from "../object-table/objectTableTypes.js";
 
@@ -20,6 +25,7 @@ export interface BrowserViewModel {
   activeRowElementId?: string;
   browserStatusLocation?: string;
   canRefreshEmptyState: boolean;
+  emptyState: BrowserEmptyStateModel;
   emptyRefreshLabel: string;
   selectedRowIdSet: ReadonlySet<string>;
   selectedRows: ObjectRow[];
@@ -42,6 +48,7 @@ export function buildBrowserViewModel({
     activeRowElementId: rowState.activeRowElementId,
     browserStatusLocation,
     canRefreshEmptyState: canRefreshBrowserEmptyState(activeTab, page),
+    emptyState: browserEmptyStateModel(activeTab, page, rowState.visibleRows.length),
     emptyRefreshLabel: browserEmptyRefreshLabel(page),
     selectedRowIdSet: rowState.selectedRowIdSet,
     selectedRows: rowState.selectedRows,

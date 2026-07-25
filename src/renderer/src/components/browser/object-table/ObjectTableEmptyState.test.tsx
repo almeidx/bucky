@@ -12,9 +12,9 @@ describe("ObjectTableEmptyState", () => {
     const { rerender } = render(
       <ObjectTableEmptyState
         canRefreshEmptyState
+        emptyState={{ description: "No objects found.", kind: "prefix" }}
         emptyRefreshLabel="Refresh objects"
         loading={false}
-        loadingStatus="No objects found."
         onRefresh={onRefresh}
       />,
     );
@@ -31,14 +31,41 @@ describe("ObjectTableEmptyState", () => {
     rerender(
       <ObjectTableEmptyState
         canRefreshEmptyState={false}
+        emptyState={{ description: "Loading objects.", kind: "prefix" }}
         emptyRefreshLabel="Refresh objects"
         loading
-        loadingStatus="Loading objects."
         onRefresh={onRefresh}
       />,
     );
 
     expect(screen.queryByRole("button", { name: "Refresh objects" })).not.toBeInTheDocument();
     expect(screen.getByRole("status", { name: "Loading" })).toHaveAttribute("data-slot", "spinner");
+  });
+
+  it("uses the stock empty title and description for zero loaded-row filter matches", () => {
+    render(
+      <ObjectTableEmptyState
+        canRefreshEmptyState={false}
+        emptyState={{
+          description:
+            "Filtering applies only to loaded rows. Clear the filter to show the rows currently loaded.",
+          kind: "filtered",
+          title: "No matches in loaded rows",
+        }}
+        emptyRefreshLabel="Retry refresh"
+        loading={false}
+        onRefresh={vi.fn<() => void>()}
+      />,
+    );
+
+    expect(screen.getByText("No matches in loaded rows")).toHaveAttribute(
+      "data-slot",
+      "empty-title",
+    );
+    expect(
+      screen.getByText(
+        "Filtering applies only to loaded rows. Clear the filter to show the rows currently loaded.",
+      ),
+    ).toHaveAttribute("data-slot", "empty-description");
   });
 });

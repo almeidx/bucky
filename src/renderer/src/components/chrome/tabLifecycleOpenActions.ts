@@ -1,6 +1,7 @@
 import { createDefaultTab } from "../../../../shared/model.js";
 import type { AppState } from "../../../../shared/types.js";
 import {
+  areBrowseTabsSameLocation,
   connectionSelectionSourceFromTab,
   isActiveConnectionSelectionSource,
   isTabActivationTargetInState,
@@ -37,8 +38,11 @@ export function createTabLifecycleOpenActions({
       }));
       return;
     }
+    const currentActiveTab = latestActiveTab();
     if (
-      (source && !isActiveConnectionSelectionSource(latestActiveTab(), source)) ||
+      (source &&
+        !isActiveConnectionSelectionSource(currentActiveTab, source) &&
+        !areBrowseTabsSameLocation(currentActiveTab, next)) ||
       !isTabActivationTargetInState(state, next)
     ) {
       setObjectPage((current) => ({

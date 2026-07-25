@@ -5,6 +5,7 @@ import type {
   LoadAllRequestState,
   PageListRequestState,
 } from "../../../state/requestLifecycleStore.js";
+import type { BrowserEmptyStateModel } from "./browserViewEmptyState.js";
 import { BrowserStatusBar } from "./BrowserStatusBar.js";
 import {
   ObjectTable,
@@ -15,6 +16,7 @@ import {
 interface BrowserPanelProps {
   activeRowElementId?: string;
   canRefreshEmptyState: boolean;
+  emptyState: BrowserEmptyStateModel;
   emptyRefreshLabel: string;
   focusedTableRef: RefObject<HTMLDivElement | null>;
   loadAllRequest?: LoadAllRequestState;
@@ -40,6 +42,7 @@ interface BrowserPanelProps {
 export function BrowserPanel({
   activeRowElementId,
   canRefreshEmptyState,
+  emptyState,
   emptyRefreshLabel,
   focusedTableRef,
   loadAllRequest,
@@ -66,10 +69,10 @@ export function BrowserPanel({
       <ObjectTable
         activeRowElementId={activeRowElementId}
         canRefreshEmptyState={canRefreshEmptyState}
+        emptyState={emptyState}
         emptyRefreshLabel={emptyRefreshLabel}
         focusedTableRef={focusedTableRef}
         loading={page.loading}
-        loadingStatus={page.status}
         rows={rows}
         selectedRowIds={selectedRowIds}
         sort={tableSort}

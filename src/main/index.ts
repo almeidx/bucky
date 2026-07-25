@@ -17,6 +17,7 @@ import { createBeforeQuitHandler, installSingleInstanceGuard } from "./app/lifec
 import { installCrashHandlers } from "./app/crashHandling.js";
 import { installWindowSecurity } from "./app/windowSecurity.js";
 import { createMainWindowOptions } from "./app/windowOptions.js";
+import { enforceMainWindowMinimumContentSize } from "./app/windowMinimumContentSize.js";
 import { markE2eRendererReady } from "./app/e2eReady.js";
 import { installApplicationMenu } from "./app/menu.js";
 import { configureAppMetadata } from "./app/appMetadata.js";
@@ -90,6 +91,7 @@ async function boot(): Promise<void> {
   const rendererEntry = join(__dirname, "../renderer/index.html");
   const rendererUrl = process.env.VITE_DEV_SERVER_URL ?? pathToFileURL(rendererEntry).href;
   mainWindow = new BrowserWindow(createMainWindowOptions(join(__dirname, "../preload/index.cjs")));
+  enforceMainWindowMinimumContentSize(mainWindow);
   installWindowSecurity({
     webContents: mainWindow.webContents,
     shell,

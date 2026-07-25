@@ -80,6 +80,55 @@ describe("ObjectTableSortHeader responsive controls", () => {
     expect(container.querySelector("[data-object-table-sort-header]")).not.toBeInTheDocument();
   });
 
+  it("restores the same wide sort control after a compact round trip", () => {
+    render(<ObjectTableSortHeaderProbe />);
+    screen.getByRole("button", { name: "Sort by last modified" }).focus();
+
+    resizeObjectTable(700);
+    expect(
+      screen.getByRole("button", {
+        name: "Sort objects. Current sort: Size, ascending. Open sort actions.",
+      }),
+    ).toHaveFocus();
+
+    resizeObjectTable(1_000);
+    expect(screen.getByRole("button", { name: "Sort by last modified" })).toHaveFocus();
+  });
+
+  it("restores the focused sort control when window-resize teardown temporarily drops focus", () => {
+    render(<ObjectTableSortHeaderProbe />);
+    const sizeSort = screen.getByRole("button", { name: "Sort by size" });
+    sizeSort.focus();
+    window.dispatchEvent(new Event("resize"));
+    sizeSort.blur();
+    expect(document.activeElement).toBe(document.body);
+
+    resizeObjectTable(700);
+
+    expect(
+      screen.getByRole("button", {
+        name: "Sort objects. Current sort: Size, ascending. Open sort actions.",
+      }),
+    ).toHaveFocus();
+  });
+
+  it("does not restore a sort control that was intentionally blurred before resize", () => {
+    render(<ObjectTableSortHeaderProbe />);
+    const sizeSort = screen.getByRole("button", { name: "Sort by size" });
+    sizeSort.focus();
+    sizeSort.blur();
+    expect(document.activeElement).toBe(document.body);
+
+    resizeObjectTable(700);
+
+    expect(document.activeElement).toBe(document.body);
+    expect(
+      screen.getByRole("button", {
+        name: "Sort objects. Current sort: Size, ascending. Open sort actions.",
+      }),
+    ).not.toHaveFocus();
+  });
+
   it("closes and unmounts an open compact Base menu before rendering wide controls", async () => {
     objectTableWidth = 700;
     const user = userEvent.setup();

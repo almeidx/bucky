@@ -47,7 +47,7 @@ export function TransferDrawer({
   return (
     <Card
       aria-label="Transfers"
-      className="transfer-drawer row-start-4 max-h-[min(40vh,24rem)] min-h-0"
+      className="transfer-drawer row-start-4 min-h-0"
       role="region"
       size="sm"
     >

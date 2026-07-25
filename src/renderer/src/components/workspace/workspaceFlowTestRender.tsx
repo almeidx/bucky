@@ -82,6 +82,7 @@ export function renderWorkspace({
           activeRowElementId: undefined,
           browserStatusLocation: "Workspace · us-east-1",
           canRefreshEmptyState: false,
+          emptyState: { description: pageOverride.status, kind: "prefix" },
           emptyRefreshLabel: "Retry refresh",
           loadAllRequest: { requestId: "load-all", loadedCount: 2, canceling: false },
           pageListRequest: undefined,

@@ -7,22 +7,24 @@ import {
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
+  EmptyTitle,
 } from "#components/ui/empty";
 import { Spinner } from "#components/ui/spinner";
+import type { BrowserEmptyStateModel } from "../shell/browserViewEmptyState.js";
 
 interface ObjectTableEmptyStateProps {
   canRefreshEmptyState: boolean;
+  emptyState: BrowserEmptyStateModel;
   emptyRefreshLabel: string;
   loading: boolean;
-  loadingStatus: string;
   onRefresh(): void;
 }
 
 export function ObjectTableEmptyState({
   canRefreshEmptyState,
+  emptyState,
   emptyRefreshLabel,
   loading,
-  loadingStatus,
   onRefresh,
 }: ObjectTableEmptyStateProps): ReactElement {
   return (
@@ -33,7 +35,8 @@ export function ObjectTableEmptyState({
             <Spinner />
           </EmptyMedia>
         )}
-        <EmptyDescription>{loadingStatus}</EmptyDescription>
+        {emptyState.kind === "filtered" && <EmptyTitle>{emptyState.title}</EmptyTitle>}
+        <EmptyDescription>{emptyState.description}</EmptyDescription>
       </EmptyHeader>
       {canRefreshEmptyState && (
         <EmptyContent>

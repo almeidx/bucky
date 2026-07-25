@@ -1,5 +1,6 @@
 import { type KeyboardEvent, type MouseEvent, type ReactElement, type RefObject } from "react";
 import type { ObjectRow } from "../../../../../shared/types.js";
+import type { BrowserEmptyStateModel } from "../shell/browserViewEmptyState.js";
 import { ObjectTableEmptyState } from "./ObjectTableEmptyState.js";
 import { ObjectTableGrid } from "./ObjectTableGrid.js";
 import type { ObjectTableSortColumn, ObjectTableSortState } from "./objectTableTypes.js";
@@ -17,10 +18,10 @@ export { objectRowElementId } from "./ObjectTableRow.js";
 export interface ObjectTableProps {
   activeRowElementId?: string;
   canRefreshEmptyState: boolean;
+  emptyState: BrowserEmptyStateModel;
   emptyRefreshLabel: string;
   focusedTableRef: RefObject<HTMLDivElement | null>;
   loading: boolean;
-  loadingStatus: string;
   rows: ObjectRow[];
   selectedRowIds: ReadonlySet<string>;
   sort?: ObjectTableSortState;
@@ -37,10 +38,10 @@ export interface ObjectTableProps {
 export function ObjectTable({
   activeRowElementId,
   canRefreshEmptyState,
+  emptyState,
   emptyRefreshLabel,
   focusedTableRef,
   loading,
-  loadingStatus,
   rows,
   selectedRowIds,
   sort,
@@ -67,9 +68,9 @@ export function ObjectTable({
         rows.length === 0 ? (
           <ObjectTableEmptyState
             canRefreshEmptyState={canRefreshEmptyState}
+            emptyState={emptyState}
             emptyRefreshLabel={emptyRefreshLabel}
             loading={loading}
-            loadingStatus={loadingStatus}
             onRefresh={onRefresh}
           />
         ) : undefined

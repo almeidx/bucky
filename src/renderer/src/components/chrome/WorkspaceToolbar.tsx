@@ -1,9 +1,14 @@
-import { ListFilter } from "lucide-react";
-import type { ReactElement } from "react";
+import { ListFilter, X } from "lucide-react";
+import { type ReactElement, useRef } from "react";
 import { cn } from "../../lib/utils.js";
 import { PathBar } from "../browser/shell/PathBar.js";
 import { Field, FieldGroup, FieldLabel } from "../ui/field.js";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group.js";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "../ui/input-group.js";
 import { WorkspaceToolbarActionsMenu } from "./WorkspaceToolbarActionsMenu.js";
 import { WorkspaceToolbarLoadStatus } from "./WorkspaceToolbarLoadStatus.js";
 import { WorkspaceToolbarNavigationControls } from "./WorkspaceToolbarNavigationControls.js";
@@ -32,6 +37,13 @@ export function WorkspaceToolbar({
 }: WorkspaceToolbarProps): ReactElement {
   const model = buildWorkspaceToolbarModel({ activeTab, inspectorOpen, transferDrawerOpen });
   const { compact, toolbarRef } = useWorkspaceToolbarLayout();
+  const fallbackFilterInputRef = useRef<HTMLInputElement>(null);
+  const resolvedFilterInputRef = filterInputRef ?? fallbackFilterInputRef;
+
+  function clearFilter(): void {
+    onFilterTextChange("");
+    resolvedFilterInputRef.current?.focus();
+  }
 
   return (
     <div
@@ -83,7 +95,7 @@ export function WorkspaceToolbar({
               <InputGroupInput
                 aria-label="Toolbar filter loaded rows"
                 id="toolbar-loaded-row-filter"
-                ref={filterInputRef}
+                ref={resolvedFilterInputRef}
                 value={model.filterText}
                 onChange={(event) => onFilterTextChange(event.currentTarget.value)}
                 placeholder="Filter loaded rows"
@@ -91,6 +103,17 @@ export function WorkspaceToolbar({
               <InputGroupAddon>
                 <ListFilter data-icon="inline-start" />
               </InputGroupAddon>
+              {model.filterText.length > 0 && (
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton
+                    aria-label="Clear loaded rows filter"
+                    size="icon-xs"
+                    onClick={clearFilter}
+                  >
+                    <X data-icon="inline-start" />
+                  </InputGroupButton>
+                </InputGroupAddon>
+              )}
             </InputGroup>
           </Field>
         </FieldGroup>
