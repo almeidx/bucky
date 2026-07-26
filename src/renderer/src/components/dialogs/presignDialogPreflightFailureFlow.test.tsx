@@ -30,5 +30,5 @@ describe("presign dialog preflight failure flow", () => {
     ).toBeInTheDocument();
     expectPresignDialogClosed();
     expect(api.presign).not.toHaveBeenCalled();
-  }, 10_000);
+  });
 });

@@ -170,5 +170,5 @@ export function deferred<T>(): {
 }
 
 export async function nextTick(): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await new Promise<void>((resolve) => setImmediate(resolve));
 }

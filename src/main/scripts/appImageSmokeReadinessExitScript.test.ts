@@ -2,8 +2,7 @@ import { EventEmitter } from "node:events";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   loadSmokeScript,
   StickyExitEmitter,
@@ -18,6 +17,7 @@ describe("AppImage smoke readiness exit settlement", () => {
     const child = new StickyExitEmitter() as SmokeChild;
     child.stdout = new EventEmitter();
     child.stderr = new EventEmitter();
+    vi.useFakeTimers();
     try {
       const markerPromise = smoke.waitForReadyMarker(readyFile, child, 1_000);
       const marker = `${JSON.stringify({ readyAt: "2026-06-13T00:00:00.000Z", title: "Bucky" })}\n`;
@@ -27,8 +27,10 @@ describe("AppImage smoke readiness exit settlement", () => {
       expect(() => child.emit("exit", 0, null)).not.toThrow();
       await expect(markerPromise).resolves.toBe(marker);
       expect(() => child.emit("exit", 0, null)).not.toThrow();
-      await delay(20);
+      await vi.advanceTimersByTimeAsync(1_000);
     } finally {
+      vi.clearAllTimers();
+      vi.useRealTimers();
       await rm(tempDir, { force: true, recursive: true });
     }
   });
@@ -39,6 +41,7 @@ describe("AppImage smoke readiness exit settlement", () => {
     const child = new StickyExitEmitter() as SmokeChild;
     child.stdout = new EventEmitter();
     child.stderr = new EventEmitter();
+    vi.useFakeTimers();
     try {
       const markerPromise = smoke.waitForReadyMarker(join(tempDir, "ready.json"), child, 1_000);
 
@@ -48,8 +51,10 @@ describe("AppImage smoke readiness exit settlement", () => {
         "AppImage exited before renderer readiness (code 1, signal null).",
       );
       expect(() => child.emit("exit", 1, null)).not.toThrow();
-      await delay(20);
+      await vi.advanceTimersByTimeAsync(1_000);
     } finally {
+      vi.clearAllTimers();
+      vi.useRealTimers();
       await rm(tempDir, { force: true, recursive: true });
     }
   });

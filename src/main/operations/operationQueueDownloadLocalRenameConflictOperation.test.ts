@@ -48,7 +48,7 @@ describe("operationQueue download local rename conflict operation", () => {
         conflictPolicy: "rename",
       });
 
-      await waitForReport(queue, report.id, 5_000);
+      await waitForReport(queue, report.id);
 
       expect(send).toHaveBeenCalledTimes(1);
       expect(queue.transfers[0]).toEqual(

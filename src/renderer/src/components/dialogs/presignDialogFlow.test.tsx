@@ -64,5 +64,5 @@ describe("presign dialog flow", () => {
     expect(
       await screen.findAllByText("Copy presigned URL failed: Clipboard locked."),
     ).not.toHaveLength(0);
-  }, 10_000);
+  });
 });

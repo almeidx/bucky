@@ -1,7 +1,6 @@
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect } from "vitest";
 import type { AppPaths } from "../app/paths.js";
 
 export async function makeLoggerPaths(
@@ -23,7 +22,7 @@ export async function makeLoggerPaths(
 }
 
 export async function expectLogToContain(root: string, text: string): Promise<void> {
-  for (let attempt = 0; attempt < 20; attempt += 1) {
+  while (true) {
     try {
       if ((await readFile(join(root, "bucky.log"), "utf8")).includes(text)) {
         return;
@@ -31,11 +30,10 @@ export async function expectLogToContain(root: string, text: string): Promise<vo
     } catch {
       // The diagnostic write is intentionally fire-and-forget.
     }
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    await nextTick();
   }
-  expect(await readFile(join(root, "bucky.log"), "utf8")).toContain(text);
 }
 
 export async function nextTick(): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await new Promise<void>((resolve) => setImmediate(resolve));
 }

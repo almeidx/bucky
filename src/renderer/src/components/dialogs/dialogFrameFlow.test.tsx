@@ -31,7 +31,7 @@ describe("dialog frame flow", () => {
     await waitFor(() =>
       expect(screen.queryByRole("alertdialog", { name: "Delete" })).not.toBeInTheDocument(),
     );
-  }, 10_000);
+  });
 
   it("keeps destructive confirmations open for backdrop and inside clicks", async () => {
     await renderWithMockApi();

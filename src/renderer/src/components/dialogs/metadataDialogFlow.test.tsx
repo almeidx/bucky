@@ -15,7 +15,7 @@ import {
 describe("metadata dialog flow", () => {
   installAppTestHooks();
 
-  it("edits tags and metadata from inspector dialogs", async () => {
+  it("edits tags from the inspector dialog", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
     await selectManifest(user);
@@ -23,8 +23,9 @@ describe("metadata dialog flow", () => {
     await chooseInspectorAction(user, "Edit tags");
     expect(await screen.findByText(/Tags are written in place/u)).toBeInTheDocument();
     expect(screen.getByText(/does not rewrite the object or change the ETag/u)).toBeInTheDocument();
-    await user.clear(await screen.findByRole("textbox", { name: "Tags" }));
-    await user.type(screen.getByRole("textbox", { name: "Tags" }), "env=stage\nteam=platform");
+    fireEvent.change(await screen.findByRole("textbox", { name: "Tags" }), {
+      target: { value: "env=stage\nteam=platform" },
+    });
     await user.click(screen.getByLabelText("Save Tags"));
 
     await waitFor(() =>
@@ -35,21 +36,32 @@ describe("metadata dialog flow", () => {
         tags: { env: "stage", team: "platform" },
       }),
     );
+  });
+
+  it("rewrites metadata from the inspector dialog", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
 
     await chooseInspectorAction(user, "Rewrite metadata");
     expect(await screen.findByText(/no in-place API/u)).toBeInTheDocument();
     expect(screen.getByText(/CopyObject and MetadataDirective=REPLACE/u)).toBeInTheDocument();
     expect(screen.getByText(/creates a new version on versioned buckets/u)).toBeInTheDocument();
-    await user.clear(screen.getByLabelText("Content type"));
-    await user.type(screen.getByLabelText("Content type"), "application/vnd.bucky+json");
-    await user.type(
-      screen.getByLabelText("Content disposition"),
-      'attachment; filename="manifest.json"',
-    );
-    await user.type(screen.getByLabelText("Content encoding"), "gzip");
-    await user.type(screen.getByLabelText("Cache control"), "max-age=3600");
-    await user.clear(screen.getByLabelText("User metadata"));
-    await user.type(screen.getByLabelText("User metadata"), "x-amz-meta-owner=ops");
+    fireEvent.change(screen.getByLabelText("Content type"), {
+      target: { value: "application/vnd.bucky+json" },
+    });
+    fireEvent.change(screen.getByLabelText("Content disposition"), {
+      target: { value: 'attachment; filename="manifest.json"' },
+    });
+    fireEvent.change(screen.getByLabelText("Content encoding"), {
+      target: { value: "gzip" },
+    });
+    fireEvent.change(screen.getByLabelText("Cache control"), {
+      target: { value: "max-age=3600" },
+    });
+    fireEvent.change(screen.getByLabelText("User metadata"), {
+      target: { value: "x-amz-meta-owner=ops" },
+    });
     await user.click(screen.getByLabelText("Confirm metadata rewrite"));
 
     await waitFor(() =>
@@ -65,7 +77,7 @@ describe("metadata dialog flow", () => {
         userMetadata: { owner: "ops" },
       }),
     );
-  }, 10_000);
+  });
 
   it("omits storage class from metadata rewrites when object details omit it", async () => {
     const { api } = await renderWithMockApi({

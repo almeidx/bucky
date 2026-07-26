@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { awsMock, createAdapter, resetS3AdapterTestHarnessMocks } from "./s3AdapterTestHarness.js";
 import { DEFAULT_PRESIGN_SECONDS } from "../../shared/constants.js";
 import type { ConnectionId, PresignRequest } from "../../shared/types.js";
@@ -9,29 +9,34 @@ describe("S3Adapter presign", () => {
   });
 
   it("presigns with expiry clamping", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-06-13T12:00:00.000Z"));
     const adapter = await createAdapter({
-      sessionExpiresAt: new Date(Date.now() + 60_000).toISOString(),
+      sessionExpiresAt: "2026-06-13T12:01:00.000Z",
       sessionToken: "token",
     });
     awsMock.signedUrl.mockResolvedValue("https://signed.example.test");
+    try {
+      const result = await adapter.presign({
+        connectionId: "conn" as ConnectionId,
+        bucket: "bucket",
+        key: "manifest.json",
+        expiresInSeconds: 10_000,
+        filename: 'résumé"\nreport.json',
+      });
 
-    const result = await adapter.presign({
-      connectionId: "conn" as ConnectionId,
-      bucket: "bucket",
-      key: "manifest.json",
-      expiresInSeconds: 10_000,
-      filename: 'résumé"\nreport.json',
-    });
-
-    expect(result.url).toBe("https://signed.example.test");
-    expect(result.expiresInSeconds).toBeLessThanOrEqual(60);
-    expect(result.warnings.length).toBeGreaterThan(0);
-    expect(awsMock.signedUrl.mock.calls[0]?.[1]?.input).toEqual(
-      expect.objectContaining({
-        ResponseContentDisposition:
-          'attachment; filename="r_sum_\\"_report.json"; filename*=UTF-8\'\'r%C3%A9sum%C3%A9%22_report.json',
-      }),
-    );
+      expect(result.url).toBe("https://signed.example.test");
+      expect(result.expiresInSeconds).toBe(60);
+      expect(result.warnings.length).toBeGreaterThan(0);
+      expect(awsMock.signedUrl.mock.calls[0]?.[1]?.input).toEqual(
+        expect.objectContaining({
+          ResponseContentDisposition:
+            'attachment; filename="r_sum_\\"_report.json"; filename*=UTF-8\'\'r%C3%A9sum%C3%A9%22_report.json',
+        }),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("warns for temporary presign credentials without a parseable expiration", async () => {

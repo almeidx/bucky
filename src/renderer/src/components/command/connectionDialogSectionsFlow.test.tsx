@@ -64,5 +64,5 @@ describe("connection dialog sections flow", () => {
     await waitFor(() => expect(cancelButton).toHaveFocus());
     expect(cancelButton).toBeEnabled();
     expect(within(dialog).getByRole("button", { name: "Confirm remove connection" })).toBeEnabled();
-  }, 10_000);
+  });
 });

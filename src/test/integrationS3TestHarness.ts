@@ -32,14 +32,26 @@ export async function createIntegrationPaths(root: string): Promise<AppPaths> {
 }
 
 export async function waitForReport(queue: OperationQueue, id: string): Promise<void> {
-  for (let attempt = 0; attempt < 100; attempt += 1) {
+  const hasTerminalReport = (): boolean => {
     const report = queue.reports.find((item) => item.id === id);
-    if (report && ["succeeded", "failed", "canceled"].includes(report.status)) {
-      return;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    return Boolean(
+      report && ["succeeded", "failed", "canceled", "skipped"].includes(report.status),
+    );
+  };
+  if (hasTerminalReport()) {
+    return;
   }
-  throw new Error("Operation report did not finish.");
+  await new Promise<void>((resolve) => {
+    let unsubscribe: () => void = () => undefined;
+    const finishWhenTerminal = (): void => {
+      if (hasTerminalReport()) {
+        unsubscribe();
+        resolve();
+      }
+    };
+    unsubscribe = queue.onChange(finishWhenTerminal);
+    finishWhenTerminal();
+  });
 }
 
 export function chunk<T>(items: T[], size: number): T[][] {

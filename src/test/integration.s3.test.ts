@@ -143,5 +143,5 @@ describe.skipIf(required.some((name) => !process.env[name]))("MinIO/S3 integrati
         await rm(root, { recursive: true, force: true });
       }
     }
-  }, 15_000);
+  });
 });

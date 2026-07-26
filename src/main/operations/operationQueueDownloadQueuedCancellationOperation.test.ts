@@ -58,7 +58,6 @@ describe("operationQueue download queued cancellation operation", () => {
         completedAt: queued.completedAt,
       };
       expect(canceledSnapshot.completedAt).toBeDefined();
-      await new Promise((resolve) => setTimeout(resolve, 5));
       gate.resolve();
       await waitForReport(queue, report.id);
 

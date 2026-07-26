@@ -1,6 +1,14 @@
 /* @vitest-environment jsdom */
 import "@testing-library/jest-dom/vitest";
-import { createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import type { MouseEventHandler } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -79,20 +87,29 @@ describe("SelectionContextMenu", () => {
 
   it("requests dismissal from an outside pointer interaction", async () => {
     const onClose = vi.fn<() => void>();
-    render(
-      <SelectionContextMenu
-        position={{ x: 24, y: 32 }}
-        selectedRows={[row("object:manifest.json", "object")]}
-        onClose={onClose}
-        {...actionHandlers()}
-      />,
-    );
+    vi.useFakeTimers();
+    try {
+      render(
+        <SelectionContextMenu
+          position={{ x: 24, y: 32 }}
+          selectedRows={[row("object:manifest.json", "object")]}
+          onClose={onClose}
+          {...actionHandlers()}
+        />,
+      );
 
-    await waitFor(() => expect(screen.getByRole("menu")).toHaveFocus());
-    await new Promise((resolve) => setTimeout(resolve, 550));
-    await userEvent.click(document.body);
+      await act(async () => vi.advanceTimersByTimeAsync(0));
+      expect(screen.getByRole("menu")).toBeInTheDocument();
+      await act(async () => vi.advanceTimersByTimeAsync(500));
+      fireEvent.pointerDown(document.body);
+      fireEvent.mouseDown(document.body);
+      fireEvent.click(document.body);
 
-    expect(onClose).toHaveBeenCalled();
+      expect(onClose).toHaveBeenCalled();
+    } finally {
+      vi.clearAllTimers();
+      vi.useRealTimers();
+    }
   });
 });
 

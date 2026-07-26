@@ -58,7 +58,7 @@ describe("connection form create snapshot flow", () => {
     expect(createdConnection).toHaveAccessibleDescription(
       "Custom S3-compatible · us-east-1 · mini...dmin unverified",
     );
-  }, 10_000);
+  });
 
   it("does not restore stale active tabs after connection save snapshots", async () => {
     const initialState = makeState();

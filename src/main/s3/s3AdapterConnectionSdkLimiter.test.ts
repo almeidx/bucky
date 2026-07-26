@@ -14,10 +14,14 @@ describe("S3Adapter connection SDK limiter", () => {
     let active = 0;
     let maxActive = 0;
     let started = 0;
+    const saturated = deferred();
     awsMock.send.mockImplementation(async () => {
       started += 1;
       active += 1;
       maxActive = Math.max(maxActive, active);
+      if (started === connectionConcurrency()) {
+        saturated.resolve();
+      }
       await gate.promise;
       active -= 1;
       return { Contents: [], IsTruncated: false };
@@ -31,7 +35,7 @@ describe("S3Adapter connection SDK limiter", () => {
     );
 
     try {
-      await waitForCondition(() => started === connectionConcurrency());
+      await saturated.promise;
       expect(started).toBe(connectionConcurrency());
       expect(maxActive).toBe(connectionConcurrency());
     } finally {
@@ -46,18 +50,24 @@ describe("S3Adapter connection SDK limiter", () => {
   it("keeps direct SDK pools isolated per connection", async () => {
     const adapter = await createAdapter();
     const primaryGate = deferred();
+    const primarySaturated = deferred();
+    const secondaryStartedSignal = deferred();
     const secondaryConnectionId = "conn-secondary" as ConnectionId;
     let activePrimary = 0;
     let secondaryStarted = false;
     awsMock.send.mockImplementation(async (command: { input?: { Prefix?: string } }) => {
       if (command.input?.Prefix?.startsWith("primary-")) {
         activePrimary += 1;
+        if (activePrimary === connectionConcurrency()) {
+          primarySaturated.resolve();
+        }
         await primaryGate.promise;
         activePrimary -= 1;
         return { Contents: [], IsTruncated: false };
       }
       if (command.input?.Prefix === "secondary/") {
         secondaryStarted = true;
+        secondaryStartedSignal.resolve();
       }
       return { Contents: [], IsTruncated: false };
     });
@@ -70,13 +80,13 @@ describe("S3Adapter connection SDK limiter", () => {
     );
 
     try {
-      await waitForCondition(() => activePrimary === connectionConcurrency());
+      await primarySaturated.promise;
       const secondaryCall = adapter.listPrefix({
         connectionId: secondaryConnectionId,
         bucket: "bucket",
         prefix: "secondary/",
       });
-      await waitForCondition(() => secondaryStarted);
+      await secondaryStartedSignal.promise;
       await secondaryCall;
     } finally {
       primaryGate.resolve();
@@ -86,16 +96,6 @@ describe("S3Adapter connection SDK limiter", () => {
     expect(secondaryStarted).toBe(true);
   });
 });
-
-async function waitForCondition(fn: () => boolean): Promise<void> {
-  const started = Date.now();
-  while (!fn()) {
-    if (Date.now() - started > 1000) {
-      throw new Error("Timed out waiting for condition.");
-    }
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-}
 
 function deferred(): { promise: Promise<void>; resolve(): void } {
   let resolve!: () => void;

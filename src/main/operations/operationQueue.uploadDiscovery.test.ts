@@ -4,6 +4,7 @@ import { OperationQueue } from "./operationQueue.js";
 import type { Logger } from "../logging/logger.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 import type { ConnectionId, OperationId } from "../../shared/types.js";
+import { waitForReport } from "./operationQueueTestUtils.js";
 
 const fsMock = vi.hoisted(() => ({
   lstat: vi.fn(),
@@ -127,18 +128,6 @@ function makeLogger(): Logger {
   return {
     warn: vi.fn(),
   } as unknown as Logger;
-}
-
-async function waitForReport(queue: OperationQueue, id: string, timeoutMs = 5_000): Promise<void> {
-  const started = performance.now();
-  while (performance.now() - started < timeoutMs) {
-    const report = queue.reports.find((item) => item.id === id);
-    if (report && ["succeeded", "failed", "canceled"].includes(report.status)) {
-      return;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-  throw new Error(`Timed out waiting for operation report ${id}`);
 }
 
 function deferred<T>(): { promise: Promise<T>; resolve(value: T): void } {

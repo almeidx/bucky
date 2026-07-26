@@ -53,9 +53,10 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 });
 
 import { mkdtemp, readFile, rm } from "node:fs/promises";
-import type { ConnectionId, OperationReport } from "../../shared/types.js";
+import type { ConnectionId } from "../../shared/types.js";
 import type { Logger } from "../logging/logger.js";
 import { OperationQueue } from "./operationQueue.js";
+import { waitForReport } from "./operationQueueTestUtils.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 
 const connectionId = "conn" as ConnectionId;
@@ -143,19 +144,4 @@ function makeLogger(): Logger {
   return {
     warn: vi.fn(),
   } as unknown as Logger;
-}
-
-async function waitForReport(
-  queue: OperationQueue,
-  id: string,
-  maxAttempts = 1_000,
-): Promise<void> {
-  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-    const report = queue.reports.find((item): item is OperationReport => item.id === id);
-    if (report && ["succeeded", "failed", "canceled", "skipped"].includes(report.status)) {
-      return;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  }
-  throw new Error("Operation report did not finish.");
 }

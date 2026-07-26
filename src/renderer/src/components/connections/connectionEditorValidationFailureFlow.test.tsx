@@ -68,7 +68,7 @@ describe("connection editor validation failure flow", () => {
     } finally {
       process.off("unhandledRejection", onUnhandled);
     }
-  }, 10_000);
+  });
 
   it("surfaces failed connection tests from the editor without leaving loading state", async () => {
     const unhandled: unknown[] = [];

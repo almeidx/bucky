@@ -59,7 +59,6 @@ describe("object list next-page soft-ceiling flow", () => {
     expect(await screen.findByText("Row Soft Ceiling")).toBeInTheDocument();
     expect(listPrefix).not.toHaveBeenCalled();
     expect(screen.getByText("More available")).toBeInTheDocument();
-    await settleVirtualScrollEnd();
   });
 
   it("opens the row soft-ceiling guard when next-page prefetch reaches the ceiling", async () => {
@@ -127,12 +126,5 @@ describe("object list next-page soft-ceiling flow", () => {
     expect(screen.getByText("Loaded 2 rows; row soft ceiling reached.")).toBeInTheDocument();
     expect(screen.getByRole("dialog", { name: "Row Soft Ceiling" })).toBeInTheDocument();
     expect(screen.getByText("More available")).toBeInTheDocument();
-    await settleVirtualScrollEnd();
   });
 });
-
-async function settleVirtualScrollEnd(): Promise<void> {
-  await act(async () => {
-    await new Promise((resolve) => window.setTimeout(resolve, 175));
-  });
-}

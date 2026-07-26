@@ -6,11 +6,16 @@ describe("main lifecycle before-quit shutdown", () => {
   it("waits for queue shutdown and temp cleanup before quitting on the first before-quit event", async () => {
     const shutdownGate = deferred();
     const cleanupGate = deferred();
+    const cleanupStarted = deferred();
+    const quitCalled = deferred();
     const queue = {
       shutdown: vi.fn(async () => shutdownGate.promise),
     };
-    const cleanupTemp = vi.fn(async () => cleanupGate.promise);
-    const quit = vi.fn();
+    const cleanupTemp = vi.fn(async () => {
+      cleanupStarted.resolve();
+      return cleanupGate.promise;
+    });
+    const quit = vi.fn(() => quitCalled.resolve());
     const event = { preventDefault: vi.fn() };
     const handler = createBeforeQuitHandler({
       getQueue: () => queue,
@@ -26,13 +31,13 @@ describe("main lifecycle before-quit shutdown", () => {
     expect(quit).not.toHaveBeenCalled();
 
     shutdownGate.resolve();
-    await nextTick();
+    await cleanupStarted.promise;
 
     expect(cleanupTemp).toHaveBeenCalledOnce();
     expect(quit).not.toHaveBeenCalled();
 
     cleanupGate.resolve();
-    await nextTick();
+    await quitCalled.promise;
 
     expect(quit).toHaveBeenCalledOnce();
   });
@@ -44,7 +49,8 @@ describe("main lifecycle before-quit shutdown", () => {
       }),
     };
     const cleanupTemp = vi.fn(async () => undefined);
-    const quit = vi.fn();
+    const quitCalled = deferred();
+    const quit = vi.fn(() => quitCalled.resolve());
     const handler = createBeforeQuitHandler({
       getQueue: () => queue,
       cleanupTemp,
@@ -52,7 +58,7 @@ describe("main lifecycle before-quit shutdown", () => {
     });
 
     handler({ preventDefault: vi.fn() });
-    await nextTick();
+    await quitCalled.promise;
 
     expect(queue.shutdown).toHaveBeenCalledOnce();
     expect(cleanupTemp).toHaveBeenCalledOnce();
@@ -66,7 +72,8 @@ describe("main lifecycle before-quit shutdown", () => {
     const cleanupTemp = vi.fn(async () => {
       throw new Error("temp cleanup failed");
     });
-    const quit = vi.fn();
+    const quitCalled = deferred();
+    const quit = vi.fn(() => quitCalled.resolve());
     const handler = createBeforeQuitHandler({
       getQueue: () => queue,
       cleanupTemp,
@@ -74,7 +81,7 @@ describe("main lifecycle before-quit shutdown", () => {
     });
 
     handler({ preventDefault: vi.fn() });
-    await nextTick();
+    await quitCalled.promise;
 
     expect(queue.shutdown).toHaveBeenCalledOnce();
     expect(cleanupTemp).toHaveBeenCalledOnce();
@@ -83,7 +90,8 @@ describe("main lifecycle before-quit shutdown", () => {
 
   it("quits cleanly on before-quit when no operation queue exists yet", async () => {
     const cleanupTemp = vi.fn(async () => undefined);
-    const quit = vi.fn();
+    const quitCalled = deferred();
+    const quit = vi.fn(() => quitCalled.resolve());
     const event = { preventDefault: vi.fn() };
     const handler = createBeforeQuitHandler({
       getQueue: () => undefined,
@@ -92,7 +100,7 @@ describe("main lifecycle before-quit shutdown", () => {
     });
 
     handler(event);
-    await nextTick();
+    await quitCalled.promise;
 
     expect(event.preventDefault).toHaveBeenCalledOnce();
     expect(cleanupTemp).toHaveBeenCalledOnce();
@@ -112,8 +120,4 @@ function deferred(): {
     promise,
     resolve: () => resolve?.(),
   };
-}
-
-async function nextTick(): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, 0));
 }

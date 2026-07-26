@@ -47,7 +47,7 @@ describe("connection dialog pending dismissal flow", () => {
       expect(screen.queryByRole("dialog", { name: "Connection" })).not.toBeInTheDocument(),
     );
     await waitFor(() => expect(editConnection).toHaveFocus());
-  }, 15_000);
+  });
 
   it("blocks Escape and backdrop dismissal while testing, then restores idle dismissal and focus", async () => {
     type TestResult = Awaited<ReturnType<BuckyApi["testConnection"]>>;
@@ -85,7 +85,7 @@ describe("connection dialog pending dismissal flow", () => {
       expect(screen.queryByRole("dialog", { name: "Connection" })).not.toBeInTheDocument(),
     );
     await waitFor(() => expect(editConnection).toHaveFocus());
-  }, 15_000);
+  });
 
   it("blocks Escape dismissal while removing, then restores idle dismissal", async () => {
     type RemovalResult = Awaited<ReturnType<BuckyApi["removeConnection"]>>;
@@ -126,7 +126,7 @@ describe("connection dialog pending dismissal flow", () => {
         screen.queryByRole("alertdialog", { name: "Remove Connection" }),
       ).not.toBeInTheDocument(),
     );
-  }, 15_000);
+  });
 });
 
 function dialogOverlay(slot: "alert-dialog-overlay" | "dialog-overlay"): HTMLElement {

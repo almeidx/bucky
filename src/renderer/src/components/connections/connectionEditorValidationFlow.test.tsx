@@ -29,7 +29,7 @@ describe("connection editor validation flow", () => {
     expect(validationAlert).toHaveTextContent("Connected. 1 bucket(s) visible or pinned.");
     await waitFor(() => expect(api.snapshot).toHaveBeenCalled());
     await waitFor(() => expect(api.listBuckets).toHaveBeenLastCalledWith(connectionId));
-  }, 10_000);
+  });
 
   it("shows the active connection row as loading while validation is running", async () => {
     type Validation = Awaited<ReturnType<BuckyApi["testConnection"]>>;

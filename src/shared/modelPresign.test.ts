@@ -52,15 +52,22 @@ describe("shared model presign helpers", () => {
   });
 
   it("clamps presign expiry to session lifetime", () => {
-    const request: PresignRequest = {
-      connectionId: "conn" as PresignRequest["connectionId"],
-      bucket: "bucket",
-      key: "key",
-      expiresInSeconds: 10_000,
-    };
-    const result = clampPresignExpiry(request, new Date(Date.now() + 120_000).toISOString());
-    expect(result.expiresInSeconds).toBeLessThanOrEqual(120);
-    expect(result.warnings.length).toBeGreaterThan(0);
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-06-13T12:00:00.000Z"));
+    try {
+      const request: PresignRequest = {
+        connectionId: "conn" as PresignRequest["connectionId"],
+        bucket: "bucket",
+        key: "key",
+        expiresInSeconds: 10_000,
+      };
+      const result = clampPresignExpiry(request, "2026-06-13T12:02:00.000Z");
+
+      expect(result.expiresInSeconds).toBe(120);
+      expect(result.warnings.length).toBeGreaterThan(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("normalizes malformed presign expiry inputs before clamping", () => {

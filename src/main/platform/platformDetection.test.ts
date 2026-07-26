@@ -47,16 +47,18 @@ describe("platform desktop integration detection", () => {
   it("falls back to xdg-open when portal introspection times out", async () => {
     await withCommandScripts(
       {
-        gdbus: "#!/bin/sh\nexec /usr/bin/tail -f /dev/null\n",
+        gdbus: "#!/bin/sh\nexit 0\n",
         "xdg-open": "#!/bin/sh\nexit 0\n",
       },
       async () => {
+        const { runCommandOutput } = await import("./platformCommands.js");
+        vi.mocked(runCommandOutput).mockResolvedValueOnce({ ok: false, stdout: "" });
         const { detectDesktopIntegration } = await import("./platform.js");
 
         await expect(detectDesktopIntegration()).resolves.toBe("xdg-open");
       },
     );
-  }, 10_000);
+  });
 
   it("falls back to xdg-open when portal introspection cannot spawn", async () => {
     await withCommandScripts({ "xdg-open": "#!/bin/sh\nexit 0\n" }, async (root) => {

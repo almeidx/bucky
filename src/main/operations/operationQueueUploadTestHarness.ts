@@ -1,8 +1,9 @@
 import type { Readable } from "node:stream";
 import { vi } from "vitest";
 import type { Logger } from "../logging/logger.js";
-import { OperationQueue } from "./operationQueue.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
+
+export { waitForCondition, waitForReport } from "./operationQueueTestUtils.js";
 
 export function makeAdapter(overrides: Partial<S3Adapter> = {}): S3Adapter {
   return {
@@ -33,21 +34,6 @@ export function makeLogger(): Logger {
   } as unknown as Logger;
 }
 
-function hasTerminalReport(queue: OperationQueue, id: string): boolean {
-  const report = queue.reports.find((item) => item.id === id);
-  return Boolean(report && ["succeeded", "failed", "canceled", "skipped"].includes(report.status));
-}
-
-export async function waitForCondition(fn: () => boolean): Promise<void> {
-  for (let attempt = 0; attempt < 50; attempt += 1) {
-    if (fn()) {
-      return;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  }
-  throw new Error("Condition was not met.");
-}
-
 export async function drainReadable(readable: Readable): Promise<void> {
   for await (const _chunk of readable) {
     // drain stream
@@ -60,43 +46,4 @@ export function deferred(): { promise: Promise<void>; resolve(): void } {
     resolve = next;
   });
   return { promise, resolve };
-}
-
-export async function waitForReport(
-  queue: OperationQueue,
-  id: string,
-  timeoutMs = 5_000,
-): Promise<void> {
-  if (hasTerminalReport(queue, id)) {
-    return;
-  }
-  await new Promise<void>((resolve, reject) => {
-    let settled = false;
-    let unsubscribe: () => void = () => undefined;
-    let timeout: ReturnType<typeof setTimeout>;
-    const finish = (error?: Error) => {
-      if (settled) {
-        return;
-      }
-      settled = true;
-      clearTimeout(timeout);
-      unsubscribe();
-      if (error) {
-        reject(error);
-      } else {
-        resolve();
-      }
-    };
-    timeout = setTimeout(() => {
-      finish(new Error("Operation report did not finish."));
-    }, timeoutMs);
-    unsubscribe = queue.onChange(() => {
-      if (hasTerminalReport(queue, id)) {
-        finish();
-      }
-    });
-    if (hasTerminalReport(queue, id)) {
-      finish();
-    }
-  });
 }

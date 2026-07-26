@@ -60,9 +60,9 @@ vi.mock("node:child_process", async (importOriginal) => {
         if (childProcessMock.errorNextPortalCallSpawn) {
           childProcessMock.errorNextPortalCallSpawn = false;
           const child = new EventEmitter() as ChildProcess;
-          setTimeout(() => {
+          queueMicrotask(() => {
             child.emit("error", new Error("Portal OpenURI child error"));
-          }, 0);
+          });
           return child;
         }
         if (!childProcessMock.throwNextPortalCallSpawn) {
