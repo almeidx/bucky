@@ -6,6 +6,7 @@ import {
   PanelRight,
   RefreshCw,
   Sun,
+  TerminalSquare,
   Upload,
 } from "lucide-react";
 import type { ReactElement } from "react";
@@ -36,6 +37,7 @@ import type { WorkspaceToolbarProps } from "./workspaceTopBarTypes.js";
 
 interface WorkspaceToolbarActionsMenuProps {
   model: Pick<WorkspaceToolbarModel, "inspectorButton" | "transferButton" | "uploadButton">;
+  onOpenDiagnostics: WorkspaceToolbarProps["onOpenDiagnostics"];
   onRefresh: WorkspaceToolbarProps["onRefresh"];
   onToggleInspector: WorkspaceToolbarProps["onToggleInspector"];
   onToggleTransfers: WorkspaceToolbarProps["onToggleTransfers"];
@@ -44,6 +46,7 @@ interface WorkspaceToolbarActionsMenuProps {
 
 export function WorkspaceToolbarActionsMenu({
   model,
+  onOpenDiagnostics,
   onRefresh,
   onToggleInspector,
   onToggleTransfers,
@@ -81,6 +84,10 @@ export function WorkspaceToolbarActionsMenu({
           >
             <Upload />
             Upload files or folders
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={onOpenDiagnostics}>
+            <TerminalSquare />
+            Diagnostics
           </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />

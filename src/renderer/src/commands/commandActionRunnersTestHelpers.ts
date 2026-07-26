@@ -75,6 +75,7 @@ export function nativeContext(
     setDiagnosticsOpen: vi.fn(async () => undefined),
     toggleInspector: vi.fn(async () => undefined),
     toggleTransferDrawer: vi.fn(async () => undefined),
+    transientSurfaceOpen: false,
     ...overrides,
   };
 }

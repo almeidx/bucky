@@ -1,10 +1,13 @@
 /* @vitest-environment jsdom */
 import "@testing-library/jest-dom/vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Dialog, DialogContent } from "#components/ui/dialog";
 import { manualBucketDialog } from "../../app/buckets/manualBucketActionRunnerTestFixtures.js";
+import { uploadDialog } from "../../state/dialogSourceDialogTestFixtures.js";
+import type { DialogStateUpdater } from "../../state/dialogStore.js";
+import { DialogFrame } from "./DialogFrame.js";
 import { ManualBucketDialog } from "./ManualBucketDialog.js";
 import { UploadDialog } from "./UploadDialog.js";
 
@@ -14,21 +17,20 @@ describe("async form submit feedback", () => {
   it("shows upload progress and prevents duplicate form submission", async () => {
     const pending = deferred<void>();
     const confirmUpload = vi.fn<() => Promise<void>>(() => pending.promise);
+    const setDialog = vi.fn<(value: DialogStateUpdater) => void>();
     const user = userEvent.setup();
 
     render(
-      <Dialog defaultOpen>
-        <DialogContent>
-          <UploadDialog
-            bucket="example-backups"
-            conflictPolicy="overwrite"
-            paths={["/tmp/manifest.json"]}
-            prefix=""
-            confirmUpload={confirmUpload}
-            onConflictPolicyChange={() => undefined}
-          />
-        </DialogContent>
-      </Dialog>,
+      <DialogFrame dialog={uploadDialog()} setDialog={setDialog}>
+        <UploadDialog
+          bucket="example-backups"
+          conflictPolicy="overwrite"
+          paths={["/tmp/manifest.json"]}
+          prefix=""
+          confirmUpload={confirmUpload}
+          onConflictPolicyChange={() => undefined}
+        />
+      </DialogFrame>,
     );
 
     await user.click(screen.getByRole("button", { name: "Start upload" }));
@@ -40,10 +42,23 @@ describe("async form submit feedback", () => {
 
     const form = pendingButton.closest("form");
     expect(form).toBeInstanceOf(HTMLFormElement);
+    expect(form).toHaveAttribute("aria-busy", "true");
     fireEvent.submit(form as HTMLFormElement);
     expect(confirmUpload).toHaveBeenCalledOnce();
 
+    await user.keyboard("{Escape}");
+    expect(setDialog).not.toHaveBeenCalled();
+
+    const overlay = document.querySelector("[data-slot='dialog-overlay']");
+    expect(overlay).toBeInstanceOf(HTMLElement);
+    await user.click(overlay as HTMLElement);
+    expect(setDialog).not.toHaveBeenCalled();
+
     await act(async () => pending.resolve());
+    await waitFor(() => expect(form).toHaveAttribute("aria-busy", "false"));
+
+    await user.keyboard("{Escape}");
+    expect(setDialog).toHaveBeenCalledWith({ kind: "none" });
   });
 
   it("disables both manual-bucket submit choices while the selected action is pending", async () => {
@@ -76,10 +91,12 @@ describe("async form submit feedback", () => {
 
     const form = pendingButton.closest("form");
     expect(form).toBeInstanceOf(HTMLFormElement);
+    expect(form).toHaveAttribute("aria-busy", "true");
     fireEvent.submit(form as HTMLFormElement);
     expect(saveManualBucket).toHaveBeenCalledOnce();
 
     await act(async () => pending.resolve());
+    await waitFor(() => expect(form).toHaveAttribute("aria-busy", "false"));
   });
 });
 

@@ -11,6 +11,7 @@ import { metadataDialogValuesEqual, metadataValuesFromDialog } from "./metadataR
 const NO_METADATA_CHANGES_WARNING = "No metadata changes were provided.";
 const DUPLICATE_USER_METADATA_KEYS_WARNING =
   "User metadata keys are case-insensitive and must be unique.";
+const EMPTY_USER_METADATA_KEY_WARNING = "User metadata keys cannot be empty.";
 
 export function metadataDialogWarnings(dialog: MetadataDialogState): string[] {
   const metadata = metadataValuesFromDialog(dialog);
@@ -34,6 +35,20 @@ export function metadataDialogWarnings(dialog: MetadataDialogState): string[] {
       metadataDialogHasChanges(dialog) ? undefined : NO_METADATA_CHANGES_WARNING,
     ].filter((warning): warning is string => Boolean(warning)),
   );
+}
+
+export function metadataDialogOperationalWarnings(dialog: MetadataDialogState): string[] {
+  const userMetadataWarnings = new Set(metadataDialogUserMetadataWarnings(dialog));
+  return metadataDialogWarnings(dialog).filter((warning) => !userMetadataWarnings.has(warning));
+}
+
+export function metadataDialogUserMetadataWarnings(dialog: MetadataDialogState): string[] {
+  return [
+    metadataDialogHasInvalidUserMetadata(dialog) ? EMPTY_USER_METADATA_KEY_WARNING : undefined,
+    metadataDialogHasDuplicateUserMetadata(dialog)
+      ? DUPLICATE_USER_METADATA_KEYS_WARNING
+      : undefined,
+  ].filter((warning): warning is string => Boolean(warning));
 }
 
 export function metadataDialogHasChanges(dialog: MetadataDialogState): boolean {

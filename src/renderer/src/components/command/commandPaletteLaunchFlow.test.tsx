@@ -1,9 +1,14 @@
 /* @vitest-environment jsdom */
 import "@testing-library/jest-dom/vitest";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
-import { installAppTestHooks, renderWithMockApi } from "../../test/appTestHarness.js";
+import { describe, expect, it, vi } from "vitest";
+import {
+  emitNativeMenuCommand,
+  installAppTestHooks,
+  nextTick,
+  renderWithMockApi,
+} from "../../test/appTestHarness.js";
 import {
   openCommandPaletteWithControlK,
   openCommandPaletteWithMetaK,
@@ -36,5 +41,40 @@ describe("command palette launch flow", () => {
     expect(input).toHaveFocus();
     expect(screen.getByText("Refresh")).toBeInTheDocument();
     expect(screen.getByText("Select All Loaded")).toBeInTheDocument();
+  });
+
+  it("keeps keyboard and native workspace shortcuts out of an open dialog", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await emitNativeMenuCommand(api, "new-connection");
+    const dialog = await screen.findByRole("dialog", { name: "New Connection" });
+    const closeButton = within(dialog).getByRole("button", { name: "Close dialog" });
+    closeButton.focus();
+    vi.mocked(api.closeTab).mockClear();
+
+    await user.keyboard("{Control>}k{/Control}");
+    await user.keyboard("{Control>}w{/Control}");
+    await emitNativeMenuCommand(api, "command-palette");
+    await emitNativeMenuCommand(api, "close-tab");
+    await nextTick();
+
+    expect(dialog).toBeInTheDocument();
+    expect(closeButton).toHaveFocus();
+    expect(screen.queryByRole("combobox", { name: "Command palette" })).not.toBeInTheDocument();
+    expect(api.closeTab).not.toHaveBeenCalled();
+  });
+
+  it("keeps keyboard and native workspace shortcuts out of an open dropdown menu", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /^Theme:/ }));
+    const menu = await screen.findByRole("menu");
+
+    await user.keyboard("{Control>}k{/Control}");
+    await emitNativeMenuCommand(api, "command-palette");
+    await nextTick();
+
+    expect(menu).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Command palette" })).not.toBeInTheDocument();
   });
 });

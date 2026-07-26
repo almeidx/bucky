@@ -1,3 +1,4 @@
+import { useStore } from "@tanstack/react-form";
 import { Download } from "lucide-react";
 import { type ReactElement } from "react";
 import { Button } from "#components/ui/button";
@@ -41,9 +42,11 @@ export function DownloadDialog({
     confirmDownload,
     dialog: { alwaysAsk, conflictPolicy, destination, rememberDefault },
   });
+  const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
 
   return (
     <form
+      aria-busy={isSubmitting}
       className={DIALOG_FORM_LAYOUT_CLASS_NAME}
       noValidate
       onSubmit={(event) => {

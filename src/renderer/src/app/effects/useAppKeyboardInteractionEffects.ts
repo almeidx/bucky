@@ -4,7 +4,10 @@ import { useCommandPaletteOpen } from "../../state/commandPaletteStore.js";
 import { useDialogState } from "../../state/dialogStore.js";
 import { useObjectPreviewOpen } from "../../state/objectDetailsStore.js";
 import { usePreviewRequest } from "../../state/requestLifecycleStore.js";
-import { useRendererActiveTab } from "../../state/rendererSnapshotStore.js";
+import {
+  useRendererActiveTab,
+  useRendererDiagnosticsOpen,
+} from "../../state/rendererSnapshotStore.js";
 import type { AppInteractionEffectsOptions } from "./appInteractionEffectTypes.js";
 
 type AppKeyboardInteractionEffectsOptions = Pick<
@@ -20,6 +23,7 @@ export function useAppKeyboardInteractionEffects({
   refs,
 }: AppKeyboardInteractionEffectsOptions): void {
   const activeTab = useRendererActiveTab();
+  const diagnosticsOpen = useRendererDiagnosticsOpen();
   const dialog = useDialogState();
   const paletteOpen = useCommandPaletteOpen();
   const previewOpen = useObjectPreviewOpen();
@@ -28,6 +32,7 @@ export function useAppKeyboardInteractionEffects({
 
   useAppKeyboardShortcuts({
     activeTab,
+    diagnosticsOpen,
     dialog,
     filterInputRef: refs.filterInputRef,
     paletteOpen,

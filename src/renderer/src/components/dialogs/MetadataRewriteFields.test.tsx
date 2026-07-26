@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DialogStateUpdater, MetadataDialogState } from "../../state/dialogStore.js";
 import { makeMetadataDialog } from "./metadataDialogStateTestFixtures.js";
 import { MetadataRewriteFields } from "./MetadataRewriteFields.js";
+import { metadataDialogUserMetadataWarnings } from "./metadataRewriteValidationState.js";
 import { useMetadataRewriteForm } from "./useMetadataRewriteForm.js";
 
 describe("MetadataRewriteFields", () => {
@@ -106,7 +107,14 @@ function MetadataRewriteFieldsProbe({
     confirmMetadata: () => {},
     dialog,
   });
-  return <MetadataRewriteFields dialog={dialog} form={form} setDialog={setDialog} />;
+  return (
+    <MetadataRewriteFields
+      dialog={dialog}
+      form={form}
+      setDialog={setDialog}
+      userMetadataWarnings={metadataDialogUserMetadataWarnings(dialog)}
+    />
+  );
 }
 
 function applyUpdate(

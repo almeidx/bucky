@@ -48,7 +48,7 @@ export function WorkspaceContentGrid({
       <ResizablePanel
         className="h-full min-h-0"
         id="workspace-browser"
-        minSize={horizontalInspector ? "40%" : "45%"}
+        minSize={horizontalInspector ? "56rem" : "45%"}
       >
         <BrowserPanel
           activeRowElementId={browser.activeRowElementId}
@@ -80,7 +80,7 @@ export function WorkspaceContentGrid({
             groupResizeBehavior="preserve-pixel-size"
             id="workspace-inspector"
             maxSize={horizontalInspector ? "50%" : "55%"}
-            minSize={horizontalInspector ? "280px" : "180px"}
+            minSize={horizontalInspector ? "20rem" : "180px"}
           >
             {inspectorPanel}
           </ResizablePanel>

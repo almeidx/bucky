@@ -11,6 +11,7 @@ export interface NativeMenuCommandRunnerContext {
   diagnosticsOpen?: boolean;
   importAvailable: boolean;
   selectedRows: ObjectRow[];
+  transientSurfaceOpen: boolean;
   closeActiveTab(): Promise<void>;
   copySelection(kind: "key" | "uri", rows?: ObjectRow[]): Promise<void>;
   focusPathInput(): void;
@@ -34,6 +35,10 @@ export async function runNativeMenuCommand(
   context: NativeMenuCommandRunnerContext,
   command: NativeMenuCommand,
 ): Promise<void> {
+  if (context.transientSurfaceOpen) {
+    return;
+  }
+
   if (command === "command-palette") {
     context.openCommandPalette();
   } else if (command === "new-connection") {

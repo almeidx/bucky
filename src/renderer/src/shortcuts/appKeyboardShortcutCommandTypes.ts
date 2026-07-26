@@ -1,4 +1,5 @@
 import type { BrowseTabState, ObjectRow } from "../../../shared/types.js";
+import type { AppTransientSurfaceState } from "./appKeyboardShortcutSurfaceGuards.js";
 
 export type CopySelectionKind = "key" | "uri";
 
@@ -30,16 +31,11 @@ export interface AppKeyboardShortcutCommandPlanEvent {
   target: EventTarget | null;
 }
 
-export interface AppKeyboardShortcutCommandPlanOptions {
+export interface AppKeyboardShortcutCommandPlanOptions extends AppTransientSurfaceState {
   activeTab?: BrowseTabState;
-  bucketContextMenuOpen: boolean;
-  contextMenuOpen: boolean;
-  dialogOpen: boolean;
   event: AppKeyboardShortcutCommandPlanEvent;
   keyboardRowIndex?: number;
   objectContextHasKeyboardFocus: boolean;
-  paletteOpen: boolean;
-  previewOverlayOpen: boolean;
   selectedRows: readonly ObjectRow[];
   tableHasKeyboardFocus: boolean;
   visibleRows: readonly ObjectRow[];

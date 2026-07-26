@@ -13,6 +13,7 @@ afterEach(() => {
 
 describe("WorkspaceToolbarActionsMenu", () => {
   it("composes compact actions and panel toggles without duplicate controls", async () => {
+    const onOpenDiagnostics = vi.fn<() => void>();
     const onRefresh = vi.fn<() => void>();
     const onToggleInspector = vi.fn<() => void>();
     const onToggleTransfers = vi.fn<() => void>();
@@ -26,6 +27,7 @@ describe("WorkspaceToolbarActionsMenu", () => {
           transferButton: buttonModel(false),
           uploadButton: buttonModel(false),
         }}
+        onOpenDiagnostics={onOpenDiagnostics}
         onRefresh={onRefresh}
         onToggleInspector={onToggleInspector}
         onToggleTransfers={onToggleTransfers}
@@ -61,6 +63,10 @@ describe("WorkspaceToolbarActionsMenu", () => {
     expect(onUpload).toHaveBeenCalledOnce();
 
     await openActionsMenu(user, trigger);
+    await user.click(screen.getByRole("menuitem", { name: "Diagnostics" }));
+    expect(onOpenDiagnostics).toHaveBeenCalledOnce();
+
+    await openActionsMenu(user, trigger);
     await user.click(screen.getByRole("menuitemcheckbox", { name: "Inspector" }));
     expect(onToggleInspector).toHaveBeenCalledOnce();
   });
@@ -75,6 +81,7 @@ describe("WorkspaceToolbarActionsMenu", () => {
           transferButton: buttonModel(false),
           uploadButton: buttonModel(false, true),
         }}
+        onOpenDiagnostics={vi.fn<() => void>()}
         onRefresh={vi.fn<() => void>()}
         onToggleInspector={vi.fn<() => void>()}
         onToggleTransfers={vi.fn<() => void>()}

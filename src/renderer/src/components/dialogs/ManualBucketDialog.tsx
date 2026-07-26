@@ -1,3 +1,4 @@
+import { useStore } from "@tanstack/react-form";
 import type { ReactElement } from "react";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
 import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";
@@ -20,6 +21,7 @@ export function ManualBucketDialog({
   saveManualBucket,
 }: ManualBucketDialogProps): ReactElement {
   const { form, submitIntent } = useManualBucketDialogForm({ dialog, saveManualBucket });
+  const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
 
   function updateBucket(bucket: string): void {
     setDialog((current) =>
@@ -33,6 +35,7 @@ export function ManualBucketDialog({
 
   return (
     <form
+      aria-busy={isSubmitting}
       className={DIALOG_FORM_LAYOUT_CLASS_NAME}
       noValidate
       onSubmit={(event) => {

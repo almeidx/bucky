@@ -28,6 +28,7 @@ export function WorkspaceToolbar({
   onFilterTextChange,
   onNavigateHistory,
   onNavigateUp,
+  onOpenDiagnostics,
   onPathSubmit,
   onRefresh,
   onRequestLoadAll,
@@ -72,6 +73,7 @@ export function WorkspaceToolbar({
       {compact && (
         <WorkspaceToolbarActionsMenu
           model={model}
+          onOpenDiagnostics={onOpenDiagnostics}
           onRefresh={onRefresh}
           onToggleInspector={onToggleInspector}
           onToggleTransfers={onToggleTransfers}
@@ -126,6 +128,7 @@ export function WorkspaceToolbar({
         {!compact && (
           <WorkspaceToolbarViewControls
             model={model}
+            onOpenDiagnostics={onOpenDiagnostics}
             onToggleInspector={onToggleInspector}
             onToggleTransfers={onToggleTransfers}
           />

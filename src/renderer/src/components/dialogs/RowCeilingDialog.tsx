@@ -1,3 +1,4 @@
+import { useStore } from "@tanstack/react-form";
 import { type ReactElement } from "react";
 import { formatCount } from "../../../../shared/model.js";
 import type { RowCeilingDialogState } from "../../state/dialogState.js";
@@ -23,9 +24,11 @@ export function RowCeilingDialog({
   onStop(): void;
 }): ReactElement {
   const form = useRowCeilingDialogForm({ confirmRowCeiling, dialog });
+  const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
 
   return (
     <form
+      aria-busy={isSubmitting}
       className={DIALOG_FORM_LAYOUT_CLASS_NAME}
       noValidate
       onSubmit={(event) => {

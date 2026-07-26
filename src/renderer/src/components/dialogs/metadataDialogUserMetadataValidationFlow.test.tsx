@@ -14,7 +14,8 @@ describe("metadata dialog user-metadata validation flow", () => {
 
   it("blocks metadata rewrites with empty user metadata keys before submit", async () => {
     const { api, user } = await openMetadataValidationDialog();
-    fireEvent.change(await screen.findByLabelText("User metadata"), {
+    const userMetadata = await screen.findByLabelText("User metadata");
+    fireEvent.change(userMetadata, {
       target: { value: "=ops" },
     });
     fireEvent.change(screen.getByLabelText("Content type"), {
@@ -27,11 +28,21 @@ describe("metadata dialog user-metadata validation flow", () => {
       user,
       warning: "User metadata keys cannot be empty.",
     });
+    expectUserMetadataFieldError(userMetadata, "User metadata keys cannot be empty.");
+    expect(
+      screen.getByText(/MetadataDirective=REPLACE/u).closest('[data-slot="alert"]'),
+    ).toBeInTheDocument();
+
+    fireEvent.change(userMetadata, { target: { value: "owner=ops" } });
+    expect(userMetadata).toHaveAttribute("aria-invalid", "false");
+    expect(userMetadata).not.toHaveAttribute("aria-describedby");
+    expect(screen.queryByText("User metadata keys cannot be empty.")).not.toBeInTheDocument();
   });
 
   it("blocks metadata rewrites with duplicate user metadata keys before submit", async () => {
     const { api, user } = await openMetadataValidationDialog();
-    fireEvent.change(await screen.findByLabelText("User metadata"), {
+    const userMetadata = await screen.findByLabelText("User metadata");
+    fireEvent.change(userMetadata, {
       target: { value: "x-amz-meta-owner=ops\nOwner=platform" },
     });
     fireEvent.change(screen.getByLabelText("Content type"), {
@@ -44,5 +55,19 @@ describe("metadata dialog user-metadata validation flow", () => {
       user,
       warning: "User metadata keys are case-insensitive and must be unique.",
     });
+    expectUserMetadataFieldError(
+      userMetadata,
+      "User metadata keys are case-insensitive and must be unique.",
+    );
   });
 });
+
+function expectUserMetadataFieldError(userMetadata: HTMLElement, message: string): void {
+  const error = screen.getByText(message);
+  expect(error).toHaveAttribute("data-slot", "field-error");
+  expect(error).toHaveAttribute("id", "metadata-rewrite-user-metadata-error");
+  expect(userMetadata).toHaveAttribute("aria-invalid", "true");
+  expect(userMetadata).toHaveAttribute("aria-describedby", error.id);
+  expect(userMetadata.closest('[data-slot="field"]')).toHaveAttribute("data-invalid", "true");
+  expect(screen.getAllByText(message)).toHaveLength(1);
+}

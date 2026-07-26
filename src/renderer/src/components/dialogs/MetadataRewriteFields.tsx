@@ -12,12 +12,14 @@ interface MetadataRewriteFieldsProps {
   dialog: MetadataDialogState;
   form: MetadataRewriteFormApi;
   setDialog(value: DialogStateUpdater): void;
+  userMetadataWarnings: readonly string[];
 }
 
 export function MetadataRewriteFields({
   dialog,
   form,
   setDialog,
+  userMetadataWarnings,
 }: MetadataRewriteFieldsProps): ReactElement {
   function updateField<K extends keyof MetadataRewriteFormValues>(
     name: K,
@@ -36,6 +38,7 @@ export function MetadataRewriteFields({
       <MetadataRewriteUserMetadataField
         form={form}
         updateUserMetadata={(value) => updateField("userMetadata", value)}
+        warnings={userMetadataWarnings}
       />
     </FieldGroup>
   );

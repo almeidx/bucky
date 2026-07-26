@@ -1,31 +1,18 @@
 import type { BrowseTabState } from "../../../shared/types.js";
 import { isEditableTarget } from "./appKeyboardShortcutHelpers.js";
+import {
+  isAppTransientSurfaceOpen,
+  type AppTransientSurfaceState,
+} from "./appKeyboardShortcutSurfaceGuards.js";
 
-export interface ObjectSelectionShortcutContext {
-  bucketContextMenuOpen: boolean;
-  contextMenuOpen: boolean;
-  dialogOpen: boolean;
-  paletteOpen: boolean;
-  previewOverlayOpen: boolean;
+export interface ObjectSelectionShortcutContext extends AppTransientSurfaceState {
   target: EventTarget | null;
 }
 
-export function shouldHandleObjectSelectionShortcut({
-  bucketContextMenuOpen,
-  contextMenuOpen,
-  dialogOpen,
-  paletteOpen,
-  previewOverlayOpen,
-  target,
-}: ObjectSelectionShortcutContext): boolean {
-  return (
-    !isEditableTarget(target) &&
-    !dialogOpen &&
-    !paletteOpen &&
-    !contextMenuOpen &&
-    !bucketContextMenuOpen &&
-    !previewOverlayOpen
-  );
+export function shouldHandleObjectSelectionShortcut(
+  context: ObjectSelectionShortcutContext,
+): boolean {
+  return !isEditableTarget(context.target) && !isAppTransientSurfaceOpen(context);
 }
 
 export function hasActiveObjectSelection(activeTab?: BrowseTabState): boolean {

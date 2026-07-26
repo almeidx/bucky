@@ -85,4 +85,18 @@ describe("nativeMenuCommandRunner", () => {
 
     expect(context.setDiagnosticsOpen).toHaveBeenCalledWith(true);
   });
+
+  it("leaves workspace commands inert while a transient surface is open", async () => {
+    const context = nativeContext({ transientSurfaceOpen: true });
+
+    await runNativeMenuCommand(context, "command-palette");
+    await runNativeMenuCommand(context, "close-tab");
+    await runNativeMenuCommand(context, "refresh");
+    await runNativeMenuCommand(context, "toggle-inspector");
+
+    expect(context.openCommandPalette).not.toHaveBeenCalled();
+    expect(context.closeActiveTab).not.toHaveBeenCalled();
+    expect(context.refreshPrefix).not.toHaveBeenCalled();
+    expect(context.toggleInspector).not.toHaveBeenCalled();
+  });
 });

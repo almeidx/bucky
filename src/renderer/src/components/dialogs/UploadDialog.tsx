@@ -1,3 +1,4 @@
+import { useStore } from "@tanstack/react-form";
 import { Upload } from "lucide-react";
 import { type ReactElement } from "react";
 import type { UploadRequest } from "../../../../shared/types.js";
@@ -27,9 +28,11 @@ export function UploadDialog({
   onConflictPolicyChange(policy: UploadRequest["conflictPolicy"]): void;
 }): ReactElement {
   const form = useUploadDialogForm({ conflictPolicy, confirmUpload });
+  const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
 
   return (
     <form
+      aria-busy={isSubmitting}
       className={DIALOG_FORM_LAYOUT_CLASS_NAME}
       noValidate
       onSubmit={(event) => {

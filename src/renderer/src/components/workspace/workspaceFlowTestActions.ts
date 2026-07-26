@@ -51,6 +51,7 @@ export function makeWorkspaceActions(): WorkspaceActions {
       onNavigateHistory: vi.fn<WorkspaceTopBarActions["onNavigateHistory"]>(),
       onNavigateUp: vi.fn<WorkspaceTopBarActions["onNavigateUp"]>(),
       onNewTab: vi.fn<WorkspaceTopBarActions["onNewTab"]>(),
+      onOpenDiagnostics: vi.fn<WorkspaceTopBarActions["onOpenDiagnostics"]>(),
       onPathSubmit: vi.fn<WorkspaceTopBarActions["onPathSubmit"]>(async () => undefined),
       onRefresh: vi.fn<WorkspaceTopBarActions["onRefresh"]>(),
       onRequestLoadAll: vi.fn<WorkspaceTopBarActions["onRequestLoadAll"]>(),

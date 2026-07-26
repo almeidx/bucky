@@ -42,4 +42,26 @@ describe("transferActivityActionRunner remote actions", () => {
       status: "Cancel transfer failed: Cancel expired.",
     });
   });
+
+  it("ignores duplicate remote actions while the first request is pending", async () => {
+    let finishCancel: (() => void) | undefined;
+    const cancelTransfer = vi.fn<TransferActivityActionApi["cancelTransfer"]>(
+      () =>
+        new Promise<void>((resolve) => {
+          finishCancel = resolve;
+        }),
+    );
+    const harness = createTransferActivityActionHarness({ api: { cancelTransfer } });
+
+    harness.actions.onCancel(transferId);
+    harness.actions.onCancel(transferId);
+
+    expect(cancelTransfer).toHaveBeenCalledOnce();
+
+    finishCancel?.();
+    await flushTransferActivityActions();
+    harness.actions.onCancel(transferId);
+
+    expect(cancelTransfer).toHaveBeenCalledTimes(2);
+  });
 });

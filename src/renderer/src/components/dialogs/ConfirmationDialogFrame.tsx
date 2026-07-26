@@ -20,7 +20,11 @@ export function ConfirmationDialogFrame({
     <AlertDialog
       key={dialog.kind}
       open
-      onOpenChange={(open) => {
+      onOpenChange={(open, eventDetails) => {
+        if (!open && contentRef.current?.querySelector('[aria-busy="true"]')) {
+          eventDetails.cancel();
+          return;
+        }
         if (!open) {
           setDialog({ kind: "none" });
         }

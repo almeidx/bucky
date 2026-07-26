@@ -1,7 +1,7 @@
 /* @vitest-environment jsdom */
 import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ConnectionMetadata } from "../../../../shared/types.js";
 import { Dialog, DialogContent } from "#components/ui/dialog";
 import { makeSnapshot, makeState } from "../../test/appTestFixtures.js";
@@ -32,35 +32,69 @@ describe("connection presentation", () => {
     expect(screen.getByText("verified").closest('[data-slot="badge"]')).toBeInTheDocument();
   });
 
-  it("uses shared alerts with the right live-region semantics for validation", () => {
+  it("reveals formatted validation alerts without stealing focus", () => {
     const connection = connectionMetadata();
-    const { rerender } = render(
-      <ConnectionValidationResult
-        connection={connection}
-        validation={{
-          checkedAt: "2026-07-22T12:00:00.000Z",
-          message: "Connection succeeded.",
-          ok: true,
-        }}
-      />,
-    );
+    const scrollIntoView = vi.fn<(arg?: boolean | ScrollIntoViewOptions) => void>();
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+    Object.defineProperty(Element.prototype, "scrollIntoView", {
+      configurable: true,
+      value: scrollIntoView,
+    });
+    const focusTarget = document.createElement("button");
+    document.body.append(focusTarget);
+    focusTarget.focus();
+    const { rerender } = render(<ConnectionValidationResult connection={connection} />);
 
-    expect(screen.getByRole("status")).toHaveAttribute("data-slot", "alert");
-    expect(screen.getByText("Verified")).toHaveAttribute("data-slot", "alert-title");
+    expect(scrollIntoView).not.toHaveBeenCalled();
 
-    rerender(
-      <ConnectionValidationResult
-        connection={connection}
-        validation={{
-          checkedAt: "2026-07-22T12:01:00.000Z",
-          message: "Connection failed.",
-          ok: false,
-        }}
-      />,
-    );
+    try {
+      rerender(
+        <ConnectionValidationResult
+          connection={connection}
+          validation={{
+            checkedAt: "2026-07-22T12:00:00.000Z",
+            message: "Connection succeeded.",
+            ok: true,
+          }}
+        />,
+      );
 
-    expect(screen.getByRole("alert")).toHaveAttribute("data-slot", "alert");
-    expect(screen.getByText("Error")).toHaveAttribute("data-slot", "alert-title");
+      const success = screen.getByRole("status");
+      expect(success).toHaveAttribute("data-slot", "alert");
+      expect(success).toHaveTextContent("Connection succeeded. · Checked 2026-07-22 12:00:00");
+      expect(success).not.toHaveTextContent("2026-07-22T12:00:00.000Z");
+      expect(screen.getByText("Verified")).toHaveAttribute("data-slot", "alert-title");
+      expect(scrollIntoView).toHaveBeenLastCalledWith({ block: "nearest" });
+      expect(focusTarget).toHaveFocus();
+
+      rerender(
+        <ConnectionValidationResult
+          connection={connection}
+          validation={{
+            checkedAt: "2026-07-22T12:01:00.000Z",
+            message: "Connection failed.",
+            ok: false,
+          }}
+        />,
+      );
+
+      expect(screen.getByRole("alert")).toHaveAttribute("data-slot", "alert");
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Connection failed. · Checked 2026-07-22 12:01:00",
+      );
+      expect(screen.getByText("Error")).toHaveAttribute("data-slot", "alert-title");
+      expect(scrollIntoView).toHaveBeenCalledTimes(2);
+      expect(focusTarget).toHaveFocus();
+    } finally {
+      if (originalScrollIntoView) {
+        Object.defineProperty(Element.prototype, "scrollIntoView", {
+          configurable: true,
+          value: originalScrollIntoView,
+        });
+      } else {
+        Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+      }
+    }
   });
 
   it("renders security and import warnings through shared alerts", () => {

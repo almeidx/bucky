@@ -1,5 +1,6 @@
-import { Download, PanelRight } from "lucide-react";
+import { Download, PanelRight, TerminalSquare } from "lucide-react";
 import type { ReactElement } from "react";
+import { Button } from "../ui/button.js";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group.js";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.js";
 import type { WorkspaceToolbarModel } from "./workspaceToolbarModel.js";
@@ -8,12 +9,14 @@ import { ThemeToggle } from "./ThemeToggle.js";
 
 interface WorkspaceToolbarViewControlsProps {
   model: Pick<WorkspaceToolbarModel, "inspectorButton" | "transferButton">;
+  onOpenDiagnostics: WorkspaceToolbarProps["onOpenDiagnostics"];
   onToggleInspector: WorkspaceToolbarProps["onToggleInspector"];
   onToggleTransfers: WorkspaceToolbarProps["onToggleTransfers"];
 }
 
 export function WorkspaceToolbarViewControls({
   model,
+  onOpenDiagnostics,
   onToggleInspector,
   onToggleTransfers,
 }: WorkspaceToolbarViewControlsProps): ReactElement {
@@ -71,6 +74,22 @@ export function WorkspaceToolbarViewControls({
           <TooltipContent>{model.transferButton.tooltip}</TooltipContent>
         </Tooltip>
       </ToggleGroup>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              aria-label="Open diagnostics"
+              size="icon-lg"
+              type="button"
+              variant="outline"
+              onClick={onOpenDiagnostics}
+            />
+          }
+        >
+          <TerminalSquare data-icon="inline-start" />
+        </TooltipTrigger>
+        <TooltipContent>Open diagnostics</TooltipContent>
+      </Tooltip>
       <ThemeToggle />
     </div>
   );

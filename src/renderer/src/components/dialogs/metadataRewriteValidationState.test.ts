@@ -4,6 +4,8 @@ import {
   metadataDialogHasChanges,
   metadataDialogHasDuplicateUserMetadata,
   metadataDialogHasInvalidUserMetadata,
+  metadataDialogOperationalWarnings,
+  metadataDialogUserMetadataWarnings,
   metadataDialogWarnings,
 } from "./metadataRewriteValidationState.js";
 
@@ -48,5 +50,17 @@ describe("metadataRewriteValidationState", () => {
       "User metadata keys are case-insensitive and must be unique.",
     );
     expect(metadataDialogHasInvalidUserMetadata(invalidDialog)).toBe(true);
+    expect(metadataDialogUserMetadataWarnings(duplicateDialog)).toEqual([
+      "User metadata keys are case-insensitive and must be unique.",
+    ]);
+    expect(metadataDialogUserMetadataWarnings(invalidDialog)).toEqual([
+      "User metadata keys cannot be empty.",
+    ]);
+    expect(metadataDialogOperationalWarnings(duplicateDialog)).not.toContain(
+      "User metadata keys are case-insensitive and must be unique.",
+    );
+    expect(metadataDialogOperationalWarnings(duplicateDialog)).toEqual([
+      expect.stringContaining("MetadataDirective=REPLACE"),
+    ]);
   });
 });

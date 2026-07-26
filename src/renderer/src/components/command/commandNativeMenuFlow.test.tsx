@@ -85,6 +85,7 @@ describe("command native menu flow", () => {
 
   it("runs tab, path, and diagnostics commands from the native menu", async () => {
     const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
     await screen.findByText("manifest.json");
 
     await emitNativeMenuCommand(api, "focus-path");
@@ -101,16 +102,19 @@ describe("command native menu flow", () => {
     );
     expect(await screen.findByLabelText("Diagnostics")).toBeInTheDocument();
 
+    const layoutCallCount = vi.mocked(api.setLayout).mock.calls.length;
     await emitNativeMenuCommand(api, "toggle-diagnostics");
+    await nextTick();
 
-    await waitFor(() =>
-      expect(api.setLayout).toHaveBeenLastCalledWith(
-        expect.objectContaining({ diagnosticsOpen: false }),
-      ),
-    );
+    expect(api.setLayout).toHaveBeenCalledTimes(layoutCallCount);
+    const diagnostics = screen.getByRole("dialog", { name: "Diagnostics" });
+    expect(diagnostics).toBeInTheDocument();
+
+    await user.click(within(diagnostics).getByRole("button", { name: "Close" }));
+
     await waitFor(() => {
-      const diagnostics = screen.queryByLabelText("Diagnostics");
-      expect(diagnostics?.hasAttribute("data-closed") ?? true).toBe(true);
+      const closedDiagnostics = screen.queryByLabelText("Diagnostics");
+      expect(closedDiagnostics?.hasAttribute("data-closed") ?? true).toBe(true);
     });
 
     await emitNativeMenuCommand(api, "toggle-inspector");

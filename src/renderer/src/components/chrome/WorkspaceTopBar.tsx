@@ -22,6 +22,7 @@ export function WorkspaceTopBar({
   onNavigateHistory,
   onNavigateUp,
   onNewTab,
+  onOpenDiagnostics,
   onPathSubmit,
   onRefresh,
   onRequestLoadAll,
@@ -53,6 +54,7 @@ export function WorkspaceTopBar({
           onFilterTextChange={onFilterTextChange}
           onNavigateHistory={onNavigateHistory}
           onNavigateUp={onNavigateUp}
+          onOpenDiagnostics={onOpenDiagnostics}
           onPathSubmit={onPathSubmit}
           onRefresh={onRefresh}
           onRequestLoadAll={onRequestLoadAll}

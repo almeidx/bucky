@@ -12,12 +12,22 @@ interface DialogFrameProps {
 
 export function DialogFrame({ children, dialog, setDialog }: DialogFrameProps): ReactElement {
   const contentRef = useRef<HTMLDivElement>(null);
+  const initialFocusSelector =
+    dialog.kind === "rename"
+      ? "#single-object-rename-name"
+      : dialog.kind === "manual-bucket"
+        ? "#manual-bucket-name"
+        : undefined;
 
   return (
     <Dialog
       key={dialog.kind}
       open
-      onOpenChange={(open) => {
+      onOpenChange={(open, eventDetails) => {
+        if (!open && contentRef.current?.querySelector('[aria-busy="true"]')) {
+          eventDetails.cancel();
+          return;
+        }
         if (!open) {
           setDialog({ kind: "none" });
         }
@@ -30,10 +40,9 @@ export function DialogFrame({ children, dialog, setDialog }: DialogFrameProps): 
           dialog.kind === "connection" && "sm:max-w-2xl",
         )}
         initialFocus={
-          dialog.kind === "rename"
+          initialFocusSelector
             ? () =>
-                contentRef.current?.querySelector<HTMLInputElement>("#single-object-rename-name") ??
-                null
+                contentRef.current?.querySelector<HTMLInputElement>(initialFocusSelector) ?? null
             : undefined
         }
       >

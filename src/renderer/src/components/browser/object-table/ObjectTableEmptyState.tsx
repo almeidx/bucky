@@ -1,4 +1,4 @@
-import { RefreshCw } from "lucide-react";
+import { Database, RefreshCw } from "lucide-react";
 import type { ReactElement } from "react";
 import { Button } from "#components/ui/button";
 import {
@@ -30,12 +30,16 @@ export function ObjectTableEmptyState({
   return (
     <Empty className="min-h-[120px]">
       <EmptyHeader>
-        {loading && (
+        {loading ? (
           <EmptyMedia variant="icon">
             <Spinner />
           </EmptyMedia>
-        )}
-        {emptyState.kind === "filtered" && <EmptyTitle>{emptyState.title}</EmptyTitle>}
+        ) : emptyState.kind === "unbound" ? (
+          <EmptyMedia variant="icon">
+            <Database aria-hidden="true" />
+          </EmptyMedia>
+        ) : null}
+        {emptyState.kind !== "prefix" && <EmptyTitle>{emptyState.title}</EmptyTitle>}
         <EmptyDescription>{emptyState.description}</EmptyDescription>
       </EmptyHeader>
       {canRefreshEmptyState && (

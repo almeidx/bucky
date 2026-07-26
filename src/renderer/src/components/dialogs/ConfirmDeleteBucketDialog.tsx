@@ -10,13 +10,16 @@ import {
   AlertDialogMedia,
   AlertDialogTitle,
 } from "#components/ui/alert-dialog";
-import { Field, FieldGroup, FieldLabel } from "#components/ui/field";
+import { Field, FieldError, FieldGroup, FieldLabel } from "#components/ui/field";
 import { Spinner } from "#components/ui/spinner";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
 import { Input } from "../ui/input.js";
 import { isDeleteBucketDisabled } from "./deleteDialogState.js";
 import { isLocalPinnedBucketRemoval } from "./dialogHelpers.js";
+import { typedConfirmationErrorMessage } from "./typedConfirmationValidation.js";
 import { usePendingDialogAction } from "./usePendingDialogAction.js";
+
+const TYPED_BUCKET_DELETE_CONFIRMATION_ERROR_ID = "typed-bucket-delete-confirmation-error";
 
 interface ConfirmDeleteBucketDialogProps {
   dialog: Extract<DialogState, { kind: "confirm-delete-bucket" }>;
@@ -31,6 +34,7 @@ export function ConfirmDeleteBucketDialog({
 }: ConfirmDeleteBucketDialogProps): ReactElement {
   const localPinRemoval = isLocalPinnedBucketRemoval(dialog.bucket);
   const deleteDisabled = isDeleteBucketDisabled(dialog);
+  const confirmationError = typedConfirmationErrorMessage(dialog.typed, dialog.bucket.name);
   const { pending, run } = usePendingDialogAction(confirmDeleteBucket);
 
   function submitDelete(event: FormEvent<HTMLFormElement>): void {
@@ -67,12 +71,20 @@ export function ConfirmDeleteBucketDialog({
             Typed bucket delete confirmation
           </FieldLabel>
           <Input
+            aria-describedby={
+              confirmationError ? TYPED_BUCKET_DELETE_CONFIRMATION_ERROR_ID : undefined
+            }
             aria-invalid={deleteDisabled}
             disabled={pending}
             id="typed-bucket-delete-confirmation"
             value={dialog.typed}
             onChange={(event) => setDialog({ ...dialog, typed: event.currentTarget.value })}
           />
+          {confirmationError && (
+            <FieldError id={TYPED_BUCKET_DELETE_CONFIRMATION_ERROR_ID}>
+              {confirmationError}
+            </FieldError>
+          )}
         </Field>
       </FieldGroup>
       <AlertDialogFooter>

@@ -5,6 +5,7 @@ import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Dialog, DialogContent } from "../ui/dialog.js";
 import { PresignDialog } from "./PresignDialog.js";
+import { PresignDialogResult } from "./PresignDialogResult.js";
 
 describe("PresignDialog", () => {
   afterEach(cleanup);
@@ -61,5 +62,25 @@ describe("PresignDialog", () => {
 
     expect(copyPresignedUrl).toHaveBeenCalledWith("https://signed.example.test/second");
     expect(confirmPresign).not.toHaveBeenCalled();
+  });
+
+  it("uses the default alert for successful-result expiry and credential caveats", () => {
+    const warning =
+      "This connection uses temporary credentials; the URL expires when the session token expires.";
+
+    render(
+      <PresignDialogResult
+        result={{
+          expiresInSeconds: 120,
+          url: "https://signed.example.test/result",
+          warnings: [warning],
+        }}
+        copyPresignedUrl={vi.fn<(url: string) => void>()}
+      />,
+    );
+
+    const alert = screen.getByText(warning).closest('[data-slot="alert"]');
+    expect(alert).toHaveClass("text-card-foreground");
+    expect(alert).not.toHaveClass("text-destructive");
   });
 });

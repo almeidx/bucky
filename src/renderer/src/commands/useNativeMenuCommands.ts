@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { BuckyApi } from "../../../preload/api.js";
+import { hasOpenAppTransientSurfaceElement } from "../shortcuts/appKeyboardShortcutSurfaceGuards.js";
 import {
   runNativeMenuCommand,
   type NativeMenuCommandRunnerContext,
@@ -15,7 +16,16 @@ export function useNativeMenuCommands(options: NativeMenuCommandOptions): void {
 
   useEffect(() => {
     return options.api.onNativeMenuCommand((command) => {
-      void runNativeMenuCommand(optionsRef.current, command);
+      const current = optionsRef.current;
+      void runNativeMenuCommand(
+        {
+          ...current,
+          transientSurfaceOpen:
+            current.transientSurfaceOpen ||
+            hasOpenAppTransientSurfaceElement(typeof document === "undefined" ? null : document),
+        },
+        command,
+      );
     });
   }, [options.api]);
 }

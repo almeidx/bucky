@@ -15,6 +15,10 @@ interface WorkspaceToolbarNavigationControlsProps {
   showSecondaryActions?: boolean;
 }
 
+// `focusableWhenDisabled` uses aria-disabled instead of the native :disabled state so Base UI
+// can keep tooltip triggers hoverable and focusable. Preserve the stock disabled opacity here.
+const FOCUSABLE_DISABLED_BUTTON_CLASS_NAME = "aria-disabled:opacity-50";
+
 export function WorkspaceToolbarNavigationControls({
   model,
   onNavigateHistory,
@@ -32,7 +36,9 @@ export function WorkspaceToolbarNavigationControls({
             render={
               <Button
                 aria-label={model.backButton.ariaLabel}
+                className={FOCUSABLE_DISABLED_BUTTON_CLASS_NAME}
                 disabled={model.backButton.disabled}
+                focusableWhenDisabled
                 onClick={() => onNavigateHistory("back")}
                 size="icon-lg"
                 type="button"
@@ -50,7 +56,9 @@ export function WorkspaceToolbarNavigationControls({
             render={
               <Button
                 aria-label={model.forwardButton.ariaLabel}
+                className={FOCUSABLE_DISABLED_BUTTON_CLASS_NAME}
                 disabled={model.forwardButton.disabled}
+                focusableWhenDisabled
                 onClick={() => onNavigateHistory("forward")}
                 size="icon-lg"
                 type="button"
@@ -68,7 +76,9 @@ export function WorkspaceToolbarNavigationControls({
             render={
               <Button
                 aria-label={model.upButton.ariaLabel}
+                className={FOCUSABLE_DISABLED_BUTTON_CLASS_NAME}
                 disabled={model.upButton.disabled}
+                focusableWhenDisabled
                 onClick={onNavigateUp}
                 size="icon-lg"
                 type="button"
@@ -107,8 +117,10 @@ export function WorkspaceToolbarNavigationControls({
               render={
                 <Button
                   aria-label={model.uploadButton.ariaLabel}
+                  className={FOCUSABLE_DISABLED_BUTTON_CLASS_NAME}
                   data-workspace-toolbar-control="upload"
                   disabled={model.uploadButton.disabled}
+                  focusableWhenDisabled
                   onClick={onUpload}
                   size="icon-lg"
                   type="button"

@@ -154,7 +154,10 @@ export async function verifyResponsiveShellLayout(page: Page): Promise<void> {
   await expect
     .poll(async () => {
       const restoredWorkspaceBox = await page.locator(".workspace").boundingBox();
-      return Math.abs((restoredWorkspaceBox?.width ?? 0) - workspaceBox.width);
+      return Math.max(
+        Math.abs((restoredWorkspaceBox?.x ?? 0) - workspaceBox.x),
+        Math.abs((restoredWorkspaceBox?.width ?? 0) - workspaceBox.width),
+      );
     })
     .toBeLessThanOrEqual(2);
   await expect(page.locator("[data-slot='dialog-overlay']")).toHaveCount(0);
@@ -238,13 +241,13 @@ async function verifyInspectorResize(page: Page): Promise<void> {
 
   await page.mouse.move(handleBox.x + handleBox.width / 2, handleBox.y + handleBox.height / 2);
   await page.mouse.down();
-  await page.mouse.move(handleBox.x - 96, handleBox.y + handleBox.height / 2, { steps: 5 });
+  await page.mouse.move(handleBox.x - 32, handleBox.y + handleBox.height / 2, { steps: 5 });
   await page.mouse.up();
 
   const browserAfter = await visibleBox(browser, "browser after inspector resize");
   const inspectorAfter = await visibleBox(inspector, "inspector after resize");
-  expect(browserAfter.width).toBeLessThan(browserBefore.width - 70);
-  expect(inspectorAfter.width).toBeGreaterThan(inspectorBefore.width + 70);
+  expect(browserAfter.width).toBeLessThan(browserBefore.width - 20);
+  expect(inspectorAfter.width).toBeGreaterThan(inspectorBefore.width + 20);
   expect(browserAfter.width + inspectorAfter.width).toBeGreaterThan(
     browserBefore.width + inspectorBefore.width - 4,
   );

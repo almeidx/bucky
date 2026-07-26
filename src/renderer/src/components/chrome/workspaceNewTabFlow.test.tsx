@@ -48,9 +48,9 @@ describe("workspace new tab flow", () => {
       "true",
     );
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("");
-    expect(screen.getByLabelText("Back")).toBeDisabled();
-    expect(screen.getByLabelText("Forward")).toBeDisabled();
-    expect(screen.getByLabelText("Up")).toBeDisabled();
+    expect(screen.getByLabelText("Back")).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByLabelText("Forward")).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByLabelText("Up")).toHaveAttribute("aria-disabled", "true");
   });
 
   it("surfaces failed new tab creation without unhandled rejection", async () => {

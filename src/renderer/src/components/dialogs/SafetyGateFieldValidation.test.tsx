@@ -1,0 +1,225 @@
+/* @vitest-environment jsdom */
+import "@testing-library/jest-dom/vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import type { ReactElement } from "react";
+import { afterEach, describe, expect, it } from "vitest";
+import { deleteConfirmationPlan } from "../../../../shared/model.js";
+import { AlertDialog, AlertDialogContent } from "#components/ui/alert-dialog";
+import type { DialogState, RenameDialogState } from "../../state/dialogStore.js";
+import { BatchRenameTypedConfirmation } from "./BatchRenameTypedConfirmation.js";
+import { ConfirmDeleteBucketDialog } from "./ConfirmDeleteBucketDialog.js";
+import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog.js";
+import { renameDialog, renameDialogSource } from "./renameDialogStateTestFixtures.js";
+import { SingleObjectRenameNameField } from "./SingleObjectRenameNameField.js";
+import { useRenameDialogForm } from "./useRenameDialogForm.js";
+
+afterEach(() => {
+  cleanup();
+});
+
+describe("safety-gate field validation", () => {
+  it("associates required and mismatch errors with batch rename confirmation", async () => {
+    const user = userEvent.setup();
+    render(
+      <BatchRenameConfirmationProbe
+        dialog={renameDialog({
+          singleObjectName: undefined,
+          typedTarget: "prefix",
+          typedValue: "docs/",
+        })}
+      />,
+    );
+
+    const confirmation = screen.getByRole("textbox", { name: "Typed rename confirmation" });
+    expectInvalidField(
+      confirmation,
+      'Type "docs/" to confirm.',
+      "batch-rename-typed-confirmation-error",
+    );
+
+    await user.type(confirmation, "wrong/");
+    expectInvalidField(
+      confirmation,
+      'Confirmation must exactly match "docs/".',
+      "batch-rename-typed-confirmation-error",
+    );
+
+    await user.clear(confirmation);
+    await user.type(confirmation, "docs/");
+    expectValidField(confirmation, "batch-rename-typed-confirmation-error");
+  });
+
+  it("treats an unchanged single rename as guidance and only an empty name as invalid", async () => {
+    const user = userEvent.setup();
+    render(
+      <SingleObjectRenameNameProbe dialog={renameDialog({ singleObjectName: "report.txt" })} />,
+    );
+
+    const name = screen.getByRole("textbox", { name: "New file name" });
+    const guidance = screen.getByText("Enter a different file name to make a change.");
+    expect(guidance).toHaveAttribute("data-slot", "field-description");
+    expect(guidance).toHaveAttribute("id", "single-object-rename-name-description");
+    expect(name).toHaveAttribute("aria-describedby", guidance.id);
+    expect(name).toHaveAttribute("aria-invalid", "false");
+    expect(name.closest('[data-slot="field"]')).toHaveAttribute("data-invalid", "false");
+
+    await user.clear(name);
+    expectInvalidField(name, "Enter a file name.", "single-object-rename-name-error");
+    expect(
+      screen.queryByText("Enter a different file name to make a change."),
+    ).not.toBeInTheDocument();
+
+    await user.type(name, "renamed.txt");
+    expectValidField(name, "single-object-rename-name-error");
+    expect(
+      screen.queryByText("Enter a different file name to make a change."),
+    ).not.toBeInTheDocument();
+  });
+
+  it("associates exact-value errors with recursive object deletion", () => {
+    const { rerender } = renderConfirmation(
+      <ConfirmDeleteDialog
+        confirmDelete={async () => undefined}
+        dialog={deleteObjectDialog("")}
+        setDialog={() => {}}
+      />,
+    );
+    const confirmation = screen.getByRole("textbox", { name: "Typed delete confirmation" });
+    expectInvalidField(confirmation, 'Type "docs/" to confirm.', "typed-delete-confirmation-error");
+
+    rerender(
+      <ConfirmationHarness>
+        <ConfirmDeleteDialog
+          confirmDelete={async () => undefined}
+          dialog={deleteObjectDialog("wrong/")}
+          setDialog={() => {}}
+        />
+      </ConfirmationHarness>,
+    );
+    expectInvalidField(
+      confirmation,
+      'Confirmation must exactly match "docs/".',
+      "typed-delete-confirmation-error",
+    );
+
+    rerender(
+      <ConfirmationHarness>
+        <ConfirmDeleteDialog
+          confirmDelete={async () => undefined}
+          dialog={deleteObjectDialog("docs/")}
+          setDialog={() => {}}
+        />
+      </ConfirmationHarness>,
+    );
+    expectValidField(confirmation, "typed-delete-confirmation-error");
+  });
+
+  it("associates exact-value errors with bucket deletion", () => {
+    const { rerender } = renderConfirmation(
+      <ConfirmDeleteBucketDialog
+        confirmDeleteBucket={async () => undefined}
+        dialog={deleteBucketDialog("")}
+        setDialog={() => {}}
+      />,
+    );
+    const confirmation = screen.getByRole("textbox", {
+      name: "Typed bucket delete confirmation",
+    });
+    expectInvalidField(
+      confirmation,
+      'Type "source-bucket" to confirm.',
+      "typed-bucket-delete-confirmation-error",
+    );
+
+    rerender(
+      <ConfirmationHarness>
+        <ConfirmDeleteBucketDialog
+          confirmDeleteBucket={async () => undefined}
+          dialog={deleteBucketDialog("wrong-bucket")}
+          setDialog={() => {}}
+        />
+      </ConfirmationHarness>,
+    );
+    expectInvalidField(
+      confirmation,
+      'Confirmation must exactly match "source-bucket".',
+      "typed-bucket-delete-confirmation-error",
+    );
+
+    rerender(
+      <ConfirmationHarness>
+        <ConfirmDeleteBucketDialog
+          confirmDeleteBucket={async () => undefined}
+          dialog={deleteBucketDialog("source-bucket")}
+          setDialog={() => {}}
+        />
+      </ConfirmationHarness>,
+    );
+    expectValidField(confirmation, "typed-bucket-delete-confirmation-error");
+  });
+});
+
+function BatchRenameConfirmationProbe({ dialog }: { dialog: RenameDialogState }): ReactElement {
+  const form = useRenameDialogForm({ confirmRename: async () => undefined, dialog });
+  return <BatchRenameTypedConfirmation dialog={dialog} form={form} onFieldChange={() => {}} />;
+}
+
+function SingleObjectRenameNameProbe({ dialog }: { dialog: RenameDialogState }): ReactElement {
+  const form = useRenameDialogForm({ confirmRename: async () => undefined, dialog });
+  return <SingleObjectRenameNameField dialog={dialog} form={form} onFieldChange={() => {}} />;
+}
+
+type ConfirmDeleteState = Extract<DialogState, { kind: "confirm-delete" }>;
+type DeleteBucketState = Extract<DialogState, { kind: "confirm-delete-bucket" }>;
+
+function deleteObjectDialog(typed: string): ConfirmDeleteState {
+  return {
+    keys: [],
+    kind: "confirm-delete",
+    plan: deleteConfirmationPlan({ bucket: "source-bucket", keys: [], prefixes: ["docs/"] }),
+    prefixes: ["docs/"],
+    source: renameDialogSource,
+    typed,
+  };
+}
+
+function deleteBucketDialog(typed: string): DeleteBucketState {
+  return {
+    bucket: { manuallyPinned: false, name: "source-bucket", status: "verified" },
+    kind: "confirm-delete-bucket",
+    source: {
+      connectionId: renameDialogSource.connectionId,
+      tabId: renameDialogSource.tabId,
+    },
+    typed,
+  };
+}
+
+function renderConfirmation(children: ReactElement): ReturnType<typeof render> {
+  return render(<ConfirmationHarness>{children}</ConfirmationHarness>);
+}
+
+function ConfirmationHarness({ children }: { children: ReactElement }): ReactElement {
+  return (
+    <AlertDialog defaultOpen>
+      <AlertDialogContent>{children}</AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+function expectInvalidField(control: HTMLElement, message: string, errorId: string): void {
+  const error = screen.getByText(message);
+  expect(error).toHaveAttribute("data-slot", "field-error");
+  expect(error).toHaveAttribute("id", errorId);
+  expect(control).toHaveAttribute("aria-describedby", errorId);
+  expect(control).toHaveAttribute("aria-invalid", "true");
+  expect(control.closest('[data-slot="field"]')).toHaveAttribute("data-invalid", "true");
+}
+
+function expectValidField(control: HTMLElement, errorId: string): void {
+  expect(control).not.toHaveAttribute("aria-describedby");
+  expect(control).toHaveAttribute("aria-invalid", "false");
+  expect(control.closest('[data-slot="field"]')).toHaveAttribute("data-invalid", "false");
+  expect(document.getElementById(errorId)).not.toBeInTheDocument();
+}

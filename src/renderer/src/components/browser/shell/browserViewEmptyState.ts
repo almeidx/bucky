@@ -4,6 +4,11 @@ import type { ObjectPageState } from "../../../state/objectPageStore.js";
 export type BrowserEmptyStateModel =
   | {
       description: string;
+      kind: "unbound";
+      title: string;
+    }
+  | {
+      description: string;
       kind: "prefix";
     }
   | {
@@ -13,10 +18,18 @@ export type BrowserEmptyStateModel =
     };
 
 export function browserEmptyStateModel(
-  activeTab: Pick<BrowseTabState, "filterText"> | undefined,
+  activeTab: Pick<BrowseTabState, "connectionId" | "filterText"> | undefined,
   page: Pick<ObjectPageState, "rows" | "status">,
   visibleRowCount: number,
 ): BrowserEmptyStateModel {
+  if (!activeTab?.connectionId) {
+    return {
+      description: "Select a connection in the sidebar to browse its buckets and objects.",
+      kind: "unbound",
+      title: page.status,
+    };
+  }
+
   const hasActiveFilter = Boolean(activeTab?.filterText.trim());
   if (hasActiveFilter && page.rows.length > 0 && visibleRowCount === 0) {
     return {

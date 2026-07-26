@@ -8,6 +8,20 @@ import {
 } from "./browserViewModelStateTestHelpers.js";
 
 describe("browser view model empty state", () => {
+  it("presents an unbound tab with its existing status and sidebar guidance", () => {
+    expect(
+      buildBrowserViewModel({
+        activeTab: browserTab({ bucket: undefined, connectionId: undefined }),
+        connections: [browserConnection()],
+        page: browserObjectPage([], { status: "Choose a connection." }),
+      }).emptyState,
+    ).toEqual({
+      description: "Select a connection in the sidebar to browse its buckets and objects.",
+      kind: "unbound",
+      title: "Choose a connection.",
+    });
+  });
+
   it("derives empty refresh affordances from active location and page state", () => {
     expect(
       buildBrowserViewModel({

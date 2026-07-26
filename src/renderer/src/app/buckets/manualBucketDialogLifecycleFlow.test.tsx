@@ -76,8 +76,7 @@ describe("manual bucket dialog lifecycle flow", () => {
 
     const reopenedDialog = await openManualBucketDialog(user);
     const reopenedInput = within(reopenedDialog).getByLabelText(manualBucketInputName);
-    await nextTick();
-    expect(reopenedInput).toHaveFocus();
+    await waitFor(() => expect(reopenedInput).toHaveFocus());
     expect(reopenedInput).toHaveValue("");
   });
 });

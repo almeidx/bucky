@@ -1,14 +1,11 @@
-import { useState, type ReactElement } from "react";
+import type { ReactElement } from "react";
 import { Badge } from "../ui/badge.js";
 import { ScrollArea } from "../ui/scroll-area.js";
 import { Separator } from "../ui/separator.js";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs.js";
+import { TabsContent, TabsList, TabsTrigger } from "../ui/tabs.js";
 import { OperationReportList } from "./OperationReportList.js";
 import { TransferList } from "./TransferList.js";
 import {
-  defaultTransferActivityTab,
-  transferActivityEntryCount,
-  transferActivityTabHasEntries,
   type TransferActivitySection,
   type TransferActivitySections,
   type TransferActivityTab,
@@ -18,12 +15,33 @@ import type {
   TransferDrawerTransferActions,
 } from "./transferDrawerTypes.js";
 
-interface TransferActivityTabsProps
+interface TransferActivityPanelsProps
   extends TransferDrawerOperationActions, TransferDrawerTransferActions {
   sections: TransferActivitySections;
 }
 
-export function TransferActivityTabs({
+export function TransferActivityTabList({
+  activeCount,
+  historyCount,
+}: {
+  activeCount: number;
+  historyCount: number;
+}): ReactElement {
+  return (
+    <TabsList aria-label="Transfer activity">
+      <TabsTrigger disabled={activeCount === 0} value="active">
+        Active
+        <Badge variant="secondary">{activeCount}</Badge>
+      </TabsTrigger>
+      <TabsTrigger disabled={historyCount === 0} value="history">
+        History
+        <Badge variant="secondary">{historyCount}</Badge>
+      </TabsTrigger>
+    </TabsList>
+  );
+}
+
+export function TransferActivityPanels({
   sections,
   onCancel,
   onCancelOperation,
@@ -32,32 +50,9 @@ export function TransferActivityTabs({
   onReveal,
   onRetry,
   onRetryOperation,
-}: TransferActivityTabsProps): ReactElement {
-  const [preferredTab, setPreferredTab] = useState<TransferActivityTab>(() =>
-    defaultTransferActivityTab(sections),
-  );
-  const selectedTab = transferActivityTabHasEntries(sections, preferredTab)
-    ? preferredTab
-    : defaultTransferActivityTab(sections);
-  const activeCount = transferActivityEntryCount(sections.active);
-  const historyCount = transferActivityEntryCount(sections.history);
-
+}: TransferActivityPanelsProps): ReactElement {
   return (
-    <Tabs
-      className="min-h-0 flex-1"
-      value={selectedTab}
-      onValueChange={(value) => setPreferredTab(value as TransferActivityTab)}
-    >
-      <TabsList aria-label="Transfer activity">
-        <TabsTrigger disabled={activeCount === 0} value="active">
-          Active
-          <Badge variant="secondary">{activeCount}</Badge>
-        </TabsTrigger>
-        <TabsTrigger disabled={historyCount === 0} value="history">
-          History
-          <Badge variant="secondary">{historyCount}</Badge>
-        </TabsTrigger>
-      </TabsList>
+    <>
       <TransferActivityPanel
         history={false}
         section={sections.active}
@@ -82,7 +77,7 @@ export function TransferActivityTabs({
         onRetry={onRetry}
         onRetryOperation={onRetryOperation}
       />
-    </Tabs>
+    </>
   );
 }
 

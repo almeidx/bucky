@@ -21,6 +21,14 @@ describe("metadata dialog change-detection flow", () => {
       user,
       warning: "No metadata changes were provided.",
     });
+    const rewriteGuidance = screen
+      .getByText(/MetadataDirective=REPLACE/u)
+      .closest('[data-slot="alert"]');
+    expect(rewriteGuidance).toHaveClass("text-card-foreground");
+    expect(rewriteGuidance).not.toHaveClass("text-destructive");
+    expect(
+      screen.getByText("No metadata changes were provided.").closest('[data-slot="alert"]'),
+    ).toHaveClass("text-destructive");
 
     await user.clear(screen.getByLabelText("Content type"));
     await user.type(screen.getByLabelText("Content type"), "application/vnd.bucky+json");

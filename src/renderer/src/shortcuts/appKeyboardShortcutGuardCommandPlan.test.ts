@@ -38,26 +38,41 @@ describe("app keyboard shortcut guard command plan", () => {
     );
   });
 
-  it("blocks object-selection commands while transient surfaces are open", () => {
-    expect(
-      resolveShortcutPlan({
-        activeTab: makeTab({ selectedKeys: [objectRow.key] }),
-        event: keyEvent("Escape"),
-        previewOverlayOpen: true,
-        selectedRows: [objectRow],
-      }),
-    ).toEqual({ commands: [], preventDefault: false });
-    expect(
-      resolveShortcutPlan({
-        event: keyEvent("f", { ctrlKey: true }),
-        paletteOpen: true,
-      }),
-    ).toEqual({ commands: [], preventDefault: false });
-    expect(
-      resolveShortcutPlan({
-        event: keyEvent("w", { ctrlKey: true }),
-        paletteOpen: true,
-      }),
-    ).toEqual({ commands: [{ command: "close-active-tab" }], preventDefault: true });
+  it.each([
+    ["bucket context menu", { bucketContextMenuOpen: true }],
+    ["context menu", { contextMenuOpen: true }],
+    ["diagnostics sheet", { diagnosticsOpen: true }],
+    ["dialog", { dialogOpen: true }],
+    ["command palette", { paletteOpen: true }],
+    ["preview overlay", { previewOverlayOpen: true }],
+  ] as const)("blocks every workspace shortcut while the %s is open", (_surface, state) => {
+    const activeTab = makeTab({ selectedKeys: [objectRow.key] });
+    const events = [
+      keyEvent("l", { ctrlKey: true }),
+      keyEvent("f", { ctrlKey: true }),
+      keyEvent("r", { ctrlKey: true }),
+      keyEvent("w", { ctrlKey: true }),
+      keyEvent("i", { ctrlKey: true }),
+      keyEvent("d", { ctrlKey: true }),
+      keyEvent("u", { ctrlKey: true }),
+      keyEvent("c", { ctrlKey: true }),
+      keyEvent("a", { ctrlKey: true }),
+      keyEvent("Escape"),
+      keyEvent("Delete"),
+      keyEvent("F2"),
+      keyEvent(" "),
+    ];
+
+    for (const event of events) {
+      expect(
+        resolveShortcutPlan({
+          activeTab,
+          event,
+          selectedRows: [objectRow],
+          visibleRows: [objectRow],
+          ...state,
+        }),
+      ).toEqual({ commands: [], preventDefault: false });
+    }
   });
 });

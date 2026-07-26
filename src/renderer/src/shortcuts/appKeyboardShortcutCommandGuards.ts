@@ -5,6 +5,7 @@ type ObjectSelectionShortcutGateOptions = Pick<
   AppKeyboardShortcutCommandPlanOptions,
   | "bucketContextMenuOpen"
   | "contextMenuOpen"
+  | "diagnosticsOpen"
   | "dialogOpen"
   | "event"
   | "paletteOpen"
@@ -14,6 +15,7 @@ type ObjectSelectionShortcutGateOptions = Pick<
 export function isAppObjectSelectionShortcutAllowed({
   bucketContextMenuOpen,
   contextMenuOpen,
+  diagnosticsOpen,
   dialogOpen,
   event,
   paletteOpen,
@@ -22,6 +24,7 @@ export function isAppObjectSelectionShortcutAllowed({
   return shouldHandleObjectSelectionShortcut({
     bucketContextMenuOpen,
     contextMenuOpen,
+    diagnosticsOpen,
     dialogOpen,
     paletteOpen,
     previewOverlayOpen,

@@ -46,6 +46,7 @@ export function shortcutResolutionContext(
   return {
     bucketContextMenuOpen: false,
     contextMenuOpen: false,
+    diagnosticsOpen: false,
     dialogOpen: false,
     paletteOpen: false,
     previewOverlayOpen: false,

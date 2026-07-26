@@ -58,6 +58,7 @@ function shortcutOptions(patch: Partial<ShortcutOptions> = {}): ShortcutOptions 
   return {
     bucketContextMenuOpen: false,
     contextMenuOpen: false,
+    diagnosticsOpen: false,
     dialogOpen: false,
     event: keyEvent("Escape"),
     objectContextHasKeyboardFocus: true,

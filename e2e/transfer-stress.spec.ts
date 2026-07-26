@@ -10,14 +10,37 @@ test("keeps dense transfer activity bounded and reachable in a compact workspace
     await expect(page.getByText("manifest.json").first()).toBeVisible();
 
     const drawer = page.getByRole("region", { name: "Transfers" });
-    for (const width of [960, 1280, 1360]) {
+    for (const width of [960, 1280, 1360, 1580]) {
       await page.setViewportSize({ width, height: 640 });
-      await expect(page.locator(".content-grid")).toHaveCSS("flex-direction", "column");
+      await expect(page.locator(".content-grid")).toHaveCSS(
+        "flex-direction",
+        width < 1528 ? "column" : "row",
+      );
       const drawerBox = await drawer.boundingBox();
       expect(drawerBox?.height).toBeLessThanOrEqual(145);
       const browserBox = await page.locator(".browser-panel").boundingBox();
       expect(browserBox?.height).toBeGreaterThan(140);
+      const activeViewportBox = await drawer
+        .locator("[data-slot='scroll-area-viewport']:visible")
+        .boundingBox();
+      const firstTransferBox = await drawer
+        .getByText("active/running-01.bin")
+        .locator("xpath=ancestor::*[@data-slot='item'][1]")
+        .boundingBox();
+      expect(firstTransferBox?.y ?? 0).toBeGreaterThanOrEqual((activeViewportBox?.y ?? 0) - 1);
+      expect(
+        firstTransferBox ? firstTransferBox.y + firstTransferBox.height : Number.POSITIVE_INFINITY,
+      ).toBeLessThanOrEqual(
+        activeViewportBox ? activeViewportBox.y + activeViewportBox.height + 1 : 0,
+      );
     }
+    const diagnosticsBox = await page
+      .getByRole("button", { name: "Open diagnostics" })
+      .boundingBox();
+    const wideDrawerBox = await drawer.boundingBox();
+    expect(
+      diagnosticsBox ? diagnosticsBox.y + diagnosticsBox.height : Number.POSITIVE_INFINITY,
+    ).toBeLessThan(wideDrawerBox?.y ?? 0);
     const activityTabs = drawer.getByRole("tablist", { name: "Transfer activity" });
     const activeTab = activityTabs.getByRole("tab", { name: /Active/u });
     const historyTab = activityTabs.getByRole("tab", { name: /History/u });

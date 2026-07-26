@@ -75,7 +75,7 @@ export function PresignDialogResult({
             </Field>
           </FieldGroup>
           {result.warnings.map((warning) => (
-            <Alert key={warning} variant="destructive">
+            <Alert key={warning}>
               <AlertDescription>{warning}</AlertDescription>
             </Alert>
           ))}

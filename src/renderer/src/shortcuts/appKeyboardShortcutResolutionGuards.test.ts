@@ -23,6 +23,9 @@ describe("app keyboard shortcut resolution guards", () => {
       shouldHandleObjectSelectionShortcut(shortcutResolutionContext({ dialogOpen: true })),
     ).toBe(false);
     expect(
+      shouldHandleObjectSelectionShortcut(shortcutResolutionContext({ diagnosticsOpen: true })),
+    ).toBe(false);
+    expect(
       shouldHandleObjectSelectionShortcut(shortcutResolutionContext({ paletteOpen: true })),
     ).toBe(false);
     expect(

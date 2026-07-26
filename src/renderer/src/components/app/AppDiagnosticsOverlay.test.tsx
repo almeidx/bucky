@@ -49,15 +49,15 @@ describe("AppDiagnosticsOverlay", () => {
     expect(within(panel).getByText("Provider denied the request.")).toBeInTheDocument();
   });
 
-  it("renders the closed toggle before diagnostics are opened", () => {
-    render(
+  it("renders nothing while closed because the trigger belongs to the workspace toolbar", () => {
+    const { container } = render(
       <AppDiagnosticsOverlay
         onSetOpen={vi.fn<() => Promise<void>>(async () => undefined)}
         onVerboseLoggingChange={vi.fn<() => Promise<void>>(async () => undefined)}
       />,
     );
 
-    expect(screen.getByLabelText("Open diagnostics")).toBeInTheDocument();
+    expect(container).toBeEmptyDOMElement();
     expect(screen.queryByRole("dialog", { name: "Diagnostics" })).not.toBeInTheDocument();
   });
 });

@@ -5,6 +5,7 @@ import {
   isObjectContextKeyboardFocus,
   isTableKeyboardFocus,
 } from "./appKeyboardShortcutResolution.js";
+import { hasOpenAppTransientSurfaceElement } from "./appKeyboardShortcutSurfaceGuards.js";
 import type { AppKeyboardShortcutListenerOptions } from "./appKeyboardShortcutTypes.js";
 
 export function createAppKeyboardShortcutListener(
@@ -28,11 +29,16 @@ export function createAppKeyboardShortcutListener(
   }
 
   return (event) => {
+    if (hasOpenAppTransientSurfaceElement(document)) {
+      return;
+    }
+
     const hasTableFocus = tableHasKeyboardFocus();
     const plan = resolveAppKeyboardShortcutCommands({
       activeTab: options.activeTab,
       bucketContextMenuOpen: options.bucketContextMenuOpen,
       contextMenuOpen: options.contextMenuOpen,
+      diagnosticsOpen: options.diagnosticsOpen,
       dialogOpen: options.dialog.kind !== "none",
       event,
       keyboardRowIndex:

@@ -1,13 +1,14 @@
 /* @vitest-environment jsdom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { makeObjectRow } from "../../../../../../shared/model.js";
 import {
   chooseInspectorAction,
   connectionId,
+  deferred,
   emitNativeMenuCommand,
   installAppTestHooks,
   renderWithMockApi,
@@ -64,6 +65,15 @@ describe("optimistic delete flow", () => {
     const refreshedRows = [
       makeObjectRow({ key: "README.md", prefix: "", type: "object", size: 1200 }),
     ];
+    const refreshedPage = {
+      bucket: "example-backups",
+      prefix: "",
+      rows: refreshedRows,
+      isTruncated: false,
+      loadedCount: 1,
+      statusMessage: "End of prefix.",
+    };
+    const refresh = deferred<typeof refreshedPage>();
     const listPrefix = vi
       .fn()
       .mockResolvedValueOnce({
@@ -77,23 +87,21 @@ describe("optimistic delete flow", () => {
         loadedCount: 2,
         statusMessage: "End of prefix.",
       })
-      .mockResolvedValue({
-        bucket: "example-backups",
-        prefix: "",
-        rows: refreshedRows,
-        isTruncated: false,
-        loadedCount: 1,
-        statusMessage: "End of prefix.",
-      });
+      .mockImplementationOnce(() => refresh.promise);
     const { api } = await renderWithMockApi({ api: { listPrefix } });
     const user = userEvent.setup();
     const objectList = await screen.findByRole("grid", { name: "Object list" });
 
     await selectManifest(user);
+    await emitNativeMenuCommand(api, "refresh");
+    await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(2));
     await chooseInspectorAction(user, "Delete object");
     const dialog = await screen.findByRole("alertdialog", { name: "Delete" });
 
-    await emitNativeMenuCommand(api, "refresh");
+    await act(async () => {
+      refresh.resolve(refreshedPage);
+      await refresh.promise;
+    });
     await waitFor(() =>
       expect(
         within(objectList).queryByRole("rowheader", { hidden: true, name: "manifest.json" }),

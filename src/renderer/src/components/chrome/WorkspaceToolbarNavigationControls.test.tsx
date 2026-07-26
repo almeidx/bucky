@@ -1,0 +1,83 @@
+/* @vitest-environment jsdom */
+import "@testing-library/jest-dom/vitest";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { TooltipProvider } from "#components/ui/tooltip";
+import { WorkspaceToolbarNavigationControls } from "./WorkspaceToolbarNavigationControls.js";
+
+afterEach(() => {
+  cleanup();
+});
+
+describe("WorkspaceToolbarNavigationControls", () => {
+  it("keeps disabled tooltip triggers focusable, inert, and grouped as direct buttons", async () => {
+    const onNavigateHistory = vi.fn<(direction: "back" | "forward") => void>();
+    const onNavigateUp = vi.fn<() => void>();
+    const onRefresh = vi.fn<() => void>();
+    const onUpload = vi.fn<() => void>();
+    const user = userEvent.setup();
+
+    render(
+      <TooltipProvider>
+        <WorkspaceToolbarNavigationControls
+          model={{
+            backButton: disabledButton("Back"),
+            forwardButton: disabledButton("Forward"),
+            upButton: disabledButton("Up"),
+            uploadButton: disabledButton("Upload files or folders"),
+          }}
+          onNavigateHistory={onNavigateHistory}
+          onNavigateUp={onNavigateUp}
+          onRefresh={onRefresh}
+          onUpload={onUpload}
+        />
+      </TooltipProvider>,
+    );
+
+    const group = screen.getByRole("group", { name: "Browser navigation" });
+    const groupedButtons = within(group).getAllByRole("button");
+    expect(groupedButtons).toHaveLength(3);
+    for (const button of groupedButtons) {
+      expect(button.parentElement).toBe(group);
+      expect(button).toHaveAttribute("aria-disabled", "true");
+      expect(button).not.toHaveAttribute("disabled");
+      expect(button).toHaveAttribute("data-slot", "button");
+      expect(button).toHaveClass("aria-disabled:opacity-50");
+    }
+
+    const back = screen.getByRole("button", { name: "Back" });
+    await user.hover(back);
+    expect(
+      await screen.findByText("Back", { selector: '[data-slot="tooltip-content"]' }),
+    ).toBeVisible();
+    await user.unhover(back);
+    await waitFor(() =>
+      expect(
+        screen.queryByText("Back", { selector: '[data-slot="tooltip-content"]' }),
+      ).not.toBeInTheDocument(),
+    );
+
+    back.focus();
+    expect(back).toHaveFocus();
+    expect(
+      await screen.findByText("Back", { selector: '[data-slot="tooltip-content"]' }),
+    ).toBeVisible();
+
+    await user.click(back);
+    back.focus();
+    await user.keyboard("{Enter} ");
+    await user.click(screen.getByRole("button", { name: "Up" }));
+    await user.click(screen.getByRole("button", { name: "Upload files or folders" }));
+    expect(onNavigateHistory).not.toHaveBeenCalled();
+    expect(onNavigateUp).not.toHaveBeenCalled();
+    expect(onUpload).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    expect(onRefresh).toHaveBeenCalledOnce();
+  });
+});
+
+function disabledButton(label: string) {
+  return { ariaLabel: label, disabled: true, tooltip: label };
+}

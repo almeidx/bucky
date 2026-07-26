@@ -10,13 +10,16 @@ import {
   AlertDialogMedia,
   AlertDialogTitle,
 } from "#components/ui/alert-dialog";
-import { Field, FieldGroup, FieldLabel } from "#components/ui/field";
+import { Field, FieldError, FieldGroup, FieldLabel } from "#components/ui/field";
 import { Spinner } from "#components/ui/spinner";
 import { PreviewItemList } from "#components/PreviewItemList";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
 import { Input } from "../ui/input.js";
 import { isConfirmDeleteDisabled } from "./deleteDialogState.js";
+import { typedConfirmationErrorMessage } from "./typedConfirmationValidation.js";
 import { usePendingDialogAction } from "./usePendingDialogAction.js";
+
+const TYPED_DELETE_CONFIRMATION_ERROR_ID = "typed-delete-confirmation-error";
 
 interface ConfirmDeleteDialogProps {
   dialog: Extract<DialogState, { kind: "confirm-delete" }>;
@@ -30,6 +33,7 @@ export function ConfirmDeleteDialog({
   confirmDelete,
 }: ConfirmDeleteDialogProps): ReactElement {
   const deleteDisabled = isConfirmDeleteDisabled(dialog);
+  const confirmationError = typedConfirmationErrorMessage(dialog.typed, dialog.plan.typedValue);
   const { pending, run } = usePendingDialogAction(confirmDelete);
 
   function submitDelete(event: FormEvent<HTMLFormElement>): void {
@@ -61,12 +65,16 @@ export function ConfirmDeleteDialog({
               Typed delete confirmation
             </FieldLabel>
             <Input
+              aria-describedby={confirmationError ? TYPED_DELETE_CONFIRMATION_ERROR_ID : undefined}
               aria-invalid={deleteDisabled}
               disabled={pending}
               id="typed-delete-confirmation"
               value={dialog.typed}
               onChange={(event) => setDialog({ ...dialog, typed: event.currentTarget.value })}
             />
+            {confirmationError && (
+              <FieldError id={TYPED_DELETE_CONFIRMATION_ERROR_ID}>{confirmationError}</FieldError>
+            )}
           </Field>
         </FieldGroup>
       )}

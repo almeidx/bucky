@@ -1,3 +1,4 @@
+import { useStore } from "@tanstack/react-form";
 import { KeyRound } from "lucide-react";
 import { type ReactElement } from "react";
 import { Button } from "#components/ui/button";
@@ -27,9 +28,11 @@ export function PresignDialog({
   onFilenameChange(filename: string): void;
 }): ReactElement {
   const form = usePresignDialogForm({ confirmPresign, expires, filename });
+  const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
 
   return (
     <form
+      aria-busy={isSubmitting}
       className={DIALOG_FORM_LAYOUT_CLASS_NAME}
       noValidate
       onSubmit={(event) => {

@@ -19,6 +19,7 @@ describe("app controller surface top-bar action input builder", () => {
       "refreshPrefix",
       "requestLoadAll",
       "requestUpload",
+      "setDiagnosticsOpen",
       "toggleInspector",
       "toggleTransferDrawer",
       "updateFilterText",
@@ -37,6 +38,7 @@ describe("app controller surface top-bar action input builder", () => {
     expect(input.refreshPrefix).toBe(options.browserActions.prefixPageListActions.refreshPrefix);
     expect(input.requestLoadAll).toBe(options.browserActions.loadAllActions.requestLoadAll);
     expect(input.requestUpload).toBe(options.transferActions.requestUpload);
+    expect(input.setDiagnosticsOpen).toBe(options.chromeActions.layoutActions.setDiagnosticsOpen);
     expect(input.toggleInspector).toBe(options.chromeActions.layoutActions.toggleInspector);
     expect(input.toggleTransferDrawer).toBe(
       options.chromeActions.layoutActions.toggleTransferDrawer,

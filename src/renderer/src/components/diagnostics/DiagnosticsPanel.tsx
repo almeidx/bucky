@@ -1,19 +1,9 @@
-import { TerminalSquare } from "lucide-react";
 import type { ReactElement } from "react";
 import type { DiagnosticEntry } from "../../../../shared/types.js";
-import { Button } from "../ui/button.js";
 import { Field, FieldContent, FieldDescription, FieldTitle } from "../ui/field.js";
 import { Separator } from "../ui/separator.js";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "../ui/sheet.js";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "../ui/sheet.js";
 import { Switch } from "../ui/switch.js";
-import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.js";
 import { DiagnosticsEntriesList } from "./DiagnosticsEntriesList.js";
 import { buildDiagnosticsPanelModel } from "./diagnosticsPanelModel.js";
 
@@ -41,28 +31,6 @@ export function DiagnosticsPanel({
         }
       }}
     >
-      {!open && (
-        <Tooltip>
-          <SheetTrigger
-            render={
-              <TooltipTrigger
-                render={
-                  <Button
-                    aria-label="Open diagnostics"
-                    className="fixed right-6 bottom-14"
-                    size="icon-lg"
-                    type="button"
-                    variant="outline"
-                  />
-                }
-              />
-            }
-          >
-            <TerminalSquare data-icon="inline-start" />
-          </SheetTrigger>
-          <TooltipContent>Open diagnostics</TooltipContent>
-        </Tooltip>
-      )}
       <SheetContent>
         <SheetHeader>
           <SheetTitle>Diagnostics</SheetTitle>

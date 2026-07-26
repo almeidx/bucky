@@ -119,8 +119,8 @@ describe("direct jump history flow", () => {
         }),
       ),
     );
-    expect(screen.getByLabelText("Back")).toBeDisabled();
-    expect(screen.getByLabelText("Forward")).toBeDisabled();
+    expect(screen.getByLabelText("Back")).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByLabelText("Forward")).toHaveAttribute("aria-disabled", "true");
     expect(await screen.findByText("app.json")).toBeInTheDocument();
   });
 });

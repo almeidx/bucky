@@ -21,6 +21,7 @@ export interface WorkspaceTopBarActionsOptions {
   refreshPrefix: PrefixPageListActions["refreshPrefix"];
   requestLoadAll: LoadAllActions["requestLoadAll"];
   requestUpload: TransferActions["requestUpload"];
+  setDiagnosticsOpen: LayoutActions["setDiagnosticsOpen"];
   toggleInspector: LayoutActions["toggleInspector"];
   toggleTransferDrawer: LayoutActions["toggleTransferDrawer"];
   updateFilterText: ObjectTableViewStateActions["updateFilterText"];
@@ -34,6 +35,7 @@ export interface WorkspaceTopBarActions {
   onNavigateHistory(direction: "back" | "forward"): void;
   onNavigateUp(): void;
   onNewTab(): void;
+  onOpenDiagnostics(): void;
   onPathSubmit(value: string): Promise<void>;
   onRefresh(): void;
   onRequestLoadAll(reason: "filter" | "manual" | "sort"): void;
@@ -53,6 +55,7 @@ export function useWorkspaceTopBarActions({
   refreshPrefix,
   requestLoadAll,
   requestUpload,
+  setDiagnosticsOpen,
   toggleInspector,
   toggleTransferDrawer,
   updateFilterText,
@@ -67,6 +70,7 @@ export function useWorkspaceTopBarActions({
     onNavigateHistory: (direction) => void navigateHistory(direction),
     onNavigateUp: () => void navigateUp(),
     onNewTab: () => void openNewTab(),
+    onOpenDiagnostics: () => void setDiagnosticsOpen(true),
     onPathSubmit: jumpPath,
     onRefresh: () => {
       if (activeTab) {

@@ -68,4 +68,34 @@ describe("ObjectTableEmptyState", () => {
       ),
     ).toHaveAttribute("data-slot", "empty-description");
   });
+
+  it("uses stock icon media, a title, and sidebar guidance for an unbound tab", () => {
+    render(
+      <ObjectTableEmptyState
+        canRefreshEmptyState={false}
+        emptyState={{
+          description: "Select a connection in the sidebar to browse its buckets and objects.",
+          kind: "unbound",
+          title: "Choose a connection.",
+        }}
+        emptyRefreshLabel="Retry refresh"
+        loading={false}
+        onRefresh={vi.fn<() => void>()}
+      />,
+    );
+
+    const title = screen.getByText("Choose a connection.");
+    const emptyState = title.closest('[data-slot="empty"]');
+
+    expect(title).toHaveAttribute("data-slot", "empty-title");
+    expect(
+      screen.getByText("Select a connection in the sidebar to browse its buckets and objects."),
+    ).toHaveAttribute("data-slot", "empty-description");
+    expect(emptyState?.querySelector('[data-slot="empty-icon"]')).toHaveAttribute(
+      "data-variant",
+      "icon",
+    );
+    expect(emptyState?.querySelector(".lucide-database")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.queryByRole("button", { name: "Retry refresh" })).not.toBeInTheDocument();
+  });
 });

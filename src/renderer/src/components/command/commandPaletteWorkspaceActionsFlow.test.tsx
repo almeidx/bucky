@@ -1,7 +1,7 @@
 /* @vitest-environment jsdom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -44,9 +44,9 @@ describe("command palette workspace actions flow", () => {
         expect.objectContaining({ diagnosticsOpen: true }),
       ),
     );
-    expect(await screen.findByLabelText("Diagnostics")).toBeInTheDocument();
-
-    await runPaletteCommand(user, "Close Diagnostics", "diagnostics");
+    const diagnostics = await screen.findByRole("dialog", { name: "Diagnostics" });
+    expect(diagnostics).toBeInTheDocument();
+    await user.click(within(diagnostics).getByRole("button", { name: "Close" }));
     await waitFor(() =>
       expect(api.setLayout).toHaveBeenLastCalledWith(
         expect.objectContaining({ diagnosticsOpen: false }),

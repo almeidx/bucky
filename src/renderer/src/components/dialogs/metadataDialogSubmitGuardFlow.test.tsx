@@ -101,6 +101,10 @@ describe("metadata dialog submit guard flow", () => {
       await submitMetadataRewrite(user, dialog);
 
       await expectProblemMetadataRewriteStarted(api);
+      expect(screen.getByLabelText("Rewriting metadata").closest("form")).toHaveAttribute(
+        "aria-busy",
+        "true",
+      );
       await switchActiveTab();
       await act(async () => {
         metadataStart.reject(new Error("Metadata queue unavailable."));

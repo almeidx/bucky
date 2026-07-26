@@ -25,7 +25,8 @@ describe("metadata dialog archive restore guard flow", () => {
       },
     });
 
-    expect(await screen.findByText(/restored first/u)).toBeInTheDocument();
+    const restoreWarning = await screen.findByText(/restored first/u);
+    expect(restoreWarning.closest('[data-slot="alert"]')).toHaveClass("text-destructive");
 
     fireEvent.change(screen.getByLabelText("Content type"), {
       target: { value: "application/vnd.bucky+json" },

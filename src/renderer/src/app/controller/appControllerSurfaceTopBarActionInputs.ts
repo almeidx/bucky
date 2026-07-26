@@ -15,7 +15,7 @@ export function buildSurfaceWorkspaceTopBarActionsOptions({
     tableViewStateActions: { updateFilterText },
   } = browserActions;
   const {
-    layoutActions: { toggleInspector, toggleTransferDrawer },
+    layoutActions: { setDiagnosticsOpen, toggleInspector, toggleTransferDrawer },
   } = chromeActions;
   const { requestUpload } = transferActions;
 
@@ -30,6 +30,7 @@ export function buildSurfaceWorkspaceTopBarActionsOptions({
     refreshPrefix,
     requestLoadAll,
     requestUpload,
+    setDiagnosticsOpen,
     toggleInspector,
     toggleTransferDrawer,
     updateFilterText,

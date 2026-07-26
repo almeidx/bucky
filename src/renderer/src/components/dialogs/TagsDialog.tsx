@@ -1,3 +1,4 @@
+import { useStore } from "@tanstack/react-form";
 import { Check } from "lucide-react";
 import type { ReactElement } from "react";
 import { Button } from "#components/ui/button";
@@ -19,9 +20,11 @@ interface TagsDialogProps {
 
 export function TagsDialog({ dialog, setDialog, confirmTags }: TagsDialogProps): ReactElement {
   const form = useTagDialogForm({ confirmTags, tags: dialog.tags });
+  const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
 
   return (
     <form
+      aria-busy={isSubmitting}
       className={DIALOG_FORM_LAYOUT_CLASS_NAME}
       noValidate
       onSubmit={(event) => {

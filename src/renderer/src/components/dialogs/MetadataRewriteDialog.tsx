@@ -1,3 +1,4 @@
+import { useStore } from "@tanstack/react-form";
 import { ReactElement } from "react";
 import { Check } from "lucide-react";
 import { Alert, AlertDescription } from "#components/ui/alert";
@@ -12,7 +13,8 @@ import {
   metadataDialogHasChanges,
   metadataDialogHasDuplicateUserMetadata,
   metadataDialogHasInvalidUserMetadata,
-  metadataDialogWarnings,
+  metadataDialogOperationalWarnings,
+  metadataDialogUserMetadataWarnings,
 } from "./metadataRewriteValidationState.js";
 import { metadataDialogWithFormValues, useMetadataRewriteForm } from "./useMetadataRewriteForm.js";
 
@@ -28,9 +30,11 @@ export function MetadataRewriteDialog({
   confirmMetadata,
 }: MetadataRewriteDialogProps): ReactElement {
   const form = useMetadataRewriteForm({ confirmMetadata, dialog });
+  const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
 
   return (
     <form
+      aria-busy={isSubmitting}
       className={DIALOG_FORM_LAYOUT_CLASS_NAME}
       noValidate
       onSubmit={(event) => {
@@ -49,11 +53,24 @@ export function MetadataRewriteDialog({
       >
         {([values, canSubmit, isSubmitting]) => {
           const currentDialog = metadataDialogWithFormValues(dialog, values);
+          const userMetadataWarnings = metadataDialogUserMetadataWarnings(currentDialog);
+          const [rewriteGuidance, ...blockingWarnings] =
+            metadataDialogOperationalWarnings(currentDialog);
           return (
             <>
               <DialogScrollableBody>
-                <MetadataRewriteFields dialog={dialog} form={form} setDialog={setDialog} />
-                {metadataDialogWarnings(currentDialog).map((warning) => (
+                <MetadataRewriteFields
+                  dialog={dialog}
+                  form={form}
+                  setDialog={setDialog}
+                  userMetadataWarnings={userMetadataWarnings}
+                />
+                {rewriteGuidance && (
+                  <Alert>
+                    <AlertDescription>{rewriteGuidance}</AlertDescription>
+                  </Alert>
+                )}
+                {blockingWarnings.map((warning) => (
                   <Alert key={warning} variant="destructive">
                     <AlertDescription>{warning}</AlertDescription>
                   </Alert>

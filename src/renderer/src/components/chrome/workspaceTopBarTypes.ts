@@ -42,6 +42,7 @@ export interface WorkspaceToolbarProps {
   onFilterTextChange: WorkspaceTopBarActions["onFilterTextChange"];
   onNavigateHistory: WorkspaceTopBarActions["onNavigateHistory"];
   onNavigateUp: WorkspaceTopBarActions["onNavigateUp"];
+  onOpenDiagnostics: WorkspaceTopBarActions["onOpenDiagnostics"];
   onPathSubmit: WorkspaceTopBarActions["onPathSubmit"];
   onRefresh: WorkspaceTopBarActions["onRefresh"];
   onRequestLoadAll: WorkspaceTopBarActions["onRequestLoadAll"];

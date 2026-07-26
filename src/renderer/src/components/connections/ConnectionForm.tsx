@@ -43,41 +43,46 @@ export function ConnectionForm({
   });
 
   return (
-    <form
-      className={DIALOG_FORM_LAYOUT_CLASS_NAME}
-      noValidate
-      ref={formElementRef}
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (form.state.isSubmitting) {
-          return;
-        }
-        void form.handleSubmit();
-      }}
-    >
-      <ConnectionFormContent
-        connection={connection}
-        form={form}
-        importAvailable={importAvailable}
-        importCandidates={importCandidates}
-        importError={importError}
-        importHttpWarningCandidate={importHttpWarningCandidate}
-        importLoading={importLoading}
-        importUnavailableMessage={importUnavailableMessage}
-        importingCandidateId={importingCandidateId}
-        testing={testing}
-        validation={validation}
-        applyProviderTemplate={applyProviderTemplate}
-        markAddressingEdited={markAddressingEdited}
-        markEndpointEdited={markEndpointEdited}
-        markRegionEdited={markRegionEdited}
-        onAcceptImportHttpWarning={onAcceptImportHttpWarning}
-        onImportCandidate={onImportCandidate}
-        onLoadImports={onLoadImports}
-        onRemove={onRemove}
-        onTest={onTest}
-      />
-    </form>
+    <form.Subscribe selector={(state) => state.isSubmitting}>
+      {(isSubmitting) => (
+        <form
+          aria-busy={isSubmitting || testing}
+          className={DIALOG_FORM_LAYOUT_CLASS_NAME}
+          noValidate
+          ref={formElementRef}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (form.state.isSubmitting) {
+              return;
+            }
+            void form.handleSubmit();
+          }}
+        >
+          <ConnectionFormContent
+            connection={connection}
+            form={form}
+            importAvailable={importAvailable}
+            importCandidates={importCandidates}
+            importError={importError}
+            importHttpWarningCandidate={importHttpWarningCandidate}
+            importLoading={importLoading}
+            importUnavailableMessage={importUnavailableMessage}
+            importingCandidateId={importingCandidateId}
+            testing={testing}
+            validation={validation}
+            applyProviderTemplate={applyProviderTemplate}
+            markAddressingEdited={markAddressingEdited}
+            markEndpointEdited={markEndpointEdited}
+            markRegionEdited={markRegionEdited}
+            onAcceptImportHttpWarning={onAcceptImportHttpWarning}
+            onImportCandidate={onImportCandidate}
+            onLoadImports={onLoadImports}
+            onRemove={onRemove}
+            onTest={onTest}
+          />
+        </form>
+      )}
+    </form.Subscribe>
   );
 }
 

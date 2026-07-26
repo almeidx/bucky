@@ -143,6 +143,7 @@ function renderToolbar(): void {
         onFilterTextChange={vi.fn()}
         onNavigateHistory={vi.fn()}
         onNavigateUp={vi.fn()}
+        onOpenDiagnostics={vi.fn()}
         onPathSubmit={vi.fn(async () => undefined)}
         onRefresh={vi.fn()}
         onRequestLoadAll={vi.fn()}

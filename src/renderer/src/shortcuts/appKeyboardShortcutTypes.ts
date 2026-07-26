@@ -8,6 +8,7 @@ export type { CopySelectionKind } from "./appKeyboardShortcutCommandTypes.js";
 
 export interface UseAppKeyboardShortcutsOptions {
   activeTab?: BrowseTabState;
+  diagnosticsOpen: boolean;
   dialog: DialogState;
   filterInputRef: RefObject<HTMLInputElement | null>;
   paletteOpen: boolean;

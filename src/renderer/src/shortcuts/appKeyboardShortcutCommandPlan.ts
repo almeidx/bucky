@@ -1,6 +1,7 @@
 import { resolveAcceleratorShortcutCommands } from "./appKeyboardShortcutAcceleratorCommandPlan.js";
 import { resolveObjectSelectionShortcutCommands } from "./appKeyboardShortcutObjectCommandPlan.js";
 import { resolvePreviewShortcutCommands } from "./appKeyboardShortcutPreviewCommandPlan.js";
+import { isAppTransientSurfaceOpen } from "./appKeyboardShortcutSurfaceGuards.js";
 import type {
   AppKeyboardShortcutCommandPlan,
   AppKeyboardShortcutCommandPlanOptions,
@@ -16,6 +17,10 @@ export type {
 export function resolveAppKeyboardShortcutCommands(
   options: AppKeyboardShortcutCommandPlanOptions,
 ): AppKeyboardShortcutCommandPlan {
+  if (isAppTransientSurfaceOpen(options)) {
+    return { commands: [], preventDefault: false };
+  }
+
   const plans = [
     resolveObjectSelectionShortcutCommands(options),
     resolvePreviewShortcutCommands(options),

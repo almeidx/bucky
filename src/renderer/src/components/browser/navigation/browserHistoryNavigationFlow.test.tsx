@@ -45,8 +45,8 @@ describe("browser toolbar history navigation flow", () => {
     const user = userEvent.setup();
 
     await screen.findByText("configs");
-    expect(screen.getByLabelText("Back")).toBeDisabled();
-    expect(screen.getByLabelText("Forward")).toBeDisabled();
+    expect(screen.getByLabelText("Back")).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByLabelText("Forward")).toHaveAttribute("aria-disabled", "true");
 
     vi.mocked(api.updateTab).mockClear();
     listPrefix.mockClear();
@@ -72,7 +72,7 @@ describe("browser toolbar history navigation flow", () => {
     );
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("configs/");
     expect(screen.getByLabelText("Back")).toBeEnabled();
-    expect(screen.getByLabelText("Forward")).toBeDisabled();
+    expect(screen.getByLabelText("Forward")).toHaveAttribute("aria-disabled", "true");
 
     vi.mocked(api.updateTab).mockClear();
     listPrefix.mockClear();
@@ -97,7 +97,7 @@ describe("browser toolbar history navigation flow", () => {
       ),
     );
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("");
-    expect(screen.getByLabelText("Back")).toBeDisabled();
+    expect(screen.getByLabelText("Back")).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByLabelText("Forward")).toBeEnabled();
 
     vi.mocked(api.updateTab).mockClear();

@@ -52,6 +52,6 @@ describe("browser navigation flow", () => {
 
     await screen.findByText("manifest.json");
 
-    expect(screen.getByLabelText("Up")).toBeDisabled();
+    expect(screen.getByLabelText("Up")).toHaveAttribute("aria-disabled", "true");
   });
 });
