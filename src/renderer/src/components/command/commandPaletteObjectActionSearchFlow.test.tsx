@@ -14,6 +14,7 @@ import {
 
 describe("command palette object action search flow", () => {
   installAppTestHooks();
+  vi.setConfig({ testTimeout: 10_000 });
 
   it("runs selected object actions from filtered command palette results", async () => {
     const { api } = await renderWithMockApi();

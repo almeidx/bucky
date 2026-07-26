@@ -102,6 +102,8 @@ async function boot(): Promise<void> {
   } else {
     await mainWindow.loadFile(rendererEntry);
   }
+  // Linux reports the native frame height only after the window is mapped.
+  enforceMainWindowMinimumContentSize(mainWindow);
   await markE2eRendererReady({ app, window: mainWindow });
   mainWindow.on("closed", () => {
     mainWindow = undefined;
