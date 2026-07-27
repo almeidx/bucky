@@ -63,22 +63,24 @@ export function createGuardedBoot(input: {
         return;
       }
       if (!inFlight) {
-        inFlight = input.boot().then(
-          () => {
-            completed = true;
-          },
-          (error) => {
-            inFlight = undefined;
-            try {
-              input.dialog.showErrorBox(
-                "Bucky failed to start",
-                error instanceof Error ? error.message : String(error),
-              );
-            } finally {
-              input.quit();
-            }
-          },
-        );
+        inFlight = Promise.resolve()
+          .then(() => input.boot())
+          .then(
+            () => {
+              completed = true;
+            },
+            (error) => {
+              inFlight = undefined;
+              try {
+                input.dialog.showErrorBox(
+                  "Bucky failed to start",
+                  error instanceof Error ? error.message : String(error),
+                );
+              } finally {
+                input.quit();
+              }
+            },
+          );
       }
       return inFlight;
     },

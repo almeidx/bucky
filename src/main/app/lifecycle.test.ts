@@ -204,6 +204,22 @@ describe("createGuardedBoot", () => {
     expect(boot).toHaveBeenCalledTimes(2);
   });
 
+  it("shows a failure dialog and quits when boot throws synchronously", async () => {
+    const boot = vi.fn((): Promise<void> => {
+      throw new Error("sync");
+    });
+    const dialog = { showErrorBox: vi.fn() };
+    const quit = vi.fn();
+    const guardedBoot = createGuardedBoot({ boot, dialog, quit });
+
+    await guardedBoot.run();
+
+    expect(dialog.showErrorBox).toHaveBeenCalledOnce();
+    expect(dialog.showErrorBox).toHaveBeenCalledWith("Bucky failed to start", "sync");
+    expect(quit).toHaveBeenCalledOnce();
+    expect(guardedBoot.hasCompleted()).toBe(false);
+  });
+
   it("formats a non-Error rejection reason as a string in the dialog", async () => {
     const boot = vi.fn(async () => {
       throw "disk full";
