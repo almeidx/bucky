@@ -3,8 +3,8 @@
 Bucky is a Linux-first desktop browser for S3-compatible object storage — an Electron app for
 browsing, uploading, downloading, and managing buckets across AWS S3 and S3-compatible providers.
 
-> **Alpha status.** Bucky is at `0.1.0-alpha.10`. Expect rough edges and incomplete provider
-> coverage while the project matures.
+> **Alpha status.** Bucky is alpha software. Expect rough edges and incomplete provider coverage
+> while the project matures.
 
 <!-- screenshot: add one here once the UI has settled -->
 
