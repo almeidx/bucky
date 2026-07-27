@@ -146,6 +146,7 @@ app.on("activate", () => {
         "Bucky failed to open a window",
         error instanceof Error ? error.message : String(error),
       );
+      app.quit();
     },
   );
 });
