@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { chmod, readFile, rename, writeFile } from "node:fs/promises";
 import { parse, stringify } from "smol-toml";
 import { defaultConfig, nowIso } from "../../shared/model.js";
@@ -18,11 +19,19 @@ import {
   normalizePositiveInteger,
 } from "./configStoreNormalization.js";
 import type { AppPaths } from "../app/paths.js";
+import { warnBestEffort, type WarningLogger } from "../logging/logger.js";
+
+const noopWarningLogger: WarningLogger = { warn: () => undefined };
 
 export class ConfigStore {
   private config: AppConfig = defaultConfig();
+  private saveQueue: Promise<void> = Promise.resolve();
+  private corruptBackupPending = false;
 
-  constructor(private readonly paths: AppPaths) {}
+  constructor(
+    private readonly paths: AppPaths,
+    private readonly logger?: WarningLogger,
+  ) {}
 
   get snapshot(): AppConfig {
     return structuredClone(this.config);
@@ -33,18 +42,62 @@ export class ConfigStore {
       const raw = await readFile(this.paths.configFile, "utf8");
       this.config = normalizeConfig(parse(raw) as Partial<AppConfig>);
       await repairFileMode(this.paths.configFile);
-    } catch {
+    } catch (error) {
       this.config = defaultConfig();
-      await this.save();
+      if (isFileMissing(error)) {
+        await this.save();
+      } else {
+        await this.preserveUnreadableConfig(error);
+      }
     }
     return this.snapshot;
   }
 
   async save(): Promise<void> {
+    const payload = stringify(this.config);
+    const pending = this.saveQueue.then(() => this.writeConfig(payload));
+    this.saveQueue = pending.catch(() => undefined);
+    await pending;
+  }
+
+  private async writeConfig(payload: string): Promise<void> {
+    if (this.corruptBackupPending) {
+      const retried = await this.moveCorruptConfigAside(
+        new Error("Retrying deferred corrupt-config backup before overwrite"),
+      );
+      if (retried) {
+        this.corruptBackupPending = false;
+      }
+    }
     const tmp = `${this.paths.configFile}.tmp`;
-    await writeFile(tmp, stringify(this.config), { mode: 0o600 });
+    await writeFile(tmp, payload, { mode: 0o600 });
     await chmod(tmp, 0o600);
     await rename(tmp, this.paths.configFile);
+  }
+
+  private async preserveUnreadableConfig(error: unknown): Promise<void> {
+    if (!(await this.moveCorruptConfigAside(error))) {
+      this.corruptBackupPending = true;
+    }
+  }
+
+  private async moveCorruptConfigAside(error: unknown): Promise<boolean> {
+    const backupPath = `${this.paths.configFile}.corrupt-${Date.now()}-${randomUUID()}`;
+    const logger = this.logger ?? noopWarningLogger;
+    try {
+      await rename(this.paths.configFile, backupPath);
+      warnBestEffort(logger, "Config file was unreadable and has been preserved for recovery", {
+        error,
+        backupPath,
+      });
+      return true;
+    } catch (renameError) {
+      warnBestEffort(logger, "Config file was unreadable and could not be preserved", {
+        error,
+        renameError,
+      });
+      return false;
+    }
   }
 
   async upsertConnection(
@@ -117,4 +170,8 @@ async function repairFileMode(path: string): Promise<void> {
   } catch {
     return undefined;
   }
+}
+
+function isFileMissing(error: unknown): boolean {
+  return (error as NodeJS.ErrnoException).code === "ENOENT";
 }

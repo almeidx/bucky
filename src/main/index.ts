@@ -65,7 +65,7 @@ async function boot(): Promise<void> {
   await partialRegistry.sweep().catch((error) => {
     warnBestEffort(logger, "Failed to sweep partial files", error);
   });
-  const configStore = new ConfigStore(paths);
+  const configStore = new ConfigStore(paths, logger);
   await configStore.load();
   logger.setVerbose(configStore.snapshot.verboseLogging);
   const stateStore = new StateStore(paths);
