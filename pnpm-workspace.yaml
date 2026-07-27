@@ -3,3 +3,6 @@ allowBuilds:
   electron-winstaller: true
   keytar: true
   usocket: false
+autoInstallPeers: false
+ignoredOptionalDependencies:
+  - usocket
