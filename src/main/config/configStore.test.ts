@@ -1,5 +1,8 @@
-import { chmod, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { describe, expect, it } from "vitest";
+import { chmod, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { parse } from "smol-toml";
+import { describe, expect, it, vi } from "vitest";
+import { defaultConfig } from "../../shared/model.js";
 import { ConfigStore } from "./configStore.js";
 import { makePaths } from "./configStoreTestHarness.js";
 
@@ -176,6 +179,105 @@ rowSoftCeiling = 9000
 
       expect(loaded.rowSoftCeiling).toBe(9000);
       expect((await stat(paths.configFile)).mode & 0o777).toBe(0o600);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("preserves an unparsable config file instead of overwriting it with defaults", async () => {
+    const { root, paths } = await makePaths();
+    try {
+      const corruptContent = "[[connections]\nnot toml";
+      await writeFile(paths.configFile, corruptContent);
+      const logger = { warn: vi.fn<(message: string, detail?: unknown) => void>() };
+      const store = new ConfigStore(paths, logger);
+
+      const loaded = await store.load();
+
+      expect(loaded).toEqual(defaultConfig());
+      await expect(readFile(paths.configFile, "utf8")).rejects.toMatchObject({ code: "ENOENT" });
+      const entries = await readdir(root);
+      const backups = entries.filter((name) => name.startsWith("config.toml.corrupt-"));
+      expect(backups).toHaveLength(1);
+      expect(await readFile(join(root, backups[0]!), "utf8")).toBe(corruptContent);
+      expect(logger.warn).toHaveBeenCalled();
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("still initializes defaults when the config file is missing", async () => {
+    const { root, paths } = await makePaths();
+    try {
+      const store = new ConfigStore(paths);
+
+      const loaded = await store.load();
+
+      expect(loaded).toEqual(defaultConfig());
+      const raw = await readFile(paths.configFile, "utf8");
+      expect((parse(raw) as { schemaVersion: number }).schemaVersion).toBe(1);
+      const entries = await readdir(root);
+      expect(entries.some((name) => name.startsWith("config.toml.corrupt-"))).toBe(false);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("does not destroy config data when reading it fails with a non-ENOENT error", async () => {
+    const { root, paths } = await makePaths();
+    try {
+      await mkdir(paths.configFile);
+      const logger = { warn: vi.fn<(message: string, detail?: unknown) => void>() };
+      const store = new ConfigStore(paths, logger);
+
+      const loaded = await store.load();
+
+      expect(loaded).toEqual(defaultConfig());
+      const entries = await readdir(root);
+      const preservedNames = entries.filter(
+        (name) => name === "config.toml" || name.startsWith("config.toml.corrupt-"),
+      );
+      expect(preservedNames.length).toBeGreaterThan(0);
+      for (const name of preservedNames) {
+        expect((await stat(join(root, name))).isDirectory()).toBe(true);
+      }
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("serializes concurrent saves so no mutation is lost", async () => {
+    const { root, paths } = await makePaths();
+    try {
+      const store = new ConfigStore(paths);
+      await store.load();
+
+      await Promise.all([
+        store.upsertConnection({
+          displayName: "Local",
+          provider: "minio",
+          endpoint: "http://localhost:9000",
+          region: "us-east-1",
+          addressing: "path",
+          skipTlsVerify: false,
+          acceptedHttpWarning: true,
+          pinnedBuckets: ["bucket"],
+          secret: {
+            accessKeyId: "minioadmin",
+            secretAccessKey: "minioadmin",
+          },
+        }),
+        store.setRowSoftCeiling(7500),
+        store.setVerboseLogging(true),
+      ]);
+
+      const reloaded = new ConfigStore(paths);
+      const loaded = await reloaded.load();
+
+      expect(loaded.connections).toHaveLength(1);
+      expect(loaded.connections[0]?.displayName).toBe("Local");
+      expect(loaded.rowSoftCeiling).toBe(7500);
+      expect(loaded.verboseLogging).toBe(true);
     } finally {
       await rm(root, { recursive: true, force: true });
     }
