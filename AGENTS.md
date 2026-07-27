@@ -11,9 +11,10 @@ Three separate compile targets, not one:
 - **Preload** — Vite, `vite.preload.config.ts` → `dist/preload`
 - **Renderer** — Vite, `vite.config.ts` → `dist/renderer`
 
-`pnpm run build:main` runs the main `tsc` build then the preload Vite build (in that order, since
-the preload build depends on main existing). `pnpm dev` runs `build:main` once — it is not
-watched — then starts the Vite dev server and Electron together.
+`pnpm run build:main` runs the main `tsc` build, then the preload Vite build. The preload bundle
+is built directly from `src/preload/index.ts` and does not depend on the main build's output.
+`pnpm dev` runs `build:main` once — it is not watched — then starts the Vite dev server and
+Electron together.
 
 ## Verification
 
@@ -38,9 +39,11 @@ asserts several of them are actually present in the packaged output (for example
 `/node_modules/@aws/lambda-invoke-store/dist-cjs/invoke-store.js` exists in the asar).
 
 **Never remove a `dependencies` entry because it looks unused without running a packaged-AppImage
-verify first** (`pnpm run package:appimage` then `pnpm run verify:appimage`, or the combined
-`pnpm run test:appimage` smoke test). `pnpm run check` will not catch a pin removed by mistake —
-it only breaks release packaging, which nothing in the fast test loop touches.
+verify first**: `pnpm run package:appimage` then `pnpm run verify:appimage`. `pnpm run
+test:appimage` (Linux-only) is a further launch smoke test on top of that — it only starts an
+already-packaged AppImage and checks it renders; it does not package or verify anything itself.
+`pnpm run check` will not catch a pin removed by mistake — it only breaks release packaging, which
+nothing in the fast test loop touches.
 
 ## Layering rules
 
@@ -62,7 +65,8 @@ it only breaks release packaging, which nothing in the fast test loop touches.
 - Renderer tests need the `/* @vitest-environment jsdom */` pragma at the top of the file, and
   typically render through the `renderWithMockApi` harness in
   `src/renderer/src/test/appTestRender.tsx`.
-- Run `pnpm run fmt` before committing — it also formats Markdown/JSON/YAML via `nano-staged`.
+- Run `pnpm run fmt` before committing — oxfmt covers Markdown/JSON/YAML too; the husky
+  pre-commit hook applies the same formatting to staged files via `nano-staged`.
 
 ## Environment variables
 
