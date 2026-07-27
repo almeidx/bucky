@@ -1,6 +1,6 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { describe, expect, it, vi } from "vitest";
-import { installSingleInstanceGuard } from "./lifecycle.js";
+import { createGuardedBoot, installSingleInstanceGuard } from "./lifecycle.js";
 
 describe("main lifecycle", () => {
   it("quits immediately when another app instance owns the lock", () => {
@@ -51,6 +51,27 @@ describe("main lifecycle", () => {
     expect(app.quit).not.toHaveBeenCalled();
     expect(window.restore).toHaveBeenCalledOnce();
     expect(window.focus).toHaveBeenCalledOnce();
+  });
+
+  it("boots the first instance through a guarded boot function", async () => {
+    const app = {
+      requestSingleInstanceLock: vi.fn(() => true),
+      quit: vi.fn(),
+      on: vi.fn(),
+    };
+    const boot = vi.fn(async () => undefined);
+    const dialog = { showErrorBox: vi.fn() };
+    const guardedBoot = createGuardedBoot({ boot, dialog, quit: app.quit });
+
+    const acquired = installSingleInstanceGuard({
+      app,
+      getMainWindow: () => undefined,
+      boot: () => guardedBoot.run(),
+    });
+    await guardedBoot.run();
+
+    expect(acquired).toBe(true);
+    expect(boot).toHaveBeenCalledOnce();
   });
 
   it("ignores second-instance focus when the main window is not ready yet", () => {
@@ -131,3 +152,98 @@ describe("main lifecycle", () => {
     expect(window.focus).toHaveBeenCalledOnce();
   });
 });
+
+describe("createGuardedBoot", () => {
+  it("shares a single boot across concurrent run() calls", async () => {
+    const bootGate = deferred();
+    const boot = vi.fn(async () => bootGate.promise);
+    const dialog = { showErrorBox: vi.fn() };
+    const quit = vi.fn();
+    const guardedBoot = createGuardedBoot({ boot, dialog, quit });
+
+    const first = guardedBoot.run();
+    const second = guardedBoot.run();
+    bootGate.resolve();
+    await first;
+    await second;
+
+    expect(boot).toHaveBeenCalledOnce();
+    expect(guardedBoot.hasCompleted()).toBe(true);
+  });
+
+  it("does not re-run boot once it has already completed", async () => {
+    const boot = vi.fn(async () => undefined);
+    const dialog = { showErrorBox: vi.fn() };
+    const quit = vi.fn();
+    const guardedBoot = createGuardedBoot({ boot, dialog, quit });
+
+    await guardedBoot.run();
+    await guardedBoot.run();
+
+    expect(boot).toHaveBeenCalledOnce();
+    expect(guardedBoot.hasCompleted()).toBe(true);
+  });
+
+  it("shows a failure dialog and quits when boot rejects, then allows a retry", async () => {
+    const boot = vi.fn(async () => {
+      throw new Error("disk unwritable");
+    });
+    const dialog = { showErrorBox: vi.fn() };
+    const quit = vi.fn();
+    const guardedBoot = createGuardedBoot({ boot, dialog, quit });
+
+    await guardedBoot.run();
+
+    expect(dialog.showErrorBox).toHaveBeenCalledOnce();
+    expect(dialog.showErrorBox).toHaveBeenCalledWith("Bucky failed to start", "disk unwritable");
+    expect(quit).toHaveBeenCalledOnce();
+    expect(guardedBoot.hasCompleted()).toBe(false);
+
+    await guardedBoot.run();
+
+    expect(boot).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows a failure dialog and quits when boot throws synchronously", async () => {
+    const boot = vi.fn((): Promise<void> => {
+      throw new Error("sync");
+    });
+    const dialog = { showErrorBox: vi.fn() };
+    const quit = vi.fn();
+    const guardedBoot = createGuardedBoot({ boot, dialog, quit });
+
+    await guardedBoot.run();
+
+    expect(dialog.showErrorBox).toHaveBeenCalledOnce();
+    expect(dialog.showErrorBox).toHaveBeenCalledWith("Bucky failed to start", "sync");
+    expect(quit).toHaveBeenCalledOnce();
+    expect(guardedBoot.hasCompleted()).toBe(false);
+  });
+
+  it("formats a non-Error rejection reason as a string in the dialog", async () => {
+    const boot = vi.fn(async () => {
+      throw "disk full";
+    });
+    const dialog = { showErrorBox: vi.fn() };
+    const quit = vi.fn();
+    const guardedBoot = createGuardedBoot({ boot, dialog, quit });
+
+    await guardedBoot.run();
+
+    expect(dialog.showErrorBox).toHaveBeenCalledWith("Bucky failed to start", "disk full");
+  });
+});
+
+function deferred(): {
+  promise: Promise<void>;
+  resolve(): void;
+} {
+  let resolve: (() => void) | undefined;
+  const promise = new Promise<void>((innerResolve) => {
+    resolve = innerResolve;
+  });
+  return {
+    promise,
+    resolve: () => resolve?.(),
+  };
+}

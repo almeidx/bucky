@@ -13,7 +13,11 @@ import { OperationQueue } from "./operations/operationQueue.js";
 import { registerIpc, snapshot } from "./ipc/ipc.js";
 import { discoverImportCandidates } from "./importers/importers.js";
 import { PartialFileRegistry } from "./storage/partialRegistry.js";
-import { createBeforeQuitHandler, installSingleInstanceGuard } from "./app/lifecycle.js";
+import {
+  createBeforeQuitHandler,
+  createGuardedBoot,
+  installSingleInstanceGuard,
+} from "./app/lifecycle.js";
 import { installCrashHandlers } from "./app/crashHandling.js";
 import { installWindowSecurity } from "./app/windowSecurity.js";
 import { createMainWindowOptions } from "./app/windowOptions.js";
@@ -29,17 +33,31 @@ let mainWindow: BrowserWindow | undefined;
 let appQueue: OperationQueue | undefined;
 let cleanupTempOnQuit: (() => Promise<void>) | undefined;
 
+const guardedBoot = createGuardedBoot({
+  boot,
+  dialog,
+  quit: () => app.quit(),
+});
+
 installSingleInstanceGuard({
   app,
   getMainWindow: () => mainWindow,
-  boot,
+  boot: () => guardedBoot.run(),
 });
+
+function describeBootError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
 
 async function boot(): Promise<void> {
   await app.whenReady();
   configureAppMetadata(app);
-  const paths = await createAppPaths();
-  await sweepTemp(paths);
+  const paths = await createAppPaths().catch((error: unknown) => {
+    throw new Error(`Failed to prepare application directories: ${describeBootError(error)}`);
+  });
+  await sweepTemp(paths).catch((error: unknown) => {
+    warnBestEffort(console, "Failed to sweep temp files", error);
+  });
   cleanupTempOnQuit = () => sweepTemp(paths);
   const logger = new Logger(paths);
   installCrashHandlers({ process, logger, dialog });
@@ -88,6 +106,10 @@ async function boot(): Promise<void> {
     logger,
     send,
   });
+  await createAndShowMainWindow();
+}
+
+async function createAndShowMainWindow(): Promise<void> {
   const rendererEntry = join(__dirname, "../renderer/index.html");
   const rendererUrl = process.env.VITE_DEV_SERVER_URL ?? pathToFileURL(rendererEntry).href;
   mainWindow = new BrowserWindow(createMainWindowOptions(join(__dirname, "../preload/index.cjs")));
@@ -115,9 +137,18 @@ function send<TName extends keyof IpcEvents>(channel: TName, payload: IpcEvents[
 }
 
 app.on("activate", () => {
-  if (BrowserWindow.getAllWindows().length === 0) {
-    void boot();
+  if (BrowserWindow.getAllWindows().length > 0) {
+    return;
   }
+  void (guardedBoot.hasCompleted() ? createAndShowMainWindow() : guardedBoot.run()).catch(
+    (error) => {
+      dialog.showErrorBox(
+        "Bucky failed to open a window",
+        error instanceof Error ? error.message : String(error),
+      );
+      app.quit();
+    },
+  );
 });
 
 app.on("window-all-closed", () => {
