@@ -43,7 +43,7 @@ sudo apt-get install -y libfuse2t64 || sudo apt-get install -y libfuse2
 ## Where your data lives
 
 Bucky stores connection metadata, run state, and logs under the XDG base directories, falling
-back to Electron's `userData` path when `XDG_CONFIG_HOME` / `XDG_STATE_HOME` aren't set:
+back to Electron's `userData` path when `XDG_CONFIG_HOME` / `XDG_STATE_HOME` are unset or not an absolute path:
 
 | What                           | Path                                 |
 | ------------------------------ | ------------------------------------ |
