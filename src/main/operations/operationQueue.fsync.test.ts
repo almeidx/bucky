@@ -117,7 +117,9 @@ async function expectDownloadSucceedsWhenDirectorySyncFallbackFails(
       conflictPolicy: "overwrite",
     });
 
-    await waitForReport(queue, report.id);
+    await waitForReport(queue, report.id, {
+      label: "download succeeds despite directory sync fallback failure",
+    });
 
     expect(await readFile(join(root, "file.txt"), "utf8")).toBe("hello");
     expect(queue.transfers[0]).toEqual(
