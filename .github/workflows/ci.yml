@@ -22,8 +22,8 @@ jobs:
     outputs:
       packaging: ${{ steps.filter.outputs.packaging }}
     steps:
-      - uses: actions/checkout@v7
       - uses: dorny/paths-filter@v3
+        if: ${{ github.event_name == 'pull_request' }}
         id: filter
         with:
           filters: |
