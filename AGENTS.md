@@ -22,8 +22,8 @@ Electron together.
 does **not** cover:
 
 - MinIO/S3 integration tests (`src/test/integration.s3.test.ts`) skip themselves via
-  `describe.skipIf(...)` whenever the `BUCKY_TEST_S3_*` env vars aren't set. A green `pnpm run
-check` does not mean the integration suite actually ran.
+  `describe.skipIf(...)` whenever the `BUCKY_TEST_S3_*` env vars aren't set. A green
+  `pnpm run check` does not mean the integration suite actually ran.
 - Electron e2e (`pnpm run test:e2e`) and AppImage packaging verification
   (`pnpm run verify:appimage`) are separate commands, not part of `check` or `check:static`.
 
