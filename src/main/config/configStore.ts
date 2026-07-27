@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { chmod, readFile, rename, writeFile } from "node:fs/promises";
 import { parse, stringify } from "smol-toml";
 import { defaultConfig, nowIso } from "../../shared/model.js";
@@ -66,7 +67,7 @@ export class ConfigStore {
   }
 
   private async preserveUnreadableConfig(error: unknown): Promise<void> {
-    const backupPath = `${this.paths.configFile}.corrupt-${Date.now()}`;
+    const backupPath = `${this.paths.configFile}.corrupt-${Date.now()}-${randomUUID()}`;
     const logger = this.logger ?? noopWarningLogger;
     try {
       await rename(this.paths.configFile, backupPath);
