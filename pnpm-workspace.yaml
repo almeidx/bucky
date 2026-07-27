@@ -6,3 +6,5 @@ allowBuilds:
 
 ignoredOptionalDependencies:
   - usocket
+
+autoInstallPeers: false
