@@ -23,7 +23,9 @@ describe("OperationQueue", () => {
       keys: ["one.txt"],
       prefixes: [],
     });
-    await waitForReport(queue, first.id);
+    await waitForReport(queue, first.id, {
+      label: "first delete reaches terminal state before unsubscribe",
+    });
 
     expect(calls).toBeGreaterThan(0);
     unsubscribe();
@@ -35,7 +37,9 @@ describe("OperationQueue", () => {
       keys: ["two.txt"],
       prefixes: [],
     });
-    await waitForReport(queue, second.id);
+    await waitForReport(queue, second.id, {
+      label: "second delete reaches terminal state after unsubscribe",
+    });
 
     expect(calls).toBe(callsAfterUnsubscribe);
   });
@@ -58,7 +62,9 @@ describe("OperationQueue", () => {
       keys: ["one.txt"],
       prefixes: [],
     });
-    await waitForReport(queue, report.id);
+    await waitForReport(queue, report.id, {
+      label: "delete reaches terminal state despite throwing listener",
+    });
 
     expect(laterListener).toHaveBeenCalled();
     expect(queue.reports[0]).toEqual(
