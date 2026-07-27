@@ -26,6 +26,7 @@ const noopWarningLogger: WarningLogger = { warn: () => undefined };
 export class ConfigStore {
   private config: AppConfig = defaultConfig();
   private saveQueue: Promise<void> = Promise.resolve();
+  private corruptBackupPending = false;
 
   constructor(
     private readonly paths: AppPaths,
@@ -60,6 +61,14 @@ export class ConfigStore {
   }
 
   private async writeConfig(payload: string): Promise<void> {
+    if (this.corruptBackupPending) {
+      const retried = await this.moveCorruptConfigAside(
+        new Error("Retrying deferred corrupt-config backup before overwrite"),
+      );
+      if (retried) {
+        this.corruptBackupPending = false;
+      }
+    }
     const tmp = `${this.paths.configFile}.tmp`;
     await writeFile(tmp, payload, { mode: 0o600 });
     await chmod(tmp, 0o600);
@@ -67,6 +76,12 @@ export class ConfigStore {
   }
 
   private async preserveUnreadableConfig(error: unknown): Promise<void> {
+    if (!(await this.moveCorruptConfigAside(error))) {
+      this.corruptBackupPending = true;
+    }
+  }
+
+  private async moveCorruptConfigAside(error: unknown): Promise<boolean> {
     const backupPath = `${this.paths.configFile}.corrupt-${Date.now()}-${randomUUID()}`;
     const logger = this.logger ?? noopWarningLogger;
     try {
@@ -75,11 +90,13 @@ export class ConfigStore {
         error,
         backupPath,
       });
+      return true;
     } catch (renameError) {
       warnBestEffort(logger, "Config file was unreadable and could not be preserved", {
         error,
         renameError,
       });
+      return false;
     }
   }
 

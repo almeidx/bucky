@@ -282,4 +282,36 @@ rowSoftCeiling = 9000
       await rm(root, { recursive: true, force: true });
     }
   });
+
+  it("retries a deferred corrupt-config backup before the next overwrite", async () => {
+    const { root, paths } = await makePaths();
+    try {
+      const corruptContent = "[[connections]\nnot toml";
+      await writeFile(paths.configFile, corruptContent);
+      // Denying write on the containing directory makes the preserve-aside rename fail
+      // with a real, transient-style EACCES instead of mocking fs.
+      await chmod(root, 0o500);
+      const logger = { warn: vi.fn<(message: string, detail?: unknown) => void>() };
+      const store = new ConfigStore(paths, logger);
+
+      const loaded = await store.load();
+      await chmod(root, 0o700);
+
+      expect(loaded).toEqual(defaultConfig());
+      expect(await readFile(paths.configFile, "utf8")).toBe(corruptContent);
+
+      await store.setVerboseLogging(true);
+
+      const entries = await readdir(root);
+      const backups = entries.filter((name) => name.startsWith("config.toml.corrupt-"));
+      expect(backups).toHaveLength(1);
+      expect(await readFile(join(root, backups[0]!), "utf8")).toBe(corruptContent);
+      const rawConfig = await readFile(paths.configFile, "utf8");
+      expect((parse(rawConfig) as { verboseLogging: boolean }).verboseLogging).toBe(true);
+      expect(logger.warn).toHaveBeenCalledTimes(2);
+    } finally {
+      await chmod(root, 0o700).catch(() => undefined);
+      await rm(root, { recursive: true, force: true });
+    }
+  });
 });
