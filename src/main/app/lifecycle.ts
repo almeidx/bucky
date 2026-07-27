@@ -46,6 +46,46 @@ export function installSingleInstanceGuard(input: {
   return true;
 }
 
+export interface BootFailureDialogLike {
+  showErrorBox(title: string, content: string): void;
+}
+
+export function createGuardedBoot(input: {
+  boot(): Promise<void>;
+  dialog: BootFailureDialogLike;
+  quit(): void;
+}): { run(): Promise<void>; hasCompleted(): boolean } {
+  let inFlight: Promise<void> | undefined;
+  let completed = false;
+  return {
+    run: async () => {
+      if (completed) {
+        return;
+      }
+      if (!inFlight) {
+        inFlight = input.boot().then(
+          () => {
+            completed = true;
+          },
+          (error) => {
+            inFlight = undefined;
+            try {
+              input.dialog.showErrorBox(
+                "Bucky failed to start",
+                error instanceof Error ? error.message : String(error),
+              );
+            } finally {
+              input.quit();
+            }
+          },
+        );
+      }
+      return inFlight;
+    },
+    hasCompleted: () => completed,
+  };
+}
+
 export function createBeforeQuitHandler(input: {
   getQueue(): ShutdownQueueLike | undefined;
   cleanupTemp?(): Promise<void>;
