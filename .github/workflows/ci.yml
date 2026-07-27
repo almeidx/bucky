@@ -34,6 +34,7 @@ jobs:
               - "scripts/verify-appimage.mjs"
               - "scripts/appimage-smoke.mjs"
               - "build/**"
+              - ".github/workflows/ci.yml"
 
   static:
     name: Static checks
