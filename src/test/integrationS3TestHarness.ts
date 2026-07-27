@@ -9,7 +9,7 @@ import { waitForReport } from "../main/operations/operationQueueTestUtils.js";
 import type { S3Adapter } from "../main/s3/s3Adapter.js";
 import type { ConnectionId } from "../shared/types.js";
 
-export { waitForReport } from "../main/operations/operationQueueTestUtils.js";
+export { waitForReport };
 
 export const required = [
   "BUCKY_TEST_S3_ENDPOINT",
