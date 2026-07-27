@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.0-alpha.10] - 2026-07-27
+
+- deps: Update patch/minor dependencies (#44)
+- deps: Lock file maintenance (#42)
+- deps: Update dependency ip-address to v10.3.1 (#43)
+- test: stabilize asynchronous lifecycle and operation queue tests
+- deps: Update patch/minor dependencies (#39)
+- feat: refine responsive and modal workspace interactions
+- fix: prevent CI timeout flakes (#41)
+- fix: stabilize Electron window sizing and startup tests (#40)
+- feat: improve command and dialog feedback
+- fix: preserve explorer state across responsive layouts
+- feat: refine workspace accessibility and responsiveness
+- feat: polish responsive workspace interactions
+- deps: Update patch/minor dependencies (#38)
+
 ## [0.1.0-alpha.9] - 2026-07-24
 
 - feat: polish and harden the workspace UI
