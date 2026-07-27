@@ -13,6 +13,27 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Detect packaging changes
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      packaging: ${{ steps.filter.outputs.packaging }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            packaging:
+              - "package.json"
+              - "pnpm-lock.yaml"
+              - "pnpm-workspace.yaml"
+              - "scripts/verify-appimage.mjs"
+              - "scripts/appimage-smoke.mjs"
+              - "build/**"
+
   static:
     name: Static checks
     runs-on: ubuntu-latest
@@ -72,10 +93,41 @@ jobs:
         if: ${{ env.BUCKY_TEST_S3_ENDPOINT != '' && env.BUCKY_TEST_S3_ACCESS_KEY != '' && env.BUCKY_TEST_S3_SECRET_KEY != '' && env.BUCKY_TEST_S3_BUCKET != '' }}
         run: pnpm run test:integration
 
+  package:
+    name: AppImage packaging
+    needs: changes
+    if: ${{ github.event_name == 'push' || needs.changes.outputs.packaging == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install Linux packaging dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb openssl
+          sudo apt-get install -y libfuse2t64 || sudo apt-get install -y libfuse2
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/electron
+          key: electron-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm install --frozen-lockfile
+      - name: Build Electron bundles
+        run: pnpm run build:main && pnpm run build:renderer
+      - name: Build AppImage
+        run: pnpm run package:appimage:prepared
+      - name: Verify AppImage contents
+        run: pnpm run verify:appimage
+      - name: Smoke test AppImage launch
+        run: pnpm run test:appimage
+
   result:
     name: CI
     if: ${{ always() }}
-    needs: [static, unit, runtime]
+    needs: [static, unit, runtime, changes, package]
     runs-on: ubuntu-latest
     steps:
       - name: Verify all CI jobs passed
@@ -83,3 +135,8 @@ jobs:
           test "${{ needs.static.result }}" = "success"
           test "${{ needs.unit.result }}" = "success"
           test "${{ needs.runtime.result }}" = "success"
+          test "${{ needs.changes.result }}" = "success"
+          if [ "${{ needs.package.result }}" != "success" ] && [ "${{ needs.package.result }}" != "skipped" ]; then
+            echo "package job result: ${{ needs.package.result }}"
+            exit 1
+          fi
