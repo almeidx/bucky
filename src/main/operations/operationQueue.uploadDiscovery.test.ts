@@ -65,7 +65,9 @@ describe("OperationQueue upload discovery", () => {
     });
     reportId = report.id;
     rootStat.resolve(directoryStats());
-    await waitForReport(queue, report.id);
+    await waitForReport(queue, report.id, {
+      label: "upload discovery reaches canceled state after mid-walk cancel",
+    });
 
     expect(fsMock.lstat).toHaveBeenCalledWith(rootPath);
     expect(fsMock.lstat).toHaveBeenCalledWith("/uploads/site/a.txt");

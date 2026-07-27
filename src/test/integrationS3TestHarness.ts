@@ -5,8 +5,11 @@ import { Readable } from "node:stream";
 import { expect } from "vitest";
 import type { OperationQueue } from "../main/operations/operationQueue.js";
 import type { AppPaths } from "../main/app/paths.js";
+import { waitForReport } from "../main/operations/operationQueueTestUtils.js";
 import type { S3Adapter } from "../main/s3/s3Adapter.js";
 import type { ConnectionId } from "../shared/types.js";
+
+export { waitForReport } from "../main/operations/operationQueueTestUtils.js";
 
 export const required = [
   "BUCKY_TEST_S3_ENDPOINT",
@@ -29,29 +32,6 @@ export async function createIntegrationPaths(root: string): Promise<AppPaths> {
   await mkdir(paths.logDir, { recursive: true });
   await mkdir(paths.tempDir, { recursive: true });
   return paths;
-}
-
-export async function waitForReport(queue: OperationQueue, id: string): Promise<void> {
-  const hasTerminalReport = (): boolean => {
-    const report = queue.reports.find((item) => item.id === id);
-    return Boolean(
-      report && ["succeeded", "failed", "canceled", "skipped"].includes(report.status),
-    );
-  };
-  if (hasTerminalReport()) {
-    return;
-  }
-  await new Promise<void>((resolve) => {
-    let unsubscribe: () => void = () => undefined;
-    const finishWhenTerminal = (): void => {
-      if (hasTerminalReport()) {
-        unsubscribe();
-        resolve();
-      }
-    };
-    unsubscribe = queue.onChange(finishWhenTerminal);
-    finishWhenTerminal();
-  });
 }
 
 export function chunk<T>(items: T[], size: number): T[][] {
