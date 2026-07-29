@@ -1,7 +1,7 @@
 import type { ConnectionId } from "../../shared/types.js";
 import { ConnectionOperationLimiter } from "../operations/connectionOperationLimiter.js";
 import type { ConfigStore } from "../config/configStore.js";
-import type { Logger } from "../logging/logger.js";
+import { warnBestEffort, type Logger } from "../logging/logger.js";
 import {
   normalizeAdapterConnectionId,
   normalizeAdapterRequiredString,
@@ -78,20 +78,23 @@ export class S3AdapterRuntime {
           }
           throw error;
         }
-        if (cached.fingerprint === fingerprint) {
-          return { client: cached.client, connection, secret: cached.secret };
-        }
         if (this.clientCache.get(cacheKey) !== cachedPromise) {
           continue;
         }
+        if (cached.fingerprint === fingerprint) {
+          return { client: cached.client, connection, secret: cached.secret };
+        }
         this.clientCache.delete(cacheKey);
-        cached.client.destroy();
+        this.destroyClientBestEffort(cached.client);
       }
 
       const pending = this.createClientCacheEntry(connection, normalizedBucket, fingerprint);
       this.clientCache.set(cacheKey, pending);
       try {
         const created = await pending;
+        if (this.clientCache.get(cacheKey) !== pending) {
+          continue;
+        }
         return { client: created.client, connection, secret: created.secret };
       } catch (error) {
         if (this.clientCache.get(cacheKey) === pending) {
@@ -113,9 +116,17 @@ export class S3AdapterRuntime {
       }
       this.clientCache.delete(key);
       void entry.then(
-        ({ client }) => client.destroy(),
+        ({ client }) => this.destroyClientBestEffort(client),
         () => undefined,
       );
+    }
+  }
+
+  private destroyClientBestEffort(client: S3ClientBundle["client"]): void {
+    try {
+      client.destroy();
+    } catch (error) {
+      warnBestEffort(this.logger, "Failed to destroy cached S3 client", error);
     }
   }
 

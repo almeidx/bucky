@@ -69,6 +69,48 @@ describe("S3AdapterRuntime client cache", () => {
     expect(loadSecret).toHaveBeenCalledTimes(2);
   });
 
+  it("restarts a cached lookup invalidated while awaiting its client", async () => {
+    const { loadSecret, runtime } = createRuntimeHarness();
+    const first = await runtime.bundle(connectionId);
+    const destroy = vi.spyOn(first.client, "destroy");
+
+    const waiting = runtime.bundle(connectionId);
+    runtime.invalidate(connectionId);
+    const second = await waiting;
+
+    expect(second.client).not.toBe(first.client);
+    expect(destroy).toHaveBeenCalledOnce();
+    expect(loadSecret).toHaveBeenCalledTimes(2);
+  });
+
+  it("restarts a pending client build invalidated before it resolves", async () => {
+    const secretGate = deferred<SecretPayload>();
+    const { loadSecret, runtime } = createRuntimeHarness({}, async () => secretGate.promise);
+
+    const pending = runtime.bundle(connectionId);
+    runtime.invalidate(connectionId);
+    secretGate.resolve({ accessKeyId: "AKIA_TEST", secretAccessKey: "secret" });
+    const rebuilt = await pending;
+
+    await expect(runtime.bundle(connectionId)).resolves.toMatchObject({ client: rebuilt.client });
+    expect(loadSecret).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps invalidation best-effort when client destruction throws", async () => {
+    const { runtime, warn } = createRuntimeHarness();
+    const first = await runtime.bundle(connectionId);
+    const destroyError = new Error("destroy failed");
+    const destroy = vi.spyOn(first.client, "destroy").mockImplementation(() => {
+      throw destroyError;
+    });
+
+    runtime.invalidate(connectionId);
+    await Promise.resolve();
+
+    expect(destroy).toHaveBeenCalledOnce();
+    expect(warn).toHaveBeenCalledWith("Failed to destroy cached S3 client", destroyError);
+  });
+
   it("shares one client build across concurrent cache misses", async () => {
     const { loadSecret, runtime } = createRuntimeHarness();
 
@@ -98,10 +140,14 @@ describe("S3AdapterRuntime client cache", () => {
   });
 });
 
-function createRuntimeHarness(connectionOverrides: Partial<ConnectionMetadata> = {}): {
+function createRuntimeHarness(
+  connectionOverrides: Partial<ConnectionMetadata> = {},
+  loadSecretImplementation?: SecretStore["loadSecret"],
+): {
   loadSecret: ReturnType<typeof vi.fn<SecretStore["loadSecret"]>>;
   runtime: S3AdapterRuntime;
   updateConnection(update: Partial<ConnectionMetadata>): void;
+  warn: ReturnType<typeof vi.fn<Logger["warn"]>>;
 } {
   let connection = makeConnection(connectionOverrides);
   const configStore = {
@@ -113,9 +159,15 @@ function createRuntimeHarness(connectionOverrides: Partial<ConnectionMetadata> =
     accessKeyId: "AKIA_TEST",
     secretAccessKey: "secret",
   };
-  const loadSecret = vi.fn<SecretStore["loadSecret"]>(async () => secret);
+  const loadSecret = vi.fn<SecretStore["loadSecret"]>(
+    loadSecretImplementation ?? (async () => secret),
+  );
   const secretStore = { loadSecret } as unknown as SecretStore;
-  const logger = { addDiagnostic: vi.fn<Logger["addDiagnostic"]>() } as unknown as Logger;
+  const warn = vi.fn<Logger["warn"]>(async () => undefined);
+  const logger = {
+    addDiagnostic: vi.fn<Logger["addDiagnostic"]>(),
+    warn,
+  } as unknown as Logger;
   const runtime = new S3AdapterRuntime(configStore, secretStore, logger);
   runtimes.push(runtime);
 
@@ -125,7 +177,16 @@ function createRuntimeHarness(connectionOverrides: Partial<ConnectionMetadata> =
     updateConnection(update) {
       connection = { ...connection, ...update };
     },
+    warn,
   };
+}
+
+function deferred<T>(): { promise: Promise<T>; resolve(value: T): void } {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((settle) => {
+    resolve = settle;
+  });
+  return { promise, resolve };
 }
 
 function makeConnection(overrides: Partial<ConnectionMetadata>): ConnectionMetadata {

@@ -1,5 +1,6 @@
 import { vi } from "vitest";
 import type { IpcContext } from "./ipc.js";
+import type { ConnectionImportIpcHost } from "./ipcConnectionImportHandlers.js";
 
 export function createImportConnectionIpcContext(
   options: {
@@ -33,7 +34,9 @@ export function createImportConnectionIpcContext(
       },
     },
     secretStore,
-    s3: { invalidateClientCache: vi.fn<() => void>() },
+    s3: {
+      invalidateClientCache: vi.fn<ConnectionImportIpcHost["s3"]["invalidateClientCache"]>(),
+    },
     queue: { transfers: [] },
     logger: { diagnostics: [] },
     capabilities: vi.fn<
