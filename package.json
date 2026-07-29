@@ -12,7 +12,7 @@
     "#lib/*": "./src/renderer/src/lib/*.ts"
   },
   "scripts": {
-    "dev": "pnpm run build:main && concurrently -k \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && VITE_DEV_SERVER_URL=http://127.0.0.1:5173 electron .\"",
+    "dev": "pnpm run build:main && concurrently -k -n renderer,main,preload,electron \"vite --host 127.0.0.1\" \"tsc -p tsconfig.main.json --watch --preserveWatchOutput\" \"vite build --config vite.preload.config.ts --watch\" \"wait-on http://127.0.0.1:5173 && VITE_DEV_SERVER_URL=http://127.0.0.1:5173 nodemon --watch dist/main --watch dist/preload --ext js,cjs --delay 300ms --signal SIGTERM --exec electron .\"",
     "build": "pnpm run check && pnpm run build:main && pnpm run build:renderer",
     "build:main": "pnpm run build:main:tsc && pnpm run build:preload",
     "build:main:tsc": "tsc -p tsconfig.main.json",
@@ -110,6 +110,7 @@
     "jsdom": "^29.1.1",
     "lucide-react": "^1.27.0",
     "nano-staged": "^1.0.2",
+    "nodemon": "^3.1.14",
     "oxfmt": "^0.60.0",
     "oxlint": "^1.75.0",
     "react": "^19.2.8",
