@@ -8,7 +8,7 @@ describe("S3Adapter client-side copy R2 variants", () => {
     resetS3AdapterTestHarnessMocks();
   });
 
-  it("uses source and destination bucket clients for Cloudflare R2 cross-bucket client-side copies", async () => {
+  it("reuses one effective-region client for Cloudflare R2 cross-bucket client-side copies", async () => {
     const adapter = await createAdapter(
       {},
       {
@@ -55,7 +55,10 @@ describe("S3Adapter client-side copy R2 variants", () => {
         ContentType: "application/json",
       }),
     );
-    expect(awsMock.clientConfigs).toHaveLength(2);
+    expect(awsMock.clientConfigs).toHaveLength(1);
+    expect(awsMock.sendClientConfigs).toHaveLength(2);
+    expect(awsMock.sendClientConfigs[0]).toBe(awsMock.clientConfigs[0]);
+    expect(awsMock.sendClientConfigs[1]).toBe(awsMock.clientConfigs[0]);
   });
 
   it("streams Cloudflare R2 copies even when the size crosses the multipart threshold", async () => {

@@ -186,7 +186,19 @@ export class S3Adapter {
     bucket: unknown,
     region: unknown,
   ): Promise<ConnectionMetadata> {
-    return rememberBucketRegionFacade(this.runtime, this, connectionId, bucket, region);
+    const connection = await rememberBucketRegionFacade(
+      this.runtime,
+      this,
+      connectionId,
+      bucket,
+      region,
+    );
+    this.runtime.invalidate(connectionId);
+    return connection;
+  }
+
+  invalidateClientCache(connectionId?: ConnectionId): void {
+    this.runtime.invalidate(connectionId);
   }
 
   async bundle(connectionId: ConnectionId, bucket?: string): Promise<S3ClientBundle> {

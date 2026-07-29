@@ -66,6 +66,7 @@ describe("IPC connection metadata-only HTTP warnings", () => {
         },
       },
       secretStore,
+      s3: { invalidateClientCache: vi.fn() },
       queue: { transfers: [] },
       logger: { diagnostics: [] },
       capabilities: vi.fn(async () => ({

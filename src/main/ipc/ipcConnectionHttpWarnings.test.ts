@@ -45,6 +45,7 @@ describe("IPC connection HTTP warning registration", () => {
         },
       },
       secretStore,
+      s3: { invalidateClientCache: vi.fn() },
       queue: { transfers: [] },
       logger: { diagnostics: [] },
       capabilities: vi.fn(async () => ({
@@ -120,6 +121,7 @@ describe("IPC connection HTTP warning registration", () => {
         },
       },
       secretStore: { saveSecret: vi.fn(async () => undefined) },
+      s3: { invalidateClientCache: vi.fn() },
       queue: { transfers: [] },
       logger: { diagnostics: [] },
       capabilities: vi.fn(async () => ({

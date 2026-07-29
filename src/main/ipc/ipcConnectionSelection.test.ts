@@ -56,6 +56,7 @@ describe("IPC connection selection registration", () => {
       deleteSecret: vi.fn(async () => undefined),
     };
     const s3 = {
+      invalidateClientCache: vi.fn(),
       testConnection: vi.fn(async () => ({
         ok: true,
         checkedAt: "2026-06-06T00:00:00.000Z",
@@ -104,6 +105,7 @@ describe("IPC connection selection registration", () => {
       deleteSecret: vi.fn(async () => undefined),
     };
     const s3 = {
+      invalidateClientCache: vi.fn(),
       testConnection: vi.fn(async () => ({ ok: true })),
       listBuckets: vi.fn(async () => []),
     };

@@ -45,6 +45,11 @@ describe("IPC core delegation registration", () => {
 
     expect(harness.secretStore.saveSecret).toHaveBeenCalled();
     expect(harness.secretStore.deleteSecret).toHaveBeenCalledWith(harness.connection);
+    expect(harness.s3.invalidateClientCache).toHaveBeenCalledTimes(4);
+    expect(harness.s3.invalidateClientCache).toHaveBeenNthCalledWith(1, harness.connectionId);
+    expect(harness.s3.invalidateClientCache).toHaveBeenNthCalledWith(2, harness.connectionId);
+    expect(harness.s3.invalidateClientCache).toHaveBeenNthCalledWith(3, harness.connectionId);
+    expect(harness.s3.invalidateClientCache).toHaveBeenNthCalledWith(4, harness.connectionId);
   });
 
   it("delegates S3 browser and operation queue handlers", async () => {

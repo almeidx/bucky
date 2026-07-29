@@ -31,6 +31,7 @@ export interface ConnectionIpcHost {
     deleteSecret(connection: ConnectionMetadata): Promise<void>;
   };
   s3: {
+    invalidateClientCache(connectionId: ConnectionId): void;
     testConnection(connectionId: ConnectionId): Promise<unknown>;
   };
   broadcast(): Promise<void>;
@@ -44,6 +45,7 @@ export function registerConnectionIpc(host: ConnectionIpcHost): void {
     assertAcceptedHttpWarningForCreate(normalizedInput);
     const connection = await host.configStore.upsertConnection(normalizedInput);
     await host.secretStore.saveSecret(connection, normalizedInput.secret);
+    host.s3.invalidateClientCache(connection.id);
     await host.broadcast();
     return host.snapshot();
   });
@@ -58,6 +60,7 @@ export function registerConnectionIpc(host: ConnectionIpcHost): void {
     if (normalizedInput.secret) {
       await host.secretStore.saveSecret(connection, normalizedInput.secret);
     }
+    host.s3.invalidateClientCache(connection.id);
     await host.broadcast();
     return host.snapshot();
   });
@@ -68,6 +71,7 @@ export function registerConnectionIpc(host: ConnectionIpcHost): void {
       await host.secretStore.deleteSecret(connection);
     }
     await host.configStore.removeConnection(connectionId);
+    host.s3.invalidateClientCache(connectionId);
     await host.broadcast();
     return host.snapshot();
   });
