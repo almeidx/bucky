@@ -33,6 +33,7 @@ export function createImportConnectionIpcContext(
       },
     },
     secretStore,
+    s3: { invalidateClientCache: vi.fn<() => void>() },
     queue: { transfers: [] },
     logger: { diagnostics: [] },
     capabilities: vi.fn<

@@ -58,7 +58,6 @@ async function boot(): Promise<void> {
   await sweepTemp(paths).catch((error: unknown) => {
     warnBestEffort(console, "Failed to sweep temp files", error);
   });
-  cleanupTempOnQuit = () => sweepTemp(paths);
   const logger = new Logger(paths);
   installCrashHandlers({ process, logger, dialog });
   const partialRegistry = new PartialFileRegistry(paths);
@@ -72,6 +71,10 @@ async function boot(): Promise<void> {
   await stateStore.load();
   const secretStore = new SecretStore(configStore);
   const s3 = new S3Adapter(configStore, secretStore, logger);
+  cleanupTempOnQuit = async () => {
+    s3.invalidateClientCache();
+    await sweepTemp(paths);
+  };
   const queue = new OperationQueue(s3, logger, partialRegistry);
   appQueue = queue;
   const capabilities = createMainCapabilities({

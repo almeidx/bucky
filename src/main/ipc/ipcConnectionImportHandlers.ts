@@ -1,6 +1,7 @@
 import { ipcMain } from "electron";
 import { getProviderTemplate } from "../../shared/providers.js";
 import type {
+  ConnectionId,
   ConnectionMetadata,
   CreateConnectionInput,
   RendererSnapshot,
@@ -19,6 +20,9 @@ export interface ConnectionImportIpcHost {
   };
   secretStore: {
     saveSecret(connection: ConnectionMetadata, secret: SecretPayload): Promise<ConnectionMetadata>;
+  };
+  s3: {
+    invalidateClientCache(connectionId: ConnectionId): void;
   };
   broadcast(): Promise<void>;
   snapshot(): Promise<RendererSnapshot>;
@@ -58,6 +62,7 @@ export function registerConnectionImportIpc(host: ConnectionImportIpcHost): void
         secret,
       });
       await host.secretStore.saveSecret(connection, secret);
+      host.s3.invalidateClientCache(connection.id);
       await host.broadcast();
       return host.snapshot();
     },

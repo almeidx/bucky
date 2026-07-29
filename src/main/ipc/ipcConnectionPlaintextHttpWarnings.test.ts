@@ -72,6 +72,7 @@ describe("IPC connection plaintext HTTP warnings", () => {
         },
       },
       secretStore: { saveSecret: vi.fn(async () => undefined) },
+      s3: { invalidateClientCache: vi.fn() },
       queue: { transfers: [] },
       logger: { diagnostics: [] },
       capabilities: vi.fn(async () => ({

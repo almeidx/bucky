@@ -46,6 +46,7 @@ export type CoreDelegationFixtures = {
     deleteBucket: MockFn<() => Promise<undefined>>;
     directJump: MockFn<() => Promise<{ rows: { rows: unknown[] }; treatedAs: string }>>;
     headObject: MockFn<() => Promise<{ key: string }>>;
+    invalidateClientCache: MockFn<(connectionId: ConnectionId) => void>;
     listBuckets: MockFn<() => Promise<unknown[]>>;
     listPrefix: MockFn<() => Promise<{ rows: unknown[] }>>;
     presign: MockFn<() => Promise<{ expiresInSeconds: number; url: string; warnings: unknown[] }>>;
