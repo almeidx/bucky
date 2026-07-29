@@ -1,7 +1,6 @@
 export function sanitizeControlText(value: string): string {
-  return value
-    .split("")
-    .map((character) => escapeControlCharacter(character))
+  return Array.from(value)
+    .map((character) => escapeCharacter(character, isUnsafeControlCodePoint))
     .join("");
 }
 
@@ -33,15 +32,17 @@ export function escapeUnsafeDisplayText(
       if (character === "\t") {
         return "\\t";
       }
-      return escapeControlCharacter(character);
+      return escapeCharacter(
+        character,
+        (codePoint) => isUnsafeControlCodePoint(codePoint) || isBidiFormatCodePoint(codePoint),
+      );
     })
     .join("");
 }
 
-function escapeControlCharacter(character: string): string {
+function escapeCharacter(character: string, isUnsafe: (codePoint: number) => boolean): string {
   const codePoint = character.codePointAt(0)!;
-  const isUnsafeControl = isUnsafeControlCodePoint(codePoint);
-  return isUnsafeControl ? `\\u${codePoint.toString(16).padStart(4, "0")}` : character;
+  return isUnsafe(codePoint) ? `\\u${codePoint.toString(16).padStart(4, "0")}` : character;
 }
 
 function isUnsafeControlCodePoint(codePoint: number): boolean {
@@ -53,5 +54,17 @@ function isUnsafeControlCodePoint(codePoint: number): boolean {
     (codePoint >= 14 && codePoint <= 31) ||
     codePoint === 127 ||
     (codePoint >= 128 && codePoint <= 159)
+  );
+}
+
+function isBidiFormatCodePoint(codePoint: number): boolean {
+  return (
+    codePoint === 0x061c ||
+    codePoint === 0x200e ||
+    codePoint === 0x200f ||
+    (codePoint >= 0x202a && codePoint <= 0x202e) ||
+    (codePoint >= 0x2066 && codePoint <= 0x2069) ||
+    codePoint === 0x2028 ||
+    codePoint === 0x2029
   );
 }
