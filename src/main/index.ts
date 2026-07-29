@@ -115,11 +115,6 @@ async function createAndShowMainWindow(): Promise<void> {
   const rendererUrl = process.env.VITE_DEV_SERVER_URL ?? pathToFileURL(rendererEntry).href;
   mainWindow = new BrowserWindow(createMainWindowOptions(join(__dirname, "../preload/index.cjs")));
   enforceMainWindowMinimumContentSize(mainWindow);
-  installWindowSecurity({
-    webContents: mainWindow.webContents,
-    shell,
-    appUrl: rendererUrl,
-  });
   installPermissionDenial(mainWindow.webContents.session);
   if (process.env.VITE_DEV_SERVER_URL) {
     await mainWindow.loadURL(rendererUrl);
