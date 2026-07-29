@@ -33,12 +33,13 @@ export interface IpcContext {
   queue: OperationQueue;
   logger: Logger;
   capabilities(): Promise<CapabilityStatus>;
+  refreshCapabilities(): Promise<CapabilityStatus>;
   broadcast(): Promise<void>;
 }
 
 export function registerIpc(context: IpcContext): void {
   ipcMain.handle("snapshot", async () => snapshot(context));
-  ipcMain.handle("capabilities", async () => context.capabilities());
+  ipcMain.handle("capabilities", async () => context.refreshCapabilities());
   registerConnectionIpc({
     configStore: context.configStore,
     secretStore: context.secretStore,

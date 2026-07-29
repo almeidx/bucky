@@ -32,6 +32,15 @@ export async function setupCoreDelegationHarness(): Promise<CoreDelegationHarnes
         warnings: [],
       }),
     ),
+    refreshCapabilities: vi.fn(
+      async (): Promise<CapabilityStatus> => ({
+        keyringAvailable: true,
+        importAwsReadable: true,
+        importRcloneReadable: true,
+        desktopIntegration: "electron-shell",
+        warnings: [],
+      }),
+    ),
     broadcast: vi.fn(async () => undefined),
   } as unknown as IpcContext;
 

@@ -24,6 +24,8 @@ describe("IPC core delegation registration", () => {
     });
     await expect(harness.call("providers")).resolves.toBeInstanceOf(Array);
     await harness.call("capabilities");
+    expect(harness.context.refreshCapabilities).toHaveBeenCalledOnce();
+    expect(harness.context.capabilities).toHaveBeenCalledOnce();
     await harness.call("connection:create", {
       displayName: "New",
       provider: "custom",

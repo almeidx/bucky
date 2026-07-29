@@ -25,6 +25,7 @@ import { enforceMainWindowMinimumContentSize } from "./app/windowMinimumContentS
 import { markE2eRendererReady } from "./app/e2eReady.js";
 import { installApplicationMenu } from "./app/menu.js";
 import { configureAppMetadata } from "./app/appMetadata.js";
+import { createCapabilityCache } from "./app/capabilityCache.js";
 import { createMainCapabilities } from "./app/mainCapabilities.js";
 import { installQueueBroadcast } from "./app/mainQueueBroadcast.js";
 
@@ -74,11 +75,13 @@ async function boot(): Promise<void> {
   const s3 = new S3Adapter(configStore, secretStore, logger);
   const queue = new OperationQueue(s3, logger, partialRegistry);
   appQueue = queue;
-  const capabilities = createMainCapabilities({
-    discoverImportCandidates,
-    isKeyringAvailable: () => secretStore.isKeyringAvailable(),
-    detectDesktopIntegration,
-  });
+  const capabilityCache = createCapabilityCache(
+    createMainCapabilities({
+      discoverImportCandidates,
+      isKeyringAvailable: () => secretStore.isKeyringAvailable(),
+      detectDesktopIntegration,
+    }),
+  );
   const broadcast = async (): Promise<void> => {
     if (!mainWindow) {
       return;
@@ -95,10 +98,14 @@ async function boot(): Promise<void> {
     s3,
     queue,
     logger,
-    capabilities,
+    capabilities: capabilityCache.get,
+    refreshCapabilities: capabilityCache.refresh,
     broadcast,
   };
   registerIpc(context);
+  void capabilityCache.get().catch((error) => {
+    warnBestEffort(logger, "Capability probe failed", error);
+  });
   installApplicationMenu(() => mainWindow);
   installQueueBroadcast({
     queue,
