@@ -19,9 +19,12 @@ describe("object list filter persistence failure flow", () => {
     vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
     process.on("unhandledRejection", onUnhandled);
     try {
-      fireEvent.change(screen.getByLabelText("Toolbar filter loaded rows"), {
+      const filterInput = screen.getByLabelText("Toolbar filter loaded rows");
+      fireEvent.change(filterInput, {
         target: { value: "readme" },
       });
+
+      expect(filterInput).toHaveValue("readme");
 
       await waitFor(() =>
         expect(api.updateTab).toHaveBeenLastCalledWith(
@@ -31,6 +34,7 @@ describe("object list filter persistence failure flow", () => {
       expect(
         screen.getAllByText("Filter update failed: State store unavailable.").length,
       ).toBeGreaterThan(0);
+      expect(filterInput).toHaveValue("");
       expect(screen.getByText("manifest.json")).toBeInTheDocument();
       await nextTick();
       expect(unhandled).toEqual([]);

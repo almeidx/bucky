@@ -1,4 +1,6 @@
+import { useDebouncer } from "@tanstack/react-pacer/debouncer";
 import type { MouseEvent } from "react";
+import { useEffect } from "react";
 import type { BrowseTabState } from "../../../../shared/types.js";
 import type { DirectJumpActions } from "../../app/direct-jump/useDirectJumpActions.js";
 import type { LoadAllActions } from "../../app/load-all/useLoadAllActions.js";
@@ -8,6 +10,7 @@ import type { ObjectTableViewStateActions } from "../browser/object-table/useObj
 import type { TransferActions } from "../transfers/useTransferActions.js";
 import type { LayoutActions } from "./useLayoutActions.js";
 import type { TabLifecycleActions } from "./useTabLifecycleActions.js";
+import { clearFilterDraft, filterDraftStore } from "../../state/filterDraftStore.js";
 import { useRendererActiveTab } from "../../state/rendererSnapshotStore.js";
 
 export interface WorkspaceTopBarActionsOptions {
@@ -61,12 +64,38 @@ export function useWorkspaceTopBarActions({
   updateFilterText,
 }: WorkspaceTopBarActionsOptions): WorkspaceTopBarActions {
   const activeTab = useRendererActiveTab();
+  const filterDebouncer = useDebouncer(
+    (
+      persist: WorkspaceTopBarActionsOptions["updateFilterText"],
+      tabId: BrowseTabState["id"] | undefined,
+      value: string,
+    ) => {
+      void persist(value)
+        .catch(() => undefined)
+        .finally(() => {
+          const draft = filterDraftStore.state.draft;
+          if (draft && draft.tabId === tabId && draft.value === value) {
+            clearFilterDraft();
+          }
+        });
+    },
+    { wait: 200, onUnmount: (debouncer) => debouncer.flush() },
+  );
+
+  useEffect(
+    () => () => {
+      filterDebouncer.flush();
+      clearFilterDraft();
+    },
+    [activeTab?.id, filterDebouncer],
+  );
 
   return {
     onActivateTab: (tab) => void activateTab(tab),
     onCloseTab: closeTab,
     onCloseTabAuxClick: closeTabFromAuxClick,
-    onFilterTextChange: (value) => void updateFilterText(value),
+    onFilterTextChange: (value) =>
+      filterDebouncer.maybeExecute(updateFilterText, activeTab?.id, value),
     onNavigateHistory: (direction) => void navigateHistory(direction),
     onNavigateUp: () => void navigateUp(),
     onNewTab: () => void openNewTab(),

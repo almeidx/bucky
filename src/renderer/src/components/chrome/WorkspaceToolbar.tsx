@@ -1,6 +1,7 @@
 import { ListFilter, X } from "lucide-react";
 import { type ReactElement, useRef } from "react";
 import { cn } from "../../lib/utils.js";
+import { setFilterDraft, useFilterDraftValue } from "../../state/filterDraftStore.js";
 import { PathBar } from "../browser/shell/PathBar.js";
 import { Field, FieldGroup, FieldLabel } from "../ui/field.js";
 import {
@@ -37,13 +38,25 @@ export function WorkspaceToolbar({
   onUpload,
 }: WorkspaceToolbarProps): ReactElement {
   const model = buildWorkspaceToolbarModel({ activeTab, inspectorOpen, transferDrawerOpen });
+  const draftValue = useFilterDraftValue(activeTab?.id);
+  const filterText = draftValue ?? model.filterText;
   const { compact, toolbarRef } = useWorkspaceToolbarLayout();
   const fallbackFilterInputRef = useRef<HTMLInputElement>(null);
   const resolvedFilterInputRef = filterInputRef ?? fallbackFilterInputRef;
 
   function clearFilter(): void {
+    if (activeTab) {
+      setFilterDraft(activeTab.id, "");
+    }
     onFilterTextChange("");
     resolvedFilterInputRef.current?.focus();
+  }
+
+  function changeFilter(value: string): void {
+    if (activeTab) {
+      setFilterDraft(activeTab.id, value);
+    }
+    onFilterTextChange(value);
   }
 
   return (
@@ -98,14 +111,14 @@ export function WorkspaceToolbar({
                 aria-label="Toolbar filter loaded rows"
                 id="toolbar-loaded-row-filter"
                 ref={resolvedFilterInputRef}
-                value={model.filterText}
-                onChange={(event) => onFilterTextChange(event.currentTarget.value)}
+                value={filterText}
+                onChange={(event) => changeFilter(event.currentTarget.value)}
                 placeholder="Filter loaded rows"
               />
               <InputGroupAddon>
                 <ListFilter data-icon="inline-start" />
               </InputGroupAddon>
-              {model.filterText.length > 0 && (
+              {filterText.length > 0 && (
                 <InputGroupAddon align="inline-end">
                   <InputGroupButton
                     aria-label="Clear loaded rows filter"
@@ -120,7 +133,7 @@ export function WorkspaceToolbar({
           </Field>
         </FieldGroup>
         <WorkspaceToolbarLoadStatus
-          filterText={model.filterText}
+          filterText={filterText}
           page={page}
           visibleRowCount={visibleRowCount}
           onRequestLoadAll={onRequestLoadAll}
