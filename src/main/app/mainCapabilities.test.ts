@@ -46,7 +46,7 @@ describe("main capability status", () => {
       }),
     );
     expect(status.warnings).toEqual([
-      "Secret Service keyring is unavailable; new secrets use disclosed plaintext fallback.",
+      "Secret Service keyring is unavailable; explicit consent is required before plaintext credential storage.",
       "AWS CLI import files are unreadable or absent.",
       "rclone import file is unreadable or absent.",
     ]);

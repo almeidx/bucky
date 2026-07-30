@@ -54,11 +54,11 @@ back to Electron's `userData` path when `XDG_CONFIG_HOME` / `XDG_STATE_HOME` are
 Directories are created mode `0700`; `config.toml` is written mode `0600`.
 
 **Credentials**: access keys and secret keys are stored in your OS keyring (via the optional
-`keytar` dependency) whenever a working Secret Service / keyring backend is available. **If no
-keyring is available, or storing the secret in it errors, Bucky falls back to writing the secret
-in plaintext inside `config.toml`**, recording a `disclosureAcceptedAt` timestamp alongside it so
-the app can show you that the fallback happened. This is not a corner case you have to go looking
-for — it is the default behavior on any system without a working keyring daemon.
+`keytar` dependency) whenever a working Secret Service / keyring backend is available. **If the
+keyring is unavailable, or storing a secret in it errors, Bucky requires your explicit consent
+before writing that secret in plaintext inside `config.toml`**. A consented plaintext record carries
+a `disclosureAcceptedAt` timestamp; without consent, the save fails and no plaintext credential is
+written.
 
 ## Build from source
 

@@ -101,8 +101,7 @@ describe("connectionImportActionRunner submissions", () => {
     expect(harness.dialog).toEqual({
       kind: "connection",
       importError: "Import failed: HTTP import failed.",
-      importHttpWarningCandidate: undefined,
-      importPlaintextCandidate: undefined,
+      importHttpWarningCandidate: httpCandidate,
       importingCandidateId: undefined,
     });
     expect(harness.page).toEqual({
@@ -141,6 +140,30 @@ describe("connectionImportActionRunner submissions", () => {
     expect(harness.api.importConnection).toHaveBeenLastCalledWith("rclone:local", true, true);
     expect(harness.appliedSnapshots).toEqual([snapshot]);
     expect(harness.dialog).toEqual({ kind: "none" });
+  });
+
+  it("keeps the plaintext retry affordance after a same-candidate generic failure", async () => {
+    const harness = createHarness({
+      api: {
+        importConnection: vi.fn<ImportConnection>(async () => {
+          throw new Error("Import write failed.");
+        }),
+      },
+      dialog: {
+        kind: "connection",
+        importPlaintextCandidate: httpCandidate,
+      },
+    });
+
+    await harness.actions.importCandidate(httpCandidate, true, true);
+
+    expect(harness.api.importConnection).toHaveBeenCalledWith("rclone:local", true, true);
+    expect(harness.dialog).toEqual({
+      kind: "connection",
+      importError: "Import failed: Import write failed.",
+      importPlaintextCandidate: httpCandidate,
+      importingCandidateId: undefined,
+    });
   });
 });
 

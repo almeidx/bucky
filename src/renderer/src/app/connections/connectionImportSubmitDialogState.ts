@@ -8,11 +8,24 @@ export function connectionImportSubmittingDialogState(
     ? {
         ...current,
         importError: undefined,
-        importHttpWarningCandidate: undefined,
-        importPlaintextCandidate: undefined,
+        importHttpWarningCandidate: retainImportWarningCandidate(
+          current.importHttpWarningCandidate,
+          candidateId,
+        ),
+        importPlaintextCandidate: retainImportWarningCandidate(
+          current.importPlaintextCandidate,
+          candidateId,
+        ),
         importingCandidateId: candidateId,
       }
     : current;
+}
+
+function retainImportWarningCandidate<T extends { id: string }>(
+  candidate: T | undefined,
+  candidateId: string,
+): T | undefined {
+  return candidate?.id === candidateId ? candidate : undefined;
 }
 
 export function connectionImportSubmitFailedDialogState(
