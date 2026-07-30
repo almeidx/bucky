@@ -100,7 +100,9 @@ describe("IPC imported connection material", () => {
       pinnedBuckets: [],
       secret: normalizedSecret,
     });
-    expect(secretStore.saveSecret).toHaveBeenCalledWith(connection, normalizedSecret);
+    expect(secretStore.saveSecret).toHaveBeenCalledWith(connection, normalizedSecret, {
+      allowPlaintextFallback: false,
+    });
     expect(context.broadcast).toHaveBeenCalled();
   });
 });

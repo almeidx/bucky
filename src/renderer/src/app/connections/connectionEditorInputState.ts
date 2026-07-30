@@ -24,6 +24,7 @@ export function connectionInputFromValues(
     skipTlsVerify: values.skipTlsVerify,
     acceptedHttpWarning: values.acceptedHttpWarning,
     acceptedTlsWarning: values.acceptedTlsWarning,
+    acceptPlaintextStorage: values.acceptPlaintextStorage,
     pinnedBuckets: parsePinnedBuckets(values.pinnedBuckets),
   };
 }

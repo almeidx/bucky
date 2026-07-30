@@ -13,6 +13,7 @@ export {
   connectionImportSubmittingDialogState,
 } from "./connectionImportSubmitDialogState.js";
 export {
+  connectionImportPlaintextWarningDialogState,
   connectionImportWarningDialogState,
   requiresImportHttpWarning,
 } from "./connectionImportWarningDialogState.js";

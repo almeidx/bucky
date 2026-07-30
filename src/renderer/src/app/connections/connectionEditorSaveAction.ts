@@ -6,7 +6,11 @@ import type {
   ConnectionEditorActions,
   ConnectionEditorSaveApi,
 } from "./connectionEditorActionTypes.js";
-import { connectionSaveFailedStatus, connectionSaveRequest } from "./connectionEditorState.js";
+import {
+  connectionSaveFailedStatus,
+  connectionSaveRequest,
+  isPlaintextConsentRequiredError,
+} from "./connectionEditorState.js";
 
 export interface ConnectionEditorSaveActionOptions {
   api: ConnectionEditorSaveApi;
@@ -39,6 +43,11 @@ export function createConnectionEditorSaveAction({
         ...current,
         status: connectionSaveFailedStatus(error),
       }));
+      if (isPlaintextConsentRequiredError(error)) {
+        setDialog((current) =>
+          current.kind === "connection" ? { ...current, plaintextConsentRequired: true } : current,
+        );
+      }
     }
   };
 }

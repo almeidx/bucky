@@ -25,14 +25,16 @@ describe("SecretStore", () => {
     keytarMock.deletePassword.mockReset();
   });
 
-  it("persists secrets in the keyring when keytar can write", async () => {
+  it("persists secrets in the keyring when keytar can write even when plaintext is allowed", async () => {
     const configStore = makeConfigStore();
     const secret = makeSecret();
     const store = new SecretStore(configStore);
     keytarMock.setPassword.mockResolvedValue(undefined);
     keytarMock.getPassword.mockResolvedValue(JSON.stringify(secret));
 
-    const saved = await store.saveSecret(makeConnection(), secret);
+    const saved = await store.saveSecret(makeConnection(), secret, {
+      allowPlaintextFallback: true,
+    });
     const loaded = await store.loadSecret(saved);
 
     expect(keytarMock.setPassword).toHaveBeenCalledWith(
@@ -101,11 +103,15 @@ describe("SecretStore", () => {
     const store = new SecretStore(configStore);
     keytarMock.setPassword.mockRejectedValue(new Error("keyring locked"));
 
-    const saved = await store.saveSecret(makeConnection(), {
-      ...makeSecret(),
-      sessionToken: "session-token",
-      sessionExpiresAt: "not-a-date",
-    });
+    const saved = await store.saveSecret(
+      makeConnection(),
+      {
+        ...makeSecret(),
+        sessionToken: "session-token",
+        sessionExpiresAt: "not-a-date",
+      },
+      { allowPlaintextFallback: true },
+    );
 
     expect(saved.secretStorage).toBe("plaintext");
     expect(saved.plaintextSecret).toEqual(

@@ -5,7 +5,13 @@ export function connectionImportSubmittingDialogState(
   candidateId: string,
 ): DialogState {
   return current.kind === "connection"
-    ? { ...current, importError: undefined, importingCandidateId: candidateId }
+    ? {
+        ...current,
+        importError: undefined,
+        importHttpWarningCandidate: undefined,
+        importPlaintextCandidate: undefined,
+        importingCandidateId: candidateId,
+      }
     : current;
 }
 

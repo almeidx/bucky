@@ -16,8 +16,10 @@ export type ConnectionDialogState = {
   importCandidates?: ImportCandidate[];
   importError?: string;
   importHttpWarningCandidate?: ImportCandidate;
+  importPlaintextCandidate?: ImportCandidate;
   importLoading?: boolean;
   importingCandidateId?: string;
+  plaintextConsentRequired?: boolean;
 };
 
 export type RemoveConnectionDialogState = {

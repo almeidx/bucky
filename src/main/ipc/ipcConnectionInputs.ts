@@ -39,6 +39,7 @@ export function normalizeCreateConnectionInput(input: unknown): CreateConnection
     skipTlsVerify: input.skipTlsVerify === true,
     acceptedHttpWarning: input.acceptedHttpWarning === true,
     acceptedTlsWarning: input.acceptedTlsWarning === true,
+    acceptPlaintextStorage: input.acceptPlaintextStorage === true,
     pinnedBuckets: normalizePinnedBuckets(input.pinnedBuckets),
     secret,
   };
@@ -86,6 +87,9 @@ export function normalizeUpdateConnectionInput(input: unknown): UpdateConnection
   }
   if (input.acceptedTlsWarning !== undefined) {
     normalized.acceptedTlsWarning = input.acceptedTlsWarning === true;
+  }
+  if (input.acceptPlaintextStorage !== undefined) {
+    normalized.acceptPlaintextStorage = input.acceptPlaintextStorage === true;
   }
   if (input.pinnedBuckets !== undefined) {
     normalized.pinnedBuckets = normalizePinnedBuckets(input.pinnedBuckets);

@@ -8,7 +8,11 @@ import { createConnectionImportSubmitAction } from "./connectionImportSubmitActi
 export type ConnectionImportApi = Pick<BuckyApi, "importCandidates" | "importConnection">;
 
 export interface ConnectionImportActions {
-  importCandidate(candidate: ImportCandidate, acceptedHttpWarning?: boolean): Promise<void>;
+  importCandidate(
+    candidate: ImportCandidate,
+    acceptedHttpWarning?: boolean,
+    acceptPlaintextStorage?: boolean,
+  ): Promise<void>;
   loadImportCandidates(): Promise<void>;
 }
 

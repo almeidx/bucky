@@ -19,12 +19,15 @@ export function ConnectionDialogContent({
       importCandidates={dialog.importCandidates}
       importError={dialog.importError}
       importHttpWarningCandidate={dialog.importHttpWarningCandidate}
+      importPlaintextCandidate={dialog.importPlaintextCandidate}
       importLoading={dialog.importLoading ?? false}
       importUnavailableMessage={props.importUnavailableMessage}
       importingCandidateId={dialog.importingCandidateId}
+      plaintextConsentRequired={dialog.plaintextConsentRequired}
       testing={dialog.testing ?? false}
       validation={dialog.validation}
       onAcceptImportHttpWarning={(candidate) => props.importCandidate(candidate, true)}
+      onAcceptImportPlaintextWarning={(candidate) => props.importCandidate(candidate, true, true)}
       onImportCandidate={(candidate) => props.importCandidate(candidate)}
       onLoadImports={props.loadImportCandidates}
       onSubmit={props.saveConnection}

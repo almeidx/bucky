@@ -76,6 +76,7 @@ export interface CreateConnectionInput {
   skipTlsVerify: boolean;
   acceptedHttpWarning: boolean;
   acceptedTlsWarning: boolean;
+  acceptPlaintextStorage?: boolean;
   pinnedBuckets: string[];
   secret: SecretPayload;
 }

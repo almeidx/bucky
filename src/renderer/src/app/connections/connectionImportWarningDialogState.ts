@@ -14,6 +14,26 @@ export function connectionImportWarningDialogState(
   candidate: ImportCandidate,
 ): DialogState {
   return current.kind === "connection"
-    ? { ...current, importError: undefined, importHttpWarningCandidate: candidate }
+    ? {
+        ...current,
+        importError: undefined,
+        importHttpWarningCandidate: candidate,
+        importPlaintextCandidate: undefined,
+      }
     : { kind: "connection", importHttpWarningCandidate: candidate };
+}
+
+export function connectionImportPlaintextWarningDialogState(
+  current: DialogState,
+  candidate: ImportCandidate,
+): DialogState {
+  return current.kind === "connection"
+    ? {
+        ...current,
+        importError: undefined,
+        importHttpWarningCandidate: undefined,
+        importPlaintextCandidate: candidate,
+        importingCandidateId: undefined,
+      }
+    : { kind: "connection", importPlaintextCandidate: candidate };
 }

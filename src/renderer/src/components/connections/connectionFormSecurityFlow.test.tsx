@@ -3,7 +3,8 @@
 import "@testing-library/jest-dom/vitest";
 import { screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { PLAINTEXT_CONSENT_REQUIRED_ERROR } from "../../../../shared/constants.js";
 import { installAppTestHooks, renderWithMockApi } from "../../test/appTestHarness.js";
 import {
   fillNewConnectionForm,
@@ -152,6 +153,69 @@ describe("connection form security flow", () => {
         }),
       ),
     );
+  });
+
+  it("requires plaintext storage consent when the keyring capability is unavailable", async () => {
+    const { api } = await renderWithMockApi({ capabilities: { keyringAvailable: false } });
+    const user = userEvent.setup();
+
+    await openNewConnectionForm(user);
+    await fillNewConnectionForm(user, {
+      displayName: "Local MinIO",
+      endpoint: "https://127.0.0.1:9000",
+      region: "us-east-1",
+      accessKeyId: "minioadmin",
+      secretAccessKey: "minioadmin",
+    });
+
+    const acceptance = screen.getByRole("checkbox", {
+      name: "Store credentials in the plaintext config file",
+    });
+    await saveNewConnectionForm(user);
+    expect(api.createConnection).not.toHaveBeenCalled();
+    expect(
+      await screen.findByText("Accept plaintext credential storage to save this connection."),
+    ).toBeInTheDocument();
+
+    await user.click(acceptance);
+    await saveNewConnectionForm(user);
+    await waitFor(() =>
+      expect(api.createConnection).toHaveBeenCalledWith(
+        expect.objectContaining({ acceptPlaintextStorage: true }),
+      ),
+    );
+  });
+
+  it("preserves entered credentials after a reactive plaintext-consent rejection", async () => {
+    const { api } = await renderWithMockApi();
+    vi.mocked(api.createConnection).mockRejectedValueOnce(
+      new Error(`Error invoking remote method: ${PLAINTEXT_CONSENT_REQUIRED_ERROR}`),
+    );
+    const user = userEvent.setup();
+
+    await openNewConnectionForm(user);
+    await fillNewConnectionForm(user, {
+      displayName: "Reactive consent",
+      endpoint: "https://127.0.0.1:9000",
+      region: "us-east-1",
+      accessKeyId: "AKIA_REACTIVE",
+      secretAccessKey: "reactive-secret",
+    });
+    await saveNewConnectionForm(user);
+
+    const acceptance = await screen.findByRole("checkbox", {
+      name: "Store credentials in the plaintext config file",
+    });
+    expect(screen.getByLabelText("Access key ID")).toHaveValue("AKIA_REACTIVE");
+    expect(screen.getByLabelText("Secret access key")).toHaveValue("reactive-secret");
+    expect(
+      await screen.findByText("Accept plaintext credential storage to save this connection."),
+    ).toBeInTheDocument();
+
+    await user.click(acceptance);
+    expect(
+      screen.queryByText("Accept plaintext credential storage to save this connection."),
+    ).not.toBeInTheDocument();
   });
 
   it("saves custom CA bundle paths while leaving skip TLS verification off", async () => {

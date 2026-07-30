@@ -10,10 +10,12 @@ interface ConnectionImportSectionProps {
   importCandidates?: ImportCandidate[];
   importError?: string;
   importHttpWarningCandidate?: ImportCandidate;
+  importPlaintextCandidate?: ImportCandidate;
   importLoading: boolean;
   importUnavailableMessage: string;
   importingCandidateId?: string;
   onAcceptImportHttpWarning(candidate: ImportCandidate): Promise<void>;
+  onAcceptImportPlaintextWarning(candidate: ImportCandidate): Promise<void>;
   onImportCandidate(candidate: ImportCandidate): Promise<void>;
   onLoadImports(): Promise<void>;
 }
@@ -23,10 +25,12 @@ export function ConnectionImportSection({
   importCandidates,
   importError,
   importHttpWarningCandidate,
+  importPlaintextCandidate,
   importLoading,
   importUnavailableMessage,
   importingCandidateId,
   onAcceptImportHttpWarning,
+  onAcceptImportPlaintextWarning,
   onImportCandidate,
   onLoadImports,
 }: ConnectionImportSectionProps): ReactElement {
@@ -50,8 +54,11 @@ export function ConnectionImportSection({
       <ConnectionImportPanel
         importAvailable={importAvailable}
         importHttpWarningCandidate={importHttpWarningCandidate}
+        importPlaintextCandidate={importPlaintextCandidate}
+        importingCandidateId={importingCandidateId}
         model={model}
         onAcceptImportHttpWarning={onAcceptImportHttpWarning}
+        onAcceptImportPlaintextWarning={onAcceptImportPlaintextWarning}
         onImportCandidate={(candidateId) => {
           const source = candidateById.get(candidateId);
           if (source) {

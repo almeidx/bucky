@@ -29,7 +29,11 @@ export interface DialogRendererProps {
   confirmRegionAdoption(): Promise<void>;
   confirmRemoveConnection(): Promise<void>;
   confirmDeleteBucket(): Promise<void>;
-  importCandidate(candidate: ImportCandidate, acceptedHttpWarning?: boolean): Promise<void>;
+  importCandidate(
+    candidate: ImportCandidate,
+    acceptedHttpWarning?: boolean,
+    acceptPlaintextStorage?: boolean,
+  ): Promise<void>;
   loadImportCandidates(): Promise<void>;
   saveManualBucket(openAfterSave?: boolean): Promise<void>;
   testConnection(connection?: ConnectionMetadata): Promise<void>;

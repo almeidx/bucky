@@ -9,10 +9,12 @@ type ConnectionFormImportSlotProps = Pick<
   | "importCandidates"
   | "importError"
   | "importHttpWarningCandidate"
+  | "importPlaintextCandidate"
   | "importLoading"
   | "importUnavailableMessage"
   | "importingCandidateId"
   | "onAcceptImportHttpWarning"
+  | "onAcceptImportPlaintextWarning"
   | "onImportCandidate"
   | "onLoadImports"
 >;
@@ -23,10 +25,12 @@ export function ConnectionFormImportSlot({
   importCandidates,
   importError,
   importHttpWarningCandidate,
+  importPlaintextCandidate,
   importLoading,
   importUnavailableMessage,
   importingCandidateId,
   onAcceptImportHttpWarning,
+  onAcceptImportPlaintextWarning,
   onImportCandidate,
   onLoadImports,
 }: ConnectionFormImportSlotProps): ReactElement | null {
@@ -36,10 +40,12 @@ export function ConnectionFormImportSlot({
       importCandidates={importCandidates}
       importError={importError}
       importHttpWarningCandidate={importHttpWarningCandidate}
+      importPlaintextCandidate={importPlaintextCandidate}
       importLoading={importLoading}
       importUnavailableMessage={importUnavailableMessage}
       importingCandidateId={importingCandidateId}
       onAcceptImportHttpWarning={onAcceptImportHttpWarning}
+      onAcceptImportPlaintextWarning={onAcceptImportPlaintextWarning}
       onImportCandidate={onImportCandidate}
       onLoadImports={onLoadImports}
     />

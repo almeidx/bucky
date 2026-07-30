@@ -3,7 +3,13 @@ import type { DialogState } from "../../state/dialogStore.js";
 
 export function connectionImportScanStartedDialogState(current: DialogState): DialogState {
   return current.kind === "connection"
-    ? { ...current, importError: undefined, importLoading: true }
+    ? {
+        ...current,
+        importError: undefined,
+        importHttpWarningCandidate: undefined,
+        importPlaintextCandidate: undefined,
+        importLoading: true,
+      }
     : { kind: "connection", importLoading: true };
 }
 
@@ -17,6 +23,7 @@ export function connectionImportScanSucceededDialogState(
         importCandidates: candidates,
         importError: undefined,
         importHttpWarningCandidate: undefined,
+        importPlaintextCandidate: undefined,
         importLoading: false,
       }
     : current;

@@ -1,5 +1,6 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { PLAINTEXT_CONSENT_REQUIRED_ERROR } from "../../shared/constants.js";
 import type { ConnectionId } from "../../shared/types.js";
 import { getIpcHandler, importersMock, resetIpcTestHarnessMocks } from "./ipcTestHarness.js";
 import { createImportConnectionIpcContext } from "./ipcImportConnectionsTestHarness.js";
@@ -85,7 +86,9 @@ describe("IPC imported connection registration", () => {
         secret: normalizedSecret,
       }),
     );
-    expect(secretStore.saveSecret).toHaveBeenCalledWith(connection, normalizedSecret);
+    expect(secretStore.saveSecret).toHaveBeenCalledWith(connection, normalizedSecret, {
+      allowPlaintextFallback: false,
+    });
     expect(context.broadcast).toHaveBeenCalled();
   });
 
@@ -99,6 +102,62 @@ describe("IPC imported connection registration", () => {
     await expect(handler({}, " import-1 ")).rejects.toThrow("no readable secret material");
 
     expect(importersMock.loadImportMaterial).toHaveBeenCalledWith("import-1");
+  });
+
+  it("requires plaintext consent before importing credentials when the keyring is unavailable", async () => {
+    const { registerIpc } = await import("./ipc.js");
+    const connection = {
+      id: "conn" as ConnectionId,
+      displayName: "Imported",
+      provider: "custom" as const,
+      endpoint: "https://objects.example.test",
+      region: "us-east-1",
+      addressing: "path" as const,
+      maskedAccessKeyId: "AKIA",
+      skipTlsVerify: false,
+      acceptedHttpWarning: false,
+      pinnedBuckets: [],
+      bucketRegions: {},
+      status: "unverified" as const,
+      secretStorage: "keyring" as const,
+      createdAt: "2026-06-06T00:00:00.000Z",
+      updatedAt: "2026-06-06T00:00:00.000Z",
+    };
+    const { context, configStore, secretStore } = createImportConnectionIpcContext({
+      upsertConnectionResult: connection,
+    });
+    importersMock.loadImportMaterial.mockResolvedValue({
+      candidate: {
+        id: "aws:default",
+        source: "aws",
+        profileName: "default",
+        displayName: "Imported",
+        hasSecret: true,
+      },
+      secret: { accessKeyId: "AKIA", secretAccessKey: "secret" },
+    });
+    secretStore.saveSecret.mockRejectedValueOnce(new Error(PLAINTEXT_CONSENT_REQUIRED_ERROR));
+
+    registerIpc(context);
+    const handler = getIpcHandler("import:connection");
+
+    await expect(handler({}, "aws:default")).rejects.toThrow(PLAINTEXT_CONSENT_REQUIRED_ERROR);
+    expect(configStore.upsertConnection).toHaveBeenCalledOnce();
+    expect(secretStore.saveSecret).toHaveBeenLastCalledWith(
+      connection,
+      { accessKeyId: "AKIA", secretAccessKey: "secret" },
+      { allowPlaintextFallback: false },
+    );
+    expect(context.broadcast).not.toHaveBeenCalled();
+
+    await handler({}, "aws:default", false, true);
+
+    expect(secretStore.saveSecret).toHaveBeenLastCalledWith(
+      connection,
+      { accessKeyId: "AKIA", secretAccessKey: "secret" },
+      { allowPlaintextFallback: true },
+    );
+    expect(context.broadcast).toHaveBeenCalledOnce();
   });
 
   it("rejects malformed import candidate IPC ids before loading material", async () => {

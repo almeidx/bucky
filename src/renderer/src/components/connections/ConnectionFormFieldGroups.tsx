@@ -9,6 +9,7 @@ import type { ConnectionFormApi } from "./useConnectionForm.js";
 
 interface ConnectionFormFieldGroupsProps {
   form: ConnectionFormApi;
+  showPlaintextConsentError: boolean;
   values: ConnectionFormValues;
   viewState: ConnectionFormViewState;
   applyProviderTemplate(provider: ConnectionFormValues["provider"]): void;
@@ -19,6 +20,7 @@ interface ConnectionFormFieldGroupsProps {
 
 export function ConnectionFormFieldGroups({
   form,
+  showPlaintextConsentError,
   values,
   viewState,
   applyProviderTemplate,
@@ -43,10 +45,13 @@ export function ConnectionFormFieldGroups({
       <ConnectionSecuritySection
         acceptedHttpWarning={values.acceptedHttpWarning}
         acceptedTlsWarning={values.acceptedTlsWarning}
+        acceptPlaintextStorage={values.acceptPlaintextStorage}
         form={form}
         requiresHttpWarning={viewState.requiresHttpWarning}
         requiresTlsWarning={viewState.requiresTlsWarning}
+        requiresPlaintextConsent={viewState.requiresPlaintextConsent}
         skipTlsVerify={values.skipTlsVerify}
+        showPlaintextConsentError={showPlaintextConsentError && !values.acceptPlaintextStorage}
       />
       <ConnectionBucketsSection form={form} />
     </>

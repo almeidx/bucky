@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { PLAINTEXT_CONSENT_REQUIRED_ERROR } from "../../../../shared/constants.js";
 import type { NormalizedError, ValidationResult } from "../../../../shared/types.js";
 import {
   connectionSaveFailedStatus,
   connectionSnapshotRefreshFailedStatus,
   connectionTestFailedStatus,
   connectionTestFailureState,
+  isPlaintextConsentRequiredError,
 } from "./connectionEditorState.js";
 
 const validation: ValidationResult = {
@@ -41,6 +43,12 @@ describe("connection editor failure state", () => {
     expect(connectionSaveFailedStatus(new Error("Keyring locked."))).toBe(
       "Connection save failed: Keyring locked.",
     );
+    expect(
+      isPlaintextConsentRequiredError(
+        new Error(`Error invoking remote method: ${PLAINTEXT_CONSENT_REQUIRED_ERROR}`),
+      ),
+    ).toBe(true);
+    expect(isPlaintextConsentRequiredError(new Error("keyring issue"))).toBe(false);
   });
 
   it("formats plain and blank-normalized connection test failures", () => {

@@ -1,5 +1,6 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PLAINTEXT_CONSENT_REQUIRED_ERROR } from "../../shared/constants.js";
 import { makeConnection, makeIpcConnectionInputHarness } from "./ipcConnectionInputsTestHarness.js";
 import { getIpcHandler, resetIpcTestHarnessMocks } from "./ipcTestHarness.js";
 
@@ -58,7 +59,9 @@ describe("IPC connection input registration", () => {
     expect(configStore.upsertConnection).toHaveBeenCalledWith(
       expect.objectContaining({ endpoint: "http://127.0.0.1:9000", acceptedHttpWarning: true }),
     );
-    expect(secretStore.saveSecret).toHaveBeenCalledWith(connection, inputSecret);
+    expect(secretStore.saveSecret).toHaveBeenCalledWith(connection, inputSecret, {
+      allowPlaintextFallback: false,
+    });
     expect(context.broadcast).toHaveBeenCalled();
   });
 
@@ -101,5 +104,36 @@ describe("IPC connection input registration", () => {
     });
     expect(secretStore.saveSecret).not.toHaveBeenCalled();
     expect(context.broadcast).toHaveBeenCalled();
+  });
+
+  it("leaves created metadata in place when saving secrets requires plaintext consent", async () => {
+    const { registerIpc } = await import("./ipc.js");
+    const connection = makeConnection();
+    const { configStore, context, secretStore } = makeIpcConnectionInputHarness({ connection });
+    secretStore.saveSecret.mockRejectedValueOnce(new Error(PLAINTEXT_CONSENT_REQUIRED_ERROR));
+
+    registerIpc(context);
+    const handler = getIpcHandler("connection:create");
+    const input = {
+      displayName: "Object storage",
+      provider: "custom",
+      endpoint: "https://objects.example.test",
+      region: "us-east-1",
+      addressing: "path",
+      skipTlsVerify: false,
+      acceptedHttpWarning: false,
+      pinnedBuckets: [],
+      secret: { accessKeyId: "AKIA", secretAccessKey: "secret" },
+    };
+
+    await expect(handler({}, input)).rejects.toThrow(PLAINTEXT_CONSENT_REQUIRED_ERROR);
+
+    expect(configStore.upsertConnection).toHaveBeenCalledWith(
+      expect.objectContaining({ ...input, acceptPlaintextStorage: false }),
+    );
+    expect(secretStore.saveSecret).toHaveBeenCalledWith(connection, input.secret, {
+      allowPlaintextFallback: false,
+    });
+    expect(context.broadcast).not.toHaveBeenCalled();
   });
 });

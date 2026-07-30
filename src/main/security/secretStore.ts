@@ -1,6 +1,6 @@
 import type { ConnectionMetadata, SecretPayload } from "../../shared/types.js";
 import type { ConfigStore } from "../config/configStore.js";
-import { SERVICE_NAME } from "../../shared/constants.js";
+import { PLAINTEXT_CONSENT_REQUIRED_ERROR, SERVICE_NAME } from "../../shared/constants.js";
 import { normalizeSecretPayload } from "./secretPayloadNormalization.js";
 import {
   normalizePlaintextSecret,
@@ -43,6 +43,7 @@ export class SecretStore {
   async saveSecret(
     connection: ConnectionMetadata,
     secret: SecretPayload,
+    options?: { allowPlaintextFallback?: boolean },
   ): Promise<ConnectionMetadata> {
     const normalizedSecret = normalizeSecretPayload(secret);
     if (!normalizedSecret) {
@@ -61,10 +62,10 @@ export class SecretStore {
         next.plaintextSecret = undefined;
       } catch {
         this.keytar = undefined;
-        writePlaintextSecret(next, normalizedSecret);
+        this.writePlaintextFallback(next, normalizedSecret, options);
       }
     } else {
-      writePlaintextSecret(next, normalizedSecret);
+      this.writePlaintextFallback(next, normalizedSecret, options);
     }
     await this.configStore.patchConnection(next);
     return next;
@@ -105,5 +106,16 @@ export class SecretStore {
     } catch {
       this.keytar = undefined;
     }
+  }
+
+  private writePlaintextFallback(
+    connection: ConnectionMetadata,
+    secret: SecretPayload,
+    options: { allowPlaintextFallback?: boolean } | undefined,
+  ): void {
+    if (options?.allowPlaintextFallback !== true) {
+      throw new Error(PLAINTEXT_CONSENT_REQUIRED_ERROR);
+    }
+    writePlaintextSecret(connection, secret);
   }
 }

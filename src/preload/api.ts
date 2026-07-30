@@ -40,7 +40,11 @@ export interface BuckyApi {
   updateConnection(input: UpdateConnectionInput): Promise<RendererSnapshot>;
   removeConnection(id: ConnectionId): Promise<RendererSnapshot>;
   importCandidates(): Promise<ImportCandidate[]>;
-  importConnection(candidateId: string, acceptedHttpWarning?: boolean): Promise<RendererSnapshot>;
+  importConnection(
+    candidateId: string,
+    acceptedHttpWarning?: boolean,
+    acceptPlaintextStorage?: boolean,
+  ): Promise<RendererSnapshot>;
   testConnection(id: ConnectionId): Promise<ValidationResult>;
   listBuckets(id: ConnectionId): Promise<BucketSummary[]>;
   deleteBucket(connectionId: ConnectionId, bucket: string): Promise<void>;

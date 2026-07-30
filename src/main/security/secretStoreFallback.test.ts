@@ -1,5 +1,6 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { PLAINTEXT_CONSENT_REQUIRED_ERROR } from "../../shared/constants.js";
 import { SecretStore } from "./secretStore.js";
 import { makeConfigStore, makeConnection, makeSecret } from "./secretStoreTestHarness.js";
 
@@ -18,13 +19,27 @@ describe("SecretStore plaintext fallback", () => {
     keytarMock.deletePassword.mockReset();
   });
 
-  it("falls back to accepted plaintext when keyring writes fail", async () => {
+  it("rejects keyring write failures without plaintext consent", async () => {
+    const configStore = makeConfigStore();
+    const store = new SecretStore(configStore);
+    keytarMock.setPassword.mockRejectedValue(new Error("keyring locked"));
+
+    await expect(store.saveSecret(makeConnection(), makeSecret())).rejects.toThrow(
+      PLAINTEXT_CONSENT_REQUIRED_ERROR,
+    );
+
+    expect(configStore.patchConnection).not.toHaveBeenCalled();
+  });
+
+  it("falls back to plaintext after explicit consent when keyring writes fail", async () => {
     const configStore = makeConfigStore();
     const secret = makeSecret();
     const store = new SecretStore(configStore);
     keytarMock.setPassword.mockRejectedValue(new Error("keyring locked"));
 
-    const saved = await store.saveSecret(makeConnection(), secret);
+    const saved = await store.saveSecret(makeConnection(), secret, {
+      allowPlaintextFallback: true,
+    });
     const loaded = await store.loadSecret(saved);
 
     expect(saved.secretStorage).toBe("plaintext");
@@ -38,7 +53,21 @@ describe("SecretStore plaintext fallback", () => {
     expect(loaded).toEqual(secret);
   });
 
-  it("uses plaintext fallback when the keyring is unavailable", async () => {
+  it("rejects unavailable keyring fallback without consent and writes nothing", async () => {
+    const configStore = makeConfigStore();
+    const store = new SecretStore(configStore);
+    keytarMock.setPassword.mockRejectedValue(new Error("secret service unavailable"));
+
+    expect(await store.isKeyringAvailable()).toBe(false);
+
+    await expect(store.saveSecret(makeConnection(), makeSecret())).rejects.toThrow(
+      PLAINTEXT_CONSENT_REQUIRED_ERROR,
+    );
+
+    expect(configStore.patchConnection).not.toHaveBeenCalled();
+  });
+
+  it("uses plaintext fallback when unavailable keyring storage has consent", async () => {
     const configStore = makeConfigStore();
     const secret = makeSecret();
     const store = new SecretStore(configStore);
@@ -46,7 +75,9 @@ describe("SecretStore plaintext fallback", () => {
 
     expect(await store.isKeyringAvailable()).toBe(false);
 
-    const saved = await store.saveSecret(makeConnection(), secret);
+    const saved = await store.saveSecret(makeConnection(), secret, {
+      allowPlaintextFallback: true,
+    });
 
     expect(saved.secretStorage).toBe("plaintext");
     expect(saved.plaintextSecret).toEqual(
@@ -56,6 +87,7 @@ describe("SecretStore plaintext fallback", () => {
         disclosureAcceptedAt: expect.any(String),
       }),
     );
+    expect(Number.isNaN(Date.parse(saved.plaintextSecret?.disclosureAcceptedAt ?? ""))).toBe(false);
     expect(configStore.patchConnection).toHaveBeenCalledWith(
       expect.objectContaining({
         secretStorage: "plaintext",
@@ -77,7 +109,9 @@ describe("SecretStore plaintext fallback", () => {
 
       expect(await store.isKeyringAvailable()).toBe(false);
 
-      const saved = await store.saveSecret(makeConnection(), secret);
+      const saved = await store.saveSecret(makeConnection(), secret, {
+        allowPlaintextFallback: true,
+      });
 
       expect(saved.secretStorage).toBe("plaintext");
       expect(saved.plaintextSecret).toEqual(

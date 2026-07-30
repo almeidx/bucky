@@ -160,7 +160,9 @@ describe("IPC connection accepted HTTP warnings", () => {
       id: connection.id,
       secret: rotatedSecret,
     });
-    expect(secretStore.saveSecret).toHaveBeenCalledWith(connection, rotatedSecret);
+    expect(secretStore.saveSecret).toHaveBeenCalledWith(connection, rotatedSecret, {
+      allowPlaintextFallback: false,
+    });
     expect(context.broadcast).toHaveBeenCalled();
   });
 });

@@ -13,6 +13,7 @@ describe("ConnectionImportSection", () => {
         importLoading={false}
         importUnavailableMessage=""
         onAcceptImportHttpWarning={vi.fn<(candidate: ImportCandidate) => Promise<void>>()}
+        onAcceptImportPlaintextWarning={vi.fn<(candidate: ImportCandidate) => Promise<void>>()}
         onImportCandidate={vi.fn<(candidate: ImportCandidate) => Promise<void>>()}
         onLoadImports={vi.fn<() => Promise<void>>()}
       />,
@@ -39,6 +40,7 @@ describe("ConnectionImportSection", () => {
         importUnavailableMessage=""
         importingCandidateId={candidate.id}
         onAcceptImportHttpWarning={vi.fn<(candidate: ImportCandidate) => Promise<void>>()}
+        onAcceptImportPlaintextWarning={vi.fn<(candidate: ImportCandidate) => Promise<void>>()}
         onImportCandidate={vi.fn<(candidate: ImportCandidate) => Promise<void>>()}
         onLoadImports={vi.fn<() => Promise<void>>()}
       />,

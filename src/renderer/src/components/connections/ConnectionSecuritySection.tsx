@@ -8,20 +8,26 @@ import type { ConnectionFormApi } from "./useConnectionForm.js";
 
 interface ConnectionSecuritySectionProps {
   form: ConnectionFormApi;
+  acceptPlaintextStorage: boolean;
   requiresHttpWarning: boolean;
+  requiresPlaintextConsent: boolean;
   acceptedHttpWarning: boolean;
   requiresTlsWarning: boolean;
   acceptedTlsWarning: boolean;
   skipTlsVerify: boolean;
+  showPlaintextConsentError: boolean;
 }
 
 export function ConnectionSecuritySection({
   form,
+  acceptPlaintextStorage,
   requiresHttpWarning,
+  requiresPlaintextConsent,
   acceptedHttpWarning,
   requiresTlsWarning,
   acceptedTlsWarning,
   skipTlsVerify,
+  showPlaintextConsentError,
 }: ConnectionSecuritySectionProps): ReactElement {
   return (
     <FieldSet>
@@ -31,9 +37,12 @@ export function ConnectionSecuritySection({
       </FieldLegend>
       <ConnectionCustomCaBundleField form={form} />
       <ConnectionSecurityCheckFields
+        acceptPlaintextStorage={acceptPlaintextStorage}
         form={form}
         requiresHttpWarning={requiresHttpWarning}
         requiresTlsWarning={requiresTlsWarning}
+        requiresPlaintextConsent={requiresPlaintextConsent}
+        showPlaintextConsentError={showPlaintextConsentError}
       />
       <ConnectionSecurityWarnings
         acceptedHttpWarning={acceptedHttpWarning}

@@ -109,17 +109,23 @@ describe("IPC connection secret inputs", () => {
         secret: normalizedMalformedExpirySecret,
       }),
     );
-    expect(secretStore.saveSecret).toHaveBeenNthCalledWith(1, connection, normalizedSecret);
-    expect(secretStore.saveSecret).toHaveBeenNthCalledWith(2, connection, normalizedSecret);
+    expect(secretStore.saveSecret).toHaveBeenNthCalledWith(1, connection, normalizedSecret, {
+      allowPlaintextFallback: false,
+    });
+    expect(secretStore.saveSecret).toHaveBeenNthCalledWith(2, connection, normalizedSecret, {
+      allowPlaintextFallback: false,
+    });
     expect(secretStore.saveSecret).toHaveBeenNthCalledWith(
       3,
       connection,
       normalizedBlankExpirySecret,
+      { allowPlaintextFallback: false },
     );
     expect(secretStore.saveSecret).toHaveBeenNthCalledWith(
       4,
       connection,
       normalizedMalformedExpirySecret,
+      { allowPlaintextFallback: false },
     );
   });
 });

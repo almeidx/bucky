@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { PLAINTEXT_CONSENT_REQUIRED_ERROR } from "../../../../shared/constants.js";
 import type { ObjectRow } from "../../../../shared/types.js";
 import {
   awsCandidate,
@@ -37,7 +38,7 @@ describe("connectionImportActionRunner submissions", () => {
 
     await harness.actions.importCandidate(httpCandidate, true);
 
-    expect(harness.api.importConnection).toHaveBeenCalledWith("rclone:local", true);
+    expect(harness.api.importConnection).toHaveBeenCalledWith("rclone:local", true, false);
     expect(harness.appliedSnapshots).toEqual([snapshot]);
     expect(harness.dialog).toEqual({ kind: "none" });
   });
@@ -47,7 +48,7 @@ describe("connectionImportActionRunner submissions", () => {
 
     await harness.actions.importCandidate(awsCandidate);
 
-    expect(harness.api.importConnection).toHaveBeenCalledWith("aws:prod");
+    expect(harness.api.importConnection).toHaveBeenCalledWith("aws:prod", false, false);
     expect(harness.appliedSnapshots).toHaveLength(1);
     expect(harness.dialog).toEqual({ kind: "none" });
   });
@@ -66,7 +67,7 @@ describe("connectionImportActionRunner submissions", () => {
 
     await harness.actions.importCandidate(awsCandidate);
 
-    expect(harness.api.importConnection).toHaveBeenCalledWith("aws:prod");
+    expect(harness.api.importConnection).toHaveBeenCalledWith("aws:prod", false, false);
     expect(harness.appliedSnapshots).toEqual([]);
     expect(harness.dialog).toEqual({
       kind: "connection",
@@ -94,19 +95,52 @@ describe("connectionImportActionRunner submissions", () => {
 
     await harness.actions.importCandidate(httpCandidate, true);
 
-    expect(harness.api.importConnection).toHaveBeenCalledWith("rclone:local", true);
+    expect(harness.api.importConnection).toHaveBeenCalledWith("rclone:local", true, false);
     expect(harness.applyConfigSnapshot).not.toHaveBeenCalled();
     expect(harness.appliedSnapshots).toEqual([]);
     expect(harness.dialog).toEqual({
       kind: "connection",
       importError: "Import failed: HTTP import failed.",
-      importHttpWarningCandidate: httpCandidate,
+      importHttpWarningCandidate: undefined,
+      importPlaintextCandidate: undefined,
       importingCandidateId: undefined,
     });
     expect(harness.page).toEqual({
       ...previousPage,
       status: "Import failed: HTTP import failed.",
     });
+  });
+
+  it("keeps the candidate for an explicit plaintext-consent retry", async () => {
+    const previousPage = busyObjectPage();
+    const snapshot = rendererSnapshot([connection({ displayName: "Imported" })]);
+    const harness = createHarness({
+      api: {
+        importConnection: vi
+          .fn<ImportConnection>()
+          .mockRejectedValueOnce(new Error(PLAINTEXT_CONSENT_REQUIRED_ERROR))
+          .mockResolvedValueOnce(snapshot),
+      },
+      dialog: { kind: "connection", importCandidates: [httpCandidate] },
+    });
+    harness.setObjectPage(previousPage);
+
+    await harness.actions.importCandidate(httpCandidate, true);
+
+    expect(harness.dialog).toEqual({
+      kind: "connection",
+      importCandidates: [httpCandidate],
+      importHttpWarningCandidate: undefined,
+      importPlaintextCandidate: httpCandidate,
+      importingCandidateId: undefined,
+    });
+    expect(harness.page).toBe(previousPage);
+
+    await harness.actions.importCandidate(httpCandidate, true, true);
+
+    expect(harness.api.importConnection).toHaveBeenLastCalledWith("rclone:local", true, true);
+    expect(harness.appliedSnapshots).toEqual([snapshot]);
+    expect(harness.dialog).toEqual({ kind: "none" });
   });
 });
 
