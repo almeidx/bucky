@@ -200,6 +200,7 @@ function makeConnection(overrides: Partial<ConnectionMetadata>): ConnectionMetad
     maskedAccessKeyId: "AKIA...TEST",
     skipTlsVerify: false,
     acceptedHttpWarning: true,
+    acceptedTlsWarning: false,
     pinnedBuckets: [],
     bucketRegions: {},
     status: "verified",
