@@ -57,6 +57,7 @@ export function objectPage(overrides: Partial<ObjectPageState> = {}): ObjectPage
 export function connection(overrides: Partial<ConnectionMetadata> = {}): ConnectionMetadata {
   return {
     acceptedHttpWarning: true,
+    acceptedTlsWarning: false,
     addressing: "virtual",
     bucketRegions: {},
     createdAt: "2026-06-06T00:00:00.000Z",

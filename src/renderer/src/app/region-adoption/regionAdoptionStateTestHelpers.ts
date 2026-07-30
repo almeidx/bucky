@@ -27,6 +27,7 @@ export function retryTab(overrides: Partial<BrowseTabState> = {}): BrowseTabStat
 export function connection(overrides: Partial<ConnectionMetadata> = {}): ConnectionMetadata {
   return {
     acceptedHttpWarning: true,
+    acceptedTlsWarning: false,
     addressing: "virtual",
     bucketRegions: { "archive-bucket": "us-west-1" },
     createdAt: "2026-06-06T00:00:00.000Z",

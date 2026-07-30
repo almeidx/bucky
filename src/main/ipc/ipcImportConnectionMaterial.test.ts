@@ -96,6 +96,7 @@ describe("IPC imported connection material", () => {
       addressing: "path",
       skipTlsVerify: false,
       acceptedHttpWarning: false,
+      acceptedTlsWarning: false,
       pinnedBuckets: [],
       secret: normalizedSecret,
     });

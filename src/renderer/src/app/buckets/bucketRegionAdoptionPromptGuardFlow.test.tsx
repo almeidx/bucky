@@ -102,6 +102,7 @@ describe("bucket region adoption prompt guard flow", () => {
             maskedAccessKeyId: "AKIA...TEST",
             skipTlsVerify: false,
             acceptedHttpWarning: true,
+            acceptedTlsWarning: false,
             pinnedBuckets: ["example-backups"],
             bucketRegions: { "example-backups": "eu-west-1" },
             status: "verified",

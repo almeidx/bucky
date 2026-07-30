@@ -123,6 +123,7 @@ describe("sidebarConnectionSectionModel", () => {
 function connection(patch: Partial<ConnectionMetadata> = {}): ConnectionMetadata {
   return {
     acceptedHttpWarning: false,
+    acceptedTlsWarning: false,
     addressing: "virtual",
     bucketRegions: {},
     createdAt: "2026-06-21T00:00:00.000Z",

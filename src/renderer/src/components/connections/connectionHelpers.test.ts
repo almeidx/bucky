@@ -80,6 +80,7 @@ function connection(overrides: Partial<ConnectionMetadata> = {}): ConnectionMeta
     maskedAccessKeyId: "",
     skipTlsVerify: false,
     acceptedHttpWarning: false,
+    acceptedTlsWarning: false,
     pinnedBuckets: [],
     bucketRegions: {},
     status: "verified",

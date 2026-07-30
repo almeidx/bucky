@@ -29,6 +29,7 @@ export function connectionFormDefaultValues(connection?: ConnectionMetadata): Co
     customCaBundlePath: connection?.customCaBundlePath ?? "",
     skipTlsVerify: Boolean(connection?.skipTlsVerify),
     acceptedHttpWarning: Boolean(connection?.acceptedHttpWarning),
+    acceptedTlsWarning: Boolean(connection?.acceptedTlsWarning),
     pinnedBuckets: connection?.pinnedBuckets.join("\n") ?? "",
   };
 }

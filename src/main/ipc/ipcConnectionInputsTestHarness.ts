@@ -14,6 +14,7 @@ export function makeConnection(overrides: Partial<ConnectionMetadata> = {}): Con
     maskedAccessKeyId: "AKIA",
     skipTlsVerify: false,
     acceptedHttpWarning: false,
+    acceptedTlsWarning: false,
     pinnedBuckets: [],
     bucketRegions: {},
     status: "unverified",

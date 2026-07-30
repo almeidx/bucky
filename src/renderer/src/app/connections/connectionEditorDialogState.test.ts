@@ -62,6 +62,7 @@ function connectionMetadata(overrides: Partial<ConnectionMetadata> = {}): Connec
     maskedAccessKeyId: "MINI...",
     skipTlsVerify: false,
     acceptedHttpWarning: true,
+    acceptedTlsWarning: false,
     pinnedBuckets: ["backups"],
     bucketRegions: {},
     status: "verified",

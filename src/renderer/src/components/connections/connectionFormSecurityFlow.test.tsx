@@ -77,7 +77,7 @@ describe("connection form security flow", () => {
     );
   });
 
-  it("warns inline when skip TLS verification is enabled", async () => {
+  it("requires TLS warning acceptance when skip TLS verification is enabled", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
 
@@ -116,11 +116,37 @@ describe("connection form security flow", () => {
       ),
     ).toBeInTheDocument();
 
+    const acceptTlsWarning = screen.getByRole("checkbox", {
+      name: "Accept TLS verification warning",
+    });
+    expect(acceptTlsWarning).toHaveAttribute("aria-required", "true");
+    expect(
+      screen.getByText("Accept TLS verification warning", { selector: "label" }),
+    ).toHaveAttribute("for", "connection-accept-tls-warning");
+    const acceptTlsWarningInput = document.querySelector("input#connection-accept-tls-warning");
+    expect(acceptTlsWarningInput).toBeInstanceOf(HTMLInputElement);
+    expect(acceptTlsWarningInput).toHaveAttribute("name", "acceptedTlsWarning");
+    expect(acceptTlsWarningInput).toBeRequired();
+
+    await user.click(screen.getByLabelText("Save connection"));
+    expect(api.createConnection).not.toHaveBeenCalled();
+    const acceptTlsWarningError = await screen.findByText(
+      "Accept the TLS verification warning to save this connection.",
+    );
+    expect(acceptTlsWarning).toHaveAttribute("aria-invalid", "true");
+    expect(acceptTlsWarning).toHaveAttribute(
+      "aria-describedby",
+      "connection-accept-tls-warning-error",
+    );
+    expect(acceptTlsWarningError).toHaveAttribute("id", "connection-accept-tls-warning-error");
+
+    await user.click(acceptTlsWarning);
     await user.click(screen.getByLabelText("Save connection"));
 
     await waitFor(() =>
       expect(api.createConnection).toHaveBeenCalledWith(
         expect.objectContaining({
+          acceptedTlsWarning: true,
           endpoint: "https://objects.internal.test",
           skipTlsVerify: true,
         }),

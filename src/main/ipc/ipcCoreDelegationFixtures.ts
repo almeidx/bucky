@@ -25,6 +25,7 @@ export function createCoreDelegationFixtures(): CoreDelegationFixtures {
     maskedAccessKeyId: "AKIA...TEST",
     skipTlsVerify: false,
     acceptedHttpWarning: true,
+    acceptedTlsWarning: false,
     pinnedBuckets: [],
     bucketRegions: {},
     status: "verified",

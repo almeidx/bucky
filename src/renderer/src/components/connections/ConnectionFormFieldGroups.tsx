@@ -42,8 +42,10 @@ export function ConnectionFormFieldGroups({
       />
       <ConnectionSecuritySection
         acceptedHttpWarning={values.acceptedHttpWarning}
+        acceptedTlsWarning={values.acceptedTlsWarning}
         form={form}
         requiresHttpWarning={viewState.requiresHttpWarning}
+        requiresTlsWarning={viewState.requiresTlsWarning}
         skipTlsVerify={values.skipTlsVerify}
       />
       <ConnectionBucketsSection form={form} />

@@ -48,6 +48,7 @@ export function snapshot({
 export function connection(id: string, displayName: string): RendererConnectionMetadata {
   return {
     acceptedHttpWarning: false,
+    acceptedTlsWarning: false,
     addressing: "virtual",
     bucketRegions: {},
     createdAt: "2026-07-02T00:00:00.000Z",

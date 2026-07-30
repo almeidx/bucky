@@ -99,7 +99,13 @@ describe("connection presentation", () => {
 
   it("renders security and import warnings through shared alerts", () => {
     const { rerender } = render(
-      <ConnectionSecurityWarnings acceptedHttpWarning={false} requiresHttpWarning skipTlsVerify />,
+      <ConnectionSecurityWarnings
+        acceptedHttpWarning={false}
+        acceptedTlsWarning={false}
+        requiresHttpWarning
+        requiresTlsWarning
+        skipTlsVerify
+      />,
     );
 
     expect(screen.getAllByRole("alert")).toHaveLength(2);

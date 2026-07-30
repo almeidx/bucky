@@ -43,6 +43,7 @@ export async function createAdapter(
     maskedAccessKeyId: "AKIA...TEST",
     skipTlsVerify: false,
     acceptedHttpWarning: true,
+    acceptedTlsWarning: false,
     pinnedBuckets: ["bucket"],
     bucketRegions: {},
     status: "verified",

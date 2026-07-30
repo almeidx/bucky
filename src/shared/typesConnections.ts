@@ -40,6 +40,7 @@ export interface ConnectionMetadata {
   customCaBundlePath?: string;
   skipTlsVerify: boolean;
   acceptedHttpWarning: boolean;
+  acceptedTlsWarning: boolean;
   pinnedBuckets: string[];
   bucketRegions: Record<string, string>;
   status: ConnectionStatus;
@@ -74,6 +75,7 @@ export interface CreateConnectionInput {
   customCaBundlePath?: string;
   skipTlsVerify: boolean;
   acceptedHttpWarning: boolean;
+  acceptedTlsWarning: boolean;
   pinnedBuckets: string[];
   secret: SecretPayload;
 }

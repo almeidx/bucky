@@ -27,6 +27,9 @@ export function validateConnectionFormSubmit(
   if (viewState.requiresHttpWarning && !values.acceptedHttpWarning) {
     fields.acceptedHttpWarning = "Accept the HTTP credential warning to save this connection.";
   }
+  if (viewState.requiresTlsWarning && !values.acceptedTlsWarning) {
+    fields.acceptedTlsWarning = "Accept the TLS verification warning to save this connection.";
+  }
 
   return Object.keys(fields).length > 0 ? { fields } : undefined;
 }

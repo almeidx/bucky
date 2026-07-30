@@ -35,6 +35,7 @@ describe("IPC connection input registration", () => {
       addressing: "path",
       skipTlsVerify: false,
       acceptedHttpWarning: false,
+      acceptedTlsWarning: false,
       pinnedBuckets: [],
       secret: inputSecret,
     };
@@ -83,6 +84,7 @@ describe("IPC connection input registration", () => {
         addressing: "virtual",
         skipTlsVerify: "true",
         acceptedHttpWarning: true,
+        acceptedTlsWarning: "true",
       },
     );
 
@@ -95,6 +97,7 @@ describe("IPC connection input registration", () => {
       addressing: "virtual",
       skipTlsVerify: false,
       acceptedHttpWarning: true,
+      acceptedTlsWarning: false,
     });
     expect(secretStore.saveSecret).not.toHaveBeenCalled();
     expect(context.broadcast).toHaveBeenCalled();

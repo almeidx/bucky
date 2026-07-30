@@ -7,11 +7,13 @@ import type { ConnectionFormApi } from "./useConnectionForm.js";
 interface ConnectionSecurityCheckFieldsProps {
   form: ConnectionFormApi;
   requiresHttpWarning: boolean;
+  requiresTlsWarning: boolean;
 }
 
 export function ConnectionSecurityCheckFields({
   form,
   requiresHttpWarning,
+  requiresTlsWarning,
 }: ConnectionSecurityCheckFieldsProps): ReactElement {
   return (
     <FieldGroup className="grid grid-cols-1 gap-4 sm:col-span-2 sm:grid-cols-2">
@@ -31,6 +33,34 @@ export function ConnectionSecurityCheckFields({
           </Field>
         )}
       </form.Field>
+      {requiresTlsWarning && (
+        <form.Field name="acceptedTlsWarning">
+          {(field) => {
+            const errorId = "connection-accept-tls-warning-error";
+            const invalid = connectionFieldHasError(field.state.meta.errors);
+            return (
+              <Field data-invalid={invalid || undefined} orientation="horizontal">
+                <Checkbox
+                  aria-describedby={invalid ? errorId : undefined}
+                  aria-invalid={invalid || undefined}
+                  aria-label="Accept TLS verification warning"
+                  checked={field.state.value}
+                  id="connection-accept-tls-warning"
+                  name={field.name}
+                  required={requiresTlsWarning}
+                  onCheckedChange={(checked) => field.handleChange(checked)}
+                />
+                <FieldContent>
+                  <FieldLabel htmlFor="connection-accept-tls-warning">
+                    Accept TLS verification warning
+                  </FieldLabel>
+                  <ConnectionFieldError errors={field.state.meta.errors} id={errorId} />
+                </FieldContent>
+              </Field>
+            );
+          }}
+        </form.Field>
+      )}
       <form.Field name="acceptedHttpWarning">
         {(field) => {
           const errorId = "connection-accept-http-warning-error";

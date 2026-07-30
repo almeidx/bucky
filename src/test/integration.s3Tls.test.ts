@@ -31,6 +31,7 @@ describe.skipIf(tlsRequired.some((name) => !process.env[name]))("MinIO/S3 TLS in
         customCaBundlePath,
         skipTlsVerify: false,
         acceptedHttpWarning: true,
+        acceptedTlsWarning: false,
         pinnedBuckets: [bucket],
         secret: { accessKeyId, secretAccessKey },
       });
@@ -51,6 +52,7 @@ describe.skipIf(tlsRequired.some((name) => !process.env[name]))("MinIO/S3 TLS in
         addressing: "path",
         skipTlsVerify: true,
         acceptedHttpWarning: true,
+        acceptedTlsWarning: true,
         pinnedBuckets: [bucket],
         secret: { accessKeyId, secretAccessKey },
       });

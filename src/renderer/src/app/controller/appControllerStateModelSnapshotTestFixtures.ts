@@ -25,6 +25,7 @@ export function rendererSnapshot(
           maskedAccessKeyId: "AKIA...TEST",
           skipTlsVerify: false,
           acceptedHttpWarning: false,
+          acceptedTlsWarning: false,
           pinnedBuckets: [],
           bucketRegions: { "example-backups": "eu-west-1" },
           status: "verified",

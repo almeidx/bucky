@@ -10,6 +10,8 @@ interface ConnectionSecuritySectionProps {
   form: ConnectionFormApi;
   requiresHttpWarning: boolean;
   acceptedHttpWarning: boolean;
+  requiresTlsWarning: boolean;
+  acceptedTlsWarning: boolean;
   skipTlsVerify: boolean;
 }
 
@@ -17,6 +19,8 @@ export function ConnectionSecuritySection({
   form,
   requiresHttpWarning,
   acceptedHttpWarning,
+  requiresTlsWarning,
+  acceptedTlsWarning,
   skipTlsVerify,
 }: ConnectionSecuritySectionProps): ReactElement {
   return (
@@ -26,10 +30,16 @@ export function ConnectionSecuritySection({
         Security
       </FieldLegend>
       <ConnectionCustomCaBundleField form={form} />
-      <ConnectionSecurityCheckFields form={form} requiresHttpWarning={requiresHttpWarning} />
+      <ConnectionSecurityCheckFields
+        form={form}
+        requiresHttpWarning={requiresHttpWarning}
+        requiresTlsWarning={requiresTlsWarning}
+      />
       <ConnectionSecurityWarnings
         acceptedHttpWarning={acceptedHttpWarning}
+        acceptedTlsWarning={acceptedTlsWarning}
         requiresHttpWarning={requiresHttpWarning}
+        requiresTlsWarning={requiresTlsWarning}
         skipTlsVerify={skipTlsVerify}
       />
     </FieldSet>

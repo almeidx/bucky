@@ -138,6 +138,7 @@ function formValues(overrides: Partial<ConnectionFormValues> = {}): ConnectionFo
     customCaBundlePath: "",
     skipTlsVerify: false,
     acceptedHttpWarning: true,
+    acceptedTlsWarning: false,
     pinnedBuckets: "backups\nlogs",
     ...overrides,
   };

@@ -11,6 +11,8 @@ import type {
 import {
   assertAcceptedHttpWarningForCreate,
   assertAcceptedHttpWarningForUpdate,
+  assertAcceptedTlsWarningForCreate,
+  assertAcceptedTlsWarningForUpdate,
 } from "./ipcConnectionHttpWarnings.js";
 import {
   normalizeCreateConnectionInput,
@@ -43,6 +45,7 @@ export function registerConnectionIpc(host: ConnectionIpcHost): void {
   ipcMain.handle("connection:create", async (_event, input: unknown) => {
     const normalizedInput = normalizeCreateConnectionInput(input);
     assertAcceptedHttpWarningForCreate(normalizedInput);
+    assertAcceptedTlsWarningForCreate(normalizedInput);
     const connection = await host.configStore.upsertConnection(normalizedInput);
     await host.secretStore.saveSecret(connection, normalizedInput.secret);
     host.s3.invalidateClientCache(connection.id);
@@ -56,6 +59,7 @@ export function registerConnectionIpc(host: ConnectionIpcHost): void {
       throw new Error(CONNECTION_NOT_FOUND_ERROR);
     }
     assertAcceptedHttpWarningForUpdate(normalizedInput, existingConnection);
+    assertAcceptedTlsWarningForUpdate(normalizedInput, existingConnection);
     const connection = await host.configStore.upsertConnection(normalizedInput);
     if (normalizedInput.secret) {
       await host.secretStore.saveSecret(connection, normalizedInput.secret);
