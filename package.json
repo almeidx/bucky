@@ -32,7 +32,7 @@
     "test": "vitest run",
     "coverage": "vitest run --coverage",
     "test:e2e": "scripts/electron-e2e.sh",
-    "test:integration": "vitest run src/test/integration.s3.test.ts",
+    "test:integration": "vitest run -c vitest.integration.config.ts",
     "minio:up": "scripts/minio-podman.sh up",
     "minio:down": "scripts/minio-podman.sh down",
     "minio:up:tls": "BUCKY_MINIO_TLS=1 scripts/minio-podman.sh up",

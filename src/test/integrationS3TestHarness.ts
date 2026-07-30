@@ -19,6 +19,14 @@ export const required = [
 ];
 export const tlsRequired = [...required, "BUCKY_TEST_S3_CUSTOM_CA_BUNDLE"];
 
+export function reportIntegrationSkip(suite: string, names: string[]): boolean {
+  const missing = names.filter((name) => !process.env[name]);
+  if (missing.length > 0) {
+    console.warn(`[integration] skipping "${suite}": missing ${missing.join(", ")}`);
+  }
+  return missing.length > 0;
+}
+
 export async function createIntegrationPaths(root: string): Promise<AppPaths> {
   const paths: AppPaths = {
     configDir: root,

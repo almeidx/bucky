@@ -1,8 +1,9 @@
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
     environment: "node",
+    exclude: [...configDefaults.exclude, "src/test/**"],
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
     maxWorkers: "60%",
     testTimeout: 15_000,
