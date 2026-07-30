@@ -66,6 +66,19 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec vitest run --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run coverage
+
   runtime:
     name: Integration and e2e
     runs-on: ubuntu-latest
@@ -129,13 +142,14 @@ jobs:
   result:
     name: CI
     if: ${{ always() }}
-    needs: [static, unit, runtime, changes, package]
+    needs: [static, unit, coverage, runtime, changes, package]
     runs-on: ubuntu-latest
     steps:
       - name: Verify all CI jobs passed
         run: |
           test "${{ needs.static.result }}" = "success"
           test "${{ needs.unit.result }}" = "success"
+          test "${{ needs.coverage.result }}" = "success"
           test "${{ needs.runtime.result }}" = "success"
           test "${{ needs.changes.result }}" = "success"
           if [ "${{ needs.package.result }}" != "success" ] && [ "${{ needs.package.result }}" != "skipped" ]; then
