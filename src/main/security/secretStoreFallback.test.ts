@@ -31,6 +31,31 @@ describe("SecretStore plaintext fallback", () => {
     expect(configStore.patchConnection).not.toHaveBeenCalled();
   });
 
+  it("retries a recovered keyring after an unconsented write failure", async () => {
+    const configStore = makeConfigStore();
+    const connection = makeConnection();
+    const secret = makeSecret();
+    const store = new SecretStore(configStore);
+    keytarMock.setPassword
+      .mockRejectedValueOnce(new Error("keyring locked"))
+      .mockResolvedValueOnce(undefined);
+
+    await expect(store.saveSecret(connection, secret)).rejects.toThrow(
+      PLAINTEXT_CONSENT_REQUIRED_ERROR,
+    );
+    const saved = await store.saveSecret(connection, secret);
+
+    expect(keytarMock.setPassword).toHaveBeenCalledTimes(2);
+    expect(saved).toEqual(
+      expect.objectContaining({
+        secretStorage: "keyring",
+        plaintextSecret: undefined,
+      }),
+    );
+    expect(configStore.patchConnection).toHaveBeenCalledTimes(1);
+    expect(configStore.patchConnection).toHaveBeenCalledWith(saved);
+  });
+
   it("falls back to plaintext after explicit consent when keyring writes fail", async () => {
     const configStore = makeConfigStore();
     const secret = makeSecret();

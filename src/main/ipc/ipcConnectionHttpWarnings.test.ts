@@ -257,7 +257,9 @@ describe("IPC connection TLS warning assertions", () => {
     expect(configStore.upsertConnection).toHaveBeenCalledWith(
       expect.objectContaining({ skipTlsVerify: true, acceptedTlsWarning: true }),
     );
-    expect(secretStore.saveSecret).toHaveBeenCalledWith(connection, input.secret);
+    expect(secretStore.saveSecret).toHaveBeenCalledWith(connection, input.secret, {
+      allowPlaintextFallback: false,
+    });
   });
 
   it("rejects skip-TLS updates before persistence and secret storage", async () => {

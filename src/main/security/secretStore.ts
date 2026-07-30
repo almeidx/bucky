@@ -51,6 +51,7 @@ export class SecretStore {
     }
     await this.loadKeytar();
     const next = structuredClone(connection);
+    let disableKeytarAfterSave = false;
     if (this.keytar) {
       try {
         await this.keytar.setPassword(
@@ -61,13 +62,16 @@ export class SecretStore {
         next.secretStorage = "keyring";
         next.plaintextSecret = undefined;
       } catch {
-        this.keytar = undefined;
         this.writePlaintextFallback(next, normalizedSecret, options);
+        disableKeytarAfterSave = true;
       }
     } else {
       this.writePlaintextFallback(next, normalizedSecret, options);
     }
     await this.configStore.patchConnection(next);
+    if (disableKeytarAfterSave) {
+      this.keytar = undefined;
+    }
     return next;
   }
 
