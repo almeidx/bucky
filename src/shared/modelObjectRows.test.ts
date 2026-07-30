@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { makeObjectRow } from "./model.js";
+import { escapeKeyForDisplay, makeObjectRow, sanitizeControlText } from "./model.js";
 
 describe("shared model object rows", () => {
   it("keeps ambiguous S3 prefix, object, and folder-marker rows distinct", () => {
@@ -66,5 +66,44 @@ describe("shared model object rows", () => {
     expect(
       makeObjectRow({ key: "prefix/\\name\u009b/", prefix: "prefix/", type: "folder-marker" }),
     ).toEqual(expect.objectContaining({ displayName: "\\\\name\\u009b" }));
+  });
+
+  it("escapes bidirectional formatting characters in row display names", () => {
+    expect(
+      makeObjectRow({ key: "prefix/mark\u061ctext", prefix: "prefix/", type: "object" })
+        .displayName,
+    ).toBe("mark\\u061ctext");
+    expect(
+      makeObjectRow({
+        key: "prefix/invoice\u202etxt.exe",
+        prefix: "prefix/",
+        type: "object",
+      }).displayName,
+    ).toBe("invoice\\u202etxt.exe");
+    expect(
+      makeObjectRow({
+        key: "prefix/left\u2066middle\u2069right",
+        prefix: "prefix/",
+        type: "object",
+      }).displayName,
+    ).toBe("left\\u2066middle\\u2069right");
+    expect(
+      makeObjectRow({ key: "prefix/a\u200eb\u200fc\u2028d", prefix: "prefix/", type: "object" })
+        .displayName,
+    ).toBe("a\\u200eb\\u200fc\\u2028d");
+  });
+
+  it("keeps legitimate RTL letters in row display names", () => {
+    expect(
+      makeObjectRow({ key: "prefix/שלום.txt", prefix: "prefix/", type: "object" }).displayName,
+    ).toBe("שלום.txt");
+    expect(
+      makeObjectRow({ key: "prefix/مرحبا.txt", prefix: "prefix/", type: "object" }).displayName,
+    ).toBe("مرحبا.txt");
+  });
+
+  it("escapes bidirectional formatting in inspector keys but not preview text", () => {
+    expect(escapeKeyForDisplay("folder/invoice\u202etxt.exe")).toBe("folder/invoice\\u202etxt.exe");
+    expect(sanitizeControlText("invoice\u202etxt.exe")).toBe("invoice\u202etxt.exe");
   });
 });
