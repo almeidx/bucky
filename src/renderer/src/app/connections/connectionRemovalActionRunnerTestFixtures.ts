@@ -39,6 +39,7 @@ export function connection(id = connectionId): RendererConnectionMetadata {
     maskedAccessKeyId: "AKIA...TEST",
     skipTlsVerify: false,
     acceptedHttpWarning: true,
+    acceptedTlsWarning: false,
     pinnedBuckets: [],
     bucketRegions: {},
     status: "verified",

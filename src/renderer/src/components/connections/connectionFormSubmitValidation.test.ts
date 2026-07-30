@@ -48,6 +48,23 @@ describe("connectionFormSubmitValidation", () => {
     });
   });
 
+  it("requires TLS warning acceptance when verification is skipped with credentials", () => {
+    expect(
+      validateConnectionFormSubmit(
+        formValues({
+          acceptedTlsWarning: false,
+          accessKeyId: "MINIO_ACCESS",
+          secretAccessKey: "MINIO_SECRET",
+          skipTlsVerify: true,
+        }),
+      ),
+    ).toEqual({
+      fields: {
+        acceptedTlsWarning: "Accept the TLS verification warning to save this connection.",
+      },
+    });
+  });
+
   it("allows metadata-only edits without replacement credential fields", () => {
     expect(validateConnectionFormSubmit(formValues(), connectionMetadata())).toBeUndefined();
   });
@@ -67,6 +84,7 @@ function formValues(overrides: Partial<ConnectionFormValues> = {}): ConnectionFo
     customCaBundlePath: "",
     skipTlsVerify: false,
     acceptedHttpWarning: false,
+    acceptedTlsWarning: false,
     pinnedBuckets: "",
     ...overrides,
   };
@@ -86,6 +104,7 @@ function connectionMetadata(): ConnectionMetadata {
     bucketRegions: {},
     skipTlsVerify: false,
     acceptedHttpWarning: false,
+    acceptedTlsWarning: false,
     pinnedBuckets: [],
     status: "unverified",
     createdAt: "2026-06-21T12:00:00.000Z",

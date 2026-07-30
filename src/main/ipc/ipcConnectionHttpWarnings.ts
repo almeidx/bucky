@@ -7,6 +7,8 @@ import type {
 
 const HTTP_WARNING_ERROR =
   "Connection requires explicit acceptance of the unencrypted HTTP warning.";
+const TLS_WARNING_ERROR =
+  "Connection requires explicit acceptance of the disabled TLS verification warning.";
 
 export function assertAcceptedHttpWarningForCreate(input: CreateConnectionInput): void {
   if (
@@ -36,6 +38,34 @@ export function assertAcceptedHttpWarningForUpdate(
   }
 }
 
+export function assertAcceptedTlsWarningForCreate(input: CreateConnectionInput): void {
+  if (
+    requiresTlsCredentialWarning(input.skipTlsVerify, hasSecretMaterial(input.secret)) &&
+    input.acceptedTlsWarning !== true
+  ) {
+    throw new Error(TLS_WARNING_ERROR);
+  }
+}
+
+export function assertAcceptedTlsWarningForUpdate(
+  input: UpdateConnectionInput,
+  existing: ConnectionMetadata,
+): void {
+  const warningRelevant =
+    input.skipTlsVerify !== undefined ||
+    input.secret !== undefined ||
+    input.acceptedTlsWarning !== undefined;
+  if (!warningRelevant) {
+    return;
+  }
+  const skipTlsVerify = input.skipTlsVerify ?? existing.skipTlsVerify;
+  const hasSecret = input.secret ? hasSecretMaterial(input.secret) : hasStoredSecret(existing);
+  const acceptedTlsWarning = input.acceptedTlsWarning ?? existing.acceptedTlsWarning;
+  if (requiresTlsCredentialWarning(skipTlsVerify, hasSecret) && acceptedTlsWarning !== true) {
+    throw new Error(TLS_WARNING_ERROR);
+  }
+}
+
 export function importRequiresAcceptedHttpWarning(input: {
   acceptedHttpWarning: unknown;
   endpoint: unknown;
@@ -55,6 +85,10 @@ export function requiresHttpCredentialWarning(endpoint: unknown, hasSecret: bool
   return (
     typeof endpoint === "string" && endpoint.trim().toLowerCase().startsWith("http://") && hasSecret
   );
+}
+
+export function requiresTlsCredentialWarning(skipTlsVerify: boolean, hasSecret: boolean): boolean {
+  return skipTlsVerify && hasSecret;
 }
 
 export function hasSecretMaterial(secret: SecretPayload | undefined): boolean {

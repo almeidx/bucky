@@ -19,6 +19,7 @@ describe("ConfigStore connection upserts", () => {
         customCaBundlePath: 123,
         skipTlsVerify: 1,
         acceptedHttpWarning: "yes",
+        acceptedTlsWarning: "yes",
         pinnedBuckets: [" logs ", 7, "logs", ""],
         secret: {
           accessKeyId: "AKIA_BOUNDARY",
@@ -31,6 +32,7 @@ describe("ConfigStore connection upserts", () => {
       expect(created.customCaBundlePath).toBeUndefined();
       expect(created.skipTlsVerify).toBe(false);
       expect(created.acceptedHttpWarning).toBe(false);
+      expect(created.acceptedTlsWarning).toBe(false);
       expect(created.pinnedBuckets).toEqual(["logs"]);
 
       const updated = await store.upsertConnection({
@@ -41,6 +43,7 @@ describe("ConfigStore connection upserts", () => {
         customCaBundlePath: 0,
         skipTlsVerify: "",
         acceptedHttpWarning: 1,
+        acceptedTlsWarning: 1,
         pinnedBuckets: [" reports ", false, "reports"],
         secret: {
           accessKeyId: 99,
@@ -54,6 +57,7 @@ describe("ConfigStore connection upserts", () => {
       expect(updated.customCaBundlePath).toBeUndefined();
       expect(updated.skipTlsVerify).toBe(false);
       expect(updated.acceptedHttpWarning).toBe(false);
+      expect(updated.acceptedTlsWarning).toBe(false);
       expect(updated.pinnedBuckets).toEqual(["reports"]);
       expect(updated.maskedAccessKeyId).toBe("");
     } finally {
@@ -75,6 +79,7 @@ describe("ConfigStore connection upserts", () => {
         addressing: "path",
         skipTlsVerify: false,
         acceptedHttpWarning: true,
+        acceptedTlsWarning: false,
         pinnedBuckets: ["logs"],
         secret: {
           accessKeyId: "AKIA_PRIMARY",
@@ -145,6 +150,7 @@ describe("ConfigStore connection upserts", () => {
         customCaBundlePath: "/tmp/minio-ca.pem",
         skipTlsVerify: false,
         acceptedHttpWarning: false,
+        acceptedTlsWarning: false,
         pinnedBuckets: [],
         secret: {
           accessKeyId: "AKIA_CA",

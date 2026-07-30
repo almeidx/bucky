@@ -127,6 +127,7 @@ function makeSnapshot(tabOverrides: Partial<BrowseTabState> = {}): RendererSnaps
           maskedAccessKeyId: "AKIA...TEST",
           skipTlsVerify: false,
           acceptedHttpWarning: false,
+          acceptedTlsWarning: false,
           pinnedBuckets: [],
           bucketRegions: {},
           status: "verified",

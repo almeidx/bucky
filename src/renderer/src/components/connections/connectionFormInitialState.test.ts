@@ -21,6 +21,7 @@ describe("connectionFormInitialState", () => {
       customCaBundlePath: "",
       skipTlsVerify: false,
       acceptedHttpWarning: false,
+      acceptedTlsWarning: false,
       pinnedBuckets: "",
     });
     expect(initialConnectionFormEditedFields()).toEqual({
@@ -44,6 +45,7 @@ describe("connectionFormInitialState", () => {
       customCaBundlePath: "/etc/ssl/aws-ca.pem",
       skipTlsVerify: true,
       acceptedHttpWarning: true,
+      acceptedTlsWarning: true,
       pinnedBuckets: "logs\nreports",
     });
     expect(initialConnectionFormEditedFields(connectionMetadata())).toEqual({
@@ -98,6 +100,7 @@ function connectionMetadata(overrides: Partial<ConnectionMetadata> = {}): Connec
     bucketRegions: {},
     skipTlsVerify: true,
     acceptedHttpWarning: true,
+    acceptedTlsWarning: true,
     pinnedBuckets: ["logs", "reports"],
     status: "verified",
     createdAt: "2026-06-21T12:00:00.000Z",

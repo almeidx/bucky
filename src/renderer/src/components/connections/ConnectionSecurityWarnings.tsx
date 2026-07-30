@@ -4,18 +4,22 @@ import { Alert, AlertDescription } from "../ui/alert.js";
 
 interface ConnectionSecurityWarningsProps {
   acceptedHttpWarning: boolean;
+  acceptedTlsWarning: boolean;
   requiresHttpWarning: boolean;
+  requiresTlsWarning: boolean;
   skipTlsVerify: boolean;
 }
 
 export function ConnectionSecurityWarnings({
   acceptedHttpWarning,
+  acceptedTlsWarning,
   requiresHttpWarning,
+  requiresTlsWarning,
   skipTlsVerify,
 }: ConnectionSecurityWarningsProps): ReactElement {
   return (
     <>
-      {skipTlsVerify && (
+      {skipTlsVerify && (!requiresTlsWarning || !acceptedTlsWarning) && (
         <Alert>
           <ShieldAlert data-icon="inline-start" />
           <AlertDescription>

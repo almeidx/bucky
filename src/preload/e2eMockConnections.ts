@@ -26,6 +26,7 @@ export function buildCreatedConnection(
     customCaBundlePath: normalizeOptionalString(input.customCaBundlePath),
     skipTlsVerify: normalizeBoolean(input.skipTlsVerify),
     acceptedHttpWarning: normalizeBoolean(input.acceptedHttpWarning),
+    acceptedTlsWarning: normalizeBoolean(input.acceptedTlsWarning),
     pinnedBuckets: normalizeStringList(input.pinnedBuckets),
     bucketRegions: {},
     status: "unverified",
@@ -66,6 +67,9 @@ export function buildUpdatedConnection(
   }
   if (input.acceptedHttpWarning !== undefined) {
     updated.acceptedHttpWarning = normalizeBoolean(input.acceptedHttpWarning);
+  }
+  if (input.acceptedTlsWarning !== undefined) {
+    updated.acceptedTlsWarning = normalizeBoolean(input.acceptedTlsWarning);
   }
   if (input.pinnedBuckets !== undefined) {
     updated.pinnedBuckets = normalizeStringList(input.pinnedBuckets);

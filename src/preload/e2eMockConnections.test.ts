@@ -16,6 +16,7 @@ describe("E2E preload mock connections", () => {
       addressing: "path",
       skipTlsVerify: false,
       acceptedHttpWarning: true,
+      acceptedTlsWarning: false,
       pinnedBuckets: [" reports ", "reports", "logs"],
       secret: {
         accessKeyId: "AKIAE2ETEST",
@@ -37,6 +38,7 @@ describe("E2E preload mock connections", () => {
       addressing: "path",
       maskedAccessKeyId: "AKIA...TEST",
       acceptedHttpWarning: true,
+      acceptedTlsWarning: false,
       pinnedBuckets: ["reports", "logs"],
       status: "unverified",
       secretStorage: "keyring",
@@ -52,6 +54,7 @@ describe("E2E preload mock connections", () => {
       addressing: "virtual",
       skipTlsVerify: true,
       acceptedHttpWarning: false,
+      acceptedTlsWarning: true,
       pinnedBuckets: ["logs"],
       customCaBundlePath: "/tmp/bucky-ca.pem",
       secret: {
@@ -72,6 +75,7 @@ describe("E2E preload mock connections", () => {
       maskedAccessKeyId: "UPDA...9999",
       skipTlsVerify: true,
       acceptedHttpWarning: false,
+      acceptedTlsWarning: true,
       customCaBundlePath: "/tmp/bucky-ca.pem",
       pinnedBuckets: ["logs"],
     });
@@ -130,6 +134,7 @@ describe("E2E preload mock connections", () => {
       addressing: "virtual",
       skipTlsVerify: "yes",
       acceptedHttpWarning: "yes",
+      acceptedTlsWarning: "yes",
       pinnedBuckets: "logs",
       secret: undefined,
     } as unknown as Parameters<typeof api.createConnection>[0]);
@@ -148,6 +153,7 @@ describe("E2E preload mock connections", () => {
       maskedAccessKeyId: "",
       skipTlsVerify: false,
       acceptedHttpWarning: false,
+      acceptedTlsWarning: false,
       pinnedBuckets: [],
     });
 

@@ -21,6 +21,7 @@ export function makeConnection(): ConnectionMetadata {
     maskedAccessKeyId: "mini...dmin",
     skipTlsVerify: false,
     acceptedHttpWarning: true,
+    acceptedTlsWarning: false,
     pinnedBuckets: ["bucket"],
     bucketRegions: {},
     status: "unverified",

@@ -44,6 +44,7 @@ export function source(
 export function connection(id = connectionId): RendererSnapshot["config"]["connections"][number] {
   return {
     acceptedHttpWarning: true,
+    acceptedTlsWarning: false,
     addressing: "virtual",
     bucketRegions: {},
     createdAt: "2026-06-06T00:00:00.000Z",

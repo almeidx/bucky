@@ -54,6 +54,7 @@ export function makeConnection(): ConnectionMetadata {
     maskedAccessKeyId: "AKIA...TEST",
     skipTlsVerify: false,
     acceptedHttpWarning: true,
+    acceptedTlsWarning: false,
     pinnedBuckets: ["demo-bucket"],
     bucketRegions: {},
     status: "verified",

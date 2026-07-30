@@ -41,6 +41,7 @@ export function makeConfigApiMocks(
             customCaBundlePath: input.customCaBundlePath,
             skipTlsVerify: input.skipTlsVerify,
             acceptedHttpWarning: input.acceptedHttpWarning,
+            acceptedTlsWarning: input.acceptedTlsWarning,
             pinnedBuckets: input.pinnedBuckets,
             bucketRegions: {},
             status: "unverified",

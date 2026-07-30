@@ -42,6 +42,7 @@ describe("connectionImportActionRunnerTestFixtures", () => {
       maskedAccessKeyId: "AKIA...TEST",
       skipTlsVerify: false,
       acceptedHttpWarning: true,
+      acceptedTlsWarning: false,
       pinnedBuckets: [],
       bucketRegions: {},
       status: "unverified",

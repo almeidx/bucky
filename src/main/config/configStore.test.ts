@@ -20,6 +20,7 @@ describe("ConfigStore", () => {
         addressing: "path",
         skipTlsVerify: false,
         acceptedHttpWarning: true,
+        acceptedTlsWarning: false,
         pinnedBuckets: ["bucket"],
         secret: {
           accessKeyId: "minioadmin",
@@ -99,6 +100,7 @@ customCaBundlePath = 123
         addressing: "path",
         skipTlsVerify: false,
         acceptedHttpWarning: true,
+        acceptedTlsWarning: false,
         pinnedBuckets: [],
         secret: {
           accessKeyId: "minioadmin",
@@ -261,6 +263,7 @@ rowSoftCeiling = 9000
           addressing: "path",
           skipTlsVerify: false,
           acceptedHttpWarning: true,
+          acceptedTlsWarning: false,
           pinnedBuckets: ["bucket"],
           secret: {
             accessKeyId: "minioadmin",

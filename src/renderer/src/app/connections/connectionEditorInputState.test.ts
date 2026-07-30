@@ -32,6 +32,7 @@ describe("connection editor input state", () => {
       customCaBundlePath: "/etc/ssl/minio-ca.pem",
       skipTlsVerify: false,
       acceptedHttpWarning: true,
+      acceptedTlsWarning: true,
       pinnedBuckets: ["backups", "logs", "reports"],
       secret: {
         accessKeyId: "MINIO_ACCESS",
@@ -114,6 +115,7 @@ function formValues(overrides: Partial<ConnectionFormValues> = {}): ConnectionFo
     customCaBundlePath: "/etc/ssl/minio-ca.pem",
     skipTlsVerify: false,
     acceptedHttpWarning: true,
+    acceptedTlsWarning: true,
     pinnedBuckets: "backups, logs\nreports",
     ...overrides,
   };

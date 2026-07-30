@@ -14,6 +14,7 @@ export const connectionId = "connection-1" as ConnectionId;
 
 export const activeConnection: ConnectionMetadata = {
   acceptedHttpWarning: false,
+  acceptedTlsWarning: false,
   addressing: "virtual",
   bucketRegions: {},
   createdAt: "2026-01-01T00:00:00.000Z",

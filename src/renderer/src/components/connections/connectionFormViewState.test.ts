@@ -9,6 +9,7 @@ describe("connectionFormViewState", () => {
       missingCredentialPair: false,
       requiresCredentialPair: true,
       requiresHttpWarning: false,
+      requiresTlsWarning: false,
     });
   });
 
@@ -19,6 +20,7 @@ describe("connectionFormViewState", () => {
       missingCredentialPair: true,
       requiresCredentialPair: true,
       requiresHttpWarning: false,
+      requiresTlsWarning: false,
     });
 
     expect(
@@ -40,6 +42,7 @@ describe("connectionFormViewState", () => {
       missingCredentialPair: false,
       requiresCredentialPair: false,
       requiresHttpWarning: false,
+      requiresTlsWarning: false,
     });
   });
 
@@ -75,6 +78,28 @@ describe("connectionFormViewState", () => {
       requiresHttpWarning: false,
     });
   });
+
+  it("requires TLS warnings when verification is skipped with credential material", () => {
+    expect(
+      connectionFormViewState(
+        formValues({
+          accessKeyId: "MINIO_ACCESS",
+          secretAccessKey: "MINIO_SECRET",
+          skipTlsVerify: true,
+        }),
+      ),
+    ).toMatchObject({ requiresTlsWarning: true });
+    expect(
+      connectionFormViewState(formValues({ skipTlsVerify: true }), connectionMetadata()),
+    ).toMatchObject({ requiresTlsWarning: true });
+    expect(
+      connectionFormViewState(
+        formValues({ skipTlsVerify: true }),
+        connectionMetadata({ maskedAccessKeyId: "", secretStorage: "keyring" }),
+      ),
+    ).toMatchObject({ requiresTlsWarning: false });
+    expect(connectionFormViewState(formValues())).toMatchObject({ requiresTlsWarning: false });
+  });
 });
 
 function formValues(overrides: Partial<ConnectionFormValues> = {}): ConnectionFormValues {
@@ -91,6 +116,7 @@ function formValues(overrides: Partial<ConnectionFormValues> = {}): ConnectionFo
     customCaBundlePath: "",
     skipTlsVerify: false,
     acceptedHttpWarning: false,
+    acceptedTlsWarning: false,
     pinnedBuckets: "",
     ...overrides,
   };
@@ -110,6 +136,7 @@ function connectionMetadata(overrides: Partial<ConnectionMetadata> = {}): Connec
     bucketRegions: {},
     skipTlsVerify: false,
     acceptedHttpWarning: false,
+    acceptedTlsWarning: false,
     pinnedBuckets: [],
     status: "unverified",
     createdAt: "2026-06-21T12:00:00.000Z",

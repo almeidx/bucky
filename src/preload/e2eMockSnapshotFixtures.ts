@@ -43,6 +43,7 @@ export function makeSnapshot(state: AppState): RendererSnapshot {
           maskedAccessKeyId: "AKIA...E2E",
           skipTlsVerify: false,
           acceptedHttpWarning: true,
+          acceptedTlsWarning: false,
           pinnedBuckets: ["example-backups"],
           bucketRegions: {},
           status: "verified",

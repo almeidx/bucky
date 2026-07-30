@@ -29,6 +29,7 @@ export function connection(overrides: Partial<ConnectionMetadata> = {}): Connect
     maskedAccessKeyId: "AKIA...TEST",
     skipTlsVerify: false,
     acceptedHttpWarning: true,
+    acceptedTlsWarning: false,
     pinnedBuckets: [],
     bucketRegions: {},
     status: "unverified",

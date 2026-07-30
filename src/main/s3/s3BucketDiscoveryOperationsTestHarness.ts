@@ -59,6 +59,7 @@ function makeConnection(pinnedBuckets: string[]): ConnectionMetadata {
     maskedAccessKeyId: "AKIA",
     skipTlsVerify: false,
     acceptedHttpWarning: false,
+    acceptedTlsWarning: false,
     pinnedBuckets,
     bucketRegions: {},
     status: "unverified",

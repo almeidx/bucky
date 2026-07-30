@@ -36,6 +36,7 @@ export function normalizeConnection(input: Partial<ConnectionMetadata>): Connect
     customCaBundlePath: normalizeOptionalString(input.customCaBundlePath),
     skipTlsVerify: normalizeBoolean(input.skipTlsVerify),
     acceptedHttpWarning: normalizeBoolean(input.acceptedHttpWarning),
+    acceptedTlsWarning: normalizeBoolean(input.acceptedTlsWarning),
     pinnedBuckets: normalizeStringList(input.pinnedBuckets),
     bucketRegions: normalizeStringRecord(input.bucketRegions),
     status: normalizeConnectionStatus(input.status),

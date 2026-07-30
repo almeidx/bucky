@@ -23,6 +23,7 @@ export function connectionInputFromValues(
     customCaBundlePath: stringOrUndefined(values.customCaBundlePath),
     skipTlsVerify: values.skipTlsVerify,
     acceptedHttpWarning: values.acceptedHttpWarning,
+    acceptedTlsWarning: values.acceptedTlsWarning,
     pinnedBuckets: parsePinnedBuckets(values.pinnedBuckets),
   };
 }

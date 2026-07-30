@@ -94,6 +94,7 @@ export async function createBuckyS3IntegrationRuntime(
     ...(customCaBundlePath ? { customCaBundlePath } : {}),
     skipTlsVerify: false,
     acceptedHttpWarning: true,
+    acceptedTlsWarning: false,
     pinnedBuckets: [bucket],
     secret: { accessKeyId, secretAccessKey },
   });

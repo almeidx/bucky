@@ -17,6 +17,7 @@ export interface ConnectionFormValues {
   customCaBundlePath: string;
   skipTlsVerify: boolean;
   acceptedHttpWarning: boolean;
+  acceptedTlsWarning: boolean;
   pinnedBuckets: string;
 }
 

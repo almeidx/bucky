@@ -58,6 +58,7 @@ export function registerConnectionImportIpc(host: ConnectionImportIpcHost): void
         addressing: material.candidate.addressing ?? template.addressingHint,
         skipTlsVerify: false,
         acceptedHttpWarning: importRequiresHttpWarning ? true : false,
+        acceptedTlsWarning: false,
         pinnedBuckets: [],
         secret,
       });

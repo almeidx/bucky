@@ -38,6 +38,7 @@ describe("bucket region adoption provider guard flow", () => {
             maskedAccessKeyId: "R2...TEST",
             skipTlsVerify: false,
             acceptedHttpWarning: true,
+            acceptedTlsWarning: false,
             pinnedBuckets: ["example-backups"],
             bucketRegions: {},
             status: "verified",

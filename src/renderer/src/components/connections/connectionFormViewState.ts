@@ -6,6 +6,7 @@ export interface ConnectionFormViewState {
   missingCredentialPair: boolean;
   requiresCredentialPair: boolean;
   requiresHttpWarning: boolean;
+  requiresTlsWarning: boolean;
 }
 
 export function connectionFormViewState(
@@ -24,11 +25,20 @@ export function connectionFormViewState(
       values.sessionToken ||
       connectionHasStoredSecret(connection),
     );
+  const requiresTlsWarning =
+    values.skipTlsVerify &&
+    Boolean(
+      values.accessKeyId ||
+      values.secretAccessKey ||
+      values.sessionToken ||
+      connectionHasStoredSecret(connection),
+    );
 
   return {
     missingCredentialPair,
     requiresCredentialPair,
     requiresHttpWarning,
+    requiresTlsWarning,
   };
 }
 
