@@ -40,7 +40,9 @@ describe("connection import HTTP warning flow", () => {
 
     await user.click(screen.getByLabelText("Accept HTTP import warning"));
 
-    await waitFor(() => expect(api.importConnection).toHaveBeenCalledWith("rclone:local", true));
+    await waitFor(() =>
+      expect(api.importConnection).toHaveBeenCalledWith("rclone:local", true, false),
+    );
   });
 
   it("keeps HTTP import warning endpoints blank when import metadata omits them", async () => {

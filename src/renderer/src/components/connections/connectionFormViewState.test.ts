@@ -10,6 +10,7 @@ describe("connectionFormViewState", () => {
       requiresCredentialPair: true,
       requiresHttpWarning: false,
       requiresTlsWarning: false,
+      requiresPlaintextConsent: false,
     });
   });
 
@@ -21,6 +22,7 @@ describe("connectionFormViewState", () => {
       requiresCredentialPair: true,
       requiresHttpWarning: false,
       requiresTlsWarning: false,
+      requiresPlaintextConsent: false,
     });
 
     expect(
@@ -43,6 +45,7 @@ describe("connectionFormViewState", () => {
       requiresCredentialPair: false,
       requiresHttpWarning: false,
       requiresTlsWarning: false,
+      requiresPlaintextConsent: false,
     });
   });
 
@@ -100,6 +103,22 @@ describe("connectionFormViewState", () => {
     ).toMatchObject({ requiresTlsWarning: false });
     expect(connectionFormViewState(formValues())).toMatchObject({ requiresTlsWarning: false });
   });
+
+  it("requires plaintext consent only for secret saves when the keyring is unavailable or the server requires it", () => {
+    expect(
+      connectionFormViewState(formValues(), undefined, { keyringAvailable: false }),
+    ).toMatchObject({ requiresPlaintextConsent: true });
+    expect(
+      connectionFormViewState(formValues(), connectionMetadata(), { keyringAvailable: false }),
+    ).toMatchObject({ requiresPlaintextConsent: false });
+    expect(
+      connectionFormViewState(
+        formValues({ accessKeyId: "AKIA", secretAccessKey: "secret" }),
+        connectionMetadata(),
+        { keyringAvailable: true, forcePlaintextConsent: true },
+      ),
+    ).toMatchObject({ requiresPlaintextConsent: true });
+  });
 });
 
 function formValues(overrides: Partial<ConnectionFormValues> = {}): ConnectionFormValues {
@@ -117,6 +136,7 @@ function formValues(overrides: Partial<ConnectionFormValues> = {}): ConnectionFo
     skipTlsVerify: false,
     acceptedHttpWarning: false,
     acceptedTlsWarning: false,
+    acceptPlaintextStorage: false,
     pinnedBuckets: "",
     ...overrides,
   };

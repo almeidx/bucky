@@ -52,7 +52,7 @@ describe("connectionImportActionRunnerHarness", () => {
 
     await harness.actions.importCandidate(awsCandidate);
 
-    expect(harness.api.importConnection).toHaveBeenCalledWith("aws:prod");
+    expect(harness.api.importConnection).toHaveBeenCalledWith("aws:prod", false, false);
     expect(harness.appliedSnapshots).toEqual([rendererSnapshot([connection()])]);
     expect(harness.dialog).toEqual({ kind: "none" });
   });
@@ -73,7 +73,7 @@ describe("connectionImportActionRunnerHarness", () => {
     await submitHarness.actions.importCandidate(awsCandidate);
 
     expect(submitHarness.api.importCandidates).not.toHaveBeenCalled();
-    expect(importConnection).toHaveBeenCalledWith("aws:prod");
+    expect(importConnection).toHaveBeenCalledWith("aws:prod", false, false);
     expect(submitHarness.appliedSnapshots).toEqual([snapshot]);
     expect(submitHarness.dialog).toEqual({ kind: "none" });
   });

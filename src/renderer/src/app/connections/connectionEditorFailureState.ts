@@ -1,4 +1,5 @@
 import type { ValidationResult } from "../../../../shared/types.js";
+import { PLAINTEXT_CONSENT_REQUIRED_ERROR } from "../../../../shared/constants.js";
 import { normalizedProviderError, userActionErrorMessage } from "../state/appErrorState.js";
 
 export interface ConnectionTestFailureState {
@@ -27,6 +28,10 @@ export function connectionTestFailureState(
 
 export function connectionSaveFailedStatus(error: unknown): string {
   return `Connection save failed: ${userActionErrorMessage(error)}`;
+}
+
+export function isPlaintextConsentRequiredError(error: unknown): boolean {
+  return userActionErrorMessage(error).includes(PLAINTEXT_CONSENT_REQUIRED_ERROR);
 }
 
 export function connectionSnapshotRefreshFailedStatus(error: unknown): string {

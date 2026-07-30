@@ -33,7 +33,7 @@ describe("connection import flow", () => {
     await user.click(await screen.findByLabelText("Import connections"));
     await user.click(await screen.findByLabelText("Import AWS prod"));
 
-    expect(api.importConnection).toHaveBeenCalledWith("aws:prod");
+    expect(api.importConnection).toHaveBeenCalledWith("aws:prod", false, false);
 
     await user.click(screen.getByLabelText("Open diagnostics"));
     expect(api.setLayout).toHaveBeenLastCalledWith(
@@ -97,7 +97,7 @@ describe("connection import flow", () => {
     await user.click(await screen.findByLabelText("Import connections"));
     await user.click(await screen.findByLabelText("Import Imported Account"));
 
-    expect(api.importConnection).toHaveBeenCalledWith("aws:imported");
+    expect(api.importConnection).toHaveBeenCalledWith("aws:imported", false, false);
     expect(await screen.findByLabelText("Select connection Imported Account")).toBeInTheDocument();
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("");
   });

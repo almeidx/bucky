@@ -22,7 +22,7 @@ describe("connection shell status flow", () => {
       capabilities: {
         warnings: [
           "Desktop integration fallback active.",
-          "Secret Service keyring is unavailable; new secrets use disclosed plaintext fallback.",
+          "Secret Service keyring is unavailable; explicit consent is required before plaintext credential storage.",
           "AWS CLI import files are unreadable or absent.",
           "rclone import file is unreadable or absent.",
         ],
@@ -43,7 +43,7 @@ describe("connection shell status flow", () => {
     expect(await screen.findByText("Desktop integration fallback active.")).toBeInTheDocument();
     expect(
       screen.queryByText(
-        "Secret Service keyring is unavailable; new secrets use disclosed plaintext fallback.",
+        "Secret Service keyring is unavailable; explicit consent is required before plaintext credential storage.",
       ),
     ).toBeNull();
     expect(screen.queryByText("AWS CLI import files are unreadable or absent.")).toBeNull();
@@ -86,7 +86,7 @@ describe("connection shell status flow", () => {
       "Desktop integration: portal",
     );
     expect(
-      within(capabilities).getByLabelText("Secret storage: plaintext fallback"),
-    ).toHaveTextContent("Plaintext secret storage");
+      within(capabilities).getByLabelText("Secret storage: plaintext consent required"),
+    ).toHaveTextContent("Plaintext storage requires consent");
   });
 });

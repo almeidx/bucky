@@ -26,7 +26,9 @@ export async function loadMainCapabilities(
     desktopIntegration,
     warnings: [
       ...(!keyringAvailable
-        ? ["Secret Service keyring is unavailable; new secrets use disclosed plaintext fallback."]
+        ? [
+            "Secret Service keyring is unavailable; explicit consent is required before plaintext credential storage.",
+          ]
         : []),
       ...(!imports.awsReadable ? ["AWS CLI import files are unreadable or absent."] : []),
       ...(!imports.rcloneReadable ? ["rclone import file is unreadable or absent."] : []),

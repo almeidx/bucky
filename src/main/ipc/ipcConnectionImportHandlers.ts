@@ -19,7 +19,11 @@ export interface ConnectionImportIpcHost {
     upsertConnection(input: CreateConnectionInput): Promise<ConnectionMetadata>;
   };
   secretStore: {
-    saveSecret(connection: ConnectionMetadata, secret: SecretPayload): Promise<ConnectionMetadata>;
+    saveSecret(
+      connection: ConnectionMetadata,
+      secret: SecretPayload,
+      options?: { allowPlaintextFallback?: boolean },
+    ): Promise<ConnectionMetadata>;
   };
   s3: {
     invalidateClientCache(connectionId: ConnectionId): void;
@@ -32,7 +36,12 @@ export function registerConnectionImportIpc(host: ConnectionImportIpcHost): void
   ipcMain.handle("import:candidates", async () => (await discoverImportCandidates()).candidates);
   ipcMain.handle(
     "import:connection",
-    async (_event, candidateId: unknown, acceptedHttpWarning: unknown = false) => {
+    async (
+      _event,
+      candidateId: unknown,
+      acceptedHttpWarning: unknown = false,
+      acceptPlaintextStorage: unknown = false,
+    ) => {
       const material = await loadImportMaterial(normalizeRequiredImportCandidateId(candidateId));
       if (!material) {
         throw new Error("Selected import source has no readable secret material.");
@@ -62,7 +71,9 @@ export function registerConnectionImportIpc(host: ConnectionImportIpcHost): void
         pinnedBuckets: [],
         secret,
       });
-      await host.secretStore.saveSecret(connection, secret);
+      await host.secretStore.saveSecret(connection, secret, {
+        allowPlaintextFallback: acceptPlaintextStorage === true,
+      });
       host.s3.invalidateClientCache(connection.id);
       await host.broadcast();
       return host.snapshot();

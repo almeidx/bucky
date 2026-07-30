@@ -6,6 +6,8 @@ import type { ConnectionFormApi } from "./useConnectionForm.js";
 
 interface ConnectionFormContentProps extends Omit<ConnectionFormProps, "onSubmit"> {
   form: ConnectionFormApi;
+  keyringAvailable: boolean | undefined;
+  plaintextConsentRequired: boolean | undefined;
   applyProviderTemplate(provider: ConnectionFormValues["provider"]): void;
   markAddressingEdited(): void;
   markEndpointEdited(): void;
@@ -19,9 +21,12 @@ export function ConnectionFormContent({
   importCandidates,
   importError,
   importHttpWarningCandidate,
+  importPlaintextCandidate,
   importLoading,
   importUnavailableMessage,
   importingCandidateId,
+  keyringAvailable,
+  plaintextConsentRequired,
   testing,
   validation,
   applyProviderTemplate,
@@ -29,6 +34,7 @@ export function ConnectionFormContent({
   markEndpointEdited,
   markRegionEdited,
   onAcceptImportHttpWarning,
+  onAcceptImportPlaintextWarning,
   onImportCandidate,
   onLoadImports,
   onRemove,
@@ -47,19 +53,25 @@ export function ConnectionFormContent({
           importCandidates={importCandidates}
           importError={importError}
           importHttpWarningCandidate={importHttpWarningCandidate}
+          importPlaintextCandidate={importPlaintextCandidate}
           importLoading={importLoading}
           importUnavailableMessage={importUnavailableMessage}
           importingCandidateId={importingCandidateId}
           isSubmitting={isSubmitting}
+          showPlaintextConsentError={plaintextConsentRequired === true}
           testing={testing}
           validation={validation}
           values={values}
-          viewState={connectionFormViewState(values, connection)}
+          viewState={connectionFormViewState(values, connection, {
+            keyringAvailable,
+            forcePlaintextConsent: plaintextConsentRequired,
+          })}
           applyProviderTemplate={applyProviderTemplate}
           markAddressingEdited={markAddressingEdited}
           markEndpointEdited={markEndpointEdited}
           markRegionEdited={markRegionEdited}
           onAcceptImportHttpWarning={onAcceptImportHttpWarning}
+          onAcceptImportPlaintextWarning={onAcceptImportPlaintextWarning}
           onImportCandidate={onImportCandidate}
           onLoadImports={onLoadImports}
           onRemove={onRemove}

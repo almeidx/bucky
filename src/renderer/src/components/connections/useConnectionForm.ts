@@ -8,17 +8,20 @@ import {
 } from "./connectionFormInitialState.js";
 import { validateConnectionFormSubmit } from "./connectionFormSubmitValidation.js";
 import type { ConnectionFormValues } from "./connectionFormTypes.js";
+import type { ConnectionFormSecurityOptions } from "./connectionFormViewState.js";
 
 interface UseConnectionFormOptions {
   connection?: ConnectionMetadata;
   onSubmit(values: ConnectionFormValues): Promise<void>;
   onSubmitInvalid(values: ConnectionFormValues): void;
+  securityOptions: ConnectionFormSecurityOptions;
 }
 
 export function useConnectionForm({
   connection,
   onSubmit,
   onSubmitInvalid,
+  securityOptions,
 }: UseConnectionFormOptions) {
   const initialEditedFields = initialConnectionFormEditedFields(connection);
   const [endpointEdited, setEndpointEdited] = useState(initialEditedFields.endpoint);
@@ -31,7 +34,7 @@ export function useConnectionForm({
     },
     onSubmitInvalid: ({ value }) => onSubmitInvalid(value),
     validators: {
-      onSubmit: ({ value }) => validateConnectionFormSubmit(value, connection),
+      onSubmit: ({ value }) => validateConnectionFormSubmit(value, connection, securityOptions),
     },
   });
 

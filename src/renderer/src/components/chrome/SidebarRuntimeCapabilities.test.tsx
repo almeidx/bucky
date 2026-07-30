@@ -31,10 +31,12 @@ describe("SidebarRuntimeCapabilities", () => {
       "aria-label",
       "Desktop integration: portal",
     );
-    const warning = within(capabilities).getByLabelText("Secret storage: plaintext fallback");
+    const warning = within(capabilities).getByLabelText(
+      "Secret storage: plaintext consent required",
+    );
     expect(warning).toHaveAttribute("data-slot", "alert");
-    expect(warning).toHaveTextContent("Plaintext secret storage");
-    expect(warning).toHaveTextContent("Stored credentials are not encrypted.");
+    expect(warning).toHaveTextContent("Plaintext storage requires consent");
+    expect(warning).toHaveTextContent("only after you explicitly accept it.");
     expect(capabilities.querySelectorAll('[data-slot="badge"]')).toHaveLength(1);
   });
 

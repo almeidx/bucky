@@ -46,8 +46,8 @@ function createIpcApi(): BuckyApi {
     updateConnection: (input) => invokeIpc("connection:update", input),
     removeConnection: (id) => invokeIpc("connection:remove", id),
     importCandidates: () => invokeIpc("import:candidates"),
-    importConnection: (candidateId, acceptedHttpWarning) =>
-      invokeIpc("import:connection", candidateId, acceptedHttpWarning),
+    importConnection: (candidateId, acceptedHttpWarning, acceptPlaintextStorage) =>
+      invokeIpc("import:connection", candidateId, acceptedHttpWarning, acceptPlaintextStorage),
     testConnection: (id) => invokeIpc("connection:test", id),
     listBuckets: (id) => invokeIpc("bucket:list", id),
     deleteBucket: (connectionId, bucket) => invokeIpc("bucket:delete", connectionId, bucket),

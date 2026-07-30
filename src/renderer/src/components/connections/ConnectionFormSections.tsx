@@ -13,6 +13,7 @@ interface ConnectionFormSectionsProps extends Omit<ConnectionFormProps, "onSubmi
   canSubmit: boolean;
   form: ConnectionFormApi;
   isSubmitting: boolean;
+  showPlaintextConsentError: boolean;
   values: ConnectionFormValues;
   viewState: ConnectionFormViewState;
   applyProviderTemplate(provider: ConnectionFormValues["provider"]): void;
@@ -29,10 +30,12 @@ export function ConnectionFormSections({
   importCandidates,
   importError,
   importHttpWarningCandidate,
+  importPlaintextCandidate,
   importLoading,
   importUnavailableMessage,
   importingCandidateId,
   isSubmitting,
+  showPlaintextConsentError,
   testing,
   validation,
   values,
@@ -42,6 +45,7 @@ export function ConnectionFormSections({
   markEndpointEdited,
   markRegionEdited,
   onAcceptImportHttpWarning,
+  onAcceptImportPlaintextWarning,
   onImportCandidate,
   onLoadImports,
   onRemove,
@@ -57,15 +61,18 @@ export function ConnectionFormSections({
           importCandidates={importCandidates}
           importError={importError}
           importHttpWarningCandidate={importHttpWarningCandidate}
+          importPlaintextCandidate={importPlaintextCandidate}
           importLoading={importLoading}
           importUnavailableMessage={importUnavailableMessage}
           importingCandidateId={importingCandidateId}
           onAcceptImportHttpWarning={onAcceptImportHttpWarning}
+          onAcceptImportPlaintextWarning={onAcceptImportPlaintextWarning}
           onImportCandidate={onImportCandidate}
           onLoadImports={onLoadImports}
         />
         <ConnectionFormFieldGroups
           form={form}
+          showPlaintextConsentError={showPlaintextConsentError}
           values={values}
           viewState={viewState}
           applyProviderTemplate={applyProviderTemplate}

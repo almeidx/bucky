@@ -30,7 +30,7 @@ describe("preload bridge", () => {
     await api.updateConnection({ id: "conn" } as Parameters<BuckyApi["updateConnection"]>[0]);
     await api.removeConnection("conn" as Parameters<BuckyApi["removeConnection"]>[0]);
     await api.importCandidates();
-    await api.importConnection("aws:default", true);
+    await api.importConnection("aws:default", true, true);
     await api.testConnection("conn" as Parameters<BuckyApi["testConnection"]>[0]);
     await api.listBuckets("conn" as Parameters<BuckyApi["listBuckets"]>[0]);
     await api.deleteBucket("conn" as Parameters<BuckyApi["deleteBucket"]>[0], "bucket");
@@ -141,6 +141,12 @@ describe("preload bridge", () => {
       "state:set-layout",
     ]);
     expect(electronMock.ipcRenderer.invoke).toHaveBeenCalledWith("bucket:delete", "conn", "bucket");
+    expect(electronMock.ipcRenderer.invoke).toHaveBeenCalledWith(
+      "import:connection",
+      "aws:default",
+      true,
+      true,
+    );
     expect(electronMock.ipcRenderer.invoke).toHaveBeenCalledWith(
       "bucket:remember-region",
       "conn",

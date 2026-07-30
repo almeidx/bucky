@@ -30,6 +30,7 @@ export function connectionFormDefaultValues(connection?: ConnectionMetadata): Co
     skipTlsVerify: Boolean(connection?.skipTlsVerify),
     acceptedHttpWarning: Boolean(connection?.acceptedHttpWarning),
     acceptedTlsWarning: Boolean(connection?.acceptedTlsWarning),
+    acceptPlaintextStorage: false,
     pinnedBuckets: connection?.pinnedBuckets.join("\n") ?? "",
   };
 }

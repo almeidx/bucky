@@ -68,6 +68,23 @@ describe("connectionFormSubmitValidation", () => {
   it("allows metadata-only edits without replacement credential fields", () => {
     expect(validateConnectionFormSubmit(formValues(), connectionMetadata())).toBeUndefined();
   });
+
+  it("requires explicit plaintext storage acceptance only when a secret save needs it", () => {
+    expect(
+      validateConnectionFormSubmit(
+        formValues({ accessKeyId: "AKIA", secretAccessKey: "secret" }),
+        undefined,
+        { keyringAvailable: false },
+      ),
+    ).toEqual({
+      fields: {
+        acceptPlaintextStorage: "Accept plaintext credential storage to save this connection.",
+      },
+    });
+    expect(
+      validateConnectionFormSubmit(formValues(), connectionMetadata(), { keyringAvailable: false }),
+    ).toBeUndefined();
+  });
 });
 
 function formValues(overrides: Partial<ConnectionFormValues> = {}): ConnectionFormValues {
@@ -85,6 +102,7 @@ function formValues(overrides: Partial<ConnectionFormValues> = {}): ConnectionFo
     skipTlsVerify: false,
     acceptedHttpWarning: false,
     acceptedTlsWarning: false,
+    acceptPlaintextStorage: false,
     pinnedBuckets: "",
     ...overrides,
   };

@@ -18,6 +18,7 @@ export interface ConnectionFormValues {
   skipTlsVerify: boolean;
   acceptedHttpWarning: boolean;
   acceptedTlsWarning: boolean;
+  acceptPlaintextStorage: boolean;
   pinnedBuckets: string;
 }
 
@@ -27,12 +28,15 @@ export interface ConnectionFormProps {
   importCandidates?: ImportCandidate[];
   importError?: string;
   importHttpWarningCandidate?: ImportCandidate;
+  importPlaintextCandidate?: ImportCandidate;
   importLoading: boolean;
   importUnavailableMessage: string;
   importingCandidateId?: string;
+  plaintextConsentRequired?: boolean;
   testing: boolean;
   validation?: ValidationResult;
   onAcceptImportHttpWarning(candidate: ImportCandidate): Promise<void>;
+  onAcceptImportPlaintextWarning(candidate: ImportCandidate): Promise<void>;
   onImportCandidate(candidate: ImportCandidate): Promise<void>;
   onLoadImports(): Promise<void>;
   onSubmit(values: ConnectionFormValues): Promise<void>;

@@ -1,10 +1,12 @@
 import { useRef, type ReactElement } from "react";
 import type { ConnectionMetadata } from "../../../../shared/types.js";
+import { useRendererKeyringAvailable } from "../../state/rendererSnapshotCapabilitySelectors.js";
 import { DIALOG_FORM_LAYOUT_CLASS_NAME } from "../dialogs/DialogScrollableBody.js";
 import { ConnectionFormContent } from "./ConnectionFormContent.js";
 import { validateConnectionFormSubmit } from "./connectionFormSubmitValidation.js";
 import { useConnectionForm } from "./useConnectionForm.js";
 import type { ConnectionFormProps, ConnectionFormValues } from "./connectionFormTypes.js";
+import type { ConnectionFormSecurityOptions } from "./connectionFormViewState.js";
 
 export function ConnectionForm({
   connection,
@@ -12,12 +14,15 @@ export function ConnectionForm({
   importCandidates,
   importError,
   importHttpWarningCandidate,
+  importPlaintextCandidate,
   importLoading,
   importUnavailableMessage,
   importingCandidateId,
+  plaintextConsentRequired,
   testing,
   validation,
   onAcceptImportHttpWarning,
+  onAcceptImportPlaintextWarning,
   onImportCandidate,
   onLoadImports,
   onSubmit,
@@ -25,6 +30,8 @@ export function ConnectionForm({
   onRemove,
 }: ConnectionFormProps): ReactElement {
   const formElementRef = useRef<HTMLFormElement>(null);
+  const keyringAvailable = useRendererKeyringAvailable();
+  const securityOptions = { keyringAvailable, forcePlaintextConsent: plaintextConsentRequired };
   const {
     form,
     applyProviderTemplate,
@@ -37,9 +44,10 @@ export function ConnectionForm({
     onSubmitInvalid: (values) => {
       const formElement = formElementRef.current;
       if (formElement) {
-        focusFirstInvalidConnectionControl(formElement, values, connection);
+        focusFirstInvalidConnectionControl(formElement, values, connection, securityOptions);
       }
     },
+    securityOptions,
   });
 
   return (
@@ -65,16 +73,20 @@ export function ConnectionForm({
             importCandidates={importCandidates}
             importError={importError}
             importHttpWarningCandidate={importHttpWarningCandidate}
+            importPlaintextCandidate={importPlaintextCandidate}
             importLoading={importLoading}
             importUnavailableMessage={importUnavailableMessage}
             importingCandidateId={importingCandidateId}
             testing={testing}
             validation={validation}
+            keyringAvailable={keyringAvailable}
+            plaintextConsentRequired={plaintextConsentRequired}
             applyProviderTemplate={applyProviderTemplate}
             markAddressingEdited={markAddressingEdited}
             markEndpointEdited={markEndpointEdited}
             markRegionEdited={markRegionEdited}
             onAcceptImportHttpWarning={onAcceptImportHttpWarning}
+            onAcceptImportPlaintextWarning={onAcceptImportPlaintextWarning}
             onImportCandidate={onImportCandidate}
             onLoadImports={onLoadImports}
             onRemove={onRemove}
@@ -90,8 +102,9 @@ function focusFirstInvalidConnectionControl(
   formElement: HTMLFormElement,
   values: ConnectionFormValues,
   connection?: ConnectionMetadata,
+  securityOptions?: ConnectionFormSecurityOptions,
 ): void {
-  const submitErrors = validateConnectionFormSubmit(values, connection);
+  const submitErrors = validateConnectionFormSubmit(values, connection, securityOptions);
   if (!submitErrors) {
     return;
   }

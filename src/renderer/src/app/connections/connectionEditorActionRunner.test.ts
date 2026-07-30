@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { PLAINTEXT_CONSENT_REQUIRED_ERROR } from "../../../../shared/constants.js";
 import type { ConnectionFormValues } from "../../components/connections/connectionFormTypes.js";
 import type { DialogState } from "../../state/dialogStore.js";
 import type {
@@ -122,6 +123,23 @@ describe("connectionEditorActionRunner", () => {
     expect(harness.dialog).toBe(dialog);
     expect(harness.page.status).toBe("Connection save failed: Config store locked.");
   });
+
+  it("keeps the editor open and requests plaintext consent after a keyring fallback rejection", async () => {
+    const dialog = { kind: "connection" } satisfies DialogState;
+    const harness = createHarness({
+      api: {
+        createConnection: vi.fn<CreateConnection>(async () => {
+          throw new Error(`Error invoking remote method: ${PLAINTEXT_CONSENT_REQUIRED_ERROR}`);
+        }),
+      },
+      dialog,
+    });
+
+    await harness.actions.saveConnection(formValues());
+
+    expect(harness.dialog).toEqual({ kind: "connection", plaintextConsentRequired: true });
+    expect(harness.page.status).toContain(PLAINTEXT_CONSENT_REQUIRED_ERROR);
+  });
 });
 
 function formValues(overrides: Partial<ConnectionFormValues> = {}): ConnectionFormValues {
@@ -139,6 +157,7 @@ function formValues(overrides: Partial<ConnectionFormValues> = {}): ConnectionFo
     skipTlsVerify: false,
     acceptedHttpWarning: true,
     acceptedTlsWarning: false,
+    acceptPlaintextStorage: false,
     pinnedBuckets: "backups\nlogs",
     ...overrides,
   };

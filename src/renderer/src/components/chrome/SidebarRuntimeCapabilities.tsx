@@ -26,11 +26,12 @@ export function SidebarRuntimeCapabilities(): ReactElement | null {
           keyring
         </Badge>
       ) : (
-        <Alert aria-label="Secret storage: plaintext fallback" variant="destructive">
+        <Alert aria-label="Secret storage: plaintext consent required" variant="destructive">
           <AlertTriangle />
-          <AlertTitle>Plaintext secret storage</AlertTitle>
+          <AlertTitle>Plaintext storage requires consent</AlertTitle>
           <AlertDescription>
-            The system keyring is unavailable. Stored credentials are not encrypted.
+            The system keyring is unavailable. Credentials are stored in the plaintext config file
+            only after you explicitly accept it.
           </AlertDescription>
         </Alert>
       )}

@@ -1,6 +1,9 @@
 import type { ConnectionMetadata } from "../../../../shared/types.js";
 import type { ConnectionFormValues } from "./connectionFormTypes.js";
-import { connectionFormViewState } from "./connectionFormViewState.js";
+import {
+  connectionFormViewState,
+  type ConnectionFormSecurityOptions,
+} from "./connectionFormViewState.js";
 
 export type ConnectionFormSubmitFieldErrors = Partial<Record<keyof ConnectionFormValues, string>>;
 
@@ -11,9 +14,10 @@ export interface ConnectionFormSubmitErrors {
 export function validateConnectionFormSubmit(
   values: ConnectionFormValues,
   connection?: ConnectionMetadata,
+  options?: ConnectionFormSecurityOptions,
 ): ConnectionFormSubmitErrors | undefined {
   const fields: ConnectionFormSubmitFieldErrors = {};
-  const viewState = connectionFormViewState(values, connection);
+  const viewState = connectionFormViewState(values, connection, options);
 
   requireText(fields, values, "displayName", "Display name is required.");
   requireText(fields, values, "endpoint", "Endpoint URL is required.");
@@ -29,6 +33,9 @@ export function validateConnectionFormSubmit(
   }
   if (viewState.requiresTlsWarning && !values.acceptedTlsWarning) {
     fields.acceptedTlsWarning = "Accept the TLS verification warning to save this connection.";
+  }
+  if (viewState.requiresPlaintextConsent && !values.acceptPlaintextStorage) {
+    fields.acceptPlaintextStorage = "Accept plaintext credential storage to save this connection.";
   }
 
   return Object.keys(fields).length > 0 ? { fields } : undefined;

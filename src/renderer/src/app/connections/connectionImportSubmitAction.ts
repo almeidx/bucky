@@ -10,7 +10,9 @@ import {
   connectionImportSubmitFailedDialogState,
   connectionImportSubmittingDialogState,
 } from "./connectionImportSubmitDialogState.js";
+import { isPlaintextConsentRequiredError } from "./connectionEditorFailureState.js";
 import {
+  connectionImportPlaintextWarningDialogState,
   connectionImportWarningDialogState,
   requiresImportHttpWarning,
 } from "./connectionImportWarningDialogState.js";
@@ -30,10 +32,12 @@ export function createConnectionImportSubmitAction({
 }: ConnectionImportSubmitActionOptions): (
   candidate: ImportCandidate,
   acceptedHttpWarning?: boolean,
+  acceptPlaintextStorage?: boolean,
 ) => Promise<void> {
   return async function importCandidate(
     candidate: ImportCandidate,
     acceptedHttpWarning = false,
+    acceptPlaintextStorage = false,
   ): Promise<void> {
     if (requiresImportHttpWarning(candidate) && !acceptedHttpWarning) {
       setDialog((current) => connectionImportWarningDialogState(current, candidate));
@@ -41,12 +45,18 @@ export function createConnectionImportSubmitAction({
     }
     setDialog((current) => connectionImportSubmittingDialogState(current, candidate.id));
     try {
-      const next = acceptedHttpWarning
-        ? await api.importConnection(candidate.id, true)
-        : await api.importConnection(candidate.id);
+      const next = await api.importConnection(
+        candidate.id,
+        acceptedHttpWarning,
+        acceptPlaintextStorage,
+      );
       applyConfigSnapshot(next);
       setDialog({ kind: "none" });
     } catch (error) {
+      if (isPlaintextConsentRequiredError(error)) {
+        setDialog((current) => connectionImportPlaintextWarningDialogState(current, candidate));
+        return;
+      }
       const message = connectionImportFailedStatus(error);
       setDialog((current) => connectionImportSubmitFailedDialogState(current, message));
       setObjectPage((current) => connectionImportStatusObjectPage(current, message));

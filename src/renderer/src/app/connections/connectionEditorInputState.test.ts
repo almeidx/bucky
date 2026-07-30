@@ -33,6 +33,7 @@ describe("connection editor input state", () => {
       skipTlsVerify: false,
       acceptedHttpWarning: true,
       acceptedTlsWarning: true,
+      acceptPlaintextStorage: false,
       pinnedBuckets: ["backups", "logs", "reports"],
       secret: {
         accessKeyId: "MINIO_ACCESS",
@@ -116,6 +117,7 @@ function formValues(overrides: Partial<ConnectionFormValues> = {}): ConnectionFo
     skipTlsVerify: false,
     acceptedHttpWarning: true,
     acceptedTlsWarning: true,
+    acceptPlaintextStorage: false,
     pinnedBuckets: "backups, logs\nreports",
     ...overrides,
   };

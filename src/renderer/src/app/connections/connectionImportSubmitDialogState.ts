@@ -5,8 +5,27 @@ export function connectionImportSubmittingDialogState(
   candidateId: string,
 ): DialogState {
   return current.kind === "connection"
-    ? { ...current, importError: undefined, importingCandidateId: candidateId }
+    ? {
+        ...current,
+        importError: undefined,
+        importHttpWarningCandidate: retainImportWarningCandidate(
+          current.importHttpWarningCandidate,
+          candidateId,
+        ),
+        importPlaintextCandidate: retainImportWarningCandidate(
+          current.importPlaintextCandidate,
+          candidateId,
+        ),
+        importingCandidateId: candidateId,
+      }
     : current;
+}
+
+function retainImportWarningCandidate<T extends { id: string }>(
+  candidate: T | undefined,
+  candidateId: string,
+): T | undefined {
+  return candidate?.id === candidateId ? candidate : undefined;
 }
 
 export function connectionImportSubmitFailedDialogState(

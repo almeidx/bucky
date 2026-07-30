@@ -29,7 +29,11 @@ export interface ConnectionIpcHost {
     removeConnection(id: ConnectionId): Promise<void>;
   };
   secretStore: {
-    saveSecret(connection: ConnectionMetadata, secret: SecretPayload): Promise<ConnectionMetadata>;
+    saveSecret(
+      connection: ConnectionMetadata,
+      secret: SecretPayload,
+      options?: { allowPlaintextFallback?: boolean },
+    ): Promise<ConnectionMetadata>;
     deleteSecret(connection: ConnectionMetadata): Promise<void>;
   };
   s3: {
@@ -47,7 +51,9 @@ export function registerConnectionIpc(host: ConnectionIpcHost): void {
     assertAcceptedHttpWarningForCreate(normalizedInput);
     assertAcceptedTlsWarningForCreate(normalizedInput);
     const connection = await host.configStore.upsertConnection(normalizedInput);
-    await host.secretStore.saveSecret(connection, normalizedInput.secret);
+    await host.secretStore.saveSecret(connection, normalizedInput.secret, {
+      allowPlaintextFallback: normalizedInput.acceptPlaintextStorage === true,
+    });
     host.s3.invalidateClientCache(connection.id);
     await host.broadcast();
     return host.snapshot();
@@ -62,7 +68,9 @@ export function registerConnectionIpc(host: ConnectionIpcHost): void {
     assertAcceptedTlsWarningForUpdate(normalizedInput, existingConnection);
     const connection = await host.configStore.upsertConnection(normalizedInput);
     if (normalizedInput.secret) {
-      await host.secretStore.saveSecret(connection, normalizedInput.secret);
+      await host.secretStore.saveSecret(connection, normalizedInput.secret, {
+        allowPlaintextFallback: normalizedInput.acceptPlaintextStorage === true,
+      });
     }
     host.s3.invalidateClientCache(connection.id);
     await host.broadcast();

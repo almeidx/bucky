@@ -13,6 +13,7 @@ describe("ConnectionImportSection", () => {
         importLoading={false}
         importUnavailableMessage=""
         onAcceptImportHttpWarning={vi.fn<(candidate: ImportCandidate) => Promise<void>>()}
+        onAcceptImportPlaintextWarning={vi.fn<(candidate: ImportCandidate) => Promise<void>>()}
         onImportCandidate={vi.fn<(candidate: ImportCandidate) => Promise<void>>()}
         onLoadImports={vi.fn<() => Promise<void>>()}
       />,
@@ -39,6 +40,7 @@ describe("ConnectionImportSection", () => {
         importUnavailableMessage=""
         importingCandidateId={candidate.id}
         onAcceptImportHttpWarning={vi.fn<(candidate: ImportCandidate) => Promise<void>>()}
+        onAcceptImportPlaintextWarning={vi.fn<(candidate: ImportCandidate) => Promise<void>>()}
         onImportCandidate={vi.fn<(candidate: ImportCandidate) => Promise<void>>()}
         onLoadImports={vi.fn<() => Promise<void>>()}
       />,
@@ -63,6 +65,33 @@ describe("ConnectionImportSection", () => {
       "item-group",
     );
     expect(screen.getByRole("button", { name: "Accept HTTP import warning" })).toBeDisabled();
+  });
+
+  it("keeps the plaintext consent retry visible and pending for its candidate", () => {
+    const candidate = importCandidate();
+
+    render(
+      <ConnectionImportSection
+        importAvailable={true}
+        importCandidates={[candidate]}
+        importLoading={false}
+        importPlaintextCandidate={candidate}
+        importUnavailableMessage=""
+        importingCandidateId={candidate.id}
+        onAcceptImportHttpWarning={vi.fn<(candidate: ImportCandidate) => Promise<void>>()}
+        onAcceptImportPlaintextWarning={vi.fn<(candidate: ImportCandidate) => Promise<void>>()}
+        onImportCandidate={vi.fn<(candidate: ImportCandidate) => Promise<void>>()}
+        onLoadImports={vi.fn<() => Promise<void>>()}
+      />,
+    );
+
+    const warning = screen.getByRole("button", { name: "Accept plaintext import warning" });
+    expect(warning).toBeDisabled();
+    expect(warning).toHaveTextContent("Importing");
+    expect(within(warning).getByRole("status", { name: "Loading" })).toHaveAttribute(
+      "data-slot",
+      "spinner",
+    );
   });
 });
 

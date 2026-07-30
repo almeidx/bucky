@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  connectionImportPlaintextWarningDialogState,
   connectionImportSubmitFailedDialogState,
   connectionImportSubmittingDialogState,
 } from "./connectionImportState.js";
@@ -61,6 +62,54 @@ describe("connectionImportState submit dialogs", () => {
       importError: "Import failed: HTTP import failed.",
       importHttpWarningCandidate: httpCandidate,
       importingCandidateId: undefined,
+    });
+  });
+
+  it("keeps same-candidate warnings pending and clears stale warnings for a different import", () => {
+    expect(
+      connectionImportSubmittingDialogState(
+        connectionDialog({ importHttpWarningCandidate: httpCandidate }),
+        httpCandidate.id,
+      ),
+    ).toEqual({
+      kind: "connection",
+      importError: undefined,
+      importHttpWarningCandidate: httpCandidate,
+      importPlaintextCandidate: undefined,
+      importingCandidateId: httpCandidate.id,
+    });
+
+    expect(
+      connectionImportSubmittingDialogState(
+        connectionImportPlaintextWarningDialogState(
+          connectionDialog({ importCandidates: [httpCandidate] }),
+          httpCandidate,
+        ),
+        httpCandidate.id,
+      ),
+    ).toEqual({
+      kind: "connection",
+      importCandidates: [httpCandidate],
+      importError: undefined,
+      importHttpWarningCandidate: undefined,
+      importPlaintextCandidate: httpCandidate,
+      importingCandidateId: httpCandidate.id,
+    });
+
+    expect(
+      connectionImportSubmittingDialogState(
+        connectionDialog({
+          importHttpWarningCandidate: httpCandidate,
+          importPlaintextCandidate: httpCandidate,
+        }),
+        awsProdCandidate.id,
+      ),
+    ).toEqual({
+      kind: "connection",
+      importError: undefined,
+      importHttpWarningCandidate: undefined,
+      importPlaintextCandidate: undefined,
+      importingCandidateId: awsProdCandidate.id,
     });
   });
 });

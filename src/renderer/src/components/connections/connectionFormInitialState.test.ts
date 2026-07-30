@@ -22,6 +22,7 @@ describe("connectionFormInitialState", () => {
       skipTlsVerify: false,
       acceptedHttpWarning: false,
       acceptedTlsWarning: false,
+      acceptPlaintextStorage: false,
       pinnedBuckets: "",
     });
     expect(initialConnectionFormEditedFields()).toEqual({
@@ -46,6 +47,7 @@ describe("connectionFormInitialState", () => {
       skipTlsVerify: true,
       acceptedHttpWarning: true,
       acceptedTlsWarning: true,
+      acceptPlaintextStorage: false,
       pinnedBuckets: "logs\nreports",
     });
     expect(initialConnectionFormEditedFields(connectionMetadata())).toEqual({
