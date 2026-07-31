@@ -6,6 +6,7 @@ import {
 } from "../../utils/appHelpers.js";
 import {
   bucketSelectionFailedObjectPage,
+  loadingBucketSelectionObjectPage,
   staleBucketSelectionObjectPage,
 } from "./sidebarNavigationObjectPageState.js";
 import { bucketRootTabForSelection } from "./sidebarNavigationTabBuilders.js";
@@ -58,12 +59,15 @@ export function createSidebarBucketSelectionActions({
       setObjectPage(staleBucketSelectionObjectPage);
       return;
     }
+    const tab = state.tabs.find((item) => item.id === source.tabId);
+    if (tab?.connectionId) {
+      setObjectPage(loadingBucketSelectionObjectPage());
+    }
     const currentSnapshot = latestSnapshot();
     if (currentSnapshot) {
       applySnapshot({ ...currentSnapshot, state });
     }
     stateActions.clearSidebarNavigationState();
-    const tab = state.tabs.find((item) => item.id === source.tabId);
     if (tab?.connectionId) {
       await refreshPrefix(bucketRootTabForSelection(tab, bucket));
     }

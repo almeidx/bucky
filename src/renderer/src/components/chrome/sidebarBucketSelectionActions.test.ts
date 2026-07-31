@@ -44,6 +44,13 @@ describe("sidebarBucketSelectionActions", () => {
         selectedKeys: [],
       }),
     );
+    expect(harness.page).toEqual({
+      rows: [],
+      isTruncated: false,
+      loading: true,
+      status: "Loading prefix.",
+      fullyLoaded: false,
+    });
   });
 
   it("does not choose buckets without an active bucket-selection source", async () => {

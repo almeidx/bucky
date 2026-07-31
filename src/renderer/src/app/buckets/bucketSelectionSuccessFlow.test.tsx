@@ -1,9 +1,9 @@
 /* @vitest-environment jsdom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { connectionId, installAppTestHooks } from "../../test/appTestHarness.js";
+import { connectionId, deferred, installAppTestHooks } from "../../test/appTestHarness.js";
 import {
   bucketWelcomeListPrefix,
   renderBucketSelectionReady,
@@ -23,8 +23,11 @@ describe("bucket selection success flow", () => {
     });
 
     expect(await screen.findByLabelText("Open bucket logs")).toBeInTheDocument();
+    expect(await screen.findByText("example-backups-welcome.txt")).toBeInTheDocument();
     vi.mocked(api.updateTab).mockClear();
     vi.mocked(api.listPrefix).mockClear();
+    const pendingPrefix = deferred<Awaited<ReturnType<typeof listPrefix>>>();
+    listPrefix.mockImplementationOnce(() => pendingPrefix.promise);
 
     await user.click(screen.getByLabelText("Open bucket logs"));
 
@@ -55,6 +58,27 @@ describe("bucket selection success flow", () => {
         }),
       ),
     );
+    expect(screen.queryByText("example-backups-welcome.txt")).not.toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Loading" })).toBeInTheDocument();
+    expect(screen.getAllByText("Loading prefix.").length).toBeGreaterThan(0);
+    await act(async () => {
+      pendingPrefix.resolve({
+        bucket: "logs",
+        prefix: "",
+        rows: [
+          {
+            id: "object:logs/welcome.txt",
+            type: "object",
+            key: "welcome.txt",
+            displayName: "logs-welcome.txt",
+            size: 18,
+          },
+        ],
+        isTruncated: false,
+        loadedCount: 1,
+        statusMessage: "End of prefix.",
+      });
+    });
     expect(await screen.findByText("logs-welcome.txt")).toBeInTheDocument();
     expect(screen.queryByText("example-backups-welcome.txt")).not.toBeInTheDocument();
   });

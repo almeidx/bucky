@@ -16,6 +16,16 @@ export function emptyConnectionSelectionObjectPage(): ObjectPageState {
   };
 }
 
+export function loadingBucketSelectionObjectPage(): ObjectPageState {
+  return {
+    rows: [],
+    isTruncated: false,
+    loading: true,
+    status: "Loading prefix.",
+    fullyLoaded: false,
+  };
+}
+
 export function bucketSelectionFailedObjectPage(
   current: ObjectPageState,
   error: unknown,
