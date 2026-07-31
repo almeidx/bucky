@@ -53,6 +53,7 @@ export function SidebarBucketSection({
         />
         <SidebarBucketList
           buckets={buckets}
+          loading={model.notice?.kind === "loading"}
           rows={model.rows}
           onBucketAuxClick={onBucketAuxClick}
           onBucketContextMenu={onBucketContextMenu}

@@ -3,7 +3,6 @@ import type { ReactElement } from "react";
 import type { ConnectionMetadata } from "../../../../shared/types.js";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui/alert.js";
 import { Button } from "../ui/button.js";
-import { Spinner } from "../ui/spinner.js";
 import type { SidebarBucketNoticeModel } from "./sidebarBucketNoticeModel.js";
 import type { SidebarBucketActions } from "./sidebarTypes.js";
 
@@ -21,19 +20,17 @@ export function SidebarBucketNotice({
     return null;
   }
 
-  const isError = notice.kind === "error";
+  if (notice.kind === "loading") {
+    return (
+      <div aria-live={notice.ariaLive} className="px-2 py-1" role={notice.role}>
+        <span className="shimmer">{notice.message}</span>
+      </div>
+    );
+  }
 
   return (
-    <Alert
-      aria-live={notice.ariaLive}
-      role={notice.role}
-      variant={isError ? "destructive" : "default"}
-    >
-      {isError ? (
-        <AlertTriangle aria-hidden="true" />
-      ) : (
-        <Spinner aria-hidden="true" aria-label={undefined} role="presentation" />
-      )}
+    <Alert aria-live={notice.ariaLive} role={notice.role} variant="destructive">
+      <AlertTriangle aria-hidden="true" />
       {notice.title && <AlertTitle>{notice.title}</AlertTitle>}
       <AlertDescription>{notice.message}</AlertDescription>
       {notice.showRetry && activeConnection && (
