@@ -2,6 +2,28 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.0-alpha.11] - 2026-07-31
+
+- test: enforce honest integration and coverage signals (#62)
+- perf: avoid repeated browser row processing during renders (#63)
+- perf: debounce filter persistence behind an ephemeral draft (#61)
+- chore: rebuild main and preload during pnpm dev (#60)
+- Require consent before storing plaintext connection secrets (#59)
+- Gate skip-TLS verification behind explicit consent (#58)
+- fix: escape bidi override characters in display names (#57)
+- perf: reuse S3 clients per connection and region (#56)
+- feat: deny web permission requests by default (#55)
+- perf: cache capability snapshot between explicit refreshes (#54)
+- deps: Update dorny/paths-filter action to v4 (#53)
+- deps: Update actions/cache action to v6 (#52)
+- chore: schedule Renovate updates for Saturday mornings
+- fix: preserve corrupt config files instead of overwriting them (#50)
+- fix: guard boot against failure and re-entry (#51)
+- deps: ignore usocket, disable autoInstallPeers, declare testing-library/dom peer (#49)
+- test: bound operation queue wait helpers with deadlines (#48)
+- docs: add README and AGENTS entry points (#47)
+- ci: verify appimage packaging before merge (#46)
+
 ## [0.1.0-alpha.10] - 2026-07-27
 
 - deps: Update patch/minor dependencies (#44)
