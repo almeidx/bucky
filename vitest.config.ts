@@ -14,9 +14,9 @@ export default defineConfig({
         "src/test/**",
         "**/*.test.ts",
         "**/*.test.tsx",
-        "**/*TestHarness*.ts",
-        "**/*TestHelpers*.ts",
-        "**/*Fixtures*.ts",
+        "**/*TestHarness*.{ts,tsx}",
+        "**/*TestHelpers*.{ts,tsx}",
+        "**/*Fixtures*.{ts,tsx}",
         "src/preload/e2eMock*.ts",
       ],
       thresholds: {
