@@ -4,12 +4,14 @@ import { decodePng, luminance, summarizePixels } from "./visualPixelStats.js";
 export async function expectTabStripGeometryAndPixels(page: Page): Promise<void> {
   const activeTabTrigger = page.getByRole("tab", { selected: true }).first();
   const activeTab = activeTabTrigger.locator("xpath=ancestor::*[@data-slot='button-group'][1]");
+  const tabScrollArea = activeTab.locator("xpath=ancestor::*[@data-slot='scroll-area'][1]");
   await expect(activeTab).toBeVisible();
   const close = activeTab.getByRole("button", { name: /^Close tab / });
   const newTab = page.getByRole("button", { exact: true, name: "New tab" });
   const title = activeTabTrigger.locator("span").first();
-  const [tabRect, closeRect, newTabRect, titleMetrics] = await Promise.all([
+  const [tabRect, tabScrollRect, closeRect, newTabRect, titleMetrics] = await Promise.all([
     activeTab.boundingBox(),
+    tabScrollArea.boundingBox(),
     close.boundingBox(),
     newTab.boundingBox(),
     title.evaluate((element) => ({
@@ -19,7 +21,7 @@ export async function expectTabStripGeometryAndPixels(page: Page): Promise<void>
       scrollWidth: element.scrollWidth,
     })),
   ]);
-  if (!tabRect || !closeRect || !newTabRect) {
+  if (!tabRect || !tabScrollRect || !closeRect || !newTabRect) {
     throw new Error("Tab strip controls should expose layout boxes.");
   }
   const metrics = {
@@ -31,7 +33,7 @@ export async function expectTabStripGeometryAndPixels(page: Page): Promise<void>
     tabHeight: tabRect.height,
     tabWidth: tabRect.width,
     newTabCenterY: newTabRect.y + newTabRect.height / 2,
-    newTabGap: newTabRect.x - tabRect.x - tabRect.width,
+    newTabGap: newTabRect.x - tabScrollRect.x - tabScrollRect.width,
     titleClientHeight: titleMetrics.clientHeight,
     titleScrollHeight: titleMetrics.scrollHeight,
     titleScrollWidth: titleMetrics.scrollWidth,
