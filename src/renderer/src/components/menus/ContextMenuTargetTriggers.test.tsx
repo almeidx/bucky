@@ -116,6 +116,7 @@ describe("real context menu triggers", () => {
         <SidebarProvider>
           <SidebarBucketList
             buckets={[menu.bucket]}
+            loading={false}
             rows={[
               {
                 active: false,

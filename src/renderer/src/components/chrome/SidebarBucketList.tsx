@@ -5,6 +5,7 @@ import {
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSkeleton,
 } from "#components/ui/sidebar";
 import type { BucketSummary } from "../../../../shared/types.js";
 import { BucketContextMenuTrigger } from "../menus/BucketContextMenuTrigger.js";
@@ -17,16 +18,32 @@ interface SidebarBucketListProps extends Pick<
   "onBucketAuxClick" | "onBucketContextMenu" | "onChooseBucket"
 > {
   buckets: BucketSummary[];
+  loading: boolean;
   rows: SidebarBucketRowModel[];
 }
 
 export function SidebarBucketList({
   buckets,
+  loading,
   rows,
   onBucketAuxClick,
   onBucketContextMenu,
   onChooseBucket,
 }: SidebarBucketListProps): ReactElement {
+  const showSkeletons = loading && rows.length === 0;
+
+  if (showSkeletons) {
+    return (
+      <SidebarMenu aria-hidden="true">
+        {["first", "second", "third"].map((key) => (
+          <SidebarMenuItem key={key}>
+            <SidebarMenuSkeleton className="h-12" showIcon />
+          </SidebarMenuItem>
+        ))}
+      </SidebarMenu>
+    );
+  }
+
   return (
     <SidebarMenu>
       {rows.map((bucket) => {

@@ -12,7 +12,7 @@ afterEach(() => {
 });
 
 describe("SidebarBucketNotice", () => {
-  it("renders a polite loading alert with a decorative spinner", () => {
+  it("renders a polite shimmer loading status", () => {
     render(
       <SidebarBucketNotice
         notice={{
@@ -28,16 +28,9 @@ describe("SidebarBucketNotice", () => {
 
     const notice = screen.getByRole("status");
     expect(notice).toHaveAttribute("aria-live", "polite");
-    expect(notice).toHaveAttribute("data-slot", "alert");
-    expect(within(notice).getByText("Loading buckets.")).toHaveAttribute(
-      "data-slot",
-      "alert-description",
-    );
-
-    const spinner = notice.querySelector('[data-slot="spinner"]');
-    expect(spinner).toHaveAttribute("aria-hidden", "true");
-    expect(spinner).not.toHaveAttribute("aria-label");
-    expect(spinner).toHaveAttribute("role", "presentation");
+    expect(within(notice).getByText("Loading buckets.")).toHaveClass("shimmer");
+    expect(notice).not.toHaveAttribute("data-slot", "alert");
+    expect(notice.querySelector('[data-slot="spinner"]')).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Retry bucket refresh" })).not.toBeInTheDocument();
   });
 
