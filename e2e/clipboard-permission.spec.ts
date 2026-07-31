@@ -3,9 +3,10 @@ import { launchBuckyE2eApp } from "./electronApp.js";
 
 test("copies selected S3 URIs through the renderer clipboard permission", async () => {
   const { app, close } = await launchBuckyE2eApp();
-  const previousClipboard = await app.evaluate(({ clipboard }) => clipboard.readText());
+  let previousClipboard: string | undefined;
 
   try {
+    previousClipboard = await app.evaluate(({ clipboard }) => clipboard.readText());
     const page = await app.firstWindow();
     const manifestObjectRow = page.locator(".object-table").getByText("manifest.json").first();
     await expect(manifestObjectRow).toBeVisible();
@@ -18,7 +19,12 @@ test("copies selected S3 URIs through the renderer clipboard permission", async 
       .poll(() => app.evaluate(({ clipboard }) => clipboard.readText()))
       .toBe("s3://example-backups/manifest.json");
   } finally {
-    await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), previousClipboard);
-    await close();
+    try {
+      if (previousClipboard !== undefined) {
+        await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), previousClipboard);
+      }
+    } finally {
+      await close();
+    }
   }
 });
