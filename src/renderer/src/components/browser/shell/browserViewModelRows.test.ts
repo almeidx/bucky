@@ -37,6 +37,7 @@ describe("browser view model row state", () => {
     ]);
     expect(model.tableSort).toEqual({ column: "name", direction: "asc" });
     expect(model.activeRowElementId).toBe(objectRowElementId("object:alpha.txt"));
+    expect(model.focusedVisibleRowId).toBe("object:alpha.txt");
   });
 
   it("falls back to connection regions and hides active row ids filtered out of view", () => {
@@ -55,6 +56,7 @@ describe("browser view model row state", () => {
     expect(model.selectedRows.map((selectedRow) => selectedRow.id)).toEqual(["object:beta.txt"]);
     expect(model.visibleRows.map((visibleRow) => visibleRow.id)).toEqual(["object:gamma.json"]);
     expect(model.activeRowElementId).toBeUndefined();
+    expect(model.focusedVisibleRowId).toBeUndefined();
   });
 
   it("omits connection-derived values when the active tab has no matching connection", () => {
@@ -68,5 +70,6 @@ describe("browser view model row state", () => {
     expect(model.activeConnection).toBeUndefined();
     expect(model.browserStatusLocation).toBeUndefined();
     expect(model.activeRowElementId).toBe(objectRowElementId("object:beta.txt"));
+    expect(model.focusedVisibleRowId).toBe("object:beta.txt");
   });
 });

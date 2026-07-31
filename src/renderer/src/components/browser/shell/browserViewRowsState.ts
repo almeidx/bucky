@@ -9,6 +9,7 @@ import {
 
 export interface BrowserViewRowsState {
   activeRowElementId?: string;
+  focusedVisibleRowId?: string;
   selectedRowIdSet: ReadonlySet<string>;
   selectedRows: ObjectRow[];
   tableSort?: ObjectTableSortState;
@@ -26,9 +27,11 @@ export function browserViewRowsStateForTab(
     ? { filterText: activeTab.filterText, sort: activeTab.sort }
     : undefined;
   const visibleRows = visibleObjectTableRows(rows, tableState);
+  const focusedVisibleRowId = focusedVisibleRowIdForRows(focusedRowId, visibleRows);
 
   return {
-    activeRowElementId: activeRowElementIdForRows(focusedRowId, visibleRows),
+    activeRowElementId: focusedVisibleRowId ? objectRowElementId(focusedVisibleRowId) : undefined,
+    focusedVisibleRowId,
     selectedRowIdSet,
     selectedRows,
     tableSort: objectTableSortStateForView(tableState),
@@ -36,11 +39,9 @@ export function browserViewRowsStateForTab(
   };
 }
 
-function activeRowElementIdForRows(
+function focusedVisibleRowIdForRows(
   focusedRowId: string | undefined,
   rows: readonly Pick<ObjectRow, "id">[],
 ): string | undefined {
-  return focusedRowId && rows.some((row) => row.id === focusedRowId)
-    ? objectRowElementId(focusedRowId)
-    : undefined;
+  return focusedRowId && rows.some((row) => row.id === focusedRowId) ? focusedRowId : undefined;
 }

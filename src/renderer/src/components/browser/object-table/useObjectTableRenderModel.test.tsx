@@ -3,7 +3,6 @@ import { render } from "@testing-library/react";
 import type { ReactElement, RefObject } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ObjectRow } from "../../../../../shared/types.js";
-import { objectRowElementId } from "./objectTableRowPresentationModel.js";
 import { useObjectTableRenderModel } from "./useObjectTableRenderModel.js";
 
 interface VirtualizerOptionsProbe {
@@ -49,7 +48,7 @@ describe("useObjectTableRenderModel", () => {
 
     render(
       <ObjectTableRenderModelProbe
-        activeRowElementId={objectRowElementId("prefix:logs/")}
+        focusedRowId="prefix:logs/"
         focusedTableRef={{ current: scrollElement }}
         rows={[objectRow("object:logs/app.log", "app.log"), objectRow("prefix:logs/", "logs/")]}
         onModel={(nextModel) => {
@@ -80,20 +79,55 @@ describe("useObjectTableRenderModel", () => {
     expect(options.getScrollElement()).toBe(scrollElement);
     expect(scrollToIndexMock).toHaveBeenCalledWith(1, { align: "auto" });
   });
+
+  it("does not scroll without a focused row", () => {
+    let model: ReturnType<typeof useObjectTableRenderModel> | undefined;
+
+    render(
+      <ObjectTableRenderModelProbe
+        focusedTableRef={{ current: document.createElement("div") }}
+        rows={[objectRow("object:logs/app.log", "app.log")]}
+        onModel={(nextModel) => {
+          model = nextModel;
+        }}
+      />,
+    );
+
+    expect(model?.virtualizer.activeRowRendered).toBe(false);
+    expect(scrollToIndexMock).not.toHaveBeenCalled();
+  });
+
+  it("does not scroll when the focused row is missing", () => {
+    let model: ReturnType<typeof useObjectTableRenderModel> | undefined;
+
+    render(
+      <ObjectTableRenderModelProbe
+        focusedRowId="object:logs/missing.log"
+        focusedTableRef={{ current: document.createElement("div") }}
+        rows={[objectRow("object:logs/app.log", "app.log")]}
+        onModel={(nextModel) => {
+          model = nextModel;
+        }}
+      />,
+    );
+
+    expect(model?.virtualizer.activeRowRendered).toBe(false);
+    expect(scrollToIndexMock).not.toHaveBeenCalled();
+  });
 });
 
 function ObjectTableRenderModelProbe({
-  activeRowElementId,
+  focusedRowId,
   focusedTableRef,
   onModel,
   rows,
 }: {
-  activeRowElementId?: string;
+  focusedRowId?: string;
   focusedTableRef: RefObject<HTMLDivElement | null>;
   onModel(model: ReturnType<typeof useObjectTableRenderModel>): void;
   rows: ObjectRow[];
 }): ReactElement | null {
-  onModel(useObjectTableRenderModel({ activeRowElementId, focusedTableRef, rows }));
+  onModel(useObjectTableRenderModel({ focusedRowId, focusedTableRef, rows }));
   return null;
 }
 
