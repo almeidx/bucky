@@ -7,9 +7,13 @@ export interface PermissionSessionLike {
   setPermissionCheckHandler(handler: ((...args: unknown[]) => boolean) | null): void;
 }
 
-export function installPermissionDenial(session: PermissionSessionLike): void {
-  session.setPermissionRequestHandler((_webContents, _permission, callback) => {
-    callback(false);
+const ALLOWED_PERMISSIONS = new Set(["clipboard-sanitized-write"]);
+
+export function installPermissionPolicy(session: PermissionSessionLike): void {
+  session.setPermissionRequestHandler((_webContents, permission, callback) => {
+    callback(ALLOWED_PERMISSIONS.has(permission));
   });
-  session.setPermissionCheckHandler(() => false);
+  session.setPermissionCheckHandler((_webContents, permission) =>
+    ALLOWED_PERMISSIONS.has(String(permission)),
+  );
 }

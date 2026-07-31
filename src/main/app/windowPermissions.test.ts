@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { installPermissionDenial, type PermissionSessionLike } from "./windowPermissions.js";
+import { installPermissionPolicy, type PermissionSessionLike } from "./windowPermissions.js";
 
 type PermissionRequestHandler = Exclude<
   Parameters<PermissionSessionLike["setPermissionRequestHandler"]>[0],
@@ -11,30 +11,42 @@ type PermissionCheckHandler = Exclude<
 >;
 
 describe("window permissions", () => {
-  it("registers both permission denial handlers", () => {
+  it("registers both permission policy handlers", () => {
     const session = makeSession();
 
-    installPermissionDenial(session.session);
+    installPermissionPolicy(session.session);
 
     expect(session.setPermissionRequestHandler).toHaveBeenCalledOnce();
     expect(session.setPermissionCheckHandler).toHaveBeenCalledOnce();
   });
 
+  it("allows clipboard write permission requests", () => {
+    const session = makeSession();
+    const callback = vi.fn<(granted: boolean) => void>();
+    installPermissionPolicy(session.session);
+
+    session.requestHandler?.(undefined, "clipboard-sanitized-write", callback);
+
+    expect(callback).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
   it("denies arbitrary permission requests", () => {
     const session = makeSession();
     const callback = vi.fn<(granted: boolean) => void>();
-    installPermissionDenial(session.session);
+    installPermissionPolicy(session.session);
 
     session.requestHandler?.(undefined, "media", callback);
 
     expect(callback).toHaveBeenCalledExactlyOnceWith(false);
   });
 
-  it("denies synchronous permission checks", () => {
+  it("allows clipboard writes and denies other synchronous permission checks", () => {
     const session = makeSession();
-    installPermissionDenial(session.session);
+    installPermissionPolicy(session.session);
 
-    expect(session.checkHandler?.()).toBe(false);
+    expect(session.checkHandler?.(undefined, "clipboard-sanitized-write")).toBe(true);
+    expect(session.checkHandler?.(undefined, "clipboard-read")).toBe(false);
+    expect(session.checkHandler?.(undefined, "media")).toBe(false);
   });
 });
 
