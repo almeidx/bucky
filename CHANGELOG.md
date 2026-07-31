@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.0-alpha.12] - 2026-07-31
+
+- Allow clipboard writes for copying S3 URIs (#68)
+- Move the new tab button beside the tab strip (#66)
+- Show loading state when switching buckets (#65)
+- fix: improve bucket loading states (#67)
+
 ## [0.1.0-alpha.11] - 2026-07-31
 
 - test: enforce honest integration and coverage signals (#62)
