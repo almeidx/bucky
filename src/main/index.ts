@@ -19,7 +19,7 @@ import {
   installSingleInstanceGuard,
 } from "./app/lifecycle.js";
 import { installCrashHandlers } from "./app/crashHandling.js";
-import { installPermissionDenial } from "./app/windowPermissions.js";
+import { installPermissionPolicy } from "./app/windowPermissions.js";
 import { installWindowSecurity } from "./app/windowSecurity.js";
 import { createMainWindowOptions } from "./app/windowOptions.js";
 import { enforceMainWindowMinimumContentSize } from "./app/windowMinimumContentSize.js";
@@ -125,7 +125,7 @@ async function createAndShowMainWindow(): Promise<void> {
   const rendererUrl = process.env.VITE_DEV_SERVER_URL ?? pathToFileURL(rendererEntry).href;
   mainWindow = new BrowserWindow(createMainWindowOptions(join(__dirname, "../preload/index.cjs")));
   enforceMainWindowMinimumContentSize(mainWindow);
-  installPermissionDenial(mainWindow.webContents.session);
+  installPermissionPolicy(mainWindow.webContents.session);
   if (process.env.VITE_DEV_SERVER_URL) {
     await mainWindow.loadURL(rendererUrl);
   } else {
