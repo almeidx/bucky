@@ -1,6 +1,6 @@
 /* @vitest-environment jsdom */
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { clearFilterDraft, setFilterDraft } from "../../../state/filterDraftStore.js";
 import { resetObjectListFocus, setFocusedRowId } from "../../../state/objectListFocusStore.js";
@@ -64,7 +64,9 @@ describe("useBrowserViewModel", () => {
     render(<BrowserViewModelMemoProbe onModel={(model) => models.push(model)} />);
     const initialModel = models.at(-1)!;
 
+    const initialCaptureCount = models.length;
     fireEvent.click(screen.getByRole("button", { name: "Rerender probe" }));
+    expect(models).toHaveLength(initialCaptureCount + 1);
     expect(models.at(-1)).toBe(initialModel);
 
     act(() => setFilterDraft(tab.id, "gamma"));
@@ -72,7 +74,9 @@ describe("useBrowserViewModel", () => {
     expect(draftModel).not.toBe(initialModel);
     expect(draftModel.visibleRows.map((row) => row.id)).toEqual(["object:gamma.json"]);
 
+    const draftCaptureCount = models.length;
     fireEvent.click(screen.getByRole("button", { name: "Rerender probe" }));
+    expect(models).toHaveLength(draftCaptureCount + 1);
     expect(models.at(-1)).toBe(draftModel);
 
     act(() => {
@@ -98,7 +102,11 @@ function BrowserViewModelMemoProbe({
 }
 
 function BrowserViewModelCapture({ onModel }: { onModel(model: BrowserViewModel): void }): null {
-  onModel(useBrowserViewModel());
+  const model = useBrowserViewModel();
+  useEffect(() => {
+    // Capture every committed render, including ones where the memoized model is unchanged.
+    onModel(model);
+  });
   return null;
 }
 
