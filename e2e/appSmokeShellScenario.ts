@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import {
   expectActiveBucketRowPixels,
   expectDarkObjectTableHeader,
-  expectTabCloseGeometryAndPixels,
+  expectTabStripGeometryAndPixels,
 } from "./appSmokeBrowserChromeVisualAssertions.js";
 import { expectConnectionDialogPixels } from "./appSmokeDialogVisualAssertions.js";
 import { expectBucketContextMenuPixels } from "./appSmokeMenuVisualAssertions.js";
@@ -103,14 +103,16 @@ async function verifyBrowserChrome(page: Page): Promise<void> {
   expect(tableBox?.height ?? 0).toBeGreaterThan(200);
   await expectToolbarFilterLayoutAndPixels(page);
   await expectBrowserStatusLayoutAndPixels(page);
-  await expectTabCloseGeometryAndPixels(page);
+  await expectTabStripGeometryAndPixels(page);
   await page.getByLabel("New tab").click();
   const newTab = page.getByRole("tab", { name: "Activate tab New tab" });
   await expect(newTab).toBeVisible();
   await expect(newTab).toHaveAttribute("aria-selected", "true");
+  await expectTabStripGeometryAndPixels(page);
   const bucketTab = page.getByRole("tab", { name: "Activate tab s3://example-backups/" });
   await bucketTab.click();
   await expect(bucketTab).toHaveAttribute("aria-selected", "true");
+  await expectTabStripGeometryAndPixels(page);
   await expect(page.getByText("manifest.json").first()).toBeVisible();
   await expect(page.getByLabel("Browser status")).toContainText("End of prefix.");
   await newTab.click({ button: "middle" });

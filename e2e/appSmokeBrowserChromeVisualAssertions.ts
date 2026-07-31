@@ -1,15 +1,19 @@
 import { expect, type Page } from "@playwright/test";
 import { decodePng, luminance, summarizePixels } from "./visualPixelStats.js";
 
-export async function expectTabCloseGeometryAndPixels(page: Page): Promise<void> {
+export async function expectTabStripGeometryAndPixels(page: Page): Promise<void> {
   const activeTabTrigger = page.getByRole("tab", { selected: true }).first();
   const activeTab = activeTabTrigger.locator("xpath=ancestor::*[@data-slot='button-group'][1]");
+  const tabScrollArea = activeTab.locator("xpath=ancestor::*[@data-slot='scroll-area'][1]");
   await expect(activeTab).toBeVisible();
   const close = activeTab.getByRole("button", { name: /^Close tab / });
+  const newTab = page.getByRole("button", { exact: true, name: "New tab" });
   const title = activeTabTrigger.locator("span").first();
-  const [tabRect, closeRect, titleMetrics] = await Promise.all([
+  const [tabRect, tabScrollRect, closeRect, newTabRect, titleMetrics] = await Promise.all([
     activeTab.boundingBox(),
+    tabScrollArea.boundingBox(),
     close.boundingBox(),
+    newTab.boundingBox(),
     title.evaluate((element) => ({
       clientHeight: element.clientHeight,
       clientWidth: element.clientWidth,
@@ -17,8 +21,8 @@ export async function expectTabCloseGeometryAndPixels(page: Page): Promise<void>
       scrollWidth: element.scrollWidth,
     })),
   ]);
-  if (!tabRect || !closeRect) {
-    throw new Error("Active tab should expose layout boxes for its group and close action.");
+  if (!tabRect || !tabScrollRect || !closeRect || !newTabRect) {
+    throw new Error("Tab strip controls should expose layout boxes.");
   }
   const metrics = {
     closeCenterY: closeRect.y + closeRect.height / 2,
@@ -28,6 +32,8 @@ export async function expectTabCloseGeometryAndPixels(page: Page): Promise<void>
     tabCenterY: tabRect.y + tabRect.height / 2,
     tabHeight: tabRect.height,
     tabWidth: tabRect.width,
+    newTabCenterY: newTabRect.y + newTabRect.height / 2,
+    newTabGap: newTabRect.x - tabScrollRect.x - tabScrollRect.width,
     titleClientHeight: titleMetrics.clientHeight,
     titleScrollHeight: titleMetrics.scrollHeight,
     titleScrollWidth: titleMetrics.scrollWidth,
@@ -42,6 +48,9 @@ export async function expectTabCloseGeometryAndPixels(page: Page): Promise<void>
   expect(Math.abs(metrics.closeCenterY - metrics.tabCenterY)).toBeLessThanOrEqual(1.5);
   expect(metrics.closeRightGap).toBeGreaterThanOrEqual(0);
   expect(metrics.closeRightGap).toBeLessThanOrEqual(4);
+  expect(Math.abs(metrics.newTabCenterY - metrics.tabCenterY)).toBeLessThanOrEqual(2);
+  expect(metrics.newTabGap).toBeGreaterThanOrEqual(0);
+  expect(metrics.newTabGap).toBeLessThanOrEqual(8);
   expect(metrics.titleWidth).toBeGreaterThan(40);
   expect(metrics.titleScrollHeight).toBeLessThanOrEqual(metrics.titleClientHeight + 1);
   expect(metrics.titleScrollWidth).toBeGreaterThanOrEqual(metrics.titleWidth);

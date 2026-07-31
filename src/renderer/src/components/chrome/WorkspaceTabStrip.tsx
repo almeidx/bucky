@@ -66,7 +66,7 @@ export function WorkspaceTabStrip({
 
   return (
     <div className="flex min-w-0 flex-1 items-center gap-1">
-      <ScrollArea className="min-w-0 flex-1 whitespace-nowrap" orientation="horizontal">
+      <ScrollArea className="min-w-0 shrink whitespace-nowrap" orientation="horizontal">
         <TabsList className="min-w-max justify-start">
           {tabItems.map(({ accessibleIdentity, label, tab, tooltip }) => (
             <ButtonGroup
