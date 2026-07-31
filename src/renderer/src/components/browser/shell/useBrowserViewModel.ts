@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { buildBrowserViewModel, type BrowserViewModel } from "./browserViewModelState.js";
 import { useFilterDraftValue } from "../../../state/filterDraftStore.js";
 import { useFocusedRowId } from "../../../state/objectListFocusStore.js";
@@ -15,8 +16,15 @@ export function useBrowserViewModel(): BrowserViewModel {
   const connections = useRendererConnections();
   const focusedRowId = useFocusedRowId();
   const page = useObjectPageState();
-  const activeTabWithDraft =
-    activeTab && draftValue !== undefined ? { ...activeTab, filterText: draftValue } : activeTab;
 
-  return buildBrowserViewModel({ activeTab: activeTabWithDraft, connections, focusedRowId, page });
+  return useMemo(() => {
+    const activeTabWithDraft =
+      activeTab && draftValue !== undefined ? { ...activeTab, filterText: draftValue } : activeTab;
+    return buildBrowserViewModel({
+      activeTab: activeTabWithDraft,
+      connections,
+      focusedRowId,
+      page,
+    });
+  }, [activeTab, connections, draftValue, focusedRowId, page]);
 }

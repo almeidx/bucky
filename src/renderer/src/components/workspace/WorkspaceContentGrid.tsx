@@ -55,6 +55,7 @@ export function WorkspaceContentGrid({
           canRefreshEmptyState={browser.canRefreshEmptyState}
           emptyState={browser.emptyState}
           emptyRefreshLabel={browser.emptyRefreshLabel}
+          focusedRowId={browser.focusedVisibleRowId}
           focusedTableRef={refs.tableRef}
           loadAllRequest={browser.loadAllRequest}
           page={page}

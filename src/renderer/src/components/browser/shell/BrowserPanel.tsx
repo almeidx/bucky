@@ -18,6 +18,7 @@ interface BrowserPanelProps {
   canRefreshEmptyState: boolean;
   emptyState: BrowserEmptyStateModel;
   emptyRefreshLabel: string;
+  focusedRowId?: string;
   focusedTableRef: RefObject<HTMLDivElement | null>;
   loadAllRequest?: LoadAllRequestState;
   page: ObjectPageState;
@@ -44,6 +45,7 @@ export function BrowserPanel({
   canRefreshEmptyState,
   emptyState,
   emptyRefreshLabel,
+  focusedRowId,
   focusedTableRef,
   loadAllRequest,
   page,
@@ -71,6 +73,7 @@ export function BrowserPanel({
         canRefreshEmptyState={canRefreshEmptyState}
         emptyState={emptyState}
         emptyRefreshLabel={emptyRefreshLabel}
+        focusedRowId={focusedRowId}
         focusedTableRef={focusedTableRef}
         loading={page.loading}
         rows={rows}

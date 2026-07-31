@@ -20,6 +20,7 @@ export interface ObjectTableProps {
   canRefreshEmptyState: boolean;
   emptyState: BrowserEmptyStateModel;
   emptyRefreshLabel: string;
+  focusedRowId?: string;
   focusedTableRef: RefObject<HTMLDivElement | null>;
   loading: boolean;
   rows: ObjectRow[];
@@ -40,6 +41,7 @@ export function ObjectTable({
   canRefreshEmptyState,
   emptyState,
   emptyRefreshLabel,
+  focusedRowId,
   focusedTableRef,
   loading,
   rows,
@@ -55,7 +57,7 @@ export function ObjectTable({
   onSort,
 }: ObjectTableProps): ReactElement {
   const { headerGroups, leafColumns, tableRows, virtualizer } = useObjectTableRenderModel({
-    activeRowElementId,
+    focusedRowId,
     focusedTableRef,
     rows,
   });

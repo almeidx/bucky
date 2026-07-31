@@ -1,6 +1,6 @@
 import type { PaletteCommandActions } from "../../commands/usePaletteCommandActions.js";
-import { useBrowserViewModel } from "../../components/browser/shell/useBrowserViewModel.js";
 import { useInputFocusActions } from "../../hooks/shortcuts/useAppKeyboardShortcuts.js";
+import { useSelectedObjectRows } from "../../state/objectSelectionStoreSelectors.js";
 import { useRendererActiveTab } from "../../state/rendererSnapshotStore.js";
 import { useAppCommandSurfaceActions } from "./useAppCommandSurfaceActions.js";
 import type { AppInteractionEffectsOptions } from "../effects/appInteractionEffectTypes.js";
@@ -19,7 +19,7 @@ export function useAppCommandInteractionActions({
   refs,
 }: AppCommandInteractionActionsOptions): PaletteCommandActions {
   const activeTab = useRendererActiveTab();
-  const { selectedRows } = useBrowserViewModel();
+  const selectedRows = useSelectedObjectRows();
   const { focusPathInput } = useInputFocusActions({
     filterInputRef: refs.filterInputRef,
     pathInputRef: refs.pathInputRef,

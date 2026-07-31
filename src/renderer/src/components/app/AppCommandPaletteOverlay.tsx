@@ -10,7 +10,7 @@ import {
   useRendererImportAvailable,
   useRendererSnapshot,
 } from "../../state/rendererSnapshotStore.js";
-import { useBrowserViewModel } from "../browser/shell/useBrowserViewModel.js";
+import { useSelectedObjectRows } from "../../state/objectSelectionStoreSelectors.js";
 import { CommandPalette } from "../command/CommandPalette.js";
 import { buildAppShellPaletteActions } from "./appShellPalettePropSection.js";
 
@@ -29,7 +29,7 @@ export function AppCommandPaletteOverlay({
   const open = useCommandPaletteOpen();
   const query = useCommandPaletteQuery();
   const querySeeded = useCommandPaletteQuerySeeded();
-  const { selectedRows } = useBrowserViewModel();
+  const selectedRows = useSelectedObjectRows();
   const tab = useRendererActiveTab();
   const importAvailable = useRendererImportAvailable();
   const snapshot = useRendererSnapshot();

@@ -1,6 +1,5 @@
-import type { RefObject } from "react";
+import { useMemo, type RefObject } from "react";
 import type { ObjectRow } from "../../../../../shared/types.js";
-import { objectRowElementId } from "./objectTableRowPresentationModel.js";
 import { useObjectTableModel, type ObjectTableModel } from "./useObjectTableModel.js";
 import {
   useObjectTableVirtualizer,
@@ -8,7 +7,7 @@ import {
 } from "./useObjectTableVirtualizer.js";
 
 interface ObjectTableRenderModelOptions {
-  activeRowElementId?: string;
+  focusedRowId?: string;
   focusedTableRef: RefObject<HTMLDivElement | null>;
   rows: ObjectRow[];
 }
@@ -18,16 +17,15 @@ export interface ObjectTableRenderModel extends ObjectTableModel {
 }
 
 export function useObjectTableRenderModel({
-  activeRowElementId,
+  focusedRowId,
   focusedTableRef,
   rows,
 }: ObjectTableRenderModelOptions): ObjectTableRenderModel {
   const tableModel = useObjectTableModel({ rows });
-  const activeRowIndex = activeRowElementId
-    ? tableModel.tableRows.findIndex(
-        (tableRow) => objectRowElementId(tableRow.original.id) === activeRowElementId,
-      )
-    : undefined;
+  const activeRowIndex = useMemo(
+    () => (focusedRowId ? indexOfTableRow(tableModel.tableRows, focusedRowId) : undefined),
+    [tableModel.tableRows, focusedRowId],
+  );
   const virtualizer = useObjectTableVirtualizer({
     activeRowIndex,
     focusedTableRef,
@@ -38,4 +36,8 @@ export function useObjectTableRenderModel({
     ...tableModel,
     virtualizer,
   };
+}
+
+function indexOfTableRow(tableRows: ObjectTableModel["tableRows"], focusedRowId: string): number {
+  return tableRows.findIndex((tableRow) => tableRow.original.id === focusedRowId);
 }

@@ -28,6 +28,7 @@ export interface WorkspaceProps {
     | "canRefreshEmptyState"
     | "emptyState"
     | "emptyRefreshLabel"
+    | "focusedVisibleRowId"
     | "selectedRowIdSet"
     | "selectedRows"
     | "tableSort"

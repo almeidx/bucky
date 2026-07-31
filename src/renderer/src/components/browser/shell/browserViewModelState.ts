@@ -27,6 +27,7 @@ export interface BrowserViewModel {
   canRefreshEmptyState: boolean;
   emptyState: BrowserEmptyStateModel;
   emptyRefreshLabel: string;
+  focusedVisibleRowId?: string;
   selectedRowIdSet: ReadonlySet<string>;
   selectedRows: ObjectRow[];
   tableSort?: ObjectTableSortState;
@@ -50,6 +51,7 @@ export function buildBrowserViewModel({
     canRefreshEmptyState: canRefreshBrowserEmptyState(activeTab, page),
     emptyState: browserEmptyStateModel(activeTab, page, rowState.visibleRows.length),
     emptyRefreshLabel: browserEmptyRefreshLabel(page),
+    focusedVisibleRowId: rowState.focusedVisibleRowId,
     selectedRowIdSet: rowState.selectedRowIdSet,
     selectedRows: rowState.selectedRows,
     tableSort: rowState.tableSort,
