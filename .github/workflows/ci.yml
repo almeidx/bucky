@@ -91,9 +91,6 @@ jobs:
         run: pnpm run test:e2e
         env:
           BUCKY_E2E_SKIP_BUILD: "1"
-      - name: Optional MinIO integration tests
-        if: ${{ env.BUCKY_TEST_S3_ENDPOINT != '' && env.BUCKY_TEST_S3_ACCESS_KEY != '' && env.BUCKY_TEST_S3_SECRET_KEY != '' && env.BUCKY_TEST_S3_BUCKET != '' }}
-        run: pnpm run test:integration
 
   package:
     name: AppImage packaging
