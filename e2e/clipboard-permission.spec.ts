@@ -6,8 +6,8 @@ test("copies selected S3 URIs through the renderer clipboard permission", async 
   let previousClipboard: string | undefined;
 
   try {
-    previousClipboard = await app.evaluate(({ clipboard }) => clipboard.readText());
     const page = await app.firstWindow();
+    previousClipboard = await app.evaluate(({ clipboard }) => clipboard.readText());
     const manifestObjectRow = page.locator(".object-table").getByText("manifest.json").first();
     await expect(manifestObjectRow).toBeVisible();
 
