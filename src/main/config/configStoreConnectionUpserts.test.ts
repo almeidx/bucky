@@ -99,6 +99,10 @@ describe("ConfigStore connection upserts", () => {
         ...patched,
         pinnedBuckets: ["reports"],
         bucketRegions: { reports: "eu-west-1" },
+        lastValidation: undefined,
+        secretStorage: "keyring" as const,
+        safeStorageSecret: undefined,
+        plaintextSecret: undefined,
       };
 
       await store.patchConnection(patched);

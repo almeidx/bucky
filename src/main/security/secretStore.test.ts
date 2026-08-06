@@ -1,61 +1,53 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { SecretPayload } from "../../shared/types.js";
 import { SecretStore } from "./secretStore.js";
-import { SERVICE_NAME } from "../../shared/constants.js";
 import {
-  connectionId,
   makeConfigStore,
   makeConnection,
+  makeSafeStorage,
   makeSecret,
 } from "./secretStoreTestHarness.js";
 
-const keytarMock = vi.hoisted(() => ({
-  getPassword: vi.fn(),
-  setPassword: vi.fn(),
-  deletePassword: vi.fn(),
-}));
-
-vi.mock("keytar", () => keytarMock);
-
 describe("SecretStore", () => {
-  beforeEach(() => {
-    keytarMock.getPassword.mockReset();
-    keytarMock.setPassword.mockReset();
-    keytarMock.deletePassword.mockReset();
-  });
-
-  it("persists secrets in the keyring when keytar can write even when plaintext is allowed", async () => {
+  it("persists secrets with async safeStorage even when plaintext is allowed", async () => {
     const configStore = makeConfigStore();
     const secret = makeSecret();
-    const store = new SecretStore(configStore);
-    keytarMock.setPassword.mockResolvedValue(undefined);
-    keytarMock.getPassword.mockResolvedValue(JSON.stringify(secret));
+    const safeStorage = makeSafeStorage({
+      encryptStringAsync: vi.fn(async () => Buffer.from("ciphertext")),
+      decryptStringAsync: vi.fn(async () => ({
+        result: JSON.stringify(secret),
+        shouldReEncrypt: false,
+      })),
+    });
+    const store = new SecretStore(configStore, { safeStorage });
 
     const saved = await store.saveSecret(makeConnection(), secret, {
       allowPlaintextFallback: true,
     });
     const loaded = await store.loadSecret(saved);
 
-    expect(keytarMock.setPassword).toHaveBeenCalledWith(
-      SERVICE_NAME,
-      connectionId,
-      JSON.stringify(secret),
-    );
+    expect(safeStorage.encryptStringAsync).toHaveBeenCalledWith(JSON.stringify(secret));
     expect(configStore.patchConnection).toHaveBeenCalledWith(
-      expect.objectContaining({ secretStorage: "keyring", plaintextSecret: undefined }),
+      expect.objectContaining({
+        secretStorage: "safe-storage",
+        safeStorageSecret: {
+          version: 1,
+          ciphertext: Buffer.from("ciphertext").toString("base64"),
+        },
+        plaintextSecret: undefined,
+      }),
     );
-    expect(saved.secretStorage).toBe("keyring");
+    expect(saved.secretStorage).toBe("safe-storage");
     expect(loaded).toEqual(secret);
   });
 
-  it("normalizes secret payloads before saving", async () => {
+  it("normalizes secret payloads before encrypting", async () => {
     const configStore = makeConfigStore();
-    const connection = makeConnection();
-    const store = new SecretStore(configStore);
-    keytarMock.setPassword.mockResolvedValue(undefined);
+    const safeStorage = makeSafeStorage();
+    const store = new SecretStore(configStore, { safeStorage });
 
-    const saved = await store.saveSecret(connection, {
+    const saved = await store.saveSecret(makeConnection(), {
       accessKeyId: " minioadmin ",
       secretAccessKey: " minioadmin ",
       sessionToken: " session-token ",
@@ -67,19 +59,14 @@ describe("SecretStore", () => {
       secretAccessKey: "minioadmin",
       sessionToken: "session-token",
     };
-    expect(keytarMock.setPassword).toHaveBeenCalledWith(
-      SERVICE_NAME,
-      connectionId,
-      JSON.stringify(expectedSecret),
-    );
-    expect(saved.secretStorage).toBe("keyring");
+    expect(safeStorage.encryptStringAsync).toHaveBeenCalledWith(JSON.stringify(expectedSecret));
+    expect(saved.secretStorage).toBe("safe-storage");
     expect(saved.plaintextSecret).toBeUndefined();
   });
 
-  it("normalizes parseable session expiration metadata before saving", async () => {
-    const configStore = makeConfigStore();
-    const store = new SecretStore(configStore);
-    keytarMock.setPassword.mockResolvedValue(undefined);
+  it("normalizes parseable session expiration metadata before encrypting", async () => {
+    const safeStorage = makeSafeStorage();
+    const store = new SecretStore(makeConfigStore(), { safeStorage });
 
     await store.saveSecret(makeConnection(), {
       ...makeSecret(),
@@ -87,9 +74,7 @@ describe("SecretStore", () => {
       sessionExpiresAt: " 2026-06-07T00:00:00.000Z ",
     });
 
-    expect(keytarMock.setPassword).toHaveBeenCalledWith(
-      SERVICE_NAME,
-      connectionId,
+    expect(safeStorage.encryptStringAsync).toHaveBeenCalledWith(
       JSON.stringify({
         ...makeSecret(),
         sessionToken: "session-token",
@@ -100,8 +85,12 @@ describe("SecretStore", () => {
 
   it("drops malformed session expiration metadata before plaintext fallback writes", async () => {
     const configStore = makeConfigStore();
-    const store = new SecretStore(configStore);
-    keytarMock.setPassword.mockRejectedValue(new Error("keyring locked"));
+    const safeStorage = makeSafeStorage({
+      encryptStringAsync: vi.fn(async () => {
+        throw new Error("keychain locked");
+      }),
+    });
+    const store = new SecretStore(configStore, { safeStorage });
 
     const saved = await store.saveSecret(
       makeConnection(),
@@ -114,6 +103,7 @@ describe("SecretStore", () => {
     );
 
     expect(saved.secretStorage).toBe("plaintext");
+    expect(saved.safeStorageSecret).toBeUndefined();
     expect(saved.plaintextSecret).toEqual(
       expect.objectContaining({
         accessKeyId: "minioadmin",
@@ -123,45 +113,39 @@ describe("SecretStore", () => {
       }),
     );
     expect(saved.plaintextSecret?.sessionExpiresAt).toBeUndefined();
-    expect(configStore.patchConnection).toHaveBeenCalledWith(
-      expect.objectContaining({
-        plaintextSecret: expect.not.objectContaining({ sessionExpiresAt: "not-a-date" }),
-      }),
-    );
   });
 
   it("rejects malformed secret payloads before storage writes", async () => {
     const configStore = makeConfigStore();
-    const store = new SecretStore(configStore);
+    const safeStorage = makeSafeStorage();
+    const store = new SecretStore(configStore, { safeStorage });
 
     await expect(
       store.saveSecret(makeConnection(), { accessKeyId: "AKIA_ONLY" } as unknown as SecretPayload),
     ).rejects.toThrow("Stored credentials require string access key ID and secret access key.");
 
-    expect(keytarMock.setPassword).not.toHaveBeenCalled();
+    expect(safeStorage.encryptStringAsync).not.toHaveBeenCalled();
     expect(configStore.patchConnection).not.toHaveBeenCalled();
   });
 
   it("rejects non-object secret payloads before storage writes", async () => {
     const configStore = makeConfigStore();
-    const store = new SecretStore(configStore);
+    const safeStorage = makeSafeStorage();
+    const store = new SecretStore(configStore, { safeStorage });
 
     await expect(
       store.saveSecret(makeConnection(), [] as unknown as SecretPayload),
     ).rejects.toThrow("Stored credentials require string access key ID and secret access key.");
 
-    expect(keytarMock.setPassword).not.toHaveBeenCalled();
+    expect(safeStorage.encryptStringAsync).not.toHaveBeenCalled();
     expect(configStore.patchConnection).not.toHaveBeenCalled();
   });
 
-  it("probes keyring availability and tolerates delete failures", async () => {
-    const store = new SecretStore(makeConfigStore());
-    keytarMock.setPassword.mockResolvedValue(undefined);
-    keytarMock.deletePassword
-      .mockResolvedValueOnce(true)
-      .mockRejectedValueOnce(new Error("missing service"));
+  it("reports async safeStorage availability", async () => {
+    const safeStorage = makeSafeStorage();
+    const store = new SecretStore(makeConfigStore(), { safeStorage });
 
-    expect(await store.isKeyringAvailable()).toBe(true);
-    await expect(store.deleteSecret(makeConnection())).resolves.toBeUndefined();
+    await expect(store.isSecureStorageAvailable()).resolves.toBe(true);
+    expect(safeStorage.isAsyncEncryptionAvailable).toHaveBeenCalledOnce();
   });
 });

@@ -13,7 +13,9 @@ describe("appHelpers capability warning exports", () => {
   });
 
   it("identifies secret-storage setup warnings", () => {
-    expect(isSecretStorageCapabilityWarning("Secret Service keyring is unavailable.")).toBe(true);
+    expect(isSecretStorageCapabilityWarning("Secure credential storage is unavailable.")).toBe(
+      true,
+    );
     expect(
       isSecretStorageCapabilityWarning("Using disclosed plaintext fallback for secrets."),
     ).toBe(true);
@@ -24,7 +26,7 @@ describe("appHelpers capability warning exports", () => {
     expect(isSetupOnlyCapabilityWarning("AWS CLI import files are unreadable or absent.")).toBe(
       true,
     );
-    expect(isSetupOnlyCapabilityWarning("Secret Service keyring is unavailable.")).toBe(true);
+    expect(isSetupOnlyCapabilityWarning("Secure credential storage is unavailable.")).toBe(true);
     expect(isSetupOnlyCapabilityWarning("Desktop integration fallback active.")).toBe(false);
   });
 });

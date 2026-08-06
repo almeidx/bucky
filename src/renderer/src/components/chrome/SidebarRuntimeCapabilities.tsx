@@ -22,16 +22,16 @@ export function SidebarRuntimeCapabilities(): ReactElement | null {
         {desktopIntegration}
       </Badge>
       {keyringAvailable ? (
-        <Badge aria-label="Secret storage: system keyring" variant="outline">
-          keyring
+        <Badge aria-label="Secret storage: secure" variant="outline">
+          secure storage
         </Badge>
       ) : (
         <Alert aria-label="Secret storage: plaintext consent required" variant="destructive">
           <AlertTriangle />
           <AlertTitle>Plaintext storage requires consent</AlertTitle>
           <AlertDescription>
-            The system keyring is unavailable. Credentials are stored in the plaintext config file
-            only after you explicitly accept it.
+            Secure credential storage is unavailable. Credentials are stored in the plaintext config
+            file only after you explicitly accept it.
           </AlertDescription>
         </Alert>
       )}

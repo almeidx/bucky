@@ -76,7 +76,7 @@ customCaBundlePath = 123
 
       const loaded = await store.load();
       const legacy = loaded.connections[0]!;
-      expect(loaded.schemaVersion).toBe(1);
+      expect(loaded.schemaVersion).toBe(2);
       expect(loaded.rowSoftCeiling).toBe(5000);
       expect(loaded.defaultDownloadDirectory).toBeUndefined();
       expect("secretAccessKey" in loaded).toBe(false);
@@ -137,7 +137,7 @@ customCaBundlePath = 123
     const { root, paths } = await makePaths();
     try {
       const futureConfig = `
-schemaVersion = 2
+schemaVersion = 3
 rowSoftCeiling = 5000
 secretAccessKey = "must-not-load"
 
@@ -153,7 +153,7 @@ plaintextSecret = { accessKeyId = "AKIA_FUTURE", secretAccessKey = "future-secre
 
       expect(loaded).toEqual(
         expect.objectContaining({
-          schemaVersion: 1,
+          schemaVersion: 2,
           rowSoftCeiling: 250_000,
           connections: [],
         }),
@@ -217,7 +217,7 @@ rowSoftCeiling = 9000
 
       expect(loaded).toEqual(defaultConfig());
       const raw = await readFile(paths.configFile, "utf8");
-      expect((parse(raw) as { schemaVersion: number }).schemaVersion).toBe(1);
+      expect((parse(raw) as { schemaVersion: number }).schemaVersion).toBe(2);
       const entries = await readdir(root);
       expect(entries.some((name) => name.startsWith("config.toml.corrupt-"))).toBe(false);
     } finally {

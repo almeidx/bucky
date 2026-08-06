@@ -1,7 +1,7 @@
 export const APP_ID = "dev.almeidx.bucky";
 export const APP_NAME = "Bucky";
 export const APP_VERSION = "0.1.0-alpha.12";
-export const CONFIG_SCHEMA_VERSION = 1;
+export const CONFIG_SCHEMA_VERSION = 2;
 export const STATE_SCHEMA_VERSION = 1;
 export const MAX_LIST_KEYS = 1000;
 export const MAX_OBJECT_TAGS = 10;
@@ -15,5 +15,5 @@ export const MAX_SIGV4_PRESIGN_SECONDS = 7 * 24 * 60 * 60;
 export const SINGLE_COPY_LIMIT_BYTES = 5 * 1024 * 1024 * 1024;
 export const SERVICE_NAME = "Bucky S3 Browser";
 export const PLAINTEXT_CONSENT_REQUIRED_ERROR =
-  "Keyring storage is unavailable or the keyring write failed. Saving requires explicit acceptance of plaintext credential storage.";
+  "Secure credential storage is unavailable or encryption failed. Saving requires explicit acceptance of plaintext credential storage.";
 export const NORMALIZED_IPC_ERROR_PREFIX = "BUCKY_NORMALIZED_ERROR:";

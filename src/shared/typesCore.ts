@@ -18,7 +18,7 @@ export type ProviderTemplateId =
 
 export type AddressingMode = "path" | "virtual";
 export type ConnectionStatus = "verified" | "unverified" | "loading" | "error";
-export type SecretStorageKind = "keyring" | "plaintext";
+export type SecretStorageKind = "safe-storage" | "keyring" | "plaintext";
 export type BucketStatus = "verified" | "unverified" | "loading" | "error";
 export type RowType = "prefix" | "object" | "folder-marker";
 export type SortColumn = "name" | "type" | "size" | "lastModified" | "storageClass";

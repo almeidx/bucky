@@ -82,7 +82,7 @@ async function boot(): Promise<void> {
   const capabilityCache = createCapabilityCache(
     createMainCapabilities({
       discoverImportCandidates,
-      isKeyringAvailable: () => secretStore.isKeyringAvailable(),
+      isKeyringAvailable: () => secretStore.isSecureStorageAvailable(),
       detectDesktopIntegration,
     }),
   );

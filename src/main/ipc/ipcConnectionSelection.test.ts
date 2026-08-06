@@ -92,7 +92,36 @@ describe("IPC connection selection registration", () => {
     expect(configStore.findConnection).toHaveBeenCalledWith("conn");
     expect(secretStore.deleteSecret).toHaveBeenCalledWith(connection);
     expect(configStore.removeConnection).toHaveBeenCalledWith("conn");
+    expect(configStore.removeConnection.mock.invocationCallOrder[0]).toBeLessThan(
+      secretStore.deleteSecret.mock.invocationCallOrder[0]!,
+    );
     expect(context.broadcast).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not delete legacy credential material when config removal fails", async () => {
+    const { registerIpc } = await import("./ipc.js");
+    const connection = { id: "conn" as ConnectionId };
+    const configStore = {
+      findConnection: vi.fn(() => connection),
+      removeConnection: vi.fn(async () => {
+        throw new Error("disk full");
+      }),
+    };
+    const secretStore = {
+      deleteSecret: vi.fn(async () => undefined),
+    };
+    const context = {
+      configStore,
+      secretStore,
+      s3: { invalidateClientCache: vi.fn() },
+      broadcast: vi.fn(async () => undefined),
+    } as unknown as IpcContext;
+
+    registerIpc(context);
+
+    await expect(call("connection:remove", "conn")).rejects.toThrow("disk full");
+    expect(secretStore.deleteSecret).not.toHaveBeenCalled();
+    expect(context.broadcast).not.toHaveBeenCalled();
   });
 
   it("rejects malformed connection selection IPC ids before store or adapter calls", async () => {
