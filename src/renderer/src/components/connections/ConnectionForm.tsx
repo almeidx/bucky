@@ -10,6 +10,7 @@ import type { ConnectionFormSecurityOptions } from "./connectionFormViewState.js
 
 export function ConnectionForm({
   connection,
+  error,
   importAvailable,
   importCandidates,
   importError,
@@ -68,6 +69,7 @@ export function ConnectionForm({
         >
           <ConnectionFormContent
             connection={connection}
+            error={error}
             form={form}
             importAvailable={importAvailable}
             importCandidates={importCandidates}

@@ -1,7 +1,7 @@
 /* @vitest-environment jsdom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { NormalizedError } from "../../../../shared/types.js";
@@ -39,8 +39,9 @@ describe("presign dialog failure flow", () => {
         }),
       ),
     );
-    expect(await screen.findByText("The session token is expired.")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Presigned GET" })).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog", { name: "Presigned GET" });
+    const alert = await within(dialog).findByRole("alert", { name: "Action failed" });
+    expect(alert).toHaveTextContent("The session token is expired.");
     expect(screen.getByLabelText("Expiration seconds")).toHaveValue(1);
     expect(screen.queryByLabelText("Presigned URL")).not.toBeInTheDocument();
   });
@@ -54,9 +55,10 @@ describe("presign dialog failure flow", () => {
     await chooseInspectorAction(user, "Create presigned URL");
     await user.click(screen.getByLabelText("Generate presigned URL"));
 
-    expect(await screen.findByText("Presigned URL generation failed.")).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog", { name: "Presigned GET" });
+    const alert = await within(dialog).findByRole("alert", { name: "Action failed" });
+    expect(alert).toHaveTextContent("Presigned URL generation failed.");
     expect(screen.queryByText("signer closed unexpectedly")).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Presigned GET" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Presigned URL")).not.toBeInTheDocument();
   });
 
@@ -69,9 +71,10 @@ describe("presign dialog failure flow", () => {
     await chooseInspectorAction(user, "Create presigned URL");
     await user.click(screen.getByLabelText("Generate presigned URL"));
 
-    expect(await screen.findByText("Signing key unavailable.")).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog", { name: "Presigned GET" });
+    const alert = await within(dialog).findByRole("alert", { name: "Action failed" });
+    expect(alert).toHaveTextContent("Signing key unavailable.");
     expect(screen.queryByText("Presigned URL generation failed.")).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Presigned GET" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Presigned URL")).not.toBeInTheDocument();
   });
 });

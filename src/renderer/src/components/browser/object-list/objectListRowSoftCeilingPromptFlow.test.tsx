@@ -44,11 +44,11 @@ describe("object list row soft-ceiling prompt flow", () => {
     await openLargePartialPrefix(user);
     await enterRowSoftCeiling(user, "2");
 
-    expect(screen.getByRole("button", { name: "Raise row soft ceiling" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Raise ceiling" })).toBeDisabled();
 
     await enterRowSoftCeiling(user, "6000");
 
-    expect(screen.getByRole("button", { name: "Raise row soft ceiling" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Raise ceiling" })).toBeEnabled();
     expect(api.setRowSoftCeiling).not.toHaveBeenCalled();
   });
 });

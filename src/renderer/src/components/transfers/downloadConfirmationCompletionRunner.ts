@@ -1,6 +1,6 @@
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { RendererSnapshot } from "../../../../shared/types.js";
-import type { DialogState } from "../../state/dialogStore.js";
+import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
 import { downloadConfirmationPreferencesUpdate } from "./downloadConfirmationPreferencesState.js";
 import {
@@ -23,6 +23,7 @@ interface CompleteDownloadConfirmationOptions {
   snapshot?: RendererSnapshot;
   applyDownloadPreferencesSnapshot(next: RendererSnapshot): void;
   staleGuards: DownloadStaleGuards;
+  setDialog(update: DialogStateUpdater): void;
   setObjectPage(update: ObjectPageUpdater): void;
 }
 
@@ -33,6 +34,7 @@ export async function completeDownloadConfirmation({
   snapshot,
   applyDownloadPreferencesSnapshot,
   staleGuards,
+  setDialog,
   setObjectPage,
 }: CompleteDownloadConfirmationOptions): Promise<void> {
   try {
@@ -58,9 +60,13 @@ export async function completeDownloadConfirmation({
     if (staleGuards.closeStaleDownloadDialogFor(dialog)) {
       return;
     }
+    const failure = downloadConfirmationStartFailedStatus(error);
+    setDialog((current) =>
+      current.kind === "download" ? { ...current, error: failure } : current,
+    );
     setObjectPage((current) => ({
       ...current,
-      status: downloadConfirmationStartFailedStatus(error),
+      status: failure,
     }));
   }
 }

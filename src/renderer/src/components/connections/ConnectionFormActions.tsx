@@ -1,9 +1,10 @@
 import { ReactElement } from "react";
 import { Check, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "#components/ui/button";
-import { DialogFooter } from "#components/ui/dialog";
 import type { ConnectionMetadata } from "../../../../shared/types.js";
 import { Spinner } from "../ui/spinner.js";
+import { DialogFormCancelButton } from "../dialogs/DialogFormCancelButton.js";
+import { DialogFormFooter } from "../dialogs/DialogFormFooter.js";
 
 interface ConnectionFormActionsProps {
   canSubmit: boolean;
@@ -23,7 +24,8 @@ export function ConnectionFormActions({
   onTest,
 }: ConnectionFormActionsProps): ReactElement {
   return (
-    <DialogFooter>
+    <DialogFormFooter>
+      <DialogFormCancelButton disabled={testing || isSubmitting} />
       {connection && (
         <Button
           aria-label={testing ? "Testing connection" : "Test connection"}
@@ -61,6 +63,6 @@ export function ConnectionFormActions({
         {isSubmitting ? <Spinner data-icon="inline-start" /> : <Check data-icon="inline-start" />}
         {isSubmitting ? "Saving" : "Save"}
       </Button>
-    </DialogFooter>
+    </DialogFormFooter>
   );
 }

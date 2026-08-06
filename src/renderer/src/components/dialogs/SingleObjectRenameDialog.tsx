@@ -5,11 +5,14 @@ import { Button } from "#components/ui/button";
 import { Spinner } from "#components/ui/spinner";
 import type { ObjectRow } from "../../../../shared/types.js";
 import type { RenameDialogState } from "../../state/dialogStore.js";
-import { DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog.js";
+import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
 import { isRenameDisabled } from "./renameDialogSubmitState.js";
 import { SingleObjectRenameFields } from "./SingleObjectRenameFields.js";
 import { SingleObjectRenameOverwriteWarning } from "./SingleObjectRenameOverwriteWarning.js";
+import { DialogFormCancelButton } from "./DialogFormCancelButton.js";
+import { DialogFormFooter } from "./DialogFormFooter.js";
+import { DialogFormHeaderGroup } from "./DialogFormHeaderGroup.js";
 import { SingleObjectRenameSummary } from "./SingleObjectRenameSummary.js";
 import {
   renameDialogWithFormValues,
@@ -45,15 +48,21 @@ export function SingleObjectRenameDialog({
         void form.handleSubmit();
       }}
     >
-      <DialogHeader>
-        <DialogTitle>Rename File</DialogTitle>
-      </DialogHeader>
+      <DialogFormHeaderGroup error={dialog.error}>
+        <DialogHeader>
+          <DialogTitle>Rename File</DialogTitle>
+          <DialogDescription>
+            Choose a new name and how to handle an existing object.
+          </DialogDescription>
+        </DialogHeader>
+      </DialogFormHeaderGroup>
       <DialogScrollableBody>
         <SingleObjectRenameSummary dialog={dialog} singleObject={singleObject} />
         <SingleObjectRenameFields dialog={dialog} form={form} onFieldChange={onFieldChange} />
         <SingleObjectRenameOverwriteWarning dialog={dialog} singleObject={singleObject} />
       </DialogScrollableBody>
-      <DialogFooter>
+      <DialogFormFooter>
+        <DialogFormCancelButton disabled={isSubmitting} />
         <form.Subscribe
           selector={(state) => [state.values, state.canSubmit, state.isSubmitting] as const}
         >
@@ -76,7 +85,7 @@ export function SingleObjectRenameDialog({
             </Button>
           )}
         </form.Subscribe>
-      </DialogFooter>
+      </DialogFormFooter>
     </form>
   );
 }

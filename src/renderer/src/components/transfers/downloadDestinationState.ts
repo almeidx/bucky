@@ -30,7 +30,7 @@ export function selectedDownloadDirectoryDialog(
   destination: string,
 ): DialogState {
   return current.kind === "download" && isSameDialogSource(current.source, source)
-    ? { ...current, destination, destinationKind: "directory" }
+    ? { ...current, destination, destinationKind: "directory", error: undefined }
     : current;
 }
 
@@ -40,7 +40,13 @@ export function selectedDownloadFileDialog(
   destination: string,
 ): DialogState {
   return current.kind === "download" && isSameDialogSource(current.source, source)
-    ? { ...current, destination, destinationKind: "file", rememberDefault: false }
+    ? {
+        ...current,
+        destination,
+        destinationKind: "file",
+        error: undefined,
+        rememberDefault: false,
+      }
     : current;
 }
 

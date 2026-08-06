@@ -28,7 +28,7 @@ describe("RowCeilingDialog", () => {
       </Dialog>,
     );
 
-    const input = screen.getByLabelText("New row soft ceiling");
+    const input = screen.getByLabelText("New row ceiling");
     const field = input.closest('[data-slot="field"]');
 
     expect(input).toHaveValue(10_000);
@@ -38,7 +38,7 @@ describe("RowCeilingDialog", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Enter a finite value greater than 10,000.",
     );
-    expect(screen.getByRole("button", { name: "Raise row soft ceiling" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Raise ceiling" })).toBeDisabled();
 
     const form = input.closest("form");
     expect(form).toBeInstanceOf(HTMLFormElement);
@@ -55,7 +55,7 @@ describe("RowCeilingDialog", () => {
     expect(input).not.toHaveAttribute("aria-describedby");
     expect(field).toHaveAttribute("data-invalid", "false");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Raise row soft ceiling" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Raise ceiling" })).toBeEnabled();
   });
 
   it("uses the loaded row count as the effective minimum when it exceeds the ceiling", () => {
@@ -92,12 +92,10 @@ describe("RowCeilingDialog", () => {
       </Dialog>,
     );
 
-    await user.click(screen.getByRole("button", { name: "Raise row soft ceiling" }));
-    await user.click(screen.getByRole("button", { name: "Keep row soft ceiling" }));
+    await user.click(screen.getByRole("button", { name: "Raise ceiling" }));
+    await user.click(screen.getByRole("button", { name: "Stop" }));
 
-    expect(screen.getByRole("button", { name: "Raise row soft ceiling" })).toHaveClass(
-      "bg-primary",
-    );
+    expect(screen.getByRole("button", { name: "Raise ceiling" })).toHaveClass("bg-primary");
     expect(confirmRowCeiling).toHaveBeenCalledOnce();
     expect(onStop).toHaveBeenCalledOnce();
   });

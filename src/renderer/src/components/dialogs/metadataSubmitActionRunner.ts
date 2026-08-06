@@ -52,9 +52,13 @@ export function createMetadataActions({
       if (closeStaleMetadataDialog(plan.dialog)) {
         return;
       }
+      const failure = metadataSubmitFailureStatus(error);
+      setDialog((current) =>
+        current.kind === "metadata" ? { ...current, error: failure } : current,
+      );
       setObjectPage((current) => ({
         ...current,
-        status: metadataSubmitFailureStatus(error),
+        status: failure,
       }));
     }
   }

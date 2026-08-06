@@ -29,6 +29,7 @@ export function DownloadDialogAdapter({
       alwaysAsk={dialog.alwaysAsk}
       conflictPolicy={dialog.conflictPolicy}
       destination={dialog.destination}
+      error={dialog.error}
       model={model}
       rememberDefault={dialog.rememberDefault}
       chooseDestination={chooseDownloadDestination}

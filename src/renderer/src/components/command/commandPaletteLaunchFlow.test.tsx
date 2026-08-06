@@ -48,8 +48,8 @@ describe("command palette launch flow", () => {
     const user = userEvent.setup();
     await emitNativeMenuCommand(api, "new-connection");
     const dialog = await screen.findByRole("dialog", { name: "New Connection" });
-    const closeButton = within(dialog).getByRole("button", { name: "Close dialog" });
-    closeButton.focus();
+    const cancelButton = within(dialog).getByRole("button", { name: "Cancel" });
+    cancelButton.focus();
     vi.mocked(api.closeTab).mockClear();
 
     await user.keyboard("{Control>}k{/Control}");
@@ -59,7 +59,7 @@ describe("command palette launch flow", () => {
     await nextTick();
 
     expect(dialog).toBeInTheDocument();
-    expect(closeButton).toHaveFocus();
+    expect(cancelButton).toHaveFocus();
     expect(screen.queryByRole("combobox", { name: "Command palette" })).not.toBeInTheDocument();
     expect(api.closeTab).not.toHaveBeenCalled();
   });

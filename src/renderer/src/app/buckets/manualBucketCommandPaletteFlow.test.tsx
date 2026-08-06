@@ -20,7 +20,7 @@ describe("manual bucket command-palette flow", () => {
     expect(await screen.findByRole("dialog", { name: "Manual Bucket" })).toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "Command palette" })).not.toBeInTheDocument();
 
-    await user.type(screen.getByLabelText("Manual bucket name"), "logs");
+    await user.type(screen.getByLabelText("Bucket name"), "logs");
     await user.click(screen.getByRole("button", { name: "Save manual bucket" }));
 
     await waitFor(() =>

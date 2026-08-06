@@ -80,6 +80,7 @@ function operationOptions({
       ...api,
     },
     applyConfigSnapshot: vi.fn<BucketDeleteActionsOptions["applyConfigSnapshot"]>(),
+    setDialog: vi.fn<BucketDeleteActionsOptions["setDialog"]>(),
     setObjectPage: vi.fn<(update: ObjectPageUpdater) => void>((update) => {
       page = typeof update === "function" ? update(page) : update;
     }),

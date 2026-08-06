@@ -77,7 +77,7 @@ describe("download request confirmation destination stale guard flow", () => {
     await selectManifest(user);
 
     await user.click(screen.getByLabelText("Download"));
-    await user.click(await screen.findByLabelText("Choose exact download file"));
+    await user.click(await screen.findByRole("button", { name: "Save as file" }));
     await user.clear(screen.getByLabelText("Download destination"));
     await user.click(screen.getByLabelText("Start download"));
 

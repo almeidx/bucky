@@ -14,7 +14,7 @@ export function ConnectionCredentialPairFields({
   requiresCredentialPair,
 }: ConnectionCredentialPairFieldsProps): ReactElement {
   return (
-    <FieldGroup className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+    <FieldGroup className="grid grid-cols-1 gap-4 @2xl/field-group:grid-cols-2">
       <form.Field name="accessKeyId">
         {(field) => {
           const errorId = "connection-access-key-id-error";

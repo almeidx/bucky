@@ -91,7 +91,10 @@ describe("objectDeleteActionRunner confirm", () => {
 
     await harness.actions.confirmDelete();
 
-    expect(harness.dialog).toBe(dialog);
+    expect(harness.dialog).toEqual({
+      ...dialog,
+      error: "Delete start failed: Queue unavailable.",
+    });
     expect(harness.page.status).toBe("Delete start failed: Queue unavailable.");
     expect(harness.applyOptimisticDelete).not.toHaveBeenCalled();
   });

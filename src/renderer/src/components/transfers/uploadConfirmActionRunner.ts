@@ -1,6 +1,6 @@
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { BrowseTabState } from "../../../../shared/types.js";
-import { isSameUploadDialog } from "../../utils/appHelpers.js";
+import { isSameUploadDialog, userActionErrorMessage } from "../../utils/appHelpers.js";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
 import { applyOptimisticUpload } from "./uploadOptimisticActions.js";
@@ -43,6 +43,10 @@ export async function runUploadConfirmAction({
     if (staleGuards.closeStaleUploadDialogFor(uploadDialog)) {
       return;
     }
+    const failure = `Upload start failed: ${userActionErrorMessage(error)}`;
+    setDialog((current) =>
+      isSameUploadDialog(current, uploadDialog) ? { ...current, error: failure } : current,
+    );
     setObjectPage((current) => uploadStartFailedObjectPage(current, error));
   }
 }

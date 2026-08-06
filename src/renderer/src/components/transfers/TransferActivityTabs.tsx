@@ -103,7 +103,7 @@ function TransferActivityPanel({
   return (
     <TabsContent className="min-h-0" value={value}>
       <ScrollArea className="h-full min-h-0">
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2 pb-3">
           <TransferList
             collapse={history}
             transfers={section.transfers}

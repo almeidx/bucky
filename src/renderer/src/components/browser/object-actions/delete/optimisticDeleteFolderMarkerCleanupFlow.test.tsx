@@ -58,7 +58,7 @@ describe("optimistic delete folder-marker cleanup flow", () => {
     await user.click(screen.getByLabelText("Delete"));
 
     expect(await screen.findByText("Delete logs/?")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Typed delete confirmation")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Confirmation")).not.toBeInTheDocument();
     await user.click(screen.getByLabelText("Confirm delete"));
 
     await waitFor(() =>

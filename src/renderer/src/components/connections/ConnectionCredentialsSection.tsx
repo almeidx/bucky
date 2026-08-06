@@ -1,7 +1,7 @@
 import { ReactElement } from "react";
-import { KeyRound, ShieldAlert } from "lucide-react";
+import { ShieldAlert } from "lucide-react";
 import { Alert, AlertDescription } from "../ui/alert.js";
-import { FieldLegend, FieldSet } from "../ui/field.js";
+import { FieldDescription, FieldLegend, FieldSet } from "../ui/field.js";
 import { ConnectionCredentialPairFields } from "./ConnectionCredentialPairFields.js";
 import { ConnectionSessionCredentialFields } from "./ConnectionSessionCredentialFields.js";
 import type { ConnectionFormApi } from "./useConnectionForm.js";
@@ -19,10 +19,10 @@ export function ConnectionCredentialsSection({
 }: ConnectionCredentialsSectionProps): ReactElement {
   return (
     <FieldSet>
-      <FieldLegend>
-        <KeyRound data-icon="inline-start" />
-        Credentials
-      </FieldLegend>
+      <FieldLegend>Credentials</FieldLegend>
+      <FieldDescription>
+        Enter the access-key pair used for requests. Temporary session credentials are optional.
+      </FieldDescription>
       <ConnectionCredentialPairFields form={form} requiresCredentialPair={requiresCredentialPair} />
       {missingCredentialPair && (
         <Alert>

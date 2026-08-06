@@ -1,6 +1,5 @@
 import type { ReactElement } from "react";
-import { ShieldAlert } from "lucide-react";
-import { FieldLegend, FieldSet } from "../ui/field.js";
+import { FieldDescription, FieldLegend, FieldSet } from "../ui/field.js";
 import { ConnectionCustomCaBundleField } from "./ConnectionCustomCaBundleField.js";
 import { ConnectionSecurityCheckFields } from "./ConnectionSecurityCheckFields.js";
 import { ConnectionSecurityWarnings } from "./ConnectionSecurityWarnings.js";
@@ -31,10 +30,10 @@ export function ConnectionSecuritySection({
 }: ConnectionSecuritySectionProps): ReactElement {
   return (
     <FieldSet>
-      <FieldLegend>
-        <ShieldAlert data-icon="inline-start" />
-        Security
-      </FieldLegend>
+      <FieldLegend>Security</FieldLegend>
+      <FieldDescription>
+        Review transport safeguards and credential storage warnings.
+      </FieldDescription>
       <ConnectionCustomCaBundleField form={form} />
       <ConnectionSecurityCheckFields
         acceptPlaintextStorage={acceptPlaintextStorage}

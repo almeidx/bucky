@@ -5,6 +5,7 @@ export async function expectConnectionDialogPixels(dialog: Locator): Promise<voi
   await expect(dialog).toBeVisible();
   const metrics = await dialog.evaluate((element) => {
     const close = element.querySelector("[data-slot='dialog-close']");
+    const submit = element.querySelector("[data-slot='dialog-footer'] button[type='submit']");
     const nativeSelects = [...element.querySelectorAll("[data-slot='native-select']")];
     const scrollViewport = element.querySelector("[data-slot='scroll-area-viewport']");
     if (!(element instanceof HTMLElement)) {
@@ -13,23 +14,23 @@ export async function expectConnectionDialogPixels(dialog: Locator): Promise<voi
     if (!(close instanceof HTMLElement)) {
       throw new Error("Connection dialog should expose a close button.");
     }
+    if (!(submit instanceof HTMLElement)) {
+      throw new Error("Connection dialog should expose a submit button in its footer.");
+    }
     if (!(scrollViewport instanceof HTMLElement)) {
       throw new Error("Connection dialog should expose a scrollable form viewport.");
     }
     const dialogRect = element.getBoundingClientRect();
     const closeRect = close.getBoundingClientRect();
+    const submitRect = submit.getBoundingClientRect();
     const style = getComputedStyle(element);
     const scrollViewportStyle = getComputedStyle(scrollViewport);
-    const borderLeftWidth = Number.parseFloat(style.borderLeftWidth) || 0;
     const borderRightWidth = Number.parseFloat(style.borderRightWidth) || 0;
-    const scrollbarGutter = Math.max(
-      0,
-      element.offsetWidth - element.clientWidth - borderLeftWidth - borderRightWidth,
-    );
     return {
+      cancelText: close.textContent?.trim(),
       clientHeight: element.clientHeight,
       clientWidth: element.clientWidth,
-      closeRightInset: dialogRect.right - closeRect.right - scrollbarGutter - borderRightWidth,
+      footerActionGap: submitRect.left - closeRect.right,
       nativeSelectCount: nativeSelects.length,
       nativeSelectPaddingRight: nativeSelects.map((select) =>
         Number.parseFloat(getComputedStyle(select).paddingRight),
@@ -43,6 +44,7 @@ export async function expectConnectionDialogPixels(dialog: Locator): Promise<voi
       scrollViewportScrollWidth: scrollViewport.scrollWidth,
       scrollViewportClientWidth: scrollViewport.clientWidth,
       scrollWidth: element.scrollWidth,
+      submitRightInset: dialogRect.right - submitRect.right - borderRightWidth,
     };
   });
   expect(metrics.clientWidth).toBeGreaterThanOrEqual(640);
@@ -56,8 +58,11 @@ export async function expectConnectionDialogPixels(dialog: Locator): Promise<voi
     metrics.scrollViewportClientWidth + 1,
   );
   expect(["auto", "scroll"]).toContain(metrics.scrollViewportOverflowY);
-  expect(metrics.closeRightInset).toBeGreaterThanOrEqual(6);
-  expect(metrics.closeRightInset).toBeLessThanOrEqual(10);
+  expect(metrics.cancelText).toBe("Cancel");
+  expect(metrics.footerActionGap).toBeGreaterThanOrEqual(6);
+  expect(metrics.footerActionGap).toBeLessThanOrEqual(12);
+  expect(metrics.submitRightInset).toBeGreaterThanOrEqual(14);
+  expect(metrics.submitRightInset).toBeLessThanOrEqual(20);
   expect(metrics.nativeSelectCount).toBe(2);
   for (const paddingRight of metrics.nativeSelectPaddingRight) {
     expect(paddingRight).toBeGreaterThanOrEqual(20);

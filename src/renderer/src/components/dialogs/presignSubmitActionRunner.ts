@@ -53,10 +53,14 @@ export function createPresignActions({
       if (closeStalePresignDialog(plan.context.source)) {
         return;
       }
-      setDialog((current) => applyPresignSubmitFailure(current, plan.context));
+      const failure = presignSubmitFailureStatus(error);
+      setDialog((current) => {
+        const next = applyPresignSubmitFailure(current, plan.context);
+        return next.kind === "presign" ? { ...next, error: failure } : next;
+      });
       setObjectPage((current) => ({
         ...current,
-        status: presignSubmitFailureStatus(error),
+        status: failure,
       }));
     }
   }

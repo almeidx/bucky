@@ -27,7 +27,7 @@ describe("object delete object flow", () => {
 
     expect(api.bucketVersioning).toHaveBeenCalledWith(connectionId, "example-backups");
     expect(await screen.findByText(/Delete creates a delete marker/u)).toBeInTheDocument();
-    expect(screen.queryByLabelText("Typed delete confirmation")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Confirmation")).not.toBeInTheDocument();
     await user.click(screen.getByLabelText("Confirm delete"));
 
     await expectStartedDelete(api, ["manifest.json"], []);
@@ -56,7 +56,7 @@ describe("object delete object flow", () => {
     expect(deleteDialogView.getByText("Delete 2 selected objects?")).toBeInTheDocument();
     expect(deleteDialogView.getByText("manifest.json")).toBeInTheDocument();
     expect(deleteDialogView.getByText("README.md")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Typed delete confirmation")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Confirmation")).not.toBeInTheDocument();
     await user.click(screen.getByLabelText("Confirm delete"));
 
     await expectStartedDelete(api, ["manifest.json", "README.md"], []);

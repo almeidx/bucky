@@ -54,9 +54,9 @@ describe("object list prefix load-all soft-ceiling integration", () => {
       expect.objectContaining({ continuationToken: "page-2" }),
     );
 
-    await user.clear(screen.getByLabelText("New row soft ceiling"));
-    await user.type(screen.getByLabelText("New row soft ceiling"), "6000");
-    await user.click(screen.getByRole("button", { name: "Raise row soft ceiling" }));
+    await user.clear(screen.getByLabelText("New row ceiling"));
+    await user.type(screen.getByLabelText("New row ceiling"), "6000");
+    await user.click(screen.getByRole("button", { name: "Raise ceiling" }));
 
     expect(api.setRowSoftCeiling).toHaveBeenCalledWith(6000);
   });
@@ -79,7 +79,7 @@ describe("object list prefix load-all soft-ceiling integration", () => {
 
     await screen.findByText("a.bin");
     expect(await screen.findByText("Row Soft Ceiling")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Keep row soft ceiling" }));
+    await user.click(screen.getByRole("button", { name: "Stop" }));
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: "Row Soft Ceiling" })).not.toBeInTheDocument(),
     );

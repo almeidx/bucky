@@ -71,8 +71,8 @@ describe("DownloadDialog", () => {
     fireEvent.change(destination, {
       target: { value: "/tmp/one-off" },
     });
-    await user.click(screen.getByLabelText("Choose download destination"));
-    await user.click(screen.getByLabelText("Choose exact download file"));
+    await user.click(screen.getByRole("button", { name: "Browse" }));
+    await user.click(screen.getByRole("button", { name: "Save as file" }));
     await user.selectOptions(conflictPolicy, "overwrite");
     await user.click(rememberDefault);
     await user.click(alwaysAsk);
@@ -113,7 +113,7 @@ describe("DownloadDialog", () => {
       </Dialog>,
     );
 
-    expect(screen.queryByLabelText("Choose exact download file")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save as file" })).not.toBeInTheDocument();
     expect(
       screen.queryByRole("checkbox", { name: "Remember as default download directory" }),
     ).not.toBeInTheDocument();

@@ -15,6 +15,7 @@ export function ConnectionDialogContent({
   return (
     <ConnectionForm
       connection={dialog.connection}
+      error={dialog.error}
       importAvailable={props.importAvailable}
       importCandidates={dialog.importCandidates}
       importError={dialog.importError}

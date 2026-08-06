@@ -29,8 +29,8 @@ describe("download request prefix selection flow", () => {
     expect(
       await screen.findByText(/the total is still being discovered until enumeration finishes/u),
     ).toBeInTheDocument();
-    expect(screen.queryByLabelText("Choose exact download file")).not.toBeInTheDocument();
-    await user.click(await screen.findByLabelText("Choose download destination"));
+    expect(screen.queryByRole("button", { name: "Save as file" })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Browse" }));
     await user.click(screen.getByLabelText("Start download"));
 
     await waitFor(() =>

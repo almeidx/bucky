@@ -52,8 +52,10 @@ describe("tagSubmitActionRunner submissions", () => {
     await harness.actions.confirmTags();
 
     expect(harness.api.startTagEdit).toHaveBeenCalledOnce();
-    expect(harness.setDialog).not.toHaveBeenCalled();
-    expect(harness.dialog).toBe(dialog);
+    expect(harness.dialog).toEqual({
+      ...dialog,
+      error: "Tag edit start failed: Tag queue unavailable.",
+    });
     expect(harness.page.status).toBe("Tag edit start failed: Tag queue unavailable.");
   });
 

@@ -7,8 +7,9 @@ import type {
   ValidationResult,
 } from "../../../shared/types.js";
 import type { ConnectionDialogSource, ConnectionSelectionSource } from "./dialogSources.js";
+import type { DialogFeedbackState } from "./dialogFeedbackState.js";
 
-export type ConnectionDialogState = {
+export type ConnectionDialogState = DialogFeedbackState & {
   kind: "connection";
   connection?: ConnectionMetadata;
   testing?: boolean;
@@ -22,26 +23,26 @@ export type ConnectionDialogState = {
   plaintextConsentRequired?: boolean;
 };
 
-export type RemoveConnectionDialogState = {
+export type RemoveConnectionDialogState = DialogFeedbackState & {
   kind: "confirm-remove-connection";
   connection: ConnectionMetadata;
   source?: ConnectionSelectionSource;
 };
 
-export type DeleteBucketDialogState = {
+export type DeleteBucketDialogState = DialogFeedbackState & {
   kind: "confirm-delete-bucket";
   bucket: BucketSummary;
   source: ConnectionDialogSource;
   typed: string;
 };
 
-export type ManualBucketDialogState = {
+export type ManualBucketDialogState = DialogFeedbackState & {
   kind: "manual-bucket";
   bucket: string;
   source: ConnectionDialogSource;
 };
 
-export type RegionMismatchDialogState = {
+export type RegionMismatchDialogState = DialogFeedbackState & {
   kind: "region-mismatch";
   connectionId: ConnectionId;
   bucket: string;

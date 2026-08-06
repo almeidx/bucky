@@ -132,14 +132,16 @@ describe("connection presentation", () => {
 
   it("exposes connection-test progress while replacing the action icon with a spinner", () => {
     render(
-      <ConnectionFormActions
-        canSubmit
-        connection={connectionMetadata()}
-        isSubmitting={false}
-        testing
-        onRemove={() => {}}
-        onTest={async () => {}}
-      />,
+      <Dialog defaultOpen>
+        <ConnectionFormActions
+          canSubmit
+          connection={connectionMetadata()}
+          isSubmitting={false}
+          testing
+          onRemove={() => {}}
+          onTest={async () => {}}
+        />
+      </Dialog>,
     );
 
     expect(screen.getByRole("button", { name: "Testing connection" })).toBeDisabled();
@@ -148,14 +150,16 @@ describe("connection presentation", () => {
 
   it("exposes connection-save progress and blocks competing actions", () => {
     render(
-      <ConnectionFormActions
-        canSubmit
-        connection={connectionMetadata()}
-        isSubmitting
-        testing={false}
-        onRemove={() => {}}
-        onTest={async () => {}}
-      />,
+      <Dialog defaultOpen>
+        <ConnectionFormActions
+          canSubmit
+          connection={connectionMetadata()}
+          isSubmitting
+          testing={false}
+          onRemove={() => {}}
+          onTest={async () => {}}
+        />
+      </Dialog>,
     );
 
     const save = screen.getByRole("button", { name: "Saving connection" });

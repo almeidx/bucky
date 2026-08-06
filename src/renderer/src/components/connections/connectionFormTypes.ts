@@ -24,6 +24,7 @@ export interface ConnectionFormValues {
 
 export interface ConnectionFormProps {
   connection?: ConnectionMetadata;
+  error?: string;
   importAvailable: boolean;
   importCandidates?: ImportCandidate[];
   importError?: string;

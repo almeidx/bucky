@@ -53,7 +53,10 @@ describe("metadataSubmitActionRunner submissions", () => {
     await harness.actions.confirmMetadata();
 
     expect(harness.api.startMetadataRewrite).toHaveBeenCalledOnce();
-    expect(harness.dialog).toBe(dialog);
+    expect(harness.dialog).toEqual({
+      ...dialog,
+      error: "Metadata rewrite start failed: Metadata queue unavailable.",
+    });
     expect(harness.page.status).toBe("Metadata rewrite start failed: Metadata queue unavailable.");
   });
 

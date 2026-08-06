@@ -26,7 +26,6 @@ export function ManualBucketDialogField({
             <Input
               aria-describedby={invalid ? MANUAL_BUCKET_ERROR_ID : undefined}
               aria-invalid={invalid}
-              aria-label="Manual bucket name"
               id="manual-bucket-name"
               name={field.name}
               value={field.state.value}

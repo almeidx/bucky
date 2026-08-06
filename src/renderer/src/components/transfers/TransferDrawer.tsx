@@ -8,7 +8,7 @@ import {
   defaultTransferActivityTab,
   partitionTransferActivity,
   transferActivityEntryCount,
-  transferActivitySummary,
+  transferActivityTabSummary,
   transferActivityTabHasEntries,
   type TransferActivityTab,
 } from "./transferDrawerListState.js";
@@ -43,17 +43,12 @@ export function TransferDrawer({
   const sections = partitionTransferActivity(transfers, reports);
   const hasActivity =
     transferActivityEntryCount(sections.active) + transferActivityEntryCount(sections.history) > 0;
-  const activeSummary = transferActivitySummary(sections);
-  const summary =
-    sections.active.reports[0]?.summary ??
-    (transferActivityEntryCount(sections.active) > 0
-      ? activeSummary
-      : (sections.history.reports[0]?.summary ?? activeSummary));
   const selectedTab = transferActivityTabHasEntries(sections, preferredTab)
     ? preferredTab
     : defaultTransferActivityTab(sections);
   const activeCount = transferActivityEntryCount(sections.active);
   const historyCount = transferActivityEntryCount(sections.history);
+  const summary = transferActivityTabSummary(sections, selectedTab);
 
   const card = (
     <Card

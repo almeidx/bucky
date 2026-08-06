@@ -61,8 +61,11 @@ describe("downloadDestinationRunner directory picker", () => {
 
     await harness.actions.chooseDownloadDestination();
 
-    expect(harness.setDialog).not.toHaveBeenCalled();
-    expect(harness.dialog).toEqual(downloadDialog());
+    expect(harness.dialog).toEqual(
+      downloadDialog({
+        error: "Download destination selection failed: Portal picker unavailable.",
+      }),
+    );
     expect(harness.page.status).toBe(
       "Download destination selection failed: Portal picker unavailable.",
     );

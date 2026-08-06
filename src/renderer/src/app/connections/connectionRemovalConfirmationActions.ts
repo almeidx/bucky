@@ -40,10 +40,14 @@ export function createConfirmRemoveConnectionAction(
       }
       await clearActiveConnectionSelection(options);
     } catch (error) {
+      const failure = connectionRemovalFailedStatus(error);
       setObjectPage((current) => ({
         ...current,
-        status: connectionRemovalFailedStatus(error),
+        status: failure,
       }));
+      setDialog((current) =>
+        current.kind === "confirm-remove-connection" ? { ...current, error: failure } : current,
+      );
     }
   };
 }

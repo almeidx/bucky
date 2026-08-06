@@ -83,7 +83,10 @@ describe("connectionRemovalActionRunner", () => {
 
     await harness.actions.confirmRemoveConnection();
 
-    expect(harness.dialog).toBe(dialog);
+    expect(harness.dialog).toEqual({
+      ...dialog,
+      error: "Connection removal failed: Secret deletion failed.",
+    });
     expect(harness.appliedConfigSnapshots).toEqual([]);
     expect(harness.page.status).toBe("Connection removal failed: Secret deletion failed.");
   });

@@ -33,11 +33,13 @@ describe("async form submit feedback", () => {
       </DialogFrame>,
     );
 
+    expect(screen.queryByRole("button", { name: "Close dialog" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Start upload" }));
 
     const pendingButton = screen.getByRole("button", { name: "Starting upload" });
     expect(pendingButton).toBeDisabled();
     expect(pendingButton).toHaveTextContent("Starting");
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
     expect(screen.getByRole("status", { name: "Loading" })).toHaveAttribute("data-slot", "spinner");
 
     const form = pendingButton.closest("form");
@@ -85,6 +87,7 @@ describe("async form submit feedback", () => {
     const pendingButton = screen.getByRole("button", { name: "Saving manual bucket" });
     expect(pendingButton).toBeDisabled();
     expect(pendingButton).toHaveTextContent("Saving");
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Save and open manual bucket" })).toBeDisabled();
     expect(saveManualBucket).toHaveBeenCalledOnce();
     expect(saveManualBucket).toHaveBeenCalledWith(false);

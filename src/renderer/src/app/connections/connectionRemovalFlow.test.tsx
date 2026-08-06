@@ -115,10 +115,9 @@ describe("connection removal flow", () => {
       );
 
       await waitFor(() => expect(api.removeConnection).toHaveBeenCalledWith(connectionId));
-      expect(
-        await screen.findByText("Connection removal failed: Secret deletion failed."),
-      ).toBeInTheDocument();
-      expect(screen.getByRole("alertdialog", { name: "Remove Connection" })).toBeInTheDocument();
+      const dialog = screen.getByRole("alertdialog", { name: "Remove Connection" });
+      const alert = await within(dialog).findByRole("alert", { name: "Action failed" });
+      expect(alert).toHaveTextContent("Connection removal failed: Secret deletion failed.");
       expect(screen.getByLabelText("Select connection AWS")).toBeInTheDocument();
       await nextTick();
       expect(unhandled).toEqual([]);

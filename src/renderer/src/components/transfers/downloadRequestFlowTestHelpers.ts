@@ -14,11 +14,11 @@ export async function openManifestDownloadDialog(user: UserEvent): Promise<HTMLE
 }
 
 export async function chooseDownloadDestination(user: UserEvent): Promise<void> {
-  await user.click(screen.getByLabelText("Choose download destination"));
+  await user.click(screen.getByRole("button", { name: "Browse" }));
 }
 
 export async function chooseExactDownloadFile(user: UserEvent): Promise<void> {
-  await user.click(screen.getByLabelText("Choose exact download file"));
+  await user.click(screen.getByRole("button", { name: "Save as file" }));
 }
 
 export async function submitDownload(user: UserEvent): Promise<void> {

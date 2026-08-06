@@ -26,7 +26,9 @@ export function downloadDialogWithField<K extends DownloadDialogFormField>(
   field: K,
   value: DownloadDialogState[K],
 ): DialogState {
-  return isSameDownloadDialogScope(current, expected) ? { ...current, [field]: value } : current;
+  return isSameDownloadDialogScope(current, expected)
+    ? { ...current, [field]: value, error: undefined }
+    : current;
 }
 
 export function isSameDownloadDialogScope(

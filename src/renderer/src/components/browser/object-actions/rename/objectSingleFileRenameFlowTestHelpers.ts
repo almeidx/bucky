@@ -78,7 +78,7 @@ export async function typeRenameTarget(
   dialog: HTMLElement,
   targetName: string,
 ): Promise<void> {
-  const nameInput = within(dialog).getByLabelText("New file name");
+  const nameInput = within(dialog).getByLabelText("New name");
   await user.clear(nameInput);
   await user.type(nameInput, targetName);
 }

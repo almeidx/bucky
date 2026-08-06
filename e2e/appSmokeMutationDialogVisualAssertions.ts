@@ -40,8 +40,8 @@ export async function expectRenameFileDialogPixels(dialog: Locator): Promise<voi
       summaryWidth: summary.clientWidth,
     };
   });
-  expect(metrics.clientWidth).toBeGreaterThanOrEqual(360);
-  expect(metrics.clientWidth).toBeLessThanOrEqual(420);
+  expect(metrics.clientWidth).toBeGreaterThanOrEqual(480);
+  expect(metrics.clientWidth).toBeLessThanOrEqual(540);
   expect(metrics.clientHeight).toBeGreaterThanOrEqual(250);
   expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
   expect(metrics.summaryScrollWidth).toBeLessThanOrEqual(metrics.summaryWidth + 1);
@@ -62,8 +62,8 @@ export async function expectRenameFileDialogPixels(dialog: Locator): Promise<voi
   const image = decodePng(screenshot);
   const stats = summarizePixels(image);
 
-  expect(image.width).toBeGreaterThanOrEqual(360);
-  expect(image.width).toBeLessThanOrEqual(420);
+  expect(image.width).toBeGreaterThanOrEqual(480);
+  expect(image.width).toBeLessThanOrEqual(540);
   expect(image.height).toBeGreaterThanOrEqual(250);
   expect(stats.total).toBeGreaterThan(120_000);
   expect(stats.coarseColors).toBeGreaterThan(12);
@@ -95,8 +95,8 @@ export async function expectMetadataRewriteDialogPixels(dialog: Locator): Promis
       textareaScrollHeight: textarea.scrollHeight,
     };
   });
-  expect(metrics.clientWidth).toBeGreaterThanOrEqual(360);
-  expect(metrics.clientWidth).toBeLessThanOrEqual(420);
+  expect(metrics.clientWidth).toBeGreaterThanOrEqual(480);
+  expect(metrics.clientWidth).toBeLessThanOrEqual(540);
   expect(metrics.clientHeight).toBeGreaterThanOrEqual(340);
   expect(metrics.clientHeight).toBeLessThanOrEqual(480);
   expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
@@ -117,8 +117,8 @@ export async function expectMetadataRewriteDialogPixels(dialog: Locator): Promis
   const image = decodePng(screenshot);
   const stats = summarizePixels(image);
 
-  expect(image.width).toBeGreaterThanOrEqual(360);
-  expect(image.width).toBeLessThanOrEqual(420);
+  expect(image.width).toBeGreaterThanOrEqual(480);
+  expect(image.width).toBeLessThanOrEqual(540);
   expect(image.height).toBeGreaterThanOrEqual(340);
   expect(stats.total).toBeGreaterThan(130_000);
   expect(stats.coarseColors).toBeGreaterThan(12);

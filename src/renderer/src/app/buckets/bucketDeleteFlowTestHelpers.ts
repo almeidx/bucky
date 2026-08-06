@@ -25,7 +25,7 @@ export async function typeBucketDeleteConfirmation(
   dialog: HTMLElement,
   bucketName = "example-backups",
 ): Promise<void> {
-  await user.type(within(dialog).getByLabelText("Typed bucket delete confirmation"), bucketName);
+  await user.type(within(dialog).getByLabelText("Confirmation"), bucketName);
 }
 
 export async function confirmBucketDelete(user: UserEvent, dialog: HTMLElement): Promise<void> {

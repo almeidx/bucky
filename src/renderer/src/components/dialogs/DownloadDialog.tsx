@@ -3,9 +3,12 @@ import { Download } from "lucide-react";
 import { type ReactElement } from "react";
 import { Button } from "#components/ui/button";
 import { Spinner } from "#components/ui/spinner";
-import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog.js";
+import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { FieldGroup } from "../ui/field.js";
 import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
+import { DialogFormCancelButton } from "./DialogFormCancelButton.js";
+import { DialogFormFooter } from "./DialogFormFooter.js";
+import { DialogFormHeaderGroup } from "./DialogFormHeaderGroup.js";
 import { DownloadDestinationControls } from "./DownloadDestinationControls.js";
 import { DownloadOptionsControls } from "./DownloadOptionsControls.js";
 import type { DownloadConflictPolicy, DownloadDialogModel } from "./dialogContentState.js";
@@ -15,6 +18,7 @@ export function DownloadDialog({
   alwaysAsk,
   conflictPolicy,
   destination,
+  error,
   model,
   rememberDefault,
   chooseDestination,
@@ -28,6 +32,7 @@ export function DownloadDialog({
   alwaysAsk: boolean;
   conflictPolicy: DownloadConflictPolicy;
   destination: string;
+  error?: string;
   model: DownloadDialogModel;
   rememberDefault: boolean;
   chooseDestination(): void | Promise<void>;
@@ -57,13 +62,15 @@ export function DownloadDialog({
         void form.handleSubmit();
       }}
     >
-      <DialogHeader>
-        <DialogTitle>Download</DialogTitle>
-        <DialogDescription>
-          {model.summary}
-          {model.prefixDiscoveryMessage && ` ${model.prefixDiscoveryMessage}`}
-        </DialogDescription>
-      </DialogHeader>
+      <DialogFormHeaderGroup error={error}>
+        <DialogHeader>
+          <DialogTitle>Download</DialogTitle>
+          <DialogDescription>
+            {model.summary}
+            {model.prefixDiscoveryMessage && ` ${model.prefixDiscoveryMessage}`}
+          </DialogDescription>
+        </DialogHeader>
+      </DialogFormHeaderGroup>
       <form.Subscribe selector={(state) => [state.canSubmit, state.isSubmitting] as const}>
         {([canSubmit, isSubmitting]) => (
           <>
@@ -86,7 +93,8 @@ export function DownloadDialog({
                 />
               </FieldGroup>
             </DialogScrollableBody>
-            <DialogFooter>
+            <DialogFormFooter>
+              <DialogFormCancelButton disabled={isSubmitting} />
               <Button
                 aria-label={isSubmitting ? "Starting download" : model.startButton.ariaLabel}
                 disabled={!canSubmit || isSubmitting}
@@ -99,7 +107,7 @@ export function DownloadDialog({
                 )}
                 {isSubmitting ? "Starting" : model.startButton.label}
               </Button>
-            </DialogFooter>
+            </DialogFormFooter>
           </>
         )}
       </form.Subscribe>

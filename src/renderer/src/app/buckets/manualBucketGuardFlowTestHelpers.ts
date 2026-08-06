@@ -14,5 +14,5 @@ export async function saveManualBucket(user: UserEvent, bucketName: string): Pro
 
 async function fillManualBucketDialog(user: UserEvent, bucketName: string): Promise<void> {
   await chooseSidebarBucketAction(user, "Add manual bucket");
-  await user.type(screen.getByLabelText("Manual bucket name"), bucketName);
+  await user.type(screen.getByLabelText("Bucket name"), bucketName);
 }

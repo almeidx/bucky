@@ -25,7 +25,7 @@ describe("manual bucket sidebar save flow", () => {
 
     await chooseSidebarBucketAction(user, "Add manual bucket");
     expect(screen.getByRole("button", { name: "Save manual bucket" })).toBeDisabled();
-    await user.type(screen.getByLabelText("Manual bucket name"), "logs/archive/");
+    await user.type(screen.getByLabelText("Bucket name"), "logs/archive/");
     await user.click(screen.getByRole("button", { name: "Save manual bucket" }));
 
     await waitFor(() =>

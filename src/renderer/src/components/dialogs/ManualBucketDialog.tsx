@@ -7,6 +7,7 @@ import { normalizeManualBucketName } from "./dialogHelpers.js";
 import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
 import { ManualBucketDialogActions } from "./ManualBucketDialogActions.js";
 import { ManualBucketDialogField } from "./ManualBucketDialogField.js";
+import { DialogFormHeaderGroup } from "./DialogFormHeaderGroup.js";
 import { useManualBucketDialogForm } from "./useManualBucketDialogForm.js";
 
 interface ManualBucketDialogProps {
@@ -28,7 +29,7 @@ export function ManualBucketDialog({
       current.kind === "manual-bucket" &&
       current.source.tabId === dialog.source.tabId &&
       current.source.connectionId === dialog.source.connectionId
-        ? { ...current, bucket }
+        ? { ...current, bucket, error: undefined }
         : current,
     );
   }
@@ -51,12 +52,14 @@ export function ManualBucketDialog({
         void form.handleSubmit();
       }}
     >
-      <DialogHeader>
-        <DialogTitle>Manual Bucket</DialogTitle>
-        <DialogDescription>
-          Pin a bucket when bucket discovery is blocked or incomplete.
-        </DialogDescription>
-      </DialogHeader>
+      <DialogFormHeaderGroup error={dialog.error}>
+        <DialogHeader>
+          <DialogTitle>Manual Bucket</DialogTitle>
+          <DialogDescription>
+            Pin a bucket when bucket discovery is blocked or incomplete.
+          </DialogDescription>
+        </DialogHeader>
+      </DialogFormHeaderGroup>
       <DialogScrollableBody>
         <FieldGroup>
           <ManualBucketDialogField form={form} onBucketChange={updateBucket} />

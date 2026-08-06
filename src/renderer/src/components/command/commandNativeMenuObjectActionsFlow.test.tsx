@@ -40,7 +40,7 @@ describe("command native menu object action flow", () => {
 
     await emitNativeMenuCommand(api, "download");
     expect(await screen.findByLabelText("Download destination")).toBeInTheDocument();
-    await user.click(screen.getByLabelText("Close dialog"));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() =>
       expect(screen.queryByLabelText("Download destination")).not.toBeInTheDocument(),
     );

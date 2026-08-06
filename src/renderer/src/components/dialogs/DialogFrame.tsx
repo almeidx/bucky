@@ -38,6 +38,7 @@ export function DialogFrame({ children, dialog, setDialog }: DialogFrameProps): 
         className={cn(
           "max-h-[82vh] overflow-hidden",
           dialog.kind === "connection" && "sm:max-w-2xl",
+          isCompactFormDialog(dialog.kind) && "sm:max-w-lg",
         )}
         initialFocus={
           initialFocusSelector
@@ -45,9 +46,27 @@ export function DialogFrame({ children, dialog, setDialog }: DialogFrameProps): 
                 contentRef.current?.querySelector<HTMLInputElement>(initialFocusSelector) ?? null
             : undefined
         }
+        showCloseButton={!isFormDialog(dialog.kind)}
       >
         {children}
       </DialogContent>
     </Dialog>
   );
+}
+
+function isFormDialog(kind: StandardDialogState["kind"]): boolean {
+  return kind === "connection" || isCompactFormDialog(kind);
+}
+
+function isCompactFormDialog(kind: StandardDialogState["kind"]): boolean {
+  return [
+    "download",
+    "manual-bucket",
+    "metadata",
+    "presign",
+    "rename",
+    "row-ceiling",
+    "tags",
+    "upload",
+  ].includes(kind);
 }

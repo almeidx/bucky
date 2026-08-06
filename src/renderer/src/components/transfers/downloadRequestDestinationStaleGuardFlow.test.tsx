@@ -37,7 +37,7 @@ describe("download request destination stale guard flow", () => {
 
     await user.click(screen.getByLabelText("Download"));
     expect(await screen.findByRole("dialog", { name: "Download" })).toBeInTheDocument();
-    await user.click(screen.getByLabelText("Choose download destination"));
+    await user.click(screen.getByRole("button", { name: "Browse" }));
 
     await waitFor(() => expect(api.chooseDirectory).toHaveBeenCalledWith(undefined));
     await waitFor(() => expect(pushSnapshot).toBeDefined());
@@ -78,7 +78,7 @@ describe("download request destination stale guard flow", () => {
 
     await user.click(screen.getByLabelText("Download"));
     expect(await screen.findByRole("dialog", { name: "Download" })).toBeInTheDocument();
-    await user.click(screen.getByLabelText("Choose download destination"));
+    await user.click(screen.getByRole("button", { name: "Browse" }));
 
     await waitFor(() => expect(api.chooseDirectory).toHaveBeenCalledWith(undefined));
     await waitFor(() => expect(pushSnapshot).toBeDefined());
@@ -121,7 +121,7 @@ describe("download request destination stale guard flow", () => {
     await selectManifest(user);
 
     await user.click(screen.getByLabelText("Download"));
-    await user.click(await screen.findByLabelText("Choose exact download file"));
+    await user.click(await screen.findByRole("button", { name: "Save as file" }));
 
     await waitFor(() => expect(api.chooseSavePath).toHaveBeenCalledWith("manifest.json"));
     await waitFor(() => expect(pushSnapshot).toBeDefined());

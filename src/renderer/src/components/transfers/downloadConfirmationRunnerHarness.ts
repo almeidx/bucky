@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 import type { RendererSnapshot } from "../../../../shared/types.js";
-import type { DialogState } from "../../state/dialogStore.js";
+import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
 import type { ObjectPageState, ObjectPageUpdater } from "../../state/objectPageStore.js";
 import {
   createDownloadConfirmationActions,
@@ -54,10 +54,12 @@ export function createHarness(
     ...options.staleGuards,
   };
   const applyDownloadPreferencesSnapshot = vi.fn<(next: RendererSnapshot) => void>();
+  const setDialog = vi.fn<(update: DialogStateUpdater) => void>();
   const actions = createDownloadConfirmationActions({
     api,
     applyDownloadPreferencesSnapshot,
     dialog: options.dialog ?? downloadDialog(),
+    setDialog,
     setObjectPage,
     snapshot: options.snapshot,
     staleGuards,

@@ -37,7 +37,10 @@ describe("bucketDeleteActionGuards", () => {
 
     await harness.actions.confirmDeleteBucket();
 
-    expect(harness.dialog).toEqual(deleteDialog());
+    expect(harness.dialog).toEqual({
+      ...deleteDialog(),
+      error: "Delete bucket failed: Bucket is not empty.",
+    });
     expect(harness.page.status).toBe("Delete bucket failed: Bucket is not empty.");
   });
 

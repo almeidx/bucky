@@ -75,6 +75,24 @@ export function transferActivitySummary(sections: TransferActivitySections): str
   return "No transfer activity";
 }
 
+export function transferActivityTabSummary(
+  sections: TransferActivitySections,
+  tab: TransferActivityTab,
+): string {
+  if (tab === "active") {
+    return transferActivitySummary(sections);
+  }
+  const latestReport = sections.history.reports[0];
+  if (latestReport) {
+    return latestReport.summary;
+  }
+  const historyCount = transferActivityEntryCount(sections.history);
+  if (historyCount === 0) {
+    return "No transfer activity";
+  }
+  return `${historyCount} recent ${historyCount === 1 ? "entry" : "entries"}`;
+}
+
 function isActiveActivityStatus(status: TransferStatus | OperationStatus): boolean {
   return (
     status === "queued" || status === "running" || status === "canceling" || status === "failed"

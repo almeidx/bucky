@@ -1,7 +1,6 @@
-import { Archive } from "lucide-react";
 import type { ReactElement } from "react";
 import type { ImportCandidate } from "../../../../shared/types.js";
-import { FieldLegend, FieldSet } from "../ui/field.js";
+import { FieldDescription, FieldLegend, FieldSet } from "../ui/field.js";
 import { ConnectionImportPanel } from "./ConnectionImportPanel.js";
 import { buildConnectionImportSectionModel } from "./connectionImportSectionModel.js";
 
@@ -47,10 +46,8 @@ export function ConnectionImportSection({
 
   return (
     <FieldSet>
-      <FieldLegend>
-        <Archive data-icon="inline-start" />
-        Import
-      </FieldLegend>
+      <FieldLegend>Import</FieldLegend>
+      <FieldDescription>Reuse connection settings discovered from provider tools.</FieldDescription>
       <ConnectionImportPanel
         importAvailable={importAvailable}
         importHttpWarningCandidate={importHttpWarningCandidate}

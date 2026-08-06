@@ -35,7 +35,7 @@ describe("bucket delete dialog flow", () => {
     expect(api.deleteBucket).not.toHaveBeenCalled();
 
     const firstDialog = await openBucketDeleteDialog(user);
-    const firstInput = within(firstDialog).getByLabelText("Typed bucket delete confirmation");
+    const firstInput = within(firstDialog).getByLabelText("Confirmation");
     await user.type(firstInput, "example-backups");
     await user.keyboard("{Enter}");
 
@@ -53,7 +53,7 @@ describe("bucket delete dialog flow", () => {
     const user = userEvent.setup();
 
     const dialog = await openBucketDeleteDialog(user);
-    const input = within(dialog).getByLabelText("Typed bucket delete confirmation");
+    const input = within(dialog).getByLabelText("Confirmation");
     await user.type(input, "example");
     await user.keyboard("{Enter}");
 
@@ -82,6 +82,8 @@ describe("bucket delete dialog flow", () => {
       expect(api.deleteBucket).toHaveBeenCalledWith(connectionId, "example-backups"),
     );
     expect(screen.getByRole("alertdialog", { name: "Delete Bucket" })).toBeInTheDocument();
-    expect(screen.getByText("Delete bucket failed: Bucket is not empty.")).toBeInTheDocument();
+    expect(await within(dialog).findByRole("alert", { name: "Action failed" })).toHaveTextContent(
+      "Delete bucket failed: Bucket is not empty.",
+    );
   });
 });

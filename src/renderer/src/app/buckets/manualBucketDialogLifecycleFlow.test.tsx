@@ -47,10 +47,11 @@ describe("manual bucket dialog lifecycle flow", () => {
           pinnedBuckets: ["example-backups", "logs"],
         }),
       );
+      const alert = await within(dialog).findByRole("alert", { name: "Action failed" });
+      expect(alert).toHaveTextContent("Manual bucket save failed: Config file is read-only.");
       expect(
-        await screen.findByText("Manual bucket save failed: Config file is read-only."),
+        within(dialog).getByRole("heading", { name: manualBucketHeadingName }),
       ).toBeInTheDocument();
-      expect(screen.getByRole("heading", { name: manualBucketHeadingName })).toBeInTheDocument();
       expect(within(dialog).getByLabelText(manualBucketInputName)).toHaveValue("logs");
       expect(api.listBuckets).not.toHaveBeenCalled();
       await nextTick();
@@ -67,7 +68,7 @@ describe("manual bucket dialog lifecycle flow", () => {
     vi.mocked(api.updateConnection).mockClear();
 
     const dialog = await fillManualBucketName(user, "logs");
-    await user.click(within(dialog).getByLabelText("Close dialog"));
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
 
     expect(
       screen.queryByRole("heading", { name: manualBucketHeadingName }),

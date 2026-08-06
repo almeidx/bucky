@@ -1,7 +1,7 @@
 /* @vitest-environment jsdom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { act, screen } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -46,13 +46,14 @@ describe("metadata dialog submit guard flow", () => {
 
       await chooseInspectorAction(user, "Rewrite metadata");
       expect(await screen.findByText(/no in-place API/u)).toBeInTheDocument();
+      const dialog = screen.getByRole("dialog", { name: "Metadata Rewrite" });
       await editMetadataContentType(user);
       await submitMetadataRewrite(user);
 
       await expectProblemMetadataRewriteStarted(api);
-      expect(
-        await screen.findByText("Metadata rewrite start failed: Metadata queue unavailable."),
-      ).toBeInTheDocument();
+      expect(await within(dialog).findByRole("alert", { name: "Action failed" })).toHaveTextContent(
+        "Metadata rewrite start failed: Metadata queue unavailable.",
+      );
       expect(screen.getByRole("heading", { name: "Metadata Rewrite" })).toBeInTheDocument();
       expect(screen.getByLabelText("Content type")).toHaveValue("application/problem+json");
       expect(screen.getByLabelText("Confirm metadata rewrite")).toBeEnabled();

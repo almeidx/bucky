@@ -1,6 +1,12 @@
 import { ReactElement } from "react";
-import { Folder } from "lucide-react";
-import { Field, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "../ui/field.js";
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from "../ui/field.js";
 import { Textarea } from "../ui/textarea.js";
 import type { ConnectionFormApi } from "./useConnectionForm.js";
 
@@ -11,10 +17,8 @@ interface ConnectionBucketsSectionProps {
 export function ConnectionBucketsSection({ form }: ConnectionBucketsSectionProps): ReactElement {
   return (
     <FieldSet>
-      <FieldLegend>
-        <Folder data-icon="inline-start" />
-        Buckets
-      </FieldLegend>
+      <FieldLegend>Buckets</FieldLegend>
+      <FieldDescription>Pin buckets that discovery cannot list automatically.</FieldDescription>
       <FieldGroup>
         <form.Field name="pinnedBuckets">
           {(field) => (

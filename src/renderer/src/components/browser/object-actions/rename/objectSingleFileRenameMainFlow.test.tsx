@@ -27,7 +27,7 @@ describe("single-file object rename main flow", () => {
     objectList.focus();
 
     const dialog = await openRenameFileDialogWithF2(user);
-    await waitFor(() => expect(within(dialog).getByLabelText("New file name")).toHaveFocus());
+    await waitFor(() => expect(within(dialog).getByLabelText("New name")).toHaveFocus());
 
     await user.keyboard("{Escape}");
 
@@ -50,7 +50,7 @@ describe("single-file object rename main flow", () => {
     expect(within(dialog).queryByLabelText("Destination bucket")).not.toBeInTheDocument();
     expect(within(dialog).queryByLabelText("Destination prefix")).not.toBeInTheDocument();
 
-    const nameInput = within(dialog).getByLabelText("New file name");
+    const nameInput = within(dialog).getByLabelText("New name");
     const conflictPolicy = within(dialog).getByLabelText("Remote conflict policy");
 
     expect(within(dialog).getByText("New name", { selector: "label" })).toHaveAttribute(
@@ -61,7 +61,7 @@ describe("single-file object rename main flow", () => {
       within(dialog).getByText("Remote conflict policy", { selector: "label" }),
     ).toHaveAttribute("for", "single-object-rename-conflict-policy");
     await waitFor(() => expect(nameInput).toHaveFocus());
-    expect(within(dialog).getByLabelText("Close dialog")).not.toHaveFocus();
+    expect(within(dialog).getByRole("button", { name: "Cancel" })).not.toHaveFocus();
     expect(nameInput).toHaveValue("meta.json");
     expect(conflictPolicy).toBeInstanceOf(HTMLSelectElement);
     expect(conflictPolicy).toHaveValue("cancel");

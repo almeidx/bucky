@@ -27,7 +27,7 @@ export function MetadataRewriteFields({
   ): void {
     setDialog((current) =>
       current.kind === "metadata" && current.key === dialog.key
-        ? { ...current, [name]: value }
+        ? { ...current, [name]: value, error: undefined }
         : current,
     );
   }

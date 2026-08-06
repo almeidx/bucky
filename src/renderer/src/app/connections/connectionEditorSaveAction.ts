@@ -39,15 +39,20 @@ export function createConnectionEditorSaveAction({
       applyConfigSnapshot(next);
       setDialog({ kind: "none" });
     } catch (error) {
+      const failure = connectionSaveFailedStatus(error);
       setObjectPage((current) => ({
         ...current,
-        status: connectionSaveFailedStatus(error),
+        status: failure,
       }));
-      if (isPlaintextConsentRequiredError(error)) {
-        setDialog((current) =>
-          current.kind === "connection" ? { ...current, plaintextConsentRequired: true } : current,
-        );
-      }
+      setDialog((current) =>
+        current.kind === "connection"
+          ? {
+              ...current,
+              error: failure,
+              ...(isPlaintextConsentRequiredError(error) ? { plaintextConsentRequired: true } : {}),
+            }
+          : current,
+      );
     }
   };
 }

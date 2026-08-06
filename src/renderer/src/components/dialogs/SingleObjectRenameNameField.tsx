@@ -47,7 +47,6 @@ export function SingleObjectRenameNameField({
             <Input
               aria-describedby={describedBy}
               aria-invalid={required}
-              aria-label="New file name"
               id="single-object-rename-name"
               name={field.name}
               value={field.state.value}

@@ -22,8 +22,10 @@ describe("objectRenameActionRunner failures", () => {
     await harness.actions.confirmRename();
 
     expect(harness.applyOptimisticSingleObjectRename).not.toHaveBeenCalled();
-    expect(harness.setDialog).not.toHaveBeenCalled();
-    expect(harness.dialog).toBe(dialog);
+    expect(harness.dialog).toEqual({
+      ...dialog,
+      error: "Rename start failed: Queue unavailable.",
+    });
     expect(harness.page.status).toBe("Rename start failed: Queue unavailable.");
   });
 

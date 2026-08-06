@@ -1,7 +1,8 @@
 import type { ConflictPolicy, DownloadRequest, UploadRequest } from "../../../shared/types.js";
 import type { DialogSource } from "./dialogSources.js";
+import type { DialogFeedbackState } from "./dialogFeedbackState.js";
 
-export type DownloadDialogState = {
+export type DownloadDialogState = DialogFeedbackState & {
   kind: "download";
   keys: string[];
   prefixes: string[];
@@ -13,7 +14,7 @@ export type DownloadDialogState = {
   alwaysAsk: boolean;
 };
 
-export type UploadDialogState = {
+export type UploadDialogState = DialogFeedbackState & {
   kind: "upload";
   paths: string[];
   source: DialogSource;

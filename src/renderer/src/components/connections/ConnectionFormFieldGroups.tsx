@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import { FieldGroup, FieldSeparator } from "../ui/field.js";
 import { ConnectionBucketsSection } from "./ConnectionBucketsSection.js";
 import { ConnectionCredentialsSection } from "./ConnectionCredentialsSection.js";
 import { ConnectionEndpointSection } from "./ConnectionEndpointSection.js";
@@ -29,7 +30,7 @@ export function ConnectionFormFieldGroups({
   markRegionEdited,
 }: ConnectionFormFieldGroupsProps): ReactElement {
   return (
-    <>
+    <FieldGroup>
       <ConnectionEndpointSection
         form={form}
         applyProviderTemplate={applyProviderTemplate}
@@ -37,11 +38,13 @@ export function ConnectionFormFieldGroups({
         markEndpointEdited={markEndpointEdited}
         markRegionEdited={markRegionEdited}
       />
+      <FieldSeparator />
       <ConnectionCredentialsSection
         form={form}
         missingCredentialPair={viewState.missingCredentialPair}
         requiresCredentialPair={viewState.requiresCredentialPair}
       />
+      <FieldSeparator />
       <ConnectionSecuritySection
         acceptedHttpWarning={values.acceptedHttpWarning}
         acceptedTlsWarning={values.acceptedTlsWarning}
@@ -53,7 +56,8 @@ export function ConnectionFormFieldGroups({
         skipTlsVerify={values.skipTlsVerify}
         showPlaintextConsentError={showPlaintextConsentError && !values.acceptPlaintextStorage}
       />
+      <FieldSeparator />
       <ConnectionBucketsSection form={form} />
-    </>
+    </FieldGroup>
   );
 }

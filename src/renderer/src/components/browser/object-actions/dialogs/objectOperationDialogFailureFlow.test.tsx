@@ -1,7 +1,7 @@
 /* @vitest-environment jsdom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -53,11 +53,11 @@ describe("object operation dialog failure flow", () => {
           }),
         ),
       );
-      expect(
-        await screen.findByText("Rename start failed: Rename queue unavailable."),
-      ).toBeInTheDocument();
-      expect(screen.getByRole("dialog", { name: "Rename / Move" })).toBeInTheDocument();
-      expect(screen.getByLabelText("Start rename or move")).toBeEnabled();
+      const dialog = screen.getByRole("dialog", { name: "Rename / Move" });
+      expect(await within(dialog).findByRole("alert", { name: "Action failed" })).toHaveTextContent(
+        "Rename start failed: Rename queue unavailable.",
+      );
+      expect(within(dialog).getByLabelText("Start rename or move")).toBeEnabled();
       await nextTick();
       expect(unhandled).toEqual([]);
     } finally {
@@ -105,11 +105,11 @@ describe("object operation dialog failure flow", () => {
           }),
         ),
       );
-      expect(
-        await screen.findByText("Copy start failed: Copy queue unavailable."),
-      ).toBeInTheDocument();
-      expect(screen.getByRole("dialog", { name: "Copy" })).toBeInTheDocument();
-      expect(screen.getByLabelText("Start copy")).toBeEnabled();
+      const dialog = screen.getByRole("dialog", { name: "Copy" });
+      expect(await within(dialog).findByRole("alert", { name: "Action failed" })).toHaveTextContent(
+        "Copy start failed: Copy queue unavailable.",
+      );
+      expect(within(dialog).getByLabelText("Start copy")).toBeEnabled();
       await nextTick();
       expect(unhandled).toEqual([]);
     } finally {

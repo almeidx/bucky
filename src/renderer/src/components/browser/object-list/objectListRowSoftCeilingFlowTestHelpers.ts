@@ -47,7 +47,7 @@ export async function openLargePartialPrefix(user: User): Promise<void> {
 }
 
 export async function enterRowSoftCeiling(user: User, value: string): Promise<void> {
-  const ceilingInput = screen.getByLabelText("New row soft ceiling");
+  const ceilingInput = screen.getByLabelText("New row ceiling");
   await user.clear(ceilingInput);
   await user.type(ceilingInput, value);
 }
