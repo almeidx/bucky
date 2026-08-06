@@ -1,13 +1,12 @@
 /* @vitest-environment jsdom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { installAppTestHooks, nextTick, renderWithMockApi } from "../../test/appTestHarness.js";
 import {
   chooseDownloadDestination,
-  downloadDialogName,
   openManifestDownloadDialog,
   submitDownload,
 } from "./downloadRequestFlowTestHelpers.js";
@@ -30,15 +29,12 @@ describe("download request destination failure flow", () => {
     const user = userEvent.setup();
     process.on("unhandledRejection", onUnhandled);
     try {
-      await openManifestDownloadDialog(user);
+      const dialog = await openManifestDownloadDialog(user);
       await chooseDownloadDestination(user);
 
-      expect(
-        await screen.findByText(
-          "Download destination selection failed: Portal picker unavailable.",
-        ),
-      ).toBeInTheDocument();
-      expect(screen.getByRole("dialog", { name: downloadDialogName })).toBeInTheDocument();
+      expect(await within(dialog).findByRole("alert", { name: "Action failed" })).toHaveTextContent(
+        "Download destination selection failed: Portal picker unavailable.",
+      );
       expect(screen.getByLabelText("Download destination")).toHaveValue("");
       expect(api.setDownloadPreferences).not.toHaveBeenCalled();
       expect(api.startDownload).not.toHaveBeenCalled();
@@ -64,15 +60,12 @@ describe("download request destination failure flow", () => {
     const user = userEvent.setup();
     process.on("unhandledRejection", onUnhandled);
     try {
-      await openManifestDownloadDialog(user);
+      const dialog = await openManifestDownloadDialog(user);
       await submitDownload(user);
 
-      expect(
-        await screen.findByText(
-          "Download destination selection failed: Portal picker unavailable.",
-        ),
-      ).toBeInTheDocument();
-      expect(screen.getByRole("dialog", { name: downloadDialogName })).toBeInTheDocument();
+      expect(await within(dialog).findByRole("alert", { name: "Action failed" })).toHaveTextContent(
+        "Download destination selection failed: Portal picker unavailable.",
+      );
       expect(screen.getByLabelText("Download destination")).toHaveValue("");
       expect(api.startDownload).not.toHaveBeenCalled();
       await nextTick();

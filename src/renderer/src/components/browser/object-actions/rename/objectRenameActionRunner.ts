@@ -55,9 +55,13 @@ export function createObjectRenameActionRunner({
       if (closeStaleRenameDialog({ dialog, latestActiveTab, setDialog, setObjectPage })) {
         return;
       }
+      const failure = renameStartFailedStatus(dialog.operation, error);
+      setDialog((current) =>
+        current.kind === "rename" ? { ...current, error: failure } : current,
+      );
       setObjectPage((current) => ({
         ...current,
-        status: renameStartFailedStatus(dialog.operation, error),
+        status: failure,
       }));
     }
   }

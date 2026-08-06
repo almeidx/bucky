@@ -65,6 +65,7 @@ export function useDownloadActions({
     snapshot,
     applyDownloadPreferencesSnapshot,
     staleGuards,
+    setDialog,
     setObjectPage,
   });
   const { requestDownload } = createDownloadRequestActions({

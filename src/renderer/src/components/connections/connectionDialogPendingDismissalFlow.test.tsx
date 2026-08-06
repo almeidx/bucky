@@ -23,9 +23,11 @@ describe("connection dialog pending dismissal flow", () => {
     await saveConnection(user);
 
     const dialog = await screen.findByRole("dialog", { name: "Connection" });
+    expect(within(dialog).queryByRole("button", { name: "Close dialog" })).not.toBeInTheDocument();
     await waitFor(() =>
       expect(within(dialog).getByRole("button", { name: "Saving connection" })).toBeDisabled(),
     );
+    expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeDisabled();
     expect(dialog.querySelector("form")).toHaveAttribute("aria-busy", "true");
 
     await user.keyboard("{Escape}");
@@ -41,8 +43,11 @@ describe("connection dialog pending dismissal flow", () => {
       expect(within(dialog).getByRole("button", { name: "Save connection" })).toBeEnabled(),
     );
     expect(dialog.querySelector("form")).toHaveAttribute("aria-busy", "false");
+    expect(await within(dialog).findByRole("alert", { name: "Action failed" })).toHaveTextContent(
+      "Connection save failed: Save failed.",
+    );
 
-    await user.keyboard("{Escape}");
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: "Connection" })).not.toBeInTheDocument(),
     );

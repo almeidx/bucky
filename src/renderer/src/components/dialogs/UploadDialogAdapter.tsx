@@ -20,6 +20,7 @@ export function UploadDialogAdapter({
     <UploadDialog
       bucket={dialog.source.bucket}
       conflictPolicy={dialog.conflictPolicy}
+      error={dialog.error}
       paths={dialog.paths}
       prefix={dialog.prefix}
       confirmUpload={confirmUpload}

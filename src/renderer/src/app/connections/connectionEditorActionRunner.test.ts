@@ -95,7 +95,10 @@ describe("connectionEditorActionRunner", () => {
     await harness.actions.saveConnection(formValues());
 
     expect(harness.appliedSnapshots).toEqual([]);
-    expect(harness.dialog).toBe(dialog);
+    expect(harness.dialog).toEqual({
+      ...dialog,
+      error: "Connection save failed: Keyring locked.",
+    });
     expect(harness.page.status).toBe("Connection save failed: Keyring locked.");
   });
 
@@ -120,7 +123,10 @@ describe("connectionEditorActionRunner", () => {
       expect.objectContaining({ id: connectionId, displayName: "Updated" }),
     );
     expect(harness.appliedSnapshots).toEqual([]);
-    expect(harness.dialog).toBe(dialog);
+    expect(harness.dialog).toEqual({
+      ...dialog,
+      error: "Connection save failed: Config store locked.",
+    });
     expect(harness.page.status).toBe("Connection save failed: Config store locked.");
   });
 
@@ -137,7 +143,11 @@ describe("connectionEditorActionRunner", () => {
 
     await harness.actions.saveConnection(formValues());
 
-    expect(harness.dialog).toEqual({ kind: "connection", plaintextConsentRequired: true });
+    expect(harness.dialog).toEqual({
+      kind: "connection",
+      plaintextConsentRequired: true,
+      error: `Connection save failed: Error invoking remote method: ${PLAINTEXT_CONSENT_REQUIRED_ERROR}`,
+    });
     expect(harness.page.status).toContain(PLAINTEXT_CONSENT_REQUIRED_ERROR);
   });
 });

@@ -39,7 +39,7 @@ describe("connection dialog sections flow", () => {
       connectionDialog.getByRole("button", { name: "Save connection" }),
     );
 
-    await user.click(connectionDialog.getByLabelText("Close dialog"));
+    await user.click(connectionDialog.getByRole("button", { name: "Cancel" }));
     await user.click(await screen.findByRole("button", { name: "Edit active connection" }));
 
     dialog = await screen.findByRole("dialog", { name: "Connection" });

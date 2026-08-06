@@ -28,7 +28,7 @@ export function renameDialogWithFieldValue<K extends RenameDialogFormField>(
   if (field === "singleObjectName" && dialog.singleObjectName === undefined) {
     return dialog;
   }
-  return { ...dialog, [field]: value };
+  return { ...dialog, [field]: value, error: undefined };
 }
 
 export function isSameRenameDialogScope(

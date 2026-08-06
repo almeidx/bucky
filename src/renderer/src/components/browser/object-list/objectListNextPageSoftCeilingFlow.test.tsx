@@ -48,7 +48,7 @@ describe("object list next-page soft-ceiling flow", () => {
 
     await screen.findByText("a.log");
     expect(await screen.findByText("Row Soft Ceiling")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Keep row soft ceiling" }));
+    await user.click(screen.getByRole("button", { name: "Stop" }));
     expect(screen.queryByText("Row Soft Ceiling")).not.toBeInTheDocument();
     listPrefix.mockClear();
 

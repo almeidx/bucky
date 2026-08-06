@@ -4,12 +4,15 @@ import type { ReactElement } from "react";
 import { Button } from "#components/ui/button";
 import { Spinner } from "#components/ui/spinner";
 import type { RenameDialogState } from "../../state/dialogStore.js";
-import { DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog.js";
+import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { BatchRenameDestinationControls } from "./BatchRenameDestinationControls.js";
 import { BatchRenameRiskNotice } from "./BatchRenameRiskNotice.js";
 import { BatchRenameTypedConfirmation } from "./BatchRenameTypedConfirmation.js";
 import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
 import { isRenameDisabled } from "./renameDialogSubmitState.js";
+import { DialogFormCancelButton } from "./DialogFormCancelButton.js";
+import { DialogFormFooter } from "./DialogFormFooter.js";
+import { DialogFormHeaderGroup } from "./DialogFormHeaderGroup.js";
 import {
   renameDialogWithFormValues,
   type RenameDialogFormApi,
@@ -42,15 +45,22 @@ export function BatchRenameDialog({
         void form.handleSubmit();
       }}
     >
-      <DialogHeader>
-        <DialogTitle>{dialog.operation === "copy" ? "Copy" : "Rename / Move"}</DialogTitle>
-      </DialogHeader>
+      <DialogFormHeaderGroup error={dialog.error}>
+        <DialogHeader>
+          <DialogTitle>{dialog.operation === "copy" ? "Copy" : "Rename / Move"}</DialogTitle>
+          <DialogDescription>
+            {dialog.operation === "copy" ? "Copy" : "Move"} the selected objects and review conflict
+            handling before starting.
+          </DialogDescription>
+        </DialogHeader>
+      </DialogFormHeaderGroup>
       <DialogScrollableBody>
         <BatchRenameDestinationControls form={form} onFieldChange={onFieldChange} />
         <BatchRenameRiskNotice dialog={dialog} />
         <BatchRenameTypedConfirmation dialog={dialog} form={form} onFieldChange={onFieldChange} />
       </DialogScrollableBody>
-      <DialogFooter>
+      <DialogFormFooter>
+        <DialogFormCancelButton disabled={isSubmitting} />
         <form.Subscribe
           selector={(state) => [state.values, state.canSubmit, state.isSubmitting] as const}
         >
@@ -81,7 +91,7 @@ export function BatchRenameDialog({
             </Button>
           )}
         </form.Subscribe>
-      </DialogFooter>
+      </DialogFormFooter>
     </form>
   );
 }

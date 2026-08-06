@@ -1,6 +1,5 @@
 import { ReactElement } from "react";
-import { Monitor } from "lucide-react";
-import { FieldGroup, FieldLegend, FieldSet } from "../ui/field.js";
+import { FieldDescription, FieldGroup, FieldLegend, FieldSet } from "../ui/field.js";
 import { ConnectionEndpointAddressFields } from "./ConnectionEndpointAddressFields.js";
 import { ConnectionEndpointIdentityFields } from "./ConnectionEndpointIdentityFields.js";
 import type { ConnectionFormValues } from "./connectionFormTypes.js";
@@ -23,11 +22,11 @@ export function ConnectionEndpointSection({
 }: ConnectionEndpointSectionProps): ReactElement {
   return (
     <FieldSet>
-      <FieldLegend>
-        <Monitor data-icon="inline-start" />
-        Endpoint
-      </FieldLegend>
-      <FieldGroup className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <FieldLegend>Endpoint</FieldLegend>
+      <FieldDescription>
+        Choose the provider and network address for this connection.
+      </FieldDescription>
+      <FieldGroup className="grid grid-cols-1 gap-4 @2xl/field-group:grid-cols-2">
         <ConnectionEndpointIdentityFields
           form={form}
           applyProviderTemplate={applyProviderTemplate}

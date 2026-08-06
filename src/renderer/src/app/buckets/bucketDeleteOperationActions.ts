@@ -14,8 +14,12 @@ export async function executeBucketDeleteOperation(
   {
     api,
     applyConfigSnapshot,
+    setDialog,
     setObjectPage,
-  }: Pick<BucketDeleteActionsOptions, "api" | "applyConfigSnapshot" | "setObjectPage">,
+  }: Pick<
+    BucketDeleteActionsOptions,
+    "api" | "applyConfigSnapshot" | "setDialog" | "setObjectPage"
+  >,
   staleActions: BucketDeleteStaleConfirmationActions,
 ): Promise<boolean> {
   const { bucket, source } = plan;
@@ -30,9 +34,16 @@ export async function executeBucketDeleteOperation(
     if (staleActions.closeStaleDeleteBucketDialog(bucket, source)) {
       return false;
     }
+    const failure = deleteBucketFailureStatus(
+      plan.removePinnedBucket,
+      userActionErrorMessage(error),
+    );
+    setDialog((current) =>
+      current.kind === "confirm-delete-bucket" ? { ...current, error: failure } : current,
+    );
     setObjectPage((current) => ({
       ...current,
-      status: deleteBucketFailureStatus(plan.removePinnedBucket, userActionErrorMessage(error)),
+      status: failure,
     }));
     return false;
   }

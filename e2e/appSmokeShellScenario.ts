@@ -93,7 +93,7 @@ async function exerciseConnectionDialog(page: Page): Promise<void> {
   expect(Math.abs(narrowDialogBox.x - narrowDialogRightInset)).toBeLessThanOrEqual(2);
   expect(Math.abs(narrowDialogBox.y - narrowDialogBottomInset)).toBeLessThanOrEqual(2);
   await page.setViewportSize({ width: 1580, height: 1045 });
-  await connectionDialog.getByLabel("Close dialog").click();
+  await connectionDialog.getByRole("button", { name: "Cancel" }).click();
   await expect(connectionDialog).toHaveCount(0);
 }
 

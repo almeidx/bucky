@@ -21,12 +21,13 @@ export function PresignDialogAdapter({
   return (
     <PresignDialog
       expires={dialog.expires}
+      error={dialog.error}
       filename={dialog.filename}
       result={dialog.result}
       confirmPresign={confirmPresign}
       copyPresignedUrl={copyPresignedUrl}
-      onExpiresChange={(expires) => setDialog({ ...dialog, expires })}
-      onFilenameChange={(filename) => setDialog({ ...dialog, filename })}
+      onExpiresChange={(expires) => setDialog({ ...dialog, error: undefined, expires })}
+      onFilenameChange={(filename) => setDialog({ ...dialog, error: undefined, filename })}
     />
   );
 }

@@ -15,7 +15,7 @@ import {
 describe("command palette object action search flow", () => {
   installAppTestHooks();
 
-  it("runs selected object actions from filtered command palette results", async () => {
+  it("runs selected object utility actions from filtered command palette results", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
     const writeText = vi.spyOn(navigator.clipboard, "writeText");
@@ -45,21 +45,27 @@ describe("command palette object action search flow", () => {
 
     await runPaletteCommand(user, "Create Presigned URL", "presigned");
     expect(await screen.findByRole("dialog", { name: "Presigned GET" })).toBeInTheDocument();
-    await user.click(screen.getByLabelText("Close dialog"));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: "Presigned GET" })).not.toBeInTheDocument(),
     );
+  });
+
+  it("opens selected object mutation dialogs from filtered command palette results", async () => {
+    await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
 
     await runPaletteCommand(user, "Edit Metadata", "metadata");
     expect(await screen.findByRole("dialog", { name: "Metadata Rewrite" })).toBeInTheDocument();
-    await user.click(screen.getByLabelText("Close dialog"));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: "Metadata Rewrite" })).not.toBeInTheDocument(),
     );
 
     await runPaletteCommand(user, "Rename or Move Selection", "rename");
     expect(await screen.findByRole("dialog", { name: "Rename / Move" })).toBeInTheDocument();
-    await user.click(screen.getByLabelText("Close dialog"));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: "Rename / Move" })).not.toBeInTheDocument(),
     );
@@ -67,7 +73,7 @@ describe("command palette object action search flow", () => {
     await selectManifest(user);
     await runPaletteCommand(user, "Download Options", "download options");
     expect(await screen.findByRole("dialog", { name: "Download" })).toBeInTheDocument();
-    await user.click(screen.getByLabelText("Close dialog"));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: "Download" })).not.toBeInTheDocument(),
     );

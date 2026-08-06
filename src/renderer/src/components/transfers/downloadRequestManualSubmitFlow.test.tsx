@@ -1,7 +1,7 @@
 /* @vitest-environment jsdom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { installAppTestHooks, nextTick, renderWithMockApi } from "../../test/appTestHarness.js";
@@ -31,7 +31,7 @@ describe("download request manual submit flow", () => {
     const user = userEvent.setup();
     process.on("unhandledRejection", onUnhandled);
     try {
-      await openManifestDownloadDialog(user);
+      const dialog = await openManifestDownloadDialog(user);
       await chooseDownloadDestination(user);
       await user.selectOptions(screen.getByLabelText("Local conflict policy"), "overwrite");
       await submitDownload(user);
@@ -40,9 +40,9 @@ describe("download request manual submit flow", () => {
         destination: "/tmp/bucky-downloads",
         conflictPolicy: "overwrite",
       });
-      expect(
-        await screen.findByText("Download start failed: Download queue unavailable."),
-      ).toBeInTheDocument();
+      expect(await within(dialog).findByRole("alert", { name: "Action failed" })).toHaveTextContent(
+        "Download start failed: Download queue unavailable.",
+      );
       expect(screen.getByRole("dialog", { name: downloadDialogName })).toBeInTheDocument();
       expect(screen.getByLabelText("Download destination")).toHaveValue("/tmp/bucky-downloads");
       expect(screen.getByLabelText("Start download")).toBeEnabled();

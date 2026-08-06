@@ -31,7 +31,7 @@ describe("command palette no-connection shell flow", () => {
     await waitFor(() =>
       expect(connectionDialog.getByRole("button", { name: "Import connections" })).toHaveFocus(),
     );
-    expect(connectionDialog.getByLabelText("Close dialog")).not.toHaveFocus();
+    expect(connectionDialog.getByRole("button", { name: "Cancel" })).not.toHaveFocus();
     fireEvent.click(backdrop as HTMLElement);
 
     await waitFor(() =>

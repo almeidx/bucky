@@ -55,7 +55,7 @@ describe("connection import availability flow", () => {
     expect(within(dialog).getByText(importUnavailable)).toBeInTheDocument();
     expect(document.querySelector(".warning-stack")).toBeNull();
 
-    await user.click(within(dialog).getByLabelText("Close dialog"));
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
 
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: "New Connection" })).not.toBeInTheDocument(),

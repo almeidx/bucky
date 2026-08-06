@@ -1,6 +1,7 @@
 import {
   isActiveConnectionDialogSource,
   isActiveConnectionDialogSourceInState,
+  userActionErrorMessage,
 } from "../../utils/appHelpers.js";
 import type {
   ManualBucketActionRunnerOptions,
@@ -65,6 +66,10 @@ export function createSaveManualBucketAction({
       }
       setDialog({ kind: "none" });
     } catch (error) {
+      const failure = `Manual bucket save failed: ${userActionErrorMessage(error)}`;
+      setDialog((current) =>
+        current.kind === "manual-bucket" ? { ...current, error: failure } : current,
+      );
       setObjectPage((current) => manualBucketSaveFailedObjectPage(current, error));
       return;
     }

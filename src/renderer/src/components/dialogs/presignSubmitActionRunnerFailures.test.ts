@@ -22,7 +22,11 @@ describe("presignSubmitActionRunner failures", () => {
 
     await harness.actions.confirmPresign();
 
-    expect(harness.dialog).toEqual({ ...harness.initialDialog, expires: 1 });
+    expect(harness.dialog).toEqual({
+      ...harness.initialDialog,
+      expires: 1,
+      error: "The session token is expired.",
+    });
     expect(harness.page.status).toBe("The session token is expired.");
   });
 

@@ -1,7 +1,7 @@
 /* @vitest-environment jsdom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { connectionId, installAppTestHooks, renderWithMockApi } from "../../test/appTestHarness.js";
@@ -43,9 +43,9 @@ describe("bucket pinned removal persistence failure flow", () => {
       ),
     );
     expect(api.deleteBucket).not.toHaveBeenCalled();
-    expect(
-      await screen.findByText("Remove pinned bucket failed: Config store unavailable."),
-    ).toBeInTheDocument();
+    expect(await within(dialog).findByRole("alert", { name: "Action failed" })).toHaveTextContent(
+      "Remove pinned bucket failed: Config store unavailable.",
+    );
     expect(screen.getByRole("alertdialog", { name: "Remove Pinned Bucket" })).toBeInTheDocument();
     expect(screen.getByLabelText("Open bucket missing-archive")).toBeInTheDocument();
   });

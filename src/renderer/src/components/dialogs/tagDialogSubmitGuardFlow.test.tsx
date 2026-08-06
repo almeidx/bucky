@@ -1,7 +1,7 @@
 /* @vitest-environment jsdom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { act, screen } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -50,9 +50,9 @@ describe("tag dialog submit guard flow", () => {
       await submitTags(user, dialog);
 
       await expectStageTagEditStarted(api);
-      expect(
-        await screen.findByText("Tag edit start failed: Tag queue unavailable."),
-      ).toBeInTheDocument();
+      expect(await within(dialog).findByRole("alert", { name: "Action failed" })).toHaveTextContent(
+        "Tag edit start failed: Tag queue unavailable.",
+      );
       expect(screen.getByRole("dialog", { name: tagsDialogName })).toBeInTheDocument();
       expect(screen.getByRole("textbox", { name: "Tags" })).toHaveValue("env=stage");
       expect(screen.getByLabelText("Save Tags")).toBeEnabled();

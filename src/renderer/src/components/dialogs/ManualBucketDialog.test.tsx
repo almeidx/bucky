@@ -25,7 +25,7 @@ describe("ManualBucketDialog", () => {
       </Dialog>,
     );
 
-    const input = screen.getByLabelText("Manual bucket name");
+    const input = screen.getByLabelText("Bucket name");
 
     expect(screen.getByText("Bucket name")).toHaveAttribute("for", "manual-bucket-name");
     expect(input).toHaveAttribute("aria-invalid", "false");
@@ -65,7 +65,7 @@ describe("ManualBucketDialog", () => {
       </Dialog>,
     );
 
-    const input = screen.getByLabelText("Manual bucket name");
+    const input = screen.getByLabelText("Bucket name");
     const form = input.closest("form");
     expect(form).toBeInstanceOf(HTMLFormElement);
 

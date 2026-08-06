@@ -3,12 +3,13 @@ import { Check, FolderOpen } from "lucide-react";
 import { Button } from "#components/ui/button";
 import { ButtonGroup } from "#components/ui/button-group";
 import { Spinner } from "#components/ui/spinner";
-import { DialogFooter } from "../ui/dialog.js";
 import { normalizeManualBucketName } from "./dialogHelpers.js";
 import type {
   ManualBucketDialogFormApi,
   ManualBucketSubmitIntent,
 } from "./useManualBucketDialogForm.js";
+import { DialogFormCancelButton } from "./DialogFormCancelButton.js";
+import { DialogFormFooter } from "./DialogFormFooter.js";
 
 interface ManualBucketDialogActionsProps {
   form: ManualBucketDialogFormApi;
@@ -28,7 +29,8 @@ export function ManualBucketDialogActions({
         const savePending = isSubmitting && submitIntent === "save";
         const saveAndOpenPending = isSubmitting && submitIntent === "save-and-open";
         return (
-          <DialogFooter>
+          <DialogFormFooter>
+            <DialogFormCancelButton disabled={isSubmitting} />
             <ButtonGroup aria-label="Save manual bucket options">
               <Button
                 aria-label={savePending ? "Saving manual bucket" : "Save manual bucket"}
@@ -65,7 +67,7 @@ export function ManualBucketDialogActions({
                 {saveAndOpenPending ? "Saving and Opening" : "Save and Open"}
               </Button>
             </ButtonGroup>
-          </DialogFooter>
+          </DialogFormFooter>
         );
       }}
     </form.Subscribe>

@@ -56,7 +56,7 @@ describe("safety-gate field validation", () => {
       <SingleObjectRenameNameProbe dialog={renameDialog({ singleObjectName: "report.txt" })} />,
     );
 
-    const name = screen.getByRole("textbox", { name: "New file name" });
+    const name = screen.getByRole("textbox", { name: "New name" });
     const guidance = screen.getByText("Enter a different file name to make a change.");
     expect(guidance).toHaveAttribute("data-slot", "field-description");
     expect(guidance).toHaveAttribute("id", "single-object-rename-name-description");
@@ -85,8 +85,13 @@ describe("safety-gate field validation", () => {
         setDialog={() => {}}
       />,
     );
-    const confirmation = screen.getByRole("textbox", { name: "Typed delete confirmation" });
-    expectInvalidField(confirmation, 'Type "docs/" to confirm.', "typed-delete-confirmation-error");
+    const confirmation = screen.getByRole("textbox", { name: "Confirmation" });
+    expectInvalidField(
+      confirmation,
+      "Confirmation is required.",
+      "typed-delete-confirmation-error",
+      "typed-delete-confirmation-description",
+    );
 
     rerender(
       <ConfirmationHarness>
@@ -99,8 +104,9 @@ describe("safety-gate field validation", () => {
     );
     expectInvalidField(
       confirmation,
-      'Confirmation must exactly match "docs/".',
+      "Confirmation does not match.",
       "typed-delete-confirmation-error",
+      "typed-delete-confirmation-description",
     );
 
     rerender(
@@ -112,7 +118,11 @@ describe("safety-gate field validation", () => {
         />
       </ConfirmationHarness>,
     );
-    expectValidField(confirmation, "typed-delete-confirmation-error");
+    expectValidField(
+      confirmation,
+      "typed-delete-confirmation-error",
+      "typed-delete-confirmation-description",
+    );
   });
 
   it("associates exact-value errors with bucket deletion", () => {
@@ -124,12 +134,13 @@ describe("safety-gate field validation", () => {
       />,
     );
     const confirmation = screen.getByRole("textbox", {
-      name: "Typed bucket delete confirmation",
+      name: "Confirmation",
     });
     expectInvalidField(
       confirmation,
-      'Type "source-bucket" to confirm.',
+      "Confirmation is required.",
       "typed-bucket-delete-confirmation-error",
+      "typed-bucket-delete-confirmation-description",
     );
 
     rerender(
@@ -143,8 +154,9 @@ describe("safety-gate field validation", () => {
     );
     expectInvalidField(
       confirmation,
-      'Confirmation must exactly match "source-bucket".',
+      "Confirmation does not match.",
       "typed-bucket-delete-confirmation-error",
+      "typed-bucket-delete-confirmation-description",
     );
 
     rerender(
@@ -156,7 +168,11 @@ describe("safety-gate field validation", () => {
         />
       </ConfirmationHarness>,
     );
-    expectValidField(confirmation, "typed-bucket-delete-confirmation-error");
+    expectValidField(
+      confirmation,
+      "typed-bucket-delete-confirmation-error",
+      "typed-bucket-delete-confirmation-description",
+    );
   });
 });
 
@@ -208,17 +224,25 @@ function ConfirmationHarness({ children }: { children: ReactElement }): ReactEle
   );
 }
 
-function expectInvalidField(control: HTMLElement, message: string, errorId: string): void {
+function expectInvalidField(
+  control: HTMLElement,
+  message: string,
+  errorId: string,
+  descriptionId?: string,
+): void {
   const error = screen.getByText(message);
   expect(error).toHaveAttribute("data-slot", "field-error");
   expect(error).toHaveAttribute("id", errorId);
-  expect(control).toHaveAttribute("aria-describedby", errorId);
+  expect(control).toHaveAttribute(
+    "aria-describedby",
+    descriptionId ? `${descriptionId} ${errorId}` : errorId,
+  );
   expect(control).toHaveAttribute("aria-invalid", "true");
   expect(control.closest('[data-slot="field"]')).toHaveAttribute("data-invalid", "true");
 }
 
-function expectValidField(control: HTMLElement, errorId: string): void {
-  expect(control).not.toHaveAttribute("aria-describedby");
+function expectValidField(control: HTMLElement, errorId: string, descriptionId?: string): void {
+  expect(control.getAttribute("aria-describedby")).toBe(descriptionId ?? null);
   expect(control).toHaveAttribute("aria-invalid", "false");
   expect(control.closest('[data-slot="field"]')).toHaveAttribute("data-invalid", "false");
   expect(document.getElementById(errorId)).not.toBeInTheDocument();

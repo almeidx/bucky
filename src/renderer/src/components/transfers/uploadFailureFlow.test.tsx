@@ -51,10 +51,8 @@ describe("upload failure flow", () => {
         conflictPolicy: "overwrite",
       }),
     );
-    expect(
-      await screen.findByText("Upload start failed: Upload queue unavailable."),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("dialog", { name: uploadDialogName })).toBeInTheDocument();
+    const alert = await within(dialog).findByRole("alert", { name: "Action failed" });
+    expect(alert).toHaveTextContent("Upload start failed: Upload queue unavailable.");
     expect(screen.queryByText("Upload queued.")).not.toBeInTheDocument();
     expect(api.chooseUploadPaths).toHaveBeenCalledOnce();
   });

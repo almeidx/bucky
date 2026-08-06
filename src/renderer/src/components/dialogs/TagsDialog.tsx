@@ -7,10 +7,15 @@ import type { ActiveDialogState } from "./DialogRenderer.types.js";
 import { tagDialogWarnings } from "./tagDialogState.js";
 import { useTagDialogForm } from "./useTagDialogForm.js";
 import type { DialogStateUpdater } from "../../state/dialogStore.js";
-import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog.js";
+import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { Field, FieldError, FieldGroup, FieldLabel } from "../ui/field.js";
 import { Textarea } from "../ui/textarea.js";
 import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
+import { DialogFormCancelButton } from "./DialogFormCancelButton.js";
+import { DialogFormFooter } from "./DialogFormFooter.js";
+import { DialogFormHeaderGroup } from "./DialogFormHeaderGroup.js";
+
+const TAGS_ERROR_ID = "object-tags-error";
 
 interface TagsDialogProps {
   dialog: Extract<ActiveDialogState, { kind: "tags" }>;
@@ -35,13 +40,15 @@ export function TagsDialog({ dialog, setDialog, confirmTags }: TagsDialogProps):
         void form.handleSubmit();
       }}
     >
-      <DialogHeader>
-        <DialogTitle>Tags</DialogTitle>
-        <DialogDescription>
-          Tags are written in place with S3 object tagging. This does not rewrite the object or
-          change the ETag.
-        </DialogDescription>
-      </DialogHeader>
+      <DialogFormHeaderGroup error={dialog.error}>
+        <DialogHeader>
+          <DialogTitle>Tags</DialogTitle>
+          <DialogDescription>
+            Tags are written in place with S3 object tagging. This does not rewrite the object or
+            change the ETag.
+          </DialogDescription>
+        </DialogHeader>
+      </DialogFormHeaderGroup>
       <form.Field name="tags">
         {(field) => {
           const warnings = tagDialogWarnings(field.state.value);
@@ -53,6 +60,7 @@ export function TagsDialog({ dialog, setDialog, confirmTags }: TagsDialogProps):
                   <Field data-invalid={blocked}>
                     <FieldLabel htmlFor="object-tags">Tags</FieldLabel>
                     <Textarea
+                      aria-describedby={blocked ? TAGS_ERROR_ID : undefined}
                       aria-invalid={blocked}
                       aria-label="Tags"
                       id="object-tags"
@@ -62,14 +70,18 @@ export function TagsDialog({ dialog, setDialog, confirmTags }: TagsDialogProps):
                       onChange={(event) => {
                         const tags = event.currentTarget.value;
                         field.handleChange(tags);
-                        setDialog({ ...dialog, tags });
+                        setDialog({ ...dialog, error: undefined, tags });
                       }}
                     />
-                    <FieldError errors={warnings.map((message) => ({ message }))} />
+                    <FieldError
+                      errors={warnings.map((message) => ({ message }))}
+                      id={TAGS_ERROR_ID}
+                    />
                   </Field>
                 </FieldGroup>
               </DialogScrollableBody>
-              <DialogFooter>
+              <DialogFormFooter>
+                <DialogFormCancelButton disabled={isSubmitting} />
                 <form.Subscribe
                   selector={(state) => [state.canSubmit, state.isSubmitting] as const}
                 >
@@ -88,7 +100,7 @@ export function TagsDialog({ dialog, setDialog, confirmTags }: TagsDialogProps):
                     </Button>
                   )}
                 </form.Subscribe>
-              </DialogFooter>
+              </DialogFormFooter>
             </>
           );
         }}

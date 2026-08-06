@@ -79,7 +79,10 @@ describe("manualBucketGuardActionRunner", () => {
 
     await harness.actions.saveManualBucket();
 
-    expect(harness.dialog).toBe(dialog);
+    expect(harness.dialog).toEqual({
+      ...dialog,
+      error: "Manual bucket save failed: Config file is read-only.",
+    });
     expect(harness.loadBucketsWithVisibleBucket).not.toHaveBeenCalled();
     expect(harness.chooseBucket).not.toHaveBeenCalled();
     expect(harness.page.status).toBe("Manual bucket save failed: Config file is read-only.");

@@ -107,7 +107,7 @@ describe("confirmation dialog actions", () => {
     );
     deleteButton = screen.getByRole("button", { name: "Confirm delete" });
     expect(deleteButton).toBeEnabled();
-    await user.click(screen.getByLabelText("Typed delete confirmation"));
+    await user.click(screen.getByLabelText("Confirmation"));
     await user.keyboard("{Enter}");
     expect(confirmDelete).toHaveBeenCalledOnce();
   });
@@ -195,7 +195,7 @@ describe("confirmation dialog actions", () => {
 
   it.each([
     {
-      fieldLabel: "Typed delete confirmation",
+      fieldLabel: "Confirmation",
       name: "object deletion",
       renderScenario: (confirm: () => Promise<void>) =>
         renderConfirmation(
@@ -207,7 +207,7 @@ describe("confirmation dialog actions", () => {
         ),
     },
     {
-      fieldLabel: "Typed bucket delete confirmation",
+      fieldLabel: "Confirmation",
       name: "bucket deletion",
       renderScenario: (confirm: () => Promise<void>) =>
         renderConfirmation(

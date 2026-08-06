@@ -81,6 +81,7 @@ describe("Connection endpoint fields", () => {
     const addressing = screen.getByLabelText("Addressing style");
 
     expect(endpoint).toBeRequired();
+    expect(endpoint.closest('[data-slot="field"]')).toHaveClass("@2xl/field-group:col-span-2");
     expect(region).toBeRequired();
     expect(screen.getByText("Endpoint URL", { selector: "label" })).toHaveAttribute(
       "for",

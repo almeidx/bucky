@@ -98,8 +98,9 @@ describe("uploadActionRunner confirm", () => {
 
     expect(harness.api.startUpload).toHaveBeenCalledOnce();
     expect(harness.latestActiveTab).toHaveBeenCalledTimes(2);
-    expect(harness.setDialog).not.toHaveBeenCalled();
-    expect(harness.dialog).toEqual(dialog);
+    expect(harness.dialog).toEqual(
+      uploadDialog({ error: "Upload start failed: Upload queue unavailable." }),
+    );
     expect(harness.page.status).toBe("Upload start failed: Upload queue unavailable.");
   });
 

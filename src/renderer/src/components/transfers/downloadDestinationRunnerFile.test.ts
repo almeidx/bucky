@@ -35,8 +35,11 @@ describe("downloadDestinationRunner file picker", () => {
 
     await harness.actions.chooseDownloadFileDestination();
 
-    expect(harness.setDialog).not.toHaveBeenCalled();
-    expect(harness.dialog).toEqual(downloadDialog());
+    expect(harness.dialog).toEqual(
+      downloadDialog({
+        error: "Download destination selection failed: Save picker unavailable.",
+      }),
+    );
     expect(harness.page.status).toBe(
       "Download destination selection failed: Save picker unavailable.",
     );

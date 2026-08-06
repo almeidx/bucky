@@ -6,6 +6,7 @@ import type {
   RemoteConflictPolicy,
 } from "../../../shared/types.js";
 import type { DialogSource } from "./dialogSources.js";
+import type { DialogFeedbackState } from "./dialogFeedbackState.js";
 
 export interface MetadataDialogValues {
   contentType?: string;
@@ -15,7 +16,7 @@ export interface MetadataDialogValues {
   userMetadata: Record<string, string>;
 }
 
-export type ConfirmDeleteDialogState = {
+export type ConfirmDeleteDialogState = DialogFeedbackState & {
   kind: "confirm-delete";
   keys: string[];
   prefixes: string[];
@@ -24,7 +25,7 @@ export type ConfirmDeleteDialogState = {
   typed: string;
 };
 
-export type RenameDialogState = {
+export type RenameDialogState = DialogFeedbackState & {
   kind: "rename";
   rows: ObjectRow[];
   source: DialogSource;
@@ -38,14 +39,14 @@ export type RenameDialogState = {
   typedValue?: string;
 };
 
-export type TagsDialogState = {
+export type TagsDialogState = DialogFeedbackState & {
   kind: "tags";
   source: DialogSource;
   key: string;
   tags: string;
 };
 
-export type MetadataDialogState = {
+export type MetadataDialogState = DialogFeedbackState & {
   kind: "metadata";
   source: DialogSource;
   key: string;
@@ -58,7 +59,7 @@ export type MetadataDialogState = {
   original: MetadataDialogValues;
 };
 
-export type PresignDialogState = {
+export type PresignDialogState = DialogFeedbackState & {
   kind: "presign";
   source: DialogSource;
   key: string;

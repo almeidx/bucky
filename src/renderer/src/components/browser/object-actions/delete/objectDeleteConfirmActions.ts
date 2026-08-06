@@ -58,9 +58,13 @@ export function createConfirmObjectDeleteAction({
       if (closeStaleDeleteDialog(source, keys, prefixes)) {
         return;
       }
+      const failure = deleteStartFailedStatus(error);
+      setDialog((current) =>
+        current.kind === "confirm-delete" ? { ...current, error: failure } : current,
+      );
       setObjectPage((current) => ({
         ...current,
-        status: deleteStartFailedStatus(error),
+        status: failure,
       }));
     }
   };

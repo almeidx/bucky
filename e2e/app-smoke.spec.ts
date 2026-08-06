@@ -35,8 +35,14 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
       renameDialog.getByRole("heading", { exact: true, name: "Rename File" }),
     ).toBeVisible();
     await expect(renameDialog.getByText("Bucket root")).toBeVisible();
-    await expect(renameDialog.getByLabel("New file name")).toHaveValue("manifest.json");
-    await expect(renameDialog.getByLabel("New file name")).toBeFocused();
+    const renameName = renameDialog.getByLabel("New name");
+    const renameCancel = renameDialog.getByRole("button", { name: "Cancel" });
+    await expect(renameName).toHaveValue("manifest.json");
+    await expect(renameName).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(renameCancel).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(renameName).toBeFocused();
     await expect(renameDialog.getByLabel("Rename file")).toBeDisabled();
     await renameDialog.getByLabel("Remote conflict policy").selectOption("overwrite");
     await expect(renameDialog.getByLabel("Remote conflict policy")).toHaveValue("overwrite");
@@ -127,7 +133,8 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     const transferHeader = page
       .getByRole("button", { name: "Hide transfers" })
       .locator("xpath=ancestor::*[@data-slot='card-header'][1]");
-    await expect(transferHeader).toContainText("Download queued.");
+    await expect(transferHeader).toContainText("1 in progress");
+    await expect(page.getByRole("article", { name: "Download" })).toContainText("Download queued.");
     await expectTransferDrawerPixels(page);
     await expect(page.locator("[data-slot='dialog-overlay']")).toHaveCount(0);
 

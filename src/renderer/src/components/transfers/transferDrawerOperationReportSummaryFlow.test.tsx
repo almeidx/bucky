@@ -151,7 +151,7 @@ describe("transfer drawer operation report summary flow", () => {
         selector: '[data-slot="card-title"] [data-slot="badge"]',
       }),
     ).toBeVisible();
-    expect(screen.getAllByText(/Prefix totals are still being discovered/u)).toHaveLength(2);
+    expect(screen.getAllByText(/Prefix totals are still being discovered/u)).toHaveLength(1);
   });
 
   it("does not show recursive unknown-total wording for direct download summaries", async () => {
@@ -183,7 +183,7 @@ describe("transfer drawer operation report summary flow", () => {
         selector: '[data-slot="card-title"] [data-slot="badge"]',
       }),
     ).toBeVisible();
-    expect(screen.getAllByText(report.summary)).toHaveLength(2);
+    expect(screen.getAllByText(report.summary)).toHaveLength(1);
     expect(screen.queryByText(/Prefix totals are still being discovered/u)).not.toBeInTheDocument();
   });
 });

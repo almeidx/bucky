@@ -28,7 +28,7 @@ describe("single-file object rename prefix flow", () => {
     clearRenameMocks(api);
 
     const dialog = await openRenameFileDialogWithF2(user);
-    const nameInput = within(dialog).getByLabelText("New file name");
+    const nameInput = within(dialog).getByLabelText("New name");
 
     expect(nameInput).toHaveValue("meta.json");
 

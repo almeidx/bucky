@@ -47,7 +47,7 @@ export async function typePinnedRemovalConfirmation(
   dialog: HTMLElement,
   bucketName = missingPinnedBucketName,
 ): Promise<void> {
-  await user.type(within(dialog).getByLabelText("Typed bucket delete confirmation"), bucketName);
+  await user.type(within(dialog).getByLabelText("Confirmation"), bucketName);
 }
 
 export async function confirmPinnedRemoval(user: UserEvent, dialog: HTMLElement): Promise<void> {

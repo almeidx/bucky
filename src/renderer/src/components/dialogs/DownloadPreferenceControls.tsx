@@ -25,7 +25,6 @@ export function DownloadPreferenceControls({
             {(field) => (
               <Field orientation="horizontal">
                 <Checkbox
-                  aria-label="Remember as default download directory"
                   checked={field.state.value}
                   id="remember-default-download-directory"
                   name={field.name}
@@ -46,7 +45,6 @@ export function DownloadPreferenceControls({
           {(field) => (
             <Field orientation="horizontal">
               <Checkbox
-                aria-label="Always ask for download destination"
                 checked={field.state.value}
                 id="always-ask-download-destination"
                 name={field.name}

@@ -4,11 +4,14 @@ import { Check } from "lucide-react";
 import { Alert, AlertDescription } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { Spinner } from "#components/ui/spinner";
-import { DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog.js";
+import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { metadataRewriteRestoreWarning } from "../../../../shared/model.js";
 import type { DialogStateUpdater, MetadataDialogState } from "../../state/dialogStore.js";
 import { MetadataRewriteFields } from "./MetadataRewriteFields.js";
 import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
+import { DialogFormCancelButton } from "./DialogFormCancelButton.js";
+import { DialogFormFooter } from "./DialogFormFooter.js";
+import { DialogFormHeaderGroup } from "./DialogFormHeaderGroup.js";
 import {
   metadataDialogHasChanges,
   metadataDialogHasDuplicateUserMetadata,
@@ -45,9 +48,14 @@ export function MetadataRewriteDialog({
         void form.handleSubmit();
       }}
     >
-      <DialogHeader>
-        <DialogTitle>Metadata Rewrite</DialogTitle>
-      </DialogHeader>
+      <DialogFormHeaderGroup error={dialog.error}>
+        <DialogHeader>
+          <DialogTitle>Metadata Rewrite</DialogTitle>
+          <DialogDescription>
+            Review the object headers and user metadata to replace.
+          </DialogDescription>
+        </DialogHeader>
+      </DialogFormHeaderGroup>
       <form.Subscribe
         selector={(state) => [state.values, state.canSubmit, state.isSubmitting] as const}
       >
@@ -76,7 +84,8 @@ export function MetadataRewriteDialog({
                   </Alert>
                 ))}
               </DialogScrollableBody>
-              <DialogFooter>
+              <DialogFormFooter>
+                <DialogFormCancelButton disabled={isSubmitting} />
                 <Button
                   aria-label={isSubmitting ? "Rewriting metadata" : "Confirm metadata rewrite"}
                   disabled={
@@ -96,7 +105,7 @@ export function MetadataRewriteDialog({
                   )}
                   {isSubmitting ? "Rewriting" : "Rewrite"}
                 </Button>
-              </DialogFooter>
+              </DialogFormFooter>
             </>
           );
         }}

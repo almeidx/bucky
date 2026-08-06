@@ -1,5 +1,5 @@
 import type { RendererSnapshot } from "../../../../shared/types.js";
-import type { DialogState } from "../../state/dialogStore.js";
+import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
 import {
   downloadConfirmationDestinationIntent,
@@ -21,6 +21,7 @@ interface DownloadConfirmationDestinationOptions {
   dialog: DownloadDialogState;
   snapshot?: RendererSnapshot;
   staleGuards: DownloadStaleGuards;
+  setDialog(update: DialogStateUpdater): void;
   setObjectPage(update: ObjectPageUpdater): void;
 }
 
@@ -29,6 +30,7 @@ export async function resolveDownloadConfirmationDestination({
   dialog,
   snapshot,
   staleGuards,
+  setDialog,
   setObjectPage,
 }: DownloadConfirmationDestinationOptions): Promise<DownloadConfirmationDestinationResolution> {
   const source = dialog.source;
@@ -54,9 +56,13 @@ export async function resolveDownloadConfirmationDestination({
     if (staleGuards.closeStaleDownloadDialog(source)) {
       return { kind: "aborted" };
     }
+    const failure = downloadConfirmationDestinationSelectionFailedStatus(error);
+    setDialog((current) =>
+      current.kind === "download" ? { ...current, error: failure } : current,
+    );
     setObjectPage((current) => ({
       ...current,
-      status: downloadConfirmationDestinationSelectionFailedStatus(error),
+      status: failure,
     }));
     return { kind: "aborted" };
   }

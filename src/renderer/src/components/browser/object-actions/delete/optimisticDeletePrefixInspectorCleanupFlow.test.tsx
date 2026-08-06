@@ -94,7 +94,7 @@ describe("optimistic delete prefix inspector cleanup flow", () => {
     );
 
     await user.click(screen.getByLabelText("Delete"));
-    await user.type(await screen.findByLabelText("Typed delete confirmation"), "configs/");
+    await user.type(await screen.findByLabelText("Confirmation"), "configs/");
     await user.click(screen.getByLabelText("Confirm delete"));
 
     await waitFor(() =>

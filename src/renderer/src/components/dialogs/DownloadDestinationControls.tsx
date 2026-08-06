@@ -9,6 +9,8 @@ import {
 import type { DownloadDialogModel } from "./dialogContentState.js";
 import type { DownloadDialogFormApi } from "./useDownloadDialogForm.js";
 
+const DOWNLOAD_DESTINATION_DESCRIPTION_ID = "download-destination-description";
+
 interface DownloadDestinationControlsProps {
   disabled?: boolean;
   form: DownloadDialogFormApi;
@@ -36,7 +38,9 @@ export function DownloadDestinationControls({
           <FieldLabel htmlFor="download-destination">Download destination</FieldLabel>
           <InputGroup>
             <InputGroupInput
-              aria-label="Download destination"
+              aria-describedby={
+                model.exactFilePathMessage ? DOWNLOAD_DESTINATION_DESCRIPTION_ID : undefined
+              }
               id="download-destination"
               name={field.name}
               value={field.state.value}
@@ -48,9 +52,8 @@ export function DownloadDestinationControls({
               }}
               placeholder={model.destinationPlaceholder}
             />
-            <InputGroupAddon align="inline-end">
+            <InputGroupAddon align="block-end">
               <InputGroupButton
-                aria-label="Choose download destination"
                 disabled={disabled}
                 onClick={() => void chooseDestination()}
                 type="button"
@@ -59,7 +62,6 @@ export function DownloadDestinationControls({
               </InputGroupButton>
               {model.showSaveAsFileButton && (
                 <InputGroupButton
-                  aria-label="Choose exact download file"
                   disabled={disabled}
                   onClick={() => void chooseFileDestination()}
                   type="button"
@@ -70,7 +72,9 @@ export function DownloadDestinationControls({
             </InputGroupAddon>
           </InputGroup>
           {model.exactFilePathMessage && (
-            <FieldDescription>{model.exactFilePathMessage}</FieldDescription>
+            <FieldDescription id={DOWNLOAD_DESTINATION_DESCRIPTION_ID}>
+              {model.exactFilePathMessage}
+            </FieldDescription>
           )}
         </Field>
       )}

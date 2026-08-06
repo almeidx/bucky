@@ -49,9 +49,11 @@ export function createTagActions({
       if (closeStaleTagsDialog(plan.identity)) {
         return;
       }
+      const failure = tagSubmitFailureStatus(error);
+      setDialog((current) => (current.kind === "tags" ? { ...current, error: failure } : current));
       setObjectPage((current) => ({
         ...current,
-        status: tagSubmitFailureStatus(error),
+        status: failure,
       }));
     }
   }

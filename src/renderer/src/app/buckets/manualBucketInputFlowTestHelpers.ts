@@ -4,7 +4,7 @@ import { chooseSidebarBucketAction } from "../../components/chrome/sidebarBucket
 
 export const manualBucketDialogName = "Manual Bucket";
 export const manualBucketHeadingName = "Manual Bucket";
-export const manualBucketInputName = "Manual bucket name";
+export const manualBucketInputName = "Bucket name";
 
 export async function openManualBucketDialog(user: UserEvent): Promise<HTMLElement> {
   await chooseSidebarBucketAction(user, "Add manual bucket");

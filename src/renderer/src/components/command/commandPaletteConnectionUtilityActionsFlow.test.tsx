@@ -33,7 +33,7 @@ describe("command palette connection utility actions flow", () => {
     await runPaletteCommand(user, "Import Connections", "import");
 
     await waitFor(() => expect(api.importCandidates).toHaveBeenCalledOnce());
-    await user.click(await screen.findByLabelText("Close dialog"));
+    await user.click(await screen.findByRole("button", { name: "Cancel" }));
 
     const bucketInput = await openCommandPaletteWithControlK(user);
     await user.type(bucketInput, "Bucket");

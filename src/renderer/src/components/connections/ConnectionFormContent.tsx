@@ -16,6 +16,7 @@ interface ConnectionFormContentProps extends Omit<ConnectionFormProps, "onSubmit
 
 export function ConnectionFormContent({
   connection,
+  error,
   form,
   importAvailable,
   importCandidates,
@@ -48,6 +49,7 @@ export function ConnectionFormContent({
         <ConnectionFormSections
           canSubmit={canSubmit}
           connection={connection}
+          error={error}
           form={form}
           importAvailable={importAvailable}
           importCandidates={importCandidates}

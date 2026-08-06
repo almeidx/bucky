@@ -29,12 +29,12 @@ describe("object delete prefix flow", () => {
       expect(await screen.findByText(/Delete creates a delete marker/u)).toBeInTheDocument();
       expect(screen.getByText(/the total is still being discovered/u)).toBeInTheDocument();
       expect(screen.getByLabelText("Confirm delete")).toBeDisabled();
-      await user.type(screen.getByLabelText("Typed delete confirmation"), "wrong/");
+      await user.type(screen.getByLabelText("Confirmation"), "wrong/");
       expect(screen.getByLabelText("Confirm delete")).toBeDisabled();
       await user.keyboard("{Enter}");
       expect(api.startDelete).not.toHaveBeenCalled();
-      await user.clear(screen.getByLabelText("Typed delete confirmation"));
-      await user.type(screen.getByLabelText("Typed delete confirmation"), "configs/");
+      await user.clear(screen.getByLabelText("Confirmation"));
+      await user.type(screen.getByLabelText("Confirmation"), "configs/");
       expect(screen.getByLabelText("Confirm delete")).toBeEnabled();
       await user.click(screen.getByLabelText("Confirm delete"));
 
@@ -54,7 +54,7 @@ describe("object delete prefix flow", () => {
     expect(api.bucketVersioning).toHaveBeenCalledWith(connectionId, "example-backups");
     expect(await screen.findByText(/Type the exact prefix before deleting/u)).toBeInTheDocument();
     expect(screen.queryByText(/Delete creates a delete marker/u)).not.toBeInTheDocument();
-    const typedConfirmation = screen.getByLabelText("Typed delete confirmation");
+    const typedConfirmation = screen.getByLabelText("Confirmation");
     expect(typedConfirmation).toHaveValue("");
     expect(screen.getByLabelText("Confirm delete")).toBeDisabled();
 

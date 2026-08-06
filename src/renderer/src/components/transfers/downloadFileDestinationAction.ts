@@ -34,9 +34,13 @@ export function createDownloadFileDestinationAction({
       if (closeStaleDownloadDialog(source)) {
         return;
       }
+      const failure = downloadDestinationSelectionFailedStatus(error);
+      setDialog((current) =>
+        current.kind === "download" ? { ...current, error: failure } : current,
+      );
       setObjectPage((current) => ({
         ...current,
-        status: downloadDestinationSelectionFailedStatus(error),
+        status: failure,
       }));
     }
   };

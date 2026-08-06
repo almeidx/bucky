@@ -4,14 +4,18 @@ import { type ReactElement } from "react";
 import { Button } from "#components/ui/button";
 import { Spinner } from "#components/ui/spinner";
 import type { PresignResult } from "../../../../shared/types.js";
-import { DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog.js";
+import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
+import { DialogFormCancelButton } from "./DialogFormCancelButton.js";
+import { DialogFormFooter } from "./DialogFormFooter.js";
+import { DialogFormHeaderGroup } from "./DialogFormHeaderGroup.js";
 import { PresignDialogFields } from "./PresignDialogFields.js";
 import { PresignDialogResult } from "./PresignDialogResult.js";
 import { usePresignDialogForm } from "./usePresignDialogForm.js";
 
 export function PresignDialog({
   expires,
+  error,
   filename,
   result,
   confirmPresign,
@@ -20,6 +24,7 @@ export function PresignDialog({
   onFilenameChange,
 }: {
   expires: number;
+  error?: string;
   filename: string;
   result?: PresignResult;
   confirmPresign(): void | Promise<void>;
@@ -43,9 +48,14 @@ export function PresignDialog({
         void form.handleSubmit();
       }}
     >
-      <DialogHeader>
-        <DialogTitle>Presigned GET</DialogTitle>
-      </DialogHeader>
+      <DialogFormHeaderGroup error={error}>
+        <DialogHeader>
+          <DialogTitle>Presigned GET</DialogTitle>
+          <DialogDescription>
+            Create a temporary download URL for the selected object.
+          </DialogDescription>
+        </DialogHeader>
+      </DialogFormHeaderGroup>
       <DialogScrollableBody>
         <PresignDialogFields
           form={form}
@@ -54,7 +64,8 @@ export function PresignDialog({
         />
         <PresignDialogResult result={result} copyPresignedUrl={copyPresignedUrl} />
       </DialogScrollableBody>
-      <DialogFooter>
+      <DialogFormFooter>
+        <DialogFormCancelButton disabled={isSubmitting} />
         <form.Subscribe selector={(state) => [state.canSubmit, state.isSubmitting] as const}>
           {([canSubmit, isSubmitting]) => (
             <Button
@@ -71,7 +82,7 @@ export function PresignDialog({
             </Button>
           )}
         </form.Subscribe>
-      </DialogFooter>
+      </DialogFormFooter>
     </form>
   );
 }

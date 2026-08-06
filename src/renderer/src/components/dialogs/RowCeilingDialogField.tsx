@@ -41,7 +41,6 @@ export function RowCeilingDialogField({
             <Input
               aria-describedby={!isValid ? ROW_CEILING_ERROR_ID : undefined}
               aria-invalid={!isValid}
-              aria-label="New row soft ceiling"
               id="row-soft-ceiling-input"
               min={dialog.loadedCount}
               name={field.name}

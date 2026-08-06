@@ -26,14 +26,14 @@ describe("upload entrypoint flow", () => {
     screen.getByLabelText("Object list").focus();
     await user.keyboard("{Control>}u{/Control}");
     expect(await screen.findByRole("dialog", { name: uploadDialogName })).toBeInTheDocument();
-    await user.click(screen.getByLabelText("Close dialog"));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: uploadDialogName })).not.toBeInTheDocument(),
     );
 
     await emitNativeMenuCommand(api, "upload");
     expect(await screen.findByRole("dialog", { name: uploadDialogName })).toBeInTheDocument();
-    await user.click(screen.getByLabelText("Close dialog"));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: uploadDialogName })).not.toBeInTheDocument(),
     );

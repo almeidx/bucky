@@ -30,6 +30,7 @@ export type {
   TransferDialogState,
   UploadDialogState,
 } from "./dialogTransferState.js";
+export type { DialogFeedbackState } from "./dialogFeedbackState.js";
 
 export type EmptyDialogState = { kind: "none" };
 

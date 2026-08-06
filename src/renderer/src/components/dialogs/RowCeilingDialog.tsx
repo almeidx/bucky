@@ -7,6 +7,7 @@ import { FieldGroup } from "../ui/field.js";
 import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
 import { RowCeilingDialogActions } from "./RowCeilingDialogActions.js";
 import { RowCeilingDialogField } from "./RowCeilingDialogField.js";
+import { DialogFormHeaderGroup } from "./DialogFormHeaderGroup.js";
 import {
   isValidRowCeilingDialogFormValues,
   useRowCeilingDialogForm,
@@ -43,13 +44,15 @@ export function RowCeilingDialog({
         void form.handleSubmit();
       }}
     >
-      <DialogHeader>
-        <DialogTitle>Row Soft Ceiling</DialogTitle>
-        <DialogDescription>
-          {formatCount(dialog.loadedCount)} rows are loaded and more rows are available. Continuing
-          may use substantial memory.
-        </DialogDescription>
-      </DialogHeader>
+      <DialogFormHeaderGroup error={dialog.error}>
+        <DialogHeader>
+          <DialogTitle>Row Soft Ceiling</DialogTitle>
+          <DialogDescription>
+            {formatCount(dialog.loadedCount)} rows are loaded and more rows are available.
+            Continuing may use substantial memory.
+          </DialogDescription>
+        </DialogHeader>
+      </DialogFormHeaderGroup>
       <DialogScrollableBody>
         <FieldGroup>
           <RowCeilingDialogField

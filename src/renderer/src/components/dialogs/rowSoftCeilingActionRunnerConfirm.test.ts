@@ -51,7 +51,10 @@ describe("rowSoftCeilingActionRunner confirmation", () => {
     await harness.actions.confirmRowSoftCeiling();
 
     expect(harness.appliedSnapshots).toEqual([]);
-    expect(harness.dialog).toBe(dialog);
+    expect(harness.dialog).toEqual({
+      ...dialog,
+      error: "Row soft ceiling save failed: Config store unavailable.",
+    });
     expect(harness.page.status).toBe("Row soft ceiling save failed: Config store unavailable.");
   });
 });

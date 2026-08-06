@@ -59,9 +59,13 @@ export function createRowSoftCeilingActions({
     try {
       next = await api.setRowSoftCeiling(nextCeiling);
     } catch (error) {
+      const failure = rowSoftCeilingSaveFailureStatus(error);
+      setDialog((current) =>
+        current.kind === "row-ceiling" ? { ...current, error: failure } : current,
+      );
       setObjectPage((current) => ({
         ...current,
-        status: rowSoftCeilingSaveFailureStatus(error),
+        status: failure,
       }));
       return;
     }

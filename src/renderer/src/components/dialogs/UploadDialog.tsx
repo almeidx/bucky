@@ -6,15 +6,19 @@ import { pluralize } from "../../formatters.js";
 import { PreviewItemList } from "#components/PreviewItemList";
 import { Button } from "#components/ui/button";
 import { Spinner } from "#components/ui/spinner";
-import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog.js";
+import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { Field, FieldGroup, FieldLabel } from "../ui/field.js";
 import { NativeSelect, NativeSelectOption } from "../ui/native-select.js";
 import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
+import { DialogFormCancelButton } from "./DialogFormCancelButton.js";
+import { DialogFormFooter } from "./DialogFormFooter.js";
+import { DialogFormHeaderGroup } from "./DialogFormHeaderGroup.js";
 import { useUploadDialogForm } from "./useUploadDialogForm.js";
 
 export function UploadDialog({
   bucket,
   conflictPolicy,
+  error,
   paths,
   prefix,
   confirmUpload,
@@ -22,6 +26,7 @@ export function UploadDialog({
 }: {
   bucket: string;
   conflictPolicy: UploadRequest["conflictPolicy"];
+  error?: string;
   paths: string[];
   prefix: string;
   confirmUpload(): void | Promise<void>;
@@ -43,13 +48,15 @@ export function UploadDialog({
         void form.handleSubmit();
       }}
     >
-      <DialogHeader>
-        <DialogTitle>Upload</DialogTitle>
-        <DialogDescription>
-          Upload {pluralize(paths.length, "local item")} to {bucket}
-          {prefix ? ` under ${prefix}` : ""}.
-        </DialogDescription>
-      </DialogHeader>
+      <DialogFormHeaderGroup error={error}>
+        <DialogHeader>
+          <DialogTitle>Upload</DialogTitle>
+          <DialogDescription>
+            Upload {pluralize(paths.length, "local item")} to {bucket}
+            {prefix ? ` under ${prefix}` : ""}.
+          </DialogDescription>
+        </DialogHeader>
+      </DialogFormHeaderGroup>
       <DialogScrollableBody>
         <PreviewItemList
           aria-label="Items to upload"
@@ -88,7 +95,8 @@ export function UploadDialog({
           </form.Field>
         </FieldGroup>
       </DialogScrollableBody>
-      <DialogFooter>
+      <DialogFormFooter>
+        <DialogFormCancelButton disabled={isSubmitting} />
         <form.Subscribe selector={(state) => [state.canSubmit, state.isSubmitting] as const}>
           {([canSubmit, isSubmitting]) => (
             <Button
@@ -105,7 +113,7 @@ export function UploadDialog({
             </Button>
           )}
         </form.Subscribe>
-      </DialogFooter>
+      </DialogFormFooter>
     </form>
   );
 }

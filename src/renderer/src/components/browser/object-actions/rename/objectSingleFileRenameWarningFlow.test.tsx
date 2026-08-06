@@ -26,7 +26,7 @@ describe("single-file object rename warning flow", () => {
     clearRenameMocks(api);
 
     const dialog = await openRenameFileDialogWithF2(user);
-    const nameInput = within(dialog).getByLabelText("New file name");
+    const nameInput = within(dialog).getByLabelText("New name");
     await typeRenameTarget(user, dialog, "schema.json");
     await user.selectOptions(within(dialog).getByLabelText("Remote conflict policy"), "overwrite");
 

@@ -1,7 +1,7 @@
 /* @vitest-environment jsdom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -35,6 +35,7 @@ describe("object selection delete failure flow", () => {
 
       await chooseInspectorAction(user, "Delete object");
       expect(await screen.findByText("Delete manifest.json?")).toBeInTheDocument();
+      const dialog = screen.getByRole("alertdialog", { name: "Delete" });
       await user.click(screen.getByLabelText("Confirm delete"));
 
       await waitFor(() =>
@@ -45,10 +46,10 @@ describe("object selection delete failure flow", () => {
           prefixes: [],
         }),
       );
-      expect(
-        await screen.findByText("Delete start failed: Delete queue unavailable."),
-      ).toBeInTheDocument();
-      expect(screen.getByRole("alertdialog", { name: "Delete" })).toBeInTheDocument();
+      expect(await within(dialog).findByRole("alert", { name: "Action failed" })).toHaveTextContent(
+        "Delete start failed: Delete queue unavailable.",
+      );
+      expect(dialog).toBeInTheDocument();
       expect(screen.getByLabelText("Confirm delete")).toBeEnabled();
       await nextTick();
       expect(unhandled).toEqual([]);

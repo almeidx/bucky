@@ -122,8 +122,10 @@ describe("transfer drawer transfer list flow", () => {
     expect(transferView.getByText(/Failed .* Network dropped\./u)).toBeInTheDocument();
     expect(transferView.queryByText(/Succeeded .* Download complete\./u)).not.toBeInTheDocument();
     expect(transferView.getByText("Queued · 0 B downloaded")).toBeInTheDocument();
+    expect(screen.getByText("4 in progress · 1 needs attention")).toBeInTheDocument();
 
     await user.click(screen.getByRole("tab", { name: /History/u }));
+    expect(screen.getByText("1 recent entry")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Toggle recent transfers (1)" }));
 
     expect(screen.getByText(/Succeeded .* Download complete\./u)).toBeInTheDocument();

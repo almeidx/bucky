@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { DialogScrollableBody } from "../dialogs/DialogScrollableBody.js";
+import { DialogFormHeaderGroup } from "../dialogs/DialogFormHeaderGroup.js";
 import { ConnectionFormActions } from "./ConnectionFormActions.js";
 import { ConnectionFormFieldGroups } from "./ConnectionFormFieldGroups.js";
 import { ConnectionFormHeader } from "./ConnectionFormHeader.js";
@@ -25,6 +26,7 @@ interface ConnectionFormSectionsProps extends Omit<ConnectionFormProps, "onSubmi
 export function ConnectionFormSections({
   canSubmit,
   connection,
+  error,
   form,
   importAvailable,
   importCandidates,
@@ -53,7 +55,9 @@ export function ConnectionFormSections({
 }: ConnectionFormSectionsProps): ReactElement {
   return (
     <>
-      <ConnectionFormHeader connection={connection} provider={values.provider} />
+      <DialogFormHeaderGroup error={error}>
+        <ConnectionFormHeader connection={connection} provider={values.provider} />
+      </DialogFormHeaderGroup>
       <DialogScrollableBody>
         <ConnectionFormImportSlot
           connection={connection}

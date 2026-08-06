@@ -47,7 +47,7 @@ describe("manual bucket sidebar open flow", () => {
     const user = userEvent.setup();
 
     await chooseSidebarBucketAction(user, "Add manual bucket");
-    await user.type(screen.getByLabelText("Manual bucket name"), "s3://reports/archive/2026.csv");
+    await user.type(screen.getByLabelText("Bucket name"), "s3://reports/archive/2026.csv");
     await user.click(screen.getByRole("button", { name: "Save and open manual bucket" }));
 
     await waitFor(() =>
@@ -109,7 +109,7 @@ describe("manual bucket sidebar open flow", () => {
     listPrefix.mockClear();
 
     await chooseSidebarBucketAction(user, "Add manual bucket");
-    await user.type(screen.getByLabelText("Manual bucket name"), "logs");
+    await user.type(screen.getByLabelText("Bucket name"), "logs");
     await user.click(screen.getByRole("button", { name: "Save and open manual bucket" }));
 
     expect(api.updateConnection).not.toHaveBeenCalled();

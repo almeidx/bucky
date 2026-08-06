@@ -72,7 +72,7 @@ describe("object delete multi-prefix flow", () => {
 
     expect(api.bucketVersioning).toHaveBeenCalledWith(connectionId, "example-backups");
     expect(await screen.findByText(/Type the bucket name before deleting/u)).toBeInTheDocument();
-    const typedConfirmation = screen.getByLabelText("Typed delete confirmation");
+    const typedConfirmation = screen.getByLabelText("Confirmation");
     expect(typedConfirmation).toHaveValue("");
     expect(screen.getByLabelText("Confirm delete")).toBeDisabled();
 

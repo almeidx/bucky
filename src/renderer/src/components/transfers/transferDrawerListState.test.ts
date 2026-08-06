@@ -13,6 +13,7 @@ import {
   partitionTransferActivity,
   transferActivityEntryCount,
   transferActivitySummary,
+  transferActivityTabSummary,
   transferActivityTabHasEntries,
 } from "./transferDrawerListState.js";
 
@@ -86,6 +87,18 @@ describe("transferDrawerListState", () => {
       "1 recent entry",
     );
     expect(transferActivitySummary(partitionTransferActivity([], []))).toBe("No transfer activity");
+  });
+
+  it("summarizes the selected activity tab", () => {
+    const sections = partitionTransferActivity(
+      [transfer(1, "running"), transfer(2, "succeeded")],
+      [],
+    );
+    expect(transferActivityTabSummary(sections, "active")).toBe("1 in progress");
+    expect(transferActivityTabSummary(sections, "history")).toBe("1 recent entry");
+
+    const reports = partitionTransferActivity([], [report(1, "succeeded")]);
+    expect(transferActivityTabSummary(reports, "history")).toBe("Download update.");
   });
 });
 
