@@ -41,7 +41,7 @@ describe("E2E preload mock connections", () => {
       acceptedTlsWarning: false,
       pinnedBuckets: ["reports", "logs"],
       status: "unverified",
-      secretStorage: "keyring",
+      secretStorage: "safe-storage",
     });
     expect(createdConnection).not.toHaveProperty("plaintextSecret");
 

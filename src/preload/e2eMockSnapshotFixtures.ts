@@ -47,7 +47,7 @@ export function makeSnapshot(state: AppState): RendererSnapshot {
           pinnedBuckets: ["example-backups"],
           bucketRegions: {},
           status: "verified",
-          secretStorage: "keyring",
+          secretStorage: "safe-storage",
           createdAt: e2eTimestamp,
           updatedAt: e2eTimestamp,
         },

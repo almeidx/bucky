@@ -27,7 +27,7 @@ export async function loadMainCapabilities(
     warnings: [
       ...(!keyringAvailable
         ? [
-            "Secret Service keyring is unavailable; explicit consent is required before plaintext credential storage.",
+            "Secure credential storage is unavailable; explicit consent is required before plaintext credential storage.",
           ]
         : []),
       ...(!imports.awsReadable ? ["AWS CLI import files are unreadable or absent."] : []),

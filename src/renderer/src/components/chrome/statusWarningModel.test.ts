@@ -11,7 +11,7 @@ describe("statusWarningModel", () => {
         capabilityWarnings: [
           "Desktop integration fallback active.",
           "AWS CLI import files are unreadable or absent.",
-          "Secret Service keyring is unavailable; explicit consent is required before plaintext credential storage.",
+          "Secure credential storage is unavailable; explicit consent is required before plaintext credential storage.",
           "rclone import file is unreadable or absent.",
         ],
         dismissedWarningKeys: new Set(),

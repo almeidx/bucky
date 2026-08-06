@@ -34,5 +34,5 @@ export function normalizeConfig(input: Partial<AppConfig>): AppConfig {
 }
 
 function isSupportedSchemaVersion(value: unknown): boolean {
-  return value === undefined || value === 0 || value === CONFIG_SCHEMA_VERSION;
+  return value === undefined || value === 0 || value === 1 || value === CONFIG_SCHEMA_VERSION;
 }

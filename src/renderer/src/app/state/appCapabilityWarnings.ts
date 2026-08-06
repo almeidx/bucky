@@ -7,7 +7,7 @@ export function isImportCapabilityWarning(message: string): boolean {
 }
 
 export function isSecretStorageCapabilityWarning(message: string): boolean {
-  return /(?:secret service|keyring|plaintext fallback)/iu.test(message);
+  return /(?:secure credential storage|secret service|keyring|plaintext fallback)/iu.test(message);
 }
 
 export function isSetupOnlyCapabilityWarning(message: string): boolean {

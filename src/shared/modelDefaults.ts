@@ -1,4 +1,8 @@
-import { DEFAULT_CONNECTION_CONCURRENCY, DEFAULT_ROW_SOFT_CEILING } from "./constants.js";
+import {
+  CONFIG_SCHEMA_VERSION,
+  DEFAULT_CONNECTION_CONCURRENCY,
+  DEFAULT_ROW_SOFT_CEILING,
+} from "./constants.js";
 import type { AppConfig, AppState, BrowseTabState } from "./types.js";
 
 export function nowIso(): string {
@@ -16,7 +20,7 @@ export function createId<T extends string>(prefix: string): string & { readonly 
 
 export function defaultConfig(): AppConfig {
   return {
-    schemaVersion: 1,
+    schemaVersion: CONFIG_SCHEMA_VERSION,
     rowSoftCeiling: DEFAULT_ROW_SOFT_CEILING,
     alwaysAskDownloadDirectory: false,
     verboseLogging: false,

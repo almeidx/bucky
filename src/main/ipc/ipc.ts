@@ -76,8 +76,14 @@ export async function snapshot(context: IpcContext): Promise<RendererSnapshot> {
 function rendererConfig(config: AppConfig): RendererConfig {
   return {
     ...config,
-    connections: config.connections.map(({ plaintextSecret: _plaintextSecret, ...connection }) => ({
-      ...connection,
-    })),
+    connections: config.connections.map(
+      ({
+        plaintextSecret: _plaintextSecret,
+        safeStorageSecret: _safeStorageSecret,
+        ...connection
+      }) => ({
+        ...connection,
+      }),
+    ),
   };
 }

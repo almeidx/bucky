@@ -29,6 +29,11 @@ export interface StoredPlaintextSecret extends SecretPayload {
   disclosureAcceptedAt: string;
 }
 
+export interface StoredSafeStorageSecret {
+  version: 1;
+  ciphertext: string;
+}
+
 export interface ConnectionMetadata {
   id: ConnectionId;
   displayName: string;
@@ -46,6 +51,7 @@ export interface ConnectionMetadata {
   status: ConnectionStatus;
   lastValidation?: ValidationResult;
   secretStorage: SecretStorageKind;
+  safeStorageSecret?: StoredSafeStorageSecret;
   plaintextSecret?: StoredPlaintextSecret;
   createdAt: string;
   updatedAt: string;
@@ -60,7 +66,10 @@ export interface AppConfig {
   connections: ConnectionMetadata[];
 }
 
-export type RendererConnectionMetadata = Omit<ConnectionMetadata, "plaintextSecret">;
+export type RendererConnectionMetadata = Omit<
+  ConnectionMetadata,
+  "safeStorageSecret" | "plaintextSecret"
+>;
 
 export interface RendererConfig extends Omit<AppConfig, "connections"> {
   connections: RendererConnectionMetadata[];

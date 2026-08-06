@@ -19,12 +19,16 @@ import {
   normalizeProvider,
 } from "./configStoreConnectionFieldNormalization.js";
 import { normalizeValidationResult } from "./configStoreValidationNormalization.js";
+import { normalizeSafeStorageCiphertext } from "../security/safeStorageCiphertext.js";
 
 export { buildCreatedConnection, buildUpdatedConnection } from "./configStoreConnectionBuilders.js";
 
 export function normalizeConnection(input: Partial<ConnectionMetadata>): ConnectionMetadata {
   const at = nowIso();
   const plaintextSecret = normalizePlaintextSecret(input.plaintextSecret);
+  const safeStorageSecret = plaintextSecret
+    ? undefined
+    : normalizeSafeStorageCiphertext(input.safeStorageSecret);
   return {
     id: normalizeConnectionId(input.id),
     displayName: normalizeString(input.displayName, "Untitled connection"),
@@ -41,7 +45,8 @@ export function normalizeConnection(input: Partial<ConnectionMetadata>): Connect
     bucketRegions: normalizeStringRecord(input.bucketRegions),
     status: normalizeConnectionStatus(input.status),
     lastValidation: normalizeValidationResult(input.lastValidation),
-    secretStorage: plaintextSecret ? "plaintext" : "keyring",
+    secretStorage: plaintextSecret ? "plaintext" : safeStorageSecret ? "safe-storage" : "keyring",
+    safeStorageSecret,
     plaintextSecret,
     createdAt: normalizeTimestamp(input.createdAt, at),
     updatedAt: normalizeTimestamp(input.updatedAt, at),

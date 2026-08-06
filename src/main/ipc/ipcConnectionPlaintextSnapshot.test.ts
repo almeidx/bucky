@@ -49,6 +49,10 @@ describe("IPC connection plaintext snapshots", () => {
             bucketRegions: {},
             status: "unverified",
             secretStorage: "plaintext",
+            safeStorageSecret: {
+              version: 1,
+              ciphertext: Buffer.from("encrypted-secret").toString("base64"),
+            },
             plaintextSecret: {
               accessKeyId: "AKIA_SECRET",
               secretAccessKey: "raw-secret",
@@ -91,6 +95,10 @@ describe("IPC connection plaintext snapshots", () => {
       },
     });
     expect(result).not.toHaveProperty("config.connections.0.plaintextSecret");
+    expect(result).not.toHaveProperty("config.connections.0.safeStorageSecret");
+    expect(JSON.stringify(result)).not.toContain(
+      Buffer.from("encrypted-secret").toString("base64"),
+    );
     expect(JSON.stringify(result)).not.toContain("raw-secret");
     expect(JSON.stringify(result)).not.toContain("raw-token");
   });

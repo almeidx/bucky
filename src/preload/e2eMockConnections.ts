@@ -30,7 +30,7 @@ export function buildCreatedConnection(
     pinnedBuckets: normalizeStringList(input.pinnedBuckets),
     bucketRegions: {},
     status: "unverified",
-    secretStorage: "keyring",
+    secretStorage: "safe-storage",
     createdAt: e2eTimestamp,
     updatedAt: e2eTimestamp,
   };

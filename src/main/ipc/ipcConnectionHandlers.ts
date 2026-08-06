@@ -79,10 +79,10 @@ export function registerConnectionIpc(host: ConnectionIpcHost): void {
   ipcMain.handle("connection:remove", async (_event, id: unknown) => {
     const connectionId = normalizeConnectionId(id);
     const connection = host.configStore.findConnection(connectionId);
+    await host.configStore.removeConnection(connectionId);
     if (connection) {
       await host.secretStore.deleteSecret(connection);
     }
-    await host.configStore.removeConnection(connectionId);
     host.s3.invalidateClientCache(connectionId);
     await host.broadcast();
     return host.snapshot();
