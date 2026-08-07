@@ -30,9 +30,12 @@ describe("command native menu flow", () => {
     await emitNativeMenuCommand(api, "command-palette");
     const firstInput = await screen.findByRole("combobox", { name: "Command palette" });
     await user.type(firstInput, "zzzzzz");
-    expect(
-      within(screen.getByRole("listbox", { name: "Command results" })).getByRole("status"),
-    ).toHaveTextContent("No matching commands");
+    const firstResults = screen.getByRole("listbox", { name: "Command results" });
+    const emptyState = within(firstResults)
+      .getByText("No matching commands")
+      .closest('[data-slot="command-empty"]');
+    expect(emptyState).toHaveAttribute("aria-live", "polite");
+    expect(emptyState).toHaveTextContent("No matching commands");
 
     await user.keyboard("{Escape}");
     await waitFor(() =>

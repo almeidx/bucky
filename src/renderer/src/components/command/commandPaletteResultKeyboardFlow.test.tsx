@@ -25,7 +25,12 @@ describe("command palette result keyboard flow", () => {
     );
     expect(within(results).getByText("Workspace")).toBeInTheDocument();
     expect(within(results).getByText("Connections")).toBeInTheDocument();
+    expect(refresh).toHaveAccessibleDescription("Reload the active bucket or connection.");
     expect(refresh).toHaveTextContent(/(?:⌘|Ctrl) R/u);
+    expect(input).toHaveAccessibleDescription(
+      "Use Up and Down Arrow to navigate results, Enter to run the active command, and Escape to close the command palette.",
+    );
+    expect(within(dialog).getByRole("status")).toHaveTextContent(/\d+ results/u);
     expect(input).toHaveAttribute("aria-controls", results.id);
     await waitFor(() => expect(input).toHaveAttribute("aria-activedescendant", refresh.id));
     expect(refresh).toHaveAttribute("aria-selected", "true");
@@ -109,14 +114,19 @@ describe("command palette result keyboard flow", () => {
     await user.type(input, "zzzzzz");
     const paletteResults = within(screen.getByRole("listbox", { name: "Command results" }));
 
-    expect(paletteResults.getByRole("status")).toHaveTextContent("No matching commands");
+    const emptyState = paletteResults
+      .getByText("No matching commands")
+      .closest('[data-slot="command-empty"]');
+    expect(emptyState).toHaveAttribute("aria-live", "polite");
+    expect(emptyState).toHaveTextContent("No matching commands");
+    expect(emptyState).toHaveTextContent("No results for “zzzzzz”. Try a command name or action.");
     expect(paletteResults.queryAllByRole("option")).toHaveLength(0);
     expect(input).not.toHaveAttribute("aria-activedescendant");
 
     await user.keyboard("{ArrowDown}{ArrowUp}{Enter}");
 
     expect(input).toHaveFocus();
-    expect(paletteResults.getByRole("status")).toHaveTextContent("No matching commands");
+    expect(emptyState).toHaveTextContent("No matching commands");
 
     await user.clear(input);
     const refresh = await paletteResults.findByRole("option", { name: "Refresh" });
@@ -129,6 +139,8 @@ describe("command palette result keyboard flow", () => {
   it("closes the command palette with Escape", async () => {
     await renderWithMockApi();
     const user = userEvent.setup();
+    const opener = await screen.findByLabelText("New connection");
+    opener.focus();
 
     await user.keyboard("{Control>}k{/Control}");
     const input = await screen.findByRole("combobox", { name: "Command palette" });
@@ -139,11 +151,14 @@ describe("command palette result keyboard flow", () => {
     await waitFor(() =>
       expect(screen.queryByRole("combobox", { name: "Command palette" })).not.toBeInTheDocument(),
     );
+    await waitFor(() => expect(opener).toHaveFocus());
   });
 
   it("closes the command palette when the backdrop is pressed", async () => {
     await renderWithMockApi();
     const user = userEvent.setup();
+    const opener = await screen.findByLabelText("New connection");
+    opener.focus();
 
     await user.keyboard("{Control>}k{/Control}");
     await screen.findByRole("dialog", { name: "Command palette" });
@@ -155,5 +170,6 @@ describe("command palette result keyboard flow", () => {
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: "Command palette" })).not.toBeInTheDocument(),
     );
+    await waitFor(() => expect(opener).toHaveFocus());
   });
 });

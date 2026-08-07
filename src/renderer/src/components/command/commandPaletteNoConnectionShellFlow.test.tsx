@@ -80,7 +80,10 @@ describe("command palette no-connection shell flow", () => {
 
     await user.clear(palette);
     await user.type(palette, "connection");
-    expect(resultView.getByRole("option", { name: "New Connection" })).toBeInTheDocument();
+    expect(resultView.getByRole("option", { name: "New Connection" })).toHaveAccessibleDescription(
+      "Add and configure a storage connection.",
+    );
+    expect(resultView.queryByText("Selection")).not.toBeInTheDocument();
     expect(api.updateTab).not.toHaveBeenCalled();
     expect(api.listBuckets).not.toHaveBeenCalled();
     expect(api.listPrefix).not.toHaveBeenCalled();

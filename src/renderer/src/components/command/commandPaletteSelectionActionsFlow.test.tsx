@@ -20,7 +20,10 @@ describe("command palette selection actions flow", () => {
 
     await openCommandPaletteForSelectedManifest(user);
 
-    expect(await screen.findByText("Download Selection")).toBeInTheDocument();
+    expect(await screen.findByText("Selection")).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Download Selection" })).toHaveAccessibleDescription(
+      "Download the selected items with saved preferences.",
+    );
     expect(screen.getByText("Download Options")).toBeInTheDocument();
     expect(screen.getByText("Copy Keys")).toBeInTheDocument();
     expect(screen.getByText("Copy S3 URIs")).toBeInTheDocument();
