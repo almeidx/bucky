@@ -1,4 +1,4 @@
-import { Edit3, HardDriveDownload } from "lucide-react";
+import { Edit3, HardDriveDownload, Plus } from "lucide-react";
 import type { ReactElement } from "react";
 import type { ConnectionStatus } from "../../../../shared/types.js";
 import { Badge } from "#components/ui/badge";
@@ -13,16 +13,33 @@ import type { SidebarConnectionRowModel } from "./sidebarConnectionSectionModel.
 import { buildSidebarRowDescriptionModel } from "./sidebarRowDescriptionModel.js";
 import type { SidebarConnectionActions } from "./sidebarTypes.js";
 
-interface SidebarConnectionListProps extends Pick<SidebarConnectionActions, "onSelectConnection"> {
+interface SidebarConnectionListProps extends Pick<
+  SidebarConnectionActions,
+  "onNewConnection" | "onSelectConnection"
+> {
   onEditActiveConnection?: () => void;
   rows: SidebarConnectionRowModel[];
 }
 
 export function SidebarConnectionList({
   onEditActiveConnection,
+  onNewConnection,
   rows,
   onSelectConnection,
 }: SidebarConnectionListProps): ReactElement {
+  if (rows.length === 0) {
+    return (
+      <SidebarMenu aria-label="Connection actions">
+        <SidebarMenuItem>
+          <SidebarMenuButton onClick={onNewConnection} size="lg" type="button">
+            <Plus />
+            <span>New connection</span>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      </SidebarMenu>
+    );
+  }
+
   return (
     <SidebarMenu>
       {rows.map((connection) => {

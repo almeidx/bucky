@@ -25,6 +25,14 @@ export function makeState(): AppState {
   };
 }
 
+export function makeFirstRunState(): AppState {
+  const state = makeState();
+  return {
+    ...state,
+    tabs: state.tabs.map(({ bucket: _bucket, connectionId: _connectionId, ...tab }) => tab),
+  };
+}
+
 export function makeSnapshot(state: AppState): RendererSnapshot {
   return {
     config: {

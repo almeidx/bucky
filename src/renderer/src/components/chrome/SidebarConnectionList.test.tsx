@@ -19,6 +19,7 @@ describe("SidebarConnectionList", () => {
     render(
       <SidebarProvider>
         <SidebarConnectionList
+          onNewConnection={vi.fn<() => void>()}
           rows={[
             {
               active: true,
@@ -66,5 +67,25 @@ describe("SidebarConnectionList", () => {
     await user.click(audit);
 
     expect(onSelectConnection).toHaveBeenCalledWith("connection-audit");
+  });
+
+  it("exposes a full-width creation action when the connection list is empty", async () => {
+    const onNewConnection = vi.fn<() => void>();
+    const user = userEvent.setup();
+
+    render(
+      <SidebarProvider>
+        <SidebarConnectionList
+          rows={[]}
+          onNewConnection={onNewConnection}
+          onSelectConnection={vi.fn<(connectionId: ConnectionId) => void>()}
+        />
+      </SidebarProvider>,
+    );
+
+    const create = screen.getByRole("button", { name: "New connection" });
+    expect(create).toHaveAttribute("data-slot", "sidebar-menu-button");
+    await user.click(create);
+    expect(onNewConnection).toHaveBeenCalledOnce();
   });
 });

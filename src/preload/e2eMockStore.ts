@@ -11,6 +11,7 @@ import type {
   UpdateConnectionInput,
 } from "../shared/types.js";
 import {
+  makeFirstRunState,
   makeReport,
   makeSnapshot,
   makeState,
@@ -56,8 +57,15 @@ export interface E2eMockStore {
 }
 
 export function createE2eMockStore(): E2eMockStore {
-  let state = makeState();
+  const firstRun = process.env.BUCKY_E2E_EMPTY_SHELL === "1";
+  let state = firstRun ? makeFirstRunState() : makeState();
   let snapshot = makeSnapshot(state);
+  if (firstRun) {
+    snapshot = {
+      ...snapshot,
+      config: { ...snapshot.config, connections: [] },
+    };
+  }
   const stressFixtures =
     process.env.BUCKY_E2E_TRANSFER_STRESS === "1"
       ? makeTransferStressFixtures()

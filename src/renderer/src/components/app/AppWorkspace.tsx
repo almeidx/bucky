@@ -13,10 +13,13 @@ import {
 import {
   useRendererActiveTab,
   useRendererDiagnosticsOpen,
+  useRendererImportAvailable,
+  useRendererSnapshot,
   useRendererTabs,
   useRendererWorkspaceLayout,
 } from "../../state/rendererSnapshotStore.js";
 import { useBrowserViewModel } from "../browser/shell/useBrowserViewModel.js";
+import { FirstRunWorkspace } from "../workspace/FirstRunWorkspace.js";
 import { Workspace } from "../workspace/Workspace.js";
 
 type WorkspaceProps = ComponentProps<typeof Workspace>;
@@ -24,10 +27,18 @@ export type AppWorkspaceProps = Omit<
   WorkspaceProps,
   "browser" | "inspector" | "layout" | "page" | "tab" | "tabs" | "warnings"
 > & {
+  firstRunActions: {
+    onCreateConnection(): void;
+    onImportConnections(): void | Promise<void>;
+  };
   warnings: Pick<WorkspaceProps["warnings"], "onDismiss">;
 };
 
-export function AppWorkspace({ warnings, ...props }: AppWorkspaceProps): ReactElement {
+export function AppWorkspace({
+  firstRunActions,
+  warnings,
+  ...props
+}: AppWorkspaceProps): ReactElement {
   const activeTab = useRendererActiveTab();
   const commandPaletteOpen = useCommandPaletteOpen();
   const dialog = useDialogState();
@@ -40,9 +51,25 @@ export function AppWorkspace({ warnings, ...props }: AppWorkspaceProps): ReactEl
   const page = useObjectPageState();
   const pageListRequest = usePageListRequest();
   const previewRequest = usePreviewRequest();
+  const rendererSnapshot = useRendererSnapshot();
+  const importAvailable = useRendererImportAvailable();
   const statusWarnings = useStatusWarnings();
   const tabs = useRendererTabs();
   const browser = useBrowserViewModel();
+
+  if (
+    rendererSnapshot &&
+    rendererSnapshot.config.connections.length === 0 &&
+    !activeTab?.connectionId
+  ) {
+    return (
+      <FirstRunWorkspace
+        importAvailable={importAvailable}
+        status={page.status}
+        {...firstRunActions}
+      />
+    );
+  }
 
   return (
     <Workspace

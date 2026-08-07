@@ -29,9 +29,18 @@ const workspaceMock = vi.hoisted(() =>
     return null;
   }),
 );
+const firstRunWorkspaceMock = vi.hoisted(() =>
+  vi.fn((props: unknown) => {
+    void props;
+    return null;
+  }),
+);
 
 vi.mock("../workspace/Workspace.js", () => ({
   Workspace: workspaceMock,
+}));
+vi.mock("../workspace/FirstRunWorkspace.js", () => ({
+  FirstRunWorkspace: firstRunWorkspaceMock,
 }));
 
 type AppWorkspaceProps = ComponentProps<typeof AppWorkspace>;
@@ -39,6 +48,7 @@ type AppWorkspaceProps = ComponentProps<typeof AppWorkspace>;
 describe("AppWorkspace", () => {
   afterEach(() => {
     workspaceMock.mockClear();
+    firstRunWorkspaceMock.mockClear();
     resetDialog();
     resetObjectDetails();
     resetObjectListFocus();
@@ -168,6 +178,44 @@ describe("AppWorkspace", () => {
     });
   });
 
+  it("renders the first-run workspace only after an empty snapshot is ready", () => {
+    const connection = makeConnection();
+    const tab = { ...makeTab(connection.id), bucket: undefined, connectionId: undefined };
+    const snapshot = makeSnapshot(connection, tab);
+    setRendererSnapshot({
+      ...snapshot,
+      config: { ...snapshot.config, connections: [] },
+    });
+    const props = appWorkspaceProps();
+
+    render(<AppWorkspace {...props} />);
+
+    expect(workspaceMock).not.toHaveBeenCalled();
+    expect(firstRunWorkspaceMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        importAvailable: true,
+        status: "No prefix loaded.",
+        onCreateConnection: props.firstRunActions.onCreateConnection,
+        onImportConnections: props.firstRunActions.onImportConnections,
+      }),
+      undefined,
+    );
+  });
+
+  it("preserves a bound workspace while stale cleanup settles after connections disappear", () => {
+    const connection = makeConnection();
+    const snapshot = makeSnapshot(connection, makeTab(connection.id));
+    setRendererSnapshot({
+      ...snapshot,
+      config: { ...snapshot.config, connections: [] },
+    });
+
+    render(<AppWorkspace {...appWorkspaceProps()} />);
+
+    expect(firstRunWorkspaceMock).not.toHaveBeenCalled();
+    expect(workspaceMock).toHaveBeenCalled();
+  });
+
   it("filters dismissed status warnings from store-backed workspace warnings", () => {
     const connection = { ...makeConnection(), skipTlsVerify: true };
     const tab = makeTab(connection.id);
@@ -202,6 +250,10 @@ function appWorkspaceProps(overrides: Partial<AppWorkspaceProps> = {}): AppWorks
       topBar: {} as AppWorkspaceProps["actions"]["topBar"],
       transferActivity: {} as AppWorkspaceProps["actions"]["transferActivity"],
       onToggleTransfers: vi.fn<() => void>(),
+    },
+    firstRunActions: {
+      onCreateConnection: vi.fn<() => void>(),
+      onImportConnections: vi.fn<() => Promise<void>>(async () => undefined),
     },
     refs: {
       filterInputRef: { current: null },

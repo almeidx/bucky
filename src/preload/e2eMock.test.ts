@@ -162,4 +162,24 @@ describe("E2E preload mock", () => {
       }
     }
   });
+
+  it("can expose a deterministic first-run shell for Electron coverage", async () => {
+    const previousEmptyShellFlag = process.env.BUCKY_E2E_EMPTY_SHELL;
+    process.env.BUCKY_E2E_EMPTY_SHELL = "1";
+    try {
+      const api = createE2eMockApi();
+      const snapshot = await api.snapshot();
+
+      expect(snapshot.config.connections).toEqual([]);
+      expect(snapshot.state.tabs).toHaveLength(1);
+      expect(snapshot.state.tabs[0]).not.toHaveProperty("connectionId");
+      expect(snapshot.state.tabs[0]).not.toHaveProperty("bucket");
+    } finally {
+      if (previousEmptyShellFlag === undefined) {
+        delete process.env.BUCKY_E2E_EMPTY_SHELL;
+      } else {
+        process.env.BUCKY_E2E_EMPTY_SHELL = previousEmptyShellFlag;
+      }
+    }
+  });
 });

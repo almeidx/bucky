@@ -13,6 +13,10 @@ export function buildAppShellWorkspaceProps({
       transferActivity: actions.workspace.transferActivity,
       toggleTransferDrawer: actions.workspace.toggleTransferDrawer,
     },
+    firstRunActions: {
+      onCreateConnection: actions.sidebar.onNewConnection,
+      onImportConnections: actions.dialogs.loadImportCandidates,
+    },
     refs,
     warnings: { onDismiss: actions.warnings.onDismiss },
   });
