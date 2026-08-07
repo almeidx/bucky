@@ -29,12 +29,12 @@ describe("Bucky renderer startup boot failure flow", () => {
       const user = userEvent.setup();
 
       const alert = await screen.findByRole("alert");
-      expect(alert).toHaveTextContent("Startup failed.");
+      expect(screen.getByRole("heading", { name: "Bucky couldn't start" })).toBeInTheDocument();
       expect(alert).toHaveTextContent("Snapshot IPC failed.");
       await nextTick();
       expect(rejectionTracker.unhandled).toEqual([]);
 
-      await user.click(screen.getByRole("button", { name: "Retry" }));
+      await user.click(screen.getByRole("button", { name: "Retry startup" }));
 
       expect(await screen.findByText("manifest.json")).toBeInTheDocument();
       expect(snapshotRequest).toHaveBeenCalledTimes(2);
@@ -52,7 +52,7 @@ describe("Bucky renderer startup boot failure flow", () => {
     const { api } = await renderWithMockApi({ api: { snapshot: snapshotRequest } });
 
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("Startup failed.");
+    expect(screen.getByRole("heading", { name: "Bucky couldn't start" })).toBeInTheDocument();
 
     await emitNativeMenuCommand(api, "toggle-inspector");
     await emitNativeMenuCommand(api, "toggle-diagnostics");

@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import { useRef, useState, type ComponentProps } from "react";
 import { getBuckyApi } from "../../buckyApi.js";
 import { buildAppShellProps } from "../../components/app/appRenderProps.js";
 import type { AppShell } from "../../components/app/AppShell.js";
@@ -11,6 +11,7 @@ type AppShellProps = ComponentProps<typeof AppShell>;
 type AppController =
   | {
       kind: "boot";
+      isRetrying: boolean;
       onRetry(): void;
     }
   | {
@@ -28,13 +29,23 @@ export function useAppController(): AppController {
     refs: controllerState.refs,
     store: controllerState.store,
   });
+  const retryInFlightRef = useRef(false);
+  const [isRetrying, setIsRetrying] = useState(false);
 
   function retryStartup(): void {
-    void loadInitialSnapshot();
+    if (retryInFlightRef.current) {
+      return;
+    }
+    retryInFlightRef.current = true;
+    setIsRetrying(true);
+    void loadInitialSnapshot().finally(() => {
+      retryInFlightRef.current = false;
+      setIsRetrying(false);
+    });
   }
 
   if (!controllerState.ready) {
-    return { kind: "boot", onRetry: retryStartup };
+    return { kind: "boot", isRetrying, onRetry: retryStartup };
   }
 
   return {
