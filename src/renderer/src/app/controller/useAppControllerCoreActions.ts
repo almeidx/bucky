@@ -26,6 +26,7 @@ export function useAppControllerCoreActions({
     buildCoreChromeActionsOptions({
       api,
       browserRequests,
+      refs,
       store,
     }),
   );

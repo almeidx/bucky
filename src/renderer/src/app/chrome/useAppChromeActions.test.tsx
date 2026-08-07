@@ -55,6 +55,9 @@ function chromeOptions({
     browserRequests: {
       bucketList: { marker: "bucket-list-requests" },
     } as unknown as AppChromeActionsOptions["browserRequests"],
+    refs: {
+      tableRef: { current: null },
+    },
     setters: {
       setBucketListNotice: vi.fn<AppChromeActionsOptions["setters"]["setBucketListNotice"]>(),
       setBuckets: vi.fn<AppChromeActionsOptions["setters"]["setBuckets"]>(),

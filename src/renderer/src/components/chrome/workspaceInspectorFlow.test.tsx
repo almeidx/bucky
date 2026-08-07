@@ -32,7 +32,7 @@ describe("workspace inspector flow", () => {
   it("toggles the inspector from the toolbar button", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
-    const toggleButton = await screen.findByRole("button", { name: "Toggle inspector" });
+    const toggleButton = await screen.findByRole("button", { name: "Hide inspector" });
     const inspectorPane = document.querySelector("aside.inspector");
     expect(inspectorPane).toBeInstanceOf(HTMLElement);
     expect(inspectorPane).not.toHaveAttribute("aria-hidden");
@@ -45,6 +45,7 @@ describe("workspace inspector flow", () => {
     );
     await waitFor(() => expect(document.querySelector("aside.inspector")).not.toBeInTheDocument());
     expect(toggleButton).toHaveAttribute("aria-pressed", "false");
+    expect(toggleButton).toHaveAccessibleName("Show inspector");
   });
 
   it("surfaces inspector toggle failures without unhandled rejection", async () => {
@@ -62,7 +63,7 @@ describe("workspace inspector flow", () => {
     const user = userEvent.setup();
     process.on("unhandledRejection", onUnhandled);
     try {
-      const toggleButton = await screen.findByRole("button", { name: "Toggle inspector" });
+      const toggleButton = await screen.findByRole("button", { name: "Hide inspector" });
       const inspectorPane = document.querySelector("aside.inspector");
       expect(inspectorPane).toBeInstanceOf(HTMLElement);
       expect(inspectorPane).not.toHaveAttribute("aria-hidden");
@@ -102,7 +103,7 @@ describe("workspace inspector flow", () => {
     });
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole("button", { name: "Toggle inspector" }));
+    await user.click(await screen.findByRole("button", { name: "Hide inspector" }));
 
     await waitFor(() =>
       expect(api.setLayout).toHaveBeenLastCalledWith(

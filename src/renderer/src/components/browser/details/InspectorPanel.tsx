@@ -54,8 +54,9 @@ export function InspectorPanel({
 }: InspectorPanelProps): ReactElement {
   return (
     <aside
+      aria-label="Inspector"
       aria-hidden={inspectorOpen ? undefined : "true"}
-      className={cn("inspector", !inspectorOpen && "collapsed")}
+      className={cn("inspector bg-muted/50", !inspectorOpen && "collapsed")}
       data-object-shortcut-scope
     >
       <ScrollArea className="inspector-scroll-area">

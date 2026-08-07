@@ -10,12 +10,14 @@ import {
 import { useBucketListActions } from "../buckets/useBucketListActions.js";
 import type { AppChromeActions, AppChromeActionsOptions } from "./appChromeActionTypes.js";
 import { useRegionAdoptionPromptActions } from "../region-adoption/useRegionAdoptionActions.js";
+import { captureInspectorFocusHandoff } from "../../components/chrome/inspectorFocusHandoff.js";
 
 export type { AppChromeActions, AppChromeActionsOptions } from "./appChromeActionTypes.js";
 
 export function useAppChromeActions({
   api,
   browserRequests,
+  refs,
   setters,
   snapshotActions,
 }: AppChromeActionsOptions): AppChromeActions {
@@ -27,6 +29,7 @@ export function useAppChromeActions({
     api,
     layout,
     applyLayoutState: snapshotActions.applyLayoutState,
+    captureInspectorFocusHandoff: () => captureInspectorFocusHandoff(refs.tableRef),
     setObjectPage: setters.setObjectPage,
   });
   const diagnosticsActions = useDiagnosticsActions({

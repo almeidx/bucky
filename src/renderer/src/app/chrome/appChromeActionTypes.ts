@@ -1,3 +1,4 @@
+import type { RefObject } from "react";
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { BucketListActions } from "../buckets/useBucketListActions.js";
 import type { BrowserRequestController } from "../browser/useBrowserRequestController.js";
@@ -12,6 +13,9 @@ import type { DialogStateUpdater } from "../../state/dialogStore.js";
 export interface AppChromeActionsOptions {
   api: BuckyApi;
   browserRequests: Pick<BrowserRequestController, "bucketList">;
+  refs: {
+    tableRef: RefObject<HTMLDivElement | null>;
+  };
   setters: Pick<AppStoreLifecycle, "setBuckets" | "setObjectPage"> & {
     setBucketListNotice(update: BucketListNotice | undefined): void;
     setDialog(update: DialogStateUpdater): void;

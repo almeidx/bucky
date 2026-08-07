@@ -250,10 +250,10 @@ async function expectCompactWorkspace(page: Page, width: number, height: number)
   await expect(toolbar).toHaveAttribute("data-layout", expectedToolbarLayout);
   if (expectedToolbarLayout === "compact") {
     await expect(page.getByRole("button", { name: "More workspace actions" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Toggle inspector" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^(?:Hide|Show) inspector$/u })).toHaveCount(0);
   } else {
     await expect(page.getByRole("button", { name: "More workspace actions" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Toggle inspector" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^(?:Hide|Show) inspector$/u })).toBeVisible();
   }
   await expect(page.locator("[data-slot='sheet-overlay']")).toHaveCount(0);
   await expect(page.locator("#workspace-inspector-sheet")).toHaveCount(0);
@@ -367,10 +367,17 @@ async function verifyCompactInspectorInteraction(page: Page): Promise<void> {
   const reopenedInspector = page.locator("#workspace-inspector");
   await expect(reopenedInspector).toBeVisible();
   await expect(reopenedInspector.getByRole("heading", { name: "manifest.json" })).toBeVisible();
+
+  await reopenedInspector.getByRole("button", { name: "More object actions" }).focus();
+  await page.keyboard.press("Control+I");
+  await expect(reopenedInspector).toHaveCount(0);
+  await expect(page.getByRole("grid", { name: "Object list" })).toBeFocused();
+  await page.keyboard.press("Control+I");
+  await expect(page.locator("#workspace-inspector")).toBeVisible();
 }
 
 async function toggleResponsiveInspector(page: Page): Promise<void> {
-  const directToggle = page.getByRole("button", { name: "Toggle inspector" });
+  const directToggle = page.getByRole("button", { name: /^(?:Hide|Show) inspector$/u });
   if (await directToggle.isVisible()) {
     await directToggle.click();
     return;

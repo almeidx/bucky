@@ -101,6 +101,23 @@ describe("paletteActions", () => {
     expect(actions).toEqual([{ value: "theme-system", label: "Use System Theme" }]);
   });
 
+  it.each([
+    [false, "Show Inspector"],
+    [true, "Hide Inspector"],
+  ])("describes the inspector action from its current state", (inspectorOpen, label) => {
+    const actions = buildPaletteActions({
+      buckets: [],
+      includeJumpAction: false,
+      importAvailable: false,
+      query: "inspector",
+      selectedRows: [],
+      snapshot: snapshot({ inspectorOpen }),
+      tab: undefined,
+    });
+
+    expect(actions).toEqual([{ value: "toggle-inspector", label }]);
+  });
+
   it("hides connection-scoped static actions without an active connection", () => {
     const actions = buildPaletteActions({
       buckets: [],

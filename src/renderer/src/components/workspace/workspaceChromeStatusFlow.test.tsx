@@ -23,7 +23,7 @@ describe("workspace chrome status flow", () => {
       },
     });
 
-    const inspectorToggle = screen.getByRole("button", { name: "Toggle inspector" });
+    const inspectorToggle = screen.getByRole("button", { name: "Show inspector" });
     const transferToggle = screen.getByRole("button", { name: "Toggle transfers" });
     const viewControls = screen.getByRole("group", { name: "Workspace views" });
     expect(inspectorToggle).toHaveAttribute("aria-pressed", "false");
@@ -180,7 +180,7 @@ describe("workspace chrome status flow", () => {
 });
 
 async function toggleInspectorFromToolbar(user: ReturnType<typeof userEvent.setup>): Promise<void> {
-  const directToggle = screen.queryByRole("button", { name: "Toggle inspector" });
+  const directToggle = screen.queryByRole("button", { name: /^(?:Hide|Show) inspector$/u });
   if (directToggle) {
     await user.click(directToggle);
     return;
