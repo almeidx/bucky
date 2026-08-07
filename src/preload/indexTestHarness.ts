@@ -84,9 +84,17 @@ export function resetPreloadTestHarness(): void {
 }
 
 export function restorePreloadTestEnvironment(): void {
-  process.env.BUCKY_E2E_MOCK = originalE2eMock;
-  process.env.BUCKY_E2E_HOLD_BOOT = originalE2eHoldBoot;
-  process.env.NODE_ENV = originalNodeEnv;
+  restoreEnv("BUCKY_E2E_MOCK", originalE2eMock);
+  restoreEnv("BUCKY_E2E_HOLD_BOOT", originalE2eHoldBoot);
+  restoreEnv("NODE_ENV", originalNodeEnv);
+}
+
+function restoreEnv(name: string, value: string | undefined): void {
+  if (value === undefined) {
+    delete process.env[name];
+  } else {
+    process.env[name] = value;
+  }
 }
 
 export async function loadPreloadApi(): Promise<BuckyApi> {
