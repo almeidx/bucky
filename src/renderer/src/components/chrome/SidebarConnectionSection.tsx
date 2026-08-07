@@ -41,26 +41,29 @@ export function SidebarConnectionSection({
           {model.countLabel}
         </Badge>
       </SidebarGroupLabel>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <SidebarGroupAction
-              aria-label="New connection"
-              onClick={onNewConnection}
-              type="button"
-            />
-          }
-        >
-          <Plus />
-        </TooltipTrigger>
-        <TooltipContent>New connection</TooltipContent>
-      </Tooltip>
+      {model.rows.length > 0 && (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <SidebarGroupAction
+                aria-label="New connection"
+                onClick={onNewConnection}
+                type="button"
+              />
+            }
+          >
+            <Plus />
+          </TooltipTrigger>
+          <TooltipContent>New connection</TooltipContent>
+        </Tooltip>
+      )}
       <SidebarGroupContent>
         <SidebarConnectionList
           rows={model.rows}
           onEditActiveConnection={
             activeConnection ? () => onEditConnection(activeConnection) : undefined
           }
+          onNewConnection={onNewConnection}
           onSelectConnection={onSelectConnection}
         />
       </SidebarGroupContent>

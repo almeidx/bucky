@@ -9,12 +9,14 @@ interface AppWorkspaceActions extends Omit<WorkspaceProps["actions"], "onToggleT
 
 interface AppWorkspacePropsOptions {
   actions: AppWorkspaceActions;
+  firstRunActions: WorkspaceProps["firstRunActions"];
   refs: WorkspaceProps["refs"];
   warnings: WorkspaceProps["warnings"];
 }
 
 export function buildAppWorkspaceProps({
   actions,
+  firstRunActions,
   refs,
   warnings,
 }: AppWorkspacePropsOptions): WorkspaceProps {
@@ -24,6 +26,7 @@ export function buildAppWorkspaceProps({
       ...workspaceActions,
       onToggleTransfers: () => void toggleTransferDrawer(),
     },
+    firstRunActions,
     refs,
     warnings,
   };

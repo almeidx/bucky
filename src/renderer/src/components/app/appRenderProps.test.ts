@@ -59,6 +59,10 @@ describe("app shell prop builder", () => {
     expect("activeConnection" in props.sidebar).toBe(false);
     expect("activeTab" in props.sidebar).toBe(false);
     expect(props.workspace.refs).toBe(refs);
+    expect(props.workspace.firstRunActions.onCreateConnection).toBe(sidebarActions.onNewConnection);
+    expect(props.workspace.firstRunActions.onImportConnections).toBe(
+      props.overlays.dialogs.loadImportCandidates,
+    );
     expect(props.workspace.warnings.onDismiss).toBeDefined();
     expect("items" in props.workspace.warnings).toBe(false);
     expect("browser" in props.workspace).toBe(false);

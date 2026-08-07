@@ -39,7 +39,9 @@ describe("connection removal last connection flow", () => {
     );
     expect(screen.queryByLabelText("Select connection AWS")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Connection count: 0")).toHaveTextContent("0");
-    expect(await screen.findAllByText("Choose a connection.")).not.toHaveLength(0);
+    expect(
+      await screen.findByRole("region", { name: "Connect your first storage account" }),
+    ).toBeInTheDocument();
     expect(screen.queryByText("manifest.json")).not.toBeInTheDocument();
   });
 
