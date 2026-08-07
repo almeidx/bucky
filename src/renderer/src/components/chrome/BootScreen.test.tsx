@@ -16,9 +16,22 @@ describe("BootScreen", () => {
   it("renders loading state without startup error", () => {
     render(<BootScreen onRetry={vi.fn<() => void>()} />);
 
-    expect(screen.getByRole("status", { name: "Loading Bucky" })).toHaveAttribute(
-      "data-slot",
-      "spinner",
+    const restorationStatus = screen
+      .getByText("Restoring your workspace")
+      .closest("[data-slot='card']");
+    if (!restorationStatus) {
+      throw new Error("Expected the restoration card.");
+    }
+    expect(restorationStatus).toHaveAttribute("data-slot", "card");
+    expect(restorationStatus).toHaveAttribute("aria-busy", "true");
+    expect(restorationStatus).toHaveAttribute("aria-live", "polite");
+    expect(restorationStatus).toHaveTextContent("Restoring your workspace");
+    expect(restorationStatus).toHaveTextContent(
+      "Reopening your tabs, layout, and recent activity.",
+    );
+    expect(restorationStatus.querySelector('[data-slot="spinner"]')).toHaveAttribute(
+      "aria-hidden",
+      "true",
     );
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
@@ -32,7 +45,7 @@ describe("BootScreen", () => {
 
     const alert = screen.getByRole("alert");
     expect(alert).toHaveAttribute("data-slot", "alert");
-    expect(alert).toHaveTextContent("Startup failed.");
+    expect(alert).toHaveTextContent("Workspace restoration failed.");
     expect(alert).toHaveTextContent("Snapshot IPC failed.");
     const retry = screen.getByRole("button", { name: "Retry" });
     expect(retry).toHaveAttribute("data-slot", "button");

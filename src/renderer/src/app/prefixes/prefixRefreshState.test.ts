@@ -15,6 +15,7 @@ import {
   prefixStateUpdateFailedObjectPage,
   refreshedPrefixObjectPage,
   refreshedPrefixTab,
+  restoredPrefixTab,
 } from "./prefixRefreshState.js";
 
 const connectionId = "connection-1" as ConnectionId;
@@ -97,6 +98,41 @@ describe("prefixRefreshState", () => {
       loaded: true,
       selectedKeys: [],
       selectedRowIds: [],
+    });
+  });
+
+  it("reconciles restored selection with rows returned by the provider", () => {
+    expect(
+      restoredPrefixTab(
+        tab({
+          loaded: false,
+          selectedKeys: ["docs/report.txt", "docs/missing.txt"],
+          selectedRowIds: ["object:docs/report.txt", "object:docs/missing.txt"],
+        }),
+        [row],
+      ),
+    ).toEqual({
+      ...tab({ loaded: false }),
+      loaded: true,
+      selectedKeys: ["docs/report.txt"],
+      selectedRowIds: ["object:docs/report.txt"],
+    });
+  });
+
+  it("rebuilds legacy restored row ids from selected keys", () => {
+    expect(
+      restoredPrefixTab(
+        tab({
+          loaded: false,
+          selectedKeys: ["docs/report.txt"],
+          selectedRowIds: [],
+        }),
+        [row],
+      ),
+    ).toMatchObject({
+      loaded: true,
+      selectedKeys: ["docs/report.txt"],
+      selectedRowIds: ["object:docs/report.txt"],
     });
   });
 

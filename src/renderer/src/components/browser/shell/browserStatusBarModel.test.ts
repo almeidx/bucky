@@ -66,6 +66,31 @@ describe("browserStatusBarModel", () => {
     });
   });
 
+  it("does not present an empty loading location as complete", () => {
+    expect(
+      buildBrowserStatusBarModel({
+        page: page({ loading: true, rows: [], status: "Loading prefix." }),
+        selectedRowCount: 0,
+      }),
+    ).toMatchObject({
+      contextItems: [{ key: "truncation", label: "Loading" }],
+      summaryItems: [
+        { key: "items", label: "Loading items" },
+        { key: "selection", label: "No selection" },
+        { key: "status", label: "Loading prefix." },
+      ],
+    });
+  });
+
+  it("labels an in-place reload as refreshing", () => {
+    expect(
+      buildBrowserStatusBarModel({
+        page: page({ loading: true }),
+        selectedRowCount: 0,
+      }).contextItems[0],
+    ).toEqual({ key: "truncation", label: "Refreshing" });
+  });
+
   it("builds load-all cancel button states", () => {
     expect(
       buildBrowserStatusBarModel({

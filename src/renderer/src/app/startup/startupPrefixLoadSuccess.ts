@@ -69,6 +69,7 @@ export async function handleStartupPrefixLoadSuccess({
     active,
     cancelState,
     dependencies,
+    rows: result.rows,
     startupSource,
   });
 }

@@ -32,14 +32,18 @@ export function ObjectTableEmptyState({
       <EmptyHeader>
         {loading ? (
           <EmptyMedia variant="icon">
-            <Spinner />
+            <Spinner aria-label="Loading objects" />
           </EmptyMedia>
         ) : emptyState.kind === "unbound" ? (
           <EmptyMedia variant="icon">
             <Database aria-hidden="true" />
           </EmptyMedia>
         ) : null}
-        {emptyState.kind !== "prefix" && <EmptyTitle>{emptyState.title}</EmptyTitle>}
+        {loading ? (
+          <EmptyTitle>Loading objects</EmptyTitle>
+        ) : (
+          emptyState.kind !== "prefix" && <EmptyTitle>{emptyState.title}</EmptyTitle>
+        )}
         <EmptyDescription>{emptyState.description}</EmptyDescription>
       </EmptyHeader>
       {canRefreshEmptyState && (
