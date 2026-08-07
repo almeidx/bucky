@@ -10,39 +10,13 @@ import type {
   NativeMenuCommand,
   RendererSnapshot,
 } from "../../../shared/types.js";
-import { resetAppUi } from "../state/appUiStore.js";
-import { resetBucketList } from "../state/bucketListStore.js";
-import { resetCommandPalette } from "../state/commandPaletteStore.js";
-import { closeContextMenus } from "../state/contextMenuStore.js";
-import { resetDialog } from "../state/dialogStore.js";
-import { clearFilterDraft } from "../state/filterDraftStore.js";
-import { resetObjectDetails } from "../state/objectDetailsStore.js";
-import { resetObjectListFocus } from "../state/objectListFocusStore.js";
-import { resetObjectPage } from "../state/objectPageStore.js";
-import { resetRendererSnapshot } from "../state/rendererSnapshotStore.js";
-import { resetRequestLifecycle } from "../state/requestLifecycleStore.js";
 import { loadThemeMode, themeModeStore } from "../state/themeModeStoreCore.js";
-import { resetTransferActivity } from "../state/transferActivityStore.js";
 import { makeApi } from "./appTestApi.js";
 import { makeSnapshot, makeState } from "./appTestFixtures.js";
 import { makeLocalStorage } from "./appTestStorage.js";
+import { resetRendererStores } from "./rendererStateResets.js";
 
 const nativeGetBoundingClientRect = Element.prototype.getBoundingClientRect;
-
-function resetRendererStores(): void {
-  resetAppUi();
-  resetBucketList();
-  resetCommandPalette();
-  closeContextMenus();
-  resetDialog();
-  clearFilterDraft();
-  resetObjectDetails();
-  resetObjectListFocus();
-  resetObjectPage();
-  resetRendererSnapshot();
-  resetRequestLifecycle();
-  resetTransferActivity();
-}
 
 export function installAppTestHooks(): void {
   beforeEach(async () => {

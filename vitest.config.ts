@@ -7,6 +7,20 @@ const sharedTestOptions = {
   testTimeout: 30_000,
 };
 
+// Files that vi.mock renderer modules need an isolated module registry: with a
+// shared registry, previously cached importers stay linked to the real module
+// and the mock silently never applies. Add any new vi.mock-using renderer test
+// file here.
+const moduleMockingRendererTests = [
+  "src/renderer/src/components/app/AppCommandPaletteOverlay.test.tsx",
+  "src/renderer/src/components/app/AppShell.test.tsx",
+  "src/renderer/src/components/app/AppWorkspace.test.tsx",
+  "src/renderer/src/components/browser/object-table/useObjectTableRenderModel.test.tsx",
+  "src/renderer/src/components/browser/object-table/useObjectTableVirtualizer.test.tsx",
+  "src/renderer/src/components/dialogs/DialogRenderer.test.tsx",
+  "src/renderer/src/components/transfers/useDownloadActions.test.tsx",
+];
+
 export default defineConfig({
   test: {
     ...sharedTestOptions,
@@ -16,8 +30,20 @@ export default defineConfig({
           ...sharedTestOptions,
           name: "renderer",
           include: ["src/renderer/**/*.test.ts", "src/renderer/**/*.test.tsx"],
+          exclude: [...sharedTestOptions.exclude, ...moduleMockingRendererTests],
           pool: "threads",
-          setupFiles: ["./src/renderer/src/test/domEnvironmentPolyfills.ts"],
+          isolate: false,
+          setupFiles: ["./src/renderer/src/test/rendererTestSetup.ts"],
+        },
+      },
+      {
+        test: {
+          ...sharedTestOptions,
+          name: "renderer-mocked",
+          include: moduleMockingRendererTests,
+          pool: "threads",
+          isolate: true,
+          setupFiles: ["./src/renderer/src/test/rendererTestSetup.ts"],
         },
       },
       {

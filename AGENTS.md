@@ -62,9 +62,18 @@ nothing in the fast test loop touches.
   not a signal to "fix" wholesale as a side effect of an unrelated change.
 - Modules are file-per-concern with colocated `*.test.ts` / `*.test.tsx`. Files named
   `*TestHarness.ts` hold shared test scaffolding, not tests themselves.
-- Renderer tests need the `/* @vitest-environment jsdom */` pragma at the top of the file, and
-  typically render through the `renderWithMockApi` harness in
-  `src/renderer/src/test/appTestRender.tsx`.
+- Renderer DOM tests need the `/* @vitest-environment happy-dom */` pragma at the top of the
+  file, and typically render through the `renderWithMockApi` harness in
+  `src/renderer/src/test/appTestRender.tsx`. (`uploadDropDragFlow.test.tsx` stays on jsdom for
+  its plain-object `dataTransfer` DragEvents.)
+- The renderer test project runs with `isolate: false`: files share a worker's module registry,
+  so module-level state must be reset between tests (`rendererTestSetup.ts` does this for
+  stores, toasts, hotkeys, and Testing Library cleanup). Two consequences:
+  - A renderer test file that calls `vi.mock()` on a first-party module MUST be listed in
+    `moduleMockingRendererTests` in `vitest.config.ts` — with a shared registry, cached
+    importers keep the real module and the mock silently never applies.
+  - Don't rely on module re-evaluation between tests or files (no import-time side effects as
+    fixtures).
 - Run `pnpm run fmt` before committing — oxfmt covers Markdown/JSON/YAML too; the husky
   pre-commit hook applies the same formatting to staged files via `nano-staged`.
 
