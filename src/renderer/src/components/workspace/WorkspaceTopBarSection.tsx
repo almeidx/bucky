@@ -24,7 +24,6 @@ export function WorkspaceTopBarSection({
   return (
     <WorkspaceTopBar
       activeTab={tab}
-      activatingTabId={actions.activatingTabId}
       filterInputRef={refs.filterInputRef}
       inspectorOpen={layout.inspectorOpen}
       page={page}
