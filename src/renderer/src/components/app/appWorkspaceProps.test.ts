@@ -8,6 +8,10 @@ describe("app workspace prop builder", () => {
     const refs = appRefs();
     const warnings = { onDismiss: vi.fn<(key: string) => void>() };
     const toggleTransferDrawer = vi.fn<() => Promise<void>>(async () => undefined);
+    const firstRunActions = {
+      onCreateConnection: vi.fn<() => void>(),
+      onImportConnections: vi.fn<() => Promise<void>>(async () => undefined),
+    };
 
     const props = buildAppWorkspaceProps({
       actions: {
@@ -17,11 +21,13 @@ describe("app workspace prop builder", () => {
         transferActivity: {} as WorkspaceProps["actions"]["transferActivity"],
         toggleTransferDrawer,
       },
+      firstRunActions,
       refs,
       warnings,
     });
 
     expect(props.refs).toBe(refs);
+    expect(props.firstRunActions).toBe(firstRunActions);
     expect(props.warnings).toBe(warnings);
     expect("items" in props.warnings).toBe(false);
     expect("browser" in props).toBe(false);

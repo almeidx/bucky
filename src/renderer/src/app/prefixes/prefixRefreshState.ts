@@ -3,7 +3,9 @@ import type {
   BrowseTabState,
   ListPrefixResult,
   NormalizedError,
+  ObjectRow,
 } from "../../../../shared/types.js";
+import { selectedRowsForTab, uniqueStrings } from "../state/appCollectionState.js";
 import { dialogSourceFromTab } from "../../utils/appHelpers.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
 import { normalizedProviderError, userActionErrorMessage } from "../state/appErrorState.js";
@@ -54,6 +56,16 @@ export function refreshedPrefixTab(tab: BrowseTabState): BrowseTabState {
     loaded: true,
     selectedKeys: [],
     selectedRowIds: [],
+  };
+}
+
+export function restoredPrefixTab(tab: BrowseTabState, rows: ObjectRow[]): BrowseTabState {
+  const selectedRows = selectedRowsForTab(tab, rows);
+  return {
+    ...tab,
+    loaded: true,
+    selectedKeys: uniqueStrings(selectedRows.map((row) => row.key)),
+    selectedRowIds: selectedRows.map((row) => row.id),
   };
 }
 

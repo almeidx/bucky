@@ -8,4 +8,4 @@ export {
   makePreviewResult,
 } from "./e2eMockObjectFixtures.js";
 export { makeReport, makeTransferStressFixtures } from "./e2eMockOperationFixtures.js";
-export { makeSnapshot, makeState } from "./e2eMockSnapshotFixtures.js";
+export { makeFirstRunState, makeSnapshot, makeState } from "./e2eMockSnapshotFixtures.js";

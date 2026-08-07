@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type { BuckyApi } from "./api.js";
-import { NORMALIZED_IPC_ERROR_PREFIX } from "../shared/constants.js";
+import { E2E_BOOT_RELEASE_CHANNEL, NORMALIZED_IPC_ERROR_PREFIX } from "../shared/constants.js";
 import type { IpcEvents, NormalizedError } from "../shared/types.js";
 import { droppedFilePaths } from "./droppedFilePaths.js";
 import { createE2eMockApi } from "./e2eMock.js";
@@ -117,6 +117,12 @@ function createIpcApi(): BuckyApi {
 }
 
 const useE2eMock = process.env.BUCKY_E2E_MOCK === "1" && process.env.NODE_ENV === "test";
-const api: BuckyApi = useE2eMock ? createE2eMockApi() : createIpcApi();
+const holdE2eBoot = useE2eMock && process.env.BUCKY_E2E_HOLD_BOOT === "1";
+const snapshotReady = holdE2eBoot
+  ? new Promise<void>((resolve) => {
+      ipcRenderer.once(E2E_BOOT_RELEASE_CHANNEL, () => resolve());
+    })
+  : Promise.resolve();
+const api: BuckyApi = useE2eMock ? createE2eMockApi(snapshotReady) : createIpcApi();
 
 contextBridge.exposeInMainWorld("bucky", api);

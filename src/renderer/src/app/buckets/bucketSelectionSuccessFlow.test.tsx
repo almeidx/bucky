@@ -59,7 +59,7 @@ describe("bucket selection success flow", () => {
       ),
     );
     expect(screen.queryByText("example-backups-welcome.txt")).not.toBeInTheDocument();
-    expect(screen.getByRole("status", { name: "Loading" })).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Loading objects" })).toBeInTheDocument();
     expect(screen.getAllByText("Loading prefix.").length).toBeGreaterThan(0);
     await act(async () => {
       pendingPrefix.resolve({

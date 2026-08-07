@@ -62,6 +62,7 @@ describe("tabLifecycleActivationCompletion", () => {
       source: { tabId: target.id, connectionId },
     });
     expect(options.refreshPrefix).toHaveBeenCalledWith(target, {
+      restoreSelection: true,
       source: {
         tabId: target.id,
         connectionId,
@@ -71,6 +72,18 @@ describe("tabLifecycleActivationCompletion", () => {
       staleStatus: STALE_TAB_ACTIVATION_STATUS,
     });
     expect(options.setObjectPage).not.toHaveBeenCalled();
+  });
+
+  it("keeps normal refresh selection semantics for tabs loaded in this session", async () => {
+    const options = createOptions();
+    const target = tab({ bucket: "example-backups", loaded: true });
+
+    await completeTabActivation(target, options);
+
+    expect(options.refreshPrefix).toHaveBeenCalledWith(
+      target,
+      expect.objectContaining({ restoreSelection: false }),
+    );
   });
 });
 

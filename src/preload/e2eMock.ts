@@ -11,12 +11,15 @@ import {
 import { createE2eMockStartupSnapshot } from "./e2eMockStartup.js";
 import { createE2eMockStore } from "./e2eMockStore.js";
 
-export function createE2eMockApi(): BuckyApi {
+export function createE2eMockApi(snapshotReady: Promise<void> = Promise.resolve()): BuckyApi {
   const store = createE2eMockStore();
   const snapshot = createE2eMockStartupSnapshot(() => store.currentSnapshot());
 
   return {
-    snapshot,
+    snapshot: async () => {
+      await snapshotReady;
+      return snapshot();
+    },
     providers: async () => PROVIDER_TEMPLATES,
     capabilities: async () => store.capabilities(),
     createConnection: async (input) => store.createConnection(input),
@@ -34,7 +37,10 @@ export function createE2eMockApi(): BuckyApi {
     rememberBucketRegion: async (rememberedConnectionId, bucket, region) =>
       store.rememberBucketRegion(rememberedConnectionId, bucket, region),
     bucketVersioning: async () => undefined,
-    listPrefix: async (input) => makeListPrefixResult(input),
+    listPrefix: async (input) => {
+      await delaySessionRestoreRequest();
+      return makeListPrefixResult(input);
+    },
     cancelListPrefixRequest: async () => undefined,
     calculateFolderSize: async (input) => ({
       bucket: input.bucket,
@@ -95,4 +101,11 @@ export function createE2eMockApi(): BuckyApi {
     onSnapshotChanged: (callback) => store.onSnapshotChanged(callback),
     onNativeMenuCommand: () => () => undefined,
   };
+}
+
+async function delaySessionRestoreRequest(): Promise<void> {
+  const delayMs = Number.parseInt(process.env.BUCKY_E2E_RESTORE_DELAY_MS ?? "", 10);
+  if (Number.isFinite(delayMs) && delayMs > 0) {
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+  }
 }

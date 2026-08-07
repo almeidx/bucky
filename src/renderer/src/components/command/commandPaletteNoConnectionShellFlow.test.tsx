@@ -16,8 +16,13 @@ describe("command palette no-connection shell flow", () => {
     expect(await screen.findByLabelText("Connection count: 0")).toHaveTextContent("0");
     expect(screen.getByLabelText("Bucket count: 0")).toHaveTextContent("0");
     expect(screen.queryByLabelText("Open bucket example-backups")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Connect your first storage account" }),
+    ).toBeInTheDocument();
+    const createConnection = screen.getByRole("button", { name: "Create connection" });
+    expect(createConnection).toHaveFocus();
 
-    await user.click(screen.getByRole("button", { name: "New connection" }));
+    await user.click(createConnection);
 
     const dialog = await screen.findByRole("dialog", { name: "New Connection" });
     const connectionDialog = within(dialog);
@@ -39,6 +44,18 @@ describe("command palette no-connection shell flow", () => {
     );
     expect(screen.getByLabelText("Connection count: 0")).toHaveTextContent("0");
     expect(screen.getByLabelText("Bucket count: 0")).toHaveTextContent("0");
+    expect(createConnection).toHaveFocus();
+  });
+
+  it("starts the existing import discovery flow from first-run guidance", async () => {
+    const { api } = await renderNoConnectionShell();
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Import connections" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "New Connection" });
+    expect(api.importCandidates).toHaveBeenCalledOnce();
+    expect(within(dialog).getByText("No importable connections found.")).toBeInTheDocument();
   });
 
   it("limits command palette actions in restored no-connection shells", async () => {

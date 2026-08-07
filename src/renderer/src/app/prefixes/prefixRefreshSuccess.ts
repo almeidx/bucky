@@ -5,6 +5,7 @@ import {
   prefixStateUpdateFailedObjectPage,
   refreshedPrefixObjectPage,
   refreshedPrefixTab,
+  restoredPrefixTab,
 } from "./prefixRefreshState.js";
 import type { PrefixRefreshActionsOptions, PrefixRefreshTab } from "./prefixRefreshTypes.js";
 import type { PageListCancelState } from "../request-guards/requestGuards.js";
@@ -51,7 +52,9 @@ export async function handlePrefixRefreshSuccess({
   if (reachedCeiling) {
     openRowSoftCeilingDialog(result.rows.length);
   }
-  const nextTab = refreshedPrefixTab(tab);
+  const nextTab = refreshOptions.restoreSelection
+    ? restoredPrefixTab(tab, result.rows)
+    : refreshedPrefixTab(tab);
   if (!pageListRequests.isCurrentPageListRequest(cancelState)) {
     return;
   }

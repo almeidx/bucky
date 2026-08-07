@@ -18,10 +18,31 @@ export function WorkspaceTabStrip({
 }: WorkspaceTabStripProps): ReactElement {
   const tabItems = buildWorkspaceTabStripModel(tabs);
   const newTabButtonRef = useRef<HTMLButtonElement>(null);
+  const initialFocusRestoredRef = useRef(false);
   const tabTriggerRefs = useRef(new Map<BrowseTabState["id"], HTMLButtonElement>());
   const pendingCloseFocusRef = useRef<
     { button: HTMLButtonElement; tabId: BrowseTabState["id"] } | undefined
   >(undefined);
+
+  useLayoutEffect(() => {
+    if (initialFocusRestoredRef.current || !activeTab) {
+      return;
+    }
+    const hasRestoredSelection =
+      activeTab.selectedKeys.length > 0 || (activeTab.selectedRowIds?.length ?? 0) > 0;
+    if (activeTab.loaded || !activeTab.connectionId || !activeTab.bucket || !hasRestoredSelection) {
+      initialFocusRestoredRef.current = true;
+      return;
+    }
+    const activeTrigger = tabTriggerRefs.current.get(activeTab.id);
+    if (!activeTrigger) {
+      return;
+    }
+    initialFocusRestoredRef.current = true;
+    if (document.activeElement === document.body) {
+      activeTrigger.focus();
+    }
+  }, [activeTab, tabs]);
 
   useLayoutEffect(() => {
     const pending = pendingCloseFocusRef.current;

@@ -1,8 +1,8 @@
-import type { BrowseTabState } from "../../../../shared/types.js";
+import type { BrowseTabState, ObjectRow } from "../../../../shared/types.js";
 import type { PageListCancelState } from "../request-guards/requestGuards.js";
 import {
   prefixStateUpdateFailedObjectPage,
-  refreshedPrefixTab,
+  restoredPrefixTab,
 } from "../prefixes/prefixRefreshState.js";
 import {
   isStartupPrefixSourceActive,
@@ -16,11 +16,13 @@ export async function persistStartupPrefixTabState({
   active,
   cancelState,
   dependencies,
+  rows,
   startupSource,
 }: {
   active: BrowseTabState;
   cancelState: PageListCancelState;
   dependencies: StartupPrefixRunnerDependencies;
+  rows: ObjectRow[];
   startupSource: StartupPrefixSource;
 }): Promise<void> {
   const {
@@ -31,7 +33,7 @@ export async function persistStartupPrefixTabState({
     setCanceledPageList,
     setObjectPage,
   } = dependencies;
-  const nextTab = refreshedPrefixTab(active);
+  const nextTab = restoredPrefixTab(active, rows);
   if (!pageListRequests.isCurrentPageListRequest(cancelState)) {
     return;
   }

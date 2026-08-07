@@ -14,12 +14,33 @@ export function useThemeModeSync(): void {
   useEffect(() => applyThemeMode(mode), [mode]);
 }
 
-function applyThemeMode(mode: ThemeMode): () => void {
-  const root = document.documentElement;
+export function applyInitialThemeMode(): void {
+  const mode = themeModeStore.state;
   const colorSchemeQuery =
     typeof window.matchMedia === "function"
       ? window.matchMedia("(prefers-color-scheme: dark)")
       : undefined;
+  applyThemeModeAppearance(mode, colorSchemeQuery);
+}
+
+function applyThemeMode(mode: ThemeMode): () => void {
+  const colorSchemeQuery =
+    typeof window.matchMedia === "function"
+      ? window.matchMedia("(prefers-color-scheme: dark)")
+      : undefined;
+  const syncDarkClass = applyThemeModeAppearance(mode, colorSchemeQuery);
+
+  if (mode === "system") {
+    colorSchemeQuery?.addEventListener("change", syncDarkClass);
+  }
+
+  return () => {
+    colorSchemeQuery?.removeEventListener("change", syncDarkClass);
+  };
+}
+
+function applyThemeModeAppearance(mode: ThemeMode, colorSchemeQuery?: MediaQueryList): () => void {
+  const root = document.documentElement;
   const syncDarkClass = (): void => {
     root.classList.toggle(
       "dark",
@@ -30,9 +51,6 @@ function applyThemeMode(mode: ThemeMode): () => void {
   root.dataset.theme = mode;
   root.style.colorScheme = mode === "system" ? "light dark" : mode;
   syncDarkClass();
-  if (mode === "system") {
-    colorSchemeQuery?.addEventListener("change", syncDarkClass);
-  }
 
   try {
     window.localStorage.setItem(THEME_MODE_STORAGE_KEY, mode);
@@ -40,7 +58,5 @@ function applyThemeMode(mode: ThemeMode): () => void {
     // Local storage can be unavailable in restricted renderers; the in-memory mode still applies.
   }
 
-  return () => {
-    colorSchemeQuery?.removeEventListener("change", syncDarkClass);
-  };
+  return syncDarkClass;
 }

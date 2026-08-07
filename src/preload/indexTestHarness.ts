@@ -30,13 +30,22 @@ const mocks = vi.hoisted(() => {
         off: vi.fn((channel: string, listener: (...args: unknown[]) => void) => {
           listeners.get(channel)?.delete(listener);
         }),
+        once: vi.fn((channel: string, listener: (...args: unknown[]) => void) => {
+          const wrappedListener = (...args: unknown[]): void => {
+            listeners.get(channel)?.delete(wrappedListener);
+            listener(...args);
+          };
+          const channelListeners = listeners.get(channel) ?? new Set();
+          channelListeners.add(wrappedListener);
+          listeners.set(channel, channelListeners);
+        }),
       },
       webUtils: {
         getPathForFile: vi.fn((file: File) => `/tmp/uploads/${file.name}`),
       },
     },
     e2eMock: {
-      createE2eMockApi: vi.fn(() => ({})),
+      createE2eMockApi: vi.fn((_snapshotReady?: Promise<void>) => ({})),
     },
   };
 });
@@ -45,6 +54,7 @@ export const electronMock = mocks.electronMock;
 export const e2eMock = mocks.e2eMock;
 
 const originalE2eMock = process.env.BUCKY_E2E_MOCK;
+const originalE2eHoldBoot = process.env.BUCKY_E2E_HOLD_BOOT;
 const originalNodeEnv = process.env.NODE_ENV;
 
 vi.mock("electron", () => ({
@@ -65,15 +75,26 @@ export function resetPreloadTestHarness(): void {
   electronMock.ipcRenderer.invoke.mockClear();
   electronMock.ipcRenderer.on.mockClear();
   electronMock.ipcRenderer.off.mockClear();
+  electronMock.ipcRenderer.once.mockClear();
   electronMock.webUtils.getPathForFile.mockClear();
   e2eMock.createE2eMockApi.mockClear();
   process.env.BUCKY_E2E_MOCK = "";
+  process.env.BUCKY_E2E_HOLD_BOOT = "";
   process.env.NODE_ENV = "test";
 }
 
 export function restorePreloadTestEnvironment(): void {
-  process.env.BUCKY_E2E_MOCK = originalE2eMock;
-  process.env.NODE_ENV = originalNodeEnv;
+  restoreEnv("BUCKY_E2E_MOCK", originalE2eMock);
+  restoreEnv("BUCKY_E2E_HOLD_BOOT", originalE2eHoldBoot);
+  restoreEnv("NODE_ENV", originalNodeEnv);
+}
+
+function restoreEnv(name: string, value: string | undefined): void {
+  if (value === undefined) {
+    delete process.env[name];
+  } else {
+    process.env[name] = value;
+  }
 }
 
 export async function loadPreloadApi(): Promise<BuckyApi> {

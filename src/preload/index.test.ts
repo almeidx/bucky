@@ -1,5 +1,6 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { E2E_BOOT_RELEASE_CHANNEL } from "../shared/constants.js";
 import type { BuckyApi } from "./api.js";
 import {
   e2eMock,
@@ -166,5 +167,19 @@ describe("preload bridge", () => {
     expect(e2eMock.createE2eMockApi).toHaveBeenCalledOnce();
     expect(electronMock.contextBridge.exposeInMainWorld).toHaveBeenCalledWith("bucky", api);
     expect(electronMock.ipcRenderer.invoke).not.toHaveBeenCalled();
+    expect(electronMock.ipcRenderer.once).not.toHaveBeenCalled();
+  });
+
+  it("holds the E2E snapshot behind a one-shot Electron release signal", async () => {
+    process.env.BUCKY_E2E_MOCK = "1";
+    process.env.BUCKY_E2E_HOLD_BOOT = "1";
+
+    await loadPreloadApi();
+
+    expect(electronMock.ipcRenderer.once).toHaveBeenCalledWith(
+      E2E_BOOT_RELEASE_CHANNEL,
+      expect.any(Function),
+    );
+    expect(e2eMock.createE2eMockApi.mock.calls[0]?.[0]).toBeInstanceOf(Promise);
   });
 });

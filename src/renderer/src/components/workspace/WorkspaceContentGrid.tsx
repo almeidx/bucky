@@ -77,10 +77,10 @@ export function WorkspaceContentGrid({
           />
           <ResizablePanel
             className="h-full min-h-0"
-            defaultSize={horizontalInspector ? "374px" : "40%"}
+            defaultSize={horizontalInspector ? "374px" : "36%"}
             groupResizeBehavior="preserve-pixel-size"
             id="workspace-inspector"
-            maxSize={horizontalInspector ? "50%" : "55%"}
+            maxSize={horizontalInspector ? "45%" : "48%"}
             minSize={horizontalInspector ? "20rem" : "180px"}
           >
             {inspectorPanel}

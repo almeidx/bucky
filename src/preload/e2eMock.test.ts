@@ -3,6 +3,28 @@ import { createE2eMockApi } from "./e2eMock.js";
 import type { OperationReport } from "../shared/types.js";
 
 describe("E2E preload mock", () => {
+  it("can hold the initial snapshot until deterministic boot coverage releases it", async () => {
+    let releaseSnapshot: (() => void) | undefined;
+    const snapshotReady = new Promise<void>((resolve) => {
+      releaseSnapshot = resolve;
+    });
+    const api = createE2eMockApi(snapshotReady);
+    const snapshotRequest = api.snapshot();
+    let resolved = false;
+    void snapshotRequest.then(() => {
+      resolved = true;
+    });
+
+    await Promise.resolve();
+    expect(resolved).toBe(false);
+
+    releaseSnapshot?.();
+    await expect(snapshotRequest).resolves.toMatchObject({
+      config: expect.any(Object),
+      state: expect.any(Object),
+    });
+  });
+
   it("emits live operation reports and honors listener unsubscription", async () => {
     const api = createE2eMockApi();
     const callback = vi.fn<(items: OperationReport[]) => void>();
@@ -159,6 +181,26 @@ describe("E2E preload mock", () => {
         delete process.env.BUCKY_E2E_LARGE_LIST;
       } else {
         process.env.BUCKY_E2E_LARGE_LIST = previousLargeListFlag;
+      }
+    }
+  });
+
+  it("can expose a deterministic first-run shell for Electron coverage", async () => {
+    const previousEmptyShellFlag = process.env.BUCKY_E2E_EMPTY_SHELL;
+    process.env.BUCKY_E2E_EMPTY_SHELL = "1";
+    try {
+      const api = createE2eMockApi();
+      const snapshot = await api.snapshot();
+
+      expect(snapshot.config.connections).toEqual([]);
+      expect(snapshot.state.tabs).toHaveLength(1);
+      expect(snapshot.state.tabs[0]).not.toHaveProperty("connectionId");
+      expect(snapshot.state.tabs[0]).not.toHaveProperty("bucket");
+    } finally {
+      if (previousEmptyShellFlag === undefined) {
+        delete process.env.BUCKY_E2E_EMPTY_SHELL;
+      } else {
+        process.env.BUCKY_E2E_EMPTY_SHELL = previousEmptyShellFlag;
       }
     }
   });

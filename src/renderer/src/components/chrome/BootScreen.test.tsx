@@ -14,12 +14,23 @@ describe("BootScreen", () => {
   });
 
   it("renders loading state without startup error", () => {
-    render(<BootScreen isRetrying={false} onRetry={vi.fn<() => void>()} />);
+    const { container } = render(<BootScreen isRetrying={false} onRetry={vi.fn<() => void>()} />);
 
-    expect(screen.getByRole("status", { name: "Loading Bucky" })).toHaveAttribute(
-      "data-slot",
-      "spinner",
+    const status = screen.getByRole("status", { name: "Restoring your workspace" });
+    expect(status).toHaveAttribute("aria-busy", "true");
+    expect(status).toHaveAttribute("aria-live", "polite");
+    expect(status).toHaveAttribute("aria-describedby", "boot-loading-description");
+    expect(status).toHaveAttribute("data-slot", "spinner");
+    expect(screen.getByText("Restoring your workspace")).toBeInTheDocument();
+    expect(screen.getByText("Loading connections, tabs, and layout.")).toBeInTheDocument();
+    const sidebarPlaceholder = container.querySelector('[data-slot="boot-placeholder-sidebar"]');
+    const workspacePlaceholder = container.querySelector(
+      '[data-slot="boot-placeholder-workspace"]',
     );
+    expect(sidebarPlaceholder).toBeInTheDocument();
+    expect(workspacePlaceholder).toBeInTheDocument();
+    expect(sidebarPlaceholder?.querySelector('[data-slot="skeleton"]')).toBeInTheDocument();
+    expect(workspacePlaceholder?.querySelector('[data-slot="skeleton"]')).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 

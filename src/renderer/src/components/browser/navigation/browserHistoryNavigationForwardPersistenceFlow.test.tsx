@@ -1,7 +1,7 @@
 /* @vitest-environment jsdom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -26,7 +26,8 @@ describe("browser toolbar Forward history persistence flow", () => {
       api: { listPrefix },
     });
     const user = userEvent.setup();
-    await screen.findByText("root-item.json");
+    const objectList = await screen.findByRole("grid", { name: "Object list" });
+    await within(objectList).findByText("root-item.json");
     await waitFor(() => expect(api.updateTab).toHaveBeenCalled());
     vi.mocked(api.updateTab).mockClear();
     listPrefix.mockClear();
@@ -58,7 +59,7 @@ describe("browser toolbar Forward history persistence flow", () => {
         screen.getAllByText("Navigation update failed: State store unavailable.").length,
       ).toBeGreaterThan(0);
       expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("");
-      expect(screen.getByText("root-item.json")).toBeInTheDocument();
+      expect(within(objectList).getByText("root-item.json")).toBeInTheDocument();
       expect(screen.queryByText("item.json")).not.toBeInTheDocument();
       expect(listPrefix).not.toHaveBeenCalled();
       await flushUnhandledRejections();

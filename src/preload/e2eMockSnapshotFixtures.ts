@@ -2,7 +2,7 @@ import type { AppState, DiagnosticEntry, RendererSnapshot } from "../shared/type
 import { e2eConnectionId, e2eTabId, e2eTimestamp } from "./e2eMockFixtureConstants.js";
 
 export function makeState(): AppState {
-  return {
+  const state: AppState = {
     schemaVersion: 1,
     activeTabId: e2eTabId,
     tabs: [
@@ -22,6 +22,36 @@ export function makeState(): AppState {
       diagnosticsOpen: false,
     },
     recentReports: [],
+  };
+  if (process.env.BUCKY_E2E_SESSION_RESTORE !== "1") {
+    return state;
+  }
+
+  const activeTab = state.tabs[0]!;
+  return {
+    ...state,
+    tabs: [
+      {
+        ...activeTab,
+        id: "tab_e2e_archive" as typeof activeTab.id,
+        bucket: "db-snapshots",
+        prefix: "nightly/",
+        filterText: "sql",
+      },
+      {
+        ...activeTab,
+        selectedKeys: ["README.md", "missing-from-provider.txt"],
+        selectedRowIds: ["object:README.md", "object:missing-from-provider.txt"],
+      },
+    ],
+  };
+}
+
+export function makeFirstRunState(): AppState {
+  const state = makeState();
+  return {
+    ...state,
+    tabs: state.tabs.map(({ bucket: _bucket, connectionId: _connectionId, ...tab }) => tab),
   };
 }
 

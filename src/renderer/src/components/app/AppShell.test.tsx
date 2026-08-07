@@ -77,7 +77,10 @@ describe("AppShell", () => {
     expect(uploadHandlers.onDragOver).toHaveBeenCalledOnce();
     expect(uploadHandlers.onDrop).toHaveBeenCalledOnce();
     expect(componentMocks.UploadDropHint.mock.calls[0]?.[0]).toEqual({ visible: true });
-    expect(componentMocks.Sidebar.mock.calls[0]?.[0]).toEqual(props.sidebar);
+    expect(componentMocks.Sidebar.mock.calls[0]?.[0]).toEqual({
+      ...props.sidebar,
+      overlay: true,
+    });
     expect(componentMocks.AppWorkspace.mock.calls[0]?.[0]).toEqual(props.workspace);
     expect(componentMocks.AppOverlayLayer.mock.calls[0]?.[0]).toEqual(props.overlays);
   });

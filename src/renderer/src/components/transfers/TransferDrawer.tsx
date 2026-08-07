@@ -53,7 +53,7 @@ export function TransferDrawer({
   const card = (
     <Card
       aria-label="Transfers"
-      className="transfer-drawer row-start-4 min-h-0"
+      className="transfer-drawer row-start-4 min-h-0 [@media(min-height:48rem)]:@min-[60rem]/workspace:@max-[79.5rem]/workspace:max-h-[min(32vh,18rem)]!"
       role="region"
       size="sm"
     >

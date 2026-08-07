@@ -21,7 +21,9 @@ describe("Bucky renderer startup snapshot lifecycle flow", () => {
     const snapshotRequest = await renderPendingStartup();
     const { appUiStore } = await import("../../state/appUiStore.js");
 
-    expect(await screen.findByLabelText("Loading Bucky")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("status", { name: "Restoring your workspace" }),
+    ).toBeInTheDocument();
 
     cleanup();
     expect(appUiStore.state).toEqual({ draggingUpload: false });
@@ -40,7 +42,9 @@ describe("Bucky renderer startup snapshot lifecycle flow", () => {
     const { INITIAL_RENDERER_SNAPSHOT_STATE, rendererSnapshotStore } =
       await import("../../state/rendererSnapshotStore.js");
 
-    expect(await screen.findByLabelText("Loading Bucky")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("status", { name: "Restoring your workspace" }),
+    ).toBeInTheDocument();
 
     cleanup();
     expect(rendererSnapshotStore.state).toEqual(INITIAL_RENDERER_SNAPSHOT_STATE);
