@@ -31,9 +31,9 @@ export function BootScreen({ isRetrying, onRetry }: BootScreenProps): ReactEleme
   }, [isRetrying, startupError]);
 
   return (
-    <main className="boot">
+    <main className="boot p-6">
       {startupError ? (
-        <Card className="boot-panel">
+        <Card className="w-full max-w-[30rem]">
           <CardHeader>
             <CardTitle>
               <h1 ref={startupHeadingRef} tabIndex={-1}>

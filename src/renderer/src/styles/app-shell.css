@@ -7,14 +7,12 @@
 .boot {
   display: grid;
   place-items: center;
-  padding: 1.5rem;
   color: var(--foreground);
   background: var(--background);
 }
 
 .boot-panel {
-  width: 100%;
-  max-width: 30rem;
+  max-width: 360px;
 }
 
 .app-shell {
