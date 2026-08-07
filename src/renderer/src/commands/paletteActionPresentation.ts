@@ -1,4 +1,5 @@
 import type { PaletteAction } from "./paletteActionTypes.js";
+import type { ThemeMode } from "../state/themeModeStore.js";
 
 export const PALETTE_ACTION_GROUPS = [
   "Workspace",
@@ -22,7 +23,9 @@ const CONNECTION_ACTIONS = new Set([
 const VIEW_ACTIONS = new Set([
   "toggle-inspector",
   "toggle-transfers",
-  "cycle-theme",
+  "theme-system",
+  "theme-light",
+  "theme-dark",
   "open-diagnostics",
   "close-diagnostics",
 ]);
@@ -47,7 +50,6 @@ const ACTION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   "copy-key": "Copy the selected object keys to the clipboard.",
   "copy-selection": "Copy the selected items to another prefix.",
   "copy-uri": "Copy S3 URIs for the selected items.",
-  "cycle-theme": "Switch to the next application color theme.",
   "delete-selection": "Review and delete the selected items.",
   download: "Download the selected items with saved preferences.",
   "download-options": "Choose download location and conflict behavior.",
@@ -66,6 +68,9 @@ const ACTION_DESCRIPTIONS: Readonly<Record<string, string>> = {
   "rename-selection": "Rename or move the selected items.",
   "select-all": "Select every loaded item in the active prefix.",
   "test-active-connection": "Check access to the active connection.",
+  "theme-dark": "Always use dark appearance.",
+  "theme-light": "Always use light appearance.",
+  "theme-system": "Match your operating system appearance.",
   "toggle-inspector": "Show or hide details for the current selection.",
   "toggle-transfers": "Show or hide transfer activity.",
   upload: "Choose files or folders to upload to this prefix.",
@@ -74,7 +79,9 @@ const ACTION_KEYWORDS: Readonly<Record<string, readonly string[]>> = {
   "close-diagnostics": ["logs", "troubleshooting"],
   "copy-key": ["clipboard", "name"],
   "copy-uri": ["clipboard", "address"],
-  "cycle-theme": ["appearance", "dark", "light"],
+  "theme-dark": ["appearance", "mode"],
+  "theme-light": ["appearance", "mode"],
+  "theme-system": ["appearance", "automatic", "mode", "operating system"],
   "delete-selection": ["remove"],
   "focus-path": ["address", "location", "uri"],
   "open-diagnostics": ["logs", "troubleshooting"],
@@ -135,6 +142,19 @@ export function paletteActionDescription(action: PaletteAction): string {
     return "Navigate to this path in the active bucket.";
   }
   return ACTION_DESCRIPTIONS[action.value] ?? "Run this command.";
+}
+
+export function paletteActionThemeMode(value: string): ThemeMode | undefined {
+  if (value === "theme-system") {
+    return "system";
+  }
+  if (value === "theme-light") {
+    return "light";
+  }
+  if (value === "theme-dark") {
+    return "dark";
+  }
+  return undefined;
 }
 
 export function paletteActionShortcut(value: string, platform: string): string | undefined {

@@ -7,8 +7,11 @@ import {
   paletteActionDescription,
   paletteActionGroup,
   paletteActionShortcut,
+  paletteActionThemeMode,
   PALETTE_ACTION_GROUPS,
 } from "../../commands/paletteActionPresentation.js";
+import { useThemeMode, type ThemeMode } from "../../state/themeModeStore.js";
+import { ThemeModeIcon } from "../theme/ThemeModeIcon.js";
 import { Badge } from "../ui/badge.js";
 import {
   Command,
@@ -63,22 +66,29 @@ function CommandActiveDescendantSync({
 
 function CommandPaletteResult({
   action,
+  themeMode,
   onAction,
 }: {
   action: PaletteAction;
+  themeMode: ThemeMode;
   onAction(value: string): Promise<void>;
 }): ReactElement {
   const descriptionId = useId();
   const description = paletteActionDescription(action);
   const shortcut = paletteActionShortcut(action.value, navigator.platform);
+  const actionThemeMode = paletteActionThemeMode(action.value);
+  const currentTheme = actionThemeMode === themeMode;
 
   return (
     <CommandItem
       aria-describedby={descriptionId}
+      aria-current={currentTheme ? "true" : undefined}
       aria-label={action.label}
+      data-checked={currentTheme || undefined}
       value={action.value}
       onSelect={() => void onAction(action.value)}
     >
+      {actionThemeMode && <ThemeModeIcon aria-hidden="true" mode={actionThemeMode} />}
       <ItemContent className="min-w-0 gap-0.5">
         <ItemTitle>{action.label}</ItemTitle>
         <ItemDescription id={descriptionId} className="line-clamp-1">
@@ -136,6 +146,7 @@ export function CommandPalette({
 }): ReactElement {
   const inputRef = useRef<HTMLInputElement>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
+  const themeMode = useThemeMode();
   const resultSetKey = JSON.stringify([query, actions.map((action) => action.value)]);
   const groupedActions = PALETTE_ACTION_GROUPS.map((group) => ({
     actions: actions.filter((action) => paletteActionGroup(action.value) === group),
@@ -203,7 +214,12 @@ export function CommandPalette({
               {index > 0 && <CommandSeparator />}
               <CommandGroup heading={entry.group}>
                 {entry.actions.map((action) => (
-                  <CommandPaletteResult key={action.value} action={action} onAction={onAction} />
+                  <CommandPaletteResult
+                    key={action.value}
+                    action={action}
+                    themeMode={themeMode}
+                    onAction={onAction}
+                  />
                 ))}
               </CommandGroup>
             </Fragment>

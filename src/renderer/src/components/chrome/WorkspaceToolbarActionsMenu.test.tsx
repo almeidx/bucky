@@ -3,7 +3,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { setThemeMode } from "../../state/themeModeStore.js";
+import { setThemeMode, themeModeStore } from "../../state/themeModeStore.js";
 import { WorkspaceToolbarActionsMenu } from "./WorkspaceToolbarActionsMenu.js";
 
 afterEach(() => {
@@ -96,6 +96,41 @@ describe("WorkspaceToolbarActionsMenu", () => {
       "aria-disabled",
       "true",
     );
+  });
+
+  it("shows the current compact theme and selects a described submenu choice", async () => {
+    const user = userEvent.setup();
+
+    render(
+      <WorkspaceToolbarActionsMenu
+        model={{
+          inspectorButton: buttonModel(false),
+          transferButton: buttonModel(false),
+          uploadButton: buttonModel(false),
+        }}
+        onOpenDiagnostics={vi.fn<() => void>()}
+        onRefresh={vi.fn<() => void>()}
+        onToggleInspector={vi.fn<() => void>()}
+        onToggleTransfers={vi.fn<() => void>()}
+        onUpload={vi.fn<() => void>()}
+      />,
+    );
+
+    const trigger = screen.getByRole("button", { name: "More workspace actions" });
+    await openActionsMenu(user, trigger);
+    const themeSubmenu = screen.getByRole("menuitem", { name: "Theme: System" });
+    themeSubmenu.focus();
+    await user.keyboard("{ArrowRight}");
+
+    const systemItem = await screen.findByRole("menuitemradio", { name: "System" });
+    expect(systemItem).toHaveAttribute("aria-checked", "true");
+    expect(systemItem).toHaveAccessibleDescription("Match your operating system");
+    expect(screen.getByText("Match your operating system")).toBeInTheDocument();
+    await user.click(screen.getByRole("menuitemradio", { name: "Dark" }));
+
+    expect(themeModeStore.state).toBe("dark");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
   });
 });
 

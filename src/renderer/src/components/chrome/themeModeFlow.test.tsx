@@ -19,8 +19,19 @@ describe("theme mode flow", () => {
     expect(document.documentElement.style.colorScheme).toBe("light dark");
     expect(window.localStorage.getItem("bucky.themeMode")).toBe("system");
 
-    await selectThemeMode(user, "Theme: System", "Light");
+    const systemTrigger = screen.getByRole("button", { name: "Theme: System" });
+    systemTrigger.focus();
+    await user.keyboard("{ArrowDown}");
+    const systemItem = await screen.findByRole("menuitemradio", { name: "System" });
+    expect(systemItem).toHaveAttribute("aria-checked", "true");
+    expect(systemItem).toHaveAccessibleDescription("Match your operating system");
+    expect(screen.getByText("Match your operating system")).toBeInTheDocument();
+    expect(screen.getByText("Always use light appearance")).toBeInTheDocument();
+    expect(screen.getByText("Always use dark appearance")).toBeInTheDocument();
+    await user.keyboard("{ArrowDown}{Enter}");
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
     expect(screen.getByRole("button", { name: "Theme: Light" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Theme: Light" })).toHaveFocus();
     expect(document.documentElement.dataset.theme).toBe("light");
     expect(document.documentElement).not.toHaveClass("dark");
     expect(document.documentElement.style.colorScheme).toBe("light");
@@ -51,6 +62,17 @@ describe("theme mode flow", () => {
     expect(document.documentElement).toHaveClass("dark");
     expect(document.documentElement.style.colorScheme).toBe("dark");
     expect(window.localStorage.getItem("bucky.themeMode")).toBe("dark");
+  });
+
+  it("replaces an invalid stored theme with the system fallback", async () => {
+    window.localStorage.setItem("bucky.themeMode", "contrast");
+
+    await renderWithMockApi();
+
+    expect(await screen.findByRole("button", { name: "Theme: System" })).toBeInTheDocument();
+    expect(document.documentElement.dataset.theme).toBe("system");
+    expect(document.documentElement.style.colorScheme).toBe("light dark");
+    expect(window.localStorage.getItem("bucky.themeMode")).toBe("system");
   });
 
   it("falls back to the system theme when local storage is unavailable", async () => {
@@ -124,4 +146,7 @@ async function selectThemeMode(
   await user.keyboard("{ArrowDown}");
   await user.click(await screen.findByRole("menuitemradio", { name: optionName }));
   await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: `Theme: ${optionName}` })).toHaveFocus(),
+  );
 }

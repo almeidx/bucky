@@ -19,5 +19,8 @@ describe("paletteActionPresentation", () => {
     expect(paletteActionDescription({ value: "bucket:logs", label: "Open Bucket: logs" })).toBe(
       "Open this bucket in the active tab.",
     );
+    expect(paletteActionDescription({ value: "theme-system", label: "Use System Theme" })).toBe(
+      "Match your operating system appearance.",
+    );
   });
 });

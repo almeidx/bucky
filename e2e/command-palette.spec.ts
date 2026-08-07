@@ -45,9 +45,13 @@ test("filters, navigates, and closes a populated selection-context command palet
     await expect(results.getByRole("option", { name: "Download Selection" })).toBeVisible();
     await expect(results.getByRole("option")).toHaveCount(5);
 
-    await input.fill("appearance");
-    const cycleTheme = results.getByRole("option", { name: "Cycle Theme" });
-    await expect(cycleTheme).toHaveAttribute("aria-selected", "true");
+    await input.fill("automatic appearance");
+    const systemTheme = results.getByRole("option", { name: "Use System Theme" });
+    await expect(systemTheme).toHaveAccessibleDescription(
+      "Match your operating system appearance.",
+    );
+    await expect(systemTheme).toHaveAttribute("aria-current", "true");
+    await expect(systemTheme).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("Enter");
     await expect(palette).toHaveCount(0);
 
