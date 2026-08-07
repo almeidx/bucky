@@ -34,6 +34,8 @@ export type NativeMenuCommand =
   | "upload"
   | "copy-key"
   | "copy-uri"
+  | "rename-selection"
+  | "delete-selection"
   | "select-all"
   | "toggle-inspector"
   | "toggle-transfers"
@@ -44,6 +46,24 @@ export type NativeMenuCommand =
   | "focus-path"
   | "refresh"
   | "command-palette";
+
+export interface NativeMenuState {
+  ready: boolean;
+  activeConnection: boolean;
+  activeTab: boolean;
+  bucketOpen: boolean;
+  importAvailable: boolean;
+  loadedRowCount: number;
+  selectedRowCount: number;
+  objectContextFocused: boolean;
+  transientSurfaceOpen: boolean;
+  canGoBack: boolean;
+  canGoForward: boolean;
+  canGoUp: boolean;
+  inspectorOpen: boolean;
+  transferDrawerOpen: boolean;
+  diagnosticsOpen: boolean;
+}
 
 export interface IpcEvents {
   "diagnostics:changed": DiagnosticEntry[];

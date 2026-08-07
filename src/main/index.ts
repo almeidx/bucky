@@ -24,7 +24,7 @@ import { installWindowSecurity } from "./app/windowSecurity.js";
 import { createMainWindowOptions } from "./app/windowOptions.js";
 import { enforceMainWindowMinimumContentSize } from "./app/windowMinimumContentSize.js";
 import { markE2eRendererReady } from "./app/e2eReady.js";
-import { installApplicationMenu } from "./app/menu.js";
+import { installApplicationMenu, type ApplicationMenuController } from "./app/menu.js";
 import { configureAppMetadata } from "./app/appMetadata.js";
 import { createCapabilityCache } from "./app/capabilityCache.js";
 import { createMainCapabilities } from "./app/mainCapabilities.js";
@@ -34,6 +34,7 @@ const __dirname = fileURLToPath(new URL(".", import.meta.url));
 let mainWindow: BrowserWindow | undefined;
 let appQueue: OperationQueue | undefined;
 let cleanupTempOnQuit: (() => Promise<void>) | undefined;
+let applicationMenu: ApplicationMenuController | undefined;
 
 const guardedBoot = createGuardedBoot({
   boot,
@@ -110,7 +111,8 @@ async function boot(): Promise<void> {
   void capabilityCache.get().catch((error) => {
     warnBestEffort(logger, "Capability probe failed", error);
   });
-  installApplicationMenu(() => mainWindow);
+  applicationMenu?.dispose();
+  applicationMenu = installApplicationMenu(() => mainWindow);
   installQueueBroadcast({
     queue,
     stateStore,
@@ -121,6 +123,7 @@ async function boot(): Promise<void> {
 }
 
 async function createAndShowMainWindow(): Promise<void> {
+  applicationMenu?.reset();
   const rendererEntry = join(__dirname, "../renderer/index.html");
   const rendererUrl = process.env.VITE_DEV_SERVER_URL ?? pathToFileURL(rendererEntry).href;
   mainWindow = new BrowserWindow(createMainWindowOptions(join(__dirname, "../preload/index.cjs")));

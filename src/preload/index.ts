@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type { BuckyApi } from "./api.js";
 import { E2E_BOOT_RELEASE_CHANNEL, NORMALIZED_IPC_ERROR_PREFIX } from "../shared/constants.js";
-import type { IpcEvents, NormalizedError } from "../shared/types.js";
+import type { IpcEvents, NativeMenuState, NormalizedError } from "../shared/types.js";
 import { droppedFilePaths } from "./droppedFilePaths.js";
 import { createE2eMockApi } from "./e2eMock.js";
 
@@ -88,6 +88,7 @@ function createIpcApi(): BuckyApi {
     updateTab: (tab) => invokeIpc("state:update-tab", tab),
     closeTab: (tabId) => invokeIpc("state:close-tab", tabId),
     setLayout: (layout) => invokeIpc("state:set-layout", layout),
+    setNativeMenuState,
     onTransfersChanged: (callback) => onEvent("transfers:changed", callback),
     onReportsChanged: (callback) => onEvent("reports:changed", callback),
     onNativeMenuCommand: (callback) => onEvent("menu:command", callback),
@@ -116,6 +117,10 @@ function createIpcApi(): BuckyApi {
   };
 }
 
+function setNativeMenuState(state: NativeMenuState): void {
+  ipcRenderer.send("menu:state", state);
+}
+
 const useE2eMock = process.env.BUCKY_E2E_MOCK === "1" && process.env.NODE_ENV === "test";
 const holdE2eBoot = useE2eMock && process.env.BUCKY_E2E_HOLD_BOOT === "1";
 const snapshotReady = holdE2eBoot
@@ -123,6 +128,12 @@ const snapshotReady = holdE2eBoot
       ipcRenderer.once(E2E_BOOT_RELEASE_CHANNEL, () => resolve());
     })
   : Promise.resolve();
-const api: BuckyApi = useE2eMock ? createE2eMockApi(snapshotReady) : createIpcApi();
+const api: BuckyApi = useE2eMock
+  ? {
+      ...createE2eMockApi(snapshotReady),
+      setNativeMenuState,
+      onNativeMenuCommand: (callback) => onEvent("menu:command", callback),
+    }
+  : createIpcApi();
 
 contextBridge.exposeInMainWorld("bucky", api);
