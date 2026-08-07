@@ -1,5 +1,5 @@
 import { mkdir, readFile, rm } from "node:fs/promises";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { StateStore } from "./stateStore.js";
 import { tempPaths } from "./stateStoreTestHarness.js";
 import type { TabId } from "../../shared/types.js";
@@ -106,6 +106,42 @@ describe("StateStore close-tab persistence", () => {
       await expect(store.closeTab(initial.tabs[0]!.id)).rejects.toMatchObject({ code: "EISDIR" });
 
       expect(store.snapshot).toEqual(initial);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("preserves a concurrent tab update when close persistence fails", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      const store = new StateStore(paths);
+      const initial = await store.load();
+      const closeWriteStarted = Promise.withResolvers<void>();
+      const failCloseWrite = Promise.withResolvers<void>();
+      vi.spyOn(store as unknown as { writeState(payload: string): Promise<void> }, "writeState")
+        .mockImplementationOnce(async () => {
+          closeWriteStarted.resolve();
+          await failCloseWrite.promise;
+          throw new Error("close persistence failed");
+        })
+        .mockResolvedValueOnce();
+
+      const closePromise = store.closeTab(initial.tabs[0]!.id);
+      await closeWriteStarted.promise;
+      const concurrentTab = {
+        ...initial.tabs[0]!,
+        id: "tab_concurrent" as TabId,
+        prefix: "concurrent/",
+      };
+      const updatePromise = store.updateTab(concurrentTab);
+      failCloseWrite.resolve();
+
+      await expect(closePromise).rejects.toThrow("close persistence failed");
+      const updated = await updatePromise;
+
+      expect(updated.activeTabId).toBe(concurrentTab.id);
+      expect(updated.tabs).toContainEqual(concurrentTab);
+      expect(store.snapshot).toEqual(updated);
     } finally {
       await rm(root, { recursive: true, force: true });
     }

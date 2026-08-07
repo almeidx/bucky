@@ -49,12 +49,13 @@ export class StateStore {
   async updateTab(tab: BrowseTabState): Promise<AppState> {
     const next = normalizeRuntimeTab(tab);
     const index = this.state.tabs.findIndex((candidate) => candidate.id === next.id);
+    const tabs = [...this.state.tabs];
     if (index === -1) {
-      this.state.tabs.push(next);
+      tabs.push(next);
     } else {
-      this.state.tabs[index] = next;
+      tabs[index] = next;
     }
-    this.state.activeTabId = next.id;
+    this.state = { ...this.state, tabs, activeTabId: next.id };
     await this.save();
     return this.snapshot;
   }
@@ -82,7 +83,10 @@ export class StateStore {
   }
 
   async setLayout(layout: AppState["layout"]): Promise<AppState> {
-    this.state.layout = normalizeLayout(layout, this.state.layout);
+    this.state = {
+      ...this.state,
+      layout: normalizeLayout(layout, this.state.layout),
+    };
     await this.save();
     return this.snapshot;
   }
@@ -90,7 +94,7 @@ export class StateStore {
   async setRecentReports(reports: OperationReport[]): Promise<AppState> {
     const next = mergeRecentReports(reports, []);
     if (!operationReportsEqual(this.state.recentReports, next)) {
-      this.state.recentReports = next;
+      this.state = { ...this.state, recentReports: next };
       await this.save();
     }
     return this.snapshot;
