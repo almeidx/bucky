@@ -6,6 +6,7 @@ import * as core from "./themeModeStoreCore.js";
 
 describe("themeModeStore barrel", () => {
   it("keeps core store exports wired to the split module", () => {
+    expect(barrel.themeModeFromValue).toBe(core.themeModeFromValue);
     expect(barrel.themeModeLabel).toBe(core.themeModeLabel);
     expect(barrel.themeModeStore).toBe(core.themeModeStore);
   });

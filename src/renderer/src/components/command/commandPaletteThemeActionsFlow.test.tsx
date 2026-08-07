@@ -13,14 +13,34 @@ import {
 describe("command palette theme actions flow", () => {
   installAppTestHooks();
 
-  it("runs theme commands from the palette", async () => {
+  it("shows the current theme and runs direct theme commands by pointer and keyboard", async () => {
     await renderWithMockApi();
     const user = userEvent.setup();
     await screen.findByText("manifest.json");
 
     const themeInput = await openCommandPaletteWithControlK(user);
     await user.type(themeInput, "Theme");
-    await user.click(commandPaletteResults().getByRole("option", { name: "Cycle Theme" }));
+    const results = commandPaletteResults();
+    expect(results.getByRole("option", { name: "Use System Theme" })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    expect(results.getByRole("option", { name: "Use System Theme" })).toHaveAttribute(
+      "data-checked",
+      "true",
+    );
+    expect(results.getByRole("option", { name: "Use Light Theme" })).not.toHaveAttribute(
+      "aria-current",
+    );
+    await user.click(results.getByRole("option", { name: "Use Dark Theme" }));
+
+    await expectCommandPaletteClosed();
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(window.localStorage.getItem("bucky.themeMode")).toBe("dark");
+
+    const lightThemeInput = await openCommandPaletteWithControlK(user);
+    await user.type(lightThemeInput, "Light Theme");
+    await user.keyboard("{Enter}");
 
     await expectCommandPaletteClosed();
     expect(document.documentElement.dataset.theme).toBe("light");

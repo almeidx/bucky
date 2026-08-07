@@ -36,7 +36,9 @@ describe("paletteActions", () => {
       "import-connections",
       "toggle-inspector",
       "toggle-transfers",
-      "cycle-theme",
+      "theme-system",
+      "theme-light",
+      "theme-dark",
       "open-diagnostics",
       "select-all",
       "upload",
@@ -83,6 +85,20 @@ describe("paletteActions", () => {
     });
 
     expect(actions).toEqual([{ value: "presign-object", label: "Create Presigned URL" }]);
+  });
+
+  it("offers direct theme choices and matches the system choice by appearance vocabulary", () => {
+    const actions = buildPaletteActions({
+      buckets: [],
+      includeJumpAction: false,
+      importAvailable: false,
+      query: "automatic appearance",
+      selectedRows: [],
+      snapshot: snapshot(),
+      tab: undefined,
+    });
+
+    expect(actions).toEqual([{ value: "theme-system", label: "Use System Theme" }]);
   });
 
   it("hides connection-scoped static actions without an active connection", () => {

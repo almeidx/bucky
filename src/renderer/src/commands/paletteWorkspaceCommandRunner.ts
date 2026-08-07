@@ -1,4 +1,5 @@
-import { cycleThemeMode } from "../state/themeModeStore.js";
+import { cycleThemeMode, setThemeMode } from "../state/themeModeStore.js";
+import { paletteActionThemeMode } from "./paletteActionPresentation.js";
 import type { PaletteCommandRunnerContext } from "./paletteCommandRunnerTypes.js";
 
 export async function runPaletteWorkspaceCommand(
@@ -33,6 +34,11 @@ export async function runPaletteWorkspaceCommand(
   }
   if (value === "cycle-theme") {
     cycleThemeMode();
+    return true;
+  }
+  const themeMode = paletteActionThemeMode(value);
+  if (themeMode) {
+    setThemeMode(themeMode);
     return true;
   }
   if (value === "open-diagnostics") {
