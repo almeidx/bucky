@@ -114,17 +114,19 @@ describe("command palette result keyboard flow", () => {
     await user.type(input, "zzzzzz");
     const paletteResults = within(screen.getByRole("listbox", { name: "Command results" }));
 
-    expect(paletteResults.getByRole("status")).toHaveTextContent("No matching commands");
-    expect(paletteResults.getByRole("status")).toHaveTextContent(
-      "No results for “zzzzzz”. Try a command name or action.",
-    );
+    const emptyState = paletteResults
+      .getByText("No matching commands")
+      .closest('[data-slot="command-empty"]');
+    expect(emptyState).toHaveAttribute("aria-live", "polite");
+    expect(emptyState).toHaveTextContent("No matching commands");
+    expect(emptyState).toHaveTextContent("No results for “zzzzzz”. Try a command name or action.");
     expect(paletteResults.queryAllByRole("option")).toHaveLength(0);
     expect(input).not.toHaveAttribute("aria-activedescendant");
 
     await user.keyboard("{ArrowDown}{ArrowUp}{Enter}");
 
     expect(input).toHaveFocus();
-    expect(paletteResults.getByRole("status")).toHaveTextContent("No matching commands");
+    expect(emptyState).toHaveTextContent("No matching commands");
 
     await user.clear(input);
     const refresh = await paletteResults.findByRole("option", { name: "Refresh" });

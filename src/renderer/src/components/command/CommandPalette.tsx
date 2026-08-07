@@ -185,20 +185,18 @@ export function CommandPalette({
           className="scroll-fade max-h-[min(24rem,calc(66vh-6rem))] overscroll-contain scroll-py-2"
           label="Command results"
         >
-          <CommandEmpty className="p-0">
-            <output className="block">
-              <Empty className="min-h-44 border-0 py-8">
-                <EmptyHeader>
-                  <EmptyMedia variant="icon">
-                    <SearchXIcon />
-                  </EmptyMedia>
-                  <EmptyTitle>No matching commands</EmptyTitle>
-                  <EmptyDescription>
-                    No results for “{query}”. Try a command name or action.
-                  </EmptyDescription>
-                </EmptyHeader>
-              </Empty>
-            </output>
+          <CommandEmpty aria-live="polite" className="p-0">
+            <Empty className="min-h-44 border-0 py-8">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <SearchXIcon />
+                </EmptyMedia>
+                <EmptyTitle>No matching commands</EmptyTitle>
+                <EmptyDescription>
+                  No results for “{query}”. Try a command name or action.
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
           </CommandEmpty>
           {groupedActions.map((entry, index) => (
             <Fragment key={`${resultSetKey}:${entry.group}`}>

@@ -100,8 +100,10 @@ test("limits commands and restores focus in a no-connection shell", async () => 
     await expect(results.getByText("Selection", { exact: true })).toHaveCount(0);
 
     await input.fill("download");
-    await expect(results.getByRole("status")).toContainText("No matching commands");
-    await expect(results.getByRole("status")).toContainText("No results for “download”");
+    const emptyState = results.locator('[data-slot="command-empty"]');
+    await expect(emptyState).toHaveAttribute("aria-live", "polite");
+    await expect(emptyState).toContainText("No matching commands");
+    await expect(emptyState).toContainText("No results for “download”");
     await expect(results.getByRole("option")).toHaveCount(0);
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
