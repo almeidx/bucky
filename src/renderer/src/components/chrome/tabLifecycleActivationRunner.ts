@@ -54,10 +54,12 @@ export async function runTabActivation(
   try {
     state = await api.updateTab(tab);
   } catch (error) {
-    setObjectPage((current) => ({
-      ...current,
-      status: activateTabFailureStatus(error),
-    }));
+    if (tabActivationRequests.isCurrentTabActivationRequest(requestId)) {
+      setObjectPage((current) => ({
+        ...current,
+        status: activateTabFailureStatus(error),
+      }));
+    }
     return;
   }
   if (!tabActivationRequests.isCurrentTabActivationRequest(requestId)) {

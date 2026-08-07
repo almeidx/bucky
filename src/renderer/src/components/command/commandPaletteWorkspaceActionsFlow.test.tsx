@@ -21,7 +21,7 @@ describe("command palette workspace actions flow", () => {
     await runPaletteCommand(user, "Focus Path Bar", "focus");
     expect(screen.getByRole("textbox", { name: "Path or S3 URI" })).toHaveFocus();
 
-    await runPaletteCommand(user, "Toggle Inspector", "inspector");
+    await runPaletteCommand(user, "Hide Inspector", "inspector");
     await waitFor(() =>
       expect(api.setLayout).toHaveBeenLastCalledWith(
         expect.objectContaining({ inspectorOpen: false }),

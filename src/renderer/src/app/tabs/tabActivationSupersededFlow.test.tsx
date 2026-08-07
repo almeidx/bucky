@@ -65,4 +65,37 @@ describe("tab activation superseded flow", () => {
       }),
     );
   });
+
+  it("ignores an older activation failure after a newer activation succeeds", async () => {
+    const firstActivation = deferred<AppState>();
+    const secondTab = dbSnapshotsTab();
+    const thirdTab = logsTab();
+    const listPrefix = bucketObjectListPrefix();
+    const state = makeState();
+    const active = state.tabs[0]!;
+    state.tabs = [active, secondTab, thirdTab];
+    const { api } = await renderWithMockApi({ appState: state, api: { listPrefix } });
+    const user = userEvent.setup();
+
+    expect(await screen.findByText("example-backups.txt")).toBeInTheDocument();
+    vi.mocked(api.updateTab).mockClear();
+    listPrefix.mockClear();
+    vi.mocked(api.updateTab).mockImplementationOnce(() => firstActivation.promise);
+
+    await user.click(screen.getByLabelText("Activate tab s3://db-snapshots/nightly/"));
+    await waitFor(() => expect(api.updateTab).toHaveBeenLastCalledWith(secondTab));
+    await user.click(screen.getByLabelText("Activate tab s3://logs/archive/"));
+    expect(await screen.findByText("logs.txt")).toBeInTheDocument();
+
+    await act(async () => {
+      firstActivation.reject(new Error("Older persistence failed."));
+      await firstActivation.promise.catch(() => undefined);
+    });
+
+    expect(screen.getByText("logs.txt")).toBeInTheDocument();
+    expect(
+      screen.queryByText("Activate tab failed: Older persistence failed."),
+    ).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Browser status")).toHaveTextContent("End of prefix.");
+  });
 });

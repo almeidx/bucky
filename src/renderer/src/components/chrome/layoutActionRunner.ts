@@ -1,6 +1,7 @@
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { AppState } from "../../../../shared/types.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
+import type { InspectorFocusRestore } from "./inspectorFocusHandoff.js";
 import {
   diagnosticsLayoutFailureStatus,
   diagnosticsLayoutPatch,
@@ -24,6 +25,7 @@ export interface LayoutActionRunnerOptions {
   api: LayoutApi;
   layout?: LayoutState;
   applyLayoutState(state: AppState): void;
+  captureInspectorFocusHandoff?(): InspectorFocusRestore | undefined;
   setObjectPage(update: ObjectPageUpdater): void;
 }
 
@@ -31,28 +33,38 @@ export function createLayoutActions({
   api,
   layout,
   applyLayoutState,
+  captureInspectorFocusHandoff,
   setObjectPage,
 }: LayoutActionRunnerOptions): LayoutActions {
   async function persistLayout(
     nextLayout: LayoutState | undefined,
     failureStatus: (error: unknown) => string,
-  ): Promise<void> {
+  ): Promise<boolean> {
     if (!nextLayout) {
-      return;
+      return false;
     }
     try {
       const state = await api.setLayout(nextLayout);
       applyLayoutState(state);
+      return true;
     } catch (error) {
       setObjectPage((current) => ({
         ...current,
         status: failureStatus(error),
       }));
+      return false;
     }
   }
 
   async function setInspectorOpen(inspectorOpen: boolean): Promise<void> {
-    await persistLayout(inspectorLayoutPatch(layout, inspectorOpen), inspectorLayoutFailureStatus);
+    const restoreFocus = inspectorOpen ? undefined : captureInspectorFocusHandoff?.();
+    const persisted = await persistLayout(
+      inspectorLayoutPatch(layout, inspectorOpen),
+      inspectorLayoutFailureStatus,
+    );
+    if (persisted) {
+      restoreFocus?.();
+    }
   }
 
   async function setDiagnosticsOpen(diagnosticsOpen: boolean): Promise<void> {

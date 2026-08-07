@@ -13,6 +13,7 @@ import type { WorkspaceTabStripProps } from "./workspaceTopBarTypes.js";
 
 export function WorkspaceTabStrip({
   activeTab,
+  activatingTabId,
   creatingNewTab,
   tabs,
   onCloseTab,
@@ -125,54 +126,64 @@ export function WorkspaceTabStrip({
   return (
     <div className="flex min-w-0 flex-1 items-center gap-1">
       <ScrollArea className="min-w-0 shrink whitespace-nowrap" orientation="horizontal">
-        <TabsList className="min-w-max justify-start">
-          {tabItems.map(({ accessibleIdentity, label, tab, tooltip }) => (
-            <ButtonGroup
-              aria-label={`${accessibleIdentity} tab controls`}
-              className="min-w-[118px] max-w-[220px] flex-none"
-              key={tab.id}
-              onAuxClick={(event) => onCloseTabAuxClick(tab, event)}
-            >
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <TabsTrigger
-                      aria-label={`Activate tab ${accessibleIdentity}`}
-                      className="min-w-0 flex-1 overflow-hidden"
-                      ref={(element) => {
-                        if (element) {
-                          tabTriggerRefs.current.set(tab.id, element);
-                        } else {
-                          tabTriggerRefs.current.delete(tab.id);
-                        }
-                      }}
-                      value={tab.id}
-                    />
-                  }
-                >
-                  <span className="truncate">{label}</span>
-                </TooltipTrigger>
-                <TooltipContent>{tooltip}</TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Button
-                      aria-label={`Close tab ${accessibleIdentity}`}
-                      onClick={(event) => closeTab(tab, event)}
-                      size="icon-sm"
-                      tabIndex={tab.id === activeTab?.id ? 0 : -1}
-                      type="button"
-                      variant="ghost"
-                    />
-                  }
-                >
-                  <X data-icon="inline-start" />
-                </TooltipTrigger>
-                <TooltipContent>Close tab</TooltipContent>
-              </Tooltip>
-            </ButtonGroup>
-          ))}
+        <TabsList activateOnFocus={false} className="min-w-max justify-start" variant="line">
+          {tabItems.map(({ accessibleIdentity, label, tab, tooltip }) => {
+            const activating = tab.id === activatingTabId;
+            return (
+              <ButtonGroup
+                aria-label={`${accessibleIdentity} tab controls`}
+                className="min-w-[118px] max-w-[220px] flex-none"
+                key={tab.id}
+                onAuxClick={(event) => onCloseTabAuxClick(tab, event)}
+              >
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <TabsTrigger
+                        aria-busy={activating || undefined}
+                        aria-label={`Activate tab ${accessibleIdentity}`}
+                        className="min-w-0 flex-1 overflow-hidden"
+                        ref={(element) => {
+                          if (element) {
+                            tabTriggerRefs.current.set(tab.id, element);
+                          } else {
+                            tabTriggerRefs.current.delete(tab.id);
+                          }
+                        }}
+                        value={tab.id}
+                      />
+                    }
+                  >
+                    {activating && (
+                      <Spinner
+                        aria-label={`Activating tab ${accessibleIdentity}`}
+                        data-icon="inline-start"
+                      />
+                    )}
+                    <span className="truncate">{label}</span>
+                  </TooltipTrigger>
+                  <TooltipContent>{activating ? `Activating ${tooltip}` : tooltip}</TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        aria-label={`Close tab ${accessibleIdentity}`}
+                        onClick={(event) => closeTab(tab, event)}
+                        size="icon-sm"
+                        tabIndex={tab.id === activeTab?.id ? 0 : -1}
+                        type="button"
+                        variant="ghost"
+                      />
+                    }
+                  >
+                    <X data-icon="inline-start" />
+                  </TooltipTrigger>
+                  <TooltipContent>Close tab</TooltipContent>
+                </Tooltip>
+              </ButtonGroup>
+            );
+          })}
         </TabsList>
       </ScrollArea>
       <Tooltip>

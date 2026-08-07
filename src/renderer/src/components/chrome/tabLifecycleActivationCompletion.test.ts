@@ -71,7 +71,13 @@ describe("tabLifecycleActivationCompletion", () => {
       },
       staleStatus: STALE_TAB_ACTIVATION_STATUS,
     });
-    expect(options.setObjectPage).not.toHaveBeenCalled();
+    expect(options.setObjectPage).toHaveBeenCalledWith({
+      fullyLoaded: false,
+      isTruncated: false,
+      loading: true,
+      rows: [],
+      status: "Loading prefix.",
+    });
   });
 
   it("keeps normal refresh selection semantics for tabs loaded in this session", async () => {

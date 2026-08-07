@@ -9,6 +9,7 @@ import type {
 import { INITIAL_OBJECT_PAGE_STATE } from "../../state/objectPageStore.js";
 import { STALE_TAB_ACTIVATION_STATUS } from "./tabLifecycleActionTypes.js";
 import {
+  activatingTabObjectPageState,
   activatedTabShellObjectPageState,
   activateTabFailureStatus,
   isStaleActivationResponse,
@@ -102,6 +103,13 @@ describe("tabLifecycleActivationState", () => {
       ...current,
       loading: false,
       status: STALE_TAB_ACTIVATION_STATUS,
+    });
+    expect(activatingTabObjectPageState()).toEqual({
+      fullyLoaded: false,
+      isTruncated: false,
+      loading: true,
+      rows: [],
+      status: "Loading prefix.",
     });
     expect(activatedTabShellObjectPageState(tab({ connectionId: undefined })).status).toBe(
       "Choose a connection.",

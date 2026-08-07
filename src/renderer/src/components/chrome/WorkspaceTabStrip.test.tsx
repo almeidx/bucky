@@ -1,6 +1,6 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BrowseTabState, TabId } from "../../../../shared/types.js";
@@ -67,7 +67,7 @@ describe("WorkspaceTabStrip", () => {
       name: "Close tab s3://backups/",
     });
     const scrollArea = tabList.closest<HTMLElement>('[data-slot="scroll-area"]');
-    expect(tabList).toHaveAttribute("data-variant", "default");
+    expect(tabList).toHaveAttribute("data-variant", "line");
     expect(scrollArea).toBeInTheDocument();
     const viewport = (scrollArea as HTMLElement).querySelector<HTMLElement>(
       '[data-slot="scroll-area-viewport"]',
@@ -100,7 +100,10 @@ describe("WorkspaceTabStrip", () => {
       document.getElementById(activeTrigger.getAttribute("aria-controls") ?? ""),
     ).toHaveTextContent("Logs workspace");
 
-    await user.click(inactiveTrigger);
+    await user.keyboard("{ArrowRight}");
+    expect(inactiveTrigger).toHaveFocus();
+    expect(activeTrigger).toHaveAttribute("aria-selected", "true");
+    await user.keyboard("{Enter}");
     expect(screen.getByRole("tabpanel")).toHaveTextContent("Backups workspace");
     await user.click(inactiveCloseButton);
     const newTabButton = screen.getByRole("button", { name: "New tab" });
@@ -179,6 +182,34 @@ describe("WorkspaceTabStrip", () => {
     expect(screen.getByRole("status", { name: "Creating new tab" })).toBeInTheDocument();
     await user.click(button);
     expect(onNewTab).not.toHaveBeenCalled();
+  });
+
+  it("announces a pending tab activation without moving selection before persistence", () => {
+    const activeTab = tab("tab-one", "logs");
+    const pendingTab = tab("tab-two", "backups");
+
+    render(
+      <TooltipProvider>
+        <Tabs value={activeTab.id}>
+          <WorkspaceTabStrip
+            activeTab={activeTab}
+            activatingTabId={pendingTab.id}
+            creatingNewTab={false}
+            tabs={[activeTab, pendingTab]}
+            onCloseTab={vi.fn<WorkspaceTabStripProps["onCloseTab"]>()}
+            onCloseTabAuxClick={vi.fn<WorkspaceTabStripProps["onCloseTabAuxClick"]>()}
+            onNewTab={vi.fn<WorkspaceTabStripProps["onNewTab"]>()}
+          />
+        </Tabs>
+      </TooltipProvider>,
+    );
+
+    const pendingTrigger = screen.getByRole("tab", { name: "Activate tab s3://backups/" });
+    expect(pendingTrigger).toHaveAttribute("aria-busy", "true");
+    expect(pendingTrigger).toHaveAttribute("aria-selected", "false");
+    expect(
+      within(pendingTrigger).getByRole("status", { name: "Activating tab s3://backups/" }),
+    ).toHaveAttribute("data-slot", "spinner");
   });
 
   it("focuses and reveals a newly created blank active tab", () => {

@@ -11,9 +11,11 @@ import type {
 export function snapshot({
   connections = [],
   diagnosticsOpen = false,
+  inspectorOpen = false,
 }: {
   connections?: RendererConnectionMetadata[];
   diagnosticsOpen?: boolean;
+  inspectorOpen?: boolean;
 } = {}): RendererSnapshot {
   return {
     capabilities: {
@@ -34,7 +36,7 @@ export function snapshot({
     state: {
       layout: {
         diagnosticsOpen,
-        inspectorOpen: false,
+        inspectorOpen,
         transferDrawerOpen: false,
       },
       recentReports: [],
