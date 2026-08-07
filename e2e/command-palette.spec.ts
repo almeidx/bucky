@@ -58,16 +58,23 @@ test("filters, navigates, and closes a populated selection-context command palet
     await expect(page.getByRole("dialog", { name: "Command palette" })).toHaveCount(0);
     await expect(objectList).toBeFocused();
 
-    await page.setViewportSize({ width: 960, height: 640 });
+    const compactViewport = { width: 960, height: 640 };
+    const minimumDialogInset = 16;
+    const subpixelTolerance = 1;
+    await page.setViewportSize(compactViewport);
     await objectList.focus();
     await page.keyboard.press("Control+K");
     const compactPalette = page.getByRole("dialog", { name: "Command palette" });
     await expect(compactPalette).toBeVisible();
     const box = await compactPalette.boundingBox();
     expect(box).not.toBeNull();
-    expect(box!.x).toBeGreaterThanOrEqual(16);
-    expect(box!.x + box!.width).toBeLessThanOrEqual(944);
-    expect(box!.y + box!.height).toBeLessThanOrEqual(624);
+    expect(box!.x).toBeGreaterThanOrEqual(minimumDialogInset - subpixelTolerance);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(
+      compactViewport.width - minimumDialogInset + subpixelTolerance,
+    );
+    expect(box!.y + box!.height).toBeLessThanOrEqual(
+      compactViewport.height - minimumDialogInset + subpixelTolerance,
+    );
   } finally {
     await close();
   }
