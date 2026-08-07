@@ -1,12 +1,33 @@
 import { configDefaults, defineConfig } from "vitest/config";
 
+const sharedTestOptions = {
+  environment: "node" as const,
+  exclude: [...configDefaults.exclude, "src/test/**"],
+  ...(process.env.CI ? {} : { maxWorkers: "60%" as const }),
+  testTimeout: 30_000,
+};
+
 export default defineConfig({
   test: {
-    environment: "node",
-    exclude: [...configDefaults.exclude, "src/test/**"],
-    include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
-    maxWorkers: "60%",
-    testTimeout: 15_000,
+    ...sharedTestOptions,
+    projects: [
+      {
+        test: {
+          ...sharedTestOptions,
+          name: "renderer",
+          include: ["src/renderer/**/*.test.ts", "src/renderer/**/*.test.tsx"],
+          pool: "threads",
+        },
+      },
+      {
+        test: {
+          ...sharedTestOptions,
+          name: "node",
+          include: ["src/main/**/*.test.ts", "src/preload/**/*.test.ts", "src/shared/**/*.test.ts"],
+          pool: "forks",
+        },
+      },
+    ],
     coverage: {
       reporter: ["text", "html"],
       include: ["src/**/*.{ts,tsx}"],

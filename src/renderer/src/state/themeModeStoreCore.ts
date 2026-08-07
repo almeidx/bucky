@@ -23,7 +23,7 @@ export function themeModeLabel(mode: ThemeMode): string {
   return "Dark";
 }
 
-function loadThemeMode(): ThemeMode {
+export function loadThemeMode(): ThemeMode {
   try {
     const value = window.localStorage.getItem(THEME_MODE_STORAGE_KEY);
     return isThemeMode(value) ? value : "system";
