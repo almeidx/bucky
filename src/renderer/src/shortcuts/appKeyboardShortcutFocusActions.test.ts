@@ -1,11 +1,11 @@
 /* @vitest-environment happy-dom */
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { createInputFocusActions } from "./appKeyboardShortcutFocusActions.js";
 
 describe("app keyboard shortcut focus actions", () => {
   it("focuses and selects path and filter inputs when present", () => {
-    const pathInput = inputWithMockedSelect();
-    const filterInput = inputWithMockedSelect();
+    const pathInput = inputWithValue("s3://example-backups/docs/");
+    const filterInput = inputWithValue("readme");
     const { focusFilterInput, focusPathInput } = createInputFocusActions({
       filterInputRef: { current: filterInput },
       pathInputRef: { current: pathInput },
@@ -14,11 +14,11 @@ describe("app keyboard shortcut focus actions", () => {
     document.body.append(pathInput, filterInput);
     focusPathInput();
     expect(document.activeElement).toBe(pathInput);
-    expect(pathInput.select).toHaveBeenCalledOnce();
+    expect(selectedText(pathInput)).toBe("s3://example-backups/docs/");
 
     focusFilterInput();
     expect(document.activeElement).toBe(filterInput);
-    expect(filterInput.select).toHaveBeenCalledOnce();
+    expect(selectedText(filterInput)).toBe("readme");
   });
 
   it("ignores missing input refs", () => {
@@ -32,8 +32,12 @@ describe("app keyboard shortcut focus actions", () => {
   });
 });
 
-function inputWithMockedSelect(): HTMLInputElement {
+function inputWithValue(value: string): HTMLInputElement {
   const input = document.createElement("input");
-  input.select = vi.fn<() => void>();
+  input.value = value;
   return input;
+}
+
+function selectedText(input: HTMLInputElement): string {
+  return input.value.slice(input.selectionStart ?? 0, input.selectionEnd ?? 0);
 }
