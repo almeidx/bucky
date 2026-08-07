@@ -69,7 +69,7 @@ describe("connection shell status flow", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("labels runtime capability badges with their meaning", async () => {
+  it("labels runtime capability status with user-facing names", async () => {
     await renderWithMockApi({
       capabilities: {
         desktopIntegration: "portal",
@@ -77,16 +77,22 @@ describe("connection shell status flow", () => {
       },
     });
 
-    await screen.findByText("portal");
+    await screen.findByText("Desktop portal");
     const sidebar = document.querySelector('[data-slot="sidebar"]');
     expect(sidebar).toBeInstanceOf(HTMLElement);
-    const capabilities = within(sidebar as HTMLElement).getByLabelText("Runtime capabilities");
-    expect(within(capabilities).getByText("portal")).toHaveAttribute(
-      "aria-label",
-      "Desktop integration: portal",
-    );
+    const capabilities = within(sidebar as HTMLElement).getByRole("region", {
+      name: "Runtime status",
+    });
     expect(
-      within(capabilities).getByLabelText("Secret storage: plaintext consent required"),
-    ).toHaveTextContent("Plaintext storage requires consent");
+      within(capabilities).getByRole("listitem", {
+        name: "Desktop integration: Desktop portal, preferred",
+      }),
+    ).toHaveTextContent("Preferred");
+    const storage = within(capabilities).getByRole("listitem", {
+      name: "Credential storage: safeStorage unavailable, plaintext consent required",
+    });
+    expect(storage).toHaveTextContent("Credentials");
+    expect(storage).toHaveTextContent("Consent required");
+    expect(storage).toHaveTextContent("safeStorage unavailable; plaintext requires consent");
   });
 });
