@@ -17,6 +17,7 @@ export default defineConfig({
           name: "renderer",
           include: ["src/renderer/**/*.test.ts", "src/renderer/**/*.test.tsx"],
           pool: "threads",
+          setupFiles: ["./src/renderer/src/test/domEnvironmentPolyfills.ts"],
         },
       },
       {

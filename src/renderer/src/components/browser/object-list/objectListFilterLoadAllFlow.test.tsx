@@ -1,4 +1,4 @@
-/* @vitest-environment jsdom */
+/* @vitest-environment happy-dom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
 import { screen, waitFor, within } from "@testing-library/react";
@@ -86,8 +86,10 @@ describe("object list filter load-all flow", () => {
     expect(await screen.findByText("Filtering all 4 rows")).toBeInTheDocument();
     expect(screen.getByText("readme-archive.md")).toBeInTheDocument();
     expect(screen.queryByText("manifest.json")).not.toBeInTheDocument();
-    expect(api.updateTab).toHaveBeenLastCalledWith(
-      expect.objectContaining({ filterText: "readme" }),
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({ filterText: "readme" }),
+      ),
     );
   });
 });

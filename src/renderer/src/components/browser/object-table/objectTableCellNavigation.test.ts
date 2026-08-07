@@ -1,4 +1,4 @@
-/* @vitest-environment jsdom */
+/* @vitest-environment happy-dom */
 import { describe, expect, it } from "vitest";
 import {
   nextObjectTableColumnIndex,
@@ -8,6 +8,7 @@ import {
 describe("object table cell navigation", () => {
   it("skips responsive columns hidden from the rendered grid", () => {
     const table = document.createElement("table");
+    document.body.appendChild(table);
     const body = table.createTBody();
     const row = body.insertRow();
     for (const [index, visible] of [

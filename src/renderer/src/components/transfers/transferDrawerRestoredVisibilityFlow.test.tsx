@@ -1,4 +1,4 @@
-/* @vitest-environment jsdom */
+/* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
 import { describe, expect, it } from "vitest";
 import { installAppTestHooks, makeState, renderWithMockApi } from "../../test/appTestHarness.js";

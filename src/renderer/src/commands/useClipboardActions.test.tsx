@@ -1,4 +1,4 @@
-/* @vitest-environment jsdom */
+/* @vitest-environment happy-dom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { act, cleanup, render } from "@testing-library/react";
 import type { ReactElement } from "react";
