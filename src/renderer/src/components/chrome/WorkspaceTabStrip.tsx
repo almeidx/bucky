@@ -1,6 +1,7 @@
 import { Plus, X } from "lucide-react";
 import { type MouseEvent, type ReactElement, useLayoutEffect, useRef, useState } from "react";
 import type { BrowseTabState } from "../../../../shared/types.js";
+import { paletteActionShortcut } from "../../commands/paletteActionPresentation.js";
 import { Button } from "../ui/button.js";
 import { ButtonGroup } from "../ui/button-group.js";
 import { ScrollArea } from "../ui/scroll-area.js";
@@ -13,18 +14,22 @@ import type { WorkspaceTabStripProps } from "./workspaceTopBarTypes.js";
 export function WorkspaceTabStrip({
   activeTab,
   activatingTabId,
+  creatingNewTab,
   tabs,
   onCloseTab,
   onCloseTabAuxClick,
   onNewTab,
 }: WorkspaceTabStripProps): ReactElement {
   const tabItems = buildWorkspaceTabStripModel(tabs);
+  const newTabShortcut = paletteActionShortcut("new-tab", navigator.platform);
+  const newTabAriaShortcut = /Mac|iPhone|iPad/u.test(navigator.platform) ? "Meta+T" : "Control+T";
   const [pendingCloseTabIds, setPendingCloseTabIds] = useState<ReadonlySet<BrowseTabState["id"]>>(
     () => new Set(),
   );
   const newTabButtonRef = useRef<HTMLButtonElement>(null);
   const previousActiveTabIdRef = useRef(activeTab?.id);
   const initialFocusRestoredRef = useRef(false);
+  const previousTabIdsRef = useRef(new Set(tabs.map((tab) => tab.id)));
   const tabTriggerRefs = useRef(new Map<BrowseTabState["id"], HTMLButtonElement>());
   const pendingCloseFocusRef = useRef<
     { button: HTMLButtonElement; tabId: BrowseTabState["id"] } | undefined
@@ -62,6 +67,38 @@ export function WorkspaceTabStrip({
     if (document.activeElement === document.body) {
       activeTrigger.focus();
     }
+  }, [activeTab, tabs]);
+
+  useLayoutEffect(() => {
+    const previousTabIds = previousTabIdsRef.current;
+    previousTabIdsRef.current = new Set(tabs.map((tab) => tab.id));
+    if (
+      !activeTab ||
+      previousTabIds.has(activeTab.id) ||
+      activeTab.connectionId ||
+      activeTab.bucket
+    ) {
+      return;
+    }
+
+    const activeTrigger = tabTriggerRefs.current.get(activeTab.id);
+    if (!activeTrigger) {
+      return;
+    }
+    const focusAndReveal = (): void => {
+      if (!activeTrigger.isConnected) {
+        return;
+      }
+      activeTrigger.focus();
+      activeTrigger.scrollIntoView({ block: "nearest", inline: "nearest" });
+    };
+
+    focusAndReveal();
+
+    const animationFrame = window.requestAnimationFrame(() => {
+      focusAndReveal();
+    });
+    return () => window.cancelAnimationFrame(animationFrame);
   }, [activeTab, tabs]);
 
   useLayoutEffect(() => {
@@ -189,18 +226,29 @@ export function WorkspaceTabStrip({
           render={
             <Button
               aria-label="New tab"
+              aria-busy={creatingNewTab || undefined}
+              aria-description="Creates and activates an empty workspace tab."
+              aria-keyshortcuts={newTabAriaShortcut}
               className="flex-none"
+              disabled={creatingNewTab}
               onClick={onNewTab}
               ref={newTabButtonRef}
-              size="icon"
+              size="sm"
               type="button"
               variant="outline"
             />
           }
         >
-          <Plus data-icon="inline-start" />
+          {creatingNewTab ? (
+            <Spinner aria-label="Creating new tab" data-icon="inline-start" />
+          ) : (
+            <Plus data-icon="inline-start" />
+          )}
+          <span className="hidden xl:inline">{creatingNewTab ? "Creating…" : "New tab"}</span>
         </TooltipTrigger>
-        <TooltipContent>New tab</TooltipContent>
+        <TooltipContent>
+          {creatingNewTab ? "Creating new tab…" : `New tab · ${newTabShortcut}`}
+        </TooltipContent>
       </Tooltip>
     </div>
   );

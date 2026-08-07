@@ -35,6 +35,7 @@ export function surfaceOptions(): AppControllerSurfaceActionsOptions {
         closeActiveTab: mockFn(),
         closeTab: mockFn(),
         closeTabFromAuxClick: mockFn(),
+        creatingNewTab: false,
         openNewTab: mockFn(),
       },
       tableViewStateActions: { updateFilterText: mockAsyncFn() },

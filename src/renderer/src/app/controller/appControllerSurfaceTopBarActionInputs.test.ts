@@ -12,6 +12,7 @@ describe("app controller surface top-bar action input builder", () => {
       "activateTab",
       "closeTab",
       "closeTabFromAuxClick",
+      "creatingNewTab",
       "jumpPath",
       "navigateHistory",
       "navigateUp",
@@ -29,6 +30,7 @@ describe("app controller surface top-bar action input builder", () => {
     expect(input.closeTabFromAuxClick).toBe(
       options.browserActions.tabLifecycleActions.closeTabFromAuxClick,
     );
+    expect(input.creatingNewTab).toBe(false);
     expect(input.jumpPath).toBe(options.browserActions.directJumpActions.jumpPath);
     expect(input.navigateHistory).toBe(
       options.browserActions.browserNavigationActions.navigateHistory,
