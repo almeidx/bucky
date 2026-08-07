@@ -30,7 +30,7 @@ describe("command palette result keyboard flow", () => {
     expect(input).toHaveAccessibleDescription(
       "Use Up and Down Arrow to navigate results, Enter to run the active command, and Escape to close the command palette.",
     );
-    expect(within(dialog).getByText(/\d+ results/u)).toBeInTheDocument();
+    expect(within(dialog).getByRole("status")).toHaveTextContent(/\d+ results/u);
     expect(input).toHaveAttribute("aria-controls", results.id);
     await waitFor(() => expect(input).toHaveAttribute("aria-activedescendant", refresh.id));
     expect(refresh).toHaveAttribute("aria-selected", "true");

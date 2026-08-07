@@ -95,9 +95,9 @@ function CommandPaletteFooter({ resultCount }: { resultCount: number }): ReactEl
     <>
       <Separator />
       <div className="flex min-h-10 flex-wrap items-center justify-between gap-2 px-3 py-2 text-muted-foreground">
-        <span aria-hidden="true">
+        <output aria-live="polite">
           {resultCount} {resultCount === 1 ? "result" : "results"}
-        </span>
+        </output>
         <div aria-hidden="true" className="flex items-center gap-3">
           <span className="flex items-center gap-1.5">
             <Badge variant="outline">↑↓</Badge>
