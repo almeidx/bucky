@@ -104,6 +104,7 @@ export function WorkspaceToolbarActionsMenu({
           <DropdownMenuSub>
             <DropdownMenuSubTrigger
               aria-label={`Theme: ${themeModeLabel(themeMode)}`}
+              className="[&>svg:last-child]:ml-0"
               data-workspace-toolbar-control="theme"
             >
               <ThemeModeIcon mode={themeMode} />
