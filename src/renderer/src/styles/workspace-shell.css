@@ -14,6 +14,12 @@
 }
 
 @media (min-height: 48rem) {
+  @container workspace (min-width: 60rem) {
+    .transfer-drawer {
+      max-height: min(32vh, 18rem);
+    }
+  }
+
   @container workspace (min-width: 79.5rem) {
     .transfer-drawer {
       max-height: min(40vh, 24rem);

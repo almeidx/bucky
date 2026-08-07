@@ -7,18 +7,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, tab } from "../workspace/workspaceFlowTestFixtures.js";
 import { TooltipProvider } from "../ui/tooltip.js";
 import { WorkspaceToolbar } from "./WorkspaceToolbar.js";
+import { WORKSPACE_TOOLBAR_COMPACT_MAX_WIDTH } from "./useWorkspaceToolbarLayout.js";
 
 const nativeGetBoundingClientRect = Element.prototype.getBoundingClientRect;
 const nativeMatchMedia = window.matchMedia;
 const NativeResizeObserver = globalThis.ResizeObserver;
 
 let initialViewportWide = true;
-let toolbarWidth = 800;
+let toolbarWidth = WORKSPACE_TOOLBAR_COMPACT_MAX_WIDTH + 40;
 let resizeObservers: TestResizeObserver[] = [];
 
 beforeEach(() => {
   initialViewportWide = true;
-  toolbarWidth = 800;
+  toolbarWidth = WORKSPACE_TOOLBAR_COMPACT_MAX_WIDTH + 40;
   resizeObservers = [];
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
@@ -67,7 +68,7 @@ afterEach(() => {
 describe("WorkspaceToolbar responsive focus", () => {
   it("uses the measured toolbar width before the first observer notification", () => {
     initialViewportWide = false;
-    toolbarWidth = 800;
+    toolbarWidth = WORKSPACE_TOOLBAR_COMPACT_MAX_WIDTH + 40;
 
     renderToolbar();
 
@@ -86,7 +87,7 @@ describe("WorkspaceToolbar responsive focus", () => {
     const transferToggle = screen.getByRole("button", { name: "Toggle transfers" });
     transferToggle.focus();
 
-    resizeToolbar(760);
+    resizeToolbar(WORKSPACE_TOOLBAR_COMPACT_MAX_WIDTH - 20);
 
     const compactTrigger = screen.getByRole("button", { name: "More workspace actions" });
     expect(screen.getByRole("toolbar", { name: "Object browser" })).toHaveAttribute(
@@ -97,7 +98,7 @@ describe("WorkspaceToolbar responsive focus", () => {
     expect(compactTrigger).toHaveAttribute("data-workspace-transfer-toggle");
     expect(screen.queryByRole("button", { name: "Toggle transfers" })).not.toBeInTheDocument();
 
-    resizeToolbar(800);
+    resizeToolbar(WORKSPACE_TOOLBAR_COMPACT_MAX_WIDTH + 20);
 
     expect(screen.getByRole("toolbar", { name: "Object browser" })).toHaveAttribute(
       "data-layout",
@@ -110,7 +111,7 @@ describe("WorkspaceToolbar responsive focus", () => {
   });
 
   it("restores a focused compact menu action to its matching wide control", async () => {
-    toolbarWidth = 760;
+    toolbarWidth = WORKSPACE_TOOLBAR_COMPACT_MAX_WIDTH - 20;
     initialViewportWide = false;
     const user = userEvent.setup();
     renderToolbar();
@@ -122,7 +123,7 @@ describe("WorkspaceToolbar responsive focus", () => {
     transfers.focus();
     expect(transfers).toHaveFocus();
 
-    resizeToolbar(800);
+    resizeToolbar(WORKSPACE_TOOLBAR_COMPACT_MAX_WIDTH + 20);
 
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Toggle transfers" })).toHaveFocus(),
