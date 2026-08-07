@@ -44,7 +44,10 @@ export function buildWorkspaceToolbarModel({
       disabled: !activeTab?.historyForward?.length,
       tooltip: "Forward",
     },
-    inspectorButton: toggleButtonModel("Toggle inspector", inspectorOpen),
+    inspectorButton: toggleButtonModel(
+      inspectorOpen ? "Hide inspector" : "Show inspector",
+      inspectorOpen,
+    ),
     pathValue: activeTab?.prefix ?? "",
     transferButton: toggleButtonModel("Toggle transfers", transferDrawerOpen),
     upButton: {

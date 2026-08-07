@@ -4,7 +4,10 @@ import {
   STALE_TAB_ACTIVATION_STATUS,
   type TabLifecycleActionsOptions,
 } from "./tabLifecycleActionTypes.js";
-import { activatedTabShellObjectPageState } from "./tabLifecycleActivationState.js";
+import {
+  activatedTabShellObjectPageState,
+  activatingTabObjectPageState,
+} from "./tabLifecycleActivationState.js";
 
 export type TabLifecycleActivationCompletionOptions = Pick<
   TabLifecycleActionsOptions,
@@ -44,6 +47,7 @@ export async function completeTabActivation(
     setBuckets([]);
   }
   if (tab.connectionId && tab.bucket) {
+    setObjectPage(activatingTabObjectPageState());
     await refreshPrefix(tab, {
       restoreSelection: !tab.loaded,
       source: dialogSourceFromTab(tab),

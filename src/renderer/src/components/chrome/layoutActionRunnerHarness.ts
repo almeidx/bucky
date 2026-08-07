@@ -13,6 +13,7 @@ export type SetLayout = LayoutApi["setLayout"];
 export function createHarness(
   options: {
     api?: Partial<LayoutApi>;
+    captureInspectorFocusHandoff?: LayoutActionRunnerOptions["captureInspectorFocusHandoff"];
     layout?: LayoutState;
   } = {},
 ) {
@@ -33,6 +34,7 @@ export function createHarness(
     api,
     layout: currentLayout,
     applyLayoutState,
+    captureInspectorFocusHandoff: options.captureInspectorFocusHandoff,
     setObjectPage,
   } satisfies LayoutActionRunnerOptions);
 

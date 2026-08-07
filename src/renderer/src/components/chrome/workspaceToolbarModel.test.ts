@@ -44,10 +44,10 @@ describe("workspaceToolbarModel", () => {
         tooltip: "Forward",
       },
       inspectorButton: {
-        ariaLabel: "Toggle inspector",
+        ariaLabel: "Hide inspector",
         disabled: false,
         pressed: true,
-        tooltip: "Toggle inspector",
+        tooltip: "Hide inspector",
       },
       pathValue: "logs/",
       transferButton: {
@@ -80,7 +80,11 @@ describe("workspaceToolbarModel", () => {
       backButton: { disabled: true },
       filterText: "manifest",
       forwardButton: { disabled: true },
-      inspectorButton: { pressed: false },
+      inspectorButton: {
+        ariaLabel: "Show inspector",
+        pressed: false,
+        tooltip: "Show inspector",
+      },
       pathValue: "",
       transferButton: { pressed: true },
       upButton: { disabled: true },

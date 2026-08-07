@@ -24,7 +24,7 @@ describe("workspace browse surface flow", () => {
     expect(screen.getByText("2 items")).toBeInTheDocument();
     expect(screen.getByText("1 selected")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "app.log" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Toggle inspector" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Hide inspector" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );

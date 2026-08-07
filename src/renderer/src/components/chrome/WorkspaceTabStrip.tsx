@@ -12,6 +12,7 @@ import type { WorkspaceTabStripProps } from "./workspaceTopBarTypes.js";
 
 export function WorkspaceTabStrip({
   activeTab,
+  activatingTabId,
   tabs,
   onCloseTab,
   onCloseTabAuxClick,
@@ -116,8 +117,9 @@ export function WorkspaceTabStrip({
   return (
     <div className="flex min-w-0 flex-1 items-center gap-1">
       <ScrollArea className="min-w-0 shrink whitespace-nowrap" orientation="horizontal">
-        <TabsList className="min-w-max justify-start">
+        <TabsList activateOnFocus={false} className="min-w-max justify-start" variant="line">
           {tabItems.map(({ accessibleIdentity, label, tab, tooltip }) => {
+            const activating = tab.id === activatingTabId;
             const closePending = pendingCloseTabIds.has(tab.id);
             return (
               <ButtonGroup
@@ -130,6 +132,7 @@ export function WorkspaceTabStrip({
                   <TooltipTrigger
                     render={
                       <TabsTrigger
+                        aria-busy={activating || undefined}
                         aria-label={`Activate tab ${accessibleIdentity}`}
                         className="min-w-0 flex-1 overflow-hidden"
                         ref={(element) => {
@@ -143,9 +146,15 @@ export function WorkspaceTabStrip({
                       />
                     }
                   >
+                    {activating && (
+                      <Spinner
+                        aria-label={`Activating tab ${accessibleIdentity}`}
+                        data-icon="inline-start"
+                      />
+                    )}
                     <span className="truncate">{label}</span>
                   </TooltipTrigger>
-                  <TooltipContent>{tooltip}</TooltipContent>
+                  <TooltipContent>{activating ? `Activating ${tooltip}` : tooltip}</TooltipContent>
                 </Tooltip>
                 <Tooltip>
                   <TooltipTrigger

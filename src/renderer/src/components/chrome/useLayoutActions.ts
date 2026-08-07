@@ -5,12 +5,14 @@ import {
   type LayoutActions as LayoutActionsContract,
   type LayoutApi,
 } from "./layoutActionRunner.js";
+import type { InspectorFocusRestore } from "./inspectorFocusHandoff.js";
 import type { LayoutState } from "./layoutState.js";
 
 interface LayoutActionsOptions {
   api: LayoutApi;
   layout?: LayoutState;
   applyLayoutState(state: AppState): void;
+  captureInspectorFocusHandoff?(): InspectorFocusRestore | undefined;
   setObjectPage(update: ObjectPageUpdater): void;
 }
 
@@ -20,12 +22,14 @@ export function useLayoutActions({
   api,
   layout,
   applyLayoutState,
+  captureInspectorFocusHandoff,
   setObjectPage,
 }: LayoutActionsOptions): LayoutActionsContract {
   return createLayoutActions({
     api,
     layout,
     applyLayoutState,
+    captureInspectorFocusHandoff,
     setObjectPage,
   });
 }
