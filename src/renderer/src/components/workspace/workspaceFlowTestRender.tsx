@@ -24,7 +24,7 @@ export function renderWorkspace({
   page?: WorkspaceProps["page"];
   sidebarDefaultOpen?: boolean;
   viewportWidth?: number;
-  warnings?: { items: { key: string; message: string }[]; onDismiss(key: string): void };
+  warnings?: WorkspaceProps["warnings"];
 } = {}): void {
   installMatchMedia(viewportWidth);
   Object.defineProperty(window, "innerWidth", {

@@ -19,6 +19,7 @@ export function buildStatusWarningModel({
       .filter((message) => !isSetupOnlyCapabilityWarning(message))
       .map((message) => ({
         key: `capability:${message}`,
+        kind: "runtime" as const,
         message,
       })),
     ...connectionTlsWarnings(activeConnection),
@@ -32,7 +33,8 @@ function connectionTlsWarnings(connection: ConnectionMetadata | undefined): Stat
   }
   return [
     {
-      key: `connection:${connection.id}:tls`,
+      key: `connection:${connection.id}:tls:${connection.updatedAt}`,
+      kind: "tls",
       message: "TLS verification is disabled for this connection.",
     },
   ];
@@ -46,7 +48,8 @@ function connectionHttpCredentialWarnings(
   }
   return [
     {
-      key: `connection:${connection.id}:http`,
+      key: `connection:${connection.id}:http:${connection.updatedAt}`,
+      kind: "http",
       message: "This endpoint sends credentials over unencrypted HTTP.",
     },
   ];

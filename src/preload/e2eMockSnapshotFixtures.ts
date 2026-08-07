@@ -56,6 +56,7 @@ export function makeFirstRunState(): AppState {
 }
 
 export function makeSnapshot(state: AppState): RendererSnapshot {
+  const warningStackFixture = process.env.BUCKY_E2E_WARNING_STACK === "1";
   return {
     config: {
       schemaVersion: 1,
@@ -67,12 +68,12 @@ export function makeSnapshot(state: AppState): RendererSnapshot {
           id: e2eConnectionId,
           displayName: "AWS",
           provider: "aws-s3",
-          endpoint: "https://s3.amazonaws.com",
+          endpoint: warningStackFixture ? "http://127.0.0.1:9000" : "https://s3.amazonaws.com",
           region: "us-east-1",
           addressing: "virtual",
           maskedAccessKeyId: "AKIA...E2E",
-          skipTlsVerify: false,
-          acceptedHttpWarning: true,
+          skipTlsVerify: warningStackFixture,
+          acceptedHttpWarning: !warningStackFixture,
           acceptedTlsWarning: false,
           pinnedBuckets: ["example-backups"],
           bucketRegions: {},
@@ -89,7 +90,11 @@ export function makeSnapshot(state: AppState): RendererSnapshot {
       importAwsReadable: true,
       importRcloneReadable: false,
       desktopIntegration: "electron-shell",
-      warnings: [],
+      warnings: warningStackFixture
+        ? [
+            "The desktop integration provider is unavailable, so file and folder actions will continue through the Electron shell fallback until the system portal responds again. Open operations remain available, but desktop-native dialogs may behave differently.",
+          ]
+        : [],
     },
     diagnostics: makeDiagnostics(),
     transfers: [],
