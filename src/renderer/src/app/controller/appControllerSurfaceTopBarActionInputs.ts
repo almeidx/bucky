@@ -11,7 +11,13 @@ export function buildSurfaceWorkspaceTopBarActionsOptions({
     directJumpActions: { jumpPath },
     loadAllActions: { requestLoadAll },
     prefixPageListActions: { refreshPrefix },
-    tabLifecycleActions: { activateTab, closeTab, closeTabFromAuxClick, openNewTab },
+    tabLifecycleActions: {
+      activateTab,
+      closeTab,
+      closeTabFromAuxClick,
+      creatingNewTab,
+      openNewTab,
+    },
     tableViewStateActions: { updateFilterText },
   } = browserActions;
   const {
@@ -23,6 +29,7 @@ export function buildSurfaceWorkspaceTopBarActionsOptions({
     activateTab,
     closeTab,
     closeTabFromAuxClick,
+    creatingNewTab,
     jumpPath,
     navigateHistory,
     navigateUp,

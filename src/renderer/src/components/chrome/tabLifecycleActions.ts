@@ -21,5 +21,12 @@ export function createTabLifecycleActions(
     createTabLifecycleCloseActions(options);
   const { openNewTab } = createTabLifecycleOpenActions(options);
 
-  return { activateTab, closeActiveTab, closeTab, closeTabFromAuxClick, openNewTab };
+  return {
+    activateTab,
+    closeActiveTab,
+    closeTab,
+    closeTabFromAuxClick,
+    creatingNewTab: false,
+    openNewTab,
+  };
 }

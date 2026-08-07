@@ -1,5 +1,6 @@
 import { createDefaultTab } from "../../../../shared/model.js";
 import type { AppState } from "../../../../shared/types.js";
+import { toast } from "sonner";
 import {
   areBrowseTabsSameLocation,
   connectionSelectionSourceFromTab,
@@ -32,10 +33,12 @@ export function createTabLifecycleOpenActions({
     try {
       state = await api.updateTab(next);
     } catch (error) {
+      const status = `New tab failed: ${userActionErrorMessage(error)}`;
       setObjectPage((current) => ({
         ...current,
-        status: `New tab failed: ${userActionErrorMessage(error)}`,
+        status,
       }));
+      toast.error(status);
       return;
     }
     const currentActiveTab = latestActiveTab();

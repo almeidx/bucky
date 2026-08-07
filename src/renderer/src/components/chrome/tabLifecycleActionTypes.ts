@@ -58,6 +58,7 @@ export interface TabLifecycleActions {
   closeActiveTab(): Promise<void>;
   closeTab(tabToClose: BrowseTabState): Promise<void>;
   closeTabFromAuxClick(tabToClose: BrowseTabState, event: MouseEvent): void;
+  creatingNewTab: boolean;
   openNewTab(): Promise<void>;
 }
 

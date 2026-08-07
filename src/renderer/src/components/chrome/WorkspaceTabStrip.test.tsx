@@ -41,6 +41,7 @@ describe("WorkspaceTabStrip", () => {
         >
           <WorkspaceTabStrip
             activeTab={activeTab}
+            creatingNewTab={false}
             tabs={[activeTab, inactiveTab]}
             onCloseTab={onCloseTab}
             onCloseTabAuxClick={onCloseTabAuxClick}
@@ -102,7 +103,13 @@ describe("WorkspaceTabStrip", () => {
     await user.click(inactiveTrigger);
     expect(screen.getByRole("tabpanel")).toHaveTextContent("Backups workspace");
     await user.click(inactiveCloseButton);
-    await user.click(screen.getByRole("button", { name: "New tab" }));
+    const newTabButton = screen.getByRole("button", { name: "New tab" });
+    expect(newTabButton).toHaveAttribute("aria-keyshortcuts", "Meta+T Control+T");
+    expect(newTabButton).toHaveAttribute(
+      "aria-description",
+      expect.stringContaining("empty workspace tab"),
+    );
+    await user.click(newTabButton);
     fireEvent(activeTrigger, new MouseEvent("auxclick", { bubbles: true, button: 1 }));
 
     expect(onActivateTab).toHaveBeenCalledWith(inactiveTab);
@@ -121,6 +128,7 @@ describe("WorkspaceTabStrip", () => {
       <TooltipProvider>
         <Tabs defaultValue={firstNewTab.id}>
           <WorkspaceTabStrip
+            creatingNewTab={false}
             tabs={[firstNewTab, secondNewTab, hotArchive, coldArchive]}
             onCloseTab={vi.fn<WorkspaceTabStripProps["onCloseTab"]>()}
             onCloseTabAuxClick={vi.fn<WorkspaceTabStripProps["onCloseTabAuxClick"]>()}
@@ -145,6 +153,78 @@ describe("WorkspaceTabStrip", () => {
     ).toHaveAttribute("tabindex", "-1");
   });
 
+  it("announces pending creation and prevents duplicate button actions", async () => {
+    const activeTab = tab("tab-one", "logs");
+    const onNewTab = vi.fn<WorkspaceTabStripProps["onNewTab"]>();
+    const user = userEvent.setup();
+
+    render(
+      <TooltipProvider>
+        <Tabs value={activeTab.id}>
+          <WorkspaceTabStrip
+            activeTab={activeTab}
+            creatingNewTab
+            tabs={[activeTab]}
+            onCloseTab={vi.fn<WorkspaceTabStripProps["onCloseTab"]>()}
+            onCloseTabAuxClick={vi.fn<WorkspaceTabStripProps["onCloseTabAuxClick"]>()}
+            onNewTab={onNewTab}
+          />
+        </Tabs>
+      </TooltipProvider>,
+    );
+
+    const button = screen.getByRole("button", { name: "New tab" });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("status", { name: "Creating new tab" })).toBeInTheDocument();
+    await user.click(button);
+    expect(onNewTab).not.toHaveBeenCalled();
+  });
+
+  it("focuses and reveals a newly created blank active tab", () => {
+    const activeTab = tab("tab-one", "logs");
+    const blankTab = tab("tab-new");
+    const actions = {
+      creatingNewTab: false,
+      onCloseTab: vi.fn<WorkspaceTabStripProps["onCloseTab"]>(),
+      onCloseTabAuxClick: vi.fn<WorkspaceTabStripProps["onCloseTabAuxClick"]>(),
+      onNewTab: vi.fn<WorkspaceTabStripProps["onNewTab"]>(),
+    };
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+    const scrollIntoView = vi.fn<(arg?: boolean | ScrollIntoViewOptions) => void>();
+    Object.defineProperty(Element.prototype, "scrollIntoView", {
+      configurable: true,
+      value: scrollIntoView,
+    });
+
+    try {
+      const { rerender } = render(
+        <TooltipProvider>
+          <Tabs value={activeTab.id}>
+            <WorkspaceTabStrip activeTab={activeTab} tabs={[activeTab]} {...actions} />
+          </Tabs>
+        </TooltipProvider>,
+      );
+      screen.getByRole("button", { name: "New tab" }).focus();
+
+      rerender(
+        <TooltipProvider>
+          <Tabs value={blankTab.id}>
+            <WorkspaceTabStrip activeTab={blankTab} tabs={[activeTab, blankTab]} {...actions} />
+          </Tabs>
+        </TooltipProvider>,
+      );
+
+      expect(screen.getByRole("tab", { name: "Activate tab New tab" })).toHaveFocus();
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest", inline: "nearest" });
+    } finally {
+      Object.defineProperty(Element.prototype, "scrollIntoView", {
+        configurable: true,
+        value: originalScrollIntoView,
+      });
+    }
+  });
+
   it("waits for a restored active tab trigger before restoring focus", () => {
     const activeTab: BrowseTabState = {
       ...tab("tab-restored", "logs"),
@@ -153,6 +233,7 @@ describe("WorkspaceTabStrip", () => {
       selectedKeys: ["report.txt"],
     };
     const actions = {
+      creatingNewTab: false,
       onCloseTab: vi.fn<WorkspaceTabStripProps["onCloseTab"]>(),
       onCloseTabAuxClick: vi.fn<WorkspaceTabStripProps["onCloseTabAuxClick"]>(),
       onNewTab: vi.fn<WorkspaceTabStripProps["onNewTab"]>(),

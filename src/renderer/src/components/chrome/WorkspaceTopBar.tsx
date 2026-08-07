@@ -9,6 +9,7 @@ export type { WorkspaceTopBarProps } from "./workspaceTopBarTypes.js";
 
 export function WorkspaceTopBar({
   activeTab,
+  creatingNewTab,
   filterInputRef,
   inspectorOpen,
   page,
@@ -37,6 +38,7 @@ export function WorkspaceTopBar({
           <SidebarTrigger className="shrink-0" />
           <WorkspaceTabStrip
             activeTab={activeTab}
+            creatingNewTab={creatingNewTab}
             tabs={tabs}
             onCloseTab={onCloseTab}
             onCloseTabAuxClick={onCloseTabAuxClick}

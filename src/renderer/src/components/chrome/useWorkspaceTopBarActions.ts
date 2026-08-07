@@ -17,6 +17,7 @@ export interface WorkspaceTopBarActionsOptions {
   activateTab: TabLifecycleActions["activateTab"];
   closeTab: TabLifecycleActions["closeTab"];
   closeTabFromAuxClick: TabLifecycleActions["closeTabFromAuxClick"];
+  creatingNewTab: TabLifecycleActions["creatingNewTab"];
   jumpPath: DirectJumpActions["jumpPath"];
   navigateHistory: BrowserNavigationActions["navigateHistory"];
   navigateUp: BrowserNavigationActions["navigateUp"];
@@ -31,6 +32,7 @@ export interface WorkspaceTopBarActionsOptions {
 }
 
 export interface WorkspaceTopBarActions {
+  creatingNewTab: boolean;
   onActivateTab(tab: BrowseTabState): void;
   onCloseTab(tab: BrowseTabState): Promise<void>;
   onCloseTabAuxClick(tab: BrowseTabState, event: MouseEvent): void;
@@ -51,6 +53,7 @@ export function useWorkspaceTopBarActions({
   activateTab,
   closeTab,
   closeTabFromAuxClick,
+  creatingNewTab,
   jumpPath,
   navigateHistory,
   navigateUp,
@@ -91,6 +94,7 @@ export function useWorkspaceTopBarActions({
   );
 
   return {
+    creatingNewTab,
     onActivateTab: (tab) => void activateTab(tab),
     onCloseTab: closeTab,
     onCloseTabAuxClick: closeTabFromAuxClick,

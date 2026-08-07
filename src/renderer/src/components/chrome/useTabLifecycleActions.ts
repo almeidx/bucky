@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import {
   createTabLifecycleActions,
   type TabLifecycleActions,
@@ -16,5 +17,38 @@ export {
 } from "./tabLifecycleActions.js";
 
 export function useTabLifecycleActions(options: TabLifecycleActionsOptions): TabLifecycleActions {
-  return createTabLifecycleActions(options);
+  const actions = createTabLifecycleActions(options);
+  const mountedRef = useRef(true);
+  const newTabRequestRef = useRef<Promise<void> | undefined>(undefined);
+  const [creatingNewTab, setCreatingNewTab] = useState(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  async function openNewTab(): Promise<void> {
+    const inFlight = newTabRequestRef.current;
+    if (inFlight) {
+      return inFlight;
+    }
+
+    setCreatingNewTab(true);
+    const request = actions.openNewTab();
+    newTabRequestRef.current = request;
+    try {
+      await request;
+    } finally {
+      if (newTabRequestRef.current === request) {
+        newTabRequestRef.current = undefined;
+        if (mountedRef.current) {
+          setCreatingNewTab(false);
+        }
+      }
+    }
+  }
+
+  return { ...actions, creatingNewTab, openNewTab };
 }

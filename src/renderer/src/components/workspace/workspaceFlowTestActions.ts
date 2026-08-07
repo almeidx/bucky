@@ -44,6 +44,7 @@ export function makeWorkspaceActions(): WorkspaceActions {
     },
     onToggleTransfers: vi.fn<() => void>(),
     topBar: {
+      creatingNewTab: false,
       onActivateTab: vi.fn<WorkspaceTopBarActions["onActivateTab"]>(),
       onCloseTab: vi.fn<WorkspaceTopBarActions["onCloseTab"]>(),
       onCloseTabAuxClick: vi.fn<WorkspaceTopBarActions["onCloseTabAuxClick"]>(),
