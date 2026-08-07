@@ -56,9 +56,11 @@ export async function runTabClose(
     return;
   }
   const activeAfterClose = latestActiveTab();
+  const responseActiveTab = state.tabs.find((item) => item.id === state.activeTabId);
   if (
     isStaleCloseResponse({
       activeAfterClose,
+      responseActiveTab,
       ...closeContext,
     })
   ) {
@@ -73,8 +75,7 @@ export async function runTabClose(
   if (!closeContext.closingActiveTab) {
     return;
   }
-  const next = state.tabs.find((item) => item.id === state.activeTabId);
-  await completeActiveTabClose(next, {
+  await completeActiveTabClose(responseActiveTab, {
     cleanupActions,
     focusActions,
     loadBuckets,

@@ -12,6 +12,7 @@ export {
   defaultState,
   nowIso,
 } from "./modelDefaults.js";
+export { appStateAfterTabClose } from "./modelTabState.js";
 export {
   integrityDecision,
   isBucketVersioningVisible,
