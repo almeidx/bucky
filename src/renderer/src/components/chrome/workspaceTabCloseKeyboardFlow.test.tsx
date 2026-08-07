@@ -1,10 +1,13 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import type { BuckyApi } from "../../../../preload/api.js";
+import type { AppState } from "../../../../shared/types.js";
 import {
   connectionId,
+  deferred,
   installAppTestHooks,
   renderWithMockApi,
   tabId,
@@ -13,6 +16,8 @@ import {
   bucketObjectListPrefix,
   stateWithDbSnapshotsTab,
 } from "./workspaceTabCloseFlowTestHelpers.js";
+
+type CloseTab = BuckyApi["closeTab"];
 
 describe("workspace tab close keyboard flow", () => {
   installAppTestHooks();
@@ -39,5 +44,35 @@ describe("workspace tab close keyboard flow", () => {
       ),
     );
     expect(await screen.findByText("db-snapshots.txt")).toBeInTheDocument();
+  });
+
+  it("coalesces repeated keyboard close commands while persistence is pending", async () => {
+    const closeRequest = deferred<AppState>();
+    const state = stateWithDbSnapshotsTab();
+    const activeTab = state.tabs[0]!;
+    const successor = state.tabs[1]!;
+    const { api } = await renderWithMockApi({
+      appState: state,
+      api: { closeTab: vi.fn<CloseTab>(() => closeRequest.promise) },
+    });
+    const user = userEvent.setup();
+
+    await user.keyboard("{Control>}w{/Control}");
+    await user.keyboard("{Control>}w{/Control}");
+    await waitFor(() => expect(api.closeTab).toHaveBeenCalledWith(activeTab.id));
+    expect(api.closeTab).toHaveBeenCalledOnce();
+
+    await act(async () => {
+      closeRequest.resolve({
+        ...state,
+        activeTabId: successor.id,
+        tabs: [successor],
+      });
+      await closeRequest.promise;
+    });
+
+    expect(
+      await screen.findByRole("tab", { name: "Activate tab s3://db-snapshots/" }),
+    ).toHaveAttribute("aria-selected", "true");
   });
 });

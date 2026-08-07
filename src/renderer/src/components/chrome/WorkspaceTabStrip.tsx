@@ -1,5 +1,5 @@
 import { Plus, X } from "lucide-react";
-import { type MouseEvent, type ReactElement, useLayoutEffect, useRef } from "react";
+import { type MouseEvent, type ReactElement, useLayoutEffect, useRef, useState } from "react";
 import type { BrowseTabState } from "../../../../shared/types.js";
 import { Button } from "../ui/button.js";
 import { ButtonGroup } from "../ui/button-group.js";
@@ -19,12 +19,30 @@ export function WorkspaceTabStrip({
   onNewTab,
 }: WorkspaceTabStripProps): ReactElement {
   const tabItems = buildWorkspaceTabStripModel(tabs);
+  const [pendingCloseTabIds, setPendingCloseTabIds] = useState<ReadonlySet<BrowseTabState["id"]>>(
+    () => new Set(),
+  );
   const newTabButtonRef = useRef<HTMLButtonElement>(null);
+  const previousActiveTabIdRef = useRef(activeTab?.id);
   const initialFocusRestoredRef = useRef(false);
   const tabTriggerRefs = useRef(new Map<BrowseTabState["id"], HTMLButtonElement>());
   const pendingCloseFocusRef = useRef<
     { button: HTMLButtonElement; tabId: BrowseTabState["id"] } | undefined
   >(undefined);
+
+  useLayoutEffect(() => {
+    const previousActiveTabId = previousActiveTabIdRef.current;
+    previousActiveTabIdRef.current = activeTab?.id;
+    if (!previousActiveTabId || tabs.some((tab) => tab.id === previousActiveTabId)) {
+      return;
+    }
+    if (activeTab) {
+      tabTriggerRefs.current.get(activeTab.id)?.scrollIntoView({
+        block: "nearest",
+        inline: "nearest",
+      });
+    }
+  }, [activeTab, tabs]);
 
   useLayoutEffect(() => {
     if (initialFocusRestoredRef.current || !activeTab) {
@@ -65,13 +83,22 @@ export function WorkspaceTabStrip({
   }, [activeTab, tabs]);
 
   function closeTab(tab: BrowseTabState, event: MouseEvent<HTMLButtonElement>): void {
+    if (pendingCloseTabIds.has(tab.id)) {
+      return;
+    }
     const button = event.currentTarget;
     const restoreFocus = document.activeElement === button;
     if (restoreFocus) {
       pendingCloseFocusRef.current = { button, tabId: tab.id };
     }
+    setPendingCloseTabIds((current) => new Set(current).add(tab.id));
 
     void onCloseTab(tab).finally(() => {
+      setPendingCloseTabIds((current) => {
+        const next = new Set(current);
+        next.delete(tab.id);
+        return next;
+      });
       if (!restoreFocus) {
         return;
       }
@@ -93,6 +120,7 @@ export function WorkspaceTabStrip({
         <TabsList activateOnFocus={false} className="min-w-max justify-start" variant="line">
           {tabItems.map(({ accessibleIdentity, label, tab, tooltip }) => {
             const activating = tab.id === activatingTabId;
+            const closePending = pendingCloseTabIds.has(tab.id);
             return (
               <ButtonGroup
                 aria-label={`${accessibleIdentity} tab controls`}
@@ -132,7 +160,9 @@ export function WorkspaceTabStrip({
                   <TooltipTrigger
                     render={
                       <Button
-                        aria-label={`Close tab ${accessibleIdentity}`}
+                        aria-busy={closePending || undefined}
+                        aria-label={`${closePending ? "Closing" : "Close"} tab ${accessibleIdentity}`}
+                        disabled={closePending}
                         onClick={(event) => closeTab(tab, event)}
                         size="icon-sm"
                         tabIndex={tab.id === activeTab?.id ? 0 : -1}
@@ -141,9 +171,13 @@ export function WorkspaceTabStrip({
                       />
                     }
                   >
-                    <X data-icon="inline-start" />
+                    {closePending ? (
+                      <Spinner data-icon="inline-start" />
+                    ) : (
+                      <X data-icon="inline-start" />
+                    )}
                   </TooltipTrigger>
-                  <TooltipContent>Close tab</TooltipContent>
+                  <TooltipContent>{closePending ? "Closing tab…" : "Close tab"}</TooltipContent>
                 </Tooltip>
               </ButtonGroup>
             );

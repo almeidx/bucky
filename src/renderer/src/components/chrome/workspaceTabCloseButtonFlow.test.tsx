@@ -127,4 +127,37 @@ describe("workspace tab close button flow", () => {
     expect(activeClose).toBeInTheDocument();
     expect(newTab).toHaveFocus();
   });
+
+  it("announces a pending close and prevents repeated close-button requests", async () => {
+    const closeRequest = deferred<AppState>();
+    const state = stateWithDbSnapshotsTab();
+    const activeTab = state.tabs[0]!;
+    const { api } = await renderWithMockApi({
+      appState: state,
+      api: { closeTab: vi.fn<CloseTab>(() => closeRequest.promise) },
+    });
+    const user = userEvent.setup();
+
+    await user.click(
+      await screen.findByRole("button", { name: "Close tab s3://example-backups/" }),
+    );
+    await waitFor(() => expect(api.closeTab).toHaveBeenCalledWith(activeTab.id));
+
+    const pendingClose = screen.getByRole("button", {
+      name: "Closing tab s3://example-backups/",
+    });
+    expect(pendingClose).toBeDisabled();
+    expect(pendingClose).toHaveAttribute("aria-busy", "true");
+    await user.click(pendingClose);
+    expect(api.closeTab).toHaveBeenCalledOnce();
+
+    await act(async () => {
+      closeRequest.reject(new Error("State store unavailable."));
+      await closeRequest.promise.catch(() => undefined);
+    });
+
+    expect(
+      await screen.findByRole("button", { name: "Close tab s3://example-backups/" }),
+    ).toBeEnabled();
+  });
 });

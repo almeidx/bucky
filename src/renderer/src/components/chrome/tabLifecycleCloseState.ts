@@ -1,5 +1,6 @@
 import type { BrowseTabState } from "../../../../shared/types.js";
 import {
+  areBrowseTabsSameLocation,
   isActiveConnectionSelectionSource,
   shellStatusForTab,
   userActionErrorMessage,
@@ -12,6 +13,7 @@ interface StaleCloseResponseOptions {
   activeAfterClose?: BrowseTabState;
   activeBeforeClose?: BrowseTabState;
   closingActiveTab: boolean;
+  responseActiveTab?: BrowseTabState;
   source?: ConnectionSelectionSource;
 }
 
@@ -23,9 +25,13 @@ export function isStaleCloseResponse({
   activeAfterClose,
   activeBeforeClose,
   closingActiveTab,
+  responseActiveTab,
   source,
 }: StaleCloseResponseOptions): boolean {
   if (closingActiveTab) {
+    if (areBrowseTabsSameLocation(activeAfterClose, responseActiveTab)) {
+      return false;
+    }
     return Boolean(source && !isActiveConnectionSelectionSource(activeAfterClose, source));
   }
   return activeAfterClose?.id !== activeBeforeClose?.id;

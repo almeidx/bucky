@@ -117,19 +117,39 @@ async function verifyBrowserChrome(page: Page): Promise<void> {
   await expectToolbarFilterLayoutAndPixels(page);
   await expectBrowserStatusLayoutAndPixels(page);
   await expectTabStripGeometryAndPixels(page);
-  await page.getByLabel("New tab").click();
-  const newTab = page.getByRole("tab", { name: "Activate tab New tab" });
+  await page.getByRole("button", { name: "New tab", exact: true }).click();
+  const newTab = page.getByRole("tab", { name: "Activate tab New tab", exact: true });
   await expect(newTab).toBeVisible();
   await expect(newTab).toHaveAttribute("aria-selected", "true");
   await expectTabStripGeometryAndPixels(page);
+  await page.getByRole("button", { name: "New tab", exact: true }).click();
+  const secondNewTab = page.getByRole("tab", {
+    name: "Activate tab New tab (2)",
+    exact: true,
+  });
+  await expect(secondNewTab).toHaveAttribute("aria-selected", "true");
+  const closingTabElementId = await newTab.getAttribute("id");
+  const successorTabElementId = await secondNewTab.getAttribute("id");
+  if (!closingTabElementId || !successorTabElementId) {
+    throw new Error("Blank tabs should expose stable rendered ids.");
+  }
+  const closingTabElement = page.locator(`[id="${closingTabElementId}"]`);
+  const successorTabElement = page.locator(`[id="${successorTabElementId}"]`);
+  await newTab.click();
+  await page.getByRole("button", { name: "Close tab New tab", exact: true }).click();
+  await expect(closingTabElement).toHaveCount(0);
+  await expect(successorTabElement).toHaveAttribute("aria-selected", "true");
+  await expect(
+    page.getByText("Tab context changed. Repeat the tab action to continue."),
+  ).toHaveCount(0);
   const bucketTab = page.getByRole("tab", { name: "Activate tab s3://example-backups/" });
   await bucketTab.click();
   await expect(bucketTab).toHaveAttribute("aria-selected", "true");
   await expectTabStripGeometryAndPixels(page);
   await expect(page.getByText("manifest.json").first()).toBeVisible();
   await expect(page.getByLabel("Browser status")).toContainText("End of prefix.");
-  await newTab.click({ button: "middle" });
-  await expect(newTab).toHaveCount(0);
+  await successorTabElement.click({ button: "middle" });
+  await expect(successorTabElement).toHaveCount(0);
 }
 
 export async function verifyResponsiveShellLayout(page: Page): Promise<void> {

@@ -67,9 +67,11 @@ describe("E2E preload mock state", () => {
     expect(await api.closeTab(extraTab.id)).toMatchObject({
       activeTabId: activeTab.id,
     });
-    expect(await api.closeTab(activeTab.id)).toMatchObject({
-      activeTabId: activeTab.id,
-    });
+    const finalCloseState = await api.closeTab(activeTab.id);
+    expect(finalCloseState.activeTabId).toBe(finalCloseState.tabs[0]?.id);
+    expect(finalCloseState.activeTabId).not.toBe(activeTab.id);
+    expect(finalCloseState.tabs[0]).toMatchObject({ prefix: "" });
+    expect(finalCloseState.tabs[0]).not.toHaveProperty("bucket");
     expect(
       await api.setLayout({
         inspectorOpen: false,
