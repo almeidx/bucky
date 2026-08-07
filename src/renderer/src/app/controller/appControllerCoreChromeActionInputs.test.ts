@@ -9,12 +9,19 @@ describe("app controller core chrome action input builder", () => {
     const rootOptions: Parameters<typeof buildCoreChromeActionsOptions>[0] = {
       api: options.api,
       browserRequests: options.browserRequests,
+      refs: options.refs,
       store: options.store,
     };
 
     const input = buildCoreChromeActionsOptions(rootOptions);
 
-    expect(Object.keys(input)).toEqual(["api", "browserRequests", "setters", "snapshotActions"]);
+    expect(Object.keys(input)).toEqual([
+      "api",
+      "browserRequests",
+      "refs",
+      "setters",
+      "snapshotActions",
+    ]);
     expect(Object.keys(input.setters)).toEqual([
       "setBucketListNotice",
       "setBuckets",
@@ -30,6 +37,7 @@ describe("app controller core chrome action input builder", () => {
     expect(input.api).toBe(options.api);
     expect(Object.keys(input.browserRequests)).toEqual(["bucketList"]);
     expect(input.browserRequests.bucketList).toBe(options.browserRequests.bucketList);
+    expect(input.refs).toEqual({ tableRef: options.refs.tableRef });
     expect(input.setters.setBucketListNotice).toBe(options.store.setBucketListNotice);
     expect(input.setters.setBuckets).toBe(options.store.setBuckets);
     expect(input.setters.setDialog).toBe(setDialog);
@@ -50,6 +58,7 @@ describe("app controller core chrome action input builder", () => {
     const rootOptions: Parameters<typeof buildCoreChromeActionsOptions>[0] = {
       api: options.api,
       browserRequests: options.browserRequests,
+      refs: options.refs,
       store: options.store,
     };
 

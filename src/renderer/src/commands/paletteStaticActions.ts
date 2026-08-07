@@ -18,7 +18,10 @@ export function buildStaticPaletteActions({
     { value: "new-connection", label: "New Connection" },
     ...connectionScopedStaticActions(tab),
     ...(importAvailable ? [{ value: "import-connections", label: "Import Connections" }] : []),
-    { value: "toggle-inspector", label: "Toggle Inspector" },
+    {
+      value: "toggle-inspector",
+      label: snapshot.state.layout.inspectorOpen ? "Hide Inspector" : "Show Inspector",
+    },
     { value: "toggle-transfers", label: "Toggle Transfers" },
     { value: "theme-system", label: "Use System Theme" },
     { value: "theme-light", label: "Use Light Theme" },

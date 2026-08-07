@@ -4,12 +4,13 @@ import type { AppControllerCoreActionsOptions } from "./appControllerCoreActionT
 
 export type AppControllerCoreChromeRootOptions = Pick<
   AppControllerCoreActionsOptions,
-  "api" | "browserRequests" | "store"
+  "api" | "browserRequests" | "store" | "refs"
 >;
 
 export function buildCoreChromeActionsOptions({
   api,
   browserRequests,
+  refs,
   store,
 }: AppControllerCoreChromeRootOptions): AppChromeActionsOptions {
   return {
@@ -17,6 +18,7 @@ export function buildCoreChromeActionsOptions({
     browserRequests: {
       bucketList: browserRequests.bucketList,
     },
+    refs: { tableRef: refs.tableRef },
     setters: {
       setBucketListNotice: store.setBucketListNotice,
       setBuckets: store.setBuckets,

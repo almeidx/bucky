@@ -11,6 +11,7 @@ interface LayoutActionsOptions {
   api: LayoutApi;
   layout?: LayoutState;
   applyLayoutState(state: AppState): void;
+  captureInspectorFocusHandoff?(): (() => void) | undefined;
   setObjectPage(update: ObjectPageUpdater): void;
 }
 
@@ -20,12 +21,14 @@ export function useLayoutActions({
   api,
   layout,
   applyLayoutState,
+  captureInspectorFocusHandoff,
   setObjectPage,
 }: LayoutActionsOptions): LayoutActionsContract {
   return createLayoutActions({
     api,
     layout,
     applyLayoutState,
+    captureInspectorFocusHandoff,
     setObjectPage,
   });
 }
