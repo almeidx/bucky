@@ -227,7 +227,7 @@ export function WorkspaceTabStrip({
             <Button
               aria-label="New tab"
               aria-busy={creatingNewTab || undefined}
-              aria-description={`Creates and activates an empty workspace tab. Shortcut: ${newTabShortcut}.`}
+              aria-description="Creates and activates an empty workspace tab."
               aria-keyshortcuts={newTabAriaShortcut}
               className="flex-none"
               disabled={creatingNewTab}
