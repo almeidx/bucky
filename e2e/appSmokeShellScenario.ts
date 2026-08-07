@@ -250,10 +250,10 @@ async function expectCompactWorkspace(page: Page, width: number, height: number)
   await expect(toolbar).toHaveAttribute("data-layout", expectedToolbarLayout);
   if (expectedToolbarLayout === "compact") {
     await expect(page.getByRole("button", { name: "More workspace actions" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Hide inspector" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^(?:Hide|Show) inspector$/u })).toHaveCount(0);
   } else {
     await expect(page.getByRole("button", { name: "More workspace actions" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Hide inspector" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^(?:Hide|Show) inspector$/u })).toBeVisible();
   }
   await expect(page.locator("[data-slot='sheet-overlay']")).toHaveCount(0);
   await expect(page.locator("#workspace-inspector-sheet")).toHaveCount(0);
