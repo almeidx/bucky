@@ -1,5 +1,5 @@
 import { chmod, readFile, rename, writeFile } from "node:fs/promises";
-import { createDefaultTab, defaultState } from "../../shared/model.js";
+import { appStateAfterTabClose, defaultState } from "../../shared/model.js";
 import type { AppState, BrowseTabState, OperationReport, TabId } from "../../shared/types.js";
 import type { AppPaths } from "../app/paths.js";
 import { mergeRecentReports, operationReportsEqual } from "../reports/reportPersistence.js";
@@ -67,14 +67,17 @@ export class StateStore {
     if (!this.state.tabs.some((tab) => tab.id === normalizedTabId)) {
       return this.snapshot;
     }
-    this.state.tabs = this.state.tabs.filter((tab) => tab.id !== normalizedTabId);
-    if (this.state.tabs.length === 0) {
-      this.state.tabs = [createDefaultTab()];
+    const previousState = this.state;
+    const nextState = appStateAfterTabClose(previousState, normalizedTabId);
+    this.state = nextState;
+    try {
+      await this.save();
+    } catch (error) {
+      if (this.state === nextState) {
+        this.state = previousState;
+      }
+      throw error;
     }
-    if (this.state.activeTabId === normalizedTabId) {
-      this.state.activeTabId = this.state.tabs[0]!.id;
-    }
-    await this.save();
     return this.snapshot;
   }
 

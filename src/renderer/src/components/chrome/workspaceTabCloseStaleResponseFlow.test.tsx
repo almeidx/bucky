@@ -21,6 +21,56 @@ type OnSnapshotChanged = BuckyApi["onSnapshotChanged"];
 describe("workspace tab close stale response flow", () => {
   installAppTestHooks();
 
+  it("accepts the successful close snapshot broadcast as its own successor", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const secondTab = dbSnapshotsTab();
+    const initialState = makeState();
+    const active = initialState.tabs[0]!;
+    initialState.tabs = [active, secondTab];
+    const closeState: AppState = {
+      ...initialState,
+      activeTabId: secondTab.id,
+      tabs: [secondTab],
+    };
+    const listPrefix = vi.fn<BuckyApi["listPrefix"]>(async (request) => ({
+      bucket: request.bucket,
+      prefix: request.prefix,
+      rows: [],
+      isTruncated: false,
+      loadedCount: 0,
+      statusMessage: "End of prefix.",
+    }));
+    const closeTab = vi.fn<CloseTab>(async () => {
+      pushSnapshot?.(makeSnapshot(closeState));
+      return closeState;
+    });
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        closeTab,
+        listPrefix,
+        onSnapshotChanged: vi.fn<OnSnapshotChanged>((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    await user.keyboard("{Control>}w{/Control}");
+
+    await waitFor(() => expect(api.closeTab).toHaveBeenCalledWith(tabId));
+    await waitFor(() => expect(listPrefix).toHaveBeenCalled());
+    expect(
+      screen.queryByText("Tab context changed. Repeat the tab action to continue."),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Activate tab s3://db-snapshots/" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+
   it("does not restore stale active tabs after delayed tab close responses", async () => {
     let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
     const closeTab = deferred<AppState>();

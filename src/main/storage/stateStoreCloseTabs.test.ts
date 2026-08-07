@@ -1,4 +1,4 @@
-import { readFile, rm } from "node:fs/promises";
+import { mkdir, readFile, rm } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { StateStore } from "./stateStore.js";
 import { tempPaths } from "./stateStoreTestHarness.js";
@@ -70,6 +70,42 @@ describe("StateStore close-tab persistence", () => {
 
       expect(state.activeTabId).toBe("tab_secondary");
       expect(state.tabs.map((tab) => tab.id)).toEqual(["tab_secondary"]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("selects the adjacent successor when closing an active middle tab", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      const store = new StateStore(paths);
+      const initial = await store.load();
+      const first = initial.tabs[0]!;
+      const second = { ...first, id: "tab_second" as TabId, prefix: "second/" };
+      const third = { ...first, id: "tab_third" as TabId, prefix: "third/" };
+      await store.updateTab(second);
+      await store.updateTab(third);
+      await store.updateTab(second);
+
+      const state = await store.closeTab(second.id);
+
+      expect(state.activeTabId).toBe(third.id);
+      expect(state.tabs.map((tab) => tab.id)).toEqual([first.id, third.id]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("rolls back the in-memory close when persistence fails", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      const store = new StateStore(paths);
+      const initial = await store.load();
+      await mkdir(`${paths.stateFile}.tmp`);
+
+      await expect(store.closeTab(initial.tabs[0]!.id)).rejects.toMatchObject({ code: "EISDIR" });
+
+      expect(store.snapshot).toEqual(initial);
     } finally {
       await rm(root, { recursive: true, force: true });
     }

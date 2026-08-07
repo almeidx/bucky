@@ -26,8 +26,9 @@ describe("tabLifecycleCloseState", () => {
     );
   });
 
-  it("detects stale active close responses from the original tab source", () => {
+  it("accepts the original tab and the response successor while rejecting unrelated changes", () => {
     const activeBeforeClose = tab({ bucket: "example-backups" });
+    const responseSuccessor = tab({ id: "tab-successor" as TabId, bucket: "logs" });
     const source = {
       tabId: activeBeforeClose.id,
       connectionId,
@@ -40,14 +41,43 @@ describe("tabLifecycleCloseState", () => {
         activeAfterClose: tab({ bucket: "example-backups" }),
         activeBeforeClose,
         closingActiveTab: true,
+        responseActiveTab: responseSuccessor,
         source,
       }),
     ).toBe(false);
     expect(
       isStaleCloseResponse({
+        activeAfterClose: responseSuccessor,
+        activeBeforeClose,
+        closingActiveTab: true,
+        responseActiveTab: responseSuccessor,
+        source,
+      }),
+    ).toBe(false);
+    expect(
+      isStaleCloseResponse({
+        activeAfterClose: tab({ id: "tab-unrelated" as TabId, bucket: "logs" }),
+        activeBeforeClose,
+        closingActiveTab: true,
+        responseActiveTab: responseSuccessor,
+        source,
+      }),
+    ).toBe(true);
+    expect(
+      isStaleCloseResponse({
+        activeAfterClose: { ...responseSuccessor, prefix: "newer/" },
+        activeBeforeClose,
+        closingActiveTab: true,
+        responseActiveTab: responseSuccessor,
+        source,
+      }),
+    ).toBe(true);
+    expect(
+      isStaleCloseResponse({
         activeAfterClose: tab({ bucket: "logs" }),
         activeBeforeClose,
         closingActiveTab: true,
+        responseActiveTab: responseSuccessor,
         source,
       }),
     ).toBe(true);
@@ -56,6 +86,7 @@ describe("tabLifecycleCloseState", () => {
         activeAfterClose: undefined,
         activeBeforeClose,
         closingActiveTab: true,
+        responseActiveTab: responseSuccessor,
         source: undefined,
       }),
     ).toBe(false);

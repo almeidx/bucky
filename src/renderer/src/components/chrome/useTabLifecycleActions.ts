@@ -1,3 +1,5 @@
+import { useRef } from "react";
+import type { BrowseTabState } from "../../../../shared/types.js";
 import {
   createTabLifecycleActions,
   type TabLifecycleActions,
@@ -16,5 +18,6 @@ export {
 } from "./tabLifecycleActions.js";
 
 export function useTabLifecycleActions(options: TabLifecycleActionsOptions): TabLifecycleActions {
-  return createTabLifecycleActions(options);
+  const pendingCloseRequests = useRef(new Map<BrowseTabState["id"], Promise<void>>());
+  return createTabLifecycleActions(options, pendingCloseRequests.current);
 }

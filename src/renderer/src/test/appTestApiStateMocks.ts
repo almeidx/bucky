@@ -1,5 +1,6 @@
 import { vi } from "vitest";
 import type { BuckyApi } from "../../../preload/api.js";
+import { appStateAfterTabClose } from "../../../shared/model.js";
 import type { AppTestApiContext } from "./appTestApiContext.js";
 
 export function makeStateApiMocks(
@@ -58,14 +59,7 @@ export function makeStateApiMocks(
     }),
     closeTab: vi.fn<BuckyApi["closeTab"]>(async (closedTabId) => {
       const currentState = context.getCurrentState();
-      const remaining = currentState.tabs.filter((tab) => tab.id !== closedTabId);
-      const tabs = remaining.length > 0 ? remaining : currentState.tabs;
-      const nextState = {
-        ...currentState,
-        activeTabId:
-          currentState.activeTabId === closedTabId ? tabs[0]?.id : currentState.activeTabId,
-        tabs,
-      };
+      const nextState = appStateAfterTabClose(currentState, closedTabId);
       context.setCurrentState(nextState);
       return nextState;
     }),

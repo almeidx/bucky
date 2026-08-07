@@ -177,6 +177,43 @@ describe("WorkspaceTabStrip", () => {
 
     expect(screen.getByRole("tab", { name: "Activate tab s3://logs/" })).toHaveFocus();
   });
+
+  it("scrolls the adjacent successor into view after the active tab closes", () => {
+    const firstTab = tab("tab-first", "first");
+    const activeTab = tab("tab-active", "active");
+    const successor = tab("tab-successor", "successor");
+    const actions = {
+      onCloseTab: vi.fn<WorkspaceTabStripProps["onCloseTab"]>(),
+      onCloseTabAuxClick: vi.fn<WorkspaceTabStripProps["onCloseTabAuxClick"]>(),
+      onNewTab: vi.fn<WorkspaceTabStripProps["onNewTab"]>(),
+    };
+    const { rerender } = render(
+      <TooltipProvider>
+        <Tabs value={activeTab.id}>
+          <WorkspaceTabStrip
+            activeTab={activeTab}
+            tabs={[firstTab, activeTab, successor]}
+            {...actions}
+          />
+        </Tabs>
+      </TooltipProvider>,
+    );
+    const successorTrigger = screen.getByRole("tab", {
+      name: "Activate tab s3://successor/",
+    });
+    const scrollIntoView = vi.fn<HTMLElement["scrollIntoView"]>();
+    successorTrigger.scrollIntoView = scrollIntoView;
+
+    rerender(
+      <TooltipProvider>
+        <Tabs value={successor.id}>
+          <WorkspaceTabStrip activeTab={successor} tabs={[firstTab, successor]} {...actions} />
+        </Tabs>
+      </TooltipProvider>,
+    );
+
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest", inline: "nearest" });
+  });
 });
 
 function tab(id: string, bucket?: string, prefix = ""): BrowseTabState {
