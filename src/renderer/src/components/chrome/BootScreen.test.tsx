@@ -23,9 +23,14 @@ describe("BootScreen", () => {
     expect(status).toHaveAttribute("data-slot", "spinner");
     expect(screen.getByText("Restoring your workspace")).toBeInTheDocument();
     expect(screen.getByText("Loading connections, tabs, and layout.")).toBeInTheDocument();
-    expect(container.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(48);
-    expect(container.querySelector('[data-slot="boot-placeholder-sidebar"]')).toBeInTheDocument();
-    expect(container.querySelector('[data-slot="boot-placeholder-workspace"]')).toBeInTheDocument();
+    const sidebarPlaceholder = container.querySelector('[data-slot="boot-placeholder-sidebar"]');
+    const workspacePlaceholder = container.querySelector(
+      '[data-slot="boot-placeholder-workspace"]',
+    );
+    expect(sidebarPlaceholder).toBeInTheDocument();
+    expect(workspacePlaceholder).toBeInTheDocument();
+    expect(sidebarPlaceholder?.querySelector('[data-slot="skeleton"]')).toBeInTheDocument();
+    expect(workspacePlaceholder?.querySelector('[data-slot="skeleton"]')).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 

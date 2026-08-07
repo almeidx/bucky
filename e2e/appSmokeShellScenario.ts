@@ -185,6 +185,7 @@ async function expectCompactWorkspace(page: Page, width: number, height: number)
   await page.setViewportSize({ width, height });
   const contentGrid = page.locator(".content-grid");
   await expect(contentGrid).toHaveCSS("flex-direction", "column");
+  await expectResponsiveSidebarLayout(page, width);
   const workspaceBox = await visibleBox(page.locator(".workspace"), `${width}px workspace`);
   const contentBox = await visibleBox(contentGrid, `${width}px content grid`);
   const browserBox = await visibleBox(page.locator(".browser-panel"), `${width}px browser panel`);
@@ -211,18 +212,6 @@ async function expectCompactWorkspace(page: Page, width: number, height: number)
     `${width}px filter input`,
   );
 
-  if (width <= APP_SIDEBAR_OVERLAY_MAX_WIDTH) {
-    await expect(page.locator(".sidebar")).toHaveCount(0);
-    expect(workspaceBox.x).toBeLessThanOrEqual(1);
-    expect(workspaceBox.width).toBeGreaterThanOrEqual(width - 1);
-  } else {
-    const dockedSidebar = page.locator("[data-workspace-sidebar-surface='docked']");
-    await expect(dockedSidebar).toBeVisible();
-    const sidebarBox = await visibleBox(dockedSidebar, `${width}px sidebar`);
-    expect(sidebarBox.width).toBeGreaterThan(230);
-    expect(sidebarBox.width).toBeLessThan(270);
-    expect(workspaceBox.x).toBeGreaterThanOrEqual(sidebarBox.x + sidebarBox.width - 1);
-  }
   expect(browserBox.width).toBeGreaterThan(650);
   expect(browserBox.x).toBeGreaterThanOrEqual(contentBox.x - 1);
   expect(browserBox.x + browserBox.width).toBeLessThanOrEqual(contentBox.x + contentBox.width + 1);
@@ -257,6 +246,33 @@ async function expectCompactWorkspace(page: Page, width: number, height: number)
   }
   await expect(page.locator("[data-slot='sheet-overlay']")).toHaveCount(0);
   await expect(page.locator("#workspace-inspector-sheet")).toHaveCount(0);
+}
+
+async function expectResponsiveSidebarLayout(page: Page, width: number): Promise<void> {
+  const workspace = page.locator(".workspace");
+
+  if (width <= APP_SIDEBAR_OVERLAY_MAX_WIDTH) {
+    await expect(page.locator(".sidebar")).toHaveCount(0);
+    await expect
+      .poll(async () => {
+        const workspaceBox = await workspace.boundingBox();
+        return Math.max(workspaceBox?.x ?? width, width - (workspaceBox?.width ?? 0));
+      })
+      .toBeLessThanOrEqual(1);
+    return;
+  }
+
+  const dockedSidebar = page.locator("[data-workspace-sidebar-surface='docked']");
+  await expect(dockedSidebar).toBeVisible();
+  const sidebarBox = await visibleBox(dockedSidebar, `${width}px sidebar`);
+  expect(sidebarBox.width).toBeGreaterThan(230);
+  expect(sidebarBox.width).toBeLessThan(270);
+  await expect
+    .poll(async () => {
+      const workspaceBox = await workspace.boundingBox();
+      return (workspaceBox?.x ?? 0) - (sidebarBox.x + sidebarBox.width - 1);
+    })
+    .toBeGreaterThanOrEqual(0);
 }
 
 async function verifySupportedOverlaySidebar(page: Page): Promise<void> {
