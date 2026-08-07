@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
-export const WORKSPACE_TOOLBAR_COMPACT_MAX_WIDTH = 767;
+export const WORKSPACE_TOOLBAR_COMPACT_MAX_WIDTH = 880;
 const WORKSPACE_TOOLBAR_INITIAL_WIDE_QUERY = "(min-width: 1280px)";
 const WORKSPACE_TOOLBAR_CONTROL_SELECTOR = "[data-workspace-toolbar-control]";
 

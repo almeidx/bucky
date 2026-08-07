@@ -22,6 +22,7 @@ test("keeps the workspace usable across the supported Electron window widths", a
     await page.setViewportSize({ width: 1580, height: 1045 });
 
     await verifyBrowserWidthAcrossLayoutTransitions(page);
+    await verifySidebarBreakpointFocusHandoff(page);
     await verifyResponsiveShellLayout(page);
     await verifyReducedMotionPreference(page);
 
@@ -54,6 +55,22 @@ async function verifyReducedMotionPreference(page: Page): Promise<void> {
   expect(cssDurationMilliseconds(reducedMotion.animationDuration)).toBeLessThanOrEqual(0.01);
   expect(reducedMotion.animationIterationCount).toBe("1");
   expect(cssDurationMilliseconds(reducedMotion.transitionDuration)).toBeLessThanOrEqual(0.01);
+
+  await page.setViewportSize({ width: 960, height: 640 });
+  await page.locator("[data-slot='sidebar-trigger']").click();
+  const navigation = page.getByRole("dialog", { name: "Navigation" });
+  const navigationMotion = await navigation.evaluate((element) => {
+    const styles = getComputedStyle(element);
+    return {
+      animationDuration: styles.animationDuration,
+      transitionDuration: styles.transitionDuration,
+    };
+  });
+  expect(cssDurationMilliseconds(navigationMotion.animationDuration)).toBeLessThanOrEqual(0.01);
+  expect(cssDurationMilliseconds(navigationMotion.transitionDuration)).toBeLessThanOrEqual(0.01);
+  await page.keyboard.press("Escape");
+  await expect(navigation).toHaveCount(0);
+  await page.setViewportSize({ width: 1580, height: 1045 });
 }
 
 function cssDurationMilliseconds(duration: string): number {
@@ -72,7 +89,13 @@ async function verifyBrowserWidthAcrossLayoutTransitions(page: Page): Promise<vo
   await expect(wideSort).toBeVisible();
 
   await page.setViewportSize({ width: 960, height: 640 });
+  await expect(page.locator(".sidebar")).toHaveCount(0);
+  await expect(wideSort).toBeVisible();
+  await expect(compactSort).toHaveCount(0);
+
+  await page.setViewportSize({ width: 1101, height: 640 });
   await expect(compactSort).toBeVisible();
+  await expect(wideSort).toHaveCount(0);
 
   await page.setViewportSize({ width: 1580, height: 640 });
   await expect(contentGrid).toHaveCSS("flex-direction", "row");
@@ -101,4 +124,25 @@ async function verifyBrowserWidthAcrossLayoutTransitions(page: Page): Promise<vo
     .poll(async () => (await page.locator(".workspace").boundingBox())?.x ?? 0)
     .toBeGreaterThan(250);
   await page.setViewportSize({ width: 1580, height: 1045 });
+}
+
+async function verifySidebarBreakpointFocusHandoff(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 1580, height: 1045 });
+  const sidebarTrigger = page.locator("[data-slot='sidebar-trigger']");
+  const dockedBucket = page.getByRole("button", { name: "Open bucket example-backups" });
+  await dockedBucket.focus();
+
+  await page.setViewportSize({ width: 960, height: 640 });
+  await expect(page.locator(".sidebar")).toHaveCount(0);
+  await expect(sidebarTrigger).toBeFocused();
+
+  await sidebarTrigger.click();
+  const navigation = page.getByRole("dialog", { name: "Navigation" });
+  const overlayBucket = navigation.getByRole("button", { name: "Open bucket example-backups" });
+  await overlayBucket.focus();
+  await page.setViewportSize({ width: 1580, height: 1045 });
+
+  await expect(navigation).toHaveCount(0);
+  await expect(page.locator("[data-workspace-sidebar-surface='docked']")).toBeVisible();
+  await expect(sidebarTrigger).toBeFocused();
 }

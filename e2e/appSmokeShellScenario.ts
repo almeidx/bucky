@@ -1,4 +1,6 @@
 import { expect, type Page } from "@playwright/test";
+import { APP_SIDEBAR_OVERLAY_MAX_WIDTH } from "../src/renderer/src/components/app/useResponsiveAppSidebar.js";
+import { WORKSPACE_TOOLBAR_COMPACT_MAX_WIDTH } from "../src/renderer/src/components/chrome/useWorkspaceToolbarLayout.js";
 import {
   expectActiveBucketRowPixels,
   expectDarkObjectTableHeader,
@@ -169,6 +171,7 @@ export async function verifyResponsiveShellLayout(page: Page): Promise<void> {
   await expectCompactWorkspace(page, 1040, 900);
   await expectCompactWorkspace(page, 1100, 900);
   await expectCompactWorkspace(page, 1101, 900);
+  await verifySupportedOverlaySidebar(page);
   await verifyCompactInspectorInteraction(page);
   await verifySidebarAwareInspectorLayout(page);
   await expectWideWorkspaceBoundary(page);
@@ -182,13 +185,16 @@ async function expectCompactWorkspace(page: Page, width: number, height: number)
   await page.setViewportSize({ width, height });
   const contentGrid = page.locator(".content-grid");
   await expect(contentGrid).toHaveCSS("flex-direction", "column");
-  const sidebarBox = await visibleBox(page.locator(".sidebar"), `${width}px sidebar`);
   const workspaceBox = await visibleBox(page.locator(".workspace"), `${width}px workspace`);
   const contentBox = await visibleBox(contentGrid, `${width}px content grid`);
   const browserBox = await visibleBox(page.locator(".browser-panel"), `${width}px browser panel`);
   const inspectorBox = await visibleBox(
     page.locator("#workspace-inspector"),
     `${width}px inspector panel`,
+  );
+  const drawer = page.locator(".transfer-drawer");
+  const drawerMaxHeight = await drawer.evaluate((element) =>
+    Number.parseFloat(getComputedStyle(element).maxHeight),
   );
   const handleBox = await visibleBox(
     page.getByRole("separator", { name: "Resize inspector" }),
@@ -205,13 +211,23 @@ async function expectCompactWorkspace(page: Page, width: number, height: number)
     `${width}px filter input`,
   );
 
-  expect(sidebarBox.width).toBeGreaterThan(230);
-  expect(sidebarBox.width).toBeLessThan(270);
-  expect(workspaceBox.x).toBeGreaterThanOrEqual(sidebarBox.x + sidebarBox.width - 1);
+  if (width <= APP_SIDEBAR_OVERLAY_MAX_WIDTH) {
+    await expect(page.locator(".sidebar")).toHaveCount(0);
+    expect(workspaceBox.x).toBeLessThanOrEqual(1);
+    expect(workspaceBox.width).toBeGreaterThanOrEqual(width - 1);
+  } else {
+    const dockedSidebar = page.locator("[data-workspace-sidebar-surface='docked']");
+    await expect(dockedSidebar).toBeVisible();
+    const sidebarBox = await visibleBox(dockedSidebar, `${width}px sidebar`);
+    expect(sidebarBox.width).toBeGreaterThan(230);
+    expect(sidebarBox.width).toBeLessThan(270);
+    expect(workspaceBox.x).toBeGreaterThanOrEqual(sidebarBox.x + sidebarBox.width - 1);
+  }
   expect(browserBox.width).toBeGreaterThan(650);
   expect(browserBox.x).toBeGreaterThanOrEqual(contentBox.x - 1);
   expect(browserBox.x + browserBox.width).toBeLessThanOrEqual(contentBox.x + contentBox.width + 1);
   expect(browserBox.height).toBeGreaterThan(100);
+  expect(browserBox.height).toBeGreaterThan(inspectorBox.height);
   expect(inspectorBox.width).toBeGreaterThan(650);
   expect(inspectorBox.x).toBeGreaterThanOrEqual(contentBox.x - 1);
   expect(inspectorBox.x + inspectorBox.width).toBeLessThanOrEqual(
@@ -224,13 +240,46 @@ async function expectCompactWorkspace(page: Page, width: number, height: number)
   expect(pathBox.width).toBeGreaterThan(300);
   expect(filterBox.width).toBeGreaterThan(300);
   expect(filterBox.y).toBeGreaterThan(pathBox.y + 2);
-  if (width <= 1040) {
-    await expect(toolbar).toHaveAttribute("data-layout", "compact");
+  if (height >= 768 && workspaceBox.width >= 960) {
+    expect(drawerMaxHeight).toBeGreaterThan(200);
+  } else {
+    expect(drawerMaxHeight).toBeLessThanOrEqual(150);
+  }
+  const expectedToolbarLayout =
+    toolbarMetrics.clientWidth <= WORKSPACE_TOOLBAR_COMPACT_MAX_WIDTH ? "compact" : "wide";
+  await expect(toolbar).toHaveAttribute("data-layout", expectedToolbarLayout);
+  if (expectedToolbarLayout === "compact") {
     await expect(page.getByRole("button", { name: "More workspace actions" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Toggle inspector" })).toHaveCount(0);
+  } else {
+    await expect(page.getByRole("button", { name: "More workspace actions" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Toggle inspector" })).toBeVisible();
   }
   await expect(page.locator("[data-slot='sheet-overlay']")).toHaveCount(0);
   await expect(page.locator("#workspace-inspector-sheet")).toHaveCount(0);
+}
+
+async function verifySupportedOverlaySidebar(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 960, height: 640 });
+  await expect(page.locator(".sidebar")).toHaveCount(0);
+  const workspace = page.locator(".workspace");
+  const workspaceBefore = await visibleBox(workspace, "workspace before navigation overlay");
+  const sidebarTrigger = page.locator("[data-slot='sidebar-trigger']");
+
+  await sidebarTrigger.click();
+  const navigation = page.getByRole("dialog", { name: "Navigation" });
+  await expect(navigation).toBeVisible();
+  const overlaySidebar = navigation.locator("[data-workspace-sidebar-surface='overlay']");
+  const overlaySidebarBox = await visibleBox(overlaySidebar, "supported-width navigation overlay");
+  const workspaceAfter = await visibleBox(workspace, "workspace behind navigation overlay");
+  expect(overlaySidebarBox.width).toBeGreaterThan(230);
+  expect(overlaySidebarBox.width).toBeLessThan(270);
+  expect(Math.abs(workspaceAfter.x - workspaceBefore.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(workspaceAfter.width - workspaceBefore.width)).toBeLessThanOrEqual(1);
+
+  await page.keyboard.press("Escape");
+  await expect(navigation).toHaveCount(0);
+  await expect(sidebarTrigger).toBeFocused();
 }
 
 async function verifyInspectorResize(page: Page): Promise<void> {
@@ -267,16 +316,21 @@ async function verifyCompactInspectorInteraction(page: Page): Promise<void> {
   await expect(page.getByRole("menuitem", { name: "Rewrite metadata" })).toBeVisible();
   await page.keyboard.press("Escape");
 
-  await toggleCompactInspector(page);
+  await toggleResponsiveInspector(page);
   await expect(inspector).toHaveCount(0);
   await page.locator(".object-table").getByText("manifest.json").first().click();
-  await toggleCompactInspector(page);
+  await toggleResponsiveInspector(page);
   const reopenedInspector = page.locator("#workspace-inspector");
   await expect(reopenedInspector).toBeVisible();
   await expect(reopenedInspector.getByRole("heading", { name: "manifest.json" })).toBeVisible();
 }
 
-async function toggleCompactInspector(page: Page): Promise<void> {
+async function toggleResponsiveInspector(page: Page): Promise<void> {
+  const directToggle = page.getByRole("button", { name: "Toggle inspector" });
+  if (await directToggle.isVisible()) {
+    await directToggle.click();
+    return;
+  }
   await page.getByRole("button", { name: "More workspace actions" }).click();
   await page.getByRole("menuitemcheckbox", { name: "Inspector" }).click();
 }
@@ -328,7 +382,7 @@ async function expectWideWorkspaceBoundary(page: Page): Promise<void> {
 
   const sizeSort = page.getByRole("button", { name: "Sort by size" });
   await sizeSort.focus();
-  await page.setViewportSize({ width: 960, height: 640 });
+  await page.setViewportSize({ width: 1101, height: 640 });
   await expect(page.getByRole("button", { name: /Sort objects\. Current sort:/u })).toBeFocused();
 
   await page.setViewportSize({ width: 1580, height: 1045 });
