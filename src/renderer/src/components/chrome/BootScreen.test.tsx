@@ -24,8 +24,8 @@ describe("BootScreen", () => {
     expect(screen.getByText("Restoring your workspace")).toBeInTheDocument();
     expect(screen.getByText("Loading connections, tabs, and layout.")).toBeInTheDocument();
     expect(container.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(48);
-    expect(container.querySelector(".boot-placeholder-sidebar")).toBeInTheDocument();
-    expect(container.querySelector(".boot-placeholder-workspace")).toBeInTheDocument();
+    expect(container.querySelector('[data-slot="boot-placeholder-sidebar"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-slot="boot-placeholder-workspace"]')).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 

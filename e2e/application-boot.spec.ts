@@ -14,11 +14,14 @@ test("restores the Electron shell from an accessible, stable loading scaffold", 
     await expect(loadingStatus).toHaveAttribute("aria-live", "polite");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "system");
     await expect(page.locator("html")).toHaveCSS("color-scheme", "light dark");
-    await expect(page.locator(".boot-placeholder")).toHaveAttribute("aria-hidden", "true");
-    await expect(page.locator(".boot-placeholder-sidebar")).toBeVisible();
-    await expect(page.locator(".boot-placeholder-workspace")).toBeVisible();
+    await expect(page.locator('[data-slot="boot-placeholder"]')).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    await expect(page.locator('[data-slot="boot-placeholder-sidebar"]')).toBeVisible();
+    await expect(page.locator('[data-slot="boot-placeholder-workspace"]')).toBeVisible();
 
-    const loadingStatusBox = await page.locator(".boot-loading-status").boundingBox();
+    const loadingStatusBox = await page.locator("[data-boot-loading-status]").boundingBox();
     expect(loadingStatusBox).not.toBeNull();
     expect(loadingStatusBox?.x).toBeGreaterThanOrEqual(256);
     expect((loadingStatusBox?.x ?? 0) + (loadingStatusBox?.width ?? 0)).toBeLessThanOrEqual(960);
@@ -36,7 +39,7 @@ test("restores the Electron shell from an accessible, stable loading scaffold", 
     const shell = page.locator('[data-slot="sidebar-wrapper"].app-shell');
     await expect(shell).toBeVisible();
     await expect(loadingStatus).toHaveCount(0);
-    await expect(page.getByText("Connections", { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Toggle Sidebar" })).toBeVisible();
     await expect(page.getByLabel("Object list")).toBeVisible();
     await expect(page.locator(".object-table").getByText("manifest.json").first()).toBeVisible();
     expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
