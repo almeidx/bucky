@@ -1,4 +1,4 @@
-/* @vitest-environment jsdom */
+/* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
 import { useForm } from "@tanstack/react-form";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";

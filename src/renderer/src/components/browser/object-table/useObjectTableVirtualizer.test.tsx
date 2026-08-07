@@ -1,4 +1,4 @@
-/* @vitest-environment jsdom */
+/* @vitest-environment happy-dom */
 import { render } from "@testing-library/react";
 import type { ReactElement, RefObject } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";

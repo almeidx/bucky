@@ -1,6 +1,7 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { StrictMode } from "react";
+import { toast } from "sonner";
 import { afterEach, beforeEach, expect, vi } from "vitest";
 import type { BuckyApi } from "../../../preload/api.js";
 import type {
@@ -9,15 +10,43 @@ import type {
   NativeMenuCommand,
   RendererSnapshot,
 } from "../../../shared/types.js";
+import { resetAppUi } from "../state/appUiStore.js";
+import { resetBucketList } from "../state/bucketListStore.js";
+import { resetCommandPalette } from "../state/commandPaletteStore.js";
+import { closeContextMenus } from "../state/contextMenuStore.js";
+import { resetDialog } from "../state/dialogStore.js";
+import { clearFilterDraft } from "../state/filterDraftStore.js";
+import { resetObjectDetails } from "../state/objectDetailsStore.js";
+import { resetObjectListFocus } from "../state/objectListFocusStore.js";
+import { resetObjectPage } from "../state/objectPageStore.js";
+import { resetRendererSnapshot } from "../state/rendererSnapshotStore.js";
+import { resetRequestLifecycle } from "../state/requestLifecycleStore.js";
+import { loadThemeMode, themeModeStore } from "../state/themeModeStoreCore.js";
+import { resetTransferActivity } from "../state/transferActivityStore.js";
 import { makeApi } from "./appTestApi.js";
 import { makeSnapshot, makeState } from "./appTestFixtures.js";
 import { makeLocalStorage } from "./appTestStorage.js";
 
 const nativeGetBoundingClientRect = Element.prototype.getBoundingClientRect;
 
+function resetRendererStores(): void {
+  resetAppUi();
+  resetBucketList();
+  resetCommandPalette();
+  closeContextMenus();
+  resetDialog();
+  clearFilterDraft();
+  resetObjectDetails();
+  resetObjectListFocus();
+  resetObjectPage();
+  resetRendererSnapshot();
+  resetRequestLifecycle();
+  resetTransferActivity();
+}
+
 export function installAppTestHooks(): void {
   beforeEach(async () => {
-    vi.resetModules();
+    resetRendererStores();
     await resetTanStackHotkeyManagers();
     Object.defineProperty(window, "localStorage", {
       configurable: true,
@@ -77,6 +106,8 @@ export function installAppTestHooks(): void {
 
   afterEach(async () => {
     cleanup();
+    toast.dismiss();
+    resetRendererStores();
     Object.defineProperty(Element.prototype, "getBoundingClientRect", {
       configurable: true,
       value: nativeGetBoundingClientRect,
@@ -126,6 +157,7 @@ export async function renderWithMockApi(
     value: api,
   });
   const { default: App } = await import("../App.js");
+  themeModeStore.setState(() => loadThemeMode());
   render(
     options.strictMode ? (
       <StrictMode>

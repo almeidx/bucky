@@ -1,4 +1,4 @@
-/* @vitest-environment jsdom */
+/* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
 import { render, screen, within } from "@testing-library/react";
 import type { ReactElement } from "react";

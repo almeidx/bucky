@@ -1,4 +1,4 @@
-/* @vitest-environment jsdom */
+/* @vitest-environment happy-dom */
 import { render } from "@testing-library/react";
 import { vi } from "vitest";
 import { SidebarProvider } from "../ui/sidebar.js";
