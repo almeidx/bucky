@@ -44,6 +44,16 @@ export function staleTabActivationObjectPageState(current: ObjectPageState): Obj
   };
 }
 
+export function activatingTabObjectPageState(): ObjectPageState {
+  return {
+    rows: [],
+    isTruncated: false,
+    loading: true,
+    status: "Loading prefix.",
+    fullyLoaded: false,
+  };
+}
+
 export function activatedTabShellObjectPageState(tab: BrowseTabState): ObjectPageState {
   return {
     rows: [],

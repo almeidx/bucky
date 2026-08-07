@@ -1,6 +1,6 @@
 import { useDebouncer } from "@tanstack/react-pacer/debouncer";
 import type { MouseEvent } from "react";
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { BrowseTabState } from "../../../../shared/types.js";
 import type { DirectJumpActions } from "../../app/direct-jump/useDirectJumpActions.js";
 import type { LoadAllActions } from "../../app/load-all/useLoadAllActions.js";
@@ -31,6 +31,7 @@ export interface WorkspaceTopBarActionsOptions {
 }
 
 export interface WorkspaceTopBarActions {
+  activatingTabId?: BrowseTabState["id"];
   onActivateTab(tab: BrowseTabState): void;
   onCloseTab(tab: BrowseTabState): Promise<void>;
   onCloseTabAuxClick(tab: BrowseTabState, event: MouseEvent): void;
@@ -64,6 +65,8 @@ export function useWorkspaceTopBarActions({
   updateFilterText,
 }: WorkspaceTopBarActionsOptions): WorkspaceTopBarActions {
   const activeTab = useRendererActiveTab();
+  const [activatingTabId, setActivatingTabId] = useState<BrowseTabState["id"]>();
+  const tabActivationSequenceRef = useRef(0);
   const filterDebouncer = useDebouncer(
     (
       persist: WorkspaceTopBarActionsOptions["updateFilterText"],
@@ -89,9 +92,27 @@ export function useWorkspaceTopBarActions({
     },
     [activeTab?.id, filterDebouncer],
   );
+  useEffect(
+    () => () => {
+      tabActivationSequenceRef.current += 1;
+    },
+    [],
+  );
 
   return {
-    onActivateTab: (tab) => void activateTab(tab),
+    activatingTabId,
+    onActivateTab: (tab) => {
+      tabActivationSequenceRef.current += 1;
+      const activationSequence = tabActivationSequenceRef.current;
+      setActivatingTabId(tab.id);
+
+      const finishActivation = (): void => {
+        if (tabActivationSequenceRef.current === activationSequence) {
+          setActivatingTabId(undefined);
+        }
+      };
+      void activateTab(tab).then(finishActivation, finishActivation);
+    },
     onCloseTab: closeTab,
     onCloseTabAuxClick: closeTabFromAuxClick,
     onFilterTextChange: (value) =>
