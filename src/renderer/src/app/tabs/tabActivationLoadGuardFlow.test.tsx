@@ -96,8 +96,9 @@ describe("tab activation load guard flow", () => {
     });
 
     expect(
-      await screen.findByText("Tab activation changed. Select the tab again to load it."),
-    ).toBeInTheDocument();
+      (await screen.findAllByText("Tab activation changed. Select the tab again to load it."))
+        .length,
+    ).toBeGreaterThan(0);
     expect(screen.queryByText("db.sql")).not.toBeInTheDocument();
     expect(api.updateTab).toHaveBeenCalledTimes(1);
   });
