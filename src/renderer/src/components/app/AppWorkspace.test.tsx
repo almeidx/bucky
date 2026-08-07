@@ -143,7 +143,8 @@ describe("AppWorkspace", () => {
       warnings: {
         items: [
           {
-            key: `connection:${connection.id}:tls`,
+            key: `connection:${connection.id}:tls:${connection.updatedAt}`,
+            kind: "tls",
             message: "TLS verification is disabled for this connection.",
           },
         ],
@@ -220,7 +221,7 @@ describe("AppWorkspace", () => {
     const connection = { ...makeConnection(), skipTlsVerify: true };
     const tab = makeTab(connection.id);
     setRendererSnapshot(makeSnapshot(connection, tab));
-    setDismissedWarningKeys(new Set([`connection:${connection.id}:tls`]));
+    setDismissedWarningKeys(new Set([`connection:${connection.id}:tls:${connection.updatedAt}`]));
 
     render(<AppWorkspace {...appWorkspaceProps()} />);
 

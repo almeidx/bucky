@@ -18,7 +18,7 @@ describe("workspace chrome status flow", () => {
       actions,
       layout: { inspectorOpen: false, transferDrawerOpen: true },
       warnings: {
-        items: [{ key: "tls", message: "TLS validation is disabled." }],
+        items: [{ key: "tls", kind: "tls", message: "TLS validation is disabled." }],
         onDismiss,
       },
     });

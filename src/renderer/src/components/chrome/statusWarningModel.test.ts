@@ -19,6 +19,7 @@ describe("statusWarningModel", () => {
     ).toEqual([
       {
         key: "capability:Desktop integration fallback active.",
+        kind: "runtime",
         message: "Desktop integration fallback active.",
       },
     ]);
@@ -38,11 +39,13 @@ describe("statusWarningModel", () => {
       }),
     ).toEqual([
       {
-        key: "connection:connection-1:tls",
+        key: "connection:connection-1:tls:2026-06-21T00:00:00.000Z",
+        kind: "tls",
         message: "TLS verification is disabled for this connection.",
       },
       {
-        key: "connection:connection-1:http",
+        key: "connection:connection-1:http:2026-06-21T00:00:00.000Z",
+        kind: "http",
         message: "This endpoint sends credentials over unencrypted HTTP.",
       },
     ]);
@@ -81,10 +84,29 @@ describe("statusWarningModel", () => {
         capabilityWarnings: ["Desktop integration fallback active."],
         dismissedWarningKeys: new Set([
           "capability:Desktop integration fallback active.",
-          "connection:connection-1:tls",
+          "connection:connection-1:tls:2026-06-21T00:00:00.000Z",
         ]),
       }),
     ).toEqual([]);
+  });
+
+  it("shows a newly revised connection risk after an older revision was dismissed", () => {
+    expect(
+      buildStatusWarningModel({
+        activeConnection: connection({
+          skipTlsVerify: true,
+          updatedAt: "2026-06-22T00:00:00.000Z",
+        }),
+        capabilityWarnings: [],
+        dismissedWarningKeys: new Set(["connection:connection-1:tls:2026-06-21T00:00:00.000Z"]),
+      }),
+    ).toEqual([
+      {
+        key: "connection:connection-1:tls:2026-06-22T00:00:00.000Z",
+        kind: "tls",
+        message: "TLS verification is disabled for this connection.",
+      },
+    ]);
   });
 });
 
