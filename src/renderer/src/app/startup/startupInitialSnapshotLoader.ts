@@ -37,13 +37,13 @@ export function createStartupInitialSnapshotLoader({
 }: StartupInitialSnapshotLoaderOptions): () => Promise<void> {
   return async function loadInitialSnapshot(): Promise<void> {
     const requestId = beginStartupSnapshotRequest();
-    setStartupError(undefined);
     try {
       const next = await api.snapshot();
       if (!isCurrentStartupSnapshotRequest(requestId)) {
         return;
       }
       applySnapshot(next);
+      setStartupError(undefined);
       setTransfers(next.transfers);
       setReports((current) => (current.length > 0 ? current : next.state.recentReports));
       const active = activeTabFromSnapshot(next);

@@ -8,15 +8,17 @@ import {
   makePresignResult,
   makePreviewResult,
 } from "./e2eMockFixtures.js";
+import { createE2eMockStartupSnapshot } from "./e2eMockStartup.js";
 import { createE2eMockStore } from "./e2eMockStore.js";
 
 export function createE2eMockApi(snapshotReady: Promise<void> = Promise.resolve()): BuckyApi {
   const store = createE2eMockStore();
+  const snapshot = createE2eMockStartupSnapshot(() => store.currentSnapshot());
 
   return {
     snapshot: async () => {
       await snapshotReady;
-      return store.currentSnapshot();
+      return snapshot();
     },
     providers: async () => PROVIDER_TEMPLATES,
     capabilities: async () => store.capabilities(),
