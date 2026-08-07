@@ -144,6 +144,39 @@ describe("WorkspaceTabStrip", () => {
       screen.getByRole("button", { name: "Close tab s3://logs/cold/archive/" }),
     ).toHaveAttribute("tabindex", "-1");
   });
+
+  it("waits for a restored active tab trigger before restoring focus", () => {
+    const activeTab: BrowseTabState = {
+      ...tab("tab-restored", "logs"),
+      connectionId: "connection-one" as BrowseTabState["connectionId"],
+      loaded: false,
+      selectedKeys: ["report.txt"],
+    };
+    const actions = {
+      onCloseTab: vi.fn<WorkspaceTabStripProps["onCloseTab"]>(),
+      onCloseTabAuxClick: vi.fn<WorkspaceTabStripProps["onCloseTabAuxClick"]>(),
+      onNewTab: vi.fn<WorkspaceTabStripProps["onNewTab"]>(),
+    };
+    const { rerender } = render(
+      <TooltipProvider>
+        <Tabs defaultValue={activeTab.id}>
+          <WorkspaceTabStrip activeTab={activeTab} tabs={[]} {...actions} />
+        </Tabs>
+      </TooltipProvider>,
+    );
+
+    expect(document.body).toHaveFocus();
+
+    rerender(
+      <TooltipProvider>
+        <Tabs defaultValue={activeTab.id}>
+          <WorkspaceTabStrip activeTab={activeTab} tabs={[activeTab]} {...actions} />
+        </Tabs>
+      </TooltipProvider>,
+    );
+
+    expect(screen.getByRole("tab", { name: "Activate tab s3://logs/" })).toHaveFocus();
+  });
 });
 
 function tab(id: string, bucket?: string, prefix = ""): BrowseTabState {
