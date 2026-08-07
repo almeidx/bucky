@@ -96,6 +96,7 @@ export function createE2eMockApi(snapshotReady: Promise<void> = Promise.resolve(
     updateTab: async (tab) => store.updateTab(tab),
     closeTab: async (closedTabId) => store.closeTab(closedTabId),
     setLayout: async (layout) => store.setLayout(layout),
+    setNativeMenuState: () => undefined,
     onTransfersChanged: (callback) => store.onTransfersChanged(callback),
     onReportsChanged: (callback) => store.onReportsChanged(callback),
     onSnapshotChanged: (callback) => store.onSnapshotChanged(callback),

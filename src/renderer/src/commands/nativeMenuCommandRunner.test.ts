@@ -34,6 +34,8 @@ describe("nativeMenuCommandRunner", () => {
     await runNativeMenuCommand(context, "upload");
     await runNativeMenuCommand(context, "copy-key");
     await runNativeMenuCommand(context, "copy-uri");
+    await runNativeMenuCommand(context, "rename-selection");
+    await runNativeMenuCommand(context, "delete-selection");
     await runNativeMenuCommand(context, "select-all");
     await runNativeMenuCommand(context, "toggle-inspector");
     await runNativeMenuCommand(context, "toggle-transfers");
@@ -48,6 +50,8 @@ describe("nativeMenuCommandRunner", () => {
     expect(context.requestUpload).toHaveBeenCalledOnce();
     expect(context.copySelection).toHaveBeenCalledWith("key", selectedRows);
     expect(context.copySelection).toHaveBeenCalledWith("uri", selectedRows);
+    expect(context.openSingleObjectRename).toHaveBeenCalledOnce();
+    expect(context.requestDelete).toHaveBeenCalledOnce();
     expect(context.selectAllLoaded).toHaveBeenCalledOnce();
     expect(context.toggleInspector).toHaveBeenCalledOnce();
     expect(context.toggleTransferDrawer).toHaveBeenCalledOnce();

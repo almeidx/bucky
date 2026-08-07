@@ -22,7 +22,9 @@ export interface NativeMenuCommandRunnerContext {
   openConnectionEditor(connection: ConnectionMetadata): void;
   openNewConnectionDialog(): void;
   openNewTab(): Promise<void>;
+  openSingleObjectRename(): void;
   refreshPrefix(tab: BrowseTabState): Promise<void>;
+  requestDelete(): Promise<void>;
   requestDownload(): Promise<void>;
   requestUpload(): Promise<void>;
   selectAllLoaded(): Promise<void>;
@@ -59,6 +61,10 @@ export async function runNativeMenuCommand(
     await context.copySelection("key", context.selectedRows);
   } else if (command === "copy-uri") {
     await context.copySelection("uri", context.selectedRows);
+  } else if (command === "rename-selection") {
+    context.openSingleObjectRename();
+  } else if (command === "delete-selection") {
+    await context.requestDelete();
   } else if (command === "select-all") {
     await context.selectAllLoaded();
   } else if (command === "toggle-inspector") {

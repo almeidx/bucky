@@ -93,6 +93,8 @@ describe("preload bridge", () => {
     await api.updateTab({ id: "tab" } as Parameters<BuckyApi["updateTab"]>[0]);
     await api.closeTab("tab" as Parameters<BuckyApi["closeTab"]>[0]);
     await api.setLayout({ diagnosticsOpen: true } as Parameters<BuckyApi["setLayout"]>[0]);
+    const menuState = { ready: true } as Parameters<BuckyApi["setNativeMenuState"]>[0];
+    api.setNativeMenuState(menuState);
 
     expect(e2eMock.createE2eMockApi).not.toHaveBeenCalled();
     expect(electronMock.contextBridge.exposeInMainWorld).toHaveBeenCalledWith("bucky", api);
@@ -158,6 +160,7 @@ describe("preload bridge", () => {
       items: [],
     });
     expect(electronMock.webUtils.getPathForFile).toHaveBeenCalledWith(expect.any(File));
+    expect(electronMock.ipcRenderer.send).toHaveBeenCalledWith("menu:state", menuState);
   });
 
   it("uses the E2E mock API only when explicitly enabled under test", async () => {
@@ -168,6 +171,9 @@ describe("preload bridge", () => {
     expect(electronMock.contextBridge.exposeInMainWorld).toHaveBeenCalledWith("bucky", api);
     expect(electronMock.ipcRenderer.invoke).not.toHaveBeenCalled();
     expect(electronMock.ipcRenderer.once).not.toHaveBeenCalled();
+    const menuState = { ready: true } as Parameters<BuckyApi["setNativeMenuState"]>[0];
+    api.setNativeMenuState(menuState);
+    expect(electronMock.ipcRenderer.send).toHaveBeenCalledWith("menu:state", menuState);
   });
 
   it("holds the E2E snapshot behind a one-shot Electron release signal", async () => {

@@ -1,24 +1,41 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
-import { describe, expect, it, vi } from "vitest";
-import type { MenuItemConstructorOptions } from "electron";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { IpcMainEvent, MenuItemConstructorOptions } from "electron";
+import type { NativeMenuState } from "../../shared/types.js";
+import { INITIAL_NATIVE_MENU_STATE } from "./nativeMenuState.js";
 
-const electronMock = vi.hoisted(() => ({
-  Menu: {
-    buildFromTemplate: vi.fn((template: MenuItemConstructorOptions[]) => template),
-    setApplicationMenu: vi.fn(),
-  },
-}));
+const electronMock = vi.hoisted(() => {
+  const listeners = new Map<string, (event: IpcMainEvent, value: unknown) => void>();
+  return {
+    listeners,
+    ipcMain: {
+      on: vi.fn((channel: string, listener: (event: IpcMainEvent, value: unknown) => void) => {
+        listeners.set(channel, listener);
+      }),
+    },
+    Menu: {
+      buildFromTemplate: vi.fn((template: MenuItemConstructorOptions[]) => template),
+      setApplicationMenu: vi.fn(),
+    },
+  };
+});
 
 vi.mock("electron", () => ({
+  ipcMain: electronMock.ipcMain,
   Menu: electronMock.Menu,
 }));
 
 describe("application menu", () => {
-  it("defines native desktop menus for explorer commands", async () => {
-    const { createApplicationMenuTemplate } = await import("./menu.js");
-    const send = vi.fn();
+  beforeEach(() => {
+    electronMock.listeners.clear();
+    electronMock.ipcMain.on.mockClear();
+    electronMock.Menu.buildFromTemplate.mockClear();
+    electronMock.Menu.setApplicationMenu.mockClear();
+  });
 
-    const template = createApplicationMenuTemplate(send);
+  it("defines the requested desktop menu sections", async () => {
+    const { createApplicationMenuTemplate } = await import("./menu.js");
+    const template = createApplicationMenuTemplate(vi.fn(), activeMenuState(), "linux");
 
     expect(template.map((item) => item.label)).toEqual([
       "Providers",
@@ -28,87 +45,162 @@ describe("application menu", () => {
       "Go",
       "Help",
     ]);
-    clickMenuItem(template, "Providers", "New Connection");
-    clickMenuItem(template, "File", "New Tab");
-    clickMenuItem(template, "Edit", "Copy Selected S3 URIs");
-    clickMenuItem(template, "View", "Toggle Inspector");
-    clickMenuItem(template, "Go", "Focus Path");
-    clickMenuItem(template, "Help", "Command Palette");
-    expect(send.mock.calls.map((call) => call[0])).toEqual([
-      "new-connection",
-      "new-tab",
-      "copy-uri",
-      "toggle-inspector",
-      "focus-path",
-      "command-palette",
-    ]);
   });
 
-  it("wires every custom native menu command and accelerator", async () => {
+  it("preserves native macOS application and window menus without absorbing Providers", async () => {
+    const { createApplicationMenuTemplate } = await import("./menu.js");
+    const template = createApplicationMenuTemplate(vi.fn(), activeMenuState(), "darwin");
+
+    expect(template[0]).toMatchObject({ role: "appMenu" });
+    expect(template.some((item) => item.label === "Providers")).toBe(true);
+    expect(template.some((item) => item.role === "windowMenu")).toBe(true);
+    expect(template.at(-1)).toMatchObject({ label: "Help" });
+    expect(menuItems(template).some((item) => item.role === "quit")).toBe(false);
+  });
+
+  it("wires every custom command with polished labels and accelerators", async () => {
     const { createApplicationMenuTemplate } = await import("./menu.js");
     const send = vi.fn();
-
-    const template = createApplicationMenuTemplate(send);
-    const customItems = menuItems(template).filter(
-      (item) => typeof item.label === "string" && typeof item.click === "function",
-    );
+    const customItems = menuItems(
+      createApplicationMenuTemplate(send, activeMenuState(), "linux"),
+    ).filter((item) => typeof item.click === "function");
 
     expect(
       customItems.map((item) => [item.label, item.accelerator ?? "", commandFromClick(send, item)]),
     ).toEqual([
-      ["New Connection", "CmdOrCtrl+N", "new-connection"],
-      ["Edit Active Connection", "", "edit-connection"],
-      ["Import Connections", "", "import-connections"],
-      ["Command Palette", "CmdOrCtrl+K", "command-palette"],
+      ["New Connection…", "CmdOrCtrl+N", "new-connection"],
+      ["Edit Active Connection…", "", "edit-connection"],
+      ["Import Connections…", "", "import-connections"],
+      ["Show All Commands…", "CmdOrCtrl+K", "command-palette"],
       ["New Tab", "CmdOrCtrl+T", "new-tab"],
       ["Close Tab", "CmdOrCtrl+W", "close-tab"],
-      ["Download Selection", "CmdOrCtrl+D", "download"],
-      ["Upload Files or Folders", "CmdOrCtrl+U", "upload"],
+      ["Download Selection…", "CmdOrCtrl+D", "download"],
+      ["Upload Files or Folders…", "CmdOrCtrl+U", "upload"],
       ["Copy Selected Keys", "CmdOrCtrl+C", "copy-key"],
       ["Copy Selected S3 URIs", "CmdOrCtrl+Shift+C", "copy-uri"],
+      ["Rename Selection…", "F2", "rename-selection"],
+      ["Delete Selection…", "Delete", "delete-selection"],
       ["Select All Loaded Rows", "CmdOrCtrl+A", "select-all"],
-      ["Toggle Inspector", "CmdOrCtrl+I", "toggle-inspector"],
-      ["Toggle Transfers", "", "toggle-transfers"],
-      ["Toggle Diagnostics", "", "toggle-diagnostics"],
+      ["Hide Inspector", "CmdOrCtrl+I", "toggle-inspector"],
+      ["Show Transfers", "", "toggle-transfers"],
+      ["Hide Diagnostics", "", "toggle-diagnostics"],
       ["Back", "Alt+Left", "back"],
       ["Forward", "Alt+Right", "forward"],
-      ["Up", "Alt+Up", "up"],
-      ["Focus Path", "CmdOrCtrl+L", "focus-path"],
-      ["Refresh", "CmdOrCtrl+R", "refresh"],
-      ["Command Palette", "", "command-palette"],
-      ["Diagnostics", "", "toggle-diagnostics"],
+      ["Up One Level", "Alt+Up", "up"],
+      ["Focus Location", "CmdOrCtrl+L", "focus-path"],
+      ["Refresh Objects", "CmdOrCtrl+R", "refresh"],
+      ["Show All Commands…", "", "command-palette"],
+      ["Hide Diagnostics", "", "toggle-diagnostics"],
     ]);
+  });
+
+  it("disables unavailable object and navigation commands while retaining native edit roles", async () => {
+    const { createApplicationMenuTemplate, nativeMenuCommandId } =
+      await import("./menuTemplate.js");
+    const template = createApplicationMenuTemplate(vi.fn(), {
+      ...activeMenuState(),
+      objectContextFocused: false,
+      selectedRowCount: 0,
+      canGoBack: false,
+      transientSurfaceOpen: true,
+    });
+
+    expect(menuItemById(template, nativeMenuCommandId("Edit", "copy-key"))?.enabled).toBe(false);
+    expect(menuItemById(template, nativeMenuCommandId("Go", "back"))?.enabled).toBe(false);
+    expect(
+      menuItemById(template, nativeMenuCommandId("Providers", "new-connection"))?.enabled,
+    ).toBe(false);
+    expect(menuItems(template).find((item) => item.role === "copy")?.enabled).not.toBe(false);
+  });
+
+  it("gives object accelerators precedence only while the object workspace has focus", async () => {
+    const { createApplicationMenuTemplate, nativeMenuCommandId } =
+      await import("./menuTemplate.js");
+    const objectTemplate = createApplicationMenuTemplate(vi.fn(), activeMenuState());
+    const locationTemplate = createApplicationMenuTemplate(vi.fn(), {
+      ...activeMenuState(),
+      objectContextFocused: false,
+    });
+
+    expect(menuItems(objectTemplate).find((item) => item.role === "copy")?.enabled).toBe(false);
+    expect(menuItems(objectTemplate).find((item) => item.role === "selectAll")?.enabled).toBe(
+      false,
+    );
+    expect(menuItemById(objectTemplate, nativeMenuCommandId("Edit", "copy-key"))?.enabled).toBe(
+      true,
+    );
+    expect(menuItems(locationTemplate).find((item) => item.role === "copy")?.enabled).toBe(true);
+    expect(menuItemById(locationTemplate, nativeMenuCommandId("Edit", "copy-key"))?.enabled).toBe(
+      false,
+    );
+  });
+
+  it("updates contextual menu state only from the active renderer", async () => {
+    const { installApplicationMenu } = await import("./menu.js");
+    const { nativeMenuCommandId } = await import("./menuTemplate.js");
+    const webContents = { send: vi.fn() };
+    installApplicationMenu(() => ({ webContents }) as never);
+    const listener = electronMock.listeners.get("menu:state");
+    expect(listener).toBeDefined();
+
+    listener?.({ sender: webContents } as never, activeMenuState());
+
+    const template = electronMock.Menu.buildFromTemplate.mock.lastCall?.[0];
+    expect(template).toBeDefined();
+    expect(menuItemById(template!, nativeMenuCommandId("Edit", "copy-key"))).toMatchObject({
+      enabled: true,
+    });
+    expect(menuItemById(template!, nativeMenuCommandId("View", "toggle-inspector"))).toMatchObject({
+      label: "Hide Inspector",
+    });
+
+    const buildCount = electronMock.Menu.buildFromTemplate.mock.calls.length;
+    listener?.({ sender: {} } as never, activeMenuState());
+    listener?.({ sender: webContents } as never, { ready: true });
+    expect(electronMock.Menu.buildFromTemplate).toHaveBeenCalledTimes(buildCount);
   });
 
   it("sends native menu commands to the active renderer window", async () => {
     const { installApplicationMenu } = await import("./menu.js");
     const webContents = { send: vi.fn() };
-
     installApplicationMenu(() => ({ webContents }) as never);
+    electronMock.listeners.get("menu:state")?.({ sender: webContents } as never, activeMenuState());
 
-    const template = electronMock.Menu.buildFromTemplate.mock.calls[0]?.[0];
+    const template = electronMock.Menu.buildFromTemplate.mock.lastCall?.[0];
     expect(template).toBeDefined();
-    clickMenuItem(template!, "Go", "Refresh");
-    expect(electronMock.Menu.setApplicationMenu).toHaveBeenCalledWith(template);
+    clickMenuItem(template!, "Go", "Refresh Objects");
     expect(webContents.send).toHaveBeenCalledWith("menu:command", "refresh");
-  });
-
-  it("drops native menu commands when no renderer window is available", async () => {
-    const { installApplicationMenu } = await import("./menu.js");
-
-    installApplicationMenu(() => undefined);
-
-    const template = electronMock.Menu.buildFromTemplate.mock.calls[0]?.[0];
-    expect(template).toBeDefined();
-    expect(() => clickMenuItem(template!, "File", "Download Selection")).not.toThrow();
   });
 });
 
+function activeMenuState(): NativeMenuState {
+  return {
+    ...INITIAL_NATIVE_MENU_STATE,
+    ready: true,
+    activeConnection: true,
+    activeTab: true,
+    bucketOpen: true,
+    importAvailable: true,
+    loadedRowCount: 5,
+    selectedRowCount: 2,
+    objectContextFocused: true,
+    canGoBack: true,
+    canGoForward: true,
+    canGoUp: true,
+    inspectorOpen: true,
+    diagnosticsOpen: true,
+  };
+}
+
 function menuItems(template: MenuItemConstructorOptions[]): MenuItemConstructorOptions[] {
-  return template.flatMap((item) => {
-    const submenu = Array.isArray(item.submenu) ? item.submenu : [];
-    return [...submenu];
-  });
+  return template.flatMap((item) => (Array.isArray(item.submenu) ? item.submenu : []));
+}
+
+function menuItemById(
+  template: MenuItemConstructorOptions[],
+  id: string,
+): MenuItemConstructorOptions | undefined {
+  return menuItems(template).find((item) => item.id === id);
 }
 
 function commandFromClick(

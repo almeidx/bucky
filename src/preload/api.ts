@@ -24,6 +24,7 @@ import type {
   RenamePlan,
   RendererSnapshot,
   NativeMenuCommand,
+  NativeMenuState,
   TabId,
   TransferId,
   TransferItem,
@@ -103,6 +104,7 @@ export interface BuckyApi {
   updateTab(tab: BrowseTabState): Promise<AppState>;
   closeTab(tabId: TabId): Promise<AppState>;
   setLayout(layout: AppState["layout"]): Promise<AppState>;
+  setNativeMenuState(state: NativeMenuState): void;
   onTransfersChanged(callback: (items: TransferItem[]) => void): () => void;
   onReportsChanged(callback: (items: OperationReport[]) => void): () => void;
   onSnapshotChanged(callback: (snapshot: RendererSnapshot) => void): () => void;

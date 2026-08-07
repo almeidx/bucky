@@ -12,6 +12,7 @@ export function makeStateApiMocks(
   | "updateTab"
   | "closeTab"
   | "setLayout"
+  | "setNativeMenuState"
   | "onTransfersChanged"
   | "onReportsChanged"
   | "onSnapshotChanged"
@@ -76,6 +77,7 @@ export function makeStateApiMocks(
       context.setCurrentState(nextState);
       return nextState;
     }),
+    setNativeMenuState: vi.fn<BuckyApi["setNativeMenuState"]>(),
     onTransfersChanged: vi.fn<BuckyApi["onTransfersChanged"]>(() => () => undefined),
     onReportsChanged: vi.fn<BuckyApi["onReportsChanged"]>(() => () => undefined),
     onSnapshotChanged: vi.fn<BuckyApi["onSnapshotChanged"]>(() => () => undefined),

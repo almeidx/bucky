@@ -39,6 +39,7 @@ const mocks = vi.hoisted(() => {
           channelListeners.add(wrappedListener);
           listeners.set(channel, channelListeners);
         }),
+        send: vi.fn((_channel: string, ..._args: unknown[]): void => undefined),
       },
       webUtils: {
         getPathForFile: vi.fn((file: File) => `/tmp/uploads/${file.name}`),
@@ -76,6 +77,7 @@ export function resetPreloadTestHarness(): void {
   electronMock.ipcRenderer.on.mockClear();
   electronMock.ipcRenderer.off.mockClear();
   electronMock.ipcRenderer.once.mockClear();
+  electronMock.ipcRenderer.send.mockClear();
   electronMock.webUtils.getPathForFile.mockClear();
   e2eMock.createE2eMockApi.mockClear();
   process.env.BUCKY_E2E_MOCK = "";
