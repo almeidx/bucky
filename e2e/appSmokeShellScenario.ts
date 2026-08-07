@@ -216,7 +216,9 @@ async function expectCompactWorkspace(page: Page, width: number, height: number)
     expect(workspaceBox.x).toBeLessThanOrEqual(1);
     expect(workspaceBox.width).toBeGreaterThanOrEqual(width - 1);
   } else {
-    const sidebarBox = await visibleBox(page.locator(".sidebar"), `${width}px sidebar`);
+    const dockedSidebar = page.locator("[data-workspace-sidebar-surface='docked']");
+    await expect(dockedSidebar).toBeVisible();
+    const sidebarBox = await visibleBox(dockedSidebar, `${width}px sidebar`);
     expect(sidebarBox.width).toBeGreaterThan(230);
     expect(sidebarBox.width).toBeLessThan(270);
     expect(workspaceBox.x).toBeGreaterThanOrEqual(sidebarBox.x + sidebarBox.width - 1);
@@ -259,6 +261,7 @@ async function expectCompactWorkspace(page: Page, width: number, height: number)
 
 async function verifySupportedOverlaySidebar(page: Page): Promise<void> {
   await page.setViewportSize({ width: 960, height: 640 });
+  await expect(page.locator(".sidebar")).toHaveCount(0);
   const workspace = page.locator(".workspace");
   const workspaceBefore = await visibleBox(workspace, "workspace before navigation overlay");
   const sidebarTrigger = page.locator("[data-slot='sidebar-trigger']");
