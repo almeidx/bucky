@@ -1,4 +1,5 @@
 import type { PaletteAction } from "./paletteActionTypes.js";
+import type { ThemeMode } from "../state/themeModeStore.js";
 
 export const PALETTE_ACTION_GROUPS = [
   "Workspace",
@@ -21,7 +22,9 @@ const CONNECTION_ACTIONS = new Set([
 const VIEW_ACTIONS = new Set([
   "toggle-inspector",
   "toggle-transfers",
-  "cycle-theme",
+  "theme-system",
+  "theme-light",
+  "theme-dark",
   "open-diagnostics",
   "close-diagnostics",
 ]);
@@ -44,7 +47,9 @@ const ACTION_KEYWORDS: Readonly<Record<string, readonly string[]>> = {
   "close-diagnostics": ["logs", "troubleshooting"],
   "copy-key": ["clipboard", "name"],
   "copy-uri": ["clipboard", "address"],
-  "cycle-theme": ["appearance", "dark", "light"],
+  "theme-dark": ["appearance", "mode"],
+  "theme-light": ["appearance", "mode"],
+  "theme-system": ["appearance", "automatic", "mode", "operating system"],
   "delete-selection": ["remove"],
   "focus-path": ["address", "location", "uri"],
   "open-diagnostics": ["logs", "troubleshooting"],
@@ -89,6 +94,19 @@ export function paletteActionGroup(value: string): PaletteActionGroup {
     return "Objects";
   }
   return "Workspace";
+}
+
+export function paletteActionThemeMode(value: string): ThemeMode | undefined {
+  if (value === "theme-system") {
+    return "system";
+  }
+  if (value === "theme-light") {
+    return "light";
+  }
+  if (value === "theme-dark") {
+    return "dark";
+  }
+  return undefined;
 }
 
 export function paletteActionShortcut(value: string, platform: string): string | undefined {

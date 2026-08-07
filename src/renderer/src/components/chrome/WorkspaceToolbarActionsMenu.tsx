@@ -1,21 +1,6 @@
-import {
-  Download,
-  Ellipsis,
-  Monitor,
-  Moon,
-  PanelRight,
-  RefreshCw,
-  Sun,
-  TerminalSquare,
-  Upload,
-} from "lucide-react";
+import { Download, Ellipsis, PanelRight, RefreshCw, TerminalSquare, Upload } from "lucide-react";
 import type { ReactElement } from "react";
-import {
-  setThemeMode,
-  themeModeLabel,
-  useThemeMode,
-  type ThemeMode,
-} from "../../state/themeModeStore.js";
+import { themeModeLabel, useThemeMode } from "../../state/themeModeStore.js";
 import { Button } from "../ui/button.js";
 import {
   DropdownMenu,
@@ -24,14 +9,14 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu.js";
+import { ThemeModeIcon } from "../theme/ThemeModeIcon.js";
+import { ThemeModeMenuItems } from "../theme/ThemeModeMenuItems.js";
 import type { WorkspaceToolbarModel } from "./workspaceToolbarModel.js";
 import type { WorkspaceToolbarProps } from "./workspaceTopBarTypes.js";
 
@@ -117,42 +102,18 @@ export function WorkspaceToolbarActionsMenu({
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
           <DropdownMenuSub>
-            <DropdownMenuSubTrigger data-workspace-toolbar-control="theme">
-              <ThemeIcon mode={themeMode} />
-              Theme: {themeModeLabel(themeMode)}
+            <DropdownMenuSubTrigger
+              aria-label={`Theme: ${themeModeLabel(themeMode)}`}
+              data-workspace-toolbar-control="theme"
+            >
+              <ThemeModeIcon mode={themeMode} />
+              <span>Theme</span>
+              <span className="ml-auto text-muted-foreground">{themeModeLabel(themeMode)}</span>
             </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent>
+            <DropdownMenuSubContent className="min-w-60">
               <DropdownMenuGroup>
                 <DropdownMenuLabel>Theme</DropdownMenuLabel>
-                <DropdownMenuRadioGroup
-                  value={themeMode}
-                  onValueChange={(value) => setThemeMode(value as ThemeMode)}
-                >
-                  <DropdownMenuRadioItem
-                    closeOnClick
-                    data-workspace-toolbar-control="theme"
-                    value="system"
-                  >
-                    <Monitor />
-                    System
-                  </DropdownMenuRadioItem>
-                  <DropdownMenuRadioItem
-                    closeOnClick
-                    data-workspace-toolbar-control="theme"
-                    value="light"
-                  >
-                    <Sun />
-                    Light
-                  </DropdownMenuRadioItem>
-                  <DropdownMenuRadioItem
-                    closeOnClick
-                    data-workspace-toolbar-control="theme"
-                    value="dark"
-                  >
-                    <Moon />
-                    Dark
-                  </DropdownMenuRadioItem>
-                </DropdownMenuRadioGroup>
+                <ThemeModeMenuItems mode={themeMode} />
               </DropdownMenuGroup>
             </DropdownMenuSubContent>
           </DropdownMenuSub>
@@ -160,14 +121,4 @@ export function WorkspaceToolbarActionsMenu({
       </DropdownMenuContent>
     </DropdownMenu>
   );
-}
-
-function ThemeIcon({ mode }: { mode: ThemeMode }): ReactElement {
-  if (mode === "system") {
-    return <Monitor />;
-  }
-  if (mode === "light") {
-    return <Sun />;
-  }
-  return <Moon />;
 }

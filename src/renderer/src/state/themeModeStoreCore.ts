@@ -26,14 +26,14 @@ export function themeModeLabel(mode: ThemeMode): string {
 function loadThemeMode(): ThemeMode {
   try {
     const value = window.localStorage.getItem(THEME_MODE_STORAGE_KEY);
-    return isThemeMode(value) ? value : "system";
+    return themeModeFromValue(value) ?? "system";
   } catch {
     return "system";
   }
 }
 
-function isThemeMode(value: string | null): value is ThemeMode {
-  return value === "system" || value === "light" || value === "dark";
+export function themeModeFromValue(value: unknown): ThemeMode | undefined {
+  return value === "system" || value === "light" || value === "dark" ? value : undefined;
 }
 
 function nextThemeMode(mode: ThemeMode): ThemeMode {

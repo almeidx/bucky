@@ -5,8 +5,11 @@ import type { PaletteAction } from "../../commands/paletteActions.js";
 import {
   paletteActionGroup,
   paletteActionShortcut,
+  paletteActionThemeMode,
   PALETTE_ACTION_GROUPS,
 } from "../../commands/paletteActionPresentation.js";
+import { useThemeMode } from "../../state/themeModeStore.js";
+import { ThemeModeIcon } from "../theme/ThemeModeIcon.js";
 import {
   Command,
   CommandDialog,
@@ -69,6 +72,7 @@ export function CommandPalette({
   onAction(value: string): Promise<void>;
 }): ReactElement {
   const inputRef = useRef<HTMLInputElement>(null);
+  const themeMode = useThemeMode();
   const resultSetKey = JSON.stringify([query, actions.map((action) => action.value)]);
   const groupedActions = PALETTE_ACTION_GROUPS.map((group) => ({
     actions: actions.filter((action) => paletteActionGroup(action.value) === group),
@@ -108,12 +112,17 @@ export function CommandPalette({
               <CommandGroup heading={entry.group}>
                 {entry.actions.map((action) => {
                   const shortcut = paletteActionShortcut(action.value, navigator.platform);
+                  const actionThemeMode = paletteActionThemeMode(action.value);
+                  const currentTheme = actionThemeMode === themeMode;
                   return (
                     <CommandItem
                       key={action.value}
+                      aria-current={currentTheme ? "true" : undefined}
+                      data-checked={currentTheme || undefined}
                       value={action.value}
                       onSelect={() => void onAction(action.value)}
                     >
+                      {actionThemeMode && <ThemeModeIcon mode={actionThemeMode} />}
                       {action.label}
                       {shortcut && <CommandShortcut aria-hidden="true">{shortcut}</CommandShortcut>}
                     </CommandItem>

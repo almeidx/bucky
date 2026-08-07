@@ -20,7 +20,9 @@ export function buildStaticPaletteActions({
     ...(importAvailable ? [{ value: "import-connections", label: "Import Connections" }] : []),
     { value: "toggle-inspector", label: "Toggle Inspector" },
     { value: "toggle-transfers", label: "Toggle Transfers" },
-    { value: "cycle-theme", label: "Cycle Theme" },
+    { value: "theme-system", label: "Use System Theme" },
+    { value: "theme-light", label: "Use Light Theme" },
+    { value: "theme-dark", label: "Use Dark Theme" },
     snapshot.state.layout.diagnosticsOpen
       ? { value: "close-diagnostics", label: "Close Diagnostics" }
       : { value: "open-diagnostics", label: "Open Diagnostics" },

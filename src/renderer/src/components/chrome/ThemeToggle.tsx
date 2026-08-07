@@ -1,4 +1,4 @@
-import { Monitor, Moon, Sun } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import type { ReactElement } from "react";
 import { Button } from "../ui/button.js";
 import {
@@ -6,16 +6,11 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu.js";
-import {
-  setThemeMode,
-  themeModeLabel,
-  useThemeMode,
-  type ThemeMode,
-} from "../../state/themeModeStore.js";
+import { themeModeLabel, useThemeMode } from "../../state/themeModeStore.js";
+import { ThemeModeIcon } from "../theme/ThemeModeIcon.js";
+import { ThemeModeMenuItems } from "../theme/ThemeModeMenuItems.js";
 
 export function ThemeToggle(): ReactElement {
   const themeMode = useThemeMode();
@@ -29,54 +24,22 @@ export function ThemeToggle(): ReactElement {
           <Button
             aria-label={accessibleLabel}
             data-workspace-toolbar-control="theme"
-            size="icon-lg"
+            size="lg"
             type="button"
             variant="outline"
           />
         }
       >
-        <ThemeIcon mode={themeMode} />
+        <ThemeModeIcon data-icon="inline-start" mode={themeMode} />
+        {label}
+        <ChevronDown data-icon="inline-end" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent className="min-w-60" align="end">
         <DropdownMenuGroup>
           <DropdownMenuLabel>Theme</DropdownMenuLabel>
-          <DropdownMenuRadioGroup
-            onValueChange={(value) => setThemeMode(value as ThemeMode)}
-            value={themeMode}
-          >
-            <DropdownMenuRadioItem
-              closeOnClick
-              data-workspace-toolbar-control="theme"
-              value="system"
-            >
-              <Monitor />
-              System
-            </DropdownMenuRadioItem>
-            <DropdownMenuRadioItem
-              closeOnClick
-              data-workspace-toolbar-control="theme"
-              value="light"
-            >
-              <Sun />
-              Light
-            </DropdownMenuRadioItem>
-            <DropdownMenuRadioItem closeOnClick data-workspace-toolbar-control="theme" value="dark">
-              <Moon />
-              Dark
-            </DropdownMenuRadioItem>
-          </DropdownMenuRadioGroup>
+          <ThemeModeMenuItems mode={themeMode} />
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   );
-}
-
-function ThemeIcon({ mode }: { mode: ThemeMode }): ReactElement {
-  if (mode === "system") {
-    return <Monitor data-icon="inline-start" />;
-  }
-  if (mode === "light") {
-    return <Sun data-icon="inline-start" />;
-  }
-  return <Moon data-icon="inline-start" />;
 }
