@@ -7,6 +7,7 @@ export { createApplicationMenuTemplate, type NativeMenuSender };
 
 export interface ApplicationMenuController {
   reset(): void;
+  dispose(): void;
 }
 
 export function installApplicationMenu(
@@ -16,8 +17,12 @@ export function installApplicationMenu(
     getMainWindow()?.webContents.send("menu:command", command);
   };
   let stateKey = "";
+  let disposed = false;
 
   function render(state: NativeMenuState): void {
+    if (disposed) {
+      return;
+    }
     const nextStateKey = JSON.stringify(state);
     if (stateKey === nextStateKey) {
       return;
@@ -42,5 +47,12 @@ export function installApplicationMenu(
   render(INITIAL_NATIVE_MENU_STATE);
   return {
     reset: () => render(INITIAL_NATIVE_MENU_STATE),
+    dispose: () => {
+      if (disposed) {
+        return;
+      }
+      disposed = true;
+      ipcMain.off("menu:state", handleState);
+    },
   };
 }

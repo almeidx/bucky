@@ -111,6 +111,7 @@ async function boot(): Promise<void> {
   void capabilityCache.get().catch((error) => {
     warnBestEffort(logger, "Capability probe failed", error);
   });
+  applicationMenu?.dispose();
   applicationMenu = installApplicationMenu(() => mainWindow);
   installQueueBroadcast({
     queue,

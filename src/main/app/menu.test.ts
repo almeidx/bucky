@@ -10,7 +10,15 @@ const electronMock = vi.hoisted(() => {
     listeners,
     ipcMain: {
       on: vi.fn((channel: string, listener: (event: IpcMainEvent, value: unknown) => void) => {
+        if (listeners.has(channel)) {
+          throw new Error(`IPC listener already registered for ${channel}`);
+        }
         listeners.set(channel, listener);
+      }),
+      off: vi.fn((channel: string, listener: (event: IpcMainEvent, value: unknown) => void) => {
+        if (listeners.get(channel) === listener) {
+          listeners.delete(channel);
+        }
       }),
     },
     Menu: {
@@ -29,6 +37,7 @@ describe("application menu", () => {
   beforeEach(() => {
     electronMock.listeners.clear();
     electronMock.ipcMain.on.mockClear();
+    electronMock.ipcMain.off.mockClear();
     electronMock.Menu.buildFromTemplate.mockClear();
     electronMock.Menu.setApplicationMenu.mockClear();
   });
@@ -170,6 +179,24 @@ describe("application menu", () => {
     expect(template).toBeDefined();
     clickMenuItem(template!, "Go", "Refresh Objects");
     expect(webContents.send).toHaveBeenCalledWith("menu:command", "refresh");
+  });
+
+  it("disposes the state listener before a menu controller is reinstalled", async () => {
+    const { installApplicationMenu } = await import("./menu.js");
+    const getMainWindow = () => undefined;
+    const controller = installApplicationMenu(getMainWindow);
+    const listener = electronMock.listeners.get("menu:state");
+
+    expect(() => installApplicationMenu(getMainWindow)).toThrow(
+      "IPC listener already registered for menu:state",
+    );
+
+    controller.dispose();
+    controller.dispose();
+    expect(electronMock.ipcMain.off).toHaveBeenCalledOnce();
+    expect(electronMock.ipcMain.off).toHaveBeenCalledWith("menu:state", listener);
+    expect(electronMock.listeners.has("menu:state")).toBe(false);
+    expect(() => installApplicationMenu(getMainWindow)).not.toThrow();
   });
 });
 
