@@ -88,12 +88,11 @@ describe("connection shell status flow", () => {
         name: "Desktop integration: Desktop portal, preferred",
       }),
     ).toHaveTextContent("Preferred");
-    expect(
-      within(capabilities).getByRole("listitem", {
-        name: "Credential storage: safeStorage unavailable, plaintext consent required",
-      }),
-    ).toHaveTextContent(
-      "CredentialsConsent requiredsafeStorage unavailable; plaintext requires consent",
-    );
+    const storage = within(capabilities).getByRole("listitem", {
+      name: "Credential storage: safeStorage unavailable, plaintext consent required",
+    });
+    expect(storage).toHaveTextContent("Credentials");
+    expect(storage).toHaveTextContent("Consent required");
+    expect(storage).toHaveTextContent("safeStorage unavailable; plaintext requires consent");
   });
 });

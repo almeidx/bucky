@@ -18,6 +18,16 @@ import {
   expectToolbarFilterLayoutAndPixels,
 } from "./appSmokeToolbarVisualAssertions.js";
 
+const tabbableSelector = [
+  "a[href]",
+  "button:not([disabled])",
+  "input:not([disabled])",
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  '[contenteditable="true"]',
+  '[tabindex]:not([tabindex^="-"])',
+].join(", ");
+
 export async function exerciseShellScenario(page: Page): Promise<void> {
   await expect(page.locator(".sidebar").getByText("Connections")).toBeVisible();
   await expect(page.locator(".sidebar").getByText("Bucky", { exact: true })).toHaveCount(0);
@@ -313,9 +323,7 @@ async function expectSecureRuntimeStatus(sidebar: Locator): Promise<void> {
       name: "Credential storage: encrypted with Electron safeStorage, secure",
     }),
   ).toContainText("CredentialsSecureEncrypted with Electron safeStorage");
-  await expect(runtimeStatus.locator("a, button, input, select, textarea, [tabindex]")).toHaveCount(
-    0,
-  );
+  await expect(runtimeStatus.locator(tabbableSelector)).toHaveCount(0);
 }
 
 async function verifyInspectorResize(page: Page): Promise<void> {

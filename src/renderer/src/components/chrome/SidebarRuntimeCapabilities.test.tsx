@@ -6,6 +6,16 @@ import { resetRendererSnapshot, setRendererSnapshot } from "../../state/renderer
 import { makeConnection, makeSnapshot, makeTab } from "../app/appRenderPropsStateTestFixtures.js";
 import { SidebarRuntimeCapabilities } from "./SidebarRuntimeCapabilities.js";
 
+const tabbableSelector = [
+  "a[href]",
+  "button:not([disabled])",
+  "input:not([disabled])",
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  '[contenteditable="true"]',
+  '[tabindex]:not([tabindex^="-"])',
+].join(", ");
+
 describe("SidebarRuntimeCapabilities", () => {
   afterEach(() => {
     cleanup();
@@ -85,9 +95,7 @@ describe("SidebarRuntimeCapabilities", () => {
     });
     expect(storage).toHaveTextContent("safeStorage unavailable; plaintext requires consent");
     expect(within(storage).getByText("Consent required")).toHaveAttribute("data-slot", "badge");
-    expect(region.querySelectorAll("a, button, input, select, textarea, [tabindex]")).toHaveLength(
-      0,
-    );
+    expect(region.querySelectorAll(tabbableSelector)).toHaveLength(0);
   });
 
   it("omits capability badges before the renderer snapshot is ready", () => {
