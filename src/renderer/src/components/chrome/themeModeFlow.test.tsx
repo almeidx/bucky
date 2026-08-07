@@ -74,7 +74,7 @@ describe("theme mode flow", () => {
 
   it("keeps shadcn dark mode synchronized with the system color scheme", async () => {
     let systemDark = true;
-    let changeListener: (() => void) | undefined;
+    const changeListeners = new Set<(event: Pick<MediaQueryListEvent, "matches">) => void>();
     Object.defineProperty(window, "matchMedia", {
       configurable: true,
       value: vi.fn((query: string) => ({
@@ -84,12 +84,20 @@ describe("theme mode flow", () => {
             (query === "(prefers-color-scheme: dark)" && systemDark)
           );
         },
-        addEventListener: vi.fn((_type: string, listener: () => void) => {
-          if (query === "(prefers-color-scheme: dark)") {
-            changeListener = listener;
-          }
-        }),
-        removeEventListener: vi.fn(),
+        addEventListener: vi.fn(
+          (_type: string, listener: (event: Pick<MediaQueryListEvent, "matches">) => void) => {
+            if (query === "(prefers-color-scheme: dark)") {
+              changeListeners.add(listener);
+            }
+          },
+        ),
+        removeEventListener: vi.fn(
+          (_type: string, listener: (event: Pick<MediaQueryListEvent, "matches">) => void) => {
+            if (query === "(prefers-color-scheme: dark)") {
+              changeListeners.delete(listener);
+            }
+          },
+        ),
       })),
     });
 
@@ -100,7 +108,7 @@ describe("theme mode flow", () => {
 
     act(() => {
       systemDark = false;
-      changeListener?.();
+      changeListeners.forEach((listener) => listener({ matches: systemDark }));
     });
 
     expect(document.documentElement).not.toHaveClass("dark");

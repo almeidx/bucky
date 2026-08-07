@@ -3,6 +3,28 @@ import { createE2eMockApi } from "./e2eMock.js";
 import type { OperationReport } from "../shared/types.js";
 
 describe("E2E preload mock", () => {
+  it("can hold the initial snapshot until deterministic boot coverage releases it", async () => {
+    let releaseSnapshot: (() => void) | undefined;
+    const snapshotReady = new Promise<void>((resolve) => {
+      releaseSnapshot = resolve;
+    });
+    const api = createE2eMockApi(snapshotReady);
+    const snapshotRequest = api.snapshot();
+    let resolved = false;
+    void snapshotRequest.then(() => {
+      resolved = true;
+    });
+
+    await Promise.resolve();
+    expect(resolved).toBe(false);
+
+    releaseSnapshot?.();
+    await expect(snapshotRequest).resolves.toMatchObject({
+      config: expect.any(Object),
+      state: expect.any(Object),
+    });
+  });
+
   it("emits live operation reports and honors listener unsubscription", async () => {
     const api = createE2eMockApi();
     const callback = vi.fn<(items: OperationReport[]) => void>();

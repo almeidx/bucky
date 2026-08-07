@@ -14,25 +14,18 @@ describe("BootScreen", () => {
   });
 
   it("renders loading state without startup error", () => {
-    render(<BootScreen onRetry={vi.fn<() => void>()} />);
+    const { container } = render(<BootScreen onRetry={vi.fn<() => void>()} />);
 
-    const restorationStatus = screen
-      .getByText("Restoring your workspace")
-      .closest("[data-slot='card']");
-    if (!restorationStatus) {
-      throw new Error("Expected the restoration card.");
-    }
-    expect(restorationStatus).toHaveAttribute("data-slot", "card");
-    expect(restorationStatus).toHaveAttribute("aria-busy", "true");
-    expect(restorationStatus).toHaveAttribute("aria-live", "polite");
-    expect(restorationStatus).toHaveTextContent("Restoring your workspace");
-    expect(restorationStatus).toHaveTextContent(
-      "Reopening your tabs, layout, and recent activity.",
-    );
-    expect(restorationStatus.querySelector('[data-slot="spinner"]')).toHaveAttribute(
-      "aria-hidden",
-      "true",
-    );
+    const status = screen.getByRole("status", { name: "Restoring your workspace" });
+    expect(status).toHaveAttribute("aria-busy", "true");
+    expect(status).toHaveAttribute("aria-live", "polite");
+    expect(status).toHaveAttribute("aria-describedby", "boot-loading-description");
+    expect(status).toHaveAttribute("data-slot", "spinner");
+    expect(screen.getByText("Restoring your workspace")).toBeInTheDocument();
+    expect(screen.getByText("Loading connections, tabs, and layout.")).toBeInTheDocument();
+    expect(container.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(48);
+    expect(container.querySelector(".boot-placeholder-sidebar")).toBeInTheDocument();
+    expect(container.querySelector(".boot-placeholder-workspace")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 

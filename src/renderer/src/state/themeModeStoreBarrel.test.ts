@@ -15,6 +15,7 @@ describe("themeModeStore barrel", () => {
   });
 
   it("keeps selector hook exports wired to the split module", () => {
+    expect(barrel.applyInitialThemeMode).toBe(selectors.applyInitialThemeMode);
     expect(barrel.useThemeMode).toBe(selectors.useThemeMode);
     expect(barrel.useThemeModeSync).toBe(selectors.useThemeModeSync);
   });
