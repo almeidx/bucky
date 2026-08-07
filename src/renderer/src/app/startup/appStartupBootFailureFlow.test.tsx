@@ -29,7 +29,7 @@ describe("Bucky renderer startup boot failure flow", () => {
       const user = userEvent.setup();
 
       const alert = await screen.findByRole("alert");
-      expect(alert).toHaveTextContent("Startup failed.");
+      expect(alert).toHaveTextContent("Workspace restoration failed.");
       expect(alert).toHaveTextContent("Snapshot IPC failed.");
       await nextTick();
       expect(rejectionTracker.unhandled).toEqual([]);
@@ -52,7 +52,7 @@ describe("Bucky renderer startup boot failure flow", () => {
     const { api } = await renderWithMockApi({ api: { snapshot: snapshotRequest } });
 
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("Startup failed.");
+    expect(alert).toHaveTextContent("Workspace restoration failed.");
 
     await emitNativeMenuCommand(api, "toggle-inspector");
     await emitNativeMenuCommand(api, "toggle-diagnostics");

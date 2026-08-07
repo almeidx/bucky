@@ -34,6 +34,24 @@ describe("startup prefix load success", () => {
     expect(harness.finishPageListRequest).toHaveBeenCalledWith(harness.cancelState);
   });
 
+  it("restores valid selection and prunes rows no longer returned by the provider", async () => {
+    const harness = createHarness({
+      active: tab({
+        selectedKeys: ["logs/report.txt", "logs/missing.txt"],
+        selectedRowIds: ["object:logs/report.txt", "object:logs/missing.txt"],
+      }),
+    });
+
+    await harness.run();
+
+    expect(harness.api.updateTab).toHaveBeenCalledWith({
+      ...harness.active,
+      loaded: true,
+      selectedKeys: ["logs/report.txt"],
+      selectedRowIds: ["object:logs/report.txt"],
+    });
+  });
+
   it("records stale status after the list result when the active tab changed", async () => {
     const harness = createHarness();
     harness.latestActiveTab.mockReturnValue(tab({ prefix: "archive/" }));

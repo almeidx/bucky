@@ -45,6 +45,7 @@ export async function completeTabActivation(
   }
   if (tab.connectionId && tab.bucket) {
     await refreshPrefix(tab, {
+      restoreSelection: !tab.loaded,
       source: dialogSourceFromTab(tab),
       staleStatus: STALE_TAB_ACTIVATION_STATUS,
     });

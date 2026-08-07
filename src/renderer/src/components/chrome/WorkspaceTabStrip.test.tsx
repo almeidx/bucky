@@ -15,7 +15,12 @@ afterEach(() => {
 
 describe("WorkspaceTabStrip", () => {
   it("composes controlled tabs with independent close and new-tab actions", async () => {
-    const activeTab = tab("tab-one", "logs", "archive/");
+    const activeTab: BrowseTabState = {
+      ...tab("tab-one", "logs", "archive/"),
+      connectionId: "connection-one" as BrowseTabState["connectionId"],
+      loaded: false,
+      selectedKeys: ["archive/report.txt"],
+    };
     const inactiveTab = tab("tab-two", "backups");
     const onActivateTab = vi.fn<(tab: BrowseTabState) => void>();
     const onCloseTab = vi.fn<WorkspaceTabStripProps["onCloseTab"]>(async () => undefined);
@@ -84,6 +89,7 @@ describe("WorkspaceTabStrip", () => {
       expect(viewport).not.toContainElement(horizontalScrollbar);
     });
     expect(tabList).toContainElement(activeTrigger);
+    expect(activeTrigger).toHaveFocus();
     expect(activeTrigger).toHaveAttribute("aria-selected", "true");
     expect(inactiveTrigger).toHaveAttribute("aria-selected", "false");
     expect(activeCloseButton).toHaveAttribute("tabindex", "0");

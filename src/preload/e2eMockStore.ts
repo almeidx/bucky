@@ -59,6 +59,13 @@ export interface E2eMockStore {
 export function createE2eMockStore(): E2eMockStore {
   const firstRun = process.env.BUCKY_E2E_EMPTY_SHELL === "1";
   let state = firstRun ? makeFirstRunState() : makeState();
+  const stressFixtures =
+    process.env.BUCKY_E2E_TRANSFER_STRESS === "1" || process.env.BUCKY_E2E_SESSION_RESTORE === "1"
+      ? makeTransferStressFixtures()
+      : { reports: [], transfers: [] };
+  if (process.env.BUCKY_E2E_SESSION_RESTORE === "1") {
+    state = { ...state, recentReports: stressFixtures.reports };
+  }
   let snapshot = makeSnapshot(state);
   if (firstRun) {
     snapshot = {
@@ -66,10 +73,6 @@ export function createE2eMockStore(): E2eMockStore {
       config: { ...snapshot.config, connections: [] },
     };
   }
-  const stressFixtures =
-    process.env.BUCKY_E2E_TRANSFER_STRESS === "1"
-      ? makeTransferStressFixtures()
-      : { reports: [], transfers: [] };
   let transfers: TransferItem[] = stressFixtures.transfers;
   let reports: OperationReport[] = stressFixtures.reports;
   let operationSequence = 0;

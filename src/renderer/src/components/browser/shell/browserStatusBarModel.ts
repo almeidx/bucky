@@ -25,7 +25,7 @@ export interface BrowserStatusBarTextItem {
 
 export interface BrowserStatusBarModelOptions {
   loadAllRequest?: LoadAllRequestState;
-  page: Pick<ObjectPageState, "isTruncated" | "rows" | "status">;
+  page: Pick<ObjectPageState, "isTruncated" | "loading" | "rows" | "status">;
   pageListRequest?: PageListRequestState;
   selectedRowCount: number;
   statusLocation?: string;
@@ -38,11 +38,18 @@ export function buildBrowserStatusBarModel({
   selectedRowCount,
   statusLocation,
 }: BrowserStatusBarModelOptions): BrowserStatusBarModel {
+  const loadingWithoutRows = page.loading && page.rows.length === 0;
   return {
     contextItems: [
       {
         key: "truncation",
-        label: page.isTruncated ? "More available" : "Complete",
+        label: page.loading
+          ? loadingWithoutRows
+            ? "Loading"
+            : "Refreshing"
+          : page.isTruncated
+            ? "More available"
+            : "Complete",
       },
       ...(statusLocation ? [{ key: "location", label: statusLocation }] : []),
     ],
@@ -62,7 +69,10 @@ export function buildBrowserStatusBarModel({
         }
       : undefined,
     summaryItems: [
-      { key: "items", label: formatItemCount(page.rows.length) },
+      {
+        key: "items",
+        label: loadingWithoutRows ? "Loading items" : formatItemCount(page.rows.length),
+      },
       { key: "selection", label: formatSelectionCount(selectedRowCount) },
       { key: "status", label: page.status },
     ],

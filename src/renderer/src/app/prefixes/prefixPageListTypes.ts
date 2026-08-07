@@ -11,6 +11,7 @@ import type { PageListCancelState } from "../request-guards/requestGuards.js";
 
 export interface RegionRetryOptions {
   regionAdoptionAttempted?: boolean;
+  restoreSelection?: boolean;
   source?: DialogSource;
   staleStatus?: string;
 }
