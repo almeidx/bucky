@@ -9,11 +9,11 @@ test("creates blank tabs from every desktop entry point and keeps overflow reach
     await expect(page.getByText("manifest.json").first()).toBeVisible();
 
     const newTabButton = page.getByRole("button", { exact: true, name: "New tab" });
-    await expect(newTabButton).toHaveAttribute("aria-keyshortcuts", "Meta+T Control+T");
+    const primaryModifier = process.platform === "darwin" ? "Meta" : "Control";
+    await expect(newTabButton).toHaveAttribute("aria-keyshortcuts", `${primaryModifier}+T`);
     await newTabButton.click();
     await expectBlankTab(page, 1);
 
-    const primaryModifier = process.platform === "darwin" ? "Meta" : "Control";
     await page.keyboard.press(`${primaryModifier}+K`);
     const palette = page.getByRole("dialog", { name: "Command palette" });
     await expect(palette).toBeVisible();

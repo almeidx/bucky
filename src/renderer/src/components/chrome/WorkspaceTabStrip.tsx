@@ -22,6 +22,7 @@ export function WorkspaceTabStrip({
 }: WorkspaceTabStripProps): ReactElement {
   const tabItems = buildWorkspaceTabStripModel(tabs);
   const newTabShortcut = paletteActionShortcut("new-tab", navigator.platform);
+  const newTabAriaShortcut = /Mac|iPhone|iPad/u.test(navigator.platform) ? "Meta+T" : "Control+T";
   const newTabButtonRef = useRef<HTMLButtonElement>(null);
   const initialFocusRestoredRef = useRef(false);
   const previousTabIdsRef = useRef(new Set(tabs.map((tab) => tab.id)));
@@ -193,7 +194,7 @@ export function WorkspaceTabStrip({
               aria-label="New tab"
               aria-busy={creatingNewTab || undefined}
               aria-description={`Creates and activates an empty workspace tab. Shortcut: ${newTabShortcut}.`}
-              aria-keyshortcuts="Meta+T Control+T"
+              aria-keyshortcuts={newTabAriaShortcut}
               className="flex-none"
               disabled={creatingNewTab}
               onClick={onNewTab}

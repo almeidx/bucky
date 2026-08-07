@@ -107,7 +107,10 @@ describe("WorkspaceTabStrip", () => {
     expect(screen.getByRole("tabpanel")).toHaveTextContent("Backups workspace");
     await user.click(inactiveCloseButton);
     const newTabButton = screen.getByRole("button", { name: "New tab" });
-    expect(newTabButton).toHaveAttribute("aria-keyshortcuts", "Meta+T Control+T");
+    expect(newTabButton).toHaveAttribute(
+      "aria-keyshortcuts",
+      /Mac|iPhone|iPad/u.test(navigator.platform) ? "Meta+T" : "Control+T",
+    );
     expect(newTabButton).toHaveAttribute(
       "aria-description",
       expect.stringContaining("empty workspace tab"),
