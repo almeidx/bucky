@@ -1,5 +1,6 @@
 /* oxlint-disable jsx-a11y/no-noninteractive-element-to-interactive-role -- The native table is the single-tab-stop WAI-ARIA grid container. */
 import type { Column, HeaderGroup, Row } from "@tanstack/react-table";
+import type { ObjectTableFeatures } from "./objectTableColumnMetadata.js";
 import type { FocusEvent, KeyboardEvent, MouseEvent, ReactElement, RefObject } from "react";
 import type { ObjectRow } from "../../../../../shared/types.js";
 import { ObjectTableBody } from "./ObjectTableBody.js";
@@ -13,11 +14,11 @@ export interface ObjectTableGridTableProps {
   activeRowElementId?: string;
   columnCount: number;
   gridRef?: RefObject<HTMLTableElement | null>;
-  headerGroups: HeaderGroup<ObjectRow>[];
-  leafColumns: Column<ObjectRow>[];
+  headerGroups: HeaderGroup<ObjectTableFeatures, ObjectRow>[];
+  leafColumns: Column<ObjectTableFeatures, ObjectRow>[];
   selectedRowIds: ReadonlySet<string>;
   sort?: ObjectTableSortState;
-  tableRows: Row<ObjectRow>[];
+  tableRows: Row<ObjectTableFeatures, ObjectRow>[];
   virtualizer: ObjectTableVirtualizerModel;
   onBlur?(event: FocusEvent<HTMLTableElement>): void;
   onFocus?(event: FocusEvent<HTMLTableElement>): void;

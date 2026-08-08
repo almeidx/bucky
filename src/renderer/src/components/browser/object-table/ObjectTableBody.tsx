@@ -1,4 +1,5 @@
 import type { Row } from "@tanstack/react-table";
+import type { ObjectTableFeatures } from "./objectTableColumnMetadata.js";
 import type { MouseEvent, ReactElement } from "react";
 import { TableBody } from "#components/ui/table";
 import type { ObjectRow } from "../../../../../shared/types.js";
@@ -12,7 +13,7 @@ export interface ObjectTableBodyProps {
   bottomPadding: number;
   columnCount: number;
   selectedRowIds: ReadonlySet<string>;
-  tableRows: Row<ObjectRow>[];
+  tableRows: Row<ObjectTableFeatures, ObjectRow>[];
   topPadding: number;
   virtualized: boolean;
   virtualRowsToRender: readonly ObjectTableVirtualRow[];

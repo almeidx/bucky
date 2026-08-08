@@ -1,4 +1,5 @@
 import type { Column, HeaderGroup } from "@tanstack/react-table";
+import type { ObjectTableFeatures } from "./objectTableColumnMetadata.js";
 import type { ReactElement } from "react";
 import type { ObjectRow } from "../../../../../shared/types.js";
 import { ObjectTableColGroup } from "./ObjectTableColGroup.js";
@@ -8,8 +9,8 @@ import type { ObjectTableSortColumn, ObjectTableSortState } from "./objectTableT
 import { useObjectTableSortLayout } from "./useObjectTableSortLayout.js";
 
 interface ObjectTableSortHeaderTableProps {
-  headerGroups: HeaderGroup<ObjectRow>[];
-  leafColumns: Column<ObjectRow>[];
+  headerGroups: HeaderGroup<ObjectTableFeatures, ObjectRow>[];
+  leafColumns: Column<ObjectTableFeatures, ObjectRow>[];
   sort?: ObjectTableSortState;
   onSort(column: ObjectTableSortColumn): Promise<void>;
 }

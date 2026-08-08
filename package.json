@@ -88,7 +88,7 @@
     "@tanstack/react-pacer": "^0.22.1",
     "@tanstack/react-router": "^1.170.18",
     "@tanstack/react-store": "^0.11.0",
-    "@tanstack/react-table": "^8.21.3",
+    "@tanstack/react-table": "^9.0.0",
     "@tanstack/react-virtual": "^3.14.9",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/jest-dom": "^7.0.0",

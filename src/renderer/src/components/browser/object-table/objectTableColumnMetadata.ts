@@ -1,12 +1,6 @@
-import type { Column, RowData } from "@tanstack/react-table";
+import { tableFeatures, type Column } from "@tanstack/react-table";
 import type { ObjectRow } from "../../../../../shared/types.js";
 import { OBJECT_TABLE_SORT_LABELS, type ObjectTableSortColumn } from "./objectTableTypes.js";
-
-declare module "@tanstack/react-table" {
-  interface ColumnMeta<TData extends RowData, TValue> {
-    objectTable?: ObjectTableColumnMeta;
-  }
-}
 
 export type ObjectTableColumnCellRole = "cell" | "rowheader";
 
@@ -17,6 +11,14 @@ export interface ObjectTableColumnMeta {
   label: string;
   sortColumn: ObjectTableSortColumn;
 }
+
+// Sorting and selection live outside TanStack Table, so the only feature
+// configuration is the type-only `columnMeta` slot for `columnDef.meta`.
+export const OBJECT_TABLE_FEATURES = tableFeatures({
+  columnMeta: {} as { objectTable?: ObjectTableColumnMeta },
+});
+
+export type ObjectTableFeatures = typeof OBJECT_TABLE_FEATURES;
 
 const OBJECT_TABLE_COLUMN_CLASS_NAMES: Record<ObjectTableSortColumn, string> = {
   lastModified: "object-table-modified-column",
@@ -38,7 +40,9 @@ export function createObjectTableColumnMeta(
   };
 }
 
-export function objectTableColumnMeta(column: Column<ObjectRow>): ObjectTableColumnMeta {
+export function objectTableColumnMeta(
+  column: Column<ObjectTableFeatures, ObjectRow>,
+): ObjectTableColumnMeta {
   const meta = column.columnDef.meta?.objectTable;
   if (!meta) {
     throw new Error(`Missing object table metadata for column ${column.id}.`);
