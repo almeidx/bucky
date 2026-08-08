@@ -23,24 +23,20 @@ export async function setupCoreDelegationHarness(): Promise<CoreDelegationHarnes
     s3,
     queue,
     logger,
-    capabilities: vi.fn(
-      async (): Promise<CapabilityStatus> => ({
-        keyringAvailable: true,
-        importAwsReadable: true,
-        importRcloneReadable: true,
-        desktopIntegration: "electron-shell",
-        warnings: [],
-      }),
-    ),
-    refreshCapabilities: vi.fn(
-      async (): Promise<CapabilityStatus> => ({
-        keyringAvailable: true,
-        importAwsReadable: true,
-        importRcloneReadable: true,
-        desktopIntegration: "electron-shell",
-        warnings: [],
-      }),
-    ),
+    capabilities: vi.fn(async (): Promise<CapabilityStatus> => ({
+      keyringAvailable: true,
+      importAwsReadable: true,
+      importRcloneReadable: true,
+      desktopIntegration: "electron-shell",
+      warnings: [],
+    })),
+    refreshCapabilities: vi.fn(async (): Promise<CapabilityStatus> => ({
+      keyringAvailable: true,
+      importAwsReadable: true,
+      importRcloneReadable: true,
+      desktopIntegration: "electron-shell",
+      warnings: [],
+    })),
     broadcast: vi.fn(async () => undefined),
   } as unknown as IpcContext;
 

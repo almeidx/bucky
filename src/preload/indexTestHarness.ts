@@ -16,12 +16,10 @@ const mocks = vi.hoisted(() => {
         }),
       },
       ipcRenderer: {
-        invoke: vi.fn(
-          async (channel: string, ...args: unknown[]): Promise<unknown> => ({
-            channel,
-            args,
-          }),
-        ),
+        invoke: vi.fn(async (channel: string, ...args: unknown[]): Promise<unknown> => ({
+          channel,
+          args,
+        })),
         on: vi.fn((channel: string, listener: (...args: unknown[]) => void) => {
           const channelListeners = listeners.get(channel) ?? new Set();
           channelListeners.add(listener);
