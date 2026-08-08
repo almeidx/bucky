@@ -11,6 +11,23 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.js";
 import { buildWorkspaceTabStripModel } from "./workspaceTabStripModel.js";
 import type { WorkspaceTabStripProps } from "./workspaceTopBarTypes.js";
 
+// Tab triggers register their Base UI composite index through a state update
+// that commits after the layout pass that mounted them; focusing a trigger
+// before that commit publishes the placeholder index as the roving-tabindex
+// highlight and swallows the next arrow-key press. Deferring one microtask
+// lands the focus after the index commit but still before paint.
+function scheduleTriggerFocusTask(task: () => void): () => void {
+  let cancelled = false;
+  queueMicrotask(() => {
+    if (!cancelled) {
+      task();
+    }
+  });
+  return () => {
+    cancelled = true;
+  };
+}
+
 export function WorkspaceTabStrip({
   activeTab,
   activatingTabId,
@@ -64,9 +81,11 @@ export function WorkspaceTabStrip({
       return;
     }
     initialFocusRestoredRef.current = true;
-    if (document.activeElement === document.body) {
-      activeTrigger.focus();
-    }
+    return scheduleTriggerFocusTask(() => {
+      if (activeTrigger.isConnected && document.activeElement === document.body) {
+        activeTrigger.focus();
+      }
+    });
   }, [activeTab, tabs]);
 
   useLayoutEffect(() => {
@@ -93,12 +112,14 @@ export function WorkspaceTabStrip({
       activeTrigger.scrollIntoView({ block: "nearest", inline: "nearest" });
     };
 
-    focusAndReveal();
-
+    const cancelFocusTask = scheduleTriggerFocusTask(focusAndReveal);
     const animationFrame = window.requestAnimationFrame(() => {
       focusAndReveal();
     });
-    return () => window.cancelAnimationFrame(animationFrame);
+    return () => {
+      cancelFocusTask();
+      window.cancelAnimationFrame(animationFrame);
+    };
   }, [activeTab, tabs]);
 
   useLayoutEffect(() => {
@@ -114,9 +135,14 @@ export function WorkspaceTabStrip({
     }
 
     pendingCloseFocusRef.current = undefined;
-    if (document.activeElement === pending.button || document.activeElement === document.body) {
-      focusTarget.focus();
-    }
+    return scheduleTriggerFocusTask(() => {
+      if (!focusTarget.isConnected) {
+        return;
+      }
+      if (document.activeElement === pending.button || document.activeElement === document.body) {
+        focusTarget.focus();
+      }
+    });
   }, [activeTab, tabs]);
 
   function closeTab(tab: BrowseTabState, event: MouseEvent<HTMLButtonElement>): void {

@@ -215,7 +215,7 @@ describe("WorkspaceTabStrip", () => {
     ).toHaveAttribute("data-slot", "spinner");
   });
 
-  it("focuses and reveals a newly created blank active tab", () => {
+  it("focuses and reveals a newly created blank active tab", async () => {
     const activeTab = tab("tab-one", "logs");
     const blankTab = tab("tab-new");
     const actions = {
@@ -249,7 +249,9 @@ describe("WorkspaceTabStrip", () => {
         </TooltipProvider>,
       );
 
-      expect(screen.getByRole("tab", { name: "Activate tab New tab" })).toHaveFocus();
+      await waitFor(() => {
+        expect(screen.getByRole("tab", { name: "Activate tab New tab" })).toHaveFocus();
+      });
       expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest", inline: "nearest" });
     } finally {
       Object.defineProperty(Element.prototype, "scrollIntoView", {
@@ -259,7 +261,7 @@ describe("WorkspaceTabStrip", () => {
     }
   });
 
-  it("waits for a restored active tab trigger before restoring focus", () => {
+  it("waits for a restored active tab trigger before restoring focus", async () => {
     const activeTab: BrowseTabState = {
       ...tab("tab-restored", "logs"),
       connectionId: "connection-one" as BrowseTabState["connectionId"],
@@ -290,7 +292,9 @@ describe("WorkspaceTabStrip", () => {
       </TooltipProvider>,
     );
 
-    expect(screen.getByRole("tab", { name: "Activate tab s3://logs/" })).toHaveFocus();
+    await waitFor(() => {
+      expect(screen.getByRole("tab", { name: "Activate tab s3://logs/" })).toHaveFocus();
+    });
   });
 
   it("scrolls the adjacent successor into view after the active tab closes", () => {

@@ -52,15 +52,22 @@ export async function expectContextMenuInsideViewport(page: Page): Promise<void>
   const menu = page.getByRole("menu", { name: "Selection actions" });
   await expect(menu).toBeVisible();
   const viewport = page.viewportSize();
-  const bounds = await menu.boundingBox();
-
-  if (!viewport || !bounds) {
-    throw new Error("Expected a visible context menu inside a configured viewport.");
+  if (!viewport) {
+    throw new Error("Expected a configured viewport for the context-menu scenario.");
   }
-  expect(bounds.x).toBeGreaterThanOrEqual(-VIEWPORT_EDGE_EPSILON);
-  expect(bounds.y).toBeGreaterThanOrEqual(-VIEWPORT_EDGE_EPSILON);
-  expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width + VIEWPORT_EDGE_EPSILON);
-  expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height + VIEWPORT_EDGE_EPSILON);
+  // The menu is measurable at the viewport origin for a frame before Floating UI
+  // positions it (Base UI parks unpositioned popups there), so poll until the
+  // bounds settle inside the viewport instead of sampling a single frame.
+  await expect(async () => {
+    const bounds = await menu.boundingBox();
+    if (!bounds) {
+      throw new Error("Expected a visible context menu inside a configured viewport.");
+    }
+    expect(bounds.x).toBeGreaterThanOrEqual(-VIEWPORT_EDGE_EPSILON);
+    expect(bounds.y).toBeGreaterThanOrEqual(-VIEWPORT_EDGE_EPSILON);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width + VIEWPORT_EDGE_EPSILON);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height + VIEWPORT_EDGE_EPSILON);
+  }).toPass();
 }
 
 export async function expectBucketContextMenuPixels(page: Page): Promise<void> {

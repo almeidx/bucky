@@ -50,7 +50,7 @@
     "@aws-sdk/token-providers": "3.1101.0",
     "@aws-sdk/xml-builder": "3.972.37",
     "@aws/lambda-invoke-store": "0.3.0",
-    "@base-ui/react": "^1.6.0",
+    "@base-ui/react": "^1.7.0",
     "@nodable/entities": "3.0.0",
     "@smithy/node-http-handler": "^4.9.13",
     "bowser": "2.14.1",
