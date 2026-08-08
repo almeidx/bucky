@@ -3,12 +3,12 @@ import type { ReactElement } from "react";
 import { TableHead, TableHeader, TableRow } from "#components/ui/table";
 import type { ObjectRow } from "../../../../../shared/types.js";
 import { cn } from "../../../lib/utils.js";
-import { objectTableColumnMeta } from "./objectTableColumnMetadata.js";
+import { objectTableColumnMeta, type ObjectTableFeatures } from "./objectTableColumnMetadata.js";
 import { buildObjectTableSortHeaderModel } from "./objectTableSortHeaderModel.js";
 import type { ObjectTableSortState } from "./objectTableTypes.js";
 
 interface ObjectTableSemanticHeaderProps {
-  headerGroups: HeaderGroup<ObjectRow>[];
+  headerGroups: HeaderGroup<ObjectTableFeatures, ObjectRow>[];
   sort?: ObjectTableSortState;
 }
 

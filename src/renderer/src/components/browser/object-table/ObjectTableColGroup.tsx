@@ -1,10 +1,10 @@
 import type { Column } from "@tanstack/react-table";
 import type { ReactElement } from "react";
 import type { ObjectRow } from "../../../../../shared/types.js";
-import { objectTableColumnMeta } from "./objectTableColumnMetadata.js";
+import { objectTableColumnMeta, type ObjectTableFeatures } from "./objectTableColumnMetadata.js";
 
 interface ObjectTableColGroupProps {
-  leafColumns: Column<ObjectRow>[];
+  leafColumns: Column<ObjectTableFeatures, ObjectRow>[];
 }
 
 export function ObjectTableColGroup({ leafColumns }: ObjectTableColGroupProps): ReactElement {

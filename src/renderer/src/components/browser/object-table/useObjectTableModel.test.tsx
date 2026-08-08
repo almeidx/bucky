@@ -29,7 +29,7 @@ describe("useObjectTableModel", () => {
       "size",
       "lastModified",
     ]);
-    expect(model?.tableRows[0]?.getVisibleCells().map((cell) => cell.column.id)).toEqual([
+    expect(model?.tableRows[0]?.getAllCells().map((cell) => cell.column.id)).toEqual([
       "name",
       "type",
       "size",

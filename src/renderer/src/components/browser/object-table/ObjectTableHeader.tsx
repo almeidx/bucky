@@ -3,13 +3,13 @@ import { type ReactElement, useId } from "react";
 import { Button } from "#components/ui/button";
 import { TableHead, TableHeader, TableRow } from "#components/ui/table";
 import type { ObjectRow } from "../../../../../shared/types.js";
-import { objectTableColumnMeta } from "./objectTableColumnMetadata.js";
+import { objectTableColumnMeta, type ObjectTableFeatures } from "./objectTableColumnMetadata.js";
 import { buildObjectTableSortHeaderModel } from "./objectTableSortHeaderModel.js";
 import type { ObjectTableSortColumn, ObjectTableSortState } from "./objectTableTypes.js";
 
 interface ObjectTableHeaderProps {
   controlOwnerId: string;
-  headerGroups: HeaderGroup<ObjectRow>[];
+  headerGroups: HeaderGroup<ObjectTableFeatures, ObjectRow>[];
   sort?: ObjectTableSortState;
   onSort(column: ObjectTableSortColumn): Promise<void>;
 }
@@ -46,7 +46,7 @@ function SortHeader({
   onSort,
 }: {
   controlOwnerId: string;
-  header: Header<ObjectRow, unknown>;
+  header: Header<ObjectTableFeatures, ObjectRow, unknown>;
   sort?: ObjectTableSortState;
   onSort(column: ObjectTableSortColumn): Promise<void>;
 }): ReactElement {

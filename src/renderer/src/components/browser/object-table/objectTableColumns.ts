@@ -1,6 +1,9 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import type { ObjectRow } from "../../../../../shared/types.js";
-import { createObjectTableColumnMeta } from "./objectTableColumnMetadata.js";
+import {
+  createObjectTableColumnMeta,
+  type ObjectTableFeatures,
+} from "./objectTableColumnMetadata.js";
 import {
   objectTableColumnAccessorValue,
   objectTableColumnDisplayValue,
@@ -9,8 +12,8 @@ import { OBJECT_TABLE_SORT_COLUMNS, OBJECT_TABLE_SORT_LABELS } from "./objectTab
 
 export { objectTableColumnDisplayValue } from "./objectTableColumnValues.js";
 
-export const OBJECT_TABLE_COLUMNS: ColumnDef<ObjectRow>[] = OBJECT_TABLE_SORT_COLUMNS.map(
-  (column, index) => ({
+export const OBJECT_TABLE_COLUMNS: ColumnDef<ObjectTableFeatures, ObjectRow>[] =
+  OBJECT_TABLE_SORT_COLUMNS.map((column, index) => ({
     id: column,
     accessorFn: (row) => objectTableColumnAccessorValue(row, column),
     cell: ({ row }) => objectTableColumnDisplayValue(row.original, column),
@@ -18,5 +21,4 @@ export const OBJECT_TABLE_COLUMNS: ColumnDef<ObjectRow>[] = OBJECT_TABLE_SORT_CO
     meta: {
       objectTable: createObjectTableColumnMeta(column, index),
     },
-  }),
-);
+  }));

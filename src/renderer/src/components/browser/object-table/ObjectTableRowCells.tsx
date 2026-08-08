@@ -5,7 +5,7 @@ import type { ReactElement } from "react";
 import { Badge } from "#components/ui/badge";
 import { TableCell, TableHead } from "#components/ui/table";
 import type { ObjectRow } from "../../../../../shared/types.js";
-import { objectTableColumnMeta } from "./objectTableColumnMetadata.js";
+import { objectTableColumnMeta, type ObjectTableFeatures } from "./objectTableColumnMetadata.js";
 import type {
   ObjectTableRowIconKind,
   ObjectTableRowPresentationModel,
@@ -14,7 +14,7 @@ import { objectTableCellElementId } from "./objectTableRowPresentationModel.js";
 
 interface ObjectTableRowCellsProps {
   activeCellElementId?: string;
-  rowModel: Row<ObjectRow>;
+  rowModel: Row<ObjectTableFeatures, ObjectRow>;
   rowPresentation: ObjectTableRowPresentationModel;
 }
 
@@ -25,7 +25,7 @@ export function ObjectTableRowCells({
 }: ObjectTableRowCellsProps): ReactElement {
   return (
     <>
-      {rowModel.getVisibleCells().map((cell) => {
+      {rowModel.getAllCells().map((cell) => {
         const columnMeta = objectTableColumnMeta(cell.column);
         const cellElementId = objectTableCellElementId(
           rowPresentation.elementId,
