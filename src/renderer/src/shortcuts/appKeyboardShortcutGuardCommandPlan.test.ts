@@ -45,6 +45,7 @@ describe("app keyboard shortcut guard command plan", () => {
     ["dialog", { dialogOpen: true }],
     ["command palette", { paletteOpen: true }],
     ["preview overlay", { previewOverlayOpen: true }],
+    ["transient surface element", { transientSurfaceElementOpen: true }],
   ] as const)("blocks every workspace shortcut while the %s is open", (_surface, state) => {
     const activeTab = makeTab({ selectedKeys: [objectRow.key] });
     const events = [
@@ -74,5 +75,15 @@ describe("app keyboard shortcut guard command plan", () => {
         }),
       ).toEqual({ commands: [], preventDefault: false });
     }
+
+    expect(
+      resolveShortcutPlan({
+        activeTab,
+        event: keyEvent("F5"),
+        selectedRows: [objectRow],
+        visibleRows: [objectRow],
+        ...state,
+      }),
+    ).toEqual({ commands: [], preventDefault: true });
   });
 });

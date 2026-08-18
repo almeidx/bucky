@@ -7,6 +7,37 @@ import {
 } from "./appKeyboardShortcutCommandPlanTestHelpers.js";
 
 describe("app keyboard shortcut accelerator command plan", () => {
+  it("plans plain F5 refresh with or without an active tab", () => {
+    const activeTab = makeTab();
+
+    expect(resolveShortcutPlan({ activeTab, event: keyEvent("F5") })).toEqual({
+      commands: [{ command: "refresh-prefix", tab: activeTab }],
+      preventDefault: true,
+    });
+    expect(resolveShortcutPlan({ event: keyEvent("F5") })).toEqual({
+      commands: [],
+      preventDefault: true,
+    });
+  });
+
+  it("keeps F5 refresh focused in editable controls and leaves modified F5 alone", () => {
+    const activeTab = makeTab();
+    const input = document.createElement("input");
+
+    expect(resolveShortcutPlan({ activeTab, event: keyEvent("F5", { target: input }) })).toEqual({
+      commands: [{ command: "refresh-prefix", tab: activeTab }],
+      preventDefault: true,
+    });
+    for (const modifier of ["altKey", "ctrlKey", "metaKey", "shiftKey"] as const) {
+      expect(
+        resolveShortcutPlan({
+          activeTab,
+          event: keyEvent("F5", { [modifier]: true }),
+        }),
+      ).toEqual({ commands: [], preventDefault: false });
+    }
+  });
+
   it("plans standard control and meta accelerators with their payloads", () => {
     const activeTab = makeTab();
 

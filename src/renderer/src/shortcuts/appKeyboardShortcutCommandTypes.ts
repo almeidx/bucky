@@ -24,6 +24,7 @@ export interface AppKeyboardShortcutCommandPlan {
 }
 
 export interface AppKeyboardShortcutCommandPlanEvent {
+  altKey: boolean;
   ctrlKey: boolean;
   key: string;
   metaKey: boolean;
@@ -38,5 +39,6 @@ export interface AppKeyboardShortcutCommandPlanOptions extends AppTransientSurfa
   objectContextHasKeyboardFocus: boolean;
   selectedRows: readonly ObjectRow[];
   tableHasKeyboardFocus: boolean;
+  transientSurfaceElementOpen: boolean;
   visibleRows: readonly ObjectRow[];
 }

@@ -22,6 +22,14 @@ export function resolveAcceleratorShortcutCommands(
     commands.push(command);
   }
 
+  if (isPlainF5RefreshShortcut(event)) {
+    preventDefault = true;
+    if (activeTab) {
+      commands.push({ command: "refresh-prefix", tab: activeTab });
+    }
+    return { commands, preventDefault };
+  }
+
   if (!isControlOrMetaShortcut(event)) {
     return { commands, preventDefault };
   }
@@ -59,6 +67,10 @@ export function resolveAcceleratorShortcutCommands(
   }
 
   return { commands, preventDefault };
+}
+
+export function isPlainF5RefreshShortcut(event: AppKeyboardShortcutCommandPlanEvent): boolean {
+  return event.key === "F5" && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
 }
 
 function isControlOrMetaShortcut(event: AppKeyboardShortcutCommandPlanEvent): boolean {
