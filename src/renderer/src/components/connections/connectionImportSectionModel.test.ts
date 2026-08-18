@@ -21,6 +21,7 @@ describe("connectionImportSectionModel", () => {
         label: "Import unavailable",
         loading: false,
       },
+      statusMessage: undefined,
       unavailableWarning: "AWS CLI import files are unavailable.",
     });
   });
@@ -36,7 +37,7 @@ describe("connectionImportSectionModel", () => {
     ).toMatchObject({
       emptyMessage: undefined,
       scanButton: {
-        ariaLabel: "Scanning connections",
+        ariaLabel: "Scanning profiles",
         disabled: true,
         label: "Scanning",
         loading: true,
@@ -50,16 +51,16 @@ describe("connectionImportSectionModel", () => {
         importUnavailableMessage: "",
       }),
     ).toMatchObject({
-      emptyMessage: "No importable connections found.",
+      emptyMessage: "No importable profiles found",
       scanButton: {
         disabled: false,
-        label: "Import connections",
+        label: "Scan again",
         loading: false,
       },
     });
   });
 
-  it("builds candidate rows with masked-key fallback and import progress", () => {
+  it("builds candidate rows with source, provider, credential, and availability metadata", () => {
     expect(
       buildConnectionImportSectionModel({
         importAvailable: true,
@@ -75,17 +76,21 @@ describe("connectionImportSectionModel", () => {
     ).toMatchObject({
       candidateRows: [
         {
-          ariaLabel: "Import AWS prod",
-          disabled: false,
+          ariaLabel: "Select AWS prod from AWS CLI, AWS S3",
+          available: true,
+          credentialLabel: "Access key AKIA...VIEW",
           id: "aws:prod",
-          subtitle: "AKIA...VIEW",
+          providerLabel: "AWS S3",
+          sourceLabel: "AWS CLI",
           title: "AWS prod",
         },
         {
-          ariaLabel: "Import Rclone local",
-          disabled: true,
+          ariaLabel: "Select Rclone local from rclone, Custom S3-compatible",
+          available: true,
+          credentialLabel: "Access key not found",
           id: "rclone:local",
-          subtitle: "rclone",
+          providerLabel: "Custom S3-compatible",
+          sourceLabel: "rclone",
           title: "Rclone local",
         },
       ],
@@ -108,12 +113,7 @@ describe("connectionImportSectionModel", () => {
         importingCandidateId: "rclone:local",
       }).httpWarning,
     ).toEqual({
-      acceptAriaLabel: "Accept HTTP import warning",
-      acceptDisabled: true,
-      acceptLabel: "Importing",
-      acceptPending: true,
-      endpointPreview:
-        "http://[REDACTED]:[REDACTED]@127.0.0.1:9000/private?X-Amz-Signature=[REDACTED]&safe=1",
+      endpointPreview: "http://127.0.0.1:9000",
       message:
         "Local object store uses an unencrypted HTTP endpoint. Imported credentials may be sent without TLS when this connection is used.",
     });

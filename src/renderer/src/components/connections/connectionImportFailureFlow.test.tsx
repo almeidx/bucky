@@ -22,10 +22,11 @@ describe("connection import failure flow", () => {
       await user.click(await screen.findByLabelText("New connection"));
       await user.click(await screen.findByLabelText("Import connections"));
 
-      const dialog = await screen.findByRole("dialog", { name: "New Connection" });
-      expect(
-        await within(dialog).findByText("Import discovery failed: Import scan failed."),
-      ).toBeInTheDocument();
+      const dialog = await screen.findByRole("dialog", { name: "Import Connections" });
+      expect(await within(dialog).findByText("Couldn’t scan profiles")).toBeInTheDocument();
+      expect(within(dialog).getByText(/Import scan failed/u)).toBeInTheDocument();
+      expect(within(dialog).getByRole("button", { name: "Retry scan" })).toHaveFocus();
+      expect(within(dialog).queryByText("No importable profiles found")).not.toBeInTheDocument();
       await nextTick();
       expect(unhandled).toEqual([]);
     } finally {
@@ -55,13 +56,20 @@ describe("connection import failure flow", () => {
     try {
       await user.click(await screen.findByLabelText("New connection"));
       await user.click(await screen.findByLabelText("Import connections"));
-      await user.click(await screen.findByLabelText("Import AWS prod"));
+      await user.click(
+        await screen.findByRole("button", {
+          name: "Import selected: AWS prod from AWS CLI",
+        }),
+      );
 
-      const dialog = await screen.findByRole("dialog", { name: "New Connection" });
+      const dialog = await screen.findByRole("dialog", { name: "Import Connections" });
+      expect(await within(dialog).findByText("Import failed")).toBeInTheDocument();
+      expect(within(dialog).getByText(/Import write failed/u)).toBeInTheDocument();
       expect(
-        await within(dialog).findByText("Import failed: Import write failed."),
+        within(dialog).getByRole("button", {
+          name: "Select AWS prod from AWS CLI, AWS S3",
+        }),
       ).toBeInTheDocument();
-      expect(within(dialog).getByLabelText("Import AWS prod")).toBeInTheDocument();
       await nextTick();
       expect(unhandled).toEqual([]);
     } finally {

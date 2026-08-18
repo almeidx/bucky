@@ -31,6 +31,9 @@ describe("connectionImportState submit dialogs", () => {
       kind: "connection",
       importCandidates: [awsProdCandidate],
       importError: undefined,
+      importHttpWarningCandidate: undefined,
+      importMode: true,
+      importPlaintextCandidate: undefined,
       importingCandidateId: "aws:prod",
     });
     expect(
@@ -75,6 +78,7 @@ describe("connectionImportState submit dialogs", () => {
       kind: "connection",
       importError: undefined,
       importHttpWarningCandidate: httpCandidate,
+      importMode: true,
       importPlaintextCandidate: undefined,
       importingCandidateId: httpCandidate.id,
     });
@@ -92,6 +96,7 @@ describe("connectionImportState submit dialogs", () => {
       importCandidates: [httpCandidate],
       importError: undefined,
       importHttpWarningCandidate: undefined,
+      importMode: true,
       importPlaintextCandidate: httpCandidate,
       importingCandidateId: httpCandidate.id,
     });
@@ -108,6 +113,7 @@ describe("connectionImportState submit dialogs", () => {
       kind: "connection",
       importError: undefined,
       importHttpWarningCandidate: undefined,
+      importMode: true,
       importPlaintextCandidate: undefined,
       importingCandidateId: awsProdCandidate.id,
     });

@@ -5,12 +5,16 @@ export function connectionImportScanStartedDialogState(current: DialogState): Di
   return current.kind === "connection"
     ? {
         ...current,
+        importCandidates: undefined,
         importError: undefined,
         importHttpWarningCandidate: undefined,
         importPlaintextCandidate: undefined,
+        importMode: true,
+        importReturnToManual: current.importMode ? current.importReturnToManual : true,
         importLoading: true,
+        importingCandidateId: undefined,
       }
-    : { kind: "connection", importLoading: true };
+    : { kind: "connection", importMode: true, importLoading: true };
 }
 
 export function connectionImportScanSucceededDialogState(
@@ -24,6 +28,7 @@ export function connectionImportScanSucceededDialogState(
         importError: undefined,
         importHttpWarningCandidate: undefined,
         importPlaintextCandidate: undefined,
+        importMode: true,
         importLoading: false,
       }
     : current;
@@ -36,8 +41,9 @@ export function connectionImportScanFailedDialogState(
   return current.kind === "connection"
     ? {
         ...current,
-        importCandidates: [],
+        importCandidates: undefined,
         importError: message,
+        importMode: true,
         importLoading: false,
       }
     : current;

@@ -58,7 +58,9 @@ describe("command native menu guard flow", () => {
     await emitNativeMenuCommand(api, "import-connections");
 
     await waitFor(() => expect(api.importCandidates).toHaveBeenCalledOnce());
-    const dialog = await screen.findByRole("dialog", { name: "New Connection" });
-    expect(within(dialog).getByText("No importable connections found.")).toBeInTheDocument();
+    const dialog = await screen.findByRole("dialog", { name: "Import Connections" });
+    expect(within(dialog).getByText("No importable profiles found")).toBeInTheDocument();
+    expect(within(dialog).getByText("AWS CLI unavailable")).toBeInTheDocument();
+    expect(within(dialog).getByText("rclone available")).toBeInTheDocument();
   });
 });

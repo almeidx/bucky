@@ -51,6 +51,7 @@ describe("connectionImportState HTTP warnings", () => {
     expect(connectionImportWarningDialogState({ kind: "none" }, httpCandidate)).toEqual({
       kind: "connection",
       importHttpWarningCandidate: httpCandidate,
+      importMode: true,
     });
     expect(
       connectionImportWarningDialogState(
@@ -67,6 +68,8 @@ describe("connectionImportState HTTP warnings", () => {
       importError: undefined,
       importHttpWarningCandidate: httpCandidate,
       importLoading: true,
+      importMode: true,
+      importPlaintextCandidate: undefined,
     });
   });
 });

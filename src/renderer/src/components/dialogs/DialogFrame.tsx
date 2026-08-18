@@ -12,20 +12,28 @@ interface DialogFrameProps {
 
 export function DialogFrame({ children, dialog, setDialog }: DialogFrameProps): ReactElement {
   const contentRef = useRef<HTMLDivElement>(null);
-  const manualNewConnection = isManualNewConnectionDialog(dialog);
+  const newConnection = isNewConnectionDialog(dialog);
+  const importMode = dialog.kind === "connection" && dialog.importMode === true;
   const returnFocusRef = useRef(captureActiveElement());
   const returnFocusMarkerRef = useRef(
     returnFocusRef.current?.dataset.connectionDialogOpener ?? null,
   );
-  const initialFocusSelector = manualNewConnection
-    ? "#connection-display-name"
-    : dialog.kind === "create-object"
-      ? "#create-object-name"
-      : dialog.kind === "rename"
-        ? "#single-object-rename-name"
-        : dialog.kind === "manual-bucket"
-          ? "#manual-bucket-name"
-          : undefined;
+  const importedDisplayName =
+    dialog.kind === "connection" && dialog.importMode && dialog.importingCandidateId
+      ? dialog.importCandidates?.find((candidate) => candidate.id === dialog.importingCandidateId)
+          ?.displayName
+      : undefined;
+  const initialFocusSelector = importMode
+    ? connectionImportInitialFocusSelector(dialog)
+    : newConnection
+      ? "#connection-display-name"
+      : dialog.kind === "create-object"
+        ? "#create-object-name"
+        : dialog.kind === "rename"
+          ? "#single-object-rename-name"
+          : dialog.kind === "manual-bucket"
+            ? "#manual-bucket-name"
+            : undefined;
 
   return (
     <Dialog
@@ -45,22 +53,22 @@ export function DialogFrame({ children, dialog, setDialog }: DialogFrameProps): 
         ref={contentRef}
         className={cn(
           "max-h-[82vh] overflow-hidden",
-          dialog.kind === "connection" && "sm:max-w-2xl",
+          dialog.kind === "connection" && (importMode ? "sm:max-w-xl" : "sm:max-w-2xl"),
           isCompactFormDialog(dialog.kind) && "sm:max-w-lg",
         )}
         finalFocus={
-          manualNewConnection
+          returnFocusMarkerRef.current || importedDisplayName
             ? () =>
                 resolveConnectionDialogFinalFocus(
                   returnFocusRef.current,
                   returnFocusMarkerRef.current,
+                  importedDisplayName,
                 )
             : undefined
         }
         initialFocus={
           initialFocusSelector
-            ? () =>
-                contentRef.current?.querySelector<HTMLInputElement>(initialFocusSelector) ?? null
+            ? () => contentRef.current?.querySelector<HTMLElement>(initialFocusSelector) ?? null
             : undefined
         }
         showCloseButton={!isFormDialog(dialog.kind)}
@@ -81,7 +89,20 @@ function captureActiveElement(): HTMLElement | null {
 function resolveConnectionDialogFinalFocus(
   initialTarget: HTMLElement | null,
   openerMarker: string | null,
+  importedDisplayName: string | undefined,
 ): HTMLElement | null {
+  if (importedDisplayName) {
+    const importedTarget = Array.from(
+      document.querySelectorAll<HTMLElement>("[data-connection-display-name]"),
+    ).find((element) => element.dataset.connectionDisplayName === importedDisplayName);
+    if (importedTarget) {
+      return importedTarget;
+    }
+    const sidebarTrigger = document.querySelector<HTMLElement>("[data-slot='sidebar-trigger']");
+    if (sidebarTrigger) {
+      return sidebarTrigger;
+    }
+  }
   if (initialTarget?.isConnected) {
     return initialTarget;
   }
@@ -95,17 +116,19 @@ function resolveConnectionDialogFinalFocus(
   );
 }
 
-function isManualNewConnectionDialog(dialog: StandardDialogState): boolean {
-  return (
-    dialog.kind === "connection" &&
-    !dialog.connection &&
-    dialog.importCandidates === undefined &&
-    dialog.importError === undefined &&
-    dialog.importHttpWarningCandidate === undefined &&
-    dialog.importPlaintextCandidate === undefined &&
-    dialog.importLoading !== true &&
-    dialog.importingCandidateId === undefined
-  );
+function connectionImportInitialFocusSelector(dialog: StandardDialogState): string {
+  if (dialog.kind !== "connection" || dialog.importLoading) {
+    return "#connection-import-dialog";
+  }
+  return dialog.importCandidates?.some(
+    (candidate) => candidate.hasSecret && candidate.unavailableReason === undefined,
+  )
+    ? "[aria-pressed='true']"
+    : "#connection-import-scan";
+}
+
+function isNewConnectionDialog(dialog: StandardDialogState): boolean {
+  return dialog.kind === "connection" && !dialog.connection;
 }
 
 function isFormDialog(kind: StandardDialogState["kind"]): boolean {

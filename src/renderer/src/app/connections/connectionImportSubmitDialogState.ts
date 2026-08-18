@@ -16,6 +16,7 @@ export function connectionImportSubmittingDialogState(
           current.importPlaintextCandidate,
           candidateId,
         ),
+        importMode: true,
         importingCandidateId: candidateId,
       }
     : current;

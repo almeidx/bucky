@@ -20,6 +20,8 @@ import {
 interface ConnectionImportSubmitActionOptions {
   api: Pick<BuckyApi, "importConnection">;
   applyConfigSnapshot(next: RendererSnapshot): void;
+  latestSnapshot(): RendererSnapshot | undefined;
+  notifyImportSuccess?(candidate: ImportCandidate): void;
   setDialog(update: DialogStateUpdater): void;
   setObjectPage(update: ObjectPageUpdater): void;
 }
@@ -27,6 +29,8 @@ interface ConnectionImportSubmitActionOptions {
 export function createConnectionImportSubmitAction({
   api,
   applyConfigSnapshot,
+  latestSnapshot,
+  notifyImportSuccess,
   setDialog,
   setObjectPage,
 }: ConnectionImportSubmitActionOptions): (
@@ -43,6 +47,10 @@ export function createConnectionImportSubmitAction({
       setDialog((current) => connectionImportWarningDialogState(current, candidate));
       return;
     }
+    if (latestSnapshot()?.capabilities.keyringAvailable === false && !acceptPlaintextStorage) {
+      setDialog((current) => connectionImportPlaintextWarningDialogState(current, candidate));
+      return;
+    }
     setDialog((current) => connectionImportSubmittingDialogState(current, candidate.id));
     try {
       const next = await api.importConnection(
@@ -51,6 +59,7 @@ export function createConnectionImportSubmitAction({
         acceptPlaintextStorage,
       );
       applyConfigSnapshot(next);
+      notifyImportSuccess?.(candidate);
       setDialog({ kind: "none" });
     } catch (error) {
       if (isPlaintextConsentRequiredError(error)) {

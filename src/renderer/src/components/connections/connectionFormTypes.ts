@@ -27,10 +27,14 @@ export interface ConnectionFormProps {
   connection?: ConnectionMetadata;
   error?: string;
   importAvailable: boolean;
+  importAwsReadable: boolean;
   importCandidates?: ImportCandidate[];
   importError?: string;
   importHttpWarningCandidate?: ImportCandidate;
   importPlaintextCandidate?: ImportCandidate;
+  importMode: boolean;
+  importRcloneReadable: boolean;
+  importReturnToManual: boolean;
   importLoading: boolean;
   importUnavailableMessage: string;
   importingCandidateId?: string;
@@ -41,6 +45,8 @@ export interface ConnectionFormProps {
   onAcceptImportHttpWarning(candidate: ImportCandidate): Promise<void>;
   onAcceptImportPlaintextWarning(candidate: ImportCandidate): Promise<void>;
   onImportCandidate(candidate: ImportCandidate): Promise<void>;
+  onExitImportMode(): void;
+  onResetImportFeedback(): void;
   onLoadImports(): Promise<void>;
   onSubmit(values: ConnectionFormValues): Promise<void>;
   onTest(): Promise<void>;

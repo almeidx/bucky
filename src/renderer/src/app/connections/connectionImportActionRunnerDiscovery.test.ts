@@ -26,6 +26,8 @@ describe("connectionImportActionRunner discovery", () => {
       importError: undefined,
       importHttpWarningCandidate: undefined,
       importLoading: false,
+      importMode: true,
+      importPlaintextCandidate: undefined,
     });
   });
 
@@ -60,9 +62,14 @@ describe("connectionImportActionRunner discovery", () => {
     expect(harness.applyConfigSnapshot).not.toHaveBeenCalled();
     expect(harness.dialog).toEqual({
       kind: "connection",
-      importCandidates: [],
+      importCandidates: undefined,
       importError: "Import discovery failed: Import scan failed.",
+      importHttpWarningCandidate: undefined,
       importLoading: false,
+      importMode: true,
+      importPlaintextCandidate: undefined,
+      importReturnToManual: true,
+      importingCandidateId: undefined,
     });
     expect(harness.page).toEqual({
       ...previousPage,

@@ -15,6 +15,7 @@ describe("connectionImportState discovery dialogs", () => {
     expect(connectionImportScanStartedDialogState({ kind: "none" })).toEqual({
       kind: "connection",
       importLoading: true,
+      importMode: true,
     });
     expect(
       connectionImportScanStartedDialogState(
@@ -24,8 +25,14 @@ describe("connectionImportState discovery dialogs", () => {
       ),
     ).toEqual({
       kind: "connection",
+      importCandidates: undefined,
       importError: undefined,
+      importHttpWarningCandidate: undefined,
       importLoading: true,
+      importMode: true,
+      importPlaintextCandidate: undefined,
+      importReturnToManual: true,
+      importingCandidateId: undefined,
     });
     expect(
       connectionImportScanSucceededDialogState(
@@ -42,6 +49,8 @@ describe("connectionImportState discovery dialogs", () => {
       importError: undefined,
       importHttpWarningCandidate: undefined,
       importLoading: false,
+      importMode: true,
+      importPlaintextCandidate: undefined,
     });
     expect(
       connectionImportScanFailedDialogState(
@@ -53,9 +62,10 @@ describe("connectionImportState discovery dialogs", () => {
       ),
     ).toEqual({
       kind: "connection",
-      importCandidates: [],
+      importCandidates: undefined,
       importError: "Import discovery failed: Import scan failed.",
       importLoading: false,
+      importMode: true,
     });
     expect(connectionImportScanSucceededDialogState({ kind: "none" }, [awsProdCandidate])).toEqual({
       kind: "none",

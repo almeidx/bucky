@@ -22,6 +22,8 @@ export function createHarness(
   options: {
     api?: Partial<ConnectionImportApi>;
     dialog?: DialogState;
+    keyringAvailable?: boolean;
+    notifyImportSuccess?: ConnectionImportActionRunnerOptions["notifyImportSuccess"];
   } = {},
 ) {
   let dialog = options.dialog ?? ({ kind: "none" } satisfies DialogState);
@@ -35,6 +37,11 @@ export function createHarness(
   const applyConfigSnapshot = vi.fn<(next: RendererSnapshot) => void>((next) => {
     appliedSnapshots.push(next);
   });
+  const latestSnapshot = vi.fn<() => RendererSnapshot | undefined>(() => {
+    const snapshot = rendererSnapshot([connection()]);
+    snapshot.capabilities.keyringAvailable = options.keyringAvailable ?? true;
+    return snapshot;
+  });
   const setDialog = vi.fn<(update: DialogStateUpdater) => void>((update) => {
     dialog = typeof update === "function" ? update(dialog) : update;
   });
@@ -44,6 +51,8 @@ export function createHarness(
   const actions = createConnectionImportActions({
     api,
     applyConfigSnapshot,
+    latestSnapshot,
+    notifyImportSuccess: options.notifyImportSuccess,
     setDialog,
     setObjectPage,
   } satisfies ConnectionImportActionRunnerOptions);
@@ -53,6 +62,7 @@ export function createHarness(
     api,
     appliedSnapshots,
     applyConfigSnapshot,
+    latestSnapshot,
     get dialog() {
       return dialog;
     },

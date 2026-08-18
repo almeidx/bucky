@@ -37,3 +37,17 @@ export function useRendererImportAvailable(): boolean {
       Boolean(state.snapshot?.capabilities.importRcloneReadable),
   );
 }
+
+export function useRendererImportAwsReadable(): boolean {
+  return useSelector(
+    rendererSnapshotStore,
+    (state) => state.snapshot?.capabilities.importAwsReadable ?? false,
+  );
+}
+
+export function useRendererImportRcloneReadable(): boolean {
+  return useSelector(
+    rendererSnapshotStore,
+    (state) => state.snapshot?.capabilities.importRcloneReadable ?? false,
+  );
+}

@@ -43,6 +43,8 @@ export interface DialogRendererProps {
 export interface DialogRendererContentProps extends DialogRendererProps {
   connectionRemovalSource?: ConnectionSelectionSource;
   importAvailable: boolean;
+  importAwsReadable: boolean;
+  importRcloneReadable: boolean;
 }
 
 export type ConnectionDialogContentProps = Pick<
@@ -52,8 +54,10 @@ export type ConnectionDialogContentProps = Pick<
   | "confirmRegionAdoption"
   | "confirmRemoveConnection"
   | "importAvailable"
+  | "importAwsReadable"
   | "importCandidate"
   | "importUnavailableMessage"
+  | "importRcloneReadable"
   | "loadImportCandidates"
   | "saveConnection"
   | "saveManualBucket"

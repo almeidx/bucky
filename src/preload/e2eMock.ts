@@ -11,12 +11,19 @@ import {
   makePreviewResult,
 } from "./e2eMockFixtures.js";
 import { createE2eMockStartupSnapshot } from "./e2eMockStartup.js";
+import {
+  delayE2eImport,
+  makeE2eImportCandidates,
+  makeE2eImportedConnectionInput,
+} from "./e2eMockImportFixtures.js";
 import { createE2eMockStore } from "./e2eMockStore.js";
 
 export function createE2eMockApi(snapshotReady: Promise<void> = Promise.resolve()): BuckyApi {
   const store = createE2eMockStore();
   const snapshot = createE2eMockStartupSnapshot(() => store.currentSnapshot());
   const objectKeys = new Set(["configs/", "database/", "volumes/", "manifest.json", "README.md"]);
+  const importCandidates = makeE2eImportCandidates();
+  let importScanFailureRaised = false;
 
   return {
     snapshot: async () => {
@@ -28,8 +35,32 @@ export function createE2eMockApi(snapshotReady: Promise<void> = Promise.resolve(
     createConnection: async (input) => store.createConnection(input),
     updateConnection: async (input) => store.updateConnection(input),
     removeConnection: async (id) => store.removeConnection(id),
-    importCandidates: async () => [],
-    importConnection: async (_candidateId, _acceptedHttpWarning) => store.currentSnapshot(),
+    importCandidates: async () => {
+      await delayE2eImport("scan");
+      if (process.env.BUCKY_E2E_IMPORT_SCAN_FAILURE_ONCE === "1" && !importScanFailureRaised) {
+        importScanFailureRaised = true;
+        throw new Error("The profile file could not be read.");
+      }
+      return importCandidates;
+    },
+    importConnection: async (candidateId, acceptedHttpWarning, acceptPlaintextStorage) => {
+      await delayE2eImport("submit");
+      const candidate = importCandidates.find((item) => item.id === candidateId);
+      if (!candidate) {
+        if (process.env.BUCKY_E2E_IMPORT_PROFILES !== "1") {
+          return store.currentSnapshot();
+        }
+        throw new Error("Selected import source has no readable secret material.");
+      }
+      return store.createConnection(
+        makeE2eImportedConnectionInput(
+          candidate,
+          acceptedHttpWarning ?? false,
+          acceptPlaintextStorage ?? false,
+          store.capabilities().keyringAvailable,
+        ),
+      );
+    },
     testConnection: async () => ({
       ok: true,
       checkedAt: "2026-06-06T00:00:00.000Z",

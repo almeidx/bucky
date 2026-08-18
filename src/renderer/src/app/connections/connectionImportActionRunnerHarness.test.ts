@@ -23,6 +23,7 @@ describe("connectionImportActionRunnerHarness", () => {
       "appliedSnapshots",
       "applyConfigSnapshot",
       "dialog",
+      "latestSnapshot",
       "page",
       "setDialog",
       "setObjectPage",
@@ -44,6 +45,8 @@ describe("connectionImportActionRunnerHarness", () => {
       importError: undefined,
       importHttpWarningCandidate: undefined,
       importLoading: false,
+      importMode: true,
+      importPlaintextCandidate: undefined,
     });
   });
 

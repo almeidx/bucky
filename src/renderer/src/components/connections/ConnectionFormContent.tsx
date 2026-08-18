@@ -5,7 +5,27 @@ import type { ConnectionFormProps, ConnectionFormValues } from "./connectionForm
 import { connectionFormViewState } from "./connectionFormViewState.js";
 import type { ConnectionFormApi } from "./useConnectionForm.js";
 
-interface ConnectionFormContentProps extends Omit<ConnectionFormProps, "onSubmit"> {
+type DedicatedImportProp =
+  | "importAwsReadable"
+  | "importCandidates"
+  | "importError"
+  | "importHttpWarningCandidate"
+  | "importLoading"
+  | "importMode"
+  | "importPlaintextCandidate"
+  | "importRcloneReadable"
+  | "importReturnToManual"
+  | "importingCandidateId"
+  | "onAcceptImportHttpWarning"
+  | "onAcceptImportPlaintextWarning"
+  | "onExitImportMode"
+  | "onImportCandidate"
+  | "onResetImportFeedback";
+
+interface ConnectionFormContentProps extends Omit<
+  ConnectionFormProps,
+  "onSubmit" | DedicatedImportProp
+> {
   form: ConnectionFormApi;
   keyringAvailable: boolean | undefined;
   plaintextConsentRequired: boolean | undefined;
@@ -22,13 +42,7 @@ export function ConnectionFormContent({
   error,
   form,
   importAvailable,
-  importCandidates,
-  importError,
-  importHttpWarningCandidate,
-  importPlaintextCandidate,
-  importLoading,
   importUnavailableMessage,
-  importingCandidateId,
   keyringAvailable,
   plaintextConsentRequired,
   submissionPending,
@@ -39,9 +53,6 @@ export function ConnectionFormContent({
   markAddressingEdited,
   markEndpointEdited,
   markRegionEdited,
-  onAcceptImportHttpWarning,
-  onAcceptImportPlaintextWarning,
-  onImportCandidate,
   onLoadImports,
   onRemove,
   onTest,
@@ -58,13 +69,7 @@ export function ConnectionFormContent({
           error={error}
           form={form}
           importAvailable={importAvailable}
-          importCandidates={importCandidates}
-          importError={importError}
-          importHttpWarningCandidate={importHttpWarningCandidate}
-          importPlaintextCandidate={importPlaintextCandidate}
-          importLoading={importLoading}
           importUnavailableMessage={importUnavailableMessage}
-          importingCandidateId={importingCandidateId}
           isSubmitting={isSubmitting}
           focusPlaintextConsent={plaintextConsentRequired === true}
           submissionPending={submissionPending}
@@ -80,9 +85,6 @@ export function ConnectionFormContent({
           markAddressingEdited={markAddressingEdited}
           markEndpointEdited={markEndpointEdited}
           markRegionEdited={markRegionEdited}
-          onAcceptImportHttpWarning={onAcceptImportHttpWarning}
-          onAcceptImportPlaintextWarning={onAcceptImportPlaintextWarning}
-          onImportCandidate={onImportCandidate}
           onLoadImports={onLoadImports}
           onRemove={onRemove}
           onTest={onTest}

@@ -15,6 +15,8 @@ export {
   useRendererDiagnostics,
   useRendererDiagnosticsOpen,
   useRendererImportAvailable,
+  useRendererImportAwsReadable,
+  useRendererImportRcloneReadable,
   useRendererKeyringAvailable,
   useRendererLayout,
   useRendererRowSoftCeiling,

@@ -1,17 +1,15 @@
-import { Archive } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import type { ReactElement } from "react";
 import { Button } from "#components/ui/button";
 import { Spinner } from "../ui/spinner.js";
 import type { ConnectionImportScanButtonModel } from "./connectionImportSectionModel.js";
 
 interface ConnectionImportScanButtonProps {
-  importAvailable: boolean;
   scanButton: ConnectionImportScanButtonModel;
   onLoadImports(): Promise<void>;
 }
 
 export function ConnectionImportScanButton({
-  importAvailable,
   scanButton,
   onLoadImports,
 }: ConnectionImportScanButtonProps): ReactElement {
@@ -20,7 +18,9 @@ export function ConnectionImportScanButton({
       aria-label={scanButton.ariaLabel}
       className="w-fit"
       disabled={scanButton.disabled}
-      onClick={importAvailable ? () => void onLoadImports() : undefined}
+      id="connection-import-scan"
+      onClick={() => void onLoadImports()}
+      size="sm"
       type="button"
       variant="secondary"
     >
@@ -36,8 +36,8 @@ function ScanButtonIcon({
   scanButton: ConnectionImportScanButtonModel;
 }): ReactElement {
   return scanButton.loading ? (
-    <Spinner data-icon="inline-start" />
+    <Spinner aria-hidden="true" data-icon="inline-start" />
   ) : (
-    <Archive aria-hidden="true" data-icon="inline-start" />
+    <RefreshCw aria-hidden="true" data-icon="inline-start" />
   );
 }

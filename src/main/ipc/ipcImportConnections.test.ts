@@ -149,6 +149,8 @@ describe("IPC imported connection registration", () => {
       { allowPlaintextFallback: false },
     );
     expect(context.broadcast).not.toHaveBeenCalled();
+    expect(configStore.removeConnection).toHaveBeenCalledOnce();
+    expect(configStore.removeConnection).toHaveBeenCalledWith(connection.id);
 
     await handler({}, "aws:default", false, true);
 
@@ -158,6 +160,8 @@ describe("IPC imported connection registration", () => {
       { allowPlaintextFallback: true },
     );
     expect(context.broadcast).toHaveBeenCalledOnce();
+    expect(configStore.upsertConnection).toHaveBeenCalledTimes(2);
+    expect(configStore.removeConnection).toHaveBeenCalledOnce();
   });
 
   it("rejects malformed import candidate IPC ids before loading material", async () => {

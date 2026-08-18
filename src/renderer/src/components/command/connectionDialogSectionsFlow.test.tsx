@@ -29,6 +29,16 @@ describe("connection dialog sections flow", () => {
     expect(
       connectionDialog.queryByRole("button", { name: "Remove connection" }),
     ).not.toBeInTheDocument();
+    await user.type(connectionDialog.getByLabelText("Display name"), "Unsaved draft");
+    await user.click(connectionDialog.getByRole("button", { name: "Import connections" }));
+
+    dialog = await screen.findByRole("dialog", { name: "Import Connections" });
+    await user.click(within(dialog).getByRole("button", { name: "Back" }));
+
+    dialog = await screen.findByRole("dialog", { name: "New Connection" });
+    connectionDialog = within(dialog);
+    expect(connectionDialog.getByLabelText("Display name")).toHaveValue("Unsaved draft");
+    expect(connectionDialog.getByRole("button", { name: "Import connections" })).toHaveFocus();
     const scrollViewport = dialog.querySelector("[data-slot='scroll-area-viewport']");
     expect(scrollViewport).toBeInstanceOf(HTMLElement);
     expect(scrollViewport).toHaveClass("overscroll-contain", "scroll-fade");

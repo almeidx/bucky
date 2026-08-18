@@ -4,6 +4,8 @@ import { useDialogState } from "../../state/dialogStore.js";
 import {
   useRendererActiveTab,
   useRendererImportAvailable,
+  useRendererImportAwsReadable,
+  useRendererImportRcloneReadable,
 } from "../../state/rendererSnapshotStore.js";
 import { ConfirmationDialogFrame } from "./ConfirmationDialogFrame.js";
 import { DialogContent } from "./DialogContent.js";
@@ -32,6 +34,8 @@ export function DialogRenderer(props: DialogRendererProps): ReactElement | null 
   const activeTab = useRendererActiveTab();
   const dialog = useDialogState();
   const importAvailable = useRendererImportAvailable();
+  const importAwsReadable = useRendererImportAwsReadable();
+  const importRcloneReadable = useRendererImportRcloneReadable();
   if (dialog.kind === "none") {
     return null;
   }
@@ -39,6 +43,8 @@ export function DialogRenderer(props: DialogRendererProps): ReactElement | null 
     ...props,
     connectionRemovalSource: connectionSelectionSourceFromTab(activeTab),
     importAvailable,
+    importAwsReadable,
+    importRcloneReadable,
   };
   const content = <DialogContent dialog={dialog} props={contentProps} />;
 

@@ -1,70 +1,115 @@
-import type { ReactElement } from "react";
+import { AlertCircle, Archive } from "lucide-react";
+import type { ReactElement, Ref } from "react";
+import { Alert, AlertDescription, AlertTitle } from "#components/ui/alert";
+import { Badge } from "#components/ui/badge";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#components/ui/empty";
+import { Skeleton } from "#components/ui/skeleton";
 import type { ImportCandidate } from "../../../../shared/types.js";
-import { Empty, EmptyHeader, EmptyTitle } from "#components/ui/empty";
 import { ConnectionImportCandidateList } from "./ConnectionImportCandidateList.js";
 import { ConnectionImportHttpWarning } from "./ConnectionImportHttpWarning.js";
 import { ConnectionImportPlaintextWarning } from "./ConnectionImportPlaintextWarning.js";
 import { ConnectionImportScanButton } from "./ConnectionImportScanButton.js";
-import { ConnectionImportWarningMessage } from "./ConnectionImportWarningMessage.js";
 import type { ConnectionImportSectionModel } from "./connectionImportSectionModel.js";
 
 interface ConnectionImportPanelProps {
-  importAvailable: boolean;
+  importAwsReadable: boolean;
   importHttpWarningCandidate?: ImportCandidate;
+  importLoading: boolean;
+  importPending: boolean;
   importPlaintextCandidate?: ImportCandidate;
-  importingCandidateId?: string;
+  importRcloneReadable: boolean;
   model: ConnectionImportSectionModel;
-  onAcceptImportHttpWarning(candidate: ImportCandidate): Promise<void>;
-  onAcceptImportPlaintextWarning(candidate: ImportCandidate): Promise<void>;
-  onImportCandidate(candidateId: string): void;
+  selectedCandidateId?: string;
+  selectedCandidateRef?: Ref<HTMLButtonElement>;
   onLoadImports(): Promise<void>;
+  onSelectCandidate(candidateId: string): void;
 }
 
 export function ConnectionImportPanel({
-  importAvailable,
+  importAwsReadable,
   importHttpWarningCandidate,
+  importLoading,
+  importPending,
   importPlaintextCandidate,
-  importingCandidateId,
+  importRcloneReadable,
   model,
-  onAcceptImportHttpWarning,
-  onAcceptImportPlaintextWarning,
-  onImportCandidate,
+  selectedCandidateId,
+  selectedCandidateRef,
   onLoadImports,
+  onSelectCandidate,
 }: ConnectionImportPanelProps): ReactElement {
   return (
-    <div className="flex flex-col gap-2.5">
-      <ConnectionImportScanButton
-        importAvailable={importAvailable}
-        scanButton={model.scanButton}
-        onLoadImports={onLoadImports}
-      />
-      {model.unavailableWarning && (
-        <ConnectionImportWarningMessage>{model.unavailableWarning}</ConnectionImportWarningMessage>
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div aria-label="Profile source availability" className="flex flex-wrap gap-1">
+          <Badge variant={importAwsReadable ? "secondary" : "outline"}>
+            AWS CLI {importAwsReadable ? "available" : "unavailable"}
+          </Badge>
+          <Badge variant={importRcloneReadable ? "secondary" : "outline"}>
+            rclone {importRcloneReadable ? "available" : "unavailable"}
+          </Badge>
+        </div>
+        <ConnectionImportScanButton scanButton={model.scanButton} onLoadImports={onLoadImports} />
+      </div>
+
+      {model.statusMessage && (
+        <output aria-live="polite" className="text-muted-foreground">
+          {model.statusMessage}
+        </output>
       )}
-      {model.errorMessage && (
-        <ConnectionImportWarningMessage>{model.errorMessage}</ConnectionImportWarningMessage>
-      )}
+      {importLoading && <ConnectionImportLoadingRows />}
+      {model.errorMessage && <ConnectionImportErrorAlert message={model.errorMessage} />}
       {model.emptyMessage && (
-        <Empty>
+        <Empty className="border py-6">
           <EmptyHeader>
-            <EmptyTitle>{model.emptyMessage}</EmptyTitle>
+            <EmptyMedia variant="icon">
+              <Archive aria-hidden="true" />
+            </EmptyMedia>
+            <output aria-live="polite">
+              <EmptyTitle>{model.emptyMessage}</EmptyTitle>
+            </output>
+            <EmptyDescription>
+              Add an S3 profile to AWS CLI or rclone, then scan again.
+            </EmptyDescription>
           </EmptyHeader>
         </Empty>
       )}
       <ConnectionImportCandidateList
+        disabled={importPending || importLoading}
         rows={model.candidateRows}
-        onImportCandidate={onImportCandidate}
+        selectedCandidateId={selectedCandidateId}
+        selectedCandidateRef={selectedCandidateRef}
+        onSelectCandidate={onSelectCandidate}
       />
       <ConnectionImportHttpWarning
         candidate={importHttpWarningCandidate}
         warning={model.httpWarning}
-        onAcceptImportHttpWarning={onAcceptImportHttpWarning}
       />
-      <ConnectionImportPlaintextWarning
-        candidate={importPlaintextCandidate}
-        importingCandidateId={importingCandidateId}
-        onAcceptImportPlaintextWarning={onAcceptImportPlaintextWarning}
-      />
+      <ConnectionImportPlaintextWarning candidate={importPlaintextCandidate} />
     </div>
+  );
+}
+
+function ConnectionImportLoadingRows(): ReactElement {
+  return (
+    <div aria-hidden="true" className="flex flex-col gap-2">
+      <Skeleton className="h-16 w-full" />
+      <Skeleton className="h-16 w-full" />
+    </div>
+  );
+}
+
+function ConnectionImportErrorAlert({ message }: { message: string }): ReactElement {
+  const discoveryFailure = message.startsWith("Import discovery failed:");
+  const detail = message.replace(/^Import (?:discovery )?failed:\s*/u, "");
+  return (
+    <Alert variant="destructive">
+      <AlertCircle aria-hidden="true" />
+      <AlertTitle>{discoveryFailure ? "Couldn’t scan profiles" : "Import failed"}</AlertTitle>
+      <AlertDescription>
+        {detail}{" "}
+        {discoveryFailure ? "Check the profile files, then retry." : "Retry the selected profile."}
+      </AlertDescription>
+    </Alert>
   );
 }
