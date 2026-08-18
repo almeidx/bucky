@@ -82,16 +82,19 @@ function resolveConnectionDialogFinalFocus(
   initialTarget: HTMLElement | null,
   openerMarker: string | null,
 ): HTMLElement | null {
-  if (initialTarget?.isConnected) {
+  if (initialTarget?.isConnected && initialTarget.getClientRects().length > 0) {
     return initialTarget;
   }
   if (!openerMarker) {
-    return null;
+    return initialTarget?.isConnected ? initialTarget : null;
   }
+  const fallbackTargets = Array.from(
+    document.querySelectorAll<HTMLElement>("[data-connection-dialog-opener]"),
+  ).filter((element) => element.dataset.connectionDialogOpener === openerMarker);
   return (
-    Array.from(document.querySelectorAll<HTMLElement>("[data-connection-dialog-opener]")).find(
-      (element) => element.dataset.connectionDialogOpener === openerMarker,
-    ) ?? null
+    fallbackTargets.find((element) => element.getClientRects().length > 0) ??
+    (initialTarget?.isConnected ? initialTarget : fallbackTargets[0]) ??
+    null
   );
 }
 

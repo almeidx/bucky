@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import { ConnectionFormSections } from "./ConnectionFormSections.js";
 import type { ProviderTemplateFieldUpdates } from "./connectionFormInitialState.js";
+import { validateConnectionFormSubmit } from "./connectionFormSubmitValidation.js";
 import type { ConnectionFormProps, ConnectionFormValues } from "./connectionFormTypes.js";
 import { connectionFormViewState } from "./connectionFormViewState.js";
 import type { ConnectionFormApi } from "./useConnectionForm.js";
@@ -9,7 +10,8 @@ interface ConnectionFormContentProps extends Omit<ConnectionFormProps, "onSubmit
   form: ConnectionFormApi;
   keyringAvailable: boolean | undefined;
   plaintextConsentRequired: boolean | undefined;
-  submissionPending: boolean;
+  showSubmitValidation: boolean;
+  onReviewSubmitValidation(): void;
   applyProviderTemplate(provider: ConnectionFormValues["provider"]): ProviderTemplateFieldUpdates;
   markAddressingEdited(): void;
   markEndpointEdited(): void;
@@ -31,7 +33,8 @@ export function ConnectionFormContent({
   importingCandidateId,
   keyringAvailable,
   plaintextConsentRequired,
-  submissionPending,
+  showSubmitValidation,
+  onReviewSubmitValidation,
   testing,
   validation,
   validationRefreshError,
@@ -50,44 +53,52 @@ export function ConnectionFormContent({
     <form.Subscribe
       selector={(state) => [state.values, state.canSubmit, state.isSubmitting] as const}
     >
-      {([values, canSubmit, isSubmitting]) => (
-        <ConnectionFormSections
-          announceValidation={announceValidation}
-          canSubmit={canSubmit}
-          connection={connection}
-          error={error}
-          form={form}
-          importAvailable={importAvailable}
-          importCandidates={importCandidates}
-          importError={importError}
-          importHttpWarningCandidate={importHttpWarningCandidate}
-          importPlaintextCandidate={importPlaintextCandidate}
-          importLoading={importLoading}
-          importUnavailableMessage={importUnavailableMessage}
-          importingCandidateId={importingCandidateId}
-          isSubmitting={isSubmitting}
-          focusPlaintextConsent={plaintextConsentRequired === true}
-          submissionPending={submissionPending}
-          testing={testing}
-          validation={validation}
-          validationRefreshError={validationRefreshError}
-          values={values}
-          viewState={connectionFormViewState(values, connection, {
-            keyringAvailable,
-            forcePlaintextConsent: plaintextConsentRequired,
-          })}
-          applyProviderTemplate={applyProviderTemplate}
-          markAddressingEdited={markAddressingEdited}
-          markEndpointEdited={markEndpointEdited}
-          markRegionEdited={markRegionEdited}
-          onAcceptImportHttpWarning={onAcceptImportHttpWarning}
-          onAcceptImportPlaintextWarning={onAcceptImportPlaintextWarning}
-          onImportCandidate={onImportCandidate}
-          onLoadImports={onLoadImports}
-          onRemove={onRemove}
-          onTest={onTest}
-        />
-      )}
+      {([values, canSubmit, isSubmitting]) => {
+        const securityOptions = {
+          keyringAvailable,
+          forcePlaintextConsent: plaintextConsentRequired,
+        };
+        return (
+          <ConnectionFormSections
+            announceValidation={announceValidation}
+            canSubmit={canSubmit}
+            connection={connection}
+            error={error}
+            form={form}
+            importAvailable={importAvailable}
+            importCandidates={importCandidates}
+            importError={importError}
+            importHttpWarningCandidate={importHttpWarningCandidate}
+            importPlaintextCandidate={importPlaintextCandidate}
+            importLoading={importLoading}
+            importUnavailableMessage={importUnavailableMessage}
+            importingCandidateId={importingCandidateId}
+            isSubmitting={isSubmitting}
+            focusPlaintextConsent={plaintextConsentRequired === true}
+            submitErrors={
+              showSubmitValidation
+                ? validateConnectionFormSubmit(values, connection, securityOptions)
+                : undefined
+            }
+            onReviewSubmitValidation={onReviewSubmitValidation}
+            testing={testing}
+            validation={validation}
+            validationRefreshError={validationRefreshError}
+            values={values}
+            viewState={connectionFormViewState(values, connection, securityOptions)}
+            applyProviderTemplate={applyProviderTemplate}
+            markAddressingEdited={markAddressingEdited}
+            markEndpointEdited={markEndpointEdited}
+            markRegionEdited={markRegionEdited}
+            onAcceptImportHttpWarning={onAcceptImportHttpWarning}
+            onAcceptImportPlaintextWarning={onAcceptImportPlaintextWarning}
+            onImportCandidate={onImportCandidate}
+            onLoadImports={onLoadImports}
+            onRemove={onRemove}
+            onTest={onTest}
+          />
+        );
+      }}
     </form.Subscribe>
   );
 }

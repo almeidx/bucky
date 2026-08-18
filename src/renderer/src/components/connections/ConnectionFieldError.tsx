@@ -14,7 +14,11 @@ export function ConnectionFieldError({
   if (!message) {
     return null;
   }
-  return <FieldError id={id}>{message}</FieldError>;
+  return (
+    <FieldError id={id} role="none">
+      {message}
+    </FieldError>
+  );
 }
 
 export function connectionFieldErrorMessage(errors: readonly unknown[]): string | undefined {

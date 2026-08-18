@@ -106,7 +106,7 @@ describe("IPC connection input registration", () => {
     expect(context.broadcast).toHaveBeenCalled();
   });
 
-  it("leaves created metadata in place when saving secrets requires plaintext consent", async () => {
+  it("rolls back created metadata when saving secrets requires plaintext consent", async () => {
     const { registerIpc } = await import("./ipc.js");
     const connection = makeConnection();
     const { configStore, context, secretStore } = makeIpcConnectionInputHarness({ connection });
@@ -134,6 +134,40 @@ describe("IPC connection input registration", () => {
     expect(secretStore.saveSecret).toHaveBeenCalledWith(connection, input.secret, {
       allowPlaintextFallback: false,
     });
+    expect(configStore.removeConnection).toHaveBeenCalledWith(connection.id);
+    expect(context.broadcast).not.toHaveBeenCalled();
+  });
+
+  it("surfaces cleanup failures without requesting an unsafe plaintext retry", async () => {
+    const { registerIpc } = await import("./ipc.js");
+    const connection = makeConnection();
+    const { configStore, context, secretStore } = makeIpcConnectionInputHarness({ connection });
+    secretStore.saveSecret.mockRejectedValueOnce(new Error(PLAINTEXT_CONSENT_REQUIRED_ERROR));
+    configStore.removeConnection.mockRejectedValueOnce(new Error("Config file is locked."));
+
+    registerIpc(context);
+    const handler = getIpcHandler("connection:create");
+
+    await expect(
+      handler(
+        {},
+        {
+          displayName: "Object storage",
+          provider: "custom",
+          endpoint: "https://objects.example.test",
+          region: "us-east-1",
+          addressing: "path",
+          skipTlsVerify: false,
+          acceptedHttpWarning: false,
+          pinnedBuckets: [],
+          secret: { accessKeyId: "AKIA", secretAccessKey: "secret" },
+        },
+      ),
+    ).rejects.toThrow(
+      "New connection cleanup failed after credential storage was rejected: Config file is locked.",
+    );
+
+    expect(configStore.removeConnection).toHaveBeenCalledWith(connection.id);
     expect(context.broadcast).not.toHaveBeenCalled();
   });
 });

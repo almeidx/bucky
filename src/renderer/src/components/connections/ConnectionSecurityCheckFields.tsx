@@ -8,6 +8,7 @@ import {
   CONNECTION_TLS_WARNING_DESCRIPTION_ID,
   ConnectionSecurityWarnings,
 } from "./ConnectionSecurityWarnings.js";
+import { focusConnectionControl } from "./connectionFormFocus.js";
 import type { ConnectionFormApi } from "./useConnectionForm.js";
 
 const SKIP_TLS_DESCRIPTION_ID = "connection-skip-tls-verify-description";
@@ -54,12 +55,17 @@ export function ConnectionSecurityCheckFields({
 
   useLayoutEffect(() => {
     const control = plaintextConsentRef.current;
-    if (!focusPlaintextConsent || !requiresPlaintextConsent || acceptPlaintextStorage || !control) {
+    if (
+      disabled ||
+      !focusPlaintextConsent ||
+      !requiresPlaintextConsent ||
+      acceptPlaintextStorage ||
+      !control
+    ) {
       return;
     }
-    control.focus({ preventScroll: true });
-    control.scrollIntoView({ block: "nearest" });
-  }, [acceptPlaintextStorage, focusPlaintextConsent, requiresPlaintextConsent]);
+    focusConnectionControl(control);
+  }, [acceptPlaintextStorage, disabled, focusPlaintextConsent, requiresPlaintextConsent]);
 
   const tlsAcceptance = requiresTlsWarning ? (
     <form.Field name="acceptedTlsWarning">

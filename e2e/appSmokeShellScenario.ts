@@ -84,8 +84,13 @@ async function exerciseConnectionDialog(page: Page): Promise<void> {
   await connectionDialog.getByRole("button", { name: "Save connection" }).click();
   await expect(connectionDialog.getByLabel("Display name")).toBeFocused();
   await expect(connectionDialog.getByText("Display name is required.")).toBeVisible();
+  const validationSummary = connectionDialog.getByRole("status", {
+    name: "Connection validation summary",
+  });
+  await expect(validationSummary).toContainText("Fix 4 highlighted fields before saving.");
   const invalidFocusGeometryAfter = await connectionDialogGeometry(connectionDialog);
   expect(invalidFocusGeometryAfter.dialogScrollTop).toBe(0);
+  expect(invalidFocusGeometryAfter.formScrollTop).toBe(0);
   expect(
     Math.abs(invalidFocusGeometryAfter.header.top - invalidFocusGeometryBefore.header.top),
   ).toBeLessThanOrEqual(3);
@@ -98,6 +103,20 @@ async function exerciseConnectionDialog(page: Page): Promise<void> {
   expect(invalidFocusGeometryAfter.footer.bottom).toBeLessThanOrEqual(
     invalidFocusGeometryAfter.dialog.bottom,
   );
+  await validationSummary.getByRole("button", { name: "Review first invalid field" }).click();
+  await expect(connectionDialog.getByLabel("Display name")).toBeFocused();
+  await page.setViewportSize({ width: 560, height: 480 });
+  await expect(validationSummary).toBeVisible();
+  await expect(connectionDialog.getByRole("button", { name: "Cancel" })).toBeVisible();
+  await expect(connectionDialog.getByRole("button", { name: "Save connection" })).toBeVisible();
+  await expect
+    .poll(async () => connectionControlIsInsideScrollViewport(connectionDialog, "Display name"))
+    .toBe(true);
+  const shortDialogGeometry = await connectionDialogGeometry(connectionDialog);
+  expect(shortDialogGeometry.dialog.top).toBeGreaterThanOrEqual(15);
+  expect(shortDialogGeometry.dialog.bottom).toBeLessThanOrEqual(465);
+  expect(shortDialogGeometry.dialogScrollTop).toBe(0);
+  expect(shortDialogGeometry.formScrollTop).toBe(0);
   await page.setViewportSize({ width: 1580, height: 1045 });
   await connectionDialog.getByLabel("Provider").selectOption("cloudflare-r2");
   await expect(connectionDialog.getByLabel("Provider")).toHaveValue("cloudflare-r2");
@@ -261,16 +280,33 @@ async function expectCompactConnectionDialog(connectionDialog: Locator): Promise
   expect(saveBox.y + saveBox.height).toBeLessThanOrEqual(dialogBox.y + dialogBox.height);
 }
 
+async function connectionControlIsInsideScrollViewport(
+  dialog: Locator,
+  label: string,
+): Promise<boolean> {
+  return dialog.getByLabel(label).evaluate((element) => {
+    const viewport = element.closest<HTMLElement>("[data-slot='scroll-area-viewport']");
+    if (!viewport) {
+      throw new Error("Connection control should be inside the dialog ScrollArea viewport.");
+    }
+    const controlRect = element.getBoundingClientRect();
+    const viewportRect = viewport.getBoundingClientRect();
+    return controlRect.top >= viewportRect.top && controlRect.bottom <= viewportRect.bottom;
+  });
+}
+
 async function connectionDialogGeometry(dialog: Locator): Promise<{
   dialog: { bottom: number; top: number };
   dialogScrollTop: number;
   footer: { bottom: number; top: number };
+  formScrollTop: number;
   header: { bottom: number; top: number };
 }> {
   return dialog.evaluate((element) => {
     const header = element.querySelector<HTMLElement>("[data-slot='dialog-header']");
     const footer = element.querySelector<HTMLElement>("[data-slot='dialog-footer']");
-    if (!header || !footer || !(element instanceof HTMLElement)) {
+    const form = element.querySelector<HTMLFormElement>("form");
+    if (!header || !footer || !form || !(element instanceof HTMLElement)) {
       throw new Error("Connection dialog should expose stable header and footer regions.");
     }
     const verticalBounds = (target: HTMLElement) => {
@@ -281,6 +317,7 @@ async function connectionDialogGeometry(dialog: Locator): Promise<{
       dialog: verticalBounds(element),
       dialogScrollTop: element.scrollTop,
       footer: verticalBounds(footer),
+      formScrollTop: form.scrollTop,
       header: verticalBounds(header),
     };
   });

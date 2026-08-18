@@ -5,6 +5,7 @@ import { ConnectionImportPanel } from "./ConnectionImportPanel.js";
 import { buildConnectionImportSectionModel } from "./connectionImportSectionModel.js";
 
 interface ConnectionImportSectionProps {
+  disabled?: boolean;
   importAvailable: boolean;
   importCandidates?: ImportCandidate[];
   importError?: string;
@@ -20,6 +21,7 @@ interface ConnectionImportSectionProps {
 }
 
 export function ConnectionImportSection({
+  disabled = false,
   importAvailable,
   importCandidates,
   importError,
@@ -45,7 +47,7 @@ export function ConnectionImportSection({
   const candidateById = new Map(importCandidates?.map((candidate) => [candidate.id, candidate]));
 
   return (
-    <FieldSet>
+    <FieldSet disabled={disabled}>
       <FieldLegend>Import</FieldLegend>
       <FieldDescription>From AWS CLI or rclone profiles.</FieldDescription>
       <ConnectionImportPanel

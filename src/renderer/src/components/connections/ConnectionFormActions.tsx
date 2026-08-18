@@ -84,10 +84,16 @@ export function ConnectionFormActions({
       )}
       <Button
         aria-label={isSubmitting ? "Saving connection" : "Save connection"}
+        className="data-disabled:pointer-events-none data-disabled:opacity-50"
         disabled={!canSubmit || testing || isSubmitting}
+        focusableWhenDisabled={isSubmitting}
         type="submit"
       >
-        {isSubmitting ? <Spinner data-icon="inline-start" /> : <Check data-icon="inline-start" />}
+        {isSubmitting ? (
+          <Spinner aria-hidden="true" data-icon="inline-start" />
+        ) : (
+          <Check data-icon="inline-start" />
+        )}
         {isSubmitting ? "Saving" : "Save"}
       </Button>
     </DialogFormFooter>

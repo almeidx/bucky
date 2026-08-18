@@ -62,6 +62,7 @@ export function FirstRunWorkspace({
           <div className="flex w-full flex-col gap-2 sm:flex-row sm:justify-center">
             <Button
               className="w-full sm:w-auto"
+              data-connection-dialog-opener="sidebar"
               onClick={onCreateConnection}
               ref={createButtonRef}
               size="lg"

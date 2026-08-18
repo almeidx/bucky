@@ -51,9 +51,21 @@ export function registerConnectionIpc(host: ConnectionIpcHost): void {
     assertAcceptedHttpWarningForCreate(normalizedInput);
     assertAcceptedTlsWarningForCreate(normalizedInput);
     const connection = await host.configStore.upsertConnection(normalizedInput);
-    await host.secretStore.saveSecret(connection, normalizedInput.secret, {
-      allowPlaintextFallback: normalizedInput.acceptPlaintextStorage === true,
-    });
+    try {
+      await host.secretStore.saveSecret(connection, normalizedInput.secret, {
+        allowPlaintextFallback: normalizedInput.acceptPlaintextStorage === true,
+      });
+    } catch (error) {
+      try {
+        await host.configStore.removeConnection(connection.id);
+      } catch (rollbackError) {
+        throw new Error(
+          `New connection cleanup failed after credential storage was rejected: ${errorMessage(rollbackError)}`,
+          { cause: error },
+        );
+      }
+      throw error;
+    }
     host.s3.invalidateClientCache(connection.id);
     await host.broadcast();
     return host.snapshot();
@@ -109,4 +121,8 @@ function normalizeRequiredString(value: unknown, label: string): string {
     throw new Error(`${label} must not be empty.`);
   }
   return trimmed;
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }

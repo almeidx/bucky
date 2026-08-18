@@ -41,6 +41,7 @@ export function makeIpcConnectionInputHarness({
       verboseLogging: false,
     },
     findConnection,
+    removeConnection: vi.fn(async () => undefined),
     upsertConnection: vi.fn(async () => connection),
   };
   const secretStore = { saveSecret: vi.fn(async () => undefined) };
@@ -78,6 +79,7 @@ export function makeIpcConnectionInputHarness({
 export interface IpcConnectionInputHarness {
   configStore: {
     findConnection: ReturnType<typeof vi.fn>;
+    removeConnection: ReturnType<typeof vi.fn>;
     upsertConnection: ReturnType<typeof vi.fn>;
   };
   connection: ConnectionMetadata;

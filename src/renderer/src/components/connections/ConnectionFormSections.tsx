@@ -7,8 +7,11 @@ import { ConnectionFormActions } from "./ConnectionFormActions.js";
 import { ConnectionFormFieldGroups } from "./ConnectionFormFieldGroups.js";
 import { ConnectionFormHeader } from "./ConnectionFormHeader.js";
 import { ConnectionFormImportSlot } from "./ConnectionFormImportSlot.js";
+import { ConnectionFormSubmitFeedback } from "./ConnectionFormSubmitFeedback.js";
+import { ConnectionFormValidationSummary } from "./ConnectionFormValidationSummary.js";
 import { ConnectionValidationResult } from "./ConnectionValidationResult.js";
 import type { ProviderTemplateFieldUpdates } from "./connectionFormInitialState.js";
+import type { ConnectionFormSubmitErrors } from "./connectionFormSubmitValidation.js";
 import type { ConnectionFormProps, ConnectionFormValues } from "./connectionFormTypes.js";
 import type { ConnectionFormViewState } from "./connectionFormViewState.js";
 import type { ConnectionFormApi } from "./useConnectionForm.js";
@@ -18,7 +21,8 @@ interface ConnectionFormSectionsProps extends Omit<ConnectionFormProps, "onSubmi
   form: ConnectionFormApi;
   isSubmitting: boolean;
   focusPlaintextConsent: boolean;
-  submissionPending: boolean;
+  submitErrors?: ConnectionFormSubmitErrors;
+  onReviewSubmitValidation(): void;
   values: ConnectionFormValues;
   viewState: ConnectionFormViewState;
   applyProviderTemplate(provider: ConnectionFormValues["provider"]): ProviderTemplateFieldUpdates;
@@ -43,7 +47,8 @@ export function ConnectionFormSections({
   importingCandidateId,
   isSubmitting,
   focusPlaintextConsent,
-  submissionPending,
+  submitErrors,
+  onReviewSubmitValidation,
   testing,
   validation,
   validationRefreshError,
@@ -62,12 +67,18 @@ export function ConnectionFormSections({
 }: ConnectionFormSectionsProps): ReactElement {
   return (
     <>
-      <DialogFormHeaderGroup error={error}>
+      <DialogFormHeaderGroup>
         <ConnectionFormHeader connection={connection} provider={values.provider} />
+        <ConnectionFormValidationSummary
+          submitErrors={submitErrors}
+          onReview={onReviewSubmitValidation}
+        />
       </DialogFormHeaderGroup>
       <DialogScrollableBody viewportClassName="scroll-fade overscroll-contain">
+        <ConnectionFormSubmitFeedback error={error} isSubmitting={isSubmitting} />
         <ConnectionFormImportSlot
           connection={connection}
+          disabled={isSubmitting}
           importAvailable={importAvailable}
           importCandidates={importCandidates}
           importError={importError}
@@ -83,7 +94,7 @@ export function ConnectionFormSections({
         />
         <ConnectionFormFieldGroups
           connection={connection}
-          disabled={submissionPending || testing}
+          disabled={isSubmitting || testing}
           form={form}
           focusPlaintextConsent={focusPlaintextConsent}
           values={values}

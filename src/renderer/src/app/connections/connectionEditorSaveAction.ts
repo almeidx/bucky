@@ -30,6 +30,9 @@ export function createConnectionEditorSaveAction({
   return async function saveConnection(values: ConnectionFormValues): Promise<void> {
     const editingConnection =
       dialog.kind === "connection" && dialog.connection ? dialog.connection : undefined;
+    setDialog((current) =>
+      current.kind === "connection" ? { ...current, error: undefined } : current,
+    );
     try {
       const request = connectionSaveRequest(values, editingConnection?.id);
       const next =
@@ -37,14 +40,14 @@ export function createConnectionEditorSaveAction({
           ? await api.updateConnection(request.input)
           : await api.createConnection(request.input);
       applyConfigSnapshot(next);
+      setObjectPage((current) => ({
+        ...current,
+        status: `Connection “${values.displayName.trim()}” saved.`,
+      }));
       setDialog({ kind: "none" });
     } catch (error) {
       const failure = connectionSaveFailedStatus(error);
       const plaintextConsentRequired = isPlaintextConsentRequiredError(error);
-      setObjectPage((current) => ({
-        ...current,
-        status: failure,
-      }));
       setDialog((current) =>
         current.kind === "connection"
           ? {

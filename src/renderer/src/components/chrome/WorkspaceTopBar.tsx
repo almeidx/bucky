@@ -39,7 +39,7 @@ export function WorkspaceTopBar({
     <div className="row-start-1">
       <header aria-label="Workspace controls" className="grid gap-2 px-3.5 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
-          <SidebarTrigger className="shrink-0" />
+          <SidebarTrigger className="shrink-0" data-connection-dialog-opener="sidebar" />
           <WorkspaceTabStrip
             activeTab={activeTab}
             activatingTabId={activatingTabId}

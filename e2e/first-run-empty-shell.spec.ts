@@ -55,6 +55,22 @@ test("guides keyboard and responsive first-run setup without inactive browser ch
     expect(responsiveMetrics.scrollWidth).toBeLessThanOrEqual(responsiveMetrics.clientWidth + 1);
     await expect(createConnection).toBeVisible();
     await expect(importConnections).toBeVisible();
+
+    await page.setViewportSize({ width: 560, height: 480 });
+    await createConnection.click();
+    const compactCreateDialog = page.getByRole("dialog", { name: "New Connection" });
+    await compactCreateDialog.getByLabel("Display name").fill("First account");
+    await compactCreateDialog.getByLabel("Endpoint URL").fill("https://objects.example.test");
+    await compactCreateDialog.getByLabel("Region").fill("us-east-1");
+    await compactCreateDialog.getByLabel("Access key ID").fill("FIRST_ACCESS");
+    await compactCreateDialog.getByRole("textbox", { name: "Secret access key" }).fill("secret");
+    await compactCreateDialog.getByRole("button", { name: "Save connection" }).click();
+    await expect(compactCreateDialog).toHaveCount(0);
+    const sidebarTrigger = page.getByRole("button", { name: "Toggle Sidebar" });
+    await expect(sidebarTrigger).toBeFocused();
+    await expect(page.getByLabel("Browser status")).toContainText(
+      "Connection “First account” saved.",
+    );
     expect(pageErrors).toEqual([]);
   } finally {
     await close();

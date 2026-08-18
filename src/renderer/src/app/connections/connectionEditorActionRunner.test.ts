@@ -57,6 +57,7 @@ describe("connectionEditorActionRunner", () => {
     expect(harness.api.updateConnection).not.toHaveBeenCalled();
     expect(harness.appliedSnapshots).toEqual([snapshot]);
     expect(harness.dialog).toEqual({ kind: "none" });
+    expect(harness.page.status).toBe("Connection “Created” saved.");
   });
 
   it("updates edited connections without replacement secrets unless both key fields are present", async () => {
@@ -79,6 +80,7 @@ describe("connectionEditorActionRunner", () => {
     expect(harness.api.createConnection).not.toHaveBeenCalled();
     expect(harness.appliedSnapshots).toEqual([snapshot]);
     expect(harness.dialog).toEqual({ kind: "none" });
+    expect(harness.page.status).toBe("Connection “Updated” saved.");
   });
 
   it("records connection save failures without closing the dialog", async () => {
@@ -99,7 +101,7 @@ describe("connectionEditorActionRunner", () => {
       ...dialog,
       error: "Connection save failed: Keyring locked.",
     });
-    expect(harness.page.status).toBe("Connection save failed: Keyring locked.");
+    expect(harness.page.status).toBe("Ready.");
   });
 
   it("records edited connection update failures without closing the dialog", async () => {
@@ -127,7 +129,7 @@ describe("connectionEditorActionRunner", () => {
       ...dialog,
       error: "Connection save failed: Config store locked.",
     });
-    expect(harness.page.status).toBe("Connection save failed: Config store locked.");
+    expect(harness.page.status).toBe("Ready.");
   });
 
   it("keeps the editor open and requests plaintext consent after a keyring fallback rejection", async () => {
@@ -148,7 +150,7 @@ describe("connectionEditorActionRunner", () => {
       plaintextConsentRequired: true,
       error: undefined,
     });
-    expect(harness.page.status).toContain(PLAINTEXT_CONSENT_REQUIRED_ERROR);
+    expect(harness.page.status).toBe("Ready.");
   });
 });
 

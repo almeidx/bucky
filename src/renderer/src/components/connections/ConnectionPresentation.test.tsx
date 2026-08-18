@@ -186,8 +186,10 @@ describe("connection presentation", () => {
   it("renders field validation through the shared field error", () => {
     render(<ConnectionFieldError errors={["Endpoint is required."]} id="endpoint-error" />);
 
-    expect(screen.getByRole("alert")).toHaveAttribute("data-slot", "field-error");
-    expect(screen.getByRole("alert")).toHaveAttribute("id", "endpoint-error");
+    const error = screen.getByText("Endpoint is required.");
+    expect(error).toHaveAttribute("data-slot", "field-error");
+    expect(error).toHaveAttribute("id", "endpoint-error");
+    expect(error).toHaveRole("none");
   });
 
   it("exposes connection-test progress while replacing the action icon with a spinner", () => {
@@ -223,9 +225,10 @@ describe("connection presentation", () => {
     );
 
     const save = screen.getByRole("button", { name: "Saving connection" });
-    expect(save).toBeDisabled();
+    expect(save).toHaveAttribute("aria-disabled", "true");
+    expect(save).not.toBeDisabled();
     expect(save).toHaveTextContent("Saving");
-    expect(screen.getByRole("status", { name: "Loading" })).toHaveAttribute("data-slot", "spinner");
+    expect(document.querySelector('[data-slot="spinner"]')).toHaveAttribute("aria-hidden", "true");
     expect(screen.getByRole("button", { name: "Test connection" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Remove connection" })).toBeDisabled();
   });

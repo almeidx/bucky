@@ -29,7 +29,10 @@ describe("connection dialog pending dismissal flow", () => {
     });
     expect(within(dialog).queryByRole("button", { name: "Close dialog" })).not.toBeInTheDocument();
     await waitFor(() =>
-      expect(within(dialog).getByRole("button", { name: "Saving connection" })).toBeDisabled(),
+      expect(within(dialog).getByRole("button", { name: "Saving connection" })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      ),
     );
     expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeDisabled();
     expect(dialog.querySelector("form")).toHaveAttribute("aria-busy", "true");
@@ -53,8 +56,10 @@ describe("connection dialog pending dismissal flow", () => {
     expect(displayName).toBeEnabled();
     expect(skipTlsVerification).not.toHaveAttribute("aria-disabled");
     expect(skipTlsVerification).toHaveAttribute("tabindex", "0");
-    expect(await within(dialog).findByRole("alert", { name: "Action failed" })).toHaveTextContent(
-      "Connection save failed: Save failed.",
+    expect(
+      await within(dialog).findByRole("alert", { name: "Connection not saved" }),
+    ).toHaveTextContent(
+      "Connection save failed: Save failed. Your entries remain in the form; choose Save to retry.",
     );
 
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));

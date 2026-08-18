@@ -25,7 +25,9 @@ describe("connection form validation focus flow", () => {
     expect(field).toBeInTheDocument();
     viewport!.scrollTop = 250;
     vi.spyOn(viewport!, "getBoundingClientRect").mockReturnValue(verticalRect(100, 400));
-    vi.spyOn(field!, "getBoundingClientRect").mockReturnValue(verticalRect(20, 80));
+    const fieldRect = vi
+      .spyOn(field!, "getBoundingClientRect")
+      .mockReturnValue(verticalRect(20, 80));
 
     const save = screen.getByRole("button", { name: "Save connection" });
     save.focus();
@@ -34,11 +36,42 @@ describe("connection form validation focus flow", () => {
     await user.keyboard("{Enter}");
 
     await waitFor(() => expect(displayName).toHaveFocus());
+    const summary = screen.getByRole("status", { name: "Connection validation summary" });
+    expect(summary).toHaveTextContent("Fix 4 highlighted fields before saving.");
     expect(displayName).toBeEnabled();
     expect(displayName).toHaveAttribute("aria-invalid", "true");
     expect(viewport).toHaveProperty("scrollTop", 162);
     expect(dialog).toHaveProperty("scrollTop", 0);
     expect(api.createConnection).not.toHaveBeenCalled();
+
+    fieldRect.mockReturnValue(verticalRect(120, 180));
+    const review = screen.getByRole("button", { name: "Review first invalid field" });
+    review.focus();
+    await user.keyboard("{Enter}");
+    expect(displayName).toHaveFocus();
+    expect(viewport).toHaveProperty("scrollTop", 162);
+  });
+
+  it("updates and clears the concise validation summary as fields are corrected", async () => {
+    await renderWithMockApi();
+    const user = userEvent.setup();
+
+    await openNewConnectionForm(user);
+    await user.click(screen.getByRole("button", { name: "Save connection" }));
+    expect(screen.getByRole("status", { name: "Connection validation summary" })).toHaveTextContent(
+      "Fix 4 highlighted fields before saving.",
+    );
+
+    await fillNewConnectionForm(user, {
+      displayName: "Archive",
+      endpoint: "https://objects.example.test",
+      accessKeyId: "FAKE_ACCESS_KEY",
+      secretAccessKey: "fake-secret",
+    });
+
+    expect(
+      screen.queryByRole("status", { name: "Connection validation summary" }),
+    ).not.toBeInTheDocument();
   });
 
   it("scrolls the form body when the first invalid credential is below the viewport", async () => {

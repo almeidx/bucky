@@ -1,11 +1,12 @@
 /* @vitest-environment happy-dom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { PLAINTEXT_CONSENT_REQUIRED_ERROR } from "../../../../shared/constants.js";
-import { installAppTestHooks, renderWithMockApi } from "../../test/appTestHarness.js";
+import type { BuckyApi } from "../../../../preload/api.js";
+import { deferred, installAppTestHooks, renderWithMockApi } from "../../test/appTestHarness.js";
 import {
   fillNewConnectionForm,
   openNewConnectionForm,
@@ -248,12 +249,12 @@ describe("connection form security flow", () => {
   });
 
   it("preserves entered credentials after a reactive plaintext-consent rejection", async () => {
-    const { api } = await renderWithMockApi();
-    vi.mocked(api.createConnection).mockRejectedValueOnce(
-      new Error(`Error invoking remote method: ${PLAINTEXT_CONSENT_REQUIRED_ERROR}`),
-    );
+    type SaveResult = Awaited<ReturnType<BuckyApi["createConnection"]>>;
+    const pending = deferred<SaveResult>();
+    await renderWithMockApi({
+      api: { createConnection: vi.fn(() => pending.promise) },
+    });
     const user = userEvent.setup();
-    const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView");
 
     await openNewConnectionForm(user);
     await fillNewConnectionForm(user, {
@@ -266,14 +267,21 @@ describe("connection form security flow", () => {
     const save = screen.getByRole("button", { name: "Save connection" });
     save.focus();
     expect(save).toHaveFocus();
-    scrollIntoView.mockClear();
     await user.keyboard("{Enter}");
+    expect(screen.getByRole("button", { name: "Saving connection" })).toHaveFocus();
+    expect(screen.getByLabelText("Display name")).toBeDisabled();
+
+    await act(async () => {
+      pending.reject(
+        new Error(`Error invoking remote method: ${PLAINTEXT_CONSENT_REQUIRED_ERROR}`),
+      );
+    });
 
     const acceptance = await screen.findByRole("checkbox", {
       name: "I understand and accept plaintext credential storage",
     });
     await waitFor(() => expect(acceptance).toHaveFocus());
-    expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+    expect(acceptance).toBeEnabled();
     expect(screen.getByLabelText("Access key ID")).toHaveValue("AKIA_REACTIVE");
     expect(screen.getByLabelText("Secret access key")).toHaveValue("reactive-secret");
     expect(

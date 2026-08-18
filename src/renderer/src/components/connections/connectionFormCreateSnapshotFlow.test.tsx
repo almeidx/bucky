@@ -1,7 +1,7 @@
 /* @vitest-environment happy-dom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { ConnectionId } from "../../../../shared/types.js";
@@ -58,6 +58,37 @@ describe("connection form create snapshot flow", () => {
     expect(createdConnection).toHaveAccessibleDescription(
       "Custom S3-compatible · us-east-1 · mini...dmin Not tested",
     );
+  });
+
+  it("announces first-connection success and moves focus to the stable new-connection action", async () => {
+    await renderWithMockApi({
+      config: { connections: [] },
+      state: { bucket: undefined, connectionId: undefined },
+    });
+    const user = userEvent.setup();
+    const createConnection = await screen.findByRole("button", { name: "Create connection" });
+    expect(createConnection).toHaveFocus();
+
+    await user.click(createConnection);
+    await fillNewConnectionForm(user, {
+      displayName: "First account",
+      endpoint: "https://objects.example.test",
+      accessKeyId: "FIRST_ACCESS",
+      secretAccessKey: "first-secret",
+    });
+    await saveNewConnectionForm(user);
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "New Connection" })).not.toBeInTheDocument(),
+    );
+    expect(await screen.findByLabelText("Select connection First account")).toBeInTheDocument();
+    const newConnection = screen.getByRole("button", { name: "New connection" });
+    await waitFor(() => expect(newConnection).toHaveFocus());
+    expect(
+      within(screen.getByLabelText("Browser status")).getByText(
+        "Connection “First account” saved.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("does not restore stale active tabs after connection save snapshots", async () => {

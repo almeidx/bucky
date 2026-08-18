@@ -17,10 +17,11 @@ type ConnectionFormImportSlotProps = Pick<
   | "onAcceptImportPlaintextWarning"
   | "onImportCandidate"
   | "onLoadImports"
->;
+> & { disabled: boolean };
 
 export function ConnectionFormImportSlot({
   connection,
+  disabled,
   importAvailable,
   importCandidates,
   importError,
@@ -36,6 +37,7 @@ export function ConnectionFormImportSlot({
 }: ConnectionFormImportSlotProps): ReactElement | null {
   return connection ? null : (
     <ConnectionImportSection
+      disabled={disabled}
       importAvailable={importAvailable}
       importCandidates={importCandidates}
       importError={importError}
