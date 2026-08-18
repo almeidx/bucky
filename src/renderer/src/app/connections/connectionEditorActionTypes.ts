@@ -8,6 +8,7 @@ import type {
 import type { ConnectionFormValues } from "../../components/connections/connectionFormTypes.js";
 import type { ConnectionDialogSource } from "../../state/dialogSources.js";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
+import type { OptionalConnectionUpdater } from "../../state/appUiStore.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
 
 export type ConnectionEditorApi = Pick<
@@ -43,5 +44,5 @@ export interface ConnectionEditorActionRunnerOptions {
   loadBuckets: ConnectionEditorLoadBuckets;
   setDialog(update: DialogStateUpdater): void;
   setObjectPage(update: ObjectPageUpdater): void;
-  setTestingConnectionId(update: ConnectionId | undefined): void;
+  setTestingConnectionId(update: OptionalConnectionUpdater): void;
 }

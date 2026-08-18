@@ -23,6 +23,7 @@ export interface ConnectionFormValues {
 }
 
 export interface ConnectionFormProps {
+  announceValidation?: boolean;
   connection?: ConnectionMetadata;
   error?: string;
   importAvailable: boolean;
@@ -36,6 +37,7 @@ export interface ConnectionFormProps {
   plaintextConsentRequired?: boolean;
   testing: boolean;
   validation?: ValidationResult;
+  validationRefreshError?: string;
   onAcceptImportHttpWarning(candidate: ImportCandidate): Promise<void>;
   onAcceptImportPlaintextWarning(candidate: ImportCandidate): Promise<void>;
   onImportCandidate(candidate: ImportCandidate): Promise<void>;

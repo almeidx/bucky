@@ -56,7 +56,7 @@ describe("connection form create snapshot flow", () => {
     expect(screen.getByLabelText("Connection count: 2")).toHaveTextContent("2");
     expect(createdConnection).toHaveTextContent("mini...dmin");
     expect(createdConnection).toHaveAccessibleDescription(
-      "Custom S3-compatible · us-east-1 · mini...dmin unverified",
+      "Custom S3-compatible · us-east-1 · mini...dmin Not tested",
     );
   });
 

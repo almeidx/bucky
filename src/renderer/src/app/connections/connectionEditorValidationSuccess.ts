@@ -13,6 +13,7 @@ import type {
 } from "./connectionEditorActionTypes.js";
 import {
   connectionTestedDialogState,
+  pendingConnectionValidationDialogUpdate,
   refreshedConnectionForValidation,
 } from "./connectionEditorState.js";
 
@@ -38,7 +39,12 @@ export async function applyConnectionEditorValidationSuccess({
   const next = await api.snapshot();
   const refreshedConnection = refreshedConnectionForValidation(next, connection);
   applyConfigSnapshot(next);
-  setDialog(connectionTestedDialogState(refreshedConnection, validation));
+  setDialog(
+    pendingConnectionValidationDialogUpdate(
+      connection.id,
+      connectionTestedDialogState(refreshedConnection, validation),
+    ),
+  );
   const refreshedActiveTab = next.state.tabs.find((tab) => tab.id === next.state.activeTabId);
   if (
     refreshedActiveTab?.connectionId === connection.id &&

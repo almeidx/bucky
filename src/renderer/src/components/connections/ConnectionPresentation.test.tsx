@@ -1,7 +1,7 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import type { ConnectionMetadata } from "../../../../shared/types.js";
 import { Dialog, DialogContent } from "#components/ui/dialog";
 import { makeSnapshot, makeState } from "../../test/appTestFixtures.js";
@@ -24,77 +24,95 @@ describe("connection presentation", () => {
           <ConnectionFormHeader
             connection={connectionMetadata({ status: "verified" })}
             provider="aws-s3"
+            testing={false}
           />
         </DialogContent>
       </Dialog>,
     );
 
-    expect(screen.getByText("verified").closest('[data-slot="badge"]')).toBeInTheDocument();
+    expect(screen.getByText("Verified").closest('[data-slot="badge"]')).toBeInTheDocument();
   });
 
-  it("reveals formatted validation alerts without stealing focus", () => {
+  it("presents historical, pending, and completed validation without stealing focus", () => {
     const connection = connectionMetadata();
-    const scrollIntoView = vi.fn<(arg?: boolean | ScrollIntoViewOptions) => void>();
-    const originalScrollIntoView = Element.prototype.scrollIntoView;
-    Object.defineProperty(Element.prototype, "scrollIntoView", {
-      configurable: true,
-      value: scrollIntoView,
-    });
     const focusTarget = document.createElement("button");
     document.body.append(focusTarget);
     focusTarget.focus();
-    const { rerender } = render(<ConnectionValidationResult connection={connection} />);
+    const validation = {
+      checkedAt: "2026-07-22T12:00:00.000Z",
+      message: "Connection succeeded.",
+      ok: true,
+    };
+    const { rerender } = render(
+      <ConnectionValidationResult
+        connection={connection}
+        testing={false}
+        validation={validation}
+      />,
+    );
 
-    expect(scrollIntoView).not.toHaveBeenCalled();
+    const historical = screen.getByRole("group", { name: "Last connection test result" });
+    expect(historical).toHaveTextContent("Connection verified");
+    expect(historical).toHaveTextContent("Connection succeeded.");
+    expect(historical).toHaveTextContent("Saved settings checked 2026-07-22 12:00:00 UTC");
+    expect(screen.getByText(/Saved settings checked/u).closest("time")).toHaveAttribute(
+      "datetime",
+      validation.checkedAt,
+    );
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(focusTarget).toHaveFocus();
 
-    try {
-      rerender(
-        <ConnectionValidationResult
-          connection={connection}
-          validation={{
-            checkedAt: "2026-07-22T12:00:00.000Z",
-            message: "Connection succeeded.",
-            ok: true,
-          }}
-        />,
-      );
+    rerender(
+      <ConnectionValidationResult connection={connection} testing validation={validation} />,
+    );
 
-      const success = screen.getByRole("status");
-      expect(success).toHaveAttribute("data-slot", "alert");
-      expect(success).toHaveTextContent("Connection succeeded. · Checked 2026-07-22 12:00:00");
-      expect(success).not.toHaveTextContent("2026-07-22T12:00:00.000Z");
-      expect(screen.getByText("Verified")).toHaveAttribute("data-slot", "alert-title");
-      expect(scrollIntoView).toHaveBeenLastCalledWith({ block: "nearest" });
-      expect(focusTarget).toHaveFocus();
+    const pending = screen.getByRole("status");
+    expect(pending).toHaveTextContent("Testing saved connection");
+    expect(pending).toHaveTextContent("Previous result: Verified");
+    expect(pending.querySelector('[data-slot="spinner"]')).toHaveAttribute("aria-hidden", "true");
+    expect(focusTarget).toHaveFocus();
 
-      rerender(
-        <ConnectionValidationResult
-          connection={connection}
-          validation={{
-            checkedAt: "2026-07-22T12:01:00.000Z",
-            message: "Connection failed.",
-            ok: false,
-          }}
-        />,
-      );
+    rerender(
+      <ConnectionValidationResult
+        announceValidation
+        connection={connection}
+        testing={false}
+        validation={validation}
+      />,
+    );
 
-      expect(screen.getByRole("alert")).toHaveAttribute("data-slot", "alert");
-      expect(screen.getByRole("alert")).toHaveTextContent(
-        "Connection failed. · Checked 2026-07-22 12:01:00",
-      );
-      expect(screen.getByText("Error")).toHaveAttribute("data-slot", "alert-title");
-      expect(scrollIntoView).toHaveBeenCalledTimes(2);
-      expect(focusTarget).toHaveFocus();
-    } finally {
-      if (originalScrollIntoView) {
-        Object.defineProperty(Element.prototype, "scrollIntoView", {
-          configurable: true,
-          value: originalScrollIntoView,
-        });
-      } else {
-        Reflect.deleteProperty(Element.prototype, "scrollIntoView");
-      }
-    }
+    expect(screen.getByRole("status")).toHaveTextContent("Connection verified");
+    expect(focusTarget).toHaveFocus();
+    focusTarget.remove();
+  });
+
+  it("shows normalized failure guidance and snapshot refresh errors", () => {
+    render(
+      <ConnectionValidationResult
+        announceValidation
+        connection={connectionMetadata()}
+        testing={false}
+        validation={{
+          checkedAt: "2026-07-22T12:01:00.000Z",
+          message: "Certificate rejected.",
+          ok: false,
+          error: {
+            category: "tls",
+            hint: "Check the custom CA bundle path.",
+            message: "Certificate rejected.",
+            title: "TLS validation failed",
+          },
+        }}
+        validationRefreshError="Connection snapshot refresh failed: Snapshot unavailable."
+      />,
+    );
+
+    const alerts = screen.getAllByRole("alert");
+    expect(alerts).toHaveLength(2);
+    expect(alerts[0]).toHaveTextContent("TLS validation failed");
+    expect(alerts[0]).toHaveTextContent("Check the custom CA bundle path.");
+    expect(alerts[1]).toHaveTextContent("Workspace refresh failed");
+    expect(alerts[1]).toHaveTextContent("Connection snapshot refresh failed");
   });
 
   it("renders security and import warnings through shared alerts", () => {
@@ -166,7 +184,7 @@ describe("connection presentation", () => {
     );
 
     expect(screen.getByRole("button", { name: "Testing connection" })).toBeDisabled();
-    expect(screen.getByRole("status", { name: "Loading" })).toHaveAttribute("data-slot", "spinner");
+    expect(document.querySelector('[data-slot="spinner"]')).toHaveAttribute("aria-hidden", "true");
   });
 
   it("exposes connection-save progress and blocks competing actions", () => {

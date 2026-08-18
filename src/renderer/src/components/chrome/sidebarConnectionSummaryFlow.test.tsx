@@ -95,7 +95,7 @@ describe("sidebar connection summary flow", () => {
     const connectionRow = await screen.findByRole("button", { name: "Select connection AWS" });
     expect(connectionRow).toHaveTextContent("custom");
     expect(connectionRow).toHaveAccessibleDescription(
-      "Custom S3-compatible · us-east-1 · custom unverified",
+      "Custom S3-compatible · us-east-1 · custom Not tested",
     );
   });
 });

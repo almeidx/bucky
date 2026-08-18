@@ -2,6 +2,7 @@ import { vi } from "vitest";
 import type { BrowseTabState, ConnectionId, RendererSnapshot } from "../../../../shared/types.js";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
 import type { ObjectPageState, ObjectPageUpdater } from "../../state/objectPageStore.js";
+import type { OptionalConnectionUpdater } from "../../state/appUiStore.js";
 import {
   createConnectionEditorActions,
   type ConnectionEditorActionRunnerOptions,
@@ -53,8 +54,8 @@ export function createHarness(
   const setObjectPage = vi.fn<(update: ObjectPageUpdater) => void>((update) => {
     page = typeof update === "function" ? update(page) : update;
   });
-  const setTestingConnectionId = vi.fn<(update: ConnectionId | undefined) => void>((update) => {
-    testingConnectionId = update;
+  const setTestingConnectionId = vi.fn<(update: OptionalConnectionUpdater) => void>((update) => {
+    testingConnectionId = typeof update === "function" ? update(testingConnectionId) : update;
   });
   const actions = createConnectionEditorActions({
     activeTab: active,
@@ -79,6 +80,7 @@ export function createHarness(
     get page() {
       return page;
     },
+    setDialog,
     setTestingConnectionId,
     get testingConnectionId() {
       return testingConnectionId;

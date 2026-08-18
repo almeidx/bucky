@@ -48,22 +48,23 @@ describe("SidebarConnectionList", () => {
     const archive = screen.getByRole("button", { name: "Select connection Archive" });
     const audit = screen.getByRole("button", { name: "Select connection Audit" });
     expect(archive).toHaveAttribute("data-active", "");
+    expect(archive).toHaveAttribute("aria-busy", "true");
     expect(archive).toHaveTextContent("Backblaze B2 S3 · us-west-004 · B2...TEST");
     expect(audit).toHaveTextContent("Provider denied validation.");
-    expect(screen.getByText("loading")).toHaveAttribute("data-slot", "badge");
-    expect(screen.getByText("error")).toHaveAttribute("data-variant", "destructive");
+    expect(screen.getByText("Testing")).toHaveAttribute("data-slot", "badge");
+    expect(screen.getByText("Error")).toHaveAttribute("data-variant", "destructive");
     expect(archive).toHaveAccessibleDescription(
-      "Backblaze B2 S3 · us-west-004 · B2...TEST loading",
+      "Backblaze B2 S3 · us-west-004 · B2...TEST Testing",
     );
     expect(audit).toHaveAccessibleDescription(
-      "AWS S3 · us-east-1 · AKIA...TEST · Provider denied validation. error",
+      "AWS S3 · us-east-1 · AKIA...TEST · Provider denied validation. Error",
     );
     const archiveDescriptionIds = archive.getAttribute("aria-describedby")?.split(" ") ?? [];
     expect(archiveDescriptionIds).toHaveLength(2);
     expect(document.getElementById(archiveDescriptionIds[0] ?? "")).toHaveTextContent(
       "Backblaze B2 S3 · us-west-004 · B2...TEST",
     );
-    expect(document.getElementById(archiveDescriptionIds[1] ?? "")).toHaveTextContent("loading");
+    expect(document.getElementById(archiveDescriptionIds[1] ?? "")).toHaveTextContent("Testing");
     const create = screen.getByRole("button", { name: "New connection" });
     expect(create).toHaveAttribute("data-slot", "sidebar-menu-button");
     expect(create).toHaveAttribute("data-connection-dialog-opener", "sidebar");

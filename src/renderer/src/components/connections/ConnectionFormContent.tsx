@@ -17,6 +17,7 @@ interface ConnectionFormContentProps extends Omit<ConnectionFormProps, "onSubmit
 }
 
 export function ConnectionFormContent({
+  announceValidation,
   connection,
   error,
   form,
@@ -33,6 +34,7 @@ export function ConnectionFormContent({
   submissionPending,
   testing,
   validation,
+  validationRefreshError,
   applyProviderTemplate,
   markAddressingEdited,
   markEndpointEdited,
@@ -50,6 +52,7 @@ export function ConnectionFormContent({
     >
       {([values, canSubmit, isSubmitting]) => (
         <ConnectionFormSections
+          announceValidation={announceValidation}
           canSubmit={canSubmit}
           connection={connection}
           error={error}
@@ -67,6 +70,7 @@ export function ConnectionFormContent({
           submissionPending={submissionPending}
           testing={testing}
           validation={validation}
+          validationRefreshError={validationRefreshError}
           values={values}
           viewState={connectionFormViewState(values, connection, {
             keyringAvailable,

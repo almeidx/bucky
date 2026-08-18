@@ -1,9 +1,10 @@
 import type {
+  ConnectionId,
   ConnectionMetadata,
   RendererSnapshot,
   ValidationResult,
 } from "../../../../shared/types.js";
-import type { DialogState } from "../../state/dialogStore.js";
+import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
 
 export type ConnectionDialogState = Extract<DialogState, { kind: "connection" }>;
 
@@ -30,13 +31,28 @@ export function connectionTestingDialogState(
 export function connectionTestedDialogState(
   connection: ConnectionMetadata,
   validation: ValidationResult,
+  validationRefreshError?: string,
 ): ConnectionDialogState {
   return {
+    announceValidation: true,
     kind: "connection",
     connection,
     validation,
+    ...(validationRefreshError ? { validationRefreshError } : {}),
     testing: false,
   };
+}
+
+export function pendingConnectionValidationDialogUpdate(
+  connectionId: ConnectionId,
+  next: ConnectionDialogState,
+): DialogStateUpdater {
+  return (current) =>
+    current.kind === "connection" &&
+    current.testing === true &&
+    current.connection?.id === connectionId
+      ? next
+      : current;
 }
 
 export function refreshedConnectionForValidation(

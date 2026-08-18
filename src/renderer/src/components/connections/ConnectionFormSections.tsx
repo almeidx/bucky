@@ -1,4 +1,6 @@
+/* oxlint-disable jsx-a11y/no-noninteractive-tabindex, jsx-a11y/prefer-tag-over-role -- The focusable group is the keyboard scroll target inside the stock Base ScrollArea. */
 import type { ReactElement } from "react";
+import { ScrollArea } from "#components/ui/scroll-area";
 import { DialogScrollableBody } from "../dialogs/DialogScrollableBody.js";
 import { DialogFormHeaderGroup } from "../dialogs/DialogFormHeaderGroup.js";
 import { ConnectionFormActions } from "./ConnectionFormActions.js";
@@ -26,6 +28,7 @@ interface ConnectionFormSectionsProps extends Omit<ConnectionFormProps, "onSubmi
 }
 
 export function ConnectionFormSections({
+  announceValidation,
   canSubmit,
   connection,
   error,
@@ -43,6 +46,7 @@ export function ConnectionFormSections({
   submissionPending,
   testing,
   validation,
+  validationRefreshError,
   values,
   viewState,
   applyProviderTemplate,
@@ -59,7 +63,12 @@ export function ConnectionFormSections({
   return (
     <>
       <DialogFormHeaderGroup error={error}>
-        <ConnectionFormHeader connection={connection} provider={values.provider} />
+        <ConnectionFormHeader
+          connection={connection}
+          provider={values.provider}
+          testing={testing}
+          validation={validation}
+        />
       </DialogFormHeaderGroup>
       <DialogScrollableBody viewportClassName="scroll-fade overscroll-contain">
         <ConnectionFormImportSlot
@@ -90,16 +99,40 @@ export function ConnectionFormSections({
           markEndpointEdited={markEndpointEdited}
           markRegionEdited={markRegionEdited}
         />
-        <ConnectionValidationResult connection={connection} validation={validation} />
       </DialogScrollableBody>
-      <ConnectionFormActions
-        canSubmit={canSubmit}
-        connection={connection}
-        isSubmitting={isSubmitting}
-        testing={testing}
-        onRemove={onRemove}
-        onTest={onTest}
-      />
+      <div className="flex min-h-0 flex-col gap-4">
+        {connection && (
+          <section aria-label="Connection test feedback" className="min-h-0">
+            <ScrollArea
+              className="max-h-[min(12rem,30vh)]"
+              viewportClassName="max-h-[min(12rem,30vh)] pr-3"
+            >
+              <div
+                aria-label="Scrollable connection test feedback"
+                className="rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                role="group"
+                tabIndex={0}
+              >
+                <ConnectionValidationResult
+                  announceValidation={announceValidation}
+                  connection={connection}
+                  testing={testing}
+                  validation={validation}
+                  validationRefreshError={validationRefreshError}
+                />
+              </div>
+            </ScrollArea>
+          </section>
+        )}
+        <ConnectionFormActions
+          canSubmit={canSubmit}
+          connection={connection}
+          isSubmitting={isSubmitting}
+          testing={testing}
+          onRemove={onRemove}
+          onTest={onTest}
+        />
+      </div>
     </>
   );
 }

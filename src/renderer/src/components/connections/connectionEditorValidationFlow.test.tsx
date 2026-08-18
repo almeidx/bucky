@@ -25,8 +25,14 @@ describe("connection editor validation flow", () => {
     await user.click(screen.getByRole("button", { name: "Test connection" }));
 
     await waitFor(() => expect(api.testConnection).toHaveBeenCalledWith(connectionId));
-    const validationAlert = (await screen.findByText("Verified")).closest('[data-slot="alert"]');
+    const validationAlert = (await screen.findByText("Connection verified")).closest(
+      '[data-slot="alert"]',
+    );
     expect(validationAlert).toHaveTextContent("Connected. 1 bucket(s) visible or pinned.");
+    expect(validationAlert).toHaveTextContent("Saved settings checked 2026-06-06 00:00:00 UTC");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Test connection" })).toHaveFocus(),
+    );
     await waitFor(() => expect(api.snapshot).toHaveBeenCalled());
     await waitFor(() => expect(api.listBuckets).toHaveBeenLastCalledWith(connectionId));
   });
@@ -39,7 +45,8 @@ describe("connection editor validation flow", () => {
     const user = userEvent.setup();
 
     await openActiveConnectionEditor(user);
-    await user.click(screen.getByRole("button", { name: "Test connection" }));
+    const testButton = screen.getByRole("button", { name: "Test connection" });
+    await user.click(testButton);
 
     await waitFor(() => expect(testConnection).toHaveBeenCalledWith(connectionId));
     const connectionRow = screen.getByRole("button", {
@@ -47,7 +54,8 @@ describe("connection editor validation flow", () => {
       name: "Select connection AWS",
     });
     expect(connectionRow).toHaveTextContent("AKIA...TEST");
-    expect(connectionRow).toHaveAccessibleDescription("AWS S3 · us-east-1 · AKIA...TEST loading");
+    expect(screen.getByText("Testing saved connection")).toBeInTheDocument();
+    expect(connectionRow).toHaveAccessibleDescription("AWS S3 · us-east-1 · AKIA...TEST Testing");
 
     validation.resolve({
       ok: true,
@@ -55,10 +63,11 @@ describe("connection editor validation flow", () => {
       message: "Connected.",
     });
 
-    expect(await screen.findByText("Verified")).toBeInTheDocument();
+    expect(await screen.findByText("Connection verified")).toBeInTheDocument();
+    await waitFor(() => expect(testButton).toHaveFocus());
     await waitFor(() =>
       expect(connectionRow).toHaveAccessibleDescription(
-        "AWS S3 · us-east-1 · AKIA...TEST verified",
+        "AWS S3 · us-east-1 · AKIA...TEST Verified",
       ),
     );
   });

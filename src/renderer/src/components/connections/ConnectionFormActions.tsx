@@ -1,4 +1,4 @@
-import { ReactElement } from "react";
+import { ReactElement, useLayoutEffect, useRef } from "react";
 import { Check, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "#components/ui/button";
 import type { ConnectionMetadata } from "../../../../shared/types.js";
@@ -23,24 +23,51 @@ export function ConnectionFormActions({
   onRemove,
   onTest,
 }: ConnectionFormActionsProps): ReactElement {
+  const testButtonRef = useRef<HTMLButtonElement>(null);
+  const restoreTestFocusRef = useRef(testing);
+  const wasTestingRef = useRef(testing);
+
+  useLayoutEffect(() => {
+    const activeElement = document.activeElement;
+    if (
+      wasTestingRef.current &&
+      !testing &&
+      restoreTestFocusRef.current &&
+      (activeElement === document.body || activeElement === testButtonRef.current)
+    ) {
+      testButtonRef.current?.focus({ preventScroll: true });
+    }
+    if (!wasTestingRef.current && testing) {
+      restoreTestFocusRef.current =
+        activeElement === document.body || activeElement === testButtonRef.current;
+    } else if (!testing) {
+      restoreTestFocusRef.current = false;
+    }
+    wasTestingRef.current = testing;
+  }, [testing]);
+
   return (
-    <DialogFormFooter>
+    <DialogFormFooter className="flex-col sm:flex-row">
       <DialogFormCancelButton disabled={testing || isSubmitting} />
       {connection && (
         <Button
           aria-label={testing ? "Testing connection" : "Test connection"}
-          className="mr-auto"
+          className="w-full sm:mr-auto sm:w-auto"
           disabled={testing || isSubmitting}
-          onClick={() => void onTest()}
+          onClick={(event) => {
+            restoreTestFocusRef.current = document.activeElement === event.currentTarget;
+            void onTest();
+          }}
+          ref={testButtonRef}
           type="button"
           variant="outline"
         >
           {testing ? (
-            <Spinner data-icon="inline-start" />
+            <Spinner aria-hidden="true" data-icon="inline-start" />
           ) : (
             <RefreshCw aria-hidden="true" data-icon="inline-start" />
           )}
-          {testing ? "Testing" : "Test"}
+          {testing ? "Testing connection" : "Test connection"}
         </Button>
       )}
       {connection && (

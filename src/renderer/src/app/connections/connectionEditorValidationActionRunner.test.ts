@@ -35,6 +35,7 @@ describe("connectionEditorValidationActionRunner", () => {
     expect(harness.api.testConnection).toHaveBeenCalledWith(connectionId);
     expect(harness.appliedSnapshots).toEqual([snapshot]);
     expect(harness.dialog).toEqual({
+      announceValidation: true,
       kind: "connection",
       connection: refreshedConnection,
       validation,
@@ -45,7 +46,7 @@ describe("connectionEditorValidationActionRunner", () => {
     });
     expect(harness.testingConnectionId).toBeUndefined();
     expect(harness.setTestingConnectionId).toHaveBeenNthCalledWith(1, connectionId);
-    expect(harness.setTestingConnectionId).toHaveBeenLastCalledWith(undefined);
+    expect(harness.setTestingConnectionId).toHaveBeenCalledTimes(2);
   });
 
   it("refreshes active buckets without source options when no active tab was captured", async () => {
@@ -93,9 +94,11 @@ describe("connectionEditorValidationActionRunner", () => {
     await harness.actions.testConnectionFromEditor();
 
     expect(harness.dialog).toEqual({
+      announceValidation: true,
       kind: "connection",
       connection,
       validation,
+      validationRefreshError: "Connection snapshot refresh failed: Snapshot unavailable.",
       testing: false,
     });
     expect(harness.appliedSnapshots).toEqual([]);
@@ -126,6 +129,7 @@ describe("connectionEditorValidationActionRunner", () => {
     expect(harness.api.snapshot).not.toHaveBeenCalled();
     expect(harness.loadBuckets).not.toHaveBeenCalled();
     expect(harness.dialog).toMatchObject({
+      announceValidation: true,
       kind: "connection",
       connection,
       validation: {
@@ -137,5 +141,31 @@ describe("connectionEditorValidationActionRunner", () => {
     });
     expect(harness.page.status).toBe("Connection test failed: Certificate rejected.");
     expect(harness.testingConnectionId).toBeUndefined();
+  });
+
+  it("does not apply a late result over a newer dialog or clear another pending connection", async () => {
+    let resolveTest: ((result: typeof validation) => void) | undefined;
+    const testConnection = vi.fn<TestConnection>(
+      () =>
+        new Promise((resolve) => {
+          resolveTest = resolve;
+        }),
+    );
+    const harness = createHarness({
+      api: { testConnection },
+      dialog: { kind: "connection", connection: connectionMetadata() },
+    });
+
+    const testRequest = harness.actions.testConnectionFromEditor();
+    await vi.waitFor(() => expect(resolveTest).toBeDefined());
+    harness.setDialog({ kind: "none" });
+    const newerConnectionId = "connection-newer" as ConnectionId;
+    harness.setTestingConnectionId(newerConnectionId);
+    resolveTest?.(validation);
+    await testRequest;
+
+    expect(harness.dialog).toEqual({ kind: "none" });
+    expect(harness.testingConnectionId).toBe(newerConnectionId);
+    expect(harness.appliedSnapshots).toHaveLength(1);
   });
 });

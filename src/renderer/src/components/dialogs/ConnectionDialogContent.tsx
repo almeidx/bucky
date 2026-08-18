@@ -14,6 +14,7 @@ export function ConnectionDialogContent({
 }: ConnectionDialogContentProps): ReactElement {
   return (
     <ConnectionForm
+      announceValidation={dialog.announceValidation}
       connection={dialog.connection}
       error={dialog.error}
       importAvailable={props.importAvailable}
@@ -27,6 +28,7 @@ export function ConnectionDialogContent({
       plaintextConsentRequired={dialog.plaintextConsentRequired}
       testing={dialog.testing ?? false}
       validation={dialog.validation}
+      validationRefreshError={dialog.validationRefreshError}
       onAcceptImportHttpWarning={(candidate) => props.importCandidate(candidate, true)}
       onAcceptImportPlaintextWarning={(candidate) => props.importCandidate(candidate, true, true)}
       onImportCandidate={(candidate) => props.importCandidate(candidate)}
