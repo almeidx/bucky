@@ -67,6 +67,14 @@ describe("IPC core delegation registration", () => {
     });
     await harness.call("path:jump", harness.connectionId, "bucket", "logs/");
     await harness.call("object:head", harness.connectionId, "bucket", "manifest.json", true);
+    await harness.call("object:create", {
+      connectionId: harness.connectionId,
+      bucket: "bucket",
+      prefix: "",
+      name: "notes.txt",
+      kind: "text-file",
+      conflictPolicy: "cancel",
+    });
     await harness.call("object:preview", {
       connectionId: harness.connectionId,
       bucket: "bucket",
@@ -109,6 +117,14 @@ describe("IPC core delegation registration", () => {
     expect(harness.s3.testConnection).toHaveBeenCalledWith(harness.connectionId);
     expect(harness.s3.listBuckets).toHaveBeenCalledWith(harness.connectionId);
     expect(harness.s3.presign).not.toHaveBeenCalled();
+    expect(harness.s3.createObject).toHaveBeenCalledWith({
+      connectionId: harness.connectionId,
+      bucket: "bucket",
+      prefix: "",
+      name: "notes.txt",
+      kind: "text-file",
+      conflictPolicy: "cancel",
+    });
     expect(harness.queue.startDownload).toHaveBeenCalled();
     expect(harness.queue.startUpload).toHaveBeenCalled();
     expect(harness.queue.startDelete).toHaveBeenCalled();

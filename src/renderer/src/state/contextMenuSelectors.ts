@@ -4,6 +4,7 @@ import {
   type BucketContextMenuState,
   type ContextMenusState,
   type ContextMenuState,
+  type WorkspaceContextMenuState,
 } from "./contextMenuStoreCore.js";
 
 export function useContextMenuState(): ContextMenusState {
@@ -24,4 +25,12 @@ export function useBucketContextMenu(): BucketContextMenuState | undefined {
 
 export function useBucketContextMenuOpen(): boolean {
   return useSelector(contextMenuStore, (state) => Boolean(state.bucketContextMenu));
+}
+
+export function useWorkspaceContextMenu(): WorkspaceContextMenuState | undefined {
+  return useSelector(contextMenuStore, (state) => state.workspaceContextMenu);
+}
+
+export function useWorkspaceContextMenuOpen(): boolean {
+  return useSelector(contextMenuStore, (state) => Boolean(state.workspaceContextMenu));
 }

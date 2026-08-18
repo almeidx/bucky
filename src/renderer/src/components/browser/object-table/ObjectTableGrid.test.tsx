@@ -74,6 +74,7 @@ function ObjectTableGridProbe({
       onRowSelect={() => {}}
       onScroll={() => {}}
       onSort={() => Promise.resolve()}
+      onWorkspaceContextMenu={() => {}}
     />
   );
 }

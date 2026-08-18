@@ -1,4 +1,13 @@
-import { Download, Ellipsis, PanelRight, RefreshCw, TerminalSquare, Upload } from "lucide-react";
+import {
+  Download,
+  Ellipsis,
+  FilePlus2,
+  FolderPlus,
+  PanelRight,
+  RefreshCw,
+  TerminalSquare,
+  Upload,
+} from "lucide-react";
 import type { ReactElement } from "react";
 import { cn } from "../../lib/utils.js";
 import { themeModeLabel, useThemeMode } from "../../state/themeModeStore.js";
@@ -24,10 +33,12 @@ import type { WorkspaceToolbarProps } from "./workspaceTopBarTypes.js";
 interface WorkspaceToolbarActionsMenuProps {
   model: Pick<
     WorkspaceToolbarModel,
-    "inspectorButton" | "refreshButton" | "transferButton" | "uploadButton"
+    "createButton" | "inspectorButton" | "refreshButton" | "transferButton" | "uploadButton"
   >;
   onOpenDiagnostics: WorkspaceToolbarProps["onOpenDiagnostics"];
   onRefresh: WorkspaceToolbarProps["onRefresh"];
+  onNewFolder: WorkspaceToolbarProps["onNewFolder"];
+  onNewTextFile: WorkspaceToolbarProps["onNewTextFile"];
   onToggleInspector: WorkspaceToolbarProps["onToggleInspector"];
   onToggleTransfers: WorkspaceToolbarProps["onToggleTransfers"];
   onUpload: WorkspaceToolbarProps["onUpload"];
@@ -37,6 +48,8 @@ export function WorkspaceToolbarActionsMenu({
   model,
   onOpenDiagnostics,
   onRefresh,
+  onNewFolder,
+  onNewTextFile,
   onToggleInspector,
   onToggleTransfers,
   onUpload,
@@ -79,6 +92,22 @@ export function WorkspaceToolbarActionsMenu({
           >
             <Upload />
             Upload files or folders
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            data-workspace-toolbar-control="new-folder"
+            disabled={model.createButton.disabled}
+            onClick={() => window.setTimeout(onNewFolder, 0)}
+          >
+            <FolderPlus />
+            New Folder
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            data-workspace-toolbar-control="new-text-file"
+            disabled={model.createButton.disabled}
+            onClick={() => window.setTimeout(onNewTextFile, 0)}
+          >
+            <FilePlus2 />
+            New Text File
           </DropdownMenuItem>
           <DropdownMenuItem onClick={onOpenDiagnostics}>
             <TerminalSquare />

@@ -11,6 +11,7 @@ type AppShellContextMenuProps = AppShellOverlayProps["contextMenus"];
 type DialogActions = Pick<
   AppShellDialogProps,
   | "saveConnection"
+  | "confirmCreateObject"
   | "confirmDelete"
   | "confirmRename"
   | "confirmTags"

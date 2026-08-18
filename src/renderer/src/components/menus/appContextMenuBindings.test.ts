@@ -125,6 +125,7 @@ function createBindings(): AppContextMenuBindings {
     copyText: vi.fn<(label: string, value: string, source?: CopyContextSource) => void>(),
     openBucketInNewTab: vi.fn<(bucketName: string) => void>(),
     openCopyDialog: vi.fn<(rows: ObjectRow[], source: DialogSource) => void>(),
+    openCreateObjectDialog: vi.fn<AppContextMenuBindings["openCreateObjectDialog"]>(),
     openFolderInNewTab: vi.fn<(row: ObjectRow) => void>(),
     openMetadataDialog: vi.fn<(key: string) => void>(),
     openPresignDialog: vi.fn<(key: string) => void>(),

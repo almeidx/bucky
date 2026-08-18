@@ -15,6 +15,7 @@ export interface DialogRendererProps {
   setDialog(value: DialogStateUpdater): void;
   saveConnection(values: ConnectionFormValues): Promise<void>;
   confirmDelete(): Promise<void>;
+  confirmCreateObject(): Promise<void>;
   confirmRename(): Promise<void>;
   confirmTags(): Promise<void>;
   confirmMetadata(): Promise<void>;
@@ -63,6 +64,7 @@ export type ConnectionDialogContentProps = Pick<
 export type ObjectDialogContentProps = Pick<
   DialogRendererContentProps,
   | "confirmDelete"
+  | "confirmCreateObject"
   | "confirmMetadata"
   | "confirmPresign"
   | "confirmRename"

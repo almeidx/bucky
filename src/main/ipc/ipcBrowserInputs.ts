@@ -1,9 +1,12 @@
 import type {
+  CreateObjectKind,
+  CreateObjectRequest,
   FolderSizeInput,
   ListPrefixInput,
   PresignRequest,
   PreviewRequest,
 } from "../../shared/types.js";
+import { createObjectKey } from "../../shared/model.js";
 import {
   isRecord,
   normalizeBucketName,
@@ -22,6 +25,7 @@ const INVALID_LIST_PREFIX_INPUT_ERROR = "Prefix list input must be an object.";
 const INVALID_FOLDER_SIZE_INPUT_ERROR = "Folder size input must be an object.";
 const INVALID_PREVIEW_INPUT_ERROR = "Preview request input must be an object.";
 const INVALID_PRESIGN_INPUT_ERROR = "Presign request input must be an object.";
+const INVALID_CREATE_OBJECT_INPUT_ERROR = "Create object request input must be an object.";
 
 export {
   normalizeBucketName,
@@ -61,6 +65,36 @@ export function normalizeFolderSizeInput(input: unknown): FolderSizeInput {
     bucket: normalizeBucketName(input.bucket),
     prefix: normalizeRequiredPrefix(input.prefix),
   };
+}
+
+export function normalizeCreateObjectRequest(input: unknown): CreateObjectRequest {
+  if (!isRecord(input)) {
+    throw new Error(INVALID_CREATE_OBJECT_INPUT_ERROR);
+  }
+  const prefix = normalizeRequiredPrefix(input.prefix);
+  const kind = normalizeCreateObjectKind(input.kind);
+  if (typeof input.name !== "string") {
+    throw new Error("Name must be a string.");
+  }
+  createObjectKey(prefix, input.name, kind);
+  if (input.conflictPolicy !== "cancel") {
+    throw new Error("Create object conflict policy must be cancel.");
+  }
+  return {
+    connectionId: normalizeConnectionId(input.connectionId),
+    bucket: normalizeBucketName(input.bucket),
+    prefix,
+    name: input.name,
+    kind,
+    conflictPolicy: "cancel",
+  };
+}
+
+function normalizeCreateObjectKind(value: unknown): CreateObjectKind {
+  if (value !== "folder" && value !== "text-file") {
+    throw new Error("Create object kind must be folder or text-file.");
+  }
+  return value;
 }
 
 export function normalizePreviewRequest(input: unknown): PreviewRequest {

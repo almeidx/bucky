@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_PRESIGN_SECONDS, MAX_SIGV4_PRESIGN_SECONDS } from "../../shared/constants.js";
 import {
+  normalizeCreateObjectRequest,
   normalizeListPrefixInput,
   normalizePresignRequest,
   normalizePreviewRequest,
@@ -9,6 +10,65 @@ import {
 } from "./ipcBrowserInputs.js";
 
 describe("ipcBrowserInputs", () => {
+  it("validates safe create object requests", () => {
+    expect(
+      normalizeCreateObjectRequest({
+        connectionId: " conn ",
+        bucket: " bucket ",
+        prefix: "projects/",
+        name: "notes",
+        kind: "folder",
+        conflictPolicy: "cancel",
+      }),
+    ).toEqual({
+      connectionId: "conn",
+      bucket: "bucket",
+      prefix: "projects/",
+      name: "notes",
+      kind: "folder",
+      conflictPolicy: "cancel",
+    });
+  });
+
+  it.each([
+    [undefined, "Create object request input must be an object."],
+    [
+      {
+        connectionId: "conn",
+        bucket: "bucket",
+        prefix: "",
+        name: "notes",
+        kind: "object",
+        conflictPolicy: "cancel",
+      },
+      "Create object kind must be folder or text-file.",
+    ],
+    [
+      {
+        connectionId: "conn",
+        bucket: "bucket",
+        prefix: "",
+        name: "nested/name",
+        kind: "folder",
+        conflictPolicy: "cancel",
+      },
+      "Names cannot contain a slash.",
+    ],
+    [
+      {
+        connectionId: "conn",
+        bucket: "bucket",
+        prefix: "",
+        name: "notes",
+        kind: "folder",
+        conflictPolicy: "overwrite",
+      },
+      "Create object conflict policy must be cancel.",
+    ],
+  ])("rejects unsafe create object input %#", (input, message) => {
+    expect(() => normalizeCreateObjectRequest(input)).toThrow(message);
+  });
+
   it("normalizes prefix list input while preserving literal prefixes", () => {
     expect(
       normalizeListPrefixInput({

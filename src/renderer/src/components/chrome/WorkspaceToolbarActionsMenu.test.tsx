@@ -18,17 +18,22 @@ describe("WorkspaceToolbarActionsMenu", () => {
     const onToggleInspector = vi.fn<() => void>();
     const onToggleTransfers = vi.fn<() => void>();
     const onUpload = vi.fn<() => void>();
+    const onNewFolder = vi.fn<() => void>();
+    const onNewTextFile = vi.fn<() => void>();
     const user = userEvent.setup();
 
     render(
       <WorkspaceToolbarActionsMenu
         model={{
+          createButton: buttonModel(false),
           inspectorButton: buttonModel(true),
           refreshButton: refreshButton(false),
           transferButton: buttonModel(false),
           uploadButton: buttonModel(false),
         }}
         onOpenDiagnostics={onOpenDiagnostics}
+        onNewFolder={onNewFolder}
+        onNewTextFile={onNewTextFile}
         onRefresh={onRefresh}
         onToggleInspector={onToggleInspector}
         onToggleTransfers={onToggleTransfers}
@@ -64,6 +69,14 @@ describe("WorkspaceToolbarActionsMenu", () => {
     expect(onUpload).toHaveBeenCalledOnce();
 
     await openActionsMenu(user, trigger);
+    await user.click(screen.getByRole("menuitem", { name: "New Folder" }));
+    expect(onNewFolder).toHaveBeenCalledOnce();
+
+    await openActionsMenu(user, trigger);
+    await user.click(screen.getByRole("menuitem", { name: "New Text File" }));
+    expect(onNewTextFile).toHaveBeenCalledOnce();
+
+    await openActionsMenu(user, trigger);
     await user.click(screen.getByRole("menuitem", { name: "Diagnostics" }));
     expect(onOpenDiagnostics).toHaveBeenCalledOnce();
 
@@ -78,12 +91,15 @@ describe("WorkspaceToolbarActionsMenu", () => {
     render(
       <WorkspaceToolbarActionsMenu
         model={{
+          createButton: buttonModel(false, true),
           inspectorButton: buttonModel(false),
           refreshButton: refreshButton(false),
           transferButton: buttonModel(false),
           uploadButton: buttonModel(false, true),
         }}
         onOpenDiagnostics={vi.fn<() => void>()}
+        onNewFolder={vi.fn<() => void>()}
+        onNewTextFile={vi.fn<() => void>()}
         onRefresh={vi.fn<() => void>()}
         onToggleInspector={vi.fn<() => void>()}
         onToggleTransfers={vi.fn<() => void>()}
@@ -98,6 +114,14 @@ describe("WorkspaceToolbarActionsMenu", () => {
       "aria-disabled",
       "true",
     );
+    expect(screen.getByRole("menuitem", { name: "New Folder" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    expect(screen.getByRole("menuitem", { name: "New Text File" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   });
 
   it("shows the current compact theme and selects a described submenu choice", async () => {
@@ -106,12 +130,15 @@ describe("WorkspaceToolbarActionsMenu", () => {
     render(
       <WorkspaceToolbarActionsMenu
         model={{
+          createButton: buttonModel(false),
           inspectorButton: buttonModel(false),
           refreshButton: refreshButton(false),
           transferButton: buttonModel(false),
           uploadButton: buttonModel(false),
         }}
         onOpenDiagnostics={vi.fn<() => void>()}
+        onNewFolder={vi.fn<() => void>()}
+        onNewTextFile={vi.fn<() => void>()}
         onRefresh={vi.fn<() => void>()}
         onToggleInspector={vi.fn<() => void>()}
         onToggleTransfers={vi.fn<() => void>()}
@@ -143,12 +170,15 @@ describe("WorkspaceToolbarActionsMenu", () => {
     render(
       <WorkspaceToolbarActionsMenu
         model={{
+          createButton: buttonModel(false),
           inspectorButton: buttonModel(false),
           refreshButton: refreshButton(true),
           transferButton: buttonModel(false),
           uploadButton: buttonModel(false),
         }}
         onOpenDiagnostics={vi.fn<() => void>()}
+        onNewFolder={vi.fn<() => void>()}
+        onNewTextFile={vi.fn<() => void>()}
         onRefresh={onRefresh}
         onToggleInspector={vi.fn<() => void>()}
         onToggleTransfers={vi.fn<() => void>()}

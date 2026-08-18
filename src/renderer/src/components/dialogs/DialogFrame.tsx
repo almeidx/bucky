@@ -13,11 +13,13 @@ interface DialogFrameProps {
 export function DialogFrame({ children, dialog, setDialog }: DialogFrameProps): ReactElement {
   const contentRef = useRef<HTMLDivElement>(null);
   const initialFocusSelector =
-    dialog.kind === "rename"
-      ? "#single-object-rename-name"
-      : dialog.kind === "manual-bucket"
-        ? "#manual-bucket-name"
-        : undefined;
+    dialog.kind === "create-object"
+      ? "#create-object-name"
+      : dialog.kind === "rename"
+        ? "#single-object-rename-name"
+        : dialog.kind === "manual-bucket"
+          ? "#manual-bucket-name"
+          : undefined;
 
   return (
     <Dialog
@@ -61,6 +63,7 @@ function isFormDialog(kind: StandardDialogState["kind"]): boolean {
 function isCompactFormDialog(kind: StandardDialogState["kind"]): boolean {
   return [
     "download",
+    "create-object",
     "manual-bucket",
     "metadata",
     "presign",

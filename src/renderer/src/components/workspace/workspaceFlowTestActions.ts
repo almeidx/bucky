@@ -26,6 +26,7 @@ export function makeWorkspaceActions(): WorkspaceActions {
       onRowSelect: vi.fn<BrowserPanelActions["onRowSelect"]>(),
       onScroll: vi.fn<BrowserPanelActions["onScroll"]>(),
       onSort: vi.fn<(column: ObjectTableSortColumn) => Promise<void>>(async () => undefined),
+      onWorkspaceContextMenu: vi.fn<BrowserPanelActions["onWorkspaceContextMenu"]>(),
     },
     inspector: {
       onCopyBucket: vi.fn<InspectorPanelActions["onCopyBucket"]>(),
@@ -51,6 +52,8 @@ export function makeWorkspaceActions(): WorkspaceActions {
       onFilterTextChange: vi.fn<WorkspaceTopBarActions["onFilterTextChange"]>(),
       onNavigateHistory: vi.fn<WorkspaceTopBarActions["onNavigateHistory"]>(),
       onNavigateUp: vi.fn<WorkspaceTopBarActions["onNavigateUp"]>(),
+      onNewFolder: vi.fn<WorkspaceTopBarActions["onNewFolder"]>(),
+      onNewTextFile: vi.fn<WorkspaceTopBarActions["onNewTextFile"]>(),
       onNewTab: vi.fn<WorkspaceTopBarActions["onNewTab"]>(),
       onOpenDiagnostics: vi.fn<WorkspaceTopBarActions["onOpenDiagnostics"]>(),
       onPathSubmit: vi.fn<WorkspaceTopBarActions["onPathSubmit"]>(async () => undefined),

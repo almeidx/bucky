@@ -26,6 +26,7 @@ export function DialogContent({ dialog, props }: DialogContentProps): ReactEleme
     case "row-ceiling":
       return <LoadDialogContent dialog={dialog} props={props} />;
     case "confirm-delete":
+    case "create-object":
     case "rename":
     case "tags":
     case "metadata":

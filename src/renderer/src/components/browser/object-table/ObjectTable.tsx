@@ -33,6 +33,7 @@ export interface ObjectTableProps {
   onRowContextMenu(row: ObjectRow, index: number, event: MouseEvent<HTMLTableRowElement>): void;
   onRowSelect(row: ObjectRow, index: number, event: MouseEvent<HTMLTableRowElement>): void;
   onScroll(): void;
+  onWorkspaceContextMenu(event: MouseEvent<HTMLDivElement>): void;
   onSort(column: ObjectTableSortColumn): Promise<void>;
 }
 
@@ -54,6 +55,7 @@ export function ObjectTable({
   onRowContextMenu,
   onRowSelect,
   onScroll,
+  onWorkspaceContextMenu,
   onSort,
 }: ObjectTableProps): ReactElement {
   const { headerGroups, leafColumns, tableRows, virtualizer } = useObjectTableRenderModel({
@@ -90,6 +92,7 @@ export function ObjectTable({
       onRowContextMenu={onRowContextMenu}
       onRowSelect={onRowSelect}
       onScroll={onScroll}
+      onWorkspaceContextMenu={onWorkspaceContextMenu}
       onSort={onSort}
     />
   );

@@ -7,6 +7,7 @@ type DialogActionProps = Pick<
   DialogRendererProps,
   | "saveConnection"
   | "confirmDelete"
+  | "confirmCreateObject"
   | "confirmRename"
   | "confirmTags"
   | "confirmMetadata"

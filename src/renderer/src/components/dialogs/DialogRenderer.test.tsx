@@ -77,6 +77,7 @@ function dialogProps(): DialogRendererProps {
     setDialog: vi.fn<DialogRendererProps["setDialog"]>(),
     saveConnection: vi.fn<DialogRendererProps["saveConnection"]>(async () => undefined),
     confirmDelete: vi.fn<DialogRendererProps["confirmDelete"]>(async () => undefined),
+    confirmCreateObject: vi.fn<DialogRendererProps["confirmCreateObject"]>(async () => undefined),
     confirmRename: vi.fn<DialogRendererProps["confirmRename"]>(async () => undefined),
     confirmTags: vi.fn<DialogRendererProps["confirmTags"]>(async () => undefined),
     confirmMetadata: vi.fn<DialogRendererProps["confirmMetadata"]>(async () => undefined),

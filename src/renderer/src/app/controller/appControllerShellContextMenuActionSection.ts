@@ -1,4 +1,8 @@
-import { closeBucketContextMenu, closeContextMenu } from "../../state/contextMenuStore.js";
+import {
+  closeBucketContextMenu,
+  closeContextMenu,
+  closeWorkspaceContextMenu,
+} from "../../state/contextMenuStore.js";
 import type {
   AppControllerShellActions,
   AppControllerShellActionsInput,
@@ -15,10 +19,12 @@ export function buildShellContextMenuActions({
   return {
     closeBucketContextMenu,
     closeContextMenu,
+    closeWorkspaceContextMenu,
     calculateFolderSize: objectActions.calculateFolderSize,
     copySelection: clipboardActions.copySelection,
     copyText: clipboardActions.copyText,
     openBucketInNewTab: browserActions.sidebarNavigationActions.openBucketInNewTab,
+    openCreateObjectDialog: objectActions.openCreateObjectDialog,
     openFolderInNewTab: browserActions.browserNavigationActions.openFolderInNewTab,
     openMetadataDialog: browserActions.objectDetailsActions.openMetadataDialog,
     openPresignDialog: browserActions.objectDetailsActions.openPresignDialog,

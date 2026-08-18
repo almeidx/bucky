@@ -46,6 +46,8 @@ export interface WorkspaceToolbarProps {
   visibleRowCount: number;
   onFilterTextChange: WorkspaceTopBarActions["onFilterTextChange"];
   onNavigateHistory: WorkspaceTopBarActions["onNavigateHistory"];
+  onNewFolder: WorkspaceTopBarActions["onNewFolder"];
+  onNewTextFile: WorkspaceTopBarActions["onNewTextFile"];
   onNavigateUp: WorkspaceTopBarActions["onNavigateUp"];
   onOpenDiagnostics: WorkspaceTopBarActions["onOpenDiagnostics"];
   onPathSubmit: WorkspaceTopBarActions["onPathSubmit"];

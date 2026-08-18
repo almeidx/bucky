@@ -1,4 +1,12 @@
-import { ArrowUp, ChevronLeft, ChevronRight, RefreshCw, Upload } from "lucide-react";
+import {
+  ArrowUp,
+  ChevronLeft,
+  ChevronRight,
+  FilePlus2,
+  FolderPlus,
+  RefreshCw,
+  Upload,
+} from "lucide-react";
 import type { ReactElement } from "react";
 import { cn } from "../../lib/utils.js";
 import { Button } from "../ui/button.js";
@@ -10,10 +18,12 @@ import type { WorkspaceToolbarProps } from "./workspaceTopBarTypes.js";
 interface WorkspaceToolbarNavigationControlsProps {
   model: Pick<
     WorkspaceToolbarModel,
-    "backButton" | "forwardButton" | "refreshButton" | "upButton" | "uploadButton"
+    "backButton" | "createButton" | "forwardButton" | "refreshButton" | "upButton" | "uploadButton"
   >;
   onNavigateHistory: WorkspaceToolbarProps["onNavigateHistory"];
   onNavigateUp: WorkspaceToolbarProps["onNavigateUp"];
+  onNewFolder: WorkspaceToolbarProps["onNewFolder"];
+  onNewTextFile: WorkspaceToolbarProps["onNewTextFile"];
   onRefresh: WorkspaceToolbarProps["onRefresh"];
   onUpload: WorkspaceToolbarProps["onUpload"];
   showSecondaryActions?: boolean;
@@ -27,6 +37,8 @@ export function WorkspaceToolbarNavigationControls({
   model,
   onNavigateHistory,
   onNavigateUp,
+  onNewFolder,
+  onNewTextFile,
   onRefresh,
   onUpload,
   showSecondaryActions = true,
@@ -120,6 +132,48 @@ export function WorkspaceToolbarNavigationControls({
               />
             </TooltipTrigger>
             <TooltipContent>{model.refreshButton.tooltip}</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger
+              data-slot="button"
+              render={
+                <Button
+                  aria-label="New Folder"
+                  className={FOCUSABLE_DISABLED_BUTTON_CLASS_NAME}
+                  data-workspace-toolbar-control="new-folder"
+                  disabled={model.createButton.disabled}
+                  focusableWhenDisabled
+                  onClick={onNewFolder}
+                  size="icon-lg"
+                  type="button"
+                  variant="outline"
+                />
+              }
+            >
+              <FolderPlus data-icon="inline-start" />
+            </TooltipTrigger>
+            <TooltipContent>New Folder</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger
+              data-slot="button"
+              render={
+                <Button
+                  aria-label="New Text File"
+                  className={FOCUSABLE_DISABLED_BUTTON_CLASS_NAME}
+                  data-workspace-toolbar-control="new-text-file"
+                  disabled={model.createButton.disabled}
+                  focusableWhenDisabled
+                  onClick={onNewTextFile}
+                  size="icon-lg"
+                  type="button"
+                  variant="outline"
+                />
+              }
+            >
+              <FilePlus2 data-icon="inline-start" />
+            </TooltipTrigger>
+            <TooltipContent>New Text File</TooltipContent>
           </Tooltip>
           <Tooltip>
             <TooltipTrigger

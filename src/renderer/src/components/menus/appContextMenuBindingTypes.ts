@@ -1,4 +1,4 @@
-import type { BucketSummary, ObjectRow } from "../../../../shared/types.js";
+import type { BucketSummary, CreateObjectKind, ObjectRow } from "../../../../shared/types.js";
 import type { CopyContextSource, DialogSource } from "../../state/dialogSources.js";
 import type { BucketContextMenuState, ContextMenuState } from "../../state/contextMenuStore.js";
 
@@ -11,6 +11,7 @@ export interface AppContextMenuBindings {
   ): void | Promise<void>;
   copyText(label: string, value: string, source?: CopyContextSource): void | Promise<void>;
   openBucketInNewTab(bucketName: string): void | Promise<void>;
+  openCreateObjectDialog(kind: CreateObjectKind, source?: DialogSource): void;
   openMetadataDialog(key: string): void | Promise<void>;
   openFolderInNewTab(row: ObjectRow): void | Promise<void>;
   openPresignDialog(key: string): void | Promise<void>;

@@ -42,6 +42,15 @@ describe("preload bridge", () => {
     );
     await api.bucketVersioning("conn" as Parameters<BuckyApi["bucketVersioning"]>[0], "bucket");
     await api.listPrefix({ prefix: "" } as Parameters<BuckyApi["listPrefix"]>[0]);
+    const createRequest = {
+      connectionId: "conn",
+      bucket: "bucket",
+      prefix: "",
+      name: "notes.txt",
+      kind: "text-file",
+      conflictPolicy: "cancel",
+    } as Parameters<BuckyApi["createObject"]>[0];
+    await api.createObject(createRequest);
     await api.cancelListPrefixRequest("list-1");
     await api.calculateFolderSize({ prefix: "logs/" } as Parameters<
       BuckyApi["calculateFolderSize"]
@@ -113,6 +122,7 @@ describe("preload bridge", () => {
       "bucket:remember-region",
       "bucket:versioning",
       "prefix:list",
+      "object:create",
       "prefix:list:cancel",
       "prefix:size",
       "path:jump",
@@ -144,6 +154,7 @@ describe("preload bridge", () => {
       "state:set-layout",
     ]);
     expect(electronMock.ipcRenderer.invoke).toHaveBeenCalledWith("bucket:delete", "conn", "bucket");
+    expect(electronMock.ipcRenderer.invoke).toHaveBeenCalledWith("object:create", createRequest);
     expect(electronMock.ipcRenderer.invoke).toHaveBeenCalledWith(
       "import:connection",
       "aws:default",

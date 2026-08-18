@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { ConnectionId } from "../../shared/types.js";
 import {
   normalizeAdapterCopyInput,
+  normalizeAdapterCreateObjectInput,
   normalizeAdapterDeleteInput,
   normalizeAdapterPutObjectInput,
 } from "./s3AdapterInputs.js";
@@ -51,6 +52,24 @@ describe("s3Adapter mutation inputs", () => {
     });
 
     expect(
+      normalizeAdapterCreateObjectInput({
+        connectionId: " conn " as ConnectionId,
+        bucket: " bucket ",
+        prefix: "projects/",
+        name: "notes",
+        kind: "folder",
+        conflictPolicy: "cancel",
+      }),
+    ).toEqual({
+      connectionId: "conn",
+      bucket: "bucket",
+      prefix: "projects/",
+      name: "notes",
+      kind: "folder",
+      conflictPolicy: "cancel",
+    });
+
+    expect(
       normalizeAdapterDeleteInput({
         connectionId: " conn " as ConnectionId,
         bucket: " bucket ",
@@ -90,6 +109,16 @@ describe("s3Adapter mutation inputs", () => {
         size: -1,
       }),
     ).toThrow("Upload size must be a non-negative number.");
+    expect(() =>
+      normalizeAdapterCreateObjectInput({
+        connectionId: "conn" as ConnectionId,
+        bucket: "bucket",
+        prefix: "",
+        name: "nested/name",
+        kind: "folder",
+        conflictPolicy: "cancel",
+      }),
+    ).toThrow("Names cannot contain a slash.");
     expect(() =>
       normalizeAdapterDeleteInput({
         connectionId: "conn" as ConnectionId,

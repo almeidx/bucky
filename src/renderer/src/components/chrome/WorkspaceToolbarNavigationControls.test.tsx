@@ -16,6 +16,8 @@ describe("WorkspaceToolbarNavigationControls", () => {
     const onNavigateUp = vi.fn<() => void>();
     const onRefresh = vi.fn<() => void>();
     const onUpload = vi.fn<() => void>();
+    const onNewFolder = vi.fn<() => void>();
+    const onNewTextFile = vi.fn<() => void>();
     const user = userEvent.setup();
 
     render(
@@ -23,6 +25,7 @@ describe("WorkspaceToolbarNavigationControls", () => {
         <WorkspaceToolbarNavigationControls
           model={{
             backButton: disabledButton("Back"),
+            createButton: disabledButton("Create object"),
             forwardButton: disabledButton("Forward"),
             refreshButton: refreshButton(false),
             upButton: disabledButton("Up"),
@@ -30,6 +33,8 @@ describe("WorkspaceToolbarNavigationControls", () => {
           }}
           onNavigateHistory={onNavigateHistory}
           onNavigateUp={onNavigateUp}
+          onNewFolder={onNewFolder}
+          onNewTextFile={onNewTextFile}
           onRefresh={onRefresh}
           onUpload={onUpload}
         />
@@ -70,9 +75,13 @@ describe("WorkspaceToolbarNavigationControls", () => {
     await user.keyboard("{Enter} ");
     await user.click(screen.getByRole("button", { name: "Up" }));
     await user.click(screen.getByRole("button", { name: "Upload files or folders" }));
+    await user.click(screen.getByRole("button", { name: "New Folder" }));
+    await user.click(screen.getByRole("button", { name: "New Text File" }));
     expect(onNavigateHistory).not.toHaveBeenCalled();
     expect(onNavigateUp).not.toHaveBeenCalled();
     expect(onUpload).not.toHaveBeenCalled();
+    expect(onNewFolder).not.toHaveBeenCalled();
+    expect(onNewTextFile).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("button", { name: "Refresh" }));
     expect(onRefresh).toHaveBeenCalledOnce();
@@ -87,6 +96,7 @@ describe("WorkspaceToolbarNavigationControls", () => {
         <WorkspaceToolbarNavigationControls
           model={{
             backButton: disabledButton("Back"),
+            createButton: disabledButton("Create object"),
             forwardButton: disabledButton("Forward"),
             refreshButton: refreshButton(true),
             upButton: disabledButton("Up"),
@@ -94,6 +104,8 @@ describe("WorkspaceToolbarNavigationControls", () => {
           }}
           onNavigateHistory={vi.fn<(direction: "back" | "forward") => void>()}
           onNavigateUp={vi.fn<() => void>()}
+          onNewFolder={vi.fn<() => void>()}
+          onNewTextFile={vi.fn<() => void>()}
           onRefresh={onRefresh}
           onUpload={vi.fn<() => void>()}
         />

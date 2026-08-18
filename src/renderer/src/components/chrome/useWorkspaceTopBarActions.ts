@@ -2,6 +2,7 @@ import { useDebouncer } from "@tanstack/react-pacer/debouncer";
 import type { MouseEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 import type { BrowseTabState } from "../../../../shared/types.js";
+import type { ObjectCreationActions } from "../browser/object-actions/create/useObjectCreationActions.js";
 import type { DirectJumpActions } from "../../app/direct-jump/useDirectJumpActions.js";
 import type { LoadAllActions } from "../../app/load-all/useLoadAllActions.js";
 import type { PrefixPageListActions } from "../../app/prefixes/prefixPageListTypes.js";
@@ -25,6 +26,7 @@ export interface WorkspaceTopBarActionsOptions {
   refreshPrefix: PrefixPageListActions["refreshPrefix"];
   requestLoadAll: LoadAllActions["requestLoadAll"];
   requestUpload: TransferActions["requestUpload"];
+  openCreateObjectDialog: ObjectCreationActions["openCreateObjectDialog"];
   setDiagnosticsOpen: LayoutActions["setDiagnosticsOpen"];
   toggleInspector: LayoutActions["toggleInspector"];
   toggleTransferDrawer: LayoutActions["toggleTransferDrawer"];
@@ -39,6 +41,8 @@ export interface WorkspaceTopBarActions {
   onCloseTabAuxClick(tab: BrowseTabState, event: MouseEvent): void;
   onFilterTextChange(value: string): void;
   onNavigateHistory(direction: "back" | "forward"): void;
+  onNewFolder(): void;
+  onNewTextFile(): void;
   onNavigateUp(): void;
   onNewTab(): void;
   onOpenDiagnostics(): void;
@@ -62,6 +66,7 @@ export function useWorkspaceTopBarActions({
   refreshPrefix,
   requestLoadAll,
   requestUpload,
+  openCreateObjectDialog,
   setDiagnosticsOpen,
   toggleInspector,
   toggleTransferDrawer,
@@ -122,6 +127,8 @@ export function useWorkspaceTopBarActions({
     onFilterTextChange: (value) =>
       filterDebouncer.maybeExecute(updateFilterText, activeTab?.id, value),
     onNavigateHistory: (direction) => void navigateHistory(direction),
+    onNewFolder: () => openCreateObjectDialog("folder"),
+    onNewTextFile: () => openCreateObjectDialog("text-file"),
     onNavigateUp: () => void navigateUp(),
     onNewTab: () => void openNewTab(),
     onOpenDiagnostics: () => void setDiagnosticsOpen(true),

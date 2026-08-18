@@ -18,9 +18,16 @@ export interface BucketContextMenuState {
   triggerId?: string;
 }
 
+export interface WorkspaceContextMenuState {
+  x: number;
+  y: number;
+  source: DialogSource;
+}
+
 export interface ContextMenusState {
   contextMenu?: ContextMenuState;
   bucketContextMenu?: BucketContextMenuState;
+  workspaceContextMenu?: WorkspaceContextMenuState;
 }
 
 export const INITIAL_CONTEXT_MENUS_STATE: ContextMenusState = {};
@@ -30,12 +37,21 @@ export const contextMenuStore = createStore(INITIAL_CONTEXT_MENUS_STATE, (store)
     store.setState(() => ({
       contextMenu: menu,
       bucketContextMenu: undefined,
+      workspaceContextMenu: undefined,
     }));
   },
   showBucketContextMenu(menu: BucketContextMenuState): void {
     store.setState(() => ({
       contextMenu: undefined,
       bucketContextMenu: menu,
+      workspaceContextMenu: undefined,
+    }));
+  },
+  showWorkspaceContextMenu(menu: WorkspaceContextMenuState): void {
+    store.setState(() => ({
+      contextMenu: undefined,
+      bucketContextMenu: undefined,
+      workspaceContextMenu: menu,
     }));
   },
   closeContextMenu(): void {
@@ -43,6 +59,9 @@ export const contextMenuStore = createStore(INITIAL_CONTEXT_MENUS_STATE, (store)
   },
   closeBucketContextMenu(): void {
     store.setState((state) => ({ ...state, bucketContextMenu: undefined }));
+  },
+  closeWorkspaceContextMenu(): void {
+    store.setState((state) => ({ ...state, workspaceContextMenu: undefined }));
   },
   closeContextMenus(): void {
     store.setState(() => INITIAL_CONTEXT_MENUS_STATE);

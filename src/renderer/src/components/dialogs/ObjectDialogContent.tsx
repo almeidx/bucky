@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import type { ObjectDialogState } from "../../state/dialogState.js";
 import { ConfirmDeleteDialog } from "./DeleteDialogs.js";
+import { CreateObjectDialog } from "./CreateObjectDialog.js";
 import { PresignDialogAdapter } from "./DialogContentAdapters.js";
 import { MetadataRewriteDialog } from "./MetadataRewriteDialog.js";
 import { RenameDialog } from "./RenameDialog.js";
@@ -16,6 +17,14 @@ interface ObjectDialogContentProps {
 export function ObjectDialogContent({ dialog, props }: ObjectDialogContentProps): ReactElement {
   const { setDialog } = props;
   switch (dialog.kind) {
+    case "create-object":
+      return (
+        <CreateObjectDialog
+          dialog={dialog}
+          setDialog={setDialog}
+          confirmCreateObject={props.confirmCreateObject}
+        />
+      );
     case "confirm-delete":
       return (
         <ConfirmDeleteDialog

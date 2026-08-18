@@ -49,7 +49,7 @@ export function buildWorkspaceTableViewStateOptions(
 }
 
 export function buildWorkspaceBrowserPanelOptions(
-  _options: AppBrowserActionsOptions,
+  { contextMenuActions }: AppBrowserActionsOptions,
   { onTableScroll, prefixPageListActions, browserNavigationActions }: AppBrowserCoreActions,
   { cancelLoadAllRows }: Pick<LoadAllActions, "cancelLoadAllRows">,
   objectSelection: ObjectSelectionController,
@@ -58,6 +58,7 @@ export function buildWorkspaceBrowserPanelOptions(
 ): BrowserPanelOptions {
   return {
     activeTab,
+    showWorkspaceContextMenu: contextMenuActions.showWorkspaceContextMenu,
     cancelLoadAllRows,
     cancelPageListRequest: prefixPageListActions.cancelPageListRequest,
     objectSelection,

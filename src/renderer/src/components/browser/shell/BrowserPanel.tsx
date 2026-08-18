@@ -37,6 +37,7 @@ interface BrowserPanelProps {
   onRowContextMenu(row: ObjectRow, index: number, event: MouseEvent<HTMLTableRowElement>): void;
   onRowSelect(row: ObjectRow, index: number, event: MouseEvent<HTMLTableRowElement>): void;
   onScroll(): void;
+  onWorkspaceContextMenu(event: MouseEvent<HTMLDivElement>): void;
   onSort(column: ObjectTableSortColumn): Promise<void>;
 }
 
@@ -64,6 +65,7 @@ export function BrowserPanel({
   onRowContextMenu,
   onRowSelect,
   onScroll,
+  onWorkspaceContextMenu,
   onSort,
 }: BrowserPanelProps): ReactElement {
   return (
@@ -86,6 +88,7 @@ export function BrowserPanel({
         onRowContextMenu={onRowContextMenu}
         onRowSelect={onRowSelect}
         onScroll={onScroll}
+        onWorkspaceContextMenu={onWorkspaceContextMenu}
         onSort={onSort}
       />
       <BrowserStatusBar

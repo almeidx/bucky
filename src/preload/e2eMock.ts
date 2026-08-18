@@ -1,5 +1,6 @@
 import { PROVIDER_TEMPLATES } from "../shared/providers.js";
-import type { LocalUploadEntry } from "../shared/types.js";
+import { createObjectKey, makeObjectRow } from "../shared/model.js";
+import type { LocalUploadEntry, NormalizedError } from "../shared/types.js";
 import type { BuckyApi } from "./api.js";
 import {
   makeBuckets,
@@ -15,6 +16,7 @@ import { createE2eMockStore } from "./e2eMockStore.js";
 export function createE2eMockApi(snapshotReady: Promise<void> = Promise.resolve()): BuckyApi {
   const store = createE2eMockStore();
   const snapshot = createE2eMockStartupSnapshot(() => store.currentSnapshot());
+  const objectKeys = new Set(["configs/", "database/", "volumes/", "manifest.json", "README.md"]);
 
   return {
     snapshot: async () => {
@@ -41,6 +43,25 @@ export function createE2eMockApi(snapshotReady: Promise<void> = Promise.resolve(
     listPrefix: async (input) => {
       await delaySessionRestoreRequest();
       return makeListPrefixResult(input);
+    },
+    createObject: async (request) => {
+      const key = createObjectKey(request.prefix, request.name, request.kind);
+      if (objectKeys.has(key)) {
+        throw {
+          category: "precondition-failed",
+          title: "Name already exists",
+          message: `A ${request.kind === "folder" ? "folder" : "file"} named “${request.name}” already exists in this location.`,
+          hint: "Choose a different name. The existing object was not changed.",
+        } satisfies NormalizedError;
+      }
+      objectKeys.add(key);
+      return makeObjectRow({
+        key,
+        prefix: request.prefix,
+        type: request.kind === "folder" ? "prefix" : "object",
+        size: 0,
+        contentType: request.kind === "text-file" ? "text/plain; charset=utf-8" : undefined,
+      });
     },
     cancelListPrefixRequest: async () => undefined,
     calculateFolderSize: async (input) => ({

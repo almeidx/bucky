@@ -5,6 +5,7 @@ import { normalizeError } from "../errors/errors.js";
 import {
   normalizeBucketName,
   normalizeConnectionId,
+  normalizeCreateObjectRequest,
   normalizeFolderSizeInput,
   normalizeListPrefixInput,
   normalizePresignRequest,
@@ -27,6 +28,7 @@ export interface BrowserIpcHost {
     | "listBuckets"
     | "listPrefix"
     | "calculateFolderSize"
+    | "createObject"
     | "presign"
     | "preview"
     | "rememberBucketRegion"
@@ -83,6 +85,13 @@ export function registerBrowserIpc(host: BrowserIpcHost): void {
       return await host.s3.calculateFolderSize(normalizeFolderSizeInput(input));
     } catch (error) {
       throwNormalizedIpcError(error, "calculate folder size");
+    }
+  });
+  ipcMain.handle("object:create", async (_event, input: unknown) => {
+    try {
+      return await host.s3.createObject(normalizeCreateObjectRequest(input));
+    } catch (error) {
+      throwNormalizedIpcError(error, "create object");
     }
   });
   ipcMain.handle(

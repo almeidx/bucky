@@ -107,6 +107,30 @@ describe("E2E preload mock", () => {
     expect(prefix.loadedCount).toBe(5);
     expect(prefix.rows.map((row) => row.displayName)).toContain("manifest.json");
 
+    await expect(
+      api.createObject({
+        connectionId: connection.id,
+        bucket: "example-backups",
+        prefix: "",
+        name: "notes",
+        kind: "folder",
+        conflictPolicy: "cancel",
+      }),
+    ).resolves.toMatchObject({ key: "notes/", type: "prefix", size: 0 });
+    await expect(
+      api.createObject({
+        connectionId: connection.id,
+        bucket: "example-backups",
+        prefix: "",
+        name: "notes",
+        kind: "folder",
+        conflictPolicy: "cancel",
+      }),
+    ).rejects.toMatchObject({
+      category: "precondition-failed",
+      title: "Name already exists",
+    });
+
     expect(await api.directJump(connection.id, "example-backups", "manifest.json")).toMatchObject({
       bucket: "example-backups",
       selectedKey: "manifest.json",

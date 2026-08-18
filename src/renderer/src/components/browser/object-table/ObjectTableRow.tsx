@@ -48,6 +48,7 @@ export function ObjectTableRow({
           data-active-row={activeRowElementId === model.elementId ? "true" : undefined}
           data-state={selected ? "selected" : undefined}
           data-index={index}
+          data-object-row=""
           id={model.elementId}
           ref={(element) => {
             if (virtualized) {

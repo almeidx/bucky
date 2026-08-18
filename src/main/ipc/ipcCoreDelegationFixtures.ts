@@ -91,6 +91,13 @@ export function createCoreDelegationFixtures(): CoreDelegationFixtures {
     rememberBucketRegion: vi.fn(async () => undefined),
     bucketVersioning: vi.fn(async () => "Enabled"),
     listPrefix: vi.fn(async () => ({ rows: [] })),
+    createObject: vi.fn(async () => ({
+      id: "object:notes.txt",
+      type: "object",
+      key: "notes.txt",
+      displayName: "notes.txt",
+      size: 0,
+    })),
     directJump: vi.fn(async () => ({ treatedAs: "prefix", rows: { rows: [] } })),
     headObject: vi.fn(async () => ({ key: "manifest.json" })),
     preview: vi.fn(async () => ({ kind: "text", text: "ok" })),

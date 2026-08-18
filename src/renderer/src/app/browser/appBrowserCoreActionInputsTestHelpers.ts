@@ -30,6 +30,7 @@ export function browserOptions(): AppBrowserActionsOptions {
       closeContextMenus: mockFn(),
       showBucketContextMenu: mockFn(),
       showContextMenu: mockFn(),
+      showWorkspaceContextMenu: mockFn(),
     },
     refs: {
       tableRef: { current: null },

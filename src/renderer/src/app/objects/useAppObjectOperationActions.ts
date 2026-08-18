@@ -1,4 +1,5 @@
 import { useObjectDeleteActions } from "../../components/browser/object-actions/delete/useObjectDeleteActions.js";
+import { useObjectCreationActions } from "../../components/browser/object-actions/create/useObjectCreationActions.js";
 import { useObjectRenameActions } from "../../components/browser/object-actions/rename/useObjectRenameActions.js";
 import { useMetadataActions } from "../../components/dialogs/useMetadataActions.js";
 import { usePresignActions } from "../../components/dialogs/usePresignActions.js";
@@ -41,6 +42,16 @@ export function useAppObjectOperationActions({
     state,
   };
   const { confirmPresign } = usePresignActions(buildOperationPresignOptions(options));
+  const { confirmCreateObject, openCreateObjectDialog } = useObjectCreationActions({
+    activeTab: state.activeTab,
+    api,
+    closeContextMenus: contextMenuActions.closeContextMenus,
+    dialog: state.dialog,
+    latestActiveTab: snapshotActions.latestActiveTab,
+    page: state.page,
+    setDialog: setters.setDialog,
+    setObjectPage: setters.setObjectPage,
+  });
   const { confirmTags } = useTagActions(buildOperationTagOptions(options));
   const { confirmMetadata } = useMetadataActions(buildOperationMetadataOptions(options));
   const { confirmDelete, requestDelete } = useObjectDeleteActions(
@@ -57,12 +68,14 @@ export function useAppObjectOperationActions({
   });
 
   return {
+    confirmCreateObject,
     confirmDelete,
     confirmMetadata,
     confirmPresign,
     confirmRename,
     confirmTags,
     openRenameDialog,
+    openCreateObjectDialog,
     calculateFolderSize,
     requestDelete,
   };

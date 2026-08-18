@@ -43,6 +43,15 @@ export type CoreDelegationFixtures = {
   };
   s3: {
     bucketVersioning: MockFn<() => Promise<string>>;
+    createObject: MockFn<
+      () => Promise<{
+        displayName: string;
+        id: string;
+        key: string;
+        size: number;
+        type: string;
+      }>
+    >;
     deleteBucket: MockFn<() => Promise<undefined>>;
     directJump: MockFn<() => Promise<{ rows: { rows: unknown[] }; treatedAs: string }>>;
     headObject: MockFn<() => Promise<{ key: string }>>;

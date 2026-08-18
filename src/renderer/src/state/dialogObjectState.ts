@@ -1,5 +1,6 @@
 import type { deleteConfirmationPlan } from "../../../shared/model.js";
 import type {
+  CreateObjectKind,
   ObjectRow,
   PresignResult,
   RemoteCopyMode,
@@ -15,6 +16,13 @@ export interface MetadataDialogValues {
   cacheControl?: string;
   userMetadata: Record<string, string>;
 }
+
+export type CreateObjectDialogState = DialogFeedbackState & {
+  kind: "create-object";
+  objectKind: CreateObjectKind;
+  name: string;
+  source: DialogSource;
+};
 
 export type ConfirmDeleteDialogState = DialogFeedbackState & {
   kind: "confirm-delete";
@@ -69,6 +77,7 @@ export type PresignDialogState = DialogFeedbackState & {
 };
 
 export type ObjectDialogState =
+  | CreateObjectDialogState
   | ConfirmDeleteDialogState
   | RenameDialogState
   | TagsDialogState
