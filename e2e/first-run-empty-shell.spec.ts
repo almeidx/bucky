@@ -40,6 +40,10 @@ test("guides keyboard and responsive first-run setup without inactive browser ch
     await createConnection.click();
     const createDialog = page.getByRole("dialog", { name: "New Connection" });
     await expect(createDialog).toBeVisible();
+    await expect(createDialog).toHaveAccessibleDescription(
+      "Choose a provider template and review its defaults.",
+    );
+    await expect(createDialog.getByLabel("Display name")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(createDialog).toHaveCount(0);
     await expect(createConnection).toBeFocused();

@@ -61,7 +61,7 @@ export function ConnectionFormSections({
       <DialogFormHeaderGroup error={error}>
         <ConnectionFormHeader connection={connection} provider={values.provider} />
       </DialogFormHeaderGroup>
-      <DialogScrollableBody>
+      <DialogScrollableBody viewportClassName="scroll-fade overscroll-contain">
         <ConnectionFormImportSlot
           connection={connection}
           importAvailable={importAvailable}

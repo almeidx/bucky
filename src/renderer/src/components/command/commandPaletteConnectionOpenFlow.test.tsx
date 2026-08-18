@@ -1,6 +1,6 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { installAppTestHooks, renderWithMockApi } from "../../test/appTestHarness.js";
@@ -28,6 +28,8 @@ describe("command palette connection open flow", () => {
   it("opens the new connection form from the command palette", async () => {
     await renderWithMockApi();
     const user = userEvent.setup();
+    const opener = await screen.findByRole("textbox", { name: "Path or S3 URI" });
+    opener.focus();
 
     await user.keyboard("{Control>}k{/Control}");
     await user.click(screen.getByRole("option", { name: "New Connection" }));
@@ -35,9 +37,18 @@ describe("command palette connection open flow", () => {
     const dialog = await screen.findByRole("dialog", { name: "New Connection" });
     const connectionDialog = within(dialog);
     expect(connectionDialog.getByRole("heading", { name: "New Connection" })).toBeInTheDocument();
-    expect(connectionDialog.getByLabelText("Display name")).toHaveValue("");
+    const displayName = connectionDialog.getByLabelText("Display name");
+    expect(displayName).toHaveValue("");
+    await waitFor(() => expect(displayName).toHaveFocus());
     expect(connectionDialog.getByLabelText("Provider")).toHaveValue("custom");
     expect(connectionDialog.getByLabelText("Endpoint URL")).toHaveValue("");
     expect(connectionDialog.getByLabelText("Region")).toHaveValue("us-east-1");
+
+    await user.keyboard("{Escape}");
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "New Connection" })).not.toBeInTheDocument(),
+    );
+    await waitFor(() => expect(opener).toHaveFocus());
   });
 });

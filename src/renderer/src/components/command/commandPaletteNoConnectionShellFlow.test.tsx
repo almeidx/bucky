@@ -27,16 +27,17 @@ describe("command palette no-connection shell flow", () => {
     const dialog = await screen.findByRole("dialog", { name: "New Connection" });
     const connectionDialog = within(dialog);
     expect(connectionDialog.getByRole("heading", { name: "New Connection" })).toBeInTheDocument();
+    expect(dialog).toHaveAccessibleDescription(
+      "Choose a provider template and review its defaults.",
+    );
     expect(connectionDialog.getByLabelText("Display name")).toHaveValue("");
     expect(connectionDialog.getByLabelText("Provider")).toHaveValue("custom");
     expect(connectionDialog.getByLabelText("Endpoint URL")).toHaveValue("");
 
     const backdrop = document.querySelector("[data-slot='dialog-overlay']");
     expect(backdrop).toBeInstanceOf(HTMLElement);
-    await waitFor(() =>
-      expect(connectionDialog.getByRole("button", { name: "Import connections" })).toHaveFocus(),
-    );
-    expect(connectionDialog.getByRole("button", { name: "Cancel" })).not.toHaveFocus();
+    await waitFor(() => expect(connectionDialog.getByLabelText("Display name")).toHaveFocus());
+    expect(connectionDialog.getByRole("button", { name: "Import connections" })).not.toHaveFocus();
     fireEvent.click(backdrop as HTMLElement);
 
     await waitFor(() =>

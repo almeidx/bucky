@@ -54,13 +54,24 @@ describe("command native menu flow", () => {
 
   it("uses native menu commands without rendering a duplicate app menu", async () => {
     const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
 
     expect(screen.queryByRole("button", { name: "Providers menu" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "File menu" })).not.toBeInTheDocument();
+    const opener = await screen.findByRole("textbox", { name: "Path or S3 URI" });
+    opener.focus();
 
     await emitNativeMenuCommand(api, "new-connection");
 
-    expect(await screen.findByRole("dialog", { name: "New Connection" })).toBeInTheDocument();
+    const dialog = await screen.findByRole("dialog", { name: "New Connection" });
+    await waitFor(() => expect(within(dialog).getByLabelText("Display name")).toHaveFocus());
+
+    await user.keyboard("{Escape}");
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "New Connection" })).not.toBeInTheDocument(),
+    );
+    await waitFor(() => expect(opener).toHaveFocus());
   });
 
   it("ignores native layout commands before the startup snapshot loads", async () => {

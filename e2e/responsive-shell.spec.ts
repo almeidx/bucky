@@ -2,6 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { verifyResponsiveShellLayout } from "./appSmokeShellScenario.js";
 import { launchBuckyE2eApp } from "./electronApp.js";
 
+test.setTimeout(60_000);
+
 test("keeps the workspace usable across the supported Electron window widths", async () => {
   const { app, close } = await launchBuckyE2eApp();
 

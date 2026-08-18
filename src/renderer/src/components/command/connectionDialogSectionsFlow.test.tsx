@@ -31,6 +31,7 @@ describe("connection dialog sections flow", () => {
     ).not.toBeInTheDocument();
     const scrollViewport = dialog.querySelector("[data-slot='scroll-area-viewport']");
     expect(scrollViewport).toBeInstanceOf(HTMLElement);
+    expect(scrollViewport).toHaveClass("overscroll-contain", "scroll-fade");
     expect(scrollViewport).toContainElement(connectionDialog.getByLabelText("Provider"));
     expect(scrollViewport).not.toContainElement(
       connectionDialog.getByRole("heading", { name: "New Connection" }),

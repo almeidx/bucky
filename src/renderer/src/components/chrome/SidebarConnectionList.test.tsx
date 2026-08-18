@@ -14,12 +14,13 @@ afterEach(() => {
 describe("SidebarConnectionList", () => {
   it("renders connection row status and dispatches selection by id", async () => {
     const onSelectConnection = vi.fn<(connectionId: ConnectionId) => void>();
+    const onNewConnection = vi.fn<() => void>();
     const user = userEvent.setup();
 
     render(
       <SidebarProvider>
         <SidebarConnectionList
-          onNewConnection={vi.fn<() => void>()}
+          onNewConnection={onNewConnection}
           rows={[
             {
               active: true,
@@ -63,9 +64,14 @@ describe("SidebarConnectionList", () => {
       "Backblaze B2 S3 · us-west-004 · B2...TEST",
     );
     expect(document.getElementById(archiveDescriptionIds[1] ?? "")).toHaveTextContent("loading");
+    const create = screen.getByRole("button", { name: "New connection" });
+    expect(create).toHaveAttribute("data-slot", "sidebar-menu-button");
+    expect(create).toHaveAttribute("data-connection-dialog-opener", "sidebar");
 
+    await user.click(create);
     await user.click(audit);
 
+    expect(onNewConnection).toHaveBeenCalledOnce();
     expect(onSelectConnection).toHaveBeenCalledWith("connection-audit");
   });
 
@@ -85,6 +91,7 @@ describe("SidebarConnectionList", () => {
 
     const create = screen.getByRole("button", { name: "New connection" });
     expect(create).toHaveAttribute("data-slot", "sidebar-menu-button");
+    expect(create).toHaveAttribute("data-size", "lg");
     await user.click(create);
     expect(onNewConnection).toHaveBeenCalledOnce();
   });

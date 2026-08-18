@@ -27,21 +27,22 @@ export function SidebarConnectionList({
   rows,
   onSelectConnection,
 }: SidebarConnectionListProps): ReactElement {
-  if (rows.length === 0) {
-    return (
-      <SidebarMenu aria-label="Connection actions">
-        <SidebarMenuItem>
-          <SidebarMenuButton onClick={onNewConnection} size="lg" type="button">
-            <Plus />
-            <span>New connection</span>
-          </SidebarMenuButton>
-        </SidebarMenuItem>
-      </SidebarMenu>
-    );
-  }
-
   return (
-    <SidebarMenu>
+    <SidebarMenu aria-label="Connections">
+      <SidebarMenuItem>
+        <SidebarMenuButton
+          aria-label="New connection"
+          data-connection-dialog-opener="sidebar"
+          onClick={onNewConnection}
+          size={rows.length === 0 ? "lg" : "default"}
+          tooltip="New connection"
+          type="button"
+          variant="outline"
+        >
+          <Plus />
+          <span>New connection</span>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
       {rows.map((connection) => {
         const description = buildSidebarRowDescriptionModel("connection", connection.id, [
           connection.providerSummary,
