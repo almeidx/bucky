@@ -40,6 +40,7 @@ export function createConnectionEditorSaveAction({
       setDialog({ kind: "none" });
     } catch (error) {
       const failure = connectionSaveFailedStatus(error);
+      const plaintextConsentRequired = isPlaintextConsentRequiredError(error);
       setObjectPage((current) => ({
         ...current,
         status: failure,
@@ -48,8 +49,8 @@ export function createConnectionEditorSaveAction({
         current.kind === "connection"
           ? {
               ...current,
-              error: failure,
-              ...(isPlaintextConsentRequiredError(error) ? { plaintextConsentRequired: true } : {}),
+              error: plaintextConsentRequired ? undefined : failure,
+              ...(plaintextConsentRequired ? { plaintextConsentRequired: true } : {}),
             }
           : current,
       );

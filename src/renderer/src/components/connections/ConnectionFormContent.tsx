@@ -9,6 +9,7 @@ interface ConnectionFormContentProps extends Omit<ConnectionFormProps, "onSubmit
   form: ConnectionFormApi;
   keyringAvailable: boolean | undefined;
   plaintextConsentRequired: boolean | undefined;
+  submissionPending: boolean;
   applyProviderTemplate(provider: ConnectionFormValues["provider"]): ProviderTemplateFieldUpdates;
   markAddressingEdited(): void;
   markEndpointEdited(): void;
@@ -29,6 +30,7 @@ export function ConnectionFormContent({
   importingCandidateId,
   keyringAvailable,
   plaintextConsentRequired,
+  submissionPending,
   testing,
   validation,
   applyProviderTemplate,
@@ -61,7 +63,8 @@ export function ConnectionFormContent({
           importUnavailableMessage={importUnavailableMessage}
           importingCandidateId={importingCandidateId}
           isSubmitting={isSubmitting}
-          showPlaintextConsentError={plaintextConsentRequired === true}
+          focusPlaintextConsent={plaintextConsentRequired === true}
+          submissionPending={submissionPending}
           testing={testing}
           validation={validation}
           values={values}

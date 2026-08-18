@@ -1,4 +1,4 @@
-import { useRef, type ReactElement } from "react";
+import { useRef, useState, type ReactElement } from "react";
 import type { ConnectionMetadata } from "../../../../shared/types.js";
 import { useRendererKeyringAvailable } from "../../state/rendererSnapshotCapabilitySelectors.js";
 import { DIALOG_FORM_LAYOUT_CLASS_NAME } from "../dialogs/DialogScrollableBody.js";
@@ -31,6 +31,7 @@ export function ConnectionForm({
   onRemove,
 }: ConnectionFormProps): ReactElement {
   const formElementRef = useRef<HTMLFormElement>(null);
+  const [submissionPending, setSubmissionPending] = useState(false);
   const keyringAvailable = useRendererKeyringAvailable();
   const securityOptions = { keyringAvailable, forcePlaintextConsent: plaintextConsentRequired };
   const {
@@ -41,7 +42,14 @@ export function ConnectionForm({
     markRegionEdited,
   } = useConnectionForm({
     connection,
-    onSubmit,
+    onSubmit: async (values) => {
+      setSubmissionPending(true);
+      try {
+        await onSubmit(values);
+      } finally {
+        setSubmissionPending(false);
+      }
+    },
     onSubmitInvalid: (values) => {
       const formElement = formElementRef.current;
       if (formElement) {
@@ -83,6 +91,7 @@ export function ConnectionForm({
             validation={validation}
             keyringAvailable={keyringAvailable}
             plaintextConsentRequired={plaintextConsentRequired}
+            submissionPending={submissionPending}
             applyProviderTemplate={applyProviderTemplate}
             markAddressingEdited={markAddressingEdited}
             markEndpointEdited={markEndpointEdited}
@@ -112,13 +121,19 @@ function focusFirstInvalidConnectionControl(
   }
 
   const invalidFieldNames = new Set(Object.keys(submitErrors.fields));
-  const invalidControl = Array.from(formElement.elements).find(
+  const invalidFormControl = Array.from(formElement.elements).find(
     (control): control is HTMLElement =>
       control instanceof HTMLElement && invalidFieldNames.has(control.getAttribute("name") ?? ""),
   );
-  if (!invalidControl) {
+  if (!invalidFormControl) {
     return;
   }
+  const invalidControl =
+    invalidFormControl
+      .closest('[data-slot="field"]')
+      ?.querySelector<HTMLElement>(
+        '[data-slot="checkbox"], input:not([type="hidden"]), select, textarea',
+      ) ?? invalidFormControl;
 
   invalidControl.focus({ preventScroll: true });
   const focusedControl =

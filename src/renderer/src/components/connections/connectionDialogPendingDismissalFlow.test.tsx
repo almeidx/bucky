@@ -23,12 +23,19 @@ describe("connection dialog pending dismissal flow", () => {
     await saveConnection(user);
 
     const dialog = await screen.findByRole("dialog", { name: "Connection" });
+    const displayName = within(dialog).getByLabelText("Display name");
+    const skipTlsVerification = within(dialog).getByRole("checkbox", {
+      name: "Skip TLS verification",
+    });
     expect(within(dialog).queryByRole("button", { name: "Close dialog" })).not.toBeInTheDocument();
     await waitFor(() =>
       expect(within(dialog).getByRole("button", { name: "Saving connection" })).toBeDisabled(),
     );
     expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeDisabled();
     expect(dialog.querySelector("form")).toHaveAttribute("aria-busy", "true");
+    expect(displayName).toBeDisabled();
+    expect(skipTlsVerification).toHaveAttribute("aria-disabled", "true");
+    expect(skipTlsVerification).toHaveAttribute("tabindex", "-1");
 
     await user.keyboard("{Escape}");
     expect(screen.getByRole("dialog", { name: "Connection" })).toBeInTheDocument();
@@ -43,6 +50,9 @@ describe("connection dialog pending dismissal flow", () => {
       expect(within(dialog).getByRole("button", { name: "Save connection" })).toBeEnabled(),
     );
     expect(dialog.querySelector("form")).toHaveAttribute("aria-busy", "false");
+    expect(displayName).toBeEnabled();
+    expect(skipTlsVerification).not.toHaveAttribute("aria-disabled");
+    expect(skipTlsVerification).toHaveAttribute("tabindex", "0");
     expect(await within(dialog).findByRole("alert", { name: "Action failed" })).toHaveTextContent(
       "Connection save failed: Save failed.",
     );
@@ -66,10 +76,12 @@ describe("connection dialog pending dismissal flow", () => {
     await user.click(screen.getByRole("button", { name: "Test connection" }));
 
     const dialog = await screen.findByRole("dialog", { name: "Connection" });
+    const customCaBundlePath = within(dialog).getByLabelText("Custom CA bundle path");
     await waitFor(() =>
       expect(within(dialog).getByRole("button", { name: "Testing connection" })).toBeDisabled(),
     );
     expect(dialog.querySelector("form")).toHaveAttribute("aria-busy", "true");
+    expect(customCaBundlePath).toBeDisabled();
 
     await user.keyboard("{Escape}");
     expect(screen.getByRole("dialog", { name: "Connection" })).toBeInTheDocument();
@@ -84,6 +96,7 @@ describe("connection dialog pending dismissal flow", () => {
       expect(within(dialog).getByRole("button", { name: "Test connection" })).toBeEnabled(),
     );
     expect(dialog.querySelector("form")).toHaveAttribute("aria-busy", "false");
+    expect(customCaBundlePath).toBeEnabled();
 
     await user.keyboard("{Escape}");
     await waitFor(() =>

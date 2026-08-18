@@ -146,7 +146,7 @@ describe("connectionEditorActionRunner", () => {
     expect(harness.dialog).toEqual({
       kind: "connection",
       plaintextConsentRequired: true,
-      error: `Connection save failed: Error invoking remote method: ${PLAINTEXT_CONSENT_REQUIRED_ERROR}`,
+      error: undefined,
     });
     expect(harness.page.status).toContain(PLAINTEXT_CONSENT_REQUIRED_ERROR);
   });

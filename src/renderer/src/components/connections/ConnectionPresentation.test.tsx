@@ -109,10 +109,31 @@ describe("connection presentation", () => {
     );
 
     expect(screen.getAllByRole("alert")).toHaveLength(2);
-    expect(screen.getByText("Credentials will be sent over unencrypted HTTP.")).toHaveAttribute(
-      "data-slot",
-      "alert-description",
+    expect(screen.getByRole("alert", { name: "TLS verification disabled" })).toHaveTextContent(
+      "Server certificates will not be verified",
     );
+    expect(
+      screen.getByRole("alert", { name: "Unencrypted credential transport" }),
+    ).toHaveTextContent(
+      "This HTTP endpoint sends credentials and data without transport encryption",
+    );
+
+    rerender(
+      <ConnectionSecurityWarnings
+        acceptedHttpWarning
+        acceptedTlsWarning
+        requiresHttpWarning
+        requiresTlsWarning
+        skipTlsVerify
+      />,
+    );
+    expect(screen.getAllByRole("alert")).toHaveLength(2);
+    expect(screen.getByRole("alert", { name: "TLS verification risk accepted" })).toHaveTextContent(
+      "TLS verification risk accepted",
+    );
+    expect(
+      screen.getByRole("alert", { name: "Unencrypted credential transport accepted" }),
+    ).toHaveTextContent("HTTP credential risk accepted");
 
     rerender(<ConnectionImportWarningMessage>Import unavailable.</ConnectionImportWarningMessage>);
 

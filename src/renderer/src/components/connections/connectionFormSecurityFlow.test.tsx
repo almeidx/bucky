@@ -20,6 +20,11 @@ describe("connection form security flow", () => {
     const user = userEvent.setup();
 
     await openNewConnectionForm(user);
+    expect(
+      screen.queryByRole("checkbox", {
+        name: "I understand and accept sending credentials over HTTP",
+      }),
+    ).not.toBeInTheDocument();
     await fillNewConnectionForm(user, {
       displayName: "Local MinIO",
       endpoint: "HTTP://127.0.0.1:9000",
@@ -29,16 +34,23 @@ describe("connection form security flow", () => {
     });
 
     expect(
-      await screen.findByText("Credentials will be sent over unencrypted HTTP."),
-    ).toBeInTheDocument();
+      await screen.findByRole("alert", { name: "Unencrypted credential transport" }),
+    ).toHaveTextContent(
+      "This HTTP endpoint sends credentials and data without transport encryption",
+    );
     const acceptHttpWarning = screen.getByRole("checkbox", {
-      name: "Accept HTTP credential warning",
+      name: "I understand and accept sending credentials over HTTP",
     });
     expect(acceptHttpWarning).toHaveAttribute("data-slot", "checkbox");
     expect(acceptHttpWarning).toHaveAttribute("aria-required", "true");
     expect(
-      screen.getByText("Accept HTTP credential warning", { selector: "label" }),
+      screen.getByText("I understand and accept sending credentials over HTTP", {
+        selector: "label",
+      }),
     ).toHaveAttribute("for", "connection-accept-http-warning");
+    expect(acceptHttpWarning).toHaveAccessibleDescription(
+      /sends credentials and data without transport encryption/u,
+    );
     const acceptHttpWarningInput = document.querySelector("input#connection-accept-http-warning");
     expect(acceptHttpWarningInput).toBeInstanceOf(HTMLInputElement);
     expect(acceptHttpWarningInput).toHaveAttribute("name", "acceptedHttpWarning");
@@ -51,7 +63,7 @@ describe("connection form security flow", () => {
     expect(acceptHttpWarning).toHaveAttribute("aria-invalid", "true");
     expect(acceptHttpWarning).toHaveAttribute(
       "aria-describedby",
-      "connection-accept-http-warning-error",
+      "connection-http-warning-description connection-accept-http-warning-error",
     );
     expect(acceptHttpWarningError).toHaveAttribute("id", "connection-accept-http-warning-error");
     expect(acceptHttpWarning.closest('[data-slot="field"]')).toHaveAttribute(
@@ -60,6 +72,27 @@ describe("connection form security flow", () => {
     );
 
     await user.click(acceptHttpWarning);
+    expect(
+      screen.getByRole("alert", { name: "Unencrypted credential transport accepted" }),
+    ).toHaveTextContent("HTTP credential risk accepted");
+
+    await user.clear(screen.getByLabelText("Endpoint URL"));
+    await user.type(screen.getByLabelText("Endpoint URL"), "https://localhost:9000");
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("checkbox", {
+          name: "I understand and accept sending credentials over HTTP",
+        }),
+      ).not.toBeInTheDocument(),
+    );
+
+    await user.clear(screen.getByLabelText("Endpoint URL"));
+    await user.type(screen.getByLabelText("Endpoint URL"), "HTTP://127.0.0.1:9000");
+    const renewedHttpWarning = await screen.findByRole("checkbox", {
+      name: "I understand and accept sending credentials over HTTP",
+    });
+    expect(renewedHttpWarning).not.toBeChecked();
+    await user.click(renewedHttpWarning);
     await saveNewConnectionForm(user);
 
     await waitFor(() =>
@@ -93,9 +126,7 @@ describe("connection form security flow", () => {
     await user.type(screen.getByLabelText("Secret access key"), "secret-key");
 
     expect(
-      screen.queryByText(
-        "TLS certificate verification is disabled. Prefer a custom CA bundle whenever possible.",
-      ),
+      screen.queryByRole("alert", { name: "TLS verification disabled" }),
     ).not.toBeInTheDocument();
 
     const skipTlsVerify = screen.getByRole("checkbox", { name: "Skip TLS verification" });
@@ -112,18 +143,21 @@ describe("connection form security flow", () => {
     await user.click(skipTlsVerify);
 
     expect(
-      await screen.findByText(
-        "TLS certificate verification is disabled. Prefer a custom CA bundle whenever possible.",
-      ),
-    ).toBeInTheDocument();
+      await screen.findByRole("alert", { name: "TLS verification disabled" }),
+    ).toHaveTextContent("Server certificates will not be verified");
 
     const acceptTlsWarning = screen.getByRole("checkbox", {
-      name: "Accept TLS verification warning",
+      name: "I understand and accept the TLS verification risk",
     });
     expect(acceptTlsWarning).toHaveAttribute("aria-required", "true");
     expect(
-      screen.getByText("Accept TLS verification warning", { selector: "label" }),
+      screen.getByText("I understand and accept the TLS verification risk", {
+        selector: "label",
+      }),
     ).toHaveAttribute("for", "connection-accept-tls-warning");
+    expect(acceptTlsWarning).toHaveAccessibleDescription(
+      /Server certificates will not be verified/u,
+    );
     const acceptTlsWarningInput = document.querySelector("input#connection-accept-tls-warning");
     expect(acceptTlsWarningInput).toBeInstanceOf(HTMLInputElement);
     expect(acceptTlsWarningInput).toHaveAttribute("name", "acceptedTlsWarning");
@@ -137,11 +171,29 @@ describe("connection form security flow", () => {
     expect(acceptTlsWarning).toHaveAttribute("aria-invalid", "true");
     expect(acceptTlsWarning).toHaveAttribute(
       "aria-describedby",
-      "connection-accept-tls-warning-error",
+      "connection-tls-warning-description connection-accept-tls-warning-error",
     );
     expect(acceptTlsWarningError).toHaveAttribute("id", "connection-accept-tls-warning-error");
 
     await user.click(acceptTlsWarning);
+    expect(screen.getByRole("alert", { name: "TLS verification risk accepted" })).toHaveTextContent(
+      "TLS verification risk accepted",
+    );
+
+    await user.click(skipTlsVerify);
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("checkbox", {
+          name: "I understand and accept the TLS verification risk",
+        }),
+      ).not.toBeInTheDocument(),
+    );
+    await user.click(skipTlsVerify);
+    const renewedTlsWarning = await screen.findByRole("checkbox", {
+      name: "I understand and accept the TLS verification risk",
+    });
+    expect(renewedTlsWarning).not.toBeChecked();
+    await user.click(renewedTlsWarning);
     await user.click(screen.getByLabelText("Save connection"));
 
     await waitFor(() =>
@@ -160,6 +212,11 @@ describe("connection form security flow", () => {
     const user = userEvent.setup();
 
     await openNewConnectionForm(user);
+    expect(
+      screen.getByRole("checkbox", {
+        name: "I understand and accept plaintext credential storage",
+      }),
+    ).not.toHaveFocus();
     await fillNewConnectionForm(user, {
       displayName: "Local MinIO",
       endpoint: "https://127.0.0.1:9000",
@@ -169,8 +226,12 @@ describe("connection form security flow", () => {
     });
 
     const acceptance = screen.getByRole("checkbox", {
-      name: "Store credentials in the plaintext config file",
+      name: "I understand and accept plaintext credential storage",
     });
+    expect(
+      screen.getByRole("alert", { name: "Plaintext credential storage required" }),
+    ).toHaveTextContent("stores the credentials unencrypted");
+    expect(acceptance).toHaveAccessibleDescription(/unencrypted in Bucky's local config file/u);
     await saveNewConnectionForm(user);
     expect(api.createConnection).not.toHaveBeenCalled();
     expect(
@@ -192,6 +253,7 @@ describe("connection form security flow", () => {
       new Error(`Error invoking remote method: ${PLAINTEXT_CONSENT_REQUIRED_ERROR}`),
     );
     const user = userEvent.setup();
+    const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView");
 
     await openNewConnectionForm(user);
     await fillNewConnectionForm(user, {
@@ -201,21 +263,28 @@ describe("connection form security flow", () => {
       accessKeyId: "AKIA_REACTIVE",
       secretAccessKey: "reactive-secret",
     });
-    await saveNewConnectionForm(user);
+    const save = screen.getByRole("button", { name: "Save connection" });
+    save.focus();
+    expect(save).toHaveFocus();
+    scrollIntoView.mockClear();
+    await user.keyboard("{Enter}");
 
     const acceptance = await screen.findByRole("checkbox", {
-      name: "Store credentials in the plaintext config file",
+      name: "I understand and accept plaintext credential storage",
     });
+    await waitFor(() => expect(acceptance).toHaveFocus());
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
     expect(screen.getByLabelText("Access key ID")).toHaveValue("AKIA_REACTIVE");
     expect(screen.getByLabelText("Secret access key")).toHaveValue("reactive-secret");
     expect(
-      await screen.findByText("Accept plaintext credential storage to save this connection."),
-    ).toBeInTheDocument();
+      screen.getByRole("alert", { name: "Plaintext credential storage required" }),
+    ).toHaveTextContent("Secure storage rejected this save. Nothing was stored");
+    expect(screen.queryByRole("alert", { name: "Action failed" })).not.toBeInTheDocument();
 
     await user.click(acceptance);
     expect(
-      screen.queryByText("Accept plaintext credential storage to save this connection."),
-    ).not.toBeInTheDocument();
+      screen.getByRole("alert", { name: "Plaintext credential storage accepted" }),
+    ).toHaveTextContent("Plaintext credential storage accepted");
   });
 
   it("saves custom CA bundle paths while leaving skip TLS verification off", async () => {
@@ -233,6 +302,9 @@ describe("connection form security flow", () => {
     const customCaBundlePath = screen.getByLabelText("Custom CA bundle path") as HTMLInputElement;
     expect(customCaBundlePath).toHaveAttribute("id", "connection-custom-ca-bundle-path");
     expect(customCaBundlePath.labels?.[0]).toHaveTextContent("Custom CA bundle path");
+    expect(customCaBundlePath).toHaveAccessibleDescription(
+      /Optional path to a PEM CA bundle for verifying this HTTPS endpoint/u,
+    );
     await user.type(customCaBundlePath, "/etc/ssl/minio-ca.pem");
     await user.type(screen.getByLabelText("Pinned buckets"), "backups\nmedia");
 
