@@ -1,5 +1,6 @@
 import { Readable } from "node:stream";
-import type { ConnectionId } from "../../shared/types.js";
+import { createObjectKey } from "../../shared/model.js";
+import type { ConnectionId, CreateObjectKind, CreateObjectRequest } from "../../shared/types.js";
 import { normalizeAdapterObjectIdentity } from "./s3AdapterIdentityInputs.js";
 import {
   normalizeAdapterObjectKey,
@@ -29,6 +30,33 @@ export interface AdapterDeleteInput {
   connectionId: ConnectionId;
   bucket: string;
   keys: string[];
+}
+
+export function normalizeAdapterCreateObjectInput(input: CreateObjectRequest): CreateObjectRequest {
+  const kind = normalizeCreateObjectKind(input.kind);
+  const identity = normalizeAdapterObjectIdentity({
+    connectionId: input.connectionId,
+    bucket: input.bucket,
+    key: createObjectKey(input.prefix, input.name, kind),
+  });
+  if (input.conflictPolicy !== "cancel") {
+    throw new Error("Create object conflict policy must be cancel.");
+  }
+  return {
+    connectionId: identity.connectionId,
+    bucket: identity.bucket,
+    prefix: input.prefix,
+    name: input.name,
+    kind,
+    conflictPolicy: "cancel",
+  };
+}
+
+function normalizeCreateObjectKind(value: unknown): CreateObjectKind {
+  if (value !== "folder" && value !== "text-file") {
+    throw new Error("Create object kind must be folder or text-file.");
+  }
+  return value;
 }
 
 export function normalizeAdapterCopyInput(input: AdapterCopyInput): AdapterCopyInput {

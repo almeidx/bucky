@@ -7,6 +7,8 @@ const WORKSPACE_TOOLBAR_CONTROL_SELECTOR = "[data-workspace-toolbar-control]";
 type WorkspaceToolbarControl =
   | "actions-menu"
   | "inspector"
+  | "new-folder"
+  | "new-text-file"
   | "refresh"
   | "theme"
   | "transfers"
@@ -125,6 +127,8 @@ function isWorkspaceToolbarControl(value: string | undefined): value is Workspac
   return (
     value === "actions-menu" ||
     value === "inspector" ||
+    value === "new-folder" ||
+    value === "new-text-file" ||
     value === "refresh" ||
     value === "theme" ||
     value === "transfers" ||

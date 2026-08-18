@@ -37,6 +37,11 @@ describe("workspaceToolbarModel", () => {
         disabled: false,
         tooltip: "Back",
       },
+      createButton: {
+        ariaLabel: "Create folder or text file",
+        disabled: false,
+        tooltip: "Create folder or text file",
+      },
       filterText: "manifest",
       forwardButton: {
         ariaLabel: "Forward",
@@ -84,6 +89,7 @@ describe("workspaceToolbarModel", () => {
       }),
     ).toMatchObject({
       backButton: { disabled: true },
+      createButton: { disabled: true },
       filterText: "manifest",
       forwardButton: { disabled: true },
       inspectorButton: {
@@ -106,6 +112,7 @@ describe("workspaceToolbarModel", () => {
       }),
     ).toMatchObject({
       backButton: { disabled: true },
+      createButton: { disabled: true },
       filterText: "",
       forwardButton: { disabled: true },
       pathValue: "",

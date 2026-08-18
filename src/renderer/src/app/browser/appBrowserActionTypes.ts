@@ -9,7 +9,11 @@ import type { ViewStateActions } from "../../components/browser/view-state/useVi
 import type { SidebarNavigationActions } from "../../components/chrome/useSidebarNavigationActions.js";
 import type { TabLifecycleActions } from "../../components/chrome/useTabLifecycleActions.js";
 import type { RowSoftCeilingActions } from "../../components/dialogs/useRowSoftCeilingActions.js";
-import type { BucketContextMenuState, ContextMenuState } from "../../state/contextMenuStore.js";
+import type {
+  BucketContextMenuState,
+  ContextMenuState,
+  WorkspaceContextMenuState,
+} from "../../state/contextMenuStore.js";
 import type { DialogStateUpdater } from "../../state/dialogStore.js";
 import type { PreviewRequestState } from "../../state/requestLifecycleStore.js";
 import type { DirectJumpActions } from "../direct-jump/useDirectJumpActions.js";
@@ -37,6 +41,7 @@ export interface AppBrowserActionsOptions {
     closeContextMenus(): void;
     showBucketContextMenu(menu: BucketContextMenuState): void;
     showContextMenu(menu: ContextMenuState): void;
+    showWorkspaceContextMenu(menu: WorkspaceContextMenuState): void;
   };
   refs: {
     tableRef: RefObject<HTMLDivElement | null>;

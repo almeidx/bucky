@@ -2,6 +2,7 @@ import {
   closeContextMenus,
   showBucketContextMenu,
   showContextMenu,
+  showWorkspaceContextMenu,
 } from "../../state/contextMenuStore.js";
 import { setDialog } from "../../state/dialogStore.js";
 import { setPreviewRequest } from "../../state/requestLifecycleStore.js";
@@ -37,6 +38,7 @@ export function buildCoreBrowserActionsOptions(
       closeContextMenus,
       showBucketContextMenu,
       showContextMenu,
+      showWorkspaceContextMenu,
     },
     refs: { tableRef: refs.tableRef },
     regionPromptActions,

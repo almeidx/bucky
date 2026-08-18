@@ -5,10 +5,15 @@ import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BucketSummary, ObjectRow } from "../../../../shared/types.js";
 import type { CopyContextSource, DialogSource } from "../../state/dialogSources.js";
-import type { BucketContextMenuState, ContextMenuState } from "../../state/contextMenuStore.js";
+import type {
+  BucketContextMenuState,
+  ContextMenuState,
+  WorkspaceContextMenuState,
+} from "../../state/contextMenuStore.js";
 import { AppBucketContextMenu } from "./AppBucketContextMenu.js";
 import type { AppContextMenuBindings } from "./appContextMenuBindings.js";
 import { AppSelectionContextMenu } from "./AppSelectionContextMenu.js";
+import { AppWorkspaceContextMenu } from "./AppWorkspaceContextMenu.js";
 import { bucketMenu, objectMenu } from "./contextMenuTestFixtures.js";
 
 afterEach(() => {
@@ -29,10 +34,32 @@ describe("AppContextMenu branches", () => {
       "data-variant",
       "destructive",
     );
+    expect(within(renderedMenu).queryByRole("menuitem", { name: "New Folder" })).toBeNull();
     await userEvent.click(within(renderedMenu).getByRole("menuitem", { name: "Copy S3 URIs" }));
 
     expect(onClose).toHaveBeenCalledOnce();
     expect(bindings.copySelection).toHaveBeenCalledWith("uri", menu.rows, menu.source);
+  });
+
+  it("renders distinct empty-workspace creation actions against the captured source", async () => {
+    const bindings = createBindings();
+    const onClose = vi.fn<() => void>();
+    const menu = {
+      x: 120,
+      y: 80,
+      source: objectMenu().source,
+    } satisfies WorkspaceContextMenuState;
+
+    render(<AppWorkspaceContextMenu bindings={bindings} contextMenu={menu} onClose={onClose} />);
+
+    const renderedMenu = screen.getByRole("menu", { name: "Empty file list actions" });
+    expect(within(renderedMenu).queryByRole("menuitem", { name: "Delete" })).toBeNull();
+    await userEvent.click(within(renderedMenu).getByRole("menuitem", { name: "New Folder" }));
+
+    expect(onClose).toHaveBeenCalled();
+    await vi.waitFor(() =>
+      expect(bindings.openCreateObjectDialog).toHaveBeenCalledWith("folder", menu.source),
+    );
   });
 
   it("binds and renders the active bucket context menu branch", async () => {
@@ -68,6 +95,7 @@ function createBindings(): AppContextMenuBindings {
     copyText: vi.fn<(label: string, value: string, source?: CopyContextSource) => void>(),
     openBucketInNewTab: vi.fn<(bucketName: string) => void>(),
     openCopyDialog: vi.fn<(rows: ObjectRow[], source: DialogSource) => void>(),
+    openCreateObjectDialog: vi.fn<AppContextMenuBindings["openCreateObjectDialog"]>(),
     openFolderInNewTab: vi.fn<(row: ObjectRow) => void>(),
     openMetadataDialog: vi.fn<(key: string) => void>(),
     openPresignDialog: vi.fn<(key: string) => void>(),

@@ -13,6 +13,7 @@ export {
 } from "./s3AdapterInputPrimitives.js";
 export {
   normalizeAdapterCopyInput,
+  normalizeAdapterCreateObjectInput,
   normalizeAdapterDeleteInput,
   normalizeAdapterPutObjectInput,
   type AdapterCopyInput,

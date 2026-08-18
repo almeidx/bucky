@@ -18,6 +18,7 @@ export type {
 } from "./dialogLoadState.js";
 export type {
   ConfirmDeleteDialogState,
+  CreateObjectDialogState,
   MetadataDialogState,
   MetadataDialogValues,
   ObjectDialogState,

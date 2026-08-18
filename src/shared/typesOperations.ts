@@ -6,6 +6,17 @@ import type {
   RemoteCopyMode,
 } from "./typesCore.js";
 
+export type CreateObjectKind = "folder" | "text-file";
+
+export interface CreateObjectRequest {
+  connectionId: ConnectionId;
+  bucket: string;
+  prefix: string;
+  name: string;
+  kind: CreateObjectKind;
+  conflictPolicy: "cancel";
+}
+
 export type {
   DeleteObjectOutcome,
   OperationDetail,

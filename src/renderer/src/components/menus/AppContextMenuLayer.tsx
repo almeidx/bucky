@@ -1,13 +1,15 @@
 import { createContext, useContext, type ReactElement, type ReactNode } from "react";
-import { useBucketContextMenu, useContextMenu } from "../../state/contextMenuStore.js";
+import { useContextMenuState } from "../../state/contextMenuStore.js";
 import { AppBucketContextMenu } from "./AppBucketContextMenu.js";
 import { type AppContextMenuBindings } from "./appContextMenuBindings.js";
 import { AppSelectionContextMenu } from "./AppSelectionContextMenu.js";
+import { AppWorkspaceContextMenu } from "./AppWorkspaceContextMenu.js";
 
 export interface AppContextMenuLayerProps extends AppContextMenuBindings {
   children?: ReactNode;
   closeBucketContextMenu(): void;
   closeContextMenu(): void;
+  closeWorkspaceContextMenu(): void;
 }
 
 type AppContextMenuLayerValue = Omit<AppContextMenuLayerProps, "children">;
@@ -30,10 +32,10 @@ export function AppContextMenuLayer({
   children,
   closeBucketContextMenu,
   closeContextMenu,
+  closeWorkspaceContextMenu,
   ...menuBindings
 }: AppContextMenuLayerProps): ReactElement {
-  const bucketContextMenu = useBucketContextMenu();
-  const contextMenu = useContextMenu();
+  const { bucketContextMenu, contextMenu, workspaceContextMenu } = useContextMenuState();
 
   return (
     <AppContextMenuLayerContext.Provider
@@ -41,6 +43,7 @@ export function AppContextMenuLayer({
         ...menuBindings,
         closeBucketContextMenu,
         closeContextMenu,
+        closeWorkspaceContextMenu,
       }}
     >
       {children}
@@ -56,6 +59,13 @@ export function AppContextMenuLayer({
           bindings={menuBindings}
           bucketContextMenu={bucketContextMenu}
           onClose={closeBucketContextMenu}
+        />
+      )}
+      {workspaceContextMenu && (
+        <AppWorkspaceContextMenu
+          bindings={menuBindings}
+          contextMenu={workspaceContextMenu}
+          onClose={closeWorkspaceContextMenu}
         />
       )}
     </AppContextMenuLayerContext.Provider>

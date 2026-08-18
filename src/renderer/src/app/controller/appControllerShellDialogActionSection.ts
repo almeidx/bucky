@@ -13,6 +13,7 @@ export function buildShellDialogActions({
   transferActions,
 }: AppControllerShellActionsInput): AppControllerShellActions["dialogs"] {
   return {
+    confirmCreateObject: objectActions.confirmCreateObject,
     saveConnection: connectionActions.editorActions.saveConnection,
     confirmDelete: objectActions.confirmDelete,
     confirmRename: objectActions.confirmRename,

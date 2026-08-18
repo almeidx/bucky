@@ -4,6 +4,7 @@ import type { AppControllerSurfaceActionsOptions } from "./appControllerSurfaceA
 export function buildSurfaceWorkspaceTopBarActionsOptions({
   browserActions,
   chromeActions,
+  objectActions,
   transferActions,
 }: AppControllerSurfaceActionsOptions): WorkspaceTopBarActionsOptions {
   const {
@@ -24,6 +25,7 @@ export function buildSurfaceWorkspaceTopBarActionsOptions({
     layoutActions: { setDiagnosticsOpen, toggleInspector, toggleTransferDrawer },
   } = chromeActions;
   const { requestUpload } = transferActions;
+  const { openCreateObjectDialog } = objectActions;
 
   return {
     activateTab,
@@ -34,6 +36,7 @@ export function buildSurfaceWorkspaceTopBarActionsOptions({
     navigateHistory,
     navigateUp,
     openNewTab,
+    openCreateObjectDialog,
     refreshPrefix,
     requestLoadAll,
     requestUpload,

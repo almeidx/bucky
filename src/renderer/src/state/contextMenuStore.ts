@@ -4,13 +4,16 @@ export {
   type BucketContextMenuState,
   type ContextMenusState,
   type ContextMenuState,
+  type WorkspaceContextMenuState,
 } from "./contextMenuStoreCore.js";
 export {
   closeBucketContextMenu,
   closeContextMenu,
   closeContextMenus,
+  closeWorkspaceContextMenu,
   showBucketContextMenu,
   showContextMenu,
+  showWorkspaceContextMenu,
 } from "./contextMenuStoreActions.js";
 export {
   useBucketContextMenu,
@@ -18,4 +21,6 @@ export {
   useContextMenu,
   useContextMenuOpen,
   useContextMenuState,
+  useWorkspaceContextMenu,
+  useWorkspaceContextMenuOpen,
 } from "./contextMenuSelectors.js";

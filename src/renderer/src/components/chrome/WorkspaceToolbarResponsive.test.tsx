@@ -77,6 +77,8 @@ describe("WorkspaceToolbar responsive focus", () => {
       "wide",
     );
     expect(screen.getByRole("button", { name: "Refresh" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "New Folder" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "New Text File" })).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "More workspace actions" }),
     ).not.toBeInTheDocument();
@@ -96,6 +98,8 @@ describe("WorkspaceToolbar responsive focus", () => {
     );
     expect(compactTrigger).toHaveFocus();
     expect(compactTrigger).toHaveAttribute("data-workspace-transfer-toggle");
+    expect(screen.queryByRole("button", { name: "New Folder" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "New Text File" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Toggle transfers" })).not.toBeInTheDocument();
 
     resizeToolbar(WORKSPACE_TOOLBAR_COMPACT_MAX_WIDTH + 20);
@@ -144,6 +148,8 @@ function renderToolbar(): void {
         onFilterTextChange={vi.fn()}
         onNavigateHistory={vi.fn()}
         onNavigateUp={vi.fn()}
+        onNewFolder={vi.fn()}
+        onNewTextFile={vi.fn()}
         onOpenDiagnostics={vi.fn()}
         onPathSubmit={vi.fn(async () => undefined)}
         onRefresh={vi.fn()}

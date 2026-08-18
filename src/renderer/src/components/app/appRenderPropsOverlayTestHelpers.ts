@@ -5,6 +5,7 @@ export function contextMenuProps(): ContextMenuProps {
   return {
     closeBucketContextMenu: vi.fn<() => void>(),
     closeContextMenu: vi.fn<() => void>(),
+    closeWorkspaceContextMenu: vi.fn<() => void>(),
     calculateFolderSize: vi.fn<ContextMenuProps["calculateFolderSize"]>(),
     copySelection: vi.fn<ContextMenuProps["copySelection"]>(),
     copyText: vi.fn<ContextMenuProps["copyText"]>(),
@@ -12,6 +13,7 @@ export function contextMenuProps(): ContextMenuProps {
     openCopyDialog: vi.fn<ContextMenuProps["openCopyDialog"]>(),
     openFolderInNewTab: vi.fn<ContextMenuProps["openFolderInNewTab"]>(),
     openMetadataDialog: vi.fn<ContextMenuProps["openMetadataDialog"]>(),
+    openCreateObjectDialog: vi.fn<ContextMenuProps["openCreateObjectDialog"]>(),
     openPresignDialog: vi.fn<ContextMenuProps["openPresignDialog"]>(),
     openRenameDialog: vi.fn<ContextMenuProps["openRenameDialog"]>(),
     openTagsDialog: vi.fn<ContextMenuProps["openTagsDialog"]>(),
@@ -38,6 +40,7 @@ export function dialogProps(): DialogProps {
     setDialog: vi.fn<DialogProps["setDialog"]>(),
     saveConnection: vi.fn<DialogProps["saveConnection"]>(),
     confirmDelete: vi.fn<DialogProps["confirmDelete"]>(),
+    confirmCreateObject: vi.fn<DialogProps["confirmCreateObject"]>(),
     confirmRename: vi.fn<DialogProps["confirmRename"]>(),
     confirmTags: vi.fn<DialogProps["confirmTags"]>(),
     confirmMetadata: vi.fn<DialogProps["confirmMetadata"]>(),

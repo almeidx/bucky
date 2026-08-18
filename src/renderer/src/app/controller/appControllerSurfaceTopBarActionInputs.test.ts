@@ -16,6 +16,7 @@ describe("app controller surface top-bar action input builder", () => {
       "jumpPath",
       "navigateHistory",
       "navigateUp",
+      "openCreateObjectDialog",
       "openNewTab",
       "refreshPrefix",
       "requestLoadAll",
@@ -36,6 +37,7 @@ describe("app controller surface top-bar action input builder", () => {
       options.browserActions.browserNavigationActions.navigateHistory,
     );
     expect(input.navigateUp).toBe(options.browserActions.browserNavigationActions.navigateUp);
+    expect(input.openCreateObjectDialog).toBe(options.objectActions.openCreateObjectDialog);
     expect(input.openNewTab).toBe(options.browserActions.tabLifecycleActions.openNewTab);
     expect(input.refreshPrefix).toBe(options.browserActions.prefixPageListActions.refreshPrefix);
     expect(input.requestLoadAll).toBe(options.browserActions.loadAllActions.requestLoadAll);

@@ -1,5 +1,6 @@
 import { vi } from "vitest";
 import type { BuckyApi } from "../../../preload/api.js";
+import { createObjectKey, makeObjectRow } from "../../../shared/model.js";
 
 export function makeObjectApiMocks(): Pick<
   BuckyApi,
@@ -7,6 +8,7 @@ export function makeObjectApiMocks(): Pick<
   | "listPrefix"
   | "cancelListPrefixRequest"
   | "calculateFolderSize"
+  | "createObject"
   | "directJump"
   | "headObject"
   | "preview"
@@ -57,6 +59,16 @@ export function makeObjectApiMocks(): Pick<
       objectCount: 0,
       totalBytes: 0,
     })),
+    createObject: vi.fn<BuckyApi["createObject"]>(async (input) => {
+      const key = createObjectKey(input.prefix, input.name, input.kind);
+      return makeObjectRow({
+        key,
+        prefix: input.prefix,
+        type: input.kind === "folder" ? "prefix" : "object",
+        size: 0,
+        contentType: input.kind === "text-file" ? "text/plain; charset=utf-8" : undefined,
+      });
+    }),
     directJump: vi.fn<BuckyApi["directJump"]>(async () => ({
       bucket: "example-backups",
       prefix: "configs/",

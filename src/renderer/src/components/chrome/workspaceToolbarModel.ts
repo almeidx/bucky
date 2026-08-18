@@ -6,6 +6,7 @@ export interface WorkspaceToolbarModel {
   filterText: string;
   forwardButton: WorkspaceToolbarButtonModel;
   inspectorButton: WorkspaceToolbarToggleButtonModel;
+  createButton: WorkspaceToolbarButtonModel;
   pathValue: string;
   refreshButton: WorkspaceToolbarRefreshButtonModel;
   transferButton: WorkspaceToolbarToggleButtonModel;
@@ -58,6 +59,11 @@ export function buildWorkspaceToolbarModel({
       inspectorOpen ? "Hide inspector" : "Show inspector",
       inspectorOpen,
     ),
+    createButton: {
+      ariaLabel: "Create folder or text file",
+      disabled: !activeTab?.connectionId || !activeTab.bucket,
+      tooltip: "Create folder or text file",
+    },
     pathValue: activeTab?.prefix ?? "",
     refreshButton: {
       ariaLabel: "Refresh",

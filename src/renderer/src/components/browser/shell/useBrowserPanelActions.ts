@@ -1,5 +1,7 @@
 import type { KeyboardEvent, MouseEvent } from "react";
 import type { BrowseTabState, ObjectRow } from "../../../../../shared/types.js";
+import { dialogSourceFromTab } from "../../../utils/appHelpers.js";
+import type { WorkspaceContextMenuState } from "../../../state/contextMenuStore.js";
 import type { LoadAllActions } from "../../../app/load-all/useLoadAllActions.js";
 import type { ObjectSelectionController } from "../selection/useObjectSelectionController.js";
 import type { ObjectTableSortColumn } from "../object-table/ObjectTable.js";
@@ -20,6 +22,7 @@ interface BrowserPanelActionsOptions {
   openRow: BrowserNavigationActions["openRow"];
   refreshPrefix: PrefixPageListActions["refreshPrefix"];
   requestSort: ObjectTableViewStateActions["requestSort"];
+  showWorkspaceContextMenu(menu: WorkspaceContextMenuState): void;
 }
 
 export interface BrowserPanelActions {
@@ -32,6 +35,7 @@ export interface BrowserPanelActions {
   onRowContextMenu(row: ObjectRow, index: number, event: MouseEvent<HTMLTableRowElement>): void;
   onRowSelect(row: ObjectRow, index: number, event: MouseEvent<HTMLTableRowElement>): void;
   onScroll(): void;
+  onWorkspaceContextMenu(event: MouseEvent<HTMLDivElement>): void;
   onSort(column: ObjectTableSortColumn): Promise<void>;
 }
 
@@ -45,6 +49,7 @@ export function useBrowserPanelActions({
   openRow,
   refreshPrefix,
   requestSort,
+  showWorkspaceContextMenu,
 }: BrowserPanelActionsOptions): BrowserPanelActions {
   return {
     onCancelLoadAll: cancelLoadAllRows,
@@ -68,6 +73,36 @@ export function useBrowserPanelActions({
       void objectSelection.openRowContextMenu(row, index, event),
     onRowSelect: (row, index, event) => void objectSelection.selectRow(row, index, event),
     onScroll: onTableScroll,
+    onWorkspaceContextMenu: (event) => {
+      if (!isBlankWorkspaceContextMenuTarget(event.target, event.currentTarget)) {
+        return;
+      }
+      const source = dialogSourceFromTab(activeTab);
+      if (!source) {
+        return;
+      }
+      event.preventDefault();
+      showWorkspaceContextMenu({
+        x: event.clientX || 24,
+        y: event.clientY || 24,
+        source,
+      });
+    },
     onSort: requestSort,
   };
+}
+
+export function isBlankWorkspaceContextMenuTarget(
+  target: EventTarget | null,
+  workspace?: HTMLElement,
+): boolean {
+  if (!(target instanceof Element)) {
+    return false;
+  }
+  if (workspace && !workspace.contains(target)) {
+    return false;
+  }
+  return !target.closest(
+    '[data-object-row], thead, button, a, input, select, textarea, [role="button"]',
+  );
 }

@@ -30,6 +30,8 @@ export function WorkspaceToolbar({
   onFilterTextChange,
   onNavigateHistory,
   onNavigateUp,
+  onNewFolder,
+  onNewTextFile,
   onOpenDiagnostics,
   onPathSubmit,
   onRefresh,
@@ -83,6 +85,8 @@ export function WorkspaceToolbar({
           model={model}
           onNavigateHistory={onNavigateHistory}
           onNavigateUp={onNavigateUp}
+          onNewFolder={onNewFolder}
+          onNewTextFile={onNewTextFile}
           onRefresh={onRefresh}
           onUpload={onUpload}
           showSecondaryActions={!compact}
@@ -93,6 +97,8 @@ export function WorkspaceToolbar({
         <WorkspaceToolbarActionsMenu
           model={model}
           onOpenDiagnostics={onOpenDiagnostics}
+          onNewFolder={onNewFolder}
+          onNewTextFile={onNewTextFile}
           onRefresh={onRefresh}
           onToggleInspector={onToggleInspector}
           onToggleTransfers={onToggleTransfers}

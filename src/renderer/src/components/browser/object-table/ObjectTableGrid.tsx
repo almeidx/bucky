@@ -34,6 +34,7 @@ interface ObjectTableGridProps extends Omit<
   focusedTableRef: RefObject<HTMLDivElement | null>;
   onKeyDown(event: KeyboardEvent<HTMLElement>): void;
   onScroll(): void;
+  onWorkspaceContextMenu(event: React.MouseEvent<HTMLDivElement>): void;
   onSort(column: ObjectTableSortColumn): Promise<void>;
 }
 
@@ -57,6 +58,7 @@ export function ObjectTableGrid({
   onRowContextMenu,
   onRowSelect,
   onScroll,
+  onWorkspaceContextMenu,
   onSort,
 }: ObjectTableGridProps): ReactElement {
   const columnCount = leafColumns.length;
@@ -132,6 +134,7 @@ export function ObjectTableGrid({
       className="object-table"
       data-slot="object-table-scroll"
       ref={focusedTableRef}
+      onContextMenu={onWorkspaceContextMenu}
       onScroll={onScroll}
     >
       <ObjectTableSortHeaderTable

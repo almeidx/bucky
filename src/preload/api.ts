@@ -5,6 +5,7 @@ import type {
   CapabilityStatus,
   ConnectionId,
   CreateConnectionInput,
+  CreateObjectRequest,
   DirectJumpResult,
   DownloadRequest,
   FolderSizeInput,
@@ -15,6 +16,7 @@ import type {
   ListPrefixResult,
   LocalUploadEntry,
   MetadataRewriteInput,
+  ObjectRow,
   OperationId,
   OperationReport,
   PresignRequest,
@@ -57,6 +59,7 @@ export interface BuckyApi {
   ): Promise<RendererSnapshot>;
   bucketVersioning(connectionId: ConnectionId, bucket: string): Promise<string | undefined>;
   listPrefix(input: ListPrefixInput): Promise<ListPrefixResult>;
+  createObject(request: CreateObjectRequest): Promise<ObjectRow>;
   cancelListPrefixRequest(requestId: string): Promise<void>;
   calculateFolderSize(input: FolderSizeInput): Promise<FolderSizeResult>;
   directJump(connectionId: ConnectionId, bucket: string, path: string): Promise<DirectJumpResult>;

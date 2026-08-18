@@ -7,6 +7,7 @@ import type {
 } from "../../../../shared/types.js";
 import type { ObjectDetailsActions } from "../../components/browser/details/useObjectDetailsActions.js";
 import type { ObjectDeleteActions } from "../../components/browser/object-actions/delete/useObjectDeleteActions.js";
+import type { ObjectCreationActions } from "../../components/browser/object-actions/create/useObjectCreationActions.js";
 import type { ObjectRenameActions } from "../../components/browser/object-actions/rename/objectRenameActionTypes.js";
 import type { MetadataActions } from "../../components/dialogs/useMetadataActions.js";
 import type { PresignActions } from "../../components/dialogs/usePresignActions.js";
@@ -53,12 +54,14 @@ export interface AppObjectOperationActionsOptions {
 }
 
 export interface AppObjectOperationActions {
+  confirmCreateObject: ObjectCreationActions["confirmCreateObject"];
   confirmDelete: ObjectDeleteActions["confirmDelete"];
   confirmMetadata: MetadataActions["confirmMetadata"];
   confirmPresign: PresignActions["confirmPresign"];
   confirmRename: ObjectRenameActions["confirmRename"];
   confirmTags: TagActions["confirmTags"];
   openRenameDialog: ObjectRenameActions["openRenameDialog"];
+  openCreateObjectDialog: ObjectCreationActions["openCreateObjectDialog"];
   calculateFolderSize(row: ObjectRow): Promise<void>;
   requestDelete: ObjectDeleteActions["requestDelete"];
 }

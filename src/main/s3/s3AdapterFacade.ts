@@ -2,6 +2,7 @@ import type {
   BucketSummary,
   ConnectionId,
   ConnectionMetadata,
+  CreateObjectRequest,
   DeleteObjectOutcome,
   DirectJumpResult,
   HeadObjectDetails,
@@ -10,6 +11,7 @@ import type {
   ListPrefixInput,
   ListPrefixResult,
   MetadataRewriteInput,
+  ObjectRow,
   PresignRequest,
   PresignResult,
   PreviewRequest,
@@ -41,7 +43,7 @@ import {
   putTagsFacade,
   rewriteMetadataFacade,
 } from "./s3AdapterFacadeMetadata.js";
-import { copyObjectFacade } from "./s3AdapterFacadeMutation.js";
+import { copyObjectFacade, createObjectFacade } from "./s3AdapterFacadeMutation.js";
 import { calculateFolderSizeOperation } from "./s3FolderSizeOperations.js";
 import {
   directJumpFacade,
@@ -144,6 +146,10 @@ export class S3Adapter {
 
   async copyObject(input: AdapterCopyInput): Promise<void> {
     return copyObjectFacade(this.runtime, this, input);
+  }
+
+  async createObject(input: CreateObjectRequest): Promise<ObjectRow> {
+    return createObjectFacade(this.runtime, this, input);
   }
 
   async putObject(input: AdapterPutObjectInput): Promise<void> {

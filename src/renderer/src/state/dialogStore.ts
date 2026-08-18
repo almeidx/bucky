@@ -4,6 +4,7 @@ export { dialogStore } from "./dialogStoreCore.js";
 export type {
   DialogState,
   DialogStateUpdater,
+  CreateObjectDialogState,
   DownloadDialogState,
   MetadataDialogState,
   MetadataDialogValues,

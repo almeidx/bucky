@@ -44,3 +44,4 @@ export {
 export { parentPrefixFor, maskAccessKey } from "./modelPathHelpers.js";
 export { clampPresignExpiry } from "./modelPresign.js";
 export { filterRows, sortRows } from "./modelRowCollections.js";
+export { createObjectKey, createObjectNameError } from "./modelCreateObject.js";

@@ -3,6 +3,7 @@ import {
   closeContextMenus,
   showBucketContextMenu,
   showContextMenu,
+  showWorkspaceContextMenu,
 } from "../../state/contextMenuStore.js";
 import { setDialog } from "../../state/dialogStore.js";
 import { setPreviewRequest } from "../../state/requestLifecycleStore.js";
@@ -37,6 +38,7 @@ describe("app controller core browser action input builder", () => {
       "closeContextMenus",
       "showBucketContextMenu",
       "showContextMenu",
+      "showWorkspaceContextMenu",
     ]);
     expect(Object.keys(input.refs)).toEqual(["tableRef"]);
     expect(Object.keys(input.rowSoftCeilingActions)).toEqual([
@@ -73,6 +75,7 @@ describe("app controller core browser action input builder", () => {
     expect(input.contextMenuActions.closeContextMenus).toBe(closeContextMenus);
     expect(input.contextMenuActions.showBucketContextMenu).toBe(showBucketContextMenu);
     expect(input.contextMenuActions.showContextMenu).toBe(showContextMenu);
+    expect(input.contextMenuActions.showWorkspaceContextMenu).toBe(showWorkspaceContextMenu);
     expect(input.refs).toEqual({ tableRef: options.refs.tableRef });
     expect(input.regionPromptActions).toBe(chromeActions.regionPromptActions);
     expect(input.rowSoftCeilingActions.isRowSoftCeilingReached).toBe(
