@@ -19,7 +19,9 @@ export async function runStartupPrefixLoad(
     return;
   }
   const startupSource = startupPrefixSourceFromTab(active);
-  const cancelState = pageListRequests.beginPageListRequest("refresh");
+  const cancelState = pageListRequests.beginPageListRequest("refresh", {
+    allowRefreshSupersession: true,
+  });
   startStartupPrefixLoading({ setObjectPage });
   try {
     const result = await api.listPrefix({

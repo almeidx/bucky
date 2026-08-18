@@ -23,6 +23,7 @@ export function WorkspaceToolbar({
   filterInputRef,
   inspectorOpen,
   page,
+  pageListRequest,
   pathInputRef,
   transferDrawerOpen,
   visibleRowCount,
@@ -37,7 +38,12 @@ export function WorkspaceToolbar({
   onToggleTransfers,
   onUpload,
 }: WorkspaceToolbarProps): ReactElement {
-  const model = buildWorkspaceToolbarModel({ activeTab, inspectorOpen, transferDrawerOpen });
+  const model = buildWorkspaceToolbarModel({
+    activeTab,
+    inspectorOpen,
+    pageListRequest,
+    transferDrawerOpen,
+  });
   const draftValue = useFilterDraftValue(activeTab?.id);
   const filterText = draftValue ?? model.filterText;
   const { compact, toolbarRef } = useWorkspaceToolbarLayout();

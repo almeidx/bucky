@@ -39,4 +39,27 @@ describe("requestGuardRunner invalidation", () => {
       requestId: pageList.requestId,
     });
   });
+
+  it("preserves only the current page-list request when a refresh is superseded", () => {
+    const harness = createRequestGuardHarness();
+    const startupRefresh = harness.guards.beginPageListRequest("refresh", {
+      allowRefreshSupersession: true,
+    });
+
+    expect(harness.pageListRequest).toEqual({
+      allowRefreshSupersession: true,
+      canceling: false,
+      kind: "refresh",
+      requestId: startupRefresh.requestId,
+    });
+
+    const prefetch = harness.guards.beginPageListRequest("prefetch");
+    harness.guards.finishPageListRequest(startupRefresh);
+
+    expect(harness.pageListRequest).toEqual({
+      canceling: false,
+      kind: "prefetch",
+      requestId: prefetch.requestId,
+    });
+  });
 });

@@ -1,5 +1,6 @@
 import { Download, Ellipsis, PanelRight, RefreshCw, TerminalSquare, Upload } from "lucide-react";
 import type { ReactElement } from "react";
+import { cn } from "../../lib/utils.js";
 import { themeModeLabel, useThemeMode } from "../../state/themeModeStore.js";
 import { Button } from "../ui/button.js";
 import {
@@ -21,7 +22,10 @@ import type { WorkspaceToolbarModel } from "./workspaceToolbarModel.js";
 import type { WorkspaceToolbarProps } from "./workspaceTopBarTypes.js";
 
 interface WorkspaceToolbarActionsMenuProps {
-  model: Pick<WorkspaceToolbarModel, "inspectorButton" | "transferButton" | "uploadButton">;
+  model: Pick<
+    WorkspaceToolbarModel,
+    "inspectorButton" | "refreshButton" | "transferButton" | "uploadButton"
+  >;
   onOpenDiagnostics: WorkspaceToolbarProps["onOpenDiagnostics"];
   onRefresh: WorkspaceToolbarProps["onRefresh"];
   onToggleInspector: WorkspaceToolbarProps["onToggleInspector"];
@@ -58,8 +62,14 @@ export function WorkspaceToolbarActionsMenu({
       <DropdownMenuContent align="end">
         <DropdownMenuGroup>
           <DropdownMenuLabel>Workspace actions</DropdownMenuLabel>
-          <DropdownMenuItem data-workspace-toolbar-control="refresh" onClick={onRefresh}>
-            <RefreshCw />
+          <DropdownMenuItem
+            data-workspace-toolbar-control="refresh"
+            disabled={model.refreshButton.disabled}
+            onClick={onRefresh}
+          >
+            <RefreshCw
+              className={cn(model.refreshButton.refreshing && "motion-safe:animate-spin")}
+            />
             Refresh
           </DropdownMenuItem>
           <DropdownMenuItem

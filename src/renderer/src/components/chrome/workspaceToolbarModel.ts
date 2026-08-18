@@ -1,4 +1,5 @@
 import type { BrowseTabState } from "../../../../shared/types.js";
+import type { PageListRequestState } from "../../state/requestLifecycleStore.js";
 
 export interface WorkspaceToolbarModel {
   backButton: WorkspaceToolbarButtonModel;
@@ -6,6 +7,7 @@ export interface WorkspaceToolbarModel {
   forwardButton: WorkspaceToolbarButtonModel;
   inspectorButton: WorkspaceToolbarToggleButtonModel;
   pathValue: string;
+  refreshButton: WorkspaceToolbarRefreshButtonModel;
   transferButton: WorkspaceToolbarToggleButtonModel;
   upButton: WorkspaceToolbarButtonModel;
   uploadButton: WorkspaceToolbarButtonModel;
@@ -21,17 +23,25 @@ export interface WorkspaceToolbarToggleButtonModel extends WorkspaceToolbarButto
   pressed: boolean;
 }
 
+export interface WorkspaceToolbarRefreshButtonModel extends WorkspaceToolbarButtonModel {
+  refreshing: boolean;
+}
+
 export interface WorkspaceToolbarModelOptions {
   activeTab?: BrowseTabState;
   inspectorOpen: boolean;
+  pageListRequest?: PageListRequestState;
   transferDrawerOpen: boolean;
 }
 
 export function buildWorkspaceToolbarModel({
   activeTab,
   inspectorOpen,
+  pageListRequest,
   transferDrawerOpen,
 }: WorkspaceToolbarModelOptions): WorkspaceToolbarModel {
+  const refreshRequest = pageListRequest?.kind === "refresh" ? pageListRequest : undefined;
+
   return {
     backButton: {
       ariaLabel: "Back",
@@ -49,6 +59,12 @@ export function buildWorkspaceToolbarModel({
       inspectorOpen,
     ),
     pathValue: activeTab?.prefix ?? "",
+    refreshButton: {
+      ariaLabel: "Refresh",
+      disabled: Boolean(refreshRequest && !refreshRequest.allowRefreshSupersession),
+      refreshing: Boolean(refreshRequest && !refreshRequest.canceling),
+      tooltip: "Refresh",
+    },
     transferButton: toggleButtonModel("Toggle transfers", transferDrawerOpen),
     upButton: {
       ariaLabel: "Up",

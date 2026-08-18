@@ -11,6 +11,7 @@ export interface PageListRequestState {
   requestId: string;
   kind: "refresh" | "prefetch";
   canceling: boolean;
+  allowRefreshSupersession?: boolean;
 }
 
 export interface PreviewRequestState {

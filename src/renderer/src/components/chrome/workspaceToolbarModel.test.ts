@@ -50,6 +50,12 @@ describe("workspaceToolbarModel", () => {
         tooltip: "Hide inspector",
       },
       pathValue: "logs/",
+      refreshButton: {
+        ariaLabel: "Refresh",
+        disabled: false,
+        refreshing: false,
+        tooltip: "Refresh",
+      },
       transferButton: {
         ariaLabel: "Toggle transfers",
         disabled: false,
@@ -106,5 +112,53 @@ describe("workspaceToolbarModel", () => {
       upButton: { disabled: true },
       uploadButton: { disabled: true },
     });
+  });
+
+  it("derives refresh progress from the active page-list request kind", () => {
+    expect(
+      buildWorkspaceToolbarModel({
+        activeTab: tab,
+        inspectorOpen: false,
+        pageListRequest: { canceling: false, kind: "refresh", requestId: "prefix-1" },
+        transferDrawerOpen: false,
+      }).refreshButton,
+    ).toEqual({
+      ariaLabel: "Refresh",
+      disabled: true,
+      refreshing: true,
+      tooltip: "Refresh",
+    });
+
+    expect(
+      buildWorkspaceToolbarModel({
+        activeTab: tab,
+        inspectorOpen: false,
+        pageListRequest: { canceling: true, kind: "refresh", requestId: "prefix-1" },
+        transferDrawerOpen: false,
+      }).refreshButton,
+    ).toMatchObject({ disabled: true, refreshing: false });
+
+    expect(
+      buildWorkspaceToolbarModel({
+        activeTab: tab,
+        inspectorOpen: false,
+        pageListRequest: { canceling: false, kind: "prefetch", requestId: "prefetch-2" },
+        transferDrawerOpen: false,
+      }).refreshButton,
+    ).toMatchObject({ disabled: false, refreshing: false });
+
+    expect(
+      buildWorkspaceToolbarModel({
+        activeTab: tab,
+        inspectorOpen: false,
+        pageListRequest: {
+          allowRefreshSupersession: true,
+          canceling: false,
+          kind: "refresh",
+          requestId: "prefix-3",
+        },
+        transferDrawerOpen: false,
+      }).refreshButton,
+    ).toMatchObject({ disabled: false, refreshing: true });
   });
 });

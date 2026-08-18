@@ -24,6 +24,7 @@ describe("WorkspaceToolbarActionsMenu", () => {
       <WorkspaceToolbarActionsMenu
         model={{
           inspectorButton: buttonModel(true),
+          refreshButton: refreshButton(false),
           transferButton: buttonModel(false),
           uploadButton: buttonModel(false),
         }}
@@ -78,6 +79,7 @@ describe("WorkspaceToolbarActionsMenu", () => {
       <WorkspaceToolbarActionsMenu
         model={{
           inspectorButton: buttonModel(false),
+          refreshButton: refreshButton(false),
           transferButton: buttonModel(false),
           uploadButton: buttonModel(false, true),
         }}
@@ -105,6 +107,7 @@ describe("WorkspaceToolbarActionsMenu", () => {
       <WorkspaceToolbarActionsMenu
         model={{
           inspectorButton: buttonModel(false),
+          refreshButton: refreshButton(false),
           transferButton: buttonModel(false),
           uploadButton: buttonModel(false),
         }}
@@ -132,6 +135,36 @@ describe("WorkspaceToolbarActionsMenu", () => {
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
   });
+
+  it("keeps the refresh name stable while suppressing repeated compact-toolbar refreshes", async () => {
+    const onRefresh = vi.fn<() => void>();
+    const user = userEvent.setup();
+
+    render(
+      <WorkspaceToolbarActionsMenu
+        model={{
+          inspectorButton: buttonModel(false),
+          refreshButton: refreshButton(true),
+          transferButton: buttonModel(false),
+          uploadButton: buttonModel(false),
+        }}
+        onOpenDiagnostics={vi.fn<() => void>()}
+        onRefresh={onRefresh}
+        onToggleInspector={vi.fn<() => void>()}
+        onToggleTransfers={vi.fn<() => void>()}
+        onUpload={vi.fn<() => void>()}
+      />,
+    );
+
+    const trigger = screen.getByRole("button", { name: "More workspace actions" });
+    await openActionsMenu(user, trigger);
+    const refresh = screen.getByRole("menuitem", { name: "Refresh" });
+    expect(refresh).toHaveAttribute("aria-disabled", "true");
+    expect(refresh.querySelector("svg")).toHaveClass("motion-safe:animate-spin");
+
+    await user.click(refresh);
+    expect(onRefresh).not.toHaveBeenCalled();
+  });
 });
 
 function buttonModel(pressed: boolean, disabled = false) {
@@ -141,6 +174,10 @@ function buttonModel(pressed: boolean, disabled = false) {
     pressed,
     tooltip: "Action",
   };
+}
+
+function refreshButton(refreshing: boolean) {
+  return { ariaLabel: "Refresh", disabled: refreshing, refreshing, tooltip: "Refresh" };
 }
 
 async function openActionsMenu(

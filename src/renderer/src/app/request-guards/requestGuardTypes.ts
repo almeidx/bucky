@@ -19,6 +19,10 @@ export interface PageListCancelState {
   canceled: boolean;
 }
 
+export interface PageListRequestOptions {
+  allowRefreshSupersession?: boolean;
+}
+
 export type LoadAllRequestUpdater =
   | LoadAllRequestState
   | undefined

@@ -21,7 +21,9 @@ describe("startupPrefixRunner", () => {
 
     await harness.run();
 
-    expect(harness.beginPageListRequest).toHaveBeenCalledWith("refresh");
+    expect(harness.beginPageListRequest).toHaveBeenCalledWith("refresh", {
+      allowRefreshSupersession: true,
+    });
     expect(harness.api.listPrefix).toHaveBeenCalledWith({
       connectionId,
       bucket: "example-backups",

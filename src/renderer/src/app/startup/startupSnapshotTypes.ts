@@ -12,6 +12,7 @@ import type { ConnectionDialogSource } from "../../state/dialogSources.js";
 import type { DialogStateUpdater } from "../../state/dialogStore.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
 import type { PageListCancelState } from "../request-guards/requestGuards.js";
+import type { PageListRequestOptions } from "../request-guards/requestGuardTypes.js";
 
 export type ReportsUpdater =
   | OperationReport[]
@@ -28,7 +29,10 @@ export type StartupSnapshotApi = Pick<
 >;
 
 export interface StartupPageListRequests {
-  beginPageListRequest(kind: PageListCancelState["kind"]): PageListCancelState;
+  beginPageListRequest(
+    kind: PageListCancelState["kind"],
+    options?: PageListRequestOptions,
+  ): PageListCancelState;
   finishPageListRequest(cancelState: PageListCancelState): void;
   isCurrentPageListRequest(cancelState: PageListCancelState): boolean;
 }
