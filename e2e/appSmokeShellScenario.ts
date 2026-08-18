@@ -86,20 +86,53 @@ async function exerciseConnectionDialog(page: Page): Promise<void> {
   await expect(connectionDialog.getByLabel("Region")).toHaveValue("auto");
   await connectionDialog.getByLabel("Addressing style").selectOption("virtual");
   await expect(connectionDialog.getByLabel("Addressing style")).toHaveValue("virtual");
+  await expect(connectionDialog.getByLabel("Custom CA bundle path")).toHaveAccessibleDescription(
+    /Optional path to a PEM CA bundle for verifying this HTTPS endpoint/u,
+  );
+  await expect(
+    connectionDialog.getByRole("checkbox", {
+      name: "I understand and accept sending credentials over HTTP",
+    }),
+  ).toHaveCount(0);
+  await connectionDialog.getByLabel("Endpoint URL").fill("http://127.0.0.1:9000");
+  await connectionDialog.getByLabel("Access key ID").fill("R2_ACCESS");
+  await connectionDialog.getByRole("textbox", { name: "Secret access key" }).fill("R2_SECRET");
+  await expect(
+    connectionDialog.getByRole("alert", { name: "Unencrypted credential transport" }),
+  ).toContainText("without transport encryption");
+  const acceptHttpCredentialWarning = connectionDialog.getByRole("checkbox", {
+    name: "I understand and accept sending credentials over HTTP",
+  });
+  await expect(acceptHttpCredentialWarning).toHaveAttribute("aria-required", "true");
+  await acceptHttpCredentialWarning.check();
+  await expect(
+    connectionDialog.getByRole("alert", {
+      name: "Unencrypted credential transport accepted",
+    }),
+  ).toContainText("HTTP credential risk accepted");
+  await connectionDialog
+    .getByLabel("Endpoint URL")
+    .fill("https://account.r2.cloudflarestorage.com");
+  await expect(acceptHttpCredentialWarning).toHaveCount(0);
   const skipTlsVerification = connectionDialog.getByRole("checkbox", {
     name: "Skip TLS verification",
   });
   await skipTlsVerification.check();
   await expect(skipTlsVerification).toBeChecked();
+  await expect(
+    connectionDialog.getByRole("alert", { name: "TLS verification disabled" }),
+  ).toContainText("Server certificates will not be verified");
+  const acceptTlsRisk = connectionDialog.getByRole("checkbox", {
+    name: "I understand and accept the TLS verification risk",
+  });
+  await expect(acceptTlsRisk).toHaveAttribute("aria-required", "true");
+  await acceptTlsRisk.check();
+  await expect(
+    connectionDialog.getByRole("alert", { name: "TLS verification risk accepted" }),
+  ).toContainText("TLS verification risk accepted");
   await skipTlsVerification.uncheck();
   await expect(skipTlsVerification).not.toBeChecked();
-  const acceptHttpCredentialWarning = connectionDialog.getByRole("checkbox", {
-    name: "Accept HTTP credential warning",
-  });
-  await acceptHttpCredentialWarning.check();
-  await expect(acceptHttpCredentialWarning).toBeChecked();
-  await acceptHttpCredentialWarning.uncheck();
-  await expect(acceptHttpCredentialWarning).not.toBeChecked();
+  await expect(acceptTlsRisk).toHaveCount(0);
   const fieldLayout = await connectionDialogFieldLayout(connectionDialog);
   expect(Math.abs(fieldLayout.displayName.top - fieldLayout.provider.top)).toBeLessThanOrEqual(1);
   expect(fieldLayout.provider.left).toBeGreaterThan(fieldLayout.displayName.right);
@@ -125,6 +158,25 @@ async function exerciseConnectionDialog(page: Page): Promise<void> {
   expect(narrowDialogRightInset).toBeGreaterThanOrEqual(15);
   expect(Math.abs(narrowDialogBox.x - narrowDialogRightInset)).toBeLessThanOrEqual(2);
   expect(Math.abs(narrowDialogBox.y - narrowDialogBottomInset)).toBeLessThanOrEqual(2);
+  await page.setViewportSize({ width: 560, height: 760 });
+  const compactDialogBox = await visibleBox(connectionDialog, "compact connection dialog");
+  const compactViewportWidth = await page.evaluate(() => innerWidth);
+  const compactMetrics = await connectionDialog.evaluate((element) => ({
+    clientWidth: element.clientWidth,
+    scrollWidth: element.scrollWidth,
+    viewportClientWidth:
+      element.querySelector<HTMLElement>("[data-slot='scroll-area-viewport']")?.clientWidth ?? 0,
+    viewportScrollWidth:
+      element.querySelector<HTMLElement>("[data-slot='scroll-area-viewport']")?.scrollWidth ?? 0,
+  }));
+  expect(compactDialogBox.width).toBeGreaterThanOrEqual(500);
+  expect(compactDialogBox.width).toBeLessThanOrEqual(compactViewportWidth);
+  expect(compactDialogBox.x).toBeGreaterThanOrEqual(0);
+  expect(compactDialogBox.x + compactDialogBox.width).toBeLessThanOrEqual(compactViewportWidth);
+  expect(compactMetrics.scrollWidth).toBeLessThanOrEqual(compactMetrics.clientWidth + 1);
+  expect(compactMetrics.viewportScrollWidth).toBeLessThanOrEqual(
+    compactMetrics.viewportClientWidth + 1,
+  );
   await page.setViewportSize({ width: 1580, height: 1045 });
   await connectionDialog.getByRole("button", { name: "Cancel" }).click();
   await expect(connectionDialog).toHaveCount(0);

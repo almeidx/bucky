@@ -1,8 +1,7 @@
 import type { ReactElement } from "react";
-import { FieldDescription, FieldLegend, FieldSet } from "../ui/field.js";
+import { FieldDescription, FieldGroup, FieldLegend, FieldSet } from "../ui/field.js";
 import { ConnectionCustomCaBundleField } from "./ConnectionCustomCaBundleField.js";
 import { ConnectionSecurityCheckFields } from "./ConnectionSecurityCheckFields.js";
-import { ConnectionSecurityWarnings } from "./ConnectionSecurityWarnings.js";
 import type { ConnectionFormApi } from "./useConnectionForm.js";
 
 interface ConnectionSecuritySectionProps {
@@ -13,8 +12,11 @@ interface ConnectionSecuritySectionProps {
   acceptedHttpWarning: boolean;
   requiresTlsWarning: boolean;
   acceptedTlsWarning: boolean;
+  customCaBundlePath: string;
+  disabled: boolean;
+  focusPlaintextConsent: boolean;
   skipTlsVerify: boolean;
-  showPlaintextConsentError: boolean;
+  usesPlaintextStorage: boolean;
 }
 
 export function ConnectionSecuritySection({
@@ -25,31 +27,36 @@ export function ConnectionSecuritySection({
   acceptedHttpWarning,
   requiresTlsWarning,
   acceptedTlsWarning,
+  customCaBundlePath,
+  disabled,
+  focusPlaintextConsent,
   skipTlsVerify,
-  showPlaintextConsentError,
+  usesPlaintextStorage,
 }: ConnectionSecuritySectionProps): ReactElement {
   return (
     <FieldSet>
       <FieldLegend>Security</FieldLegend>
       <FieldDescription>
-        Review transport safeguards and credential storage warnings.
+        Keep transport verification enabled whenever possible. Risky transport or credential storage
+        choices require explicit acceptance before saving.
       </FieldDescription>
-      <ConnectionCustomCaBundleField form={form} />
-      <ConnectionSecurityCheckFields
-        acceptPlaintextStorage={acceptPlaintextStorage}
-        form={form}
-        requiresHttpWarning={requiresHttpWarning}
-        requiresTlsWarning={requiresTlsWarning}
-        requiresPlaintextConsent={requiresPlaintextConsent}
-        showPlaintextConsentError={showPlaintextConsentError}
-      />
-      <ConnectionSecurityWarnings
-        acceptedHttpWarning={acceptedHttpWarning}
-        acceptedTlsWarning={acceptedTlsWarning}
-        requiresHttpWarning={requiresHttpWarning}
-        requiresTlsWarning={requiresTlsWarning}
-        skipTlsVerify={skipTlsVerify}
-      />
+      <FieldGroup>
+        <ConnectionCustomCaBundleField form={form} />
+        <ConnectionSecurityCheckFields
+          acceptPlaintextStorage={acceptPlaintextStorage}
+          acceptedHttpWarning={acceptedHttpWarning}
+          acceptedTlsWarning={acceptedTlsWarning}
+          customCaBundlePath={customCaBundlePath}
+          disabled={disabled}
+          focusPlaintextConsent={focusPlaintextConsent}
+          form={form}
+          requiresHttpWarning={requiresHttpWarning}
+          requiresTlsWarning={requiresTlsWarning}
+          requiresPlaintextConsent={requiresPlaintextConsent}
+          skipTlsVerify={skipTlsVerify}
+          usesPlaintextStorage={usesPlaintextStorage}
+        />
+      </FieldGroup>
     </FieldSet>
   );
 }

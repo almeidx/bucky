@@ -15,7 +15,8 @@ interface ConnectionFormSectionsProps extends Omit<ConnectionFormProps, "onSubmi
   canSubmit: boolean;
   form: ConnectionFormApi;
   isSubmitting: boolean;
-  showPlaintextConsentError: boolean;
+  focusPlaintextConsent: boolean;
+  submissionPending: boolean;
   values: ConnectionFormValues;
   viewState: ConnectionFormViewState;
   applyProviderTemplate(provider: ConnectionFormValues["provider"]): ProviderTemplateFieldUpdates;
@@ -38,7 +39,8 @@ export function ConnectionFormSections({
   importUnavailableMessage,
   importingCandidateId,
   isSubmitting,
-  showPlaintextConsentError,
+  focusPlaintextConsent,
+  submissionPending,
   testing,
   validation,
   values,
@@ -76,9 +78,11 @@ export function ConnectionFormSections({
           onLoadImports={onLoadImports}
         />
         <ConnectionFormFieldGroups
+          connection={connection}
+          disabled={submissionPending || testing}
           form={form}
           isCreatingConnection={!connection}
-          showPlaintextConsentError={showPlaintextConsentError}
+          focusPlaintextConsent={focusPlaintextConsent}
           values={values}
           viewState={viewState}
           applyProviderTemplate={applyProviderTemplate}

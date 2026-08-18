@@ -68,7 +68,7 @@ export async function expectConnectionDialogPixels(dialog: Locator): Promise<voi
     expect(paddingRight).toBeGreaterThanOrEqual(20);
   }
   expect(metrics.sectionCount).toBeGreaterThanOrEqual(4);
-  await expectCheckboxGeometry(dialog, 2);
+  await expectCheckboxGeometry(dialog, 1);
 
   const screenshot = await dialog.screenshot({ animations: "disabled" });
   const image = decodePng(screenshot);

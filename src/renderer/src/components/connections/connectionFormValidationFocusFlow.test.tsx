@@ -34,6 +34,7 @@ describe("connection form validation focus flow", () => {
     await user.keyboard("{Enter}");
 
     await waitFor(() => expect(displayName).toHaveFocus());
+    expect(displayName).toBeEnabled();
     expect(displayName).toHaveAttribute("aria-invalid", "true");
     expect(viewport).toHaveProperty("scrollTop", 162);
     expect(dialog).toHaveProperty("scrollTop", 0);
@@ -63,6 +64,45 @@ describe("connection form validation focus flow", () => {
 
     await waitFor(() => expect(secretAccessKey).toHaveFocus());
     expect(secretAccessKey).toHaveAttribute("aria-invalid", "true");
+    expect(viewport).toHaveProperty("scrollTop", 298);
+    expect(dialog).toHaveProperty("scrollTop", 0);
+    expect(api.createConnection).not.toHaveBeenCalled();
+  });
+
+  it("focuses the first invalid security gate and keeps its risk description attached", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+
+    await openNewConnectionForm(user);
+    await fillNewConnectionForm(user, {
+      accessKeyId: "MINIO_ACCESS",
+      displayName: "Risky MinIO",
+      endpoint: "http://127.0.0.1:9000",
+      region: "us-east-1",
+      secretAccessKey: "MINIO_SECRET",
+    });
+    await user.click(screen.getByRole("checkbox", { name: "Skip TLS verification" }));
+    const tlsAcceptance = screen.getByRole("checkbox", {
+      name: "I understand and accept the TLS verification risk",
+    });
+    const viewport = tlsAcceptance.closest<HTMLElement>('[data-slot="scroll-area-viewport"]');
+    const field = tlsAcceptance.closest<HTMLElement>('[data-slot="field"]');
+    const dialog = screen.getByRole("dialog", { name: "New Connection" });
+    viewport!.scrollTop = 0;
+    vi.spyOn(viewport!, "getBoundingClientRect").mockReturnValue(verticalRect(100, 400));
+    vi.spyOn(field!, "getBoundingClientRect").mockReturnValue(verticalRect(620, 690));
+    const save = screen.getByRole("button", { name: "Save connection" });
+    save.focus();
+
+    await user.keyboard("{Enter}");
+
+    await waitFor(() => expect(tlsAcceptance).toHaveFocus());
+    expect(tlsAcceptance).not.toHaveAttribute("aria-disabled");
+    expect(tlsAcceptance).toHaveAttribute("aria-invalid", "true");
+    expect(tlsAcceptance).toHaveAttribute(
+      "aria-describedby",
+      "connection-tls-warning-description connection-accept-tls-warning-error",
+    );
     expect(viewport).toHaveProperty("scrollTop", 298);
     expect(dialog).toHaveProperty("scrollTop", 0);
     expect(api.createConnection).not.toHaveBeenCalled();

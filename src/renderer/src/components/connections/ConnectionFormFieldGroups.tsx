@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
-import { FieldGroup, FieldSeparator } from "../ui/field.js";
+import type { ConnectionMetadata } from "../../../../shared/types.js";
+import { FieldGroup, FieldLegend, FieldSeparator, FieldSet } from "../ui/field.js";
 import { ConnectionBucketsSection } from "./ConnectionBucketsSection.js";
 import { ConnectionCredentialsSection } from "./ConnectionCredentialsSection.js";
 import { ConnectionEndpointSection } from "./ConnectionEndpointSection.js";
@@ -10,9 +11,11 @@ import type { ConnectionFormViewState } from "./connectionFormViewState.js";
 import type { ConnectionFormApi } from "./useConnectionForm.js";
 
 interface ConnectionFormFieldGroupsProps {
+  connection?: ConnectionMetadata;
+  disabled: boolean;
   form: ConnectionFormApi;
   isCreatingConnection: boolean;
-  showPlaintextConsentError: boolean;
+  focusPlaintextConsent: boolean;
   values: ConnectionFormValues;
   viewState: ConnectionFormViewState;
   applyProviderTemplate(provider: ConnectionFormValues["provider"]): ProviderTemplateFieldUpdates;
@@ -22,9 +25,11 @@ interface ConnectionFormFieldGroupsProps {
 }
 
 export function ConnectionFormFieldGroups({
+  connection,
+  disabled,
   form,
   isCreatingConnection,
-  showPlaintextConsentError,
+  focusPlaintextConsent,
   values,
   viewState,
   applyProviderTemplate,
@@ -33,35 +38,41 @@ export function ConnectionFormFieldGroups({
   markRegionEdited,
 }: ConnectionFormFieldGroupsProps): ReactElement {
   return (
-    <FieldGroup>
-      <ConnectionEndpointSection
-        form={form}
-        isCreatingConnection={isCreatingConnection}
-        applyProviderTemplate={applyProviderTemplate}
-        markAddressingEdited={markAddressingEdited}
-        markEndpointEdited={markEndpointEdited}
-        markRegionEdited={markRegionEdited}
-      />
-      <FieldSeparator />
-      <ConnectionCredentialsSection
-        form={form}
-        missingCredentialPair={viewState.missingCredentialPair}
-        requiresCredentialPair={viewState.requiresCredentialPair}
-      />
-      <FieldSeparator />
-      <ConnectionSecuritySection
-        acceptedHttpWarning={values.acceptedHttpWarning}
-        acceptedTlsWarning={values.acceptedTlsWarning}
-        acceptPlaintextStorage={values.acceptPlaintextStorage}
-        form={form}
-        requiresHttpWarning={viewState.requiresHttpWarning}
-        requiresTlsWarning={viewState.requiresTlsWarning}
-        requiresPlaintextConsent={viewState.requiresPlaintextConsent}
-        skipTlsVerify={values.skipTlsVerify}
-        showPlaintextConsentError={showPlaintextConsentError && !values.acceptPlaintextStorage}
-      />
-      <FieldSeparator />
-      <ConnectionBucketsSection form={form} />
-    </FieldGroup>
+    <FieldSet disabled={disabled}>
+      <FieldLegend className="sr-only">Connection settings</FieldLegend>
+      <FieldGroup>
+        <ConnectionEndpointSection
+          form={form}
+          isCreatingConnection={isCreatingConnection}
+          applyProviderTemplate={applyProviderTemplate}
+          markAddressingEdited={markAddressingEdited}
+          markEndpointEdited={markEndpointEdited}
+          markRegionEdited={markRegionEdited}
+        />
+        <FieldSeparator />
+        <ConnectionCredentialsSection
+          form={form}
+          missingCredentialPair={viewState.missingCredentialPair}
+          requiresCredentialPair={viewState.requiresCredentialPair}
+        />
+        <FieldSeparator />
+        <ConnectionSecuritySection
+          acceptedHttpWarning={values.acceptedHttpWarning}
+          acceptedTlsWarning={values.acceptedTlsWarning}
+          acceptPlaintextStorage={values.acceptPlaintextStorage}
+          customCaBundlePath={values.customCaBundlePath}
+          disabled={disabled}
+          focusPlaintextConsent={focusPlaintextConsent && !values.acceptPlaintextStorage}
+          form={form}
+          requiresHttpWarning={viewState.requiresHttpWarning}
+          requiresTlsWarning={viewState.requiresTlsWarning}
+          requiresPlaintextConsent={viewState.requiresPlaintextConsent}
+          skipTlsVerify={values.skipTlsVerify}
+          usesPlaintextStorage={connection?.secretStorage === "plaintext"}
+        />
+        <FieldSeparator />
+        <ConnectionBucketsSection form={form} />
+      </FieldGroup>
+    </FieldSet>
   );
 }
