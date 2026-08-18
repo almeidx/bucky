@@ -4,16 +4,18 @@ import { ConnectionBucketsSection } from "./ConnectionBucketsSection.js";
 import { ConnectionCredentialsSection } from "./ConnectionCredentialsSection.js";
 import { ConnectionEndpointSection } from "./ConnectionEndpointSection.js";
 import { ConnectionSecuritySection } from "./ConnectionSecuritySection.js";
+import type { ProviderTemplateFieldUpdates } from "./connectionFormInitialState.js";
 import type { ConnectionFormValues } from "./connectionFormTypes.js";
 import type { ConnectionFormViewState } from "./connectionFormViewState.js";
 import type { ConnectionFormApi } from "./useConnectionForm.js";
 
 interface ConnectionFormFieldGroupsProps {
   form: ConnectionFormApi;
+  isCreatingConnection: boolean;
   showPlaintextConsentError: boolean;
   values: ConnectionFormValues;
   viewState: ConnectionFormViewState;
-  applyProviderTemplate(provider: ConnectionFormValues["provider"]): void;
+  applyProviderTemplate(provider: ConnectionFormValues["provider"]): ProviderTemplateFieldUpdates;
   markAddressingEdited(): void;
   markEndpointEdited(): void;
   markRegionEdited(): void;
@@ -21,6 +23,7 @@ interface ConnectionFormFieldGroupsProps {
 
 export function ConnectionFormFieldGroups({
   form,
+  isCreatingConnection,
   showPlaintextConsentError,
   values,
   viewState,
@@ -33,6 +36,7 @@ export function ConnectionFormFieldGroups({
     <FieldGroup>
       <ConnectionEndpointSection
         form={form}
+        isCreatingConnection={isCreatingConnection}
         applyProviderTemplate={applyProviderTemplate}
         markAddressingEdited={markAddressingEdited}
         markEndpointEdited={markEndpointEdited}

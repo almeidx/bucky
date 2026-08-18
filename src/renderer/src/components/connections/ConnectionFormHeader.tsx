@@ -18,7 +18,11 @@ export function ConnectionFormHeader({
     <DialogHeader>
       <DialogTitle>{connection ? "Connection" : "New Connection"}</DialogTitle>
       <div className="flex items-center justify-between gap-2">
-        <DialogDescription>{providerDisplayName(provider)}</DialogDescription>
+        <DialogDescription>
+          {connection
+            ? providerDisplayName(provider)
+            : "Choose a provider template and review its defaults."}
+        </DialogDescription>
         {connection && (
           <Badge variant={connectionStatusBadgeVariant(connection.status)}>
             {connection.status}

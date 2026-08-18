@@ -5,6 +5,7 @@ import {
   connectionFormDefaultValues,
   initialConnectionFormEditedFields,
   providerTemplateFieldUpdates,
+  type ProviderTemplateFieldUpdates,
 } from "./connectionFormInitialState.js";
 import { validateConnectionFormSubmit } from "./connectionFormSubmitValidation.js";
 import type { ConnectionFormValues } from "./connectionFormTypes.js";
@@ -38,7 +39,9 @@ export function useConnectionForm({
     },
   });
 
-  function applyProviderTemplate(provider: ConnectionFormValues["provider"]): void {
+  function applyProviderTemplate(
+    provider: ConnectionFormValues["provider"],
+  ): ProviderTemplateFieldUpdates {
     const updates = providerTemplateFieldUpdates(provider, {
       addressing: addressingEdited,
       endpoint: endpointEdited,
@@ -53,6 +56,7 @@ export function useConnectionForm({
     if (updates.addressing !== undefined) {
       form.setFieldValue("addressing", updates.addressing);
     }
+    return updates;
   }
 
   return {
