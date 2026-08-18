@@ -170,12 +170,15 @@ describe("WorkspaceToolbarActionsMenu", () => {
     render(
       <WorkspaceToolbarActionsMenu
         model={{
+          createButton: buttonModel(false),
           inspectorButton: buttonModel(false),
           refreshButton: refreshButton(true),
           transferButton: buttonModel(false),
           uploadButton: buttonModel(false),
         }}
         onOpenDiagnostics={vi.fn<() => void>()}
+        onNewFolder={vi.fn<() => void>()}
+        onNewTextFile={vi.fn<() => void>()}
         onRefresh={onRefresh}
         onToggleInspector={vi.fn<() => void>()}
         onToggleTransfers={vi.fn<() => void>()}

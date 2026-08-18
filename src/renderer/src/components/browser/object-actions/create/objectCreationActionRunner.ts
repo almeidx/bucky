@@ -108,7 +108,7 @@ function applyCreatedRow(
   const label = dialog.objectKind === "folder" ? "folder" : "file";
   setObjectPage((current) => ({
     ...current,
-    rows: current.rows.some((currentRow) => currentRow.id === row.id)
+    rows: current.rows.some((currentRow) => currentRow.key === row.key)
       ? current.rows
       : [...current.rows, row],
     status: `Created ${label} “${dialog.name}”.`,

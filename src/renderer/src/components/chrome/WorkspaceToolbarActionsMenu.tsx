@@ -33,11 +33,7 @@ import type { WorkspaceToolbarProps } from "./workspaceTopBarTypes.js";
 interface WorkspaceToolbarActionsMenuProps {
   model: Pick<
     WorkspaceToolbarModel,
-    | "createButton"
-    | "inspectorButton"
-    | "refreshButton"
-    | "transferButton"
-    | "uploadButton"
+    "createButton" | "inspectorButton" | "refreshButton" | "transferButton" | "uploadButton"
   >;
   onOpenDiagnostics: WorkspaceToolbarProps["onOpenDiagnostics"];
   onRefresh: WorkspaceToolbarProps["onRefresh"];

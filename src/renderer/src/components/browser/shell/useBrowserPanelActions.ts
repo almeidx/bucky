@@ -82,9 +82,10 @@ export function useBrowserPanelActions({
         return;
       }
       event.preventDefault();
+      const keyboardInvoked = event.clientX === 0 && event.clientY === 0;
       showWorkspaceContextMenu({
-        x: event.clientX || 24,
-        y: event.clientY || 24,
+        x: keyboardInvoked ? 24 : event.clientX,
+        y: keyboardInvoked ? 24 : event.clientY,
         source,
       });
     },

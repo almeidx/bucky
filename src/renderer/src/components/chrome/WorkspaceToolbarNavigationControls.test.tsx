@@ -96,6 +96,7 @@ describe("WorkspaceToolbarNavigationControls", () => {
         <WorkspaceToolbarNavigationControls
           model={{
             backButton: disabledButton("Back"),
+            createButton: disabledButton("Create object"),
             forwardButton: disabledButton("Forward"),
             refreshButton: refreshButton(true),
             upButton: disabledButton("Up"),
@@ -103,6 +104,8 @@ describe("WorkspaceToolbarNavigationControls", () => {
           }}
           onNavigateHistory={vi.fn<(direction: "back" | "forward") => void>()}
           onNavigateUp={vi.fn<() => void>()}
+          onNewFolder={vi.fn<() => void>()}
+          onNewTextFile={vi.fn<() => void>()}
           onRefresh={onRefresh}
           onUpload={vi.fn<() => void>()}
         />

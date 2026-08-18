@@ -18,12 +18,7 @@ import type { WorkspaceToolbarProps } from "./workspaceTopBarTypes.js";
 interface WorkspaceToolbarNavigationControlsProps {
   model: Pick<
     WorkspaceToolbarModel,
-    | "backButton"
-    | "createButton"
-    | "forwardButton"
-    | "refreshButton"
-    | "upButton"
-    | "uploadButton"
+    "backButton" | "createButton" | "forwardButton" | "refreshButton" | "upButton" | "uploadButton"
   >;
   onNavigateHistory: WorkspaceToolbarProps["onNavigateHistory"];
   onNavigateUp: WorkspaceToolbarProps["onNavigateUp"];

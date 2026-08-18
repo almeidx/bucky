@@ -96,7 +96,7 @@ export function CreateObjectDialog({
               <FieldDescription id={CREATE_OBJECT_NAME_DESCRIPTION_ID}>
                 {folder
                   ? "The stored key ends in / and appears as a navigable folder."
-                  : "The stored key has no trailing slash and starts with zero bytes."}
+                  : "The stored key has no trailing slash and is a zero-byte object."}
               </FieldDescription>
             )}
           </Field>

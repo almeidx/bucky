@@ -147,6 +147,28 @@ describe("objectCreationActionRunner", () => {
     expect(harness.dialog).toMatchObject({ kind: "create-object", name: "second.txt" });
     expect(harness.page.rows).toContainEqual(objectRow("object", "docs/first.txt"));
   });
+
+  it("does not insert a duplicate key added while creation is pending", async () => {
+    let resolveCreate: ((row: ObjectRow) => void) | undefined;
+    const pending = new Promise<ObjectRow>((resolve) => {
+      resolveCreate = resolve;
+    });
+    const harness = createHarness({
+      dialog: createDialog("notes", "folder"),
+      api: { createObject: vi.fn(() => pending) },
+    });
+
+    const confirmation = harness.actions.confirmCreateObject();
+    harness.setObjectPage((current) => ({
+      ...current,
+      rows: [objectRow("object", "docs/notes/")],
+    }));
+    resolveCreate?.(objectRow("prefix", "docs/notes/"));
+    await confirmation;
+
+    expect(harness.page.rows).toEqual([objectRow("object", "docs/notes/")]);
+    expect(harness.page.status).toBe("Created folder “notes”.");
+  });
 });
 
 function createDialog(
@@ -230,5 +252,6 @@ function createHarness(
       return page;
     },
     setDialog,
+    setObjectPage,
   };
 }

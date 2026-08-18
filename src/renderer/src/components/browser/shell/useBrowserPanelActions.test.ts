@@ -75,5 +75,19 @@ describe("blank workspace context-menu targeting", () => {
         prefix: "docs/",
       },
     });
+
+    actions.onWorkspaceContextMenu({
+      target,
+      currentTarget: target,
+      clientX: 0,
+      clientY: 180,
+      preventDefault,
+    } as unknown as ReactMouseEvent<HTMLDivElement>);
+
+    expect(showWorkspaceContextMenu).toHaveBeenLastCalledWith({
+      x: 0,
+      y: 180,
+      source: expect.objectContaining({ tabId: "tab-1" }),
+    });
   });
 });
