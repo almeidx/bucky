@@ -19,17 +19,17 @@ describe("preload bridge dropped upload paths", () => {
     restorePreloadTestEnvironment();
   });
 
-  it("extracts dropped upload paths from file and item lists", async () => {
+  it("extracts dropped upload entries without inferring directories from zero-byte files", async () => {
     const api = await loadPreloadApi();
     const visibleFile = new File(["x"], "object.txt");
     const duplicateItem = {
       kind: "file",
       getAsFile: vi.fn(() => visibleFile),
     } as unknown as DataTransferItem;
-    const directoryFile = new File([], "dropped-directory");
-    const directoryItem = {
+    const zeroByteFile = new File([], "zero-byte-file");
+    const zeroByteFileItem = {
       kind: "file",
-      getAsFile: vi.fn(() => directoryFile),
+      getAsFile: vi.fn(() => zeroByteFile),
     } as unknown as DataTransferItem;
     const emptyDirectoryItem = {
       kind: "file",
@@ -43,11 +43,14 @@ describe("preload bridge dropped upload paths", () => {
     await expect(
       api.droppedFilePaths(
         [visibleFile],
-        [duplicateItem, directoryItem, emptyDirectoryItem, textItem],
+        [duplicateItem, zeroByteFileItem, emptyDirectoryItem, textItem],
       ),
-    ).resolves.toEqual(["/tmp/uploads/object.txt", "/tmp/uploads/dropped-directory"]);
+    ).resolves.toEqual([
+      { path: "/tmp/uploads/object.txt", kind: "file" },
+      { path: "/tmp/uploads/zero-byte-file", kind: "file" },
+    ]);
     expect(duplicateItem.getAsFile).toHaveBeenCalledOnce();
-    expect(directoryItem.getAsFile).toHaveBeenCalledOnce();
+    expect(zeroByteFileItem.getAsFile).toHaveBeenCalledOnce();
     expect(emptyDirectoryItem.getAsFile).toHaveBeenCalledOnce();
     expect(textItem.getAsFile).not.toHaveBeenCalled();
   });
@@ -68,7 +71,7 @@ describe("preload bridge dropped upload paths", () => {
     });
 
     await expect(api.droppedFilePaths([blankFile, invalidFile, validFile])).resolves.toEqual([
-      "/tmp/uploads/valid.txt",
+      { path: "/tmp/uploads/valid.txt", kind: "file" },
     ]);
   });
 
@@ -108,7 +111,10 @@ describe("preload bridge dropped upload paths", () => {
 
     await expect(
       api.droppedFilePaths([indexFile, looseFile], [directoryItem, looseItem]),
-    ).resolves.toEqual(["/tmp/local-site", "/tmp/loose.txt"]);
+    ).resolves.toEqual([
+      { path: "/tmp/local-site", kind: "directory" },
+      { path: "/tmp/loose.txt", kind: "file" },
+    ]);
     expect(directoryItem.getAsFile).toHaveBeenCalledOnce();
     expect(looseItem.getAsFile).toHaveBeenCalledOnce();
   });
@@ -136,8 +142,8 @@ describe("preload bridge dropped upload paths", () => {
     } as unknown as DataTransferItem;
 
     await expect(api.droppedFilePaths([configFile, peerFile], [directoryItem])).resolves.toEqual([
-      "C:\\workspace\\site",
-      "C:\\workspace\\peer.txt",
+      { path: "C:\\workspace\\site", kind: "directory" },
+      { path: "C:\\workspace\\peer.txt", kind: "file" },
     ]);
     expect(directoryItem.getAsFile).toHaveBeenCalledOnce();
   });
@@ -161,5 +167,41 @@ describe("preload bridge dropped upload paths", () => {
 
     await expect(api.droppedFilePaths([], [directoryItem])).resolves.toEqual([]);
     expect(directoryItem.getAsFile).toHaveBeenCalledOnce();
+  });
+
+  it("deduplicates nested and separator-equivalent dropped directories", async () => {
+    const api = await loadPreloadApi();
+    const nestedDirectoryFile = new File([], "nested");
+    const duplicateRootFile = new File([], "site-duplicate");
+    const rootDirectoryFile = new File([], "site");
+    electronMock.webUtils.getPathForFile.mockImplementation((file: File) => {
+      if (file === nestedDirectoryFile) {
+        return "C:\\workspace\\site\\nested";
+      }
+      if (file === duplicateRootFile) {
+        return "C:/workspace/site/";
+      }
+      if (file === rootDirectoryFile) {
+        return "C:\\workspace\\site";
+      }
+      return "";
+    });
+    const directoryItem = (file: File, name: string): DataTransferItem =>
+      ({
+        kind: "file",
+        getAsFile: vi.fn(() => file),
+        webkitGetAsEntry: vi.fn(() => makeDirectoryEntry(name, `/${name}`, [[]])),
+      }) as unknown as DataTransferItem;
+
+    await expect(
+      api.droppedFilePaths(
+        [],
+        [
+          directoryItem(nestedDirectoryFile, "nested"),
+          directoryItem(duplicateRootFile, "site"),
+          directoryItem(rootDirectoryFile, "site"),
+        ],
+      ),
+    ).resolves.toEqual([{ path: "C:/workspace/site/", kind: "directory" }]);
   });
 });

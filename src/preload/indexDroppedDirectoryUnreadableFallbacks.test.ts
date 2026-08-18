@@ -63,7 +63,10 @@ describe("preload bridge dropped directory unreadable fallbacks", () => {
 
     await expect(
       api.droppedFilePaths([], [readFailureItem, siteItem, relativeItem]),
-    ).resolves.toEqual(["/tmp/mismatch-root/site", "workspace/relative-site"]);
+    ).resolves.toEqual([
+      { path: "/tmp/mismatch-root/site", kind: "directory" },
+      { path: "workspace/relative-site", kind: "directory" },
+    ]);
     expect(readFailureItem.getAsFile).toHaveBeenCalledOnce();
     expect(siteItem.getAsFile).toHaveBeenCalledOnce();
     expect(relativeItem.getAsFile).toHaveBeenCalledOnce();

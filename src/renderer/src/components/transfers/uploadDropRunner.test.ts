@@ -21,13 +21,18 @@ describe("uploadDropRunner", () => {
   it("inspects dropped file paths and requests upload for resolved paths", async () => {
     const payload = uploadDropPayload();
     const harness = createHarness({
-      droppedFilePaths: vi.fn<DroppedFilePaths>(async () => ["/tmp/app.json"]),
+      droppedFilePaths: vi.fn<DroppedFilePaths>(async () => [
+        { path: "/tmp/app.json", kind: "file" },
+      ]),
     });
 
     await harness.runner.inspectDroppedUpload(payload, source);
 
     expect(harness.droppedFilePaths).toHaveBeenCalledWith(payload.files, payload.items);
-    expect(harness.requestUpload).toHaveBeenCalledWith(["/tmp/app.json"], source);
+    expect(harness.requestUpload).toHaveBeenCalledWith(
+      [{ path: "/tmp/app.json", kind: "file" }],
+      source,
+    );
     expect(harness.page.status).toBe("Ready.");
   });
 
@@ -59,8 +64,9 @@ describe("uploadDropRunner", () => {
 function createHarness(options: { droppedFilePaths?: DroppedFilePaths } = {}) {
   let page = objectPage();
   const droppedFilePaths =
-    options.droppedFilePaths ?? vi.fn<DroppedFilePaths>(async () => ["/tmp/app.json"]);
-  const requestUpload = vi.fn<(paths?: string[], source?: DialogSource) => Promise<void>>(
+    options.droppedFilePaths ??
+    vi.fn<DroppedFilePaths>(async () => [{ path: "/tmp/app.json", kind: "file" }]);
+  const requestUpload = vi.fn<Parameters<typeof createUploadDropRunner>[0]["requestUpload"]>(
     async () => undefined,
   );
   const setObjectPage = vi.fn<(update: ObjectPageUpdater) => void>((update) => {

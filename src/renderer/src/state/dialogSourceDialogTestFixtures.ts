@@ -32,7 +32,7 @@ export function downloadDialog(patch: Partial<DownloadDialogState> = {}): Downlo
 export function uploadDialog(patch: Partial<UploadDialogState> = {}): UploadDialogState {
   return {
     kind: "upload",
-    paths: ["/tmp/manifest.json"],
+    entries: [{ path: "/tmp/manifest.json", kind: "file" }],
     source,
     prefix: "logs/",
     conflictPolicy: "overwrite",

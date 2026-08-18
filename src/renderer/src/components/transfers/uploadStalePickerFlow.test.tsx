@@ -26,7 +26,7 @@ describe("upload stale picker flow", () => {
     await waitFor(() => expect(api.chooseUploadPaths).toHaveBeenCalledOnce());
     await switchActiveTab();
     await act(async () => {
-      picker.resolve(["/tmp/site"]);
+      picker.resolve([{ path: "/tmp/site", kind: "directory" }]);
       await picker.promise;
     });
 

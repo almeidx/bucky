@@ -37,7 +37,10 @@ describe("uploadActionRunner confirm", () => {
 
   it("starts uploads, closes the matching dialog, and applies optimistic rows", async () => {
     const harness = createHarness({
-      dialog: uploadDialog({ paths: ["/tmp/new.json"], conflictPolicy: "skip" }),
+      dialog: uploadDialog({
+        entries: [{ path: "/tmp/new.json", kind: "file" }],
+        conflictPolicy: "skip",
+      }),
     });
 
     await harness.actions.confirmUpload();

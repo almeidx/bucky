@@ -16,7 +16,7 @@ describe("upload optimistic queued-only flow", () => {
 
   it("queues uploads without adding rows when no local basename is available", async () => {
     const startUpload = vi.fn(async () => makeOperationReport("op_upload", "upload"));
-    const chooseUploadPaths = vi.fn(async () => ["/"]);
+    const chooseUploadPaths = vi.fn(async () => [{ path: "/", kind: "directory" as const }]);
     const { user } = await renderUploadReady({
       api: {
         chooseUploadPaths,

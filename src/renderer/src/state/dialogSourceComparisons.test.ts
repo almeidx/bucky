@@ -37,6 +37,12 @@ describe("dialogSourceComparisons", () => {
     expect(isSameDownloadDialog(downloadDialog({ keys: ["other.json"] }), download)).toBe(false);
     expect(isSameUploadDialog(upload, upload)).toBe(true);
     expect(isSameUploadDialog(uploadDialog({ prefix: "other/" }), upload)).toBe(false);
+    expect(
+      isSameUploadDialog(
+        uploadDialog({ entries: [{ path: "/tmp/manifest.json", kind: "directory" }] }),
+        upload,
+      ),
+    ).toBe(false);
     expect(isSameDeleteDialog(deleteDialog(), source, ["logs/manifest.json"], [])).toBe(true);
     expect(
       isSameDeleteDialog(

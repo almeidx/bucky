@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   electronMock,
   expectPortalBytePath,
+  fsMock,
   portalCallOptions,
   portalIntrospectionScript,
   withCommands,
@@ -17,6 +18,7 @@ describe("platform picker helpers", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     dbusMock.reset();
+    fsMock.directoryPaths.clear();
   });
 
   afterEach(() => {
@@ -122,13 +124,17 @@ describe("platform picker helpers", () => {
   });
 
   it("chooses upload files and directories through Electron APIs", async () => {
+    fsMock.directoryPaths.add("/tmp/upload-folder");
     electronMock.showOpenDialog.mockResolvedValueOnce({
       canceled: false,
       filePaths: ["/tmp/upload.txt", "/tmp/upload-folder"],
     });
     const { chooseUploadPaths } = await import("./platform.js");
 
-    await expect(chooseUploadPaths()).resolves.toEqual(["/tmp/upload.txt", "/tmp/upload-folder"]);
+    await expect(chooseUploadPaths()).resolves.toEqual([
+      { path: "/tmp/upload.txt", kind: "file" },
+      { path: "/tmp/upload-folder", kind: "directory" },
+    ]);
     expect(electronMock.showOpenDialog).toHaveBeenCalledWith({
       properties: ["openFile", "openDirectory", "multiSelections"],
     });

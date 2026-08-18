@@ -137,7 +137,7 @@ function uploadDialog(overrides: Partial<UploadDialogState> = {}): UploadDialogS
   return {
     kind: "upload",
     source,
-    paths: ["/tmp/site"],
+    entries: [{ path: "/tmp/site", kind: "directory" }],
     prefix: "configs/",
     conflictPolicy: "overwrite",
     ...overrides,

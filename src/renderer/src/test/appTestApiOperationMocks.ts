@@ -62,10 +62,10 @@ export function makeOperationApiMocks(): Pick<
       async () => "/tmp/bucky-downloads/custom-manifest.json",
     ),
     chooseUploadPaths: vi.fn<BuckyApi["chooseUploadPaths"]>(async () => [
-      "/tmp/bucky-uploads/manifest.json",
+      { path: "/tmp/bucky-uploads/manifest.json", kind: "file" },
     ]),
     droppedFilePaths: vi.fn<BuckyApi["droppedFilePaths"]>(async (files) =>
-      files.map((file) => file.name),
+      files.map((file) => ({ path: file.name, kind: "file" })),
     ),
     localPathExists: vi.fn<BuckyApi["localPathExists"]>(async () => false),
     revealPath: vi.fn<BuckyApi["revealPath"]>(),

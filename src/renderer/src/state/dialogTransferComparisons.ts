@@ -20,7 +20,12 @@ export function isSameUploadDialog(dialog: DialogState, expected: UploadDialogSt
   return (
     dialog.kind === "upload" &&
     isSameDialogSource(dialog.source, expected.source) &&
-    areStringArraysEqual(dialog.paths, expected.paths) &&
+    dialog.entries.length === expected.entries.length &&
+    dialog.entries.every(
+      (entry, index) =>
+        entry.path === expected.entries[index]?.path &&
+        entry.kind === expected.entries[index]?.kind,
+    ) &&
     dialog.prefix === expected.prefix &&
     dialog.conflictPolicy === expected.conflictPolicy
   );

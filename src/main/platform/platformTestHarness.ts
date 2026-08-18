@@ -13,6 +13,7 @@ const electronMock = vi.hoisted(() => ({
 
 const fsMock = vi.hoisted(() => ({
   closeFailPaths: new Set<string>(),
+  directoryPaths: new Set<string>(),
 }));
 
 const childProcessMock = vi.hoisted(() => ({
@@ -24,6 +25,9 @@ vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs/promises")>();
   return {
     ...actual,
+    lstat: vi.fn<(path: unknown) => Promise<{ isDirectory(): boolean }>>(async (path) => ({
+      isDirectory: () => fsMock.directoryPaths.has(String(path)),
+    })) as unknown as typeof actual.lstat,
     open: vi.fn<typeof actual.open>(async (...args: Parameters<typeof actual.open>) => {
       const handle = await actual.open(...args);
       const [path] = args;

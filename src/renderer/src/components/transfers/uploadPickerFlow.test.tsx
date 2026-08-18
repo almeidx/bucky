@@ -10,7 +10,11 @@ describe("upload picker flow", () => {
   installAppTestHooks();
 
   it("ignores upload picker selections with no usable local paths", async () => {
-    const chooseUploadPaths = vi.fn(async () => ["", " ", "\t"]);
+    const chooseUploadPaths = vi.fn(async () => [
+      { path: "", kind: "file" as const },
+      { path: " ", kind: "directory" as const },
+      { path: "\t", kind: "file" as const },
+    ]);
     const { api, user } = await renderUploadReady({
       api: {
         chooseUploadPaths,
@@ -27,14 +31,14 @@ describe("upload picker flow", () => {
 
   it("caps long upload path previews with a remaining item count", async () => {
     const chooseUploadPaths = vi.fn(async () => [
-      "/tmp/site/root",
-      "/tmp/site/assets",
-      "/tmp/site/README.md",
-      "/tmp/site/package.json",
-      "/tmp/site/src",
-      "/tmp/site/tests",
-      "/tmp/site/docs",
-      "/tmp/site/fixtures",
+      { path: "/tmp/site/root", kind: "directory" as const },
+      { path: "/tmp/site/assets", kind: "directory" as const },
+      { path: "/tmp/site/README.md", kind: "file" as const },
+      { path: "/tmp/site/package.json", kind: "file" as const },
+      { path: "/tmp/site/src", kind: "directory" as const },
+      { path: "/tmp/site/tests", kind: "directory" as const },
+      { path: "/tmp/site/docs", kind: "directory" as const },
+      { path: "/tmp/site/fixtures", kind: "directory" as const },
     ]);
     const { user } = await renderUploadReady({
       api: {

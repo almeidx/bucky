@@ -137,8 +137,8 @@ describe("IPC core delegation registration", () => {
       "/tmp/downloads-fallback/manifest.json",
     );
     await expect(harness.call("platform:choose-upload-paths")).resolves.toEqual([
-      "/tmp/upload-a.txt",
-      "/tmp/upload-folder",
+      { path: "/tmp/upload-a.txt", kind: "file" },
+      { path: "/tmp/upload-folder", kind: "directory" },
     ]);
     await expect(harness.call("platform:path-exists", "/tmp")).resolves.toBe(true);
     await expect(

@@ -1,5 +1,5 @@
 import type { DragEvent } from "react";
-import type { BrowseTabState } from "../../../../shared/types.js";
+import type { BrowseTabState, LocalUploadEntry } from "../../../../shared/types.js";
 import { dialogSourceFromTab } from "../../utils/appHelpers.js";
 import type { DialogSource } from "../../state/dialogSources.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
@@ -9,7 +9,7 @@ import { createUploadDropRunner, type UploadDropApi } from "./uploadDropRunner.j
 interface UploadDropActionsOptions {
   activeTab?: BrowseTabState;
   api: UploadDropApi;
-  requestUpload(paths?: string[], source?: DialogSource): Promise<void>;
+  requestUpload(entries?: LocalUploadEntry[], source?: DialogSource): Promise<void>;
   setDraggingUpload(update: boolean): void;
   setObjectPage(update: ObjectPageUpdater): void;
 }

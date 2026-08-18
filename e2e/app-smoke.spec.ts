@@ -151,11 +151,17 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await pickerUploadDialog.getByLabel("Start upload").click();
     await expect(uploadReports).toHaveCount(1);
     await expect(uploadReports.first().getByText("Upload queued.")).toBeVisible();
+    const pickerFolderRow = objectList
+      .getByRole("rowheader", { exact: true, name: "site" })
+      .locator("xpath=ancestor::tr[1]");
+    await expect(pickerFolderRow).toBeVisible();
+    await expect(pickerFolderRow.getByText("Prefix", { exact: true })).toBeVisible();
 
     const sidebar = page.locator(".sidebar");
     await sidebar.evaluate((element) => {
       const data = new DataTransfer();
       data.items.add(new File(["upload"], "drop-upload.txt"));
+      data.items.add(new File(["nested"], "drop-folder"));
       element.dispatchEvent(
         new DragEvent("dragover", {
           bubbles: true,
@@ -166,23 +172,38 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     });
     await expectUploadDropHintPixels(page);
     await sidebar.evaluate((element) => {
-      const data = new DataTransfer();
-      data.items.add(new File(["upload"], "drop-upload.txt"));
-      element.dispatchEvent(
-        new DragEvent("drop", {
-          bubbles: true,
-          cancelable: true,
-          dataTransfer: data,
-        }),
-      );
+      const uploadFile = new File(["upload"], "drop-upload.txt");
+      const folderFile = new File(["nested"], "drop-folder");
+      const dropEvent = new Event("drop", { bubbles: true, cancelable: true });
+      Object.defineProperty(dropEvent, "dataTransfer", {
+        value: {
+          files: [uploadFile, folderFile],
+          items: [
+            { kind: "file", getAsFile: () => uploadFile },
+            {
+              kind: "file",
+              getAsFile: () => folderFile,
+              buckyE2eUploadKind: "directory",
+            },
+          ],
+          types: ["Files"],
+        },
+      });
+      element.dispatchEvent(dropEvent);
     });
     const uploadDialog = page.getByRole("dialog", { name: "Upload" });
     await expect(uploadDialog).toBeVisible();
     await expect(uploadDialog.getByText("drop-upload.txt")).toBeVisible();
+    await expect(uploadDialog.getByText("drop-folder")).toBeVisible();
     await expectUploadDialogPixels(uploadDialog);
     await uploadDialog.getByLabel("Start upload").click();
     await expect(uploadReports).toHaveCount(2);
     await expect(uploadReports.first().getByText("Upload queued.")).toBeVisible();
+    const droppedFolderRow = objectList
+      .getByRole("rowheader", { exact: true, name: "drop-folder" })
+      .locator("xpath=ancestor::tr[1]");
+    await expect(droppedFolderRow).toBeVisible();
+    await expect(droppedFolderRow.getByText("Prefix", { exact: true })).toBeVisible();
   } finally {
     await close();
   }
