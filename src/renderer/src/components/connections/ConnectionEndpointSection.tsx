@@ -24,9 +24,9 @@ export function ConnectionEndpointSection({
   markRegionEdited,
 }: ConnectionEndpointSectionProps): ReactElement {
   return (
-    <FieldSet>
+    <FieldSet aria-describedby="connection-endpoint-description">
       <FieldLegend>Endpoint</FieldLegend>
-      <FieldDescription>
+      <FieldDescription id="connection-endpoint-description">
         Choose the provider and network address for this connection.
       </FieldDescription>
       <FieldGroup className="grid grid-cols-1 gap-4 @xl/field-group:grid-cols-2">

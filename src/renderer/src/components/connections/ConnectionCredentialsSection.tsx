@@ -18,10 +18,12 @@ export function ConnectionCredentialsSection({
   requiresCredentialPair,
 }: ConnectionCredentialsSectionProps): ReactElement {
   return (
-    <FieldSet>
+    <FieldSet aria-describedby="connection-credentials-description">
       <FieldLegend>Credentials</FieldLegend>
-      <FieldDescription>
-        Enter the access-key pair used for requests. Temporary session credentials are optional.
+      <FieldDescription id="connection-credentials-description">
+        {requiresCredentialPair
+          ? "Enter the access-key pair used for requests. Temporary session credentials are optional."
+          : "Leave the access key ID and secret access key blank to keep the stored credentials. Enter both to replace them."}
       </FieldDescription>
       <ConnectionCredentialPairFields form={form} requiresCredentialPair={requiresCredentialPair} />
       {missingCredentialPair && (

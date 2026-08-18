@@ -30,6 +30,7 @@ export function ConnectionProviderField({
               <FieldLabel htmlFor="connection-provider">Provider</FieldLabel>
               <NativeSelect
                 aria-describedby="connection-provider-description"
+                className="w-full"
                 id="connection-provider"
                 name={field.name}
                 value={field.state.value}
