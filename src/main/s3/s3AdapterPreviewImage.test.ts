@@ -44,6 +44,25 @@ describe("S3Adapter preview image", () => {
     );
   });
 
+  it("previews extensionless generic PNG payloads without replacing provider metadata", async () => {
+    const adapter = await createAdapter();
+    mockPreviewObject("application/octet-stream", pngHeader(48, 32));
+
+    const preview = await adapter.preview({
+      connectionId: "conn" as ConnectionId,
+      bucket: "bucket",
+      key: "extensionless",
+    });
+
+    expect(preview).toEqual(
+      expect.objectContaining({
+        kind: "image",
+        contentType: "application/octet-stream",
+        dataUrl: expect.stringMatching(/^data:image\/png;base64,/u),
+      }),
+    );
+  });
+
   it("recognizes common image dimensions before rendering previews", async () => {
     const adapter = await createAdapter();
     mockPreviewObject("image/gif", gifHeader(48, 32));

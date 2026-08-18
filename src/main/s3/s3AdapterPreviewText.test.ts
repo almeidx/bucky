@@ -32,21 +32,39 @@ describe("S3Adapter preview text", () => {
     expect(awsMock.send.mock.calls[2]?.[1]).toEqual({ abortSignal: controller.signal });
   });
 
-  it("falls back for supported-size non-text previews without decoding bytes as text", async () => {
+  it("keeps malformed generic image-like bytes unsupported without decoding them as text", async () => {
     const adapter = await createAdapter();
+    const weakGifPrefix = Buffer.alloc(10);
+    weakGifPrefix.write("GIFxxx", 0, "ascii");
+    weakGifPrefix.writeUInt16LE(32, 6);
+    weakGifPrefix.writeUInt16LE(24, 8);
     mockPreviewObject("application/octet-stream", Buffer.from([0xff, 0xd8, 0x00, 0x01]));
+    mockPreviewObject("application/octet-stream", weakGifPrefix);
 
-    const preview = await adapter.preview({
+    const malformedJpeg = await adapter.preview({
       connectionId: "conn" as ConnectionId,
       bucket: "bucket",
       key: "binary.bin",
     });
+    const weakGif = await adapter.preview({
+      connectionId: "conn" as ConnectionId,
+      bucket: "bucket",
+      key: "binary-object",
+    });
 
-    expect(preview).toEqual(
+    expect(malformedJpeg).toEqual(
       expect.objectContaining({
         kind: "unsupported",
         contentType: "application/octet-stream",
         bytesFetched: 4,
+        message: "Unsupported preview type. Download the object to inspect it.",
+      }),
+    );
+    expect(weakGif).toEqual(
+      expect.objectContaining({
+        kind: "unsupported",
+        contentType: "application/octet-stream",
+        bytesFetched: 10,
         message: "Unsupported preview type. Download the object to inspect it.",
       }),
     );
