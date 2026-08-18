@@ -1,14 +1,7 @@
-import { Plus } from "lucide-react";
 import type { ReactElement } from "react";
 import type { ConnectionMetadata } from "../../../../shared/types.js";
 import { Badge } from "../ui/badge.js";
-import {
-  SidebarGroup,
-  SidebarGroupAction,
-  SidebarGroupContent,
-  SidebarGroupLabel,
-} from "../ui/sidebar.js";
-import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.js";
+import { SidebarGroup, SidebarGroupContent, SidebarGroupLabel } from "../ui/sidebar.js";
 import { SidebarConnectionList } from "./SidebarConnectionList.js";
 import { buildSidebarConnectionSectionModel } from "./sidebarConnectionSectionModel.js";
 import type { SidebarConnectionActions } from "./sidebarTypes.js";
@@ -41,22 +34,6 @@ export function SidebarConnectionSection({
           {model.countLabel}
         </Badge>
       </SidebarGroupLabel>
-      {model.rows.length > 0 && (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <SidebarGroupAction
-                aria-label="New connection"
-                onClick={onNewConnection}
-                type="button"
-              />
-            }
-          >
-            <Plus />
-          </TooltipTrigger>
-          <TooltipContent>New connection</TooltipContent>
-        </Tooltip>
-      )}
       <SidebarGroupContent>
         <SidebarConnectionList
           rows={model.rows}

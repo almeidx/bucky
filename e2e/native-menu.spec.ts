@@ -49,10 +49,18 @@ test("keeps native menus synchronized with renderer focus and transient surfaces
       .poll(() => nativeMenuItem(app, "native-menu-file-download"))
       .toMatchObject({ enabled: true, label: "Download Selection…" });
 
-    await page.getByRole("textbox", { name: "Path or S3 URI" }).focus();
+    const pathInput = page.getByRole("textbox", { name: "Path or S3 URI" });
+    await pathInput.focus();
     await expect
       .poll(() => nativeMenuItem(app, "native-menu-edit-copy-key"))
       .toMatchObject({ enabled: false });
+
+    await clickNativeMenuItem(app, "native-menu-providers-new-connection");
+    const nativeConnectionDialog = page.getByRole("dialog", { name: "New Connection" });
+    await expect(nativeConnectionDialog.getByLabel("Display name")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(nativeConnectionDialog).toHaveCount(0);
+    await expect(pathInput).toBeFocused();
 
     await page.getByRole("button", { name: "New connection" }).click();
     await expect(page.getByRole("dialog", { name: "New Connection" })).toBeVisible();
@@ -66,6 +74,16 @@ test("keeps native menus synchronized with renderer focus and transient surfaces
     await close();
   }
 });
+
+async function clickNativeMenuItem(app: ElectronApplication, id: string): Promise<void> {
+  await app.evaluate(({ Menu }, itemId) => {
+    const item = Menu.getApplicationMenu()?.getMenuItemById(itemId);
+    if (!item) {
+      throw new Error(`Native menu item ${itemId} was not found.`);
+    }
+    item.click();
+  }, id);
+}
 
 async function nativeMenuItem(
   app: ElectronApplication,

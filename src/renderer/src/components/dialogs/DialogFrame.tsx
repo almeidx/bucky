@@ -12,8 +12,14 @@ interface DialogFrameProps {
 
 export function DialogFrame({ children, dialog, setDialog }: DialogFrameProps): ReactElement {
   const contentRef = useRef<HTMLDivElement>(null);
-  const initialFocusSelector =
-    dialog.kind === "create-object"
+  const manualNewConnection = isManualNewConnectionDialog(dialog);
+  const returnFocusRef = useRef(captureActiveElement());
+  const returnFocusMarkerRef = useRef(
+    returnFocusRef.current?.dataset.connectionDialogOpener ?? null,
+  );
+  const initialFocusSelector = manualNewConnection
+    ? "#connection-display-name"
+    : dialog.kind === "create-object"
       ? "#create-object-name"
       : dialog.kind === "rename"
         ? "#single-object-rename-name"
@@ -42,6 +48,15 @@ export function DialogFrame({ children, dialog, setDialog }: DialogFrameProps): 
           dialog.kind === "connection" && "sm:max-w-2xl",
           isCompactFormDialog(dialog.kind) && "sm:max-w-lg",
         )}
+        finalFocus={
+          manualNewConnection
+            ? () =>
+                resolveConnectionDialogFinalFocus(
+                  returnFocusRef.current,
+                  returnFocusMarkerRef.current,
+                )
+            : undefined
+        }
         initialFocus={
           initialFocusSelector
             ? () =>
@@ -53,6 +68,43 @@ export function DialogFrame({ children, dialog, setDialog }: DialogFrameProps): 
         {children}
       </DialogContent>
     </Dialog>
+  );
+}
+
+function captureActiveElement(): HTMLElement | null {
+  const activeElement = document.activeElement;
+  return activeElement instanceof HTMLElement && activeElement !== document.body
+    ? activeElement
+    : null;
+}
+
+function resolveConnectionDialogFinalFocus(
+  initialTarget: HTMLElement | null,
+  openerMarker: string | null,
+): HTMLElement | null {
+  if (initialTarget?.isConnected) {
+    return initialTarget;
+  }
+  if (!openerMarker) {
+    return null;
+  }
+  return (
+    Array.from(document.querySelectorAll<HTMLElement>("[data-connection-dialog-opener]")).find(
+      (element) => element.dataset.connectionDialogOpener === openerMarker,
+    ) ?? null
+  );
+}
+
+function isManualNewConnectionDialog(dialog: StandardDialogState): boolean {
+  return (
+    dialog.kind === "connection" &&
+    !dialog.connection &&
+    dialog.importCandidates === undefined &&
+    dialog.importError === undefined &&
+    dialog.importHttpWarningCandidate === undefined &&
+    dialog.importPlaintextCandidate === undefined &&
+    dialog.importLoading !== true &&
+    dialog.importingCandidateId === undefined
   );
 }
 

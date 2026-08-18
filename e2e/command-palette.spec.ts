@@ -115,6 +115,15 @@ test("limits commands and restores focus in a no-connection shell", async () => 
     await page.keyboard.press("Escape");
     await expect(palette).toHaveCount(0);
     await expect(createConnection).toBeFocused();
+
+    await page.keyboard.press("Control+K");
+    const reopenedPalette = page.getByRole("dialog", { name: "Command palette" });
+    await reopenedPalette.getByRole("option", { name: "New Connection" }).click();
+    const connectionDialog = page.getByRole("dialog", { name: "New Connection" });
+    await expect(connectionDialog.getByLabel("Display name")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(connectionDialog).toHaveCount(0);
+    await expect(createConnection).toBeFocused();
   } finally {
     await close();
   }

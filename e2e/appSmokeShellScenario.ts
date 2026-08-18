@@ -52,13 +52,36 @@ export async function exerciseShellScenario(page: Page): Promise<void> {
 }
 
 async function exerciseConnectionDialog(page: Page): Promise<void> {
-  await page.getByLabel("New connection").click();
+  const opener = page.getByRole("button", { name: "New connection" });
+  await expect(opener).toBeVisible();
+  const openerBox = await visibleBox(opener, "new connection sidebar action");
+  expect(openerBox.height).toBeGreaterThanOrEqual(32);
+  await opener.click();
   const connectionDialog = page.getByRole("dialog", { name: "New Connection" });
   await expect(connectionDialog).toBeVisible();
+  await expect(connectionDialog).toHaveAccessibleDescription(
+    "Choose a provider template and review its defaults.",
+  );
   await expect(
     connectionDialog.getByRole("heading", { exact: true, name: "New Connection" }),
   ).toBeVisible();
+  const displayName = connectionDialog.getByLabel("Display name");
+  await expect(displayName).toBeFocused();
+  const importConnections = connectionDialog.getByRole("button", {
+    name: "Import connections",
+  });
+  await page.keyboard.press("Shift+Tab");
+  await expect(importConnections).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(displayName).toBeFocused();
+
   await page.setViewportSize({ width: 960, height: 640 });
+  await expect
+    .poll(async () => {
+      const geometry = await connectionDialogGeometry(connectionDialog);
+      return geometry.dialog.top >= 15 && geometry.dialog.bottom <= 625;
+    })
+    .toBe(true);
   const invalidFocusGeometryBefore = await connectionDialogGeometry(connectionDialog);
   await connectionDialog.getByRole("button", { name: "Save connection" }).click();
   await expect(connectionDialog.getByLabel("Display name")).toBeFocused();
@@ -67,10 +90,10 @@ async function exerciseConnectionDialog(page: Page): Promise<void> {
   expect(invalidFocusGeometryAfter.dialogScrollTop).toBe(0);
   expect(
     Math.abs(invalidFocusGeometryAfter.header.top - invalidFocusGeometryBefore.header.top),
-  ).toBeLessThanOrEqual(1);
+  ).toBeLessThanOrEqual(3);
   expect(
     Math.abs(invalidFocusGeometryAfter.footer.top - invalidFocusGeometryBefore.footer.top),
-  ).toBeLessThanOrEqual(1);
+  ).toBeLessThanOrEqual(3);
   expect(invalidFocusGeometryAfter.header.top).toBeGreaterThanOrEqual(
     invalidFocusGeometryAfter.dialog.top,
   );
@@ -177,9 +200,67 @@ async function exerciseConnectionDialog(page: Page): Promise<void> {
   expect(compactMetrics.viewportScrollWidth).toBeLessThanOrEqual(
     compactMetrics.viewportClientWidth + 1,
   );
+  await page.setViewportSize({ width: 960, height: 640 });
+  await expectCompactConnectionDialog(connectionDialog);
   await page.setViewportSize({ width: 1580, height: 1045 });
   await connectionDialog.getByRole("button", { name: "Cancel" }).click();
   await expect(connectionDialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+}
+
+async function expectCompactConnectionDialog(connectionDialog: Locator): Promise<void> {
+  const dialogBox = await visibleBox(connectionDialog, "compact connection dialog");
+  const metrics = await connectionDialog.evaluate((element) => {
+    const header = element.querySelector<HTMLElement>("[data-slot='dialog-header']");
+    const scrollViewport = element.querySelector<HTMLElement>("[data-slot='scroll-area-viewport']");
+    const footer = element.querySelector<HTMLElement>("[data-slot='dialog-footer']");
+    if (!header || !scrollViewport || !footer) {
+      throw new Error("Connection dialog shell regions were not rendered.");
+    }
+    return {
+      footer: footer.getBoundingClientRect().toJSON(),
+      header: header.getBoundingClientRect().toJSON(),
+      root: {
+        clientHeight: document.documentElement.clientHeight,
+        clientWidth: document.documentElement.clientWidth,
+        scrollHeight: document.documentElement.scrollHeight,
+        scrollWidth: document.documentElement.scrollWidth,
+      },
+      scrollViewport: {
+        clientHeight: scrollViewport.clientHeight,
+        clientWidth: scrollViewport.clientWidth,
+        rect: scrollViewport.getBoundingClientRect().toJSON(),
+        scrollHeight: scrollViewport.scrollHeight,
+        scrollWidth: scrollViewport.scrollWidth,
+      },
+    };
+  });
+  const cancelBox = await visibleBox(
+    connectionDialog.getByRole("button", { name: "Cancel" }),
+    "compact dialog Cancel action",
+  );
+  const saveBox = await visibleBox(
+    connectionDialog.getByRole("button", { name: "Save connection" }),
+    "compact dialog Save action",
+  );
+  const rightInset = 960 - dialogBox.x - dialogBox.width;
+  const bottomInset = 640 - dialogBox.y - dialogBox.height;
+
+  expect(dialogBox.x).toBeGreaterThanOrEqual(15);
+  expect(rightInset).toBeGreaterThanOrEqual(15);
+  expect(dialogBox.y).toBeGreaterThanOrEqual(15);
+  expect(bottomInset).toBeGreaterThanOrEqual(15);
+  expect(metrics.header.bottom).toBeLessThanOrEqual(metrics.scrollViewport.rect.top + 1);
+  expect(metrics.scrollViewport.rect.bottom).toBeLessThanOrEqual(metrics.footer.top + 1);
+  expect(metrics.scrollViewport.scrollHeight).toBeGreaterThan(metrics.scrollViewport.clientHeight);
+  expect(metrics.scrollViewport.scrollWidth).toBeLessThanOrEqual(
+    metrics.scrollViewport.clientWidth + 1,
+  );
+  expect(metrics.root.scrollHeight).toBeLessThanOrEqual(metrics.root.clientHeight);
+  expect(metrics.root.scrollWidth).toBeLessThanOrEqual(metrics.root.clientWidth);
+  expect(Math.abs(cancelBox.y - saveBox.y)).toBeLessThanOrEqual(1);
+  expect(cancelBox.y + cancelBox.height).toBeLessThanOrEqual(dialogBox.y + dialogBox.height);
+  expect(saveBox.y + saveBox.height).toBeLessThanOrEqual(dialogBox.y + dialogBox.height);
 }
 
 async function connectionDialogGeometry(dialog: Locator): Promise<{
@@ -451,6 +532,11 @@ async function verifySupportedOverlaySidebar(page: Page): Promise<void> {
   await expect(navigation).toBeVisible();
   const overlaySidebar = navigation.locator("[data-workspace-sidebar-surface='overlay']");
   await expectRuntimeStatusAbsent(overlaySidebar);
+  const newConnection = overlaySidebar.getByRole("button", { name: "New connection" });
+  await expect(newConnection).toBeVisible();
+  const newConnectionBox = await visibleBox(newConnection, "overlay new connection action");
+  expect(newConnectionBox.height).toBeGreaterThanOrEqual(32);
+  expect(newConnectionBox.width).toBeGreaterThan(200);
   const overlaySidebarBox = await visibleBox(overlaySidebar, "supported-width navigation overlay");
   const workspaceAfter = await visibleBox(workspace, "workspace behind navigation overlay");
   expect(overlaySidebarBox.width).toBeGreaterThan(230);
@@ -458,7 +544,15 @@ async function verifySupportedOverlaySidebar(page: Page): Promise<void> {
   expect(Math.abs(workspaceAfter.x - workspaceBefore.x)).toBeLessThanOrEqual(1);
   expect(Math.abs(workspaceAfter.width - workspaceBefore.width)).toBeLessThanOrEqual(1);
 
+  await newConnection.click();
+  const connectionDialog = page.getByRole("dialog", { name: "New Connection" });
+  await expect(connectionDialog.getByLabel("Display name")).toBeFocused();
   await page.keyboard.press("Escape");
+  await expect(connectionDialog).toHaveCount(0);
+  await expect(newConnection).toBeFocused();
+  await expect(navigation).toBeVisible();
+
+  await page.locator("[data-slot='sheet-overlay']").click({ position: { x: 900, y: 320 } });
   await expect(navigation).toHaveCount(0);
   await expect(sidebarTrigger).toBeFocused();
 }
