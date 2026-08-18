@@ -69,7 +69,7 @@ describe("connection shell status flow", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("labels runtime capability status with user-facing names", async () => {
+  it("keeps runtime capability metadata out of docked navigation", async () => {
     await renderWithMockApi({
       capabilities: {
         desktopIntegration: "portal",
@@ -77,22 +77,13 @@ describe("connection shell status flow", () => {
       },
     });
 
-    await screen.findByText("Desktop portal");
-    const sidebar = document.querySelector('[data-slot="sidebar"]');
+    await screen.findByText("Connections");
+    const sidebar = document.querySelector('[data-workspace-sidebar-surface="docked"]');
     expect(sidebar).toBeInstanceOf(HTMLElement);
-    const capabilities = within(sidebar as HTMLElement).getByRole("region", {
-      name: "Runtime status",
-    });
     expect(
-      within(capabilities).getByRole("listitem", {
-        name: "Desktop integration: Desktop portal, preferred",
-      }),
-    ).toHaveTextContent("Preferred");
-    const storage = within(capabilities).getByRole("listitem", {
-      name: "Credential storage: safeStorage unavailable, plaintext consent required",
-    });
-    expect(storage).toHaveTextContent("Credentials");
-    expect(storage).toHaveTextContent("Consent required");
-    expect(storage).toHaveTextContent("safeStorage unavailable; plaintext requires consent");
+      within(sidebar as HTMLElement).queryByRole("region", { name: "Runtime status" }),
+    ).not.toBeInTheDocument();
+    expect(within(sidebar as HTMLElement).queryByText("Desktop portal")).not.toBeInTheDocument();
+    expect(within(sidebar as HTMLElement).queryByText("Consent required")).not.toBeInTheDocument();
   });
 });

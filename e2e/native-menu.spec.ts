@@ -10,7 +10,11 @@ test("keeps native menus synchronized with renderer focus and transient surfaces
     await expect(manifestRow).toBeVisible();
 
     const topLevel = await app.evaluate(({ Menu }) =>
-      Menu.getApplicationMenu()?.items.map((item) => ({ label: item.label, role: item.role })),
+      Menu.getApplicationMenu()?.items.map((item) => ({
+        label: item.label,
+        role: item.role,
+        submenu: item.submenu?.items.map((child) => ({ label: child.label, role: child.role })),
+      })),
     );
     expect(topLevel).toEqual(
       expect.arrayContaining([
@@ -26,6 +30,15 @@ test("keeps native menus synchronized with renderer focus and transient surfaces
       expect(topLevel?.[0]?.role?.toLowerCase()).toBe("appmenu");
       expect(topLevel?.some((item) => item.role?.toLowerCase() === "windowmenu")).toBe(true);
     }
+    const aboutMenu =
+      process.platform === "darwin"
+        ? topLevel?.find((item) => item.role?.toLowerCase() === "appmenu")
+        : topLevel?.find((item) => item.label === "Help");
+    expect(aboutMenu?.submenu).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ role: expect.stringMatching(/^about$/iu) }),
+      ]),
+    );
 
     await manifestRow.click();
     await objectList.focus();
