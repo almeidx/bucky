@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactElement } from "react";
+import { cn } from "#lib/utils";
 import type { ConnectionMetadata } from "../../../../shared/types.js";
 import { useRendererKeyringAvailable } from "../../state/rendererSnapshotCapabilitySelectors.js";
 import { DIALOG_FORM_LAYOUT_CLASS_NAME } from "../dialogs/DialogScrollableBody.js";
@@ -9,6 +10,7 @@ import type { ConnectionFormProps, ConnectionFormValues } from "./connectionForm
 import type { ConnectionFormSecurityOptions } from "./connectionFormViewState.js";
 
 export function ConnectionForm({
+  announceValidation,
   connection,
   error,
   importAvailable,
@@ -22,6 +24,7 @@ export function ConnectionForm({
   plaintextConsentRequired,
   testing,
   validation,
+  validationRefreshError,
   onAcceptImportHttpWarning,
   onAcceptImportPlaintextWarning,
   onImportCandidate,
@@ -64,7 +67,7 @@ export function ConnectionForm({
       {(isSubmitting) => (
         <form
           aria-busy={isSubmitting || testing}
-          className={DIALOG_FORM_LAYOUT_CLASS_NAME}
+          className={cn(DIALOG_FORM_LAYOUT_CLASS_NAME, connection && "overflow-clip")}
           noValidate
           ref={formElementRef}
           onSubmit={(event) => {
@@ -76,6 +79,7 @@ export function ConnectionForm({
           }}
         >
           <ConnectionFormContent
+            announceValidation={announceValidation}
             connection={connection}
             error={error}
             form={form}
@@ -89,6 +93,7 @@ export function ConnectionForm({
             importingCandidateId={importingCandidateId}
             testing={testing}
             validation={validation}
+            validationRefreshError={validationRefreshError}
             keyringAvailable={keyringAvailable}
             plaintextConsentRequired={plaintextConsentRequired}
             submissionPending={submissionPending}

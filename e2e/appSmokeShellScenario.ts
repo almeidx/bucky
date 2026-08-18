@@ -25,7 +25,7 @@ export async function exerciseShellScenario(page: Page): Promise<void> {
   const connectionRow = page.getByRole("button", { name: "Select connection AWS" });
   await expect(connectionRow).toContainText("AKIA...E2E");
   await expect(connectionRow).toHaveAccessibleDescription(
-    "AWS S3 · us-east-1 · AKIA...E2E verified",
+    "AWS S3 · us-east-1 · AKIA...E2E Verified",
   );
   await expect(page.getByRole("button", { name: "Providers menu" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Open bucket example-backups" })).toBeVisible();

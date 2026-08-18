@@ -46,7 +46,11 @@ describe("connection dialog sections flow", () => {
     dialog = await screen.findByRole("dialog", { name: "Connection" });
     connectionDialog = within(dialog);
     expect(connectionDialog.queryByRole("group", { name: "Import" })).not.toBeInTheDocument();
-    expect(connectionDialog.getByText("verified")).toBeInTheDocument();
+    expect(connectionDialog.getByText("Verified")).toBeInTheDocument();
+    const idleValidation = connectionDialog.getByRole("note");
+    const existingScrollViewport = dialog.querySelector("[data-slot='scroll-area-viewport']");
+    expect(idleValidation).toHaveTextContent("No recent test");
+    expect(existingScrollViewport).not.toContainElement(idleValidation);
     expect(connectionDialog.getByRole("button", { name: "Test connection" })).toHaveTextContent(
       "Test",
     );

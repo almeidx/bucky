@@ -45,6 +45,10 @@ describe("command palette result keyboard flow", () => {
     await user.keyboard("{Enter}");
 
     await waitFor(() => expect(api.testConnection).toHaveBeenCalledWith(connectionId));
+    const editor = await screen.findByRole("dialog", { name: "Connection" });
+    await waitFor(() =>
+      expect(within(editor).getByRole("button", { name: "Test connection" })).toHaveFocus(),
+    );
   });
 
   it("jumps command palette results with Home and End", async () => {

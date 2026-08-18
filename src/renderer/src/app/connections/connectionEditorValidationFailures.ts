@@ -5,6 +5,7 @@ import {
   connectionSnapshotRefreshFailedStatus,
   connectionTestFailureState,
   connectionTestedDialogState,
+  pendingConnectionValidationDialogUpdate,
 } from "./connectionEditorState.js";
 
 export function applyConnectionEditorSnapshotRefreshFailure({
@@ -20,10 +21,16 @@ export function applyConnectionEditorSnapshotRefreshFailure({
   setObjectPage(update: ObjectPageUpdater): void;
   validation: ValidationResult;
 }): void {
-  setDialog(connectionTestedDialogState(connection, validation));
+  const refreshError = connectionSnapshotRefreshFailedStatus(error);
+  setDialog(
+    pendingConnectionValidationDialogUpdate(
+      connection.id,
+      connectionTestedDialogState(connection, validation, refreshError),
+    ),
+  );
   setObjectPage((current) => ({
     ...current,
-    status: connectionSnapshotRefreshFailedStatus(error),
+    status: refreshError,
   }));
 }
 
@@ -41,7 +48,12 @@ export function applyConnectionEditorValidationFailure({
   setObjectPage(update: ObjectPageUpdater): void;
 }): void {
   const failure = connectionTestFailureState(error, checkedAt);
-  setDialog(connectionTestedDialogState(connection, failure.validation));
+  setDialog(
+    pendingConnectionValidationDialogUpdate(
+      connection.id,
+      connectionTestedDialogState(connection, failure.validation),
+    ),
+  );
   setObjectPage((current) => ({
     ...current,
     status: failure.status,

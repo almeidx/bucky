@@ -49,18 +49,43 @@ describe("connection editor validation failure flow", () => {
       await user.click(screen.getByRole("button", { name: "Test connection" }));
 
       await waitFor(() => expect(testConnection).toHaveBeenCalledWith(connectionId));
-      const validationAlert = (await screen.findByText("Verified")).closest('[data-slot="alert"]');
+      const validationAlert = (await screen.findByText("Connection verified")).closest<HTMLElement>(
+        '[data-slot="alert"]',
+      );
       expect(validationAlert).toHaveTextContent("Connected.");
+      const refreshAlert = screen
+        .getByText("Workspace refresh failed")
+        .closest<HTMLElement>('[data-slot="alert"]');
+      expect(refreshAlert).toBeInTheDocument();
+      const feedbackRegion = screen.getByRole("region", { name: "Connection test feedback" });
+      expect(feedbackRegion.querySelector('[data-slot="scroll-area"]')).toHaveClass(
+        "max-h-[min(12rem,30vh)]",
+      );
+      const feedbackScrollTarget = screen.getByRole("group", {
+        name: "Scrollable connection test feedback",
+      });
+      expect(feedbackScrollTarget).toHaveAttribute("tabindex", "0");
+      expect(feedbackRegion).toContainElement(validationAlert);
+      expect(feedbackRegion).toContainElement(refreshAlert);
       expect(
-        screen.getByText("Connection snapshot refresh failed: Snapshot refresh failed."),
+        screen.getByText(
+          "The connection test finished, but saved connection data could not be refreshed.",
+        ),
       ).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Test connection" })).toBeEnabled();
+      expect(refreshAlert).toHaveTextContent(
+        "Connection snapshot refresh failed: Snapshot refresh failed.",
+      );
+      const testButton = screen.getByRole("button", { name: "Test connection" });
+      expect(testButton).toBeEnabled();
+      await waitFor(() => expect(testButton).toHaveFocus());
+      feedbackScrollTarget.focus();
+      expect(feedbackScrollTarget).toHaveFocus();
       const connectionRow = screen.getByRole("button", {
         hidden: true,
         name: "Select connection AWS",
       });
       expect(connectionRow).toHaveAccessibleDescription(
-        "AWS S3 · us-east-1 · AKIA...TEST verified",
+        "AWS S3 · us-east-1 · AKIA...TEST Verified",
       );
       expect(api.listBuckets).not.toHaveBeenCalled();
       await nextTick();
@@ -97,16 +122,21 @@ describe("connection editor validation failure flow", () => {
       await user.click(screen.getByRole("button", { name: "Test connection" }));
 
       await waitFor(() => expect(testConnection).toHaveBeenCalledWith(connectionId));
-      const validationAlert = (await screen.findByText("Error")).closest('[data-slot="alert"]');
+      const validationAlert = (await screen.findByText("TLS validation failed")).closest(
+        '[data-slot="alert"]',
+      );
       expect(validationAlert).toHaveTextContent("Certificate rejected.");
+      expect(validationAlert).toHaveTextContent("Check the custom CA bundle path.");
       expect(screen.getByText("Connection test failed: Certificate rejected.")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Test connection" })).toBeEnabled();
+      const testButton = screen.getByRole("button", { name: "Test connection" });
+      expect(testButton).toBeEnabled();
+      await waitFor(() => expect(testButton).toHaveFocus());
       const connectionRow = screen.getByRole("button", {
         hidden: true,
         name: "Select connection AWS",
       });
       expect(connectionRow).toHaveAccessibleDescription(
-        "AWS S3 · us-east-1 · AKIA...TEST verified",
+        "AWS S3 · us-east-1 · AKIA...TEST Verified",
       );
       expect(api.snapshot).not.toHaveBeenCalled();
       expect(api.listBuckets).not.toHaveBeenCalled();

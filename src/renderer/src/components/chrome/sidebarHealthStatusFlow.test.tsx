@@ -63,7 +63,7 @@ describe("sidebar health status flow", () => {
     expect(connectionRow).toHaveTextContent("AKIA...TEST");
     expect(connectionRow).toHaveTextContent("The request signature did not match.");
     expect(connectionRow).toHaveAccessibleDescription(
-      "AWS S3 · us-east-1 · AKIA...TEST · The request signature did not match. error",
+      "AWS S3 · us-east-1 · AKIA...TEST · The request signature did not match. Error",
     );
 
     const pinnedBucket = await screen.findByRole("button", { name: "Open bucket manual-archive" });

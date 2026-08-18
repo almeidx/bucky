@@ -73,7 +73,9 @@ describe("connection editor validation stale flow", () => {
     await user.click(screen.getByRole("button", { name: "Test connection" }));
 
     await waitFor(() => expect(testConnection).toHaveBeenCalledWith(connectionId));
-    const validationAlert = (await screen.findByText("Verified")).closest('[data-slot="alert"]');
+    const validationAlert = (await screen.findByText("Connection verified")).closest(
+      '[data-slot="alert"]',
+    );
     expect(validationAlert).toHaveTextContent("Connected.");
     await nextTick();
     expect(api.listBuckets).not.toHaveBeenCalled();
@@ -125,7 +127,9 @@ describe("connection editor validation stale flow", () => {
       await snapshotRefresh.promise;
     });
 
-    const validationAlert = (await screen.findByText("Verified")).closest('[data-slot="alert"]');
+    const validationAlert = (await screen.findByText("Connection verified")).closest(
+      '[data-slot="alert"]',
+    );
     expect(validationAlert).toHaveTextContent("Connected.");
     await nextTick();
     expect(api.listBuckets).not.toHaveBeenCalled();

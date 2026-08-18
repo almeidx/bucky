@@ -35,6 +35,7 @@ describe("connection editor dialog state", () => {
       testing: true,
     });
     expect(connectionTestedDialogState(connection, validation)).toEqual({
+      announceValidation: true,
       kind: "connection",
       connection,
       validation,

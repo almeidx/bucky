@@ -1,6 +1,5 @@
 import { Edit3, HardDriveDownload, Plus } from "lucide-react";
 import type { ReactElement } from "react";
-import type { ConnectionStatus } from "../../../../shared/types.js";
 import { Badge } from "#components/ui/badge";
 import {
   SidebarMenu,
@@ -9,6 +8,11 @@ import {
   SidebarMenuItem,
 } from "#components/ui/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#components/ui/tooltip";
+import {
+  connectionStatusBadgeVariant,
+  connectionStatusLabel,
+} from "../connections/connectionStatusPresentation.js";
+import { Spinner } from "../ui/spinner.js";
 import type { SidebarConnectionRowModel } from "./sidebarConnectionSectionModel.js";
 import { buildSidebarRowDescriptionModel } from "./sidebarRowDescriptionModel.js";
 import type { SidebarConnectionActions } from "./sidebarTypes.js";
@@ -52,6 +56,7 @@ export function SidebarConnectionList({
         return (
           <SidebarMenuItem key={connection.id}>
             <SidebarMenuButton
+              aria-busy={connection.status === "loading"}
               aria-current={connection.active ? "page" : undefined}
               aria-describedby={description.ariaDescribedBy}
               aria-label={`Select connection ${connection.displayName}`}
@@ -73,7 +78,10 @@ export function SidebarConnectionList({
                     id={description.statusId}
                     variant={connectionStatusBadgeVariant(connection.status)}
                   >
-                    {connection.status}
+                    {connection.status === "loading" && (
+                      <Spinner aria-hidden="true" data-icon="inline-start" />
+                    )}
+                    {connectionStatusLabel(connection.status)}
                   </Badge>
                 </span>
               </span>
@@ -99,13 +107,4 @@ export function SidebarConnectionList({
       })}
     </SidebarMenu>
   );
-}
-
-function connectionStatusBadgeVariant(
-  status: ConnectionStatus,
-): "destructive" | "outline" | "secondary" {
-  if (status === "error") {
-    return "destructive";
-  }
-  return status === "unverified" ? "outline" : "secondary";
 }

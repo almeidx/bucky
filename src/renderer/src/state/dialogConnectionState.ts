@@ -10,10 +10,12 @@ import type { ConnectionDialogSource, ConnectionSelectionSource } from "./dialog
 import type { DialogFeedbackState } from "./dialogFeedbackState.js";
 
 export type ConnectionDialogState = DialogFeedbackState & {
+  announceValidation?: boolean;
   kind: "connection";
   connection?: ConnectionMetadata;
   testing?: boolean;
   validation?: ValidationResult;
+  validationRefreshError?: string;
   importCandidates?: ImportCandidate[];
   importError?: string;
   importHttpWarningCandidate?: ImportCandidate;

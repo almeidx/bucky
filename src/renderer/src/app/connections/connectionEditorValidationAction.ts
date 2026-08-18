@@ -1,4 +1,5 @@
-import type { BrowseTabState, ConnectionId, ConnectionMetadata } from "../../../../shared/types.js";
+import type { BrowseTabState, ConnectionMetadata } from "../../../../shared/types.js";
+import type { OptionalConnectionUpdater } from "../../state/appUiStore.js";
 import { connectionDialogSourceFromTab } from "../../state/dialogSourceHelpers.js";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
@@ -24,7 +25,7 @@ export interface ConnectionEditorValidationActionOptions {
   loadBuckets: ConnectionEditorLoadBuckets;
   setDialog(update: DialogStateUpdater): void;
   setObjectPage(update: ObjectPageUpdater): void;
-  setTestingConnectionId(update: ConnectionId | undefined): void;
+  setTestingConnectionId(update: OptionalConnectionUpdater): void;
 }
 
 export function createConnectionEditorValidationAction({
@@ -80,7 +81,7 @@ export function createConnectionEditorValidationAction({
         setObjectPage,
       });
     } finally {
-      setTestingConnectionId(undefined);
+      setTestingConnectionId((current) => (current === connection.id ? undefined : current));
     }
   };
 }
