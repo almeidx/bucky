@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { Field, FieldLabel } from "../ui/field.js";
+import { Field, FieldDescription, FieldLabel } from "../ui/field.js";
 import { NativeSelect, NativeSelectOption } from "../ui/native-select.js";
 import type { ConnectionFormValues } from "./connectionFormTypes.js";
 import type { ConnectionFormApi } from "./useConnectionForm.js";
@@ -19,7 +19,8 @@ export function ConnectionAddressingField({
         <Field>
           <FieldLabel htmlFor="connection-addressing-style">Addressing style</FieldLabel>
           <NativeSelect
-            aria-label="Addressing style"
+            aria-describedby="connection-addressing-style-description"
+            className="w-full"
             id="connection-addressing-style"
             name={field.name}
             value={field.state.value}
@@ -31,6 +32,9 @@ export function ConnectionAddressingField({
             <NativeSelectOption value="path">Path-style</NativeSelectOption>
             <NativeSelectOption value="virtual">Virtual-hosted</NativeSelectOption>
           </NativeSelect>
+          <FieldDescription id="connection-addressing-style-description">
+            Use path-style when the provider does not support virtual-hosted buckets.
+          </FieldDescription>
         </Field>
       )}
     </form.Field>
