@@ -21,7 +21,7 @@ describe("connection editor validation flow", () => {
     const user = userEvent.setup();
 
     await openActiveConnectionEditor(user);
-    expect(await screen.findByRole("heading", { name: "Connection" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Edit Connection" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Test connection" }));
 
     await waitFor(() => expect(api.testConnection).toHaveBeenCalledWith(connectionId));

@@ -21,7 +21,12 @@ export function ConnectionRegionField({
         const invalid = connectionFieldHasError(field.state.meta.errors);
         return (
           <Field data-invalid={invalid || undefined}>
-            <FieldLabel htmlFor="connection-region">Region</FieldLabel>
+            <FieldLabel
+              className="after:ml-0.5 after:text-destructive after:content-['*']"
+              htmlFor="connection-region"
+            >
+              Region
+            </FieldLabel>
             <Input
               aria-describedby={`${descriptionId}${invalid ? ` ${errorId}` : ""}`}
               aria-invalid={invalid || undefined}
@@ -38,9 +43,7 @@ export function ConnectionRegionField({
                 field.handleChange(event.currentTarget.value);
               }}
             />
-            <FieldDescription id={descriptionId}>
-              Required. Used to sign requests, for example us-east-1.
-            </FieldDescription>
+            <FieldDescription id={descriptionId}>Used to sign requests.</FieldDescription>
             <ConnectionFieldError errors={field.state.meta.errors} id={errorId} />
           </Field>
         );

@@ -32,10 +32,10 @@ describe("command native menu flow", () => {
     await user.type(firstInput, "zzzzzz");
     const firstResults = screen.getByRole("listbox", { name: "Command results" });
     const emptyState = within(firstResults)
-      .getByText("No matching commands")
+      .getByText("No commands match “zzzzzz”.")
       .closest('[data-slot="command-empty"]');
     expect(emptyState).toHaveAttribute("aria-live", "polite");
-    expect(emptyState).toHaveTextContent("No matching commands");
+    expect(emptyState).toHaveTextContent("No commands match “zzzzzz”.");
 
     await user.keyboard("{Escape}");
     await waitFor(() =>

@@ -25,7 +25,8 @@ describe("command palette result keyboard flow", () => {
     );
     expect(within(results).getByText("Workspace")).toBeInTheDocument();
     expect(within(results).getByText("Connections")).toBeInTheDocument();
-    expect(refresh).toHaveAccessibleDescription("Reload the active bucket or connection.");
+    expect(refresh).not.toHaveAttribute("aria-describedby");
+    expect(refresh.querySelector('[data-slot="item-description"]')).not.toBeInTheDocument();
     expect(refresh).toHaveTextContent(/(?:⌘|Ctrl) R/u);
     expect(input).toHaveAccessibleDescription(
       "Use Up and Down Arrow to navigate results, Enter to run the active command, and Escape to close the command palette.",
@@ -39,13 +40,21 @@ describe("command palette result keyboard flow", () => {
     const testConnection = paletteResults.getByRole("option", {
       name: "Test Active Connection",
     });
+    expect(testConnection).toHaveAccessibleDescription(
+      "Tests saved settings; unsaved edits are excluded.",
+    );
+    const testDescription = within(testConnection).getByText(
+      "Tests saved settings; unsaved edits are excluded.",
+    );
+    expect(testDescription).toHaveClass("line-clamp-1");
+    expect(testDescription).not.toHaveClass("sr-only");
     await waitFor(() => expect(input).toHaveAttribute("aria-activedescendant", testConnection.id));
     expect(testConnection).toHaveAttribute("aria-selected", "true");
 
     await user.keyboard("{Enter}");
 
     await waitFor(() => expect(api.testConnection).toHaveBeenCalledWith(connectionId));
-    const editor = await screen.findByRole("dialog", { name: "Connection" });
+    const editor = await screen.findByRole("dialog", { name: "Edit Connection" });
     await waitFor(() =>
       expect(within(editor).getByRole("button", { name: "Test connection" })).toHaveFocus(),
     );
@@ -119,18 +128,17 @@ describe("command palette result keyboard flow", () => {
     const paletteResults = within(screen.getByRole("listbox", { name: "Command results" }));
 
     const emptyState = paletteResults
-      .getByText("No matching commands")
+      .getByText("No commands match “zzzzzz”.")
       .closest('[data-slot="command-empty"]');
     expect(emptyState).toHaveAttribute("aria-live", "polite");
-    expect(emptyState).toHaveTextContent("No matching commands");
-    expect(emptyState).toHaveTextContent("No results for “zzzzzz”. Try a command name or action.");
+    expect(emptyState).toHaveTextContent("No commands match “zzzzzz”.");
     expect(paletteResults.queryAllByRole("option")).toHaveLength(0);
     expect(input).not.toHaveAttribute("aria-activedescendant");
 
     await user.keyboard("{ArrowDown}{ArrowUp}{Enter}");
 
     expect(input).toHaveFocus();
-    expect(emptyState).toHaveTextContent("No matching commands");
+    expect(emptyState).toHaveTextContent("No commands match “zzzzzz”.");
 
     await user.clear(input);
     const refresh = await paletteResults.findByRole("option", { name: "Refresh" });

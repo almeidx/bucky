@@ -17,7 +17,7 @@ describe("connection form provider template flow", () => {
 
     const provider = screen.getByLabelText("Provider");
     expect(provider).toHaveAccessibleDescription(
-      "The initial template sets Region to us-east-1 and Addressing style to Path-style; Endpoint URL starts empty. Switching providers sets only untouched Endpoint URL, Region, and Addressing style values.",
+      "Use for endpoints that do not match a built-in provider profile. Switching updates only untouched endpoint fields.",
     );
     expect(screen.getByRole("status", { name: "Template application feedback" }).textContent).toBe(
       "",
@@ -31,10 +31,10 @@ describe("connection form provider template flow", () => {
     expect(screen.getByLabelText("Region")).toHaveValue("auto");
     expect(screen.getByLabelText("Addressing style")).toHaveValue("path");
     expect(provider).toHaveAccessibleDescription(
-      "R2 signs with region auto and the account endpoint; path-style is the safest default. Switching providers sets only untouched Endpoint URL, Region, and Addressing style values.",
+      "R2 signs with region auto and the account endpoint; path-style is the safest default. Switching updates only untouched endpoint fields.",
     );
     expect(screen.getByRole("status", { name: "Template application feedback" })).toHaveTextContent(
-      "Set Endpoint URL, Region, and Addressing style from this template. Replace <account-id> in Endpoint URL before saving.",
+      "Updated Endpoint URL, Region, and Addressing style. Replace <account-id> in Endpoint URL before saving.",
     );
 
     await user.clear(screen.getByLabelText("Endpoint URL"));
@@ -45,7 +45,7 @@ describe("connection form provider template flow", () => {
     expect(screen.getByLabelText("Region")).toHaveValue("us-east-1");
     expect(screen.getByLabelText("Addressing style")).toHaveValue("virtual");
     expect(screen.getByRole("status", { name: "Template application feedback" })).toHaveTextContent(
-      "Set Region and Addressing style from this template. Kept your Endpoint URL.",
+      "Updated Region and Addressing style. Kept Endpoint URL.",
     );
   });
 
@@ -65,7 +65,7 @@ describe("connection form provider template flow", () => {
     expect(screen.getByLabelText("Region")).toHaveValue("eu-custom-1");
     expect(screen.getByLabelText("Addressing style")).toHaveValue("virtual");
     expect(screen.getByRole("status", { name: "Template application feedback" })).toHaveTextContent(
-      "Set Endpoint URL from this template. Kept your Region and Addressing style.",
+      "Updated Endpoint URL. Kept Region and Addressing style.",
     );
 
     await user.clear(screen.getByLabelText("Endpoint URL"));
@@ -76,7 +76,7 @@ describe("connection form provider template flow", () => {
     expect(screen.getByLabelText("Region")).toHaveValue("eu-custom-1");
     expect(screen.getByLabelText("Addressing style")).toHaveValue("virtual");
     expect(screen.getByRole("status", { name: "Template application feedback" })).toHaveTextContent(
-      "Kept your Endpoint URL, Region, and Addressing style.",
+      "Kept Endpoint URL, Region, and Addressing style.",
     );
   });
 });

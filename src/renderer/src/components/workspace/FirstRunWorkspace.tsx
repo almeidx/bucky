@@ -1,6 +1,6 @@
 import { Archive, Cloud, Info, Plus } from "lucide-react";
 import { type ReactElement, useLayoutEffect, useRef } from "react";
-import { Alert, AlertDescription, AlertTitle } from "#components/ui/alert";
+import { Alert, AlertDescription } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import {
   Empty,
@@ -49,15 +49,13 @@ export function FirstRunWorkspace({
             <h1 id="first-run-title">Connect your first storage account</h1>
           </EmptyTitle>
           <EmptyDescription id="first-run-description">
-            Create an S3-compatible connection or import settings from AWS CLI or rclone. Your
-            buckets and objects will appear here.
+            Create an S3-compatible connection, or import AWS CLI or rclone profiles.
           </EmptyDescription>
         </EmptyHeader>
         <EmptyContent className="max-w-md">
           {statusNotice && (
             <Alert>
               <Info aria-hidden="true" />
-              <AlertTitle>Connection notice</AlertTitle>
               <AlertDescription>{statusNotice}</AlertDescription>
             </Alert>
           )}

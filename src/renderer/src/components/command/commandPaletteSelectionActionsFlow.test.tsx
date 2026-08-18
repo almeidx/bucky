@@ -22,7 +22,7 @@ describe("command palette selection actions flow", () => {
 
     expect(await screen.findByText("Selection")).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Download Selection" })).toHaveAccessibleDescription(
-      "Download the selected items with saved preferences.",
+      "Uses saved destination and conflict preferences.",
     );
     expect(screen.getByText("Download Options")).toBeInTheDocument();
     expect(screen.getByText("Copy Keys")).toBeInTheDocument();

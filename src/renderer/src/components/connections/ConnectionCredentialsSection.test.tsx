@@ -35,24 +35,23 @@ describe("ConnectionCredentialsSection", () => {
 
     expect(accessKeyId).toHaveAttribute("id", "connection-access-key-id");
     expect(accessKeyId.labels?.[0]).toHaveTextContent("Access key ID");
-    expect(accessKeyId).toHaveAccessibleDescription(
-      "Required. Enter the access key ID for this credential pair.",
-    );
+    expect(accessKeyId.labels?.[0]).toHaveClass("after:content-['*']");
+    expect(accessKeyId).not.toHaveAttribute("aria-describedby");
     expect(secretAccessKey).toHaveAttribute("id", "connection-secret-access-key");
     expect(secretAccessKey.labels?.[0]).toHaveTextContent("Secret access key");
-    expect(secretAccessKey).toHaveAccessibleDescription(
-      "Required. Enter the secret access key for this credential pair.",
-    );
+    expect(secretAccessKey.labels?.[0]).toHaveClass("after:content-['*']");
+    expect(secretAccessKey).not.toHaveAttribute("aria-describedby");
     expect(secretAccessKey).toHaveAttribute("type", "password");
     expect(sessionToken.labels?.[0]).toHaveTextContent("Session token");
     expect(sessionToken).toHaveAttribute("type", "password");
-    expect(sessionToken).toHaveAccessibleDescription(
-      "Optional. Use only with temporary credentials.",
-    );
+    expect(sessionToken).toHaveAccessibleDescription("Temporary credentials only.");
     expect(sessionExpiresAt.labels?.[0]).toHaveTextContent("Session expires at");
-    expect(sessionExpiresAt).toHaveAccessibleDescription(
-      "Optional. Enter the session token expiration as an ISO 8601 timestamp.",
+    expect(sessionExpiresAt).toHaveAttribute(
+      "aria-describedby",
+      "connection-session-expires-at-description",
     );
+    expect(sessionExpiresAt).toHaveAccessibleDescription("ISO 8601.");
+    expect(screen.getByText("ISO 8601.")).not.toHaveClass("sr-only");
 
     await user.type(accessKeyId, "AKIA_TEST");
     await user.type(secretAccessKey, "secret");
@@ -147,16 +146,13 @@ describe("ConnectionCredentialsSection", () => {
     const secretAccessKeyError = screen.getByText("Secret access key is required.");
 
     expect(accessKeyId).toHaveAttribute("aria-invalid", "true");
-    expect(accessKeyId).toHaveAttribute(
-      "aria-describedby",
-      "connection-access-key-id-description connection-access-key-id-error",
-    );
+    expect(accessKeyId).toHaveAttribute("aria-describedby", "connection-access-key-id-error");
     expect(accessKeyError).toHaveAttribute("id", "connection-access-key-id-error");
     expect(accessKeyId.closest('[data-slot="field"]')).toHaveAttribute("data-invalid", "true");
     expect(secretAccessKey).toHaveAttribute("aria-invalid", "true");
     expect(secretAccessKey).toHaveAttribute(
       "aria-describedby",
-      "connection-secret-access-key-description connection-secret-access-key-error",
+      "connection-secret-access-key-error",
     );
     expect(secretAccessKeyError).toHaveAttribute("id", "connection-secret-access-key-error");
   });
@@ -195,16 +191,18 @@ describe("ConnectionCredentialsSection", () => {
     );
 
     expect(screen.getByRole("group", { name: "Credentials" })).toHaveAccessibleDescription(
-      "Leave the access key ID and secret access key blank to keep the stored credentials. Enter both to replace them.",
+      "Leave both credential fields blank to keep stored credentials; enter both to replace them.",
     );
     expect(screen.getByLabelText("Access key ID")).not.toBeRequired();
     expect(screen.getByLabelText("Secret access key")).not.toBeRequired();
-    expect(screen.getByLabelText("Access key ID")).toHaveAccessibleDescription(
-      "Optional while keeping stored credentials.",
+    expect(screen.getByText("Access key ID", { selector: "label" })).not.toHaveClass(
+      "after:content-['*']",
     );
-    expect(screen.getByLabelText("Secret access key")).toHaveAccessibleDescription(
-      "Optional while keeping stored credentials.",
+    expect(screen.getByText("Secret access key", { selector: "label" })).not.toHaveClass(
+      "after:content-['*']",
     );
+    expect(screen.getByLabelText("Access key ID")).not.toHaveAttribute("aria-describedby");
+    expect(screen.getByLabelText("Secret access key")).not.toHaveAttribute("aria-describedby");
   });
 });
 

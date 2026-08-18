@@ -45,6 +45,12 @@ describe("single-file object rename main flow", () => {
 
     const dialog = await openRenameFileDialogWithF2(user);
     expect(within(dialog).getByRole("heading", { name: "Rename File" })).toBeInTheDocument();
+    expect(dialog).toHaveAccessibleDescription(
+      "Choose a new name and how to handle an existing object.",
+    );
+    expect(
+      within(dialog).getByText("Choose a new name and how to handle an existing object."),
+    ).toHaveClass("sr-only");
     expect(within(dialog).getByText("api/meta.json")).toBeInTheDocument();
     expect(within(dialog).getByText("api/")).toBeInTheDocument();
     expect(within(dialog).queryByLabelText("Destination bucket")).not.toBeInTheDocument();

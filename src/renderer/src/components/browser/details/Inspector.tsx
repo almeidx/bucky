@@ -1,6 +1,6 @@
 import { Info } from "lucide-react";
 import type { ReactElement } from "react";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#components/ui/empty";
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "#components/ui/empty";
 import type { ConnectionId, HeadObjectDetails, ObjectRow } from "../../../../../shared/types.js";
 import type { ObjectDetailsRequestState } from "../../../state/requestLifecycleStore.js";
 import { InspectorDetails } from "./InspectorDetails.js";
@@ -37,7 +37,6 @@ export function Inspector(props: InspectorProps): ReactElement {
             <Info />
           </EmptyMedia>
           <EmptyTitle>Select an object</EmptyTitle>
-          <EmptyDescription>Object details will appear here.</EmptyDescription>
         </EmptyHeader>
       </Empty>
     );

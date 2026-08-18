@@ -48,7 +48,7 @@ export function BatchRenameDialog({
       <DialogFormHeaderGroup error={dialog.error}>
         <DialogHeader>
           <DialogTitle>{dialog.operation === "copy" ? "Copy" : "Rename / Move"}</DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="sr-only">
             {dialog.operation === "copy" ? "Copy" : "Move"} the selected objects and review conflict
             handling before starting.
           </DialogDescription>

@@ -14,7 +14,6 @@ interface ConnectionFormFieldGroupsProps {
   connection?: ConnectionMetadata;
   disabled: boolean;
   form: ConnectionFormApi;
-  isCreatingConnection: boolean;
   focusPlaintextConsent: boolean;
   values: ConnectionFormValues;
   viewState: ConnectionFormViewState;
@@ -28,7 +27,6 @@ export function ConnectionFormFieldGroups({
   connection,
   disabled,
   form,
-  isCreatingConnection,
   focusPlaintextConsent,
   values,
   viewState,
@@ -43,7 +41,6 @@ export function ConnectionFormFieldGroups({
       <FieldGroup>
         <ConnectionEndpointSection
           form={form}
-          isCreatingConnection={isCreatingConnection}
           applyProviderTemplate={applyProviderTemplate}
           markAddressingEdited={markAddressingEdited}
           markEndpointEdited={markEndpointEdited}

@@ -303,7 +303,7 @@ describe("connection form security flow", () => {
     expect(customCaBundlePath).toHaveAttribute("id", "connection-custom-ca-bundle-path");
     expect(customCaBundlePath.labels?.[0]).toHaveTextContent("Custom CA bundle path");
     expect(customCaBundlePath).toHaveAccessibleDescription(
-      /Optional path to a PEM CA bundle for verifying this HTTPS endpoint/u,
+      "PEM bundle for this HTTPS endpoint; blank uses the system trust store.",
     );
     await user.type(customCaBundlePath, "/etc/ssl/minio-ca.pem");
     await user.type(screen.getByLabelText("Pinned buckets"), "backups\nmedia");

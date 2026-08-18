@@ -59,9 +59,7 @@ async function exerciseConnectionDialog(page: Page): Promise<void> {
   await opener.click();
   const connectionDialog = page.getByRole("dialog", { name: "New Connection" });
   await expect(connectionDialog).toBeVisible();
-  await expect(connectionDialog).toHaveAccessibleDescription(
-    "Choose a provider template and review its defaults.",
-  );
+  await expect(connectionDialog).toHaveAccessibleDescription("Configure a storage connection.");
   await expect(
     connectionDialog.getByRole("heading", { exact: true, name: "New Connection" }),
   ).toBeVisible();
@@ -110,7 +108,7 @@ async function exerciseConnectionDialog(page: Page): Promise<void> {
   await connectionDialog.getByLabel("Addressing style").selectOption("virtual");
   await expect(connectionDialog.getByLabel("Addressing style")).toHaveValue("virtual");
   await expect(connectionDialog.getByLabel("Custom CA bundle path")).toHaveAccessibleDescription(
-    /Optional path to a PEM CA bundle for verifying this HTTPS endpoint/u,
+    "PEM bundle for this HTTPS endpoint; blank uses the system trust store.",
   );
   await expect(
     connectionDialog.getByRole("checkbox", {

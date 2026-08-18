@@ -29,7 +29,6 @@ describe("Connection endpoint fields", () => {
         {(form) => (
           <ConnectionEndpointIdentityFields
             form={form}
-            isCreatingConnection
             applyProviderTemplate={applyProviderTemplate}
           />
         )}
@@ -38,16 +37,13 @@ describe("Connection endpoint fields", () => {
 
     const displayName = screen.getByLabelText("Display name");
     const provider = screen.getByLabelText("Provider");
+    const displayNameLabel = screen.getByText("Display name", { selector: "label" });
 
     expect(displayName).toBeRequired();
-    expect(displayName).toHaveAccessibleDescription(
-      "Required. Shown in Bucky when choosing this connection.",
-    );
+    expect(displayName).not.toHaveAttribute("aria-describedby");
     expect(displayName.closest('[data-slot="field"]')).toHaveAttribute("role", "group");
-    expect(screen.getByText("Display name", { selector: "label" })).toHaveAttribute(
-      "for",
-      "connection-display-name",
-    );
+    expect(displayNameLabel).toHaveAttribute("for", "connection-display-name");
+    expect(displayNameLabel).toHaveClass("after:content-['*']");
     expect(provider).toBeInstanceOf(HTMLSelectElement);
     expect(provider.closest('[data-slot="native-select-wrapper"]')).toHaveClass("w-full");
     expect(screen.getByText("Provider", { selector: "label" })).toHaveAttribute(
@@ -89,24 +85,21 @@ describe("Connection endpoint fields", () => {
     const endpoint = screen.getByLabelText("Endpoint URL");
     const region = screen.getByLabelText("Region");
     const addressing = screen.getByLabelText("Addressing style");
+    const endpointLabel = screen.getByText("Endpoint URL", { selector: "label" });
+    const regionLabel = screen.getByText("Region", { selector: "label" });
 
     expect(endpoint).toBeRequired();
     expect(endpoint.closest('[data-slot="field"]')).toHaveClass("@xl/field-group:col-span-2");
-    expect(endpoint).toHaveAccessibleDescription(
-      "Required. Enter the S3-compatible API URL, including the scheme, such as https://.",
-    );
+    expect(endpoint).toHaveAccessibleDescription("Include http:// or https://.");
     expect(region).toBeRequired();
-    expect(region).toHaveAccessibleDescription(
-      "Required. Used to sign requests, for example us-east-1.",
-    );
-    expect(screen.getByText("Endpoint URL", { selector: "label" })).toHaveAttribute(
-      "for",
-      "connection-endpoint-url",
-    );
+    expect(region).toHaveAccessibleDescription("Used to sign requests.");
+    expect(endpointLabel).toHaveAttribute("for", "connection-endpoint-url");
+    expect(endpointLabel).toHaveClass("after:content-['*']");
+    expect(regionLabel).toHaveClass("after:content-['*']");
     expect(addressing).toBeInstanceOf(HTMLSelectElement);
     expect(addressing.closest('[data-slot="native-select-wrapper"]')).toHaveClass("w-full");
     expect(addressing).toHaveAccessibleDescription(
-      "Use path-style when the provider does not support virtual-hosted buckets.",
+      "Use path-style if virtual-hosted buckets are unsupported.",
     );
     expect(screen.getByText("Addressing style", { selector: "label" })).toHaveAttribute(
       "for",
@@ -166,7 +159,7 @@ describe("Connection endpoint fields", () => {
       "connection-endpoint-url-description connection-endpoint-url-error",
     );
     expect(endpoint).toHaveAccessibleDescription(
-      "Required. Enter the S3-compatible API URL, including the scheme, such as https://. Endpoint URL is required.",
+      "Include http:// or https://. Endpoint URL is required.",
     );
     expect(endpoint.closest('[data-slot="field"]')).toHaveAttribute("data-invalid", "true");
     expect(error).toHaveAttribute("data-slot", "field-error");
@@ -191,7 +184,9 @@ describe("Connection endpoint fields", () => {
       "data-slot",
       "field-group",
     );
-    expect(pinnedBuckets).toHaveAccessibleDescription("Optional. Enter one bucket name per line.");
+    expect(pinnedBuckets).toHaveAccessibleDescription(
+      "One name per line for buckets that discovery cannot list.",
+    );
 
     await user.type(pinnedBuckets, "logs\nreports");
 

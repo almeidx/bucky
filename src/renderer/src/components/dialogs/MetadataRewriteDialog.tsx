@@ -52,7 +52,7 @@ export function MetadataRewriteDialog({
         <DialogHeader>
           <DialogTitle>Metadata Rewrite</DialogTitle>
           <DialogDescription>
-            Review the object headers and user metadata to replace.
+            Saving replaces the object&apos;s current headers and user metadata.
           </DialogDescription>
         </DialogHeader>
       </DialogFormHeaderGroup>

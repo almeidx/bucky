@@ -27,9 +27,7 @@ describe("command palette no-connection shell flow", () => {
     const dialog = await screen.findByRole("dialog", { name: "New Connection" });
     const connectionDialog = within(dialog);
     expect(connectionDialog.getByRole("heading", { name: "New Connection" })).toBeInTheDocument();
-    expect(dialog).toHaveAccessibleDescription(
-      "Choose a provider template and review its defaults.",
-    );
+    expect(dialog).toHaveAccessibleDescription("Configure a storage connection.");
     expect(connectionDialog.getByLabelText("Display name")).toHaveValue("");
     expect(connectionDialog.getByLabelText("Provider")).toHaveValue("custom");
     expect(connectionDialog.getByLabelText("Endpoint URL")).toHaveValue("");
@@ -74,15 +72,15 @@ describe("command palette no-connection shell flow", () => {
 
     const results = screen.getByRole("listbox", { name: "Command results" });
     const resultView = within(results);
-    expect(resultView.getByText("No matching commands")).toBeInTheDocument();
+    expect(resultView.getByText("No commands match “bucket”.")).toBeInTheDocument();
     expect(resultView.queryByRole("option", { name: "Add Manual Bucket" })).not.toBeInTheDocument();
     expect(resultView.queryByRole("option", { name: "Refresh Buckets" })).not.toBeInTheDocument();
     expect(resultView.queryByRole("option", { name: /Open Bucket:/u })).not.toBeInTheDocument();
 
     await user.clear(palette);
     await user.type(palette, "connection");
-    expect(resultView.getByRole("option", { name: "New Connection" })).toHaveAccessibleDescription(
-      "Add and configure a storage connection.",
+    expect(resultView.getByRole("option", { name: "New Connection" })).not.toHaveAttribute(
+      "aria-describedby",
     );
     expect(resultView.queryByText("Selection")).not.toBeInTheDocument();
     expect(api.updateTab).not.toHaveBeenCalled();

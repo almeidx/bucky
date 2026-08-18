@@ -21,7 +21,12 @@ export function ConnectionEndpointUrlField({
         const invalid = connectionFieldHasError(field.state.meta.errors);
         return (
           <Field className="@xl/field-group:col-span-2" data-invalid={invalid || undefined}>
-            <FieldLabel htmlFor="connection-endpoint-url">Endpoint URL</FieldLabel>
+            <FieldLabel
+              className="after:ml-0.5 after:text-destructive after:content-['*']"
+              htmlFor="connection-endpoint-url"
+            >
+              Endpoint URL
+            </FieldLabel>
             <Input
               aria-describedby={`${descriptionId}${invalid ? ` ${errorId}` : ""}`}
               aria-invalid={invalid || undefined}
@@ -39,9 +44,7 @@ export function ConnectionEndpointUrlField({
                 field.handleChange(event.currentTarget.value);
               }}
             />
-            <FieldDescription id={descriptionId}>
-              Required. Enter the S3-compatible API URL, including the scheme, such as https://.
-            </FieldDescription>
+            <FieldDescription id={descriptionId}>Include http:// or https://.</FieldDescription>
             <ConnectionFieldError errors={field.state.meta.errors} id={errorId} />
           </Field>
         );

@@ -12,7 +12,6 @@ import {
 } from "../../commands/paletteActionPresentation.js";
 import { useThemeMode, type ThemeMode } from "../../state/themeModeStore.js";
 import { ThemeModeIcon } from "../theme/ThemeModeIcon.js";
-import { Badge } from "../ui/badge.js";
 import {
   Command,
   CommandDialog,
@@ -24,7 +23,7 @@ import {
   CommandSeparator,
   CommandShortcut,
 } from "../ui/command.js";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty.js";
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty.js";
 import { ItemContent, ItemDescription, ItemTitle } from "../ui/item.js";
 import { Separator } from "../ui/separator.js";
 
@@ -81,7 +80,7 @@ function CommandPaletteResult({
 
   return (
     <CommandItem
-      aria-describedby={descriptionId}
+      aria-describedby={description ? descriptionId : undefined}
       aria-current={currentTheme ? "true" : undefined}
       aria-label={action.label}
       data-checked={currentTheme || undefined}
@@ -89,11 +88,13 @@ function CommandPaletteResult({
       onSelect={() => void onAction(action.value)}
     >
       {actionThemeMode && <ThemeModeIcon aria-hidden="true" mode={actionThemeMode} />}
-      <ItemContent className="min-w-0 gap-0.5">
+      <ItemContent className="min-w-0">
         <ItemTitle>{action.label}</ItemTitle>
-        <ItemDescription id={descriptionId} className="line-clamp-1">
-          {description}
-        </ItemDescription>
+        {description && (
+          <ItemDescription id={descriptionId} className="line-clamp-1">
+            {description}
+          </ItemDescription>
+        )}
       </ItemContent>
       {shortcut && <CommandShortcut aria-hidden="true">{shortcut}</CommandShortcut>}
     </CommandItem>
@@ -108,20 +109,6 @@ function CommandPaletteFooter({ resultCount }: { resultCount: number }): ReactEl
         <output aria-live="polite">
           {resultCount} {resultCount === 1 ? "result" : "results"}
         </output>
-        <div aria-hidden="true" className="flex items-center gap-3">
-          <span className="flex items-center gap-1.5">
-            <Badge variant="outline">↑↓</Badge>
-            Navigate
-          </span>
-          <span className="flex items-center gap-1.5">
-            <Badge variant="outline">↵</Badge>
-            Run
-          </span>
-          <span className="flex items-center gap-1.5">
-            <Badge variant="outline">Esc</Badge>
-            Close
-          </span>
-        </div>
         <p id="command-palette-keyboard-help" className="sr-only">
           Use Up and Down Arrow to navigate results, Enter to run the active command, and Escape to
           close the command palette.
@@ -175,7 +162,7 @@ export function CommandPalette({
   return (
     <CommandDialog
       className="sm:max-w-xl"
-      description="Search for a command to run."
+      description="Search commands."
       open
       title="Command palette"
       onOpenChange={(open) => {
@@ -202,10 +189,7 @@ export function CommandPalette({
                 <EmptyMedia variant="icon">
                   <SearchXIcon />
                 </EmptyMedia>
-                <EmptyTitle>No matching commands</EmptyTitle>
-                <EmptyDescription>
-                  No results for “{query}”. Try a command name or action.
-                </EmptyDescription>
+                <EmptyTitle>No commands match “{query}”.</EmptyTitle>
               </EmptyHeader>
             </Empty>
           </CommandEmpty>

@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { FieldDescription, FieldGroup, FieldLegend, FieldSet } from "../ui/field.js";
+import { FieldGroup, FieldLegend, FieldSet } from "../ui/field.js";
 import { ConnectionCustomCaBundleField } from "./ConnectionCustomCaBundleField.js";
 import { ConnectionSecurityCheckFields } from "./ConnectionSecurityCheckFields.js";
 import type { ConnectionFormApi } from "./useConnectionForm.js";
@@ -36,10 +36,6 @@ export function ConnectionSecuritySection({
   return (
     <FieldSet>
       <FieldLegend>Security</FieldLegend>
-      <FieldDescription>
-        Keep transport verification enabled whenever possible. Risky transport or credential storage
-        choices require explicit acceptance before saving.
-      </FieldDescription>
       <FieldGroup>
         <ConnectionCustomCaBundleField form={form} />
         <ConnectionSecurityCheckFields

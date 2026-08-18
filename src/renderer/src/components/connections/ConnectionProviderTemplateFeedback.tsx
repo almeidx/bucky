@@ -2,7 +2,7 @@ import type { ReactElement } from "react";
 import { CheckCircle2Icon, InfoIcon } from "lucide-react";
 import { getProviderTemplate } from "../../../../shared/providers.js";
 import { cn } from "../../lib/utils.js";
-import { Alert, AlertDescription, AlertTitle } from "../ui/alert.js";
+import { Alert, AlertDescription } from "../ui/alert.js";
 import type { ProviderTemplateFieldUpdates } from "./connectionFormInitialState.js";
 import type { ConnectionFormValues } from "./connectionFormTypes.js";
 
@@ -29,7 +29,6 @@ export function ConnectionProviderTemplateFeedback({
     ? TEMPLATE_FIELDS.filter(([field]) => updates[field] === undefined).map(([, label]) => label)
     : [];
   const endpointPlaceholder = updates ? template.endpointHint.match(/<[^>]+>/u)?.[0] : undefined;
-  const title = updates ? `${template.name} selected` : undefined;
 
   return (
     <output
@@ -42,12 +41,9 @@ export function ConnectionProviderTemplateFeedback({
       {updates && (
         <Alert role="none">
           {updatedFields.length > 0 ? <CheckCircle2Icon /> : <InfoIcon />}
-          <AlertTitle>{title}</AlertTitle>
           <AlertDescription>
-            {updatedFields.length > 0 && (
-              <>Set {formatFieldList(updatedFields)} from this template. </>
-            )}
-            {preservedFields.length > 0 && <>Kept your {formatFieldList(preservedFields)}. </>}
+            {updatedFields.length > 0 && <>Updated {formatFieldList(updatedFields)}. </>}
+            {preservedFields.length > 0 && <>Kept {formatFieldList(preservedFields)}. </>}
             {endpointPlaceholder && updates.endpoint !== undefined && (
               <>Replace {endpointPlaceholder} in Endpoint URL before saving.</>
             )}

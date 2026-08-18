@@ -22,8 +22,8 @@ export function ConnectionCredentialsSection({
       <FieldLegend>Credentials</FieldLegend>
       <FieldDescription id="connection-credentials-description">
         {requiresCredentialPair
-          ? "Enter the access-key pair used for requests. Temporary session credentials are optional."
-          : "Leave the access key ID and secret access key blank to keep the stored credentials. Enter both to replace them."}
+          ? "Session credentials are optional."
+          : "Leave both credential fields blank to keep stored credentials; enter both to replace them."}
       </FieldDescription>
       <ConnectionCredentialPairFields form={form} requiresCredentialPair={requiresCredentialPair} />
       {missingCredentialPair && (

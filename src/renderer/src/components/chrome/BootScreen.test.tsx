@@ -22,7 +22,7 @@ describe("BootScreen", () => {
     expect(status).toHaveAttribute("aria-describedby", "boot-loading-description");
     expect(status).toHaveAttribute("data-slot", "spinner");
     expect(screen.getByText("Restoring your workspace")).toBeInTheDocument();
-    expect(screen.getByText("Loading connections, tabs, and layout.")).toBeInTheDocument();
+    expect(screen.getByText("Loading connections, tabs, and layout.")).toHaveClass("sr-only");
     const sidebarPlaceholder = container.querySelector('[data-slot="boot-placeholder-sidebar"]');
     const workspacePlaceholder = container.querySelector(
       '[data-slot="boot-placeholder-workspace"]',
@@ -45,7 +45,7 @@ describe("BootScreen", () => {
     const alert = screen.getByRole("alert");
     expect(alert).toHaveAttribute("data-slot", "alert");
     expect(screen.getByRole("heading", { name: "Bucky couldn't start" })).toBeInTheDocument();
-    expect(screen.getByText(/application shell stayed closed/i)).toBeInTheDocument();
+    expect(screen.getByText("Your saved workspace could not be loaded.")).toBeInTheDocument();
     expect(alert).toHaveTextContent("Startup details");
     expect(alert).toHaveTextContent("Snapshot IPC failed.");
     const retry = screen.getByRole("button", { name: "Retry startup" });

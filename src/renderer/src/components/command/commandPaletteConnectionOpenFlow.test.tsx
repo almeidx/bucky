@@ -15,9 +15,9 @@ describe("command palette connection open flow", () => {
     await user.keyboard("{Control>}k{/Control}");
     await user.click(screen.getByRole("option", { name: "Edit Active Connection" }));
 
-    const dialog = await screen.findByRole("dialog", { name: "Connection" });
+    const dialog = await screen.findByRole("dialog", { name: "Edit Connection" });
     const connectionDialog = within(dialog);
-    expect(connectionDialog.getByRole("heading", { name: "Connection" })).toBeInTheDocument();
+    expect(connectionDialog.getByRole("heading", { name: "Edit Connection" })).toBeInTheDocument();
     expect(connectionDialog.getByLabelText("Display name")).toHaveValue("AWS");
     expect(connectionDialog.getByLabelText("Provider")).toHaveValue("aws-s3");
     expect(connectionDialog.getByLabelText("Endpoint URL")).toHaveValue("https://s3.amazonaws.com");

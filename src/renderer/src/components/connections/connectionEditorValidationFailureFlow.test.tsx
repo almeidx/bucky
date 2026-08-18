@@ -68,9 +68,7 @@ describe("connection editor validation failure flow", () => {
       expect(feedbackRegion).toContainElement(validationAlert);
       expect(feedbackRegion).toContainElement(refreshAlert);
       expect(
-        screen.getByText(
-          "The connection test finished, but saved connection data could not be refreshed.",
-        ),
+        screen.getByText("Test succeeded, but workspace data could not be refreshed."),
       ).toBeInTheDocument();
       expect(refreshAlert).toHaveTextContent(
         "Connection snapshot refresh failed: Snapshot refresh failed.",

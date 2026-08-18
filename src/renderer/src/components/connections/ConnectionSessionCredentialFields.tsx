@@ -28,7 +28,7 @@ export function ConnectionSessionCredentialFields({
               onChange={(event) => field.handleChange(event.currentTarget.value)}
             />
             <FieldDescription id="connection-session-token-description">
-              Optional. Use only with temporary credentials.
+              Temporary credentials only.
             </FieldDescription>
           </Field>
         )}
@@ -49,7 +49,7 @@ export function ConnectionSessionCredentialFields({
               onChange={(event) => field.handleChange(event.currentTarget.value)}
             />
             <FieldDescription id="connection-session-expires-at-description">
-              Optional. Enter the session token expiration as an ISO 8601 timestamp.
+              ISO 8601.
             </FieldDescription>
           </Field>
         )}

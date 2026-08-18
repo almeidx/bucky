@@ -18,7 +18,7 @@ const THEME_MODE_CHOICES: ReadonlyArray<{
 ];
 
 export function ThemeModeMenuItems({ mode }: { mode: ThemeMode }): ReactElement {
-  const descriptionId = useId();
+  const descriptionIdPrefix = useId();
 
   return (
     <DropdownMenuRadioGroup
@@ -32,21 +32,20 @@ export function ThemeModeMenuItems({ mode }: { mode: ThemeMode }): ReactElement 
     >
       {THEME_MODE_CHOICES.map((choice) => {
         const label = themeModeLabel(choice.mode);
+        const descriptionId = `${descriptionIdPrefix}-${choice.mode}`;
         return (
           <DropdownMenuRadioItem
             key={choice.mode}
-            aria-describedby={`${descriptionId}-${choice.mode}`}
+            aria-describedby={descriptionId}
             aria-label={label}
             closeOnClick
             data-workspace-toolbar-control="theme"
             value={choice.mode}
           >
             <ThemeModeIcon mode={choice.mode} />
-            <span className="flex min-w-0 flex-col">
-              <span>{label}</span>
-              <span className="text-muted-foreground" id={`${descriptionId}-${choice.mode}`}>
-                {choice.description}
-              </span>
+            <span>{label}</span>
+            <span className="sr-only" id={descriptionId}>
+              {choice.description}
             </span>
           </DropdownMenuRadioItem>
         );

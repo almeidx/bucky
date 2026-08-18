@@ -14,8 +14,8 @@ export function BatchRenameRiskNotice({ dialog }: BatchRenameRiskNoticeProps): R
       <Alert>
         <AlertDescription>
           {dialog.operation === "copy"
-            ? "S3 copy leaves originals in place. Partial failure may leave only some destination objects copied. Destination conflicts use the batch policy above."
-            : "S3 move is copy followed by delete. Originals are deleted only after their copy succeeds. This is not atomic; partial failure may leave data in both the source and destination. Destination conflicts use the batch policy above."}
+            ? "S3 copy leaves originals in place. Partial failure may copy only some destination objects."
+            : "S3 move is copy followed by delete. Originals are deleted only after each copy succeeds. The operation is not atomic, so partial failure may leave data in both locations."}
         </AlertDescription>
       </Alert>
       {dialog.remoteConflictPolicy === "overwrite" && (

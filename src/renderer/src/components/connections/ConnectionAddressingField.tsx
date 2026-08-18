@@ -33,7 +33,7 @@ export function ConnectionAddressingField({
             <NativeSelectOption value="virtual">Virtual-hosted</NativeSelectOption>
           </NativeSelect>
           <FieldDescription id="connection-addressing-style-description">
-            Use path-style when the provider does not support virtual-hosted buckets.
+            Use path-style if virtual-hosted buckets are unsupported.
           </FieldDescription>
         </Field>
       )}

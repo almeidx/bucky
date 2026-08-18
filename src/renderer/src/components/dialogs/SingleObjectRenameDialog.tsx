@@ -51,7 +51,7 @@ export function SingleObjectRenameDialog({
       <DialogFormHeaderGroup error={dialog.error}>
         <DialogHeader>
           <DialogTitle>Rename File</DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="sr-only">
             Choose a new name and how to handle an existing object.
           </DialogDescription>
         </DialogHeader>

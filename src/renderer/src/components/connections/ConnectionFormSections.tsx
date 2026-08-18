@@ -63,12 +63,7 @@ export function ConnectionFormSections({
   return (
     <>
       <DialogFormHeaderGroup error={error}>
-        <ConnectionFormHeader
-          connection={connection}
-          provider={values.provider}
-          testing={testing}
-          validation={validation}
-        />
+        <ConnectionFormHeader connection={connection} provider={values.provider} />
       </DialogFormHeaderGroup>
       <DialogScrollableBody viewportClassName="scroll-fade overscroll-contain">
         <ConnectionFormImportSlot
@@ -90,7 +85,6 @@ export function ConnectionFormSections({
           connection={connection}
           disabled={submissionPending || testing}
           form={form}
-          isCreatingConnection={!connection}
           focusPlaintextConsent={focusPlaintextConsent}
           values={values}
           viewState={viewState}

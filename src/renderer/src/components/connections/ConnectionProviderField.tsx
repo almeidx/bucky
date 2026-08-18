@@ -9,13 +9,11 @@ import type { ConnectionFormApi } from "./useConnectionForm.js";
 
 interface ConnectionProviderFieldProps {
   form: ConnectionFormApi;
-  isCreatingConnection: boolean;
   applyProviderTemplate(provider: ConnectionFormValues["provider"]): ProviderTemplateFieldUpdates;
 }
 
 export function ConnectionProviderField({
   form,
-  isCreatingConnection,
   applyProviderTemplate,
 }: ConnectionProviderFieldProps): ReactElement {
   const [templateUpdates, setTemplateUpdates] = useState<ProviderTemplateFieldUpdates>();
@@ -48,11 +46,7 @@ export function ConnectionProviderField({
                 ))}
               </NativeSelect>
               <FieldDescription id="connection-provider-description">
-                {isCreatingConnection && !templateUpdates
-                  ? `The initial template sets Region to ${template.regionHint} and Addressing style to ${template.addressingHint === "path" ? "Path-style" : "Virtual-hosted"}; Endpoint URL starts empty.`
-                  : template.notes}{" "}
-                Switching providers sets only untouched Endpoint URL, Region, and Addressing style
-                values.
+                {template.notes} Switching updates only untouched endpoint fields.
               </FieldDescription>
             </Field>
             <ConnectionProviderTemplateFeedback

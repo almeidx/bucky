@@ -28,7 +28,7 @@ describe("FirstRunWorkspace", () => {
     const create = screen.getByRole("button", { name: "Create connection" });
     const importConnections = screen.getByRole("button", { name: "Import connections" });
     expect(region).toHaveAccessibleDescription(
-      "Create an S3-compatible connection or import settings from AWS CLI or rclone. Your buckets and objects will appear here.",
+      "Create an S3-compatible connection, or import AWS CLI or rclone profiles.",
     );
     expect(create).toHaveFocus();
 

@@ -44,9 +44,7 @@ export function BootScreen({ isRetrying, onRetry }: BootScreenProps): ReactEleme
               Bucky couldn&apos;t start
             </h1>
           </CardTitle>
-          <CardDescription>
-            Bucky could not load your saved workspace, so the application shell stayed closed.
-          </CardDescription>
+          <CardDescription>Your saved workspace could not be loaded.</CardDescription>
         </CardHeader>
         <CardContent>
           <Alert variant="destructive">

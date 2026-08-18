@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "../ui/field.js";
+import { Field, FieldGroup, FieldLabel } from "../ui/field.js";
 import { Input } from "../ui/input.js";
 import { ConnectionFieldError, connectionFieldHasError } from "./ConnectionFieldError.js";
 import { ConnectionSensitiveInput } from "./ConnectionSensitiveInput.js";
@@ -18,14 +18,22 @@ export function ConnectionCredentialPairFields({
     <FieldGroup className="grid grid-cols-1 gap-4 @xl/field-group:grid-cols-2">
       <form.Field name="accessKeyId">
         {(field) => {
-          const descriptionId = "connection-access-key-id-description";
           const errorId = "connection-access-key-id-error";
           const invalid = connectionFieldHasError(field.state.meta.errors);
           return (
             <Field data-invalid={invalid || undefined}>
-              <FieldLabel htmlFor="connection-access-key-id">Access key ID</FieldLabel>
+              <FieldLabel
+                className={
+                  requiresCredentialPair
+                    ? "after:ml-0.5 after:text-destructive after:content-['*']"
+                    : undefined
+                }
+                htmlFor="connection-access-key-id"
+              >
+                Access key ID
+              </FieldLabel>
               <Input
-                aria-describedby={`${descriptionId}${invalid ? ` ${errorId}` : ""}`}
+                aria-describedby={invalid ? errorId : undefined}
                 aria-invalid={invalid || undefined}
                 autoCapitalize="none"
                 autoComplete="off"
@@ -38,11 +46,6 @@ export function ConnectionCredentialPairFields({
                 value={field.state.value}
                 onChange={(event) => field.handleChange(event.currentTarget.value)}
               />
-              <FieldDescription id={descriptionId}>
-                {requiresCredentialPair
-                  ? "Required. Enter the access key ID for this credential pair."
-                  : "Optional while keeping stored credentials."}
-              </FieldDescription>
               <ConnectionFieldError errors={field.state.meta.errors} id={errorId} />
             </Field>
           );
@@ -50,14 +53,22 @@ export function ConnectionCredentialPairFields({
       </form.Field>
       <form.Field name="secretAccessKey">
         {(field) => {
-          const descriptionId = "connection-secret-access-key-description";
           const errorId = "connection-secret-access-key-error";
           const invalid = connectionFieldHasError(field.state.meta.errors);
           return (
             <Field data-invalid={invalid || undefined}>
-              <FieldLabel htmlFor="connection-secret-access-key">Secret access key</FieldLabel>
+              <FieldLabel
+                className={
+                  requiresCredentialPair
+                    ? "after:ml-0.5 after:text-destructive after:content-['*']"
+                    : undefined
+                }
+                htmlFor="connection-secret-access-key"
+              >
+                Secret access key
+              </FieldLabel>
               <ConnectionSensitiveInput
-                aria-describedby={`${descriptionId}${invalid ? ` ${errorId}` : ""}`}
+                aria-describedby={invalid ? errorId : undefined}
                 aria-invalid={invalid || undefined}
                 autoComplete="off"
                 id="connection-secret-access-key"
@@ -68,11 +79,6 @@ export function ConnectionCredentialPairFields({
                 visibilityLabel="secret access key"
                 onChange={(event) => field.handleChange(event.currentTarget.value)}
               />
-              <FieldDescription id={descriptionId}>
-                {requiresCredentialPair
-                  ? "Required. Enter the secret access key for this credential pair."
-                  : "Optional while keeping stored credentials."}
-              </FieldDescription>
               <ConnectionFieldError errors={field.state.meta.errors} id={errorId} />
             </Field>
           );

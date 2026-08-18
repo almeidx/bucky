@@ -22,7 +22,7 @@ describe("connection dialog pending dismissal flow", () => {
     await openActiveConnectionEditor(user);
     await saveConnection(user);
 
-    const dialog = await screen.findByRole("dialog", { name: "Connection" });
+    const dialog = await screen.findByRole("dialog", { name: "Edit Connection" });
     const displayName = within(dialog).getByLabelText("Display name");
     const skipTlsVerification = within(dialog).getByRole("checkbox", {
       name: "Skip TLS verification",
@@ -38,10 +38,10 @@ describe("connection dialog pending dismissal flow", () => {
     expect(skipTlsVerification).toHaveAttribute("tabindex", "-1");
 
     await user.keyboard("{Escape}");
-    expect(screen.getByRole("dialog", { name: "Connection" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Edit Connection" })).toBeInTheDocument();
 
     await user.click(dialogOverlay("dialog-overlay"));
-    expect(screen.getByRole("dialog", { name: "Connection" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Edit Connection" })).toBeInTheDocument();
 
     await act(async () => {
       save.reject(new Error("Save failed."));
@@ -59,7 +59,7 @@ describe("connection dialog pending dismissal flow", () => {
 
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Connection" })).not.toBeInTheDocument(),
+      expect(screen.queryByRole("dialog", { name: "Edit Connection" })).not.toBeInTheDocument(),
     );
     await waitFor(() => expect(editConnection).toHaveFocus());
   });
@@ -75,7 +75,7 @@ describe("connection dialog pending dismissal flow", () => {
     await openActiveConnectionEditor(user);
     await user.click(screen.getByRole("button", { name: "Test connection" }));
 
-    const dialog = await screen.findByRole("dialog", { name: "Connection" });
+    const dialog = await screen.findByRole("dialog", { name: "Edit Connection" });
     const customCaBundlePath = within(dialog).getByLabelText("Custom CA bundle path");
     await waitFor(() =>
       expect(within(dialog).getByRole("button", { name: "Testing connection" })).toBeDisabled(),
@@ -84,10 +84,10 @@ describe("connection dialog pending dismissal flow", () => {
     expect(customCaBundlePath).toBeDisabled();
 
     await user.keyboard("{Escape}");
-    expect(screen.getByRole("dialog", { name: "Connection" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Edit Connection" })).toBeInTheDocument();
 
     await user.click(dialogOverlay("dialog-overlay"));
-    expect(screen.getByRole("dialog", { name: "Connection" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Edit Connection" })).toBeInTheDocument();
 
     await act(async () => {
       test.reject(new Error("Test failed."));
@@ -100,7 +100,7 @@ describe("connection dialog pending dismissal flow", () => {
 
     await user.keyboard("{Escape}");
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Connection" })).not.toBeInTheDocument(),
+      expect(screen.queryByRole("dialog", { name: "Edit Connection" })).not.toBeInTheDocument(),
     );
     await waitFor(() => expect(editConnection).toHaveFocus());
   });

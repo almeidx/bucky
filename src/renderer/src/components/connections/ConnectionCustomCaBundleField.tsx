@@ -27,8 +27,7 @@ export function ConnectionCustomCaBundleField({
             onChange={(event) => field.handleChange(event.currentTarget.value)}
           />
           <FieldDescription id={CUSTOM_CA_DESCRIPTION_ID}>
-            Optional path to a PEM CA bundle for verifying this HTTPS endpoint. Leave empty to use
-            the system trust store; Test exercises the saved path.
+            PEM bundle for this HTTPS endpoint; blank uses the system trust store.
           </FieldDescription>
         </Field>
       )}

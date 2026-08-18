@@ -17,7 +17,7 @@ describe("object operation dialog rename flow", () => {
 
     await chooseInspectorAction(user, "Rename or move");
     expect(screen.queryByLabelText("Typed rename confirmation")).not.toBeInTheDocument();
-    expect(screen.getByText(/This is not atomic/u)).toBeInTheDocument();
+    expect(screen.getByText(/not atomic/u)).toBeInTheDocument();
     expect(screen.getByText(/partial failure may leave data in both/u)).toBeInTheDocument();
     await user.clear(screen.getByLabelText("Destination prefix"));
     await user.type(screen.getByLabelText("Destination prefix"), "archive/");

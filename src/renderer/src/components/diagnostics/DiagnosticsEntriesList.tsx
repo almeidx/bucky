@@ -2,7 +2,7 @@
 import { TerminalSquare } from "lucide-react";
 import { Fragment, type ReactElement } from "react";
 import { DescriptionList } from "#components/DescriptionList";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty.js";
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty.js";
 import {
   Item,
   ItemContent,
@@ -50,9 +50,6 @@ export function DiagnosticsEntriesList({ entries }: DiagnosticsEntriesListProps)
                 <TerminalSquare aria-hidden="true" />
               </EmptyMedia>
               <EmptyTitle>No diagnostics yet</EmptyTitle>
-              <EmptyDescription>
-                Runtime warnings and provider request details will appear here.
-              </EmptyDescription>
             </EmptyHeader>
           </Empty>
         )}

@@ -10,7 +10,7 @@ test("keeps connection-test feedback and focus visible across responsive layouts
     await page.getByText("manifest.json").first().waitFor();
 
     await page.getByRole("button", { name: "Edit active connection" }).click();
-    const dialog = page.getByRole("dialog", { name: "Connection" });
+    const dialog = page.getByRole("dialog", { name: "Edit Connection" });
     await expect(dialog.getByLabel("Display name")).toBeFocused();
 
     const testConnection = dialog.getByRole("button", { name: "Test connection" });

@@ -124,7 +124,7 @@ describe("WorkspaceToolbarActionsMenu", () => {
     );
   });
 
-  it("shows the current compact theme and selects a described submenu choice", async () => {
+  it("shows the current compact theme and selects a concise submenu choice", async () => {
     const user = userEvent.setup();
 
     render(
@@ -155,7 +155,7 @@ describe("WorkspaceToolbarActionsMenu", () => {
     const systemItem = await screen.findByRole("menuitemradio", { name: "System" });
     expect(systemItem).toHaveAttribute("aria-checked", "true");
     expect(systemItem).toHaveAccessibleDescription("Match your operating system");
-    expect(screen.getByText("Match your operating system")).toBeInTheDocument();
+    expect(screen.getByText("Match your operating system")).toHaveClass("sr-only");
     await user.click(screen.getByRole("menuitemradio", { name: "Dark" }));
 
     expect(themeModeStore.state).toBe("dark");

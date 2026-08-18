@@ -25,9 +25,9 @@ describe("theme mode flow", () => {
     const systemItem = await screen.findByRole("menuitemradio", { name: "System" });
     expect(systemItem).toHaveAttribute("aria-checked", "true");
     expect(systemItem).toHaveAccessibleDescription("Match your operating system");
-    expect(screen.getByText("Match your operating system")).toBeInTheDocument();
-    expect(screen.getByText("Always use light appearance")).toBeInTheDocument();
-    expect(screen.getByText("Always use dark appearance")).toBeInTheDocument();
+    expect(screen.getByText("Match your operating system")).toHaveClass("sr-only");
+    expect(screen.getByText("Always use light appearance")).toHaveClass("sr-only");
+    expect(screen.getByText("Always use dark appearance")).toHaveClass("sr-only");
     await user.keyboard("{ArrowDown}{Enter}");
     await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
     expect(screen.getByRole("button", { name: "Theme: Light" })).toBeInTheDocument();

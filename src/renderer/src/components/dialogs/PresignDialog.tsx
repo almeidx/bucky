@@ -52,7 +52,7 @@ export function PresignDialog({
         <DialogHeader>
           <DialogTitle>Presigned GET</DialogTitle>
           <DialogDescription>
-            Create a temporary download URL for the selected object.
+            Anyone with this URL can download the object until it expires.
           </DialogDescription>
         </DialogHeader>
       </DialogFormHeaderGroup>

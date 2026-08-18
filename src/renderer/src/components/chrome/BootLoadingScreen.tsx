@@ -98,7 +98,7 @@ export function BootLoadingScreen(): ReactElement {
         <Card data-boot-loading-status="" className="w-full max-w-84" size="sm">
           <CardHeader>
             <CardTitle id="boot-loading-title">Restoring your workspace</CardTitle>
-            <CardDescription id="boot-loading-description">
+            <CardDescription className="sr-only" id="boot-loading-description">
               Loading connections, tabs, and layout.
             </CardDescription>
             <CardAction>

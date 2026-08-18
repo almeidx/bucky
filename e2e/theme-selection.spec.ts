@@ -19,7 +19,7 @@ test("selects, restores, and follows themes across toolbar, compact menu, and pa
       "aria-checked",
       "true",
     );
-    await expect(page.getByText("Match your operating system")).toBeVisible();
+    await expect(page.getByText("Match your operating system")).toHaveClass(/\bsr-only\b/u);
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
     const lightTheme = page.getByRole("button", { name: "Theme: Light" });

@@ -58,8 +58,8 @@ export function CreateObjectDialog({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
             {folder
-              ? "Create an empty S3 folder marker in the current location without replacing an existing object."
-              : "Create an empty plain-text object in the current location without replacing an existing object."}
+              ? "Creates an S3 folder marker without overwriting an existing object."
+              : "Creates an empty text object without overwriting an existing object."}
           </DialogDescription>
         </DialogHeader>
       </DialogFormHeaderGroup>
@@ -95,8 +95,8 @@ export function CreateObjectDialog({
             ) : (
               <FieldDescription id={CREATE_OBJECT_NAME_DESCRIPTION_ID}>
                 {folder
-                  ? "The stored key ends in / and appears as a navigable folder."
-                  : "The stored key has no trailing slash and is a zero-byte object."}
+                  ? "Stored with a trailing slash and shown as a folder."
+                  : "Stored as a zero-byte object."}
               </FieldDescription>
             )}
           </Field>

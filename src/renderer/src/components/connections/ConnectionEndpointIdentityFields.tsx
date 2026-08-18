@@ -7,23 +7,17 @@ import type { ConnectionFormApi } from "./useConnectionForm.js";
 
 interface ConnectionEndpointIdentityFieldsProps {
   form: ConnectionFormApi;
-  isCreatingConnection: boolean;
   applyProviderTemplate(provider: ConnectionFormValues["provider"]): ProviderTemplateFieldUpdates;
 }
 
 export function ConnectionEndpointIdentityFields({
   form,
-  isCreatingConnection,
   applyProviderTemplate,
 }: ConnectionEndpointIdentityFieldsProps): ReactElement {
   return (
     <>
       <ConnectionDisplayNameField form={form} />
-      <ConnectionProviderField
-        form={form}
-        isCreatingConnection={isCreatingConnection}
-        applyProviderTemplate={applyProviderTemplate}
-      />
+      <ConnectionProviderField form={form} applyProviderTemplate={applyProviderTemplate} />
     </>
   );
 }

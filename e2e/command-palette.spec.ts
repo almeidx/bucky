@@ -24,7 +24,10 @@ test("filters, navigates, and closes a populated selection-context command palet
     await expect(results.getByText("Selection", { exact: true })).toBeVisible();
     await expect(
       results.getByRole("option", { name: "Download Selection" }),
-    ).toHaveAccessibleDescription("Download the selected items with saved preferences.");
+    ).toHaveAccessibleDescription("Uses saved destination and conflict preferences.");
+    await expect(
+      results.getByText("Uses saved destination and conflict preferences."),
+    ).toBeVisible();
 
     const initialMetrics = await scrollMetrics(results);
     expect(initialMetrics.scrollHeight).toBeGreaterThan(initialMetrics.clientHeight);
@@ -47,9 +50,7 @@ test("filters, navigates, and closes a populated selection-context command palet
 
     await input.fill("automatic appearance");
     const systemTheme = results.getByRole("option", { name: "Use System Theme" });
-    await expect(systemTheme).toHaveAccessibleDescription(
-      "Match your operating system appearance.",
-    );
+    await expect(systemTheme).not.toHaveAttribute("aria-describedby");
     await expect(systemTheme).toHaveAttribute("aria-current", "true");
     await expect(systemTheme).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("Enter");
@@ -98,16 +99,15 @@ test("limits commands and restores focus in a no-connection shell", async () => 
     const input = palette.getByRole("combobox", { name: "Command palette" });
     const results = palette.getByRole("listbox", { name: "Command results" });
     await expect(input).toBeFocused();
-    await expect(
-      results.getByRole("option", { name: "New Connection" }),
-    ).toHaveAccessibleDescription("Add and configure a storage connection.");
+    await expect(results.getByRole("option", { name: "New Connection" })).not.toHaveAttribute(
+      "aria-describedby",
+    );
     await expect(results.getByText("Selection", { exact: true })).toHaveCount(0);
 
     await input.fill("download");
     const emptyState = results.locator('[data-slot="command-empty"]');
     await expect(emptyState).toHaveAttribute("aria-live", "polite");
-    await expect(emptyState).toContainText("No matching commands");
-    await expect(emptyState).toContainText("No results for “download”");
+    await expect(emptyState).toContainText("No commands match “download”.");
     await expect(results.getByRole("option")).toHaveCount(0);
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");

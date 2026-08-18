@@ -18,9 +18,12 @@ describe("CreateObjectDialog", () => {
 
     const dialog = screen.getByRole("dialog", { name: "New Folder" });
     expect(dialog).toHaveAccessibleDescription(
-      "Create an empty S3 folder marker in the current location without replacing an existing object.",
+      "Creates an S3 folder marker without overwriting an existing object.",
     );
     const input = screen.getByLabelText("Folder name");
+    expect(input).toHaveAccessibleDescription(
+      "Stored with a trailing slash and shown as a folder.",
+    );
     await waitFor(() => expect(input).toHaveFocus());
 
     const form = input.closest("form");

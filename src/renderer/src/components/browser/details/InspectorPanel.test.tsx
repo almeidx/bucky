@@ -21,7 +21,9 @@ describe("InspectorPanel", () => {
       .getByText("Select an object")
       .closest('[data-slot="empty"]');
     expect(emptyState).toBeInTheDocument();
-    expect(within(inspector).getByText("Object details will appear here.")).toBeInTheDocument();
+    expect(
+      within(inspector).queryByText("Object details will appear here."),
+    ).not.toBeInTheDocument();
   });
 });
 

@@ -193,8 +193,7 @@ export function ConnectionSecurityCheckFields({
             <FieldContent>
               <FieldLabel htmlFor="connection-skip-tls-verify">Skip TLS verification</FieldLabel>
               <FieldDescription id={SKIP_TLS_DESCRIPTION_ID}>
-                Disables server certificate checks. Use only for short-lived troubleshooting when a
-                trusted CA bundle cannot be provided.
+                Disables certificate checks; use only for temporary troubleshooting.
               </FieldDescription>
             </FieldContent>
           </Field>

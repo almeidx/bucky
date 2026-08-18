@@ -30,8 +30,14 @@ describe("object selection move flow", () => {
     );
     await user.click(within(menu).getByRole("menuitem", { name: "Rename or Move" }));
 
-    expect(await screen.findByRole("heading", { name: "Rename / Move" })).toBeInTheDocument();
-    expect(screen.getByText(/This is not atomic/u)).toBeInTheDocument();
+    const dialog = await screen.findByRole("dialog", { name: "Rename / Move" });
+    expect(dialog).toHaveAccessibleDescription(
+      "Move the selected objects and review conflict handling before starting.",
+    );
+    expect(
+      screen.getByText("Move the selected objects and review conflict handling before starting."),
+    ).toHaveClass("sr-only");
+    expect(screen.getByText(/not atomic/u)).toBeInTheDocument();
     expect(screen.getByText(/partial failure may leave data in both/u)).toBeInTheDocument();
     await user.clear(screen.getByLabelText("Destination prefix"));
     await user.type(screen.getByLabelText("Destination prefix"), "archive/");

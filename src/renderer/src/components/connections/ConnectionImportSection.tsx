@@ -47,7 +47,7 @@ export function ConnectionImportSection({
   return (
     <FieldSet>
       <FieldLegend>Import</FieldLegend>
-      <FieldDescription>Reuse connection settings discovered from provider tools.</FieldDescription>
+      <FieldDescription>From AWS CLI or rclone profiles.</FieldDescription>
       <ConnectionImportPanel
         importAvailable={importAvailable}
         importHttpWarningCandidate={importHttpWarningCandidate}

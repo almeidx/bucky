@@ -17,21 +17,40 @@ describe("connection presentation", () => {
     cleanup();
   });
 
-  it("renders connection state through the shared badge", () => {
+  it("keeps the connection header concise without duplicating validation status", () => {
     render(
       <Dialog defaultOpen>
         <DialogContent>
           <ConnectionFormHeader
             connection={connectionMetadata({ status: "verified" })}
             provider="aws-s3"
-            testing={false}
           />
         </DialogContent>
       </Dialog>,
     );
 
-    expect(screen.getByText("Verified").closest('[data-slot="badge"]')).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Edit Connection" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toHaveAccessibleDescription("AWS S3");
+    expect(screen.getByText("AWS S3")).toHaveClass("sr-only");
+    expect(screen.queryByText("Verified")).not.toBeInTheDocument();
   });
+
+  it.each([
+    ["verified", "Verified"],
+    ["error", "Error"],
+    ["unverified", "Not tested"],
+  ] as const)(
+    "shows the saved %s state when no recent validation result exists",
+    (status, label) => {
+      render(
+        <ConnectionValidationResult connection={connectionMetadata({ status })} testing={false} />,
+      );
+
+      const idle = screen.getByRole("note");
+      expect(idle).toHaveTextContent(label);
+      expect(idle).toHaveTextContent("Tests saved settings; unsaved edits are excluded.");
+    },
+  );
 
   it("presents historical, pending, and completed validation without stealing focus", () => {
     const connection = connectionMetadata();
@@ -68,7 +87,9 @@ describe("connection presentation", () => {
 
     const pending = screen.getByRole("status");
     expect(pending).toHaveTextContent("Testing saved connection");
-    expect(pending).toHaveTextContent("Previous result: Verified");
+    expect(
+      screen.getByText(/Previous result: Verified/u).closest('[data-slot="alert-description"]'),
+    ).toHaveClass("sr-only");
     expect(pending.querySelector('[data-slot="spinner"]')).toHaveAttribute("aria-hidden", "true");
     expect(focusTarget).toHaveFocus();
 

@@ -1,9 +1,14 @@
 import { CircleAlert, CircleCheck, CircleHelp } from "lucide-react";
 import type { ReactElement } from "react";
-import type { ConnectionMetadata, ValidationResult } from "../../../../shared/types.js";
+import type {
+  ConnectionMetadata,
+  ConnectionStatus,
+  ValidationResult,
+} from "../../../../shared/types.js";
 import { formatTimestamp } from "../../formatters.js";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert.js";
 import { Spinner } from "../ui/spinner.js";
+import { connectionStatusLabel } from "./connectionStatusPresentation.js";
 
 interface ConnectionValidationResultProps {
   announceValidation?: boolean;
@@ -34,7 +39,7 @@ export function ConnectionValidationResult({
           validation={validation}
         />
       ) : (
-        <IdleConnectionValidationResult />
+        <IdleConnectionValidationResult status={connection.status} />
       )}
       {validationRefreshError && (
         <ConnectionValidationRefreshError message={validationRefreshError} />
@@ -43,15 +48,12 @@ export function ConnectionValidationResult({
   );
 }
 
-function IdleConnectionValidationResult(): ReactElement {
+function IdleConnectionValidationResult({ status }: { status: ConnectionStatus }): ReactElement {
   return (
     <Alert role="note">
       <CircleHelp aria-hidden="true" />
-      <AlertTitle>No recent test</AlertTitle>
-      <AlertDescription>
-        Test the saved connection to check its endpoint, credentials, and bucket access. Unsaved
-        edits are not included.
-      </AlertDescription>
+      <AlertTitle>{connectionStatusLabel(status)}</AlertTitle>
+      <AlertDescription>Tests saved settings; unsaved edits are excluded.</AlertDescription>
     </Alert>
   );
 }
@@ -64,15 +66,14 @@ function PendingConnectionValidationResult({
     <Alert aria-atomic="true" aria-live="polite" role="status">
       <Spinner aria-hidden="true" />
       <AlertTitle>Testing saved connection</AlertTitle>
-      <AlertDescription className="flex min-w-0 flex-col gap-1 break-words">
-        <span>Checking the saved endpoint, credentials, and bucket access.</span>
-        {validation && (
+      {validation && (
+        <AlertDescription className="sr-only">
           <span>
             Previous result: {validation.ok ? "Verified" : "Failed"} · Checked{" "}
             <time dateTime={validation.checkedAt}>{formatTimestamp(validation.checkedAt)} UTC</time>
           </span>
-        )}
-      </AlertDescription>
+        </AlertDescription>
+      )}
     </Alert>
   );
 }
@@ -117,7 +118,7 @@ function ConnectionValidationRefreshError({ message }: { message: string }): Rea
       <CircleAlert aria-hidden="true" />
       <AlertTitle>Workspace refresh failed</AlertTitle>
       <AlertDescription className="flex min-w-0 flex-col gap-1 break-words">
-        <span>The connection test finished, but saved connection data could not be refreshed.</span>
+        <span>Test succeeded, but workspace data could not be refreshed.</span>
         <span>{message}</span>
       </AlertDescription>
     </Alert>

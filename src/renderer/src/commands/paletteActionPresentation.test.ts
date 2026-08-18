@@ -9,18 +9,25 @@ describe("paletteActionPresentation", () => {
     expect(paletteActionGroup("presign-object")).toBe("Selection");
   });
 
-  it("describes static and contextual results", () => {
-    expect(paletteActionDescription({ value: "refresh", label: "Refresh" })).toBe(
-      "Reload the active bucket or connection.",
-    );
+  it("describes only commands with non-obvious behavior", () => {
+    expect(paletteActionDescription({ value: "refresh", label: "Refresh" })).toBeUndefined();
     expect(
       paletteActionDescription({ value: "connection:aws", label: "Switch Connection: AWS" }),
-    ).toBe("Make this saved connection active.");
-    expect(paletteActionDescription({ value: "bucket:logs", label: "Open Bucket: logs" })).toBe(
-      "Open this bucket in the active tab.",
+    ).toBeUndefined();
+    expect(
+      paletteActionDescription({ value: "bucket:logs", label: "Open Bucket: logs" }),
+    ).toBeUndefined();
+    expect(
+      paletteActionDescription({ value: "theme-system", label: "Use System Theme" }),
+    ).toBeUndefined();
+    expect(paletteActionDescription({ value: "download", label: "Download Selection" })).toBe(
+      "Uses saved destination and conflict preferences.",
     );
-    expect(paletteActionDescription({ value: "theme-system", label: "Use System Theme" })).toBe(
-      "Match your operating system appearance.",
-    );
+    expect(
+      paletteActionDescription({
+        value: "test-active-connection",
+        label: "Test Active Connection",
+      }),
+    ).toBe("Tests saved settings; unsaved edits are excluded.");
   });
 });
