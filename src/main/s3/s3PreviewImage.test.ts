@@ -39,9 +39,17 @@ describe("s3PreviewImage", () => {
   });
 
   it("does not classify non-generic or malformed payloads as generic images", () => {
+    const weakGifPrefix = Buffer.alloc(10);
+    weakGifPrefix.write("GIFxxx", 0, "ascii");
+    weakGifPrefix.writeUInt16LE(32, 6);
+    weakGifPrefix.writeUInt16LE(24, 8);
+
     expect(genericBinaryImagePreviewInfo(pngBytes(24, 24), "image/png")).toBeUndefined();
     expect(
       genericBinaryImagePreviewInfo(Buffer.from("not-an-image"), "application/octet-stream"),
+    ).toBeUndefined();
+    expect(
+      genericBinaryImagePreviewInfo(weakGifPrefix, "application/octet-stream"),
     ).toBeUndefined();
   });
 
