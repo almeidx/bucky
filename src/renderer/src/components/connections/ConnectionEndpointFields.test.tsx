@@ -34,12 +34,16 @@ describe("Connection endpoint fields", () => {
     const provider = screen.getByLabelText("Provider");
 
     expect(displayName).toBeRequired();
+    expect(displayName).toHaveAccessibleDescription(
+      "Required. Shown in Bucky when choosing this connection.",
+    );
     expect(displayName.closest('[data-slot="field"]')).toHaveAttribute("role", "group");
     expect(screen.getByText("Display name", { selector: "label" })).toHaveAttribute(
       "for",
       "connection-display-name",
     );
     expect(provider).toBeInstanceOf(HTMLSelectElement);
+    expect(provider.closest('[data-slot="native-select-wrapper"]')).toHaveClass("w-full");
     expect(screen.getByText("Provider", { selector: "label" })).toHaveAttribute(
       "for",
       "connection-provider",
@@ -81,13 +85,23 @@ describe("Connection endpoint fields", () => {
     const addressing = screen.getByLabelText("Addressing style");
 
     expect(endpoint).toBeRequired();
-    expect(endpoint.closest('[data-slot="field"]')).toHaveClass("@2xl/field-group:col-span-2");
+    expect(endpoint.closest('[data-slot="field"]')).toHaveClass("@xl/field-group:col-span-2");
+    expect(endpoint).toHaveAccessibleDescription(
+      "Required. Enter the S3-compatible API URL, including the scheme, such as https://.",
+    );
     expect(region).toBeRequired();
+    expect(region).toHaveAccessibleDescription(
+      "Required. Used to sign requests, for example us-east-1.",
+    );
     expect(screen.getByText("Endpoint URL", { selector: "label" })).toHaveAttribute(
       "for",
       "connection-endpoint-url",
     );
     expect(addressing).toBeInstanceOf(HTMLSelectElement);
+    expect(addressing.closest('[data-slot="native-select-wrapper"]')).toHaveClass("w-full");
+    expect(addressing).toHaveAccessibleDescription(
+      "Use path-style when the provider does not support virtual-hosted buckets.",
+    );
     expect(screen.getByText("Addressing style", { selector: "label" })).toHaveAttribute(
       "for",
       "connection-addressing-style",
@@ -141,7 +155,13 @@ describe("Connection endpoint fields", () => {
     const error = await screen.findByText("Endpoint URL is required.");
 
     expect(endpoint).toHaveAttribute("aria-invalid", "true");
-    expect(endpoint).toHaveAttribute("aria-describedby", "connection-endpoint-url-error");
+    expect(endpoint).toHaveAttribute(
+      "aria-describedby",
+      "connection-endpoint-url-description connection-endpoint-url-error",
+    );
+    expect(endpoint).toHaveAccessibleDescription(
+      "Required. Enter the S3-compatible API URL, including the scheme, such as https://. Endpoint URL is required.",
+    );
     expect(endpoint.closest('[data-slot="field"]')).toHaveAttribute("data-invalid", "true");
     expect(error).toHaveAttribute("data-slot", "field-error");
     expect(error).toHaveAttribute("id", "connection-endpoint-url-error");
@@ -165,6 +185,7 @@ describe("Connection endpoint fields", () => {
       "data-slot",
       "field-group",
     );
+    expect(pinnedBuckets).toHaveAccessibleDescription("Optional. Enter one bucket name per line.");
 
     await user.type(pinnedBuckets, "logs\nreports");
 

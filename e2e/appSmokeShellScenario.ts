@@ -58,6 +58,26 @@ async function exerciseConnectionDialog(page: Page): Promise<void> {
   await expect(
     connectionDialog.getByRole("heading", { exact: true, name: "New Connection" }),
   ).toBeVisible();
+  await page.setViewportSize({ width: 960, height: 640 });
+  const invalidFocusGeometryBefore = await connectionDialogGeometry(connectionDialog);
+  await connectionDialog.getByRole("button", { name: "Save connection" }).click();
+  await expect(connectionDialog.getByLabel("Display name")).toBeFocused();
+  await expect(connectionDialog.getByText("Display name is required.")).toBeVisible();
+  const invalidFocusGeometryAfter = await connectionDialogGeometry(connectionDialog);
+  expect(invalidFocusGeometryAfter.dialogScrollTop).toBe(0);
+  expect(
+    Math.abs(invalidFocusGeometryAfter.header.top - invalidFocusGeometryBefore.header.top),
+  ).toBeLessThanOrEqual(1);
+  expect(
+    Math.abs(invalidFocusGeometryAfter.footer.top - invalidFocusGeometryBefore.footer.top),
+  ).toBeLessThanOrEqual(1);
+  expect(invalidFocusGeometryAfter.header.top).toBeGreaterThanOrEqual(
+    invalidFocusGeometryAfter.dialog.top,
+  );
+  expect(invalidFocusGeometryAfter.footer.bottom).toBeLessThanOrEqual(
+    invalidFocusGeometryAfter.dialog.bottom,
+  );
+  await page.setViewportSize({ width: 1580, height: 1045 });
   await connectionDialog.getByLabel("Provider").selectOption("cloudflare-r2");
   await expect(connectionDialog.getByLabel("Provider")).toHaveValue("cloudflare-r2");
   await expect(connectionDialog.getByLabel("Endpoint URL")).toHaveValue(
@@ -80,6 +100,16 @@ async function exerciseConnectionDialog(page: Page): Promise<void> {
   await expect(acceptHttpCredentialWarning).toBeChecked();
   await acceptHttpCredentialWarning.uncheck();
   await expect(acceptHttpCredentialWarning).not.toBeChecked();
+  const fieldLayout = await connectionDialogFieldLayout(connectionDialog);
+  expect(Math.abs(fieldLayout.displayName.top - fieldLayout.provider.top)).toBeLessThanOrEqual(1);
+  expect(fieldLayout.provider.left).toBeGreaterThan(fieldLayout.displayName.right);
+  expect(fieldLayout.endpoint.width).toBeGreaterThan(fieldLayout.displayName.width * 1.8);
+  expect(Math.abs(fieldLayout.region.top - fieldLayout.addressing.top)).toBeLessThanOrEqual(1);
+  expect(fieldLayout.addressing.left).toBeGreaterThan(fieldLayout.region.right);
+  expect(
+    Math.abs(fieldLayout.accessKeyId.top - fieldLayout.secretAccessKey.top),
+  ).toBeLessThanOrEqual(1);
+  expect(fieldLayout.secretAccessKey.left).toBeGreaterThan(fieldLayout.accessKeyId.right);
   await expectConnectionDialogPixels(connectionDialog);
   const wideDialogBox = await visibleBox(connectionDialog, "wide connection dialog");
   expect(wideDialogBox.width).toBeGreaterThanOrEqual(640);
@@ -98,6 +128,67 @@ async function exerciseConnectionDialog(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1580, height: 1045 });
   await connectionDialog.getByRole("button", { name: "Cancel" }).click();
   await expect(connectionDialog).toHaveCount(0);
+}
+
+async function connectionDialogGeometry(dialog: Locator): Promise<{
+  dialog: { bottom: number; top: number };
+  dialogScrollTop: number;
+  footer: { bottom: number; top: number };
+  header: { bottom: number; top: number };
+}> {
+  return dialog.evaluate((element) => {
+    const header = element.querySelector<HTMLElement>("[data-slot='dialog-header']");
+    const footer = element.querySelector<HTMLElement>("[data-slot='dialog-footer']");
+    if (!header || !footer || !(element instanceof HTMLElement)) {
+      throw new Error("Connection dialog should expose stable header and footer regions.");
+    }
+    const verticalBounds = (target: HTMLElement) => {
+      const rect = target.getBoundingClientRect();
+      return { bottom: rect.bottom, top: rect.top };
+    };
+    return {
+      dialog: verticalBounds(element),
+      dialogScrollTop: element.scrollTop,
+      footer: verticalBounds(footer),
+      header: verticalBounds(header),
+    };
+  });
+}
+
+async function connectionDialogFieldLayout(
+  dialog: Locator,
+): Promise<
+  Record<
+    | "accessKeyId"
+    | "addressing"
+    | "displayName"
+    | "endpoint"
+    | "provider"
+    | "region"
+    | "secretAccessKey",
+    { left: number; right: number; top: number; width: number }
+  >
+> {
+  return dialog.evaluate((element) => {
+    const fieldBounds = (id: string) => {
+      const control = element.querySelector<HTMLElement>(`#${id}`);
+      const field = control?.closest<HTMLElement>("[data-slot='field']");
+      if (!field) {
+        throw new Error(`Connection control ${id} should be inside a shadcn Field.`);
+      }
+      const rect = field.getBoundingClientRect();
+      return { left: rect.left, right: rect.right, top: rect.top, width: rect.width };
+    };
+    return {
+      accessKeyId: fieldBounds("connection-access-key-id"),
+      addressing: fieldBounds("connection-addressing-style"),
+      displayName: fieldBounds("connection-display-name"),
+      endpoint: fieldBounds("connection-endpoint-url"),
+      provider: fieldBounds("connection-provider"),
+      region: fieldBounds("connection-region"),
+      secretAccessKey: fieldBounds("connection-secret-access-key"),
+    };
+  });
 }
 
 async function verifyBrowserChrome(page: Page): Promise<void> {

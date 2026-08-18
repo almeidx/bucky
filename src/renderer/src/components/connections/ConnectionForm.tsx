@@ -125,5 +125,25 @@ function focusFirstInvalidConnectionControl(
     document.activeElement instanceof HTMLElement && formElement.contains(document.activeElement)
       ? document.activeElement
       : invalidControl;
-  focusedControl.scrollIntoView({ block: "nearest" });
+  scrollConnectionControlIntoView(focusedControl);
+}
+
+function scrollConnectionControlIntoView(control: HTMLElement): void {
+  const viewport = control.closest<HTMLElement>("[data-slot='scroll-area-viewport']");
+  if (!viewport) {
+    return;
+  }
+
+  const target = control.closest<HTMLElement>("[data-slot='field']") ?? control;
+  const viewportRect = viewport.getBoundingClientRect();
+  const targetRect = target.getBoundingClientRect();
+  const scrollPadding = 8;
+  const visibleTop = viewportRect.top + scrollPadding;
+  const visibleBottom = viewportRect.bottom - scrollPadding;
+
+  if (targetRect.top < visibleTop) {
+    viewport.scrollTop += targetRect.top - visibleTop;
+  } else if (targetRect.bottom > visibleBottom) {
+    viewport.scrollTop += targetRect.bottom - visibleBottom;
+  }
 }

@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { Field, FieldLabel } from "../ui/field.js";
+import { Field, FieldDescription, FieldLabel } from "../ui/field.js";
 import { Input } from "../ui/input.js";
 import { ConnectionFieldError, connectionFieldHasError } from "./ConnectionFieldError.js";
 import type { ConnectionFormApi } from "./useConnectionForm.js";
@@ -16,25 +16,31 @@ export function ConnectionRegionField({
   return (
     <form.Field name="region">
       {(field) => {
+        const descriptionId = "connection-region-description";
         const errorId = "connection-region-error";
         const invalid = connectionFieldHasError(field.state.meta.errors);
         return (
           <Field data-invalid={invalid || undefined}>
             <FieldLabel htmlFor="connection-region">Region</FieldLabel>
             <Input
-              aria-describedby={invalid ? errorId : undefined}
+              aria-describedby={`${descriptionId}${invalid ? ` ${errorId}` : ""}`}
               aria-invalid={invalid || undefined}
-              aria-label="Region"
+              autoCapitalize="none"
+              autoCorrect="off"
               id="connection-region"
               name={field.name}
               placeholder="us-east-1"
               required
+              spellCheck={false}
               value={field.state.value}
               onChange={(event) => {
                 markRegionEdited();
                 field.handleChange(event.currentTarget.value);
               }}
             />
+            <FieldDescription id={descriptionId}>
+              Required. Used to sign requests, for example us-east-1.
+            </FieldDescription>
             <ConnectionFieldError errors={field.state.meta.errors} id={errorId} />
           </Field>
         );

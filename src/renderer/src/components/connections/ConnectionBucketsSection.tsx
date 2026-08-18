@@ -16,22 +16,30 @@ interface ConnectionBucketsSectionProps {
 
 export function ConnectionBucketsSection({ form }: ConnectionBucketsSectionProps): ReactElement {
   return (
-    <FieldSet>
+    <FieldSet aria-describedby="connection-buckets-description">
       <FieldLegend>Buckets</FieldLegend>
-      <FieldDescription>Pin buckets that discovery cannot list automatically.</FieldDescription>
+      <FieldDescription id="connection-buckets-description">
+        Pin buckets that discovery cannot list automatically.
+      </FieldDescription>
       <FieldGroup>
         <form.Field name="pinnedBuckets">
           {(field) => (
             <Field>
               <FieldLabel htmlFor="connection-pinned-buckets">Pinned buckets</FieldLabel>
               <Textarea
-                aria-label="Pinned buckets"
+                aria-describedby="connection-pinned-buckets-description"
+                autoCapitalize="none"
+                autoCorrect="off"
                 id="connection-pinned-buckets"
                 name={field.name}
                 placeholder="one-bucket-per-line"
+                spellCheck={false}
                 value={field.state.value}
                 onChange={(event) => field.handleChange(event.currentTarget.value)}
               />
+              <FieldDescription id="connection-pinned-buckets-description">
+                Optional. Enter one bucket name per line.
+              </FieldDescription>
             </Field>
           )}
         </form.Field>
