@@ -54,6 +54,9 @@ describe("application menu", () => {
       "Go",
       "Help",
     ]);
+    const helpMenu = template.find((item) => item.label === "Help");
+    const helpItems = Array.isArray(helpMenu?.submenu) ? helpMenu.submenu : [];
+    expect(helpItems).toEqual(expect.arrayContaining([expect.objectContaining({ role: "about" })]));
   });
 
   it("preserves native macOS application and window menus without absorbing Providers", async () => {

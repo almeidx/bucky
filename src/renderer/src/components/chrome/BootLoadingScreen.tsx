@@ -44,10 +44,6 @@ export function BootLoadingScreen(): ReactElement {
               </div>
             ))}
           </div>
-          <div className="mt-auto flex min-w-0 flex-wrap items-center gap-2.5">
-            <Skeleton className="h-5 w-24" />
-            <Skeleton className="h-5 w-28" />
-          </div>
         </aside>
 
         <section className="flex h-full min-w-0 flex-col bg-background">

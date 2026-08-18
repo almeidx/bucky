@@ -18,20 +18,10 @@ import {
   expectToolbarFilterLayoutAndPixels,
 } from "./appSmokeToolbarVisualAssertions.js";
 
-const tabbableSelector = [
-  "a[href]",
-  "button:not([disabled])",
-  "input:not([disabled])",
-  "select:not([disabled])",
-  "textarea:not([disabled])",
-  '[contenteditable="true"]',
-  '[tabindex]:not([tabindex^="-"])',
-].join(", ");
-
 export async function exerciseShellScenario(page: Page): Promise<void> {
   await expect(page.locator(".sidebar").getByText("Connections")).toBeVisible();
   await expect(page.locator(".sidebar").getByText("Bucky", { exact: true })).toHaveCount(0);
-  await expectSecureRuntimeStatus(page.locator("[data-workspace-sidebar-surface='docked']"));
+  await expectRuntimeStatusAbsent(page.locator("[data-workspace-sidebar-surface='docked']"));
   const connectionRow = page.getByRole("button", { name: "Select connection AWS" });
   await expect(connectionRow).toContainText("AKIA...E2E");
   await expect(connectionRow).toHaveAccessibleDescription(
@@ -317,7 +307,7 @@ async function verifySupportedOverlaySidebar(page: Page): Promise<void> {
   const navigation = page.getByRole("dialog", { name: "Navigation" });
   await expect(navigation).toBeVisible();
   const overlaySidebar = navigation.locator("[data-workspace-sidebar-surface='overlay']");
-  await expectSecureRuntimeStatus(overlaySidebar);
+  await expectRuntimeStatusAbsent(overlaySidebar);
   const overlaySidebarBox = await visibleBox(overlaySidebar, "supported-width navigation overlay");
   const workspaceAfter = await visibleBox(workspace, "workspace behind navigation overlay");
   expect(overlaySidebarBox.width).toBeGreaterThan(230);
@@ -330,20 +320,10 @@ async function verifySupportedOverlaySidebar(page: Page): Promise<void> {
   await expect(sidebarTrigger).toBeFocused();
 }
 
-async function expectSecureRuntimeStatus(sidebar: Locator): Promise<void> {
-  const runtimeStatus = sidebar.getByRole("region", { name: "Runtime status" });
-  await expect(runtimeStatus.getByRole("heading", { name: "Runtime status" })).toBeVisible();
-  await expect(
-    runtimeStatus.getByRole("listitem", {
-      name: "Desktop integration: Electron shell, fallback",
-    }),
-  ).toContainText("Desktop actionsFallbackElectron shell");
-  await expect(
-    runtimeStatus.getByRole("listitem", {
-      name: "Credential storage: encrypted with Electron safeStorage, secure",
-    }),
-  ).toContainText("CredentialsSecureEncrypted with Electron safeStorage");
-  await expect(runtimeStatus.locator(tabbableSelector)).toHaveCount(0);
+async function expectRuntimeStatusAbsent(sidebar: Locator): Promise<void> {
+  await expect(sidebar.getByRole("region", { name: "Runtime status" })).toHaveCount(0);
+  await expect(sidebar.getByText("Desktop actions", { exact: true })).toHaveCount(0);
+  await expect(sidebar.getByText("Credentials", { exact: true })).toHaveCount(0);
 }
 
 async function verifyInspectorResize(page: Page): Promise<void> {

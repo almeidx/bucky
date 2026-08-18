@@ -25,7 +25,6 @@ import {
 } from "../ui/sidebar.js";
 import { SidebarBucketSection } from "./SidebarBucketSection.js";
 import { SidebarConnectionSection } from "./SidebarConnectionSection.js";
-import { SidebarRuntimeCapabilities } from "./SidebarRuntimeCapabilities.js";
 import type { SidebarBucketActions, SidebarConnectionActions } from "./sidebarTypes.js";
 
 export type SidebarProps = SidebarBucketActions &
@@ -53,40 +52,37 @@ export function Sidebar({
   const { open, setOpen } = useSidebar();
 
   const contents = (
-    <>
-      <SidebarContent>
-        <SidebarConnectionSection
-          activeConnection={activeConnection}
-          connections={connections}
-          testingConnectionId={testingConnectionId}
-          onEditConnection={onEditConnection}
-          onNewConnection={onNewConnection}
-          onSelectConnection={(connectionId) => {
-            onSelectConnection(connectionId);
-            if (overlay) {
-              setOpen(false);
-            }
-          }}
-        />
-        <SidebarBucketSection
-          activeConnection={activeConnection}
-          activeTab={activeTab}
-          buckets={buckets}
-          bucketListNotice={bucketListNotice}
-          onAddManualBucket={onAddManualBucket}
-          onBucketAuxClick={onBucketAuxClick}
-          onBucketContextMenu={onBucketContextMenu}
-          onChooseBucket={(bucket) => {
-            onChooseBucket(bucket);
-            if (overlay) {
-              setOpen(false);
-            }
-          }}
-          onRefreshBuckets={onRefreshBuckets}
-        />
-      </SidebarContent>
-      <SidebarRuntimeCapabilities />
-    </>
+    <SidebarContent>
+      <SidebarConnectionSection
+        activeConnection={activeConnection}
+        connections={connections}
+        testingConnectionId={testingConnectionId}
+        onEditConnection={onEditConnection}
+        onNewConnection={onNewConnection}
+        onSelectConnection={(connectionId) => {
+          onSelectConnection(connectionId);
+          if (overlay) {
+            setOpen(false);
+          }
+        }}
+      />
+      <SidebarBucketSection
+        activeConnection={activeConnection}
+        activeTab={activeTab}
+        buckets={buckets}
+        bucketListNotice={bucketListNotice}
+        onAddManualBucket={onAddManualBucket}
+        onBucketAuxClick={onBucketAuxClick}
+        onBucketContextMenu={onBucketContextMenu}
+        onChooseBucket={(bucket) => {
+          onChooseBucket(bucket);
+          if (overlay) {
+            setOpen(false);
+          }
+        }}
+        onRefreshBuckets={onRefreshBuckets}
+      />
+    </SidebarContent>
   );
 
   if (overlay) {

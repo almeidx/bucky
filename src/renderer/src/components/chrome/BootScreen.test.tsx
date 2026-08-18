@@ -13,7 +13,7 @@ describe("BootScreen", () => {
     resetAppUi();
   });
 
-  it("renders loading state without startup error", () => {
+  it("renders the loading shell without the removed sidebar footer", () => {
     const { container } = render(<BootScreen isRetrying={false} onRetry={vi.fn<() => void>()} />);
 
     const status = screen.getByRole("status", { name: "Restoring your workspace" });
@@ -29,6 +29,7 @@ describe("BootScreen", () => {
     );
     expect(sidebarPlaceholder).toBeInTheDocument();
     expect(workspacePlaceholder).toBeInTheDocument();
+    expect(sidebarPlaceholder?.children).toHaveLength(2);
     expect(sidebarPlaceholder?.querySelector('[data-slot="skeleton"]')).toBeInTheDocument();
     expect(workspacePlaceholder?.querySelector('[data-slot="skeleton"]')).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
