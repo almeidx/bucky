@@ -1,5 +1,5 @@
 import { shell, dialog } from "electron";
-import { access, lstat } from "node:fs/promises";
+import { access, stat } from "node:fs/promises";
 import { dirname } from "node:path";
 import type { DesktopIntegrationMode, LocalUploadEntry } from "../../shared/types.js";
 import { commandExists, runCommand } from "./platformCommands.js";
@@ -85,9 +85,15 @@ export async function chooseUploadPaths(): Promise<LocalUploadEntry[]> {
     return [];
   }
   return Promise.all(
-    result.filePaths.map(async (path) => ({
-      path,
-      kind: (await lstat(path)).isDirectory() ? "directory" : "file",
-    })),
+    result.filePaths.map(async (path): Promise<LocalUploadEntry> => {
+      try {
+        return {
+          path,
+          kind: (await stat(path)).isDirectory() ? "directory" : "file",
+        };
+      } catch {
+        return { path, kind: "file" };
+      }
+    }),
   );
 }

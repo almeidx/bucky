@@ -68,9 +68,9 @@ vi.doMock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs/promises")>();
   return {
     ...actual,
-    lstat: vi.fn(async (path: unknown) => ({
+    stat: vi.fn(async (path: unknown) => ({
       isDirectory: () => fsMock.directoryPaths.has(String(path)),
-    })) as unknown as typeof actual.lstat,
+    })) as unknown as typeof actual.stat,
   };
 });
 
