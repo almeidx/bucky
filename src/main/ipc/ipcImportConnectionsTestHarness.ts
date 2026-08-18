@@ -16,6 +16,9 @@ export function createImportConnectionIpcContext(
       alwaysAskDownloadDirectory: false,
       verboseLogging: false,
     },
+    removeConnection: vi.fn<ConnectionImportIpcHost["configStore"]["removeConnection"]>(
+      async () => undefined,
+    ),
     upsertConnection: vi.fn<() => Promise<unknown>>(async () => options.upsertConnectionResult),
   };
   const secretStore = { saveSecret: vi.fn<() => Promise<void>>(async () => undefined) };

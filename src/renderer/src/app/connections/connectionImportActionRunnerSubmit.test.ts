@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { PLAINTEXT_CONSENT_REQUIRED_ERROR } from "../../../../shared/constants.js";
-import type { ObjectRow } from "../../../../shared/types.js";
+import type { ImportCandidate, ObjectRow } from "../../../../shared/types.js";
 import {
   awsCandidate,
   connection,
@@ -24,6 +24,7 @@ describe("connectionImportActionRunner submissions", () => {
     expect(harness.dialog).toEqual({
       kind: "connection",
       importHttpWarningCandidate: httpCandidate,
+      importMode: true,
     });
   });
 
@@ -53,6 +54,41 @@ describe("connectionImportActionRunner submissions", () => {
     expect(harness.dialog).toEqual({ kind: "none" });
   });
 
+  it("preflights plaintext consent before mutating when secure storage is unavailable", async () => {
+    const harness = createHarness({
+      dialog: { kind: "connection", importCandidates: [awsCandidate], importMode: true },
+      keyringAvailable: false,
+    });
+
+    await harness.actions.importCandidate(awsCandidate);
+
+    expect(harness.api.importConnection).not.toHaveBeenCalled();
+    expect(harness.dialog).toEqual({
+      kind: "connection",
+      importCandidates: [awsCandidate],
+      importError: undefined,
+      importHttpWarningCandidate: undefined,
+      importMode: true,
+      importPlaintextCandidate: awsCandidate,
+      importingCandidateId: undefined,
+    });
+
+    await harness.actions.importCandidate(awsCandidate, false, true);
+
+    expect(harness.api.importConnection).toHaveBeenCalledWith("aws:prod", false, true);
+    expect(harness.dialog).toEqual({ kind: "none" });
+  });
+
+  it("announces successful import provenance once", async () => {
+    const notifyImportSuccess = vi.fn<(candidate: ImportCandidate) => void>();
+    const harness = createHarness({ notifyImportSuccess });
+
+    await harness.actions.importCandidate(awsCandidate);
+
+    expect(notifyImportSuccess).toHaveBeenCalledOnce();
+    expect(notifyImportSuccess).toHaveBeenCalledWith(awsCandidate);
+  });
+
   it("surfaces import submission failures without clearing active candidate lists", async () => {
     const previousPage = busyObjectPage();
     const harness = createHarness({
@@ -73,6 +109,9 @@ describe("connectionImportActionRunner submissions", () => {
       kind: "connection",
       importCandidates: [awsCandidate],
       importError: "Import failed: Import write failed.",
+      importHttpWarningCandidate: undefined,
+      importMode: true,
+      importPlaintextCandidate: undefined,
       importingCandidateId: undefined,
     });
     expect(harness.page).toEqual({
@@ -102,6 +141,8 @@ describe("connectionImportActionRunner submissions", () => {
       kind: "connection",
       importError: "Import failed: HTTP import failed.",
       importHttpWarningCandidate: httpCandidate,
+      importMode: true,
+      importPlaintextCandidate: undefined,
       importingCandidateId: undefined,
     });
     expect(harness.page).toEqual({
@@ -129,7 +170,9 @@ describe("connectionImportActionRunner submissions", () => {
     expect(harness.dialog).toEqual({
       kind: "connection",
       importCandidates: [httpCandidate],
+      importError: undefined,
       importHttpWarningCandidate: undefined,
+      importMode: true,
       importPlaintextCandidate: httpCandidate,
       importingCandidateId: undefined,
     });
@@ -161,6 +204,8 @@ describe("connectionImportActionRunner submissions", () => {
     expect(harness.dialog).toEqual({
       kind: "connection",
       importError: "Import failed: Import write failed.",
+      importHttpWarningCandidate: undefined,
+      importMode: true,
       importPlaintextCandidate: httpCandidate,
       importingCandidateId: undefined,
     });

@@ -19,6 +19,8 @@ export interface ConnectionImportActions {
 export interface ConnectionImportActionRunnerOptions {
   api: ConnectionImportApi;
   applyConfigSnapshot(next: RendererSnapshot): void;
+  latestSnapshot(): RendererSnapshot | undefined;
+  notifyImportSuccess?(candidate: ImportCandidate): void;
   setDialog(update: DialogStateUpdater): void;
   setObjectPage(update: ObjectPageUpdater): void;
 }
@@ -26,6 +28,8 @@ export interface ConnectionImportActionRunnerOptions {
 export function createConnectionImportActions({
   api,
   applyConfigSnapshot,
+  latestSnapshot,
+  notifyImportSuccess,
   setDialog,
   setObjectPage,
 }: ConnectionImportActionRunnerOptions): ConnectionImportActions {
@@ -33,6 +37,8 @@ export function createConnectionImportActions({
     importCandidate: createConnectionImportSubmitAction({
       api,
       applyConfigSnapshot,
+      latestSnapshot,
+      notifyImportSuccess,
       setDialog,
       setObjectPage,
     }),

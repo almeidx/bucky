@@ -60,6 +60,7 @@ export function SidebarConnectionList({
               aria-current={connection.active ? "page" : undefined}
               aria-describedby={description.ariaDescribedBy}
               aria-label={`Select connection ${connection.displayName}`}
+              data-connection-display-name={connection.displayName}
               isActive={connection.active}
               onClick={() => onSelectConnection(connection.id)}
               size="lg"

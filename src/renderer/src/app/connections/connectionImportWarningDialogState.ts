@@ -1,13 +1,8 @@
 import type { ImportCandidate } from "../../../../shared/types.js";
-import { isHttpEndpoint } from "../../components/connections/connectionHelpers.js";
+import { requiresImportHttpWarning } from "../../components/connections/connectionHelpers.js";
 import type { DialogState } from "../../state/dialogStore.js";
 
-export function requiresImportHttpWarning(candidate: ImportCandidate): boolean {
-  return (
-    candidate.requiresHttpWarning ??
-    Boolean(isHttpEndpoint(candidate.endpoint) && candidate.hasSecret)
-  );
-}
+export { requiresImportHttpWarning };
 
 export function connectionImportWarningDialogState(
   current: DialogState,
@@ -19,8 +14,9 @@ export function connectionImportWarningDialogState(
         importError: undefined,
         importHttpWarningCandidate: candidate,
         importPlaintextCandidate: undefined,
+        importMode: true,
       }
-    : { kind: "connection", importHttpWarningCandidate: candidate };
+    : { kind: "connection", importHttpWarningCandidate: candidate, importMode: true };
 }
 
 export function connectionImportPlaintextWarningDialogState(
@@ -33,7 +29,8 @@ export function connectionImportPlaintextWarningDialogState(
         importError: undefined,
         importHttpWarningCandidate: undefined,
         importPlaintextCandidate: candidate,
+        importMode: true,
         importingCandidateId: undefined,
       }
-    : { kind: "connection", importPlaintextCandidate: candidate };
+    : { kind: "connection", importPlaintextCandidate: candidate, importMode: true };
 }

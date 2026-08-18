@@ -26,22 +26,84 @@ describe("connection import HTTP warning flow", () => {
 
     await user.click(await screen.findByLabelText("New connection"));
     await user.click(await screen.findByLabelText("Import connections"));
-    await user.click(await screen.findByLabelText("Import Local object store"));
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Import selected: Local object store from rclone",
+      }),
+    );
 
     expect(
       await screen.findByText(/Local object store uses an unencrypted HTTP endpoint/u),
     ).toBeInTheDocument();
-    expect(screen.getByText(/X-Amz-Signature=\[REDACTED\]/u)).toBeInTheDocument();
-    expect(screen.getByText(/safe=1/u)).toBeInTheDocument();
+    expect(screen.getByText("http://127.0.0.1:9000")).toBeInTheDocument();
     expect(screen.queryByText(/AKIA_IMPORT/u)).not.toBeInTheDocument();
     expect(screen.queryByText(/RAW_IMPORT_SECRET/u)).not.toBeInTheDocument();
     expect(screen.queryByText(/RAW_IMPORT_SIGNATURE/u)).not.toBeInTheDocument();
     expect(api.importConnection).not.toHaveBeenCalled();
 
-    await user.click(screen.getByLabelText("Accept HTTP import warning"));
+    const acceptButton = screen.getByRole("button", {
+      name: "Accept HTTP risk and import: Local object store from rclone",
+    });
+    expect(acceptButton).toHaveFocus();
+
+    await user.click(screen.getByRole("button", { name: "Review profiles" }));
+    expect(
+      screen.getByRole("button", {
+        name: "Select Local object store from rclone, Custom S3-compatible",
+      }),
+    ).toHaveFocus();
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Import selected: Local object store from rclone",
+      }),
+    );
+    await user.click(
+      screen.getByRole("button", {
+        name: "Accept HTTP risk and import: Local object store from rclone",
+      }),
+    );
 
     await waitFor(() =>
       expect(api.importConnection).toHaveBeenCalledWith("rclone:local", true, false),
+    );
+  });
+
+  it("preflights plaintext storage and focuses its candidate-specific gate", async () => {
+    const { api } = await renderWithMockApi({
+      capabilities: { keyringAvailable: false },
+    });
+    const user = userEvent.setup();
+    vi.mocked(api.importCandidates).mockResolvedValueOnce([
+      {
+        id: "aws:plaintext",
+        source: "aws",
+        profileName: "plaintext",
+        displayName: "Plaintext import",
+        hasSecret: true,
+      },
+    ]);
+
+    await user.click(await screen.findByLabelText("New connection"));
+    await user.click(await screen.findByLabelText("Import connections"));
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Import selected: Plaintext import from AWS CLI",
+      }),
+    );
+
+    expect(api.importConnection).not.toHaveBeenCalled();
+    expect(screen.getByText("Plaintext credential storage")).toBeInTheDocument();
+    expect(screen.getByText(/plaintext config file/u)).toBeInTheDocument();
+    const acceptButton = screen.getByRole("button", {
+      name: "Allow plaintext and import: Plaintext import from AWS CLI",
+    });
+    expect(acceptButton).toHaveFocus();
+
+    await user.click(acceptButton);
+
+    await waitFor(() =>
+      expect(api.importConnection).toHaveBeenCalledWith("aws:plaintext", false, true),
     );
   });
 
@@ -62,7 +124,11 @@ describe("connection import HTTP warning flow", () => {
 
     await user.click(await screen.findByLabelText("New connection"));
     await user.click(await screen.findByLabelText("Import connections"));
-    await user.click(await screen.findByLabelText("Import Blank endpoint import"));
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Import selected: Blank endpoint import from AWS CLI",
+      }),
+    );
 
     expect(
       await screen.findByText(/Blank endpoint import uses an unencrypted HTTP endpoint/u),
@@ -71,7 +137,7 @@ describe("connection import HTTP warning flow", () => {
       screen
         .getByText("Endpoint", { exact: true, selector: '[data-slot="item-title"]' })
         .closest('[data-slot="item"]'),
-    ).toHaveTextContent("Endpoint");
+    ).toHaveTextContent("Endpoint unavailable");
     expect(screen.queryByText("undefined")).not.toBeInTheDocument();
     expect(api.importConnection).not.toHaveBeenCalled();
   });

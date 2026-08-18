@@ -11,6 +11,7 @@ export function buildConnectionImportOptions({
   return {
     api,
     applyConfigSnapshot: snapshotActions.applyConfigSnapshot,
+    latestSnapshot: snapshotActions.latestSnapshot,
     setDialog: setters.setDialog,
     setObjectPage: setters.setObjectPage,
   };

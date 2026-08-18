@@ -31,7 +31,16 @@ describe("connection import flow", () => {
 
     await user.click(await screen.findByLabelText("New connection"));
     await user.click(await screen.findByLabelText("Import connections"));
-    await user.click(await screen.findByLabelText("Import AWS prod"));
+    expect(
+      await screen.findByRole("button", {
+        name: "Select AWS prod from AWS CLI, AWS S3",
+      }),
+    ).toHaveFocus();
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Import selected: AWS prod from AWS CLI",
+      }),
+    );
 
     expect(api.importConnection).toHaveBeenCalledWith("aws:prod", false, false);
 
@@ -95,10 +104,18 @@ describe("connection import flow", () => {
 
     await user.click(await screen.findByLabelText("New connection"));
     await user.click(await screen.findByLabelText("Import connections"));
-    await user.click(await screen.findByLabelText("Import Imported Account"));
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Import selected: Imported Account from AWS CLI",
+      }),
+    );
 
     expect(api.importConnection).toHaveBeenCalledWith("aws:imported", false, false);
-    expect(await screen.findByLabelText("Select connection Imported Account")).toBeInTheDocument();
+    const importedConnection = await screen.findByLabelText("Select connection Imported Account");
+    expect(importedConnection).toBeInTheDocument();
+    await waitFor(() => expect(importedConnection).toHaveFocus());
+    expect(screen.getByText("Imported Imported Account")).toBeInTheDocument();
+    expect(screen.getByText("Source: AWS CLI.")).toBeInTheDocument();
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("");
   });
 
@@ -122,14 +139,15 @@ describe("connection import flow", () => {
     await user.click(await screen.findByLabelText("Import connections"));
 
     const candidateButton = await screen.findByRole("button", {
-      name: "Import AWS default",
+      name: "Select AWS default from AWS CLI, AWS S3",
     });
     const candidateItem = candidateButton.closest('[data-slot="item"]');
     expect(candidateItem).toBeInstanceOf(HTMLElement);
     const candidateView = within(candidateItem as HTMLElement);
     expect(candidateView.getByText("AWS default")).toBeInTheDocument();
-    expect(candidateView.getByText("AKIA...VIEW")).toBeInTheDocument();
-    expect(candidateView.queryByText("aws")).not.toBeInTheDocument();
+    expect(candidateView.getByText("AWS CLI")).toBeInTheDocument();
+    expect(candidateView.getByText("AWS S3")).toBeInTheDocument();
+    expect(candidateView.getByText("Access key AKIA...VIEW")).toBeInTheDocument();
     expect(screen.queryByText(/RAW_IMPORT_SECRET/u)).not.toBeInTheDocument();
     expect(screen.queryByText(/X-Amz-Signature/u)).not.toBeInTheDocument();
   });

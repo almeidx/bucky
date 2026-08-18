@@ -30,9 +30,9 @@ test("guides keyboard and responsive first-run setup without inactive browser ch
     await page.keyboard.press("Tab");
     await expect(importConnections).toBeFocused();
     await page.keyboard.press("Enter");
-    const importDialog = page.getByRole("dialog", { name: "New Connection" });
+    const importDialog = page.getByRole("dialog", { name: "Import Connections" });
     await expect(importDialog).toBeVisible();
-    await expect(importDialog.getByText("No importable connections found.")).toBeVisible();
+    await expect(importDialog.getByText("No importable profiles found")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(importDialog).toHaveCount(0);
     await expect(importConnections).toBeFocused();

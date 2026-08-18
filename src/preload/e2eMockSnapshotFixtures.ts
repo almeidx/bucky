@@ -86,9 +86,9 @@ export function makeSnapshot(state: AppState): RendererSnapshot {
     },
     state,
     capabilities: {
-      keyringAvailable: true,
+      keyringAvailable: process.env.BUCKY_E2E_KEYRING_UNAVAILABLE !== "1",
       importAwsReadable: true,
-      importRcloneReadable: false,
+      importRcloneReadable: process.env.BUCKY_E2E_IMPORT_PROFILES === "1",
       desktopIntegration: "electron-shell",
       warnings: warningStackFixture
         ? [

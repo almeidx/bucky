@@ -13,7 +13,27 @@ import type { ConnectionFormProps, ConnectionFormValues } from "./connectionForm
 import type { ConnectionFormViewState } from "./connectionFormViewState.js";
 import type { ConnectionFormApi } from "./useConnectionForm.js";
 
-interface ConnectionFormSectionsProps extends Omit<ConnectionFormProps, "onSubmit"> {
+type DedicatedImportProp =
+  | "importAwsReadable"
+  | "importCandidates"
+  | "importError"
+  | "importHttpWarningCandidate"
+  | "importLoading"
+  | "importMode"
+  | "importPlaintextCandidate"
+  | "importRcloneReadable"
+  | "importReturnToManual"
+  | "importingCandidateId"
+  | "onAcceptImportHttpWarning"
+  | "onAcceptImportPlaintextWarning"
+  | "onExitImportMode"
+  | "onImportCandidate"
+  | "onResetImportFeedback";
+
+interface ConnectionFormSectionsProps extends Omit<
+  ConnectionFormProps,
+  "onSubmit" | DedicatedImportProp
+> {
   canSubmit: boolean;
   form: ConnectionFormApi;
   isSubmitting: boolean;
@@ -34,13 +54,7 @@ export function ConnectionFormSections({
   error,
   form,
   importAvailable,
-  importCandidates,
-  importError,
-  importHttpWarningCandidate,
-  importPlaintextCandidate,
-  importLoading,
   importUnavailableMessage,
-  importingCandidateId,
   isSubmitting,
   focusPlaintextConsent,
   submissionPending,
@@ -53,9 +67,6 @@ export function ConnectionFormSections({
   markAddressingEdited,
   markEndpointEdited,
   markRegionEdited,
-  onAcceptImportHttpWarning,
-  onAcceptImportPlaintextWarning,
-  onImportCandidate,
   onLoadImports,
   onRemove,
   onTest,
@@ -69,16 +80,7 @@ export function ConnectionFormSections({
         <ConnectionFormImportSlot
           connection={connection}
           importAvailable={importAvailable}
-          importCandidates={importCandidates}
-          importError={importError}
-          importHttpWarningCandidate={importHttpWarningCandidate}
-          importPlaintextCandidate={importPlaintextCandidate}
-          importLoading={importLoading}
           importUnavailableMessage={importUnavailableMessage}
-          importingCandidateId={importingCandidateId}
-          onAcceptImportHttpWarning={onAcceptImportHttpWarning}
-          onAcceptImportPlaintextWarning={onAcceptImportPlaintextWarning}
-          onImportCandidate={onImportCandidate}
           onLoadImports={onLoadImports}
         />
         <ConnectionFormFieldGroups

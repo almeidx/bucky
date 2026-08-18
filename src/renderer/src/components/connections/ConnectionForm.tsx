@@ -1,9 +1,10 @@
-import { useRef, useState, type ReactElement } from "react";
+import { useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import { cn } from "#lib/utils";
 import type { ConnectionMetadata } from "../../../../shared/types.js";
 import { useRendererKeyringAvailable } from "../../state/rendererSnapshotCapabilitySelectors.js";
 import { DIALOG_FORM_LAYOUT_CLASS_NAME } from "../dialogs/DialogScrollableBody.js";
 import { ConnectionFormContent } from "./ConnectionFormContent.js";
+import { ConnectionImportDialog } from "./ConnectionImportDialog.js";
 import { validateConnectionFormSubmit } from "./connectionFormSubmitValidation.js";
 import { useConnectionForm } from "./useConnectionForm.js";
 import type { ConnectionFormProps, ConnectionFormValues } from "./connectionFormTypes.js";
@@ -14,10 +15,14 @@ export function ConnectionForm({
   connection,
   error,
   importAvailable,
+  importAwsReadable,
   importCandidates,
   importError,
   importHttpWarningCandidate,
   importPlaintextCandidate,
+  importMode,
+  importRcloneReadable,
+  importReturnToManual,
   importLoading,
   importUnavailableMessage,
   importingCandidateId,
@@ -28,12 +33,15 @@ export function ConnectionForm({
   onAcceptImportHttpWarning,
   onAcceptImportPlaintextWarning,
   onImportCandidate,
+  onExitImportMode,
   onLoadImports,
+  onResetImportFeedback,
   onSubmit,
   onTest,
   onRemove,
 }: ConnectionFormProps): ReactElement {
   const formElementRef = useRef<HTMLFormElement>(null);
+  const previousImportModeRef = useRef(importMode);
   const [submissionPending, setSubmissionPending] = useState(false);
   const keyringAvailable = useRendererKeyringAvailable();
   const securityOptions = { keyringAvailable, forcePlaintextConsent: plaintextConsentRequired };
@@ -62,6 +70,41 @@ export function ConnectionForm({
     securityOptions,
   });
 
+  useLayoutEffect(() => {
+    if (previousImportModeRef.current === importMode) {
+      return;
+    }
+    previousImportModeRef.current = importMode;
+    const target = document.querySelector<HTMLElement>(
+      importMode ? "#connection-import-dialog" : "#connection-import-launcher",
+    );
+    target?.focus({ preventScroll: true });
+  }, [importMode]);
+
+  if (importMode) {
+    return (
+      <ConnectionImportDialog
+        importAvailable={importAvailable}
+        importAwsReadable={importAwsReadable}
+        importCandidates={importCandidates}
+        importError={importError}
+        importHttpWarningCandidate={importHttpWarningCandidate}
+        importLoading={importLoading}
+        importPlaintextCandidate={importPlaintextCandidate}
+        importRcloneReadable={importRcloneReadable}
+        importReturnToManual={importReturnToManual}
+        importUnavailableMessage={importUnavailableMessage}
+        importingCandidateId={importingCandidateId}
+        onAcceptImportHttpWarning={onAcceptImportHttpWarning}
+        onAcceptImportPlaintextWarning={onAcceptImportPlaintextWarning}
+        onExitImportMode={onExitImportMode}
+        onImportCandidate={onImportCandidate}
+        onLoadImports={onLoadImports}
+        onResetImportFeedback={onResetImportFeedback}
+      />
+    );
+  }
+
   return (
     <form.Subscribe selector={(state) => state.isSubmitting}>
       {(isSubmitting) => (
@@ -84,13 +127,7 @@ export function ConnectionForm({
             error={error}
             form={form}
             importAvailable={importAvailable}
-            importCandidates={importCandidates}
-            importError={importError}
-            importHttpWarningCandidate={importHttpWarningCandidate}
-            importPlaintextCandidate={importPlaintextCandidate}
-            importLoading={importLoading}
             importUnavailableMessage={importUnavailableMessage}
-            importingCandidateId={importingCandidateId}
             testing={testing}
             validation={validation}
             validationRefreshError={validationRefreshError}
@@ -101,9 +138,6 @@ export function ConnectionForm({
             markAddressingEdited={markAddressingEdited}
             markEndpointEdited={markEndpointEdited}
             markRegionEdited={markRegionEdited}
-            onAcceptImportHttpWarning={onAcceptImportHttpWarning}
-            onAcceptImportPlaintextWarning={onAcceptImportPlaintextWarning}
-            onImportCandidate={onImportCandidate}
             onLoadImports={onLoadImports}
             onRemove={onRemove}
             onTest={onTest}

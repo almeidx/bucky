@@ -16,6 +16,7 @@ import { normalizeSecretPayload } from "./ipcConnectionInputs.js";
 
 export interface ConnectionImportIpcHost {
   configStore: {
+    removeConnection(id: ConnectionId): Promise<void>;
     upsertConnection(input: CreateConnectionInput): Promise<ConnectionMetadata>;
   };
   secretStore: {
@@ -71,9 +72,14 @@ export function registerConnectionImportIpc(host: ConnectionImportIpcHost): void
         pinnedBuckets: [],
         secret,
       });
-      await host.secretStore.saveSecret(connection, secret, {
-        allowPlaintextFallback: acceptPlaintextStorage === true,
-      });
+      try {
+        await host.secretStore.saveSecret(connection, secret, {
+          allowPlaintextFallback: acceptPlaintextStorage === true,
+        });
+      } catch (error) {
+        await host.configStore.removeConnection(connection.id).catch(() => undefined);
+        throw error;
+      }
       host.s3.invalidateClientCache(connection.id);
       await host.broadcast();
       return host.snapshot();

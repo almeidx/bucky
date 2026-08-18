@@ -18,32 +18,28 @@ describe("connectionHelpers", () => {
     expect(isHttpEndpoint(undefined)).toBe(false);
   });
 
-  it("redacts parsed HTTP endpoint userinfo and sensitive query values", () => {
+  it("limits parsed endpoint previews to their origin", () => {
     expect(
       redactedEndpointPreview(
         "HTTP://AKIA_IMPORT:RAW_IMPORT_SECRET@127.0.0.1:9000/private?X-Amz-Signature=RAW_IMPORT_SIGNATURE&safe=1",
       ),
-    ).toBe("http://[REDACTED]:[REDACTED]@127.0.0.1:9000/private?X-Amz-Signature=[REDACTED]&safe=1");
+    ).toBe("http://127.0.0.1:9000");
     expect(
-      redactedEndpointPreview(
-        "http://127.0.0.1:9000/private?X-Amz-Credential=RAW_CREDENTIAL&accessKey=RAW_ACCESS&session_token=RAW_TOKEN&Authorization=RAW_AUTH&safe=visible",
-      ),
-    ).toBe(
-      "http://127.0.0.1:9000/private?X-Amz-Credential=[REDACTED]&accessKey=[REDACTED]&session_token=[REDACTED]&Authorization=[REDACTED]&safe=visible",
-    );
+      redactedEndpointPreview("http://127.0.0.1:9000/RAW_PATH?opaque=RAW_QUERY#RAW_FRAGMENT"),
+    ).toBe("http://127.0.0.1:9000");
   });
 
-  it("redacts malformed HTTP endpoint userinfo and sensitive query values", () => {
+  it("uses a generic preview for malformed HTTP endpoints", () => {
     expect(
       redactedEndpointPreview(
         "http://AKIA_BAD:RAW_BAD_SECRET@bad host/path?access_key_id=AKIA_RAW&secret=RAW_QUERY_SECRET",
       ),
-    ).toBe("http://[REDACTED]@bad host/path?access_key_id=[REDACTED]&secret=[REDACTED]");
+    ).toBe("HTTP endpoint");
   });
 
-  it("redacts username-only HTTP endpoint userinfo", () => {
+  it("omits username-only HTTP endpoint userinfo", () => {
     expect(redactedEndpointPreview("http://AKIA_USERNAME@127.0.0.1:9000/private?safe=1")).toBe(
-      "http://[REDACTED]@127.0.0.1:9000/private?safe=1",
+      "http://127.0.0.1:9000",
     );
   });
 

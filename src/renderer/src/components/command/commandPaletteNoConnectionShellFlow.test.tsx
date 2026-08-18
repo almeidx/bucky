@@ -52,9 +52,12 @@ describe("command palette no-connection shell flow", () => {
 
     await user.click(await screen.findByRole("button", { name: "Import connections" }));
 
-    const dialog = await screen.findByRole("dialog", { name: "New Connection" });
+    const dialog = await screen.findByRole("dialog", { name: "Import Connections" });
     expect(api.importCandidates).toHaveBeenCalledOnce();
-    expect(within(dialog).getByText("No importable connections found.")).toBeInTheDocument();
+    expect(within(dialog).getByText("No importable profiles found")).toBeInTheDocument();
+    expect(dialog).toHaveAccessibleDescription(
+      "Select one detected profile and review its security requirements before import.",
+    );
   });
 
   it("limits command palette actions in restored no-connection shells", async () => {

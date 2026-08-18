@@ -8,6 +8,9 @@ export interface ConnectionImportScanButtonModel {
 export function buildConnectionImportScanButtonModel(
   importAvailable: boolean,
   importLoading: boolean,
+  hasScanned: boolean,
+  scanFailed: boolean,
+  importPending: boolean,
 ): ConnectionImportScanButtonModel {
   if (!importAvailable) {
     return {
@@ -17,10 +20,19 @@ export function buildConnectionImportScanButtonModel(
       loading: false,
     };
   }
+  if (importLoading) {
+    return {
+      ariaLabel: "Scanning profiles",
+      disabled: true,
+      label: "Scanning",
+      loading: true,
+    };
+  }
+  const label = scanFailed ? "Retry scan" : hasScanned ? "Scan again" : "Find profiles";
   return {
-    ariaLabel: importLoading ? "Scanning connections" : "Import connections",
-    disabled: importLoading,
-    label: importLoading ? "Scanning" : "Import connections",
-    loading: importLoading,
+    ariaLabel: label,
+    disabled: importPending,
+    label,
+    loading: false,
   };
 }

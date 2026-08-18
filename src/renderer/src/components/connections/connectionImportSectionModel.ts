@@ -19,6 +19,7 @@ export interface ConnectionImportSectionModel {
   errorMessage?: string;
   httpWarning?: ConnectionImportHttpWarningModel;
   scanButton: ConnectionImportScanButtonModel;
+  statusMessage?: string;
   unavailableWarning?: string;
 }
 
@@ -32,17 +33,26 @@ export function buildConnectionImportSectionModel({
   importingCandidateId,
 }: ConnectionImportSectionModelOptions): ConnectionImportSectionModel {
   return {
-    candidateRows: buildConnectionImportCandidateRows(importCandidates, importingCandidateId),
+    candidateRows: buildConnectionImportCandidateRows(importCandidates),
     emptyMessage:
-      importCandidates && !importLoading && importCandidates.length === 0
-        ? "No importable connections found."
+      importCandidates && !importError && !importLoading && importCandidates.length === 0
+        ? "No importable profiles found"
         : undefined,
     errorMessage: importError,
-    httpWarning: buildConnectionImportHttpWarningModel(
-      importHttpWarningCandidate,
-      importingCandidateId,
+    httpWarning: buildConnectionImportHttpWarningModel(importHttpWarningCandidate),
+    scanButton: buildConnectionImportScanButtonModel(
+      importAvailable,
+      importLoading,
+      importCandidates !== undefined,
+      Boolean(importError?.startsWith("Import discovery failed:")),
+      importingCandidateId !== undefined,
     ),
-    scanButton: buildConnectionImportScanButtonModel(importAvailable, importLoading),
+    statusMessage:
+      importCandidates && !importError && importCandidates.length > 0
+        ? `${importCandidates.length} ${importCandidates.length === 1 ? "profile" : "profiles"} found.`
+        : importLoading
+          ? "Scanning readable profile files…"
+          : undefined,
     unavailableWarning: importAvailable ? undefined : importUnavailableMessage,
   };
 }

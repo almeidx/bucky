@@ -20,6 +20,8 @@ export type ConnectionDialogState = DialogFeedbackState & {
   importError?: string;
   importHttpWarningCandidate?: ImportCandidate;
   importPlaintextCandidate?: ImportCandidate;
+  importMode?: boolean;
+  importReturnToManual?: boolean;
   importLoading?: boolean;
   importingCandidateId?: string;
   plaintextConsentRequired?: boolean;

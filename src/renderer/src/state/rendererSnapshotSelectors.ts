@@ -9,7 +9,9 @@ export {
   useRendererCapabilityWarnings,
   useRendererDesktopIntegration,
   useRendererImportAvailable,
+  useRendererImportAwsReadable,
   useRendererKeyringAvailable,
+  useRendererImportRcloneReadable,
 } from "./rendererSnapshotCapabilitySelectors.js";
 export {
   useRendererLayout,
