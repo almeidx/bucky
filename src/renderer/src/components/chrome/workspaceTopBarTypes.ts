@@ -1,6 +1,7 @@
 import type { RefObject } from "react";
 import type { BrowseTabState } from "../../../../shared/types.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
+import type { PageListRequestState } from "../../state/requestLifecycleStore.js";
 import type { WorkspaceTopBarActions } from "./useWorkspaceTopBarActions.js";
 
 export interface WorkspaceTopBarDataProps {
@@ -8,6 +9,7 @@ export interface WorkspaceTopBarDataProps {
   filterInputRef?: RefObject<HTMLInputElement | null>;
   inspectorOpen: boolean;
   page: ObjectPageState;
+  pageListRequest?: PageListRequestState;
   pathInputRef?: RefObject<HTMLInputElement | null>;
   tabs: BrowseTabState[];
   transferDrawerOpen: boolean;
@@ -38,6 +40,7 @@ export interface WorkspaceToolbarProps {
   filterInputRef?: RefObject<HTMLInputElement | null>;
   inspectorOpen: boolean;
   page: ObjectPageState;
+  pageListRequest?: PageListRequestState;
   pathInputRef?: RefObject<HTMLInputElement | null>;
   transferDrawerOpen: boolean;
   visibleRowCount: number;

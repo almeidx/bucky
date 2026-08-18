@@ -47,7 +47,10 @@ describe("object list startup prefix refresh races", () => {
     await waitFor(() => expect(updateTab).toHaveBeenCalledTimes(1));
     expect(await screen.findByText("startup-visible.txt")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    const refreshButton = screen.getByRole("button", { name: "Refresh" });
+    expect(refreshButton).toHaveAttribute("aria-disabled", "false");
+    expect(refreshButton.querySelector("svg")).toHaveClass("motion-safe:animate-spin");
+    await user.click(refreshButton);
     await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(2));
     await act(async () => {
       startupState.reject(new Error("State store unavailable."));

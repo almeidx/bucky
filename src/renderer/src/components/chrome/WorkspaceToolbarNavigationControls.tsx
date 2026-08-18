@@ -1,5 +1,6 @@
 import { ArrowUp, ChevronLeft, ChevronRight, RefreshCw, Upload } from "lucide-react";
 import type { ReactElement } from "react";
+import { cn } from "../../lib/utils.js";
 import { Button } from "../ui/button.js";
 import { ButtonGroup } from "../ui/button-group.js";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.js";
@@ -7,7 +8,10 @@ import type { WorkspaceToolbarModel } from "./workspaceToolbarModel.js";
 import type { WorkspaceToolbarProps } from "./workspaceTopBarTypes.js";
 
 interface WorkspaceToolbarNavigationControlsProps {
-  model: Pick<WorkspaceToolbarModel, "backButton" | "forwardButton" | "upButton" | "uploadButton">;
+  model: Pick<
+    WorkspaceToolbarModel,
+    "backButton" | "forwardButton" | "refreshButton" | "upButton" | "uploadButton"
+  >;
   onNavigateHistory: WorkspaceToolbarProps["onNavigateHistory"];
   onNavigateUp: WorkspaceToolbarProps["onNavigateUp"];
   onRefresh: WorkspaceToolbarProps["onRefresh"];
@@ -98,8 +102,11 @@ export function WorkspaceToolbarNavigationControls({
               data-slot="button"
               render={
                 <Button
-                  aria-label="Refresh"
+                  aria-label={model.refreshButton.ariaLabel}
+                  className={FOCUSABLE_DISABLED_BUTTON_CLASS_NAME}
                   data-workspace-toolbar-control="refresh"
+                  disabled={model.refreshButton.disabled}
+                  focusableWhenDisabled
                   onClick={onRefresh}
                   size="icon-lg"
                   type="button"
@@ -107,9 +114,12 @@ export function WorkspaceToolbarNavigationControls({
                 />
               }
             >
-              <RefreshCw data-icon="inline-start" />
+              <RefreshCw
+                className={cn(model.refreshButton.refreshing && "motion-safe:animate-spin")}
+                data-icon="inline-start"
+              />
             </TooltipTrigger>
-            <TooltipContent>Refresh</TooltipContent>
+            <TooltipContent>{model.refreshButton.tooltip}</TooltipContent>
           </Tooltip>
           <Tooltip>
             <TooltipTrigger

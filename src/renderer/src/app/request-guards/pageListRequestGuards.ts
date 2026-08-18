@@ -1,6 +1,7 @@
 import type {
   CurrentRef,
   PageListCancelState,
+  PageListRequestOptions,
   PageListRequestUpdater,
 } from "./requestGuardTypes.js";
 
@@ -21,13 +22,21 @@ export function createPageListRequestGuards({
   invalidateTabActivationRequest,
   nextRequestId,
 }: PageListRequestGuardsOptions) {
-  function beginPageListRequest(kind: PageListCancelState["kind"]): PageListCancelState {
+  function beginPageListRequest(
+    kind: PageListCancelState["kind"],
+    options: PageListRequestOptions = {},
+  ): PageListCancelState {
     invalidateTabActivationRequest();
     invalidateLoadAllRequest();
     const requestId = nextRequestId(kind === "prefetch" ? "prefetch" : "prefix");
     const cancelState: PageListCancelState = { requestId, kind, canceled: false };
     pageListCancelRef.current = cancelState;
-    setPageListRequest({ requestId, kind, canceling: false });
+    setPageListRequest({
+      requestId,
+      kind,
+      canceling: false,
+      ...(options.allowRefreshSupersession ? { allowRefreshSupersession: true } : {}),
+    });
     return cancelState;
   }
 

@@ -1,10 +1,11 @@
 /* @vitest-environment happy-dom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { screen } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { installAppTestHooks, renderWithMockApi } from "../../../test/appTestHarness.js";
+import type { BuckyApi } from "../../../../../preload/api.js";
+import { deferred, installAppTestHooks, renderWithMockApi } from "../../../test/appTestHarness.js";
 
 describe("object list refresh failure flow", () => {
   installAppTestHooks();
@@ -22,6 +23,7 @@ describe("object list refresh failure flow", () => {
   });
 
   it("keeps loaded rows visible when manual refresh fails", async () => {
+    const refreshResult = deferred<Awaited<ReturnType<BuckyApi["listPrefix"]>>>();
     const listPrefix = vi
       .fn()
       .mockResolvedValueOnce({
@@ -47,14 +49,24 @@ describe("object list refresh failure flow", () => {
         loadedCount: 2,
         statusMessage: "End of prefix.",
       })
-      .mockRejectedValueOnce(new Error("Provider offline"));
+      .mockImplementationOnce(() => refreshResult.promise);
     await renderWithMockApi({ api: { listPrefix } });
     const user = userEvent.setup();
 
     expect(await screen.findByText("manifest.json")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Refresh" }));
 
+    await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(2));
+    const refreshButton = screen.getByRole("button", { name: "Refresh" });
+    expect(refreshButton.querySelector("svg")).toHaveClass("motion-safe:animate-spin");
+    await act(async () => {
+      refreshResult.reject(new Error("Provider offline"));
+      await refreshResult.promise.catch(() => undefined);
+    });
+
     expect(await screen.findByText("Provider offline")).toBeInTheDocument();
+    expect(refreshButton).toHaveAttribute("aria-disabled", "false");
+    expect(refreshButton.querySelector("svg")).not.toHaveClass("motion-safe:animate-spin");
     expect(screen.getByText("manifest.json")).toBeInTheDocument();
     expect(screen.getByText("README.md")).toBeInTheDocument();
     expect(listPrefix).toHaveBeenCalledTimes(2);

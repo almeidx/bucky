@@ -24,6 +24,7 @@ describe("WorkspaceToolbarNavigationControls", () => {
           model={{
             backButton: disabledButton("Back"),
             forwardButton: disabledButton("Forward"),
+            refreshButton: refreshButton(false),
             upButton: disabledButton("Up"),
             uploadButton: disabledButton("Upload files or folders"),
           }}
@@ -76,8 +77,45 @@ describe("WorkspaceToolbarNavigationControls", () => {
     await user.click(screen.getByRole("button", { name: "Refresh" }));
     expect(onRefresh).toHaveBeenCalledOnce();
   });
+
+  it("keeps the refresh name stable while suppressing repeated wide-toolbar refreshes", async () => {
+    const onRefresh = vi.fn<() => void>();
+    const user = userEvent.setup();
+
+    render(
+      <TooltipProvider>
+        <WorkspaceToolbarNavigationControls
+          model={{
+            backButton: disabledButton("Back"),
+            forwardButton: disabledButton("Forward"),
+            refreshButton: refreshButton(true),
+            upButton: disabledButton("Up"),
+            uploadButton: disabledButton("Upload files or folders"),
+          }}
+          onNavigateHistory={vi.fn<(direction: "back" | "forward") => void>()}
+          onNavigateUp={vi.fn<() => void>()}
+          onRefresh={onRefresh}
+          onUpload={vi.fn<() => void>()}
+        />
+      </TooltipProvider>,
+    );
+
+    const refresh = screen.getByRole("button", { name: "Refresh" });
+    expect(refresh).toHaveAttribute("aria-disabled", "true");
+    expect(refresh).not.toHaveAttribute("disabled");
+    expect(refresh.querySelector("svg")).toHaveClass("motion-safe:animate-spin");
+
+    await user.click(refresh);
+    refresh.focus();
+    await user.keyboard("{Enter} ");
+    expect(onRefresh).not.toHaveBeenCalled();
+  });
 });
 
 function disabledButton(label: string) {
   return { ariaLabel: label, disabled: true, tooltip: label };
+}
+
+function refreshButton(refreshing: boolean) {
+  return { ariaLabel: "Refresh", disabled: refreshing, refreshing, tooltip: "Refresh" };
 }

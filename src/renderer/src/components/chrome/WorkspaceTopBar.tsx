@@ -14,6 +14,7 @@ export function WorkspaceTopBar({
   filterInputRef,
   inspectorOpen,
   page,
+  pageListRequest,
   pathInputRef,
   tabs,
   transferDrawerOpen,
@@ -52,6 +53,7 @@ export function WorkspaceTopBar({
           filterInputRef={filterInputRef}
           inspectorOpen={inspectorOpen}
           page={page}
+          pageListRequest={pageListRequest}
           pathInputRef={pathInputRef}
           transferDrawerOpen={transferDrawerOpen}
           visibleRowCount={visibleRowCount}

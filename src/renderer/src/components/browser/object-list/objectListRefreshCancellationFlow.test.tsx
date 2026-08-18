@@ -40,12 +40,19 @@ describe("object list refresh cancellation flow", () => {
     await user.click(screen.getByRole("button", { name: "Refresh" }));
 
     await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(2));
+    const refreshButton = screen.getByRole("button", { name: "Refresh" });
+    expect(refreshButton).toHaveAttribute("aria-disabled", "true");
+    expect(refreshButton.querySelector("svg")).toHaveClass("motion-safe:animate-spin");
+    await user.click(refreshButton);
+    expect(listPrefix).toHaveBeenCalledTimes(2);
     const requestId = listPrefix.mock.calls[1]?.[0].requestId;
     await user.click(await screen.findByLabelText("Cancel prefix load"));
 
     expect(api.cancelListPrefixRequest).toHaveBeenCalledWith(requestId);
     expect(await screen.findByText("Canceling prefix load.")).toBeInTheDocument();
     expect(screen.getByText("initial.log")).toBeInTheDocument();
+    expect(refreshButton).toHaveAttribute("aria-disabled", "true");
+    expect(refreshButton.querySelector("svg")).not.toHaveClass("motion-safe:animate-spin");
 
     refreshResult.resolve({
       bucket: "example-backups",
@@ -67,6 +74,7 @@ describe("object list refresh cancellation flow", () => {
     expect(await screen.findByText("Prefix load canceled.")).toBeInTheDocument();
     expect(screen.getByText("initial.log")).toBeInTheDocument();
     expect(screen.queryByText("late-refresh.log")).not.toBeInTheDocument();
+    expect(refreshButton).toHaveAttribute("aria-disabled", "false");
   });
 
   it("keeps prefix refresh cancellation visible when the canceled request rejects", async () => {
