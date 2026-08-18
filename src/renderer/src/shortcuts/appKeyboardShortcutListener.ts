@@ -29,10 +29,6 @@ export function createAppKeyboardShortcutListener(
   }
 
   return (event) => {
-    if (hasOpenAppTransientSurfaceElement(document)) {
-      return;
-    }
-
     const hasTableFocus = tableHasKeyboardFocus();
     const plan = resolveAppKeyboardShortcutCommands({
       activeTab: options.activeTab,
@@ -50,6 +46,7 @@ export function createAppKeyboardShortcutListener(
       previewOverlayOpen: isPreviewOverlayOpen(),
       selectedRows: options.selectedRows,
       tableHasKeyboardFocus: hasTableFocus,
+      transientSurfaceElementOpen: hasOpenAppTransientSurfaceElement(document),
       visibleRows: options.visibleRows,
     });
 

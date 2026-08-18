@@ -15,6 +15,45 @@ import {
 describe("command keyboard accelerators flow", () => {
   installAppTestHooks();
 
+  it("refreshes with plain F5 without reloading behind transient surfaces", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await screen.findByText("manifest.json");
+
+    const objectList = screen.getByLabelText("Object list");
+    objectList.focus();
+    vi.mocked(api.listPrefix).mockClear();
+
+    expect(fireEvent.keyDown(objectList, { key: "F5" })).toBe(false);
+    await waitFor(() =>
+      expect(api.listPrefix).toHaveBeenCalledWith(
+        expect.objectContaining({
+          connectionId,
+          bucket: "example-backups",
+          prefix: "",
+          requestId: expect.stringMatching(/^prefix-/u),
+        }),
+      ),
+    );
+
+    const filterInput = screen.getByLabelText("Toolbar filter loaded rows");
+    await user.type(filterInput, "manifest");
+    vi.mocked(api.listPrefix).mockClear();
+
+    expect(fireEvent.keyDown(filterInput, { key: "F5" })).toBe(false);
+    await waitFor(() => expect(api.listPrefix).toHaveBeenCalledOnce());
+    expect(filterInput).toHaveValue("manifest");
+    expect(filterInput).toHaveFocus();
+
+    const themeButton = screen.getByRole("button", { name: /Theme:/u });
+    await user.click(themeButton);
+    const themeMenuItem = await screen.findByRole("menuitemradio", { name: "Dark" });
+    vi.mocked(api.listPrefix).mockClear();
+
+    expect(fireEvent.keyDown(themeMenuItem, { key: "F5" })).toBe(false);
+    expect(api.listPrefix).not.toHaveBeenCalled();
+  });
+
   it("routes standard keyboard accelerators for path, refresh, copy, inspector, and download", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();

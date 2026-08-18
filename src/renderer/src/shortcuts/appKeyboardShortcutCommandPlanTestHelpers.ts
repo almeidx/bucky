@@ -41,6 +41,7 @@ export function keyEvent(
   patch: Partial<AppKeyboardShortcutCommandPlanEvent> = {},
 ): AppKeyboardShortcutCommandPlanEvent {
   return {
+    altKey: false,
     ctrlKey: false,
     key,
     metaKey: false,
@@ -66,6 +67,7 @@ function shortcutOptions(patch: Partial<ShortcutOptions> = {}): ShortcutOptions 
     previewOverlayOpen: false,
     selectedRows: [],
     tableHasKeyboardFocus: false,
+    transientSurfaceElementOpen: false,
     visibleRows: [],
     ...patch,
   };
