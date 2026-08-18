@@ -125,7 +125,11 @@ describe("preload bridge dropped directory fallbacks", () => {
           emptyItem,
         ],
       ),
-    ).resolves.toEqual(["/tmp/direct-site", "/tmp/name-fallback", "/tmp/entry-only.txt"]);
+    ).resolves.toEqual([
+      { path: "/tmp/direct-site", kind: "directory" },
+      { path: "/tmp/name-fallback", kind: "directory" },
+      { path: "/tmp/entry-only.txt", kind: "file" },
+    ]);
     expect(directItem.getAsFile).toHaveBeenCalledOnce();
     expect(entryOnlyItem.getAsFile).not.toHaveBeenCalled();
     expect(fallbackItem.getAsFile).toHaveBeenCalledOnce();

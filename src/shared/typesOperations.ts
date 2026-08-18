@@ -31,6 +31,11 @@ export interface UploadRequest {
   conflictPolicy: RemoteConflictPolicy;
 }
 
+export interface LocalUploadEntry {
+  path: string;
+  kind: "directory" | "file";
+}
+
 export interface DeletePlan {
   level: ConfirmationLevel;
   typedValue?: string;

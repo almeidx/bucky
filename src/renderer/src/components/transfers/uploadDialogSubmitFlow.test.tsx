@@ -15,7 +15,9 @@ describe("upload dialog submit flow", () => {
 
   it("opens an upload dialog from the toolbar and starts an upload", async () => {
     const startUpload = vi.fn(async () => makeOperationReport("op_upload", "upload"));
-    const chooseUploadPaths = vi.fn(async () => ["/tmp/README.md"]);
+    const chooseUploadPaths = vi.fn(async () => [
+      { path: "/tmp/README.md", kind: "file" as const },
+    ]);
     const { api, user } = await renderUploadReady({
       api: {
         chooseUploadPaths,

@@ -26,7 +26,7 @@ export function optimisticUploadObjectPage(
   current: ObjectPageState,
   uploadDialog: UploadDialogState,
 ): ObjectPageState {
-  const uploadedRows = optimisticUploadRows(uploadDialog.paths, uploadDialog.prefix);
+  const uploadedRows = optimisticUploadRows(uploadDialog.entries, uploadDialog.prefix);
   if (uploadedRows.length === 0) {
     return uploadQueuedObjectPage(current);
   }

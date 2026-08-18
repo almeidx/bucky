@@ -18,7 +18,9 @@ describe("upload optimistic prefix flow", () => {
 
   it("adds picker uploads under slash-terminated prefixes optimistically", async () => {
     const startUpload = vi.fn(async () => makeOperationReport("op_upload", "upload"));
-    const chooseUploadPaths = vi.fn(async () => ["/tmp/uploads/site/"]);
+    const chooseUploadPaths = vi.fn(async () => [
+      { path: "/tmp/uploads/site/", kind: "directory" as const },
+    ]);
     const { user } = await renderUploadReady({
       state: { prefix: "configs/" },
       api: {
@@ -57,7 +59,9 @@ describe("upload optimistic prefix flow", () => {
       }),
     );
     expect(chooseUploadPaths).toHaveBeenCalledOnce();
-    expect(within(objectList).getByRole("rowheader", { name: "site" })).toBeVisible();
+    const siteRow = within(objectList).getByRole("rowheader", { name: "site" }).closest("tr");
+    expect(siteRow).not.toBeNull();
+    expect(within(siteRow as HTMLElement).getByText("Prefix")).toBeVisible();
     expect(screen.getByText("Upload queued; added 1 loaded row.")).toBeInTheDocument();
   });
 });

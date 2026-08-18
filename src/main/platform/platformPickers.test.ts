@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   electronMock,
   expectPortalBytePath,
+  fsMock,
   portalCallOptions,
   portalIntrospectionScript,
   withCommands,
@@ -17,6 +18,8 @@ describe("platform picker helpers", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     dbusMock.reset();
+    fsMock.directoryPaths.clear();
+    fsMock.statFailPaths.clear();
   });
 
   afterEach(() => {
@@ -122,16 +125,37 @@ describe("platform picker helpers", () => {
   });
 
   it("chooses upload files and directories through Electron APIs", async () => {
+    fsMock.directoryPaths.add("/tmp/upload-folder-link");
     electronMock.showOpenDialog.mockResolvedValueOnce({
       canceled: false,
-      filePaths: ["/tmp/upload.txt", "/tmp/upload-folder"],
+      filePaths: ["/tmp/upload.txt", "/tmp/upload-folder-link"],
     });
     const { chooseUploadPaths } = await import("./platform.js");
 
-    await expect(chooseUploadPaths()).resolves.toEqual(["/tmp/upload.txt", "/tmp/upload-folder"]);
+    await expect(chooseUploadPaths()).resolves.toEqual([
+      { path: "/tmp/upload.txt", kind: "file" },
+      { path: "/tmp/upload-folder-link", kind: "directory" },
+    ]);
+    expect(fsMock.stat).toHaveBeenCalledTimes(2);
     expect(electronMock.showOpenDialog).toHaveBeenCalledWith({
       properties: ["openFile", "openDirectory", "multiSelections"],
     });
+  });
+
+  it("keeps readable upload picker entries when another path cannot be inspected", async () => {
+    fsMock.directoryPaths.add("/tmp/upload-folder");
+    fsMock.statFailPaths.add("/tmp/unreadable");
+    electronMock.showOpenDialog.mockResolvedValueOnce({
+      canceled: false,
+      filePaths: ["/tmp/upload-folder", "/tmp/unreadable", "/tmp/upload.txt"],
+    });
+    const { chooseUploadPaths } = await import("./platform.js");
+
+    await expect(chooseUploadPaths()).resolves.toEqual([
+      { path: "/tmp/upload-folder", kind: "directory" },
+      { path: "/tmp/unreadable", kind: "file" },
+      { path: "/tmp/upload.txt", kind: "file" },
+    ]);
   });
 
   it("returns an empty upload path list when the upload picker is canceled", async () => {

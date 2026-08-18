@@ -33,7 +33,7 @@ describe("upload failure flow", () => {
     });
     const { api, user } = await renderUploadReady({
       api: {
-        chooseUploadPaths: vi.fn(async () => ["/tmp/site"]),
+        chooseUploadPaths: vi.fn(async () => [{ path: "/tmp/site", kind: "directory" as const }]),
         startUpload,
       },
     });

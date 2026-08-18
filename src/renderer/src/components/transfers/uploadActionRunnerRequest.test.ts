@@ -25,11 +25,20 @@ describe("uploadActionRunner request", () => {
   it("opens an upload dialog from provided paths and explicit sources", async () => {
     const harness = createHarness();
 
-    await harness.actions.requestUpload(["", "/tmp/new.json", " "], source);
+    await harness.actions.requestUpload(
+      [
+        { path: "", kind: "file" },
+        { path: "/tmp/new.json", kind: "file" },
+        { path: " ", kind: "directory" },
+      ],
+      source,
+    );
 
     expect(harness.api.chooseUploadPaths).not.toHaveBeenCalled();
     expect(harness.latestActiveTab).toHaveBeenCalledOnce();
-    expect(harness.dialog).toEqual(uploadDialog({ paths: ["/tmp/new.json"] }));
+    expect(harness.dialog).toEqual(
+      uploadDialog({ entries: [{ path: "/tmp/new.json", kind: "file" }] }),
+    );
     expect(harness.page).toEqual(objectPage());
   });
 
@@ -39,13 +48,19 @@ describe("uploadActionRunner request", () => {
     await harness.actions.requestUpload();
 
     expect(harness.api.chooseUploadPaths).toHaveBeenCalledOnce();
-    expect(harness.dialog).toEqual(uploadDialog({ paths: ["/tmp/new.json"] }));
+    expect(harness.dialog).toEqual(
+      uploadDialog({ entries: [{ path: "/tmp/new.json", kind: "file" }] }),
+    );
   });
 
   it("ignores picker selections with no usable paths", async () => {
     const harness = createHarness({
       api: {
-        chooseUploadPaths: vi.fn<ChooseUploadPaths>(async () => ["", " ", "\t"]),
+        chooseUploadPaths: vi.fn<ChooseUploadPaths>(async () => [
+          { path: "", kind: "file" },
+          { path: " ", kind: "directory" },
+          { path: "\t", kind: "file" },
+        ]),
       },
     });
 
@@ -78,7 +93,7 @@ describe("uploadActionRunner request", () => {
       api: {
         chooseUploadPaths: vi.fn<ChooseUploadPaths>(async () => {
           latestTab = tab({ prefix: "other/" });
-          return ["/tmp/new.json"];
+          return [{ path: "/tmp/new.json", kind: "file" }];
         }),
       },
       latestActiveTab: () => latestTab,

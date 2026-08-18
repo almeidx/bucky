@@ -41,7 +41,12 @@ describe("uploadOptimisticState", () => {
       ...objectPage(),
       status: "Upload queued.",
     });
-    expect(optimisticUploadObjectPage(objectPage(), uploadDialog({ paths: ["/"] }))).toEqual({
+    expect(
+      optimisticUploadObjectPage(
+        objectPage(),
+        uploadDialog({ entries: [{ path: "/", kind: "directory" }] }),
+      ),
+    ).toEqual({
       ...objectPage(),
       status: "Upload queued.",
     });
@@ -51,7 +56,7 @@ describe("uploadOptimisticState", () => {
     expect(
       optimisticUploadObjectPage(
         objectPage(),
-        uploadDialog({ paths: ["/tmp/uploads/new-upload.json"] }),
+        uploadDialog({ entries: [{ path: "/tmp/uploads/new-upload.json", kind: "file" }] }),
       ),
     ).toEqual({
       ...objectPage(),
@@ -68,15 +73,36 @@ describe("uploadOptimisticState", () => {
     });
   });
 
+  it("adds optimistic directory prefixes with refreshed-row identity", () => {
+    expect(
+      optimisticUploadObjectPage(
+        objectPage(),
+        uploadDialog({ entries: [{ path: "/tmp/uploads/site", kind: "directory" }] }),
+      ),
+    ).toEqual({
+      ...objectPage(),
+      rows: [
+        existingRow,
+        {
+          id: "prefix:configs/site/",
+          type: "prefix",
+          key: "configs/site/",
+          displayName: "site",
+        },
+      ],
+      status: "Upload queued; added 1 loaded row.",
+    });
+  });
+
   it("deduplicates optimistic rows by remote key while preserving merge order", () => {
     expect(
       optimisticUploadObjectPage(
         objectPage(),
         uploadDialog({
-          paths: [
-            "/tmp/uploads/site-a/report.json",
-            "/tmp/uploads/site-b/report.json",
-            "/tmp/uploads/second.json",
+          entries: [
+            { path: "/tmp/uploads/site-a/report.json", kind: "file" },
+            { path: "/tmp/uploads/site-b/report.json", kind: "file" },
+            { path: "/tmp/uploads/second.json", kind: "file" },
           ],
         }),
       ),
@@ -103,7 +129,10 @@ describe("uploadOptimisticState", () => {
 
   it("keeps queued status when all optimistic rows already exist", () => {
     expect(
-      optimisticUploadObjectPage(objectPage(), uploadDialog({ paths: ["/tmp/uploads/app.json"] })),
+      optimisticUploadObjectPage(
+        objectPage(),
+        uploadDialog({ entries: [{ path: "/tmp/uploads/app.json", kind: "file" }] }),
+      ),
     ).toEqual({
       ...objectPage(),
       rows: [
@@ -124,7 +153,7 @@ function uploadDialog(overrides: Partial<UploadDialogState> = {}): UploadDialogS
     kind: "upload",
     source,
     prefix: "configs/",
-    paths: ["/tmp/uploads/new-upload.json"],
+    entries: [{ path: "/tmp/uploads/new-upload.json", kind: "file" }],
     conflictPolicy: "overwrite",
     ...overrides,
   };

@@ -41,7 +41,9 @@ export function createHarness(
   let dialog = options.dialog ?? ({ kind: "none" } satisfies DialogState);
   let page = options.page ?? objectPage();
   const api = {
-    chooseUploadPaths: vi.fn<ChooseUploadPaths>(async () => ["/tmp/new.json"]),
+    chooseUploadPaths: vi.fn<ChooseUploadPaths>(async () => [
+      { path: "/tmp/new.json", kind: "file" },
+    ]),
     startUpload: vi.fn<StartUpload>(async () => operationReport()),
     ...options.api,
   };
@@ -95,7 +97,7 @@ export function tab(overrides: Partial<BrowseTabState> = {}): BrowseTabState {
 export function uploadDialog(overrides: Partial<UploadDialogState> = {}): UploadDialogState {
   return {
     kind: "upload",
-    paths: ["/tmp/new.json"],
+    entries: [{ path: "/tmp/new.json", kind: "file" }],
     source,
     prefix: "configs/",
     conflictPolicy: "overwrite",

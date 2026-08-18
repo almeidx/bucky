@@ -1,4 +1,5 @@
 import type { BuckyApi } from "../../../../preload/api.js";
+import type { LocalUploadEntry } from "../../../../shared/types.js";
 import type { DialogSource } from "../../state/dialogSources.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
 import type { UploadDropPayload } from "./uploadDropState.js";
@@ -15,7 +16,7 @@ export interface UploadDropRunner {
 
 export interface UploadDropRunnerOptions {
   api: UploadDropApi;
-  requestUpload(paths?: string[], source?: DialogSource): Promise<void>;
+  requestUpload(entries?: LocalUploadEntry[], source?: DialogSource): Promise<void>;
   setObjectPage(update: ObjectPageUpdater): void;
 }
 
@@ -28,18 +29,18 @@ export function createUploadDropRunner({
     payload: UploadDropPayload,
     source: DialogSource,
   ): Promise<void> {
-    let paths: string[];
+    let entries: LocalUploadEntry[];
     try {
-      paths = await api.droppedFilePaths(payload.files, payload.items);
+      entries = await api.droppedFilePaths(payload.files, payload.items);
     } catch (error) {
       setObjectPage((current) => droppedUploadInspectionFailedObjectPage(current, error));
       return;
     }
-    if (paths.length === 0) {
+    if (entries.length === 0) {
       setObjectPage(droppedUploadNoPathsObjectPage);
       return;
     }
-    await requestUpload(paths, source);
+    await requestUpload(entries, source);
   }
 
   return { inspectDroppedUpload };

@@ -21,7 +21,7 @@ export function UploadDialogAdapter({
       bucket={dialog.source.bucket}
       conflictPolicy={dialog.conflictPolicy}
       error={dialog.error}
-      paths={dialog.paths}
+      paths={dialog.entries.map((entry) => entry.path)}
       prefix={dialog.prefix}
       confirmUpload={confirmUpload}
       onConflictPolicyChange={(conflictPolicy) =>

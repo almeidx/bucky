@@ -1,4 +1,5 @@
 import { PROVIDER_TEMPLATES } from "../shared/providers.js";
+import type { LocalUploadEntry } from "../shared/types.js";
 import type { BuckyApi } from "./api.js";
 import {
   makeBuckets,
@@ -75,20 +76,32 @@ export function createE2eMockApi(snapshotReady: Promise<void> = Promise.resolve(
     chooseDirectory: async () => "/tmp/bucky-e2e-downloads",
     chooseSavePath: async () => "/tmp/bucky-e2e-downloads/manifest.json",
     chooseUploadPaths: async () => [
-      "/tmp/bucky-e2e-uploads/manifest.json",
-      "/tmp/bucky-e2e-uploads/site",
+      { path: "/tmp/bucky-e2e-uploads/manifest.json", kind: "file" },
+      { path: "/tmp/bucky-e2e-uploads/site", kind: "directory" },
     ],
     droppedFilePaths: async (files, items = []) => {
-      const paths = new Set(files.map((file) => file.name));
+      const entries = new Map<string, LocalUploadEntry>(
+        files.map((file) => [file.name, { path: file.name, kind: "file" as const }]),
+      );
       items.forEach((item) => {
         if (item.kind === "file") {
           const file = item.getAsFile();
           if (file) {
-            paths.add(file.name);
+            const entry = (
+              item as DataTransferItem & { webkitGetAsEntry?(): { isDirectory?: boolean } }
+            ).webkitGetAsEntry?.();
+            const explicitKind = (
+              item as DataTransferItem & { buckyE2eUploadKind?: LocalUploadEntry["kind"] }
+            ).buckyE2eUploadKind;
+            entries.set(file.name, {
+              path: file.name,
+              kind:
+                explicitKind === "directory" || entry?.isDirectory === true ? "directory" : "file",
+            });
           }
         }
       });
-      return Array.from(paths);
+      return Array.from(entries.values());
     },
     localPathExists: async () => false,
     revealPath: async () => undefined,

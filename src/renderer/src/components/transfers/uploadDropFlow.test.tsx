@@ -16,7 +16,9 @@ describe("upload drop flow", () => {
 
   it("opens an upload dialog when files are dropped on the app shell", async () => {
     const startUpload = vi.fn(async () => makeOperationReport("op_upload", "upload"));
-    const droppedFilePaths = vi.fn(async () => ["/tmp/app-drop.txt"]);
+    const droppedFilePaths = vi.fn(async () => [
+      { path: "/tmp/app-drop.txt", kind: "file" as const },
+    ]);
     const { api } = await renderWithMockApi({
       api: {
         droppedFilePaths,
@@ -62,7 +64,9 @@ describe("upload drop flow", () => {
 
   it("opens an upload dialog from dropped files in the current prefix", async () => {
     const startUpload = vi.fn(async () => makeOperationReport("op_upload", "upload"));
-    const droppedFilePaths = vi.fn(async () => ["/tmp/dropped-file.json"]);
+    const droppedFilePaths = vi.fn(async () => [
+      { path: "/tmp/dropped-file.json", kind: "file" as const },
+    ]);
     const { api } = await renderWithMockApi({
       state: { prefix: "configs" },
       api: {
@@ -115,7 +119,9 @@ describe("upload drop flow", () => {
       kind: "file",
       getAsFile: vi.fn(() => droppedDirectory),
     } as unknown as DataTransferItem;
-    const droppedFilePaths = vi.fn(async () => ["/tmp/local-site"]);
+    const droppedFilePaths = vi.fn(async () => [
+      { path: "/tmp/local-site", kind: "directory" as const },
+    ]);
     const { api } = await renderWithMockApi({
       api: {
         droppedFilePaths,
@@ -157,5 +163,9 @@ describe("upload drop flow", () => {
     expect(droppedFilePaths).toHaveBeenCalledWith([], [directoryItem]);
     expect(api.chooseUploadPaths).not.toHaveBeenCalled();
     expect(directoryItem.getAsFile).not.toHaveBeenCalled();
+    const siteRow = within(objectList).getByRole("rowheader", { name: "local-site" }).closest("tr");
+    expect(siteRow).not.toBeNull();
+    expect(within(siteRow as HTMLElement).getByText("Prefix")).toBeInTheDocument();
+    expect(screen.getByText("Upload queued; added 1 loaded row.")).toBeInTheDocument();
   });
 });

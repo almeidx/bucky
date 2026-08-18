@@ -1,4 +1,5 @@
 import type { BuckyApi } from "../../../../preload/api.js";
+import type { LocalUploadEntry } from "../../../../shared/types.js";
 import type { DialogSource } from "../../state/dialogSources.js";
 import type { DialogStateUpdater } from "../../state/dialogStore.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
@@ -9,7 +10,7 @@ export type UploadRequestActionApi = Pick<BuckyApi, "chooseUploadPaths">;
 
 interface UploadRequestActionOptions {
   api: UploadRequestActionApi;
-  paths?: string[];
+  entries?: LocalUploadEntry[];
   source?: DialogSource;
   staleGuards: UploadStaleGuards;
   setDialog(update: DialogStateUpdater): void;
@@ -18,7 +19,7 @@ interface UploadRequestActionOptions {
 
 export async function runUploadRequestAction({
   api,
-  paths,
+  entries,
   source,
   staleGuards,
   setDialog,
@@ -27,10 +28,10 @@ export async function runUploadRequestAction({
   if (!source) {
     return;
   }
-  let selectedPaths = paths;
-  if (!selectedPaths) {
+  let selectedEntries = entries;
+  if (!selectedEntries) {
     try {
-      selectedPaths = await api.chooseUploadPaths();
+      selectedEntries = await api.chooseUploadPaths();
     } catch (error) {
       if (staleGuards.closeStaleUploadDialog(source)) {
         return;
@@ -42,7 +43,7 @@ export async function runUploadRequestAction({
   if (staleGuards.closeStaleUploadDialog(source)) {
     return;
   }
-  const uploadDialog = uploadDialogState(selectedPaths, source);
+  const uploadDialog = uploadDialogState(selectedEntries, source);
   if (!uploadDialog) {
     return;
   }

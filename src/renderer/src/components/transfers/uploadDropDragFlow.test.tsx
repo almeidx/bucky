@@ -9,7 +9,9 @@ describe("upload drop drag flow", () => {
   installAppTestHooks();
 
   it("ignores non-file drag payloads for upload highlighting", async () => {
-    const droppedFilePaths = vi.fn(async (files: File[]) => files.map((file) => file.name));
+    const droppedFilePaths = vi.fn(async (files: File[]) =>
+      files.map((file) => ({ path: file.name, kind: "file" as const })),
+    );
     await renderWithMockApi({
       api: {
         droppedFilePaths,
@@ -30,7 +32,9 @@ describe("upload drop drag flow", () => {
   });
 
   it("clears upload drag feedback when files leave the drop target", async () => {
-    const droppedFilePaths = vi.fn(async (files: File[]) => files.map((file) => file.name));
+    const droppedFilePaths = vi.fn(async (files: File[]) =>
+      files.map((file) => ({ path: file.name, kind: "file" as const })),
+    );
     await renderWithMockApi({
       api: {
         droppedFilePaths,
@@ -58,7 +62,9 @@ describe("upload drop drag flow", () => {
   });
 
   it("keeps upload drag feedback when files move inside the drop target", async () => {
-    const droppedFilePaths = vi.fn(async (files: File[]) => files.map((file) => file.name));
+    const droppedFilePaths = vi.fn(async (files: File[]) =>
+      files.map((file) => ({ path: file.name, kind: "file" as const })),
+    );
     await renderWithMockApi({
       api: {
         droppedFilePaths,
@@ -85,7 +91,9 @@ describe("upload drop drag flow", () => {
   });
 
   it("ignores upload drops when the active tab has no bucket target", async () => {
-    const droppedFilePaths = vi.fn(async (files: File[]) => files.map((file) => file.name));
+    const droppedFilePaths = vi.fn(async (files: File[]) =>
+      files.map((file) => ({ path: file.name, kind: "file" as const })),
+    );
     await renderWithMockApi({
       state: { bucket: undefined },
       api: {

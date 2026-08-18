@@ -20,8 +20,8 @@ describe("upload optimistic dedupe flow", () => {
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const startUpload = vi.fn(async () => makeOperationReport("op_upload", "upload"));
     const chooseUploadPaths = vi.fn(async () => [
-      "/tmp/uploads/site-a/report.json",
-      "/tmp/uploads/site-b/report.json",
+      { path: "/tmp/uploads/site-a/report.json", kind: "file" as const },
+      { path: "/tmp/uploads/site-b/report.json", kind: "file" as const },
     ]);
 
     try {

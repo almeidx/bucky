@@ -1,7 +1,7 @@
 import { shell, dialog } from "electron";
-import { access } from "node:fs/promises";
+import { access, stat } from "node:fs/promises";
 import { dirname } from "node:path";
-import type { DesktopIntegrationMode } from "../../shared/types.js";
+import type { DesktopIntegrationMode, LocalUploadEntry } from "../../shared/types.js";
 import { commandExists, runCommand } from "./platformCommands.js";
 import {
   chooseDirectoryWithPortal,
@@ -77,9 +77,23 @@ export async function chooseSavePath(defaultPath?: string): Promise<string | und
   return result.canceled ? undefined : result.filePath;
 }
 
-export async function chooseUploadPaths(): Promise<string[]> {
+export async function chooseUploadPaths(): Promise<LocalUploadEntry[]> {
   const result = await dialog.showOpenDialog({
     properties: ["openFile", "openDirectory", "multiSelections"],
   });
-  return result.canceled ? [] : result.filePaths;
+  if (result.canceled) {
+    return [];
+  }
+  return Promise.all(
+    result.filePaths.map(async (path): Promise<LocalUploadEntry> => {
+      try {
+        return {
+          path,
+          kind: (await stat(path)).isDirectory() ? "directory" : "file",
+        };
+      } catch {
+        return { path, kind: "file" };
+      }
+    }),
+  );
 }

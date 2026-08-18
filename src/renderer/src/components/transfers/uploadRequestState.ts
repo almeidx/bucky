@@ -1,4 +1,4 @@
-import type { UploadRequest } from "../../../../shared/types.js";
+import type { LocalUploadEntry, UploadRequest } from "../../../../shared/types.js";
 import { userActionErrorMessage } from "../../utils/appHelpers.js";
 import type { DialogSource } from "../../state/dialogSources.js";
 import type { UploadDialogState } from "../../state/dialogStore.js";
@@ -7,21 +7,21 @@ import type { ObjectPageState } from "../../state/objectPageStore.js";
 export const DROPPED_UPLOAD_NO_PATHS_STATUS =
   "Dropped items did not expose local paths for upload.";
 
-export function usableUploadPaths(paths: string[]): string[] {
-  return paths.filter((path) => path.trim());
+export function usableUploadEntries(entries: LocalUploadEntry[]): LocalUploadEntry[] {
+  return entries.filter((entry) => entry.path.trim());
 }
 
 export function uploadDialogState(
-  paths: string[],
+  entries: LocalUploadEntry[],
   source: DialogSource,
 ): UploadDialogState | undefined {
-  const usablePaths = usableUploadPaths(paths);
-  if (usablePaths.length === 0) {
+  const usableEntries = usableUploadEntries(entries);
+  if (usableEntries.length === 0) {
     return undefined;
   }
   return {
     kind: "upload",
-    paths: usablePaths,
+    entries: usableEntries,
     source,
     prefix: source.prefix,
     conflictPolicy: "overwrite",
@@ -33,7 +33,7 @@ export function uploadStartRequest(dialog: UploadDialogState): UploadRequest {
     connectionId: dialog.source.connectionId,
     bucket: dialog.source.bucket,
     prefix: dialog.prefix,
-    paths: dialog.paths,
+    paths: dialog.entries.map((entry) => entry.path),
     conflictPolicy: dialog.conflictPolicy,
   };
 }

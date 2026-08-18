@@ -16,7 +16,9 @@ describe("upload entrypoint flow", () => {
   installAppTestHooks();
 
   it("opens upload dialogs from keyboard, native menu, and command palette commands", async () => {
-    const chooseUploadPaths = vi.fn(async () => ["/tmp/site"]);
+    const chooseUploadPaths = vi.fn(async () => [
+      { path: "/tmp/site", kind: "directory" as const },
+    ]);
     const { api, user } = await renderUploadReady({
       api: {
         chooseUploadPaths,
@@ -45,7 +47,9 @@ describe("upload entrypoint flow", () => {
   });
 
   it("does not open upload dialogs from Ctrl+U while editing text", async () => {
-    const chooseUploadPaths = vi.fn(async () => ["/tmp/site"]);
+    const chooseUploadPaths = vi.fn(async () => [
+      { path: "/tmp/site", kind: "directory" as const },
+    ]);
     await renderWithMockApi({
       api: {
         chooseUploadPaths,
@@ -63,7 +67,9 @@ describe("upload entrypoint flow", () => {
   });
 
   it("ignores upload commands when the active tab has no bucket target", async () => {
-    const chooseUploadPaths = vi.fn(async () => ["/tmp/site"]);
+    const chooseUploadPaths = vi.fn(async () => [
+      { path: "/tmp/site", kind: "directory" as const },
+    ]);
     const { api } = await renderWithMockApi({
       state: {
         connectionId: undefined,

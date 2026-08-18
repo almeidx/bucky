@@ -1,4 +1,4 @@
-import type { BrowseTabState } from "../../../../shared/types.js";
+import type { BrowseTabState, LocalUploadEntry } from "../../../../shared/types.js";
 import { dialogSourceFromTab } from "../../utils/appHelpers.js";
 import type { DialogSource } from "../../state/dialogSources.js";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
@@ -26,7 +26,7 @@ interface UploadActionRunnerOptions {
 
 export interface UploadActionRunner {
   confirmUpload(): Promise<void>;
-  requestUpload(paths?: string[], source?: DialogSource): Promise<void>;
+  requestUpload(entries?: LocalUploadEntry[], source?: DialogSource): Promise<void>;
 }
 
 export function createUploadActionRunner({
@@ -44,12 +44,12 @@ export function createUploadActionRunner({
   });
 
   async function requestUpload(
-    paths?: string[],
+    entries?: LocalUploadEntry[],
     source = dialogSourceFromTab(activeTab),
   ): Promise<void> {
     await runUploadRequestAction({
       api,
-      paths,
+      entries,
       setDialog,
       setObjectPage,
       source,

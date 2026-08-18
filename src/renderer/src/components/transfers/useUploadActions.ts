@@ -1,5 +1,5 @@
 import type { BuckyApi } from "../../../../preload/api.js";
-import type { BrowseTabState } from "../../../../shared/types.js";
+import type { BrowseTabState, LocalUploadEntry } from "../../../../shared/types.js";
 import type { DialogSource } from "../../state/dialogSources.js";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
@@ -20,7 +20,7 @@ interface UploadActionsOptions {
 
 export interface UploadActions extends UploadDropActions {
   confirmUpload(): Promise<void>;
-  requestUpload(paths?: string[], source?: DialogSource): Promise<void>;
+  requestUpload(entries?: LocalUploadEntry[], source?: DialogSource): Promise<void>;
 }
 
 export function useUploadActions({

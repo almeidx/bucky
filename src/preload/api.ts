@@ -13,6 +13,7 @@ import type {
   ImportCandidate,
   ListPrefixInput,
   ListPrefixResult,
+  LocalUploadEntry,
   MetadataRewriteInput,
   OperationId,
   OperationReport,
@@ -96,8 +97,8 @@ export interface BuckyApi {
   setVerboseLogging(verbose: boolean): Promise<RendererSnapshot>;
   chooseDirectory(defaultPath?: string): Promise<string | undefined>;
   chooseSavePath(defaultPath?: string): Promise<string | undefined>;
-  chooseUploadPaths(): Promise<string[]>;
-  droppedFilePaths(files: File[], items?: DataTransferItem[]): Promise<string[]>;
+  chooseUploadPaths(): Promise<LocalUploadEntry[]>;
+  droppedFilePaths(files: File[], items?: DataTransferItem[]): Promise<LocalUploadEntry[]>;
   localPathExists(path: string): Promise<boolean>;
   revealPath(path: string): Promise<void>;
   openPath(path: string): Promise<void>;

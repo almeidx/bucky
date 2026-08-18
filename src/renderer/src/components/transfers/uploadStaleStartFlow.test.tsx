@@ -19,7 +19,7 @@ describe("upload stale start flow", () => {
     const uploadStart = deferred<StartUploadResult>();
     const { api, switchActiveTab, user } = await renderUploadSwitchHarness({
       api: {
-        chooseUploadPaths: vi.fn(async () => ["/tmp/site"]),
+        chooseUploadPaths: vi.fn(async () => [{ path: "/tmp/site", kind: "directory" as const }]),
         startUpload: vi.fn(() => uploadStart.promise),
       },
     });
@@ -42,7 +42,9 @@ describe("upload stale start flow", () => {
     const uploadStart = deferred<StartUploadResult>();
     const { api, switchActiveTab, user } = await renderUploadSwitchHarness({
       api: {
-        chooseUploadPaths: vi.fn(async () => ["/tmp/stale-upload.json"]),
+        chooseUploadPaths: vi.fn(async () => [
+          { path: "/tmp/stale-upload.json", kind: "file" as const },
+        ]),
         startUpload: vi.fn(() => uploadStart.promise),
       },
     });
@@ -65,7 +67,7 @@ describe("upload stale start flow", () => {
   it("does not start uploads from stale dialogs after active tab changes", async () => {
     const { api, switchActiveTab, user } = await renderUploadSwitchHarness({
       api: {
-        chooseUploadPaths: vi.fn(async () => ["/tmp/site"]),
+        chooseUploadPaths: vi.fn(async () => [{ path: "/tmp/site", kind: "directory" as const }]),
       },
     });
 

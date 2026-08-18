@@ -85,7 +85,7 @@ describe("preload bridge", () => {
     await api.chooseSavePath("/tmp/object.txt");
     await api.chooseUploadPaths();
     await expect(api.droppedFilePaths([new File(["x"], "object.txt")])).resolves.toEqual([
-      "/tmp/uploads/object.txt",
+      { path: "/tmp/uploads/object.txt", kind: "file" },
     ]);
     await api.localPathExists("/tmp/object.txt");
     await api.revealPath("/tmp/object.txt");

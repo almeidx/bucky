@@ -13,7 +13,19 @@ const electronMock = vi.hoisted(() => ({
 
 const fsMock = vi.hoisted(() => ({
   closeFailPaths: new Set<string>(),
+  directoryPaths: new Set<string>(),
+  statFailPaths: new Set<string>(),
+  stat: vi.fn<(path: unknown) => Promise<{ isDirectory(): boolean }>>(),
 }));
+
+fsMock.stat.mockImplementation(async (path) => {
+  if (fsMock.statFailPaths.has(String(path))) {
+    throw new Error("filesystem inspection failed");
+  }
+  return {
+    isDirectory: () => fsMock.directoryPaths.has(String(path)),
+  };
+});
 
 const childProcessMock = vi.hoisted(() => ({
   errorNextPortalCallSpawn: false,
@@ -24,6 +36,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs/promises")>();
   return {
     ...actual,
+    stat: fsMock.stat as unknown as typeof actual.stat,
     open: vi.fn<typeof actual.open>(async (...args: Parameters<typeof actual.open>) => {
       const handle = await actual.open(...args);
       const [path] = args;

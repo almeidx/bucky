@@ -10,7 +10,7 @@ import {
   uploadFileSelectionFailedObjectPage,
   uploadStartFailedObjectPage,
   uploadStartRequest,
-  usableUploadPaths,
+  usableUploadEntries,
 } from "./uploadRequestState.js";
 
 const connectionId = "connection-1" as ConnectionId;
@@ -23,26 +23,50 @@ const source: DialogSource = {
 };
 
 describe("uploadRequestState", () => {
-  it("keeps usable upload paths without trimming or deduplicating selected values", () => {
-    expect(usableUploadPaths(["", " ", "\t", "/tmp/site", " /tmp/spaced "])).toEqual([
-      "/tmp/site",
-      " /tmp/spaced ",
+  it("keeps usable upload entries without trimming or deduplicating selected values", () => {
+    expect(
+      usableUploadEntries([
+        { path: "", kind: "file" },
+        { path: " ", kind: "directory" },
+        { path: "\t", kind: "file" },
+        { path: "/tmp/site", kind: "directory" },
+        { path: " /tmp/spaced ", kind: "file" },
+      ]),
+    ).toEqual([
+      { path: "/tmp/site", kind: "directory" },
+      { path: " /tmp/spaced ", kind: "file" },
     ]);
   });
 
-  it("builds upload dialog state from usable paths", () => {
-    expect(uploadDialogState(["", "/tmp/site"], source)).toEqual({
+  it("builds upload dialog state from usable entries", () => {
+    expect(
+      uploadDialogState(
+        [
+          { path: "", kind: "file" },
+          { path: "/tmp/site", kind: "directory" },
+        ],
+        source,
+      ),
+    ).toEqual({
       kind: "upload",
-      paths: ["/tmp/site"],
+      entries: [{ path: "/tmp/site", kind: "directory" }],
       source,
       prefix: "configs/",
       conflictPolicy: "overwrite",
     });
-    expect(uploadDialogState(["", " "], source)).toBeUndefined();
+    expect(
+      uploadDialogState(
+        [
+          { path: "", kind: "file" },
+          { path: " ", kind: "directory" },
+        ],
+        source,
+      ),
+    ).toBeUndefined();
   });
 
   it("builds upload start requests from dialog state", () => {
-    const dialog = uploadDialogState(["/tmp/site"], source);
+    const dialog = uploadDialogState([{ path: "/tmp/site", kind: "directory" }], source);
 
     expect(dialog ? uploadStartRequest({ ...dialog, conflictPolicy: "skip" }) : undefined).toEqual({
       connectionId,
