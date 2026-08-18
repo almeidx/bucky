@@ -1,14 +1,17 @@
 import { DEFAULT_IMAGE_PIXEL_LIMIT } from "../../shared/constants.js";
 import { formatCount } from "../../shared/model.js";
 import type { PreviewResult } from "../../shared/types.js";
-import { imagePreviewInfo } from "./s3PreviewImage.js";
+import { imagePreviewInfo, type ImagePreviewInfo } from "./s3PreviewImage.js";
 
-export function previewImageResult(input: {
-  bytes: Buffer;
-  contentType: string | undefined;
-  key: string;
-}): PreviewResult {
-  const image = imagePreviewInfo(input.bytes, input.contentType ?? "", input.key);
+export function previewImageResult(
+  input: {
+    bytes: Buffer;
+    contentType: string | undefined;
+    key: string;
+  },
+  detectedImage?: ImagePreviewInfo,
+): PreviewResult {
+  const image = detectedImage ?? imagePreviewInfo(input.bytes, input.contentType ?? "", input.key);
   if (!image) {
     return {
       kind: "unsupported",

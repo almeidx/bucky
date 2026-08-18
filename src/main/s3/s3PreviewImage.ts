@@ -40,6 +40,14 @@ export function imagePreviewInfo(
   return undefined;
 }
 
+export function genericBinaryImagePreviewInfo(
+  bytes: Buffer,
+  contentType: string | undefined,
+): ImagePreviewInfo | undefined {
+  const mediaType = contentType?.split(";", 1)[0]?.trim().toLowerCase();
+  return mediaType === "application/octet-stream" ? imagePreviewInfoFromBytes(bytes) : undefined;
+}
+
 function imagePreviewInfoFromBytes(bytes: Buffer): ImagePreviewInfo | undefined {
   const detected = imageDimensionsFromSignature(bytes);
   return detected ? { ...detected.dimensions, mediaType: detected.mediaType } : undefined;

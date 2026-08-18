@@ -1,25 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { imagePreviewInfo } from "./s3PreviewImage.js";
+import { genericBinaryImagePreviewInfo, imagePreviewInfo } from "./s3PreviewImage.js";
 
 describe("s3PreviewImage", () => {
-  it("detects PNG dimensions from the byte signature", () => {
-    expect(imagePreviewInfo(pngBytes(640, 480), "application/octet-stream", "blob.bin")).toEqual({
+  it("classifies generic PNG payloads from the byte signature", () => {
+    expect(genericBinaryImagePreviewInfo(pngBytes(640, 480), "application/octet-stream")).toEqual({
       width: 640,
       height: 480,
       mediaType: "image/png",
     });
   });
 
-  it("detects GIF dimensions from the byte signature", () => {
-    expect(imagePreviewInfo(gifBytes(320, 240), "application/octet-stream", "blob.bin")).toEqual({
+  it("classifies generic GIF payloads from the byte signature", () => {
+    expect(genericBinaryImagePreviewInfo(gifBytes(320, 240), "application/octet-stream")).toEqual({
       width: 320,
       height: 240,
       mediaType: "image/gif",
     });
   });
 
-  it("detects JPEG dimensions from start-of-frame markers", () => {
-    expect(imagePreviewInfo(jpegBytes(1024, 768), "application/octet-stream", "photo.dat")).toEqual(
+  it("classifies generic JPEG payloads from start-of-frame markers", () => {
+    expect(genericBinaryImagePreviewInfo(jpegBytes(1024, 768), "application/octet-stream")).toEqual(
       {
         width: 1024,
         height: 768,
@@ -28,14 +28,21 @@ describe("s3PreviewImage", () => {
     );
   });
 
-  it("detects WebP dimensions from VP8X headers", () => {
+  it("classifies generic WebP payloads from VP8X headers", () => {
     expect(
-      imagePreviewInfo(webpVp8xBytes(800, 600), "application/octet-stream", "image.raw"),
+      genericBinaryImagePreviewInfo(webpVp8xBytes(800, 600), "application/octet-stream"),
     ).toEqual({
       width: 800,
       height: 600,
       mediaType: "image/webp",
     });
+  });
+
+  it("does not classify non-generic or malformed payloads as generic images", () => {
+    expect(genericBinaryImagePreviewInfo(pngBytes(24, 24), "image/png")).toBeUndefined();
+    expect(
+      genericBinaryImagePreviewInfo(Buffer.from("not-an-image"), "application/octet-stream"),
+    ).toBeUndefined();
   });
 
   it("rejects unsupported and zero-sized image payloads", () => {

@@ -32,7 +32,7 @@ describe("S3Adapter preview text", () => {
     expect(awsMock.send.mock.calls[2]?.[1]).toEqual({ abortSignal: controller.signal });
   });
 
-  it("falls back for supported-size non-text previews without decoding bytes as text", async () => {
+  it("keeps malformed generic image-like bytes unsupported without decoding them as text", async () => {
     const adapter = await createAdapter();
     mockPreviewObject("application/octet-stream", Buffer.from([0xff, 0xd8, 0x00, 0x01]));
 
