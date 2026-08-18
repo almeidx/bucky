@@ -2,6 +2,39 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.0-alpha.13] - 2026-08-18
+
+- deps: Lock file maintenance (#96)
+- deps: Update patch/minor dependencies (#95)
+- deps: Lock file maintenance (#94)
+- deps: Update patch/minor dependencies (#92)
+- deps: update @base-ui/react to v1.7
+- deps: update oxfmt to v0.62
+- deps: Update dependency @tanstack/react-table to v9 (#93)
+- deps: Update Node.js to v26.7.0 (#91)
+- feat: polish blank tab creation (#89)
+- fix: polish close tab completion (#90)
+- feat: polish inspector layout controls (#88)
+- feat: polish tab activation feedback (#87)
+- perf: drop per-file isolation for renderer tests (#86)
+- feat: present runtime capability status with accessible user-facing labels (#85)
+- feat: polish native menu shortcuts and command state synchronization (#84)
+- feat: polish command palette discovery and navigation (#83)
+- perf: cut unit-test CI minutes with pool, worker, and shard tuning (#81)
+- feat: polish global security warnings (#82)
+- feat: polish theme selection (#80)
+- feat: polish startup failure recovery (#79)
+- feat: polish application boot loading experience (#76)
+- feat: polish responsive workspace shell (#75)
+- feat: polish restored workspace experience (#78)
+- feat: guide first-run connection setup (#77)
+- feat: polish application dialogs and forms (#74)
+- feat: migrate credentials to Electron safeStorage (#73)
+- deps: Update dependency jsdom to v30 (#72)
+- test: await Electron readiness before clipboard access
+- deps: Update patch/minor dependencies (#71)
+- deps: Update Node.js to v26.5.1 (#70)
+
 ## [0.1.0-alpha.12] - 2026-07-31
 
 - Allow clipboard writes for copying S3 URIs (#68)
