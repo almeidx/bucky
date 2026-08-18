@@ -35,14 +35,11 @@ export function connectionFormDefaultValues(connection?: ConnectionMetadata): Co
   };
 }
 
-export function initialConnectionFormEditedFields(
-  connection?: ConnectionMetadata,
-): ConnectionFormEditedFields {
-  const edited = Boolean(connection);
+export function initialConnectionFormEditedFields(): ConnectionFormEditedFields {
   return {
-    addressing: edited,
-    endpoint: edited,
-    region: edited,
+    addressing: false,
+    endpoint: false,
+    region: false,
   };
 }
 

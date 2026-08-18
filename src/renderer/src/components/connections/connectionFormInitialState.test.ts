@@ -50,10 +50,10 @@ describe("connectionFormInitialState", () => {
       acceptPlaintextStorage: false,
       pinnedBuckets: "logs\nreports",
     });
-    expect(initialConnectionFormEditedFields(connectionMetadata())).toEqual({
-      addressing: true,
-      endpoint: true,
-      region: true,
+    expect(initialConnectionFormEditedFields()).toEqual({
+      addressing: false,
+      endpoint: false,
+      region: false,
     });
   });
 

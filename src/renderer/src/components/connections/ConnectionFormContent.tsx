@@ -2,7 +2,10 @@ import type { ReactElement } from "react";
 import { ConnectionFormSections } from "./ConnectionFormSections.js";
 import type { ProviderTemplateFieldUpdates } from "./connectionFormInitialState.js";
 import type { ConnectionFormProps, ConnectionFormValues } from "./connectionFormTypes.js";
-import { connectionFormViewState } from "./connectionFormViewState.js";
+import {
+  connectionFormHasUnsavedChanges,
+  connectionFormViewState,
+} from "./connectionFormViewState.js";
 import type { ConnectionFormApi } from "./useConnectionForm.js";
 
 interface ConnectionFormContentProps extends Omit<ConnectionFormProps, "onSubmit"> {
@@ -65,6 +68,9 @@ export function ConnectionFormContent({
           importLoading={importLoading}
           importUnavailableMessage={importUnavailableMessage}
           importingCandidateId={importingCandidateId}
+          hasUnsavedChanges={
+            connection ? connectionFormHasUnsavedChanges(values, connection) : false
+          }
           isSubmitting={isSubmitting}
           focusPlaintextConsent={plaintextConsentRequired === true}
           submissionPending={submissionPending}

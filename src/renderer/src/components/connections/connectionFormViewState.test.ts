@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { ConnectionId, ConnectionMetadata } from "../../../../shared/types.js";
 import type { ConnectionFormValues } from "./connectionFormTypes.js";
-import { connectionFormViewState } from "./connectionFormViewState.js";
+import {
+  connectionFormHasUnsavedChanges,
+  connectionFormViewState,
+} from "./connectionFormViewState.js";
 
 describe("connectionFormViewState", () => {
   it("requires full credentials for new connections", () => {
     expect(connectionFormViewState(formValues())).toEqual({
       missingCredentialPair: false,
+      replacingCredentials: false,
       requiresCredentialPair: true,
       requiresHttpWarning: false,
       requiresTlsWarning: false,
@@ -19,6 +23,7 @@ describe("connectionFormViewState", () => {
       connectionFormViewState(formValues({ accessKeyId: "AKIA_REPLACED" }), connectionMetadata()),
     ).toEqual({
       missingCredentialPair: true,
+      replacingCredentials: true,
       requiresCredentialPair: true,
       requiresHttpWarning: false,
       requiresTlsWarning: false,
@@ -35,6 +40,7 @@ describe("connectionFormViewState", () => {
       ),
     ).toMatchObject({
       missingCredentialPair: false,
+      replacingCredentials: true,
       requiresCredentialPair: true,
     });
   });
@@ -42,6 +48,7 @@ describe("connectionFormViewState", () => {
   it("keeps stored credentials optional while editing metadata-only fields", () => {
     expect(connectionFormViewState(formValues(), connectionMetadata())).toEqual({
       missingCredentialPair: false,
+      replacingCredentials: false,
       requiresCredentialPair: false,
       requiresHttpWarning: false,
       requiresTlsWarning: false,
@@ -118,6 +125,29 @@ describe("connectionFormViewState", () => {
         { keyringAvailable: true, forcePlaintextConsent: true },
       ),
     ).toMatchObject({ requiresPlaintextConsent: true });
+  });
+
+  it("compares effective edited values with persisted settings", () => {
+    const connection = connectionMetadata({ acceptedHttpWarning: true });
+    const savedValues = formValues({
+      acceptedHttpWarning: false,
+      displayName: connection.displayName,
+      endpoint: connection.endpoint,
+      provider: connection.provider,
+      region: connection.region,
+      addressing: connection.addressing,
+    });
+
+    expect(connectionFormHasUnsavedChanges(savedValues, connection)).toBe(false);
+    expect(
+      connectionFormHasUnsavedChanges(
+        { ...savedValues, displayName: "Production edited" },
+        connection,
+      ),
+    ).toBe(true);
+    expect(
+      connectionFormHasUnsavedChanges({ ...savedValues, pinnedBuckets: "logs" }, connection),
+    ).toBe(true);
   });
 });
 

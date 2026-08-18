@@ -24,7 +24,7 @@ export function useConnectionForm({
   onSubmitInvalid,
   securityOptions,
 }: UseConnectionFormOptions) {
-  const initialEditedFields = initialConnectionFormEditedFields(connection);
+  const initialEditedFields = initialConnectionFormEditedFields();
   const [endpointEdited, setEndpointEdited] = useState(initialEditedFields.endpoint);
   const [regionEdited, setRegionEdited] = useState(initialEditedFields.region);
   const [addressingEdited, setAddressingEdited] = useState(initialEditedFields.addressing);

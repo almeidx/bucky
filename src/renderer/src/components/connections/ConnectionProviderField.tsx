@@ -46,7 +46,8 @@ export function ConnectionProviderField({
                 ))}
               </NativeSelect>
               <FieldDescription id="connection-provider-description">
-                {template.notes} Switching updates only untouched endpoint fields.
+                {template.notes.replace(/\.$/u, "")}; switching updates only untouched endpoint
+                fields.
               </FieldDescription>
             </Field>
             <ConnectionProviderTemplateFeedback

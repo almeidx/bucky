@@ -87,6 +87,7 @@ describe("connection editor security save flow", () => {
       screen.queryByRole("alert", { name: "Unencrypted credential transport" }),
     ).not.toBeInTheDocument();
 
+    await user.type(screen.getByLabelText("Display name"), " Metadata");
     await saveConnection(user);
 
     await waitFor(() =>

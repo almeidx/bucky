@@ -44,14 +44,18 @@ describe("ConnectionCredentialsSection", () => {
     expect(secretAccessKey).toHaveAttribute("type", "password");
     expect(sessionToken.labels?.[0]).toHaveTextContent("Session token");
     expect(sessionToken).toHaveAttribute("type", "password");
-    expect(sessionToken).toHaveAccessibleDescription("Temporary credentials only.");
+    expect(sessionToken).toHaveAccessibleDescription("Required when an expiration is entered.");
     expect(sessionExpiresAt.labels?.[0]).toHaveTextContent("Session expires at");
     expect(sessionExpiresAt).toHaveAttribute(
       "aria-describedby",
       "connection-session-expires-at-description",
     );
-    expect(sessionExpiresAt).toHaveAccessibleDescription("ISO 8601.");
-    expect(screen.getByText("ISO 8601.")).not.toHaveClass("sr-only");
+    expect(sessionExpiresAt).toHaveAccessibleDescription(
+      "ISO 8601; caps presigned URL expiry at the session lifetime.",
+    );
+    expect(
+      screen.getByText("ISO 8601; caps presigned URL expiry at the session lifetime."),
+    ).not.toHaveClass("sr-only");
 
     await user.type(accessKeyId, "AKIA_TEST");
     await user.type(secretAccessKey, "secret");
@@ -161,7 +165,13 @@ describe("ConnectionCredentialsSection", () => {
     render(
       <CredentialsFieldHarness>
         {(form) => (
-          <ConnectionCredentialsSection form={form} missingCredentialPair requiresCredentialPair />
+          <ConnectionCredentialsSection
+            editingConnection
+            form={form}
+            missingCredentialPair
+            replacingCredentials
+            requiresCredentialPair
+          />
         )}
       </CredentialsFieldHarness>,
     );
@@ -175,6 +185,9 @@ describe("ConnectionCredentialsSection", () => {
     expect(screen.getByLabelText("Secret access key")).toBeRequired();
     expect(screen.getByLabelText("Session token")).not.toBeRequired();
     expect(screen.getByLabelText("Session expires at")).not.toBeRequired();
+    expect(screen.getByRole("group", { name: "Credentials" })).toHaveAccessibleDescription(
+      "Saving replaces the stored key pair; blank session fields clear stored session values.",
+    );
   });
 
   it("explains how editing preserves stored credentials", () => {
@@ -182,6 +195,7 @@ describe("ConnectionCredentialsSection", () => {
       <CredentialsFieldHarness>
         {(form) => (
           <ConnectionCredentialsSection
+            editingConnection
             form={form}
             missingCredentialPair={false}
             requiresCredentialPair={false}
@@ -191,7 +205,7 @@ describe("ConnectionCredentialsSection", () => {
     );
 
     expect(screen.getByRole("group", { name: "Credentials" })).toHaveAccessibleDescription(
-      "Leave both credential fields blank to keep stored credentials; enter both to replace them.",
+      "Leave all credential fields blank to keep the stored set; enter both keys to replace it.",
     );
     expect(screen.getByLabelText("Access key ID")).not.toBeRequired();
     expect(screen.getByLabelText("Secret access key")).not.toBeRequired();

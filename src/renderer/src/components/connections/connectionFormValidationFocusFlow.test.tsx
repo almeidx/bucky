@@ -8,6 +8,7 @@ import {
   fillNewConnectionForm,
   openNewConnectionForm,
 } from "./connectionFormCreateSaveFlowTestHelpers.js";
+import { openActiveConnectionEditor } from "./connectionEditorFlowTestHelpers.js";
 
 describe("connection form validation focus flow", () => {
   installAppTestHooks();
@@ -106,6 +107,27 @@ describe("connection form validation focus flow", () => {
     expect(viewport).toHaveProperty("scrollTop", 298);
     expect(dialog).toHaveProperty("scrollTop", 0);
     expect(api.createConnection).not.toHaveBeenCalled();
+  });
+
+  it("focuses an invalid session expiration before an edited credential set is saved", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+
+    await openActiveConnectionEditor(user);
+    await user.type(screen.getByLabelText("Access key ID"), "AKIA_REPLACED");
+    await user.type(screen.getByLabelText("Secret access key"), "replacement-secret");
+    await user.type(screen.getByLabelText("Session token"), "session-token");
+    await user.type(screen.getByLabelText("Session expires at"), "not-a-date");
+
+    await user.click(screen.getByRole("button", { name: "Save connection" }));
+
+    const expiration = screen.getByLabelText("Session expires at");
+    await waitFor(() => expect(expiration).toHaveFocus());
+    expect(expiration).toHaveAttribute("aria-invalid", "true");
+    expect(expiration).toHaveAccessibleDescription(
+      "ISO 8601; caps presigned URL expiry at the session lifetime. Enter a valid ISO 8601 timestamp.",
+    );
+    expect(api.updateConnection).not.toHaveBeenCalled();
   });
 });
 

@@ -28,6 +28,14 @@ export function validateConnectionFormSubmit(
     requireText(fields, values, "secretAccessKey", "Secret access key is required.");
   }
 
+  const sessionExpiresAt = values.sessionExpiresAt.trim();
+  if (sessionExpiresAt && !values.sessionToken.trim()) {
+    fields.sessionToken = "Session token is required when an expiration is set.";
+  }
+  if (sessionExpiresAt && !Number.isFinite(Date.parse(sessionExpiresAt))) {
+    fields.sessionExpiresAt = "Enter a valid ISO 8601 timestamp.";
+  }
+
   if (viewState.requiresHttpWarning && !values.acceptedHttpWarning) {
     fields.acceptedHttpWarning = "Accept the HTTP credential warning to save this connection.";
   }

@@ -12,6 +12,7 @@ interface DialogFrameProps {
 
 export function DialogFrame({ children, dialog, setDialog }: DialogFrameProps): ReactElement {
   const contentRef = useRef<HTMLDivElement>(null);
+  const connectionDialog = dialog.kind === "connection";
   const manualNewConnection = isManualNewConnectionDialog(dialog);
   const returnFocusRef = useRef(captureActiveElement());
   const returnFocusMarkerRef = useRef(
@@ -49,11 +50,12 @@ export function DialogFrame({ children, dialog, setDialog }: DialogFrameProps): 
           isCompactFormDialog(dialog.kind) && "sm:max-w-lg",
         )}
         finalFocus={
-          manualNewConnection
+          connectionDialog
             ? () =>
                 resolveConnectionDialogFinalFocus(
                   returnFocusRef.current,
                   returnFocusMarkerRef.current,
+                  Boolean(dialog.connection),
                 )
             : undefined
         }
@@ -81,17 +83,23 @@ function captureActiveElement(): HTMLElement | null {
 function resolveConnectionDialogFinalFocus(
   initialTarget: HTMLElement | null,
   openerMarker: string | null,
+  fallbackToSidebarTrigger: boolean,
 ): HTMLElement | null {
   if (initialTarget?.isConnected) {
     return initialTarget;
   }
   if (!openerMarker) {
-    return null;
+    return fallbackToSidebarTrigger
+      ? document.querySelector<HTMLElement>("[data-slot='sidebar-trigger']")
+      : null;
   }
   return (
     Array.from(document.querySelectorAll<HTMLElement>("[data-connection-dialog-opener]")).find(
       (element) => element.dataset.connectionDialogOpener === openerMarker,
-    ) ?? null
+    ) ??
+    (fallbackToSidebarTrigger
+      ? document.querySelector<HTMLElement>("[data-slot='sidebar-trigger']")
+      : null)
   );
 }
 

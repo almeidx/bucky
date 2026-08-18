@@ -9,6 +9,7 @@ import { DialogFormFooter } from "../dialogs/DialogFormFooter.js";
 interface ConnectionFormActionsProps {
   canSubmit: boolean;
   connection?: ConnectionMetadata;
+  hasUnsavedChanges: boolean;
   isSubmitting: boolean;
   testing: boolean;
   onRemove(connection: ConnectionMetadata): void;
@@ -18,17 +19,37 @@ interface ConnectionFormActionsProps {
 export function ConnectionFormActions({
   canSubmit,
   connection,
+  hasUnsavedChanges,
   isSubmitting,
   testing,
   onRemove,
   onTest,
 }: ConnectionFormActionsProps): ReactElement {
+  const saveButtonRef = useRef<HTMLButtonElement>(null);
   const testButtonRef = useRef<HTMLButtonElement>(null);
+  const restoreSaveFocusRef = useRef(isSubmitting);
   const restoreTestFocusRef = useRef(testing);
+  const wasSubmittingRef = useRef(isSubmitting);
   const wasTestingRef = useRef(testing);
 
   useLayoutEffect(() => {
     const activeElement = document.activeElement;
+    if (
+      wasSubmittingRef.current &&
+      !isSubmitting &&
+      restoreSaveFocusRef.current &&
+      (activeElement === document.body || activeElement === saveButtonRef.current)
+    ) {
+      saveButtonRef.current?.focus({ preventScroll: true });
+    }
+    if (!wasSubmittingRef.current && isSubmitting) {
+      restoreSaveFocusRef.current =
+        activeElement === document.body || activeElement === saveButtonRef.current;
+    } else if (!isSubmitting) {
+      restoreSaveFocusRef.current = false;
+    }
+    wasSubmittingRef.current = isSubmitting;
+
     if (
       wasTestingRef.current &&
       !testing &&
@@ -44,11 +65,13 @@ export function ConnectionFormActions({
       restoreTestFocusRef.current = false;
     }
     wasTestingRef.current = testing;
-  }, [testing]);
+  }, [isSubmitting, testing]);
 
   return (
     <DialogFormFooter className="flex-col sm:flex-row">
-      <DialogFormCancelButton disabled={testing || isSubmitting} />
+      <DialogFormCancelButton disabled={testing || isSubmitting}>
+        {connection && hasUnsavedChanges ? "Discard edits" : "Cancel"}
+      </DialogFormCancelButton>
       {connection && (
         <Button
           aria-label={testing ? "Testing connection" : "Test connection"}
@@ -83,11 +106,21 @@ export function ConnectionFormActions({
         </Button>
       )}
       <Button
+        ref={saveButtonRef}
         aria-label={isSubmitting ? "Saving connection" : "Save connection"}
-        disabled={!canSubmit || testing || isSubmitting}
+        disabled={
+          !canSubmit || testing || isSubmitting || (Boolean(connection) && !hasUnsavedChanges)
+        }
+        onClick={(event) => {
+          restoreSaveFocusRef.current = document.activeElement === event.currentTarget;
+        }}
         type="submit"
       >
-        {isSubmitting ? <Spinner data-icon="inline-start" /> : <Check data-icon="inline-start" />}
+        {isSubmitting ? (
+          <Spinner aria-hidden="true" data-icon="inline-start" />
+        ) : (
+          <Check data-icon="inline-start" />
+        )}
         {isSubmitting ? "Saving" : "Save"}
       </Button>
     </DialogFormFooter>

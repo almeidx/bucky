@@ -16,6 +16,7 @@ import type { ConnectionFormApi } from "./useConnectionForm.js";
 interface ConnectionFormSectionsProps extends Omit<ConnectionFormProps, "onSubmit"> {
   canSubmit: boolean;
   form: ConnectionFormApi;
+  hasUnsavedChanges: boolean;
   isSubmitting: boolean;
   focusPlaintextConsent: boolean;
   submissionPending: boolean;
@@ -41,6 +42,7 @@ export function ConnectionFormSections({
   importLoading,
   importUnavailableMessage,
   importingCandidateId,
+  hasUnsavedChanges,
   isSubmitting,
   focusPlaintextConsent,
   submissionPending,
@@ -63,7 +65,11 @@ export function ConnectionFormSections({
   return (
     <>
       <DialogFormHeaderGroup error={error}>
-        <ConnectionFormHeader connection={connection} provider={values.provider} />
+        <ConnectionFormHeader
+          connection={connection}
+          hasUnsavedChanges={hasUnsavedChanges}
+          provider={values.provider}
+        />
       </DialogFormHeaderGroup>
       <DialogScrollableBody viewportClassName="scroll-fade overscroll-contain">
         <ConnectionFormImportSlot
@@ -121,6 +127,7 @@ export function ConnectionFormSections({
         <ConnectionFormActions
           canSubmit={canSubmit}
           connection={connection}
+          hasUnsavedChanges={hasUnsavedChanges}
           isSubmitting={isSubmitting}
           testing={testing}
           onRemove={onRemove}

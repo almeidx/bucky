@@ -20,6 +20,7 @@ describe("connection dialog pending dismissal flow", () => {
     const editConnection = await screen.findByRole("button", { name: "Edit active connection" });
 
     await openActiveConnectionEditor(user);
+    await user.type(screen.getByLabelText("Display name"), " Work");
     await saveConnection(user);
 
     const dialog = await screen.findByRole("dialog", { name: "Edit Connection" });
@@ -31,7 +32,7 @@ describe("connection dialog pending dismissal flow", () => {
     await waitFor(() =>
       expect(within(dialog).getByRole("button", { name: "Saving connection" })).toBeDisabled(),
     );
-    expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Discard edits" })).toBeDisabled();
     expect(dialog.querySelector("form")).toHaveAttribute("aria-busy", "true");
     expect(displayName).toBeDisabled();
     expect(skipTlsVerification).toHaveAttribute("aria-disabled", "true");
@@ -46,9 +47,9 @@ describe("connection dialog pending dismissal flow", () => {
     await act(async () => {
       save.reject(new Error("Save failed."));
     });
-    await waitFor(() =>
-      expect(within(dialog).getByRole("button", { name: "Save connection" })).toBeEnabled(),
-    );
+    const saveButton = within(dialog).getByRole("button", { name: "Save connection" });
+    await waitFor(() => expect(saveButton).toBeEnabled());
+    await waitFor(() => expect(saveButton).toHaveFocus());
     expect(dialog.querySelector("form")).toHaveAttribute("aria-busy", "false");
     expect(displayName).toBeEnabled();
     expect(skipTlsVerification).not.toHaveAttribute("aria-disabled");
@@ -57,7 +58,7 @@ describe("connection dialog pending dismissal flow", () => {
       "Connection save failed: Save failed.",
     );
 
-    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await user.click(within(dialog).getByRole("button", { name: "Discard edits" }));
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: "Edit Connection" })).not.toBeInTheDocument(),
     );

@@ -48,8 +48,10 @@ export function ConnectionFormFieldGroups({
         />
         <FieldSeparator />
         <ConnectionCredentialsSection
+          editingConnection={Boolean(connection)}
           form={form}
           missingCredentialPair={viewState.missingCredentialPair}
+          replacingCredentials={viewState.replacingCredentials}
           requiresCredentialPair={viewState.requiresCredentialPair}
         />
         <FieldSeparator />

@@ -18,6 +18,9 @@ describe("connection editor metadata save flow", () => {
   it("preserves existing credentials when saving connection edits with blank credential fields", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
+    const editConnection = await screen.findByRole("button", {
+      name: "Edit active connection",
+    });
 
     await openActiveConnectionEditor(user);
     await user.clear(await screen.findByLabelText("Display name"));
@@ -36,6 +39,8 @@ describe("connection editor metadata save flow", () => {
       }),
     );
     expect(update).not.toHaveProperty("secret");
+    expect(await screen.findByText("Connection saved.")).toBeInTheDocument();
+    await waitFor(() => expect(editConnection).toHaveFocus());
   });
 
   it("clears custom CA and updates pinned buckets when editing a connection", async () => {

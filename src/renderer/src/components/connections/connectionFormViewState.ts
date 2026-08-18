@@ -1,9 +1,11 @@
 import type { ConnectionMetadata } from "../../../../shared/types.js";
 import { connectionHasStoredSecret, isHttpEndpoint } from "./connectionHelpers.js";
+import { connectionFormDefaultValues } from "./connectionFormInitialState.js";
 import type { ConnectionFormValues } from "./connectionFormTypes.js";
 
 export interface ConnectionFormViewState {
   missingCredentialPair: boolean;
+  replacingCredentials: boolean;
   requiresCredentialPair: boolean;
   requiresHttpWarning: boolean;
   requiresTlsWarning: boolean;
@@ -45,10 +47,38 @@ export function connectionFormViewState(
 
   return {
     missingCredentialPair,
+    replacingCredentials: Boolean(connection) && replacingCredentials,
     requiresCredentialPair,
     requiresHttpWarning,
     requiresTlsWarning,
     requiresPlaintextConsent,
+  };
+}
+
+export function connectionFormHasUnsavedChanges(
+  values: ConnectionFormValues,
+  connection: ConnectionMetadata,
+): boolean {
+  const defaults = connectionFormDefaultValues(connection);
+  const viewState = connectionFormViewState(values, connection);
+  const current = effectiveSecurityChoices(values, viewState);
+  const saved = effectiveSecurityChoices(defaults, viewState);
+  return (Object.keys(saved) as Array<keyof ConnectionFormValues>).some(
+    (field) => current[field] !== saved[field],
+  );
+}
+
+function effectiveSecurityChoices(
+  values: ConnectionFormValues,
+  viewState: ConnectionFormViewState,
+): ConnectionFormValues {
+  return {
+    ...values,
+    acceptedHttpWarning: viewState.requiresHttpWarning ? values.acceptedHttpWarning : false,
+    acceptedTlsWarning: viewState.requiresTlsWarning ? values.acceptedTlsWarning : false,
+    acceptPlaintextStorage: viewState.requiresPlaintextConsent
+      ? values.acceptPlaintextStorage
+      : false,
   };
 }
 

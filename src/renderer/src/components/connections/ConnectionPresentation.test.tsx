@@ -17,12 +17,13 @@ describe("connection presentation", () => {
     cleanup();
   });
 
-  it("keeps the connection header concise without duplicating validation status", () => {
+  it("distinguishes saved settings from unsaved edits without duplicating validation status", () => {
     render(
       <Dialog defaultOpen>
         <DialogContent>
           <ConnectionFormHeader
             connection={connectionMetadata({ status: "verified" })}
+            hasUnsavedChanges={false}
             provider="aws-s3"
           />
         </DialogContent>
@@ -30,8 +31,11 @@ describe("connection presentation", () => {
     );
 
     expect(screen.getByRole("heading", { name: "Edit Connection" })).toBeInTheDocument();
-    expect(screen.getByRole("dialog")).toHaveAccessibleDescription("AWS S3");
-    expect(screen.getByText("AWS S3")).toHaveClass("sr-only");
+    expect(screen.getByRole("dialog")).toHaveAccessibleDescription(
+      "Editing saved AWS S3 settings. Blank credential fields keep the stored secret.",
+    );
+    expect(screen.getByText(/Editing saved AWS S3 settings/u)).toHaveClass("sr-only");
+    expect(screen.getByText("Saved settings")).toHaveAttribute("data-slot", "badge");
     expect(screen.queryByText("Verified")).not.toBeInTheDocument();
   });
 
@@ -196,6 +200,7 @@ describe("connection presentation", () => {
         <ConnectionFormActions
           canSubmit
           connection={connectionMetadata()}
+          hasUnsavedChanges
           isSubmitting={false}
           testing
           onRemove={() => {}}
@@ -214,6 +219,7 @@ describe("connection presentation", () => {
         <ConnectionFormActions
           canSubmit
           connection={connectionMetadata()}
+          hasUnsavedChanges
           isSubmitting
           testing={false}
           onRemove={() => {}}
@@ -225,7 +231,7 @@ describe("connection presentation", () => {
     const save = screen.getByRole("button", { name: "Saving connection" });
     expect(save).toBeDisabled();
     expect(save).toHaveTextContent("Saving");
-    expect(screen.getByRole("status", { name: "Loading" })).toHaveAttribute("data-slot", "spinner");
+    expect(document.querySelector('[data-slot="spinner"]')).toHaveAttribute("aria-hidden", "true");
     expect(screen.getByRole("button", { name: "Test connection" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Remove connection" })).toBeDisabled();
   });

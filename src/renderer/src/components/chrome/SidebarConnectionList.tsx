@@ -92,6 +92,7 @@ export function SidebarConnectionList({
                   render={
                     <SidebarMenuAction
                       aria-label="Edit active connection"
+                      data-connection-dialog-opener="sidebar-edit"
                       onClick={onEditActiveConnection}
                       type="button"
                     />

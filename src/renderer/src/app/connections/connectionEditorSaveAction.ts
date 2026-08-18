@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import type { ConnectionFormValues } from "../../components/connections/connectionFormTypes.js";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
@@ -30,6 +31,9 @@ export function createConnectionEditorSaveAction({
   return async function saveConnection(values: ConnectionFormValues): Promise<void> {
     const editingConnection =
       dialog.kind === "connection" && dialog.connection ? dialog.connection : undefined;
+    setDialog((current) =>
+      current.kind === "connection" && current.error ? { ...current, error: undefined } : current,
+    );
     try {
       const request = connectionSaveRequest(values, editingConnection?.id);
       const next =
@@ -38,6 +42,9 @@ export function createConnectionEditorSaveAction({
           : await api.createConnection(request.input);
       applyConfigSnapshot(next);
       setDialog({ kind: "none" });
+      if (editingConnection) {
+        toast.success("Connection saved.");
+      }
     } catch (error) {
       const failure = connectionSaveFailedStatus(error);
       const plaintextConsentRequired = isPlaintextConsentRequiredError(error);

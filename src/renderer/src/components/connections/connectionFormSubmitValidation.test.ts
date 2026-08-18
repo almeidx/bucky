@@ -69,6 +69,36 @@ describe("connectionFormSubmitValidation", () => {
     expect(validateConnectionFormSubmit(formValues(), connectionMetadata())).toBeUndefined();
   });
 
+  it("validates session expiration before replacing stored credentials", () => {
+    expect(
+      validateConnectionFormSubmit(
+        formValues({
+          accessKeyId: "AKIA_REPLACED",
+          secretAccessKey: "replacement-secret",
+          sessionExpiresAt: "not-a-date",
+        }),
+        connectionMetadata(),
+      ),
+    ).toEqual({
+      fields: {
+        sessionExpiresAt: "Enter a valid ISO 8601 timestamp.",
+        sessionToken: "Session token is required when an expiration is set.",
+      },
+    });
+
+    expect(
+      validateConnectionFormSubmit(
+        formValues({
+          accessKeyId: "AKIA_REPLACED",
+          secretAccessKey: "replacement-secret",
+          sessionExpiresAt: "2026-06-30T12:00:00Z",
+          sessionToken: "session-token",
+        }),
+        connectionMetadata(),
+      ),
+    ).toBeUndefined();
+  });
+
   it("requires explicit plaintext storage acceptance only when a secret save needs it", () => {
     expect(
       validateConnectionFormSubmit(

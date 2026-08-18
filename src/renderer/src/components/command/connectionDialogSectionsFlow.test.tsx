@@ -46,7 +46,9 @@ describe("connection dialog sections flow", () => {
     dialog = await screen.findByRole("dialog", { name: "Edit Connection" });
     connectionDialog = within(dialog);
     expect(connectionDialog.queryByRole("group", { name: "Import" })).not.toBeInTheDocument();
-    expect(dialog).toHaveAccessibleDescription("AWS S3");
+    expect(dialog).toHaveAccessibleDescription(
+      "Editing saved AWS S3 settings. Blank credential fields keep the stored secret.",
+    );
     expect(dialog.querySelector('[data-slot="dialog-description"]')).toHaveClass("sr-only");
     const idleValidation = connectionDialog.getByRole("note");
     const existingScrollViewport = dialog.querySelector("[data-slot='scroll-area-viewport']");

@@ -130,6 +130,40 @@ describe("connectionEditorActionRunner", () => {
     expect(harness.page.status).toBe("Connection save failed: Config store locked.");
   });
 
+  it("clears a stale save failure while an edited connection retry is pending", async () => {
+    let rejectSave: ((reason: Error) => void) | undefined;
+    const pendingSave = new Promise<ReturnType<typeof rendererSnapshot>>((_resolve, reject) => {
+      rejectSave = reject;
+    });
+    const harness = createHarness({
+      api: {
+        updateConnection: vi.fn<UpdateConnection>(() => pendingSave),
+      },
+      dialog: {
+        kind: "connection",
+        connection: connectionMetadata(),
+        error: "Connection save failed: Earlier failure.",
+      },
+    });
+
+    const save = harness.actions.saveConnection(formValues({ displayName: "Retry" }));
+
+    expect(harness.dialog).toEqual({
+      kind: "connection",
+      connection: connectionMetadata(),
+      error: undefined,
+    });
+
+    rejectSave?.(new Error("Retry failed."));
+    await save;
+
+    expect(harness.dialog).toEqual({
+      kind: "connection",
+      connection: connectionMetadata(),
+      error: "Connection save failed: Retry failed.",
+    });
+  });
+
   it("keeps the editor open and requests plaintext consent after a keyring fallback rejection", async () => {
     const dialog = { kind: "connection" } satisfies DialogState;
     const harness = createHarness({

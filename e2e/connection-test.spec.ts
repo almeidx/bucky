@@ -31,10 +31,13 @@ test("keeps connection-test feedback and focus visible across responsive layouts
       )
       .toBe(true);
 
+    await dialog.getByLabel("Display name").fill("AWS Work");
+    await expect(dialog.getByText("Unsaved edits")).toBeVisible();
+
     await page.setViewportSize({ width: 375, height: 700 });
     await expectValidationAboveFooter(dialog, result);
 
-    const cancel = dialog.getByRole("button", { name: "Cancel" });
+    const cancel = dialog.getByRole("button", { name: "Discard edits" });
     const remove = dialog.getByRole("button", { name: "Remove connection" });
     const save = dialog.getByRole("button", { name: "Save connection" });
     const actionWidths = await Promise.all(
