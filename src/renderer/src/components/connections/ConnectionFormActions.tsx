@@ -73,6 +73,7 @@ export function ConnectionFormActions({
       {connection && (
         <Button
           aria-label="Remove connection"
+          data-connection-remove-action
           disabled={testing || isSubmitting}
           onClick={() => onRemove(connection)}
           type="button"

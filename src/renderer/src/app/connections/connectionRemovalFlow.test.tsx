@@ -1,12 +1,13 @@
 /* @vitest-environment happy-dom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { ConnectionId, RendererSnapshot } from "../../../../shared/types.js";
 import {
   connectionId,
+  deferred,
   installAppTestHooks,
   makeSnapshot,
   makeState,
@@ -49,8 +50,10 @@ describe("connection removal flow", () => {
     await user.click(screen.getByRole("button", { name: "Edit active connection" }));
     await user.click(screen.getByRole("button", { name: "Remove connection" }));
 
-    const dialog = await screen.findByRole("alertdialog", { name: "Remove Connection" });
-    expect(within(dialog).getByText(/Remove AWS/u)).toBeInTheDocument();
+    const dialog = await screen.findByRole("alertdialog", { name: "Remove “AWS”?" });
+    expect(dialog).toHaveAccessibleDescription(
+      "AWS S3 · https://s3.amazonaws.com/ · us-east-1 · AKIA...TEST. Bucky will delete this saved connection and its stored secret; buckets and objects are unchanged.",
+    );
     await user.click(within(dialog).getByRole("button", { name: "Confirm remove connection" }));
 
     await waitFor(() => expect(api.removeConnection).toHaveBeenCalledWith(connectionId));
@@ -67,7 +70,9 @@ describe("connection removal flow", () => {
       ),
     );
     expect(screen.queryByLabelText("Select connection AWS")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Select connection Archive Account")).toBeInTheDocument();
+    const fallbackConnection = screen.getByLabelText("Select connection Archive Account");
+    expect(fallbackConnection).toHaveAttribute("aria-current", "page");
+    await waitFor(() => expect(fallbackConnection).toHaveFocus());
     expect(await screen.findByLabelText("Open bucket archive")).toBeInTheDocument();
     expect(listBuckets).toHaveBeenCalledWith(backupConnectionId);
   });
@@ -77,15 +82,22 @@ describe("connection removal flow", () => {
     const user = userEvent.setup();
 
     await user.click(await screen.findByRole("button", { name: "Edit active connection" }));
+    const editor = screen.getByRole("dialog", { name: "Edit Connection" });
+    const displayName = within(editor).getByLabelText("Display name");
+    await user.clear(displayName);
+    await user.type(displayName, "Unsaved AWS label");
     await user.click(screen.getByRole("button", { name: "Remove connection" }));
 
-    const dialog = await screen.findByRole("alertdialog", { name: "Remove Connection" });
+    const dialog = await screen.findByRole("alertdialog", { name: "Remove “AWS”?" });
     await user.click(within(dialog).getByRole("button", { name: "Cancel remove connection" }));
 
     await waitFor(() =>
-      expect(
-        screen.queryByRole("alertdialog", { name: "Remove Connection" }),
-      ).not.toBeInTheDocument(),
+      expect(screen.queryByRole("alertdialog", { name: "Remove “AWS”?" })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole("dialog", { name: "Edit Connection" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Display name")).toHaveValue("Unsaved AWS label");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Remove connection" })).toHaveFocus(),
     );
     expect(api.removeConnection).not.toHaveBeenCalled();
     expect(screen.getByLabelText("Select connection AWS")).toBeInTheDocument();
@@ -96,10 +108,17 @@ describe("connection removal flow", () => {
     const onUnhandled = (reason: unknown): void => {
       unhandled.push(reason);
     };
+    const retry = deferred<RendererSnapshot>();
+    let attempts = 0;
+    const removedSnapshot = makeSnapshot(makeState());
+    removedSnapshot.config.connections = [];
     const { api } = await renderWithMockApi({
       api: {
-        removeConnection: vi.fn(async () => {
-          throw new Error("Secret deletion failed.");
+        removeConnection: vi.fn(() => {
+          attempts += 1;
+          return attempts === 1
+            ? Promise.reject(new Error("Secret deletion failed."))
+            : retry.promise;
         }),
       },
     });
@@ -115,10 +134,22 @@ describe("connection removal flow", () => {
       );
 
       await waitFor(() => expect(api.removeConnection).toHaveBeenCalledWith(connectionId));
-      const dialog = screen.getByRole("alertdialog", { name: "Remove Connection" });
-      const alert = await within(dialog).findByRole("alert", { name: "Action failed" });
-      expect(alert).toHaveTextContent("Connection removal failed: Secret deletion failed.");
+      const dialog = screen.getByRole("alertdialog", { name: "Remove “AWS”?" });
+      const alert = await within(dialog).findByRole("alert", { name: "Connection not removed" });
+      expect(alert).toHaveTextContent("Secret deletion failed.");
       expect(screen.getByLabelText("Select connection AWS")).toBeInTheDocument();
+      await user.click(within(dialog).getByRole("button", { name: "Retry remove connection" }));
+      await waitFor(() =>
+        expect(within(dialog).queryByRole("alert", { name: "Connection not removed" })).toBeNull(),
+      );
+      expect(
+        within(dialog).getByRole("button", { name: "Removing AWS connection" }),
+      ).toBeDisabled();
+      expect(api.removeConnection).toHaveBeenCalledTimes(2);
+      await act(async () => retry.resolve(removedSnapshot));
+      await waitFor(() =>
+        expect(screen.queryByRole("alertdialog", { name: "Remove “AWS”?" })).toBeNull(),
+      );
       await nextTick();
       expect(unhandled).toEqual([]);
     } finally {

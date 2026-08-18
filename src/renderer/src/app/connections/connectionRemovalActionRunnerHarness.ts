@@ -103,6 +103,7 @@ export function createHarness(
       return page;
     },
     selectConnection,
+    setDialog,
     updateActiveTab,
   };
 }

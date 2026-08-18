@@ -13,7 +13,10 @@ import type { ConnectionFormProps, ConnectionFormValues } from "./connectionForm
 import type { ConnectionFormViewState } from "./connectionFormViewState.js";
 import type { ConnectionFormApi } from "./useConnectionForm.js";
 
-interface ConnectionFormSectionsProps extends Omit<ConnectionFormProps, "onSubmit"> {
+interface ConnectionFormSectionsProps extends Omit<
+  ConnectionFormProps,
+  "draft" | "onRemove" | "onSubmit"
+> {
   canSubmit: boolean;
   form: ConnectionFormApi;
   isSubmitting: boolean;
@@ -25,6 +28,7 @@ interface ConnectionFormSectionsProps extends Omit<ConnectionFormProps, "onSubmi
   markAddressingEdited(): void;
   markEndpointEdited(): void;
   markRegionEdited(): void;
+  onRemove(connection: NonNullable<ConnectionFormProps["connection"]>): void;
 }
 
 export function ConnectionFormSections({

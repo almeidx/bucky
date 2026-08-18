@@ -114,41 +114,50 @@ describe("connection dialog pending dismissal flow", () => {
 
     await openActiveConnectionEditor(user);
     await user.click(screen.getByRole("button", { name: "Remove connection" }));
-    const dialog = await screen.findByRole("alertdialog", { name: "Remove Connection" });
+    const dialog = await screen.findByRole("alertdialog", { name: "Remove “AWS”?" });
     await user.click(within(dialog).getByRole("button", { name: "Confirm remove connection" }));
 
     await waitFor(() =>
-      expect(within(dialog).getByRole("button", { name: "Removing connection" })).toBeDisabled(),
+      expect(
+        within(dialog).getByRole("button", { name: "Removing AWS connection" }),
+      ).toBeDisabled(),
     );
     expect(dialog.querySelector("form")).toHaveAttribute("aria-busy", "true");
 
     await user.keyboard("{Escape}");
-    expect(screen.getByRole("alertdialog", { name: "Remove Connection" })).toBeInTheDocument();
+    expect(screen.getByRole("alertdialog", { name: "Remove “AWS”?" })).toBeInTheDocument();
 
-    await user.click(dialogOverlay("alert-dialog-overlay"));
-    expect(screen.getByRole("alertdialog", { name: "Remove Connection" })).toBeInTheDocument();
+    await user.click(connectionRemovalOverlay());
+    expect(screen.getByRole("alertdialog", { name: "Remove “AWS”?" })).toBeInTheDocument();
 
     await act(async () => {
       removal.reject(new Error("Removal failed."));
     });
     await waitFor(() =>
-      expect(
-        within(dialog).getByRole("button", { name: "Confirm remove connection" }),
-      ).toBeEnabled(),
+      expect(within(dialog).getByRole("button", { name: "Retry remove connection" })).toBeEnabled(),
     );
     expect(dialog.querySelector("form")).toHaveAttribute("aria-busy", "false");
 
     await user.keyboard("{Escape}");
     await waitFor(() =>
-      expect(
-        screen.queryByRole("alertdialog", { name: "Remove Connection" }),
-      ).not.toBeInTheDocument(),
+      expect(screen.queryByRole("alertdialog", { name: "Remove “AWS”?" })).not.toBeInTheDocument(),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Remove connection" })).toHaveFocus(),
     );
   });
 });
 
 function dialogOverlay(slot: "alert-dialog-overlay" | "dialog-overlay"): HTMLElement {
   const overlay = document.querySelector(`[data-slot="${slot}"]`);
+  expect(overlay).toBeInstanceOf(HTMLElement);
+  return overlay as HTMLElement;
+}
+
+function connectionRemovalOverlay(): HTMLElement {
+  const overlay =
+    document.querySelector('[data-slot="alert-dialog-overlay"]') ??
+    document.querySelector('[data-slot="dialog-overlay"]');
   expect(overlay).toBeInstanceOf(HTMLElement);
   return overlay as HTMLElement;
 }

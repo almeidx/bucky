@@ -140,6 +140,7 @@ describe("confirmation dialog actions", () => {
       initialLabel: "Confirm delete",
       name: "object deletion",
       pendingLabel: "Deleting objects",
+      spinnerAriaHidden: null,
       renderScenario: (confirm: () => Promise<void>) =>
         renderConfirmation(
           <ConfirmDeleteDialog
@@ -153,6 +154,7 @@ describe("confirmation dialog actions", () => {
       initialLabel: "Confirm delete bucket",
       name: "bucket deletion",
       pendingLabel: "Deleting bucket",
+      spinnerAriaHidden: null,
       renderScenario: (confirm: () => Promise<void>) =>
         renderConfirmation(
           <ConfirmDeleteBucketDialog
@@ -165,7 +167,8 @@ describe("confirmation dialog actions", () => {
     {
       initialLabel: "Confirm remove connection",
       name: "connection removal",
-      pendingLabel: "Removing connection",
+      pendingLabel: "Removing AWS connection",
+      spinnerAriaHidden: "true",
       renderScenario: (confirm: () => Promise<void>) =>
         renderConfirmation(
           <ConfirmRemoveConnectionDialog
@@ -184,7 +187,9 @@ describe("confirmation dialog actions", () => {
 
     const pendingButton = screen.getByRole("button", { name: scenario.pendingLabel });
     expect(pendingButton).toBeDisabled();
-    expect(pendingButton.querySelector('[data-slot="spinner"]')).toBeInTheDocument();
+    const spinner = pendingButton.querySelector('[data-slot="spinner"]');
+    expect(spinner).toBeInTheDocument();
+    expect(spinner?.getAttribute("aria-hidden")).toBe(scenario.spinnerAriaHidden);
     const form = pendingButton.closest("form");
     expect(form).toHaveAttribute("aria-busy", "true");
     fireEvent.submit(form as HTMLFormElement);

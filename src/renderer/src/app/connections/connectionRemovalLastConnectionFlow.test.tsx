@@ -42,6 +42,12 @@ describe("connection removal last connection flow", () => {
     expect(
       await screen.findByRole("region", { name: "Connect your first storage account" }),
     ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole("alertdialog", { name: "Remove “AWS”?" })).toBeNull(),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Create connection" })).toHaveFocus(),
+    );
     expect(screen.queryByText("manifest.json")).not.toBeInTheDocument();
   });
 
@@ -70,8 +76,11 @@ describe("connection removal last connection flow", () => {
       expect(screen.queryByLabelText("Select connection AWS")).not.toBeInTheDocument();
       expect(screen.getByLabelText("Connection count: 0")).toHaveTextContent("0");
       expect(screen.queryByText("manifest.json")).not.toBeInTheDocument();
-      expect(screen.queryByRole("alertdialog", { name: "Remove Connection" })).toBeNull();
+      expect(screen.queryByRole("alertdialog", { name: "Remove “AWS”?" })).toBeNull();
       expect(screen.queryByRole("button", { name: "Retry refresh" })).not.toBeInTheDocument();
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Create connection" })).toHaveFocus(),
+      );
       await nextTick();
       expect(unhandled).toEqual([]);
     } finally {

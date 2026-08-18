@@ -57,7 +57,12 @@ export function Sidebar({
         activeConnection={activeConnection}
         connections={connections}
         testingConnectionId={testingConnectionId}
-        onEditConnection={onEditConnection}
+        onEditConnection={(connection) => {
+          if (overlay) {
+            setOpen(false);
+          }
+          onEditConnection(connection);
+        }}
         onNewConnection={onNewConnection}
         onSelectConnection={(connectionId) => {
           onSelectConnection(connectionId);

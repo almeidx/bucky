@@ -12,4 +12,5 @@ export {
   connectionRemovalCleanupFailedStatus,
   connectionRemovalFailedStatus,
   STALE_CONNECTION_REMOVAL_CLEANUP_STATUS,
+  STALE_CONNECTION_REMOVAL_STATUS,
 } from "./connectionRemovalStatusState.js";

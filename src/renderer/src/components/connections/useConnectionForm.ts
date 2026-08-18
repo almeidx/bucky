@@ -13,6 +13,7 @@ import type { ConnectionFormSecurityOptions } from "./connectionFormViewState.js
 
 interface UseConnectionFormOptions {
   connection?: ConnectionMetadata;
+  draft?: ConnectionFormValues;
   onSubmit(values: ConnectionFormValues): Promise<void>;
   onSubmitInvalid(values: ConnectionFormValues): void;
   securityOptions: ConnectionFormSecurityOptions;
@@ -20,6 +21,7 @@ interface UseConnectionFormOptions {
 
 export function useConnectionForm({
   connection,
+  draft,
   onSubmit,
   onSubmitInvalid,
   securityOptions,
@@ -29,7 +31,7 @@ export function useConnectionForm({
   const [regionEdited, setRegionEdited] = useState(initialEditedFields.region);
   const [addressingEdited, setAddressingEdited] = useState(initialEditedFields.addressing);
   const form = useForm({
-    defaultValues: connectionFormDefaultValues(connection),
+    defaultValues: draft ?? connectionFormDefaultValues(connection),
     onSubmit: async ({ value }) => {
       await onSubmit(value);
     },

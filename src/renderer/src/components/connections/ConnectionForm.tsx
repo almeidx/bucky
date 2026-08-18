@@ -12,6 +12,7 @@ import type { ConnectionFormSecurityOptions } from "./connectionFormViewState.js
 export function ConnectionForm({
   announceValidation,
   connection,
+  draft,
   error,
   importAvailable,
   importCandidates,
@@ -45,6 +46,7 @@ export function ConnectionForm({
     markRegionEdited,
   } = useConnectionForm({
     connection,
+    draft,
     onSubmit: async (values) => {
       setSubmissionPending(true);
       try {
@@ -105,7 +107,7 @@ export function ConnectionForm({
             onAcceptImportPlaintextWarning={onAcceptImportPlaintextWarning}
             onImportCandidate={onImportCandidate}
             onLoadImports={onLoadImports}
-            onRemove={onRemove}
+            onRemove={(savedConnection) => onRemove(savedConnection, form.state.values)}
             onTest={onTest}
           />
         </form>

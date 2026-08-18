@@ -20,11 +20,16 @@ export const source: ConnectionSelectionSource = {
   prefix: "logs/",
 };
 
-export function removalDialog(): Extract<DialogState, { kind: "confirm-remove-connection" }> {
+export function removalDialog(
+  removalConnection = connection(),
+  removalSource: ConnectionSelectionSource | undefined = source,
+  confirmationId = "removal-confirmation-1",
+): Extract<DialogState, { kind: "confirm-remove-connection" }> {
   return {
+    confirmationId,
     kind: "confirm-remove-connection",
-    connection: connection(),
-    source,
+    connection: removalConnection,
+    source: removalSource,
   };
 }
 

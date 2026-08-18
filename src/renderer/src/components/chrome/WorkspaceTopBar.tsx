@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 import { Separator } from "../ui/separator.js";
-import { SidebarTrigger } from "../ui/sidebar.js";
+import { SidebarTrigger, useSidebar } from "../ui/sidebar.js";
 import { WorkspaceTabStrip } from "./WorkspaceTabStrip.js";
 import { WorkspaceToolbar } from "./WorkspaceToolbar.js";
 import type { WorkspaceTopBarProps } from "./workspaceTopBarTypes.js";
@@ -39,7 +39,7 @@ export function WorkspaceTopBar({
     <div className="row-start-1">
       <header aria-label="Workspace controls" className="grid gap-2 px-3.5 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
-          <SidebarTrigger className="shrink-0" />
+          <WorkspaceSidebarTrigger />
           <WorkspaceTabStrip
             activeTab={activeTab}
             activatingTabId={activatingTabId}
@@ -76,4 +76,10 @@ export function WorkspaceTopBar({
       <Separator />
     </div>
   );
+}
+
+function WorkspaceSidebarTrigger(): ReactElement {
+  const { open, setOpen } = useSidebar();
+
+  return <SidebarTrigger className="shrink-0" onClick={() => setOpen(!open)} />;
 }

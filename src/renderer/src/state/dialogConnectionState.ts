@@ -9,8 +9,28 @@ import type {
 import type { ConnectionDialogSource, ConnectionSelectionSource } from "./dialogSources.js";
 import type { DialogFeedbackState } from "./dialogFeedbackState.js";
 
+export interface ConnectionDialogDraft {
+  displayName: string;
+  provider: ConnectionMetadata["provider"];
+  endpoint: string;
+  region: string;
+  addressing: ConnectionMetadata["addressing"];
+  accessKeyId: string;
+  secretAccessKey: string;
+  sessionToken: string;
+  sessionExpiresAt: string;
+  customCaBundlePath: string;
+  skipTlsVerify: boolean;
+  acceptedHttpWarning: boolean;
+  acceptedTlsWarning: boolean;
+  acceptPlaintextStorage: boolean;
+  pinnedBuckets: string;
+}
+
 export type ConnectionDialogState = DialogFeedbackState & {
   announceValidation?: boolean;
+  draft?: ConnectionDialogDraft;
+  focusRemoveOnOpen?: boolean;
   kind: "connection";
   connection?: ConnectionMetadata;
   testing?: boolean;
@@ -26,8 +46,10 @@ export type ConnectionDialogState = DialogFeedbackState & {
 };
 
 export type RemoveConnectionDialogState = DialogFeedbackState & {
+  confirmationId?: string;
   kind: "confirm-remove-connection";
   connection: ConnectionMetadata;
+  returnDialog?: ConnectionDialogState;
   source?: ConnectionSelectionSource;
 };
 

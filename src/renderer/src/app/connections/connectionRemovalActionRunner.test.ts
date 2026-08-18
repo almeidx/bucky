@@ -8,6 +8,7 @@ import {
   fallbackConnectionId,
   rendererSnapshot,
   removalDialog,
+  source,
   type RemoveConnection,
 } from "./connectionRemovalActionRunnerTestHelpers.js";
 
@@ -67,7 +68,9 @@ describe("connectionRemovalActionRunner", () => {
     expect(harness.appliedConfigSnapshots).toEqual([next]);
     expect(harness.dialog).toEqual({ kind: "none" });
     expect(harness.selectConnection).toHaveBeenCalledWith(fallbackConnectionId);
-    expect(harness.page.status).toBe("Connection removal failed: Fallback selection failed.");
+    expect(harness.page.status).toBe(
+      "Connection removed, but the next connection did not open: Fallback selection failed.",
+    );
   });
 
   it("records removal failures without closing the confirmation dialog", async () => {
@@ -85,9 +88,93 @@ describe("connectionRemovalActionRunner", () => {
 
     expect(harness.dialog).toEqual({
       ...dialog,
-      error: "Connection removal failed: Secret deletion failed.",
+      error: "Secret deletion failed.",
     });
     expect(harness.appliedConfigSnapshots).toEqual([]);
-    expect(harness.page.status).toBe("Connection removal failed: Secret deletion failed.");
+    expect(harness.page.status).toBe("Ready.");
+  });
+
+  it("rejects a removal when the saved connection changed after confirmation opened", async () => {
+    const changedConnection = {
+      ...connection(),
+      updatedAt: "2026-06-22T00:01:00.000Z",
+    };
+    const harness = createHarness({ snapshot: rendererSnapshot([changedConnection]) });
+
+    await harness.actions.confirmRemoveConnection();
+
+    expect(harness.api.removeConnection).not.toHaveBeenCalled();
+    expect(harness.dialog).toEqual({ kind: "none" });
+    expect(harness.page.status).toBe(
+      "Connection changed. Open connection settings again to continue.",
+    );
+  });
+
+  it("clears an inline failure while retrying", async () => {
+    const removal = testDeferred<ReturnType<typeof rendererSnapshot>>();
+    const dialog = { ...removalDialog(), error: "Secret deletion failed." };
+    const harness = createHarness({
+      api: { removeConnection: vi.fn<RemoveConnection>(() => removal.promise) },
+      dialog,
+    });
+
+    const pending = harness.actions.confirmRemoveConnection();
+
+    expect(harness.dialog).toEqual({ ...dialog, error: undefined });
+    removal.resolve(rendererSnapshot([]));
+    await pending;
+  });
+
+  it("does not write a late removal failure into a newer confirmation", async () => {
+    const removal = testDeferred<ReturnType<typeof rendererSnapshot>>();
+    const harness = createHarness({
+      api: { removeConnection: vi.fn<RemoveConnection>(() => removal.promise) },
+    });
+    const nextDialog = removalDialog(
+      connection(fallbackConnectionId),
+      { ...source, connectionId: fallbackConnectionId },
+      "removal-confirmation-2",
+    );
+
+    const pending = harness.actions.confirmRemoveConnection();
+    harness.setDialog(nextDialog);
+    removal.reject(new Error("Late secret deletion failure."));
+    await pending;
+
+    expect(harness.dialog).toEqual(nextDialog);
+    expect(harness.page.status).toBe("Ready.");
+  });
+
+  it("does not close a newer confirmation when an earlier removal succeeds late", async () => {
+    const removal = testDeferred<ReturnType<typeof rendererSnapshot>>();
+    const harness = createHarness({
+      api: { removeConnection: vi.fn<RemoveConnection>(() => removal.promise) },
+    });
+    const nextDialog = removalDialog(
+      connection(fallbackConnectionId),
+      { ...source, connectionId: fallbackConnectionId },
+      "removal-confirmation-2",
+    );
+
+    const pending = harness.actions.confirmRemoveConnection();
+    harness.setDialog(nextDialog);
+    removal.resolve(rendererSnapshot([connection(fallbackConnectionId)]));
+    await pending;
+
+    expect(harness.dialog).toEqual(nextDialog);
   });
 });
+
+function testDeferred<T>(): {
+  promise: Promise<T>;
+  reject(reason?: unknown): void;
+  resolve(value: T): void;
+} {
+  let reject!: (reason?: unknown) => void;
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise;
+    reject = rejectPromise;
+  });
+  return { promise, reject, resolve };
+}

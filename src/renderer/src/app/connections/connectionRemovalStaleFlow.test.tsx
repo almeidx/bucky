@@ -61,7 +61,7 @@ describe("connection removal stale flow", () => {
 
     await user.click(screen.getByRole("button", { name: "Edit active connection" }));
     await user.click(screen.getByRole("button", { name: "Remove connection" }));
-    const dialog = await screen.findByRole("alertdialog", { name: "Remove Connection" });
+    const dialog = await screen.findByRole("alertdialog", { name: "Remove “AWS”?" });
 
     await waitFor(() => expect(pushSnapshot).toBeDefined());
     act(() => {
@@ -73,7 +73,7 @@ describe("connection removal stale flow", () => {
 
     await waitFor(() => expect(api.removeConnection).toHaveBeenCalledWith(connectionId));
     expect(api.updateTab).not.toHaveBeenCalled();
-    expect(screen.queryByRole("alertdialog", { name: "Remove Connection" })).toBeNull();
+    expect(screen.queryByRole("alertdialog", { name: "Remove “AWS”?" })).toBeNull();
     expect(screen.queryByLabelText("Select connection AWS")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Select connection Archive Account")).toBeInTheDocument();
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("archive/");
@@ -154,7 +154,7 @@ describe("connection removal stale flow", () => {
       await screen.findByText("View state changed. Repeat the action to continue."),
     ).toBeInTheDocument();
     expect(screen.getByLabelText("Connection count: 0")).toHaveTextContent("0");
-    expect(screen.queryByRole("alertdialog", { name: "Remove Connection" })).toBeNull();
+    expect(screen.queryByRole("alertdialog", { name: "Remove “AWS”?" })).toBeNull();
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("");
     expect(screen.queryByText("manifest.json")).toBeInTheDocument();
   });

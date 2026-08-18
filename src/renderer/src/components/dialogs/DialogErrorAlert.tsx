@@ -2,15 +2,21 @@ import { CircleAlert } from "lucide-react";
 import type { ReactElement } from "react";
 import { Alert, AlertDescription, AlertTitle } from "#components/ui/alert";
 
-export function DialogErrorAlert({ message }: { message?: string }): ReactElement | null {
+export function DialogErrorAlert({
+  message,
+  title = "Action failed",
+}: {
+  message?: string;
+  title?: string;
+}): ReactElement | null {
   if (!message) {
     return null;
   }
 
   return (
-    <Alert aria-label="Action failed" role="alert" variant="destructive">
+    <Alert aria-label={title} role="alert" variant="destructive">
       <CircleAlert aria-hidden="true" />
-      <AlertTitle>Action failed</AlertTitle>
+      <AlertTitle>{title}</AlertTitle>
       <AlertDescription>{message}</AlertDescription>
     </Alert>
   );

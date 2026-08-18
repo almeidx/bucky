@@ -5,7 +5,10 @@ import type { ConnectionFormProps, ConnectionFormValues } from "./connectionForm
 import { connectionFormViewState } from "./connectionFormViewState.js";
 import type { ConnectionFormApi } from "./useConnectionForm.js";
 
-interface ConnectionFormContentProps extends Omit<ConnectionFormProps, "onSubmit"> {
+interface ConnectionFormContentProps extends Omit<
+  ConnectionFormProps,
+  "draft" | "onRemove" | "onSubmit"
+> {
   form: ConnectionFormApi;
   keyringAvailable: boolean | undefined;
   plaintextConsentRequired: boolean | undefined;
@@ -14,6 +17,7 @@ interface ConnectionFormContentProps extends Omit<ConnectionFormProps, "onSubmit
   markAddressingEdited(): void;
   markEndpointEdited(): void;
   markRegionEdited(): void;
+  onRemove(connection: NonNullable<ConnectionFormProps["connection"]>): void;
 }
 
 export function ConnectionFormContent({

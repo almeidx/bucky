@@ -3,28 +3,14 @@ import type {
   ImportCandidate,
   ValidationResult,
 } from "../../../../shared/types.js";
+import type { ConnectionDialogDraft } from "../../state/dialogConnectionState.js";
 
-export interface ConnectionFormValues {
-  displayName: string;
-  provider: ConnectionMetadata["provider"];
-  endpoint: string;
-  region: string;
-  addressing: ConnectionMetadata["addressing"];
-  accessKeyId: string;
-  secretAccessKey: string;
-  sessionToken: string;
-  sessionExpiresAt: string;
-  customCaBundlePath: string;
-  skipTlsVerify: boolean;
-  acceptedHttpWarning: boolean;
-  acceptedTlsWarning: boolean;
-  acceptPlaintextStorage: boolean;
-  pinnedBuckets: string;
-}
+export type ConnectionFormValues = ConnectionDialogDraft;
 
 export interface ConnectionFormProps {
   announceValidation?: boolean;
   connection?: ConnectionMetadata;
+  draft?: ConnectionFormValues;
   error?: string;
   importAvailable: boolean;
   importCandidates?: ImportCandidate[];
@@ -44,5 +30,5 @@ export interface ConnectionFormProps {
   onLoadImports(): Promise<void>;
   onSubmit(values: ConnectionFormValues): Promise<void>;
   onTest(): Promise<void>;
-  onRemove(connection: ConnectionMetadata): void;
+  onRemove(connection: ConnectionMetadata, draft: ConnectionFormValues): void;
 }

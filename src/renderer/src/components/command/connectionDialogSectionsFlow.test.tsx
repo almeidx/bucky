@@ -63,7 +63,16 @@ describe("connection dialog sections flow", () => {
 
     await user.click(removeButton);
 
-    dialog = await screen.findByRole("alertdialog", { name: "Remove Connection" });
+    dialog = await screen.findByRole("alertdialog", { name: "Remove “AWS”?" });
+    expect(within(dialog).getByRole("heading", { name: "Remove “AWS”?" })).toHaveClass(
+      "break-words",
+    );
+    expect(dialog.querySelector('[data-slot="alert-dialog-description"]')).toHaveClass(
+      "break-words",
+    );
+    expect(dialog).toHaveAccessibleDescription(
+      "AWS S3 · https://s3.amazonaws.com/ · us-east-1 · AKIA...TEST. Bucky will delete this saved connection and its stored secret; buckets and objects are unchanged.",
+    );
     const cancelButton = within(dialog).getByRole("button", {
       name: "Cancel remove connection",
     });

@@ -9,11 +9,19 @@ import { DialogRenderer } from "./DialogRenderer.js";
 import type { DialogRendererContentProps, DialogRendererProps } from "./DialogRenderer.types.js";
 
 const dialogContentMock = vi.hoisted(() => vi.fn<(props: DialogRendererContentProps) => void>());
+const renderedDialogKinds = vi.hoisted(() => vi.fn<(kind: string) => void>());
 const confirmationFrameMock = vi.hoisted(() => vi.fn<(kind: string) => void>());
 
 vi.mock("./DialogContent.js", () => ({
-  DialogContent({ props }: { props: DialogRendererContentProps }) {
+  DialogContent({
+    dialog,
+    props,
+  }: {
+    dialog: { kind: string };
+    props: DialogRendererContentProps;
+  }) {
     dialogContentMock(props);
+    renderedDialogKinds(dialog.kind);
     return null;
   },
 }));
@@ -35,6 +43,7 @@ describe("DialogRenderer", () => {
   afterEach(() => {
     cleanup();
     dialogContentMock.mockClear();
+    renderedDialogKinds.mockClear();
     confirmationFrameMock.mockClear();
     resetDialog();
     resetRendererSnapshot();
