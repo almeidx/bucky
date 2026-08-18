@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { ConnectionFormSections } from "./ConnectionFormSections.js";
+import type { ProviderTemplateFieldUpdates } from "./connectionFormInitialState.js";
 import type { ConnectionFormProps, ConnectionFormValues } from "./connectionFormTypes.js";
 import { connectionFormViewState } from "./connectionFormViewState.js";
 import type { ConnectionFormApi } from "./useConnectionForm.js";
@@ -8,7 +9,7 @@ interface ConnectionFormContentProps extends Omit<ConnectionFormProps, "onSubmit
   form: ConnectionFormApi;
   keyringAvailable: boolean | undefined;
   plaintextConsentRequired: boolean | undefined;
-  applyProviderTemplate(provider: ConnectionFormValues["provider"]): void;
+  applyProviderTemplate(provider: ConnectionFormValues["provider"]): ProviderTemplateFieldUpdates;
   markAddressingEdited(): void;
   markEndpointEdited(): void;
   markRegionEdited(): void;

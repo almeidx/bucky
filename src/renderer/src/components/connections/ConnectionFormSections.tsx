@@ -6,6 +6,7 @@ import { ConnectionFormFieldGroups } from "./ConnectionFormFieldGroups.js";
 import { ConnectionFormHeader } from "./ConnectionFormHeader.js";
 import { ConnectionFormImportSlot } from "./ConnectionFormImportSlot.js";
 import { ConnectionValidationResult } from "./ConnectionValidationResult.js";
+import type { ProviderTemplateFieldUpdates } from "./connectionFormInitialState.js";
 import type { ConnectionFormProps, ConnectionFormValues } from "./connectionFormTypes.js";
 import type { ConnectionFormViewState } from "./connectionFormViewState.js";
 import type { ConnectionFormApi } from "./useConnectionForm.js";
@@ -17,7 +18,7 @@ interface ConnectionFormSectionsProps extends Omit<ConnectionFormProps, "onSubmi
   showPlaintextConsentError: boolean;
   values: ConnectionFormValues;
   viewState: ConnectionFormViewState;
-  applyProviderTemplate(provider: ConnectionFormValues["provider"]): void;
+  applyProviderTemplate(provider: ConnectionFormValues["provider"]): ProviderTemplateFieldUpdates;
   markAddressingEdited(): void;
   markEndpointEdited(): void;
   markRegionEdited(): void;
@@ -76,6 +77,7 @@ export function ConnectionFormSections({
         />
         <ConnectionFormFieldGroups
           form={form}
+          isCreatingConnection={!connection}
           showPlaintextConsentError={showPlaintextConsentError}
           values={values}
           viewState={viewState}

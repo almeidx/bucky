@@ -8,7 +8,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ConnectionBucketsSection } from "./ConnectionBucketsSection.js";
 import { ConnectionEndpointAddressFields } from "./ConnectionEndpointAddressFields.js";
 import { ConnectionEndpointIdentityFields } from "./ConnectionEndpointIdentityFields.js";
-import { connectionFormDefaultValues } from "./connectionFormInitialState.js";
+import {
+  connectionFormDefaultValues,
+  type ProviderTemplateFieldUpdates,
+} from "./connectionFormInitialState.js";
 import type { ConnectionFormValues } from "./connectionFormTypes.js";
 import type { ConnectionFormApi } from "./useConnectionForm.js";
 
@@ -17,13 +20,16 @@ describe("Connection endpoint fields", () => {
 
   it("updates identity fields and applies provider templates", async () => {
     const user = userEvent.setup();
-    const applyProviderTemplate = vi.fn<(provider: ConnectionFormValues["provider"]) => void>();
+    const applyProviderTemplate = vi.fn<
+      (_provider: ConnectionFormValues["provider"]) => ProviderTemplateFieldUpdates
+    >(() => ({}));
 
     render(
       <EndpointFieldHarness>
         {(form) => (
           <ConnectionEndpointIdentityFields
             form={form}
+            isCreatingConnection
             applyProviderTemplate={applyProviderTemplate}
           />
         )}

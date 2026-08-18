@@ -15,20 +15,38 @@ describe("connection form provider template flow", () => {
 
     await user.click(await screen.findByRole("button", { name: "New connection" }));
 
-    await user.selectOptions(screen.getByLabelText("Provider"), "cloudflare-r2");
+    const provider = screen.getByLabelText("Provider");
+    expect(provider).toHaveAccessibleDescription(
+      "The initial template sets Region to us-east-1 and Addressing style to Path-style; Endpoint URL starts empty. Switching providers sets only untouched Endpoint URL, Region, and Addressing style values.",
+    );
+    expect(screen.getByRole("status", { name: "Template application feedback" }).textContent).toBe(
+      "",
+    );
+
+    await user.selectOptions(provider, "cloudflare-r2");
+    expect(provider).toHaveFocus();
     expect(screen.getByLabelText("Endpoint URL")).toHaveValue(
       "https://<account-id>.r2.cloudflarestorage.com",
     );
     expect(screen.getByLabelText("Region")).toHaveValue("auto");
     expect(screen.getByLabelText("Addressing style")).toHaveValue("path");
+    expect(provider).toHaveAccessibleDescription(
+      "R2 signs with region auto and the account endpoint; path-style is the safest default. Switching providers sets only untouched Endpoint URL, Region, and Addressing style values.",
+    );
+    expect(screen.getByRole("status", { name: "Template application feedback" })).toHaveTextContent(
+      "Set Endpoint URL, Region, and Addressing style from this template. Replace <account-id> in Endpoint URL before saving.",
+    );
 
     await user.clear(screen.getByLabelText("Endpoint URL"));
     await user.type(screen.getByLabelText("Endpoint URL"), "https://objects.example.test");
-    await user.selectOptions(screen.getByLabelText("Provider"), "aws-s3");
+    await user.selectOptions(provider, "aws-s3");
 
     expect(screen.getByLabelText("Endpoint URL")).toHaveValue("https://objects.example.test");
     expect(screen.getByLabelText("Region")).toHaveValue("us-east-1");
     expect(screen.getByLabelText("Addressing style")).toHaveValue("virtual");
+    expect(screen.getByRole("status", { name: "Template application feedback" })).toHaveTextContent(
+      "Set Region and Addressing style from this template. Kept your Endpoint URL.",
+    );
   });
 
   it("does not overwrite edited region or addressing values when provider changes", async () => {
@@ -46,5 +64,19 @@ describe("connection form provider template flow", () => {
     expect(screen.getByLabelText("Endpoint URL")).toHaveValue("https://minio.example.local");
     expect(screen.getByLabelText("Region")).toHaveValue("eu-custom-1");
     expect(screen.getByLabelText("Addressing style")).toHaveValue("virtual");
+    expect(screen.getByRole("status", { name: "Template application feedback" })).toHaveTextContent(
+      "Set Endpoint URL from this template. Kept your Region and Addressing style.",
+    );
+
+    await user.clear(screen.getByLabelText("Endpoint URL"));
+    await user.type(screen.getByLabelText("Endpoint URL"), "https://objects.example.test");
+    await user.selectOptions(screen.getByLabelText("Provider"), "aws-s3");
+
+    expect(screen.getByLabelText("Endpoint URL")).toHaveValue("https://objects.example.test");
+    expect(screen.getByLabelText("Region")).toHaveValue("eu-custom-1");
+    expect(screen.getByLabelText("Addressing style")).toHaveValue("virtual");
+    expect(screen.getByRole("status", { name: "Template application feedback" })).toHaveTextContent(
+      "Kept your Endpoint URL, Region, and Addressing style.",
+    );
   });
 });
