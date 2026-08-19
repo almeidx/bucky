@@ -1,12 +1,11 @@
 import { Upload } from "lucide-react";
 import type { ReactElement } from "react";
 import { Alert, AlertDescription } from "#components/ui/alert";
+import { useDraggingUpload } from "../../state/appUiStore.js";
 
-interface UploadDropHintProps {
-  visible: boolean;
-}
+export function UploadDropHint(): ReactElement | null {
+  const visible = useDraggingUpload();
 
-export function UploadDropHint({ visible }: UploadDropHintProps): ReactElement | null {
   if (!visible) {
     return null;
   }

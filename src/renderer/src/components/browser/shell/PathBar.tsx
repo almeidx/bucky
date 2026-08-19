@@ -1,4 +1,4 @@
-import { FormEvent, ReactElement, RefObject, useEffect, useState } from "react";
+import { FormEvent, ReactElement, RefObject, useState } from "react";
 import {
   InputGroup,
   InputGroupAddon,
@@ -17,10 +17,14 @@ export function PathBar({
   onSubmit(value: string): Promise<void>;
 }): ReactElement {
   const [draft, setDraft] = useState(value);
+  const [navigatedValue, setNavigatedValue] = useState(value);
 
-  useEffect(() => {
+  // Adjust during render rather than in an effect: an effect renders the stale
+  // draft once before correcting it, which flashes the previous prefix.
+  if (value !== navigatedValue) {
+    setNavigatedValue(value);
     setDraft(value);
-  }, [value]);
+  }
 
   function submitPath(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
