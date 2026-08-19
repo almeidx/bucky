@@ -16,59 +16,88 @@ describe("SidebarBucketNotice", () => {
     render(
       <SidebarBucketNotice
         notice={{
-          ariaLive: "polite",
           kind: "loading",
           message: "Loading buckets.",
-          role: "status",
+          refreshing: false,
           showRetry: false,
         }}
+        onAddManualBucket={vi.fn<() => void>()}
         onRefreshBuckets={vi.fn<(connection: ConnectionMetadata) => void>()}
       />,
     );
 
     const notice = screen.getByRole("status");
-    expect(notice).toHaveAttribute("aria-live", "polite");
     expect(within(notice).getByText("Loading buckets.")).toHaveClass("shimmer");
     expect(notice).not.toHaveAttribute("data-slot", "alert");
     expect(notice.querySelector('[data-slot="spinner"]')).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Retry bucket refresh" })).not.toBeInTheDocument();
   });
 
+  it("renders retained refresh as one polite spinner status", () => {
+    render(
+      <SidebarBucketNotice
+        notice={{
+          kind: "loading",
+          message: "Refreshing buckets; current results remain available.",
+          refreshing: true,
+          showRetry: false,
+        }}
+        onAddManualBucket={vi.fn<() => void>()}
+        onRefreshBuckets={vi.fn<(connection: ConnectionMetadata) => void>()}
+      />,
+    );
+
+    const notice = screen.getByRole("status");
+    expect(within(notice).getByText(/Refreshing buckets/u)).not.toHaveClass("shimmer");
+    expect(notice.querySelector('[data-slot="spinner"]')).toBeInTheDocument();
+  });
+
   it("renders an assertive failure alert and retries the active connection", async () => {
     const activeConnection = makeConnection();
+    const onAddManualBucket = vi.fn<() => void>();
     const onRefreshBuckets = vi.fn<(connection: ConnectionMetadata) => void>();
     const user = userEvent.setup();
 
     render(
-      <SidebarBucketNotice
-        activeConnection={activeConnection}
-        notice={{
-          ariaLive: "assertive",
-          kind: "error",
-          message: "Bucket discovery denied.",
-          role: "alert",
-          showRetry: true,
-          title: "Bucket discovery failed",
-        }}
-        onRefreshBuckets={onRefreshBuckets}
-      />,
+      <>
+        <button data-bucket-actions-trigger type="button">
+          Bucket actions
+        </button>
+        <SidebarBucketNotice
+          activeConnection={activeConnection}
+          notice={{
+            kind: "error",
+            message: "Bucket discovery denied.",
+            recovery: "Add a bucket manually when ListBuckets is unavailable.",
+            refreshing: false,
+            showRetry: true,
+            title: "Bucket discovery failed",
+          }}
+          onAddManualBucket={onAddManualBucket}
+          onRefreshBuckets={onRefreshBuckets}
+        />
+      </>,
     );
 
     const notice = screen.getByRole("alert");
-    expect(notice).toHaveAttribute("aria-live", "assertive");
     expect(within(notice).getByText("Bucket discovery failed")).toHaveAttribute(
       "data-slot",
       "alert-title",
     );
-    expect(within(notice).getByText("Bucket discovery denied.")).toHaveAttribute(
+    expect(within(notice).getByText("Bucket discovery denied.").parentElement).toHaveAttribute(
       "data-slot",
       "alert-description",
     );
+    expect(within(notice).getByText(/ListBuckets is unavailable/u)).toBeInTheDocument();
 
     const retry = within(notice).getByRole("button", { name: "Retry bucket refresh" });
     expect(retry).toHaveAttribute("data-slot", "button");
     await user.click(retry);
 
     expect(onRefreshBuckets).toHaveBeenCalledWith(activeConnection);
+    expect(screen.getByRole("button", { name: "Bucket actions" })).toHaveFocus();
+
+    await user.click(within(notice).getByRole("button", { name: "Add manual bucket" }));
+    expect(onAddManualBucket).toHaveBeenCalledOnce();
   });
 });

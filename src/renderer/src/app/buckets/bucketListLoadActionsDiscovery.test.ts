@@ -59,5 +59,10 @@ describe("bucketListLoadActions discovery", () => {
       message: "Bucket discovery denied.",
       title: "Bucket refresh failed",
     });
+    expect(harness.noticeUpdates[0]).toEqual({
+      kind: "loading",
+      message: "Refreshing buckets.",
+      refreshing: true,
+    });
   });
 });

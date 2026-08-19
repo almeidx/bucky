@@ -1,19 +1,27 @@
 import type { BucketSummary, NormalizedError } from "../../../../shared/types.js";
 import type { BucketListNotice } from "../../state/bucketListStore.js";
-import { bucketDiscoveryErrorMessage } from "../state/appErrorState.js";
+import { bucketDiscoveryErrorMessage, normalizedProviderError } from "../state/appErrorState.js";
 import { upsertVisibleBucket } from "../state/appCollectionState.js";
 
-export function loadingBucketListNotice(): BucketListNotice {
-  return { kind: "loading", message: "Loading buckets." };
+export function loadingBucketListNotice(refreshing = false): BucketListNotice {
+  return refreshing
+    ? {
+        kind: "loading",
+        message: "Refreshing buckets.",
+        refreshing: true,
+      }
+    : { kind: "loading", message: "Loading buckets." };
 }
 
 export function bucketDiscoveryFailedNotice(
   error: unknown,
   preserveOnError?: boolean,
 ): BucketListNotice {
+  const recovery = normalizedProviderError(error)?.hint;
   return {
     kind: "error",
     message: bucketDiscoveryErrorMessage(error),
+    ...(recovery ? { recovery } : {}),
     title: preserveOnError ? "Bucket refresh failed" : "Bucket discovery failed",
   };
 }

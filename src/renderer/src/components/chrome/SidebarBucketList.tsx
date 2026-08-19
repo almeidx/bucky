@@ -19,12 +19,14 @@ interface SidebarBucketListProps extends Pick<
 > {
   buckets: BucketSummary[];
   loading: boolean;
+  onBucketFocus(name: string): void;
   rows: SidebarBucketRowModel[];
 }
 
 export function SidebarBucketList({
   buckets,
   loading,
+  onBucketFocus,
   rows,
   onBucketAuxClick,
   onBucketContextMenu,
@@ -45,7 +47,7 @@ export function SidebarBucketList({
   }
 
   return (
-    <SidebarMenu>
+    <SidebarMenu aria-label="Buckets">
       {rows.map((bucket) => {
         const sourceBucket = buckets.find((item) => item.name === bucket.name);
         const description = buildSidebarRowDescriptionModel("bucket", bucket.name, [
@@ -62,10 +64,12 @@ export function SidebarBucketList({
                   aria-describedby={description.ariaDescribedBy}
                   aria-label={`Open bucket ${bucket.name}`}
                   className="pr-20"
+                  data-bucket-name={bucket.name}
                   isActive={bucket.active}
                   onAuxClick={(event) => onBucketAuxClick(bucket.name, event)}
                   onClick={() => onChooseBucket(bucket.name)}
                   onContextMenu={(event) => onBucketContextMenu(sourceBucket, event)}
+                  onFocus={() => onBucketFocus(bucket.name)}
                   size="lg"
                   type="button"
                 >

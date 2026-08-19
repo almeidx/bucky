@@ -22,9 +22,15 @@ describe("bucketListState", () => {
       kind: "loading",
       message: "Loading buckets.",
     });
+    expect(loadingBucketListNotice(true)).toEqual({
+      kind: "loading",
+      message: "Refreshing buckets.",
+      refreshing: true,
+    });
     expect(bucketDiscoveryFailedNotice(normalizedError)).toEqual({
       kind: "error",
       message: "Bucket discovery was denied.",
+      recovery: "Manually pin buckets when ListBuckets is unavailable.",
       title: "Bucket discovery failed",
     });
     expect(bucketDiscoveryFailedNotice(new Error("ListBuckets is disabled."), true)).toEqual({
@@ -69,6 +75,7 @@ describe("bucketListState", () => {
     expect(visibleBucketDiscoveryFailedNotice(normalizedError, true)).toEqual({
       kind: "error",
       message: "Bucket discovery was denied.",
+      recovery: "Manually pin buckets when ListBuckets is unavailable.",
       title: "Bucket discovery failed",
     });
   });

@@ -125,6 +125,7 @@ describe("real context menu triggers", () => {
               },
             ]}
             onBucketAuxClick={vi.fn<() => void>()}
+            onBucketFocus={vi.fn<(name: string) => void>()}
             onBucketContextMenu={(_bucket, event) =>
               showBucketContextMenu({
                 ...menu,

@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu.js";
 import { SidebarGroupAction, SidebarGroupLabel } from "../ui/sidebar.js";
+import { Spinner } from "../ui/spinner.js";
 import type { SidebarBucketActions } from "./sidebarTypes.js";
 
 interface SidebarBucketSectionHeaderProps extends Pick<
@@ -18,12 +19,16 @@ interface SidebarBucketSectionHeaderProps extends Pick<
   "onAddManualBucket" | "onRefreshBuckets"
 > {
   activeConnection?: ConnectionMetadata;
-  countLabel: string;
+  announceCount: boolean;
+  countLabel?: string;
+  refreshing: boolean;
 }
 
 export function SidebarBucketSectionHeader({
   activeConnection,
+  announceCount,
   countLabel,
+  refreshing,
   onAddManualBucket,
   onRefreshBuckets,
 }: SidebarBucketSectionHeaderProps): ReactElement {
@@ -31,22 +36,39 @@ export function SidebarBucketSectionHeader({
     <>
       <SidebarGroupLabel className="gap-2">
         <span>Buckets</span>
-        <Badge aria-label={`Bucket count: ${countLabel}`} variant="secondary">
-          {countLabel}
-        </Badge>
+        {countLabel !== undefined && (
+          <Badge
+            key={announceCount ? "settled" : "pending"}
+            aria-label={`Bucket count: ${countLabel}`}
+            role={announceCount ? "status" : undefined}
+            variant="secondary"
+          >
+            {countLabel}
+          </Badge>
+        )}
       </SidebarGroupLabel>
       {activeConnection && (
         <DropdownMenu>
           <DropdownMenuTrigger
-            render={<SidebarGroupAction aria-label="Bucket actions" type="button" />}
+            render={
+              <SidebarGroupAction
+                aria-label="Bucket actions"
+                className="top-2.5 right-2.5 size-7"
+                data-bucket-actions-trigger
+                type="button"
+              />
+            }
           >
             <Ellipsis />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
+          <DropdownMenuContent align="end" className="min-w-44">
             <DropdownMenuGroup>
               <DropdownMenuLabel>Bucket actions</DropdownMenuLabel>
-              <DropdownMenuItem onClick={() => onRefreshBuckets(activeConnection)}>
-                <RefreshCw />
+              <DropdownMenuItem
+                disabled={refreshing}
+                onClick={() => onRefreshBuckets(activeConnection)}
+              >
+                {refreshing ? <Spinner aria-hidden="true" /> : <RefreshCw />}
                 Refresh buckets
               </DropdownMenuItem>
               <DropdownMenuItem onClick={onAddManualBucket}>

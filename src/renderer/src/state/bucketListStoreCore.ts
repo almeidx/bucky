@@ -4,6 +4,8 @@ import type { BucketSummary } from "../../../shared/types.js";
 export interface BucketListNotice {
   kind: "loading" | "error";
   message: string;
+  recovery?: string;
+  refreshing?: boolean;
   title?: string;
 }
 

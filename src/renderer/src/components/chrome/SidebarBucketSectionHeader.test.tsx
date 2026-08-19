@@ -21,7 +21,9 @@ describe("SidebarBucketSectionHeader", () => {
     render(
       <SidebarBucketSectionHeader
         activeConnection={activeConnection}
+        announceCount
         countLabel="2"
+        refreshing={false}
         onAddManualBucket={onAddManualBucket}
         onRefreshBuckets={onRefreshBuckets}
       />,
@@ -51,7 +53,9 @@ describe("SidebarBucketSectionHeader", () => {
     render(
       <SidebarBucketSectionHeader
         activeConnection={activeConnection}
+        announceCount
         countLabel="1"
+        refreshing={false}
         onAddManualBucket={onAddManualBucket}
         onRefreshBuckets={vi.fn<(connection: ConnectionMetadata) => void>()}
       />,
@@ -66,7 +70,9 @@ describe("SidebarBucketSectionHeader", () => {
   it("omits connection-scoped actions when there is no active connection", () => {
     render(
       <SidebarBucketSectionHeader
+        announceCount
         countLabel="0"
+        refreshing={false}
         onAddManualBucket={vi.fn<() => void>()}
         onRefreshBuckets={vi.fn<(connection: ConnectionMetadata) => void>()}
       />,
@@ -74,5 +80,33 @@ describe("SidebarBucketSectionHeader", () => {
 
     expect(screen.getByLabelText("Bucket count: 0")).toHaveAttribute("data-slot", "badge");
     expect(screen.queryByRole("button", { name: "Bucket actions" })).not.toBeInTheDocument();
+  });
+
+  it("hides an unknown count and disables repeated refresh while refreshing", async () => {
+    const activeConnection = makeConnection();
+    const onRefreshBuckets = vi.fn<(connection: ConnectionMetadata) => void>();
+    const user = userEvent.setup();
+
+    render(
+      <SidebarBucketSectionHeader
+        activeConnection={activeConnection}
+        announceCount={false}
+        refreshing
+        onAddManualBucket={vi.fn<() => void>()}
+        onRefreshBuckets={onRefreshBuckets}
+      />,
+    );
+
+    expect(screen.queryByLabelText(/Bucket count:/u)).not.toBeInTheDocument();
+    const actions = screen.getByRole("button", { name: "Bucket actions" });
+    expect(actions).toHaveClass("size-7");
+
+    await user.click(actions);
+    const refresh = screen.getByRole("menuitem", { name: "Refresh buckets" });
+    expect(refresh).toHaveAttribute("data-disabled");
+    expect(refresh.querySelector('[data-slot="spinner"]')).toBeInTheDocument();
+    expect(refresh.closest('[data-slot="dropdown-menu-content"]')).toHaveClass("min-w-44");
+    await user.click(refresh);
+    expect(onRefreshBuckets).not.toHaveBeenCalled();
   });
 });

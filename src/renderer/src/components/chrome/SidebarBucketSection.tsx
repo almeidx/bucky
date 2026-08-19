@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import { type ReactElement, useLayoutEffect, useRef } from "react";
 import type {
   BrowseTabState,
   BucketSummary,
@@ -6,9 +6,11 @@ import type {
 } from "../../../../shared/types.js";
 import type { BucketListNotice } from "../../state/bucketListStore.js";
 import { SidebarGroup, SidebarGroupContent } from "../ui/sidebar.js";
+import { SidebarBucketEmptyState } from "./SidebarBucketEmptyState.js";
 import { SidebarBucketList } from "./SidebarBucketList.js";
 import { SidebarBucketNotice } from "./SidebarBucketNotice.js";
 import { SidebarBucketSectionHeader } from "./SidebarBucketSectionHeader.js";
+import { focusBucketListFallback } from "./sidebarBucketFocus.js";
 import { buildSidebarBucketSectionModel } from "./sidebarBucketSectionModel.js";
 import type { SidebarBucketActions } from "./sidebarTypes.js";
 
@@ -30,6 +32,7 @@ export function SidebarBucketSection({
   onChooseBucket,
   onRefreshBuckets,
 }: SidebarBucketSectionProps): ReactElement {
+  const focusedBucketRef = useRef<string | undefined>(undefined);
   const model = buildSidebarBucketSectionModel({
     activeBucket: activeTab?.bucket,
     buckets,
@@ -37,11 +40,25 @@ export function SidebarBucketSection({
     canRetryNotice: Boolean(activeConnection),
   });
 
+  useLayoutEffect(() => {
+    const focusedBucket = focusedBucketRef.current;
+    if (!focusedBucket || model.rows.some((bucket) => bucket.name === focusedBucket)) {
+      return;
+    }
+    focusedBucketRef.current = undefined;
+    const activeElement = document.activeElement;
+    if (!activeElement || activeElement === document.body || !activeElement.isConnected) {
+      focusBucketListFallback();
+    }
+  }, [model.rows]);
+
   return (
     <SidebarGroup>
       <SidebarBucketSectionHeader
         activeConnection={activeConnection}
+        announceCount={model.announceCount}
         countLabel={model.countLabel}
+        refreshing={model.refreshing}
         onAddManualBucket={onAddManualBucket}
         onRefreshBuckets={onRefreshBuckets}
       />
@@ -49,16 +66,28 @@ export function SidebarBucketSection({
         <SidebarBucketNotice
           activeConnection={activeConnection}
           notice={model.notice}
+          onAddManualBucket={onAddManualBucket}
           onRefreshBuckets={onRefreshBuckets}
         />
-        <SidebarBucketList
-          buckets={buckets}
-          loading={model.notice?.kind === "loading"}
-          rows={model.rows}
-          onBucketAuxClick={onBucketAuxClick}
-          onBucketContextMenu={onBucketContextMenu}
-          onChooseBucket={onChooseBucket}
-        />
+        {model.showEmpty && activeConnection ? (
+          <SidebarBucketEmptyState
+            activeConnection={activeConnection}
+            onAddManualBucket={onAddManualBucket}
+            onRefreshBuckets={onRefreshBuckets}
+          />
+        ) : (
+          <SidebarBucketList
+            buckets={buckets}
+            loading={model.notice?.kind === "loading"}
+            onBucketFocus={(name) => {
+              focusedBucketRef.current = name;
+            }}
+            rows={model.rows}
+            onBucketAuxClick={onBucketAuxClick}
+            onBucketContextMenu={onBucketContextMenu}
+            onChooseBucket={onChooseBucket}
+          />
+        )}
       </SidebarGroupContent>
     </SidebarGroup>
   );
