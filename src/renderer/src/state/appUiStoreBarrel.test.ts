@@ -13,6 +13,7 @@ describe("appUiStore barrel", () => {
   it("keeps action exports wired to the split module", () => {
     expect(barrel.resetAppUi).toBe(actions.resetAppUi);
     expect(barrel.setDraggingUpload).toBe(actions.setDraggingUpload);
+    expect(barrel.setOpeningBucket).toBe(actions.setOpeningBucket);
     expect(barrel.setStartupError).toBe(actions.setStartupError);
     expect(barrel.setSwitchingConnectionId).toBe(actions.setSwitchingConnectionId);
     expect(barrel.setTestingConnectionId).toBe(actions.setTestingConnectionId);
@@ -21,6 +22,7 @@ describe("appUiStore barrel", () => {
   it("keeps selector hook exports wired to the split module", () => {
     expect(barrel.useAppUiState).toBe(selectors.useAppUiState);
     expect(barrel.useDraggingUpload).toBe(selectors.useDraggingUpload);
+    expect(barrel.useOpeningBucket).toBe(selectors.useOpeningBucket);
     expect(barrel.useStartupError).toBe(selectors.useStartupError);
     expect(barrel.useSwitchingConnectionId).toBe(selectors.useSwitchingConnectionId);
     expect(barrel.useTestingConnectionId).toBe(selectors.useTestingConnectionId);

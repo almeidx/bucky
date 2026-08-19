@@ -33,6 +33,7 @@ describe("app browser core listing action input builders", () => {
     expect(input.pageListRequests).toBe(options.browserRequests.pageList);
     expect(input.promptForRegionAdoption).toBe(options.regionPromptActions.promptForRegionAdoption);
     expect(input.setObjectPage).toBe(options.setters.setObjectPage);
+    expect(input.setOpeningBucket).toBe(options.setters.setOpeningBucket);
     expect(input.updateVisibleBucketStatus).toBe(options.bucketActions.updateVisibleBucketStatus);
   });
 
@@ -58,6 +59,7 @@ describe("app browser core listing action input builders", () => {
     expect(input.refreshPrefix).toBe(prefixPageListActions.refreshPrefix);
     expect(input.setBuckets).toBe(options.setters.setBuckets);
     expect(input.setObjectPage).toBe(options.setters.setObjectPage);
+    expect(input.setOpeningBucket).toBe(options.setters.setOpeningBucket);
     expect(input.setPreview).toBe(options.setters.setPreview);
     expect(input.tabActivationRequests).toBe(options.browserRequests.tabActivation);
   });

@@ -4,6 +4,7 @@ import type {
   HeadObjectDetails,
   ObjectRow,
   PreviewResult,
+  TabId,
 } from "../../../../shared/types.js";
 import { resetAppUi } from "../../state/appUiStore.js";
 import { resetBucketList } from "../../state/bucketListStore.js";
@@ -14,6 +15,7 @@ import type { MountedAppStoreSetterOptions } from "./appStoreLifecycleSetterType
 import type { AppStoreSetters, MutableValueRef } from "./appStoreLifecycleTypes.js";
 
 export const lifecycleConnectionId = "connection-1" as ConnectionId;
+export const lifecycleTabId = "tab-1" as TabId;
 
 export const lifecycleBucket: BucketSummary = {
   manuallyPinned: false,
@@ -61,6 +63,11 @@ export function applyAllLifecycleSetterUpdates(setters: AppStoreSetters): void {
   setters.setStartupError("Snapshot IPC failed.");
   setters.setTestingConnectionId(lifecycleConnectionId);
   setters.setSwitchingConnectionId(lifecycleConnectionId);
+  setters.setOpeningBucket({
+    bucket: lifecycleBucket.name,
+    connectionId: lifecycleConnectionId,
+    tabId: lifecycleTabId,
+  });
   setters.setDraggingUpload(true);
   setters.setBuckets([lifecycleBucket]);
   setters.setBucketListNotice({ kind: "loading", message: "Loading buckets." });

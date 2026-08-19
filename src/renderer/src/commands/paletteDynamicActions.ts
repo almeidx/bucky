@@ -36,10 +36,16 @@ function connectionMetadata(connection: RendererConnectionMetadata): string {
     .join(" · ");
 }
 
-export function buildBucketPaletteActions(buckets: readonly BucketSummary[]): PaletteAction[] {
+export function buildBucketPaletteActions(
+  buckets: readonly BucketSummary[],
+  activeBucket?: BrowseTabState["bucket"],
+  openingBucket?: string,
+): PaletteAction[] {
   return buckets.map((bucket) => ({
+    ...(bucket.name === activeBucket ? { current: true } : {}),
     value: `bucket:${bucket.name}`,
     label: `Open Bucket: ${bucket.name}`,
+    ...(bucket.name === openingBucket ? { pending: true } : {}),
   }));
 }
 

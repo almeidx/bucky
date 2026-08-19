@@ -17,6 +17,7 @@ export function usePrefixPageListActions({
   pageListRequests,
   promptForRegionAdoption,
   setObjectPage,
+  setOpeningBucket,
   updateVisibleBucketStatus,
 }: PrefixPageListActionsOptions): PrefixPageListActions {
   const { cancelPageListRequest, setCanceledPageList, showStalePrefixRefreshStatus } =
@@ -36,6 +37,7 @@ export function usePrefixPageListActions({
     promptForRegionAdoption,
     setCanceledPageList,
     setObjectPage,
+    setOpeningBucket,
     showStalePrefixRefreshStatus,
     updateVisibleBucketStatus,
   });

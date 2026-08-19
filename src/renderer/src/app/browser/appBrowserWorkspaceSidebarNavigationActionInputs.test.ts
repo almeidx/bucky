@@ -32,6 +32,7 @@ describe("app browser workspace sidebar-navigation action input builders", () =>
     expect(input.refreshPrefix).toBe(core.prefixPageListActions.refreshPrefix);
     expect(input.setBuckets).toBe(options.setters.setBuckets);
     expect(input.setObjectPage).toBe(options.setters.setObjectPage);
+    expect(input.setOpeningBucket).toBe(options.setters.setOpeningBucket);
     expect(input.setPreview).toBe(options.setters.setPreview);
     expect(input.setSwitchingConnectionId).toBe(options.setters.setSwitchingConnectionId);
     expect(input.showBucketContextMenu).toBe(options.contextMenuActions.showBucketContextMenu);

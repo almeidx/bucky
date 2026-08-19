@@ -51,6 +51,7 @@ export function buildCoreBrowserActionsOptions(
       setDialog,
       setInspector: store.setInspector,
       setObjectPage: store.setObjectPage,
+      setOpeningBucket: store.setOpeningBucket,
       setPreview: store.setPreview,
       setPreviewRequest,
       setSwitchingConnectionId: store.setSwitchingConnectionId,

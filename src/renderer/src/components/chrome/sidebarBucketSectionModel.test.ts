@@ -20,12 +20,14 @@ describe("sidebarBucketSectionModel", () => {
           active: false,
           errorDetail: undefined,
           name: "example-backups",
+          opening: false,
           statusSummary: "",
         },
         {
           active: true,
           errorDetail: undefined,
           name: "logs",
+          opening: false,
           statusSummary: "",
         },
       ],
@@ -38,6 +40,19 @@ describe("sidebarBucketSectionModel", () => {
     expect(buildSidebarBucketSectionModel({ buckets: [], canRetryNotice: false }).countLabel).toBe(
       "0",
     );
+  });
+
+  it("marks only the matching bucket as opening", () => {
+    expect(
+      buildSidebarBucketSectionModel({
+        buckets: [bucket("logs"), bucket("reports")],
+        canRetryNotice: false,
+        openingBucket: "reports",
+      }).rows,
+    ).toEqual([
+      expect.objectContaining({ name: "logs", opening: false }),
+      expect.objectContaining({ name: "reports", opening: true }),
+    ]);
   });
 
   it("keeps only supporting pinned and region context outside the status badge", () => {

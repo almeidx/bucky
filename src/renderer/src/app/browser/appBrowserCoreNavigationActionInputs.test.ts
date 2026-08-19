@@ -73,6 +73,7 @@ describe("app browser core navigation action input builders", () => {
     );
     expect(input.promptForRegionAdoption).toBe(options.regionPromptActions.promptForRegionAdoption);
     expect(input.setObjectPage).toBe(options.setters.setObjectPage);
+    expect(input.setOpeningBucket).toBe(options.setters.setOpeningBucket);
     expect(input.setPreview).toBe(options.setters.setPreview);
     expect(input.updateVisibleBucketStatus).toBe(options.bucketActions.updateVisibleBucketStatus);
   });

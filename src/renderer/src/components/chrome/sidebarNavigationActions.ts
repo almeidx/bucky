@@ -30,6 +30,7 @@ export function createSidebarNavigationActions({
   refreshPrefix,
   setBuckets,
   setObjectPage,
+  setOpeningBucket,
   setPreview,
   setSwitchingConnectionId,
   tabActivationRequests,
@@ -53,6 +54,7 @@ export function createSidebarNavigationActions({
     loadBuckets,
     setBuckets,
     setObjectPage,
+    setOpeningBucket,
     setSwitchingConnectionId,
     stateActions,
     tabActivationRequests,
@@ -65,7 +67,9 @@ export function createSidebarNavigationActions({
     latestSnapshot,
     refreshPrefix,
     setObjectPage,
+    setOpeningBucket,
     stateActions,
+    tabActivationRequests,
   });
 
   return {

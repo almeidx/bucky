@@ -10,6 +10,7 @@ import type {
 export interface AppShellPaletteActionsOptions {
   buckets: BucketSummary[];
   importAvailable: boolean;
+  openingBucket?: string;
   query: string;
   querySeeded: boolean;
   selectedRows: ObjectRow[];
@@ -21,6 +22,7 @@ export interface AppShellPaletteActionsOptions {
 export function buildAppShellPaletteActions({
   buckets,
   importAvailable,
+  openingBucket,
   query,
   querySeeded,
   selectedRows,
@@ -32,6 +34,7 @@ export function buildAppShellPaletteActions({
     buckets,
     includeJumpAction: !querySeeded,
     importAvailable,
+    openingBucket,
     query,
     selectedRows,
     snapshot,

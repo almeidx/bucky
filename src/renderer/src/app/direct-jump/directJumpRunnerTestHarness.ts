@@ -41,6 +41,7 @@ export function createHarness(
   const setObjectPage = vi.fn<(update: ObjectPageUpdater) => void>((update) => {
     page = typeof update === "function" ? update(page) : update;
   });
+  const setOpeningBucket = vi.fn<DirectJumpRunnerDependencies["setOpeningBucket"]>();
   const updateVisibleBucketStatus =
     vi.fn<DirectJumpRunnerDependencies["updateVisibleBucketStatus"]>();
 
@@ -67,6 +68,7 @@ export function createHarness(
       openRowSoftCeilingDialog,
       promptForRegionAdoption,
       setObjectPage,
+      setOpeningBucket,
       setPreview: vi.fn<DirectJumpRunnerDependencies["setPreview"]>(),
       updateVisibleBucketStatus,
     } satisfies DirectJumpRunnerDependencies);
@@ -85,6 +87,7 @@ export function createHarness(
     openRowSoftCeilingDialog,
     promptForRegionAdoption,
     run,
+    setOpeningBucket,
     updateVisibleBucketStatus,
   };
 }

@@ -30,8 +30,8 @@ export function useSidebarActions({
     onBucketContextMenu(bucket, event): void {
       sidebarNavigationActions.openBucketContextMenu(bucket, event);
     },
-    onChooseBucket(bucket): void {
-      void sidebarNavigationActions.chooseBucket(bucket);
+    onChooseBucket(bucket, options): void {
+      void sidebarNavigationActions.chooseBucket(bucket, options);
     },
     onEditConnection: connectionEditorActions.openConnectionEditor,
     onNewConnection: connectionCommandActions.openNewConnectionDialog,

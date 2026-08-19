@@ -34,6 +34,7 @@ export function buildCorePrefixPageListOptions(
     pageListRequests: browserRequests.pageList,
     promptForRegionAdoption: regionPromptActions.promptForRegionAdoption,
     setObjectPage: setters.setObjectPage,
+    setOpeningBucket: setters.setOpeningBucket,
     updateVisibleBucketStatus: bucketActions.updateVisibleBucketStatus,
   };
 }
@@ -64,6 +65,7 @@ export function buildCoreTabLifecycleOptions(
     refreshPrefix,
     setBuckets: setters.setBuckets,
     setObjectPage: setters.setObjectPage,
+    setOpeningBucket: setters.setOpeningBucket,
     setPreview: setters.setPreview,
     tabActivationRequests: browserRequests.tabActivation,
   };

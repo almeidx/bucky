@@ -13,19 +13,27 @@ import { SidebarBucketSectionHeader } from "./SidebarBucketSectionHeader.js";
 import { focusBucketListFallback } from "./sidebarBucketFocus.js";
 import { buildSidebarBucketSectionModel } from "./sidebarBucketSectionModel.js";
 import type { SidebarBucketActions } from "./sidebarTypes.js";
+import { AlertTriangle } from "lucide-react";
+import { Alert, AlertDescription } from "../ui/alert.js";
 
 interface SidebarBucketSectionProps extends SidebarBucketActions {
   activeConnection?: ConnectionMetadata;
   activeTab?: BrowseTabState;
+  announceStatus?: boolean;
   buckets: BucketSummary[];
   bucketListNotice?: BucketListNotice;
+  bucketSelectionStatus?: string;
+  openingBucket?: string;
 }
 
 export function SidebarBucketSection({
   activeConnection,
   activeTab,
+  announceStatus = false,
   buckets,
   bucketListNotice,
+  bucketSelectionStatus,
+  openingBucket,
   onAddManualBucket,
   onBucketAuxClick,
   onBucketContextMenu,
@@ -38,6 +46,7 @@ export function SidebarBucketSection({
     buckets,
     bucketListNotice,
     canRetryNotice: Boolean(activeConnection),
+    openingBucket,
   });
 
   useLayoutEffect(() => {
@@ -69,6 +78,14 @@ export function SidebarBucketSection({
           onAddManualBucket={onAddManualBucket}
           onRefreshBuckets={onRefreshBuckets}
         />
+        {bucketSelectionStatus && (
+          <output aria-label="Bucket selection status" aria-live="polite">
+            <Alert role="presentation" variant="destructive">
+              <AlertTriangle aria-hidden="true" />
+              <AlertDescription>{bucketSelectionStatus}</AlertDescription>
+            </Alert>
+          </output>
+        )}
         {model.showEmpty && activeConnection ? (
           <SidebarBucketEmptyState
             activeConnection={activeConnection}
@@ -77,6 +94,7 @@ export function SidebarBucketSection({
           />
         ) : (
           <SidebarBucketList
+            announceStatus={announceStatus}
             buckets={buckets}
             loading={model.notice?.kind === "loading"}
             onBucketFocus={(name) => {

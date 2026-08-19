@@ -1,8 +1,15 @@
 import { createStore } from "@tanstack/react-store";
-import type { ConnectionId } from "../../../shared/types.js";
+import type { ConnectionId, TabId } from "../../../shared/types.js";
+
+export interface OpeningBucketTarget {
+  bucket: string;
+  connectionId: ConnectionId;
+  tabId: TabId;
+}
 
 export interface AppUiState {
   draggingUpload: boolean;
+  openingBucket?: OpeningBucketTarget;
   startupError?: string;
   switchingConnectionId?: ConnectionId;
   testingConnectionId?: ConnectionId;
@@ -17,6 +24,10 @@ export type OptionalConnectionUpdater =
   | ConnectionId
   | undefined
   | ((current: ConnectionId | undefined) => ConnectionId | undefined);
+export type OptionalOpeningBucketUpdater =
+  | OpeningBucketTarget
+  | undefined
+  | ((current: OpeningBucketTarget | undefined) => OpeningBucketTarget | undefined);
 
 export const INITIAL_APP_UI_STATE: AppUiState = {
   draggingUpload: false,
@@ -30,6 +41,12 @@ export const appUiStore = createStore(INITIAL_APP_UI_STATE, (store) => ({
     store.setState((state) => {
       const draggingUpload = typeof update === "function" ? update(state.draggingUpload) : update;
       return draggingUpload === state.draggingUpload ? state : { ...state, draggingUpload };
+    });
+  },
+  setOpeningBucket(update: OptionalOpeningBucketUpdater): void {
+    store.setState((state) => {
+      const openingBucket = typeof update === "function" ? update(state.openingBucket) : update;
+      return openingBucket === state.openingBucket ? state : { ...state, openingBucket };
     });
   },
   setStartupError(update: OptionalStringUpdater): void {

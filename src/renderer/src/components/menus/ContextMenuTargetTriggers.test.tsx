@@ -23,6 +23,65 @@ afterEach(() => {
 });
 
 describe("real context menu triggers", () => {
+  it("exposes one stock pending state and suppresses duplicate primary activation", async () => {
+    const pendingBucket = bucket();
+    const onChooseBucket = vi.fn<() => void>();
+    const menu = { ...bucketMenu(), bucket: pendingBucket, triggerId: pendingBucket.name };
+    const props = contextMenuProps();
+    props.closeBucketContextMenu = closeBucketContextMenu;
+    props.closeContextMenu = closeContextMenu;
+    vi.mocked(props.runBucketContextMenuAction).mockImplementation((action) => action(menu));
+
+    render(
+      <AppContextMenuLayer {...props}>
+        <SidebarProvider>
+          <SidebarBucketList
+            announceStatus
+            buckets={[pendingBucket]}
+            loading={false}
+            rows={[
+              {
+                active: false,
+                name: pendingBucket.name,
+                opening: true,
+                statusSummary: "",
+              },
+            ]}
+            onBucketAuxClick={vi.fn<() => void>()}
+            onBucketFocus={vi.fn<(name: string) => void>()}
+            onBucketContextMenu={(_bucket, event) =>
+              showBucketContextMenu({
+                ...menu,
+                x: event.clientX,
+                y: event.clientY,
+              })
+            }
+            onChooseBucket={onChooseBucket}
+          />
+        </SidebarProvider>
+      </AppContextMenuLayer>,
+    );
+
+    const trigger = screen.getByRole("button", { name: `Open bucket ${pendingBucket.name}` });
+    expect(trigger).toHaveAttribute("aria-busy", "true");
+    expect(trigger).toHaveAttribute("aria-disabled", "true");
+    expect(trigger).toHaveAccessibleDescription("Opening");
+    expect(trigger.querySelector("[data-slot='spinner']")).toHaveAttribute("aria-hidden", "true");
+    const status = screen.getByLabelText("Bucket status: opening");
+    expect(status).toHaveTextContent("Opening");
+    expect(status).toHaveAttribute("aria-live", "polite");
+    expect(status).toHaveAttribute("role", "status");
+
+    await userEvent.click(trigger);
+    expect(onChooseBucket).not.toHaveBeenCalled();
+
+    trigger.focus();
+    await userEvent.keyboard("{Shift>}{F10}{/Shift}");
+    await waitFor(() => expect(screen.getByRole("menu", { name: "Bucket actions" })).toHaveFocus());
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    expect(onChooseBucket).not.toHaveBeenCalled();
+  });
+
   it("opens selection actions at the row event and restores focus after Escape", async () => {
     const menu = { ...objectMenu(), triggerId: objectRow().id };
     const props = contextMenuProps();
@@ -104,7 +163,7 @@ describe("real context menu triggers", () => {
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 
-  it("opens bucket actions from the keyboard and restores the exact trigger", async () => {
+  it("opens bucket actions from both keyboard shortcuts and restores the exact trigger", async () => {
     const menu = { ...bucketMenu(), triggerId: bucket().name };
     const props = contextMenuProps();
     props.closeBucketContextMenu = closeBucketContextMenu;
@@ -142,7 +201,7 @@ describe("real context menu triggers", () => {
     const trigger = screen.getByRole("button", { name: `Open bucket ${menu.bucket.name}` });
     expect(trigger).toHaveAttribute("aria-keyshortcuts", "Shift+F10");
     trigger.focus();
-    fireEvent.keyDown(trigger, { key: "F10", shiftKey: true });
+    await userEvent.keyboard("{Shift>}{F10}{/Shift}");
     await waitFor(() => expect(screen.getByRole("menu")).toHaveFocus());
     await userEvent.keyboard("{Escape}");
 
@@ -156,5 +215,45 @@ describe("real context menu triggers", () => {
 
     expect(props.openBucketInNewTab).toHaveBeenCalledWith(menu.bucket.name);
     await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
+  it("closes owned bucket menu state when its row disappears", async () => {
+    const menu = { ...bucketMenu(), triggerId: bucket().name };
+    const props = contextMenuProps();
+    props.closeBucketContextMenu = closeBucketContextMenu;
+    props.closeContextMenu = closeContextMenu;
+    vi.mocked(props.runBucketContextMenuAction).mockImplementation((action) => action(menu));
+    const bucketList = (buckets: (typeof menu.bucket)[]) => (
+      <AppContextMenuLayer {...props}>
+        <SidebarProvider>
+          <SidebarBucketList
+            buckets={buckets}
+            loading={false}
+            rows={buckets.map((item) => ({
+              active: false,
+              name: item.name,
+              statusSummary: "",
+            }))}
+            onBucketAuxClick={vi.fn<() => void>()}
+            onBucketFocus={vi.fn<(name: string) => void>()}
+            onBucketContextMenu={(_bucket, event) =>
+              showBucketContextMenu({
+                ...menu,
+                x: event.clientX,
+                y: event.clientY,
+              })
+            }
+            onChooseBucket={vi.fn<() => void>()}
+          />
+        </SidebarProvider>
+      </AppContextMenuLayer>
+    );
+    const view = render(bucketList([menu.bucket]));
+    const trigger = screen.getByRole("button", { name: `Open bucket ${menu.bucket.name}` });
+    fireEvent.contextMenu(trigger, { clientX: 32, clientY: 64 });
+    await waitFor(() => expect(screen.getByRole("menu")).toHaveFocus());
+
+    view.rerender(bucketList([]));
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
   });
 });

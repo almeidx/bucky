@@ -1,4 +1,4 @@
-import { useRef, type ReactElement } from "react";
+import { useEffect, useRef, type ReactElement } from "react";
 import type { BucketSummary } from "../../../../shared/types.js";
 import { useBucketContextMenu } from "../../state/contextMenuStore.js";
 import { useOptionalAppContextMenuLayer } from "./AppContextMenuLayer.js";
@@ -9,18 +9,30 @@ import { ContextMenuTargetFrame } from "./ContextMenuTargetFrame.js";
 
 export function BucketContextMenuTrigger({
   bucket,
+  onOpenCurrentTab,
   trigger,
 }: {
   bucket: BucketSummary;
+  onOpenCurrentTab(): void;
   trigger: ReactElement;
 }): ReactElement {
   const bucketContextMenu = useBucketContextMenu();
   const layer = useOptionalAppContextMenuLayer();
   const afterDismissalActionRef = useRef<(() => void) | undefined>(undefined);
+  const ownsOpenMenu = Boolean(layer && bucketContextMenu?.triggerId === bucket.name);
+  const closeBucketContextMenu = layer?.closeBucketContextMenu;
+
+  useEffect(() => {
+    if (!ownsOpenMenu || !closeBucketContextMenu) {
+      return;
+    }
+    return closeBucketContextMenu;
+  }, [closeBucketContextMenu, ownsOpenMenu]);
+
   if (!layer) {
     return trigger;
   }
-  const ownsOpenMenu = bucketContextMenu?.triggerId === bucket.name;
+  const menuBucket = ownsOpenMenu && bucketContextMenu ? bucketContextMenu.bucket : bucket;
 
   return (
     <ContextMenuTargetFrame
@@ -41,11 +53,11 @@ export function BucketContextMenuTrigger({
       }}
     >
       <BucketContextMenuItems
-        model={buildBucketContextMenuModel(ownsOpenMenu ? bucketContextMenu.bucket : bucket)}
+        model={buildBucketContextMenuModel(menuBucket)}
         runAfterDismissal={(action) => {
           afterDismissalActionRef.current = action;
         }}
-        {...bindBucketContextMenuActions(layer)}
+        {...bindBucketContextMenuActions({ ...layer, chooseBucket: onOpenCurrentTab })}
       />
     </ContextMenuTargetFrame>
   );

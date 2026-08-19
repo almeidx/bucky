@@ -9,6 +9,7 @@ import {
 } from "#components/ui/sidebar";
 import type { BucketSummary } from "../../../../shared/types.js";
 import { BucketContextMenuTrigger } from "../menus/BucketContextMenuTrigger.js";
+import { Spinner } from "../ui/spinner.js";
 import { openSidebarBucketContextMenuFromKeyboard } from "./sidebarBucketKeyboardActions.js";
 import type { SidebarBucketRowModel } from "./sidebarBucketRowModel.js";
 import { buildSidebarRowDescriptionModel } from "./sidebarRowDescriptionModel.js";
@@ -18,6 +19,7 @@ interface SidebarBucketListProps extends Pick<
   SidebarBucketActions,
   "onBucketAuxClick" | "onBucketContextMenu" | "onChooseBucket"
 > {
+  announceStatus?: boolean;
   buckets: BucketSummary[];
   loading: boolean;
   onBucketFocus(name: string): void;
@@ -25,6 +27,7 @@ interface SidebarBucketListProps extends Pick<
 }
 
 export function SidebarBucketList({
+  announceStatus = false,
   buckets,
   loading,
   onBucketFocus,
@@ -59,24 +62,39 @@ export function SidebarBucketList({
           <SidebarMenuItem key={bucket.name}>
             <BucketContextMenuTrigger
               bucket={sourceBucket}
+              onOpenCurrentTab={() => {
+                if (!bucket.opening) {
+                  onChooseBucket(bucket.name);
+                }
+              }}
               trigger={
                 <SidebarMenuButton
+                  aria-busy={bucket.opening || undefined}
                   aria-current={bucket.active ? "page" : undefined}
                   aria-describedby={description.ariaDescribedBy}
                   aria-keyshortcuts="Shift+F10"
+                  aria-disabled={bucket.opening || undefined}
                   aria-label={`Open bucket ${bucket.name}`}
                   className="pr-20"
                   data-bucket-name={bucket.name}
                   isActive={bucket.active}
                   onAuxClick={(event) => onBucketAuxClick(bucket.name, event)}
-                  onClick={() => onChooseBucket(bucket.name)}
+                  onClick={() => {
+                    if (!bucket.opening) {
+                      onChooseBucket(bucket.name);
+                    }
+                  }}
                   onContextMenu={(event) => onBucketContextMenu(sourceBucket, event)}
                   onFocus={() => onBucketFocus(bucket.name)}
                   onKeyDown={openSidebarBucketContextMenuFromKeyboard}
                   size="lg"
                   type="button"
                 >
-                  <Folder />
+                  {bucket.opening ? (
+                    <Spinner aria-hidden="true" data-icon="inline-start" />
+                  ) : (
+                    <Folder />
+                  )}
                   <span className="flex min-w-0 flex-1 flex-col items-start">
                     <span className="w-full truncate">{bucket.name}</span>
                     {description.summary && (
@@ -89,10 +107,12 @@ export function SidebarBucketList({
               }
             />
             <SidebarMenuBadge
-              aria-label={`Bucket status: ${sourceBucket.status}`}
+              aria-live={announceStatus && bucket.opening ? "polite" : undefined}
+              aria-label={`Bucket status: ${bucket.opening ? "opening" : sourceBucket.status}`}
               id={description.statusId}
+              role={announceStatus && bucket.opening ? "status" : undefined}
             >
-              {sourceBucket.status}
+              {bucket.opening ? "Opening" : sourceBucket.status}
             </SidebarMenuBadge>
           </SidebarMenuItem>
         ) : undefined;

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PaletteAction } from "../../commands/paletteActions.js";
 import { resetBucketList, setBuckets } from "../../state/bucketListStore.js";
 import { openCommandPalette, resetCommandPalette } from "../../state/commandPaletteStore.js";
+import { resetAppUi, setOpeningBucket } from "../../state/appUiStore.js";
 import { resetObjectListFocus } from "../../state/objectListFocusStore.js";
 import { resetObjectPage } from "../../state/objectPageStore.js";
 import { resetRendererSnapshot, setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
@@ -35,6 +36,7 @@ describe("AppCommandPaletteOverlay", () => {
     cleanup();
     commandPaletteMock.mockClear();
     resetBucketList();
+    resetAppUi();
     resetCommandPalette();
     resetObjectListFocus();
     resetObjectPage();
@@ -67,6 +69,11 @@ describe("AppCommandPaletteOverlay", () => {
         manuallyPinned: false,
       },
     ]);
+    setOpeningBucket({
+      bucket: "demo-bucket",
+      connectionId: connection.id,
+      tabId: tab.id,
+    });
     openCommandPalette();
 
     render(
@@ -88,7 +95,12 @@ describe("AppCommandPaletteOverlay", () => {
           label: "AWS",
           metadata: "AWS S3 · us-east-1 · AKIA...TEST",
         }),
-        { value: "bucket:demo-bucket", label: "Open Bucket: demo-bucket" },
+        {
+          current: true,
+          pending: true,
+          value: "bucket:demo-bucket",
+          label: "Open Bucket: demo-bucket",
+        },
         { value: "import-connections", label: "Import Connections" },
       ]),
     );

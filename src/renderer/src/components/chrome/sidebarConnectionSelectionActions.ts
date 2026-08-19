@@ -23,6 +23,7 @@ type SidebarConnectionSelectionOptions = Pick<
   | "loadBuckets"
   | "setBuckets"
   | "setObjectPage"
+  | "setOpeningBucket"
   | "setSwitchingConnectionId"
   | "tabActivationRequests"
 > & {
@@ -38,6 +39,7 @@ export function createSidebarConnectionSelectionActions({
   loadBuckets,
   setBuckets,
   setObjectPage,
+  setOpeningBucket,
   setSwitchingConnectionId,
   stateActions,
   tabActivationRequests,
@@ -51,6 +53,7 @@ export function createSidebarConnectionSelectionActions({
     const source = connectionSelectionSourceFromTab(activeTab);
     const requestId = tabActivationRequests.beginTabActivationRequest();
     stateActions.invalidateConnectionSelectionRequests();
+    setOpeningBucket(undefined);
     setSwitchingConnectionId(connectionId);
     const nextTab = connectionShellTabForSelection(activeTab, connectionId);
     let state: AppState;

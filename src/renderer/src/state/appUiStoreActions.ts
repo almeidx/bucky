@@ -2,6 +2,7 @@ import {
   appUiStore,
   type BooleanUpdater,
   type OptionalConnectionUpdater,
+  type OptionalOpeningBucketUpdater,
   type OptionalStringUpdater,
 } from "./appUiStoreCore.js";
 
@@ -11,6 +12,10 @@ export function resetAppUi(): void {
 
 export function setDraggingUpload(update: BooleanUpdater): void {
   appUiStore.actions.setDraggingUpload(update);
+}
+
+export function setOpeningBucket(update: OptionalOpeningBucketUpdater): void {
+  appUiStore.actions.setOpeningBucket(update);
 }
 
 export function setStartupError(update: OptionalStringUpdater): void {
