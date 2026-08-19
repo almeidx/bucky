@@ -136,9 +136,9 @@ describe("safety-gate field validation", () => {
     const confirmation = screen.getByRole("textbox", {
       name: "Confirmation",
     });
-    expectInvalidField(
+    expect(confirmation).toBeRequired();
+    expectValidField(
       confirmation,
-      "Confirmation is required.",
       "typed-bucket-delete-confirmation-error",
       "typed-bucket-delete-confirmation-description",
     );

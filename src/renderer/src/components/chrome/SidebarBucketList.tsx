@@ -9,6 +9,7 @@ import {
 } from "#components/ui/sidebar";
 import type { BucketSummary } from "../../../../shared/types.js";
 import { BucketContextMenuTrigger } from "../menus/BucketContextMenuTrigger.js";
+import { BucketDropdownMenu } from "../menus/BucketDropdownMenu.js";
 import { Spinner } from "../ui/spinner.js";
 import { openSidebarBucketContextMenuFromKeyboard } from "./sidebarBucketKeyboardActions.js";
 import type { SidebarBucketRowModel } from "./sidebarBucketRowModel.js";
@@ -106,6 +107,7 @@ export function SidebarBucketList({
                 </SidebarMenuButton>
               }
             />
+            <BucketDropdownMenu bucket={sourceBucket} />
             <SidebarMenuBadge
               aria-live={announceStatus && bucket.opening ? "polite" : undefined}
               aria-label={`Bucket status: ${bucket.opening ? "opening" : sourceBucket.status}`}

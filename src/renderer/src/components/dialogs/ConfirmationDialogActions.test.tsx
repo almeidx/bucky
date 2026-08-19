@@ -73,7 +73,7 @@ describe("confirmation dialog actions", () => {
     expect(screen.getByRole("button", { name: "Confirm remove pinned bucket" })).toHaveTextContent(
       "Remove Pin",
     );
-    await user.click(screen.getByRole("button", { name: "Cancel delete bucket" }));
+    await user.click(screen.getByRole("button", { name: "Cancel remove pinned bucket" }));
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
@@ -140,6 +140,7 @@ describe("confirmation dialog actions", () => {
       initialLabel: "Confirm delete",
       name: "object deletion",
       pendingLabel: "Deleting objects",
+      pendingText: "Deleting",
       renderScenario: (confirm: () => Promise<void>) =>
         renderConfirmation(
           <ConfirmDeleteDialog
@@ -153,6 +154,7 @@ describe("confirmation dialog actions", () => {
       initialLabel: "Confirm delete bucket",
       name: "bucket deletion",
       pendingLabel: "Deleting bucket",
+      pendingText: "Deleting Bucket",
       renderScenario: (confirm: () => Promise<void>) =>
         renderConfirmation(
           <ConfirmDeleteBucketDialog
@@ -166,6 +168,7 @@ describe("confirmation dialog actions", () => {
       initialLabel: "Confirm remove connection",
       name: "connection removal",
       pendingLabel: "Removing connection",
+      pendingText: "Removing",
       renderScenario: (confirm: () => Promise<void>) =>
         renderConfirmation(
           <ConfirmRemoveConnectionDialog
@@ -185,6 +188,7 @@ describe("confirmation dialog actions", () => {
     const pendingButton = screen.getByRole("button", { name: scenario.pendingLabel });
     expect(pendingButton).toBeDisabled();
     expect(pendingButton.querySelector('[data-slot="spinner"]')).toBeInTheDocument();
+    expect(pendingButton).toHaveTextContent(scenario.pendingText);
     const form = pendingButton.closest("form");
     expect(form).toHaveAttribute("aria-busy", "true");
     fireEvent.submit(form as HTMLFormElement);

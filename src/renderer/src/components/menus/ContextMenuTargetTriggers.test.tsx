@@ -2,8 +2,14 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
+import type { MouseEvent } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { contextMenuProps } from "../app/appRenderPropsTestHelpers.js";
+import type { BucketSummary } from "../../../../shared/types.js";
+import {
+  contextMenuProps,
+  makeConnection,
+  makeSnapshot,
+} from "../app/appRenderPropsTestHelpers.js";
 import { SidebarBucketList } from "../chrome/SidebarBucketList.js";
 import { SidebarProvider } from "../ui/sidebar.js";
 import {
@@ -14,12 +20,14 @@ import {
   showContextMenu,
 } from "../../state/contextMenuStore.js";
 import { AppContextMenuLayer } from "./AppContextMenuLayer.js";
-import { bucket, bucketMenu, objectMenu, objectRow } from "./contextMenuTestFixtures.js";
+import { activeTab, bucket, bucketMenu, objectMenu, objectRow } from "./contextMenuTestFixtures.js";
 import { SelectionContextMenuTrigger } from "./SelectionContextMenuTrigger.js";
+import { resetRendererSnapshot, setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 
 afterEach(() => {
   cleanup();
   closeContextMenus();
+  resetRendererSnapshot();
 });
 
 describe("real context menu triggers", () => {
@@ -255,5 +263,61 @@ describe("real context menu triggers", () => {
 
     view.rerender(bucketList([]));
     await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+  });
+
+  it("exposes remote deletion and local pin removal through visible keyboard menus", async () => {
+    const remote = bucket();
+    const local = {
+      ...bucket(),
+      manuallyPinned: true,
+      name: "manual-archive",
+      status: "unverified" as const,
+    };
+    const props = contextMenuProps();
+    const tab = activeTab();
+    setRendererSnapshot(makeSnapshot(makeConnection(), tab));
+
+    render(
+      <AppContextMenuLayer {...props}>
+        <SidebarProvider>
+          <SidebarBucketList
+            buckets={[remote, local]}
+            loading={false}
+            rows={[remote, local].map((item) => ({
+              active: false,
+              name: item.name,
+              statusSummary: "",
+            }))}
+            onBucketAuxClick={vi.fn<() => void>()}
+            onBucketContextMenu={vi.fn<
+              (bucket: BucketSummary, event: MouseEvent<HTMLButtonElement>) => void
+            >()}
+            onBucketFocus={vi.fn<(name: string) => void>()}
+            onChooseBucket={vi.fn<() => void>()}
+          />
+        </SidebarProvider>
+      </AppContextMenuLayer>,
+    );
+
+    const remoteActions = screen.getByRole("button", {
+      name: "Actions for bucket example-backups",
+    });
+    remoteActions.focus();
+    await userEvent.keyboard("{Enter}");
+    const deleteItem = await screen.findByRole("menuitem", { name: "Delete Bucket" });
+    expect(deleteItem).toHaveAttribute("data-variant", "destructive");
+    expect(deleteItem.querySelector(".lucide-trash-2")).toBeInTheDocument();
+    await userEvent.click(deleteItem);
+    expect(props.requestDeleteBucket).toHaveBeenCalledWith(remote, {
+      connectionId: tab.connectionId,
+      tabId: tab.id,
+    });
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Actions for bucket manual-archive" }),
+    );
+    const removeItem = await screen.findByRole("menuitem", { name: "Remove Pinned Bucket" });
+    expect(removeItem).toHaveAttribute("data-variant", "default");
+    expect(removeItem.querySelector(".lucide-pin-off")).toBeInTheDocument();
   });
 });

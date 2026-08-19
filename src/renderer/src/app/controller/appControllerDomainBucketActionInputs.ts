@@ -8,10 +8,12 @@ type BucketActionsOptions = Parameters<typeof useAppBucketActions>[0];
 export function buildDomainBucketActionsOptions({
   api,
   browserRequests,
+  chromeActions,
   store,
 }: AppControllerDomainActionsOptions): BucketActionsOptions {
   return {
     api,
+    bucketListActions: chromeActions.bucketActions,
     browserRequests,
     contextMenuActions: { closeContextMenus },
     setters: {

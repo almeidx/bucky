@@ -1,4 +1,4 @@
-import { userActionErrorMessage } from "../../utils/appHelpers.js";
+import { normalizedProviderError, userActionErrorMessage } from "../../utils/appHelpers.js";
 import type { BucketDeleteActionsOptions } from "./bucketDeleteActionTypes.js";
 import type { BucketDeleteConfirmationPlan } from "./bucketDeleteConfirmationState.js";
 import { deleteBucketFailureStatus } from "./bucketDeleteState.js";
@@ -15,11 +15,7 @@ export async function executeBucketDeleteOperation(
     api,
     applyConfigSnapshot,
     setDialog,
-    setObjectPage,
-  }: Pick<
-    BucketDeleteActionsOptions,
-    "api" | "applyConfigSnapshot" | "setDialog" | "setObjectPage"
-  >,
+  }: Pick<BucketDeleteActionsOptions, "api" | "applyConfigSnapshot" | "setDialog">,
   staleActions: BucketDeleteStaleConfirmationActions,
 ): Promise<boolean> {
   const { bucket, source } = plan;
@@ -36,16 +32,24 @@ export async function executeBucketDeleteOperation(
     }
     const failure = deleteBucketFailureStatus(
       plan.removePinnedBucket,
-      userActionErrorMessage(error),
+      bucketDeleteProviderFailureMessage(error),
     );
     setDialog((current) =>
       current.kind === "confirm-delete-bucket" ? { ...current, error: failure } : current,
     );
-    setObjectPage((current) => ({
-      ...current,
-      status: failure,
-    }));
     return false;
   }
   return true;
+}
+
+export function bucketDeleteProviderFailureMessage(error: unknown): string {
+  const message = userActionErrorMessage(error);
+  const normalizedHint = normalizedProviderError(error)?.hint.trim();
+  const recovery = /bucket.?not.?empty|not empty/i.test(message)
+    ? "Remove all objects, object versions, and delete markers, then retry."
+    : normalizedHint;
+  if (!recovery || message.includes(recovery)) {
+    return message;
+  }
+  return `${message} ${recovery}`;
 }

@@ -34,11 +34,15 @@ export function BucketContextMenuItems({
       {model.items.map((item) => (
         <ContextMenuItem
           key={item.id}
+          className="whitespace-nowrap"
           {...(dismissBeforeAction ? { closeOnClick: false } : {})}
-          variant={item.id === "delete" ? "destructive" : "default"}
+          variant={item.id === "delete-provider" ? "destructive" : "default"}
           onClick={() => {
             const action = bucketContextMenuAction(item, actions);
-            if (item.id === "delete" && runAfterDismissal) {
+            if (
+              (item.id === "delete-provider" || item.id === "remove-pinned") &&
+              runAfterDismissal
+            ) {
               runAfterDismissal(action);
             } else {
               run(action);

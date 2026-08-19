@@ -15,6 +15,7 @@ export function ConfirmationDialogFrame({
   setDialog,
 }: ConfirmationDialogFrameProps): ReactElement {
   const contentRef = useRef<HTMLDivElement>(null);
+  const returnFocusRef = useRef(captureActiveElement());
 
   return (
     <AlertDialog
@@ -32,6 +33,11 @@ export function ConfirmationDialogFrame({
     >
       <AlertDialogContent
         ref={contentRef}
+        finalFocus={
+          dialog.kind === "confirm-delete-bucket"
+            ? () => resolveBucketDeleteFinalFocus(dialog.bucket.name, returnFocusRef.current)
+            : undefined
+        }
         initialFocus={() =>
           contentRef.current?.querySelector<HTMLElement>("[data-slot='alert-dialog-cancel']")
         }
@@ -39,5 +45,36 @@ export function ConfirmationDialogFrame({
         {children}
       </AlertDialogContent>
     </AlertDialog>
+  );
+}
+
+function captureActiveElement(): HTMLElement | null {
+  const activeElement = document.activeElement;
+  return activeElement instanceof HTMLElement && activeElement !== document.body
+    ? activeElement
+    : null;
+}
+
+function findBucketTarget(selector: string, bucketName: string): HTMLElement | undefined {
+  return Array.from(document.querySelectorAll<HTMLElement>(selector)).find(
+    (element) =>
+      element.dataset.bucketActionName === bucketName || element.dataset.bucketName === bucketName,
+  );
+}
+
+function resolveBucketDeleteFinalFocus(
+  bucketName: string,
+  initialTarget: HTMLElement | null,
+): HTMLElement | null {
+  if (initialTarget?.isConnected) {
+    return initialTarget;
+  }
+  return (
+    findBucketTarget("[data-bucket-action-name]", bucketName) ??
+    findBucketTarget("[data-bucket-name]", bucketName) ??
+    document.querySelector<HTMLElement>("[data-bucket-action-name]") ??
+    document.querySelector<HTMLElement>("[data-bucket-name]") ??
+    document.querySelector<HTMLElement>("[data-bucket-actions-trigger]") ??
+    document.querySelector<HTMLElement>("[data-slot='sidebar-trigger']")
   );
 }

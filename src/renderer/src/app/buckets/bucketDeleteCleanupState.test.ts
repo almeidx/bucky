@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import type { ConnectionId, TabId } from "../../../../shared/types.js";
 import {
   clearedDeletedBucketTab,
+  clearedDeletedBucketTabs,
   closeMatchingDeleteBucketDialog,
   deletedBucketObjectPage,
+  deletedBucketPinRemovalRequest,
   removeDeletedBucket,
   removePinnedBucketName,
 } from "./bucketDeleteState.js";
@@ -76,5 +78,41 @@ describe("bucket delete cleanup state", () => {
       "example-backups",
     ]);
     expect(removePinnedBucketName(["example-backups"], "missing")).toEqual(["example-backups"]);
+    expect(deletedBucketPinRemovalRequest(undefined, source, "example-backups")).toBeUndefined();
+    expect(
+      deletedBucketPinRemovalRequest(
+        {
+          config: {
+            connections: [
+              {
+                id: source.connectionId,
+                pinnedBuckets: ["example-backups", "logs"],
+              },
+            ],
+          },
+        } as Parameters<typeof deletedBucketPinRemovalRequest>[0],
+        source,
+        "example-backups",
+      ),
+    ).toEqual({ id: source.connectionId, pinnedBuckets: ["logs"] });
+  });
+
+  it("clears every matching persisted tab without touching other connections", () => {
+    const matchingInactive = { ...activeTab, id: "tab-2" as TabId };
+    const otherConnection = {
+      ...activeTab,
+      id: "tab-3" as TabId,
+      connectionId: "connection-2" as ConnectionId,
+    };
+
+    const cleared = clearedDeletedBucketTabs(
+      [activeTab, matchingInactive, otherConnection],
+      source,
+      "example-backups",
+    );
+
+    expect(cleared).toHaveLength(2);
+    expect(cleared.map((item) => item.id)).toEqual([activeTab.id, matchingInactive.id]);
+    expect(cleared.every((item) => item.bucket === undefined && item.loaded === false)).toBe(true);
   });
 });

@@ -28,7 +28,9 @@ describe("bucket pinned removal flow", () => {
     const user = userEvent.setup();
 
     const dialog = await openPinnedRemovalDialog(user);
-    expect(within(dialog).getByText(/This only removes the local pin/u)).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/remote bucket and its contents are unchanged/u),
+    ).toBeInTheDocument();
     await typePinnedRemovalConfirmation(user, dialog);
     await confirmPinnedRemoval(user, dialog);
 

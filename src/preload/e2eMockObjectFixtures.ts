@@ -12,7 +12,7 @@ import type {
 const LARGE_LIST_ROW_COUNT = 2_000;
 
 export function makeBuckets(): BucketSummary[] {
-  return [
+  const buckets: BucketSummary[] = [
     { name: "example-backups", status: "verified", manuallyPinned: false },
     { name: "marketplace-assets", status: "verified", manuallyPinned: false },
     { name: "municipal-data", status: "verified", manuallyPinned: false },
@@ -20,6 +20,9 @@ export function makeBuckets(): BucketSummary[] {
     { name: "static-cdn", status: "verified", manuallyPinned: false },
     { name: "tf-state", status: "verified", manuallyPinned: false },
   ];
+  return process.env.BUCKY_E2E_LONG_BUCKET_NAME === "1"
+    ? [{ name: "a".repeat(63), status: "verified", manuallyPinned: false }, ...buckets]
+    : buckets;
 }
 
 export function makeListPrefixResult(input: ListPrefixInput): ListPrefixResult {

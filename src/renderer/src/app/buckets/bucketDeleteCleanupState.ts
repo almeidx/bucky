@@ -45,3 +45,29 @@ export function clearedDeletedBucketTab(
     historyForward: [],
   };
 }
+
+export function clearedDeletedBucketTabs(
+  tabs: BrowseTabState[],
+  source: ConnectionDialogSource,
+  bucketName: string,
+): BrowseTabState[] {
+  return tabs.flatMap((tab) => {
+    if (tab.connectionId !== source.connectionId || tab.bucket !== bucketName) {
+      return [];
+    }
+    return [
+      {
+        ...tab,
+        bucket: undefined,
+        prefix: "",
+        filterText: "",
+        sort: undefined,
+        selectedKeys: [],
+        selectedRowIds: [],
+        loaded: false,
+        historyBack: [],
+        historyForward: [],
+      },
+    ];
+  });
+}

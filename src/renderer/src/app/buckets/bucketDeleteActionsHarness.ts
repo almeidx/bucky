@@ -64,6 +64,7 @@ export function createHarness(
   const applySnapshot = vi.fn<(next: RendererSnapshot) => void>();
   const clearInspectorDetails = vi.fn<() => void>();
   const closeContextMenus = vi.fn<() => void>();
+  const invalidateBucketListRequest = vi.fn<() => void>();
   const setFocusedRowId = vi.fn<(update: string | undefined) => void>();
   const setSelectedIndexAnchor = vi.fn<(update: number | undefined) => void>();
   const setBucketListNotice = vi.fn<(update: BucketListNotice | undefined) => void>((update) => {
@@ -90,6 +91,7 @@ export function createHarness(
       setFocusedRowId,
       setSelectedIndexAnchor,
     },
+    invalidateBucketListRequest,
     latestActiveTab: () => activeTab,
     latestSnapshot: () => currentSnapshot,
     setBucketListNotice,
@@ -118,6 +120,7 @@ export function createHarness(
     get page() {
       return page;
     },
+    invalidateBucketListRequest,
     setFocusedRowId,
     setPreview,
     setSelectedIndexAnchor,
