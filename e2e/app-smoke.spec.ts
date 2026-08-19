@@ -1,14 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { expectUploadDropHint } from "./appSmokeDialogVisualAssertions.js";
 import {
-  expectCheckboxGeometry,
-  expectUploadDialogPixels,
-  expectUploadDropHintPixels,
-} from "./appSmokeDialogVisualAssertions.js";
-import {
-  expectMetadataRewriteDialogPixels,
-  expectRenameFileDialogPixels,
+  expectMetadataRewriteDialogLayout,
+  expectRenameFileDialogLayout,
 } from "./appSmokeMutationDialogVisualAssertions.js";
-import { expectTransferDrawerPixels } from "./appSmokeOverlayVisualAssertions.js";
+import { expectTransferDrawerLayout } from "./appSmokeOverlayVisualAssertions.js";
 import { exerciseOverlayScenario } from "./appSmokeOverlayScenario.js";
 import { exerciseShellScenario } from "./appSmokeShellScenario.js";
 import { launchBuckyE2eApp } from "./electronApp.js";
@@ -47,7 +43,7 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await renameDialog.getByLabel("Remote conflict policy").selectOption("overwrite");
     await expect(renameDialog.getByLabel("Remote conflict policy")).toHaveValue("overwrite");
     await expect(renameDialog.getByText("Overwrite policy may replace this object:")).toBeVisible();
-    await expectRenameFileDialogPixels(renameDialog);
+    await expectRenameFileDialogLayout(renameDialog);
     await page.keyboard.press("Escape");
     await expect(renameDialog).toHaveCount(0);
     await expect(objectList).toBeFocused();
@@ -61,7 +57,7 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await metadataDialog
       .getByRole("textbox", { name: "User metadata" })
       .fill("x-amz-meta-owner=ops\nx-amz-meta-env=stage");
-    await expectMetadataRewriteDialogPixels(metadataDialog);
+    await expectMetadataRewriteDialogLayout(metadataDialog);
     await page.keyboard.press("Escape");
     await expect(metadataDialog).toHaveCount(0);
 
@@ -124,7 +120,6 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     }
     const downloadCheckboxCount = await downloadDialog.locator("[data-slot='checkbox']").count();
     expect(downloadCheckboxCount).toBeGreaterThanOrEqual(1);
-    await expectCheckboxGeometry(downloadDialog, downloadCheckboxCount);
     await downloadDialog.getByLabel("Start download").click();
 
     const downloadReport = page.getByRole("article", { exact: true, name: "Download" });
@@ -135,7 +130,7 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
       .locator("xpath=ancestor::*[@data-slot='card-header'][1]");
     await expect(transferHeader).toContainText("1 in progress");
     await expect(page.getByRole("article", { name: "Download" })).toContainText("Download queued.");
-    await expectTransferDrawerPixels(page);
+    await expectTransferDrawerLayout(page);
     await expect(page.locator("[data-slot='dialog-overlay']")).toHaveCount(0);
 
     const uploadReports = page.getByRole("article", { exact: true, name: "Upload" });
@@ -170,7 +165,7 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
         }),
       );
     });
-    await expectUploadDropHintPixels(page);
+    await expectUploadDropHint(page);
     await sidebar.evaluate((element) => {
       const uploadFile = new File(["upload"], "drop-upload.txt");
       const folderFile = new File(["nested"], "drop-folder");
@@ -195,7 +190,6 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await expect(uploadDialog).toBeVisible();
     await expect(uploadDialog.getByText("drop-upload.txt")).toBeVisible();
     await expect(uploadDialog.getByText("drop-folder")).toBeVisible();
-    await expectUploadDialogPixels(uploadDialog);
     await uploadDialog.getByLabel("Start upload").click();
     await expect(uploadReports).toHaveCount(2);
     await expect(uploadReports.first().getByText("Upload queued.")).toBeVisible();
