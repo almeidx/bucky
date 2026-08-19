@@ -9,6 +9,7 @@ import {
 } from "#components/ui/sidebar";
 import type { BucketSummary } from "../../../../shared/types.js";
 import { BucketContextMenuTrigger } from "../menus/BucketContextMenuTrigger.js";
+import { openSidebarBucketContextMenuFromKeyboard } from "./sidebarBucketKeyboardActions.js";
 import type { SidebarBucketRowModel } from "./sidebarBucketRowModel.js";
 import { buildSidebarRowDescriptionModel } from "./sidebarRowDescriptionModel.js";
 import type { SidebarBucketActions } from "./sidebarTypes.js";
@@ -62,6 +63,7 @@ export function SidebarBucketList({
                 <SidebarMenuButton
                   aria-current={bucket.active ? "page" : undefined}
                   aria-describedby={description.ariaDescribedBy}
+                  aria-keyshortcuts="Shift+F10"
                   aria-label={`Open bucket ${bucket.name}`}
                   className="pr-20"
                   data-bucket-name={bucket.name}
@@ -70,6 +72,7 @@ export function SidebarBucketList({
                   onClick={() => onChooseBucket(bucket.name)}
                   onContextMenu={(event) => onBucketContextMenu(sourceBucket, event)}
                   onFocus={() => onBucketFocus(bucket.name)}
+                  onKeyDown={openSidebarBucketContextMenuFromKeyboard}
                   size="lg"
                   type="button"
                 >

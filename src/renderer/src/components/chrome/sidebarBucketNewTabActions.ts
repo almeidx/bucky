@@ -6,8 +6,10 @@ import {
 } from "./sidebarBucketOpenNewTabState.js";
 import {
   bucketNewTabFailedObjectPage,
+  openingBucketNewTabObjectPage,
   staleBucketNewTabObjectPage,
 } from "./sidebarBucketOpenObjectPageState.js";
+import { loadingBucketSelectionObjectPage } from "./sidebarNavigationObjectPageState.js";
 import type {
   SidebarBucketOpenActionOptions,
   SidebarBucketOpenActions,
@@ -23,6 +25,7 @@ export function createOpenBucketInNewTab({
   latestSnapshot,
   loadAllRequests,
   pageListRequests,
+  tabActivationRequests,
   refreshPrefix,
   setObjectPage,
 }: SidebarBucketOpenActionOptions): SidebarBucketOpenActions["openBucketInNewTab"] {
@@ -34,12 +37,19 @@ export function createOpenBucketInNewTab({
     directJumpRequests.invalidateDirectJumpRequest();
     pageListRequests.invalidatePageListRequest();
     loadAllRequests.invalidateLoadAllRequest();
+    const requestId = tabActivationRequests.beginTabActivationRequest();
     const nextTab = bucketNewTabForSource(source, bucket);
+    setObjectPage((current) => openingBucketNewTabObjectPage(current, bucket));
     let state: AppState;
     try {
       state = await api.updateTab(nextTab);
     } catch (error) {
-      setObjectPage((current) => bucketNewTabFailedObjectPage(current, error));
+      if (tabActivationRequests.isCurrentTabActivationRequest(requestId)) {
+        setObjectPage((current) => bucketNewTabFailedObjectPage(current, error));
+      }
+      return;
+    }
+    if (!tabActivationRequests.isCurrentTabActivationRequest(requestId)) {
       return;
     }
     if (
@@ -53,6 +63,7 @@ export function createOpenBucketInNewTab({
       setObjectPage(staleBucketNewTabObjectPage);
       return;
     }
+    setObjectPage(loadingBucketSelectionObjectPage());
     const currentSnapshot = latestSnapshot();
     if (currentSnapshot) {
       applySnapshot({ ...currentSnapshot, state });

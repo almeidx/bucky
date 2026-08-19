@@ -261,6 +261,56 @@ describe("WorkspaceTabStrip", () => {
     }
   });
 
+  it("reveals a newly created bucket tab without taking focus from its opener", () => {
+    const activeTab = tab("tab-one", "logs");
+    const bucketTab: BrowseTabState = {
+      ...tab("tab-new", "archive"),
+      connectionId: "connection-one" as BrowseTabState["connectionId"],
+    };
+    const actions = {
+      creatingNewTab: false,
+      onCloseTab: vi.fn<WorkspaceTabStripProps["onCloseTab"]>(),
+      onCloseTabAuxClick: vi.fn<WorkspaceTabStripProps["onCloseTabAuxClick"]>(),
+      onNewTab: vi.fn<WorkspaceTabStripProps["onNewTab"]>(),
+    };
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+    const scrollIntoView = vi.fn<HTMLElement["scrollIntoView"]>();
+    Object.defineProperty(Element.prototype, "scrollIntoView", {
+      configurable: true,
+      value: scrollIntoView,
+    });
+
+    try {
+      const { rerender } = render(
+        <TooltipProvider>
+          <button type="button">Bucket opener</button>
+          <Tabs value={activeTab.id}>
+            <WorkspaceTabStrip activeTab={activeTab} tabs={[activeTab]} {...actions} />
+          </Tabs>
+        </TooltipProvider>,
+      );
+      const opener = screen.getByRole("button", { name: "Bucket opener" });
+      opener.focus();
+
+      rerender(
+        <TooltipProvider>
+          <button type="button">Bucket opener</button>
+          <Tabs value={bucketTab.id}>
+            <WorkspaceTabStrip activeTab={bucketTab} tabs={[activeTab, bucketTab]} {...actions} />
+          </Tabs>
+        </TooltipProvider>,
+      );
+
+      expect(opener).toHaveFocus();
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest", inline: "nearest" });
+    } finally {
+      Object.defineProperty(Element.prototype, "scrollIntoView", {
+        configurable: true,
+        value: originalScrollIntoView,
+      });
+    }
+  });
+
   it("waits for a restored active tab trigger before restoring focus", async () => {
     const activeTab: BrowseTabState = {
       ...tab("tab-restored", "logs"),

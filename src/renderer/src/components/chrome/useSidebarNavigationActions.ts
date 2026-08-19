@@ -22,6 +22,7 @@ export function useSidebarNavigationActions(
     latestSnapshot: options.latestSnapshot,
     loadAllRequests: options.loadAllRequests,
     pageListRequests: options.pageListRequests,
+    tabActivationRequests: options.tabActivationRequests,
     refreshPrefix: options.refreshPrefix,
     setObjectPage: options.setObjectPage,
     showBucketContextMenu: options.showBucketContextMenu,

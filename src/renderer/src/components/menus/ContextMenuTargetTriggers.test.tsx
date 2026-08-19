@@ -104,7 +104,7 @@ describe("real context menu triggers", () => {
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 
-  it("composes bucket actions around the sidebar button and returns focus on Escape", async () => {
+  it("opens bucket actions from the keyboard and restores the exact trigger", async () => {
     const menu = { ...bucketMenu(), triggerId: bucket().name };
     const props = contextMenuProps();
     props.closeBucketContextMenu = closeBucketContextMenu;
@@ -140,12 +140,21 @@ describe("real context menu triggers", () => {
     );
 
     const trigger = screen.getByRole("button", { name: `Open bucket ${menu.bucket.name}` });
+    expect(trigger).toHaveAttribute("aria-keyshortcuts", "Shift+F10");
     trigger.focus();
-    fireEvent.contextMenu(trigger, { clientX: 32, clientY: 64 });
+    fireEvent.keyDown(trigger, { key: "F10", shiftKey: true });
     await waitFor(() => expect(screen.getByRole("menu")).toHaveFocus());
     await userEvent.keyboard("{Escape}");
 
     await waitFor(() => expect(trigger).toHaveFocus());
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+
+    fireEvent.keyDown(trigger, { key: "ContextMenu" });
+    const openNewTab = await screen.findByRole("menuitem", { name: "Open in New Tab" });
+    openNewTab.focus();
+    await userEvent.keyboard("{Enter}");
+
+    expect(props.openBucketInNewTab).toHaveBeenCalledWith(menu.bucket.name);
+    await waitFor(() => expect(trigger).toHaveFocus());
   });
 });

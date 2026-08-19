@@ -26,6 +26,7 @@ export function createHarness(
 ) {
   const initialTab = "activeTab" in options ? options.activeTab : activeTab();
   let page = objectPage();
+  let tabActivationRequestId = 0;
   let snapshot = rendererSnapshot(appState(initialTab ? [initialTab] : []));
   const appliedSnapshots: RendererSnapshot[] = [];
   const updateTab =
@@ -54,6 +55,15 @@ export function createHarness(
   const pageListRequests = {
     invalidatePageListRequest: vi.fn<() => void>(),
   };
+  const tabActivationRequests = {
+    beginTabActivationRequest: vi.fn<() => number>(() => {
+      tabActivationRequestId += 1;
+      return tabActivationRequestId;
+    }),
+    isCurrentTabActivationRequest: vi.fn<(requestId: number) => boolean>(
+      (requestId) => requestId === tabActivationRequestId,
+    ),
+  };
   const refreshPrefix = vi.fn<SidebarBucketOpenActionOptions["refreshPrefix"]>(
     async () => undefined,
   );
@@ -71,6 +81,7 @@ export function createHarness(
     latestSnapshot,
     loadAllRequests,
     pageListRequests,
+    tabActivationRequests,
     refreshPrefix,
     setObjectPage,
     showBucketContextMenu,
@@ -89,5 +100,6 @@ export function createHarness(
     },
     refreshPrefix,
     showBucketContextMenu,
+    tabActivationRequests,
   };
 }

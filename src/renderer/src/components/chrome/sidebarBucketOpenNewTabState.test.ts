@@ -28,6 +28,7 @@ describe("sidebar bucket open new-tab state", () => {
       historyForward: [],
     });
     expect(nextTab.id).not.toBe(sourceTabId);
+    expect(bucketNewTabForSource(source(), "logs").id).not.toBe(nextTab.id);
   });
 
   it("checks that bucket new-tab responses still match the initiating source and target", () => {
@@ -37,6 +38,14 @@ describe("sidebar bucket open new-tab state", () => {
     expect(
       isCurrentBucketNewTabActivation({
         activeTab: sourceTab,
+        source: source(),
+        state: stateWith([sourceTab, target], target.id),
+        target,
+      }),
+    ).toBe(true);
+    expect(
+      isCurrentBucketNewTabActivation({
+        activeTab: target,
         source: source(),
         state: stateWith([sourceTab, target], target.id),
         target,
