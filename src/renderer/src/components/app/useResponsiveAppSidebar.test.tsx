@@ -66,6 +66,17 @@ describe("responsive app sidebar", () => {
     resizeSidebar(false);
     expect(screen.getByTestId("sidebar-layout")).toHaveTextContent("docked:closed");
   });
+
+  it("hands portaled bucket-menu focus to the persistent trigger on transition", () => {
+    render(<ResponsiveSidebarHarness />);
+    const trigger = screen.getByRole("button", { name: "Toggle Sidebar" });
+
+    screen.getByRole("button", { name: "Bucket menu action" }).focus();
+    resizeSidebar(true);
+
+    expect(screen.getByTestId("sidebar-layout")).toHaveTextContent("overlay:closed");
+    expect(trigger).toHaveFocus();
+  });
 });
 
 function ResponsiveSidebarHarness() {
@@ -80,6 +91,9 @@ function ResponsiveSidebarHarness() {
       <SidebarTrigger />
       <div data-workspace-sidebar-surface={mode} key={mode}>
         <button type="button">{layout.overlay ? "Overlay" : "Docked"} navigation target</button>
+      </div>
+      <div aria-label="Bucket actions" role="menu">
+        <button type="button">Bucket menu action</button>
       </div>
     </SidebarProvider>
   );

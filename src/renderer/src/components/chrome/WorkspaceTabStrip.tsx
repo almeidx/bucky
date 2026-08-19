@@ -91,17 +91,16 @@ export function WorkspaceTabStrip({
   useLayoutEffect(() => {
     const previousTabIds = previousTabIdsRef.current;
     previousTabIdsRef.current = new Set(tabs.map((tab) => tab.id));
-    if (
-      !activeTab ||
-      previousTabIds.has(activeTab.id) ||
-      activeTab.connectionId ||
-      activeTab.bucket
-    ) {
+    if (!activeTab || previousTabIds.has(activeTab.id)) {
       return;
     }
 
     const activeTrigger = tabTriggerRefs.current.get(activeTab.id);
     if (!activeTrigger) {
+      return;
+    }
+    activeTrigger.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (activeTab.connectionId || activeTab.bucket) {
       return;
     }
     const focusAndReveal = (): void => {

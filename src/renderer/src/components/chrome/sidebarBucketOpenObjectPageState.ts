@@ -12,6 +12,16 @@ export function bucketNewTabFailedObjectPage(
   };
 }
 
+export function openingBucketNewTabObjectPage(
+  current: ObjectPageState,
+  bucket: string,
+): ObjectPageState {
+  return {
+    ...current,
+    status: `Opening s3://${bucket}/ in a new tab.`,
+  };
+}
+
 export function staleBucketNewTabObjectPage(current: ObjectPageState): ObjectPageState {
   return {
     ...current,

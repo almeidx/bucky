@@ -36,6 +36,10 @@ export interface SidebarBucketOpenActionOptions {
   pageListRequests: {
     invalidatePageListRequest(): void;
   };
+  tabActivationRequests: {
+    beginTabActivationRequest(): number;
+    isCurrentTabActivationRequest(requestId: number): boolean;
+  };
   refreshPrefix(tab: BrowseTabState): Promise<void>;
   setObjectPage(update: ObjectPageUpdater): void;
   showBucketContextMenu(menu: BucketContextMenuState): void;

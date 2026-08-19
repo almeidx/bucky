@@ -6,7 +6,7 @@ test.setTimeout(60_000);
 
 test("restores a persisted workspace without contradictory loading or stale selection", async () => {
   const { app, close } = await launchBuckyE2eApp({
-    BUCKY_E2E_RESTORE_DELAY_MS: "1000",
+    BUCKY_E2E_RESTORE_DELAY_MS: "3000",
     BUCKY_E2E_SESSION_RESTORE: "1",
   });
 

@@ -1,5 +1,6 @@
 import type { AppState, BrowseTabState } from "../../../../shared/types.js";
 import {
+  areBrowseTabsSameLocation,
   isActiveConnectionDialogSource,
   isTabActivationTargetInState,
 } from "../../utils/appHelpers.js";
@@ -25,6 +26,8 @@ export function isCurrentBucketNewTabActivation({
   target: BrowseTabState;
 }): boolean {
   return (
-    isActiveConnectionDialogSource(activeTab, source) && isTabActivationTargetInState(state, target)
+    (isActiveConnectionDialogSource(activeTab, source) ||
+      areBrowseTabsSameLocation(activeTab, target)) &&
+    isTabActivationTargetInState(state, target)
   );
 }

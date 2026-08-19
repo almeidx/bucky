@@ -25,6 +25,10 @@ interface SidebarBucketOpenActionsOptions {
   pageListRequests: {
     invalidatePageListRequest(): void;
   };
+  tabActivationRequests: {
+    beginTabActivationRequest(): number;
+    isCurrentTabActivationRequest(requestId: number): boolean;
+  };
   refreshPrefix(tab: BrowseTabState): Promise<void>;
   setObjectPage(update: ObjectPageUpdater): void;
   showBucketContextMenu(menu: BucketContextMenuState): void;
@@ -46,6 +50,7 @@ export function useSidebarBucketOpenActions({
   latestSnapshot,
   loadAllRequests,
   pageListRequests,
+  tabActivationRequests,
   refreshPrefix,
   setObjectPage,
   showBucketContextMenu,
@@ -60,6 +65,7 @@ export function useSidebarBucketOpenActions({
     latestSnapshot,
     loadAllRequests,
     pageListRequests,
+    tabActivationRequests,
     refreshPrefix,
     setObjectPage,
     showBucketContextMenu,
