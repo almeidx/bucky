@@ -1,13 +1,57 @@
-export {
-  INITIAL_OBJECT_PAGE_STATE,
-  objectPageStore,
-  type ObjectPageState,
-  type ObjectPageUpdater,
-} from "./objectPageStoreCore.js";
-export { resetObjectPage, setObjectPage } from "./objectPageStoreActions.js";
-export {
-  useObjectPageFullyLoaded,
-  useObjectPageIsTruncated,
-  useObjectPageRows,
-  useObjectPageState,
-} from "./objectPageSelectors.js";
+import { createStore, useSelector } from "@tanstack/react-store";
+import { type ObjectRow } from "../../../shared/types.js";
+
+export interface ObjectPageState {
+  rows: ObjectRow[];
+  continuationToken?: string;
+  isTruncated: boolean;
+  loading: boolean;
+  status: string;
+  fullyLoaded: boolean;
+}
+
+export type ObjectPageUpdater = ObjectPageState | ((current: ObjectPageState) => ObjectPageState);
+
+export const INITIAL_OBJECT_PAGE_STATE: ObjectPageState = {
+  rows: [],
+  isTruncated: false,
+  loading: false,
+  status: "No prefix loaded.",
+  fullyLoaded: false,
+};
+
+export const objectPageStore = createStore(INITIAL_OBJECT_PAGE_STATE, (store) => ({
+  resetObjectPage(): void {
+    store.setState(() => INITIAL_OBJECT_PAGE_STATE);
+  },
+  setObjectPage(update: ObjectPageUpdater): void {
+    store.setState((state) => {
+      const page = typeof update === "function" ? update(state) : update;
+      return page === state ? state : page;
+    });
+  },
+}));
+
+export function resetObjectPage(): void {
+  objectPageStore.actions.resetObjectPage();
+}
+
+export function setObjectPage(update: ObjectPageUpdater): void {
+  objectPageStore.actions.setObjectPage(update);
+}
+
+export function useObjectPageState(): ObjectPageState {
+  return useSelector(objectPageStore);
+}
+
+export function useObjectPageRows(): ObjectRow[] {
+  return useSelector(objectPageStore, (state) => state.rows);
+}
+
+export function useObjectPageFullyLoaded(): boolean {
+  return useSelector(objectPageStore, (state) => state.fullyLoaded);
+}
+
+export function useObjectPageIsTruncated(): boolean {
+  return useSelector(objectPageStore, (state) => state.isTruncated);
+}

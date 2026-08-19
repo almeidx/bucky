@@ -10,7 +10,7 @@ import type {
   NativeMenuCommand,
   RendererSnapshot,
 } from "../../../shared/types.js";
-import { loadThemeMode, themeModeStore } from "../state/themeModeStoreCore.js";
+import { loadThemeMode, themeModeStore } from "../state/themeModeStore.js";
 import { makeApi } from "./appTestApi.js";
 import { makeSnapshot, makeState } from "./appTestFixtures.js";
 import { makeLocalStorage } from "./appTestStorage.js";

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import { cn } from "#lib/utils";
 import type { ConnectionMetadata } from "../../../../shared/types.js";
-import { useRendererKeyringAvailable } from "../../state/rendererSnapshotCapabilitySelectors.js";
+import { useRendererKeyringAvailable } from "../../state/rendererSnapshotStore.js";
 import { DIALOG_FORM_LAYOUT_CLASS_NAME } from "../dialogs/DialogScrollableBody.js";
 import { ConnectionFormContent } from "./ConnectionFormContent.js";
 import { ConnectionImportDialog } from "./ConnectionImportDialog.js";
