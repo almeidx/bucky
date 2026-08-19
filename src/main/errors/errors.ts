@@ -1,7 +1,9 @@
-import type { NormalizedError } from "../../shared/types.js";
-import type { NormalizedErrorCommon } from "./errorClassificationTypes.js";
-import { errorCauseText } from "./errorCauseText.js";
-import { isNormalizedError, type AwsLikeError } from "./errorNormalizedShape.js";
+import { type NormalizedError } from "../../shared/types.js";
+import { redact } from "../security/redaction.js";
+import {
+  type ErrorClassificationContext,
+  type NormalizedErrorCommon,
+} from "./errorClassificationTypes.js";
 import {
   normalizeHttpStatus,
   normalizeOptionalString,
@@ -9,9 +11,9 @@ import {
   normalizeRetryCountFromAttempts,
   responseHeader,
 } from "./errorProviderMetadata.js";
-import { classifyProviderError } from "./errorProviderClassification.js";
+import { classifyProviderRequestStateError } from "./errorProviderRequestStateClassification.js";
+import { classifyProviderServiceError } from "./errorProviderServiceClassification.js";
 import { classifyTransportError } from "./errorTransportClassification.js";
-import { redact } from "../security/redaction.js";
 
 export function normalizeError(error: unknown, operation = "operation"): NormalizedError {
   if (isNormalizedError(error)) {
@@ -47,4 +49,122 @@ export function normalizeError(error: unknown, operation = "operation"): Normali
       ...common,
     }
   );
+}
+
+export function errorCauseText(cause: unknown): string {
+  if (!cause) {
+    return "";
+  }
+  if (cause instanceof Error) {
+    const code =
+      "code" in cause && typeof cause.code === "string"
+        ? ` ${(cause as { code: string }).code}`
+        : "";
+    return `${cause.name} ${cause.message}${code} ${errorCauseText(cause.cause)}`;
+  }
+  if (typeof cause === "object") {
+    const nestedCause = cause as { cause?: unknown; code?: unknown; message?: unknown };
+    const code = "code" in nestedCause ? String(nestedCause.code ?? "") : "";
+    const message = "message" in nestedCause ? String(nestedCause.message ?? "") : "";
+    return `${code} ${message} ${errorCauseText(nestedCause.cause)}`;
+  }
+  return String(cause);
+}
+
+export interface AwsLikeError {
+  name?: string;
+  Code?: string;
+  code?: string;
+  message?: string;
+  cause?: unknown;
+  $metadata?: {
+    httpStatusCode?: unknown;
+    requestId?: unknown;
+    extendedRequestId?: unknown;
+    attempts?: unknown;
+  };
+  $response?: unknown;
+  BucketRegion?: string;
+  Region?: string;
+}
+
+export function isNormalizedError(error: unknown): error is NormalizedError {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "category" in error &&
+    "title" in error &&
+    "message" in error &&
+    "hint" in error
+  );
+}
+
+export function classifyProviderError(
+  context: ErrorClassificationContext,
+): NormalizedError | undefined {
+  return (
+    classifyProviderRequestStateError(context) ??
+    classifyProviderAuthError(context) ??
+    classifyProviderServiceError(context) ??
+    classifyProviderCredentialsError(context)
+  );
+}
+
+export function classifyProviderAuthError(
+  context: ErrorClassificationContext,
+): NormalizedError | undefined {
+  const { common, lower } = context;
+  if (lower.includes("invalidaccesskeyid") || lower.includes("invalid access key")) {
+    return {
+      category: "signature",
+      title: "Invalid access key",
+      message: "The provider rejected the access key ID.",
+      hint: "Check the access key ID for this connection, then retry.",
+      ...common,
+    };
+  }
+  if (lower.includes("signaturedoesnotmatch") || lower.includes("signature")) {
+    return {
+      category: "signature",
+      title: "Signature mismatch",
+      message: "The provider could not verify the request signature.",
+      hint: "Check the secret key, region, endpoint, and path-style/virtual-hosted addressing.",
+      ...common,
+    };
+  }
+  if (
+    lower.includes("expiredtoken") ||
+    lower.includes("invalidtoken") ||
+    lower.includes("session token")
+  ) {
+    return {
+      category: "session-expired",
+      title: "Session credentials expired",
+      message: "The temporary credentials are no longer valid.",
+      hint: "Refresh or re-import the credentials, then retry.",
+      ...common,
+    };
+  }
+  return undefined;
+}
+
+export function classifyProviderCredentialsError(
+  context: ErrorClassificationContext,
+): NormalizedError | undefined {
+  const { common, lower } = context;
+  if (
+    lower.includes("no stored credentials") ||
+    lower.includes("missing credentials") ||
+    lower.includes("could not load credentials") ||
+    (lower.includes("credential") && lower.includes("not found"))
+  ) {
+    return {
+      category: "credentials-unavailable",
+      title: "Credentials unavailable",
+      message: "No stored credentials are available for this connection.",
+      hint: "Re-enter this connection's credentials or import them again, then retry.",
+      ...common,
+    };
+  }
+  return undefined;
 }

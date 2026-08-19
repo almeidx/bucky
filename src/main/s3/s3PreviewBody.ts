@@ -1,9 +1,7 @@
 import { DEFAULT_PREVIEW_TIMEOUT_MS } from "../../shared/constants.js";
 import { blobPreviewBodyToBuffer } from "./s3PreviewBlobBody.js";
 import { PreviewByteLimitError } from "./s3PreviewBodyErrors.js";
-import { inlinePreviewBodyToBuffer } from "./s3PreviewInlineBody.js";
 import { streamPreviewBodyToBuffer } from "./s3PreviewStreamBody.js";
-
 export { PreviewByteLimitError, PreviewTimeoutError } from "./s3PreviewBodyErrors.js";
 
 export async function previewBodyToBuffer(
@@ -26,4 +24,23 @@ export async function previewBodyToBuffer(
     return blob;
   }
   return streamPreviewBodyToBuffer(body, limit, timeoutMs);
+}
+
+export function inlinePreviewBodyToBuffer(body: unknown): Buffer | undefined {
+  if (Buffer.isBuffer(body)) {
+    return body;
+  }
+  if (body instanceof Uint8Array) {
+    return Buffer.from(body);
+  }
+  if (body instanceof ArrayBuffer) {
+    return Buffer.from(body);
+  }
+  if (ArrayBuffer.isView(body)) {
+    return Buffer.from(body.buffer, body.byteOffset, body.byteLength);
+  }
+  if (typeof body === "string") {
+    return Buffer.from(body);
+  }
+  return undefined;
 }

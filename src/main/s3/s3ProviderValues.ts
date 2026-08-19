@@ -1,14 +1,6 @@
-import { normalizeOptionalProviderString, providerString } from "./s3ProviderValuePrimitives.js";
-
-export { commonPrefixToRow, objectToRow } from "./s3ProviderRows.js";
-export {
-  dateToIsoString,
-  normalizeOptionalHeaderValue,
-  normalizeOptionalProviderString,
-  providerContinuationToken,
-  providerNonNegativeNumber,
-  providerString,
-} from "./s3ProviderValuePrimitives.js";
+import { type _Object, type CommonPrefix } from "@aws-sdk/client-s3";
+import { makeObjectRow } from "../../shared/model.js";
+import { type ObjectRow } from "../../shared/types.js";
 
 export interface NormalizedProviderTag {
   Key: string;
@@ -66,4 +58,71 @@ export function definedChecksum(
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === "object" && !Array.isArray(value));
+}
+
+export function commonPrefixToRow(
+  prefix: CommonPrefix,
+  currentPrefix: string,
+): ObjectRow | undefined {
+  const key = providerString(prefix.Prefix);
+  if (!key || key === currentPrefix) {
+    return undefined;
+  }
+  return makeObjectRow({
+    key,
+    prefix: currentPrefix,
+    type: "prefix",
+  });
+}
+
+export function objectToRow(object: _Object, currentPrefix: string): ObjectRow | undefined {
+  const key = providerString(object.Key);
+  if (!key) {
+    return undefined;
+  }
+  const size = providerNonNegativeNumber(object.Size);
+  if (key === currentPrefix && currentPrefix.endsWith("/") && size === 0) {
+    return undefined;
+  }
+  return makeObjectRow({
+    key,
+    prefix: currentPrefix,
+    type: key.endsWith("/") && size === 0 ? "folder-marker" : "object",
+    size,
+    lastModified: dateToIsoString(object.LastModified),
+    etag: normalizeOptionalProviderString(object.ETag),
+    storageClass: normalizeOptionalProviderString(object.StorageClass),
+  });
+}
+
+export function providerString(value: unknown): string | undefined {
+  return typeof value === "string" ? value : undefined;
+}
+
+export function normalizeOptionalProviderString(value: unknown): string | undefined {
+  if (typeof value !== "string") {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  return trimmed || undefined;
+}
+
+export function normalizeOptionalHeaderValue(value: unknown): string | undefined {
+  return normalizeOptionalProviderString(value);
+}
+
+export function providerContinuationToken(value: unknown): string | undefined {
+  const token = providerString(value)?.trim();
+  return token ? token : undefined;
+}
+
+export function providerNonNegativeNumber(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
+}
+
+export function dateToIsoString(value: unknown): string | undefined {
+  if (!(value instanceof Date) || !Number.isFinite(value.getTime())) {
+    return undefined;
+  }
+  return value.toISOString();
 }

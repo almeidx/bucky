@@ -1,25 +1,34 @@
 import { randomUUID } from "node:crypto";
 import { chmod, readFile, rename, writeFile } from "node:fs/promises";
 import { parse, stringify } from "smol-toml";
+import { CONFIG_SCHEMA_VERSION } from "../../shared/constants.js";
 import { defaultConfig, nowIso } from "../../shared/model.js";
-import type {
-  AppConfig,
-  ConnectionId,
-  ConnectionMetadata,
-  CreateConnectionInput,
-  UpdateConnectionInput,
-} from "../../shared/types.js";
 import {
-  buildCreatedConnection,
-  buildUpdatedConnection,
-  normalizeBoolean,
-  normalizeConfig,
+  type AppConfig,
+  type ConnectionId,
+  type ConnectionMetadata,
+  type CreateConnectionInput,
+  type UpdateConnectionInput,
+} from "../../shared/types.js";
+import { type AppPaths } from "../app/paths.js";
+import { warnBestEffort, type WarningLogger } from "../logging/logger.js";
+import { buildCreatedConnection, buildUpdatedConnection } from "./configStoreConnectionBuilders.js";
+import {
   normalizeConnection,
+  normalizeRestoredConnections,
+} from "./configStoreConnectionNormalization.js";
+import {
+  normalizeBoolean,
   normalizeOptionalString,
   normalizePositiveInteger,
-} from "./configStoreNormalization.js";
-import type { AppPaths } from "../app/paths.js";
-import { warnBestEffort, type WarningLogger } from "../logging/logger.js";
+} from "./configStoreNormalizationPrimitives.js";
+export { buildCreatedConnection, buildUpdatedConnection } from "./configStoreConnectionBuilders.js";
+export { normalizeConnection } from "./configStoreConnectionNormalization.js";
+export {
+  normalizeBoolean,
+  normalizeOptionalString,
+  normalizePositiveInteger,
+} from "./configStoreNormalizationPrimitives.js";
 
 const noopWarningLogger: WarningLogger = { warn: () => undefined };
 
@@ -174,4 +183,25 @@ async function repairFileMode(path: string): Promise<void> {
 
 function isFileMissing(error: unknown): boolean {
   return (error as NodeJS.ErrnoException).code === "ENOENT";
+}
+
+export function normalizeConfig(input: Partial<AppConfig>): AppConfig {
+  const base = defaultConfig();
+  if (!isSupportedSchemaVersion(input.schemaVersion)) {
+    return base;
+  }
+  return {
+    schemaVersion: CONFIG_SCHEMA_VERSION,
+    rowSoftCeiling: normalizePositiveInteger(input.rowSoftCeiling, base.rowSoftCeiling),
+    defaultDownloadDirectory: normalizeOptionalString(input.defaultDownloadDirectory),
+    alwaysAskDownloadDirectory: normalizeBoolean(input.alwaysAskDownloadDirectory),
+    verboseLogging: normalizeBoolean(input.verboseLogging),
+    connections: Array.isArray(input.connections)
+      ? normalizeRestoredConnections(input.connections as unknown[])
+      : [],
+  };
+}
+
+function isSupportedSchemaVersion(value: unknown): boolean {
+  return value === undefined || value === 0 || value === 1 || value === CONFIG_SCHEMA_VERSION;
 }

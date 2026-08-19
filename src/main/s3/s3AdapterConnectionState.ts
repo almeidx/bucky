@@ -1,16 +1,13 @@
-import type {
-  BucketSummary,
-  ConnectionId,
-  ConnectionMetadata,
-  ValidationResult,
+import {
+  type BucketSummary,
+  type ConnectionId,
+  type ConnectionMetadata,
+  type ValidationResult,
 } from "../../shared/types.js";
 import { normalizeError } from "../errors/errors.js";
-import type { Logger } from "../logging/logger.js";
+import { type Logger } from "../logging/logger.js";
 import { normalizeAdapterConnectionId, normalizeRememberedRegionPart } from "./s3AdapterInputs.js";
-import { markConnectionValidation } from "./s3AdapterConnectionValidationState.js";
-import type { S3ClientBundle } from "./s3ClientFactory.js";
-
-export { markSuccessfulOperation } from "./s3AdapterConnectionValidationState.js";
+import { type S3ClientBundle } from "./s3ClientFactory.js";
 
 export interface S3AdapterConnectionStateHost {
   configStore: {
@@ -105,4 +102,32 @@ export async function rememberBucketRegionOperation(
   };
   await host.configStore.patchConnection(next);
   return structuredClone(next);
+}
+
+export async function markSuccessfulOperation(
+  host: S3AdapterConnectionStateHost,
+  connection: ConnectionMetadata,
+  message: string,
+): Promise<void> {
+  if (connection.status === "verified") {
+    return;
+  }
+  await markConnectionValidation(host, connection, {
+    ok: true,
+    checkedAt: new Date().toISOString(),
+    message,
+  });
+}
+
+export async function markConnectionValidation(
+  host: S3AdapterConnectionStateHost,
+  connection: ConnectionMetadata,
+  result: ValidationResult,
+): Promise<void> {
+  await host.configStore.patchConnection({
+    ...connection,
+    status: result.ok ? "verified" : "error",
+    lastValidation: result,
+    updatedAt: new Date().toISOString(),
+  });
 }

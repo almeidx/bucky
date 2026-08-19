@@ -1,14 +1,21 @@
 import { chmod, readFile, rename, writeFile } from "node:fs/promises";
+import { STATE_SCHEMA_VERSION } from "../../shared/constants.js";
 import { appStateAfterTabClose, defaultState } from "../../shared/model.js";
-import type { AppState, BrowseTabState, OperationReport, TabId } from "../../shared/types.js";
-import type { AppPaths } from "../app/paths.js";
-import { mergeRecentReports, operationReportsEqual } from "../reports/reportPersistence.js";
 import {
-  normalizeLayout,
+  type AppState,
+  type BrowseTabState,
+  type OperationReport,
+  type TabId,
+} from "../../shared/types.js";
+import { type AppPaths } from "../app/paths.js";
+import { mergeRecentReports, operationReportsEqual } from "../reports/reportPersistence.js";
+import { normalizeBoolean } from "./stateStoreNormalizationPrimitives.js";
+import {
   normalizeOptionalTabId,
+  normalizeRestoredTabs,
   normalizeRuntimeTab,
-  normalizeState,
-} from "./stateStoreNormalization.js";
+} from "./stateStoreTabNormalization.js";
+export { normalizeOptionalTabId, normalizeRuntimeTab } from "./stateStoreTabNormalization.js";
 
 export class StateStore {
   private saveQueue: Promise<void> = Promise.resolve();
@@ -116,4 +123,43 @@ async function repairFileMode(path: string): Promise<void> {
   } catch {
     return undefined;
   }
+}
+
+export function normalizeState(input: Partial<AppState>): AppState {
+  const base = defaultState();
+  if (!isSupportedSchemaVersion(input.schemaVersion)) {
+    return base;
+  }
+  const restoredTabs = Array.isArray(input.tabs) ? normalizeRestoredTabs(input.tabs) : [];
+  const tabs = restoredTabs.length > 0 ? restoredTabs : base.tabs;
+  const restoredActiveTabId = normalizeOptionalTabId(input.activeTabId);
+  const activeTabId =
+    restoredActiveTabId && tabs.some((tab) => tab.id === restoredActiveTabId)
+      ? restoredActiveTabId
+      : tabs[0]!.id;
+  return {
+    schemaVersion: STATE_SCHEMA_VERSION,
+    tabs,
+    activeTabId,
+    layout: normalizeLayout(input.layout, base.layout),
+    recentReports: Array.isArray(input.recentReports)
+      ? mergeRecentReports(input.recentReports, [])
+      : [],
+  };
+}
+
+function isSupportedSchemaVersion(value: unknown): boolean {
+  return value === undefined || value === 0 || value === STATE_SCHEMA_VERSION;
+}
+
+export function normalizeLayout(input: unknown, fallback: AppState["layout"]): AppState["layout"] {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return fallback;
+  }
+  const layout = input as Partial<AppState["layout"]>;
+  return {
+    inspectorOpen: normalizeBoolean(layout.inspectorOpen, fallback.inspectorOpen),
+    transferDrawerOpen: normalizeBoolean(layout.transferDrawerOpen, fallback.transferDrawerOpen),
+    diagnosticsOpen: normalizeBoolean(layout.diagnosticsOpen, fallback.diagnosticsOpen),
+  };
 }

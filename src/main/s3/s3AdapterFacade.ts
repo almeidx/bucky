@@ -1,31 +1,30 @@
-import type {
-  BucketSummary,
-  ConnectionId,
-  ConnectionMetadata,
-  CreateObjectRequest,
-  DeleteObjectOutcome,
-  DirectJumpResult,
-  HeadObjectDetails,
-  FolderSizeInput,
-  FolderSizeResult,
-  ListPrefixInput,
-  ListPrefixResult,
-  MetadataRewriteInput,
-  ObjectRow,
-  PresignRequest,
-  PresignResult,
-  PreviewRequest,
-  PreviewResult,
-  ValidationResult,
-} from "../../shared/types.js";
-import type { ConfigStore } from "../config/configStore.js";
-import type { Logger } from "../logging/logger.js";
 import {
-  type AdapterCopyInput,
-  type AdapterPutObjectInput,
-  type S3OperationOptions,
-} from "./s3AdapterInputs.js";
-import { rememberBucketRegionFacade, testConnectionFacade } from "./s3AdapterFacadeConnection.js";
+  type BucketSummary,
+  type ConnectionId,
+  type ConnectionMetadata,
+  type CreateObjectRequest,
+  type DeleteObjectOutcome,
+  type DirectJumpResult,
+  type FolderSizeInput,
+  type FolderSizeResult,
+  type HeadObjectDetails,
+  type ListPrefixInput,
+  type ListPrefixResult,
+  type MetadataRewriteInput,
+  type ObjectRow,
+  type PresignRequest,
+  type PresignResult,
+  type PreviewRequest,
+  type PreviewResult,
+  type ValidationResult,
+} from "../../shared/types.js";
+import { type ConfigStore } from "../config/configStore.js";
+import { type Logger } from "../logging/logger.js";
+import { type SecretStore } from "../security/secretStore.js";
+import {
+  rememberBucketRegionOperation,
+  testConnectionOperation,
+} from "./s3AdapterConnectionState.js";
 import {
   deleteObjectsFacade,
   listObjectsRecursiveFacade,
@@ -43,18 +42,27 @@ import {
   putTagsFacade,
   rewriteMetadataFacade,
 } from "./s3AdapterFacadeMetadata.js";
-import { copyObjectFacade, createObjectFacade } from "./s3AdapterFacadeMutation.js";
-import { calculateFolderSizeOperation } from "./s3FolderSizeOperations.js";
 import {
   directJumpFacade,
   headObjectFacade,
   presignFacade,
   previewFacade,
 } from "./s3AdapterFacadeObjectRead.js";
-import { S3AdapterRuntime, type S3AdapterRuntimeOptions } from "./s3AdapterRuntime.js";
-import type { S3ClientBundle } from "./s3ClientFactory.js";
-import type { RecursiveObjectSummary } from "./s3ObjectDataOperations.js";
-import type { SecretStore } from "../security/secretStore.js";
+import {
+  type AdapterCopyInput,
+  type AdapterPutObjectInput,
+  normalizeAdapterRecursiveListInput,
+  type S3OperationOptions,
+} from "./s3AdapterInputs.js";
+import {
+  type S3AdapterFacadeBoundary,
+  S3AdapterRuntime,
+  type S3AdapterRuntimeOptions,
+} from "./s3AdapterRuntime.js";
+import { type S3ClientBundle } from "./s3ClientFactory.js";
+import { createObjectOperation } from "./s3CreateObjectOperations.js";
+import { copyObjectOperation } from "./s3ObjectCopyOperations.js";
+import { type RecursiveObjectSummary } from "./s3ObjectDataOperationTypes.js";
 
 export interface S3AdapterOptions extends S3AdapterRuntimeOptions {}
 
@@ -210,4 +218,82 @@ export class S3Adapter {
   async bundle(connectionId: ConnectionId, bucket?: string): Promise<S3ClientBundle> {
     return this.runtime.bundle(connectionId, bucket);
   }
+}
+
+export interface FolderSizeHost {
+  listObjectsRecursive(
+    connectionId: ConnectionId,
+    bucket: string,
+    prefix: string,
+    options?: S3OperationOptions,
+  ): AsyncGenerator<RecursiveObjectSummary>;
+}
+
+export async function calculateFolderSizeOperation(
+  host: FolderSizeHost,
+  input: FolderSizeInput,
+  options: S3OperationOptions = {},
+): Promise<FolderSizeResult> {
+  const normalized = normalizeAdapterRecursiveListInput(input);
+  let objectCount = 0;
+  let totalBytes = 0;
+
+  for await (const object of host.listObjectsRecursive(
+    normalized.connectionId as ConnectionId,
+    normalized.bucket,
+    normalized.prefix,
+    options,
+  )) {
+    if (options.abortSignal?.aborted) {
+      break;
+    }
+    objectCount += 1;
+    totalBytes += object.size ?? 0;
+  }
+
+  return {
+    bucket: normalized.bucket,
+    prefix: normalized.prefix,
+    objectCount,
+    totalBytes,
+  };
+}
+
+export function testConnectionFacade(
+  runtime: S3AdapterRuntime,
+  facade: S3AdapterFacadeBoundary,
+  connectionId: ConnectionId,
+): Promise<ValidationResult> {
+  return testConnectionOperation(runtime.hosts.connectionStateHost(facade), connectionId);
+}
+
+export function rememberBucketRegionFacade(
+  runtime: S3AdapterRuntime,
+  facade: S3AdapterFacadeBoundary,
+  connectionId: ConnectionId,
+  bucket: unknown,
+  region: unknown,
+): Promise<ConnectionMetadata> {
+  return rememberBucketRegionOperation(
+    runtime.hosts.connectionStateHost(facade),
+    connectionId,
+    bucket,
+    region,
+  );
+}
+
+export function copyObjectFacade(
+  runtime: S3AdapterRuntime,
+  facade: S3AdapterFacadeBoundary,
+  input: AdapterCopyInput,
+): Promise<void> {
+  return copyObjectOperation(runtime.hosts.objectCopyHost(facade), input);
+}
+
+export function createObjectFacade(
+  runtime: S3AdapterRuntime,
+  facade: S3AdapterFacadeBoundary,
+  input: CreateObjectRequest,
+): Promise<ObjectRow> {
+  return createObjectOperation(runtime.hosts.objectDataHost(facade), input);
 }

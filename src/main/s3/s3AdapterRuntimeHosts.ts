@@ -1,17 +1,18 @@
-import type {
-  BucketSummary,
-  ConnectionId,
-  HeadObjectDetails,
-  ListPrefixInput,
-  ListPrefixResult,
+import {
+  type BucketSummary,
+  type ConnectionId,
+  type HeadObjectDetails,
+  type ListPrefixInput,
+  type ListPrefixResult,
 } from "../../shared/types.js";
-import type { ConfigStore } from "../config/configStore.js";
-import type { Logger } from "../logging/logger.js";
-import type { S3OperationOptions } from "./s3AdapterInputs.js";
-import type { S3AdapterConnectionStateHost } from "./s3AdapterConnectionState.js";
-import { createBucketOperationsHost, createPrefixListingHost } from "./s3AdapterBucketHosts.js";
-import { createConnectionStateHost } from "./s3AdapterConnectionHost.js";
+import { type ConfigStore } from "../config/configStore.js";
+import { type Logger } from "../logging/logger.js";
+import {
+  markSuccessfulOperation,
+  type S3AdapterConnectionStateHost,
+} from "./s3AdapterConnectionState.js";
 import { type S3AdapterHostContext } from "./s3AdapterHostContext.js";
+import { type S3OperationOptions } from "./s3AdapterInputs.js";
 import {
   createDirectJumpHost,
   createHeadObjectHost,
@@ -21,16 +22,16 @@ import {
   createPresignHost,
   createPreviewOperationsHost,
 } from "./s3AdapterObjectHosts.js";
-import type { S3BucketOperationsHost } from "./s3BucketOperations.js";
-import type { S3ClientBundle } from "./s3ClientFactory.js";
-import type { S3DirectJumpHost } from "./s3DirectJumpOperations.js";
-import type { S3HeadObjectHost } from "./s3HeadObjectOperations.js";
-import type { S3ObjectCopyHost } from "./s3ObjectCopyOperations.js";
-import type { S3ObjectDataHost } from "./s3ObjectDataOperations.js";
-import type { S3ObjectMetadataHost } from "./s3ObjectMetadataOperations.js";
-import type { S3PrefixListingHost } from "./s3PrefixListingOperations.js";
-import type { S3PresignHost } from "./s3PresignOperations.js";
-import type { S3PreviewOperationsHost } from "./s3PreviewOperations.js";
+import { type S3BucketOperationsHost } from "./s3BucketOperations.js";
+import { type S3ClientBundle } from "./s3ClientFactory.js";
+import { type S3DirectJumpHost } from "./s3DirectJumpOperations.js";
+import { type S3HeadObjectHost } from "./s3HeadObjectOperations.js";
+import { type S3ObjectCopyHost } from "./s3ObjectCopyOperations.js";
+import { type S3ObjectDataHost } from "./s3ObjectDataOperations.js";
+import { type S3ObjectMetadataHost } from "./s3ObjectMetadataOperations.js";
+import { type S3PrefixListingHost } from "./s3PrefixListingOperations.js";
+import { type S3PresignHost } from "./s3PresignOperations.js";
+import { type S3PreviewOperationsHost } from "./s3PreviewOperations.js";
 
 export interface S3AdapterFacadeBoundary {
   listBuckets(connectionId: ConnectionId): Promise<BucketSummary[]>;
@@ -123,4 +124,35 @@ export class S3AdapterRuntimeHosts {
         facade.getTags(connectionId, bucket, key, options),
     };
   }
+}
+
+export function createBucketOperationsHost(ctx: S3AdapterHostContext): S3BucketOperationsHost {
+  return {
+    bundle: ctx.bundle,
+    runSdk: ctx.runSdk,
+    addDiagnostic: (entry) => {
+      ctx.logger.addDiagnostic(entry);
+    },
+  };
+}
+
+export function createPrefixListingHost(ctx: S3AdapterHostContext): S3PrefixListingHost {
+  return {
+    bundle: ctx.bundle,
+    runSdk: ctx.runSdk,
+    addDiagnostic: (entry) => {
+      ctx.logger.addDiagnostic(entry);
+    },
+    markSuccessfulOperation: (connection, message) =>
+      markSuccessfulOperation(createConnectionStateHost(ctx), connection, message),
+  };
+}
+
+export function createConnectionStateHost(ctx: S3AdapterHostContext): S3AdapterConnectionStateHost {
+  return {
+    configStore: ctx.configStore,
+    logger: ctx.logger,
+    bundle: (connectionId) => ctx.bundle(connectionId),
+    listBuckets: ctx.listBuckets,
+  };
 }
