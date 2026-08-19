@@ -9,7 +9,7 @@ import type { DialogSource } from "../../../state/dialogSources.js";
 import type { ObjectPageState } from "../../../state/objectPageStore.js";
 
 export const connectionId = "connection-1" as ConnectionId;
-export const tabId = "tab-1" as TabId;
+const tabId = "tab-1" as TabId;
 export const bucket = "example-backups";
 export const key = "manifest.json";
 
@@ -32,7 +32,7 @@ export function activeTabForSource(patch: Partial<BrowseTabState> = {}): BrowseT
   });
 }
 
-export function activeTab(patch: Partial<BrowseTabState>): BrowseTabState {
+function activeTab(patch: Partial<BrowseTabState>): BrowseTabState {
   return {
     id: "tab-any" as TabId,
     prefix: "",

@@ -27,6 +27,6 @@ export function useTagDialogForm({ confirmTags, tags }: UseTagDialogFormOptions)
   return form;
 }
 
-export function tagDialogFormValues(tags: string): TagDialogFormValues {
+function tagDialogFormValues(tags: string): TagDialogFormValues {
   return { tags };
 }

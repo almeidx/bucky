@@ -36,7 +36,7 @@ export async function portalInterfacesAvailable(...interfaces: string[]): Promis
   return result.ok && interfaces.every((interfaceName) => result.stdout.includes(interfaceName));
 }
 
-export async function portalFileChooserAvailable(): Promise<boolean> {
+async function portalFileChooserAvailable(): Promise<boolean> {
   return portalInterfacesAvailable(PORTAL_FILE_CHOOSER_INTERFACE);
 }
 

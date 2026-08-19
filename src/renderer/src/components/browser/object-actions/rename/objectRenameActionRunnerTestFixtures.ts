@@ -10,9 +10,9 @@ import type { DialogSource } from "../../../../state/dialogSources.js";
 import type { RenameDialogState } from "../../../../state/dialogStore.js";
 import type { ObjectPageState } from "../../../../state/objectPageStore.js";
 
-export const tabId = "tab-1" as TabId;
+const tabId = "tab-1" as TabId;
 export const connectionId = "connection-1" as ConnectionId;
-export const operationId = "operation-1" as OperationId;
+const operationId = "operation-1" as OperationId;
 
 export const source: DialogSource = {
   tabId,

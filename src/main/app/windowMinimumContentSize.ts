@@ -1,6 +1,6 @@
 import type { BrowserWindow } from "electron";
 
-export const MAIN_WINDOW_MINIMUM_CONTENT_SIZE = { height: 640, width: 960 } as const;
+const MAIN_WINDOW_MINIMUM_CONTENT_SIZE = { height: 640, width: 960 } as const;
 
 type MinimumContentSizeWindow = Pick<
   BrowserWindow,

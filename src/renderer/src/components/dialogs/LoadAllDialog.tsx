@@ -45,7 +45,7 @@ export function LoadAllDialog({
   );
 }
 
-export function loadAllDialogTitle(reason: LoadAllReason): string {
+function loadAllDialogTitle(reason: LoadAllReason): string {
   if (reason === "filter") {
     return "Load All and Filter";
   }

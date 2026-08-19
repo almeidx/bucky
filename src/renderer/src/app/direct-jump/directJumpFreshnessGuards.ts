@@ -9,7 +9,7 @@ type DirectJumpFreshnessDependencies = Pick<
   "directJumpRequests" | "latestActiveTab" | "setObjectPage"
 >;
 
-export function showStaleDirectJumpStatus(
+function showStaleDirectJumpStatus(
   setObjectPage: DirectJumpRunnerDependencies["setObjectPage"],
 ): void {
   setObjectPage(staleDirectJumpObjectPage);

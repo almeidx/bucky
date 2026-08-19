@@ -1,9 +1,9 @@
 import type { OperationReport } from "../../shared/types.js";
 import { normalizeOperationReport } from "./reportPersistenceNormalization.js";
 
-export const RECENT_REPORT_LIMIT = 20;
+const RECENT_REPORT_LIMIT = 20;
 
-export function isTerminalOperationReport(report: OperationReport): boolean {
+function isTerminalOperationReport(report: OperationReport): boolean {
   return (
     report.status === "succeeded" ||
     report.status === "failed" ||

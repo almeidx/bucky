@@ -109,7 +109,7 @@ export function bucketObjectPrefixResult(request: ListPrefixRequest): ListPrefix
   });
 }
 
-export function objectPrefixResult(input: {
+function objectPrefixResult(input: {
   bucket: string;
   prefix: string;
   key: string;

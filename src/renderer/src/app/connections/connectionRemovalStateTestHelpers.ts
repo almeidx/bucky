@@ -9,7 +9,7 @@ import type { ConnectionSelectionSource } from "../../state/dialogSources.js";
 
 export const connectionId = "connection-1" as ConnectionId;
 export const fallbackConnectionId = "connection-2" as ConnectionId;
-export const tabId = "tab-1" as TabId;
+const tabId = "tab-1" as TabId;
 export const inactiveTabId = "tab-2" as TabId;
 
 export function tab(overrides: Partial<BrowseTabState> = {}): BrowseTabState {

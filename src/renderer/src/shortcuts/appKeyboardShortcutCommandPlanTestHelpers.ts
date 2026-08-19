@@ -4,8 +4,8 @@ import {
   resolveAppKeyboardShortcutCommands,
 } from "./appKeyboardShortcutCommandPlan.js";
 
-export const connectionId = "connection-1" as ConnectionId;
-export const tabId = "tab-1" as TabId;
+const connectionId = "connection-1" as ConnectionId;
+const tabId = "tab-1" as TabId;
 
 export const objectRow: ObjectRow = {
   displayName: "manifest.json",

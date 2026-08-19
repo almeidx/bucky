@@ -53,7 +53,7 @@ export function parentNavigationTargetState(state: AppState): AppState {
   };
 }
 
-export function parentNavigationTargetTab(tab: BrowseTabState): BrowseTabState {
+function parentNavigationTargetTab(tab: BrowseTabState): BrowseTabState {
   return {
     ...tab,
     prefix: "configs/",

@@ -11,7 +11,7 @@ export type FocusUpdater<T extends FocusValue> =
   | undefined
   | ((current: T | undefined) => T | undefined);
 
-export const INITIAL_OBJECT_LIST_FOCUS_STATE: ObjectListFocusState = {};
+const INITIAL_OBJECT_LIST_FOCUS_STATE: ObjectListFocusState = {};
 
 export const objectListFocusStore = createStore(INITIAL_OBJECT_LIST_FOCUS_STATE, (store) => ({
   setFocusedRowId(update: FocusUpdater<string>): void {
@@ -50,10 +50,6 @@ export function setSelectedIndexAnchor(update: FocusUpdater<number>): void {
 
 export function resetObjectListFocus(): void {
   objectListFocusStore.actions.resetObjectListFocus();
-}
-
-export function useObjectListFocusState(): ObjectListFocusState {
-  return useSelector(objectListFocusStore);
 }
 
 export function useFocusedRowId(): string | undefined {

@@ -1,8 +1,8 @@
 import { DEFAULT_PRESIGN_SECONDS, MAX_SIGV4_PRESIGN_SECONDS } from "../../shared/constants.js";
 import type { ConnectionId } from "../../shared/types.js";
 
-export const INVALID_REQUEST_ID_ERROR = "Request id must be a non-empty string.";
-export const INVALID_CONTINUATION_TOKEN_ERROR = "Continuation token must be a non-empty string.";
+const INVALID_REQUEST_ID_ERROR = "Request id must be a non-empty string.";
+const INVALID_CONTINUATION_TOKEN_ERROR = "Continuation token must be a non-empty string.";
 
 export function normalizeConnectionId(value: unknown): ConnectionId {
   return normalizeRequiredString(value, "Connection id") as ConnectionId;

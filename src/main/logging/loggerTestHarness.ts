@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AppPaths } from "../app/paths.js";
 
-export async function makeLoggerPaths(
+async function makeLoggerPaths(
   prefix = "bucky-logger-",
 ): Promise<{ root: string; paths: AppPaths }> {
   const root = await mkdtemp(join(tmpdir(), prefix));

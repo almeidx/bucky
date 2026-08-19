@@ -53,7 +53,7 @@ export function stopForStaleLoadAllSource(
   return true;
 }
 
-export function showStaleLoadAllStatus({
+function showStaleLoadAllStatus({
   setObjectPage,
 }: {
   setObjectPage: LoadAllRunnerDependencies["setObjectPage"];

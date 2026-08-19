@@ -9,7 +9,7 @@ import {
   renderWithMockApi,
 } from "../../test/appTestHarness.js";
 
-export const STALE_DOWNLOAD_SELECTION_STATUS =
+const STALE_DOWNLOAD_SELECTION_STATUS =
   "Download selection changed. Select the items again to start a download.";
 
 type RenderOptions = NonNullable<Parameters<typeof renderWithMockApi>[0]>;

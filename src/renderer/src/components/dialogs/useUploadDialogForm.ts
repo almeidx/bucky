@@ -28,7 +28,7 @@ export function useUploadDialogForm({ conflictPolicy, confirmUpload }: UseUpload
   return form;
 }
 
-export function uploadDialogFormValues(
+function uploadDialogFormValues(
   conflictPolicy: UploadRequest["conflictPolicy"],
 ): UploadDialogFormValues {
   return { conflictPolicy };

@@ -15,7 +15,7 @@ import type { MountedAppStoreSetterOptions } from "./appStoreLifecycleSetterType
 import type { AppStoreSetters, MutableValueRef } from "./appStoreLifecycleTypes.js";
 
 export const lifecycleConnectionId = "connection-1" as ConnectionId;
-export const lifecycleTabId = "tab-1" as TabId;
+const lifecycleTabId = "tab-1" as TabId;
 
 export const lifecycleBucket: BucketSummary = {
   manuallyPinned: false,

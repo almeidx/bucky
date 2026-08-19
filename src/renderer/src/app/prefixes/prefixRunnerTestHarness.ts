@@ -24,7 +24,7 @@ export type UpdateVisibleBucketStatus = (
 ) => void;
 
 export const connectionId = "connection-1" as ConnectionId;
-export const tabId = "tab-1" as TabId;
+const tabId = "tab-1" as TabId;
 
 export const existingRow: ObjectRow = {
   id: "object:logs/existing.log",

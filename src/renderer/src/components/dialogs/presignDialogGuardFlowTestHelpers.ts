@@ -11,9 +11,9 @@ import {
   selectManifest,
 } from "../../test/appTestHarness.js";
 
-export const stalePresignSelectionMessage =
+const stalePresignSelectionMessage =
   "Presign selection changed. Select the object again to create a presigned URL.";
-export const presignDialogName = "Presigned GET";
+const presignDialogName = "Presigned GET";
 
 type SnapshotChanged = BuckyApi["onSnapshotChanged"];
 type SnapshotCallback = Parameters<SnapshotChanged>[0];

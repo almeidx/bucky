@@ -81,7 +81,7 @@ export function importRequiresAcceptedHttpWarning(input: {
   return requiresWarning;
 }
 
-export function requiresHttpCredentialWarning(endpoint: unknown, hasSecret: boolean): boolean {
+function requiresHttpCredentialWarning(endpoint: unknown, hasSecret: boolean): boolean {
   return (
     typeof endpoint === "string" && endpoint.trim().toLowerCase().startsWith("http://") && hasSecret
   );

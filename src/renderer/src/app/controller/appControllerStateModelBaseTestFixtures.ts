@@ -1,9 +1,9 @@
 import type { BrowseTabState, ConnectionId, ObjectRow, TabId } from "../../../../shared/types.js";
 
 export const connectionId = "connection-1" as ConnectionId;
-export const tabId = "tab-1" as TabId;
+const tabId = "tab-1" as TabId;
 
-export const objectRow: ObjectRow = {
+const objectRow: ObjectRow = {
   id: "object:docs/report.txt",
   type: "object",
   key: "docs/report.txt",

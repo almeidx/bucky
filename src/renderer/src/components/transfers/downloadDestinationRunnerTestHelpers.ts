@@ -12,8 +12,8 @@ import {
   type DownloadDestinationApi,
 } from "./downloadDestinationRunner.js";
 
-export const connectionId = "connection-1" as ConnectionId;
-export const tabId = "tab-1" as TabId;
+const connectionId = "connection-1" as ConnectionId;
+const tabId = "tab-1" as TabId;
 export const source: DialogSource = {
   tabId,
   connectionId,

@@ -10,7 +10,7 @@ import type {
 import type { NativeMenuCommandRunnerContext } from "./nativeMenuCommandRunner.js";
 import type { PaletteCommandRunnerContext } from "./paletteCommandRunner.js";
 
-export const connectionId = "connection-1" as ConnectionId;
+const connectionId = "connection-1" as ConnectionId;
 
 export const activeConnection: ConnectionMetadata = {
   acceptedHttpWarning: false,

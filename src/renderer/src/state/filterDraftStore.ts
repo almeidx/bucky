@@ -10,7 +10,7 @@ export interface FilterDraftState {
   draft?: FilterDraft;
 }
 
-export const INITIAL_FILTER_DRAFT_STATE: FilterDraftState = {};
+const INITIAL_FILTER_DRAFT_STATE: FilterDraftState = {};
 
 export const filterDraftStore = createStore(INITIAL_FILTER_DRAFT_STATE, (store) => ({
   setFilterDraft(tabId: TabId, value: string): void {

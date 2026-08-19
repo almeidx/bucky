@@ -6,7 +6,7 @@ export interface CommandPaletteState {
   querySeeded: boolean;
 }
 
-export const INITIAL_COMMAND_PALETTE_STATE: CommandPaletteState = {
+const INITIAL_COMMAND_PALETTE_STATE: CommandPaletteState = {
   open: false,
   query: "",
   querySeeded: false,
@@ -60,10 +60,6 @@ export function completeCommandPaletteAction(): void {
 
 export function resetCommandPalette(): void {
   commandPaletteStore.actions.resetCommandPalette();
-}
-
-export function useCommandPaletteState(): CommandPaletteState {
-  return useSelector(commandPaletteStore);
 }
 
 export function useCommandPaletteOpen(): boolean {

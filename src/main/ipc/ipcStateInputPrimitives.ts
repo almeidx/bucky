@@ -6,7 +6,7 @@ export function normalizeRequiredTabId(value: unknown): TabId {
   return normalizeRequiredId(value, INVALID_TAB_ID_ERROR) as TabId;
 }
 
-export function normalizeRequiredId(value: unknown, message: string): string {
+function normalizeRequiredId(value: unknown, message: string): string {
   if (typeof value !== "string") {
     throw new Error(message);
   }
@@ -31,7 +31,7 @@ export function normalizeOptionalStateId(value: unknown, label: string): string 
   return normalizeRequiredString(value, label);
 }
 
-export function normalizeRequiredString(value: unknown, label: string): string {
+function normalizeRequiredString(value: unknown, label: string): string {
   if (typeof value !== "string") {
     throw new Error(`${label} must be a string.`);
   }

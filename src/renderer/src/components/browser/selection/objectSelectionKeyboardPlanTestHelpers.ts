@@ -12,7 +12,7 @@ export const keyboardPlanRows: ObjectRow[] = [
   keyboardPlanRow("object:README.md", "object", "README.md"),
 ];
 
-export const keyboardPlanTab: BrowseTabState = {
+const keyboardPlanTab: BrowseTabState = {
   id: "tab-1" as TabId,
   connectionId: "connection-1" as ConnectionId,
   bucket: "example-backups",
