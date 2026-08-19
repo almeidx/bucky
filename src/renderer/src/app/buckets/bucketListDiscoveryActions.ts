@@ -15,7 +15,7 @@ export function createLoadBucketsAction(
     connectionId,
     loadOptions: BucketListLoadOptions = {},
   ): Promise<void> {
-    const requestId = beginBucketListLoad(options);
+    const requestId = beginBucketListLoad(options, loadOptions.preserveOnError);
     try {
       const nextBuckets = await api.listBuckets(connectionId);
       if (!isCurrentBucketListLoad(options, requestId, loadOptions.source)) {

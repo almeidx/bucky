@@ -8,12 +8,15 @@ type BucketListLoadGuardOptions = Pick<
   "bucketListRequests" | "latestActiveTab" | "setBucketListNotice"
 >;
 
-export function beginBucketListLoad({
-  bucketListRequests,
-  setBucketListNotice,
-}: Pick<BucketListLoadGuardOptions, "bucketListRequests" | "setBucketListNotice">): number {
+export function beginBucketListLoad(
+  {
+    bucketListRequests,
+    setBucketListNotice,
+  }: Pick<BucketListLoadGuardOptions, "bucketListRequests" | "setBucketListNotice">,
+  refreshing = false,
+): number {
   const requestId = bucketListRequests.beginBucketListRequest();
-  setBucketListNotice(loadingBucketListNotice());
+  setBucketListNotice(loadingBucketListNotice(refreshing));
   return requestId;
 }
 

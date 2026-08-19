@@ -25,8 +25,16 @@ describe("bucket list failure flow", () => {
         }),
       },
     });
+    const user = userEvent.setup();
 
     expect(await screen.findByText("Bucket discovery was denied.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Manually pin buckets when ListBuckets is unavailable."),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Add manual bucket" }));
+    expect(await screen.findByRole("dialog", { name: "Manual Bucket" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Bucket name")).toHaveFocus();
   });
 
   it("shows failed connection-shell bucket discovery without stale buckets", async () => {

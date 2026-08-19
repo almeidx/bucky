@@ -1,10 +1,10 @@
 import type { BucketListNotice } from "../../state/bucketListStore.js";
 
 export interface SidebarBucketNoticeModel {
-  ariaLive: "assertive" | "polite";
   kind: BucketListNotice["kind"];
   message: string;
-  role: "alert" | "status";
+  recovery?: string;
+  refreshing: boolean;
   showRetry: boolean;
   title?: string;
 }
@@ -17,10 +17,10 @@ export function buildSidebarBucketNoticeModel(
     return undefined;
   }
   return {
-    ariaLive: notice.kind === "error" ? "assertive" : "polite",
     kind: notice.kind,
     message: notice.message,
-    role: notice.kind === "error" ? "alert" : "status",
+    recovery: notice.recovery,
+    refreshing: notice.refreshing ?? false,
     showRetry: notice.kind === "error" && canRetryNotice,
     title: notice.title,
   };

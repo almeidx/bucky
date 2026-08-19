@@ -35,7 +35,7 @@ describe("bucket list superseded flow", () => {
     });
 
     expect(screen.queryByLabelText("Open bucket stale-startup")).not.toBeInTheDocument();
-    expect(screen.getByText("Loading buckets.")).toBeInTheDocument();
+    expect(screen.getByText("Refreshing buckets.")).toBeInTheDocument();
 
     await act(async () => {
       refreshBuckets.resolve([
@@ -44,7 +44,7 @@ describe("bucket list superseded flow", () => {
       await refreshBuckets.promise;
     });
 
-    await waitFor(() => expect(screen.queryByText("Loading buckets.")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText("Refreshing buckets.")).not.toBeInTheDocument());
     expect(screen.queryByLabelText("Open bucket stale-startup")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Open bucket fresh-refresh")).toBeInTheDocument();
   });
@@ -70,7 +70,7 @@ describe("bucket list superseded flow", () => {
 
     expect(screen.queryByText("Stale bucket discovery failed.")).not.toBeInTheDocument();
     expect(screen.queryByText("Bucket discovery failed")).not.toBeInTheDocument();
-    expect(screen.getByText("Loading buckets.")).toBeInTheDocument();
+    expect(screen.getByText("Refreshing buckets.")).toBeInTheDocument();
 
     await act(async () => {
       refreshBuckets.resolve([
@@ -79,7 +79,7 @@ describe("bucket list superseded flow", () => {
       await refreshBuckets.promise;
     });
 
-    await waitFor(() => expect(screen.queryByText("Loading buckets.")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText("Refreshing buckets.")).not.toBeInTheDocument());
     expect(screen.queryByText("Stale bucket discovery failed.")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Open bucket fresh-refresh")).toBeInTheDocument();
   });
@@ -111,7 +111,7 @@ describe("bucket list superseded flow", () => {
 
     expect(screen.queryByText("Stale connection-shell discovery failed.")).not.toBeInTheDocument();
     expect(screen.queryByText("Bucket discovery failed")).not.toBeInTheDocument();
-    expect(screen.getByText("Loading buckets.")).toBeInTheDocument();
+    expect(screen.getByText("Refreshing buckets.")).toBeInTheDocument();
 
     await act(async () => {
       refreshBuckets.resolve([
@@ -120,7 +120,7 @@ describe("bucket list superseded flow", () => {
       await refreshBuckets.promise;
     });
 
-    await waitFor(() => expect(screen.queryByText("Loading buckets.")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText("Refreshing buckets.")).not.toBeInTheDocument());
     expect(screen.getByLabelText("Open bucket fresh-shell")).toBeInTheDocument();
   });
 });

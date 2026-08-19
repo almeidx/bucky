@@ -11,8 +11,10 @@ describe("sidebarBucketSectionModel", () => {
         canRetryNotice: false,
       }),
     ).toEqual({
+      announceCount: true,
       countLabel: "2",
       notice: undefined,
+      refreshing: false,
       rows: [
         {
           active: false,
@@ -27,6 +29,7 @@ describe("sidebarBucketSectionModel", () => {
           statusSummary: "",
         },
       ],
+      showEmpty: false,
     });
     expect(
       buildSidebarBucketSectionModel({ buckets: [bucket("logs")], canRetryNotice: false })
@@ -91,19 +94,40 @@ describe("sidebarBucketSectionModel", () => {
   });
 
   it("builds loading and error notice presentation state", () => {
-    expect(
-      buildSidebarBucketSectionModel({
-        buckets: [],
-        bucketListNotice: { kind: "loading", message: "Loading buckets." },
-        canRetryNotice: true,
-      }).notice,
-    ).toEqual({
-      ariaLive: "polite",
+    const initialLoading = buildSidebarBucketSectionModel({
+      buckets: [],
+      bucketListNotice: { kind: "loading", message: "Loading buckets." },
+      canRetryNotice: true,
+    });
+    expect(initialLoading).toMatchObject({
+      announceCount: false,
+      countLabel: undefined,
+      refreshing: false,
+      showEmpty: false,
+    });
+    expect(initialLoading.notice).toEqual({
       kind: "loading",
       message: "Loading buckets.",
-      role: "status",
+      recovery: undefined,
+      refreshing: false,
       showRetry: false,
       title: undefined,
+    });
+    expect(
+      buildSidebarBucketSectionModel({
+        buckets: [bucket("existing")],
+        bucketListNotice: {
+          kind: "loading",
+          message: "Refreshing buckets.",
+          refreshing: true,
+        },
+        canRetryNotice: true,
+      }),
+    ).toMatchObject({
+      countLabel: "1",
+      notice: { message: "Refreshing buckets; current results remain available." },
+      refreshing: true,
+      showEmpty: false,
     });
     expect(
       buildSidebarBucketSectionModel({
@@ -116,12 +140,23 @@ describe("sidebarBucketSectionModel", () => {
         canRetryNotice: true,
       }).notice,
     ).toEqual({
-      ariaLive: "assertive",
       kind: "error",
       message: "Bucket discovery denied.",
-      role: "alert",
+      recovery: undefined,
+      refreshing: false,
       showRetry: true,
       title: "Bucket discovery failed",
+    });
+  });
+
+  it("shows an empty state only for a settled active connection", () => {
+    expect(buildSidebarBucketSectionModel({ buckets: [], canRetryNotice: true })).toMatchObject({
+      announceCount: true,
+      countLabel: "0",
+      showEmpty: true,
+    });
+    expect(buildSidebarBucketSectionModel({ buckets: [], canRetryNotice: false })).toMatchObject({
+      showEmpty: false,
     });
   });
 });

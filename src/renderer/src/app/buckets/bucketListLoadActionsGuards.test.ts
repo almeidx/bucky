@@ -53,7 +53,7 @@ describe("bucketListLoadActions guards", () => {
     expect(harness.buckets).toEqual([bucket("existing")]);
     expect(harness.notice).toBeUndefined();
     expect(harness.noticeUpdates).toEqual([
-      { kind: "loading", message: "Loading buckets." },
+      { kind: "loading", message: "Refreshing buckets.", refreshing: true },
       undefined,
     ]);
   });

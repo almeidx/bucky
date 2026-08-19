@@ -52,7 +52,9 @@ export async function renderStaleExplicitBucketRefresh(): Promise<{
   expect(await screen.findByLabelText("Open bucket example-backups")).toBeInTheDocument();
   await chooseSidebarBucketAction(user, "Refresh buckets");
   await waitFor(() => expect(listBuckets).toHaveBeenCalledTimes(2));
-  expect(await screen.findByText("Loading buckets.")).toBeInTheDocument();
+  expect(
+    await screen.findByText("Refreshing buckets; current results remain available."),
+  ).toBeInTheDocument();
 
   return {
     bucketRefresh,

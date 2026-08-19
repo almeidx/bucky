@@ -11,9 +11,12 @@ export type { SidebarBucketNoticeModel } from "./sidebarBucketNoticeModel.js";
 export type { SidebarBucketRowModel } from "./sidebarBucketRowModel.js";
 
 export interface SidebarBucketSectionModel {
-  countLabel: string;
+  announceCount: boolean;
+  countLabel?: string;
   notice?: SidebarBucketNoticeModel;
+  refreshing: boolean;
   rows: SidebarBucketRowModel[];
+  showEmpty: boolean;
 }
 
 export interface SidebarBucketSectionModelOptions {
@@ -29,10 +32,18 @@ export function buildSidebarBucketSectionModel({
   bucketListNotice,
   canRetryNotice,
 }: SidebarBucketSectionModelOptions): SidebarBucketSectionModel {
+  const initialLoading = bucketListNotice?.kind === "loading" && !bucketListNotice.refreshing;
+  const notice = buildSidebarBucketNoticeModel(bucketListNotice, canRetryNotice);
   return {
-    countLabel: formatBucketCount(buckets.length),
-    notice: buildSidebarBucketNoticeModel(bucketListNotice, canRetryNotice),
+    announceCount: bucketListNotice === undefined,
+    countLabel: initialLoading ? undefined : formatBucketCount(buckets.length),
+    notice:
+      notice?.refreshing && buckets.length > 0
+        ? { ...notice, message: "Refreshing buckets; current results remain available." }
+        : notice,
+    refreshing: bucketListNotice?.kind === "loading" && bucketListNotice.refreshing === true,
     rows: buckets.map((bucket) => buildSidebarBucketRowModel(bucket, activeBucket)),
+    showEmpty: canRetryNotice && bucketListNotice === undefined && buckets.length === 0,
   };
 }
 

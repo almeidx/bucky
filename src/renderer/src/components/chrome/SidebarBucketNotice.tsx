@@ -1,12 +1,17 @@
-import { AlertTriangle, RefreshCw } from "lucide-react";
+import { AlertTriangle, Plus, RefreshCw } from "lucide-react";
 import type { ReactElement } from "react";
 import type { ConnectionMetadata } from "../../../../shared/types.js";
-import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui/alert.js";
+import { Alert, AlertDescription, AlertTitle } from "../ui/alert.js";
 import { Button } from "../ui/button.js";
+import { Spinner } from "../ui/spinner.js";
+import { focusBucketActionsTrigger } from "./sidebarBucketFocus.js";
 import type { SidebarBucketNoticeModel } from "./sidebarBucketNoticeModel.js";
 import type { SidebarBucketActions } from "./sidebarTypes.js";
 
-interface SidebarBucketNoticeProps extends Pick<SidebarBucketActions, "onRefreshBuckets"> {
+interface SidebarBucketNoticeProps extends Pick<
+  SidebarBucketActions,
+  "onAddManualBucket" | "onRefreshBuckets"
+> {
   activeConnection?: ConnectionMetadata;
   notice?: SidebarBucketNoticeModel;
 }
@@ -14,6 +19,7 @@ interface SidebarBucketNoticeProps extends Pick<SidebarBucketActions, "onRefresh
 export function SidebarBucketNotice({
   activeConnection,
   notice,
+  onAddManualBucket,
   onRefreshBuckets,
 }: SidebarBucketNoticeProps): ReactElement | null {
   if (!notice) {
@@ -22,22 +28,29 @@ export function SidebarBucketNotice({
 
   if (notice.kind === "loading") {
     return (
-      <div aria-live={notice.ariaLive} className="px-2 py-1" role={notice.role}>
-        <span className="shimmer">{notice.message}</span>
-      </div>
+      <output className="flex items-center gap-1.5 px-2 py-1">
+        {notice.refreshing && <Spinner aria-hidden="true" />}
+        <span className={notice.refreshing ? undefined : "shimmer"}>{notice.message}</span>
+      </output>
     );
   }
 
   return (
-    <Alert aria-live={notice.ariaLive} role={notice.role} variant="destructive">
+    <Alert variant="destructive">
       <AlertTriangle aria-hidden="true" />
       {notice.title && <AlertTitle>{notice.title}</AlertTitle>}
-      <AlertDescription>{notice.message}</AlertDescription>
+      <AlertDescription>
+        <span className="block">{notice.message}</span>
+        {notice.recovery && <span className="block">{notice.recovery}</span>}
+      </AlertDescription>
       {notice.showRetry && activeConnection && (
-        <AlertAction>
+        <div className="col-span-full mt-1 flex flex-wrap gap-1">
           <Button
             aria-label="Retry bucket refresh"
-            onClick={() => onRefreshBuckets(activeConnection)}
+            onClick={() => {
+              focusBucketActionsTrigger();
+              onRefreshBuckets(activeConnection);
+            }}
             size="sm"
             type="button"
             variant="secondary"
@@ -45,7 +58,11 @@ export function SidebarBucketNotice({
             <RefreshCw data-icon="inline-start" />
             Retry
           </Button>
-        </AlertAction>
+          <Button onClick={onAddManualBucket} size="sm" type="button" variant="outline">
+            <Plus data-icon="inline-start" />
+            Add manual bucket
+          </Button>
+        </div>
       )}
     </Alert>
   );
