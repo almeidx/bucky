@@ -2,6 +2,7 @@ import { buildPaletteActions } from "../../commands/paletteActions.js";
 import type {
   BrowseTabState,
   BucketSummary,
+  ConnectionId,
   ObjectRow,
   RendererSnapshot,
 } from "../../../../shared/types.js";
@@ -13,6 +14,7 @@ export interface AppShellPaletteActionsOptions {
   querySeeded: boolean;
   selectedRows: ObjectRow[];
   snapshot: RendererSnapshot;
+  switchingConnectionId?: ConnectionId;
   tab?: BrowseTabState;
 }
 
@@ -23,6 +25,7 @@ export function buildAppShellPaletteActions({
   querySeeded,
   selectedRows,
   snapshot,
+  switchingConnectionId,
   tab,
 }: AppShellPaletteActionsOptions): ReturnType<typeof buildPaletteActions> {
   return buildPaletteActions({
@@ -32,6 +35,7 @@ export function buildAppShellPaletteActions({
     query,
     selectedRows,
     snapshot,
+    switchingConnectionId,
     tab,
   });
 }

@@ -82,7 +82,12 @@ describe("AppCommandPaletteOverlay", () => {
     expect(actions).toEqual(
       expect.arrayContaining([
         { value: "close-diagnostics", label: "Close Diagnostics" },
-        { value: `connection:${connection.id}`, label: "Switch Connection: AWS" },
+        expect.objectContaining({
+          current: true,
+          value: `connection:${connection.id}`,
+          label: "AWS",
+          metadata: "AWS S3 · us-east-1 · AKIA...TEST",
+        }),
         { value: "bucket:demo-bucket", label: "Open Bucket: demo-bucket" },
         { value: "import-connections", label: "Import Connections" },
       ]),

@@ -35,6 +35,8 @@ export function buildWorkspaceSidebarNavigationOptions(
     setBuckets: setters.setBuckets,
     setObjectPage: setters.setObjectPage,
     setPreview: setters.setPreview,
+    setSwitchingConnectionId: setters.setSwitchingConnectionId,
     showBucketContextMenu: contextMenuActions.showBucketContextMenu,
+    tabActivationRequests: browserRequests.tabActivation,
   };
 }

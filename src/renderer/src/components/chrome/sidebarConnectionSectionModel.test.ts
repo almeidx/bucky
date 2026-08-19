@@ -82,6 +82,17 @@ describe("sidebarConnectionSectionModel", () => {
     });
   });
 
+  it("marks only the connection whose switch is pending", () => {
+    const secondId = "connection-2" as ConnectionId;
+    const model = buildSidebarConnectionSectionModel({
+      connections: [connection(), connection({ id: secondId })],
+      switchingConnectionId: secondId,
+    });
+
+    expect(model.rows[0]).not.toHaveProperty("switching");
+    expect(model.rows[1]).toMatchObject({ id: secondId, switching: true });
+  });
+
   it("prefers provider error details before validation fallback messages", () => {
     expect(
       buildSidebarConnectionSectionModel({

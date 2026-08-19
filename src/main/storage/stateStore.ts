@@ -48,15 +48,24 @@ export class StateStore {
 
   async updateTab(tab: BrowseTabState): Promise<AppState> {
     const next = normalizeRuntimeTab(tab);
-    const index = this.state.tabs.findIndex((candidate) => candidate.id === next.id);
-    const tabs = [...this.state.tabs];
+    const previousState = this.state;
+    const index = previousState.tabs.findIndex((candidate) => candidate.id === next.id);
+    const tabs = [...previousState.tabs];
     if (index === -1) {
       tabs.push(next);
     } else {
       tabs[index] = next;
     }
-    this.state = { ...this.state, tabs, activeTabId: next.id };
-    await this.save();
+    const nextState = { ...previousState, tabs, activeTabId: next.id };
+    this.state = nextState;
+    try {
+      await this.save();
+    } catch (error) {
+      if (this.state === nextState) {
+        this.state = previousState;
+      }
+      throw error;
+    }
     return this.snapshot;
   }
 

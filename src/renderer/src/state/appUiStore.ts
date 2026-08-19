@@ -10,11 +10,13 @@ export {
   resetAppUi,
   setDraggingUpload,
   setStartupError,
+  setSwitchingConnectionId,
   setTestingConnectionId,
 } from "./appUiStoreActions.js";
 export {
   useAppUiState,
   useDraggingUpload,
   useStartupError,
+  useSwitchingConnectionId,
   useTestingConnectionId,
 } from "./appUiSelectors.js";

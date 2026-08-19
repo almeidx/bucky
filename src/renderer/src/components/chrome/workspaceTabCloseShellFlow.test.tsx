@@ -74,7 +74,9 @@ describe("workspace tab close shell flow", () => {
     await waitFor(() => expect(api.closeTab).toHaveBeenCalledWith(tabId));
     const objectList = screen.getByLabelText("Object list");
     expect(
-      within(getObjectTableScrollElement(objectList)).getByText("Choose a bucket."),
+      within(getObjectTableScrollElement(objectList)).getByText(
+        "Choose a bucket from Navigation to browse its objects.",
+      ),
     ).toBeInTheDocument();
     expect(await screen.findByLabelText("Open bucket example-backups")).toBeInTheDocument();
     expect(api.listBuckets).toHaveBeenCalledWith(connectionId);

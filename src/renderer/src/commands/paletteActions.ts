@@ -1,6 +1,7 @@
 import type {
   BrowseTabState,
   BucketSummary,
+  ConnectionId,
   ObjectRow,
   RendererSnapshot,
 } from "../../../shared/types.js";
@@ -23,6 +24,7 @@ export function buildPaletteActions(input: {
   query: string;
   selectedRows: ObjectRow[];
   snapshot: RendererSnapshot;
+  switchingConnectionId?: ConnectionId;
   tab?: BrowseTabState;
 }): PaletteAction[] {
   const query = input.query.trim();
@@ -33,7 +35,11 @@ export function buildPaletteActions(input: {
       tab: input.tab,
     }),
     ...buildSelectionPaletteActions(input.selectedRows),
-    ...buildConnectionPaletteActions(input.snapshot.config.connections),
+    ...buildConnectionPaletteActions(
+      input.snapshot.config.connections,
+      input.tab?.connectionId,
+      input.switchingConnectionId,
+    ),
     ...buildBucketPaletteActions(input.buckets),
   ];
   return withJumpPaletteAction(filterPaletteActions(actions, query), {

@@ -52,6 +52,7 @@ describe("app controller core browser action input builder", () => {
       "setObjectPage",
       "setPreview",
       "setPreviewRequest",
+      "setSwitchingConnectionId",
     ]);
     expect(Object.keys(input.snapshotActions)).toEqual([
       "applyConfigSnapshot",
@@ -90,6 +91,7 @@ describe("app controller core browser action input builder", () => {
     expect(input.setters.setObjectPage).toBe(options.store.setObjectPage);
     expect(input.setters.setPreview).toBe(options.store.setPreview);
     expect(input.setters.setPreviewRequest).toBe(setPreviewRequest);
+    expect(input.setters.setSwitchingConnectionId).toBe(options.store.setSwitchingConnectionId);
     expect(input.snapshotActions.applyConfigSnapshot).toBe(options.store.applyConfigSnapshot);
     expect(input.snapshotActions.applySnapshot).toBe(options.store.applySnapshot);
     expect(input.snapshotActions.applyTabState).toBe(options.store.applyTabState);

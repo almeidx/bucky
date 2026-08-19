@@ -45,10 +45,20 @@ export interface SidebarNavigationActionsOptions {
   pageListRequests: {
     invalidatePageListRequest(): void;
   };
+  tabActivationRequests: {
+    beginTabActivationRequest(): number;
+    isCurrentTabActivationRequest(requestId: number): boolean;
+  };
   refreshPrefix(tab: BrowseTabState): Promise<void>;
   setBuckets(update: BucketListUpdater): void;
   setObjectPage(update: ObjectPageUpdater): void;
   setPreview(update: PreviewResult | undefined): void;
+  setSwitchingConnectionId(
+    update:
+      | ConnectionId
+      | undefined
+      | ((current: ConnectionId | undefined) => ConnectionId | undefined),
+  ): void;
   showBucketContextMenu(menu: BucketContextMenuState): void;
 }
 

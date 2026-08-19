@@ -23,6 +23,8 @@ type SidebarConnectionSelectionOptions = Pick<
   | "loadBuckets"
   | "setBuckets"
   | "setObjectPage"
+  | "setSwitchingConnectionId"
+  | "tabActivationRequests"
 > & {
   stateActions: SidebarNavigationStateActions;
 };
@@ -36,27 +38,43 @@ export function createSidebarConnectionSelectionActions({
   loadBuckets,
   setBuckets,
   setObjectPage,
+  setSwitchingConnectionId,
   stateActions,
+  tabActivationRequests,
 }: SidebarConnectionSelectionOptions): {
   selectConnection(connectionId: ConnectionId): Promise<void>;
 } {
   async function selectConnection(connectionId: ConnectionId): Promise<void> {
+    if (activeTab?.connectionId === connectionId) {
+      return;
+    }
     const source = connectionSelectionSourceFromTab(activeTab);
+    const requestId = tabActivationRequests.beginTabActivationRequest();
     stateActions.invalidateConnectionSelectionRequests();
+    setSwitchingConnectionId(connectionId);
     const nextTab = connectionShellTabForSelection(activeTab, connectionId);
     let state: AppState;
     try {
       state = await api.updateTab(nextTab);
     } catch (error) {
-      setObjectPage((current) => connectionSwitchFailedObjectPage(current, error));
+      if (tabActivationRequests.isCurrentTabActivationRequest(requestId)) {
+        setObjectPage((current) => connectionSwitchFailedObjectPage(current, error));
+        clearSwitchingConnection(connectionId);
+      }
       return;
     }
+    if (!tabActivationRequests.isCurrentTabActivationRequest(requestId)) {
+      return;
+    }
+    const latestTab = latestActiveTab();
     if (
       source &&
-      (!isActiveConnectionSelectionSource(latestActiveTab(), source) ||
-        !isConnectionSelectionTargetInState(state, source, connectionId))
+      (!isConnectionSelectionTargetInState(state, source, connectionId) ||
+        (!isActiveConnectionSelectionSource(latestTab, source) &&
+          !isAppliedConnectionSelectionTarget(latestTab, source.tabId, connectionId)))
     ) {
       setObjectPage(staleConnectionSelectionObjectPage);
+      clearSwitchingConnection(connectionId);
       return;
     }
     const currentSnapshot = latestSnapshot();
@@ -66,8 +84,29 @@ export function createSidebarConnectionSelectionActions({
     stateActions.clearSidebarNavigationState();
     setBuckets([]);
     setObjectPage(emptyConnectionSelectionObjectPage());
+    clearSwitchingConnection(connectionId);
     await loadBuckets(connectionId, { source: { tabId: nextTab.id, connectionId } });
   }
 
+  function clearSwitchingConnection(connectionId: ConnectionId): void {
+    setSwitchingConnectionId((current) => (current === connectionId ? undefined : current));
+  }
+
   return { selectConnection };
+}
+
+function isAppliedConnectionSelectionTarget(
+  tab: ReturnType<SidebarConnectionSelectionOptions["latestActiveTab"]>,
+  tabId: AppState["activeTabId"],
+  connectionId: ConnectionId,
+): boolean {
+  if (!tab) {
+    return false;
+  }
+  return (
+    tab.id === tabId &&
+    tab.connectionId === connectionId &&
+    tab.bucket === undefined &&
+    tab.prefix === ""
+  );
 }

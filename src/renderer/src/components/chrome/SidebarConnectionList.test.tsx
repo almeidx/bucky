@@ -48,9 +48,11 @@ describe("SidebarConnectionList", () => {
     const archive = screen.getByRole("button", { name: "Select connection Archive" });
     const audit = screen.getByRole("button", { name: "Select connection Audit" });
     expect(archive).toHaveAttribute("data-active", "");
+    expect(archive).toHaveAttribute("data-size", "default");
     expect(archive).toHaveAttribute("aria-busy", "true");
     expect(archive).toHaveTextContent("Backblaze B2 S3 · us-west-004 · B2...TEST");
     expect(audit).toHaveTextContent("Provider denied validation.");
+    expect(audit).toHaveAttribute("data-size", "lg");
     expect(screen.getByText("Testing")).toHaveAttribute("data-slot", "badge");
     expect(screen.getByText("Error")).toHaveAttribute("data-variant", "destructive");
     expect(archive).toHaveAccessibleDescription(
@@ -74,6 +76,54 @@ describe("SidebarConnectionList", () => {
 
     expect(onNewConnection).toHaveBeenCalledOnce();
     expect(onSelectConnection).toHaveBeenCalledWith("connection-audit");
+  });
+
+  it("announces a pending switch, suppresses its repeat activation, and leaves alternatives usable", async () => {
+    const onSelectConnection = vi.fn<(connectionId: ConnectionId) => void>();
+    const user = userEvent.setup();
+
+    render(
+      <SidebarProvider>
+        <SidebarConnectionList
+          onNewConnection={vi.fn<() => void>()}
+          rows={[
+            {
+              active: false,
+              credentialSummary: "B2...TEST",
+              displayName: "Archive",
+              id: "connection-archive" as ConnectionId,
+              providerSummary: "Backblaze B2 S3 · us-west-004",
+              status: "verified",
+              switching: true,
+            },
+            {
+              active: true,
+              credentialSummary: "AKIA...TEST",
+              displayName: "AWS",
+              id: "connection-aws" as ConnectionId,
+              providerSummary: "AWS S3 · us-east-1",
+              status: "verified",
+            },
+          ]}
+          onSelectConnection={onSelectConnection}
+        />
+      </SidebarProvider>,
+    );
+
+    const pending = screen.getByRole("button", { name: "Select connection Archive" });
+    expect(pending).toHaveAttribute("aria-busy", "true");
+    expect(pending).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("status")).toHaveTextContent("Switching");
+
+    pending.focus();
+    await user.keyboard(" ");
+    await user.keyboard("{Enter}");
+    await user.click(pending);
+    expect(onSelectConnection).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Select connection AWS" }));
+    expect(onSelectConnection).toHaveBeenCalledOnce();
+    expect(onSelectConnection).toHaveBeenCalledWith("connection-aws");
   });
 
   it("exposes a full-width creation action when the connection list is empty", async () => {

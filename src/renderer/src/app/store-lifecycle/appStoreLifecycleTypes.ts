@@ -10,6 +10,7 @@ import type {
 import type { BucketListNotice } from "../../state/bucketListStore.js";
 import type { ObjectDetailsUpdater } from "../../state/objectDetailsStore.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
+import type { OptionalConnectionUpdater } from "../../state/appUiStore.js";
 
 export interface AppStoreLifecycleOptions {
   snapshot?: RendererSnapshot;
@@ -41,6 +42,7 @@ export interface AppStoreSetters {
   setObjectPage(update: ObjectPageUpdater): void;
   setPreview(update: ObjectDetailsUpdater<PreviewResult>): void;
   setStartupError(update: string | undefined): void;
+  setSwitchingConnectionId(update: OptionalConnectionUpdater): void;
   setTestingConnectionId(update: ConnectionId | undefined): void;
 }
 

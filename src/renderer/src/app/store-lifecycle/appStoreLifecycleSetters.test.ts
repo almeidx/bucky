@@ -33,6 +33,7 @@ describe("appStoreLifecycleSetters", () => {
     expect(appUiStore.state).toEqual({
       draggingUpload: true,
       startupError: "Snapshot IPC failed.",
+      switchingConnectionId: lifecycleConnectionId,
       testingConnectionId: lifecycleConnectionId,
     });
     expect(bucketListStore.state).toEqual({

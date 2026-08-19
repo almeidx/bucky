@@ -9,12 +9,14 @@ import type { SidebarConnectionActions } from "./sidebarTypes.js";
 interface SidebarConnectionSectionProps extends SidebarConnectionActions {
   activeConnection?: ConnectionMetadata;
   connections: readonly ConnectionMetadata[];
+  switchingConnectionId?: ConnectionMetadata["id"];
   testingConnectionId?: ConnectionMetadata["id"];
 }
 
 export function SidebarConnectionSection({
   activeConnection,
   connections,
+  switchingConnectionId,
   testingConnectionId,
   onEditConnection,
   onNewConnection,
@@ -23,6 +25,7 @@ export function SidebarConnectionSection({
   const model = buildSidebarConnectionSectionModel({
     activeConnection,
     connections,
+    switchingConnectionId,
     testingConnectionId,
   });
 

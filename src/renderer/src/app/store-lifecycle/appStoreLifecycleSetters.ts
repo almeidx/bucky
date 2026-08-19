@@ -1,6 +1,7 @@
 import {
   setDraggingUpload as setDraggingUploadState,
   setStartupError as setStartupErrorState,
+  setSwitchingConnectionId as setSwitchingConnectionIdState,
   setTestingConnectionId as setTestingConnectionIdState,
 } from "../../state/appUiStore.js";
 import {
@@ -30,6 +31,10 @@ export function createMountedAppStoreSetters({
     setObjectPage: createMountedStoreSetter(objectPageMountedRef, setObjectPageState),
     setPreview: createMountedStoreSetter(objectDetailsMountedRef, setPreviewState),
     setStartupError: createMountedStoreSetter(appUiMountedRef, setStartupErrorState),
+    setSwitchingConnectionId: createMountedStoreSetter(
+      appUiMountedRef,
+      setSwitchingConnectionIdState,
+    ),
     setTestingConnectionId: createMountedStoreSetter(appUiMountedRef, setTestingConnectionIdState),
   };
 }

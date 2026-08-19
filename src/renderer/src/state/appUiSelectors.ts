@@ -14,6 +14,10 @@ export function useStartupError(): string | undefined {
   return useSelector(appUiStore, (state) => state.startupError);
 }
 
+export function useSwitchingConnectionId(): ConnectionId | undefined {
+  return useSelector(appUiStore, (state) => state.switchingConnectionId);
+}
+
 export function useTestingConnectionId(): ConnectionId | undefined {
   return useSelector(appUiStore, (state) => state.testingConnectionId);
 }

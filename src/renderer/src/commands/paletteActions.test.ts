@@ -87,6 +87,28 @@ describe("paletteActions", () => {
     expect(actions).toEqual([{ value: "presign-object", label: "Create Presigned URL" }]);
   });
 
+  it("marks the active connection and searches compact connection metadata", () => {
+    const actions = buildPaletteActions({
+      buckets: [],
+      includeJumpAction: false,
+      importAvailable: false,
+      query: "custom us-east akia",
+      selectedRows: [],
+      snapshot: snapshot({ connections: [connection("aws", "Production")] }),
+      tab: tab({ bucket: "logs", connectionId: connectionId("aws") }),
+    });
+
+    expect(actions).toEqual([
+      {
+        current: true,
+        keywords: ["switch", "connection"],
+        label: "Production",
+        metadata: "Custom S3-compatible · us-east-1 · AKIA...",
+        value: "connection:aws",
+      },
+    ]);
+  });
+
   it("offers direct theme choices and matches the system choice by appearance vocabulary", () => {
     const actions = buildPaletteActions({
       buckets: [],
@@ -134,7 +156,12 @@ describe("paletteActions", () => {
 
     expect(actions).toEqual([
       { value: "new-connection", label: "New Connection" },
-      { value: "connection:aws", label: "Switch Connection: AWS" },
+      {
+        keywords: ["switch", "connection"],
+        label: "AWS",
+        metadata: "Custom S3-compatible · us-east-1 · AKIA...",
+        value: "connection:aws",
+      },
     ]);
   });
 
