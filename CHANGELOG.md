@@ -2,22 +2,6 @@
 
 All notable changes to this project will be documented in this file.
 
-## [0.1.0-alpha.14] - 2026-08-19
-
-- feat: polish connection import flow (#118)
-- feat: streamline interface guidance
-- feat: polish connection testing feedback (#114)
-- feat: polish new connection entry flow (#113)
-- feat: clarify connection security gates (#112)
-- feat: clarify provider template application (#110)
-- feat: polish connection details form (#111)
-- feat: add safe object creation (#109)
-- fix: render dropped folders before refresh (#108)
-- feat: refresh object list with F5 (#106)
-- fix: animate refresh icon during file refresh (#107)
-- fix: preview signature-detected generic binary images (#105)
-- fix: remove runtime status from main UI (#104)
-
 ## [0.1.0-alpha.13] - 2026-08-18
 
 - deps: Lock file maintenance (#96)
