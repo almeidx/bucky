@@ -64,14 +64,12 @@ describe("bucket delete dialog flow", () => {
     expect(within(dialog).getByRole("button", { name: "Confirm delete bucket" })).toBeDisabled();
   });
 
-  it("keeps the delete bucket dialog open when the provider rejects deletion", async () => {
-    const { api } = await renderWithMockApi({
-      api: {
-        deleteBucket: vi.fn(async () => {
-          throw new Error("Bucket is not empty.");
-        }),
-      },
-    });
+  it("keeps typed confirmation for a provider failure and succeeds on retry", async () => {
+    const deleteBucket = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("Bucket is not empty."))
+      .mockResolvedValueOnce(undefined);
+    const { api } = await renderWithMockApi({ api: { deleteBucket } });
     const user = userEvent.setup();
 
     const dialog = await openBucketDeleteDialog(user);
@@ -83,7 +81,14 @@ describe("bucket delete dialog flow", () => {
     );
     expect(screen.getByRole("alertdialog", { name: "Delete Bucket" })).toBeInTheDocument();
     expect(await within(dialog).findByRole("alert", { name: "Action failed" })).toHaveTextContent(
-      "Delete bucket failed: Bucket is not empty.",
+      "Delete bucket failed: Bucket is not empty. Remove all objects, object versions, and delete markers, then retry.",
+    );
+    expect(within(dialog).getByLabelText("Confirmation")).toHaveValue("example-backups");
+    await user.click(within(dialog).getByRole("button", { name: "Retry delete bucket" }));
+
+    await waitFor(() => expect(api.deleteBucket).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(screen.queryByRole("alertdialog", { name: "Delete Bucket" })).toBeNull(),
     );
   });
 });

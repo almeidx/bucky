@@ -22,7 +22,7 @@ export function createConfirmDeleteBucketAction(
     }
     const deleted = await executeBucketDeleteOperation(plan, options, staleActions);
     if (deleted) {
-      await completeBucketDeleteOperation(plan, options, staleActions);
+      await completeBucketDeleteOperation(plan, options);
     }
   };
 }

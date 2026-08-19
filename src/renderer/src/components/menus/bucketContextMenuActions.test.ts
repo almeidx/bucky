@@ -12,7 +12,8 @@ describe("bucketContextMenuActions", () => {
       { id: "open", label: "Open Bucket" },
       { id: "open-new-tab", label: "Open in New Tab" },
       { id: "copy-name", label: "Copy Bucket Name" },
-      { id: "delete", label: "Delete Bucket" },
+      { id: "delete-provider", label: "Delete Bucket" },
+      { id: "remove-pinned", label: "Remove Pinned Bucket" },
     ];
 
     for (const item of items) {
@@ -22,7 +23,7 @@ describe("bucketContextMenuActions", () => {
     expect(handlers.onOpen).toHaveBeenCalledOnce();
     expect(handlers.onOpenNewTab).toHaveBeenCalledOnce();
     expect(handlers.onCopyName).toHaveBeenCalledOnce();
-    expect(handlers.onDelete).toHaveBeenCalledOnce();
+    expect(handlers.onDelete).toHaveBeenCalledTimes(2);
   });
 });
 

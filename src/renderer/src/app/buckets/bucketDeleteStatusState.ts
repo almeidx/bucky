@@ -16,6 +16,18 @@ export function activeBucketClearFailureStatus(
   )}, but clearing the active tab failed: ${message}`;
 }
 
+export function deletedBucketCleanupFailureStatus(
+  removePinnedBucket: boolean,
+  bucketName: string,
+  failures: string[],
+): string {
+  const completed = deletedBucketOperationLabel(removePinnedBucket);
+  const recovery = removePinnedBucket
+    ? "Reopen or repoint the affected saved tabs."
+    : "The remote deletion succeeded; repair the saved pin or tabs instead of deleting the bucket again.";
+  return `${completed} ${bucketName}, but local cleanup is incomplete: ${failures.join(" ")} ${recovery}`;
+}
+
 export function deletedBucketStatus(removePinnedBucket: boolean, bucketName: string): string {
   return `${deletedBucketOperationLabel(removePinnedBucket)} ${bucketName}.`;
 }

@@ -1,12 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
-import type { AppState } from "../../../../shared/types.js";
-import type { ObjectPageState, ObjectPageUpdater } from "../../state/objectPageStore.js";
+import type { AppState, NormalizedError } from "../../../../shared/types.js";
+import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
 import type { BucketDeleteActionsOptions } from "./bucketDeleteActionTypes.js";
 import {
   executeBucketDeleteOperation,
   type ConfirmedBucketDeletePlan,
 } from "./bucketDeleteOperationActions.js";
-import { bucket, connectionId, snapshot, source } from "./bucketDeleteActionsTestFixtures.js";
+import {
+  bucket,
+  connectionId,
+  deleteDialog,
+  snapshot,
+  source,
+} from "./bucketDeleteActionsTestFixtures.js";
 
 describe("bucket delete operation actions", () => {
   it("reports provider operation success and active failures", async () => {
@@ -29,7 +35,10 @@ describe("bucket delete operation actions", () => {
     await expect(
       executeBucketDeleteOperation(plan, failure.options, failure.staleActions),
     ).resolves.toBe(false);
-    expect(failure.page.status).toBe("Delete bucket failed: Bucket is not empty.");
+    expect(failure.dialog).toMatchObject({
+      error:
+        "Delete bucket failed: Bucket is not empty. Remove all objects, object versions, and delete markers, then retry.",
+    });
   });
 
   it("suppresses retry status when operation failure has become stale", async () => {
@@ -47,7 +56,30 @@ describe("bucket delete operation actions", () => {
     ).resolves.toBe(false);
 
     expect(harness.staleActions.closeStaleDeleteBucketDialog).toHaveBeenCalledOnce();
-    expect(harness.page.status).toBe("Loaded.");
+    expect(harness.dialog).toEqual(deleteDialog());
+  });
+
+  it("preserves normalized provider recovery guidance", async () => {
+    const networkError = {
+      category: "network",
+      title: "Connection failed",
+      message: "The S3 endpoint could not be reached.",
+      hint: "Check the endpoint and network, then retry.",
+    } satisfies NormalizedError;
+    const harness = operationOptions({
+      api: {
+        deleteBucket: vi.fn<BucketDeleteActionsOptions["api"]["deleteBucket"]>(async () => {
+          throw networkError;
+        }),
+      },
+    });
+
+    await executeBucketDeleteOperation(providerDeletePlan(), harness.options, harness.staleActions);
+
+    expect(harness.dialog).toMatchObject({
+      error:
+        "Delete bucket failed: The S3 endpoint could not be reached. Check the endpoint and network, then retry.",
+    });
   });
 });
 
@@ -67,7 +99,7 @@ function operationOptions({
   api?: Partial<BucketDeleteActionsOptions["api"]>;
   closeStaleDeleteBucketDialog?: ReturnType<typeof vi.fn<() => boolean>>;
 } = {}) {
-  let page = objectPage();
+  let dialog: DialogState = deleteDialog();
   const options = {
     api: {
       deleteBucket: vi.fn<BucketDeleteActionsOptions["api"]["deleteBucket"]>(async () => undefined),
@@ -80,29 +112,18 @@ function operationOptions({
       ...api,
     },
     applyConfigSnapshot: vi.fn<BucketDeleteActionsOptions["applyConfigSnapshot"]>(),
-    setDialog: vi.fn<BucketDeleteActionsOptions["setDialog"]>(),
-    setObjectPage: vi.fn<(update: ObjectPageUpdater) => void>((update) => {
-      page = typeof update === "function" ? update(page) : update;
+    setDialog: vi.fn<(update: DialogStateUpdater) => void>((update) => {
+      dialog = typeof update === "function" ? update(dialog) : update;
     }),
   };
   return {
     options,
-    get page() {
-      return page;
+    get dialog() {
+      return dialog;
     },
     staleActions: {
       closeDeleteBucketDialogAsStale: vi.fn<() => void>(),
       closeStaleDeleteBucketDialog,
     },
-  };
-}
-
-function objectPage(): ObjectPageState {
-  return {
-    rows: [],
-    isTruncated: false,
-    loading: false,
-    status: "Loaded.",
-    fullyLoaded: true,
   };
 }

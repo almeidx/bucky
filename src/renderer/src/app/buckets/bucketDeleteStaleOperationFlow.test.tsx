@@ -25,7 +25,7 @@ type OnSnapshotChanged = BuckyApi["onSnapshotChanged"];
 describe("bucket delete stale operation flow", () => {
   installAppTestHooks();
 
-  it("closes successful bucket deletes as stale when the active tab changes during deletion", async () => {
+  it("reconciles successful bucket deletes when the active tab changes during deletion", async () => {
     let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
     const deleteBucket = deferred<void>();
     const initialState = makeState();
@@ -61,10 +61,13 @@ describe("bucket delete stale operation flow", () => {
     });
 
     expect(
-      await screen.findByText("Bucket context changed. Open the bucket menu again to continue."),
+      await screen.findByText("Deleted bucket example-backups. Choose a bucket."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("alertdialog", { name: "Delete Bucket" })).toBeNull();
-    expect(api.updateTab).not.toHaveBeenCalled();
+    expect(api.updateTab).toHaveBeenCalledTimes(2);
+    expect(
+      screen.queryByText("Bucket context changed. Open the bucket menu again to continue."),
+    ).toBeNull();
   });
 
   it("suppresses stale bucket delete failures after the active tab changes during deletion", async () => {

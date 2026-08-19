@@ -26,6 +26,7 @@ export interface BucketDeleteActionsOptions {
     setFocusedRowId(update: string | undefined): void;
     setSelectedIndexAnchor(update: number | undefined): void;
   };
+  invalidateBucketListRequest(): void;
   latestActiveTab(): BrowseTabState | undefined;
   latestSnapshot(): RendererSnapshot | undefined;
   setBucketListNotice(update: BucketListNotice | undefined): void;

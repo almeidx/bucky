@@ -39,9 +39,10 @@ describe("bucketDeleteActionGuards", () => {
 
     expect(harness.dialog).toEqual({
       ...deleteDialog(),
-      error: "Delete bucket failed: Bucket is not empty.",
+      error:
+        "Delete bucket failed: Bucket is not empty. Remove all objects, object versions, and delete markers, then retry.",
     });
-    expect(harness.page.status).toBe("Delete bucket failed: Bucket is not empty.");
+    expect(harness.page.status).toBe("Loaded configs.");
   });
 
   it("reports active tab cleanup failures after deleting the bucket", async () => {
@@ -57,15 +58,16 @@ describe("bucketDeleteActionGuards", () => {
     await harness.actions.confirmDeleteBucket();
 
     expect(harness.api.deleteBucket).toHaveBeenCalledOnce();
-    expect(harness.page.status).toBe(
-      "Bucket deleted, but clearing the active tab failed: State store unavailable.",
-    );
-    expect(harness.clearInspectorDetails).not.toHaveBeenCalled();
+    expect(harness.page.status).toContain("local cleanup is incomplete");
+    expect(harness.page.status).toContain("The remote deletion succeeded");
+    expect(harness.clearInspectorDetails).toHaveBeenCalledOnce();
   });
 
   it("reports active tab cleanup failures after removing an active pinned bucket", async () => {
+    const pinnedTab = tab({ bucket: "missing-archive", loaded: false });
+    const pinnedSnapshot = snapshot(["example-backups", "missing-archive"]);
     const harness = createHarness({
-      activeTab: tab({ bucket: "missing-archive", loaded: false }),
+      activeTab: pinnedTab,
       api: {
         updateTab: vi.fn<BucketDeleteApi["updateTab"]>(async () => {
           throw new Error("State store unavailable.");
@@ -75,16 +77,18 @@ describe("bucketDeleteActionGuards", () => {
         bucket: bucket({ name: "missing-archive", status: "error", manuallyPinned: true }),
         typed: "missing-archive",
       }),
-      snapshot: snapshot(["example-backups", "missing-archive"]),
+      snapshot: {
+        ...pinnedSnapshot,
+        state: { ...pinnedSnapshot.state, tabs: [pinnedTab] },
+      },
     });
 
     await harness.actions.confirmDeleteBucket();
 
     expect(harness.api.deleteBucket).not.toHaveBeenCalled();
     expect(harness.api.updateConnection).toHaveBeenCalledOnce();
-    expect(harness.page.status).toBe(
-      "Removed pinned bucket, but clearing the active tab failed: State store unavailable.",
-    );
-    expect(harness.clearInspectorDetails).not.toHaveBeenCalled();
+    expect(harness.page.status).toContain("local cleanup is incomplete");
+    expect(harness.page.status).toContain("Reopen or repoint the affected saved tabs.");
+    expect(harness.clearInspectorDetails).toHaveBeenCalledOnce();
   });
 });

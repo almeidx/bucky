@@ -8,7 +8,7 @@ describe("bucketContextMenuModel", () => {
       { id: "open", label: "Open Bucket" },
       { id: "open-new-tab", label: "Open in New Tab" },
       { id: "copy-name", label: "Copy Bucket Name" },
-      { id: "delete", label: "Delete Bucket" },
+      { id: "delete-provider", label: "Delete Bucket" },
     ]);
   });
 
@@ -17,12 +17,12 @@ describe("bucketContextMenuModel", () => {
       buildBucketContextMenuModel(
         bucket({ manuallyPinned: true, name: "manual-archive", status: "unverified" }),
       ).items.at(-1),
-    ).toEqual({ id: "delete", label: "Remove Pinned Bucket" });
+    ).toEqual({ id: "remove-pinned", label: "Remove Pinned Bucket" });
     expect(
       buildBucketContextMenuModel(
         bucket({ manuallyPinned: true, name: "verified-manual", status: "verified" }),
       ).items.at(-1),
-    ).toEqual({ id: "delete", label: "Delete Bucket" });
+    ).toEqual({ id: "delete-provider", label: "Delete Bucket" });
   });
 });
 

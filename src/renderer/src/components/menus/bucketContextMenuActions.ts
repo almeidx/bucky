@@ -14,7 +14,8 @@ export function bucketContextMenuAction(
   switch (item.id) {
     case "copy-name":
       return actions.onCopyName;
-    case "delete":
+    case "delete-provider":
+    case "remove-pinned":
       return actions.onDelete;
     case "open":
       return actions.onOpen;

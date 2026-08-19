@@ -1,10 +1,17 @@
 /* @vitest-environment happy-dom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { connectionId, installAppTestHooks, renderWithMockApi } from "../../test/appTestHarness.js";
+import type { BuckyApi } from "../../../../preload/api.js";
+import { chooseSidebarBucketAction } from "../../components/chrome/sidebarBucketActionsTestHelpers.js";
+import {
+  connectionId,
+  deferred,
+  installAppTestHooks,
+  renderWithMockApi,
+} from "../../test/appTestHarness.js";
 import {
   chooseBucketDeleteMenuItem,
   confirmBucketDelete,
@@ -25,7 +32,8 @@ describe("bucket delete flow", () => {
     await chooseBucketDeleteMenuItem(user, menu);
 
     const dialog = await screen.findByRole("alertdialog", { name: "Delete Bucket" });
-    expect(within(dialog).getByText(/The bucket must be empty/u)).toBeInTheDocument();
+    expect(within(dialog).getByText(/object version/u)).toBeInTheDocument();
+    expect(within(dialog).getByText(/delete marker/u)).toBeInTheDocument();
     const confirm = within(dialog).getByRole("button", { name: "Confirm delete bucket" });
     expect(confirm).toBeDisabled();
 
@@ -72,9 +80,7 @@ describe("bucket delete flow", () => {
     );
     expect(screen.queryByLabelText("Open bucket example-backups")).not.toBeInTheDocument();
     expect(
-      screen.getAllByText(
-        "Bucket deleted, but clearing the active tab failed: State store unavailable.",
-      ).length,
+      screen.getAllByText(/local cleanup is incomplete.*State store unavailable/u).length,
     ).toBeGreaterThan(0);
   });
 
@@ -99,5 +105,34 @@ describe("bucket delete flow", () => {
     expect(screen.getByLabelText("Open bucket example-backups")).toBeInTheDocument();
     expect(screen.getByText("manifest.json")).toBeInTheDocument();
     expect(screen.getByText("Deleted bucket logs.")).toBeInTheDocument();
+  });
+
+  it("prevents an older bucket refresh from restoring a deleted bucket", async () => {
+    type BucketListResult = Awaited<ReturnType<BuckyApi["listBuckets"]>>;
+    const refresh = deferred<BucketListResult>();
+    const initialBuckets: BucketListResult = [
+      { name: "example-backups", status: "verified", manuallyPinned: false },
+    ];
+    const listBuckets = vi
+      .fn()
+      .mockResolvedValueOnce(initialBuckets)
+      .mockImplementationOnce(() => refresh.promise);
+    await renderWithMockApi({ api: { listBuckets } });
+    const user = userEvent.setup();
+    await screen.findByLabelText("Open bucket example-backups");
+
+    await chooseSidebarBucketAction(user, "Refresh buckets");
+    await waitFor(() => expect(listBuckets).toHaveBeenCalledTimes(2));
+    const dialog = await openBucketDeleteDialog(user);
+    await typeBucketDeleteConfirmation(user, dialog);
+    await confirmBucketDelete(user, dialog);
+    await waitFor(() => expect(screen.queryByLabelText("Open bucket example-backups")).toBeNull());
+
+    await act(async () => {
+      refresh.resolve(initialBuckets);
+      await refresh.promise;
+    });
+
+    expect(screen.queryByLabelText("Open bucket example-backups")).toBeNull();
   });
 });

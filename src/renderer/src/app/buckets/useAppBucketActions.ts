@@ -7,6 +7,9 @@ import type { AppStoreLifecycle } from "../store-lifecycle/useAppStoreLifecycle.
 
 interface AppBucketActionsOptions {
   api: BuckyApi;
+  bucketListActions: {
+    invalidateBucketListRequest(): void;
+  };
   browserRequests: Pick<BrowserRequestController, "cleanup" | "focus">;
   contextMenuActions: {
     closeContextMenus(): void;
@@ -27,6 +30,7 @@ export interface AppBucketActions {
 
 export function useAppBucketActions({
   api,
+  bucketListActions,
   browserRequests,
   contextMenuActions,
   setters,
@@ -41,6 +45,7 @@ export function useAppBucketActions({
     closeContextMenus: contextMenuActions.closeContextMenus,
     cleanupActions: browserRequests.cleanup,
     focusActions: browserRequests.focus,
+    invalidateBucketListRequest: bucketListActions.invalidateBucketListRequest,
     latestActiveTab: snapshotActions.latestActiveTab,
     latestSnapshot: snapshotActions.latestSnapshot,
     setBucketListNotice: setters.setBucketListNotice,

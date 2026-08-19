@@ -24,6 +24,7 @@ export function createE2eMockApi(snapshotReady: Promise<void> = Promise.resolve(
   const objectKeys = new Set(["configs/", "database/", "volumes/", "manifest.json", "README.md"]);
   const importCandidates = makeE2eImportCandidates();
   let importScanFailureRaised = false;
+  let deleteBucketFailureRaised = false;
 
   return {
     snapshot: async () => {
@@ -67,7 +68,18 @@ export function createE2eMockApi(snapshotReady: Promise<void> = Promise.resolve(
       message: "Connected.",
     }),
     listBuckets: async () => makeBuckets(),
-    deleteBucket: async () => undefined,
+    deleteBucket: async () => {
+      await delayE2eDeleteBucket();
+      if (process.env.BUCKY_E2E_DELETE_BUCKET_FAILURE_ONCE === "1" && !deleteBucketFailureRaised) {
+        deleteBucketFailureRaised = true;
+        throw {
+          category: "precondition-failed",
+          title: "Bucket not empty",
+          message: "BucketNotEmpty: the provider found retained S3 data.",
+          hint: "Remove all objects, object versions, and delete markers, then retry.",
+        } satisfies NormalizedError;
+      }
+    },
     rememberBucketRegion: async (rememberedConnectionId, bucket, region) =>
       store.rememberBucketRegion(rememberedConnectionId, bucket, region),
     bucketVersioning: async () => undefined,
@@ -171,6 +183,13 @@ export function createE2eMockApi(snapshotReady: Promise<void> = Promise.resolve(
 
 async function delaySessionRestoreRequest(): Promise<void> {
   const delayMs = Number.parseInt(process.env.BUCKY_E2E_RESTORE_DELAY_MS ?? "", 10);
+  if (Number.isFinite(delayMs) && delayMs > 0) {
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+  }
+}
+
+async function delayE2eDeleteBucket(): Promise<void> {
+  const delayMs = Number.parseInt(process.env.BUCKY_E2E_DELETE_BUCKET_DELAY_MS ?? "", 10);
   if (Number.isFinite(delayMs) && delayMs > 0) {
     await new Promise((resolve) => setTimeout(resolve, delayMs));
   }
