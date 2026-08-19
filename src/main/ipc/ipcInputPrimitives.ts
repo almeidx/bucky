@@ -1,5 +1,6 @@
 import { DEFAULT_PRESIGN_SECONDS, MAX_SIGV4_PRESIGN_SECONDS } from "../../shared/constants.js";
 import type { ConnectionId } from "../../shared/types.js";
+import { isRecord } from "../../shared/guards.js";
 
 const INVALID_REQUEST_ID_ERROR = "Request id must be a non-empty string.";
 const INVALID_CONTINUATION_TOKEN_ERROR = "Continuation token must be a non-empty string.";
@@ -77,11 +78,7 @@ export function normalizeRequiredPrefix(value: unknown): string {
   return value;
 }
 
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value && typeof value === "object" && !Array.isArray(value));
-}
-
-function normalizeRequiredId(value: unknown, message: string): string {
+export function normalizeRequiredId(value: unknown, message: string): string {
   if (typeof value !== "string") {
     throw new Error(message);
   }
@@ -91,3 +88,5 @@ function normalizeRequiredId(value: unknown, message: string): string {
   }
   return trimmed;
 }
+
+export { isRecord };

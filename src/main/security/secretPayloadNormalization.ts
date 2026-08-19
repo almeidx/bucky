@@ -1,4 +1,5 @@
 import type { SecretPayload } from "../../shared/types.js";
+import { isRecord } from "../../shared/guards.js";
 
 export function normalizeSecretPayload(value: unknown): SecretPayload | undefined {
   if (!isRecord(value)) {
@@ -34,8 +35,4 @@ function normalizeCredentialString(value: unknown): string | undefined {
   }
   const trimmed = value.trim();
   return trimmed ? trimmed : undefined;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value && typeof value === "object" && !Array.isArray(value));
 }

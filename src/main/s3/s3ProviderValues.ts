@@ -1,6 +1,7 @@
 import { type _Object, type CommonPrefix } from "@aws-sdk/client-s3";
 import { makeObjectRow } from "../../shared/model.js";
 import { type ObjectRow } from "../../shared/types.js";
+import { isRecord } from "../../shared/guards.js";
 
 export interface NormalizedProviderTag {
   Key: string;
@@ -54,10 +55,6 @@ export function definedChecksum(
     return normalized ? [[key, normalized]] : [];
   });
   return entries.length > 0 ? Object.fromEntries(entries) : undefined;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value && typeof value === "object" && !Array.isArray(value));
 }
 
 export function commonPrefixToRow(

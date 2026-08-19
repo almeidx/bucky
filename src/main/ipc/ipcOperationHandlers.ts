@@ -1,5 +1,7 @@
 import { ipcMain } from "electron";
 import type { ConnectionId, OperationId, TransferId } from "../../shared/types.js";
+import { isRecord } from "../../shared/guards.js";
+import { normalizeConnectionId, normalizeRequiredId } from "./ipcInputPrimitives.js";
 
 export interface OperationIpcHost {
   queue: {
@@ -79,40 +81,10 @@ function normalizeOperationObjectInput(input: unknown, message: string): Record<
   return input;
 }
 
-function normalizeConnectionId(value: unknown): ConnectionId {
-  return normalizeRequiredString(value, "Connection id") as ConnectionId;
-}
-
-function normalizeRequiredString(value: unknown, label: string): string {
-  if (typeof value !== "string") {
-    throw new Error(`${label} must be a string.`);
-  }
-  const trimmed = value.trim();
-  if (!trimmed) {
-    throw new Error(`${label} must not be empty.`);
-  }
-  return trimmed;
-}
-
 function normalizeRequiredTransferId(value: unknown): TransferId {
   return normalizeRequiredId(value, INVALID_TRANSFER_ID_ERROR) as TransferId;
 }
 
 function normalizeRequiredOperationId(value: unknown): OperationId {
   return normalizeRequiredId(value, INVALID_OPERATION_ID_ERROR) as OperationId;
-}
-
-function normalizeRequiredId(value: unknown, message: string): string {
-  if (typeof value !== "string") {
-    throw new Error(message);
-  }
-  const trimmed = value.trim();
-  if (!trimmed) {
-    throw new Error(message);
-  }
-  return trimmed;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value && typeof value === "object" && !Array.isArray(value));
 }

@@ -12,6 +12,7 @@ import {
 } from "./ipcConnectionFieldInputs.js";
 export { normalizeSecretPayload } from "../security/secretPayloadNormalization.js";
 import { normalizeSecretPayload } from "../security/secretPayloadNormalization.js";
+import { isRecord } from "../../shared/guards.js";
 
 const INVALID_CONNECTION_INPUT_ERROR = "Connection input must be an object.";
 const INVALID_CONNECTION_ID_ERROR = "Connection update requires a string connection id.";
@@ -102,8 +103,4 @@ export function normalizeUpdateConnectionInput(input: unknown): UpdateConnection
     normalized.secret = secret;
   }
   return normalized;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value && typeof value === "object" && !Array.isArray(value));
 }

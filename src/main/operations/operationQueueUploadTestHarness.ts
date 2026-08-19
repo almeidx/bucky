@@ -1,9 +1,13 @@
-import type { Readable } from "node:stream";
 import { vi } from "vitest";
 import type { Logger } from "../logging/logger.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 
-export { waitForCondition, waitForReport } from "./operationQueueTestUtils.js";
+export {
+  deferred,
+  drainReadable,
+  waitForCondition,
+  waitForReport,
+} from "./operationQueueTestUtils.js";
 
 export function makeAdapter(overrides: Partial<S3Adapter> = {}): S3Adapter {
   return {
@@ -32,18 +36,4 @@ export function makeLogger(): Logger {
   return {
     warn: vi.fn<Logger["warn"]>(),
   } as unknown as Logger;
-}
-
-export async function drainReadable(readable: Readable): Promise<void> {
-  for await (const _chunk of readable) {
-    // drain stream
-  }
-}
-
-export function deferred(): { promise: Promise<void>; resolve(): void } {
-  let resolve: () => void = () => undefined;
-  const promise = new Promise<void>((next) => {
-    resolve = next;
-  });
-  return { promise, resolve };
 }

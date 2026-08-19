@@ -99,7 +99,7 @@ function isDroppedEntry(value: unknown): value is DroppedFileSystemEntry {
 
 function isDroppedDirectoryEntry(value: unknown): value is DroppedFileSystemDirectoryEntry {
   return (
-    isRecord(value) &&
+    isObjectLike(value) &&
     value.isDirectory === true &&
     value.isFile === false &&
     typeof value.name === "string" &&
@@ -109,7 +109,7 @@ function isDroppedDirectoryEntry(value: unknown): value is DroppedFileSystemDire
 
 function isDroppedFileEntry(value: unknown): value is DroppedFileSystemFileEntry {
   return (
-    isRecord(value) &&
+    isObjectLike(value) &&
     value.isDirectory === false &&
     value.isFile === true &&
     typeof value.name === "string" &&
@@ -117,6 +117,8 @@ function isDroppedFileEntry(value: unknown): value is DroppedFileSystemFileEntry
   );
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+// Deliberately looser than shared/guards.ts isRecord: DataTransfer entries arrive as
+// array-like objects, so arrays must pass.
+function isObjectLike(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }

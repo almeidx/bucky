@@ -19,7 +19,7 @@ import {
   normalizeRequiredPrefix,
   normalizeRequiredRequestId,
   normalizeRequiredString,
-} from "./ipcBrowserInputPrimitives.js";
+} from "./ipcInputPrimitives.js";
 
 const INVALID_LIST_PREFIX_INPUT_ERROR = "Prefix list input must be an object.";
 const INVALID_FOLDER_SIZE_INPUT_ERROR = "Folder size input must be an object.";
