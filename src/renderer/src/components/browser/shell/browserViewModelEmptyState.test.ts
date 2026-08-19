@@ -22,6 +22,19 @@ describe("browser view model empty state", () => {
     });
   });
 
+  it("keeps connection-shell guidance distinct from its operational status", () => {
+    expect(
+      buildBrowserViewModel({
+        activeTab: browserTab({ bucket: undefined }),
+        connections: [browserConnection()],
+        page: browserObjectPage([], { status: "Choose a bucket." }),
+      }).emptyState,
+    ).toEqual({
+      description: "Choose a bucket from Navigation to browse its objects.",
+      kind: "prefix",
+    });
+  });
+
   it("derives empty refresh affordances from active location and page state", () => {
     expect(
       buildBrowserViewModel({

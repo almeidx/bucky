@@ -52,8 +52,10 @@ export function createSidebarBucketSelectionActions({
       setObjectPage((current) => bucketSelectionFailedObjectPage(current, error));
       return;
     }
+    const latestTab = latestActiveTab();
     if (
-      !isActiveBucketSelectionSource(latestActiveTab(), source) ||
+      (!isActiveBucketSelectionSource(latestTab, source) &&
+        !isAppliedBucketSelectionTarget(latestTab, source.tabId, source.connectionId, bucket)) ||
       !isActiveConnectionDialogSourceInState(state, source)
     ) {
       setObjectPage(staleBucketSelectionObjectPage);
@@ -74,4 +76,21 @@ export function createSidebarBucketSelectionActions({
   }
 
   return { chooseBucket };
+}
+
+function isAppliedBucketSelectionTarget(
+  tab: ReturnType<SidebarBucketSelectionOptions["latestActiveTab"]>,
+  tabId: AppState["activeTabId"],
+  connectionId: NonNullable<SidebarNavigationActionsOptions["activeTab"]>["connectionId"],
+  bucket: string,
+): boolean {
+  if (!tab) {
+    return false;
+  }
+  return (
+    tab.id === tabId &&
+    tab.connectionId === connectionId &&
+    tab.bucket === bucket &&
+    tab.prefix === ""
+  );
 }

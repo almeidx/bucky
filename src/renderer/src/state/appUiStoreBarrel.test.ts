@@ -14,6 +14,7 @@ describe("appUiStore barrel", () => {
     expect(barrel.resetAppUi).toBe(actions.resetAppUi);
     expect(barrel.setDraggingUpload).toBe(actions.setDraggingUpload);
     expect(barrel.setStartupError).toBe(actions.setStartupError);
+    expect(barrel.setSwitchingConnectionId).toBe(actions.setSwitchingConnectionId);
     expect(barrel.setTestingConnectionId).toBe(actions.setTestingConnectionId);
   });
 
@@ -21,6 +22,7 @@ describe("appUiStore barrel", () => {
     expect(barrel.useAppUiState).toBe(selectors.useAppUiState);
     expect(barrel.useDraggingUpload).toBe(selectors.useDraggingUpload);
     expect(barrel.useStartupError).toBe(selectors.useStartupError);
+    expect(barrel.useSwitchingConnectionId).toBe(selectors.useSwitchingConnectionId);
     expect(barrel.useTestingConnectionId).toBe(selectors.useTestingConnectionId);
   });
 });

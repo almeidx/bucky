@@ -1,11 +1,17 @@
 /* @vitest-environment happy-dom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
-import { installAppTestHooks, nextTick, renderWithMockApi } from "../../test/appTestHarness.js";
+import type { AppState } from "../../../../shared/types.js";
+import {
+  deferred,
+  installAppTestHooks,
+  nextTick,
+  renderWithMockApi,
+} from "../../test/appTestHarness.js";
 import {
   archiveBuckets,
   archiveConnectionId,
@@ -33,9 +39,13 @@ describe("connection selection persistence failures", () => {
     await screen.findByText("manifest.json");
     vi.mocked(api.updateTab).mockClear();
     listBuckets.mockClear();
-    vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
+    const persistence = deferred<AppState>();
+    vi.mocked(api.updateTab).mockImplementationOnce(() => persistence.promise);
     process.on("unhandledRejection", onUnhandled);
     try {
+      const archiveConnection = screen.getByRole("button", {
+        name: "Select connection Archive Account",
+      });
       await clickArchiveConnection(user);
 
       await waitFor(() =>
@@ -47,12 +57,19 @@ describe("connection selection persistence failures", () => {
           }),
         ),
       );
-      expect(
-        screen.getAllByText("Connection switch failed: State store unavailable.").length,
-      ).toBeGreaterThan(0);
+      expect(archiveConnection).toHaveAttribute("aria-busy", "true");
+      expect(within(archiveConnection).getByRole("status")).toHaveTextContent("Switching");
+      expect(screen.getByText("manifest.json")).toBeInTheDocument();
+      persistence.reject(new Error("State store unavailable."));
+      await waitFor(() =>
+        expect(
+          screen.getAllByText("Connection switch failed: State store unavailable.").length,
+        ).toBeGreaterThan(0),
+      );
       expect(screen.getByText("manifest.json")).toBeInTheDocument();
       expect(screen.getByLabelText("Open bucket example-backups")).toBeInTheDocument();
       expect(listBuckets).not.toHaveBeenCalled();
+      expect(archiveConnection).toHaveFocus();
       await nextTick();
       expect(unhandled).toEqual([]);
     } finally {

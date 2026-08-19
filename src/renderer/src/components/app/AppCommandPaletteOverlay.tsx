@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { useBuckets } from "../../state/bucketListStore.js";
+import { useSwitchingConnectionId } from "../../state/appUiStore.js";
 import {
   useCommandPaletteOpen,
   useCommandPaletteQuery,
@@ -33,6 +34,7 @@ export function AppCommandPaletteOverlay({
   const tab = useRendererActiveTab();
   const importAvailable = useRendererImportAvailable();
   const snapshot = useRendererSnapshot();
+  const switchingConnectionId = useSwitchingConnectionId();
 
   if (!open || !snapshot) {
     return null;
@@ -45,6 +47,7 @@ export function AppCommandPaletteOverlay({
     querySeeded,
     selectedRows,
     snapshot,
+    switchingConnectionId,
     tab,
   });
 

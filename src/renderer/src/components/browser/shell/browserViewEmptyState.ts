@@ -18,7 +18,7 @@ export type BrowserEmptyStateModel =
     };
 
 export function browserEmptyStateModel(
-  activeTab: Pick<BrowseTabState, "connectionId" | "filterText"> | undefined,
+  activeTab: Pick<BrowseTabState, "bucket" | "connectionId" | "filterText"> | undefined,
   page: Pick<ObjectPageState, "rows" | "status">,
   visibleRowCount: number,
 ): BrowserEmptyStateModel {
@@ -27,6 +27,13 @@ export function browserEmptyStateModel(
       description: "Select a connection in the sidebar to browse its buckets and objects.",
       kind: "unbound",
       title: page.status,
+    };
+  }
+
+  if (!activeTab.bucket) {
+    return {
+      description: "Choose a bucket from Navigation to browse its objects.",
+      kind: "prefix",
     };
   }
 

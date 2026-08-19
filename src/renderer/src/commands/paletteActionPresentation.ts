@@ -108,7 +108,7 @@ export function paletteActionGroup(value: string): PaletteActionGroup {
 }
 
 export function paletteActionDescription(action: PaletteAction): string | undefined {
-  return ACTION_DESCRIPTIONS[action.value];
+  return action.metadata ?? ACTION_DESCRIPTIONS[action.value];
 }
 
 export function paletteActionThemeMode(value: string): ThemeMode | undefined {
@@ -138,7 +138,13 @@ export function paletteActionMatchesQuery(action: PaletteAction, query: string):
   if (queryWords.length === 0) {
     return true;
   }
-  const searchableText = [action.label, ...(ACTION_KEYWORDS[action.value] ?? [])]
+  const searchableText = [
+    action.label,
+    action.metadata,
+    ...(action.keywords ?? []),
+    ...(ACTION_KEYWORDS[action.value] ?? []),
+  ]
+    .filter(Boolean)
     .join(" ")
     .toLowerCase();
   return queryWords.every((word) => searchableText.includes(word));

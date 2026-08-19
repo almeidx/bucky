@@ -31,6 +31,8 @@ export function createSidebarNavigationActions({
   setBuckets,
   setObjectPage,
   setPreview,
+  setSwitchingConnectionId,
+  tabActivationRequests,
 }: SidebarNavigationActionsOptions): SidebarSelectionActions {
   const stateActions = createSidebarNavigationStateActions({
     cleanupActions,
@@ -51,7 +53,9 @@ export function createSidebarNavigationActions({
     loadBuckets,
     setBuckets,
     setObjectPage,
+    setSwitchingConnectionId,
     stateActions,
+    tabActivationRequests,
   });
   const { chooseBucket } = createSidebarBucketSelectionActions({
     activeTab,

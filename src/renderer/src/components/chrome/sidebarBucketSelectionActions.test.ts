@@ -91,6 +91,20 @@ describe("sidebarBucketSelectionActions", () => {
     expect(harness.appliedSnapshots).toHaveLength(0);
   });
 
+  it("accepts the selected bucket when its snapshot arrives before persistence resolves", async () => {
+    const harness = createHarness({
+      latestActiveTab: () => activeTab({ bucket: "reports", prefix: "" }),
+    });
+
+    await harness.actions.chooseBucket("reports");
+
+    expect(harness.appliedSnapshots).toHaveLength(1);
+    expect(harness.refreshPrefix).toHaveBeenCalledWith(
+      expect.objectContaining({ bucket: "reports", prefix: "" }),
+    );
+    expect(harness.page.status).toBe("Loading prefix.");
+  });
+
   it("suppresses bucket selection responses missing the original source tab", async () => {
     const harness = createHarness({
       updateTab: vi.fn<UpdateTab>(async () => appState([activeTab({ id: "tab-other" as TabId })])),

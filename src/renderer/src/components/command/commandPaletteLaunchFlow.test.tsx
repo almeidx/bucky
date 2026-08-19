@@ -24,6 +24,11 @@ describe("command palette launch flow", () => {
     const input = await openCommandPaletteWithControlK(user);
 
     expect(input).toHaveFocus();
+    expect(
+      within(screen.getByRole("dialog", { name: "Command palette" })).getByRole("button", {
+        name: "Close dialog",
+      }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Refresh")).toBeInTheDocument();
     expect(screen.getByText("Edit Active Connection")).toBeInTheDocument();
     expect(screen.getByText("Test Active Connection")).toBeInTheDocument();

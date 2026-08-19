@@ -53,39 +53,67 @@ export function SidebarConnectionList({
           connection.credentialSummary,
           connection.errorDetail,
         ]);
+        const statusBadge = (
+          <Badge
+            aria-live={connection.switching ? "polite" : undefined}
+            id={description.statusId}
+            role={connection.switching ? "status" : undefined}
+            variant={
+              connection.switching ? "secondary" : connectionStatusBadgeVariant(connection.status)
+            }
+          >
+            {(connection.switching || connection.status === "loading") && (
+              <Spinner aria-hidden="true" data-icon="inline-start" />
+            )}
+            {connection.switching ? "Switching" : connectionStatusLabel(connection.status)}
+          </Badge>
+        );
         return (
           <SidebarMenuItem key={connection.id}>
             <SidebarMenuButton
-              aria-busy={connection.status === "loading"}
+              aria-busy={connection.switching || connection.status === "loading"}
               aria-current={connection.active ? "page" : undefined}
               aria-describedby={description.ariaDescribedBy}
+              aria-disabled={connection.switching || undefined}
               aria-label={`Select connection ${connection.displayName}`}
+              data-connection-id={connection.id}
               data-connection-display-name={connection.displayName}
               isActive={connection.active}
-              onClick={() => onSelectConnection(connection.id)}
-              size="lg"
+              onClick={() => {
+                if (!connection.switching) {
+                  onSelectConnection(connection.id);
+                }
+              }}
+              size={connection.errorDetail ? "lg" : "default"}
               type="button"
             >
               <HardDriveDownload />
-              <span className="flex min-w-0 flex-1 flex-col items-start">
-                <span className="w-full truncate">{connection.displayName}</span>
-                <span className="flex w-full min-w-0 items-center gap-1">
+              {connection.errorDetail ? (
+                <span className="flex min-w-0 flex-1 flex-col items-start">
+                  <span className="w-full truncate">{connection.displayName}</span>
+                  <span className="flex w-full min-w-0 items-center gap-1">
+                    {description.summary && (
+                      <span className="min-w-0 flex-1 truncate" id={description.summary.id}>
+                        {description.summary.text}
+                      </span>
+                    )}
+                    {statusBadge}
+                  </span>
+                </span>
+              ) : (
+                <>
+                  <span className="min-w-0 flex-1 truncate">
+                    {connection.displayName}
+                    <span aria-hidden="true"> · {connection.providerSummary}</span>
+                  </span>
                   {description.summary && (
-                    <span className="min-w-0 flex-1 truncate" id={description.summary.id}>
+                    <span className="sr-only" id={description.summary.id}>
                       {description.summary.text}
                     </span>
                   )}
-                  <Badge
-                    id={description.statusId}
-                    variant={connectionStatusBadgeVariant(connection.status)}
-                  >
-                    {connection.status === "loading" && (
-                      <Spinner aria-hidden="true" data-icon="inline-start" />
-                    )}
-                    {connectionStatusLabel(connection.status)}
-                  </Badge>
-                </span>
-              </span>
+                  {statusBadge}
+                </>
+              )}
             </SidebarMenuButton>
             {connection.active && onEditActiveConnection && (
               <Tooltip>

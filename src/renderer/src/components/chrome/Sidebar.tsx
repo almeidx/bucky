@@ -1,6 +1,6 @@
 import { X } from "lucide-react";
-import type { ReactElement } from "react";
-import { useTestingConnectionId } from "../../state/appUiStore.js";
+import { useEffect, type ReactElement } from "react";
+import { useSwitchingConnectionId, useTestingConnectionId } from "../../state/appUiStore.js";
 import { useBucketListNotice, useBuckets } from "../../state/bucketListStore.js";
 import {
   useRendererActiveConnection,
@@ -49,22 +49,25 @@ export function Sidebar({
   const activeTab = useRendererActiveTab();
   const connections = useRendererConnections();
   const testingConnectionId = useTestingConnectionId();
+  const switchingConnectionId = useSwitchingConnectionId();
   const { open, setOpen } = useSidebar();
+
+  useEffect(() => {
+    if (overlay && switchingConnectionId) {
+      setOpen(true);
+    }
+  }, [overlay, setOpen, switchingConnectionId]);
 
   const contents = (
     <SidebarContent>
       <SidebarConnectionSection
         activeConnection={activeConnection}
         connections={connections}
+        switchingConnectionId={switchingConnectionId}
         testingConnectionId={testingConnectionId}
         onEditConnection={onEditConnection}
         onNewConnection={onNewConnection}
-        onSelectConnection={(connectionId) => {
-          onSelectConnection(connectionId);
-          if (overlay) {
-            setOpen(false);
-          }
-        }}
+        onSelectConnection={onSelectConnection}
       />
       <SidebarBucketSection
         activeConnection={activeConnection}
@@ -90,6 +93,14 @@ export function Sidebar({
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent
           className="w-64! max-w-64! overflow-hidden p-0"
+          initialFocus={
+            switchingConnectionId
+              ? () =>
+                  Array.from(document.querySelectorAll<HTMLElement>("[data-connection-id]")).find(
+                    (element) => element.dataset.connectionId === switchingConnectionId,
+                  ) ?? false
+              : undefined
+          }
           finalFocus={() =>
             document.querySelector<HTMLElement>("[data-slot='sidebar-trigger']") ?? false
           }

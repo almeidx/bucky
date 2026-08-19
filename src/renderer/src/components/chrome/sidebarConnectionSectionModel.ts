@@ -15,23 +15,31 @@ export interface SidebarConnectionRowModel {
   id: ConnectionMetadata["id"];
   providerSummary: string;
   status: ConnectionMetadata["status"];
+  switching?: boolean;
 }
 
 export interface SidebarConnectionSectionModelOptions {
   activeConnection?: Pick<ConnectionMetadata, "id">;
   connections: readonly ConnectionMetadata[];
+  switchingConnectionId?: ConnectionMetadata["id"];
   testingConnectionId?: ConnectionMetadata["id"];
 }
 
 export function buildSidebarConnectionSectionModel({
   activeConnection,
   connections,
+  switchingConnectionId,
   testingConnectionId,
 }: SidebarConnectionSectionModelOptions): SidebarConnectionSectionModel {
   return {
     countLabel: formatConnectionCount(connections.length),
     rows: connections.map((connection) =>
-      sidebarConnectionRowModel(connection, activeConnection, testingConnectionId),
+      sidebarConnectionRowModel(
+        connection,
+        activeConnection,
+        switchingConnectionId,
+        testingConnectionId,
+      ),
     ),
   };
 }
@@ -39,6 +47,7 @@ export function buildSidebarConnectionSectionModel({
 function sidebarConnectionRowModel(
   connection: ConnectionMetadata,
   activeConnection: Pick<ConnectionMetadata, "id"> | undefined,
+  switchingConnectionId: ConnectionMetadata["id"] | undefined,
   testingConnectionId: ConnectionMetadata["id"] | undefined,
 ): SidebarConnectionRowModel {
   const status = connection.id === testingConnectionId ? "loading" : connection.status;
@@ -50,6 +59,7 @@ function sidebarConnectionRowModel(
     id: connection.id,
     providerSummary: connectionProviderSummary(connection),
     status,
+    ...(connection.id === switchingConnectionId ? { switching: true } : {}),
   };
 }
 

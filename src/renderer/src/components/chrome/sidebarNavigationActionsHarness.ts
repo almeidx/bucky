@@ -32,6 +32,8 @@ export function createHarness(
   ];
   let focusedRowId: string | undefined = "object:api/schema.json";
   let selectedIndexAnchor: number | undefined = 1;
+  let switchingConnectionId: BrowseTabState["connectionId"];
+  let tabActivationRequestId = 0;
   let snapshot = rendererSnapshot(appState(initialTab ? [initialTab] : []));
   const appliedSnapshots: RendererSnapshot[] = [];
   const updateTab =
@@ -82,6 +84,20 @@ export function createHarness(
   const setPreview = vi.fn<SidebarNavigationActionsOptions["setPreview"]>((update) => {
     preview = update;
   });
+  const setSwitchingConnectionId = vi.fn<
+    SidebarNavigationActionsOptions["setSwitchingConnectionId"]
+  >((update) => {
+    switchingConnectionId = typeof update === "function" ? update(switchingConnectionId) : update;
+  });
+  const tabActivationRequests = {
+    beginTabActivationRequest: vi.fn<() => number>(() => {
+      tabActivationRequestId += 1;
+      return tabActivationRequestId;
+    }),
+    isCurrentTabActivationRequest: vi.fn<(requestId: number) => boolean>(
+      (requestId: number) => requestId === tabActivationRequestId,
+    ),
+  };
   const actions = createSidebarNavigationActions({
     activeTab: initialTab,
     api: { updateTab },
@@ -100,7 +116,9 @@ export function createHarness(
     setBuckets,
     setObjectPage,
     setPreview,
+    setSwitchingConnectionId,
     showBucketContextMenu: vi.fn<SidebarNavigationActionsOptions["showBucketContextMenu"]>(),
+    tabActivationRequests,
   });
 
   return {
@@ -130,6 +148,10 @@ export function createHarness(
     get selectedIndexAnchor() {
       return selectedIndexAnchor;
     },
+    get switchingConnectionId() {
+      return switchingConnectionId;
+    },
+    tabActivationRequests,
     updateTab,
   };
 }

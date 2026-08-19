@@ -11,9 +11,7 @@ describe("paletteActionPresentation", () => {
 
   it("describes only commands with non-obvious behavior", () => {
     expect(paletteActionDescription({ value: "refresh", label: "Refresh" })).toBeUndefined();
-    expect(
-      paletteActionDescription({ value: "connection:aws", label: "Switch Connection: AWS" }),
-    ).toBeUndefined();
+    expect(paletteActionDescription({ value: "connection:aws", label: "AWS" })).toBeUndefined();
     expect(
       paletteActionDescription({ value: "bucket:logs", label: "Open Bucket: logs" }),
     ).toBeUndefined();

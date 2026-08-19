@@ -26,6 +26,7 @@ import {
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty.js";
 import { ItemContent, ItemDescription, ItemTitle } from "../ui/item.js";
 import { Separator } from "../ui/separator.js";
+import { Spinner } from "../ui/spinner.js";
 
 function CommandActiveDescendantSync({
   inputRef,
@@ -76,26 +77,42 @@ function CommandPaletteResult({
   const description = paletteActionDescription(action);
   const shortcut = paletteActionShortcut(action.value, navigator.platform);
   const actionThemeMode = paletteActionThemeMode(action.value);
-  const currentTheme = actionThemeMode === themeMode;
+  const current = action.current || actionThemeMode === themeMode;
 
   return (
     <CommandItem
+      aria-busy={action.pending || undefined}
       aria-describedby={description ? descriptionId : undefined}
-      aria-current={currentTheme ? "true" : undefined}
+      aria-current={current ? "true" : undefined}
       aria-label={action.label}
-      data-checked={currentTheme || undefined}
+      data-checked={current || undefined}
+      disabled={action.pending}
       value={action.value}
-      onSelect={() => void onAction(action.value)}
+      onSelect={() => {
+        if (!action.pending) {
+          void onAction(action.value);
+        }
+      }}
     >
       {actionThemeMode && <ThemeModeIcon aria-hidden="true" mode={actionThemeMode} />}
-      <ItemContent className="min-w-0">
-        <ItemTitle>{action.label}</ItemTitle>
-        {description && (
-          <ItemDescription id={descriptionId} className="line-clamp-1">
-            {description}
+      {action.pending && <Spinner aria-hidden="true" data-icon="inline-start" />}
+      {action.metadata ? (
+        <ItemContent className="min-w-0 flex-row items-center gap-2">
+          <ItemTitle className="shrink-0">{action.label}</ItemTitle>
+          <ItemDescription id={descriptionId} className="min-w-0 truncate">
+            {action.metadata}
           </ItemDescription>
-        )}
-      </ItemContent>
+        </ItemContent>
+      ) : (
+        <ItemContent className="min-w-0">
+          <ItemTitle>{action.label}</ItemTitle>
+          {description && (
+            <ItemDescription id={descriptionId} className="line-clamp-1">
+              {description}
+            </ItemDescription>
+          )}
+        </ItemContent>
+      )}
       {shortcut && <CommandShortcut aria-hidden="true">{shortcut}</CommandShortcut>}
     </CommandItem>
   );
@@ -106,7 +123,7 @@ function CommandPaletteFooter({ resultCount }: { resultCount: number }): ReactEl
     <>
       <Separator />
       <div className="flex min-h-10 flex-wrap items-center justify-between gap-2 px-3 py-2 text-muted-foreground">
-        <output aria-live="polite">
+        <output aria-live={resultCount === 0 ? "off" : "polite"}>
           {resultCount} {resultCount === 1 ? "result" : "results"}
         </output>
         <p id="command-palette-keyboard-help" className="sr-only">
@@ -152,6 +169,9 @@ export function CommandPalette({
   const closeAndRestoreFocus = (): void => {
     onClose();
     window.setTimeout(() => {
+      if (document.querySelector("[role='dialog'][data-open]")) {
+        return;
+      }
       const target = restoreFocusRef.current;
       if (target?.isConnected) {
         target.focus();
@@ -159,11 +179,17 @@ export function CommandPalette({
     });
   };
 
+  const runAction = async (value: string): Promise<void> => {
+    closeAndRestoreFocus();
+    await onAction(value);
+  };
+
   return (
     <CommandDialog
       className="sm:max-w-xl"
       description="Search commands."
       open
+      showCloseButton
       title="Command palette"
       onOpenChange={(open) => {
         if (!open) {
@@ -202,7 +228,7 @@ export function CommandPalette({
                     key={action.value}
                     action={action}
                     themeMode={themeMode}
-                    onAction={onAction}
+                    onAction={runAction}
                   />
                 ))}
               </CommandGroup>

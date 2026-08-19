@@ -17,6 +17,10 @@ export function setStartupError(update: OptionalStringUpdater): void {
   appUiStore.actions.setStartupError(update);
 }
 
+export function setSwitchingConnectionId(update: OptionalConnectionUpdater): void {
+  appUiStore.actions.setSwitchingConnectionId(update);
+}
+
 export function setTestingConnectionId(update: OptionalConnectionUpdater): void {
   appUiStore.actions.setTestingConnectionId(update);
 }

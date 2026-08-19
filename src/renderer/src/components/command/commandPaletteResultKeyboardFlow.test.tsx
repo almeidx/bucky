@@ -134,6 +134,7 @@ describe("command palette result keyboard flow", () => {
     expect(emptyState).toHaveTextContent("No commands match “zzzzzz”.");
     expect(paletteResults.queryAllByRole("option")).toHaveLength(0);
     expect(input).not.toHaveAttribute("aria-activedescendant");
+    expect(screen.getByText("0 results").closest("output")).toHaveAttribute("aria-live", "off");
 
     await user.keyboard("{ArrowDown}{ArrowUp}{Enter}");
 
@@ -146,6 +147,10 @@ describe("command palette result keyboard flow", () => {
     await waitFor(() => expect(input).toHaveAttribute("aria-activedescendant", refresh.id));
     expect(refresh).toHaveAttribute("aria-selected", "true");
     expect(input).toHaveFocus();
+    expect(screen.getByText(/\d+ results/u).closest("output")).toHaveAttribute(
+      "aria-live",
+      "polite",
+    );
   });
 
   it("closes the command palette with Escape", async () => {

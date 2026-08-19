@@ -53,6 +53,7 @@ export function buildCoreBrowserActionsOptions(
       setObjectPage: store.setObjectPage,
       setPreview: store.setPreview,
       setPreviewRequest,
+      setSwitchingConnectionId: store.setSwitchingConnectionId,
     },
     snapshotActions: {
       applyConfigSnapshot: store.applyConfigSnapshot,

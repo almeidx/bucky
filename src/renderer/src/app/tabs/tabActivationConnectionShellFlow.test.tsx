@@ -33,7 +33,9 @@ describe("tab activation connection shell flow", () => {
     const objectList = screen.getByLabelText("Object list");
     expect(within(objectList).queryByText("manifest.json")).not.toBeInTheDocument();
     expect(
-      within(getObjectTableScrollElement(objectList)).getByText("Choose a bucket."),
+      within(getObjectTableScrollElement(objectList)).getByText(
+        "Choose a bucket from Navigation to browse its objects.",
+      ),
     ).toBeInTheDocument();
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("");
     expect(screen.queryByRole("button", { name: "Refresh to load" })).not.toBeInTheDocument();

@@ -1,5 +1,5 @@
-import { chmod, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { describe, expect, it } from "vitest";
+import { chmod, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { describe, expect, it, vi } from "vitest";
 import { StateStore } from "./stateStore.js";
 import { tempPaths } from "./stateStoreTestHarness.js";
 
@@ -47,6 +47,54 @@ describe("StateStore", () => {
         tabs: Array<{ prefix?: string }>;
       };
       expect(persisted.tabs[0]?.prefix).toBe("folder-31/");
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("rolls back an in-memory tab update when persistence fails", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      const store = new StateStore(paths);
+      const initial = await store.load();
+      await mkdir(`${paths.stateFile}.tmp`);
+
+      await expect(
+        store.updateTab({ ...initial.tabs[0]!, bucket: "archive", prefix: "logs/" }),
+      ).rejects.toMatchObject({ code: "EISDIR" });
+
+      expect(store.snapshot).toEqual(initial);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("preserves the latest overlapping tab update when an older write fails", async () => {
+    const { root, paths } = await tempPaths();
+    try {
+      const store = new StateStore(paths);
+      const initial = await store.load();
+      const firstWriteStarted = Promise.withResolvers<void>();
+      const failFirstWrite = Promise.withResolvers<void>();
+      vi.spyOn(store as unknown as { writeState(payload: string): Promise<void> }, "writeState")
+        .mockImplementationOnce(async () => {
+          firstWriteStarted.resolve();
+          await failFirstWrite.promise;
+          throw new Error("older persistence failed");
+        })
+        .mockResolvedValueOnce();
+
+      const firstUpdate = store.updateTab({ ...initial.tabs[0]!, prefix: "obsolete/" });
+      await firstWriteStarted.promise;
+      const latestTab = { ...initial.tabs[0]!, prefix: "latest/" };
+      const latestUpdate = store.updateTab(latestTab);
+      failFirstWrite.resolve();
+
+      await expect(firstUpdate).rejects.toThrow("older persistence failed");
+      const updated = await latestUpdate;
+
+      expect(updated.tabs[0]?.prefix).toBe("latest/");
+      expect(store.snapshot).toEqual(updated);
     } finally {
       await rm(root, { recursive: true, force: true });
     }

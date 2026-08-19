@@ -4,6 +4,7 @@ import type { ConnectionId } from "../../../shared/types.js";
 export interface AppUiState {
   draggingUpload: boolean;
   startupError?: string;
+  switchingConnectionId?: ConnectionId;
   testingConnectionId?: ConnectionId;
 }
 
@@ -35,6 +36,15 @@ export const appUiStore = createStore(INITIAL_APP_UI_STATE, (store) => ({
     store.setState((state) => {
       const startupError = typeof update === "function" ? update(state.startupError) : update;
       return startupError === state.startupError ? state : { ...state, startupError };
+    });
+  },
+  setSwitchingConnectionId(update: OptionalConnectionUpdater): void {
+    store.setState((state) => {
+      const switchingConnectionId =
+        typeof update === "function" ? update(state.switchingConnectionId) : update;
+      return switchingConnectionId === state.switchingConnectionId
+        ? state
+        : { ...state, switchingConnectionId };
     });
   },
   setTestingConnectionId(update: OptionalConnectionUpdater): void {

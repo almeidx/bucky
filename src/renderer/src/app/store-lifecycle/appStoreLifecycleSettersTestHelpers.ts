@@ -60,6 +60,7 @@ export function resetMountedAppStoreDomains(): void {
 export function applyAllLifecycleSetterUpdates(setters: AppStoreSetters): void {
   setters.setStartupError("Snapshot IPC failed.");
   setters.setTestingConnectionId(lifecycleConnectionId);
+  setters.setSwitchingConnectionId(lifecycleConnectionId);
   setters.setDraggingUpload(true);
   setters.setBuckets([lifecycleBucket]);
   setters.setBucketListNotice({ kind: "loading", message: "Loading buckets." });
