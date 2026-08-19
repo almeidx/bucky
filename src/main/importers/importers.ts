@@ -1,5 +1,5 @@
 import { homedir } from "node:os";
-import { basename, isAbsolute, join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { readFile } from "node:fs/promises";
 import type { ImportCandidate, SecretPayload } from "../../shared/types.js";
 import { loadAwsImportMaterial, parseAwsCandidates } from "./awsImportSource.js";
@@ -97,8 +97,4 @@ async function readImportSourceFile(path: string): Promise<string | undefined> {
 function homeRoot(): string | undefined {
   const home = homedir();
   return home && isAbsolute(home) ? home : undefined;
-}
-
-export function sourceFileLabel(path: string): string {
-  return basename(path);
 }
