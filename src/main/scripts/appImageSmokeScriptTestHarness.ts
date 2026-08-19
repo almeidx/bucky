@@ -53,6 +53,26 @@ export async function loadSmokeScript(): Promise<SmokeModule> {
   )) as SmokeModule;
 }
 
+export function defaultSmokeOptions(
+  child: SmokeChild,
+  overrides: SmokeTestOptions = {},
+): SmokeTestOptions {
+  return {
+    access: async () => undefined,
+    hasCommand: () => false,
+    log: vi.fn<(message: string) => void>(),
+    mkdtemp: async () => "/tmp/bucky-smoke",
+    platform: "linux",
+    readPackageJson: () => ({ name: "bucky-electron", version: "0.1.0" }),
+    resolvePackagedPaths: () => ({ appImagePath: "/repo/release/Bucky.AppImage" }),
+    rm: async () => undefined,
+    spawn: () => child,
+    waitForExit: async () => undefined,
+    waitForReadyMarker: async () => JSON.stringify({ title: "Bucky" }),
+    ...overrides,
+  };
+}
+
 export function createSmokeChild(): SmokeChild {
   const child = new EventEmitter() as SmokeChild;
   child.stdout = new EventEmitter();

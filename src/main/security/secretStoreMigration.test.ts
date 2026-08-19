@@ -4,6 +4,7 @@ import { SERVICE_NAME } from "../../shared/constants.js";
 import { SecretStore } from "./secretStore.js";
 import {
   connectionId,
+  legacyKeytar,
   makeConfigStore,
   makeConnection,
   makeSafeStorage,
@@ -14,19 +15,6 @@ function legacyConnection() {
   return { ...makeConnection(), secretStorage: "keyring" as const };
 }
 
-function legacyKeytar(order?: string[]) {
-  return {
-    getPassword: vi.fn(async () => {
-      order?.push("read-keytar");
-      return JSON.stringify(makeSecret());
-    }),
-    deletePassword: vi.fn(async () => {
-      order?.push("delete-keytar");
-      return true;
-    }),
-  };
-}
-
 describe("SecretStore legacy keytar migration", () => {
   it("commits safeStorage ciphertext before deleting a legacy keytar entry", async () => {
     const order: string[] = [];
@@ -35,7 +23,7 @@ describe("SecretStore legacy keytar migration", () => {
     vi.mocked(configStore.patchConnection).mockImplementationOnce(async () => {
       order.push("commit-config");
     });
-    const keytar = legacyKeytar(order);
+    const keytar = legacyKeytar(undefined, order);
     const safeStorage = makeSafeStorage({
       encryptStringAsync: vi.fn(async () => {
         order.push("encrypt");

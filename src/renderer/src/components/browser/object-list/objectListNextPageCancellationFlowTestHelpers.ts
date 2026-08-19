@@ -67,12 +67,6 @@ export function lateNextPageResult(): NextPageListPrefixResult {
   };
 }
 
-export function expectFirstPageStillPending(): void {
-  expect(screen.getByText("first-page.log")).toBeInTheDocument();
-  expect(screen.queryByText("late-next-page.log")).not.toBeInTheDocument();
-  expect(screen.getByText("More available")).toBeInTheDocument();
-}
-
 function createCancelableNextPageListPrefix(nextPage: {
   promise: Promise<NextPageListPrefixResult>;
 }) {

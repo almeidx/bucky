@@ -1,6 +1,11 @@
 import { vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
-import type { BrowseTabState, TabId } from "../../../../shared/types.js";
+import type {
+  AppState,
+  BrowseTabState,
+  RendererSnapshot,
+  TabId,
+} from "../../../../shared/types.js";
 import { connectionId, makeState } from "../../test/appTestHarness.js";
 
 export type ListPrefixRequest = Parameters<BuckyApi["listPrefix"]>[0];
@@ -44,6 +49,50 @@ export function stateWithRestoredTabs(...restoredTabs: BrowseTabState[]) {
   const active = state.tabs[0]!;
   state.tabs = [active, ...restoredTabs];
   return { active, state };
+}
+
+export function withActiveTab(state: AppState, tab: BrowseTabState): AppState {
+  return { ...state, activeTabId: tab.id };
+}
+
+export function withSwitchedTab(state: AppState, tab: BrowseTabState): AppState {
+  return { ...withActiveTab(state, tab), tabs: [...state.tabs, tab] };
+}
+
+export function snapshotListenerCapture() {
+  let listener: ((snapshot: RendererSnapshot) => void) | undefined;
+  return {
+    onSnapshotChanged: vi.fn<BuckyApi["onSnapshotChanged"]>((callback) => {
+      listener = callback;
+      return () => undefined;
+    }),
+    get captured(): boolean {
+      return listener !== undefined;
+    },
+    push(snapshot: RendererSnapshot): void {
+      listener?.(snapshot);
+    },
+  };
+}
+
+export function nightlyDbPrefixResult(): ListPrefixResult {
+  return objectPrefixResult({
+    bucket: "db-snapshots",
+    prefix: "nightly/",
+    key: "nightly/db.sql",
+    displayName: "db.sql",
+    size: 2048,
+  });
+}
+
+export function manifestPrefixResult(): ListPrefixResult {
+  return objectPrefixResult({
+    bucket: "example-backups",
+    prefix: "",
+    key: "manifest.json",
+    displayName: "manifest.json",
+    size: 3481,
+  });
 }
 
 export function bucketObjectListPrefix() {
