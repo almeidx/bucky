@@ -53,7 +53,7 @@ describe("bucket delete stale confirmation flow", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("alertdialog", { name: "Delete Bucket" })).toBeNull();
     expect(api.deleteBucket).not.toHaveBeenCalled();
-    expect(screen.queryByRole("menu", { name: "Bucket actions" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menu", { name: /^Bucket actions for /u })).not.toBeInTheDocument();
   });
 
   it("closes stale bucket delete confirmations after active tab changes", async () => {

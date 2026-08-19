@@ -38,7 +38,7 @@ describe("bucket context menu stale navigation flow", () => {
       clientX: 96,
       clientY: 180,
     });
-    const menu = await screen.findByRole("menu", { name: "Bucket actions" });
+    const menu = await screen.findByRole("menu", { name: /^Bucket actions for /u });
 
     await waitFor(() => expect(pushSnapshot).toBeDefined());
     act(() => {
@@ -51,7 +51,7 @@ describe("bucket context menu stale navigation flow", () => {
     ).toBeInTheDocument();
     expect(api.updateTab).not.toHaveBeenCalled();
     await waitFor(() =>
-      expect(screen.queryByRole("menu", { name: "Bucket actions" })).not.toBeInTheDocument(),
+      expect(screen.queryByRole("menu", { name: /^Bucket actions for /u })).not.toBeInTheDocument(),
     );
   });
 
@@ -99,7 +99,7 @@ describe("bucket context menu stale navigation flow", () => {
     await nextTick();
 
     expect(api.updateTab).not.toHaveBeenCalled();
-    expect(screen.queryByRole("menu", { name: "Bucket actions" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menu", { name: /^Bucket actions for /u })).not.toBeInTheDocument();
     expect(bucketButton).not.toHaveAttribute("aria-current");
   });
 });

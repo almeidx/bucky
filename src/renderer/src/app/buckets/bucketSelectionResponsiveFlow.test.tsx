@@ -92,7 +92,7 @@ describe("responsive bucket selection flow", () => {
     const logs = within(navigation).getByRole("button", { name: "Open bucket logs" });
 
     fireEvent.contextMenu(logs, { clientX: 96, clientY: 220 });
-    const menu = await screen.findByRole("menu", { name: "Bucket actions" });
+    const menu = await screen.findByRole("menu", { name: "Bucket actions for logs" });
     await user.click(within(menu).getByRole("menuitem", { name: "Open Bucket" }));
 
     await waitFor(() => expect(navigation).not.toBeInTheDocument());

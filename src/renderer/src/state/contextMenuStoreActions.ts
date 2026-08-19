@@ -25,6 +25,13 @@ export function closeBucketContextMenu(): void {
   contextMenuStore.actions.closeBucketContextMenu();
 }
 
+export function closeBucketContextMenuForTrigger(
+  triggerId: string,
+  source: BucketContextMenuState["source"],
+): void {
+  contextMenuStore.actions.closeBucketContextMenuForTrigger(triggerId, source);
+}
+
 export function closeWorkspaceContextMenu(): void {
   contextMenuStore.actions.closeWorkspaceContextMenu();
 }

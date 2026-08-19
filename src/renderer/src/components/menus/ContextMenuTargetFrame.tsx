@@ -1,4 +1,4 @@
-import { useRef, type ReactElement, type ReactNode } from "react";
+import { useId, useRef, type ReactElement, type ReactNode } from "react";
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "../ui/context-menu.js";
 
 export function ContextMenuTargetFrame({
@@ -16,6 +16,7 @@ export function ContextMenuTargetFrame({
   onOpenChange(open: boolean): void;
   onOpenChangeComplete?(open: boolean): void;
 }): ReactElement {
+  const contentId = useId();
   const focusedBeforeOpenRef = useRef<HTMLElement | null>(null);
   const triggerRef = useRef<HTMLDivElement>(null);
 
@@ -24,9 +25,13 @@ export function ContextMenuTargetFrame({
       open={open}
       onOpenChange={(nextOpen) => {
         if (nextOpen) {
+          const triggerElement = triggerRef.current;
           const activeElement = document.activeElement;
-          focusedBeforeOpenRef.current =
-            activeElement instanceof HTMLElement && activeElement !== document.body
+          focusedBeforeOpenRef.current = triggerElement?.matches(
+            "button, a, input, select, textarea, [tabindex]",
+          )
+            ? triggerElement
+            : activeElement instanceof HTMLElement && activeElement !== document.body
               ? activeElement
               : null;
         }
@@ -34,9 +39,16 @@ export function ContextMenuTargetFrame({
       }}
       onOpenChangeComplete={onOpenChangeComplete}
     >
-      <ContextMenuTrigger ref={triggerRef} render={trigger} />
+      <ContextMenuTrigger
+        aria-controls={open ? contentId : undefined}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        ref={triggerRef}
+        render={trigger}
+      />
       <ContextMenuContent
         aria-label={ariaLabel}
+        id={contentId}
         finalFocus={(interactionType) => {
           if (
             interactionType === "mouse" ||

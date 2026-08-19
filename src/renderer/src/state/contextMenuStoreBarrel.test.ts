@@ -12,6 +12,7 @@ describe("contextMenuStore barrel", () => {
 
   it("keeps action exports wired to the split module", () => {
     expect(barrel.closeBucketContextMenu).toBe(actions.closeBucketContextMenu);
+    expect(barrel.closeBucketContextMenuForTrigger).toBe(actions.closeBucketContextMenuForTrigger);
     expect(barrel.closeContextMenu).toBe(actions.closeContextMenu);
     expect(barrel.closeContextMenus).toBe(actions.closeContextMenus);
     expect(barrel.showBucketContextMenu).toBe(actions.showBucketContextMenu);

@@ -19,7 +19,7 @@ test("opens duplicate bucket roots in new tabs from keyboard and middle click", 
     await expect(bucket).toHaveAttribute("aria-keyshortcuts", "Shift+F10");
     await bucket.focus();
     await page.keyboard.press("Shift+F10");
-    const menu = page.getByRole("menu", { name: "Bucket actions" });
+    const menu = page.getByRole("menu", { name: "Bucket actions for marketplace-assets" });
     await expect(menu).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(bucket).toBeFocused();
@@ -71,11 +71,15 @@ test("clears a bucket menu and preserves shortcut focus across the sidebar break
     await expect(bucket).toBeVisible();
     await bucket.focus();
     await page.keyboard.press("Shift+F10");
-    await expect(page.getByRole("menu", { name: "Bucket actions" })).toBeFocused();
+    await expect(
+      page.getByRole("menu", { name: "Bucket actions for marketplace-assets" }),
+    ).toBeFocused();
 
     await page.setViewportSize({ width: 960, height: 640 });
 
-    await expect(page.getByRole("menu", { name: "Bucket actions" })).toHaveCount(0);
+    await expect(
+      page.getByRole("menu", { name: "Bucket actions for marketplace-assets" }),
+    ).toHaveCount(0);
     const sidebarTrigger = page.locator("[data-slot='sidebar-trigger']");
     await expect(sidebarTrigger).toBeFocused();
     await page.keyboard.press("Control+L");

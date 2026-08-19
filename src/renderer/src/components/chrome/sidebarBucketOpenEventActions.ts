@@ -12,6 +12,10 @@ export function createSidebarBucketOpenEventActions(
 ): SidebarBucketOpenEventActions {
   return {
     openBucketContextMenu(bucket, event): void {
+      const target = event.currentTarget;
+      if (typeof HTMLElement !== "undefined" && target instanceof HTMLElement) {
+        target.focus({ preventScroll: true });
+      }
       stopBucketOpenEvent(event);
       actions.openBucketContextMenu(bucket, event);
     },

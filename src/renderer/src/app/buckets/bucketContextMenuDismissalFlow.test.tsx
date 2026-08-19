@@ -22,7 +22,7 @@ describe("bucket context menu dismissal flow", () => {
     expect(nestedContextMenu.defaultPrevented).toBe(true);
 
     fireEvent.keyDown(window, { key: "Enter" });
-    expect(screen.getByRole("menu", { name: "Bucket actions" })).toBeInTheDocument();
+    expect(screen.getByRole("menu", { name: /^Bucket actions for /u })).toBeInTheDocument();
 
     await user.keyboard("{Escape}");
 

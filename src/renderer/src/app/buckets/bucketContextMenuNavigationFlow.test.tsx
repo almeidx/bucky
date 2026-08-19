@@ -21,7 +21,7 @@ describe("bucket context menu navigation flow", () => {
       clientX: 96,
       clientY: 220,
     });
-    const menu = await screen.findByRole("menu", { name: "Bucket actions" });
+    const menu = await screen.findByRole("menu", { name: "Bucket actions for logs" });
     expect(within(menu).getByRole("menuitem", { name: "Open in New Tab" })).toBeInTheDocument();
     await user.click(within(menu).getByRole("menuitem", { name: "Open Bucket" }));
 
@@ -44,6 +44,6 @@ describe("bucket context menu navigation flow", () => {
       ),
     );
     expect(await screen.findByText("logs-item.json")).toBeInTheDocument();
-    expect(screen.queryByRole("menu", { name: "Bucket actions" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menu", { name: /^Bucket actions for /u })).not.toBeInTheDocument();
   });
 });

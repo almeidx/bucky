@@ -1,6 +1,9 @@
 import { useEffect, useRef, type ReactElement } from "react";
 import type { BucketSummary } from "../../../../shared/types.js";
-import { useBucketContextMenu } from "../../state/contextMenuStore.js";
+import {
+  closeBucketContextMenuForTrigger,
+  useBucketContextMenu,
+} from "../../state/contextMenuStore.js";
 import { useOptionalAppContextMenuLayer } from "./AppContextMenuLayer.js";
 import { bindBucketContextMenuActions } from "./appContextMenuBindings.js";
 import { BucketContextMenuItems } from "./BucketContextMenu.js";
@@ -14,31 +17,35 @@ export function BucketContextMenuTrigger({
 }: {
   bucket: BucketSummary;
   onOpenCurrentTab(): void;
-  trigger: ReactElement;
+  trigger: ReactElement | ((menuOpen: boolean) => ReactElement);
 }): ReactElement {
   const bucketContextMenu = useBucketContextMenu();
   const layer = useOptionalAppContextMenuLayer();
   const afterDismissalActionRef = useRef<(() => void) | undefined>(undefined);
   const ownsOpenMenu = Boolean(layer && bucketContextMenu?.triggerId === bucket.name);
-  const closeBucketContextMenu = layer?.closeBucketContextMenu;
 
   useEffect(() => {
-    if (!ownsOpenMenu || !closeBucketContextMenu) {
+    if (!ownsOpenMenu || !bucketContextMenu) {
       return;
     }
-    return closeBucketContextMenu;
-  }, [closeBucketContextMenu, ownsOpenMenu]);
+    const { source, triggerId } = bucketContextMenu;
+    if (!triggerId) {
+      return;
+    }
+    return () => closeBucketContextMenuForTrigger(triggerId, source);
+  }, [bucketContextMenu, ownsOpenMenu]);
 
+  const renderedTrigger = typeof trigger === "function" ? trigger(ownsOpenMenu) : trigger;
   if (!layer) {
-    return trigger;
+    return typeof trigger === "function" ? trigger(false) : trigger;
   }
   const menuBucket = ownsOpenMenu && bucketContextMenu ? bucketContextMenu.bucket : bucket;
 
   return (
     <ContextMenuTargetFrame
-      ariaLabel="Bucket actions"
+      ariaLabel={`Bucket actions for ${bucket.name}`}
       open={ownsOpenMenu}
-      trigger={trigger}
+      trigger={renderedTrigger}
       onOpenChange={(open) => {
         if (!open && ownsOpenMenu) {
           layer.closeBucketContextMenu();

@@ -1,10 +1,10 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { closeBucketContextMenu, useBucketContextMenuOpen } from "../../state/contextMenuStore.js";
 
 export const APP_SIDEBAR_OVERLAY_MAX_WIDTH = 1100;
 export const APP_SIDEBAR_OVERLAY_QUERY = `(max-width: ${APP_SIDEBAR_OVERLAY_MAX_WIDTH}px)`;
 
 const SIDEBAR_SURFACE_SELECTOR = "[data-workspace-sidebar-surface]";
-const SIDEBAR_CONTEXT_MENU_SELECTOR = '[role="menu"][aria-label="Bucket actions"]';
 const SIDEBAR_TRIGGER_SELECTOR = "[data-slot='sidebar-trigger']";
 
 export interface ResponsiveAppSidebarLayout {
@@ -14,11 +14,14 @@ export interface ResponsiveAppSidebarLayout {
 }
 
 export function useResponsiveAppSidebar(): ResponsiveAppSidebarLayout {
+  const bucketContextMenuOpen = useBucketContextMenuOpen();
   const [overlay, setOverlay] = useState(matchesSidebarOverlay);
   const [dockedOpen, setDockedOpen] = useState(true);
   const [overlayOpen, setOverlayOpen] = useState(false);
   const overlayRef = useRef(overlay);
+  const bucketContextMenuOpenRef = useRef(bucketContextMenuOpen);
   const focusTriggerAfterTransitionRef = useRef(false);
+  bucketContextMenuOpenRef.current = bucketContextMenuOpen;
 
   useLayoutEffect(() => {
     if (typeof window.matchMedia !== "function") {
@@ -33,9 +36,12 @@ export function useResponsiveAppSidebar(): ResponsiveAppSidebarLayout {
 
       const activeElement = document.activeElement;
       focusTriggerAfterTransitionRef.current =
-        activeElement instanceof HTMLElement &&
-        (activeElement.closest(SIDEBAR_SURFACE_SELECTOR) !== null ||
-          activeElement.closest(SIDEBAR_CONTEXT_MENU_SELECTOR) !== null);
+        bucketContextMenuOpenRef.current ||
+        (activeElement instanceof HTMLElement &&
+          activeElement.closest(SIDEBAR_SURFACE_SELECTOR) !== null);
+      if (bucketContextMenuOpenRef.current) {
+        closeBucketContextMenu();
+      }
       overlayRef.current = nextOverlay;
       if (!nextOverlay) {
         setOverlayOpen(false);

@@ -38,9 +38,7 @@ export function createClipboardWriteAction({
         return;
       }
       setObjectPage((current) => {
-        const next = copyFailedObjectPage(current, label, error);
-        toast.error(next.status);
-        return next;
+        return copyFailedObjectPage(current, label, error);
       });
     }
   };

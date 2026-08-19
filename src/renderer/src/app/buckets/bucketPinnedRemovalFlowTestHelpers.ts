@@ -1,5 +1,6 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
+import { expect } from "vitest";
 import type { AppState } from "../../../../shared/types.js";
 import { makeSnapshot, makeState } from "../../test/appTestHarness.js";
 
@@ -36,8 +37,13 @@ export async function openPinnedRemovalDialog(user: UserEvent): Promise<HTMLElem
     clientY: 220,
   });
 
-  const menu = await screen.findByRole("menu", { name: "Bucket actions" });
-  await user.click(within(menu).getByRole("menuitem", { name: "Remove Pinned Bucket" }));
+  const menu = await screen.findByRole("menu", {
+    name: `Bucket actions for ${missingPinnedBucketName}`,
+  });
+  const removePin = within(menu).getByRole("menuitem", { name: "Remove Pinned Bucket" });
+  expect(removePin).toHaveAttribute("data-variant", "default");
+  expect(removePin.querySelector(".lucide-pin-off")).toBeInTheDocument();
+  await user.click(removePin);
 
   return screen.findByRole("alertdialog", { name: "Remove Pinned Bucket" });
 }

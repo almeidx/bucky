@@ -8,6 +8,7 @@ export {
 } from "./contextMenuStoreCore.js";
 export {
   closeBucketContextMenu,
+  closeBucketContextMenuForTrigger,
   closeContextMenu,
   closeContextMenus,
   closeWorkspaceContextMenu,
