@@ -7,7 +7,10 @@ import type {
   ObjectRow,
   TabId,
 } from "../../../../../shared/types.js";
-import type { ObjectSelectionCleanupActions } from "./objectSelectionControllerTypes.js";
+import type {
+  ObjectSelectionCleanupActions,
+  ObjectSelectionFocusActions,
+} from "./objectSelectionControllerTypes.js";
 import {
   createObjectSelectionKeyboardEventHandler,
   dispatchKeyboardContextMenu,
@@ -15,7 +18,13 @@ import {
   objectSelectionKeyboardPageSize,
 } from "./objectSelectionKeyboardEventHandler.js";
 import { objectRowElementId } from "../object-table/objectTableRowPresentationModel.js";
-import type { ObjectSelectionKeyboardActions } from "./objectSelectionKeyboardActions.js";
+import {
+  createObjectSelectionKeyboardActions,
+  type ObjectSelectionKeyboardActions,
+  type ObjectSelectionKeyboardActionsOptions,
+} from "./objectSelectionKeyboardActions.js";
+import { createObjectSelectionKeyboardController } from "./objectSelectionKeyboardController.js";
+import type { ObjectSelectionKeyboardPlan } from "./objectSelectionKeyboardPlan.js";
 
 const tabId = "tab-1" as TabId;
 const connectionId = "connection-1" as ConnectionId;
@@ -111,6 +120,136 @@ describe("objectSelectionKeyboardEventHandler", () => {
   });
 });
 
+describe("objectSelectionKeyboardActions", () => {
+  it("clears selection for clear-selection plans", async () => {
+    const harness = createKeyboardActionsHarness();
+
+    await harness.actions.executeKeyboardPlan({
+      kind: "clear-selection",
+      preventDefault: true,
+      stopPropagation: true,
+    });
+
+    expect(harness.clearSelectedRows).toHaveBeenCalledOnce();
+    expect(harness.applySelectedRows).not.toHaveBeenCalled();
+  });
+
+  it("opens keyboard context menus at the supplied coordinates", async () => {
+    const harness = createKeyboardActionsHarness();
+    const plan: ObjectSelectionKeyboardPlan = {
+      kind: "open-context-menu",
+      index: 1,
+      preventDefault: true,
+      row: objectRow("b"),
+      stopPropagation: false,
+    };
+
+    await harness.actions.executeKeyboardPlan(plan, {
+      contextMenuPosition: { x: 124, y: 248 },
+    });
+
+    expect(harness.openContextMenuForRow).toHaveBeenCalledWith(objectRow("b"), 1, 124, 248);
+  });
+
+  it("uses the existing keyboard context-menu fallback without supplied coordinates", async () => {
+    const harness = createKeyboardActionsHarness();
+
+    await harness.actions.executeKeyboardPlan({
+      kind: "open-context-menu",
+      index: 0,
+      preventDefault: true,
+      row: objectRow("a"),
+      stopPropagation: false,
+    });
+
+    expect(harness.openContextMenuForRow).toHaveBeenCalledWith(objectRow("a"), 0, 24, 48);
+  });
+
+  it("writes focus and applies selected rows for selection plans", async () => {
+    const harness = createKeyboardActionsHarness();
+
+    await harness.actions.executeKeyboardPlan({
+      focusedRow: objectRow("b"),
+      kind: "select-rows",
+      preventDefault: true,
+      selectedIndexAnchor: 1,
+      selectedRows: [objectRow("a"), objectRow("b")],
+      stopPropagation: false,
+    });
+
+    expect(harness.focusActions.setFocusedRowId).toHaveBeenCalledWith(objectRow("b").id);
+    expect(harness.focusActions.setSelectedIndexAnchor).toHaveBeenCalledWith(1);
+    expect(harness.applySelectedRows).toHaveBeenCalledWith([objectRow("a"), objectRow("b")]);
+  });
+
+  it("opens rows for open-row plans and ignores noop plans", async () => {
+    const harness = createKeyboardActionsHarness();
+
+    await harness.actions.executeKeyboardPlan({
+      kind: "open-row",
+      preventDefault: true,
+      row: objectRow("a"),
+      stopPropagation: false,
+    });
+    await harness.actions.executeKeyboardPlan({
+      kind: "noop",
+      preventDefault: false,
+      stopPropagation: false,
+    });
+
+    expect(harness.openRow).toHaveBeenCalledWith(objectRow("a"));
+    expect(harness.clearSelectedRows).not.toHaveBeenCalled();
+    expect(harness.applySelectedRows).not.toHaveBeenCalled();
+  });
+});
+
+describe("objectSelectionKeyboardController", () => {
+  it("applies keyboard event disposition and opens context menus from table bounds", async () => {
+    const harness = createKeyboardControllerHarness({
+      tableRef: tableRefWithBounds({ left: 100, top: 200 }),
+    });
+    const event = keyEvent({ key: "ContextMenu" });
+
+    await harness.controller.handleTableKeyDown(event);
+
+    expect(event.preventDefault).toHaveBeenCalledOnce();
+    expect(event.stopPropagation).not.toHaveBeenCalled();
+    expect(harness.openContextMenuForRow).toHaveBeenCalledWith(objectRow("a"), 0, 124, 248);
+  });
+
+  it("uses keyboard context-menu fallback coordinates without table bounds", async () => {
+    const harness = createKeyboardControllerHarness({
+      tableRef: { current: null },
+    });
+
+    await harness.controller.handleTableKeyDown(keyEvent({ key: "ContextMenu" }));
+
+    expect(harness.openContextMenuForRow).toHaveBeenCalledWith(objectRow("a"), 0, 24, 48);
+  });
+
+  it("stops propagation for Escape clear-selection plans", async () => {
+    const harness = createKeyboardControllerHarness();
+    const event = keyEvent({ key: "Escape" });
+
+    await harness.controller.handleTableKeyDown(event);
+
+    expect(event.preventDefault).toHaveBeenCalledOnce();
+    expect(event.stopPropagation).toHaveBeenCalledOnce();
+    expect(harness.clearSelectedRows).toHaveBeenCalledOnce();
+  });
+
+  it("exposes keyboard focus row and index helpers", () => {
+    const focusedRow = rows[1]!;
+    expect(focusedRow).toBeDefined();
+    const harness = createKeyboardControllerHarness({
+      focusedRowId: focusedRow.id,
+    });
+
+    expect(harness.controller.rowAtKeyboardFocus(activeTab())).toEqual(objectRow("b"));
+    expect(harness.controller.currentKeyboardRowIndex(activeTab())).toBe(1);
+  });
+});
+
 function handlerOptions(): Omit<
   Parameters<typeof createObjectSelectionKeyboardEventHandler>[0],
   "executeKeyboardPlan"
@@ -124,6 +263,72 @@ function handlerOptions(): Omit<
   };
 }
 
+function createKeyboardActionsHarness() {
+  const focusActions = keyboardFocusActions();
+  const applySelectedRows = vi.fn<ObjectSelectionKeyboardActionsOptions["applySelectedRows"]>(
+    async () => true,
+  );
+  const clearSelectedRows = vi.fn<ObjectSelectionKeyboardActionsOptions["clearSelectedRows"]>(
+    async () => undefined,
+  );
+  const openContextMenuForRow = vi.fn<
+    ObjectSelectionKeyboardActionsOptions["openContextMenuForRow"]
+  >(async () => undefined);
+  const openRow = vi.fn<ObjectSelectionKeyboardActionsOptions["openRow"]>(async () => undefined);
+  const actions = createObjectSelectionKeyboardActions({
+    focusActions,
+    applySelectedRows,
+    clearSelectedRows,
+    openContextMenuForRow,
+    openRow,
+  });
+
+  return {
+    actions,
+    applySelectedRows,
+    clearSelectedRows,
+    focusActions,
+    openContextMenuForRow,
+    openRow,
+  };
+}
+
+function createKeyboardControllerHarness(
+  options: {
+    focusedRowId?: string;
+    tableRef?: RefObject<HTMLDivElement | null>;
+  } = {},
+) {
+  const focusActions = keyboardFocusActions();
+  const applySelectedRows = vi.fn<(selectedRows: ObjectRow[]) => Promise<boolean>>(
+    async () => true,
+  );
+  const clearSelectedRows = vi.fn<() => Promise<void>>(async () => undefined);
+  const openContextMenuForRow = vi.fn<
+    (row: ObjectRow, index: number, x: number, y: number) => Promise<void>
+  >(async () => undefined);
+  const openRow = vi.fn<(row: ObjectRow) => Promise<void>>(async () => undefined);
+  const controller = createObjectSelectionKeyboardController({
+    activeTab: activeTab(),
+    cleanupActions: cleanupActions(),
+    focusActions,
+    focusedRowId: options.focusedRowId,
+    rows,
+    tableRef: options.tableRef ?? tableRefWithBounds({ left: 0, top: 0 }),
+    visibleRows: rows,
+    applySelectedRows,
+    clearSelectedRows,
+    openContextMenuForRow,
+    openRow,
+  });
+
+  return {
+    clearSelectedRows,
+    controller,
+    openContextMenuForRow,
+  };
+}
+
 function executeKeyboardPlanMock(): ObjectSelectionKeyboardActions["executeKeyboardPlan"] {
   return vi.fn<ObjectSelectionKeyboardActions["executeKeyboardPlan"]>(async () => undefined);
 }
@@ -133,6 +338,13 @@ function cleanupActions(): ObjectSelectionCleanupActions {
     clearInspectorDetails: vi.fn<() => void>(),
     clearPreview: vi.fn<() => void>(),
     isPreviewOverlayOpen: vi.fn<() => boolean>(() => false),
+  };
+}
+
+function keyboardFocusActions(): ObjectSelectionFocusActions {
+  return {
+    setFocusedRowId: vi.fn<(rowId: string | undefined) => void>(),
+    setSelectedIndexAnchor: vi.fn<(index: number | undefined) => void>(),
   };
 }
 

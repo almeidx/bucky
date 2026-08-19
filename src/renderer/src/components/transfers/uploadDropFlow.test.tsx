@@ -168,4 +168,45 @@ describe("upload drop flow", () => {
     expect(within(siteRow as HTMLElement).getByText("Prefix")).toBeInTheDocument();
     expect(screen.getByText("Upload queued; added 1 loaded row.")).toBeInTheDocument();
   });
+
+  it.each([
+    {
+      outcome: "dropped items that do not expose local upload paths",
+      fileName: "browser-only.txt",
+      droppedFilePaths: () => vi.fn(async () => []),
+      status: "Dropped items did not expose local paths for upload.",
+    },
+    {
+      outcome: "dropped upload path inspection failures",
+      fileName: "blocked.txt",
+      droppedFilePaths: () =>
+        vi.fn(async () => {
+          throw new Error("Local file access denied.");
+        }),
+      status: "Dropped upload inspection failed: Local file access denied.",
+    },
+  ])(
+    "reports $outcome without opening a dialog",
+    async ({ fileName, droppedFilePaths, status }) => {
+      const droppedFilePathsMock = droppedFilePaths();
+      await renderWithMockApi({
+        api: {
+          droppedFilePaths: droppedFilePathsMock,
+        },
+      });
+      const objectList = await screen.findByRole("grid", { name: "Object list" });
+      const file = new File(["content"], fileName);
+
+      fireEvent.drop(objectList, {
+        dataTransfer: {
+          files: [file],
+          types: ["Files"],
+        },
+      });
+
+      expect(droppedFilePathsMock).toHaveBeenCalledWith([file], []);
+      expect(await screen.findByText(status)).toBeInTheDocument();
+      expect(screen.queryByRole("dialog", { name: "Upload" })).toBeNull();
+    },
+  );
 });

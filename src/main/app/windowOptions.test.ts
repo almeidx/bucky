@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { enforceMainWindowMinimumContentSize } from "./windowMinimumContentSize.js";
 import { createMainWindowOptions } from "./windowOptions.js";
 
 describe("main window options", () => {
@@ -25,5 +26,28 @@ describe("main window options", () => {
         allowRunningInsecureContent: false,
       }),
     );
+  });
+
+  it.each([
+    {
+      name: "adds the native frame to the renderer minimum",
+      contentSize: [1_360, 832] as const,
+      expected: [960, 668] as const,
+    },
+    {
+      name: "does not subtract from the minimum for platform rounding",
+      contentSize: [1_361, 861] as const,
+      expected: [960, 640] as const,
+    },
+  ])("$name", ({ contentSize, expected }) => {
+    const setMinimumSize = vi.fn<(width: number, height: number) => void>();
+
+    enforceMainWindowMinimumContentSize({
+      getContentSize: () => [...contentSize],
+      getSize: () => [1_360, 860],
+      setMinimumSize,
+    });
+
+    expect(setMinimumSize).toHaveBeenCalledWith(...expected);
   });
 });

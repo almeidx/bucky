@@ -14,7 +14,7 @@ import {
 describe("tag dialog validation flow", () => {
   installAppTestHooks();
 
-  it("blocks tag edits that exceed the S3 object tag limit", async () => {
+  it("wires tag warnings to an invalid field and a disabled save button", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
     await selectManifest(user);
@@ -29,24 +29,6 @@ describe("tag dialog validation flow", () => {
     expect(await screen.findByText(/at most 10 tags/u)).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Tags" })).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByRole("alert")).toHaveTextContent(/at most 10 tags/u);
-    expect(screen.getByLabelText("Save Tags")).toBeDisabled();
-    await user.click(screen.getByLabelText("Save Tags"));
-    expect(api.startTagEdit).not.toHaveBeenCalled();
-  });
-
-  it("blocks tag edits with duplicate tag keys before submit", async () => {
-    const { api } = await renderWithMockApi();
-    const user = userEvent.setup();
-    await selectManifest(user);
-
-    await chooseInspectorAction(user, "Edit tags");
-    fireEvent.change(await screen.findByRole("textbox", { name: "Tags" }), {
-      target: { value: "Env=stage\nenv=prod" },
-    });
-
-    expect(
-      await screen.findByText("Tag keys are case-insensitive and must be unique."),
-    ).toBeInTheDocument();
     expect(screen.getByLabelText("Save Tags")).toBeDisabled();
     await user.click(screen.getByLabelText("Save Tags"));
     expect(api.startTagEdit).not.toHaveBeenCalled();

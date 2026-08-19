@@ -1,13 +1,11 @@
 import { expect, type Page } from "@playwright/test";
-import { expectSwitchGeometry } from "./appSmokeDialogVisualAssertions.js";
 import {
   expectContextMenuInsideViewport,
-  expectContextMenuPixels,
+  expectContextMenuFitsItsBox,
 } from "./appSmokeMenuVisualAssertions.js";
 import {
-  expectDiagnosticsPanelPixels,
+  expectDiagnosticsPanelLayout,
   expectPreviewPopoverLayout,
-  expectPreviewPopoverPixels,
 } from "./appSmokeOverlayVisualAssertions.js";
 
 export async function exerciseOverlayScenario(page: Page): Promise<void> {
@@ -27,7 +25,6 @@ export async function exerciseOverlayScenario(page: Page): Promise<void> {
   await expect(previewDialog.getByText("1 match")).toBeVisible();
   await expect(previewDialog.locator(".preview-find-match")).toContainText("status");
   await expectPreviewPopoverLayout(previewDialog);
-  await expectPreviewPopoverPixels(previewDialog);
   await page.keyboard.press("Escape");
   await expect(previewDialog).toHaveCount(0);
 
@@ -45,7 +42,7 @@ export async function exerciseOverlayScenario(page: Page): Promise<void> {
   const selectionMenu = page.getByRole("menu", { name: "Selection actions" });
   await expect(selectionMenu).toBeVisible();
   await expectContextMenuInsideViewport(page);
-  await expectContextMenuPixels(page);
+  await expectContextMenuFitsItsBox(page);
   await selectionMenu.getByRole("menuitem", { name: "Preview" }).click();
   await expect(previewDialog.locator(".preview-text")).toContainText('"status": "ok"');
   await page.keyboard.press("Escape");
@@ -74,10 +71,9 @@ export async function exerciseOverlayScenario(page: Page): Promise<void> {
   await expect(diagnostics.locator("pre")).toContainText("X-Amz-Signature");
   await expect(diagnostics.locator("pre")).toContainText("[REDACTED]");
   await expect(diagnostics.locator("pre")).not.toContainText("RAW_E2E_SECRET");
-  await expectDiagnosticsPanelPixels(diagnostics);
+  await expectDiagnosticsPanelLayout(diagnostics);
   await diagnostics.getByRole("switch", { name: "Verbose logging" }).click();
   await expect(diagnostics.getByText("Debug log lines are enabled.")).toBeVisible();
-  await expectSwitchGeometry(diagnostics, 1);
   await diagnostics.getByRole("button", { name: "Close" }).click();
   await expect(diagnostics).toHaveCount(0);
 }

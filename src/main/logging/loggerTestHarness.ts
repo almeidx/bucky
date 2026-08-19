@@ -1,4 +1,4 @@
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AppPaths } from "../app/paths.js";
@@ -19,6 +19,33 @@ export async function makeLoggerPaths(
       partialRegistryFile: join(root, "partials.json"),
     },
   };
+}
+
+export async function withLoggerPaths(
+  run: (context: { root: string; paths: AppPaths }) => Promise<void>,
+  prefix?: string,
+): Promise<void> {
+  const { root, paths } = await makeLoggerPaths(prefix);
+  try {
+    await run({ root, paths });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+export async function withUnhandledRejections(
+  run: (unhandled: unknown[]) => Promise<void>,
+): Promise<void> {
+  const unhandled: unknown[] = [];
+  const onUnhandled = (reason: unknown): void => {
+    unhandled.push(reason);
+  };
+  process.on("unhandledRejection", onUnhandled);
+  try {
+    await run(unhandled);
+  } finally {
+    process.off("unhandledRejection", onUnhandled);
+  }
 }
 
 export async function expectLogToContain(root: string, text: string): Promise<void> {

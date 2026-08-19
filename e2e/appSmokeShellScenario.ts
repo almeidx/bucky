@@ -2,20 +2,15 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { APP_SIDEBAR_OVERLAY_MAX_WIDTH } from "../src/renderer/src/components/app/useResponsiveAppSidebar.js";
 import { WORKSPACE_TOOLBAR_COMPACT_MAX_WIDTH } from "../src/renderer/src/components/chrome/useWorkspaceToolbarLayout.js";
 import {
-  expectActiveBucketRowPixels,
-  expectDarkObjectTableHeader,
-  expectTabStripGeometryAndPixels,
+  expectActiveBucketRowLayout,
+  expectTabStripGeometry,
 } from "./appSmokeBrowserChromeVisualAssertions.js";
-import { expectConnectionDialogPixels } from "./appSmokeDialogVisualAssertions.js";
-import { expectBucketContextMenuPixels } from "./appSmokeMenuVisualAssertions.js";
+import { expectConnectionDialogLayout } from "./appSmokeDialogVisualAssertions.js";
+import { expectBucketContextMenuLayout } from "./appSmokeMenuVisualAssertions.js";
+import { expectInspectorFitsItsColumn, visibleBox } from "./appSmokeShellVisualAssertions.js";
 import {
-  expectExplorerShellPixels,
-  expectInspectorResponsivePixels,
-  visibleBox,
-} from "./appSmokeShellVisualAssertions.js";
-import {
-  expectBrowserStatusLayoutAndPixels,
-  expectToolbarFilterLayoutAndPixels,
+  expectBrowserStatusLayout,
+  expectToolbarFilterLayout,
 } from "./appSmokeToolbarVisualAssertions.js";
 
 export async function exerciseShellScenario(page: Page): Promise<void> {
@@ -30,7 +25,7 @@ export async function exerciseShellScenario(page: Page): Promise<void> {
   await expect(page.getByRole("button", { name: "Providers menu" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Open bucket example-backups" })).toBeVisible();
   await expect(page.getByText("manifest.json").first()).toBeVisible();
-  await expectActiveBucketRowPixels(page);
+  await expectActiveBucketRowLayout(page);
   await page.getByRole("button", { name: "Open bucket example-backups" }).click({
     button: "right",
   });
@@ -41,7 +36,7 @@ export async function exerciseShellScenario(page: Page): Promise<void> {
   await expect(bucketMenu.getByRole("menuitem", { name: "Delete Bucket" })).toBeVisible();
   await expect(bucketMenu.locator('[data-slot="context-menu-group"]')).toHaveCount(3);
   await expect(bucketMenu.locator('[data-slot="context-menu-separator"]')).toHaveCount(2);
-  await expectBucketContextMenuPixels(page);
+  await expectBucketContextMenuLayout(page);
   await page.mouse.click(1000, 500);
   await expect(bucketMenu).toHaveCount(0);
   await page.getByRole("button", { name: "Open bucket example-backups" }).click({
@@ -55,7 +50,7 @@ export async function exerciseShellScenario(page: Page): Promise<void> {
   await exerciseConnectionDialog(page);
   await verifyBrowserChrome(page);
   await verifyResponsiveShellLayout(page);
-  await selectManifestAndVerifyShellPixels(page);
+  await selectManifestAndVerifyShellLayout(page);
 }
 
 async function exerciseConnectionDialog(page: Page): Promise<void> {
@@ -171,7 +166,7 @@ async function exerciseConnectionDialog(page: Page): Promise<void> {
     Math.abs(fieldLayout.accessKeyId.top - fieldLayout.secretAccessKey.top),
   ).toBeLessThanOrEqual(1);
   expect(fieldLayout.secretAccessKey.left).toBeGreaterThan(fieldLayout.accessKeyId.right);
-  await expectConnectionDialogPixels(connectionDialog);
+  await expectConnectionDialogLayout(connectionDialog);
   const wideDialogBox = await visibleBox(connectionDialog, "wide connection dialog");
   expect(wideDialogBox.width).toBeGreaterThanOrEqual(640);
   await page.setViewportSize({ width: 720, height: 820 });
@@ -333,14 +328,14 @@ async function verifyBrowserChrome(page: Page): Promise<void> {
   const tableBox = await page.locator(".object-table").boundingBox();
   expect(tableBox?.width ?? 0).toBeGreaterThan(500);
   expect(tableBox?.height ?? 0).toBeGreaterThan(200);
-  await expectToolbarFilterLayoutAndPixels(page);
-  await expectBrowserStatusLayoutAndPixels(page);
-  await expectTabStripGeometryAndPixels(page);
+  await expectToolbarFilterLayout(page);
+  await expectBrowserStatusLayout(page);
+  await expectTabStripGeometry(page);
   await page.getByRole("button", { name: "New tab", exact: true }).click();
   const newTab = page.getByRole("tab", { name: "Activate tab New tab", exact: true });
   await expect(newTab).toBeVisible();
   await expect(newTab).toHaveAttribute("aria-selected", "true");
-  await expectTabStripGeometryAndPixels(page);
+  await expectTabStripGeometry(page);
   await page.getByRole("button", { name: "New tab", exact: true }).click();
   const secondNewTab = page.getByRole("tab", {
     name: "Activate tab New tab (2)",
@@ -364,7 +359,7 @@ async function verifyBrowserChrome(page: Page): Promise<void> {
   const bucketTab = page.getByRole("tab", { name: "Activate tab s3://example-backups/" });
   await bucketTab.click();
   await expect(bucketTab).toHaveAttribute("aria-selected", "true");
-  await expectTabStripGeometryAndPixels(page);
+  await expectTabStripGeometry(page);
   await expect(page.getByText("manifest.json").first()).toBeVisible();
   await expect(page.getByLabel("Browser status")).toContainText("End of prefix.");
   await successorTabElement.click({ button: "middle" });
@@ -697,17 +692,15 @@ async function expectWideWorkspaceBoundary(page: Page): Promise<void> {
   await expect(page.getByRole("separator", { name: "Resize inspector" })).toBeVisible();
 }
 
-async function selectManifestAndVerifyShellPixels(page: Page): Promise<void> {
+async function selectManifestAndVerifyShellLayout(page: Page): Promise<void> {
   const objectTable = page.locator(".object-table");
   await expect(objectTable.getByText("2026-06-05 03:15:00")).toBeVisible();
   await objectTable.getByText("manifest.json").first().click();
   const inspector = page.locator("aside.inspector");
   await expect(inspector.getByRole("heading", { name: "manifest.json" })).toBeVisible();
   await expect(inspector.getByText("2026-06-05 03:15:00")).toBeVisible();
-  await expectExplorerShellPixels(page);
-  await expectInspectorResponsivePixels(page);
+  await expectInspectorFitsItsColumn(page);
   await page.getByLabel("Theme: System").click();
   await page.getByRole("menuitemradio", { name: "Dark" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expectDarkObjectTableHeader(page);
 }

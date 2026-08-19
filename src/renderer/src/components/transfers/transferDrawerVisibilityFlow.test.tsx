@@ -1,0 +1,165 @@
+/* @vitest-environment happy-dom */
+/* oxlint-disable vitest/require-mock-type-parameters */
+import "@testing-library/jest-dom/vitest";
+import { screen, waitFor } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import type { BuckyApi } from "../../../../preload/api.js";
+import {
+  emitNativeMenuCommand,
+  installAppTestHooks,
+  makeState,
+  nextTick,
+  renderWithMockApi,
+} from "../../test/appTestHarness.js";
+import {
+  expectTogglePressed,
+  expectTransferDrawerHidden,
+  expectTransferDrawerVisible,
+  runningTransfer,
+  toggleTransfersButtonName,
+  transfersRegionName,
+} from "./transferDrawerVisibilityFlowTestHelpers.js";
+
+type User = ReturnType<typeof userEvent.setup>;
+
+interface ToggleStep {
+  trigger: (user: User, api: BuckyApi) => Promise<void>;
+  open: boolean;
+  expectState: () => Promise<void>;
+}
+
+const clickToolbarToggle = async (user: User): Promise<void> => {
+  await user.click(screen.getByRole("button", { name: toggleTransfersButtonName }));
+};
+
+const clickHeaderHide = async (user: User): Promise<void> => {
+  await user.click(screen.getByRole("button", { name: "Hide transfers" }));
+};
+
+const emitViewMenuToggle = async (_user: User, api: BuckyApi): Promise<void> => {
+  await emitNativeMenuCommand(api, "toggle-transfers");
+};
+
+const expectVisibleState = async (): Promise<void> => {
+  await expectTransferDrawerVisible();
+  await expectTogglePressed(true);
+};
+
+const expectHiddenState = async (): Promise<void> => {
+  await waitFor(expectTransferDrawerHidden);
+  await expectTogglePressed(false);
+};
+
+const toggleCases: { source: string; steps: ToggleStep[] }[] = [
+  {
+    source: "the toolbar and drawer header",
+    steps: [
+      { trigger: clickToolbarToggle, open: false, expectState: expectHiddenState },
+      { trigger: clickToolbarToggle, open: true, expectState: expectVisibleState },
+      { trigger: clickHeaderHide, open: false, expectState: expectHiddenState },
+    ],
+  },
+  {
+    source: "the View menu",
+    steps: [
+      { trigger: emitViewMenuToggle, open: false, expectState: expectHiddenState },
+      { trigger: emitViewMenuToggle, open: true, expectState: expectVisibleState },
+    ],
+  },
+];
+
+describe("transfer drawer visibility flow", () => {
+  installAppTestHooks();
+
+  it.each(toggleCases)("toggles the transfer drawer from $source", async ({ steps }) => {
+    const { api } = await renderWithMockApi({ transfers: [runningTransfer()] });
+    const user = userEvent.setup();
+
+    await expectVisibleState();
+
+    for (const step of steps) {
+      await step.trigger(user, api);
+
+      await waitFor(() =>
+        expect(api.setLayout).toHaveBeenLastCalledWith(
+          expect.objectContaining({ transferDrawerOpen: step.open }),
+        ),
+      );
+      await step.expectState();
+    }
+  });
+
+  it("returns keyboard focus to the toolbar transfer toggle after hiding the drawer", async () => {
+    await renderWithMockApi({ transfers: [runningTransfer()] });
+    const user = userEvent.setup();
+
+    await expectTransferDrawerVisible();
+    const hideTransfers = screen.getByRole("button", { name: "Hide transfers" });
+    hideTransfers.focus();
+    await user.keyboard("{Enter}");
+
+    await waitFor(expectTransferDrawerHidden);
+    expect(screen.getByRole("button", { name: toggleTransfersButtonName })).toHaveFocus();
+  });
+
+  it("does not move focus to the toolbar transfer toggle after a pointer hide", async () => {
+    await renderWithMockApi({ transfers: [runningTransfer()] });
+    const user = userEvent.setup();
+
+    await expectTransferDrawerVisible();
+    await user.click(screen.getByRole("button", { name: "Hide transfers" }));
+
+    await waitFor(expectTransferDrawerHidden);
+    expect(screen.getByRole("button", { name: toggleTransfersButtonName })).not.toHaveFocus();
+  });
+
+  it("restores the transfer drawer collapsed state", async () => {
+    const { api } = await renderWithMockApi({
+      appState: makeState({}, { transferDrawerOpen: false }),
+      transfers: [runningTransfer()],
+    });
+
+    await expectTogglePressed(false);
+    expectTransferDrawerHidden();
+    expect(api.setLayout).not.toHaveBeenCalled();
+  });
+
+  it("surfaces transfer drawer toggle failures without unhandled rejection", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const { api } = await renderWithMockApi({
+      api: {
+        setLayout: vi.fn(async () => {
+          throw new Error("Layout store unavailable.");
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      expect(await screen.findByRole("region", { name: transfersRegionName })).toBeVisible();
+      await expectTogglePressed(true);
+
+      await user.click(screen.getByRole("button", { name: toggleTransfersButtonName }));
+
+      expect(api.setLayout).toHaveBeenCalledWith(
+        expect.objectContaining({ transferDrawerOpen: false }),
+      );
+      await waitFor(() =>
+        expect(
+          screen.getAllByText("Transfer drawer layout update failed: Layout store unavailable.")
+            .length,
+        ).toBeGreaterThan(0),
+      );
+      expect(await screen.findByRole("region", { name: transfersRegionName })).toBeVisible();
+      await expectTogglePressed(true);
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+});

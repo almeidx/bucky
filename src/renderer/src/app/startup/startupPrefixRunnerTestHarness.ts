@@ -1,5 +1,6 @@
 import { vi } from "vitest";
 import type {
+  AppState,
   BrowseTabState,
   ListPrefixResult,
   RendererSnapshot,
@@ -102,4 +103,24 @@ export function createHarness({
     setCanceledPageList: dependencies.setCanceledPageList,
     setDialog: dependencies.setDialog,
   };
+}
+
+export function deferredPersistence(): {
+  promise: Promise<AppState>;
+  reject(error: unknown): void;
+  resolve(state: AppState): void;
+  started(): void;
+  waitUntilStarted: Promise<void>;
+} {
+  let reject!: (error: unknown) => void;
+  let resolve!: (state: AppState) => void;
+  let started!: () => void;
+  const promise = new Promise<AppState>((innerResolve, innerReject) => {
+    resolve = innerResolve;
+    reject = innerReject;
+  });
+  const waitUntilStarted = new Promise<void>((innerResolve) => {
+    started = innerResolve;
+  });
+  return { promise, reject, resolve, started, waitUntilStarted };
 }

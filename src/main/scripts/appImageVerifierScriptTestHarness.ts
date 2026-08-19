@@ -20,6 +20,8 @@ export type PackagedPaths = {
 };
 
 export type VerifierModule = {
+  cleanAppImageArtifacts(root?: string): Promise<string[]>;
+  listAppImageArtifacts(root?: string): Promise<string[]>;
   requiredAsarEntries: string[];
   requireAsarEntries(asarList: string, failures: string[]): void;
   requireAppImageRuntimeMetadata(

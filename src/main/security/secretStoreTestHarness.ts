@@ -61,3 +61,19 @@ export function makeSecret(): SecretPayload {
     secretAccessKey: "minioadmin",
   };
 }
+
+export function legacyKeytar(
+  password: string | null = JSON.stringify(makeSecret()),
+  order?: string[],
+) {
+  return {
+    getPassword: vi.fn(async () => {
+      order?.push("read-keytar");
+      return password;
+    }),
+    deletePassword: vi.fn(async () => {
+      order?.push("delete-keytar");
+      return true;
+    }),
+  };
+}

@@ -1,75 +1,85 @@
 import { describe, expect, it, vi } from "vitest";
 import type { HeadObjectDetails } from "../../../../../shared/types.js";
 import {
+  type InspectorPanelActions,
   type InspectorPanelActionsOptions,
   useInspectorPanelActions,
 } from "./useInspectorPanelActions.js";
 
+const objectDetails: HeadObjectDetails = {
+  bucket: "example-backups",
+  key: "docs/report.txt",
+  escapedKey: "docs/report.txt",
+  s3Uri: "s3://example-backups/docs/report.txt",
+  metadata: {},
+};
+
+const guardedActions: Array<{
+  name: keyof InspectorPanelActions;
+  dispatch: (actions: InspectorPanelActions) => void;
+  target: (options: InspectorPanelActionsOptions) => unknown;
+  expectedArgs: unknown[];
+}> = [
+  {
+    name: "onMetadata",
+    dispatch: (actions) => actions.onMetadata(),
+    target: (options) => options.openMetadataDialog,
+    expectedArgs: [objectDetails.key],
+  },
+  {
+    name: "onPresign",
+    dispatch: (actions) => actions.onPresign(),
+    target: (options) => options.openPresignDialog,
+    expectedArgs: [objectDetails.key],
+  },
+  {
+    name: "onPreview",
+    dispatch: (actions) => actions.onPreview(),
+    target: (options) => options.previewObject,
+    expectedArgs: [objectDetails.key],
+  },
+  {
+    name: "onTags",
+    dispatch: (actions) => actions.onTags(),
+    target: (options) => options.openTagsDialog,
+    expectedArgs: [objectDetails.key],
+  },
+  {
+    name: "onCopyRawKey",
+    dispatch: (actions) => actions.onCopyRawKey(),
+    target: (options) => options.copyInspectorRawKey,
+    expectedArgs: [],
+  },
+  {
+    name: "onCopyS3Uri",
+    dispatch: (actions) => actions.onCopyS3Uri(),
+    target: (options) => options.copyInspectorS3Uri,
+    expectedArgs: [],
+  },
+];
+
 describe("useInspectorPanelActions", () => {
-  it("dispatches inspector-key actions when inspector details are loaded", () => {
-    const options = inspectorOptions({ inspector: objectDetails });
-    const actions = useInspectorPanelActions(options);
+  it.each(guardedActions)(
+    "$name runs only once inspector details are loaded",
+    ({ dispatch, target, expectedArgs }) => {
+      const loaded = inspectorOptions({ inspector: objectDetails });
+      dispatch(useInspectorPanelActions(loaded));
 
-    actions.onMetadata();
-    actions.onCopyRawKey();
-    actions.onCopyS3Uri();
-    actions.onPresign();
-    actions.onPreview();
-    actions.onRetryDetails(objectDetails.key);
-    actions.onTags();
+      expect(target(loaded)).toHaveBeenCalledWith(...expectedArgs);
 
-    expect(options.openMetadataDialog).toHaveBeenCalledWith(objectDetails.key);
-    expect(options.copyInspectorRawKey).toHaveBeenCalledTimes(1);
-    expect(options.copyInspectorS3Uri).toHaveBeenCalledTimes(1);
-    expect(options.openPresignDialog).toHaveBeenCalledWith(objectDetails.key);
-    expect(options.previewObject).toHaveBeenCalledWith(objectDetails.key);
+      const absent = inspectorOptions();
+      dispatch(useInspectorPanelActions(absent));
+
+      expect(target(absent)).not.toHaveBeenCalled();
+    },
+  );
+
+  it("retries detail loading for the requested key without loaded details", () => {
+    const options = inspectorOptions();
+
+    useInspectorPanelActions(options).onRetryDetails(objectDetails.key);
+
     expect(options.loadInspector).toHaveBeenCalledWith(objectDetails.key);
-    expect(options.openTagsDialog).toHaveBeenCalledWith(objectDetails.key);
-  });
-
-  it("skips inspector-key actions without loaded inspector details", () => {
-    const options = inspectorOptions();
-    const actions = useInspectorPanelActions(options);
-
-    actions.onMetadata();
-    actions.onPresign();
-    actions.onPreview();
-    actions.onTags();
-
-    expect(options.openMetadataDialog).not.toHaveBeenCalled();
-    expect(options.openPresignDialog).not.toHaveBeenCalled();
-    expect(options.previewObject).not.toHaveBeenCalled();
-    expect(options.openTagsDialog).not.toHaveBeenCalled();
-  });
-
-  it("guards inspector-specific copy actions without loaded details", () => {
-    const options = inspectorOptions();
-    const actions = useInspectorPanelActions(options);
-
-    actions.onCopyRawKey();
-    actions.onCopyS3Uri();
-
-    expect(options.copyInspectorRawKey).not.toHaveBeenCalled();
-    expect(options.copyInspectorS3Uri).not.toHaveBeenCalled();
-  });
-
-  it("dispatches selection copy, transfer, rename, and delete actions", () => {
-    const options = inspectorOptions();
-    const actions = useInspectorPanelActions(options);
-
-    actions.onCopyBucket();
-    actions.onCopyKeys();
-    actions.onCopyUris();
-    actions.onDelete();
-    actions.onDownload();
-    actions.onRename();
-
-    expect(options.copyBucketName).toHaveBeenCalledTimes(1);
-    expect(options.copySelection).toHaveBeenNthCalledWith(1, "key");
-    expect(options.copySelection).toHaveBeenNthCalledWith(2, "uri");
-    expect(options.requestDelete).toHaveBeenCalledTimes(1);
-    expect(options.requestDownload).toHaveBeenCalledTimes(1);
-    expect(options.openRenameDialog).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -94,11 +104,3 @@ function inspectorOptions({
     requestDownload: vi.fn<() => void>(),
   };
 }
-
-const objectDetails: HeadObjectDetails = {
-  bucket: "example-backups",
-  key: "docs/report.txt",
-  escapedKey: "docs/report.txt",
-  s3Uri: "s3://example-backups/docs/report.txt",
-  metadata: {},
-};

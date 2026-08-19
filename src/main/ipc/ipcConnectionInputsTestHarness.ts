@@ -42,8 +42,21 @@ export function makeIpcConnectionInputHarness({
     },
     findConnection,
     upsertConnection: vi.fn(async () => connection),
+    removeConnection: vi.fn(async () => undefined),
   };
-  const secretStore = { saveSecret: vi.fn(async () => undefined) };
+  const secretStore = {
+    saveSecret: vi.fn(async () => undefined),
+    deleteSecret: vi.fn(async () => undefined),
+  };
+  const s3 = {
+    invalidateClientCache: vi.fn(),
+    listBuckets: vi.fn(async () => []),
+    testConnection: vi.fn(async () => ({
+      ok: true,
+      checkedAt: "2026-06-06T00:00:00.000Z",
+      message: "Connected.",
+    })),
+  };
   const context = {
     configStore,
     stateStore: {
@@ -59,7 +72,7 @@ export function makeIpcConnectionInputHarness({
       },
     },
     secretStore,
-    s3: { invalidateClientCache: vi.fn() },
+    s3,
     queue: { transfers: [] },
     logger: { diagnostics: [] },
     capabilities: vi.fn(async () => ({
@@ -72,17 +85,24 @@ export function makeIpcConnectionInputHarness({
     broadcast: vi.fn(async () => undefined),
   } as unknown as IpcContext;
 
-  return { configStore, connection, context, secretStore };
+  return { configStore, connection, context, s3, secretStore };
 }
 
 export interface IpcConnectionInputHarness {
   configStore: {
     findConnection: ReturnType<typeof vi.fn>;
+    removeConnection: ReturnType<typeof vi.fn>;
     upsertConnection: ReturnType<typeof vi.fn>;
   };
   connection: ConnectionMetadata;
   context: IpcContext;
+  s3: {
+    invalidateClientCache: ReturnType<typeof vi.fn>;
+    listBuckets: ReturnType<typeof vi.fn>;
+    testConnection: ReturnType<typeof vi.fn>;
+  };
   secretStore: {
+    deleteSecret: ReturnType<typeof vi.fn>;
     saveSecret: ReturnType<typeof vi.fn>;
   };
 }

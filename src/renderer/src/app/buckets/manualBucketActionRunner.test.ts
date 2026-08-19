@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ConnectionId } from "../../../../shared/types.js";
+import type { BrowseTabState, ConnectionId } from "../../../../shared/types.js";
+import { deferred } from "../../test/appTestAsync.js";
 import {
+  activeTab,
   connection,
   connectionId,
   createHarness,
@@ -9,6 +11,7 @@ import {
   source,
   type UpdateConnection,
 } from "./manualBucketActionRunnerTestHelpers.js";
+import { STALE_MANUAL_BUCKET_STATUS } from "./manualBucketState.js";
 
 describe("manualBucketActionRunner", () => {
   it("opens manual bucket dialogs only from active connection tabs", () => {
@@ -138,20 +141,101 @@ describe("manualBucketActionRunner", () => {
     await vi.waitFor(() => expect(harness.chooseBucket).toHaveBeenCalledWith("logs"));
     expect(harness.dialog).toBe(dialog);
 
-    openGate.resolve();
+    openGate.resolve(undefined);
     await save;
 
     expect(harness.dialog).toEqual({ kind: "none" });
   });
-});
+  it("closes stale dialogs before save when source context is no longer active", async () => {
+    const harness = createHarness({
+      dialog: manualBucketDialog("logs"),
+      latestActiveTab: () => activeTab({ connectionId: "other-connection" as ConnectionId }),
+    });
+    harness.bucketListNotice = { kind: "error", message: "Previous bucket error." };
 
-function deferred<T>(): { promise: Promise<T>; resolve(value?: T): void } {
-  let resolvePromise!: (value: T | PromiseLike<T>) => void;
-  const promise = new Promise<T>((resolve) => {
-    resolvePromise = resolve;
+    await harness.actions.saveManualBucket();
+
+    expect(harness.api.updateConnection).not.toHaveBeenCalled();
+    expect(harness.loadBucketsWithVisibleBucket).not.toHaveBeenCalled();
+    expect(harness.dialog).toEqual({ kind: "none" });
+    expect(harness.bucketListNotice).toBeUndefined();
+    expect(harness.page.status).toBe(STALE_MANUAL_BUCKET_STATUS);
   });
-  return {
-    promise,
-    resolve: (value) => resolvePromise(value as T),
-  };
-}
+
+  it("closes stale dialogs after config snapshots switch active tabs", async () => {
+    const staleSnapshot = rendererSnapshot(
+      [connection({ pinnedBuckets: ["example-backups", "logs"] })],
+      activeTab({ connectionId: "other-connection" as ConnectionId }),
+    );
+    const harness = createHarness({
+      api: { updateConnection: vi.fn<UpdateConnection>(async () => staleSnapshot) },
+      dialog: manualBucketDialog("logs"),
+    });
+
+    await harness.actions.saveManualBucket(true);
+
+    expect(harness.appliedSnapshots).toEqual([staleSnapshot]);
+    expect(harness.loadBucketsWithVisibleBucket).not.toHaveBeenCalled();
+    expect(harness.chooseBucket).not.toHaveBeenCalled();
+    expect(harness.dialog).toEqual({ kind: "none" });
+    expect(harness.page.status).toBe(STALE_MANUAL_BUCKET_STATUS);
+  });
+
+  it("closes stale dialogs after visible-bucket refreshes switch active tabs", async () => {
+    const latestActiveTab = vi
+      .fn<() => BrowseTabState | undefined>()
+      .mockReturnValueOnce(activeTab())
+      .mockReturnValue(activeTab({ connectionId: "other-connection" as ConnectionId }));
+    const harness = createHarness({
+      dialog: manualBucketDialog("logs"),
+      latestActiveTab,
+      snapshot: rendererSnapshot([connection({ pinnedBuckets: ["example-backups", "logs"] })]),
+    });
+
+    await harness.actions.saveManualBucket(true);
+
+    expect(harness.api.updateConnection).not.toHaveBeenCalled();
+    expect(harness.loadBucketsWithVisibleBucket).toHaveBeenCalledOnce();
+    expect(harness.chooseBucket).not.toHaveBeenCalled();
+    expect(harness.dialog).toEqual({ kind: "none" });
+    expect(harness.page.status).toBe(STALE_MANUAL_BUCKET_STATUS);
+  });
+
+  it("keeps save failures on the manual bucket dialog", async () => {
+    const dialog = manualBucketDialog("logs");
+    const harness = createHarness({
+      api: {
+        updateConnection: vi.fn<UpdateConnection>(async () => {
+          throw new Error("Config file is read-only.");
+        }),
+      },
+      dialog,
+    });
+
+    await harness.actions.saveManualBucket();
+
+    expect(harness.dialog).toEqual({
+      ...dialog,
+      error: "Manual bucket save failed: Config file is read-only.",
+    });
+    expect(harness.loadBucketsWithVisibleBucket).not.toHaveBeenCalled();
+    expect(harness.chooseBucket).not.toHaveBeenCalled();
+    expect(harness.page.status).toBe("Manual bucket save failed: Config file is read-only.");
+  });
+
+  it("lets save-and-open navigation failures surface outside manual save handling", async () => {
+    const harness = createHarness({
+      chooseBucket: vi.fn<(bucket: string) => Promise<void>>(async () => {
+        throw new Error("State store unavailable.");
+      }),
+      dialog: manualBucketDialog("logs"),
+    });
+
+    await expect(harness.actions.saveManualBucket(true)).rejects.toThrow(
+      "State store unavailable.",
+    );
+
+    expect(harness.dialog).toEqual({ kind: "none" });
+    expect(harness.page.status).toBe("Ready.");
+  });
+});

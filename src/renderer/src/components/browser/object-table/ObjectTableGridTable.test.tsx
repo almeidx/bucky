@@ -1,9 +1,10 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
-import { render, screen, within } from "@testing-library/react";
-import type { ReactElement } from "react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import { createRef, type ReactElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { ObjectRow } from "../../../../../shared/types.js";
+import { ObjectTableGrid } from "./ObjectTableGrid.js";
 import { ObjectTableGridTable } from "./ObjectTableGridTable.js";
 import { ObjectTableSortHeaderTable } from "./ObjectTableSortHeaderTable.js";
 import { objectRowElementId, objectTableCellElementId } from "./objectTableRowPresentationModel.js";
@@ -11,10 +12,46 @@ import type { ObjectTableVirtualizerModel } from "./useObjectTableVirtualizer.js
 import { useObjectTableModel } from "./useObjectTableModel.js";
 
 describe("ObjectTableGridTable", () => {
+  it("builds stable TanStack Table rows for object rendering", () => {
+    let model: ReturnType<typeof useObjectTableModel> | undefined;
+
+    render(
+      <ObjectTableGridTableProbe
+        onModel={(nextModel) => {
+          model = nextModel;
+        }}
+      />,
+    );
+
+    expect(model?.tableRows.map((row) => row.original.displayName)).toEqual(["app.log"]);
+    expect(model?.tableRows.map((row) => row.id)).toEqual(["object:logs/app.log"]);
+    expect(
+      model?.headerGroups.flatMap((headerGroup) => headerGroup.headers.map((header) => header.id)),
+    ).toEqual(["name", "type", "size", "lastModified"]);
+    expect(model?.leafColumns.map((column) => column.id)).toEqual([
+      "name",
+      "type",
+      "size",
+      "lastModified",
+    ]);
+    expect(model?.tableRows[0]?.getAllCells().map((cell) => cell.column.id)).toEqual([
+      "name",
+      "type",
+      "size",
+      "lastModified",
+    ]);
+  });
+
   it("renders semantic TanStack headers and virtualized body rows without nested controls", () => {
     const { container } = render(<ObjectTableGridTableProbe />);
 
     expect(container.querySelectorAll("col")).toHaveLength(4);
+    expect(Array.from(container.querySelectorAll("col")).map((col) => col.className)).toEqual([
+      "object-table-name-column",
+      "object-table-type-column",
+      "object-table-size-column",
+      "object-table-modified-column",
+    ]);
     const grid = screen.getByRole("grid", { name: "Object list" });
     const rowElementId = objectRowElementId("object:logs/app.log");
     const activeCellElementId = objectTableCellElementId(rowElementId, 2);
@@ -80,21 +117,60 @@ describe("ObjectTableGridTable", () => {
       "destructive",
     );
   });
+
+  it("keeps the active descendant on a rendered cell while virtualization catches up", async () => {
+    const rows = [
+      objectRow({ displayName: "first.log", id: "object:first.log", key: "first.log" }),
+      objectRow({ displayName: "last.log", id: "object:last.log", key: "last.log" }),
+    ];
+    const { rerender } = render(
+      <ObjectTableGridProbe
+        activeRowElementId={objectRowElementId(rows[1]!.id)}
+        activeRowRendered={false}
+        rows={rows}
+        virtualIndex={0}
+      />,
+    );
+    const grid = screen.getByRole("grid", { name: "Object list" });
+    grid.focus();
+
+    const firstCellId = objectTableCellElementId(objectRowElementId(rows[0]!.id), 1);
+    await waitFor(() => expect(grid).toHaveAttribute("aria-activedescendant", firstCellId));
+    expect(screen.getByRole("rowheader", { name: "first.log" })).toHaveAttribute("id", firstCellId);
+
+    rerender(
+      <ObjectTableGridProbe
+        activeRowElementId={objectRowElementId(rows[1]!.id)}
+        activeRowRendered
+        rows={rows}
+        virtualIndex={1}
+      />,
+    );
+
+    const lastCellId = objectTableCellElementId(objectRowElementId(rows[1]!.id), 1);
+    await waitFor(() => expect(grid).toHaveAttribute("aria-activedescendant", lastCellId));
+    expect(document.getElementById(lastCellId)).toHaveAttribute("data-active-cell", "true");
+  });
 });
 
-function ObjectTableGridTableProbe({ status }: { status?: ObjectRow["status"] }): ReactElement {
-  const { headerGroups, leafColumns, tableRows } = useObjectTableModel({
-    rows: [objectRow(status)],
-  });
+function ObjectTableGridTableProbe({
+  onModel,
+  status,
+}: {
+  onModel?(model: ReturnType<typeof useObjectTableModel>): void;
+  status?: ObjectRow["status"];
+}): ReactElement {
+  const model = useObjectTableModel({ rows: [objectRow({ status })] });
+  onModel?.(model);
   return (
     <ObjectTableGridTable
       activeCellElementId={objectTableCellElementId(objectRowElementId("object:logs/app.log"), 2)}
       activeRowElementId={objectRowElementId("object:logs/app.log")}
-      columnCount={leafColumns.length}
-      headerGroups={headerGroups}
-      leafColumns={leafColumns}
+      columnCount={model.leafColumns.length}
+      headerGroups={model.headerGroups}
+      leafColumns={model.leafColumns}
       selectedRowIds={new Set(["object:logs/app.log"])}
-      tableRows={tableRows}
+      tableRows={model.tableRows}
       virtualizer={virtualizerModel()}
       onOpenRow={() => {}}
       onRowAuxClick={() => {}}
@@ -117,22 +193,59 @@ function ObjectTableSortHeaderTableProbe(): ReactElement {
   );
 }
 
-function virtualizerModel(): ObjectTableVirtualizerModel {
+function ObjectTableGridProbe({
+  activeRowElementId,
+  activeRowRendered,
+  rows,
+  virtualIndex,
+}: {
+  activeRowElementId?: string;
+  activeRowRendered: boolean;
+  rows: ObjectRow[];
+  virtualIndex: number;
+}): ReactElement {
+  const { headerGroups, leafColumns, tableRows } = useObjectTableModel({ rows });
+  return (
+    <ObjectTableGrid
+      activeRowElementId={activeRowElementId}
+      activeRowRendered={activeRowRendered}
+      focusedTableRef={createRef<HTMLDivElement>()}
+      headerGroups={headerGroups}
+      leafColumns={leafColumns}
+      selectedRowIds={new Set()}
+      tableRows={tableRows}
+      virtualizer={virtualizerModel({ index: virtualIndex, virtualized: true })}
+      onKeyDown={() => {}}
+      onOpenRow={() => {}}
+      onRowAuxClick={() => {}}
+      onRowContextMenu={() => {}}
+      onRowSelect={() => {}}
+      onScroll={() => {}}
+      onSort={() => Promise.resolve()}
+      onWorkspaceContextMenu={() => {}}
+    />
+  );
+}
+
+function virtualizerModel({
+  index = 0,
+  virtualized = false,
+}: { index?: number; virtualized?: boolean } = {}): ObjectTableVirtualizerModel {
   return {
     bottomPadding: 0,
     measureElement: vi.fn<(element: HTMLTableRowElement | null) => void>(),
     topPadding: 0,
-    virtualized: false,
-    virtualRowsToRender: [{ index: 0 }],
+    virtualized,
+    virtualRowsToRender: [{ index }],
   };
 }
 
-function objectRow(status?: ObjectRow["status"]): ObjectRow {
+function objectRow(patch: Partial<ObjectRow> = {}): ObjectRow {
   return {
     displayName: "app.log",
     id: "object:logs/app.log",
     key: "logs/app.log",
-    status,
     type: "object",
+    ...patch,
   };
 }

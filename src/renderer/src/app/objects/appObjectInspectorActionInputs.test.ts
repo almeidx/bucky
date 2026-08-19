@@ -6,86 +6,116 @@ import type {
   HeadObjectDetails,
   ObjectRow,
   RendererSnapshot,
+  TabId,
 } from "../../../../shared/types.js";
-import type { DialogStateUpdater } from "../../state/dialogStore.js";
+import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
 import type { ObjectDetailsUpdater } from "../../state/objectDetailsStore.js";
-import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
+import type { ObjectPageState, ObjectPageUpdater } from "../../state/objectPageStore.js";
+import type { ObjectDetailsRequestState } from "../../state/requestLifecycleStore.js";
 import type { AppObjectActionsOptions } from "./appObjectActionTypes.js";
 import { buildObjectInspectorPanelActionsOptions } from "./appObjectInspectorActionInputs.js";
-import type { AppObjectOperationActions } from "./appObjectOperationActionTypes.js";
+import {
+  buildOperationDeleteOptions,
+  buildOperationRenameOptions,
+} from "./appObjectOperationActionInputs.js";
+import type {
+  AppObjectOperationActions,
+  AppObjectOperationActionsOptions,
+} from "./appObjectOperationActionTypes.js";
+
+const objectRow: ObjectRow = {
+  id: "object:docs/report.txt",
+  type: "object",
+  key: "docs/report.txt",
+  displayName: "report.txt",
+  size: 1024,
+};
+
+const otherRow: ObjectRow = { ...objectRow, id: "object:README.md", key: "README.md" };
+
+const activeTab: BrowseTabState = {
+  id: "tab-1" as TabId,
+  connectionId: "connection-1" as ConnectionId,
+  bucket: "example-backups",
+  prefix: "docs/",
+  filterText: "",
+  selectedKeys: [objectRow.key],
+  selectedRowIds: [objectRow.id],
+  loaded: true,
+  historyBack: [],
+  historyForward: [],
+};
+
+const objectDetails: HeadObjectDetails = {
+  bucket: "example-backups",
+  key: objectRow.key,
+  escapedKey: objectRow.key,
+  s3Uri: `s3://example-backups/${objectRow.key}`,
+  metadata: {},
+};
+
+const pendingRequest: ObjectDetailsRequestState = {
+  bucket: activeTab.bucket!,
+  connectionId: activeTab.connectionId!,
+  key: objectRow.key,
+  requestId: 2,
+  status: "loading",
+};
 
 describe("app object inspector action input builder", () => {
-  it("projects inspector panel inputs from object and operation actions", () => {
-    const options = objectOptions();
-    const operationActions = objectOperationActions();
-
-    const input = buildObjectInspectorPanelActionsOptions(
-      options,
-      operationActions,
-      activeTab,
-      [objectRow],
-      objectDetails,
-      undefined,
-    );
-
-    expect(input.inspector).toBe(objectDetails);
-    expect(input.copyBucketName).toBe(options.clipboardActions.copyBucketName);
-    expect(input.copyInspectorRawKey).toBe(options.clipboardActions.copyInspectorRawKey);
-    expect(input.copyInspectorS3Uri).toBe(options.clipboardActions.copyInspectorS3Uri);
-    expect(input.copySelection).toBe(options.clipboardActions.copySelection);
-    expect(input.loadInspector).toBe(options.objectDetailsActions.loadInspector);
-    expect(input.openMetadataDialog).toBe(options.objectDetailsActions.openMetadataDialog);
-    expect(input.openPresignDialog).toBe(options.objectDetailsActions.openPresignDialog);
-    expect(input.openRenameDialog).toBe(operationActions.openRenameDialog);
-    expect(input.openTagsDialog).toBe(options.objectDetailsActions.openTagsDialog);
-    expect(input.previewObject).toBe(options.objectDetailsActions.previewObject);
-    expect(input.requestDelete).toBe(operationActions.requestDelete);
-    expect(input.requestDownload).toBe(options.requestDownload);
-  });
-
-  it("keeps boot-state inspector absence explicit", () => {
-    const input = buildObjectInspectorPanelActionsOptions(
-      objectOptions(),
-      objectOperationActions(),
-      activeTab,
-      [objectRow],
-      undefined,
-      undefined,
-    );
-
-    expect(input.inspector).toBeUndefined();
-  });
-
-  it("withholds inspector-key actions when details do not match the current selection", () => {
+  it.each([
+    {
+      name: "surfaces details matching the single selected row",
+      selectedRows: [objectRow],
+      details: objectDetails,
+      request: undefined,
+      expected: objectDetails,
+    },
+    {
+      name: "keeps boot-state inspector absence explicit",
+      selectedRows: [objectRow],
+      details: undefined,
+      request: undefined,
+      expected: undefined,
+    },
+    {
+      name: "withholds details that do not match the current selection",
+      selectedRows: [otherRow],
+      details: objectDetails,
+      request: undefined,
+      expected: undefined,
+    },
+    {
+      name: "withholds matching details while they are being refreshed",
+      selectedRows: [objectRow],
+      details: objectDetails,
+      request: pendingRequest,
+      expected: undefined,
+    },
+  ])("$name", ({ selectedRows, details, request, expected }) => {
     const input = buildObjectInspectorPanelActionsOptions(
       objectOptions(),
       objectOperationActions(),
       activeTab,
-      [{ ...objectRow, id: "object:README.md", key: "README.md" }],
-      objectDetails,
-      undefined,
+      selectedRows,
+      details,
+      request,
     );
 
-    expect(input.inspector).toBeUndefined();
+    expect(input.inspector).toBe(expected);
   });
+});
 
-  it("withholds inspector-key actions while matching details are being refreshed", () => {
-    const input = buildObjectInspectorPanelActionsOptions(
-      objectOptions(),
-      objectOperationActions(),
-      activeTab,
-      [objectRow],
-      objectDetails,
-      {
-        bucket: activeTab.bucket!,
-        connectionId: activeTab.connectionId!,
-        key: objectRow.key,
-        requestId: 2,
-        status: "loading",
-      },
+describe("app object operation action input builders", () => {
+  it("routes the object context menu closer to rename and the global one to delete", () => {
+    const options = operationOptions();
+
+    expect(buildOperationDeleteOptions(options).closeContextMenus).toBe(
+      options.contextMenuActions.closeContextMenus,
     );
-
-    expect(input.inspector).toBeUndefined();
+    expect(buildOperationRenameOptions(options).closeContextMenu).toBe(
+      options.contextMenuActions.closeContextMenu,
+    );
   });
 });
 
@@ -94,20 +124,15 @@ function objectOperationActions(): Pick<
   "openRenameDialog" | "requestDelete"
 > {
   return {
-    openRenameDialog: vi.fn<() => Promise<void>>(async () => undefined),
-    requestDelete: vi.fn<() => Promise<void>>(async () => undefined),
+    openRenameDialog: asyncMock(),
+    requestDelete: asyncMock(),
   };
 }
 
-function objectOptions(): AppObjectActionsOptions {
+function operationOptions(): AppObjectOperationActionsOptions {
+  const dialog: DialogState = { kind: "none" };
   return {
     api: { marker: "api" } as unknown as BuckyApi,
-    clipboardActions: {
-      copyBucketName: vi.fn<() => Promise<void>>(async () => undefined),
-      copyInspectorRawKey: vi.fn<() => Promise<void>>(async () => undefined),
-      copyInspectorS3Uri: vi.fn<() => Promise<void>>(async () => undefined),
-      copySelection: vi.fn<() => Promise<void>>(async () => undefined),
-    },
     contextMenuActions: {
       closeContextMenu: vi.fn<() => void>(),
       closeContextMenus: vi.fn<() => void>(),
@@ -118,14 +143,8 @@ function objectOptions(): AppObjectActionsOptions {
     },
     objectDetailsActions: {
       clearDeletedPreviewState: vi.fn<() => void>(),
-      loadInspector: vi.fn<() => Promise<void>>(async () => undefined),
-      openMetadataDialog: vi.fn<() => Promise<void>>(async () => undefined),
-      openPresignDialog: vi.fn<() => Promise<void>>(async () => undefined),
-      openTagsDialog: vi.fn<() => Promise<void>>(async () => undefined),
-      previewObject: vi.fn<() => Promise<void>>(async () => undefined),
       renamePreviewKey: vi.fn<() => void>(),
     },
-    requestDownload: vi.fn<() => Promise<void>>(async () => undefined),
     setters: {
       setDialog: vi.fn<(update: DialogStateUpdater) => void>(),
       setInspector: vi.fn<(update: ObjectDetailsUpdater<HeadObjectDetails>) => void>(),
@@ -136,32 +155,52 @@ function objectOptions(): AppObjectActionsOptions {
       latestActiveTab: vi.fn<() => BrowseTabState | undefined>(),
       latestSnapshot: vi.fn<() => RendererSnapshot | undefined>(),
     },
+    state: {
+      activeTab,
+      dialog,
+      inspector: objectDetails,
+      page: objectPage(),
+      selectedRows: [objectRow],
+    },
   };
 }
 
-const objectRow: ObjectRow = {
-  id: "object:docs/report.txt",
-  type: "object",
-  key: "docs/report.txt",
-  displayName: "report.txt",
-  size: 1024,
-};
+function objectOptions(): AppObjectActionsOptions {
+  const operation = operationOptions();
+  return {
+    api: operation.api,
+    clipboardActions: {
+      copyBucketName: asyncMock(),
+      copyInspectorRawKey: asyncMock(),
+      copyInspectorS3Uri: asyncMock(),
+      copySelection: asyncMock(),
+    },
+    contextMenuActions: operation.contextMenuActions,
+    focusActions: operation.focusActions,
+    objectDetailsActions: {
+      ...operation.objectDetailsActions,
+      loadInspector: asyncMock(),
+      openMetadataDialog: asyncMock(),
+      openPresignDialog: asyncMock(),
+      openTagsDialog: asyncMock(),
+      previewObject: asyncMock(),
+    },
+    requestDownload: asyncMock(),
+    setters: operation.setters,
+    snapshotActions: operation.snapshotActions,
+  };
+}
 
-const activeTab = {
-  bucket: "example-backups",
-  connectionId: "connection-1" as ConnectionId,
-  filterText: "",
-  id: "tab-1",
-  loaded: true,
-  prefix: "",
-  selectedKeys: [objectRow.key],
-  selectedRowIds: [objectRow.id],
-} as BrowseTabState;
+function objectPage(): ObjectPageState {
+  return {
+    rows: [objectRow],
+    isTruncated: false,
+    loading: false,
+    status: "Ready.",
+    fullyLoaded: true,
+  };
+}
 
-const objectDetails: HeadObjectDetails = {
-  bucket: "example-backups",
-  key: objectRow.key,
-  escapedKey: objectRow.key,
-  s3Uri: `s3://example-backups/${objectRow.key}`,
-  metadata: {},
-};
+function asyncMock(): () => Promise<void> {
+  return vi.fn<() => Promise<void>>(async () => undefined);
+}

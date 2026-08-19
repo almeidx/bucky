@@ -1,5 +1,5 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
-import { screen, waitFor } from "@testing-library/react";
+import { waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { expect, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
@@ -40,14 +40,6 @@ export async function startCancelableStartupPrefix(apiOverrides: Partial<BuckyAp
 
 export function lateStartupPrefixResult(key = "late.txt"): ListPrefixResult {
   return prefixResult([startupRow(key)]);
-}
-
-export async function expectStartupPrefixCanceling(): Promise<void> {
-  expect((await screen.findAllByText("Canceling prefix load.")).length).toBeGreaterThan(0);
-}
-
-export async function expectStartupPrefixCanceled(): Promise<void> {
-  expect((await screen.findAllByText("Prefix load canceled.")).length).toBeGreaterThan(0);
 }
 
 function createCancelableStartupPrefixList(startupPage: { promise: Promise<ListPrefixResult> }) {

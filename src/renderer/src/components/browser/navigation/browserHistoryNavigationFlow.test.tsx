@@ -1,15 +1,73 @@
 /* @vitest-environment happy-dom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
+import type { AppState, RendererSnapshot } from "../../../../../shared/types.js";
 import {
   connectionId,
+  deferred,
   installAppTestHooks,
+  makeActiveTabSwitchSnapshot,
   renderWithMockApi,
 } from "../../../test/appTestHarness.js";
+import {
+  captureUnhandledRejections,
+  flushUnhandledRejections,
+  historyBackState,
+  historyForwardState,
+  historyListPrefix,
+} from "./browserHistoryNavigationPersistenceFlowTestHelpers.js";
+
+interface HistoryPersistenceCase {
+  direction: string;
+  state(): AppState;
+  visibleRow: string;
+  absentRow: string;
+  expectedTab: Record<string, unknown>;
+  expectedPath: string;
+}
+
+const persistenceFailureCases: HistoryPersistenceCase[] = [
+  {
+    direction: "Back",
+    state: historyBackState,
+    visibleRow: "item.json",
+    absentRow: "root-item.json",
+    expectedTab: {
+      prefix: "",
+      loaded: false,
+      sort: undefined,
+      selectedKeys: [],
+      selectedRowIds: [],
+      historyBack: [],
+      historyForward: [
+        expect.objectContaining({ connectionId, bucket: "example-backups", prefix: "configs/" }),
+      ],
+    },
+    expectedPath: "configs/",
+  },
+  {
+    direction: "Forward",
+    state: historyForwardState,
+    visibleRow: "root-item.json",
+    absentRow: "item.json",
+    expectedTab: {
+      prefix: "configs/",
+      loaded: false,
+      sort: undefined,
+      selectedKeys: [],
+      selectedRowIds: [],
+      historyBack: [
+        expect.objectContaining({ connectionId, bucket: "example-backups", prefix: "" }),
+      ],
+      historyForward: [],
+    },
+    expectedPath: "",
+  },
+];
 
 describe("browser toolbar history navigation flow", () => {
   installAppTestHooks();
@@ -123,5 +181,102 @@ describe("browser toolbar history navigation flow", () => {
       ),
     );
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("configs/");
+  });
+
+  it.each(persistenceFailureCases)(
+    "surfaces toolbar $direction persistence failures without loading the history prefix",
+    async ({ direction, state, visibleRow, absentRow, expectedTab, expectedPath }) => {
+      const listPrefix = historyListPrefix();
+      const { api } = await renderWithMockApi({ appState: state(), api: { listPrefix } });
+      const user = userEvent.setup();
+      const objectList = await screen.findByRole("grid", { name: "Object list" });
+      await within(objectList).findByText(visibleRow);
+      await waitFor(() => expect(api.updateTab).toHaveBeenCalled());
+      vi.mocked(api.updateTab).mockClear();
+      listPrefix.mockClear();
+      vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
+      const rejections = captureUnhandledRejections();
+      try {
+        await user.click(screen.getByLabelText(direction));
+
+        await waitFor(() =>
+          expect(api.updateTab).toHaveBeenLastCalledWith(expect.objectContaining(expectedTab)),
+        );
+        expect(
+          screen.getAllByText("Navigation update failed: State store unavailable.").length,
+        ).toBeGreaterThan(0);
+        expect(screen.getByLabelText("Path or S3 URI")).toHaveValue(expectedPath);
+        expect(within(objectList).getByText(visibleRow)).toBeInTheDocument();
+        expect(screen.queryByText(absentRow)).not.toBeInTheDocument();
+        expect(listPrefix).not.toHaveBeenCalled();
+        await flushUnhandledRejections();
+        expect(rejections.unhandled).toEqual([]);
+      } finally {
+        rejections.dispose();
+      }
+    },
+  );
+
+  it("does not surface toolbar Back persistence failures after active tab changes", async () => {
+    let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+    const navigationUpdate = deferred<AppState>();
+    const initialState = historyBackState();
+    const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
+    const listPrefix = historyListPrefix();
+    const { api } = await renderWithMockApi({
+      appState: initialState,
+      api: {
+        listPrefix,
+        onSnapshotChanged: vi.fn<BuckyApi["onSnapshotChanged"]>((callback) => {
+          pushSnapshot = callback;
+          return () => undefined;
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    await screen.findByText("item.json");
+    await waitFor(() => expect(pushSnapshot).toBeDefined());
+    vi.mocked(api.updateTab).mockClear();
+    listPrefix.mockClear();
+    vi.mocked(api.updateTab).mockImplementationOnce(() => navigationUpdate.promise);
+
+    await user.click(screen.getByLabelText("Back"));
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          prefix: "",
+          loaded: false,
+          sort: undefined,
+          selectedKeys: [],
+          selectedRowIds: [],
+          historyBack: [],
+          historyForward: [
+            expect.objectContaining({
+              connectionId,
+              bucket: "example-backups",
+              prefix: "configs/",
+            }),
+          ],
+        }),
+      ),
+    );
+    act(() => {
+      pushSnapshot?.(switchedSnapshot);
+    });
+    await act(async () => {
+      navigationUpdate.reject(new Error("State store unavailable."));
+      await navigationUpdate.promise.catch(() => undefined);
+    });
+
+    expect(
+      await screen.findByText("Navigation context changed. Repeat the navigation to continue."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("Navigation update failed: State store unavailable."),
+    ).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("archive/");
+    expect(screen.queryByText("root-item.json")).not.toBeInTheDocument();
+    expect(listPrefix).not.toHaveBeenCalled();
   });
 });

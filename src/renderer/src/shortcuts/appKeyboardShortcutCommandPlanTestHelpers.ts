@@ -21,7 +21,15 @@ export const prefixRow: ObjectRow = {
   type: "prefix",
 };
 
-type ShortcutOptions = Parameters<typeof resolveAppKeyboardShortcutCommands>[0];
+export const keyboardRow: ObjectRow = {
+  displayName: "README.md",
+  id: "object:README.md",
+  key: "README.md",
+  type: "object",
+};
+
+export type ShortcutOptions = Parameters<typeof resolveAppKeyboardShortcutCommands>[0];
+export type ShortcutPlan = ReturnType<typeof resolveAppKeyboardShortcutCommands>;
 
 export function makeTab(patch: Partial<BrowseTabState> = {}): BrowseTabState {
   return {

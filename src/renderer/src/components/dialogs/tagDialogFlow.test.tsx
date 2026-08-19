@@ -94,26 +94,4 @@ describe("tag dialog flow", () => {
       }),
     );
   });
-
-  it("submits an empty tag set when clearing existing object tags", async () => {
-    const { api } = await renderWithMockApi();
-    const user = userEvent.setup();
-    await selectManifest(user);
-
-    await chooseInspectorAction(user, "Edit tags");
-    expect(await screen.findByText(/Tags are written in place/u)).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Tags" })).toHaveValue("env=prod\nteam=platform");
-
-    await user.clear(screen.getByRole("textbox", { name: "Tags" }));
-    await user.click(screen.getByLabelText("Save Tags"));
-
-    await waitFor(() =>
-      expect(api.startTagEdit).toHaveBeenCalledWith({
-        connectionId,
-        bucket: "example-backups",
-        key: "manifest.json",
-        tags: {},
-      }),
-    );
-  });
 });

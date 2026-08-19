@@ -1,13 +1,36 @@
+/* @vitest-environment happy-dom */
 import { describe, expect, it, vi } from "vitest";
+import type { MouseEvent } from "react";
 import type { TabId } from "../../../../shared/types.js";
+import type { ConnectionDialogSource } from "../../state/dialogSources.js";
+import type { ObjectPageState } from "../../state/objectPageStore.js";
+import { createHarness, type UpdateTab } from "./sidebarBucketOpenActionsHarness.js";
 import {
   activeTab,
   appState,
+  bucket,
   connectionId,
-  createHarness,
-  type UpdateTab,
-} from "./sidebarBucketOpenActionsTestHelpers.js";
+  tabId,
+} from "./sidebarBucketOpenActionsTestFixtures.js";
+import type { SidebarBucketOpenActions } from "./sidebarBucketOpenActionTypes.js";
+import { createSidebarBucketOpenEventActions } from "./sidebarBucketOpenEventActions.js";
+import { bucketNewTabForSource } from "./sidebarBucketOpenNewTabState.js";
+import {
+  bucketNewTabFailedObjectPage,
+  openingBucketNewTabObjectPage,
+  staleBucketNewTabObjectPage,
+} from "./sidebarBucketOpenObjectPageState.js";
+import { bucketContextMenuPosition } from "./sidebarBucketOpenPointerState.js";
 import { STALE_TAB_ACTIVATION_STATUS } from "./tabLifecycleActionTypes.js";
+
+interface EventHarness {
+  button: number;
+  clientX: number;
+  clientY: number;
+  currentTarget: HTMLElement;
+  preventDefault: ReturnType<typeof vi.fn<() => void>>;
+  stopPropagation: ReturnType<typeof vi.fn<() => void>>;
+}
 
 describe("sidebarBucketOpenActions", () => {
   it("opens buckets in new tabs, applies returned state, clears sidebar state, and refreshes", async () => {
@@ -168,4 +191,150 @@ describe("sidebarBucketOpenActions", () => {
     expect(harness.refreshPrefix).toHaveBeenCalledOnce();
     expect(harness.refreshPrefix).toHaveBeenCalledWith(latestTarget);
   });
+
+  it("builds new bucket tabs for the active connection source", () => {
+    const nextTab = bucketNewTabForSource(newTabSource(), "logs");
+
+    expect(nextTab).toMatchObject({
+      connectionId,
+      bucket: "logs",
+      prefix: "",
+      filterText: "",
+      selectedKeys: [],
+      selectedRowIds: [],
+      loaded: false,
+      historyBack: [],
+      historyForward: [],
+    });
+    expect(nextTab.id).not.toBe(tabId);
+    expect(bucketNewTabForSource(newTabSource(), "logs").id).not.toBe(nextTab.id);
+  });
+
+  it("preserves the current object page while restating new-tab progress", () => {
+    const current = loadedObjectPage();
+
+    expect(openingBucketNewTabObjectPage(current, "logs")).toEqual({
+      ...current,
+      status: "Opening s3://logs/ in a new tab.",
+    });
+    expect(bucketNewTabFailedObjectPage(current, new Error("State store unavailable."))).toEqual({
+      ...current,
+      status: "Open bucket in new tab failed: State store unavailable.",
+    });
+    expect(staleBucketNewTabObjectPage(current)).toEqual({
+      ...current,
+      loading: false,
+      status: "Tab activation changed. Select the tab again to load it.",
+    });
+  });
+
+  it("builds bucket context menus only for active connection sources", () => {
+    const harness = createHarness();
+    const noSource = createHarness({ activeTab: undefined });
+
+    harness.actions.openBucketContextMenu(bucket("logs"), { clientX: 120, clientY: 260 });
+    noSource.actions.openBucketContextMenu(bucket("logs"), { clientX: 120, clientY: 260 });
+
+    expect(harness.showBucketContextMenu).toHaveBeenCalledWith({
+      x: 120,
+      y: 260,
+      bucket: bucket("logs"),
+      source: { tabId, connectionId },
+      triggerId: "logs",
+    });
+    expect(noSource.showBucketContextMenu).not.toHaveBeenCalled();
+  });
+
+  it("falls back to inset coordinates for zero-coordinate bucket context menus", () => {
+    expect(bucketContextMenuPosition({ clientX: 0, clientY: 0 })).toEqual({ x: 24, y: 24 });
+  });
+
+  it("starts new-tab opens from middle-clicks only", () => {
+    const harness = createHarness();
+
+    expect(harness.actions.openBucketFromAuxClick("logs", { button: 0 })).toBe(false);
+    expect(harness.actions.openBucketFromAuxClick("logs", { button: 2 })).toBe(false);
+    expect(harness.actions.openBucketFromAuxClick("logs", { button: 1 })).toBe(true);
+
+    expect(harness.api.updateTab).toHaveBeenCalledOnce();
+  });
+
+  it("always suppresses context-menu events before opening bucket menus", () => {
+    const actions = createActionHarness();
+    const event = eventHarness({ button: 0, clientX: 120, clientY: 260 });
+    const focus = vi.spyOn(event.currentTarget, "focus");
+    const eventActions = createSidebarBucketOpenEventActions(actions);
+
+    eventActions.openBucketContextMenu(bucket("logs"), event as unknown as MouseEvent);
+
+    expect(event.preventDefault).toHaveBeenCalledOnce();
+    expect(event.stopPropagation).toHaveBeenCalledOnce();
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(actions.openBucketContextMenu).toHaveBeenCalledWith(bucket("logs"), event);
+  });
+
+  it("suppresses aux-click events only when the lower-level action handles them", () => {
+    const actions = createActionHarness();
+    const unhandled = eventHarness({ button: 0 });
+    const handled = eventHarness({ button: 1 });
+    vi.mocked(actions.openBucketFromAuxClick).mockReturnValueOnce(false).mockReturnValueOnce(true);
+    const eventActions = createSidebarBucketOpenEventActions(actions);
+
+    eventActions.openBucketFromAuxClick("logs", unhandled as unknown as MouseEvent);
+    eventActions.openBucketFromAuxClick("logs", handled as unknown as MouseEvent);
+
+    expect(unhandled.preventDefault).not.toHaveBeenCalled();
+    expect(unhandled.stopPropagation).not.toHaveBeenCalled();
+    expect(handled.preventDefault).toHaveBeenCalledOnce();
+    expect(handled.stopPropagation).toHaveBeenCalledOnce();
+    expect(actions.openBucketFromAuxClick).toHaveBeenNthCalledWith(1, "logs", unhandled);
+    expect(actions.openBucketFromAuxClick).toHaveBeenNthCalledWith(2, "logs", handled);
+  });
 });
+
+function newTabSource(): ConnectionDialogSource {
+  return { tabId, connectionId };
+}
+
+function loadedObjectPage(): ObjectPageState {
+  return {
+    rows: [
+      {
+        id: "object:logs/manifest.json",
+        type: "object",
+        key: "logs/manifest.json",
+        displayName: "manifest.json",
+      },
+    ],
+    isTruncated: false,
+    loading: true,
+    status: "Loading...",
+    fullyLoaded: false,
+  };
+}
+
+function createActionHarness(): SidebarBucketOpenActions {
+  return {
+    openBucketContextMenu: vi.fn<SidebarBucketOpenActions["openBucketContextMenu"]>(),
+    openBucketFromAuxClick: vi.fn<SidebarBucketOpenActions["openBucketFromAuxClick"]>(),
+    openBucketInNewTab: vi.fn<SidebarBucketOpenActions["openBucketInNewTab"]>(),
+  };
+}
+
+function eventHarness(
+  patch: Partial<{
+    button: number;
+    clientX: number;
+    clientY: number;
+  }> = {},
+): EventHarness {
+  return {
+    button: 0,
+    clientX: 0,
+    clientY: 0,
+    currentTarget: document.createElement("button"),
+    preventDefault: vi.fn<() => void>(),
+    stopPropagation: vi.fn<() => void>(),
+    ...patch,
+  };
+}

@@ -1,6 +1,5 @@
 import type { ImportCandidate } from "../../../../shared/types.js";
 import type { DialogState } from "../../state/dialogStore.js";
-import type { ObjectPageState } from "../../state/objectPageStore.js";
 
 export const awsProdCandidate = candidate({
   id: "aws:prod",
@@ -32,22 +31,5 @@ export function connectionDialog(
   return {
     kind: "connection",
     ...overrides,
-  };
-}
-
-export function objectPage(): ObjectPageState {
-  return {
-    rows: [
-      {
-        id: "object:logs/report.txt",
-        type: "object",
-        key: "logs/report.txt",
-        displayName: "report.txt",
-      },
-    ],
-    isTruncated: false,
-    loading: false,
-    status: "Loaded logs.",
-    fullyLoaded: true,
   };
 }

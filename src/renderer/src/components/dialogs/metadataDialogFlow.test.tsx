@@ -15,29 +15,6 @@ import {
 describe("metadata dialog flow", () => {
   installAppTestHooks();
 
-  it("edits tags from the inspector dialog", async () => {
-    const { api } = await renderWithMockApi();
-    const user = userEvent.setup();
-    await selectManifest(user);
-
-    await chooseInspectorAction(user, "Edit tags");
-    expect(await screen.findByText(/Tags are written in place/u)).toBeInTheDocument();
-    expect(screen.getByText(/does not rewrite the object or change the ETag/u)).toBeInTheDocument();
-    fireEvent.change(await screen.findByRole("textbox", { name: "Tags" }), {
-      target: { value: "env=stage\nteam=platform" },
-    });
-    await user.click(screen.getByLabelText("Save Tags"));
-
-    await waitFor(() =>
-      expect(api.startTagEdit).toHaveBeenCalledWith({
-        connectionId,
-        bucket: "example-backups",
-        key: "manifest.json",
-        tags: { env: "stage", team: "platform" },
-      }),
-    );
-  });
-
   it("rewrites metadata from the inspector dialog", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();

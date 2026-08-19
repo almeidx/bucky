@@ -95,4 +95,23 @@ describe("operationQueueDownloadTargets", () => {
       await rm(root, { recursive: true, force: true });
     }
   });
+
+  it("fails safely when local conflict rename cannot find a free path", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bucky-target-rename-full-"));
+    try {
+      await writeFile(join(root, "file.txt"), "local");
+      const occupied = Array.from({ length: 9_999 }, (_item, index) =>
+        join(root, `file (${index + 1}).txt`),
+      );
+      for (let index = 0; index < occupied.length; index += 250) {
+        await Promise.all(occupied.slice(index, index + 250).map((path) => writeFile(path, "")));
+      }
+
+      await expect(
+        resolveDownloadTarget(root, "file.txt", "", "rename", "directory"),
+      ).rejects.toThrow("Could not find a non-conflicting local file name.");
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
 });

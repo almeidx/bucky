@@ -75,39 +75,21 @@ describe("app paths", () => {
     }
   });
 
-  it("uses Electron path fallbacks when XDG roots are absent", async () => {
+  it.each([
+    { name: "absent", configHome: undefined, stateHome: undefined, runtimeDir: undefined },
+    { name: "blank", configHome: "", stateHome: "  ", runtimeDir: "" },
+    {
+      name: "relative",
+      configHome: "relative-config",
+      stateHome: "relative-state",
+      runtimeDir: "relative-runtime",
+    },
+  ])("uses Electron path fallbacks when XDG roots are $name", async (fixture) => {
     const root = await mkdtemp(join(tmpdir(), "bucky-path-fallbacks-"));
     try {
-      delete process.env.XDG_CONFIG_HOME;
-      delete process.env.XDG_STATE_HOME;
-      delete process.env.XDG_RUNTIME_DIR;
-      electronMock.app.getPath.mockImplementation((name) => join(root, "electron", name));
-
-      const paths = await createAppPaths();
-
-      expect(paths.configDir).toBe(join(root, "electron", "userData", "bucky"));
-      expect(paths.stateDir).toBe(join(root, "electron", "userData", "bucky"));
-      expect(paths.tempDir).toBe(join(root, "electron", "temp", "bucky", "tmp"));
-      expect(electronMock.app.getPath.mock.calls.map(([name]) => name)).toEqual([
-        "userData",
-        "userData",
-        "temp",
-      ]);
-      for (const directory of [paths.configDir, paths.stateDir, paths.logDir, paths.tempDir]) {
-        expect((await stat(directory)).mode & 0o777).toBe(0o700);
-      }
-    } finally {
-      electronMock.app.getPath.mockImplementation((name) => `/unused/${name}`);
-      await rm(root, { recursive: true, force: true });
-    }
-  });
-
-  it("ignores blank or relative XDG roots", async () => {
-    const root = await mkdtemp(join(tmpdir(), "bucky-path-invalid-xdg-"));
-    try {
-      process.env.XDG_CONFIG_HOME = "relative-config";
-      process.env.XDG_STATE_HOME = "";
-      process.env.XDG_RUNTIME_DIR = "relative-runtime";
+      restoreEnv("XDG_CONFIG_HOME", fixture.configHome);
+      restoreEnv("XDG_STATE_HOME", fixture.stateHome);
+      restoreEnv("XDG_RUNTIME_DIR", fixture.runtimeDir);
       electronMock.app.getPath.mockImplementation((name) => join(root, "electron", name));
 
       const paths = await createAppPaths();

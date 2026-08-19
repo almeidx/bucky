@@ -1,3 +1,4 @@
+import type { MouseEvent } from "react";
 import { vi } from "vitest";
 import type {
   BrowseTabState,
@@ -8,6 +9,7 @@ import type {
 import type { ContextMenuState } from "../../../state/contextMenuStore.js";
 import type { ObjectSelectionFocusActions } from "./objectSelectionControllerTypes.js";
 import { createObjectSelectionContextMenuActions } from "./objectSelectionContextMenuActions.js";
+import { createObjectSelectionContextMenuController } from "./objectSelectionContextMenuController.js";
 
 const tabId = "tab-1" as TabId;
 const connectionId = "connection-1" as ConnectionId;
@@ -51,6 +53,44 @@ export function createContextMenuActionsHarness(options: ContextMenuActionsHarne
     focusActions,
     showContextMenu,
   };
+}
+
+export function createContextMenuControllerHarness(options: ContextMenuActionsHarnessOptions = {}) {
+  const rows = options.rows ?? [contextMenuObjectRow("a"), contextMenuObjectRow("b")];
+  const visibleRows = options.visibleRows ?? rows;
+  const focusActions: ObjectSelectionFocusActions = {
+    setFocusedRowId: vi.fn<(rowId: string | undefined) => void>(),
+    setSelectedIndexAnchor: vi.fn<(index: number | undefined) => void>(),
+  };
+  const showContextMenu = vi.fn<(menu: ContextMenuState) => void>();
+  const controller = createObjectSelectionContextMenuController({
+    activeTab: "activeTab" in options ? options.activeTab : contextMenuActiveTab(),
+    focusActions,
+    rows,
+    visibleRows,
+    applySelectedRows: vi.fn<ApplySelectedRows>(options.applySelectedRows ?? (async () => true)),
+    showContextMenu,
+  });
+
+  return {
+    controller,
+    showContextMenu,
+  };
+}
+
+export function contextMenuEvent({
+  clientX,
+  clientY,
+}: {
+  clientX: number;
+  clientY: number;
+}): MouseEvent<HTMLTableRowElement> {
+  return {
+    clientX,
+    clientY,
+    preventDefault: vi.fn<() => void>(),
+    stopPropagation: vi.fn<() => void>(),
+  } as unknown as MouseEvent<HTMLTableRowElement>;
 }
 
 export function contextMenuActiveTab(overrides: Partial<BrowseTabState> = {}): BrowseTabState {

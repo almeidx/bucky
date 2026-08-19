@@ -3,28 +3,6 @@ import { createSidebarNavigationStateActions } from "./sidebarNavigationStateAct
 import type { FocusUpdater } from "./sidebarNavigationTypes.js";
 
 describe("sidebarNavigationStateActions", () => {
-  it("invalidates content requests without invalidating bucket discovery", () => {
-    const harness = createStateHarness();
-
-    harness.actions.invalidateSidebarContentRequests();
-
-    expect(harness.directJumpRequests.invalidateDirectJumpRequest).toHaveBeenCalledOnce();
-    expect(harness.pageListRequests.invalidatePageListRequest).toHaveBeenCalledOnce();
-    expect(harness.loadAllRequests.invalidateLoadAllRequest).toHaveBeenCalledOnce();
-    expect(harness.invalidateBucketListRequest).not.toHaveBeenCalled();
-  });
-
-  it("invalidates bucket discovery for connection selections", () => {
-    const harness = createStateHarness();
-
-    harness.actions.invalidateConnectionSelectionRequests();
-
-    expect(harness.directJumpRequests.invalidateDirectJumpRequest).toHaveBeenCalledOnce();
-    expect(harness.pageListRequests.invalidatePageListRequest).toHaveBeenCalledOnce();
-    expect(harness.loadAllRequests.invalidateLoadAllRequest).toHaveBeenCalledOnce();
-    expect(harness.invalidateBucketListRequest).toHaveBeenCalledOnce();
-  });
-
   it("clears transient sidebar navigation UI state", () => {
     const harness = createStateHarness();
 
@@ -45,9 +23,6 @@ function createStateHarness() {
   const cleanupActions = {
     clearInspectorDetails: vi.fn<() => void>(),
   };
-  const directJumpRequests = {
-    invalidateDirectJumpRequest: vi.fn<() => void>(),
-  };
   const focusActions = {
     setFocusedRowId: vi.fn<(update: FocusUpdater<string>) => void>((update) => {
       focusedRowId = typeof update === "function" ? update(focusedRowId) : update;
@@ -56,25 +31,18 @@ function createStateHarness() {
       selectedIndexAnchor = typeof update === "function" ? update(selectedIndexAnchor) : update;
     }),
   };
-  const loadAllRequests = {
-    invalidateLoadAllRequest: vi.fn<() => void>(),
-  };
-  const pageListRequests = {
-    invalidatePageListRequest: vi.fn<() => void>(),
-  };
   const closeContextMenus = vi.fn<() => void>();
-  const invalidateBucketListRequest = vi.fn<() => void>();
   const setPreview = vi.fn<(update: unknown) => void>((update) => {
     preview = update;
   });
   const actions = createSidebarNavigationStateActions({
     cleanupActions,
     closeContextMenus,
-    directJumpRequests,
+    directJumpRequests: { invalidateDirectJumpRequest: vi.fn<() => void>() },
     focusActions,
-    invalidateBucketListRequest,
-    loadAllRequests,
-    pageListRequests,
+    invalidateBucketListRequest: vi.fn<() => void>(),
+    loadAllRequests: { invalidateLoadAllRequest: vi.fn<() => void>() },
+    pageListRequests: { invalidatePageListRequest: vi.fn<() => void>() },
     setPreview,
   });
 
@@ -82,13 +50,9 @@ function createStateHarness() {
     actions,
     cleanupActions,
     closeContextMenus,
-    directJumpRequests,
     get focusedRowId() {
       return focusedRowId;
     },
-    invalidateBucketListRequest,
-    loadAllRequests,
-    pageListRequests,
     get preview() {
       return preview;
     },

@@ -1,9 +1,10 @@
 /* @vitest-environment happy-dom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
+import type { NormalizedError } from "../../../../../shared/types.js";
 import {
   deferred,
   installAppTestHooks,
@@ -12,35 +13,68 @@ import {
   nextTick,
   renderWithMockApi,
 } from "../../../test/appTestHarness.js";
+import {
+  prefixResult,
+  startupRow,
+  type ListPrefixResult,
+} from "./objectListPrefixListingFlowTestHelpers.js";
+import { renderWithSnapshotSwitch } from "./objectListSnapshotSwitchTestHelpers.js";
+
+installAppTestHooks();
+
+function truncatedFirstPage(): ListPrefixResult {
+  return {
+    ...prefixResult([startupRow("first-page.log", 1)]),
+    continuationToken: "page-2",
+    isTruncated: true,
+    statusMessage: "Loaded first page.",
+  };
+}
+
+function lastNextPage(): ListPrefixResult {
+  return { ...prefixResult([startupRow("next-page.log", 2)]), loadedCount: 2 };
+}
+
+function pagedListPrefix(nextPage: () => Promise<ListPrefixResult>) {
+  return vi.fn<BuckyApi["listPrefix"]>(async (request) => {
+    if (request.continuationToken) {
+      return nextPage();
+    }
+    return truncatedFirstPage();
+  });
+}
+
+const nextPageFailureCases = [
+  {
+    errorShape: "a normalized provider error",
+    expectedMessage: "The provider is offline.",
+    findMessage: (text: string) => screen.findAllByText(text),
+    reject: () =>
+      Promise.reject({
+        category: "network",
+        title: "Provider offline",
+        message: "The provider is offline.",
+        hint: "Check the endpoint or network connection.",
+      } satisfies NormalizedError),
+  },
+  {
+    errorShape: "an unstructured error",
+    expectedMessage: "Next page load failed.",
+    findMessage: (text: string) => screen.findByText(text),
+    reject: () => Promise.reject("provider failed"),
+  },
+  {
+    errorShape: "a plain Error",
+    expectedMessage: "Continuation token expired.",
+    findMessage: (text: string) => screen.findByText(text),
+    reject: () => Promise.reject(new Error("Continuation token expired.")),
+  },
+] as const;
 
 describe("object list next-page flow", () => {
-  installAppTestHooks();
-
   it("prefetches the next page near the list end without duplicate continuation requests", async () => {
-    type ListPrefixResult = Awaited<ReturnType<BuckyApi["listPrefix"]>>;
     const nextPage = deferred<ListPrefixResult>();
-    const listPrefix = vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => {
-      if (request.continuationToken) {
-        return nextPage.promise;
-      }
-      return {
-        bucket: "example-backups",
-        prefix: "",
-        rows: [
-          {
-            id: "object:first-page.log",
-            type: "object" as const,
-            key: "first-page.log",
-            displayName: "first-page.log",
-            size: 1,
-          },
-        ],
-        continuationToken: "page-2",
-        isTruncated: true,
-        loadedCount: 1,
-        statusMessage: "Loaded first page.",
-      };
-    });
+    const listPrefix = pagedListPrefix(() => nextPage.promise);
     await renderWithMockApi({ api: { listPrefix } });
 
     await screen.findByText("first-page.log");
@@ -61,45 +95,14 @@ describe("object list next-page flow", () => {
 
     expect(listPrefix).toHaveBeenCalledTimes(2);
 
-    nextPage.resolve({
-      bucket: "example-backups",
-      prefix: "",
-      rows: [
-        {
-          id: "object:next-page.log",
-          type: "object" as const,
-          key: "next-page.log",
-          displayName: "next-page.log",
-          size: 2,
-        },
-      ],
-      isTruncated: false,
-      loadedCount: 2,
-      statusMessage: "End of prefix.",
-    });
+    nextPage.resolve(lastNextPage());
 
     expect(await screen.findByText("next-page.log")).toBeInTheDocument();
     expect(listPrefix).toHaveBeenCalledTimes(2);
   });
 
   it("does not prefetch the next page while the list is away from the end", async () => {
-    const listPrefix = vi.fn(async () => ({
-      bucket: "example-backups",
-      prefix: "",
-      rows: [
-        {
-          id: "object:first-page.log",
-          type: "object" as const,
-          key: "first-page.log",
-          displayName: "first-page.log",
-          size: 1,
-        },
-      ],
-      continuationToken: "page-2",
-      isTruncated: true,
-      loadedCount: 1,
-      statusMessage: "Loaded first page.",
-    }));
+    const listPrefix = vi.fn<BuckyApi["listPrefix"]>(async () => truncatedFirstPage());
     await renderWithMockApi({ api: { listPrefix } });
 
     await screen.findByText("first-page.log");
@@ -115,22 +118,9 @@ describe("object list next-page flow", () => {
   });
 
   it("does not prefetch near the list end without a continuation token", async () => {
-    const listPrefix = vi.fn(async () => ({
-      bucket: "example-backups",
-      prefix: "",
-      rows: [
-        {
-          id: "object:complete.log",
-          type: "object" as const,
-          key: "complete.log",
-          displayName: "complete.log",
-          size: 1,
-        },
-      ],
-      isTruncated: false,
-      loadedCount: 1,
-      statusMessage: "End of prefix.",
-    }));
+    const listPrefix = vi.fn<BuckyApi["listPrefix"]>(async () =>
+      prefixResult([startupRow("complete.log", 1)]),
+    );
     await renderWithMockApi({ api: { listPrefix } });
 
     await screen.findByText("complete.log");
@@ -144,5 +134,53 @@ describe("object list next-page flow", () => {
     expect(listPrefix).not.toHaveBeenCalled();
     expect(screen.getByText("End of prefix.")).toBeInTheDocument();
     expect(screen.queryByLabelText("Cancel next page load")).not.toBeInTheDocument();
+  });
+});
+
+describe("object list next-page recovery flow", () => {
+  it.each(nextPageFailureCases)(
+    "keeps the loaded page usable when next-page prefetch fails with $errorShape",
+    async ({ expectedMessage, findMessage, reject }) => {
+      const listPrefix = pagedListPrefix(reject);
+      await renderWithMockApi({ api: { listPrefix } });
+
+      await screen.findByText("first-page.log");
+      const objectListScroll = makeScrollableNearEnd(screen.getByLabelText("Object list"));
+      fireEvent.scroll(objectListScroll);
+
+      await findMessage(expectedMessage);
+      expect(screen.getByText("first-page.log")).toBeInTheDocument();
+      expect(screen.getByText("More available")).toBeInTheDocument();
+      expect(listPrefix).toHaveBeenCalledTimes(2);
+    },
+  );
+});
+
+describe("object list next-page stale flow", () => {
+  it("ignores next-page prefetch rows after active tab snapshot changes", async () => {
+    const nextPage = deferred<ListPrefixResult>();
+    const listPrefix = pagedListPrefix(() => nextPage.promise);
+    const { switchActiveTab } = await renderWithSnapshotSwitch({ listPrefix });
+
+    await screen.findByText("first-page.log");
+    const objectList = screen.getByLabelText("Object list");
+    const objectListScroll = makeScrollableNearEnd(objectList);
+    fireEvent.scroll(objectListScroll);
+
+    await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(2));
+    await switchActiveTab();
+    await act(async () => {
+      nextPage.resolve({
+        ...prefixResult([startupRow("late-next-page.log", 2)]),
+        loadedCount: 2,
+      });
+      await nextPage.promise;
+    });
+
+    expect(
+      await screen.findByText("Prefix context changed. Refresh again to continue."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("late-next-page.log")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("archive/");
   });
 });

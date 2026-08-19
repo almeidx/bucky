@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildPaletteActions } from "./paletteActions.js";
+import { paletteActionDescription, paletteActionGroup } from "./paletteActionPresentation.js";
 import {
   bucket,
   connection,
@@ -210,5 +211,33 @@ describe("paletteActions", () => {
     expect(actions.map((action) => action.value)).toContain("rename-selection");
     expect(actions.map((action) => action.value)).not.toContain("preview-object");
     expect(actions.map((action) => action.value)).not.toContain("presign-object");
+  });
+});
+
+describe("paletteActionPresentation", () => {
+  it.each([
+    ["select-all", "Objects"],
+    ["upload", "Objects"],
+    ["download", "Selection"],
+    ["presign-object", "Selection"],
+  ])("separates object-wide commands from selection-context commands", (value, group) => {
+    expect(paletteActionGroup(value)).toBe(group);
+  });
+
+  it.each([
+    [{ value: "refresh", label: "Refresh" }, undefined],
+    [{ value: "connection:aws", label: "AWS" }, undefined],
+    [{ value: "bucket:logs", label: "Open Bucket: logs" }, undefined],
+    [{ value: "theme-system", label: "Use System Theme" }, undefined],
+    [
+      { value: "download", label: "Download Selection" },
+      "Uses saved destination and conflict preferences.",
+    ],
+    [
+      { value: "test-active-connection", label: "Test Active Connection" },
+      "Tests saved settings; unsaved edits are excluded.",
+    ],
+  ])("describes only commands with non-obvious behavior", (action, description) => {
+    expect(paletteActionDescription(action)).toBe(description);
   });
 });

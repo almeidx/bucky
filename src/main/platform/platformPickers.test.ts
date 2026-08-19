@@ -11,27 +11,63 @@ import {
   withCommandScripts,
 } from "./platformTestHarness.js";
 
-describe("platform picker helpers", () => {
-  const originalPath = process.env.PATH;
-  const originalPortalTimeout = process.env.BUCKY_PORTAL_RESPONSE_TIMEOUT_MS;
+type PickerKind = "directory" | "save";
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-    dbusMock.reset();
-    fsMock.directoryPaths.clear();
-    fsMock.statFailPaths.clear();
-  });
+const originalPath = process.env.PATH;
+const originalPortalTimeout = process.env.BUCKY_PORTAL_RESPONSE_TIMEOUT_MS;
 
-  afterEach(() => {
-    vi.useRealTimers();
-    process.env.PATH = originalPath;
-    if (originalPortalTimeout === undefined) {
-      delete process.env.BUCKY_PORTAL_RESPONSE_TIMEOUT_MS;
-    } else {
-      process.env.BUCKY_PORTAL_RESPONSE_TIMEOUT_MS = originalPortalTimeout;
-    }
-  });
+const directoryDialogOptions = {
+  defaultPath: "/tmp",
+  properties: ["openDirectory", "createDirectory"],
+};
+const saveDialogOptions = { defaultPath: "/tmp/report.txt" };
 
+const pickedDirectory = "/tmp/downloads";
+const pickedSavePath = "/tmp/downloads/report.txt";
+
+async function expectElectronPickerFallbacks(pickers: readonly PickerKind[]): Promise<void> {
+  electronMock.showOpenDialog.mockResolvedValue({ canceled: false, filePaths: [pickedDirectory] });
+  electronMock.showSaveDialog.mockResolvedValue({ canceled: false, filePath: pickedSavePath });
+  const { chooseDirectory, chooseSavePath } = await import("./platform.js");
+
+  const picked: (string | undefined)[] = [];
+  for (const picker of pickers) {
+    picked.push(
+      picker === "directory"
+        ? await chooseDirectory("/tmp")
+        : await chooseSavePath("/tmp/report.txt"),
+    );
+  }
+
+  expect(picked).toEqual(
+    pickers.map((picker) => (picker === "directory" ? pickedDirectory : pickedSavePath)),
+  );
+  expect(electronMock.showOpenDialog.mock.calls).toEqual(
+    pickers.filter((picker) => picker === "directory").map(() => [directoryDialogOptions]),
+  );
+  expect(electronMock.showSaveDialog.mock.calls).toEqual(
+    pickers.filter((picker) => picker === "save").map(() => [saveDialogOptions]),
+  );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  dbusMock.reset();
+  fsMock.directoryPaths.clear();
+  fsMock.statFailPaths.clear();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  process.env.PATH = originalPath;
+  if (originalPortalTimeout === undefined) {
+    delete process.env.BUCKY_PORTAL_RESPONSE_TIMEOUT_MS;
+  } else {
+    process.env.BUCKY_PORTAL_RESPONSE_TIMEOUT_MS = originalPortalTimeout;
+  }
+});
+
+describe("platform portal pickers", () => {
   it("uses the desktop portal for directory and save pickers when FileChooser is available", async () => {
     await withCommandScripts({ gdbus: portalIntrospectionScript() }, async () => {
       dbusMock.queueResponse([pathToFileURL("/tmp/downloads").href]);
@@ -101,26 +137,88 @@ describe("platform picker helpers", () => {
       expect(electronMock.showSaveDialog).not.toHaveBeenCalled();
     });
   });
+});
 
+describe("platform portal picker fallbacks", () => {
+  const fallbackCases: {
+    inject: () => void;
+    pickers: PickerKind[];
+    when: string;
+  }[] = [
+    {
+      when: "a portal picker request fails",
+      inject: () => dbusMock.failNextCall(),
+      pickers: ["directory"],
+    },
+    {
+      when: "a portal save request fails",
+      inject: () => dbusMock.failNextCall(),
+      pickers: ["save"],
+    },
+    {
+      when: "the portal request reports an error",
+      inject: () => dbusMock.failNextRequest(),
+      pickers: ["directory"],
+    },
+    {
+      when: "the portal request reports an Error object",
+      inject: () => dbusMock.failNextRequestWithError(),
+      pickers: ["save"],
+    },
+    {
+      when: "the portal request times out",
+      inject: () => {
+        process.env.BUCKY_PORTAL_RESPONSE_TIMEOUT_MS = "1";
+        dbusMock.suppressNextResponseOnce();
+      },
+      pickers: ["directory"],
+    },
+    {
+      when: "the portal returns a malformed request handle",
+      inject: () => dbusMock.returnMalformedHandleOnce(),
+      pickers: ["directory"],
+    },
+    {
+      when: "portal responses omit selected URIs",
+      inject: () => {
+        dbusMock.queueResponse([]);
+        dbusMock.queueResponse([]);
+      },
+      pickers: ["directory", "save"],
+    },
+    {
+      when: "portal responses contain malformed URIs",
+      inject: () => {
+        dbusMock.queueResponse(["not-a-file-uri"]);
+        dbusMock.queueResponse(["https://example.test/report.txt"]);
+      },
+      pickers: ["directory", "save"],
+    },
+    {
+      when: "portal URI results have malformed shapes",
+      inject: () => {
+        dbusMock.queueResponse("not-an-array");
+        dbusMock.queueResponse([123]);
+      },
+      pickers: ["directory", "save"],
+    },
+  ];
+
+  it.each(fallbackCases)(
+    "falls back to Electron pickers when $when",
+    async ({ inject, pickers }) => {
+      await withCommandScripts({ gdbus: portalIntrospectionScript() }, async () => {
+        inject();
+        await expectElectronPickerFallbacks(pickers);
+      });
+    },
+  );
+});
+
+describe("platform Electron pickers", () => {
   it("routes picker calls through Electron APIs", async () => {
     await withCommands([], async () => {
-      electronMock.showOpenDialog.mockResolvedValueOnce({
-        canceled: false,
-        filePaths: ["/tmp/downloads"],
-      });
-      electronMock.showSaveDialog.mockResolvedValueOnce({
-        canceled: false,
-        filePath: "/tmp/downloads/report.txt",
-      });
-      const { chooseDirectory, chooseSavePath } = await import("./platform.js");
-
-      await expect(chooseDirectory("/tmp")).resolves.toBe("/tmp/downloads");
-      await expect(chooseSavePath("/tmp/report.txt")).resolves.toBe("/tmp/downloads/report.txt");
-      expect(electronMock.showOpenDialog).toHaveBeenCalledWith({
-        defaultPath: "/tmp",
-        properties: ["openDirectory", "createDirectory"],
-      });
-      expect(electronMock.showSaveDialog).toHaveBeenCalledWith({ defaultPath: "/tmp/report.txt" });
+      await expectElectronPickerFallbacks(["directory", "save"]);
     });
   });
 

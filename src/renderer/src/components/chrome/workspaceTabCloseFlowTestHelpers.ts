@@ -5,11 +5,15 @@ import { connectionId, makeState } from "../../test/appTestHarness.js";
 
 type ListPrefix = BuckyApi["listPrefix"];
 
-export function stateWithDbSnapshotsTab(patch: Partial<BrowseTabState> = {}) {
+export function stateWithSecondTab(second: BrowseTabState) {
   const state = makeState();
   const active = state.tabs[0]!;
-  state.tabs = [active, dbSnapshotsTab(patch)];
+  state.tabs = [active, second];
   return state;
+}
+
+export function stateWithDbSnapshotsTab(patch: Partial<BrowseTabState> = {}) {
+  return stateWithSecondTab(dbSnapshotsTab(patch));
 }
 
 export function bucketObjectListPrefix() {

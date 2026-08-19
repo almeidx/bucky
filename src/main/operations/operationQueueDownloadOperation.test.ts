@@ -3,15 +3,58 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { connectionConcurrency } from "../../shared/model.js";
+import type { ConnectionId } from "../../shared/types.js";
+import type { Logger } from "../logging/logger.js";
 import { OperationQueue } from "./operationQueue.js";
 import {
   connectionId,
+  deferred,
+  hangingReadable,
   makeAdapter,
   makeLogger,
+  waitForCondition,
   waitForReport,
 } from "./operationQueueDownloadTestHarness.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
+
+const MD5_HELLO = '"5d41402abc4b2a76b9719d911017c592"';
+
+const roots: string[] = [];
+
+afterEach(async () => {
+  for (const root of roots.splice(0)) {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+async function makeRoot(): Promise<string> {
+  const root = await mkdtemp(join(tmpdir(), "bucky-download-operation-"));
+  roots.push(root);
+  return root;
+}
+
+function bundling(send: unknown): Partial<S3Adapter> {
+  return {
+    bundle: vi.fn(async () => ({
+      client: { send },
+      connection: {},
+      secret: {},
+    })) as unknown as S3Adapter["bundle"],
+  };
+}
+
+function helloSend(): ReturnType<typeof vi.fn> {
+  return vi
+    .fn()
+    .mockResolvedValueOnce({ ContentLength: 5, ETag: MD5_HELLO })
+    .mockResolvedValueOnce({ Body: Readable.from(["hello"]) });
+}
+
+async function nextTick(): Promise<void> {
+  await new Promise<void>((resolve) => setImmediate(resolve));
+}
 
 describe("operationQueue download operation", () => {
   it("normalizes download requests before recursive listing", async () => {
@@ -54,110 +97,373 @@ describe("operationQueue download operation", () => {
   });
 
   it("preserves selected prefix directories during recursive downloads", async () => {
-    const root = await mkdtemp(join(tmpdir(), "bucky-download-prefix-tree-"));
-    const send = vi
-      .fn()
-      .mockResolvedValueOnce({
-        ContentLength: 5,
-        ETag: '"5d41402abc4b2a76b9719d911017c592"',
-      })
-      .mockResolvedValueOnce({
-        Body: Readable.from(["hello"]),
-      });
+    const root = await makeRoot();
     const adapter = makeAdapter({
-      bundle: vi.fn(async () => ({
-        client: { send },
-        connection: {},
-        secret: {},
-      })) as unknown as S3Adapter["bundle"],
+      ...bundling(helloSend()),
       listObjectsRecursive: vi.fn(async function* () {
         yield { key: "configs/nested/hello.txt" };
       }),
     });
     const queue = new OperationQueue(adapter, makeLogger());
-    try {
-      const report = await queue.startDownload({
-        connectionId,
-        bucket: "bucket",
-        keys: [],
-        prefixes: ["configs/"],
-        destination: root,
-        conflictPolicy: "overwrite",
-      });
 
-      await waitForReport(queue, report.id);
+    const report = await queue.startDownload({
+      connectionId,
+      bucket: "bucket",
+      keys: [],
+      prefixes: ["configs/"],
+      destination: root,
+      conflictPolicy: "overwrite",
+    });
 
-      expect(await readFile(join(root, "configs", "nested", "hello.txt"), "utf8")).toBe("hello");
-      expect(queue.transfers[0]).toEqual(
-        expect.objectContaining({
-          destination: join(root, "configs", "nested", "hello.txt"),
-          status: "succeeded",
-        }),
-      );
-    } finally {
-      await rm(root, { recursive: true, force: true });
-    }
+    await waitForReport(queue, report.id);
+
+    expect(await readFile(join(root, "configs", "nested", "hello.txt"), "utf8")).toBe("hello");
+    expect(queue.transfers[0]).toEqual(
+      expect.objectContaining({
+        destination: join(root, "configs", "nested", "hello.txt"),
+        status: "succeeded",
+      }),
+    );
   });
 
   it("skips recursive download rows outside the requested prefix", async () => {
-    const root = await mkdtemp(join(tmpdir(), "bucky-download-prefix-skip-"));
-    const send = vi
-      .fn()
-      .mockResolvedValueOnce({
-        ContentLength: 5,
-        ETag: '"5d41402abc4b2a76b9719d911017c592"',
-      })
-      .mockResolvedValueOnce({
-        Body: Readable.from(["hello"]),
-      });
+    const root = await makeRoot();
+    const send = helloSend();
     const adapter = makeAdapter({
-      bundle: vi.fn(async () => ({
-        client: { send },
-        connection: {},
-        secret: {},
-      })) as unknown as S3Adapter["bundle"],
+      ...bundling(send),
       listObjectsRecursive: vi.fn(async function* () {
         yield { key: "other/stray.txt" };
         yield { key: "configs/nested/hello.txt" };
       }),
     });
     const queue = new OperationQueue(adapter, makeLogger());
+
+    const report = await queue.startDownload({
+      connectionId,
+      bucket: "bucket",
+      keys: [],
+      prefixes: ["configs/"],
+      destination: root,
+      conflictPolicy: "overwrite",
+    });
+
+    await waitForReport(queue, report.id);
+
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(await readFile(join(root, "configs", "nested", "hello.txt"), "utf8")).toBe("hello");
+    await expect(readFile(join(root, "other", "stray.txt"), "utf8")).rejects.toThrow("ENOENT");
+    expect(queue.reports.find((item) => item.id === report.id)).toEqual(
+      expect.objectContaining({
+        status: "succeeded",
+        succeeded: 1,
+        failed: 0,
+        canceled: 0,
+        details: expect.arrayContaining([
+          expect.objectContaining({
+            key: "other/stray.txt",
+            status: "skipped",
+            message: "Skipped object outside requested prefix.",
+          }),
+          expect.objectContaining({
+            key: "configs/nested/hello.txt",
+            status: "succeeded",
+          }),
+        ]),
+      }),
+    );
+  });
+
+  it.each([
+    {
+      name: "fails downloads without a destination",
+      request: {
+        connectionId,
+        bucket: "bucket",
+        keys: ["file.txt"],
+        prefixes: [],
+        conflictPolicy: "overwrite",
+      },
+      summary: "No download destination selected.",
+    },
+    {
+      name: "fails downloads with a blank destination",
+      request: {
+        connectionId,
+        bucket: "bucket",
+        keys: ["blank.txt"],
+        prefixes: [],
+        destination: "   ",
+        conflictPolicy: "overwrite",
+      },
+      summary: "No download destination selected.",
+    },
+    {
+      name: "rejects exact file destinations for prefix or batch downloads before provider calls",
+      request: {
+        connectionId,
+        bucket: "bucket",
+        keys: ["file.txt"],
+        prefixes: ["prefix/"],
+        destination: "/tmp/bucky-downloads/file.txt",
+        destinationKind: "file",
+        conflictPolicy: "overwrite",
+      },
+      summary: "Exact file destinations are only valid for a single object download.",
+    },
+  ])("$name", async ({ request, summary }) => {
+    const logger = makeLogger();
+    const adapter = makeAdapter(bundling(vi.fn()));
+    const queue = new OperationQueue(adapter, logger);
+
+    const report = await queue.startDownload(request);
+    await waitForReport(queue, report.id);
+
+    expect(queue.reports[0]).toEqual(expect.objectContaining({ status: "failed", summary }));
+    expect(logger.warn).toHaveBeenCalledWith(
+      "Operation failed: download",
+      expect.objectContaining({ message: summary }),
+    );
+    expect(adapter.headObject).not.toHaveBeenCalled();
+    expect(adapter.listObjectsRecursive).not.toHaveBeenCalled();
+    expect(adapter.bundle).not.toHaveBeenCalled();
+  });
+
+  it("keeps failed reports terminal when operation failure logging fails", async () => {
+    const logger = makeLogger();
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    vi.mocked(logger.warn).mockRejectedValueOnce(new Error("log directory missing"));
+    const queue = new OperationQueue(makeAdapter(), logger);
+    try {
+      process.on("unhandledRejection", onUnhandled);
+
+      const report = await queue.startDownload({
+        connectionId,
+        bucket: "bucket",
+        keys: ["file.txt"],
+        prefixes: [],
+        conflictPolicy: "overwrite",
+      });
+      await waitForReport(queue, report.id);
+      await nextTick();
+
+      expect(queue.reports[0]).toEqual(
+        expect.objectContaining({
+          status: "failed",
+          summary: "No download destination selected.",
+        }),
+      );
+      expect(logger.warn).toHaveBeenCalledWith(
+        "Operation failed: download",
+        expect.objectContaining({ message: "No download destination selected." }),
+      );
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
+  it("waits for queued recursive downloads before failing on listing errors", async () => {
+    const root = await makeRoot();
+    const finishBody = deferred();
+    let getStarted = false;
+    let listingFailed = false;
+    const warn = vi.fn(async () => undefined);
+    const send = vi.fn(async (command: { constructor: { name: string } }) => {
+      if (command.constructor.name !== "GetObjectCommand") {
+        return { ContentLength: 5, ETag: MD5_HELLO };
+      }
+      getStarted = true;
+      return {
+        Body: Readable.from(
+          (async function* () {
+            await finishBody.promise;
+            yield "hello";
+          })(),
+        ),
+      };
+    });
+    const adapter = makeAdapter({
+      ...bundling(send),
+      listObjectsRecursive: vi.fn(async function* () {
+        yield { key: "prefix/a.txt" };
+        listingFailed = true;
+        throw new Error("listing failed");
+      }),
+    });
+    const queue = new OperationQueue(adapter, { warn } as unknown as Logger);
     try {
       const report = await queue.startDownload({
         connectionId,
         bucket: "bucket",
         keys: [],
-        prefixes: ["configs/"],
+        prefixes: ["prefix/"],
         destination: root,
         conflictPolicy: "overwrite",
       });
 
+      await waitForCondition(() => getStarted && listingFailed);
+      expect(queue.reports.find((item) => item.id === report.id)?.status).toBe("running");
+      expect(warn).not.toHaveBeenCalled();
+
+      finishBody.resolve();
       await waitForReport(queue, report.id);
 
-      expect(send).toHaveBeenCalledTimes(2);
-      expect(await readFile(join(root, "configs", "nested", "hello.txt"), "utf8")).toBe("hello");
-      await expect(readFile(join(root, "other", "stray.txt"), "utf8")).rejects.toThrow("ENOENT");
+      expect(await readFile(join(root, "prefix", "a.txt"), "utf8")).toBe("hello");
       expect(queue.reports.find((item) => item.id === report.id)).toEqual(
         expect.objectContaining({
-          status: "succeeded",
+          status: "failed",
           succeeded: 1,
-          failed: 0,
-          canceled: 0,
-          details: expect.arrayContaining([
+          failed: 1,
+          details: [
             expect.objectContaining({
-              key: "other/stray.txt",
-              status: "skipped",
-              message: "Skipped object outside requested prefix.",
-            }),
-            expect.objectContaining({
-              key: "configs/nested/hello.txt",
+              key: "prefix/a.txt",
               status: "succeeded",
             }),
-          ]),
+          ],
         }),
       );
+      expect(warn).toHaveBeenCalledWith(
+        "Operation failed: download",
+        expect.objectContaining({ message: "listing failed" }),
+      );
     } finally {
-      await rm(root, { recursive: true, force: true });
+      finishBody.resolve();
+    }
+  });
+
+  it.each([
+    {
+      name: "reports byte progress while discovering prefix objects",
+      keys: [],
+      prefixes: ["prefix/"],
+      prefixWording: true,
+    },
+    {
+      name: "reports byte progress without prefix wording for direct object downloads",
+      keys: ["object.txt"],
+      prefixes: [],
+      prefixWording: false,
+    },
+  ])("$name", async ({ keys, prefixes, prefixWording }) => {
+    const root = await makeRoot();
+    const continueListing = deferred();
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce({ ContentLength: 5 })
+      .mockResolvedValueOnce({ Body: hangingReadable() });
+    const adapter = makeAdapter({
+      ...bundling(send),
+      listObjectsRecursive: vi.fn(async function* () {
+        yield { key: "prefix/a.txt" };
+        await continueListing.promise;
+        yield { key: "prefix/b.txt" };
+      }),
+    });
+    const queue = new OperationQueue(adapter, makeLogger());
+    const summaries: string[] = [];
+    queue.onChange(() => {
+      const summary = queue.reports[0]?.summary;
+      if (summary) {
+        summaries.push(summary);
+      }
+    });
+    try {
+      const report = await queue.startDownload({
+        connectionId,
+        bucket: "bucket",
+        keys,
+        prefixes,
+        destination: root,
+        conflictPolicy: "overwrite",
+      });
+
+      await waitForCondition(() =>
+        summaries.some((summary) => summary.includes("3 B / 5 B downloaded")),
+      );
+      expect(summaries.some((summary) => summary.includes("3 B / 5 B downloaded"))).toBe(true);
+      expect(summaries.some((summary) => summary.includes("0 B / 0 B"))).toBe(false);
+      expect(summaries.some((summary) => summary.includes("discovered from prefixes"))).toBe(
+        prefixWording,
+      );
+      expect(summaries.some((summary) => summary.includes("Prefix totals"))).toBe(prefixWording);
+
+      queue.cancelOperation(report.id);
+      continueListing.resolve();
+      await waitForReport(queue, report.id);
+    } finally {
+      continueListing.resolve();
+    }
+  });
+
+  it("keeps download pools isolated per connection", async () => {
+    const root = await makeRoot();
+    const primaryConnectionId = connectionId;
+    const secondaryConnectionId = "conn-secondary" as ConnectionId;
+    const primaryGate = deferred();
+    let activePrimaryGets = 0;
+    let primaryGateReleased = false;
+    let secondaryGetStarted = false;
+    const sendForConnection = (id: ConnectionId) =>
+      vi.fn(async (command: { constructor: { name: string } }) => {
+        if (command.constructor.name !== "GetObjectCommand") {
+          return { ContentLength: 5 };
+        }
+        if (id === primaryConnectionId) {
+          activePrimaryGets += 1;
+          await primaryGate.promise;
+        } else {
+          secondaryGetStarted = true;
+        }
+        return { Body: Readable.from(["hello"]) };
+      });
+    const adapter = makeAdapter({
+      bundle: vi.fn(async (id: ConnectionId) => ({
+        client: { send: sendForConnection(id) },
+        connection: {},
+        secret: {},
+      })) as unknown as S3Adapter["bundle"],
+    });
+    const queue = new OperationQueue(adapter, makeLogger());
+    const primaryKeys = Array.from(
+      { length: connectionConcurrency() },
+      (_item, index) => `primary-${index}.txt`,
+    );
+    try {
+      const primaryReport = await queue.startDownload({
+        connectionId: primaryConnectionId,
+        bucket: "bucket",
+        keys: primaryKeys,
+        prefixes: [],
+        destination: root,
+        conflictPolicy: "overwrite",
+      });
+      await waitForCondition(() => activePrimaryGets === connectionConcurrency());
+
+      const secondaryReport = await queue.startDownload({
+        connectionId: secondaryConnectionId,
+        bucket: "bucket",
+        keys: ["secondary.txt"],
+        prefixes: [],
+        destination: root,
+        conflictPolicy: "overwrite",
+      });
+
+      await waitForCondition(() => secondaryGetStarted);
+      expect(primaryGateReleased).toBe(false);
+      await waitForReport(queue, secondaryReport.id);
+      expect(queue.reports.find((report) => report.id === secondaryReport.id)?.status).toBe(
+        "succeeded",
+      );
+
+      primaryGateReleased = true;
+      primaryGate.resolve();
+      await waitForReport(queue, primaryReport.id);
+    } finally {
+      primaryGateReleased = true;
+      primaryGate.resolve();
     }
   });
 });

@@ -1,12 +1,23 @@
-import { describe, expect, it } from "vitest";
-import type { ObjectRow } from "../../../../../../shared/types.js";
+import { describe, expect, it, vi } from "vitest";
+import type { BrowseTabState, ConnectionId, ObjectRow } from "../../../../../../shared/types.js";
 import {
+  activeTab,
   connectionId,
   createHarness,
   objectRow,
   renameDialog,
   source,
+  type StartRename,
 } from "./objectRenameActionRunnerTestHelpers.js";
+
+const RENAME_SELECTION_CHANGED_STATUS =
+  "Rename selection changed. Select the items again to rename or move.";
+
+function rejectingStartRename() {
+  return vi.fn<StartRename>(async () => {
+    throw new Error("Queue unavailable.");
+  });
+}
 
 describe("objectRenameActionRunner", () => {
   it("starts single-object renames, applies optimistic state, and closes matching dialogs", async () => {
@@ -73,5 +84,86 @@ describe("objectRenameActionRunner", () => {
     );
     expect(harness.applyOptimisticSingleObjectRename).not.toHaveBeenCalled();
     expect(harness.dialog).toEqual({ kind: "none" });
+  });
+
+  it("ignores non-rename dialogs", async () => {
+    const harness = createHarness({ dialog: { kind: "none" } });
+
+    await harness.actions.confirmRename();
+
+    expect(harness.latestActiveTab).not.toHaveBeenCalled();
+    expect(harness.api.startRename).not.toHaveBeenCalled();
+    expect(harness.applyOptimisticSingleObjectRename).not.toHaveBeenCalled();
+    expect(harness.setDialog).not.toHaveBeenCalled();
+    expect(harness.setObjectPage).not.toHaveBeenCalled();
+    expect(harness.dialog).toEqual({ kind: "none" });
+  });
+
+  it.each([
+    {
+      caseName: "closes stale rename dialogs before starting rename requests",
+      latestActiveTab: () => activeTab({ prefix: "archive/" }),
+    },
+    {
+      caseName: "closes stale rename dialogs when there is no active tab",
+      latestActiveTab: () => undefined,
+    },
+  ] satisfies { caseName: string; latestActiveTab: () => BrowseTabState | undefined }[])(
+    "$caseName",
+    async ({ latestActiveTab }) => {
+      const harness = createHarness({ dialog: renameDialog(), latestActiveTab });
+
+      await harness.actions.confirmRename();
+
+      expect(harness.api.startRename).not.toHaveBeenCalled();
+      expect(harness.applyOptimisticSingleObjectRename).not.toHaveBeenCalled();
+      expect(harness.dialog).toEqual({ kind: "none" });
+      expect(harness.page.status).toBe(RENAME_SELECTION_CHANGED_STATUS);
+    },
+  );
+
+  it("preserves disabled single-object rename dialogs without starting requests", async () => {
+    const dialog = renameDialog({ singleObjectName: "report.txt" });
+    const harness = createHarness({ dialog });
+
+    await harness.actions.confirmRename();
+
+    expect(harness.api.startRename).not.toHaveBeenCalled();
+    expect(harness.applyOptimisticSingleObjectRename).not.toHaveBeenCalled();
+    expect(harness.dialog).toBe(dialog);
+    expect(harness.page.status).toBe("Ready.");
+  });
+
+  it("records active rename start failures without closing the dialog", async () => {
+    const dialog = renameDialog();
+    const harness = createHarness({ api: { startRename: rejectingStartRename() }, dialog });
+
+    await harness.actions.confirmRename();
+
+    expect(harness.applyOptimisticSingleObjectRename).not.toHaveBeenCalled();
+    expect(harness.dialog).toEqual({
+      ...dialog,
+      error: "Rename start failed: Queue unavailable.",
+    });
+    expect(harness.page.status).toBe("Rename start failed: Queue unavailable.");
+  });
+
+  it("closes stale dialogs instead of surfacing failures after start requests reject", async () => {
+    const latestActiveTab = vi
+      .fn<() => BrowseTabState | undefined>()
+      .mockReturnValueOnce(activeTab())
+      .mockReturnValue(activeTab({ connectionId: "other-connection" as ConnectionId }));
+    const harness = createHarness({
+      api: { startRename: rejectingStartRename() },
+      dialog: renameDialog(),
+      latestActiveTab,
+    });
+
+    await harness.actions.confirmRename();
+
+    expect(harness.applyOptimisticSingleObjectRename).not.toHaveBeenCalled();
+    expect(latestActiveTab).toHaveBeenCalledTimes(2);
+    expect(harness.dialog).toEqual({ kind: "none" });
+    expect(harness.page.status).toBe(RENAME_SELECTION_CHANGED_STATUS);
   });
 });

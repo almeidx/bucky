@@ -34,6 +34,7 @@ export function destinationObjectRow(): ObjectRow {
 
 export async function renderSingleFileRenameRows(
   rows: ObjectRow[],
+  apiOverrides: Partial<BuckyApi> = {},
   prefix = "api/",
 ): Promise<{ api: BuckyApi }> {
   return renderWithMockApi({
@@ -47,6 +48,7 @@ export async function renderSingleFileRenameRows(
         loadedCount: rows.length,
         statusMessage: "End of prefix.",
       })),
+      ...apiOverrides,
     },
   });
 }

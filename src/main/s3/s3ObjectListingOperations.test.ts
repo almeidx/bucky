@@ -5,6 +5,7 @@ import {
   collectRecursive,
   commandInput,
   commandName,
+  commandOptions,
   createObjectDataHarness,
   type ObjectDataHarness,
 } from "./s3ObjectDataOperations.testHelpers.js";
@@ -159,5 +160,88 @@ describe("S3 object recursive listing operation", () => {
       ["logs/bad-date.txt", undefined, undefined, undefined],
       ["logs/good.txt", undefined, undefined, "2026-06-06T00:00:00.000Z"],
     ]);
+  });
+
+  it("passes abort signals through recursive listing SDK calls", async () => {
+    const controller = new AbortController();
+    harness.send.mockResolvedValueOnce({
+      Contents: [{ Key: "logs/a.txt", Size: 1 }],
+    });
+
+    const objects = await collectRecursive(
+      listObjectsRecursiveOperation(harness.host, "conn" as ConnectionId, "bucket", "logs/", {
+        abortSignal: controller.signal,
+      }),
+    );
+
+    expect(objects.map((object) => object.key)).toEqual(["logs/a.txt"]);
+    expect(commandOptions(harness)).toEqual({ abortSignal: controller.signal });
+  });
+
+  it("stops recursive listing before requests when already aborted", async () => {
+    const controller = new AbortController();
+    controller.abort();
+
+    const objects = await collectRecursive(
+      listObjectsRecursiveOperation(harness.host, "conn" as ConnectionId, "bucket", "logs/", {
+        abortSignal: controller.signal,
+      }),
+    );
+
+    expect(objects).toEqual([]);
+    expect(harness.bundle).not.toHaveBeenCalled();
+    expect(harness.runSdk).not.toHaveBeenCalled();
+    expect(harness.send).not.toHaveBeenCalled();
+  });
+
+  it("stops recursive listing between yielded rows when aborted", async () => {
+    const controller = new AbortController();
+    harness.send.mockResolvedValueOnce({
+      Contents: [
+        { Key: "logs/a.txt", Size: 1 },
+        { Key: "logs/b.txt", Size: 2 },
+      ],
+    });
+
+    const keys: string[] = [];
+    for await (const object of listObjectsRecursiveOperation(
+      harness.host,
+      "conn" as ConnectionId,
+      "bucket",
+      "logs/",
+      { abortSignal: controller.signal },
+    )) {
+      keys.push(object.key);
+      controller.abort();
+    }
+
+    expect(keys).toEqual(["logs/a.txt"]);
+  });
+
+  it("stops recursive listing before fetching the next page when aborted after a page", async () => {
+    const controller = new AbortController();
+    harness.send
+      .mockResolvedValueOnce({
+        Contents: [{ Key: "logs/a.txt", Size: 1 }],
+        NextContinuationToken: "next",
+      })
+      .mockResolvedValueOnce({
+        Contents: [{ Key: "logs/b.txt", Size: 2 }],
+      });
+
+    const keys: string[] = [];
+    for await (const object of listObjectsRecursiveOperation(
+      harness.host,
+      "conn" as ConnectionId,
+      "bucket",
+      "logs/",
+      { abortSignal: controller.signal },
+    )) {
+      keys.push(object.key);
+      controller.abort();
+    }
+
+    expect(keys).toEqual(["logs/a.txt"]);
+    expect(harness.send).toHaveBeenCalledTimes(1);
   });
 });

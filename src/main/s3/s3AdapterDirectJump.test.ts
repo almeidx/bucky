@@ -1,6 +1,21 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { awsMock, createAdapter, resetS3AdapterTestHarnessMocks } from "./s3AdapterTestHarness.js";
 import type { ConnectionId } from "../../shared/types.js";
+import { awsMock, createAdapter, resetS3AdapterTestHarnessMocks } from "./s3AdapterTestHarness.js";
+
+function sentCommandNames(): (string | undefined)[] {
+  return awsMock.send.mock.calls.map((call) => call[0]?.constructor.name);
+}
+
+function mockExactObjectHit(key: string): void {
+  awsMock.send
+    .mockResolvedValueOnce({ ContentLength: 12, Metadata: {} })
+    .mockResolvedValueOnce({})
+    .mockResolvedValueOnce({
+      CommonPrefixes: [],
+      Contents: [{ Key: key, Size: 12 }],
+      IsTruncated: false,
+    });
+}
 
 describe("S3Adapter direct jump", () => {
   beforeEach(() => {
@@ -9,14 +24,7 @@ describe("S3Adapter direct jump", () => {
 
   it("resolves direct jumps to an exact object", async () => {
     const adapter = await createAdapter();
-    awsMock.send
-      .mockResolvedValueOnce({ ContentLength: 12, Metadata: {} })
-      .mockResolvedValueOnce({})
-      .mockResolvedValueOnce({
-        CommonPrefixes: [],
-        Contents: [{ Key: "folder/manifest.json", Size: 12 }],
-        IsTruncated: false,
-      });
+    mockExactObjectHit("folder/manifest.json");
 
     const result = await adapter.directJump(
       "conn" as ConnectionId,
@@ -29,28 +37,61 @@ describe("S3Adapter direct jump", () => {
     expect(result.selectedKey).toBe("folder/manifest.json");
   });
 
-  it("preserves leading and trailing spaces in raw direct-jump keys", async () => {
+  it("normalizes connection and bucket identity while preserving literal key spaces", async () => {
     const adapter = await createAdapter();
-    awsMock.send
-      .mockResolvedValueOnce({ ContentLength: 12, Metadata: {} })
-      .mockResolvedValueOnce({})
-      .mockResolvedValueOnce({
-        CommonPrefixes: [],
-        Contents: [{ Key: " report.txt ", Size: 12 }],
-        IsTruncated: false,
-      });
+    mockExactObjectHit(" report.txt ");
 
-    const result = await adapter.directJump("conn" as ConnectionId, "bucket", " report.txt ");
+    const result = await adapter.directJump(" conn " as ConnectionId, " bucket ", " report.txt ");
 
-    expect(awsMock.send.mock.calls[0]?.[0]?.input.Key).toBe(" report.txt ");
-    expect(result.treatedAs).toBe("object");
-    expect(result.prefix).toBe("");
-    expect(result.selectedKey).toBe(" report.txt ");
+    expect(adapter.configStoreMock.findConnection).toHaveBeenCalledWith("conn");
+    expect(awsMock.send.mock.calls[0]?.[0]?.input).toEqual(
+      expect.objectContaining({ Bucket: "bucket", Key: " report.txt " }),
+    );
+    expect(awsMock.send.mock.calls[2]?.[0]?.input).toEqual(
+      expect.objectContaining({ Bucket: "bucket", Prefix: "" }),
+    );
+    expect(result).toEqual(
+      expect.objectContaining({
+        bucket: "bucket",
+        prefix: "",
+        selectedKey: " report.txt ",
+        treatedAs: "object",
+      }),
+    );
+  });
+
+  it("preserves literal spaces in s3 URI direct-jump keys", async () => {
+    const adapter = await createAdapter();
+    mockExactObjectHit("folder/ report.txt ");
+
+    const result = await adapter.directJump(
+      "conn" as ConnectionId,
+      "bucket",
+      "s3://archive/folder/ report.txt ",
+    );
+
+    expect(awsMock.clientConfigs[0]).toEqual(expect.objectContaining({ region: "us-east-1" }));
+    expect(awsMock.send.mock.calls[0]?.[0]?.input).toEqual(
+      expect.objectContaining({ Bucket: "archive", Key: "folder/ report.txt " }),
+    );
+    expect(awsMock.send.mock.calls[2]?.[0]?.input).toEqual(
+      expect.objectContaining({ Bucket: "archive", Prefix: "folder/" }),
+    );
+    expect(result).toEqual(
+      expect.objectContaining({
+        bucket: "archive",
+        prefix: "folder/",
+        selectedKey: "folder/ report.txt ",
+        treatedAs: "object",
+      }),
+    );
   });
 
   it.each([
     ["", "bucket"],
     ["/", "bucket"],
+    ["s3://archive", "archive"],
+    ["s3://archive/", "archive"],
   ])("resolves %s direct jumps to the bucket root prefix", async (input, expectedBucket) => {
     const adapter = await createAdapter();
     awsMock.send.mockResolvedValueOnce({
@@ -61,9 +102,7 @@ describe("S3Adapter direct jump", () => {
 
     const result = await adapter.directJump("conn" as ConnectionId, "bucket", input);
 
-    expect(awsMock.send.mock.calls.map((call) => call[0]?.constructor.name)).toEqual([
-      "ListObjectsV2Command",
-    ]);
+    expect(sentCommandNames()).toEqual(["ListObjectsV2Command"]);
     expect(awsMock.send.mock.calls[0]?.[0]?.input).toEqual(
       expect.objectContaining({ Bucket: expectedBucket, Prefix: "" }),
     );
@@ -76,30 +115,34 @@ describe("S3Adapter direct jump", () => {
     );
   });
 
-  it("resolves explicit trailing-slash direct jumps as prefixes without object probes", async () => {
-    const adapter = await createAdapter();
-    awsMock.send.mockResolvedValueOnce({
-      CommonPrefixes: [{ Prefix: "logs/daily/" }],
-      Contents: [],
-      IsTruncated: false,
-    });
+  it.each([
+    ["logs/", "bucket", "logs/", "logs/daily/"],
+    ["s3://archive/folder/", "archive", "folder/", "folder/reports/"],
+  ])(
+    "resolves explicit trailing-slash %s direct jumps as prefixes without object probes",
+    async (input, expectedBucket, expectedPrefix, listedPrefix) => {
+      const adapter = await createAdapter();
+      awsMock.send.mockResolvedValueOnce({
+        CommonPrefixes: [{ Prefix: listedPrefix }],
+        Contents: [],
+        IsTruncated: false,
+      });
 
-    const result = await adapter.directJump("conn" as ConnectionId, "bucket", "logs/");
+      const result = await adapter.directJump("conn" as ConnectionId, "bucket", input);
 
-    expect(awsMock.send.mock.calls.map((call) => call[0]?.constructor.name)).toEqual([
-      "ListObjectsV2Command",
-    ]);
-    expect(awsMock.send.mock.calls[0]?.[0]?.input).toEqual(
-      expect.objectContaining({ Bucket: "bucket", Prefix: "logs/" }),
-    );
-    expect(result).toEqual(
-      expect.objectContaining({
-        bucket: "bucket",
-        prefix: "logs/",
-        treatedAs: "prefix",
-      }),
-    );
-  });
+      expect(sentCommandNames()).toEqual(["ListObjectsV2Command"]);
+      expect(awsMock.send.mock.calls[0]?.[0]?.input).toEqual(
+        expect.objectContaining({ Bucket: expectedBucket, Prefix: expectedPrefix }),
+      );
+      expect(result).toEqual(
+        expect.objectContaining({
+          bucket: expectedBucket,
+          prefix: expectedPrefix,
+          treatedAs: "prefix",
+        }),
+      );
+    },
+  );
 
   it("falls back from missing exact object to prefix listing", async () => {
     const adapter = await createAdapter();
@@ -137,9 +180,25 @@ describe("S3Adapter direct jump", () => {
         category: "access-denied",
       }),
     );
-    expect(awsMock.send.mock.calls.map((call) => call[0]?.constructor.name)).toEqual([
-      "HeadObjectCommand",
-      "GetBucketVersioningCommand",
-    ]);
+    expect(sentCommandNames()).toEqual(["HeadObjectCommand", "GetBucketVersioningCommand"]);
+  });
+
+  it("rejects malformed direct-jump identity before provider calls", async () => {
+    const adapter = await createAdapter();
+
+    await expect(adapter.directJump(" " as ConnectionId, "bucket", "report.txt")).rejects.toThrow(
+      "Connection id must not be empty.",
+    );
+    await expect(
+      adapter.directJump("conn" as ConnectionId, [] as unknown as string, "report.txt"),
+    ).rejects.toThrow("Bucket must be a string.");
+    await expect(
+      adapter.directJump("conn" as ConnectionId, "bucket", 123 as unknown as string),
+    ).rejects.toThrow("Path must be a string.");
+
+    expect(adapter.configStoreMock.findConnection).not.toHaveBeenCalled();
+    expect(adapter.secretStoreMock.loadSecret).not.toHaveBeenCalled();
+    expect(awsMock.clientConfigs).toEqual([]);
+    expect(awsMock.send).not.toHaveBeenCalled();
   });
 });

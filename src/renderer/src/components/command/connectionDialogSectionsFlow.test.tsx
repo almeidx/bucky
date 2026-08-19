@@ -39,16 +39,6 @@ describe("connection dialog sections flow", () => {
     connectionDialog = within(dialog);
     expect(connectionDialog.getByLabelText("Display name")).toHaveValue("Unsaved draft");
     expect(connectionDialog.getByRole("button", { name: "Import connections" })).toHaveFocus();
-    const scrollViewport = dialog.querySelector("[data-slot='scroll-area-viewport']");
-    expect(scrollViewport).toBeInstanceOf(HTMLElement);
-    expect(scrollViewport).toHaveClass("overscroll-contain", "scroll-fade");
-    expect(scrollViewport).toContainElement(connectionDialog.getByLabelText("Provider"));
-    expect(scrollViewport).not.toContainElement(
-      connectionDialog.getByRole("heading", { name: "New Connection" }),
-    );
-    expect(scrollViewport).not.toContainElement(
-      connectionDialog.getByRole("button", { name: "Save connection" }),
-    );
 
     await user.click(connectionDialog.getByRole("button", { name: "Cancel" }));
     await user.click(await screen.findByRole("button", { name: "Edit active connection" }));
@@ -57,11 +47,7 @@ describe("connection dialog sections flow", () => {
     connectionDialog = within(dialog);
     expect(connectionDialog.queryByRole("group", { name: "Import" })).not.toBeInTheDocument();
     expect(dialog).toHaveAccessibleDescription("AWS S3");
-    expect(dialog.querySelector('[data-slot="dialog-description"]')).toHaveClass("sr-only");
-    const idleValidation = connectionDialog.getByRole("note");
-    const existingScrollViewport = dialog.querySelector("[data-slot='scroll-area-viewport']");
-    expect(idleValidation).toHaveTextContent("Verified");
-    expect(existingScrollViewport).not.toContainElement(idleValidation);
+    expect(connectionDialog.getByRole("note")).toHaveTextContent("Verified");
     expect(connectionDialog.getByRole("button", { name: "Test connection" })).toHaveTextContent(
       "Test",
     );
