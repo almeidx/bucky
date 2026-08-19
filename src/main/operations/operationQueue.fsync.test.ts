@@ -1,149 +1,52 @@
-/* oxlint-disable vitest/require-mock-type-parameters */
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { Readable } from "node:stream";
-import { describe, expect, it, vi } from "vitest";
+import type { FileHandle } from "node:fs/promises";
+import { type Mock, describe, expect, it, vi } from "vitest";
+import { fsyncDirectory } from "./operationQueueDownloadIO.js";
 
-const fsMock = vi.hoisted(() => ({
-  openFailPaths: new Set<string>(),
-  closeFailPaths: new Set<string>(),
-  syncFailPaths: new Set<string>(),
-}));
+const openMock = vi.hoisted(() => vi.fn<(path: string) => Promise<FileHandle>>());
 
 vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs/promises")>();
+  return { ...actual, open: openMock };
+});
+
+type HandleStub = {
+  close: Mock<() => Promise<void>>;
+  sync: Mock<() => Promise<void>>;
+};
+
+function makeHandle(failing?: "sync" | "close"): HandleStub {
   return {
-    ...actual,
-    open: vi.fn(async (...args: Parameters<typeof actual.open>) => {
-      const [path] = args;
-      if (typeof path === "string" && fsMock.openFailPaths.has(path)) {
-        throw new Error("directory open failed");
+    close: vi.fn<() => Promise<void>>(async () => {
+      if (failing === "close") {
+        throw new Error("directory close failed");
       }
-      const handle = await actual.open(...args);
-      if (typeof path !== "string" || !fsMock.closeFailPaths.has(path)) {
-        if (typeof path === "string" && fsMock.syncFailPaths.has(path)) {
-          return new Proxy(handle, {
-            get(target, property, receiver) {
-              if (property === "sync") {
-                return async () => {
-                  throw new Error("directory sync failed");
-                };
-              }
-              const value = Reflect.get(target, property, receiver);
-              return typeof value === "function" ? value.bind(target) : value;
-            },
-          });
-        }
-        return handle;
+    }),
+    sync: vi.fn<() => Promise<void>>(async () => {
+      if (failing === "sync") {
+        throw new Error("directory sync failed");
       }
-      return new Proxy(handle, {
-        get(target, property, receiver) {
-          if (property === "close") {
-            return async () => {
-              await target.close();
-              throw new Error("directory close failed");
-            };
-          }
-          const value = Reflect.get(target, property, receiver);
-          return typeof value === "function" ? value.bind(target) : value;
-        },
-      });
     }),
   };
-});
+}
 
-import { mkdtemp, readFile, rm } from "node:fs/promises";
-import type { ConnectionId } from "../../shared/types.js";
-import type { Logger } from "../logging/logger.js";
-import { OperationQueue } from "./operationQueue.js";
-import { waitForReport } from "./operationQueueTestUtils.js";
-import type { S3Adapter } from "../s3/s3Adapter.js";
+describe("fsyncDirectory best-effort durability", () => {
+  it.each([
+    { failing: undefined, name: "the directory handle syncs and closes cleanly" },
+    { failing: "sync" as const, name: "the directory sync fails" },
+    { failing: "close" as const, name: "the directory handle close fails" },
+  ])("never rejects when $name", async (row) => {
+    const handle = makeHandle(row.failing);
+    openMock.mockResolvedValue(handle as unknown as FileHandle);
 
-const connectionId = "conn" as ConnectionId;
+    await expect(fsyncDirectory("/downloads")).resolves.toBeUndefined();
 
-describe("OperationQueue directory sync fallback", () => {
-  it("keeps completed downloads succeeded when best-effort directory open fails", async () => {
-    await expectDownloadSucceedsWhenDirectorySyncFallbackFails(
-      "bucky-dir-sync-open-",
-      fsMock.openFailPaths,
-    );
+    expect(handle.sync).toHaveBeenCalledTimes(1);
+    expect(handle.close).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps completed downloads succeeded when best-effort directory handle close fails", async () => {
-    await expectDownloadSucceedsWhenDirectorySyncFallbackFails(
-      "bucky-dir-sync-close-",
-      fsMock.closeFailPaths,
-    );
-  });
+  it("never rejects when the directory handle cannot be opened", async () => {
+    openMock.mockRejectedValue(new Error("directory open failed"));
 
-  it("keeps completed downloads succeeded when best-effort directory sync fails", async () => {
-    await expectDownloadSucceedsWhenDirectorySyncFallbackFails(
-      "bucky-dir-sync-fail-",
-      fsMock.syncFailPaths,
-    );
+    await expect(fsyncDirectory("/downloads")).resolves.toBeUndefined();
   });
 });
-
-async function expectDownloadSucceedsWhenDirectorySyncFallbackFails(
-  tempPrefix: string,
-  failingPaths: Set<string>,
-): Promise<void> {
-  const root = await mkdtemp(join(tmpdir(), tempPrefix));
-  failingPaths.add(root);
-  try {
-    const send = vi
-      .fn()
-      .mockResolvedValueOnce({
-        ContentLength: 5,
-        ETag: '"5d41402abc4b2a76b9719d911017c592"',
-      })
-      .mockResolvedValueOnce({
-        Body: Readable.from(["hello"]),
-      });
-    const adapter = makeAdapter({
-      bundle: vi.fn(async () => ({
-        client: { send },
-        connection: {},
-        secret: {},
-      })) as unknown as S3Adapter["bundle"],
-    });
-    const queue = new OperationQueue(adapter, makeLogger());
-    const report = await queue.startDownload({
-      connectionId,
-      bucket: "bucket",
-      keys: ["file.txt"],
-      prefixes: [],
-      destination: root,
-      conflictPolicy: "overwrite",
-    });
-
-    await waitForReport(queue, report.id, {
-      label: "download succeeds despite directory sync fallback failure",
-    });
-
-    expect(await readFile(join(root, "file.txt"), "utf8")).toBe("hello");
-    expect(queue.transfers[0]).toEqual(
-      expect.objectContaining({
-        status: "succeeded",
-        message: "Download complete.",
-      }),
-    );
-  } finally {
-    failingPaths.delete(root);
-    await rm(join(root, "file.txt"), { force: true });
-    await rm(root, { recursive: true, force: true });
-  }
-}
-
-function makeAdapter(overrides: Partial<S3Adapter> = {}): S3Adapter {
-  return {
-    bundle: vi.fn(),
-    ...overrides,
-  } as unknown as S3Adapter;
-}
-
-function makeLogger(): Logger {
-  return {
-    warn: vi.fn(),
-  } as unknown as Logger;
-}

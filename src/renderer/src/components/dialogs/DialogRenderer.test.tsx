@@ -1,110 +1,84 @@
 /* @vitest-environment happy-dom */
-import { cleanup, render } from "@testing-library/react";
+import "@testing-library/jest-dom/vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ReactNode } from "react";
 import { resetDialog, setDialog } from "../../state/dialogStore.js";
 import { resetRendererSnapshot, setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { makeConnection, makeSnapshot, makeTab } from "../app/appRenderPropsStateTestFixtures.js";
 import { DialogRenderer } from "./DialogRenderer.js";
-import type { DialogRendererContentProps, DialogRendererProps } from "./DialogRenderer.types.js";
-
-const dialogContentMock = vi.hoisted(() => vi.fn<(props: DialogRendererContentProps) => void>());
-const confirmationFrameMock = vi.hoisted(() => vi.fn<(kind: string) => void>());
-
-vi.mock("./DialogContent.js", () => ({
-  DialogContent({ props }: { props: DialogRendererContentProps }) {
-    dialogContentMock(props);
-    return null;
-  },
-}));
-
-vi.mock("./DialogFrame.js", () => ({
-  DialogFrame({ children }: { children: ReactNode }) {
-    return children;
-  },
-}));
-
-vi.mock("./ConfirmationDialogFrame.js", () => ({
-  ConfirmationDialogFrame({ children, dialog }: { children: ReactNode; dialog: { kind: string } }) {
-    confirmationFrameMock(dialog.kind);
-    return children;
-  },
-}));
+import type { DialogRendererProps } from "./DialogRenderer.types.js";
 
 describe("DialogRenderer", () => {
   afterEach(() => {
     cleanup();
-    dialogContentMock.mockClear();
-    confirmationFrameMock.mockClear();
     resetDialog();
     resetRendererSnapshot();
   });
 
-  it("derives connection removal sources from the active renderer tab", () => {
+  it("renders connection edits in a plain dialog that removes the active tab's connection", async () => {
     const connection = makeConnection();
     const tab = makeTab(connection.id);
     setRendererSnapshot(makeSnapshot(connection, tab));
-    setDialog({ kind: "connection" });
+    setDialog({ kind: "connection", connection });
+    const props = dialogProps();
 
-    render(<DialogRenderer {...dialogProps()} />);
+    render(<DialogRenderer {...props} />);
 
-    expect(dialogContentMock).toHaveBeenCalledOnce();
-    expect(dialogContentMock.mock.calls[0]?.[0].connectionRemovalSource).toEqual({
-      tabId: tab.id,
-      connectionId: tab.connectionId,
-      bucket: tab.bucket,
-      prefix: tab.prefix,
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Remove connection" }));
+
+    expect(props.setDialog).toHaveBeenCalledWith({
+      kind: "confirm-remove-connection",
+      connection,
+      source: {
+        tabId: tab.id,
+        connectionId: tab.connectionId,
+        bucket: tab.bucket,
+        prefix: tab.prefix,
+      },
     });
-    expect(confirmationFrameMock).not.toHaveBeenCalled();
   });
 
   it("routes destructive confirmations through the alert dialog frame", () => {
     const connection = makeConnection();
-    const tab = makeTab(connection.id);
-    setRendererSnapshot(makeSnapshot(connection, tab));
+    setRendererSnapshot(makeSnapshot(connection, makeTab(connection.id)));
     setDialog({ connection, kind: "confirm-remove-connection" });
 
     render(<DialogRenderer {...dialogProps()} />);
 
-    expect(confirmationFrameMock).toHaveBeenCalledOnce();
-    expect(confirmationFrameMock).toHaveBeenCalledWith("confirm-remove-connection");
+    expect(screen.getByRole("alertdialog", { name: "Remove Connection" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
 
 function dialogProps(): DialogRendererProps {
+  const action = vi.fn<() => Promise<undefined>>(async () => undefined);
   return {
     importUnavailableMessage: "Imports unavailable.",
     setDialog: vi.fn<DialogRendererProps["setDialog"]>(),
-    saveConnection: vi.fn<DialogRendererProps["saveConnection"]>(async () => undefined),
-    confirmDelete: vi.fn<DialogRendererProps["confirmDelete"]>(async () => undefined),
-    confirmCreateObject: vi.fn<DialogRendererProps["confirmCreateObject"]>(async () => undefined),
-    confirmRename: vi.fn<DialogRendererProps["confirmRename"]>(async () => undefined),
-    confirmTags: vi.fn<DialogRendererProps["confirmTags"]>(async () => undefined),
-    confirmMetadata: vi.fn<DialogRendererProps["confirmMetadata"]>(async () => undefined),
-    confirmPresign: vi.fn<DialogRendererProps["confirmPresign"]>(async () => undefined),
+    saveConnection: action,
+    confirmDelete: action,
+    confirmCreateObject: action,
+    confirmRename: action,
+    confirmTags: action,
+    confirmMetadata: action,
+    confirmPresign: action,
     copyPresignedUrl: vi.fn<DialogRendererProps["copyPresignedUrl"]>(),
-    chooseDownloadFileDestination: vi.fn<DialogRendererProps["chooseDownloadFileDestination"]>(
-      async () => undefined,
-    ),
-    chooseDownloadDestination: vi.fn<DialogRendererProps["chooseDownloadDestination"]>(
-      async () => undefined,
-    ),
-    confirmDownload: vi.fn<DialogRendererProps["confirmDownload"]>(async () => undefined),
-    confirmUpload: vi.fn<DialogRendererProps["confirmUpload"]>(async () => undefined),
-    confirmLoadAll: vi.fn<DialogRendererProps["confirmLoadAll"]>(async () => undefined),
-    confirmRowSoftCeiling: vi.fn<DialogRendererProps["confirmRowSoftCeiling"]>(
-      async () => undefined,
-    ),
-    confirmRegionAdoption: vi.fn<DialogRendererProps["confirmRegionAdoption"]>(
-      async () => undefined,
-    ),
-    confirmRemoveConnection: vi.fn<DialogRendererProps["confirmRemoveConnection"]>(
-      async () => undefined,
-    ),
-    confirmDeleteBucket: vi.fn<DialogRendererProps["confirmDeleteBucket"]>(async () => undefined),
-    importCandidate: vi.fn<DialogRendererProps["importCandidate"]>(async () => undefined),
-    loadImportCandidates: vi.fn<DialogRendererProps["loadImportCandidates"]>(async () => undefined),
-    saveManualBucket: vi.fn<DialogRendererProps["saveManualBucket"]>(async () => undefined),
-    testConnection: vi.fn<DialogRendererProps["testConnection"]>(async () => undefined),
+    chooseDownloadFileDestination: action,
+    chooseDownloadDestination: action,
+    confirmDownload: action,
+    confirmUpload: action,
+    confirmLoadAll: action,
+    confirmRowSoftCeiling: action,
+    confirmRegionAdoption: action,
+    confirmRemoveConnection: action,
+    confirmDeleteBucket: action,
+    importCandidate: action,
+    loadImportCandidates: action,
+    saveManualBucket: action,
+    testConnection: action,
   };
 }

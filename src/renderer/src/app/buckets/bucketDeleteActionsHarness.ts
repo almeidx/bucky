@@ -80,7 +80,7 @@ export function createHarness(
     page = typeof update === "function" ? update(page) : update;
   });
   const setPreview = vi.fn<(update: ObjectDetailsUpdater<PreviewResult>) => void>();
-  const actions = createBucketDeleteActions({
+  const actionOptions: BucketDeleteActionsOptions = {
     api,
     applyConfigSnapshot,
     applySnapshot,
@@ -99,7 +99,8 @@ export function createHarness(
     setDialog,
     setObjectPage,
     setPreview,
-  });
+  };
+  const actions = createBucketDeleteActions(actionOptions);
 
   return {
     actions,
@@ -117,11 +118,16 @@ export function createHarness(
     get dialog() {
       return dialog;
     },
+    invalidateBucketListRequest,
+    options: actionOptions,
     get page() {
       return page;
     },
-    invalidateBucketListRequest,
+    setBucketListNotice,
+    setBuckets,
+    setDialog,
     setFocusedRowId,
+    setObjectPage,
     setPreview,
     setSelectedIndexAnchor,
   };

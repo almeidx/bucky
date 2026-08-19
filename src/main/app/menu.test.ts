@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { IpcMainEvent, MenuItemConstructorOptions } from "electron";
 import type { NativeMenuState } from "../../shared/types.js";
-import { INITIAL_NATIVE_MENU_STATE } from "./nativeMenuState.js";
+import { INITIAL_NATIVE_MENU_STATE, parseNativeMenuState } from "./nativeMenuState.js";
 
 const electronMock = vi.hoisted(() => {
   const listeners = new Map<string, (event: IpcMainEvent, value: unknown) => void>();
@@ -200,6 +200,31 @@ describe("application menu", () => {
     expect(electronMock.ipcMain.off).toHaveBeenCalledWith("menu:state", listener);
     expect(electronMock.listeners.has("menu:state")).toBe(false);
     expect(() => installApplicationMenu(getMainWindow)).not.toThrow();
+  });
+});
+
+describe("native menu state", () => {
+  it("accepts a complete renderer state", () => {
+    const state = {
+      ...INITIAL_NATIVE_MENU_STATE,
+      ready: true,
+      activeTab: true,
+      selectedRowCount: 2,
+    };
+
+    expect(parseNativeMenuState(state)).toEqual(state);
+  });
+
+  it.each([
+    { name: "a missing payload", state: undefined },
+    { name: "a non-boolean flag", state: { ...INITIAL_NATIVE_MENU_STATE, ready: "yes" } },
+    { name: "a negative row count", state: { ...INITIAL_NATIVE_MENU_STATE, selectedRowCount: -1 } },
+    {
+      name: "a fractional row count",
+      state: { ...INITIAL_NATIVE_MENU_STATE, loadedRowCount: 1.5 },
+    },
+  ])("rejects renderer state with $name", ({ state }) => {
+    expect(parseNativeMenuState(state)).toBeUndefined();
   });
 });
 

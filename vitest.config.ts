@@ -12,12 +12,11 @@ const sharedTestOptions = {
 // and the mock silently never applies. Add any new vi.mock-using renderer test
 // file here.
 const moduleMockingRendererTests = [
-  "src/renderer/src/components/app/AppCommandPaletteOverlay.test.tsx",
   "src/renderer/src/components/app/AppShell.test.tsx",
   "src/renderer/src/components/app/AppWorkspace.test.tsx",
+  "src/renderer/src/components/app/appOverlays.test.tsx",
   "src/renderer/src/components/browser/object-table/useObjectTableRenderModel.test.tsx",
   "src/renderer/src/components/browser/object-table/useObjectTableVirtualizer.test.tsx",
-  "src/renderer/src/components/dialogs/DialogRenderer.test.tsx",
   "src/renderer/src/components/transfers/useDownloadActions.test.tsx",
 ];
 

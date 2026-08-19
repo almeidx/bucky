@@ -1,11 +1,18 @@
-import { vi } from "vitest";
+import { act, waitFor } from "@testing-library/react";
+import { expect, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
-import type { AppState, BrowseTabState } from "../../../../../shared/types.js";
-import { connectionId, makeState } from "../../../test/appTestHarness.js";
+import type { AppState, BrowseTabState, RendererSnapshot } from "../../../../../shared/types.js";
+import {
+  connectionId,
+  makeActiveTabSwitchSnapshot,
+  makeState,
+  renderWithMockApi,
+} from "../../../test/appTestHarness.js";
 
 export type ListPrefix = BuckyApi["listPrefix"];
 export type ListPrefixRequest = Parameters<ListPrefix>[0];
 export type ListPrefixResult = Awaited<ReturnType<ListPrefix>>;
+export type ListPrefixMock = ReturnType<typeof parentNavigationListPrefix>;
 
 export function parentNavigationState(selectedKey = "configs/database/item.json"): AppState {
   return makeState({
@@ -62,5 +69,41 @@ export function parentNavigationTargetTab(tab: BrowseTabState): BrowseTabState {
       },
     ],
     historyForward: [],
+  };
+}
+
+export async function renderParentNavigationWithSnapshotControl(
+  state: AppState,
+  listPrefix: ListPrefixMock,
+): Promise<{ api: BuckyApi; switchActiveTab(): void }> {
+  let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
+  const switchedSnapshot = makeActiveTabSwitchSnapshot(state);
+  const { api } = await renderWithMockApi({
+    appState: state,
+    api: {
+      listPrefix,
+      onSnapshotChanged: vi.fn<BuckyApi["onSnapshotChanged"]>((callback) => {
+        pushSnapshot = callback;
+        return () => undefined;
+      }),
+    },
+  });
+  await waitFor(() =>
+    expect(listPrefix).toHaveBeenCalledWith(
+      expect.objectContaining({ prefix: "configs/database/" }),
+    ),
+  );
+  await waitFor(() => expect(api.updateTab).toHaveBeenCalled());
+  await waitFor(() => expect(pushSnapshot).toBeDefined());
+  vi.mocked(api.updateTab).mockClear();
+  listPrefix.mockClear();
+
+  return {
+    api,
+    switchActiveTab(): void {
+      act(() => {
+        pushSnapshot?.(switchedSnapshot);
+      });
+    },
   };
 }

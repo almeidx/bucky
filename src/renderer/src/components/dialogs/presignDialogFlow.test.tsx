@@ -1,9 +1,11 @@
 /* @vitest-environment happy-dom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { MAX_SIGV4_PRESIGN_SECONDS } from "../../../../shared/constants.js";
+import type { NormalizedError } from "../../../../shared/types.js";
 import {
   chooseInspectorAction,
   connectionId,
@@ -11,6 +13,13 @@ import {
   renderWithMockApi,
   selectManifest,
 } from "../../test/appTestHarness.js";
+
+const presignError: NormalizedError = {
+  category: "session-expired",
+  title: "Session expired",
+  message: "The session token is expired.",
+  hint: "Refresh credentials and try again.",
+};
 
 describe("presign dialog flow", () => {
   installAppTestHooks();
@@ -31,6 +40,11 @@ describe("presign dialog flow", () => {
     await chooseInspectorAction(user, "Create presigned URL");
     await waitFor(() => expect(screen.getByLabelText("Expiration seconds")).toHaveFocus());
     expect(screen.getByRole("button", { name: "Cancel" })).not.toHaveFocus();
+    expect(screen.getByLabelText("Expiration seconds")).toHaveAttribute("min", "1");
+    expect(screen.getByLabelText("Expiration seconds")).toHaveAttribute(
+      "max",
+      String(MAX_SIGV4_PRESIGN_SECONDS),
+    );
     await user.clear(screen.getByLabelText("Expiration seconds"));
     await user.type(screen.getByLabelText("Expiration seconds"), "900");
     await user.type(screen.getByLabelText("Download filename"), "manifest.json");
@@ -65,4 +79,52 @@ describe("presign dialog flow", () => {
       await screen.findAllByText("Copy presigned URL failed: Clipboard locked."),
     ).not.toHaveLength(0);
   });
+
+  it.each([
+    {
+      case: "normalized errors",
+      rejection: presignError,
+      message: "The session token is expired.",
+      hiddenText: "Presigned URL generation failed.",
+    },
+    {
+      case: "raw string rejections",
+      rejection: "signer closed unexpectedly",
+      message: "Presigned URL generation failed.",
+      hiddenText: "signer closed unexpectedly",
+    },
+    {
+      case: "Error rejections",
+      rejection: new Error("Signing key unavailable."),
+      message: "Signing key unavailable.",
+      hiddenText: "Presigned URL generation failed.",
+    },
+  ])(
+    "surfaces $case from presigned URL generation without closing the dialog",
+    async ({ rejection, message, hiddenText }) => {
+      const { api } = await renderWithMockApi();
+      const user = userEvent.setup();
+      vi.mocked(api.presign).mockRejectedValueOnce(rejection);
+      await selectManifest(user);
+
+      await chooseInspectorAction(user, "Create presigned URL");
+      await user.clear(screen.getByLabelText("Expiration seconds"));
+      await user.type(screen.getByLabelText("Expiration seconds"), "0");
+      await user.click(screen.getByLabelText("Generate presigned URL"));
+
+      await waitFor(() =>
+        expect(api.presign).toHaveBeenCalledWith(
+          expect.objectContaining({
+            expiresInSeconds: 1,
+          }),
+        ),
+      );
+      const dialog = screen.getByRole("dialog", { name: "Presigned GET" });
+      const alert = await within(dialog).findByRole("alert", { name: "Action failed" });
+      expect(alert).toHaveTextContent(message);
+      expect(screen.queryByText(hiddenText)).not.toBeInTheDocument();
+      expect(screen.getByLabelText("Expiration seconds")).toHaveValue(1);
+      expect(screen.queryByLabelText("Presigned URL")).not.toBeInTheDocument();
+    },
+  );
 });

@@ -1,0 +1,467 @@
+/* @vitest-environment happy-dom */
+/* oxlint-disable vitest/require-mock-type-parameters */
+import "@testing-library/jest-dom/vitest";
+import { screen, within } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import type { BuckyApi } from "../../../../preload/api.js";
+import type {
+  NormalizedError,
+  OperationId,
+  OperationKind,
+  OperationStatus,
+  TransferId,
+  TransferItem,
+} from "../../../../shared/types.js";
+import {
+  connectionId,
+  installAppTestHooks,
+  nextTick,
+  renderWithMockApi,
+} from "../../test/appTestHarness.js";
+import {
+  operationReport,
+  renderLiveOperationReports,
+  renderRestoredOperationReports,
+} from "./transferDrawerOperationActionsFlowTestHelpers.js";
+
+function downloadTransfer(patch: Omit<Partial<TransferItem>, "id"> & { id: string }): TransferItem {
+  return {
+    operationId: `op_${patch.id}` as OperationId,
+    kind: "download",
+    status: "running",
+    connectionId,
+    bucket: "example-backups",
+    key: "running-object.bin",
+    bytesDone: 0,
+    attempts: 1,
+    message: "Downloading.",
+    ...patch,
+    id: patch.id as TransferId,
+  };
+}
+
+const queuedDownload = (id: string): TransferItem =>
+  downloadTransfer({
+    id,
+    status: "queued",
+    key: "queued-object.bin",
+    attempts: 0,
+    message: "Queued.",
+  });
+
+const runningDownload = (id: string): TransferItem =>
+  downloadTransfer({ id, bytesDone: 1024, bytesTotal: 4096 });
+
+const failedDownload = (id: string): TransferItem =>
+  downloadTransfer({
+    id,
+    status: "failed",
+    key: "manifest.json",
+    destination: "/tmp/default-downloads/manifest.json",
+    bytesDone: 3,
+    bytesTotal: 5,
+    message: "Network dropped.",
+  });
+
+const succeededDownload = (): TransferItem =>
+  downloadTransfer({
+    id: "transfer_done",
+    status: "succeeded",
+    key: "manifest.json",
+    destination: "/tmp/default-downloads/manifest.json",
+    bytesDone: 3481,
+    bytesTotal: 3481,
+    message: "Download complete.",
+  });
+
+interface TransferActionCase {
+  action: string;
+  method: "cancelTransfer" | "retryTransfer";
+  transfers: () => TransferItem[];
+  clicks: { label: string; id: string }[];
+}
+
+const transferActionCases: TransferActionCase[] = [
+  {
+    action: "cancel",
+    method: "cancelTransfer",
+    transfers: () => [queuedDownload("transfer_queued"), runningDownload("transfer_running")],
+    clicks: [
+      { label: "Cancel transfer queued-object.bin", id: "transfer_queued" },
+      { label: "Cancel transfer running-object.bin", id: "transfer_running" },
+    ],
+  },
+  {
+    action: "retry",
+    method: "retryTransfer",
+    transfers: () => [failedDownload("transfer_failed")],
+    clicks: [{ label: "Retry manifest.json", id: "transfer_failed" }],
+  },
+];
+
+interface TransferFailureCase {
+  action: string;
+  method: "cancelTransfer" | "retryTransfer";
+  id: string;
+  label: string;
+  status: string;
+  transfer: () => TransferItem;
+  failingApi: () => Partial<BuckyApi>;
+}
+
+const transferFailureCases: TransferFailureCase[] = [
+  {
+    action: "cancel",
+    method: "cancelTransfer",
+    id: "transfer_cancel_failed",
+    label: "Cancel transfer running-object.bin",
+    status: "Cancel transfer failed: Cancel context expired.",
+    transfer: () => runningDownload("transfer_cancel_failed"),
+    failingApi: () => ({
+      cancelTransfer: vi.fn(async () => {
+        throw new Error("Cancel context expired.");
+      }),
+    }),
+  },
+  {
+    action: "retry",
+    method: "retryTransfer",
+    id: "transfer_retry_failed",
+    label: "Retry manifest.json",
+    status: "Retry transfer failed: Partial file missing.",
+    transfer: () => failedDownload("transfer_retry_failed"),
+    failingApi: () => ({
+      retryTransfer: vi.fn(async () => {
+        throw new Error("Partial file missing.");
+      }),
+    }),
+  },
+];
+
+interface OperationCancelCase {
+  id: string;
+  kind: OperationKind;
+  status: OperationStatus;
+  summary: string;
+  itemCount: number;
+  succeeded: number;
+  label: string;
+}
+
+const operationCancelCases: OperationCancelCase[] = [
+  {
+    id: "op_cancel_batch",
+    kind: "delete",
+    status: "running",
+    summary: "Delete running: deleting 2 of 10 discovered object(s).",
+    itemCount: 2,
+    succeeded: 2,
+    label: "Cancel delete operation",
+  },
+  {
+    id: "op_cancel_queued",
+    kind: "tag-edit",
+    status: "queued",
+    summary: "Tag edit queued.",
+    itemCount: 0,
+    succeeded: 0,
+    label: "Cancel tag edit operation",
+  },
+];
+
+describe("transfer drawer actions flow", () => {
+  installAppTestHooks();
+
+  it.each(transferActionCases)(
+    "offers $action actions for eligible transfers",
+    async ({ method, transfers, clicks }) => {
+      const { api } = await renderWithMockApi({ transfers: transfers() });
+      const user = userEvent.setup();
+
+      await user.click(await screen.findByLabelText(clicks[0]!.label));
+      for (const click of clicks.slice(1)) {
+        await user.click(screen.getByLabelText(click.label));
+      }
+
+      for (const click of clicks) {
+        expect(api[method]).toHaveBeenCalledWith(click.id);
+      }
+    },
+  );
+
+  it.each(transferFailureCases)(
+    "surfaces failed transfer $action actions in the browser status",
+    async ({ method, id, label, status, transfer, failingApi }) => {
+      const unhandled: unknown[] = [];
+      const onUnhandled = (reason: unknown): void => {
+        unhandled.push(reason);
+      };
+      const { api } = await renderWithMockApi({
+        transfers: [transfer()],
+        api: failingApi(),
+      });
+      const user = userEvent.setup();
+      process.on("unhandledRejection", onUnhandled);
+      try {
+        await user.click(await screen.findByLabelText(label));
+
+        expect(api[method]).toHaveBeenCalledWith(id);
+        expect(await screen.findByText(status)).toBeInTheDocument();
+        await nextTick();
+        expect(unhandled).toEqual([]);
+      } finally {
+        process.off("unhandledRejection", onUnhandled);
+      }
+    },
+  );
+
+  it.each(operationCancelCases)(
+    "cancels a $status operation from the transfer drawer report",
+    async ({ id, kind, status, summary, itemCount, succeeded, label }) => {
+      const report = operationReport({
+        id,
+        kind,
+        status,
+        summary,
+        itemCount,
+        succeeded,
+        failed: 0,
+      });
+      const { api } = await renderLiveOperationReports([report]);
+      const user = userEvent.setup();
+
+      await user.click(await screen.findByLabelText(label));
+
+      expect(api.cancelOperation).toHaveBeenCalledWith(id);
+    },
+  );
+
+  it("surfaces failed operation cancellation actions in the browser status", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    const report = operationReport({
+      id: "op_cancel_failed",
+      kind: "delete",
+      status: "running",
+      summary: "Delete running: deleting 2 of 10 discovered object(s).",
+      itemCount: 2,
+      succeeded: 2,
+      failed: 0,
+    });
+    const { api } = await renderLiveOperationReports([report], {
+      cancelOperation: vi.fn(async () => {
+        throw new Error("Cancel request rejected.");
+      }),
+    });
+    const user = userEvent.setup();
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      await user.click(await screen.findByLabelText("Cancel delete operation"));
+
+      expect(api.cancelOperation).toHaveBeenCalledWith("op_cancel_failed");
+      expect(
+        await screen.findByText("Cancel operation failed: Cancel request rejected."),
+      ).toBeInTheDocument();
+      await nextTick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
+  it("does not offer operation cancellation for canceling or terminal reports", async () => {
+    const user = userEvent.setup();
+    const reports = [
+      operationReport({
+        id: "op_canceling",
+        kind: "delete",
+        status: "canceling",
+        summary: "Cancel requested.",
+        itemCount: 2,
+        succeeded: 1,
+        failed: 0,
+      }),
+      operationReport({
+        id: "op_succeeded",
+        kind: "rename",
+        status: "succeeded",
+        summary: "rename finished: 1 succeeded, 0 failed, 0 canceled, 0 skipped.",
+        succeeded: 1,
+        failed: 0,
+      }),
+      operationReport({
+        id: "op_failed",
+        kind: "metadata-rewrite",
+        status: "failed",
+        summary: "metadata rewrite finished: 0 succeeded, 1 failed, 0 canceled, 0 skipped.",
+      }),
+    ];
+    const { api } = await renderLiveOperationReports(reports);
+
+    const deleteReport = await screen.findByRole("article", { name: "Delete" });
+    const metadataRewriteReport = screen.getByRole("article", { name: "Metadata Rewrite" });
+    expect(
+      within(deleteReport).getByText("Canceling", {
+        selector: '[data-slot="card-title"] [data-slot="badge"]',
+      }),
+    ).toBeVisible();
+    expect(
+      within(metadataRewriteReport).getByText("Failed", {
+        selector: '[data-slot="card-title"] [data-slot="badge"]',
+      }),
+    ).toBeVisible();
+    expect(screen.queryByLabelText("Cancel delete operation")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Cancel rename operation")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Cancel metadata rewrite operation")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: /History/u }));
+    const renameReport = screen.getByRole("article", { name: "Rename" });
+    expect(
+      within(renameReport).getByText("Succeeded", {
+        selector: '[data-slot="card-title"] [data-slot="badge"]',
+      }),
+    ).toBeVisible();
+    expect(screen.queryByLabelText("Cancel rename operation")).not.toBeInTheDocument();
+    expect(api.cancelOperation).not.toHaveBeenCalled();
+  });
+
+  it("retries failed operation reports with live retry context", async () => {
+    const report = operationReport({
+      id: "op_retryable",
+      kind: "rename",
+      retryable: true,
+      summary: "rename finished: 0 succeeded, 1 failed, 0 canceled, 0 skipped.",
+      details: [
+        {
+          key: "old/source.txt",
+          targetKey: "new/source.txt",
+          status: "failed",
+          message: "Access denied.",
+        },
+      ],
+    });
+    const { api } = await renderLiveOperationReports([report]);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByLabelText("Retry rename operation"));
+
+    expect(api.retryOperation).toHaveBeenCalledWith("op_retryable");
+  });
+
+  it("surfaces failed operation retry actions in the browser status", async () => {
+    const report = operationReport({
+      id: "op_retry_failed",
+      kind: "delete",
+      retryable: true,
+      summary: "delete finished: 0 succeeded, 1 failed, 0 canceled, 0 skipped.",
+      details: [
+        {
+          key: "old/source.txt",
+          status: "failed",
+          message: "Delete failed.",
+        },
+      ],
+    });
+    const { api } = await renderLiveOperationReports([report], {
+      retryOperation: vi.fn(async () => {
+        throw new Error("Retry context expired.");
+      }),
+    });
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByLabelText("Retry delete operation"));
+
+    expect(api.retryOperation).toHaveBeenCalledWith("op_retry_failed");
+    expect(
+      await screen.findByText("Retry operation failed: Retry context expired."),
+    ).toBeInTheDocument();
+  });
+
+  it("does not offer operation retry for restored reports without live retry context", async () => {
+    const report = operationReport({
+      id: "op_restored_failed",
+      kind: "rename",
+      summary: "rename finished: 0 succeeded, 1 failed, 0 canceled, 0 skipped.",
+      details: [
+        {
+          key: "old/source.txt",
+          targetKey: "new/source.txt",
+          status: "failed",
+          message: "Access denied.",
+        },
+      ],
+    });
+
+    await renderRestoredOperationReports([report]);
+
+    const reportView = within(await screen.findByRole("article", { name: "Rename" }));
+    expect(
+      reportView.getByText("Failed", {
+        selector: '[data-slot="card-title"] [data-slot="badge"]',
+      }),
+    ).toBeVisible();
+    expect(screen.queryByLabelText("Retry rename operation")).not.toBeInTheDocument();
+  });
+
+  it("offers completed download open, reveal, and copy path actions", async () => {
+    const { api } = await renderWithMockApi({ transfers: [succeededDownload()] });
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+
+    await user.click(await screen.findByRole("button", { name: "Toggle recent transfers (1)" }));
+    await screen.findByLabelText("Reveal manifest.json");
+    await user.click(screen.getByLabelText("Reveal manifest.json"));
+    await user.click(screen.getByLabelText("Open manifest.json"));
+    await user.click(screen.getByLabelText("Copy local path for manifest.json"));
+
+    expect(api.revealPath).toHaveBeenCalledWith("/tmp/default-downloads/manifest.json");
+    expect(api.openPath).toHaveBeenCalledWith("/tmp/default-downloads/manifest.json");
+    expect(writeText).toHaveBeenCalledWith("/tmp/default-downloads/manifest.json");
+  });
+
+  it("surfaces completed download local action failures", async () => {
+    const openPath = vi.fn(async () => {
+      throw {
+        category: "access-denied",
+        title: "Open blocked",
+        message: "Portal denied local file access.",
+        hint: "Allow desktop portal access for the selected path.",
+      } satisfies NormalizedError;
+    });
+    const revealPath = vi.fn(async () => {
+      throw "Portal request failed.";
+    });
+    await renderWithMockApi({
+      api: {
+        openPath,
+        revealPath,
+      },
+      transfers: [succeededDownload()],
+    });
+    const user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(
+      new Error("Clipboard denied."),
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Toggle recent transfers (1)" }));
+    await screen.findByLabelText("Reveal manifest.json");
+    await user.click(screen.getByLabelText("Open manifest.json"));
+
+    expect(
+      await screen.findByText("Open local path failed: Portal denied local file access."),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByLabelText("Reveal manifest.json"));
+    expect(
+      await screen.findByText("Reveal local path failed: Portal request failed."),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByLabelText("Copy local path for manifest.json"));
+    expect(
+      await screen.findByText("Copy local path failed: Clipboard denied."),
+    ).toBeInTheDocument();
+  });
+});

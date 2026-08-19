@@ -2,7 +2,14 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import type { OperationId, OperationReport } from "../../shared/types.js";
 import { runUploadTransfer } from "./operationQueueUploadRunner.js";
+import {
+  createUploadOperationProgressState,
+  queueUpload,
+  updateUploadOperationProgress,
+  type UploadOperationProgressHost,
+} from "./operationQueueUploadProgressState.js";
 import {
   connectionId,
   drainReadable,
@@ -137,4 +144,60 @@ describe("operationQueueUploadRunner", () => {
       await rm(root, { force: true, recursive: true });
     }
   });
+
+  it.each([
+    {
+      name: "updates upload summaries from queued counts and byte progress",
+      bytes: { done: 3, total: 5 },
+      queued: 2,
+      succeeded: 1,
+      summary: "Upload running: 2 queued, 1 complete, 3 B / 5 B uploaded.",
+    },
+    {
+      name: "formats unknown byte totals",
+      bytes: { done: 4 },
+      queued: 1,
+      succeeded: 0,
+      summary: "Upload running: 1 queued, 0 complete, 4 B uploaded.",
+    },
+  ])("$name", ({ bytes, queued, succeeded, summary }) => {
+    const report = makeUploadReport({ succeeded });
+    const progress = createUploadOperationProgressState();
+    const host = makeProgressHost(bytes);
+
+    for (let index = 0; index < queued; index += 1) {
+      queueUpload(progress);
+    }
+    updateUploadOperationProgress(host, report, progress);
+
+    expect(host.updateReportSummary).toHaveBeenCalledWith(report, summary);
+  });
 });
+
+function makeProgressHost(bytes: { done: number; total?: number }): UploadOperationProgressHost {
+  return {
+    transferByteProgress: vi.fn<UploadOperationProgressHost["transferByteProgress"]>(() => bytes),
+    updateReportSummary: vi.fn<UploadOperationProgressHost["updateReportSummary"]>(
+      (report, summary) => {
+        report.summary = summary;
+      },
+    ),
+  };
+}
+
+function makeUploadReport(overrides: Partial<OperationReport> = {}): OperationReport {
+  return {
+    id: "op_upload" as OperationId,
+    kind: "upload",
+    status: "running",
+    createdAt: "2026-07-02T00:00:00.000Z",
+    updatedAt: "2026-07-02T00:00:00.000Z",
+    summary: "Upload running.",
+    itemCount: 0,
+    succeeded: 0,
+    failed: 0,
+    canceled: 0,
+    details: [],
+    ...overrides,
+  };
+}

@@ -6,7 +6,14 @@ import type { IpcEvents } from "../shared/types.js";
 const mocks = vi.hoisted(() => {
   const exposed = new Map<string, unknown>();
   const listeners = new Map<string, Set<(...args: unknown[]) => void>>();
+  const defaultInvoke = async (channel: string, ...args: unknown[]): Promise<unknown> => ({
+    channel,
+    args,
+  });
+  const defaultPathForFile = (file: File): string => `/tmp/uploads/${file.name}`;
   return {
+    defaultInvoke,
+    defaultPathForFile,
     electronMock: {
       exposed,
       listeners,
@@ -16,10 +23,7 @@ const mocks = vi.hoisted(() => {
         }),
       },
       ipcRenderer: {
-        invoke: vi.fn(async (channel: string, ...args: unknown[]): Promise<unknown> => ({
-          channel,
-          args,
-        })),
+        invoke: vi.fn(defaultInvoke),
         on: vi.fn((channel: string, listener: (...args: unknown[]) => void) => {
           const channelListeners = listeners.get(channel) ?? new Set();
           channelListeners.add(listener);
@@ -40,7 +44,7 @@ const mocks = vi.hoisted(() => {
         send: vi.fn((_channel: string, ..._args: unknown[]): void => undefined),
       },
       webUtils: {
-        getPathForFile: vi.fn((file: File) => `/tmp/uploads/${file.name}`),
+        getPathForFile: vi.fn(defaultPathForFile),
       },
     },
     e2eMock: {
@@ -71,12 +75,14 @@ export function resetPreloadTestHarness(): void {
   electronMock.exposed.clear();
   electronMock.listeners.clear();
   electronMock.contextBridge.exposeInMainWorld.mockClear();
-  electronMock.ipcRenderer.invoke.mockClear();
+  electronMock.ipcRenderer.invoke.mockReset();
+  electronMock.ipcRenderer.invoke.mockImplementation(mocks.defaultInvoke);
   electronMock.ipcRenderer.on.mockClear();
   electronMock.ipcRenderer.off.mockClear();
   electronMock.ipcRenderer.once.mockClear();
   electronMock.ipcRenderer.send.mockClear();
-  electronMock.webUtils.getPathForFile.mockClear();
+  electronMock.webUtils.getPathForFile.mockReset();
+  electronMock.webUtils.getPathForFile.mockImplementation(mocks.defaultPathForFile);
   e2eMock.createE2eMockApi.mockClear();
   process.env.BUCKY_E2E_MOCK = "";
   process.env.BUCKY_E2E_HOLD_BOOT = "";
@@ -104,66 +110,6 @@ export async function loadPreloadApi(): Promise<BuckyApi> {
     throw new Error("Preload did not expose window.bucky.");
   }
   return api as BuckyApi;
-}
-
-export function makeFileEntry(name: string, fullPath: string | undefined, file: File): unknown {
-  return {
-    fullPath,
-    isDirectory: false,
-    isFile: true,
-    name,
-    file: vi.fn((success: (entryFile: File) => void) => success(file)),
-  };
-}
-
-export function makeFailingFileEntry(name: string, fullPath: string | undefined): unknown {
-  return {
-    fullPath,
-    isDirectory: false,
-    isFile: true,
-    name,
-    file: vi.fn((_success: (entryFile: File) => void, failure?: (error: unknown) => void) => {
-      failure?.(new Error("entry file unavailable"));
-    }),
-  };
-}
-
-export function makeDirectoryEntry(
-  name: string,
-  fullPath: string | undefined,
-  batches: unknown[][],
-): unknown {
-  return {
-    fullPath,
-    isDirectory: true,
-    isFile: false,
-    name,
-    createReader: () => {
-      let index = 0;
-      return {
-        readEntries: vi.fn((success: (entries: unknown[]) => void) => {
-          success(batches[index] ?? []);
-          index += 1;
-        }),
-      };
-    },
-  };
-}
-
-export function makeFailingDirectoryEntry(name: string, fullPath: string | undefined): unknown {
-  return {
-    fullPath,
-    isDirectory: true,
-    isFile: false,
-    name,
-    createReader: () => ({
-      readEntries: vi.fn(
-        (_success: (entries: unknown[]) => void, failure?: (error: unknown) => void) => {
-          failure?.(new Error("directory unavailable"));
-        },
-      ),
-    }),
-  };
 }
 
 export async function emitPreloadEvent<TName extends keyof IpcEvents>(

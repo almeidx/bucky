@@ -1,14 +1,34 @@
 import { describe, expect, it } from "vitest";
-import type { ConnectionId } from "../../shared/types.js";
+import type {
+  ConnectionId,
+  OperationId,
+  OperationStatus,
+  TransferItem,
+  TransferStatus,
+} from "../../shared/types.js";
 import {
   addOperationReportDetail,
   createQueuedOperationReport,
   createQueuedTransfer,
   failOperationReport,
   finishOperationReport,
+  isTerminalOperationStatus,
   markOperationReportRunning,
+  markTransferCanceled,
+  operationDetailStatusForTransfer,
+  queuedCancelMessage,
+  transferByteProgress,
   updateOperationReportSummary,
 } from "./operationQueueState.js";
+import { makeTransfer } from "./operationQueueRuntimeTestHarness.js";
+
+function transferItem(
+  status: TransferStatus,
+  operationId = "op_1" as OperationId,
+  overrides: Partial<TransferItem> = {},
+): TransferItem {
+  return makeTransfer(status, operationId, "file.txt", overrides);
+}
 
 describe("operationQueueState", () => {
   it("creates queued reports and transfers with stable defaults", () => {
@@ -119,5 +139,72 @@ describe("operationQueueState", () => {
         retryable: true,
       }),
     );
+  });
+});
+
+describe("operationQueueState helpers", () => {
+  it("marks non-terminal transfers canceled without rewriting terminal transfers", () => {
+    const transfer = transferItem("running");
+    expect(markTransferCanceled(transfer, "Canceled before download started.")).toBe(true);
+    expect(transfer).toEqual(
+      expect.objectContaining({
+        status: "canceled",
+        message: "Canceled before download started.",
+        completedAt: expect.any(String),
+      }),
+    );
+
+    const terminal = transferItem("succeeded", "op_1" as OperationId, {
+      message: "Download complete.",
+    });
+    expect(markTransferCanceled(terminal, "late cancel")).toBe(false);
+    expect(terminal).toEqual(
+      expect.objectContaining({ status: "succeeded", message: "Download complete." }),
+    );
+  });
+
+  it("derives progress totals and transfer detail statuses", () => {
+    const operationId = "op_1" as OperationId;
+    const transfers = [
+      transferItem("running", operationId, { bytesDone: 3, bytesTotal: 5 }),
+      transferItem("running", operationId, { bytesDone: 2, bytesTotal: 7 }),
+      transferItem("running", "op_other" as OperationId, { bytesDone: 100, bytesTotal: 100 }),
+    ];
+    expect(transferByteProgress(transfers, operationId, "download")).toEqual({
+      done: 5,
+      total: 12,
+    });
+
+    const unknownTotalTransfers: TransferItem[] = [
+      transferItem("running", operationId, { bytesDone: 3, bytesTotal: 5 }),
+      transferItem("running", operationId, { bytesDone: 2 }),
+    ];
+    expect(transferByteProgress(unknownTotalTransfers, operationId, "download")).toEqual({
+      done: 5,
+      total: undefined,
+    });
+
+    expect(operationDetailStatusForTransfer(transferItem("succeeded"))).toBe("succeeded");
+    expect(operationDetailStatusForTransfer(transferItem("skipped"))).toBe("skipped");
+    expect(operationDetailStatusForTransfer(transferItem("canceled"))).toBe("canceled");
+    expect(operationDetailStatusForTransfer(transferItem("failed"))).toBe("failed");
+    expect(operationDetailStatusForTransfer(transferItem("running"))).toBe("failed");
+  });
+
+  it.each([
+    { status: "succeeded" as OperationStatus, terminal: true },
+    { status: "failed" as OperationStatus, terminal: true },
+    { status: "canceled" as OperationStatus, terminal: true },
+    { status: "skipped" as OperationStatus, terminal: true },
+    { status: "running" as OperationStatus, terminal: false },
+  ])("reports $status as terminal: $terminal", ({ status, terminal }) => {
+    expect(isTerminalOperationStatus(status)).toBe(terminal);
+  });
+
+  it.each([
+    { kind: "download" as const, message: "Canceled before download started." },
+    { kind: "upload" as const, message: "Canceled before upload started." },
+  ])("builds the queued cancel message for $kind", ({ kind, message }) => {
+    expect(queuedCancelMessage(kind)).toBe(message);
   });
 });

@@ -3,16 +3,31 @@ import { describe, expect, it, vi } from "vitest";
 import { installWindowSecurity } from "./windowSecurity.js";
 import { makeWebContents } from "./windowSecurityTestHarness.js";
 
+const PACKAGED_APP_URL = "file:///opt/Bucky/resources/app.asar/dist/renderer/index.html";
+
+function setupWindowSecurity(options?: { appUrl?: string; openExternalError?: Error }) {
+  const webContents = makeWebContents();
+  const shell = {
+    openExternal: vi.fn(async () => {
+      if (options?.openExternalError) {
+        throw options.openExternalError;
+      }
+      return undefined;
+    }),
+  };
+  installWindowSecurity({
+    webContents,
+    shell,
+    appUrl: options?.appUrl ?? PACKAGED_APP_URL,
+  });
+  return { webContents, shell, event: { preventDefault: vi.fn() } };
+}
+
 describe("window security", () => {
   it("allows navigation within the dev-server origin", () => {
-    const webContents = makeWebContents();
-    const shell = { openExternal: vi.fn(async () => undefined) };
-    installWindowSecurity({
-      webContents,
-      shell,
+    const { webContents, shell, event } = setupWindowSecurity({
       appUrl: "http://127.0.0.1:5173/index.html",
     });
-    const event = { preventDefault: vi.fn() };
 
     webContents.navigate(event, "http://127.0.0.1:5173/assets/app.js");
 
@@ -21,14 +36,7 @@ describe("window security", () => {
   });
 
   it("blocks production file navigation outside the packaged renderer", () => {
-    const webContents = makeWebContents();
-    const shell = { openExternal: vi.fn(async () => undefined) };
-    installWindowSecurity({
-      webContents,
-      shell,
-      appUrl: "file:///opt/Bucky/resources/app.asar/dist/renderer/index.html",
-    });
-    const event = { preventDefault: vi.fn() };
+    const { webContents, shell, event } = setupWindowSecurity();
 
     webContents.navigate(event, "file:///home/user/.aws/credentials");
 
@@ -36,57 +44,73 @@ describe("window security", () => {
     expect(shell.openExternal).not.toHaveBeenCalled();
   });
 
-  it("denies unsafe navigations and popup windows", () => {
-    const webContents = makeWebContents();
-    const shell = { openExternal: vi.fn(async () => undefined) };
-    installWindowSecurity({
-      webContents,
-      shell,
-      appUrl: "file:///opt/Bucky/resources/app.asar/dist/renderer/index.html",
-    });
-    const event = { preventDefault: vi.fn() };
+  it.each([
+    {
+      name: "unsafe navigations and popup windows",
+      navigationUrl: "javascript:alert(document.cookie)",
+      popupUrl: "data:text/html,hello",
+    },
+    {
+      name: "malformed navigation and popup URLs",
+      navigationUrl: "not a valid url",
+      popupUrl: "also not a valid url",
+    },
+    {
+      name: "external URLs with embedded userinfo",
+      navigationUrl: "https://user:secret@example.invalid/docs",
+      popupUrl: "https://user@example.invalid/help",
+    },
+  ])("denies $name", ({ navigationUrl, popupUrl }) => {
+    const { webContents, shell, event } = setupWindowSecurity();
 
-    webContents.navigate(event, "javascript:alert(document.cookie)");
-    const popupDecision = webContents.openWindow("data:text/html,hello");
-
-    expect(event.preventDefault).toHaveBeenCalledOnce();
-    expect(popupDecision).toEqual({ action: "deny" });
-    expect(shell.openExternal).not.toHaveBeenCalled();
-  });
-
-  it("denies malformed navigation and popup URLs", () => {
-    const webContents = makeWebContents();
-    const shell = { openExternal: vi.fn(async () => undefined) };
-    installWindowSecurity({
-      webContents,
-      shell,
-      appUrl: "file:///opt/Bucky/resources/app.asar/dist/renderer/index.html",
-    });
-    const event = { preventDefault: vi.fn() };
-
-    webContents.navigate(event, "not a valid url");
-    const popupDecision = webContents.openWindow("also not a valid url");
+    webContents.navigate(event, navigationUrl);
+    const popupDecision = webContents.openWindow(popupUrl);
 
     expect(event.preventDefault).toHaveBeenCalledOnce();
     expect(popupDecision).toEqual({ action: "deny" });
     expect(shell.openExternal).not.toHaveBeenCalled();
   });
+});
 
-  it("denies external URLs with embedded userinfo", () => {
-    const webContents = makeWebContents();
-    const shell = { openExternal: vi.fn(async () => undefined) };
-    installWindowSecurity({
-      webContents,
-      shell,
-      appUrl: "file:///opt/Bucky/resources/app.asar/dist/renderer/index.html",
-    });
-    const event = { preventDefault: vi.fn() };
+describe("window security external handoffs", () => {
+  it.each([
+    {
+      name: "opens safe external navigations in the OS browser while keeping the app page fixed",
+      navigationUrl: "https://example.invalid/docs",
+      externalUrl: "https://example.invalid/docs",
+    },
+    {
+      name: "canonicalizes safe external URLs before handing them to the OS browser",
+      navigationUrl: "\nHTTPS://Example.Invalid/docs ",
+      externalUrl: "https://example.invalid/docs",
+    },
+  ])("$name", ({ navigationUrl, externalUrl }) => {
+    const { webContents, shell, event } = setupWindowSecurity();
 
-    webContents.navigate(event, "https://user:secret@example.invalid/docs");
-    const popupDecision = webContents.openWindow("https://user@example.invalid/help");
+    webContents.navigate(event, navigationUrl);
 
     expect(event.preventDefault).toHaveBeenCalledOnce();
-    expect(popupDecision).toEqual({ action: "deny" });
-    expect(shell.openExternal).not.toHaveBeenCalled();
+    expect(shell.openExternal).toHaveBeenCalledWith(externalUrl);
+  });
+
+  it("denies popup windows while routing safe external URLs to the OS browser", () => {
+    const { webContents, shell } = setupWindowSecurity();
+
+    const decision = webContents.openWindow("https://example.invalid/help");
+
+    expect(decision).toEqual({ action: "deny" });
+    expect(shell.openExternal).toHaveBeenCalledWith("https://example.invalid/help");
+  });
+
+  it("swallows failed external browser handoffs after blocking app navigation", async () => {
+    const { webContents, shell, event } = setupWindowSecurity({
+      openExternalError: new Error("No browser handler"),
+    });
+
+    expect(() => webContents.navigate(event, "https://example.invalid/docs")).not.toThrow();
+    await Promise.resolve();
+
+    expect(event.preventDefault).toHaveBeenCalledOnce();
+    expect(shell.openExternal).toHaveBeenCalledWith("https://example.invalid/docs");
   });
 });

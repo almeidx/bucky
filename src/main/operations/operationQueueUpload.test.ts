@@ -1,0 +1,854 @@
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { connectionConcurrency } from "../../shared/model.js";
+import type { ConnectionId, OperationReport } from "../../shared/types.js";
+import { OperationQueue } from "./operationQueue.js";
+import type { S3Adapter } from "../s3/s3Adapter.js";
+import {
+  deferred,
+  drainReadable,
+  makeAdapter,
+  makeLogger,
+  waitForCondition,
+  waitForReport,
+} from "./operationQueueUploadTestHarness.js";
+
+type PutObjectInput = Parameters<S3Adapter["putObject"]>[0];
+
+const connectionId = "conn" as ConnectionId;
+
+let root: string;
+const openGates: Array<() => void> = [];
+
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), "bucky-upload-queue-"));
+});
+
+afterEach(async () => {
+  for (const release of openGates.splice(0)) {
+    release();
+  }
+  await rm(root, { force: true, recursive: true });
+});
+
+function gate(): { promise: Promise<void>; resolve(): void } {
+  const pending = deferred();
+  openGates.push(pending.resolve);
+  return pending;
+}
+
+function reportFor(queue: OperationQueue, id: string): OperationReport | undefined {
+  return queue.reports.find((item) => item.id === id);
+}
+
+function drainingPutObject(): S3Adapter["putObject"] {
+  return vi.fn<S3Adapter["putObject"]>(async (input) => {
+    await drainReadable(input.body);
+  });
+}
+
+function forbiddenPutObject(message: string): S3Adapter["putObject"] {
+  return vi.fn<S3Adapter["putObject"]>(async () => {
+    throw new Error(message);
+  }) as S3Adapter["putObject"];
+}
+
+function headObjectHit(key: string): S3Adapter["headObject"] {
+  return vi.fn<S3Adapter["headObject"]>(async () => ({
+    bucket: "bucket",
+    key,
+    escapedKey: key,
+    s3Uri: `s3://bucket/${key}`,
+    metadata: {},
+  })) as S3Adapter["headObject"];
+}
+
+function headObjectDenied(): S3Adapter["headObject"] {
+  return vi.fn<S3Adapter["headObject"]>(async () => {
+    throw {
+      name: "AccessDenied",
+      message: "Access denied",
+      $metadata: { httpStatusCode: 403, requestId: "REQ-UPLOAD-HEAD" },
+    };
+  }) as S3Adapter["headObject"];
+}
+
+function cancelWhen(queue: OperationQueue, ready: (report: OperationReport) => boolean): void {
+  let canceled = false;
+  queue.onChange(() => {
+    const report = queue.reports.find((item) => item.kind === "upload");
+    if (!canceled && report?.status === "running" && ready(report)) {
+      canceled = true;
+      queue.cancelOperation(report.id);
+    }
+  });
+}
+
+async function saturateConnection(): Promise<{
+  hold(input: PutObjectInput): Promise<void>;
+  isSaturated(): boolean;
+  paths: string[];
+  release(): void;
+}> {
+  const paths = Array.from({ length: connectionConcurrency() }, (_item, index) =>
+    join(root, `blocker-${index}.txt`),
+  );
+  await Promise.all(paths.map((path, index) => writeFile(path, `blocker-${index}`)));
+  const blocked = gate();
+  const running = new Set<string>();
+  return {
+    hold: async (input) => {
+      running.add(input.key);
+      await blocked.promise;
+      await drainReadable(input.body);
+    },
+    isSaturated: () => running.size === connectionConcurrency(),
+    paths,
+    release: blocked.resolve,
+  };
+}
+
+describe("operationQueue upload operation", () => {
+  it("uploads selected files and directory trees under the requested prefix", async () => {
+    const filePath = join(root, "README.md");
+    const directoryPath = join(root, "site");
+    await mkdir(join(directoryPath, "assets"), { recursive: true });
+    await writeFile(filePath, "hello");
+    await writeFile(join(directoryPath, "index.html"), "<h1>Home</h1>");
+    await writeFile(join(directoryPath, "assets", "app.css"), "body{}");
+    const putObject = drainingPutObject();
+    const adapter = makeAdapter({ putObject });
+    const queue = new OperationQueue(adapter, makeLogger());
+
+    const report = await queue.startUpload({
+      connectionId: " conn ",
+      bucket: " bucket ",
+      prefix: "docs",
+      paths: [filePath, directoryPath],
+      conflictPolicy: "overwrite",
+    });
+
+    await waitForReport(queue, report.id);
+
+    expect(adapter.headObject).not.toHaveBeenCalled();
+    expect(
+      vi
+        .mocked(putObject)
+        .mock.calls.map((call) => call[0].key)
+        .sort(),
+    ).toEqual(["docs/README.md", "docs/site/assets/app.css", "docs/site/index.html"]);
+    expect(
+      vi
+        .mocked(putObject)
+        .mock.calls.map((call) => call[0].size)
+        .sort((a, b) => (a ?? 0) - (b ?? 0)),
+    ).toEqual([5, 6, 13]);
+    expect(reportFor(queue, report.id)).toEqual(
+      expect.objectContaining({
+        kind: "upload",
+        status: "succeeded",
+        itemCount: 3,
+        succeeded: 3,
+      }),
+    );
+    expect(queue.transfers).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: "upload",
+          key: "docs/README.md",
+          bytesDone: 5,
+          bytesTotal: 5,
+          status: "succeeded",
+        }),
+      ]),
+    );
+  });
+
+  it("ignores non-file entries inside uploaded directories", async () => {
+    const directoryPath = join(root, "site");
+    await mkdir(directoryPath);
+    await writeFile(join(directoryPath, "index.html"), "<h1>Home</h1>");
+    await symlink(join(directoryPath, "index.html"), join(directoryPath, "linked.html"));
+    const putObject = drainingPutObject();
+    const adapter = makeAdapter({ putObject });
+    const queue = new OperationQueue(adapter, makeLogger());
+
+    const report = await queue.startUpload({
+      connectionId,
+      bucket: "bucket",
+      prefix: "docs/",
+      paths: [directoryPath],
+      conflictPolicy: "overwrite",
+    });
+    await waitForReport(queue, report.id);
+
+    expect(vi.mocked(putObject).mock.calls.map((call) => call[0].key)).toEqual([
+      "docs/site/index.html",
+    ]);
+    expect(reportFor(queue, report.id)).toEqual(
+      expect.objectContaining({
+        status: "succeeded",
+        itemCount: 1,
+        succeeded: 1,
+      }),
+    );
+  });
+
+  it("finishes empty upload directories without provider writes", async () => {
+    const directoryPath = join(root, "empty");
+    await mkdir(directoryPath);
+    const adapter = makeAdapter();
+    const queue = new OperationQueue(adapter, makeLogger());
+
+    const report = await queue.startUpload({
+      connectionId,
+      bucket: "bucket",
+      prefix: "uploads/",
+      paths: [directoryPath],
+      conflictPolicy: "overwrite",
+    });
+    await waitForReport(queue, report.id);
+
+    expect(adapter.putObject).not.toHaveBeenCalled();
+    expect(queue.transfers).toHaveLength(0);
+    expect(reportFor(queue, report.id)).toEqual(
+      expect.objectContaining({
+        status: "succeeded",
+        itemCount: 0,
+        succeeded: 0,
+        summary: "upload finished: 0 succeeded, 0 failed, 0 canceled, 0 skipped.",
+      }),
+    );
+  });
+
+  it("fails non-regular upload paths before provider writes", async () => {
+    const filePath = join(root, "source.txt");
+    const symlinkPath = join(root, "linked.txt");
+    await writeFile(filePath, "linked");
+    await symlink(filePath, symlinkPath);
+    const adapter = makeAdapter();
+    const queue = new OperationQueue(adapter, makeLogger());
+
+    const report = await queue.startUpload({
+      connectionId,
+      bucket: "bucket",
+      prefix: "uploads/",
+      paths: [symlinkPath],
+      conflictPolicy: "overwrite",
+    });
+    await waitForReport(queue, report.id);
+
+    expect(adapter.putObject).not.toHaveBeenCalled();
+    expect(reportFor(queue, report.id)).toEqual(
+      expect.objectContaining({
+        status: "failed",
+        failed: 1,
+        summary: "Upload paths must be regular files or directories.",
+      }),
+    );
+  });
+
+  it("rejects malformed upload requests before reports or provider calls", async () => {
+    const adapter = makeAdapter();
+    const queue = new OperationQueue(adapter, makeLogger());
+
+    await expect(queue.startUpload(undefined)).rejects.toThrow("Upload input must be an object");
+
+    expect(queue.reports).toHaveLength(0);
+    expect(adapter.headObject).not.toHaveBeenCalled();
+    expect(adapter.putObject).not.toHaveBeenCalled();
+  });
+});
+
+describe("operationQueue upload remote conflict policies", () => {
+  it.each([
+    {
+      expectedDetail: { key: "uploads/exists.txt", status: "succeeded" },
+      expectedHeadKeys: [],
+      expectedPuts: [{ key: "uploads/exists.txt", size: 7 }],
+      expectedReport: { status: "succeeded", succeeded: 1 },
+      headObject: () => headObjectHit("uploads/exists.txt"),
+      name: "overwrite writes without probing the remote object",
+      policy: "overwrite" as const,
+      prefix: "uploads/",
+    },
+    {
+      expectedDetail: {
+        key: "uploads/exists.txt",
+        status: "skipped",
+        message: "Skipped existing remote object.",
+      },
+      expectedHeadKeys: ["uploads/exists.txt"],
+      expectedPuts: [],
+      expectedReport: { kind: "upload", status: "skipped", itemCount: 1, succeeded: 0 },
+      headObject: () => headObjectHit("uploads/exists.txt"),
+      name: "skip leaves existing remote objects untouched",
+      policy: "skip" as const,
+      prefix: "uploads/",
+    },
+    {
+      expectedDetail: {
+        key: "uploads/exists.txt",
+        status: "canceled",
+        message: "Canceled because the remote object already exists.",
+      },
+      expectedHeadKeys: ["uploads/exists.txt"],
+      expectedPuts: [],
+      expectedReport: { status: "canceled", canceled: 1 },
+      headObject: () => headObjectHit("uploads/exists.txt"),
+      name: "cancel stops upload items that already exist remotely",
+      policy: "cancel" as const,
+      prefix: "uploads/",
+    },
+    {
+      expectedDetail: { key: "exists.txt", status: "succeeded" },
+      expectedHeadKeys: ["exists.txt"],
+      expectedPuts: [{ key: "exists.txt", size: 7 }],
+      expectedReport: { status: "succeeded", succeeded: 1, failed: 0 },
+      headObject: undefined,
+      name: "skip uploads when the conflict probe finds no existing object",
+      policy: "skip" as const,
+      prefix: undefined,
+    },
+    {
+      expectedDetail: {
+        key: "uploads/exists.txt",
+        status: "failed",
+        error: expect.objectContaining({ category: "access-denied" }),
+      },
+      expectedHeadKeys: ["uploads/exists.txt"],
+      expectedPuts: [],
+      expectedReport: { status: "failed", failed: 1, retryable: true },
+      headObject: headObjectDenied,
+      name: "non-missing conflict probe errors fail the upload",
+      policy: "skip" as const,
+      prefix: "uploads/",
+    },
+  ])("$name", async (row) => {
+    const filePath = join(root, "exists.txt");
+    await writeFile(filePath, "present");
+    const putObject = drainingPutObject();
+    const adapter = makeAdapter({
+      putObject,
+      ...(row.headObject ? { headObject: row.headObject() } : {}),
+    });
+    const queue = new OperationQueue(adapter, makeLogger());
+
+    const report = await queue.startUpload({
+      connectionId,
+      bucket: "bucket",
+      prefix: row.prefix,
+      paths: [filePath],
+      conflictPolicy: row.policy,
+    });
+    await waitForReport(queue, report.id);
+
+    expect(vi.mocked(adapter.headObject).mock.calls).toEqual(
+      row.expectedHeadKeys.map((key) => [
+        connectionId,
+        "bucket",
+        key,
+        false,
+        expect.objectContaining({ abortSignal: expect.any(AbortSignal) }),
+      ]),
+    );
+    expect(
+      vi.mocked(putObject).mock.calls.map((call) => ({ key: call[0].key, size: call[0].size })),
+    ).toEqual(row.expectedPuts);
+    expect(reportFor(queue, report.id)).toEqual(expect.objectContaining(row.expectedReport));
+    expect(reportFor(queue, report.id)?.details[0]).toEqual(
+      expect.objectContaining(row.expectedDetail),
+    );
+  });
+});
+
+describe("operationQueue upload cancellation", () => {
+  it("cancels running uploads when an operation is canceled", async () => {
+    const filePath = join(root, "slow.txt");
+    const started = gate();
+    const release = gate();
+    await writeFile(filePath, "slow");
+    const adapter = makeAdapter({
+      putObject: vi.fn<S3Adapter["putObject"]>(async () => {
+        started.resolve();
+        await release.promise;
+      }),
+    });
+    const queue = new OperationQueue(adapter, makeLogger());
+
+    const report = await queue.startUpload({
+      connectionId,
+      bucket: "bucket",
+      prefix: "uploads/",
+      paths: [filePath],
+      conflictPolicy: "overwrite",
+    });
+    await started.promise;
+    queue.cancelOperation(report.id);
+    release.resolve();
+    await waitForReport(queue, report.id);
+
+    expect(reportFor(queue, report.id)).toEqual(
+      expect.objectContaining({
+        status: "canceled",
+        canceled: 1,
+      }),
+    );
+    expect(queue.transfers[0]).toEqual(
+      expect.objectContaining({
+        status: "canceled",
+        message: "Canceled.",
+      }),
+    );
+  });
+
+  it("cancels queued uploads before they start", async () => {
+    const blockers = await saturateConnection();
+    const queuedPath = join(root, "queued.txt");
+    await writeFile(queuedPath, "queued");
+    const putObject = vi.fn<S3Adapter["putObject"]>(blockers.hold);
+    const adapter = makeAdapter({ putObject });
+    const queue = new OperationQueue(adapter, makeLogger());
+
+    const report = await queue.startUpload({
+      connectionId,
+      bucket: "bucket",
+      prefix: "uploads/",
+      paths: [...blockers.paths, queuedPath],
+      conflictPolicy: "overwrite",
+    });
+
+    await waitForCondition(
+      () => blockers.isSaturated() && queue.transfers.some((item) => item.status === "queued"),
+    );
+    const queued = queue.transfers.find((item) => item.status === "queued")!;
+    queue.cancelTransfer(queued.id);
+    const canceledSnapshot = {
+      status: queued.status,
+      message: queued.message,
+      completedAt: queued.completedAt,
+    };
+    expect(canceledSnapshot).toEqual(
+      expect.objectContaining({
+        status: "canceled",
+        message: "Canceled before upload started.",
+        completedAt: expect.any(String),
+      }),
+    );
+
+    blockers.release();
+    await waitForReport(queue, report.id);
+
+    expect({
+      status: queued.status,
+      message: queued.message,
+      completedAt: queued.completedAt,
+    }).toEqual(canceledSnapshot);
+    expect(putObject.mock.calls.some((call) => call[0].key === queued.key)).toBe(false);
+    expect(reportFor(queue, report.id)).toEqual(
+      expect.objectContaining({
+        status: "canceled",
+        succeeded: connectionConcurrency(),
+        canceled: 1,
+      }),
+    );
+    expect(reportFor(queue, report.id)?.details).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          key: queued.key,
+          status: "canceled",
+          message: "Canceled before upload started.",
+        }),
+      ]),
+    );
+  });
+
+  it.each([
+    {
+      name: "cancels directory uploads during discovery before transfer rows are queued",
+      async setup(): Promise<string> {
+        const directoryPath = join(root, "site");
+        await mkdir(directoryPath);
+        await writeFile(join(directoryPath, "index.html"), "<h1>Home</h1>");
+        return directoryPath;
+      },
+    },
+    {
+      name: "cancels upload discovery failures when the operation was already aborted",
+      async setup(): Promise<string> {
+        return join(root, "missing.txt");
+      },
+    },
+  ])("$name", async (row) => {
+    const path = await row.setup();
+    const adapter = makeAdapter({
+      putObject: forbiddenPutObject("upload should not start after discovery cancellation"),
+    });
+    const queue = new OperationQueue(adapter, makeLogger());
+
+    const report = await queue.startUpload({
+      connectionId,
+      bucket: "bucket",
+      prefix: "uploads/",
+      paths: [path],
+      conflictPolicy: "overwrite",
+    });
+    queue.cancelOperation(report.id);
+    await waitForReport(queue, report.id);
+
+    expect(adapter.putObject).not.toHaveBeenCalled();
+    expect(queue.transfers).toHaveLength(0);
+    expect(reportFor(queue, report.id)).toEqual(
+      expect.objectContaining({
+        status: "canceled",
+        succeeded: 0,
+        failed: 0,
+        canceled: 0,
+        summary: "upload canceled: 0 succeeded, 0 failed, 0 canceled, 0 skipped.",
+      }),
+    );
+  });
+
+  it("cancels uploads from the running notification before discovering local paths", async () => {
+    const filePath = join(root, "queued.txt");
+    await writeFile(filePath, "queued");
+    const adapter = makeAdapter({
+      putObject: forbiddenPutObject("upload should not start after immediate cancellation"),
+    });
+    const queue = new OperationQueue(adapter, makeLogger());
+    cancelWhen(queue, (report) => report.summary.startsWith("Upload running:"));
+
+    const report = await queue.startUpload({
+      connectionId,
+      bucket: "bucket",
+      prefix: "uploads/",
+      paths: [filePath],
+      conflictPolicy: "overwrite",
+    });
+    await waitForReport(queue, report.id);
+
+    expect(adapter.putObject).not.toHaveBeenCalled();
+    expect(queue.transfers).toHaveLength(0);
+    expect(reportFor(queue, report.id)).toEqual(
+      expect.objectContaining({
+        status: "canceled",
+        succeeded: 0,
+        failed: 0,
+        canceled: 0,
+        summary: "upload canceled: 0 succeeded, 0 failed, 0 canceled, 0 skipped.",
+      }),
+    );
+  });
+
+  it("stops queueing discovered upload files after operation cancellation", async () => {
+    const directoryPath = join(root, "site");
+    await mkdir(directoryPath);
+    await writeFile(join(directoryPath, "a.txt"), "a");
+    await writeFile(join(directoryPath, "b.txt"), "b");
+    await writeFile(join(directoryPath, "c.txt"), "c");
+    const adapter = makeAdapter({
+      putObject: forbiddenPutObject("upload should not start after queue-time cancellation"),
+    });
+    const queue = new OperationQueue(adapter, makeLogger());
+    cancelWhen(queue, () => queue.transfers.length > 0);
+
+    const report = await queue.startUpload({
+      connectionId,
+      bucket: "bucket",
+      prefix: "uploads/",
+      paths: [directoryPath],
+      conflictPolicy: "overwrite",
+    });
+    await waitForReport(queue, report.id);
+
+    expect(adapter.putObject).not.toHaveBeenCalled();
+    expect(queue.transfers).toHaveLength(1);
+    expect(queue.transfers[0]).toEqual(
+      expect.objectContaining({
+        key: "uploads/site/a.txt",
+        status: "canceled",
+        message: "Canceled before upload started.",
+      }),
+    );
+    expect(reportFor(queue, report.id)).toEqual(
+      expect.objectContaining({
+        status: "canceled",
+        succeeded: 0,
+        failed: 0,
+        canceled: 1,
+        summary: "upload canceled: 0 succeeded, 0 failed, 1 canceled, 0 skipped.",
+      }),
+    );
+    expect(reportFor(queue, report.id)?.details).toEqual([
+      expect.objectContaining({
+        key: "uploads/site/a.txt",
+        status: "canceled",
+        message: "Canceled before upload started.",
+      }),
+    ]);
+  });
+
+  it("stops walking sibling upload directory entries after operation cancellation", async () => {
+    const directoryPath = join(root, "site");
+    await mkdir(join(directoryPath, "a"), { recursive: true });
+    await writeFile(join(directoryPath, "a", "one.txt"), "one");
+    await writeFile(join(directoryPath, "z.txt"), "z");
+    const adapter = makeAdapter({
+      putObject: forbiddenPutObject("upload should not start after nested walk cancellation"),
+    });
+    const queue = new OperationQueue(adapter, makeLogger());
+    cancelWhen(queue, () => queue.transfers.length > 0);
+
+    const report = await queue.startUpload({
+      connectionId,
+      bucket: "bucket",
+      prefix: "uploads/",
+      paths: [directoryPath],
+      conflictPolicy: "overwrite",
+    });
+    await waitForReport(queue, report.id);
+
+    expect(adapter.putObject).not.toHaveBeenCalled();
+    expect(queue.transfers).toHaveLength(1);
+    expect(queue.transfers[0]).toEqual(
+      expect.objectContaining({
+        key: "uploads/site/a/one.txt",
+        status: "canceled",
+        message: "Canceled before upload started.",
+      }),
+    );
+    expect(queue.transfers.some((item) => item.key === "uploads/site/z.txt")).toBe(false);
+    expect(reportFor(queue, report.id)).toEqual(
+      expect.objectContaining({
+        status: "canceled",
+        succeeded: 0,
+        failed: 0,
+        canceled: 1,
+        summary: "upload canceled: 0 succeeded, 0 failed, 1 canceled, 0 skipped.",
+      }),
+    );
+  });
+});
+
+describe("operationQueue upload retry", () => {
+  it("retries failed upload transfers", async () => {
+    const filePath = join(root, "retry.txt");
+    await writeFile(filePath, "retry");
+    let attempts = 0;
+    const putObject = vi.fn<S3Adapter["putObject"]>(async (input) => {
+      attempts += 1;
+      await drainReadable(input.body);
+      if (attempts === 1) {
+        throw new Error("temporary upload failure");
+      }
+    });
+    const adapter = makeAdapter({ putObject });
+    const queue = new OperationQueue(adapter, makeLogger());
+
+    const failedReport = await queue.startUpload({
+      connectionId,
+      bucket: "bucket",
+      prefix: "uploads/",
+      paths: [filePath],
+      conflictPolicy: "overwrite",
+    });
+    await waitForReport(queue, failedReport.id);
+    const transfer = queue.transfers[0]!;
+    expect(transfer.status).toBe("failed");
+
+    const retryReport = await queue.retryTransfer(transfer.id);
+    await waitForReport(queue, retryReport.id);
+
+    expect(retryReport.kind).toBe("upload");
+    expect(putObject).toHaveBeenCalledTimes(2);
+    expect(queue.transfers[0]).toEqual(
+      expect.objectContaining({
+        status: "succeeded",
+        attempts: 2,
+        bytesDone: 5,
+        bytesTotal: 5,
+        message: "Upload complete.",
+      }),
+    );
+  });
+
+  it("retries only failed upload report items", async () => {
+    const okPath = join(root, "ok.txt");
+    const retryPath = join(root, "retry.txt");
+    await writeFile(okPath, "ok");
+    await writeFile(retryPath, "retry");
+    let retryAttempts = 0;
+    const putObject = vi.fn<S3Adapter["putObject"]>(async (input) => {
+      await drainReadable(input.body);
+      if (input.key === "uploads/retry.txt") {
+        retryAttempts += 1;
+        if (retryAttempts === 1) {
+          throw new Error("temporary upload failure");
+        }
+      }
+    });
+    const adapter = makeAdapter({ putObject });
+    const queue = new OperationQueue(adapter, makeLogger());
+
+    const failedReport = await queue.startUpload({
+      connectionId,
+      bucket: "bucket",
+      prefix: "uploads/",
+      paths: [okPath, retryPath],
+      conflictPolicy: "overwrite",
+    });
+    await waitForReport(queue, failedReport.id);
+    expect(reportFor(queue, failedReport.id)).toEqual(
+      expect.objectContaining({
+        status: "failed",
+        succeeded: 1,
+        failed: 1,
+        retryable: true,
+      }),
+    );
+
+    const retryReport = await queue.retryOperation(failedReport.id);
+    await waitForReport(queue, retryReport.id);
+
+    expect(putObject.mock.calls.map((call) => call[0].key)).toEqual([
+      "uploads/ok.txt",
+      "uploads/retry.txt",
+      "uploads/retry.txt",
+    ]);
+    expect(reportFor(queue, retryReport.id)).toEqual(
+      expect.objectContaining({
+        kind: "upload",
+        status: "succeeded",
+        succeeded: 1,
+        failed: 0,
+      }),
+    );
+  });
+
+  it("rejects upload operation retries when failed details no longer match attempted items", async () => {
+    const filePath = join(root, "retry.txt");
+    await writeFile(filePath, "retry");
+    const adapter = makeAdapter({
+      putObject: vi.fn<S3Adapter["putObject"]>(async (input) => {
+        await drainReadable(input.body);
+        throw new Error("temporary upload failure");
+      }),
+    });
+    const queue = new OperationQueue(adapter, makeLogger());
+
+    const failedReport = await queue.startUpload({
+      connectionId,
+      bucket: "bucket",
+      prefix: "uploads/",
+      paths: [filePath],
+      conflictPolicy: "overwrite",
+    });
+    await waitForReport(queue, failedReport.id);
+    const failed = reportFor(queue, failedReport.id)!;
+    expect(failed).toEqual(
+      expect.objectContaining({
+        status: "failed",
+        retryable: true,
+      }),
+    );
+
+    failed.details = [
+      {
+        key: "uploads/missing.txt",
+        status: "failed",
+        message: "Old failed detail from a stale report.",
+      },
+    ];
+
+    await expect(queue.retryOperation(failedReport.id)).rejects.toThrow(
+      "Upload report has no failed file uploads to retry.",
+    );
+    expect(adapter.putObject).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancels queued upload transfer retries before provider writes", async () => {
+    const filePath = join(root, "retry.txt");
+    await writeFile(filePath, "retry");
+    const blockers = await saturateConnection();
+    let retryAttempts = 0;
+    const putObject = vi.fn<S3Adapter["putObject"]>(async (input) => {
+      if (input.key !== "uploads/retry.txt") {
+        await blockers.hold(input);
+        return;
+      }
+      retryAttempts += 1;
+      await drainReadable(input.body);
+      if (retryAttempts === 1) {
+        throw new Error("temporary upload failure");
+      }
+      throw new Error("retry upload should not start after queued cancellation");
+    });
+    const adapter = makeAdapter({ putObject });
+    const queue = new OperationQueue(adapter, makeLogger());
+
+    const failedReport = await queue.startUpload({
+      connectionId,
+      bucket: "bucket",
+      prefix: "uploads/",
+      paths: [filePath],
+      conflictPolicy: "overwrite",
+    });
+    await waitForReport(queue, failedReport.id);
+    const transfer = queue.transfers[0]!;
+    expect(transfer.status).toBe("failed");
+
+    const blockingReport = await queue.startUpload({
+      connectionId,
+      bucket: "bucket",
+      prefix: "uploads/",
+      paths: blockers.paths,
+      conflictPolicy: "overwrite",
+    });
+    await waitForCondition(() => blockers.isSaturated());
+
+    const retryReport = await queue.retryTransfer(transfer.id);
+    await waitForCondition(() => transfer.status === "queued");
+    queue.cancelTransfer(transfer.id);
+    const canceledSnapshot = {
+      status: transfer.status,
+      message: transfer.message,
+      completedAt: transfer.completedAt,
+    };
+
+    blockers.release();
+    await waitForReport(queue, retryReport.id);
+    await waitForReport(queue, blockingReport.id);
+
+    expect(canceledSnapshot).toEqual(
+      expect.objectContaining({
+        status: "canceled",
+        message: "Canceled before upload started.",
+        completedAt: expect.any(String),
+      }),
+    );
+    expect({
+      status: transfer.status,
+      message: transfer.message,
+      completedAt: transfer.completedAt,
+    }).toEqual(canceledSnapshot);
+    expect(putObject.mock.calls.filter((call) => call[0].key === "uploads/retry.txt")).toHaveLength(
+      1,
+    );
+    expect(reportFor(queue, retryReport.id)).toEqual(
+      expect.objectContaining({
+        status: "canceled",
+        canceled: 1,
+        failed: 0,
+        details: [
+          expect.objectContaining({
+            key: "uploads/retry.txt",
+            status: "canceled",
+            message: "Canceled before upload started.",
+          }),
+        ],
+      }),
+    );
+  });
+});

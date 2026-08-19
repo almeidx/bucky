@@ -1,78 +1,51 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import {
-  createAdapter,
-  previewCodecMock,
-  resetS3AdapterTestHarnessMocks,
-} from "./s3AdapterTestHarness.js";
-import { mockPreviewObject } from "./s3AdapterPreviewTestHarness.js";
-import type { ConnectionId } from "../../shared/types.js";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { decodePreviewText } from "./s3PreviewTextDecoding.js";
 
-describe("S3Adapter preview text encoding", () => {
+const codecMock = vi.hoisted(() => ({
+  detect: vi.fn<(bytes: Buffer) => unknown>(),
+  decode: vi.fn<(bytes: Buffer, encoding: string) => string>(),
+}));
+
+vi.mock("chardet", () => ({ detect: codecMock.detect }));
+vi.mock("iconv-lite", () => ({ decode: codecMock.decode }));
+
+const LATIN1_BYTES = Buffer.from([0x63, 0x61, 0x66, 0xe9]);
+
+describe("preview text decoding", () => {
   beforeEach(() => {
-    resetS3AdapterTestHarnessMocks();
+    codecMock.detect.mockReset();
+    codecMock.decode.mockReset();
   });
 
-  it("uses declared preview charsets before byte detection", async () => {
-    const adapter = await createAdapter();
-    const bytes = Buffer.from([0x63, 0x61, 0x66, 0xe9]);
-    mockPreviewObject("text/plain; charset=ISO-8859-1", bytes);
-    previewCodecMock.detect.mockImplementation(() => "utf8");
-    previewCodecMock.decode.mockImplementation((input: Buffer, encoding: string) => {
-      expect(input).toEqual(bytes);
+  it("uses declared preview charsets before byte detection", () => {
+    codecMock.detect.mockReturnValue("utf8");
+    codecMock.decode.mockImplementation((bytes, encoding) => {
+      expect(bytes).toEqual(LATIN1_BYTES);
       return encoding === "iso-8859-1" ? "café" : "wrong encoding";
     });
 
-    const preview = await adapter.preview({
-      connectionId: "conn" as ConnectionId,
-      bucket: "bucket",
-      key: "latin1.txt",
-    });
-
-    expect(preview).toEqual(
-      expect.objectContaining({
-        kind: "text",
-        text: "café",
-      }),
-    );
-    expect(previewCodecMock.decode).toHaveBeenCalledWith(bytes, "iso-8859-1");
-    expect(previewCodecMock.detect).not.toHaveBeenCalled();
+    expect(decodePreviewText(LATIN1_BYTES, "text/plain; charset=ISO-8859-1")).toBe("café");
+    expect(codecMock.detect).not.toHaveBeenCalled();
   });
 
-  it("falls back to byte-detected preview encodings when declared charsets fail", async () => {
-    const adapter = await createAdapter();
-    const bytes = Buffer.from([0x63, 0x61, 0x66, 0xe9]);
-    mockPreviewObject("text/plain; charset=x-unsupported", bytes);
-    previewCodecMock.detect.mockImplementation(() => "windows-1252");
-    previewCodecMock.decode.mockImplementation((input: Buffer, encoding: string) => {
-      expect(input).toEqual(bytes);
+  it("falls back to byte-detected preview encodings when declared charsets fail", () => {
+    codecMock.detect.mockReturnValue("windows-1252");
+    codecMock.decode.mockImplementation((bytes, encoding) => {
+      expect(bytes).toEqual(LATIN1_BYTES);
       if (encoding === "x-unsupported") {
         throw new Error("unsupported charset");
       }
       return encoding === "windows-1252" ? "café" : "wrong encoding";
     });
 
-    const preview = await adapter.preview({
-      connectionId: "conn" as ConnectionId,
-      bucket: "bucket",
-      key: "detected.txt",
-    });
-
-    expect(preview).toEqual(
-      expect.objectContaining({
-        kind: "text",
-        text: "café",
-      }),
-    );
-    expect(previewCodecMock.decode).toHaveBeenCalledWith(bytes, "x-unsupported");
-    expect(previewCodecMock.decode).toHaveBeenCalledWith(bytes, "windows-1252");
+    expect(decodePreviewText(LATIN1_BYTES, "text/plain; charset=x-unsupported")).toBe("café");
+    expect(codecMock.detect).toHaveBeenCalledWith(LATIN1_BYTES);
   });
 
-  it("falls back to UTF-8 when byte-detected preview decoding fails", async () => {
-    const adapter = await createAdapter();
+  it("falls back to UTF-8 when byte-detected preview decoding fails", () => {
     const bytes = Buffer.from("detected decode fallback");
-    mockPreviewObject("text/plain", bytes);
-    previewCodecMock.detect.mockImplementation(() => "windows-1252");
-    previewCodecMock.decode.mockImplementation((input: Buffer, encoding: string) => {
+    codecMock.detect.mockReturnValue("windows-1252");
+    codecMock.decode.mockImplementation((input, encoding) => {
       expect(input).toEqual(bytes);
       if (encoding === "windows-1252") {
         throw new Error("detected decode failed");
@@ -80,19 +53,7 @@ describe("S3Adapter preview text encoding", () => {
       return "detected decode fallback";
     });
 
-    const preview = await adapter.preview({
-      connectionId: "conn" as ConnectionId,
-      bucket: "bucket",
-      key: "detected-decode-failure.txt",
-    });
-
-    expect(preview).toEqual(
-      expect.objectContaining({
-        kind: "text",
-        text: "detected decode fallback",
-      }),
-    );
-    expect(previewCodecMock.decode).toHaveBeenNthCalledWith(1, bytes, "windows-1252");
-    expect(previewCodecMock.decode).toHaveBeenNthCalledWith(2, bytes, "utf8");
+    expect(decodePreviewText(bytes, "text/plain")).toBe("detected decode fallback");
+    expect(codecMock.decode).toHaveBeenLastCalledWith(bytes, "utf8");
   });
 });

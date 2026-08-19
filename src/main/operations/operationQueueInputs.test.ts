@@ -1,0 +1,307 @@
+import { describe, expect, it } from "vitest";
+import type { ConnectionId } from "../../shared/types.js";
+import {
+  normalizeDeleteInput,
+  normalizeDownloadInput,
+  normalizeMetadataRewriteInput,
+  normalizeTagEditInput,
+  normalizeUploadInput,
+} from "./operationQueueInputs.js";
+
+const connectionId = "conn" as ConnectionId;
+
+const validDelete = {
+  connectionId,
+  bucket: "bucket",
+  keys: ["root.txt"],
+  prefixes: [],
+};
+
+const validTagEdit = {
+  connectionId,
+  bucket: "bucket",
+  key: "manifest.json",
+  tags: { env: "prod" },
+};
+
+const validMetadataRewrite = {
+  connectionId,
+  bucket: "bucket",
+  key: "manifest.json",
+  userMetadata: {},
+};
+
+const validDownload = {
+  connectionId,
+  bucket: "bucket",
+  keys: ["file.txt"],
+  prefixes: [],
+  destination: "/tmp/download-root",
+  conflictPolicy: "overwrite",
+};
+
+const validUpload = {
+  connectionId,
+  bucket: "bucket",
+  prefix: "",
+  paths: ["/tmp/file.txt"],
+  conflictPolicy: "overwrite",
+};
+
+describe("operation queue mutation input normalization", () => {
+  it("normalizes delete requests", () => {
+    expect(
+      normalizeDeleteInput({
+        connectionId: " conn ",
+        bucket: " bucket ",
+        keys: [" root.txt "],
+        prefixes: [" prefix/ "],
+      }),
+    ).toEqual({
+      connectionId,
+      bucket: "bucket",
+      keys: [" root.txt "],
+      prefixes: [" prefix/ "],
+    });
+  });
+
+  it.each([
+    { input: undefined, message: "Delete input must be an object" },
+    { input: { ...validDelete, bucket: 123 }, message: "Bucket must be a string" },
+    { input: { ...validDelete, keys: "root.txt" }, message: "Delete keys must be an array" },
+    { input: { ...validDelete, keys: [123] }, message: "Delete keys must contain only strings" },
+    {
+      input: { ...validDelete, keys: [""] },
+      message: "Delete keys must not contain empty object keys",
+    },
+    {
+      input: { ...validDelete, keys: [], prefixes: "prefix/" },
+      message: "Delete prefixes must be an array",
+    },
+    {
+      input: { ...validDelete, keys: [], prefixes: [123] },
+      message: "Delete prefixes must contain only strings",
+    },
+    {
+      input: { ...validDelete, keys: [], prefixes: [""] },
+      message: "Delete prefixes must not contain empty prefixes",
+    },
+    {
+      input: { ...validDelete, connectionId: " ", keys: [], prefixes: [] },
+      message: "Connection id must not be empty",
+    },
+    {
+      input: { ...validDelete, keys: [], prefixes: [] },
+      message: "Delete request must include at least one key or prefix",
+    },
+  ])("rejects malformed delete requests: $message", ({ input, message }) => {
+    expect(() => normalizeDeleteInput(input)).toThrow(message);
+  });
+
+  it("normalizes tag and metadata rewrite requests", () => {
+    expect(
+      normalizeTagEditInput({
+        connectionId: " conn ",
+        bucket: " bucket ",
+        key: " manifest.json ",
+        tags: { env: "prod" },
+      }),
+    ).toEqual({
+      connectionId,
+      bucket: "bucket",
+      key: " manifest.json ",
+      tags: { env: "prod" },
+    });
+    expect(
+      normalizeMetadataRewriteInput({
+        connectionId: " conn ",
+        bucket: " bucket ",
+        key: " manifest.json ",
+        storageClass: " STANDARD ",
+        contentType: " application/json ",
+        contentDisposition: 42,
+        contentEncoding: " ",
+        cacheControl: " max-age=3600 ",
+        userMetadata: { " x-amz-meta-owner ": "ops" },
+      }),
+    ).toEqual({
+      connectionId,
+      bucket: "bucket",
+      key: " manifest.json ",
+      storageClass: "STANDARD",
+      contentType: "application/json",
+      contentDisposition: undefined,
+      contentEncoding: undefined,
+      cacheControl: "max-age=3600",
+      userMetadata: { owner: "ops" },
+    });
+  });
+
+  it.each([
+    { input: undefined, message: "Tag edit input must be an object" },
+    { input: { ...validTagEdit, bucket: 123 }, message: "Bucket must be a string" },
+    { input: { ...validTagEdit, key: 123 }, message: "Object key must be a string" },
+    { input: { ...validTagEdit, key: "" }, message: "Object key must not be empty" },
+    { input: { ...validTagEdit, tags: [] }, message: "Tags must be an object" },
+    { input: { ...validTagEdit, tags: { env: 123 } }, message: "Tags values must be strings" },
+  ])("rejects malformed tag edit requests: $message", ({ input, message }) => {
+    expect(() => normalizeTagEditInput(input)).toThrow(message);
+  });
+
+  it("keeps tag keys exactly as provided", () => {
+    expect(normalizeTagEditInput({ ...validTagEdit, tags: { " ": "prod" } }).tags).toEqual({
+      " ": "prod",
+    });
+    expect(
+      normalizeTagEditInput({ ...validTagEdit, tags: { Env: "stage", env: "prod" } }).tags,
+    ).toEqual({
+      Env: "stage",
+      env: "prod",
+    });
+    expect(
+      normalizeTagEditInput({
+        ...validTagEdit,
+        tags: Object.fromEntries(
+          Array.from({ length: 11 }, (_item, index) => [`tag${index}`, "value"]),
+        ),
+      }).tags,
+    ).toHaveProperty("tag10", "value");
+  });
+
+  it.each([
+    { input: undefined, message: "Metadata rewrite input must be an object" },
+    { input: { ...validMetadataRewrite, bucket: 123 }, message: "Bucket must be a string" },
+    { input: { ...validMetadataRewrite, key: 123 }, message: "Object key must be a string" },
+    { input: { ...validMetadataRewrite, key: "" }, message: "Object key must not be empty" },
+    {
+      input: { ...validMetadataRewrite, userMetadata: [] },
+      message: "User metadata must be an object",
+    },
+    {
+      input: { ...validMetadataRewrite, userMetadata: { " ": "ops" } },
+      message: "User metadata keys must not be empty",
+    },
+    {
+      input: {
+        ...validMetadataRewrite,
+        userMetadata: { "x-amz-meta-owner": "ops", Owner: "platform" },
+      },
+      message: "User metadata keys are case-insensitive and must be unique",
+    },
+    {
+      input: { ...validMetadataRewrite, userMetadata: { owner: 123 } },
+      message: "User metadata values must be strings",
+    },
+  ])("rejects malformed metadata rewrite requests: $message", ({ input, message }) => {
+    expect(() => normalizeMetadataRewriteInput(input)).toThrow(message);
+  });
+});
+
+describe("operation queue transfer input normalization", () => {
+  it("normalizes download requests", () => {
+    expect(
+      normalizeDownloadInput({
+        connectionId: " conn ",
+        bucket: " bucket ",
+        keys: [" root.txt "],
+        prefixes: [" prefix/ "],
+        destination: " /tmp/download-root ",
+        destinationKind: "directory",
+        conflictPolicy: "overwrite",
+      }),
+    ).toEqual({
+      connectionId,
+      bucket: "bucket",
+      keys: [" root.txt "],
+      prefixes: [" prefix/ "],
+      destination: " /tmp/download-root ",
+      destinationKind: "directory",
+      conflictPolicy: "overwrite",
+    });
+  });
+
+  it.each([
+    { input: undefined, message: "Download input must be an object" },
+    { input: { ...validDownload, connectionId: 123 }, message: "Connection id must be a string" },
+    { input: { ...validDownload, bucket: 123 }, message: "Bucket must be a string" },
+    { input: { ...validDownload, keys: "file.txt" }, message: "Download keys must be an array" },
+    {
+      input: { ...validDownload, keys: [123] },
+      message: "Download keys must contain only strings",
+    },
+    {
+      input: { ...validDownload, keys: [""] },
+      message: "Download keys must not contain empty object keys",
+    },
+    {
+      input: { ...validDownload, keys: [], prefixes: "prefix/" },
+      message: "Download prefixes must be an array",
+    },
+    {
+      input: { ...validDownload, keys: [], prefixes: [123] },
+      message: "Download prefixes must contain only strings",
+    },
+    {
+      input: { ...validDownload, keys: [], prefixes: [""] },
+      message: "Download prefixes must not contain empty prefixes",
+    },
+    {
+      input: { ...validDownload, destination: 123 },
+      message: "Download destination must be a string",
+    },
+    {
+      input: { ...validDownload, destinationKind: "archive" },
+      message: "Download destination kind is invalid",
+    },
+    {
+      input: { ...validDownload, conflictPolicy: "replace" },
+      message: "Download conflict policy is invalid",
+    },
+    {
+      input: { ...validDownload, keys: [], prefixes: [] },
+      message: "Download request must include at least one key or prefix",
+    },
+  ])("rejects malformed download requests: $message", ({ input, message }) => {
+    expect(() => normalizeDownloadInput(input)).toThrow(message);
+  });
+
+  it("normalizes upload requests", () => {
+    expect(
+      normalizeUploadInput({
+        connectionId: " conn ",
+        bucket: " bucket ",
+        prefix: "/docs",
+        paths: ["/tmp/file.txt"],
+        conflictPolicy: "skip",
+      }),
+    ).toEqual({
+      connectionId,
+      bucket: "bucket",
+      prefix: "docs",
+      paths: ["/tmp/file.txt"],
+      conflictPolicy: "skip",
+    });
+  });
+
+  it.each([
+    { input: undefined, message: "Upload input must be an object" },
+    { input: { ...validUpload, connectionId: 123 }, message: "Connection id must be a string" },
+    { input: { ...validUpload, prefix: 123 }, message: "Upload prefix must be a string" },
+    { input: { ...validUpload, paths: "/tmp/file.txt" }, message: "Upload paths must be an array" },
+    { input: { ...validUpload, paths: [123] }, message: "Upload paths must contain only strings" },
+    {
+      input: { ...validUpload, paths: [""] },
+      message: "Upload paths must not contain empty paths",
+    },
+    {
+      input: { ...validUpload, paths: [] },
+      message: "Upload request must include at least one local path",
+    },
+    {
+      input: { ...validUpload, conflictPolicy: "rename" },
+      message: "Remote conflict policy is invalid",
+    },
+  ])("rejects malformed upload requests: $message", ({ input, message }) => {
+    expect(() => normalizeUploadInput(input)).toThrow(message);
+  });
+});

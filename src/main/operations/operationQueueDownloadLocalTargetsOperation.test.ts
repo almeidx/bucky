@@ -1,9 +1,19 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
-import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import {
+  lstat,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { Readable } from "node:stream";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OperationQueue } from "./operationQueue.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 import {
@@ -14,91 +24,345 @@ import {
   waitForReport,
 } from "./operationQueueDownloadTestHarness.js";
 
+type SendMock = ReturnType<typeof vi.fn>;
+
+const helloEtag = '"5d41402abc4b2a76b9719d911017c592"';
+
+let root: string;
+
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), "bucky-download-local-targets-"));
+});
+
+afterEach(async () => {
+  await rm(root, { force: true, recursive: true });
+});
+
+function headResponse(etag?: string): Record<string, unknown> {
+  return etag ? { ContentLength: 5, ETag: etag } : { ContentLength: 5 };
+}
+
+function bodyResponse(text = "hello"): Record<string, unknown> {
+  return { Body: Readable.from([text]) };
+}
+
+function makeQueue(
+  responses: unknown[],
+  registry?: ReturnType<typeof makePartialRegistry>,
+): { queue: OperationQueue; send: SendMock } {
+  const send = vi.fn();
+  for (const response of responses) {
+    send.mockResolvedValueOnce(response);
+  }
+  const adapter = makeAdapter({
+    bundle: vi.fn(async () => ({
+      client: { send },
+      connection: {},
+      secret: {},
+    })) as unknown as S3Adapter["bundle"],
+  });
+  return { queue: new OperationQueue(adapter, makeLogger(), registry), send };
+}
+
 describe("operationQueue download local targets operation", () => {
   it("preserves exact download destination paths with edge spaces", async () => {
-    const root = await mkdtemp(join(tmpdir(), "bucky-download-destination-spaces-"));
     const destination = join(root, " downloads ");
-    const send = vi
-      .fn()
-      .mockResolvedValueOnce({ ContentLength: 5 })
-      .mockResolvedValueOnce({ Body: Readable.from(["hello"]) });
-    const adapter = makeAdapter({
-      bundle: vi.fn(async () => ({
-        client: { send },
-        connection: {},
-        secret: {},
-      })) as unknown as S3Adapter["bundle"],
+    const { queue } = makeQueue([headResponse(), bodyResponse()]);
+
+    const report = await queue.startDownload({
+      connectionId,
+      bucket: "bucket",
+      keys: ["file.txt"],
+      prefixes: [],
+      destination,
+      conflictPolicy: "overwrite",
     });
-    const queue = new OperationQueue(adapter, makeLogger());
-    try {
-      const report = await queue.startDownload({
-        connectionId,
-        bucket: "bucket",
-        keys: ["file.txt"],
-        prefixes: [],
-        destination,
-        conflictPolicy: "overwrite",
-      });
+    await waitForReport(queue, report.id);
 
-      await waitForReport(queue, report.id);
-
-      expect(await readFile(join(destination, "file.txt"), "utf8")).toBe("hello");
-      await expect(stat(join(root, " downloads", "file.txt"))).rejects.toThrow("ENOENT");
-      expect(queue.transfers[0]).toEqual(
-        expect.objectContaining({
-          destination: join(destination, "file.txt"),
-          status: "succeeded",
-        }),
-      );
-    } finally {
-      await rm(root, { recursive: true, force: true });
-    }
+    expect(await readFile(join(destination, "file.txt"), "utf8")).toBe("hello");
+    await expect(stat(join(root, " downloads", "file.txt"))).rejects.toThrow("ENOENT");
+    expect(queue.transfers[0]).toEqual(
+      expect.objectContaining({
+        destination: join(destination, "file.txt"),
+        status: "succeeded",
+      }),
+    );
   });
 
   it("downloads a single object to an exact selected file path", async () => {
-    const root = await mkdtemp(join(tmpdir(), "bucky-download-file-"));
     const finalPath = join(root, "custom-name.txt");
-    const send = vi
-      .fn()
-      .mockResolvedValueOnce({
-        ContentLength: 5,
-        ETag: '"5d41402abc4b2a76b9719d911017c592"',
-      })
-      .mockResolvedValueOnce({
-        Body: Readable.from(["hello"]),
-      });
-    const adapter = makeAdapter({
-      bundle: vi.fn(async () => ({
-        client: { send },
-        connection: {},
-        secret: {},
-      })) as unknown as S3Adapter["bundle"],
-    });
     const registry = makePartialRegistry();
-    const queue = new OperationQueue(adapter, makeLogger(), registry);
-    try {
-      const report = await queue.startDownload({
-        connectionId,
-        bucket: "bucket",
-        keys: ["folder/hello.txt"],
-        prefixes: [],
+    const { queue } = makeQueue([headResponse(helloEtag), bodyResponse()], registry);
+
+    const report = await queue.startDownload({
+      connectionId,
+      bucket: "bucket",
+      keys: ["folder/hello.txt"],
+      prefixes: [],
+      destination: finalPath,
+      destinationKind: "file",
+      conflictPolicy: "overwrite",
+    });
+    await waitForReport(queue, report.id);
+
+    expect(await readFile(finalPath, "utf8")).toBe("hello");
+    expect(registry.register).toHaveBeenCalledWith(`${finalPath}.part`);
+    expect(queue.transfers[0]).toEqual(
+      expect.objectContaining({
         destination: finalPath,
-        destinationKind: "file",
-        conflictPolicy: "overwrite",
-      });
+        status: "succeeded",
+      }),
+    );
+  });
 
-      await waitForReport(queue, report.id);
+  it.each([
+    {
+      expectedContent: "local",
+      expectedDetail: { status: "failed" },
+      expectedReport: { status: "failed", failed: 1 },
+      expectedSendCalls: 1,
+      expectedTransfer: {
+        status: "failed",
+        message: "Local file already exists and no conflict policy was selected.",
+      },
+      expectedDestination: undefined,
+      name: "ask leaves the local file untouched",
+      policy: "ask" as const,
+      responses: [headResponse()],
+    },
+    {
+      expectedContent: "hello",
+      expectedDetail: { status: "succeeded" },
+      expectedReport: { status: "succeeded", succeeded: 1 },
+      expectedSendCalls: 2,
+      expectedDestination: "file.txt",
+      expectedTransfer: { status: "succeeded" },
+      name: "overwrite replaces the existing regular file",
+      policy: "overwrite" as const,
+      responses: [headResponse(), bodyResponse()],
+    },
+    {
+      expectedContent: "local",
+      expectedDetail: { status: "skipped", message: "Skipped existing local file." },
+      expectedReport: { status: "skipped", summary: expect.stringContaining("1 skipped") },
+      expectedSendCalls: 1,
+      expectedTransfer: { status: "skipped", message: "Skipped existing local file." },
+      expectedDestination: undefined,
+      name: "skip reports the existing local file as skipped",
+      policy: "skip" as const,
+      responses: [headResponse()],
+    },
+    {
+      expectedContent: "local",
+      expectedDetail: {
+        status: "canceled",
+        message: "Canceled because the local file already exists.",
+      },
+      expectedReport: { status: "canceled", summary: expect.stringContaining("1 canceled") },
+      expectedSendCalls: 1,
+      expectedTransfer: {
+        status: "canceled",
+        message: "Canceled because the local file already exists.",
+      },
+      expectedDestination: undefined,
+      name: "cancel reports the existing local file as canceled",
+      policy: "cancel" as const,
+      responses: [headResponse()],
+    },
+  ])("$name", async (row) => {
+    await writeFile(join(root, "file.txt"), "local");
+    const { queue, send } = makeQueue(row.responses);
 
-      expect(await readFile(finalPath, "utf8")).toBe("hello");
-      expect(registry.register).toHaveBeenCalledWith(`${finalPath}.part`);
-      expect(queue.transfers[0]).toEqual(
-        expect.objectContaining({
-          destination: finalPath,
-          status: "succeeded",
-        }),
-      );
-    } finally {
-      await rm(root, { recursive: true, force: true });
-    }
+    const report = await queue.startDownload({
+      connectionId,
+      bucket: "bucket",
+      keys: ["file.txt"],
+      prefixes: [],
+      destination: root,
+      conflictPolicy: row.policy,
+    });
+    await waitForReport(queue, report.id);
+
+    expect(await readFile(join(root, "file.txt"), "utf8")).toBe(row.expectedContent);
+    expect(send).toHaveBeenCalledTimes(row.expectedSendCalls);
+    expect(queue.transfers[0]).toEqual(expect.objectContaining(row.expectedTransfer));
+    expect(queue.transfers[0]?.destination).toBe(
+      row.expectedDestination && join(root, row.expectedDestination),
+    );
+    expect(queue.reports[0]).toEqual(expect.objectContaining(row.expectedReport));
+    expect(queue.reports[0]?.details[0]).toEqual(expect.objectContaining(row.expectedDetail));
+  });
+
+  it("records the renamed destination when local conflicts are renamed", async () => {
+    await writeFile(join(root, "file.txt"), "local");
+    await writeFile(join(root, "file (1).txt"), "existing");
+    const { queue } = makeQueue([headResponse(helloEtag), bodyResponse()]);
+
+    const report = await queue.startDownload({
+      connectionId,
+      bucket: "bucket",
+      keys: ["file.txt"],
+      prefixes: [],
+      destination: root,
+      conflictPolicy: "rename",
+    });
+    await waitForReport(queue, report.id);
+
+    expect(await readFile(join(root, "file.txt"), "utf8")).toBe("local");
+    expect(await readFile(join(root, "file (1).txt"), "utf8")).toBe("existing");
+    expect(await readFile(join(root, "file (2).txt"), "utf8")).toBe("hello");
+    expect(queue.transfers[0]).toEqual(
+      expect.objectContaining({
+        destination: join(root, "file (2).txt"),
+        status: "succeeded",
+      }),
+    );
+  });
+
+  it.each([
+    {
+      key: "prefix/NUL.txt",
+      localPath: ["prefix", "_"],
+      name: "sanitizes reserved local path names while preserving the prefix tree",
+    },
+    {
+      key: "/",
+      localPath: ["_"],
+      name: "maps separator-only object keys to a safe local placeholder file",
+    },
+  ])("$name", async (row) => {
+    const { queue } = makeQueue([headResponse(helloEtag), bodyResponse()]);
+
+    const report = await queue.startDownload({
+      connectionId,
+      bucket: "bucket",
+      keys: [row.key],
+      prefixes: [],
+      destination: root,
+      conflictPolicy: "overwrite",
+    });
+    await waitForReport(queue, report.id);
+
+    const expectedPath = join(root, ...row.localPath);
+    expect(await readFile(expectedPath, "utf8")).toBe("hello");
+    expect(await readdir(dirname(expectedPath))).toEqual([basename(expectedPath)]);
+    expect(queue.transfers[0]).toEqual(
+      expect.objectContaining({
+        destination: expectedPath,
+        status: "succeeded",
+      }),
+    );
+  });
+
+  it("fails overwrite downloads before reading the body when the target is a directory", async () => {
+    await mkdir(join(root, "file.txt"));
+    const { queue, send } = makeQueue([headResponse(), bodyResponse()]);
+
+    const report = await queue.startDownload({
+      connectionId,
+      bucket: "bucket",
+      keys: ["file.txt"],
+      prefixes: [],
+      destination: root,
+      conflictPolicy: "overwrite",
+    });
+    await waitForReport(queue, report.id);
+
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(queue.transfers[0]).toEqual(
+      expect.objectContaining({
+        status: "failed",
+        message: "Local destination already exists and is not a regular file.",
+      }),
+    );
+    expect(queue.reports[0]).toEqual(
+      expect.objectContaining({
+        status: "failed",
+        failed: 1,
+      }),
+    );
+    await expect(stat(join(root, "file.txt.part"))).rejects.toThrow("ENOENT");
+    await expect(stat(join(root, "file.txt"))).resolves.toEqual(
+      expect.objectContaining({
+        isDirectory: expect.any(Function),
+      }),
+    );
+  });
+
+  it("treats dangling symlink download targets as existing local conflicts", async () => {
+    await symlink("missing-target.txt", join(root, "file.txt"));
+    const { queue, send } = makeQueue([headResponse(), bodyResponse()]);
+
+    const report = await queue.startDownload({
+      connectionId,
+      bucket: "bucket",
+      keys: ["file.txt"],
+      prefixes: [],
+      destination: root,
+      conflictPolicy: "ask",
+    });
+    await waitForReport(queue, report.id);
+
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(queue.transfers[0]).toEqual(
+      expect.objectContaining({
+        status: "failed",
+        message: "Local file already exists and no conflict policy was selected.",
+      }),
+    );
+    const entry = await lstat(join(root, "file.txt"));
+    expect(entry.isSymbolicLink()).toBe(true);
+    await expect(stat(join(root, "file.txt.part"))).rejects.toThrow("ENOENT");
+  });
+
+  it("rejects existing symlink part files before reading the body", async () => {
+    await symlink("outside.txt", join(root, "file.txt.part"));
+    const { queue, send } = makeQueue([headResponse(), bodyResponse()]);
+
+    const report = await queue.startDownload({
+      connectionId,
+      bucket: "bucket",
+      keys: ["file.txt"],
+      prefixes: [],
+      destination: root,
+      conflictPolicy: "overwrite",
+    });
+    await waitForReport(queue, report.id);
+
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(queue.transfers[0]).toEqual(
+      expect.objectContaining({
+        status: "failed",
+        message: "Download part file already exists and is not a regular file.",
+      }),
+    );
+    const partEntry = await lstat(join(root, "file.txt.part"));
+    expect(partEntry.isSymbolicLink()).toBe(true);
+    await expect(stat(join(root, "outside.txt"))).rejects.toThrow("ENOENT");
+    await expect(stat(join(root, "file.txt"))).rejects.toThrow("ENOENT");
+  });
+
+  it("fails closed on local path probe errors before reading the body", async () => {
+    const longName = "a".repeat(300);
+    const { queue, send } = makeQueue([headResponse(), bodyResponse()]);
+
+    const report = await queue.startDownload({
+      connectionId,
+      bucket: "bucket",
+      keys: [longName],
+      prefixes: [],
+      destination: root,
+      conflictPolicy: "overwrite",
+    });
+    await waitForReport(queue, report.id);
+
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(queue.transfers[0]).toEqual(
+      expect.objectContaining({
+        status: "failed",
+        message: expect.stringContaining("ENAMETOOLONG"),
+      }),
+    );
+    await expect(stat(join(root, `${longName}.part`))).rejects.toThrow("ENAMETOOLONG");
   });
 });

@@ -3,9 +3,24 @@ import type { UserEvent } from "@testing-library/user-event";
 import { expect } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { ConflictPolicy } from "../../../../shared/types.js";
-import { connectionId, selectManifest } from "../../test/appTestHarness.js";
+import { connectionId, nextTick, selectManifest } from "../../test/appTestHarness.js";
 
 export const downloadDialogName = "Download";
+
+export async function expectNoUnhandledRejection(run: () => Promise<void>): Promise<void> {
+  const unhandled: unknown[] = [];
+  const onUnhandled = (reason: unknown): void => {
+    unhandled.push(reason);
+  };
+  process.on("unhandledRejection", onUnhandled);
+  try {
+    await run();
+    await nextTick();
+    expect(unhandled).toEqual([]);
+  } finally {
+    process.off("unhandledRejection", onUnhandled);
+  }
+}
 
 export async function openManifestDownloadDialog(user: UserEvent): Promise<HTMLElement> {
   await selectManifest(user);

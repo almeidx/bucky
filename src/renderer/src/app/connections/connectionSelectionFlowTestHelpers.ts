@@ -1,7 +1,9 @@
 import { screen } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
+import { vi, type Mock } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { AppState, ConnectionId, RendererSnapshot } from "../../../../shared/types.js";
+import { APP_SIDEBAR_OVERLAY_QUERY } from "../../components/app/useResponsiveAppSidebar.js";
 import { makeSnapshot, makeState } from "../../test/appTestHarness.js";
 
 export const archiveConnectionId = "conn_archive" as ConnectionId;
@@ -55,4 +57,26 @@ export function selectedArchiveConnectionState(initialState: AppState): AppState
 
 export async function clickArchiveConnection(user: UserEvent): Promise<void> {
   await user.click(screen.getByRole("button", { name: "Select connection Archive Account" }));
+}
+
+export function routedListBuckets(): Mock<BuckyApi["listBuckets"]> {
+  return vi.fn<BuckyApi["listBuckets"]>(async (id) =>
+    id === archiveConnectionId ? archiveBuckets() : primaryBuckets(),
+  );
+}
+
+export function stubSidebarOverlayMatchMedia(): void {
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    value: vi.fn<(media: string) => MediaQueryList>((media) => ({
+      addEventListener: vi.fn<() => void>(),
+      addListener: vi.fn<() => void>(),
+      dispatchEvent: vi.fn<() => boolean>(() => true),
+      matches: media === APP_SIDEBAR_OVERLAY_QUERY,
+      media,
+      onchange: null,
+      removeEventListener: vi.fn<() => void>(),
+      removeListener: vi.fn<() => void>(),
+    })),
+  });
 }

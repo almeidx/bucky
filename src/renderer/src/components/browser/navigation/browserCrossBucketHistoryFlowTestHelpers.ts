@@ -1,10 +1,15 @@
-import { vi } from "vitest";
+import { screen, waitFor } from "@testing-library/react";
+import { userEvent, type UserEvent } from "@testing-library/user-event";
+import { expect, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
 import type { BrowseTabState } from "../../../../../shared/types.js";
-import { connectionId } from "../../../test/appTestHarness.js";
+import { connectionId, renderWithMockApi } from "../../../test/appTestHarness.js";
 
 type ListBuckets = BuckyApi["listBuckets"];
 type ListPrefix = BuckyApi["listPrefix"];
+type CrossBucketListBuckets =
+  | ReturnType<typeof successfulReportsBucketDiscovery>
+  | ReturnType<typeof discoveryDeniedBucketList>;
 
 export function reportsBackHistoryState(): Partial<BrowseTabState> {
   return {
@@ -74,12 +79,31 @@ export function resetCrossBucketHistoryMocks({
   listPrefix,
 }: {
   api: BuckyApi;
-  listBuckets:
-    | ReturnType<typeof successfulReportsBucketDiscovery>
-    | ReturnType<typeof discoveryDeniedBucketList>;
+  listBuckets: CrossBucketListBuckets;
   listPrefix: ReturnType<typeof crossBucketHistoryListPrefix>;
 }): void {
   vi.mocked(api.updateTab).mockClear();
   listBuckets.mockClear();
   listPrefix.mockClear();
+}
+
+export async function renderCrossBucketHistoryAt(
+  state: Partial<BrowseTabState>,
+  listBuckets: CrossBucketListBuckets,
+  initialRow: string,
+): Promise<{
+  api: BuckyApi;
+  listBuckets: CrossBucketListBuckets;
+  listPrefix: ReturnType<typeof crossBucketHistoryListPrefix>;
+  user: UserEvent;
+}> {
+  const listPrefix = crossBucketHistoryListPrefix();
+  const { api } = await renderWithMockApi({ state, api: { listBuckets, listPrefix } });
+  const user = userEvent.setup();
+
+  await screen.findByText(initialRow);
+  await waitFor(() => expect(api.updateTab).toHaveBeenCalled());
+  resetCrossBucketHistoryMocks({ api, listBuckets, listPrefix });
+
+  return { api, listBuckets, listPrefix, user };
 }

@@ -1,20 +1,34 @@
 import { describe, expect, it } from "vitest";
-import type { ConnectionId, ObjectRow, TabId } from "../../../../../../shared/types.js";
-import type { DialogSource } from "../../../../state/dialogSources.js";
+import type { ObjectRow } from "../../../../../../shared/types.js";
+import type { DialogState } from "../../../../state/dialogStore.js";
+import type { ObjectPageState } from "../../../../state/objectPageStore.js";
+import {
+  closeStaleRenameDialog,
+  renameSelectionChangedStatus,
+  renameStartFailedStatus,
+} from "./objectRenameDialogLifecycleState.js";
 import { buildObjectRenameDialogState } from "./objectRenameDialogState.js";
+import { objectRenamePlanForDialog } from "./objectRenamePlanState.js";
+import {
+  applyObjectPageUpdate,
+  browseTab,
+  objectPage,
+  objectRow,
+  prefixRow,
+  renameDialog,
+  source,
+} from "./objectRenameActionHelpersTestHelpers.js";
 
-const source: DialogSource = {
-  bucket: "source-bucket",
-  connectionId: "connection-1" as ConnectionId,
-  prefix: "docs/",
-  tabId: "tab-1" as TabId,
+const videosPrefixRow: ObjectRow = {
+  ...prefixRow,
+  id: "prefix:docs/videos/",
+  key: "docs/videos/",
+  displayName: "videos",
 };
 
 describe("objectRenameDialogState", () => {
   it("returns no dialog without a source or rows", () => {
-    expect(
-      buildObjectRenameDialogState({ rows: [objectRow()], source: undefined }),
-    ).toBeUndefined();
+    expect(buildObjectRenameDialogState({ rows: [objectRow], source: undefined })).toBeUndefined();
     expect(buildObjectRenameDialogState({ rows: [], source })).toBeUndefined();
   });
 
@@ -22,7 +36,7 @@ describe("objectRenameDialogState", () => {
     expect(
       buildObjectRenameDialogState({
         mode: "single-object",
-        rows: [objectRow({ key: "docs/report.txt" })],
+        rows: [objectRow],
         source,
       }),
     ).toMatchObject({
@@ -40,57 +54,152 @@ describe("objectRenameDialogState", () => {
       buildObjectRenameDialogState({
         mode: "single-object",
         operation: "copy",
-        rows: [objectRow()],
+        rows: [objectRow],
         source,
       })?.singleObjectName,
     ).toBeUndefined();
   });
 
-  it("uses prefix typed confirmation for one selected prefix", () => {
-    expect(
-      buildObjectRenameDialogState({
-        rows: [prefixRow("docs/photos/")],
-        source,
-      }),
-    ).toMatchObject({
-      typedTarget: "prefix",
-      typedValue: "docs/photos/",
-    });
-  });
-
-  it("uses bucket typed confirmation for multiple selected prefixes", () => {
-    expect(
-      buildObjectRenameDialogState({
-        rows: [prefixRow("docs/photos/"), prefixRow("docs/videos/")],
-        source,
-      }),
-    ).toMatchObject({
-      typedTarget: "bucket",
-      typedValue: "source-bucket",
+  it.each([
+    {
+      caseName: "uses prefix typed confirmation for one selected prefix",
+      rows: [prefixRow],
+      expectedTypedTarget: "prefix",
+      expectedTypedValue: "docs/photos/",
+    },
+    {
+      caseName: "uses bucket typed confirmation for multiple selected prefixes",
+      rows: [prefixRow, videosPrefixRow],
+      expectedTypedTarget: "bucket",
+      expectedTypedValue: "source-bucket",
+    },
+  ])("$caseName", ({ rows, expectedTypedTarget, expectedTypedValue }) => {
+    expect(buildObjectRenameDialogState({ rows, source })).toMatchObject({
+      typedTarget: expectedTypedTarget,
+      typedValue: expectedTypedValue,
     });
   });
 
   it("passes selected rows through unchanged", () => {
-    const rows = [objectRow({ id: "object:docs/a.txt" }), prefixRow("docs/photos/")];
+    const rows = [{ ...objectRow, id: "object:docs/a.txt" }, prefixRow];
     expect(buildObjectRenameDialogState({ operation: "copy", rows, source })?.rows).toBe(rows);
   });
 });
 
-function objectRow(patch: Partial<ObjectRow> = {}): ObjectRow {
-  return {
-    displayName: "report.txt",
-    id: "object:docs/report.txt",
-    key: "docs/report.txt",
-    type: "object",
-    ...patch,
-  };
-}
+describe("object rename dialog lifecycle helpers", () => {
+  it("formats rename status messages consistently", () => {
+    expect(renameSelectionChangedStatus("copy")).toBe(
+      "Copy selection changed. Select the items again to copy.",
+    );
+    expect(renameSelectionChangedStatus("move")).toBe(
+      "Rename selection changed. Select the items again to rename or move.",
+    );
+    expect(renameStartFailedStatus("copy", new Error("access denied"))).toBe(
+      "Copy start failed: access denied",
+    );
+    expect(renameStartFailedStatus("move", new Error("access denied"))).toBe(
+      "Rename start failed: access denied",
+    );
+  });
 
-function prefixRow(key: string): ObjectRow {
-  return {
-    displayName: key,
-    id: `prefix:${key}`,
-    key,
-    type: "prefix",
-  };
-}
+  it("closes stale rename dialogs and marks the object page stale", () => {
+    const dialog = renameDialog();
+    let dialogState: DialogState = dialog;
+    let page: ObjectPageState = objectPage();
+
+    const closed = closeStaleRenameDialog({
+      dialog,
+      latestActiveTab: () => browseTab({ prefix: "other/" }),
+      setDialog: (update) => {
+        dialogState = typeof update === "function" ? update(dialogState) : update;
+      },
+      setObjectPage: (update) => {
+        page = applyObjectPageUpdate(page, update);
+      },
+    });
+
+    expect(closed).toBe(true);
+    expect(dialogState).toEqual({ kind: "none" });
+    expect(page.status).toBe("Rename selection changed. Select the items again to rename or move.");
+  });
+
+  it("keeps active rename dialogs open", () => {
+    const dialog = renameDialog();
+    let mutated = false;
+
+    const closed = closeStaleRenameDialog({
+      dialog,
+      latestActiveTab: () => browseTab(),
+      setDialog: () => {
+        mutated = true;
+      },
+      setObjectPage: () => {
+        mutated = true;
+      },
+    });
+
+    expect(closed).toBe(false);
+    expect(mutated).toBe(false);
+  });
+});
+
+describe("object rename plan helpers", () => {
+  it("builds single-object rename plans from rename dialogs", () => {
+    const result = objectRenamePlanForDialog(
+      renameDialog({ singleObjectName: "renamed.txt", remoteConflictPolicy: "overwrite" }),
+    );
+
+    expect(result.singleObject).toBe(objectRow);
+    expect(result.plan).toMatchObject({
+      operation: "move",
+      sourceBucket: source.bucket,
+      destinationBucket: source.bucket,
+      destinationPrefix: source.prefix,
+      remoteConflictPolicy: "overwrite",
+      items: [
+        {
+          sourceKey: "docs/report.txt",
+          destinationKey: "docs/renamed.txt",
+          deleteOriginalAfterCopy: true,
+        },
+      ],
+      prefixItems: [],
+    });
+  });
+
+  it("builds multi-row copy plans with prefix items", () => {
+    const result = objectRenamePlanForDialog(
+      renameDialog({
+        rows: [objectRow, prefixRow],
+        operation: "copy",
+        destinationBucket: "archive-bucket",
+        destinationPrefix: "archive/",
+        remoteConflictPolicy: "skip",
+        singleObjectName: undefined,
+      }),
+    );
+
+    expect(result.singleObject).toBeUndefined();
+    expect(result.plan).toMatchObject({
+      operation: "copy",
+      sourceBucket: source.bucket,
+      destinationBucket: "archive-bucket",
+      sourcePrefix: "docs/photos/",
+      destinationPrefix: "archive/",
+      remoteConflictPolicy: "skip",
+      items: [
+        {
+          sourceKey: "docs/report.txt",
+          destinationKey: "archive/report.txt",
+          deleteOriginalAfterCopy: false,
+        },
+      ],
+      prefixItems: [
+        {
+          sourcePrefix: "docs/photos/",
+          destinationPrefix: "archive/",
+        },
+      ],
+    });
+  });
+});

@@ -1,6 +1,13 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { describe, expect, it, vi } from "vitest";
-import { createGuardedBoot, installSingleInstanceGuard } from "./lifecycle.js";
+import type { App } from "electron";
+import { APP_NAME, APP_VERSION } from "../../shared/constants.js";
+import { configureAppMetadata } from "./appMetadata.js";
+import {
+  createBeforeQuitHandler,
+  createGuardedBoot,
+  installSingleInstanceGuard,
+} from "./lifecycle.js";
 
 describe("main lifecycle", () => {
   it("quits immediately when another app instance owns the lock", () => {
@@ -231,6 +238,116 @@ describe("createGuardedBoot", () => {
     await guardedBoot.run();
 
     expect(dialog.showErrorBox).toHaveBeenCalledWith("Bucky failed to start", "disk full");
+  });
+});
+
+describe("main lifecycle before-quit shutdown", () => {
+  it("waits for queue shutdown and temp cleanup before quitting on the first before-quit event", async () => {
+    const shutdownGate = deferred();
+    const cleanupGate = deferred();
+    const cleanupStarted = deferred();
+    const quitCalled = deferred();
+    const queue = {
+      shutdown: vi.fn(async () => shutdownGate.promise),
+    };
+    const cleanupTemp = vi.fn(async () => {
+      cleanupStarted.resolve();
+      return cleanupGate.promise;
+    });
+    const quit = vi.fn(() => quitCalled.resolve());
+    const event = { preventDefault: vi.fn() };
+    const handler = createBeforeQuitHandler({
+      getQueue: () => queue,
+      cleanupTemp,
+      quit,
+    });
+
+    handler(event);
+    handler(event);
+
+    expect(event.preventDefault).toHaveBeenCalledOnce();
+    expect(queue.shutdown).toHaveBeenCalledOnce();
+    expect(quit).not.toHaveBeenCalled();
+
+    shutdownGate.resolve();
+    await cleanupStarted.promise;
+
+    expect(cleanupTemp).toHaveBeenCalledOnce();
+    expect(quit).not.toHaveBeenCalled();
+
+    cleanupGate.resolve();
+    await quitCalled.promise;
+
+    expect(quit).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    {
+      name: "queue shutdown rejects",
+      shutdown: vi.fn(async () => {
+        throw new Error("shutdown failed");
+      }),
+      cleanupTemp: vi.fn(async () => undefined),
+    },
+    {
+      name: "temp cleanup rejects",
+      shutdown: vi.fn(async () => undefined),
+      cleanupTemp: vi.fn(async () => {
+        throw new Error("temp cleanup failed");
+      }),
+    },
+  ])("still quits when $name", async ({ shutdown, cleanupTemp }) => {
+    const queue = { shutdown };
+    const quitCalled = deferred();
+    const quit = vi.fn(() => quitCalled.resolve());
+    const handler = createBeforeQuitHandler({
+      getQueue: () => queue,
+      cleanupTemp,
+      quit,
+    });
+
+    handler({ preventDefault: vi.fn() });
+    await quitCalled.promise;
+
+    expect(queue.shutdown).toHaveBeenCalledOnce();
+    expect(cleanupTemp).toHaveBeenCalledOnce();
+    expect(quit).toHaveBeenCalledOnce();
+  });
+
+  it("quits cleanly on before-quit when no operation queue exists yet", async () => {
+    const cleanupTemp = vi.fn(async () => undefined);
+    const quitCalled = deferred();
+    const quit = vi.fn(() => quitCalled.resolve());
+    const event = { preventDefault: vi.fn() };
+    const handler = createBeforeQuitHandler({
+      getQueue: () => undefined,
+      cleanupTemp,
+      quit,
+    });
+
+    handler(event);
+    await quitCalled.promise;
+
+    expect(event.preventDefault).toHaveBeenCalledOnce();
+    expect(cleanupTemp).toHaveBeenCalledOnce();
+    expect(quit).toHaveBeenCalledOnce();
+  });
+});
+
+describe("app metadata", () => {
+  it("configures Electron's native app name and About panel", () => {
+    const app = {
+      setName: vi.fn<App["setName"]>(),
+      setAboutPanelOptions: vi.fn<App["setAboutPanelOptions"]>(),
+    };
+
+    configureAppMetadata(app);
+
+    expect(app.setName).toHaveBeenCalledWith(APP_NAME);
+    expect(app.setAboutPanelOptions).toHaveBeenCalledWith({
+      applicationName: APP_NAME,
+      applicationVersion: APP_VERSION,
+    });
   });
 });
 
