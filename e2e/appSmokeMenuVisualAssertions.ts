@@ -71,7 +71,7 @@ export async function expectContextMenuInsideViewport(page: Page): Promise<void>
 }
 
 export async function expectBucketContextMenuPixels(page: Page): Promise<void> {
-  const menu = page.getByRole("menu", { name: "Bucket actions" });
+  const menu = page.getByRole("menu", { name: /^Bucket actions for / });
   await expect(menu).toBeVisible();
   await expect
     .poll(() =>
@@ -100,7 +100,7 @@ export async function expectBucketContextMenuPixels(page: Page): Promise<void> {
   });
   expect(metrics.itemCount).toBe(4);
   expect(metrics.clientWidth).toBeGreaterThanOrEqual(128);
-  expect(metrics.clientHeight).toBeGreaterThanOrEqual(116);
+  expect(metrics.clientHeight).toBeGreaterThanOrEqual(126);
   expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
   expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.clientHeight + 1);
   for (const height of metrics.itemHeights) {
@@ -123,7 +123,7 @@ export async function expectBucketContextMenuPixels(page: Page): Promise<void> {
   const image = decodePng(screenshot);
   const stats = summarizePixels(image);
   expect(image.width).toBeGreaterThanOrEqual(128);
-  expect(image.height).toBeGreaterThanOrEqual(116);
+  expect(image.height).toBeGreaterThanOrEqual(126);
   expect(stats.total).toBeGreaterThan(14_000);
   expect(stats.coarseColors).toBeGreaterThan(8);
   expect(stats.nonWhite / stats.total).toBeGreaterThan(0.08);

@@ -1,5 +1,5 @@
-import { type ReactElement } from "react";
-import { ContextMenuGroup, ContextMenuItem } from "../ui/context-menu.js";
+import { Fragment, type ReactElement } from "react";
+import { ContextMenuGroup, ContextMenuItem, ContextMenuSeparator } from "../ui/context-menu.js";
 import {
   bucketContextMenuAction,
   type BucketContextMenuActionHandlers,
@@ -30,30 +30,37 @@ export function BucketContextMenuItems({
   const actions = { onCopyName, onDelete, onOpen, onOpenNewTab };
 
   return (
-    <ContextMenuGroup>
-      {model.items.map((item) => (
-        <ContextMenuItem
-          key={item.id}
-          className="whitespace-nowrap"
-          {...(dismissBeforeAction ? { closeOnClick: false } : {})}
-          variant={item.id === "delete-provider" ? "destructive" : "default"}
-          onClick={() => {
-            const action = bucketContextMenuAction(item, actions);
-            if (
-              (item.id === "delete-provider" || item.id === "remove-pinned") &&
-              runAfterDismissal
-            ) {
-              runAfterDismissal(action);
-            } else {
-              run(action);
-            }
-          }}
-        >
-          <BucketContextMenuItemIcon item={item} />
-          {item.label}
-        </ContextMenuItem>
+    <>
+      {model.groups.map((group, index) => (
+        <Fragment key={group.id}>
+          {index > 0 && <ContextMenuSeparator />}
+          <ContextMenuGroup>
+            {group.items.map((item) => (
+              <ContextMenuItem
+                key={item.id}
+                className="whitespace-nowrap"
+                {...(dismissBeforeAction ? { closeOnClick: false } : {})}
+                variant={item.id === "delete-provider" ? "destructive" : "default"}
+                onClick={() => {
+                  const action = bucketContextMenuAction(item, actions);
+                  if (
+                    (item.id === "delete-provider" || item.id === "remove-pinned") &&
+                    runAfterDismissal
+                  ) {
+                    runAfterDismissal(action);
+                  } else {
+                    run(action);
+                  }
+                }}
+              >
+                <BucketContextMenuItemIcon item={item} />
+                {item.label}
+              </ContextMenuItem>
+            ))}
+          </ContextMenuGroup>
+        </Fragment>
       ))}
-    </ContextMenuGroup>
+    </>
   );
 }
 
@@ -71,7 +78,11 @@ export function BucketContextMenu({
   onClose(): void;
 }): ReactElement {
   return (
-    <ContextMenuFrame ariaLabel="Bucket actions" position={position} onClose={onClose}>
+    <ContextMenuFrame
+      ariaLabel={`Bucket actions for ${model.bucketName}`}
+      position={position}
+      onClose={onClose}
+    >
       <BucketContextMenuItems
         dismissBeforeAction={onClose}
         model={model}

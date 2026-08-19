@@ -1,5 +1,5 @@
 import { Ellipsis } from "lucide-react";
-import type { ReactElement } from "react";
+import { Fragment, type ReactElement } from "react";
 import type { BucketSummary } from "../../../../shared/types.js";
 import { useRendererActiveTab } from "../../state/rendererSnapshotStore.js";
 import {
@@ -8,6 +8,7 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu.js";
 import { SidebarMenuAction } from "../ui/sidebar.js";
@@ -23,6 +24,7 @@ export function BucketDropdownMenu({ bucket }: { bucket: BucketSummary }): React
     return null;
   }
   const source = { connectionId: activeTab.connectionId, tabId: activeTab.id };
+  const model = buildBucketContextMenuModel(bucket);
   const actions = {
     onCopyName: () => void layer.copyText("Copy bucket name", bucket.name, source),
     onDelete: () => layer.requestDeleteBucket(bucket, source),
@@ -45,20 +47,25 @@ export function BucketDropdownMenu({ bucket }: { bucket: BucketSummary }): React
         <Ellipsis />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-44">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>Bucket actions</DropdownMenuLabel>
-          {buildBucketContextMenuModel(bucket).items.map((item) => (
-            <DropdownMenuItem
-              key={item.id}
-              className="whitespace-nowrap"
-              variant={item.id === "delete-provider" ? "destructive" : "default"}
-              onClick={bucketContextMenuAction(item, actions)}
-            >
-              <BucketContextMenuItemIcon item={item} />
-              {item.label}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuGroup>
+        {model.groups.map((group, index) => (
+          <Fragment key={group.id}>
+            {index > 0 && <DropdownMenuSeparator />}
+            <DropdownMenuGroup>
+              {index === 0 && <DropdownMenuLabel>Bucket actions</DropdownMenuLabel>}
+              {group.items.map((item) => (
+                <DropdownMenuItem
+                  key={item.id}
+                  className="whitespace-nowrap"
+                  variant={item.id === "delete-provider" ? "destructive" : "default"}
+                  onClick={bucketContextMenuAction(item, actions)}
+                >
+                  <BucketContextMenuItemIcon item={item} />
+                  {item.label}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuGroup>
+          </Fragment>
+        ))}
       </DropdownMenuContent>
     </DropdownMenu>
   );

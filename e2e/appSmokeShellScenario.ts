@@ -34,12 +34,19 @@ export async function exerciseShellScenario(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Open bucket example-backups" }).click({
     button: "right",
   });
-  const bucketMenu = page.getByRole("menu", { name: "Bucket actions" });
+  const bucketMenu = page.getByRole("menu", { name: "Bucket actions for example-backups" });
   await expect(bucketMenu.getByRole("menuitem", { name: "Open Bucket" })).toBeVisible();
   await expect(bucketMenu.getByRole("menuitem", { name: "Open in New Tab" })).toBeVisible();
   await expect(bucketMenu.getByRole("menuitem", { name: "Copy Bucket Name" })).toBeVisible();
   await expect(bucketMenu.getByRole("menuitem", { name: "Delete Bucket" })).toBeVisible();
+  await expect(bucketMenu.locator('[data-slot="context-menu-group"]')).toHaveCount(3);
+  await expect(bucketMenu.locator('[data-slot="context-menu-separator"]')).toHaveCount(2);
   await expectBucketContextMenuPixels(page);
+  await page.mouse.click(1000, 500);
+  await expect(bucketMenu).toHaveCount(0);
+  await page.getByRole("button", { name: "Open bucket example-backups" }).click({
+    button: "right",
+  });
   await bucketMenu.getByRole("menuitem", { name: "Open Bucket" }).click();
   await expect(bucketMenu).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "Activate tab s3://example-backups/" })).toBeVisible();

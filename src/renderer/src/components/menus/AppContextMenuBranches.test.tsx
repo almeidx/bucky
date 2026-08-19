@@ -70,11 +70,15 @@ describe("AppContextMenu branches", () => {
 
     render(<AppBucketContextMenu bindings={bindings} bucketContextMenu={menu} onClose={onClose} />);
 
-    const renderedMenu = screen.getByRole("menu", { name: "Bucket actions" });
+    const renderedMenu = screen.getByRole("menu", {
+      name: `Bucket actions for ${menu.bucket.name}`,
+    });
     expect(within(renderedMenu).getByRole("menuitem", { name: "Delete Bucket" })).toHaveAttribute(
       "data-variant",
       "destructive",
     );
+    expect(renderedMenu.querySelectorAll('[data-slot="context-menu-group"]')).toHaveLength(3);
+    expect(renderedMenu.querySelectorAll('[data-slot="context-menu-separator"]')).toHaveLength(2);
     await userEvent.click(within(renderedMenu).getByRole("menuitem", { name: "Copy Bucket Name" }));
 
     expect(onClose).toHaveBeenCalledOnce();

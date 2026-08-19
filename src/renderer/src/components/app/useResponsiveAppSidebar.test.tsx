@@ -3,6 +3,12 @@ import "@testing-library/jest-dom/vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  closeContextMenus,
+  contextMenuStore,
+  showBucketContextMenu,
+} from "../../state/contextMenuStore.js";
+import { bucketMenu } from "../menus/contextMenuTestFixtures.js";
 import { SidebarProvider, SidebarTrigger } from "../ui/sidebar.js";
 import { APP_SIDEBAR_OVERLAY_QUERY, useResponsiveAppSidebar } from "./useResponsiveAppSidebar.js";
 
@@ -21,6 +27,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  closeContextMenus();
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
     value: nativeMatchMedia,
@@ -67,13 +74,16 @@ describe("responsive app sidebar", () => {
     expect(screen.getByTestId("sidebar-layout")).toHaveTextContent("docked:closed");
   });
 
-  it("hands portaled bucket-menu focus to the persistent trigger on transition", () => {
+  it("closes target-owned bucket menus before swapping sidebar surfaces", () => {
     render(<ResponsiveSidebarHarness />);
     const trigger = screen.getByRole("button", { name: "Toggle Sidebar" });
+    act(() => {
+      showBucketContextMenu({ ...bucketMenu(), triggerId: "example-backups" });
+    });
 
-    screen.getByRole("button", { name: "Bucket menu action" }).focus();
     resizeSidebar(true);
 
+    expect(contextMenuStore.state.bucketContextMenu).toBeUndefined();
     expect(screen.getByTestId("sidebar-layout")).toHaveTextContent("overlay:closed");
     expect(trigger).toHaveFocus();
   });
@@ -91,9 +101,6 @@ function ResponsiveSidebarHarness() {
       <SidebarTrigger />
       <div data-workspace-sidebar-surface={mode} key={mode}>
         <button type="button">{layout.overlay ? "Overlay" : "Docked"} navigation target</button>
-      </div>
-      <div aria-label="Bucket actions" role="menu">
-        <button type="button">Bucket menu action</button>
       </div>
     </SidebarProvider>
   );

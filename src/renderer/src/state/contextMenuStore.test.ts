@@ -8,6 +8,7 @@ import type {
 } from "../../../shared/types.js";
 import {
   closeBucketContextMenu,
+  closeBucketContextMenuForTrigger,
   closeContextMenu,
   closeContextMenus,
   contextMenuStore,
@@ -79,6 +80,23 @@ describe("contextMenuStore", () => {
     closeContextMenus();
 
     expect(contextMenuStore.state).toEqual({});
+  });
+
+  it("closes a bucket menu only for its exact trigger owner", () => {
+    const menu = { ...bucketMenu(), triggerId: "example-backups" };
+    showBucketContextMenu(menu);
+
+    closeBucketContextMenuForTrigger("logs", menu.source);
+    closeBucketContextMenuForTrigger(menu.triggerId, {
+      ...menu.source,
+      tabId: "tab-other" as BrowseTabState["id"],
+    });
+
+    expect(contextMenuStore.state.bucketContextMenu).toBe(menu);
+
+    closeBucketContextMenuForTrigger(menu.triggerId, menu.source);
+
+    expect(contextMenuStore.state.bucketContextMenu).toBeUndefined();
   });
 });
 

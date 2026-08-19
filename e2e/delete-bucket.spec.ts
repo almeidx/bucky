@@ -57,7 +57,7 @@ test("confirms remote bucket deletion across wide and narrow windows", async () 
     await expect(bucketActions).toBeFocused();
 
     await page.setViewportSize({ width: 960, height: 640 });
-    await page.getByRole("button", { name: "Toggle Sidebar" }).click();
+    await page.locator("[data-slot='sidebar-trigger']").click();
     const navigation = page.getByRole("dialog", { name: "Navigation" });
     const compactActions = navigation.getByRole("button", {
       name: "Actions for bucket example-backups",

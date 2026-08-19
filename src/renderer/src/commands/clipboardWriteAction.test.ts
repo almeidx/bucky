@@ -65,7 +65,7 @@ describe("clipboardWriteAction", () => {
       ...objectPage(),
       status: "Copy selected keys failed: Denied",
     });
-    expect(toastError).toHaveBeenCalledWith("Copy selected keys failed: Denied");
+    expect(toastError).not.toHaveBeenCalled();
   });
 });
 

@@ -24,6 +24,7 @@ test("keeps the workspace usable across the supported Electron window widths", a
     await page.setViewportSize({ width: 1580, height: 1045 });
 
     await verifyBrowserWidthAcrossLayoutTransitions(page);
+    await verifyResponsiveBucketActions(page);
     await verifySidebarBreakpointFocusHandoff(page);
     await verifyResponsiveShellLayout(page);
     await verifyReducedMotionPreference(page);
@@ -72,6 +73,73 @@ async function verifyReducedMotionPreference(page: Page): Promise<void> {
   expect(cssDurationMilliseconds(navigationMotion.transitionDuration)).toBeLessThanOrEqual(0.01);
   await page.keyboard.press("Escape");
   await expect(navigation).toHaveCount(0);
+  await page.setViewportSize({ width: 1580, height: 1045 });
+}
+
+async function verifyResponsiveBucketActions(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 1101, height: 720 });
+  const sidebarTrigger = page.locator("[data-slot='sidebar-trigger']");
+  const dockedBucket = page.locator('[data-bucket-name="marketplace-assets"]');
+  await dockedBucket.focus();
+  await page.keyboard.press("Shift+F10");
+  const dockedMenu = page.getByRole("menu", {
+    name: "Bucket actions for marketplace-assets",
+  });
+  await expect(dockedMenu).toBeFocused();
+  await expect(dockedBucket).toHaveAttribute("aria-expanded", "true");
+  await expect(dockedBucket).toHaveAttribute("data-active");
+  const dockedMenuBox = await dockedMenu.boundingBox();
+  const dockedBucketBox = await dockedBucket.boundingBox();
+  expect(dockedMenuBox).not.toBeNull();
+  expect(dockedBucketBox).not.toBeNull();
+  expect(Math.abs(dockedMenuBox!.y - dockedBucketBox!.y)).toBeLessThan(96);
+
+  await page.keyboard.press("Control+B");
+  await page.keyboard.press("Meta+B");
+  await expect(dockedMenu).toBeVisible();
+  await expect(dockedBucket).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dockedBucket).toBeFocused();
+  await expect(dockedBucket).toHaveAttribute("aria-expanded", "false");
+
+  await page.setViewportSize({ width: 960, height: 720 });
+  await expect(sidebarTrigger).toBeFocused();
+  await sidebarTrigger.click();
+  const navigation = page.getByRole("dialog", { name: "Navigation" });
+  const overlayBucket = navigation.getByRole("button", {
+    name: "Open bucket marketplace-assets",
+  });
+  await overlayBucket.focus();
+  await page.keyboard.press("ContextMenu");
+  const overlayMenu = page.getByRole("menu", {
+    name: "Bucket actions for marketplace-assets",
+  });
+  await expect(overlayMenu).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(overlayMenu.getByRole("menuitem", { name: "Open Bucket" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(overlayMenu).toHaveCount(0);
+  await expect(navigation).toHaveCount(0);
+
+  await sidebarTrigger.click();
+  const activeOverlayBucket = navigation.getByRole("button", {
+    name: "Open bucket marketplace-assets",
+  });
+  await activeOverlayBucket.focus();
+  await page.keyboard.press("Shift+F10");
+  await expect(
+    page.getByRole("menu", { name: "Bucket actions for marketplace-assets" }),
+  ).toBeVisible();
+  await page.setViewportSize({ width: 1580, height: 1045 });
+  await expect(page.getByRole("menu", { name: /^Bucket actions for / })).toHaveCount(0);
+  await expect(navigation).toHaveCount(0);
+  await expect(sidebarTrigger).toBeFocused();
+
+  await page.setViewportSize({ width: 960, height: 720 });
+  await sidebarTrigger.click();
+  await expect(page.getByRole("dialog", { name: "Navigation" })).toBeVisible();
+  await expect(page.getByRole("menu", { name: /^Bucket actions for / })).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 1580, height: 1045 });
 }
 

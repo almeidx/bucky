@@ -68,7 +68,7 @@ export function SidebarBucketList({
                   onChooseBucket(bucket.name);
                 }
               }}
-              trigger={
+              trigger={(menuOpen) => (
                 <SidebarMenuButton
                   aria-busy={bucket.opening || undefined}
                   aria-current={bucket.active ? "page" : undefined}
@@ -78,7 +78,7 @@ export function SidebarBucketList({
                   aria-label={`Open bucket ${bucket.name}`}
                   className="pr-20"
                   data-bucket-name={bucket.name}
-                  isActive={bucket.active}
+                  isActive={bucket.active || menuOpen}
                   onAuxClick={(event) => onBucketAuxClick(bucket.name, event)}
                   onClick={() => {
                     if (!bucket.opening) {
@@ -105,7 +105,7 @@ export function SidebarBucketList({
                     )}
                   </span>
                 </SidebarMenuButton>
-              }
+              )}
             />
             <BucketDropdownMenu bucket={sourceBucket} />
             <SidebarMenuBadge

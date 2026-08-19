@@ -60,6 +60,19 @@ export const contextMenuStore = createStore(INITIAL_CONTEXT_MENUS_STATE, (store)
   closeBucketContextMenu(): void {
     store.setState((state) => ({ ...state, bucketContextMenu: undefined }));
   },
+  closeBucketContextMenuForTrigger(triggerId: string, source: ConnectionDialogSource): void {
+    store.setState((state) => {
+      const menu = state.bucketContextMenu;
+      if (
+        menu?.triggerId !== triggerId ||
+        menu.source.tabId !== source.tabId ||
+        menu.source.connectionId !== source.connectionId
+      ) {
+        return state;
+      }
+      return { ...state, bucketContextMenu: undefined };
+    });
+  },
   closeWorkspaceContextMenu(): void {
     store.setState((state) => ({ ...state, workspaceContextMenu: undefined }));
   },

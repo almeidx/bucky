@@ -24,6 +24,7 @@ describe("bucket context menu copy flow", () => {
     await user.click(within(menu).getByRole("menuitem", { name: "Copy Bucket Name" }));
 
     expect(writeText).toHaveBeenCalledWith("example-backups");
+    expect(await screen.findByText("Bucket name copied")).toBeInTheDocument();
     expect(api.updateTab).not.toHaveBeenCalled();
     await waitForBucketContextMenuClosed();
   });
@@ -75,9 +76,9 @@ describe("bucket context menu copy flow", () => {
     await user.click(within(menu).getByRole("menuitem", { name: "Copy Bucket Name" }));
 
     expect(writeText).toHaveBeenCalledWith("example-backups");
-    expect(
-      await screen.findAllByText("Copy bucket name failed: Clipboard denied."),
-    ).not.toHaveLength(0);
+    expect(await screen.findAllByText("Copy bucket name failed: Clipboard denied.")).toHaveLength(
+      1,
+    );
     expect(api.updateTab).not.toHaveBeenCalled();
     await waitForBucketContextMenuClosed();
   });

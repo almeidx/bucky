@@ -1,7 +1,9 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { expect } from "vitest";
 
-export const bucketContextMenuName = "Bucket actions";
+export function bucketContextMenuName(bucketName: string): string {
+  return `Bucket actions for ${bucketName}`;
+}
 
 type BucketContextMenuPoint = {
   clientX: number;
@@ -14,11 +16,11 @@ export async function openBucketContextMenu(
 ): Promise<HTMLElement> {
   fireEvent.contextMenu(await screen.findByLabelText(`Open bucket ${bucketName}`), point);
 
-  return screen.findByRole("menu", { name: bucketContextMenuName });
+  return screen.findByRole("menu", { name: bucketContextMenuName(bucketName) });
 }
 
 export function queryBucketContextMenu(): HTMLElement | null {
-  return screen.queryByRole("menu", { name: bucketContextMenuName });
+  return screen.queryByRole("menu", { name: /^Bucket actions for /u });
 }
 
 export async function waitForBucketContextMenuClosed(): Promise<void> {

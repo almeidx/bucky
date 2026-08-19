@@ -1,3 +1,4 @@
+/* @vitest-environment happy-dom */
 import { describe, expect, it, vi } from "vitest";
 import type { MouseEvent } from "react";
 import type { BucketSummary } from "../../../../shared/types.js";
@@ -8,6 +9,7 @@ interface EventHarness {
   button: number;
   clientX: number;
   clientY: number;
+  currentTarget: HTMLElement;
   preventDefault: ReturnType<typeof vi.fn<() => void>>;
   stopPropagation: ReturnType<typeof vi.fn<() => void>>;
 }
@@ -16,12 +18,14 @@ describe("sidebarBucketOpenEventActions", () => {
   it("always suppresses context-menu events before opening bucket menus", () => {
     const actions = createActionHarness();
     const event = eventHarness({ button: 0, clientX: 120, clientY: 260 });
+    const focus = vi.spyOn(event.currentTarget, "focus");
     const eventActions = createSidebarBucketOpenEventActions(actions);
 
     eventActions.openBucketContextMenu(bucket("logs"), event as unknown as MouseEvent);
 
     expect(event.preventDefault).toHaveBeenCalledOnce();
     expect(event.stopPropagation).toHaveBeenCalledOnce();
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
     expect(actions.openBucketContextMenu).toHaveBeenCalledWith(bucket("logs"), event);
   });
 
@@ -63,6 +67,7 @@ function eventHarness(
     button: 0,
     clientX: 0,
     clientY: 0,
+    currentTarget: document.createElement("button"),
     preventDefault: vi.fn<() => void>(),
     stopPropagation: vi.fn<() => void>(),
     ...patch,

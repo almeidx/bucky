@@ -43,7 +43,7 @@ test("opens the current bucket from the palette and narrow Navigation with keybo
     });
     await overlayBucket.focus();
     await page.keyboard.press("Shift+F10");
-    const menu = page.getByRole("menu", { name: "Bucket actions" });
+    const menu = page.getByRole("menu", { name: "Bucket actions for example-backups" });
     const openBucket = menu.getByRole("menuitem", { name: "Open Bucket" });
     await expect(menu).toBeFocused();
     await page.keyboard.press("ArrowDown");
