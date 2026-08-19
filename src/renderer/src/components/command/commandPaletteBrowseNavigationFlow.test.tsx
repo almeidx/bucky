@@ -133,6 +133,9 @@ describe("command palette browse navigation flow", () => {
     expect(await screen.findByText("archive.json")).toBeInTheDocument();
 
     await user.keyboard("{Control>}k{/Control}");
+    const currentBucket = screen.getByRole("option", { name: "Open Bucket: archive" });
+    expect(currentBucket).toHaveAttribute("aria-current", "true");
+    expect(currentBucket).toHaveAttribute("data-checked", "true");
     await user.type(screen.getByRole("combobox", { name: "Command palette" }), "logs/");
     await user.keyboard("{Enter}");
 

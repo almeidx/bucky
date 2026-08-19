@@ -1,15 +1,17 @@
 import { afterEach, describe, expect, it } from "vitest";
-import type { ConnectionId } from "../../../shared/types.js";
+import type { ConnectionId, TabId } from "../../../shared/types.js";
 import {
   appUiStore,
   resetAppUi,
   setDraggingUpload,
+  setOpeningBucket,
   setStartupError,
   setSwitchingConnectionId,
   setTestingConnectionId,
 } from "./appUiStore.js";
 
 const connectionId = "connection-1" as ConnectionId;
+const tabId = "tab-1" as TabId;
 
 describe("appUiStore", () => {
   afterEach(() => {
@@ -20,10 +22,12 @@ describe("appUiStore", () => {
     setStartupError("Snapshot IPC failed.");
     setTestingConnectionId(connectionId);
     setSwitchingConnectionId(connectionId);
+    setOpeningBucket({ bucket: "logs", connectionId, tabId });
     setDraggingUpload(true);
 
     expect(appUiStore.state).toEqual({
       draggingUpload: true,
+      openingBucket: { bucket: "logs", connectionId, tabId },
       startupError: "Snapshot IPC failed.",
       switchingConnectionId: connectionId,
       testingConnectionId: connectionId,
@@ -32,6 +36,7 @@ describe("appUiStore", () => {
     setStartupError(undefined);
     setTestingConnectionId(undefined);
     setSwitchingConnectionId(undefined);
+    setOpeningBucket(undefined);
     setDraggingUpload(false);
 
     expect(appUiStore.state).toEqual({ draggingUpload: false });
@@ -41,12 +46,14 @@ describe("appUiStore", () => {
     setStartupError("Snapshot IPC failed.");
     setTestingConnectionId(connectionId);
     setSwitchingConnectionId(connectionId);
+    setOpeningBucket({ bucket: "logs", connectionId, tabId });
     setDraggingUpload(true);
     const previous = appUiStore.state;
 
     setStartupError((current) => current);
     setTestingConnectionId((current) => current);
     setSwitchingConnectionId((current) => current);
+    setOpeningBucket((current) => current);
     setDraggingUpload((current) => current);
 
     expect(appUiStore.state).toBe(previous);

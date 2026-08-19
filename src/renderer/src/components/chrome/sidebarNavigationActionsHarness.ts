@@ -1,5 +1,6 @@
 import { vi } from "vitest";
 import type { BrowseTabState, BucketSummary, RendererSnapshot } from "../../../../shared/types.js";
+import type { OpeningBucketTarget } from "../../state/appUiStore.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
 import { createSidebarNavigationActions } from "./sidebarNavigationActions.js";
 import {
@@ -31,6 +32,7 @@ export function createHarness(
     { name: "example-backups", status: "verified", manuallyPinned: false },
   ];
   let focusedRowId: string | undefined = "object:api/schema.json";
+  let openingBucket: OpeningBucketTarget | undefined;
   let selectedIndexAnchor: number | undefined = 1;
   let switchingConnectionId: BrowseTabState["connectionId"];
   let tabActivationRequestId = 0;
@@ -81,6 +83,9 @@ export function createHarness(
   const setObjectPage = vi.fn<(update: ObjectPageUpdater) => void>((update) => {
     page = typeof update === "function" ? update(page) : update;
   });
+  const setOpeningBucket = vi.fn<SidebarNavigationActionsOptions["setOpeningBucket"]>((update) => {
+    openingBucket = typeof update === "function" ? update(openingBucket) : update;
+  });
   const setPreview = vi.fn<SidebarNavigationActionsOptions["setPreview"]>((update) => {
     preview = update;
   });
@@ -115,6 +120,7 @@ export function createHarness(
     refreshPrefix,
     setBuckets,
     setObjectPage,
+    setOpeningBucket,
     setPreview,
     setSwitchingConnectionId,
     showBucketContextMenu: vi.fn<SidebarNavigationActionsOptions["showBucketContextMenu"]>(),
@@ -139,6 +145,9 @@ export function createHarness(
     loadBuckets,
     get page() {
       return page;
+    },
+    get openingBucket() {
+      return openingBucket;
     },
     pageListRequests,
     get preview() {

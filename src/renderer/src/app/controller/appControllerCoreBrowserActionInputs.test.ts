@@ -50,6 +50,7 @@ describe("app controller core browser action input builder", () => {
       "setDialog",
       "setInspector",
       "setObjectPage",
+      "setOpeningBucket",
       "setPreview",
       "setPreviewRequest",
       "setSwitchingConnectionId",
@@ -89,6 +90,7 @@ describe("app controller core browser action input builder", () => {
     expect(input.setters.setDialog).toBe(setDialog);
     expect(input.setters.setInspector).toBe(options.store.setInspector);
     expect(input.setters.setObjectPage).toBe(options.store.setObjectPage);
+    expect(input.setters.setOpeningBucket).toBe(options.store.setOpeningBucket);
     expect(input.setters.setPreview).toBe(options.store.setPreview);
     expect(input.setters.setPreviewRequest).toBe(setPreviewRequest);
     expect(input.setters.setSwitchingConnectionId).toBe(options.store.setSwitchingConnectionId);

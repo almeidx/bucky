@@ -53,7 +53,12 @@ export interface AppBrowserActionsOptions {
   >;
   setters: Pick<
     AppStoreLifecycle,
-    "setBuckets" | "setInspector" | "setObjectPage" | "setPreview" | "setSwitchingConnectionId"
+    | "setBuckets"
+    | "setInspector"
+    | "setObjectPage"
+    | "setOpeningBucket"
+    | "setPreview"
+    | "setSwitchingConnectionId"
   > & {
     setDialog(update: DialogStateUpdater): void;
     setPreviewRequest(update: PreviewRequestState | undefined): void;

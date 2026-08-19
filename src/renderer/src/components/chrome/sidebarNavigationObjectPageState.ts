@@ -6,6 +6,12 @@ const BUCKET_SELECTION_CHANGED_STATUS =
 const CONNECTION_SELECTION_CHANGED_STATUS =
   "Connection selection changed. Select the connection again to open it.";
 
+export function bucketSelectionRetryStatus(status: string): string | undefined {
+  return status.startsWith("Bucket selection failed:") || status === BUCKET_SELECTION_CHANGED_STATUS
+    ? status
+    : undefined;
+}
+
 export function emptyConnectionSelectionObjectPage(): ObjectPageState {
   return {
     rows: [],
@@ -26,13 +32,22 @@ export function loadingBucketSelectionObjectPage(): ObjectPageState {
   };
 }
 
+export function openingBucketSelectionObjectPage(current: ObjectPageState): ObjectPageState {
+  return {
+    ...current,
+    loading: true,
+    status: "Opening bucket.",
+  };
+}
+
 export function bucketSelectionFailedObjectPage(
   current: ObjectPageState,
   error: unknown,
 ): ObjectPageState {
   return {
     ...current,
-    status: `Bucket selection failed: ${userActionErrorMessage(error)}`,
+    loading: false,
+    status: `Bucket selection failed: ${userActionErrorMessage(error)} Select the bucket again to retry.`,
   };
 }
 

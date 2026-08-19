@@ -10,6 +10,7 @@ import type {
 import type { ConnectionDialogSource, DialogSource } from "../../state/dialogSources.js";
 import type { ObjectDetailsUpdater } from "../../state/objectDetailsStore.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
+import type { OptionalOpeningBucketUpdater } from "../../state/appUiStore.js";
 
 export interface DirectJumpRetryOptions {
   regionAdoptionAttempted?: boolean;
@@ -59,6 +60,7 @@ export interface DirectJumpRunnerDependencies {
     options?: { bucket?: string; retryPath?: string; regionAdoptionAttempted?: boolean },
   ): boolean;
   setObjectPage(update: ObjectPageUpdater): void;
+  setOpeningBucket(update: OptionalOpeningBucketUpdater): void;
   setPreview(update: ObjectDetailsUpdater<PreviewResult>): void;
   updateVisibleBucketStatus(
     bucketName: string,

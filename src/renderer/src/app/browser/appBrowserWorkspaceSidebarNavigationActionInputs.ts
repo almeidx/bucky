@@ -34,6 +34,7 @@ export function buildWorkspaceSidebarNavigationOptions(
     refreshPrefix: prefixPageListActions.refreshPrefix,
     setBuckets: setters.setBuckets,
     setObjectPage: setters.setObjectPage,
+    setOpeningBucket: setters.setOpeningBucket,
     setPreview: setters.setPreview,
     setSwitchingConnectionId: setters.setSwitchingConnectionId,
     showBucketContextMenu: contextMenuActions.showBucketContextMenu,

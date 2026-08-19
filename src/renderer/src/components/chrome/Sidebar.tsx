@@ -1,7 +1,12 @@
 import { X } from "lucide-react";
 import { useEffect, type ReactElement } from "react";
-import { useSwitchingConnectionId, useTestingConnectionId } from "../../state/appUiStore.js";
+import {
+  useOpeningBucket,
+  useSwitchingConnectionId,
+  useTestingConnectionId,
+} from "../../state/appUiStore.js";
 import { useBucketListNotice, useBuckets } from "../../state/bucketListStore.js";
+import { useObjectPageState } from "../../state/objectPageStore.js";
 import {
   useRendererActiveConnection,
   useRendererActiveTab,
@@ -26,6 +31,7 @@ import {
 import { SidebarBucketSection } from "./SidebarBucketSection.js";
 import { SidebarConnectionSection } from "./SidebarConnectionSection.js";
 import type { SidebarBucketActions, SidebarConnectionActions } from "./sidebarTypes.js";
+import { bucketSelectionRetryStatus } from "./sidebarNavigationObjectPageState.js";
 
 export type SidebarProps = SidebarBucketActions &
   SidebarConnectionActions & {
@@ -50,6 +56,8 @@ export function Sidebar({
   const connections = useRendererConnections();
   const testingConnectionId = useTestingConnectionId();
   const switchingConnectionId = useSwitchingConnectionId();
+  const openingBucket = useOpeningBucket();
+  const objectPage = useObjectPageState();
   const { open, setOpen } = useSidebar();
 
   useEffect(() => {
@@ -72,8 +80,18 @@ export function Sidebar({
       <SidebarBucketSection
         activeConnection={activeConnection}
         activeTab={activeTab}
+        announceStatus={overlay}
         buckets={buckets}
         bucketListNotice={bucketListNotice}
+        bucketSelectionStatus={overlay ? bucketSelectionRetryStatus(objectPage.status) : undefined}
+        openingBucket={
+          openingBucket &&
+          activeTab &&
+          openingBucket.tabId === activeTab.id &&
+          openingBucket.connectionId === activeTab.connectionId
+            ? openingBucket.bucket
+            : undefined
+        }
         onAddManualBucket={() => {
           if (overlay) {
             setOpen(false);
@@ -82,12 +100,9 @@ export function Sidebar({
         }}
         onBucketAuxClick={onBucketAuxClick}
         onBucketContextMenu={onBucketContextMenu}
-        onChooseBucket={(bucket) => {
-          onChooseBucket(bucket);
-          if (overlay) {
-            setOpen(false);
-          }
-        }}
+        onChooseBucket={(bucket) =>
+          onChooseBucket(bucket, overlay ? { onAccepted: () => setOpen(false) } : undefined)
+        }
         onRefreshBuckets={onRefreshBuckets}
       />
     </SidebarContent>

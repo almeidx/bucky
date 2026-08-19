@@ -57,9 +57,9 @@ describe("bucket selection stale flow", () => {
       await bucketSelection.promise;
     });
 
-    expect(
-      await screen.findByText("Bucket selection changed. Select the bucket again to open it."),
-    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Browser status")).toHaveTextContent(
+      "Bucket selection changed. Select the bucket again to open it.",
+    );
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("archive/");
     expect(listPrefix).not.toHaveBeenCalled();
     expect(screen.queryByText("logs-welcome.txt")).not.toBeInTheDocument();

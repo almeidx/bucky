@@ -44,6 +44,7 @@ export function browserOptions(): AppBrowserActionsOptions {
       setDialog: mockFn(),
       setInspector: mockFn(),
       setObjectPage: mockFn(),
+      setOpeningBucket: mockFn(),
       setPreview: mockFn(),
       setPreviewRequest: mockFn(),
     } as unknown as AppBrowserActionsOptions["setters"],

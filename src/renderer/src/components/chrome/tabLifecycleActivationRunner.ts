@@ -23,6 +23,7 @@ export type TabLifecycleActivationRunnerOptions = Pick<
   | "refreshPrefix"
   | "setBuckets"
   | "setObjectPage"
+  | "setOpeningBucket"
   | "setPreview"
   | "tabActivationRequests"
 >;
@@ -43,12 +44,14 @@ export async function runTabActivation(
     refreshPrefix,
     setBuckets,
     setObjectPage,
+    setOpeningBucket,
     setPreview,
     tabActivationRequests,
   }: TabLifecycleActivationRunnerOptions,
 ): Promise<void> {
   const source = connectionSelectionSourceFromTab(activeTab);
   const requestId = tabActivationRequests.beginTabActivationRequest();
+  setOpeningBucket(undefined);
   invalidateBucketListRequest();
   let state: AppState;
   try {

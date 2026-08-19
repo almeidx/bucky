@@ -4,11 +4,14 @@ export {
   type AppUiState,
   type BooleanUpdater,
   type OptionalConnectionUpdater,
+  type OpeningBucketTarget,
+  type OptionalOpeningBucketUpdater,
   type OptionalStringUpdater,
 } from "./appUiStoreCore.js";
 export {
   resetAppUi,
   setDraggingUpload,
+  setOpeningBucket,
   setStartupError,
   setSwitchingConnectionId,
   setTestingConnectionId,
@@ -16,6 +19,7 @@ export {
 export {
   useAppUiState,
   useDraggingUpload,
+  useOpeningBucket,
   useStartupError,
   useSwitchingConnectionId,
   useTestingConnectionId,

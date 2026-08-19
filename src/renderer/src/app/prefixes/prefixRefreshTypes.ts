@@ -6,6 +6,7 @@ import type {
   NormalizedError,
 } from "../../../../shared/types.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
+import type { OptionalOpeningBucketUpdater } from "../../state/appUiStore.js";
 import type { RegionRetryOptions } from "./prefixPageListTypes.js";
 import type { PrefixPageListStatusActions } from "./prefixPageListStatus.js";
 import type { PageListCancelState } from "../request-guards/requestGuards.js";
@@ -32,6 +33,7 @@ export interface PrefixRefreshActionsOptions {
   ): boolean;
   setCanceledPageList: PrefixPageListStatusActions["setCanceledPageList"];
   setObjectPage(update: ObjectPageUpdater): void;
+  setOpeningBucket(update: OptionalOpeningBucketUpdater): void;
   showStalePrefixRefreshStatus: PrefixPageListStatusActions["showStalePrefixRefreshStatus"];
   updateVisibleBucketStatus(
     bucketName: string,

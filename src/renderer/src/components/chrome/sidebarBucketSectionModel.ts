@@ -24,6 +24,7 @@ export interface SidebarBucketSectionModelOptions {
   buckets: readonly BucketSummary[];
   bucketListNotice?: BucketListNotice;
   canRetryNotice: boolean;
+  openingBucket?: string;
 }
 
 export function buildSidebarBucketSectionModel({
@@ -31,6 +32,7 @@ export function buildSidebarBucketSectionModel({
   buckets,
   bucketListNotice,
   canRetryNotice,
+  openingBucket,
 }: SidebarBucketSectionModelOptions): SidebarBucketSectionModel {
   const initialLoading = bucketListNotice?.kind === "loading" && !bucketListNotice.refreshing;
   const notice = buildSidebarBucketNoticeModel(bucketListNotice, canRetryNotice);
@@ -42,7 +44,7 @@ export function buildSidebarBucketSectionModel({
         ? { ...notice, message: "Refreshing buckets; current results remain available." }
         : notice,
     refreshing: bucketListNotice?.kind === "loading" && bucketListNotice.refreshing === true,
-    rows: buckets.map((bucket) => buildSidebarBucketRowModel(bucket, activeBucket)),
+    rows: buckets.map((bucket) => buildSidebarBucketRowModel(bucket, activeBucket, openingBucket)),
     showEmpty: canRetryNotice && bucketListNotice === undefined && buckets.length === 0,
   };
 }

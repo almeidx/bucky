@@ -8,6 +8,7 @@ import type {
 import type { DialogSource } from "../../state/dialogSources.js";
 import type { ObjectPageState, ObjectPageUpdater } from "../../state/objectPageStore.js";
 import type { PageListCancelState } from "../request-guards/requestGuards.js";
+import type { OptionalOpeningBucketUpdater } from "../../state/appUiStore.js";
 
 export interface RegionRetryOptions {
   regionAdoptionAttempted?: boolean;
@@ -41,6 +42,7 @@ export interface PrefixPageListActionsOptions {
     options?: { regionAdoptionAttempted?: boolean },
   ): boolean;
   setObjectPage(update: ObjectPageUpdater): void;
+  setOpeningBucket(update: OptionalOpeningBucketUpdater): void;
   updateVisibleBucketStatus(
     bucketName: string,
     status: BucketSummary["status"],

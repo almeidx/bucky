@@ -24,6 +24,7 @@ describe("directJumpRunnerTestHarness", () => {
       "page",
       "promptForRegionAdoption",
       "run",
+      "setOpeningBucket",
       "updateVisibleBucketStatus",
     ]);
     expect(harness.page).toEqual(objectPage());
@@ -36,6 +37,7 @@ describe("directJumpRunnerTestHarness", () => {
       "s3://logs/",
     );
     expect(harness.beginDirectJumpRequest).toHaveBeenCalledOnce();
+    expect(harness.setOpeningBucket).toHaveBeenCalledWith(undefined);
     expect(
       harness.isCurrentDirectJumpRequest.mock.calls.every(([requestId]) => requestId === 1),
     ).toBe(true);

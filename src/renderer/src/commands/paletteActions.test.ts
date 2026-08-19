@@ -57,6 +57,11 @@ describe("paletteActions", () => {
       "connection:r2",
       "bucket:logs",
     ]);
+    expect(actions.at(-1)).toEqual({
+      current: true,
+      label: "Open Bucket: logs",
+      value: "bucket:logs",
+    });
   });
 
   it("filters labels case-insensitively and appends jump commands after filtering", () => {
@@ -105,6 +110,32 @@ describe("paletteActions", () => {
         label: "Production",
         metadata: "Custom S3-compatible · us-east-1 · AKIA...",
         value: "connection:aws",
+      },
+    ]);
+  });
+
+  it("marks only the opening bucket pending while retaining the current bucket", () => {
+    const actions = buildPaletteActions({
+      buckets: [bucket("logs"), bucket("reports")],
+      includeJumpAction: false,
+      importAvailable: false,
+      openingBucket: "reports",
+      query: "open bucket",
+      selectedRows: [],
+      snapshot: snapshot(),
+      tab: tab({ bucket: "logs", connectionId: connectionId("aws") }),
+    });
+
+    expect(actions).toEqual([
+      {
+        current: true,
+        label: "Open Bucket: logs",
+        value: "bucket:logs",
+      },
+      {
+        label: "Open Bucket: reports",
+        pending: true,
+        value: "bucket:reports",
       },
     ]);
   });

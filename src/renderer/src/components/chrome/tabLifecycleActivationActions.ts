@@ -16,6 +16,7 @@ export function createTabLifecycleActivationActions({
   refreshPrefix,
   setBuckets,
   setObjectPage,
+  setOpeningBucket,
   setPreview,
   tabActivationRequests,
 }: TabLifecycleActionsOptions): Pick<TabLifecycleActions, "activateTab"> {
@@ -34,6 +35,7 @@ export function createTabLifecycleActivationActions({
       refreshPrefix,
       setBuckets,
       setObjectPage,
+      setOpeningBucket,
       setPreview,
       tabActivationRequests,
     });

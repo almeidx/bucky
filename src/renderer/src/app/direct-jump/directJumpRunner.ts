@@ -24,6 +24,7 @@ export async function runDirectJumpFromTab(
     return;
   }
   const requestId = dependencies.directJumpRequests.beginDirectJumpRequest();
+  dependencies.setOpeningBucket(undefined);
   dependencies.setObjectPage(resolvingDirectJumpObjectPage);
   let result: DirectJumpResult;
   try {

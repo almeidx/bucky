@@ -30,6 +30,7 @@ export function coreOptions(): AppControllerCoreActionsOptions {
       setBuckets: mockFn(),
       setInspector: mockFn(),
       setObjectPage: mockFn(),
+      setOpeningBucket: mockFn(),
       setPreview: mockFn(),
       setStartupError: mockFn(),
     } as unknown as AppStoreLifecycle,

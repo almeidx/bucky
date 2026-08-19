@@ -32,6 +32,11 @@ describe("appStoreLifecycleSetters", () => {
 
     expect(appUiStore.state).toEqual({
       draggingUpload: true,
+      openingBucket: {
+        bucket: lifecycleBucket.name,
+        connectionId: lifecycleConnectionId,
+        tabId: "tab-1",
+      },
       startupError: "Snapshot IPC failed.",
       switchingConnectionId: lifecycleConnectionId,
       testingConnectionId: lifecycleConnectionId,

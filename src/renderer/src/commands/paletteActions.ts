@@ -22,6 +22,7 @@ export function buildPaletteActions(input: {
   includeJumpAction: boolean;
   importAvailable: boolean;
   query: string;
+  openingBucket?: string;
   selectedRows: ObjectRow[];
   snapshot: RendererSnapshot;
   switchingConnectionId?: ConnectionId;
@@ -40,7 +41,7 @@ export function buildPaletteActions(input: {
       input.tab?.connectionId,
       input.switchingConnectionId,
     ),
-    ...buildBucketPaletteActions(input.buckets),
+    ...buildBucketPaletteActions(input.buckets, input.tab?.bucket, input.openingBucket),
   ];
   return withJumpPaletteAction(filterPaletteActions(actions, query), {
     includeJumpAction: input.includeJumpAction,

@@ -13,6 +13,7 @@ export function createPrefixRefreshActions({
   promptForRegionAdoption,
   setCanceledPageList,
   setObjectPage,
+  setOpeningBucket,
   showStalePrefixRefreshStatus,
   updateVisibleBucketStatus,
 }: PrefixRefreshActionsOptions): PrefixRefreshActions {
@@ -27,6 +28,7 @@ export function createPrefixRefreshActions({
       promptForRegionAdoption,
       setCanceledPageList,
       setObjectPage,
+      setOpeningBucket,
       showStalePrefixRefreshStatus,
       updateVisibleBucketStatus,
     }),

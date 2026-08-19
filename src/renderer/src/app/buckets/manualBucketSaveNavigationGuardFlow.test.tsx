@@ -44,7 +44,9 @@ describe("manual bucket save navigation guard flow", () => {
       );
       await waitFor(() =>
         expect(
-          screen.getAllByText("Bucket selection failed: State store unavailable.").length,
+          screen.getAllByText(
+            "Bucket selection failed: State store unavailable. Select the bucket again to retry.",
+          ).length,
         ).toBeGreaterThan(0),
       );
       expect(api.updateTab).toHaveBeenLastCalledWith(

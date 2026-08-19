@@ -1,5 +1,6 @@
 import {
   setDraggingUpload as setDraggingUploadState,
+  setOpeningBucket as setOpeningBucketState,
   setStartupError as setStartupErrorState,
   setSwitchingConnectionId as setSwitchingConnectionIdState,
   setTestingConnectionId as setTestingConnectionIdState,
@@ -29,6 +30,7 @@ export function createMountedAppStoreSetters({
     setDraggingUpload: createMountedStoreSetter(appUiMountedRef, setDraggingUploadState),
     setInspector: createMountedStoreSetter(objectDetailsMountedRef, setInspectorState),
     setObjectPage: createMountedStoreSetter(objectPageMountedRef, setObjectPageState),
+    setOpeningBucket: createMountedStoreSetter(appUiMountedRef, setOpeningBucketState),
     setPreview: createMountedStoreSetter(objectDetailsMountedRef, setPreviewState),
     setStartupError: createMountedStoreSetter(appUiMountedRef, setStartupErrorState),
     setSwitchingConnectionId: createMountedStoreSetter(

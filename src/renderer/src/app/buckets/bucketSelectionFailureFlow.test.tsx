@@ -55,7 +55,9 @@ describe("bucket selection failure flow", () => {
         ),
       );
       expect(
-        screen.getAllByText("Bucket selection failed: State store unavailable.").length,
+        screen.getAllByText(
+          "Bucket selection failed: State store unavailable. Select the bucket again to retry.",
+        ).length,
       ).toBeGreaterThan(0);
       expect(screen.getByText("example-backups.json")).toBeInTheDocument();
       expect(screen.queryByText("reports.json")).not.toBeInTheDocument();

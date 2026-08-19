@@ -11,6 +11,7 @@ import type { RegionRetryOptions } from "../../app/prefixes/prefixPageListTypes.
 import type { ConnectionDialogSource } from "../../state/dialogSources.js";
 import type { ObjectDetailsUpdater } from "../../state/objectDetailsStore.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
+import type { OptionalOpeningBucketUpdater } from "../../state/appUiStore.js";
 
 export type TabLifecycleBucketListUpdater =
   | BucketSummary[]
@@ -49,6 +50,7 @@ export interface TabLifecycleActionsOptions {
   refreshPrefix(tab: BrowseTabState, options?: RegionRetryOptions): Promise<void>;
   setBuckets(update: TabLifecycleBucketListUpdater): void;
   setObjectPage(update: ObjectPageUpdater): void;
+  setOpeningBucket(update: OptionalOpeningBucketUpdater): void;
   setPreview(update: ObjectDetailsUpdater<PreviewResult>): void;
   tabActivationRequests: TabLifecycleTabActivationRequests;
 }

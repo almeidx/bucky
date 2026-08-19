@@ -10,12 +10,17 @@ import type {
 import type { ConnectionDialogSource } from "../../state/dialogSources.js";
 import type { BucketContextMenuState } from "../../state/contextMenuStore.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
+import type { OptionalOpeningBucketUpdater } from "../../state/appUiStore.js";
 
 export type BucketListUpdater = BucketSummary[] | ((current: BucketSummary[]) => BucketSummary[]);
 export type FocusUpdater<T extends number | string> =
   | T
   | undefined
   | ((current: T | undefined) => T | undefined);
+
+export interface BucketSelectionOptions {
+  onAccepted?(): void;
+}
 
 export interface SidebarNavigationActionsOptions {
   activeTab?: BrowseTabState;
@@ -52,6 +57,7 @@ export interface SidebarNavigationActionsOptions {
   refreshPrefix(tab: BrowseTabState): Promise<void>;
   setBuckets(update: BucketListUpdater): void;
   setObjectPage(update: ObjectPageUpdater): void;
+  setOpeningBucket(update: OptionalOpeningBucketUpdater): void;
   setPreview(update: PreviewResult | undefined): void;
   setSwitchingConnectionId(
     update:
@@ -63,7 +69,7 @@ export interface SidebarNavigationActionsOptions {
 }
 
 export interface SidebarNavigationActions {
-  chooseBucket(bucket: string): Promise<void>;
+  chooseBucket(bucket: string, options?: BucketSelectionOptions): Promise<void>;
   openBucketContextMenu(bucket: BucketSummary, event: MouseEvent): void;
   openBucketFromAuxClick(bucket: string, event: MouseEvent): void;
   openBucketInNewTab(bucket: string): Promise<void>;

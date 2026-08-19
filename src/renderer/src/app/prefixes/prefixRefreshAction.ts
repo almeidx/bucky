@@ -12,8 +12,14 @@ import type {
 export function createRefreshPrefixAction(
   options: PrefixRefreshActionsOptions,
 ): PrefixRefreshActions["refreshPrefix"] {
-  const { api, directJumpRequests, pageListRequests, setObjectPage, showStalePrefixRefreshStatus } =
-    options;
+  const {
+    api,
+    directJumpRequests,
+    pageListRequests,
+    setObjectPage,
+    setOpeningBucket,
+    showStalePrefixRefreshStatus,
+  } = options;
 
   return async function refreshPrefix(
     tab: BrowseTabState,
@@ -24,6 +30,7 @@ export function createRefreshPrefixAction(
     }
     const refreshTab = tab as PrefixRefreshTab;
     const refreshOptions = prefixRefreshOptions(refreshTab, retryOptions);
+    setOpeningBucket(undefined);
     directJumpRequests.invalidateDirectJumpRequest();
     const cancelState = pageListRequests.beginPageListRequest("refresh");
     if (showStalePrefixRefreshStatus(refreshOptions)) {

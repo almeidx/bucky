@@ -80,7 +80,7 @@ describe("sidebarNavigationTabState", () => {
     });
     expect(
       bucketSelectionFailedObjectPage(objectPage(), new Error("State store unavailable.")).status,
-    ).toBe("Bucket selection failed: State store unavailable.");
+    ).toBe("Bucket selection failed: State store unavailable. Select the bucket again to retry.");
     expect(connectionSwitchFailedObjectPage(objectPage(), "closed").status).toBe(
       "Connection switch failed: closed",
     );

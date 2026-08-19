@@ -32,6 +32,7 @@ export function buildCoreDirectJumpOptions(
     openRowSoftCeilingDialog: rowSoftCeilingActions.openRowSoftCeilingDialog,
     promptForRegionAdoption: regionPromptActions.promptForRegionAdoption,
     setObjectPage: setters.setObjectPage,
+    setOpeningBucket: setters.setOpeningBucket,
     setPreview: setters.setPreview,
     updateVisibleBucketStatus: bucketActions.updateVisibleBucketStatus,
   };
