@@ -3,7 +3,7 @@ import type { PreviewResult } from "../../shared/types.js";
 import { PreviewByteLimitError, PreviewTimeoutError } from "./s3PreviewBody.js";
 import { genericBinaryImagePreviewInfo } from "./s3PreviewImage.js";
 import { previewImageResult } from "./s3PreviewImageResult.js";
-import { isTextual } from "./s3PreviewText.js";
+import { isTextual } from "./s3PreviewTextClassification.js";
 import { previewTextResult } from "./s3PreviewTextResult.js";
 
 export function previewTooLargeResult(input: {

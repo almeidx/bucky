@@ -4,18 +4,17 @@ import {
   RENAME_QUEUED_STATUS,
   RENAME_UPDATED_LOADED_ROW_STATUS,
 } from "./optimisticRenameStatusMessages.js";
+import { type UpdateTab, createHarness } from "./optimisticRenameActionRunnerHarness.js";
 import {
   appState,
   browseTab,
-  createHarness,
   destinationRow,
   objectPage,
   renameDialog,
   renamePlan,
   row,
   siblingRow,
-  type UpdateTab,
-} from "./optimisticRenameActionRunnerTestHelpers.js";
+} from "./optimisticRenameStateTestHelpers.js";
 
 describe("optimisticRenameActionRunner", () => {
   it("does nothing without an active matching source", async () => {

@@ -7,16 +7,15 @@ import type {
   RendererSnapshot,
   TabId,
 } from "../../../../shared/types.js";
+import { type BucketDeleteApi, createHarness } from "./bucketDeleteActionsHarness.js";
 import {
   bucket,
-  type BucketDeleteApi,
   connectionId,
-  createHarness,
   deleteDialog,
   snapshot,
   source,
   tab,
-} from "./bucketDeleteActionsTestHelpers.js";
+} from "./bucketDeleteActionsTestFixtures.js";
 import { completeBucketDeleteOperation } from "./bucketDeleteCompletionActions.js";
 import {
   executeBucketDeleteOperation,

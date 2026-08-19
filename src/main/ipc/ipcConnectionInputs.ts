@@ -10,8 +10,8 @@ import {
   normalizePinnedBuckets,
   normalizeProviderTemplateId,
 } from "./ipcConnectionFieldInputs.js";
-export { normalizeSecretPayload } from "./ipcConnectionSecretInputs.js";
-import { normalizeSecretPayload } from "./ipcConnectionSecretInputs.js";
+export { normalizeSecretPayload } from "../security/secretPayloadNormalization.js";
+import { normalizeSecretPayload } from "../security/secretPayloadNormalization.js";
 
 const INVALID_CONNECTION_INPUT_ERROR = "Connection input must be an object.";
 const INVALID_CONNECTION_ID_ERROR = "Connection update requires a string connection id.";

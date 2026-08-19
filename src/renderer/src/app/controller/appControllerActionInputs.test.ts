@@ -1,10 +1,8 @@
 import { describe, expect, it } from "vitest";
-import {
-  buildAppControllerCoreActionsOptions,
-  buildAppControllerDomainActionsOptions,
-  buildAppControllerShellActionsInput,
-  buildAppControllerSurfaceActionsOptions,
-} from "./appControllerActionInputs.js";
+import { buildAppControllerCoreActionsOptions } from "./appControllerRootCoreActionInputs.js";
+import { buildAppControllerDomainActionsOptions } from "./appControllerRootDomainActionInputs.js";
+import { buildAppControllerShellActionsInput } from "./appControllerRootShellActionInputs.js";
+import { buildAppControllerSurfaceActionsOptions } from "./appControllerRootSurfaceActionInputs.js";
 import {
   controllerCoreActions,
   controllerDomainActions,

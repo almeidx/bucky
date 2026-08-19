@@ -1,4 +1,4 @@
-import { createPrefixPrefetchActions } from "./prefixPrefetchRunner.js";
+import { createPrefixPrefetchActions } from "./prefixPrefetchActionFactory.js";
 import type { PrefixPrefetchActions, PrefixPrefetchActionsOptions } from "./prefixPrefetchTypes.js";
 
 export type { PrefixPrefetchActions };

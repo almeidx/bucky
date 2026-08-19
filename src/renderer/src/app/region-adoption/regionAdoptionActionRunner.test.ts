@@ -1,15 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import { STALE_REGION_ADOPTION_STATUS } from "./regionAdoptionState.js";
+import { type RememberBucketRegion, createHarness } from "./regionAdoptionActionRunnerHarness.js";
 import {
   activeTab,
   connection,
   connectionId,
-  createHarness,
   regionDialog,
   rendererSnapshot,
   retryOptions,
-  type RememberBucketRegion,
-} from "./regionAdoptionActionRunnerTestHelpers.js";
+} from "./regionAdoptionActionRunnerTestFixtures.js";
 
 function adoptedSnapshot(tab = activeTab()) {
   return rendererSnapshot([connection({ bucketRegions: { "example-backups": "eu-west-1" } })], tab);

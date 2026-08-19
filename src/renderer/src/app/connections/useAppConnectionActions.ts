@@ -1,14 +1,12 @@
 import { useSidebarActions } from "../../components/chrome/useSidebarActions.js";
 import { useDialogState } from "../../state/dialogStore.js";
 import { useRendererActiveTab } from "../../state/rendererSnapshotStore.js";
-import {
-  buildConnectionCommandOptions,
-  buildConnectionEditorOptions,
-  buildConnectionImportOptions,
-  buildConnectionManualBucketOptions,
-  buildConnectionRemovalOptions,
-  buildConnectionSidebarOptions,
-} from "./appConnectionActionInputs.js";
+import { buildConnectionCommandOptions } from "./appConnectionCommandActionInputs.js";
+import { buildConnectionEditorOptions } from "./appConnectionEditorActionInputs.js";
+import { buildConnectionImportOptions } from "./appConnectionImportActionInputs.js";
+import { buildConnectionManualBucketOptions } from "./appConnectionManualBucketActionInputs.js";
+import { buildConnectionRemovalOptions } from "./appConnectionRemovalActionInputs.js";
+import { buildConnectionSidebarOptions } from "./appConnectionSidebarActionInputs.js";
 import type {
   AppConnectionActionBuilderOptions,
   AppConnectionActions,

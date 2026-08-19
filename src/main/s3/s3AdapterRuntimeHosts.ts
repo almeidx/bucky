@@ -9,19 +9,18 @@ import type { ConfigStore } from "../config/configStore.js";
 import type { Logger } from "../logging/logger.js";
 import type { S3OperationOptions } from "./s3AdapterInputs.js";
 import type { S3AdapterConnectionStateHost } from "./s3AdapterConnectionState.js";
+import { createBucketOperationsHost, createPrefixListingHost } from "./s3AdapterBucketHosts.js";
+import { createConnectionStateHost } from "./s3AdapterConnectionHost.js";
+import { type S3AdapterHostContext } from "./s3AdapterHostContext.js";
 import {
-  createBucketOperationsHost,
-  createConnectionStateHost,
   createDirectJumpHost,
   createHeadObjectHost,
   createObjectCopyHost,
   createObjectDataHost,
   createObjectMetadataHost,
-  createPrefixListingHost,
   createPresignHost,
   createPreviewOperationsHost,
-  type S3AdapterHostContext,
-} from "./s3AdapterHosts.js";
+} from "./s3AdapterObjectHosts.js";
 import type { S3BucketOperationsHost } from "./s3BucketOperations.js";
 import type { S3ClientBundle } from "./s3ClientFactory.js";
 import type { S3DirectJumpHost } from "./s3DirectJumpOperations.js";

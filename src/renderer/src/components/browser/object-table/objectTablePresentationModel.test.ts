@@ -7,9 +7,9 @@ import {
 } from "./objectTableColumnValues.js";
 import {
   buildObjectTableRowPresentationModel,
-  buildObjectTableSortHeaderModel,
   objectRowElementId,
-} from "./objectTablePresentationModel.js";
+} from "./objectTableRowPresentationModel.js";
+import { buildObjectTableSortHeaderModel } from "./objectTableSortHeaderModel.js";
 
 describe("objectTablePresentationModel", () => {
   it("builds object row presentation labels and status state", () => {

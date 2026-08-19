@@ -7,7 +7,8 @@ import type {
 } from "../../../../shared/types.js";
 import type { ConnectionDialogSource } from "../../state/dialogSources.js";
 import type { BucketListNotice } from "../../state/bucketListStore.js";
-import { createBucketListLoadActions, type BucketListUpdater } from "./bucketListLoadActions.js";
+import { createBucketListLoadActions } from "./bucketListLoadActionFactory.js";
+import { type BucketListUpdater } from "./bucketListLoadActionTypes.js";
 
 export const connectionId = "connection-1" as ConnectionId;
 const tabId = "tab-1" as TabId;

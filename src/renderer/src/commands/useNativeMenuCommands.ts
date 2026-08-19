@@ -2,9 +2,9 @@ import { useEffect, useRef } from "react";
 import type { BuckyApi } from "../../../preload/api.js";
 import { hasOpenAppTransientSurfaceElement } from "../shortcuts/appKeyboardShortcutSurfaceGuards.js";
 import {
-  runNativeMenuCommand,
   type NativeMenuCommandRunnerContext,
-} from "./commandActionRunners.js";
+  runNativeMenuCommand,
+} from "./nativeMenuCommandRunner.js";
 
 interface NativeMenuCommandOptions extends NativeMenuCommandRunnerContext {
   api: BuckyApi;

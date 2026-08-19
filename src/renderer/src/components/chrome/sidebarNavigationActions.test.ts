@@ -7,19 +7,18 @@ import type {
   TabId,
 } from "../../../../shared/types.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
+import { type UpdateTab, createHarness } from "./sidebarNavigationActionsHarness.js";
 import {
   activeTab,
   appState,
   archiveConnectionId,
-  createHarness,
   tabId,
-  type UpdateTab,
-} from "./sidebarNavigationActionsTestHelpers.js";
+} from "./sidebarNavigationActionsTestFixtures.js";
 import {
   bucketRootTabForSelection,
   connectionShellTabForSelection,
   newBucketRootTab,
-} from "./sidebarNavigationTabState.js";
+} from "./sidebarNavigationTabBuilders.js";
 
 const connectionId = "connection-1" as ConnectionId;
 const latestConnectionId = "connection-latest" as ConnectionId;

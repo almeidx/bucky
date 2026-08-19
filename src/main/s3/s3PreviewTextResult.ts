@@ -1,5 +1,6 @@
 import type { PreviewResult } from "../../shared/types.js";
-import { decodePreviewText, textualPreviewKind } from "./s3PreviewText.js";
+import { textualPreviewKind } from "./s3PreviewTextClassification.js";
+import { decodePreviewText } from "./s3PreviewTextDecoding.js";
 
 export function previewTextResult(input: {
   bytes: Buffer;

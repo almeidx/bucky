@@ -4,14 +4,14 @@ import {
   objectDetailDialogStaleStatus,
   type ObjectDetailDialogKind,
 } from "./objectDetailDialogState.js";
+import { createHarness } from "./objectDetailDialogActionRunnerHarness.js";
 import {
   activeTab,
   connectionId,
-  createHarness,
   objectSource,
   previewResult,
-  type LoadObjectDetails,
-} from "./objectDetailDialogActionRunnerTestHelpers.js";
+} from "./objectDetailDialogActionRunnerTestFixtures.js";
+import { type LoadObjectDetails } from "./objectDetailDialogActionRunnerTestTypes.js";
 
 type OpenDialog = (actions: ObjectDetailDialogActions, key: string) => Promise<void>;
 

@@ -1,12 +1,10 @@
 import type { ComponentProps } from "react";
 import type { AppShell } from "./AppShell.js";
 import type { AppShellPropsOptions } from "./appShellPropTypes.js";
-import {
-  buildAppShellDialogProps,
-  buildAppShellOverlayProps,
-  buildAppShellSidebarProps,
-  buildAppShellWorkspaceProps,
-} from "./appShellPropSections.js";
+import { buildAppShellDialogProps } from "./appShellDialogPropSection.js";
+import { buildAppShellOverlayProps } from "./appShellOverlayPropSection.js";
+import { buildAppShellSidebarProps } from "./appShellSidebarPropSection.js";
+import { buildAppShellWorkspaceProps } from "./appShellWorkspacePropSection.js";
 
 export type { AppShellActions } from "./appShellPropTypes.js";
 

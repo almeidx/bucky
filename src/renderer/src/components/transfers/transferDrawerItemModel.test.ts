@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { OperationStatus, TransferStatus } from "../../../../shared/types.js";
-import {
-  buildOperationReportItemModel,
-  buildTransferItemModel,
-} from "./transferDrawerItemModel.js";
+import { buildOperationReportItemModel } from "./transferDrawerOperationReportItemModel.js";
+import { buildTransferItemModel } from "./transferDrawerTransferItemModel.js";
 import { report, transfer } from "./transferDrawerItemModelTestFixtures.js";
 
 describe("transfer drawer operation report item model", () => {

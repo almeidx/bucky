@@ -1,18 +1,22 @@
 export {
+  isActiveBucketSelectionSource,
+  isActiveConnectionDialogSource,
+  isActiveConnectionSelectionSource,
+  isActiveCopyContextSource,
+  isActiveDialogSource,
+} from "./dialogSourceActiveGuards.js";
+export {
   bucketSelectionSourceFromTab,
   connectionDialogSourceFromTab,
   connectionSelectionSourceFromTab,
   dialogSourceFromTab,
-  isActiveBucketSelectionSource,
-  isActiveConnectionDialogSource,
+} from "./dialogSourceFactories.js";
+export {
   isActiveConnectionDialogSourceInState,
-  isActiveConnectionSelectionSource,
-  isActiveCopyContextSource,
-  isActiveDialogSource,
   isActiveDialogSourceInState,
   isConnectionSelectionTargetInState,
   isTabActivationTargetInState,
-} from "./dialogSourceActivity.js";
+} from "./dialogSourceStateGuards.js";
 export {
   areBrowseTabsSameLocation,
   areMetadataDialogValuesEqual,

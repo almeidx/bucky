@@ -8,13 +8,15 @@ import type {
   ConnectionEditorApi,
 } from "./connectionEditorActionRunner.js";
 import {
-  connectionId,
-  connectionMetadata,
-  createHarness,
-  rendererSnapshot,
   type CreateConnection,
   type UpdateConnection,
-} from "./connectionEditorActionRunnerTestHelpers.js";
+  createHarness,
+} from "./connectionEditorActionRunnerHarness.js";
+import {
+  connectionId,
+  connectionMetadata,
+  rendererSnapshot,
+} from "./connectionEditorActionRunnerTestFixtures.js";
 
 describe("connectionEditorActionRunner", () => {
   it("opens connection editor dialogs", () => {

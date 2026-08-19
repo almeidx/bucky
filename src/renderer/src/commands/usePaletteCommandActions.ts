@@ -1,7 +1,5 @@
-import {
-  runPaletteCommandAction,
-  type PaletteCommandRunnerContext,
-} from "./commandActionRunners.js";
+import { runPaletteCommandAction } from "./paletteCommandRunner.js";
+import { type PaletteCommandRunnerContext } from "./paletteCommandRunnerTypes.js";
 import { completeCommandPaletteAction } from "../state/commandPaletteStore.js";
 
 type PaletteCommandActionsOptions = PaletteCommandRunnerContext;

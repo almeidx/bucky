@@ -17,7 +17,7 @@ import { buildObjectInspectorPanelActionsOptions } from "./appObjectInspectorAct
 import {
   buildOperationDeleteOptions,
   buildOperationRenameOptions,
-} from "./appObjectOperationActionInputs.js";
+} from "./appObjectMutationActionInputs.js";
 import type {
   AppObjectOperationActions,
   AppObjectOperationActionsOptions,

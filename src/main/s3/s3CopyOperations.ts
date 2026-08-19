@@ -1,14 +1,15 @@
 export {
+  type ProviderCapabilities,
   copyObjectTaggingDirective,
-  encodeCopySource,
   ensureObjectTaggingSupported,
+  providerCapabilitiesFor,
+} from "./s3CopyCapabilities.js";
+export { encodeCopySource, sdkStorageClass } from "./s3CopyEncoding.js";
+export { sendCopyObjectWithTaggingFallback } from "./s3CopyFallback.js";
+export {
   isUnsupportedProviderOperationError,
   isUnsupportedServerSideCopyError,
-  providerCapabilitiesFor,
-  sdkStorageClass,
-  sendCopyObjectWithTaggingFallback,
-  type ProviderCapabilities,
-} from "./s3CopySupport.js";
+} from "./s3CopyProviderErrors.js";
 export { clientSideCopyObject } from "./s3ClientSideCopyOperations.js";
 export { multipartCopyObject } from "./s3MultipartCopyOperations.js";
 export type {

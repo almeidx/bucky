@@ -3,15 +3,17 @@ import { PLAINTEXT_CONSENT_REQUIRED_ERROR } from "../../../../shared/constants.j
 import type { ImportCandidate, ObjectRow } from "../../../../shared/types.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
 import { objectPage } from "./connectionImportActionRunnerTestFixtures.js";
+import { createHarness } from "./connectionImportActionRunnerHarness.js";
 import {
   awsCandidate,
   connection,
-  createHarness,
   httpCandidate,
   rendererSnapshot,
+} from "./connectionImportActionRunnerTestFixtures.js";
+import {
   type ImportCandidates,
   type ImportConnection,
-} from "./connectionImportActionRunnerTestHelpers.js";
+} from "./connectionImportActionRunnerTestTypes.js";
 
 function busyObjectPage(): ObjectPageState {
   const row = {

@@ -2,18 +2,18 @@ import { describe, expect, it, vi } from "vitest";
 import type { BrowseTabState, HeadObjectDetails } from "../../../../../shared/types.js";
 import { createObjectDetailsInspectorActions } from "./objectDetailsInspectorActions.js";
 import type { LoadObjectDetailsForLocation } from "./objectDetailsTypes.js";
+import { createHarness } from "./objectDetailsLoadActionsHarness.js";
 import {
   activeTabForSource,
   bucket,
   connectionId,
-  createHarness,
   key,
   normalizedError,
   objectDetails,
   objectPage,
   source,
-  type HeadObject,
-} from "./objectDetailsLoadActionsTestHelpers.js";
+} from "./objectDetailsLoadActionsTestFixtures.js";
+import { type HeadObject } from "./objectDetailsLoadActionsTestTypes.js";
 
 type Harness = ReturnType<typeof createHarness>;
 type HarnessOptions = Parameters<typeof createHarness>[0];

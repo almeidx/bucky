@@ -3,14 +3,12 @@ import {
   useContextMenuActions,
   type ContextMenuActions,
 } from "../../components/menus/useContextMenuActions.js";
-import {
-  buildDomainBucketActionsOptions,
-  buildDomainClipboardActionsOptions,
-  buildDomainConnectionActionsOptions,
-  buildDomainContextMenuActionsOptions,
-  buildDomainObjectActionsOptions,
-  buildDomainTransferActionsOptions,
-} from "./appControllerDomainActionInputs.js";
+import { buildDomainBucketActionsOptions } from "./appControllerDomainBucketActionInputs.js";
+import { buildDomainClipboardActionsOptions } from "./appControllerDomainClipboardActionInputs.js";
+import { buildDomainConnectionActionsOptions } from "./appControllerDomainConnectionActionInputs.js";
+import { buildDomainContextMenuActionsOptions } from "./appControllerDomainContextMenuActionInputs.js";
+import { buildDomainObjectActionsOptions } from "./appControllerDomainObjectActionInputs.js";
+import { buildDomainTransferActionsOptions } from "./appControllerDomainTransferActionInputs.js";
 import type { AppControllerDomainActionsOptions } from "./appControllerDomainActionTypes.js";
 import type { AppObjectActions } from "../objects/appObjectActionTypes.js";
 import { useAppBucketActions, type AppBucketActions } from "../buckets/useAppBucketActions.js";

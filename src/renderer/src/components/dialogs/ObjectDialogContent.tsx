@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 import type { ObjectDialogState } from "../../state/dialogState.js";
-import { ConfirmDeleteDialog } from "./DeleteDialogs.js";
+import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog.js";
 import { CreateObjectDialog } from "./CreateObjectDialog.js";
 import { PresignDialogAdapter } from "./DialogContentAdapters.js";
 import { MetadataRewriteDialog } from "./MetadataRewriteDialog.js";

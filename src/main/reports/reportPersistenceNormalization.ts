@@ -4,11 +4,8 @@ import type {
   OperationReport,
   OperationStatus,
 } from "../../shared/types.js";
-import {
-  detailBackedCounts,
-  normalizeOperationDetails,
-  statusForDetails,
-} from "./reportPersistenceDetailNormalization.js";
+import { detailBackedCounts, statusForDetails } from "./reportPersistenceDetailCounts.js";
+import { normalizeOperationDetails } from "./reportPersistenceRestoredDetails.js";
 import { redact } from "../security/redaction.js";
 
 export function normalizeOperationReport(

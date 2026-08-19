@@ -7,11 +7,11 @@ import type {
 } from "../../../../shared/types.js";
 import type { ConnectionDialogSource } from "../../state/dialogSources.js";
 import type { BucketListNotice } from "../../state/bucketListStore.js";
+import { createBucketListLoadActions } from "./bucketListLoadActionFactory.js";
 import {
-  createBucketListLoadActions,
   type BucketListRequestController,
   type BucketListUpdater,
-} from "./bucketListLoadActions.js";
+} from "./bucketListLoadActionTypes.js";
 import { bucketStatusBuckets } from "./bucketListState.js";
 
 interface BucketListActionsOptions {

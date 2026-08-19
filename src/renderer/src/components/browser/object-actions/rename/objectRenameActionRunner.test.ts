@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import type { BrowseTabState, ConnectionId, ObjectRow } from "../../../../../../shared/types.js";
+import { createHarness } from "./objectRenameActionRunnerHarness.js";
 import {
   activeTab,
   connectionId,
-  createHarness,
   objectRow,
   renameDialog,
   source,
-  type StartRename,
-} from "./objectRenameActionRunnerTestHelpers.js";
+} from "./objectRenameActionRunnerTestFixtures.js";
+import { type StartRename } from "./objectRenameActionRunnerTestTypes.js";
 
 const RENAME_SELECTION_CHANGED_STATUS =
   "Rename selection changed. Select the items again to rename or move.";

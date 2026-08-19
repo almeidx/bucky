@@ -6,9 +6,9 @@ import type { ObjectPageUpdater } from "../../../../state/objectPageStore.js";
 import {
   closeMatchingRenameDialog,
   closeStaleRenameDialog,
-  objectRenamePlanForDialog,
   renameStartFailedStatus,
-} from "./objectRenameActionHelpers.js";
+} from "./objectRenameDialogLifecycleState.js";
+import { objectRenamePlanForDialog } from "./objectRenamePlanState.js";
 import type { OptimisticRenameActions } from "./optimisticRenameActionRunner.js";
 
 export type ObjectRenameApi = Pick<BuckyApi, "startRename">;

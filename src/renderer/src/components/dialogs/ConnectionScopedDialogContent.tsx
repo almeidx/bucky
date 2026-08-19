@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import type { ConnectionScopedDialogState } from "../../state/dialogState.js";
-import { ConfirmDeleteBucketDialog, ConfirmRemoveConnectionDialog } from "./DeleteDialogs.js";
+import { ConfirmDeleteBucketDialog } from "./ConfirmDeleteBucketDialog.js";
+import { ConfirmRemoveConnectionDialog } from "./ConfirmRemoveConnectionDialog.js";
 import { ConnectionDialogContent } from "./ConnectionDialogContent.js";
 import type { ConnectionDialogContentProps as ConnectionDialogActions } from "./DialogRenderer.types.js";
 import { ManualBucketDialog } from "./ManualBucketDialog.js";

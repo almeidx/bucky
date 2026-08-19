@@ -1,14 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
+import { createHarness } from "./downloadConfirmationRunnerHarness.js";
 import {
   connectionId,
-  createHarness,
   downloadDialog,
   objectPage,
   snapshotWithConfig,
+} from "./downloadConfirmationRunnerTestFixtures.js";
+import {
   type ChooseDirectory,
   type SetDownloadPreferences,
   type StartDownload,
-} from "./downloadConfirmationRunnerTestHelpers.js";
+} from "./downloadConfirmationRunnerTestTypes.js";
 
 describe("downloadConfirmationRunner", () => {
   it("does not confirm when the active dialog is not a download", async () => {

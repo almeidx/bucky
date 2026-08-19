@@ -3,7 +3,8 @@ import { dialogSourceFromTab } from "../../utils/appHelpers.js";
 import type { DialogSource } from "../../state/dialogSources.js";
 import type { DialogStateUpdater } from "../../state/dialogStore.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
-import { downloadSelectionFromRows, initialDownloadRequestIntent } from "./downloadRequestState.js";
+import { initialDownloadRequestIntent } from "./downloadRequestIntentState.js";
+import { downloadSelectionFromRows } from "./downloadRequestSelectionState.js";
 import {
   runDownloadRequestTargetCheck,
   type DownloadRequestApi,

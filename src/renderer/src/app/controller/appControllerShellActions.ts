@@ -1,14 +1,14 @@
 import { setDialog } from "../../state/dialogStore.js";
 import { dismissWarning } from "../../state/transferActivityStore.js";
+import { buildShellContextMenuActions } from "./appControllerShellContextMenuActionSection.js";
+import { buildShellDialogActions } from "./appControllerShellDialogActionSection.js";
 import {
-  buildShellContextMenuActions,
   buildShellDiagnosticsActions,
-  buildShellDialogActions,
   buildShellPaletteActions,
   buildShellPreviewActions,
   buildShellUploadHandlers,
-  buildShellWorkspaceActions,
-} from "./appControllerShellActionSections.js";
+} from "./appControllerShellOverlayActionSections.js";
+import { buildShellWorkspaceActions } from "./appControllerShellWorkspaceActionSection.js";
 import type {
   AppControllerShellActions,
   AppControllerShellActionsInput,

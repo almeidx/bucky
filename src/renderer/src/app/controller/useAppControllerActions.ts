@@ -1,9 +1,7 @@
-import {
-  buildAppControllerCoreActionsOptions,
-  buildAppControllerDomainActionsOptions,
-  buildAppControllerShellActionsInput,
-  buildAppControllerSurfaceActionsOptions,
-} from "./appControllerActionInputs.js";
+import { buildAppControllerCoreActionsOptions } from "./appControllerRootCoreActionInputs.js";
+import { buildAppControllerDomainActionsOptions } from "./appControllerRootDomainActionInputs.js";
+import { buildAppControllerShellActionsInput } from "./appControllerRootShellActionInputs.js";
+import { buildAppControllerSurfaceActionsOptions } from "./appControllerRootSurfaceActionInputs.js";
 import type { AppControllerActionsOptions } from "./appControllerActionTypes.js";
 import {
   buildAppControllerShellActions,
