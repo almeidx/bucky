@@ -23,7 +23,7 @@ export function useSidebarActions({
   sidebarNavigationActions,
 }: SidebarActionsOptions): SidebarActions {
   return {
-    onAddManualBucket: manualBucketActions.openManualBucketDialog,
+    onAddManualBucket: () => manualBucketActions.openManualBucketDialog("sidebar"),
     onBucketAuxClick(bucket, event): void {
       sidebarNavigationActions.openBucketFromAuxClick(bucket, event);
     },

@@ -2,6 +2,7 @@ import type { BrowseTabState, RendererConnectionMetadata } from "../../../../sha
 import { connectionDialogSourceFromTab, userActionErrorMessage } from "../../utils/appHelpers.js";
 import { normalizeManualBucketName } from "../../components/dialogs/dialogHelpers.js";
 import type { DialogState } from "../../state/dialogStore.js";
+import type { ManualBucketDialogOrigin } from "../../state/dialogConnectionState.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
 import { uniqueStrings } from "../state/appCollectionState.js";
 
@@ -16,9 +17,10 @@ export interface ManualBucketSavePlan {
 
 export function manualBucketDialogState(
   activeTab?: BrowseTabState,
+  origin: ManualBucketDialogOrigin = "sidebar",
 ): Extract<DialogState, { kind: "manual-bucket" }> | undefined {
   const source = connectionDialogSourceFromTab(activeTab);
-  return source ? { kind: "manual-bucket", bucket: "", source } : undefined;
+  return source ? { kind: "manual-bucket", bucket: "", origin, source } : undefined;
 }
 
 export function manualBucketSavePlan(
@@ -43,6 +45,16 @@ export function manualBucketSaveFailedObjectPage(
   return {
     ...current,
     status: `Manual bucket save failed: ${userActionErrorMessage(error)}`,
+  };
+}
+
+export function manualBucketSavedObjectPage(
+  current: ObjectPageState,
+  bucket: string,
+): ObjectPageState {
+  return {
+    ...current,
+    status: `Pinned bucket ${bucket} for this connection.`,
   };
 }
 

@@ -85,10 +85,15 @@ describe("async form submit feedback", () => {
     await user.click(screen.getByRole("button", { name: "Save manual bucket" }));
 
     const pendingButton = screen.getByRole("button", { name: "Saving manual bucket" });
+    const bucketInput = screen.getByLabelText("Bucket name");
     expect(pendingButton).toBeDisabled();
     expect(pendingButton).toHaveTextContent("Saving");
     expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Save and open manual bucket" })).toBeDisabled();
+    expect(bucketInput).toBeDisabled();
+    expect(bucketInput.closest("[data-slot='field']")).toHaveAttribute("data-disabled", "true");
+    await user.type(bucketInput, "-changed");
+    expect(bucketInput).toHaveValue("logs");
     expect(saveManualBucket).toHaveBeenCalledOnce();
     expect(saveManualBucket).toHaveBeenCalledWith(false);
 
@@ -100,6 +105,7 @@ describe("async form submit feedback", () => {
 
     await act(async () => pending.resolve());
     await waitFor(() => expect(form).toHaveAttribute("aria-busy", "false"));
+    expect(bucketInput).toBeEnabled();
   });
 });
 

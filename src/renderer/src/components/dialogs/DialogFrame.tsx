@@ -3,6 +3,7 @@ import { cn } from "#lib/utils";
 import { Dialog, DialogContent } from "../ui/dialog.js";
 import type { StandardDialogState } from "./DialogRenderer.types.js";
 import type { DialogStateUpdater } from "../../state/dialogStore.js";
+import { takeCommandPaletteReturnFocus } from "../command/commandPaletteFocusTarget.js";
 
 interface DialogFrameProps {
   children: ReactNode;
@@ -17,6 +18,11 @@ export function DialogFrame({ children, dialog, setDialog }: DialogFrameProps): 
   const returnFocusRef = useRef(captureActiveElement());
   const returnFocusMarkerRef = useRef(
     returnFocusRef.current?.dataset.connectionDialogOpener ?? null,
+  );
+  const commandPaletteReturnFocusRef = useRef(
+    dialog.kind === "manual-bucket" && dialog.origin === "command-palette"
+      ? takeCommandPaletteReturnFocus()
+      : null,
   );
   const importedDisplayName =
     dialog.kind === "connection" && dialog.importMode && dialog.importingCandidateId
@@ -57,14 +63,21 @@ export function DialogFrame({ children, dialog, setDialog }: DialogFrameProps): 
           isCompactFormDialog(dialog.kind) && "sm:max-w-lg",
         )}
         finalFocus={
-          returnFocusMarkerRef.current || importedDisplayName
+          dialog.kind === "manual-bucket"
             ? () =>
-                resolveConnectionDialogFinalFocus(
+                resolveManualBucketDialogFinalFocus(
+                  dialog.origin,
                   returnFocusRef.current,
-                  returnFocusMarkerRef.current,
-                  importedDisplayName,
+                  commandPaletteReturnFocusRef.current,
                 )
-            : undefined
+            : returnFocusMarkerRef.current || importedDisplayName
+              ? () =>
+                  resolveConnectionDialogFinalFocus(
+                    returnFocusRef.current,
+                    returnFocusMarkerRef.current,
+                    importedDisplayName,
+                  )
+              : undefined
         }
         initialFocus={
           initialFocusSelector
@@ -77,6 +90,26 @@ export function DialogFrame({ children, dialog, setDialog }: DialogFrameProps): 
       </DialogContent>
     </Dialog>
   );
+}
+
+function resolveManualBucketDialogFinalFocus(
+  origin: Extract<StandardDialogState, { kind: "manual-bucket" }>["origin"],
+  initialTarget: HTMLElement | null,
+  commandPaletteTarget: HTMLElement | null,
+): HTMLElement | null {
+  if (origin === "command-palette") {
+    if (commandPaletteTarget?.isConnected) {
+      return commandPaletteTarget;
+    }
+    if (initialTarget?.isConnected) {
+      return initialTarget;
+    }
+  }
+  const bucketActions = document.querySelector<HTMLElement>("[data-manual-bucket-dialog-opener]");
+  if (bucketActions) {
+    return bucketActions;
+  }
+  return document.querySelector<HTMLElement>("[data-slot='sidebar-trigger']");
 }
 
 function captureActiveElement(): HTMLElement | null {

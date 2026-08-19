@@ -9,7 +9,7 @@ export async function runPaletteConnectionCommand(
     return true;
   }
   if (value === "add-manual-bucket") {
-    context.openManualBucketDialog();
+    context.openManualBucketDialog("command-palette");
     return true;
   }
   if (value === "edit-active-connection") {

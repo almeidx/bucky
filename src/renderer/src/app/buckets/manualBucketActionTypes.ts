@@ -8,12 +8,15 @@ import type {
 import type { BucketListNotice } from "../../state/bucketListStore.js";
 import type { ConnectionDialogSource } from "../../state/dialogSources.js";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
+import type { ManualBucketDialogOrigin } from "../../state/dialogConnectionState.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
+
+export type { ManualBucketDialogOrigin } from "../../state/dialogConnectionState.js";
 
 export type ManualBucketApi = Pick<BuckyApi, "updateConnection">;
 
 export interface ManualBucketActions {
-  openManualBucketDialog(): void;
+  openManualBucketDialog(origin?: ManualBucketDialogOrigin): void;
   saveManualBucket(openAfterSave?: boolean): Promise<void>;
 }
 

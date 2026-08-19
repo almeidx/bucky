@@ -74,7 +74,12 @@ export function Sidebar({
         activeTab={activeTab}
         buckets={buckets}
         bucketListNotice={bucketListNotice}
-        onAddManualBucket={onAddManualBucket}
+        onAddManualBucket={() => {
+          if (overlay) {
+            setOpen(false);
+          }
+          onAddManualBucket();
+        }}
         onBucketAuxClick={onBucketAuxClick}
         onBucketContextMenu={onBucketContextMenu}
         onChooseBucket={(bucket) => {

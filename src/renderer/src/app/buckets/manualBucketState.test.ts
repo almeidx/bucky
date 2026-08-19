@@ -6,6 +6,7 @@ import {
   manualBucketDialogState,
   manualBucketSaveFailedObjectPage,
   manualBucketSavePlan,
+  manualBucketSavedObjectPage,
   staleManualBucketObjectPage,
 } from "./manualBucketState.js";
 
@@ -17,6 +18,7 @@ describe("manualBucketState", () => {
     expect(manualBucketDialogState(tab())).toEqual({
       kind: "manual-bucket",
       bucket: "",
+      origin: "sidebar",
       source: {
         tabId,
         connectionId,
@@ -26,8 +28,8 @@ describe("manualBucketState", () => {
     expect(manualBucketDialogState(undefined)).toBeUndefined();
   });
 
-  it("builds save plans from direct bucket names and S3 paths", () => {
-    expect(manualBucketSavePlan(connection(["backups"]), " logs/archive/ ")).toEqual({
+  it("builds save plans from direct bucket names and S3 URIs", () => {
+    expect(manualBucketSavePlan(connection(["backups"]), " logs ")).toEqual({
       alreadyPinned: false,
       bucket: "logs",
       pinnedBuckets: ["backups", "logs"],
@@ -46,11 +48,14 @@ describe("manualBucketState", () => {
 
   it("skips invalid or empty bucket input", () => {
     expect(manualBucketSavePlan(connection(), "   ")).toBeUndefined();
+    expect(manualBucketSavePlan(connection(), "logs/archive/")).toBeUndefined();
+    expect(manualBucketSavePlan(connection(), "https://reports/archive")).toBeUndefined();
+    expect(manualBucketSavePlan(connection(), "s3://bad%ZZ/path")).toBeUndefined();
     expect(manualBucketSavePlan(connection(), "s3://reports%2Farchive/path")).toBeUndefined();
   });
 
   it("detects already pinned buckets without duplicating names", () => {
-    expect(manualBucketSavePlan(connection(["backups", "logs"]), "logs/archive/")).toEqual({
+    expect(manualBucketSavePlan(connection(["backups", "logs"]), "s3://logs/archive/")).toEqual({
       alreadyPinned: true,
       bucket: "logs",
       pinnedBuckets: ["backups", "logs"],
@@ -71,6 +76,10 @@ describe("manualBucketState", () => {
     expect(manualBucketSaveFailedObjectPage(objectPage(), "boom").status).toBe(
       "Manual bucket save failed: boom",
     );
+    expect(manualBucketSavedObjectPage(objectPage(), "reports")).toEqual({
+      ...objectPage(),
+      status: "Pinned bucket reports for this connection.",
+    });
   });
 });
 

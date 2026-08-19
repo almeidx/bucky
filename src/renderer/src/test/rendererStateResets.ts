@@ -1,5 +1,6 @@
 import { HotkeyManager, KeyStateTracker, SequenceManager } from "@tanstack/react-hotkeys";
 import { toast } from "sonner";
+import { resetCommandPaletteReturnFocus } from "../components/command/commandPaletteFocusTarget.js";
 import { resetAppUi } from "../state/appUiStore.js";
 import { resetBucketList } from "../state/bucketListStore.js";
 import { resetCommandPalette } from "../state/commandPaletteStore.js";
@@ -18,6 +19,7 @@ export function resetRendererStores(): void {
   resetAppUi();
   resetBucketList();
   resetCommandPalette();
+  resetCommandPaletteReturnFocus();
   closeContextMenus();
   resetDialog();
   clearFilterDraft();

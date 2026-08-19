@@ -1,6 +1,7 @@
 import type {
   ManualBucketActionRunnerOptions,
   ManualBucketActions,
+  ManualBucketDialogOrigin,
 } from "./manualBucketActionTypes.js";
 import { createSaveManualBucketAction } from "./manualBucketSaveAction.js";
 import { manualBucketDialogState } from "./manualBucketState.js";
@@ -14,8 +15,8 @@ export type {
 export function createManualBucketActions(
   options: ManualBucketActionRunnerOptions,
 ): ManualBucketActions {
-  function openManualBucketDialog(): void {
-    const nextDialog = manualBucketDialogState(options.activeTab);
+  function openManualBucketDialog(origin: ManualBucketDialogOrigin = "sidebar"): void {
+    const nextDialog = manualBucketDialogState(options.activeTab, origin);
     if (!nextDialog) {
       return;
     }

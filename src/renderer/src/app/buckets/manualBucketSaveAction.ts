@@ -10,6 +10,7 @@ import type {
 import {
   manualBucketSaveFailedObjectPage,
   manualBucketSavePlan,
+  manualBucketSavedObjectPage,
   staleManualBucketObjectPage,
 } from "./manualBucketState.js";
 
@@ -27,6 +28,7 @@ export function createSaveManualBucketAction({
 }: ManualBucketActionRunnerOptions): ManualBucketActions["saveManualBucket"] {
   function closeStaleManualBucketDialog(): void {
     setDialog({ kind: "none" });
+    focusAfterManualBucketDialogClose("opener");
     setBucketListNotice(undefined);
     setObjectPage(staleManualBucketObjectPage);
   }
@@ -64,7 +66,6 @@ export function createSaveManualBucketAction({
         closeStaleManualBucketDialog();
         return;
       }
-      setDialog({ kind: "none" });
     } catch (error) {
       const failure = `Manual bucket save failed: ${userActionErrorMessage(error)}`;
       setDialog((current) =>
@@ -74,7 +75,66 @@ export function createSaveManualBucketAction({
       return;
     }
     if (openAfterSave) {
-      await chooseBucket(savePlan.bucket);
+      try {
+        await chooseBucket(savePlan.bucket);
+      } finally {
+        setDialog({ kind: "none" });
+        focusAfterManualBucketDialogClose("workspace");
+      }
+    } else {
+      setObjectPage((current) => manualBucketSavedObjectPage(current, savePlan.bucket));
+      setDialog({ kind: "none" });
+      focusAfterManualBucketDialogClose("opener");
     }
   };
+}
+
+type ManualBucketCloseFocusTarget = "opener" | "workspace";
+const MANUAL_BUCKET_FOCUS_MAX_FRAMES = 120;
+const MANUAL_BUCKET_FOCUS_SETTLED_FRAMES = 8;
+
+function focusAfterManualBucketDialogClose(
+  target: ManualBucketCloseFocusTarget,
+  attempt = 0,
+  settledFrames = 0,
+): void {
+  if (typeof document === "undefined" || typeof window === "undefined") {
+    return;
+  }
+  window.requestAnimationFrame(() => {
+    const dialogOpen = document.querySelector("[data-slot='dialog-content']");
+    const focusTarget = resolveManualBucketCloseFocusTarget(target);
+    if (!dialogOpen && focusTarget) {
+      if (document.activeElement !== focusTarget) {
+        focusTarget.focus({ preventScroll: true });
+      }
+      const nextSettledFrames = document.activeElement === focusTarget ? settledFrames + 1 : 0;
+      if (nextSettledFrames >= MANUAL_BUCKET_FOCUS_SETTLED_FRAMES) {
+        return;
+      }
+      if (attempt < MANUAL_BUCKET_FOCUS_MAX_FRAMES) {
+        focusAfterManualBucketDialogClose(target, attempt + 1, nextSettledFrames);
+      }
+      return;
+    }
+    if (attempt < MANUAL_BUCKET_FOCUS_MAX_FRAMES) {
+      focusAfterManualBucketDialogClose(target, attempt + 1);
+    }
+  });
+}
+
+function resolveManualBucketCloseFocusTarget(
+  target: ManualBucketCloseFocusTarget,
+): HTMLElement | null {
+  if (target === "workspace") {
+    return (
+      document.querySelector<HTMLElement>("[aria-label='Object list']") ??
+      document.querySelector<HTMLElement>("#workspace-path") ??
+      document.querySelector<HTMLElement>("[data-slot='sidebar-trigger']")
+    );
+  }
+  return (
+    document.querySelector<HTMLElement>("[data-manual-bucket-dialog-opener]") ??
+    document.querySelector<HTMLElement>("[data-slot='sidebar-trigger']")
+  );
 }

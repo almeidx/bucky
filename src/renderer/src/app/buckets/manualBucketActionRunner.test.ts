@@ -16,7 +16,21 @@ describe("manualBucketActionRunner", () => {
 
     harness.actions.openManualBucketDialog();
 
-    expect(harness.dialog).toEqual({ kind: "manual-bucket", bucket: "", source });
+    expect(harness.dialog).toEqual({
+      kind: "manual-bucket",
+      bucket: "",
+      origin: "sidebar",
+      source,
+    });
+
+    const paletteHarness = createHarness();
+    paletteHarness.actions.openManualBucketDialog("command-palette");
+    expect(paletteHarness.dialog).toEqual({
+      kind: "manual-bucket",
+      bucket: "",
+      origin: "command-palette",
+      source,
+    });
 
     const noSource = createHarness({ activeTab: undefined });
     noSource.actions.openManualBucketDialog();
@@ -30,7 +44,7 @@ describe("manualBucketActionRunner", () => {
     ]);
     const harness = createHarness({
       api: { updateConnection: vi.fn<UpdateConnection>(async () => updatedSnapshot) },
-      dialog: manualBucketDialog("logs/archive/"),
+      dialog: manualBucketDialog("s3://logs/archive/"),
     });
 
     await harness.actions.saveManualBucket();
@@ -48,6 +62,7 @@ describe("manualBucketActionRunner", () => {
     );
     expect(harness.chooseBucket).not.toHaveBeenCalled();
     expect(harness.dialog).toEqual({ kind: "none" });
+    expect(harness.page.status).toBe("Pinned bucket logs for this connection.");
   });
 
   it("skips manual bucket saves outside active manual bucket dialogs", async () => {
@@ -108,4 +123,35 @@ describe("manualBucketActionRunner", () => {
     expect(harness.dialog).toEqual({ kind: "none" });
     expect(harness.chooseBucket).toHaveBeenCalledWith("logs");
   });
+
+  it("keeps the pending dialog mounted until Save and Open reaches the workspace", async () => {
+    const openGate = deferred<void>();
+    const dialog = manualBucketDialog("logs");
+    const harness = createHarness({
+      chooseBucket: async () => openGate.promise,
+      dialog,
+      snapshot: rendererSnapshot([connection({ pinnedBuckets: ["example-backups", "logs"] })]),
+    });
+
+    const save = harness.actions.saveManualBucket(true);
+
+    await vi.waitFor(() => expect(harness.chooseBucket).toHaveBeenCalledWith("logs"));
+    expect(harness.dialog).toBe(dialog);
+
+    openGate.resolve();
+    await save;
+
+    expect(harness.dialog).toEqual({ kind: "none" });
+  });
 });
+
+function deferred<T>(): { promise: Promise<T>; resolve(value?: T): void } {
+  let resolvePromise!: (value: T | PromiseLike<T>) => void;
+  const promise = new Promise<T>((resolve) => {
+    resolvePromise = resolve;
+  });
+  return {
+    promise,
+    resolve: (value) => resolvePromise(value as T),
+  };
+}
