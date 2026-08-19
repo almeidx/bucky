@@ -64,6 +64,7 @@ export default defineConfig({
         "**/*.test.tsx",
         "**/*TestHarness*.{ts,tsx}",
         "**/*TestHelpers*.{ts,tsx}",
+        "**/*TestUtils*.{ts,tsx}",
         "**/*Fixtures*.{ts,tsx}",
         "src/preload/e2eMock*.ts",
       ],
