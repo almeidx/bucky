@@ -82,7 +82,7 @@ interface HandlePrefixPrefetchFailureOptions extends PrefixPrefetchResultHandler
   error: unknown;
 }
 
-export function handlePrefixPrefetchFailure({
+function handlePrefixPrefetchFailure({
   cancelState,
   error,
   options,
@@ -119,7 +119,7 @@ interface HandlePrefixPrefetchSuccessOptions extends PrefixPrefetchResultHandler
   result: ListPrefixResult;
 }
 
-export function handlePrefixPrefetchSuccess({
+function handlePrefixPrefetchSuccess({
   cancelState,
   options,
   prefetchOptions,

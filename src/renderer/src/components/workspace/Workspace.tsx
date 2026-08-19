@@ -7,8 +7,6 @@ import { WorkspaceTopBarSection } from "./WorkspaceTopBarSection.js";
 import { WorkspaceTransferDrawer } from "./WorkspaceTransferDrawer.js";
 import type { WorkspaceProps } from "./workspaceTypes.js";
 
-export type { WorkspaceProps } from "./workspaceTypes.js";
-
 export function Workspace({
   actions,
   browser,

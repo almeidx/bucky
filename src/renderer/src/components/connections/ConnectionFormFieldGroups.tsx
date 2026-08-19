@@ -131,7 +131,7 @@ interface ConnectionEndpointSectionProps {
   markRegionEdited(): void;
 }
 
-export function ConnectionEndpointSection({
+function ConnectionEndpointSection({
   form,
   applyProviderTemplate,
   markAddressingEdited,
@@ -184,7 +184,7 @@ interface ConnectionAddressingFieldProps {
   markAddressingEdited(): void;
 }
 
-export function ConnectionAddressingField({
+function ConnectionAddressingField({
   form,
   markAddressingEdited,
 }: ConnectionAddressingFieldProps): ReactElement {
@@ -237,9 +237,7 @@ interface ConnectionDisplayNameFieldProps {
   form: ConnectionFormApi;
 }
 
-export function ConnectionDisplayNameField({
-  form,
-}: ConnectionDisplayNameFieldProps): ReactElement {
+function ConnectionDisplayNameField({ form }: ConnectionDisplayNameFieldProps): ReactElement {
   return (
     <form.Field name="displayName">
       {(field) => {

@@ -10,5 +10,4 @@ export {
   objectPage,
   objectRow,
   source,
-  tabId,
 } from "./loadAllActionRunnerTestFixtures.js";

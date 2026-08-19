@@ -38,6 +38,6 @@ export function connectionSnapshotRefreshFailedStatus(error: unknown): string {
   return `Connection snapshot refresh failed: ${userActionErrorMessage(error)}`;
 }
 
-export function connectionTestFailedStatus(message: string): string {
+function connectionTestFailedStatus(message: string): string {
   return `Connection test failed: ${message}`;
 }

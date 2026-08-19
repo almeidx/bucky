@@ -56,7 +56,7 @@ export async function copyRenameItemDestination(input: {
   });
 }
 
-export async function deleteOriginalAfterRename(input: {
+async function deleteOriginalAfterRename(input: {
   host: RenameItemRunnerHost;
   connectionId: ConnectionId;
   bucket: string;

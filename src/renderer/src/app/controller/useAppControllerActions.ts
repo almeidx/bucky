@@ -202,7 +202,7 @@ export function buildAppControllerShellActions(
   };
 }
 
-export function useAppControllerSurfaceActions({
+function useAppControllerSurfaceActions({
   api,
   browserActions,
   chromeActions,

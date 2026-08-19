@@ -43,7 +43,7 @@ interface DownloadConflictPolicyControlProps {
   onConflictPolicyChange(policy: DownloadConflictPolicy): void;
 }
 
-export function DownloadConflictPolicyControl({
+function DownloadConflictPolicyControl({
   form,
   options,
   onConflictPolicyChange,

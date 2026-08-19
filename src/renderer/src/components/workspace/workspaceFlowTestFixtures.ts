@@ -11,8 +11,8 @@ import type {
 } from "../../../../shared/types.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
 
-export const connectionId = "conn_workspace" as ConnectionId;
-export const tabId = "tab_workspace" as TabId;
+const connectionId = "conn_workspace" as ConnectionId;
+const tabId = "tab_workspace" as TabId;
 export const row: ObjectRow = {
   id: "object:logs/app.log",
   type: "object",

@@ -45,7 +45,7 @@ export function classifyProviderServiceError(
   return undefined;
 }
 
-export function accessDeniedHint(operation: string): string {
+function accessDeniedHint(operation: string): string {
   const lower = operation.toLowerCase();
   if (lower.includes("list buckets")) {
     return "Check that the credentials allow bucket discovery, such as s3:ListAllMyBuckets, or pin buckets manually.";

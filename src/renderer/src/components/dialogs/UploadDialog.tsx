@@ -126,7 +126,7 @@ interface UseUploadDialogFormOptions {
   confirmUpload(): void | Promise<void>;
 }
 
-export function useUploadDialogForm({ conflictPolicy, confirmUpload }: UseUploadDialogFormOptions) {
+function useUploadDialogForm({ conflictPolicy, confirmUpload }: UseUploadDialogFormOptions) {
   const form = useForm({
     defaultValues: uploadDialogFormValues(conflictPolicy),
     onSubmit: async () => {

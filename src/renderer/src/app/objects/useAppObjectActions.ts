@@ -19,7 +19,6 @@ import {
 import { type AppObjectActions, type AppObjectActionsOptions } from "./appObjectActionTypes.js";
 import { type AppObjectOperationActions } from "./appObjectOperationActionTypes.js";
 import { useAppObjectOperationActions } from "./useAppObjectOperationActions.js";
-export type { AppObjectActions, AppObjectActionsOptions } from "./appObjectActionTypes.js";
 
 export function useAppObjectActions(options: AppObjectActionsOptions): AppObjectActions {
   const { api, contextMenuActions, focusActions, objectDetailsActions, setters, snapshotActions } =

@@ -26,7 +26,7 @@ export function createDownloadOperationHost(ctx: OperationQueueHostContext): Dow
   };
 }
 
-export function createDownloadTransferHost(ctx: OperationQueueHostContext): DownloadTransferHost {
+function createDownloadTransferHost(ctx: OperationQueueHostContext): DownloadTransferHost {
   return {
     adapter: ctx.adapter,
     partialRegistry: ctx.partialRegistry,
@@ -55,7 +55,7 @@ export function createUploadOperationHost(ctx: OperationQueueHostContext): Uploa
   };
 }
 
-export function createUploadTransferHost(ctx: OperationQueueHostContext): UploadTransferHost {
+function createUploadTransferHost(ctx: OperationQueueHostContext): UploadTransferHost {
   return {
     adapter: ctx.adapter,
     setAbortController: ctx.setAbortController,

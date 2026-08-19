@@ -100,7 +100,7 @@ interface SingleObjectRenameFieldsProps {
   onFieldChange: RenameDialogFormFieldChange;
 }
 
-export function SingleObjectRenameFields({
+function SingleObjectRenameFields({
   dialog,
   form,
   onFieldChange,
@@ -118,7 +118,7 @@ interface SingleObjectRenameConflictPolicyFieldProps {
   onFieldChange: RenameDialogFormFieldChange;
 }
 
-export function SingleObjectRenameConflictPolicyField({
+function SingleObjectRenameConflictPolicyField({
   form,
   onFieldChange,
 }: SingleObjectRenameConflictPolicyFieldProps): ReactElement {
@@ -156,7 +156,7 @@ interface SingleObjectRenameOverwriteWarningProps {
   singleObject: ObjectRow;
 }
 
-export function SingleObjectRenameOverwriteWarning({
+function SingleObjectRenameOverwriteWarning({
   dialog,
   singleObject,
 }: SingleObjectRenameOverwriteWarningProps): ReactElement | null {
@@ -182,7 +182,7 @@ interface SingleObjectRenameSummaryProps {
   singleObject: ObjectRow;
 }
 
-export function SingleObjectRenameSummary({
+function SingleObjectRenameSummary({
   dialog,
   singleObject,
 }: SingleObjectRenameSummaryProps): ReactElement {

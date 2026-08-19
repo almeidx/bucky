@@ -51,7 +51,7 @@ export function normalizeError(error: unknown, operation = "operation"): Normali
   );
 }
 
-export function errorCauseText(cause: unknown): string {
+function errorCauseText(cause: unknown): string {
   if (!cause) {
     return "";
   }
@@ -88,7 +88,7 @@ export interface AwsLikeError {
   Region?: string;
 }
 
-export function isNormalizedError(error: unknown): error is NormalizedError {
+function isNormalizedError(error: unknown): error is NormalizedError {
   return (
     typeof error === "object" &&
     error !== null &&
@@ -99,9 +99,7 @@ export function isNormalizedError(error: unknown): error is NormalizedError {
   );
 }
 
-export function classifyProviderError(
-  context: ErrorClassificationContext,
-): NormalizedError | undefined {
+function classifyProviderError(context: ErrorClassificationContext): NormalizedError | undefined {
   return (
     classifyProviderRequestStateError(context) ??
     classifyProviderAuthError(context) ??
@@ -110,7 +108,7 @@ export function classifyProviderError(
   );
 }
 
-export function classifyProviderAuthError(
+function classifyProviderAuthError(
   context: ErrorClassificationContext,
 ): NormalizedError | undefined {
   const { common, lower } = context;
@@ -148,7 +146,7 @@ export function classifyProviderAuthError(
   return undefined;
 }
 
-export function classifyProviderCredentialsError(
+function classifyProviderCredentialsError(
   context: ErrorClassificationContext,
 ): NormalizedError | undefined {
   const { common, lower } = context;

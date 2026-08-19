@@ -130,7 +130,7 @@ interface OperationReportListProps extends TransferDrawerOperationActions {
   reports: OperationReport[];
 }
 
-export function OperationReportList({
+function OperationReportList({
   reports,
   onCancelOperation,
   onRetryOperation,

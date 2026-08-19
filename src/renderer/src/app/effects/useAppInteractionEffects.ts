@@ -50,7 +50,7 @@ type AppCommandInteractionActionsOptions = Pick<
   "api" | "commandActions" | "navigationActions" | "objectActions" | "objectSelection" | "refs"
 >;
 
-export function useAppCommandInteractionActions({
+function useAppCommandInteractionActions({
   api,
   commandActions,
   navigationActions,
@@ -82,7 +82,7 @@ type AppHistoryInteractionEffectsOptions = Pick<
   "cleanupActions" | "navigationActions"
 >;
 
-export function useAppHistoryInteractionEffects({
+function useAppHistoryInteractionEffects({
   cleanupActions,
   navigationActions,
 }: AppHistoryInteractionEffectsOptions): void {
@@ -92,7 +92,7 @@ export function useAppHistoryInteractionEffects({
   });
 }
 
-export function useAppCommandSurfaceActions({
+function useAppCommandSurfaceActions({
   api,
   activeTab,
   commandActions,
@@ -131,7 +131,7 @@ interface BrowserHistoryNavigationOptions {
   navigateHistory(direction: "back" | "forward"): void | Promise<void>;
 }
 
-export function useBrowserHistoryNavigation({
+function useBrowserHistoryNavigation({
   cleanupActions,
   navigateHistory,
 }: BrowserHistoryNavigationOptions): void {

@@ -78,7 +78,7 @@ export function previewResultFromBytes(input: {
   };
 }
 
-export function previewImageResult(
+function previewImageResult(
   input: {
     bytes: Buffer;
     contentType: string | undefined;
@@ -114,7 +114,7 @@ export function previewImageResult(
   };
 }
 
-export function previewTextResult(input: {
+function previewTextResult(input: {
   bytes: Buffer;
   contentType: string | undefined;
   key: string;

@@ -104,7 +104,7 @@ export function WorkspaceToolbarViewControls({
   );
 }
 
-export function ThemeToggle(): ReactElement {
+function ThemeToggle(): ReactElement {
   const themeMode = useThemeMode();
   const label = themeModeLabel(themeMode);
   const accessibleLabel = `Theme: ${label}`;

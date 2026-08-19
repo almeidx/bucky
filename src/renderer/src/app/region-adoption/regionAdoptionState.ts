@@ -8,9 +8,7 @@ import {
   isActiveDialogSourceInState,
 } from "../../utils/appHelpers.js";
 export {
-  type RegionAdoptionPromptInput,
   type RegionAdoptionPromptOptions,
-  type RegionAdoptionPromptState,
   regionAdoptionPromptState,
 } from "./regionAdoptionPromptState.js";
 

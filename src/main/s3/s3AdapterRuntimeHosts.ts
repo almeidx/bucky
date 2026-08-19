@@ -126,7 +126,7 @@ export class S3AdapterRuntimeHosts {
   }
 }
 
-export function createBucketOperationsHost(ctx: S3AdapterHostContext): S3BucketOperationsHost {
+function createBucketOperationsHost(ctx: S3AdapterHostContext): S3BucketOperationsHost {
   return {
     bundle: ctx.bundle,
     runSdk: ctx.runSdk,
@@ -136,7 +136,7 @@ export function createBucketOperationsHost(ctx: S3AdapterHostContext): S3BucketO
   };
 }
 
-export function createPrefixListingHost(ctx: S3AdapterHostContext): S3PrefixListingHost {
+function createPrefixListingHost(ctx: S3AdapterHostContext): S3PrefixListingHost {
   return {
     bundle: ctx.bundle,
     runSdk: ctx.runSdk,

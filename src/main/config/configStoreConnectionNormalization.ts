@@ -21,8 +21,6 @@ import {
 import { normalizeValidationResult } from "./configStoreValidationNormalization.js";
 import { normalizeSafeStorageCiphertext } from "../security/safeStorageCiphertext.js";
 
-export { buildCreatedConnection, buildUpdatedConnection } from "./configStoreConnectionBuilders.js";
-
 export function normalizeConnection(input: Partial<ConnectionMetadata>): ConnectionMetadata {
   const at = nowIso();
   const plaintextSecret = normalizePlaintextSecret(input.plaintextSecret);

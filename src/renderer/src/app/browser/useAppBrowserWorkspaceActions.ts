@@ -65,7 +65,7 @@ export function useAppBrowserWorkspaceActions(
   };
 }
 
-export function useAppBrowserLoadAllWorkspaceActions(
+function useAppBrowserLoadAllWorkspaceActions(
   options: AppBrowserActionsOptions,
   coreActions: AppBrowserCoreActions,
   { activeTab, dialog, page }: Pick<AppBrowserWorkspaceState, "activeTab" | "dialog" | "page">,
@@ -75,7 +75,7 @@ export function useAppBrowserLoadAllWorkspaceActions(
   );
 }
 
-export function useAppBrowserSelectionWorkspaceActions(
+function useAppBrowserSelectionWorkspaceActions(
   options: AppBrowserActionsOptions,
   coreActions: AppBrowserCoreActions,
   {
@@ -89,7 +89,7 @@ export function useAppBrowserSelectionWorkspaceActions(
   );
 }
 
-export function useAppBrowserSidebarWorkspaceActions(
+function useAppBrowserSidebarWorkspaceActions(
   options: AppBrowserActionsOptions,
   coreActions: AppBrowserCoreActions,
   { activeTab }: Pick<AppBrowserWorkspaceState, "activeTab">,

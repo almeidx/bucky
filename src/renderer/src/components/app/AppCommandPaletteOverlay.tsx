@@ -89,7 +89,7 @@ export interface AppShellPaletteActionsOptions {
   tab?: BrowseTabState;
 }
 
-export function buildAppShellPaletteActions({
+function buildAppShellPaletteActions({
   buckets,
   importAvailable,
   openingBucket,

@@ -10,7 +10,7 @@ export {
   normalizeRequiredString,
 } from "./operationQueueScalarInputs.js";
 
-export function normalizeStringArray(value: unknown, label: string): string[] {
+function normalizeStringArray(value: unknown, label: string): string[] {
   if (!Array.isArray(value)) {
     throw new Error(`${label} must be an array.`);
   }

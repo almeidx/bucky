@@ -26,7 +26,7 @@ export async function previewBodyToBuffer(
   return streamPreviewBodyToBuffer(body, limit, timeoutMs);
 }
 
-export function inlinePreviewBodyToBuffer(body: unknown): Buffer | undefined {
+function inlinePreviewBodyToBuffer(body: unknown): Buffer | undefined {
   if (Buffer.isBuffer(body)) {
     return body;
   }

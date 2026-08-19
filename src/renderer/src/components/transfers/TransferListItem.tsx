@@ -116,7 +116,7 @@ type TransferLocalActionHandlers = Pick<
   "onCopyPath" | "onOpen" | "onReveal"
 >;
 
-export function handleTransferLocalAction(
+function handleTransferLocalAction(
   kind: TransferLocalActionKind,
   destination: string,
   actions: TransferLocalActionHandlers,

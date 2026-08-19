@@ -59,14 +59,14 @@ export function buildBrowserViewModel({
   };
 }
 
-export function activeConnectionForTab(
+function activeConnectionForTab(
   connections: readonly ConnectionMetadata[],
   activeTab?: Pick<BrowseTabState, "connectionId">,
 ): ConnectionMetadata | undefined {
   return connections.find((connection) => connection.id === activeTab?.connectionId);
 }
 
-export function browserStatusLocationForTab(
+function browserStatusLocationForTab(
   activeConnection: ConnectionMetadata | undefined,
   activeTab?: Pick<BrowseTabState, "bucket">,
 ): string | undefined {

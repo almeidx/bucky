@@ -51,7 +51,7 @@ interface LoadDialogContentProps {
   props: LoadDialogActions;
 }
 
-export function LoadDialogContent({ dialog, props }: LoadDialogContentProps): ReactElement {
+function LoadDialogContent({ dialog, props }: LoadDialogContentProps): ReactElement {
   switch (dialog.kind) {
     case "load-all":
       return (
@@ -80,7 +80,7 @@ interface TransferDialogContentProps {
   props: TransferDialogActions;
 }
 
-export function TransferDialogContent({ dialog, props }: TransferDialogContentProps): ReactElement {
+function TransferDialogContent({ dialog, props }: TransferDialogContentProps): ReactElement {
   const { setDialog } = props;
   switch (dialog.kind) {
     case "download":

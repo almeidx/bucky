@@ -12,8 +12,6 @@ import {
   type SelectionContextMenuItem,
 } from "./selectionContextMenuModel.js";
 
-export type { MenuPosition } from "./ContextMenuFrame.js";
-
 interface SelectionContextMenuItemsProps extends SelectionContextMenuActionHandlers {
   dismissBeforeAction?(): void;
   runAfterDismissal?(action: () => void): void;

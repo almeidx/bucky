@@ -123,7 +123,7 @@ interface ConnectionImportHttpWarningProps {
   warning?: ConnectionImportHttpWarningModel;
 }
 
-export function ConnectionImportHttpWarning({
+function ConnectionImportHttpWarning({
   candidate,
   warning,
 }: ConnectionImportHttpWarningProps): ReactElement | null {
@@ -147,7 +147,7 @@ interface ConnectionImportPlaintextWarningProps {
   candidate?: ImportCandidate;
 }
 
-export function ConnectionImportPlaintextWarning({
+function ConnectionImportPlaintextWarning({
   candidate,
 }: ConnectionImportPlaintextWarningProps): ReactElement | null {
   if (!candidate) {
@@ -170,7 +170,7 @@ interface ConnectionImportScanButtonProps {
   onLoadImports(): Promise<void>;
 }
 
-export function ConnectionImportScanButton({
+function ConnectionImportScanButton({
   scanButton,
   onLoadImports,
 }: ConnectionImportScanButtonProps): ReactElement {

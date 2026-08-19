@@ -13,7 +13,6 @@ import {
   type PrefixRefreshActions,
   type PrefixRefreshActionsOptions,
 } from "./prefixRefreshTypes.js";
-export type { PrefixPageListActions, PrefixPageListActionsOptions } from "./prefixPageListTypes.js";
 
 export function usePrefixPageListActions({
   activeTab,
@@ -76,7 +75,7 @@ export function usePrefixPageListActions({
 
 export type { PrefixRefreshActions };
 
-export function createPrefixRefreshActions({
+function createPrefixRefreshActions({
   api,
   applyTabState,
   directJumpRequests,
@@ -110,7 +109,7 @@ export function createPrefixRefreshActions({
 
 export type { PrefixPrefetchActions };
 
-export function usePrefixPrefetchActions({
+function usePrefixPrefetchActions({
   activeTab,
   api,
   isRowSoftCeilingReached,

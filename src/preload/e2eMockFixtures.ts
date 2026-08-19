@@ -1,4 +1,4 @@
-export { e2eConnectionId, e2eTabId, e2eTimestamp } from "./e2eMockFixtureConstants.js";
+export { e2eTimestamp } from "./e2eMockFixtureConstants.js";
 export {
   makeBuckets,
   makeDirectJumpResult,

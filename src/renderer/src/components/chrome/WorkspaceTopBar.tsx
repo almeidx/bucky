@@ -5,8 +5,6 @@ import { WorkspaceTabStrip } from "./WorkspaceTabStrip.js";
 import { WorkspaceToolbar } from "./WorkspaceToolbar.js";
 import type { WorkspaceTopBarProps } from "./workspaceTopBarTypes.js";
 
-export type { WorkspaceTopBarProps } from "./workspaceTopBarTypes.js";
-
 export function WorkspaceTopBar({
   activeTab,
   activatingTabId,

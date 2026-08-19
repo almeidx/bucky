@@ -71,11 +71,7 @@ interface RenameDialogProps {
   confirmRename(): Promise<void>;
 }
 
-export function RenameDialog({
-  dialog,
-  setDialog,
-  confirmRename,
-}: RenameDialogProps): ReactElement {
+function RenameDialog({ dialog, setDialog, confirmRename }: RenameDialogProps): ReactElement {
   const form = useRenameDialogForm({ confirmRename, dialog });
   const singleObject = singleObjectRenameRow(dialog);
   const onFieldChange: RenameDialogFormFieldChange = (field, value) =>

@@ -16,12 +16,6 @@ import {
   type RenameDialogOpenMode,
 } from "./objectRenameDialogState.js";
 import { useOptimisticRenameActions } from "./useOptimisticRenameActions.js";
-export type {
-  FocusUpdater,
-  ObjectRenameActions,
-  ObjectRenameActionsOptions,
-} from "./objectRenameActionTypes.js";
-export type { RenameDialogOpenMode } from "./objectRenameDialogState.js";
 
 export function useObjectRenameActions({
   activeTab,
@@ -83,7 +77,7 @@ export interface ObjectRenameDialogActions {
   ): void;
 }
 
-export function useObjectRenameDialogActions({
+function useObjectRenameDialogActions({
   activeTab,
   selectedRows,
   setDialog,

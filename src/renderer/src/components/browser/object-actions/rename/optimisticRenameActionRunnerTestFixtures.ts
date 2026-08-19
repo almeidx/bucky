@@ -3,11 +3,8 @@ import type { AppState, RendererSnapshot } from "../../../../../../shared/types.
 export {
   appState,
   browseTab,
-  destinationRow,
   headDetails,
   objectPage,
-  renameDialog,
-  renamePlan,
   row,
   siblingRow,
 } from "./optimisticRenameStateTestHelpers.js";

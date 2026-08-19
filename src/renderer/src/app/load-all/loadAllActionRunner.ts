@@ -68,7 +68,7 @@ interface LoadAllCancelActionOptions {
   setObjectPage: LoadAllRunnerDependencies["setObjectPage"];
 }
 
-export function createCancelLoadAllAction({
+function createCancelLoadAllAction({
   api,
   loadAllRequests,
   setObjectPage,
@@ -107,7 +107,7 @@ interface LoadAllConfirmActionOptions {
   updateViewState(patch: Partial<BrowseTabState>, failureLabel: string): Promise<boolean>;
 }
 
-export function createConfirmLoadAllAction({
+function createConfirmLoadAllAction({
   dialog,
   runnerDependencies,
   setDialog,
@@ -144,11 +144,7 @@ interface LoadAllRequestActionOptions {
   setDialog(update: DialogStateUpdater): void;
 }
 
-export function createRequestLoadAllAction({
-  activeTab,
-  page,
-  setDialog,
-}: LoadAllRequestActionOptions) {
+function createRequestLoadAllAction({ activeTab, page, setDialog }: LoadAllRequestActionOptions) {
   return function requestLoadAll(reason: LoadAllReason = "manual", sort?: LoadAllSort): void {
     const source = dialogSourceFromTab(activeTab);
     if (!source || !page.isTruncated) {

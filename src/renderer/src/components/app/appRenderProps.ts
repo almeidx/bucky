@@ -10,7 +10,6 @@ import {
   type AppShellPropsOptions,
   type AppShellWorkspaceProps,
 } from "./appShellPropTypes.js";
-export type { AppShellActions } from "./appShellPropTypes.js";
 
 type AppShellProps = ComponentProps<typeof AppShell>;
 
@@ -31,14 +30,14 @@ export function buildAppShellProps({ actions, refs }: AppShellPropsOptions): App
   };
 }
 
-export function buildAppShellDialogProps({ actions }: AppShellPropsOptions): AppShellDialogProps {
+function buildAppShellDialogProps({ actions }: AppShellPropsOptions): AppShellDialogProps {
   return buildAppDialogProps({
     setDialog: actions.setDialog,
     actions: actions.dialogs,
   });
 }
 
-export function buildAppShellOverlayProps({
+function buildAppShellOverlayProps({
   actions,
   dialogProps,
 }: AppShellPropsOptions & {
@@ -103,15 +102,13 @@ export function buildAppOverlayProps({
   };
 }
 
-export function buildAppShellSidebarProps({
-  actions,
-}: AppShellPropsOptions): AppShellProps["sidebar"] {
+function buildAppShellSidebarProps({ actions }: AppShellPropsOptions): AppShellProps["sidebar"] {
   return {
     ...actions.sidebar,
   };
 }
 
-export function buildAppShellWorkspaceProps({
+function buildAppShellWorkspaceProps({
   actions,
   refs,
 }: AppShellPropsOptions): AppShellWorkspaceProps {
@@ -145,7 +142,7 @@ interface AppWorkspacePropsOptions {
   warnings: WorkspaceProps["warnings"];
 }
 
-export function buildAppWorkspaceProps({
+function buildAppWorkspaceProps({
   actions,
   firstRunActions,
   refs,

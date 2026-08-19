@@ -259,7 +259,7 @@ export async function calculateFolderSizeOperation(
   };
 }
 
-export function testConnectionFacade(
+function testConnectionFacade(
   runtime: S3AdapterRuntime,
   facade: S3AdapterFacadeBoundary,
   connectionId: ConnectionId,
@@ -267,7 +267,7 @@ export function testConnectionFacade(
   return testConnectionOperation(runtime.hosts.connectionStateHost(facade), connectionId);
 }
 
-export function rememberBucketRegionFacade(
+function rememberBucketRegionFacade(
   runtime: S3AdapterRuntime,
   facade: S3AdapterFacadeBoundary,
   connectionId: ConnectionId,
@@ -282,7 +282,7 @@ export function rememberBucketRegionFacade(
   );
 }
 
-export function copyObjectFacade(
+function copyObjectFacade(
   runtime: S3AdapterRuntime,
   facade: S3AdapterFacadeBoundary,
   input: AdapterCopyInput,
@@ -290,7 +290,7 @@ export function copyObjectFacade(
   return copyObjectOperation(runtime.hosts.objectCopyHost(facade), input);
 }
 
-export function createObjectFacade(
+function createObjectFacade(
   runtime: S3AdapterRuntime,
   facade: S3AdapterFacadeBoundary,
   input: CreateObjectRequest,

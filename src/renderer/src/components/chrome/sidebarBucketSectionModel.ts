@@ -7,9 +7,6 @@ import {
 } from "./sidebarBucketNoticeModel.js";
 import { buildSidebarBucketRowModel, type SidebarBucketRowModel } from "./sidebarBucketRowModel.js";
 
-export type { SidebarBucketNoticeModel } from "./sidebarBucketNoticeModel.js";
-export type { SidebarBucketRowModel } from "./sidebarBucketRowModel.js";
-
 export interface SidebarBucketSectionModel {
   announceCount: boolean;
   countLabel?: string;

@@ -76,7 +76,7 @@ function throwIfAborted(signal: AbortSignal): void {
   }
 }
 
-export async function writeDownloadBodyToPart(input: {
+async function writeDownloadBodyToPart(input: {
   body: unknown;
   path: string;
   append: boolean;
@@ -91,7 +91,7 @@ export async function writeDownloadBodyToPart(input: {
   );
 }
 
-export async function fsyncFile(path: string): Promise<void> {
+async function fsyncFile(path: string): Promise<void> {
   const handle = await open(path, "r");
   try {
     await handle.sync();

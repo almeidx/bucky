@@ -145,7 +145,7 @@ export interface IpcCancellableRequestRegistry {
   cancel(requestId: string): void;
 }
 
-export function createIpcCancellableRequestRegistry(): IpcCancellableRequestRegistry {
+function createIpcCancellableRequestRegistry(): IpcCancellableRequestRegistry {
   const controllers = new Map<string, AbortController>();
 
   return {

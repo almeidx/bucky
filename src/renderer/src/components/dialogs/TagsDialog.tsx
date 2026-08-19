@@ -117,7 +117,7 @@ interface UseTagDialogFormOptions {
   tags: string;
 }
 
-export function useTagDialogForm({ confirmTags, tags }: UseTagDialogFormOptions) {
+function useTagDialogForm({ confirmTags, tags }: UseTagDialogFormOptions) {
   const form = useForm({
     defaultValues: tagDialogFormValues(tags),
     onSubmit: async () => {

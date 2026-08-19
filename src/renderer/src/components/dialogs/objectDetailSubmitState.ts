@@ -12,16 +12,10 @@ export {
   metadataSubmitFailureStatus,
   planMetadataSubmit,
 } from "./metadataSubmitState.js";
-export type { MetadataSubmitPlan, MetadataSubmitRequest } from "./metadataSubmitState.js";
 export {
   PRESIGN_SUBMIT_STALE_STATUS,
   isPresignSubmitStale,
   planPresignSubmit,
-} from "./presignSubmitPlanning.js";
-export {
-  type PresignSubmitContext,
-  type PresignSubmitPlan,
-  type PresignSubmitRequest,
 } from "./presignSubmitPlanning.js";
 export {
   closeCompletedTagSubmitDialog,
@@ -31,7 +25,7 @@ export {
   TAG_SUBMIT_STALE_STATUS,
   tagSubmitFailureStatus,
 } from "./tagSubmitState.js";
-export type { TagSubmitIdentity, TagSubmitPlan, TagSubmitRequest } from "./tagSubmitState.js";
+export type { TagSubmitIdentity } from "./tagSubmitState.js";
 
 export function closeStalePresignSubmitDialog(
   current: DialogState,

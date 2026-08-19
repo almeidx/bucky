@@ -104,7 +104,7 @@ interface NativeMenuCommandOptions extends NativeMenuCommandRunnerContext {
   api: BuckyApi;
 }
 
-export function useNativeMenuCommands(options: NativeMenuCommandOptions): void {
+function useNativeMenuCommands(options: NativeMenuCommandOptions): void {
   const optionsRef = useRef(options);
   optionsRef.current = options;
 

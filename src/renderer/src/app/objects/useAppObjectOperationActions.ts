@@ -19,12 +19,6 @@ import type {
   AppObjectOperationActionsOptions,
 } from "./appObjectOperationActionTypes.js";
 
-export type {
-  AppObjectOperationActions,
-  AppObjectOperationActionsOptions,
-  ObjectListFocusActions,
-} from "./appObjectOperationActionTypes.js";
-
 export function useAppObjectOperationActions({
   api,
   contextMenuActions,

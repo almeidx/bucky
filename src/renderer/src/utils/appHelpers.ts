@@ -1,9 +1,5 @@
 export {
   areBrowseTabsSameLocation,
-  areMetadataDialogValuesEqual,
-  areObjectRowsEqual,
-  areStringArraysEqual,
-  areStringRecordsEqual,
   bucketSelectionSourceFromTab,
   connectionDialogSourceFromTab,
   connectionSelectionSourceFromTab,
@@ -28,25 +24,7 @@ export {
   isTabActivationTargetInState,
 } from "../state/dialogSourceHelpers.js";
 
-export {
-  historyForDestination,
-  historyMouseDirection,
-  isHistoryMouseButton,
-  locationFromTab,
-  shellStatusForTab,
-  trimNavigationHistory,
-} from "../state/browseTabNavigationHelpers.js";
-
-export {
-  isObjectKeyDeletedByRequest,
-  isPreviewableObjectRow,
-  isRowDeletedByRequest,
-  mergeRows,
-  objectRowsForIds,
-  selectedRowIdsForTab,
-  uniqueStrings,
-  upsertVisibleBucket,
-} from "../app/state/appCollectionState.js";
+export { historyForDestination, shellStatusForTab } from "../state/browseTabNavigationHelpers.js";
 
 export {
   isImportCapabilityWarning,

@@ -21,7 +21,7 @@ export function createSidebarBucketOpenActions(
   return { openBucketContextMenu, openBucketFromAuxClick, openBucketInNewTab };
 }
 
-export function createOpenBucketContextMenu({
+function createOpenBucketContextMenu({
   activeTab,
   showBucketContextMenu,
 }: SidebarBucketOpenActionOptions): SidebarBucketOpenActions["openBucketContextMenu"] {
@@ -34,7 +34,7 @@ export function createOpenBucketContextMenu({
   };
 }
 
-export function createOpenBucketFromAuxClick(
+function createOpenBucketFromAuxClick(
   openBucketInNewTab: SidebarBucketOpenActions["openBucketInNewTab"],
 ): SidebarBucketOpenActions["openBucketFromAuxClick"] {
   return function openBucketFromAuxClick(bucket, click): boolean {

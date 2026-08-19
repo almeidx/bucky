@@ -70,9 +70,7 @@ interface ConnectionCustomCaBundleFieldProps {
   form: ConnectionFormApi;
 }
 
-export function ConnectionCustomCaBundleField({
-  form,
-}: ConnectionCustomCaBundleFieldProps): ReactElement {
+function ConnectionCustomCaBundleField({ form }: ConnectionCustomCaBundleFieldProps): ReactElement {
   return (
     <form.Field name="customCaBundlePath">
       {(field) => (

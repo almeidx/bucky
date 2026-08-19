@@ -61,7 +61,7 @@ export function updateDownloadPrefixListingProgress(
   );
 }
 
-export function runningDownloadSummary(input: {
+function runningDownloadSummary(input: {
   queued: number;
   completed: number;
   bytes: ByteProgress;
@@ -77,10 +77,7 @@ export function runningDownloadSummary(input: {
   return `Download running: ${queued} queued, ${complete} complete, ${bytes} downloaded.`;
 }
 
-export function listingDownloadPrefixSummary(
-  prefix: string,
-  discoveredFromPrefixes: number,
-): string {
+function listingDownloadPrefixSummary(prefix: string, discoveredFromPrefixes: number): string {
   return `Download running: listing ${prefix} (${formatCount(discoveredFromPrefixes)} discovered from prefixes). Prefix totals are still being discovered.`;
 }
 

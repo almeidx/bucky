@@ -1,8 +1,6 @@
 import { Readable } from "node:stream";
 import { awsMock } from "./s3AdapterTestHarness.js";
 
-export { pngHeader } from "./s3AdapterPreviewImageFixtures.js";
-
 export function mockPreviewObject(contentType: string | undefined, body: Buffer): void {
   awsMock.send
     .mockResolvedValueOnce({

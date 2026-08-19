@@ -14,7 +14,6 @@ import {
 } from "./operationQueueRetryTypes.js";
 import { runUploadOperation, runUploadTransferRetry } from "./operationQueueUploadOperation.js";
 import { uploadRetryItemsFromFailedDetails } from "./operationQueueUploadRetryItems.js";
-export type { OperationQueueRetryHost, OperationRetryContext } from "./operationQueueRetryTypes.js";
 
 export async function retryTransfer(
   host: OperationQueueRetryHost,
@@ -123,7 +122,7 @@ async function retryRenameOperation(
   );
 }
 
-export function renameRetryPlanFromFailedDetails(input: {
+function renameRetryPlanFromFailedDetails(input: {
   plan: RenamePlan;
   attemptedItems: RenamePlanItem[];
   failedDetails: OperationReport["details"];

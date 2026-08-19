@@ -94,7 +94,7 @@ interface DirectJumpFailureHandlerOptions {
   tab: BrowseTabState;
 }
 
-export function handleRejectedDirectJump({
+function handleRejectedDirectJump({
   currentBucket,
   dependencies,
   error,
@@ -129,7 +129,7 @@ interface DirectJumpTabPersistenceOptions {
   tab: BrowseTabState;
 }
 
-export async function persistDirectJumpTabState({
+async function persistDirectJumpTabState({
   dependencies,
   requestId,
   result,
@@ -164,7 +164,7 @@ interface DirectJumpVisibleBucketLoaderOptions {
   source: DialogSource;
 }
 
-export async function loadVisibleBucketForDirectJumpResult({
+async function loadVisibleBucketForDirectJumpResult({
   connectionId,
   currentBucket,
   dependencies,

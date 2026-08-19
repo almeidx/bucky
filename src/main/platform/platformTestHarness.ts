@@ -110,7 +110,7 @@ vi.mock("electron", () => ({
   },
 }));
 
-export { childProcessMock, dbusMock, electronMock, fsMock };
+export { childProcessMock, electronMock, fsMock };
 
 vi.mock("dbus-next", () => ({
   Variant: dbusMock.Variant,

@@ -109,7 +109,7 @@ function isSortColumn(value: unknown): value is NonNullable<BrowseTabState["sort
 const INVALID_HISTORY_ERROR = "Navigation history must be an array.";
 const INVALID_HISTORY_ITEM_ERROR = "Navigation history entries must be objects.";
 
-export function normalizeOptionalNavigationHistory(value: unknown): BrowseLocation[] | undefined {
+function normalizeOptionalNavigationHistory(value: unknown): BrowseLocation[] | undefined {
   if (value === undefined) {
     return undefined;
   }

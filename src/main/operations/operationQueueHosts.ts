@@ -12,9 +12,7 @@ export {
 } from "./operationQueueMutationHosts.js";
 export {
   createDownloadOperationHost,
-  createDownloadTransferHost,
   createUploadOperationHost,
-  createUploadTransferHost,
 } from "./operationQueueTransferHosts.js";
 
 export function createRetryHost(ctx: OperationQueueHostContext): OperationQueueRetryHost {

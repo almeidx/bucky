@@ -25,12 +25,7 @@ import {
   isAppTransientSurfaceOpen,
 } from "./appKeyboardShortcutSurfaceGuards.js";
 import { type AppKeyboardShortcutListenerOptions } from "./appKeyboardShortcutTypes.js";
-export type {
-  AppKeyboardShortcutCommand,
-  AppKeyboardShortcutCommandPlan,
-  AppKeyboardShortcutCommandPlanEvent,
-  AppKeyboardShortcutCommandPlanOptions,
-} from "./appKeyboardShortcutCommandTypes.js";
+export type { AppKeyboardShortcutCommandPlanEvent } from "./appKeyboardShortcutCommandTypes.js";
 
 export function createAppKeyboardShortcutListener(
   options: AppKeyboardShortcutListenerOptions,
@@ -103,7 +98,7 @@ export function resolveAppKeyboardShortcutCommands(
   };
 }
 
-export function resolveObjectSelectionShortcutCommands(
+function resolveObjectSelectionShortcutCommands(
   options: AppKeyboardShortcutCommandPlanOptions,
 ): AppKeyboardShortcutCommandPlan {
   const { activeTab, event, selectedRows } = options;
@@ -130,7 +125,7 @@ export function resolveObjectSelectionShortcutCommands(
   return { commands, preventDefault: commands.length > 0 };
 }
 
-export function resolvePreviewShortcutCommands(
+function resolvePreviewShortcutCommands(
   options: AppKeyboardShortcutCommandPlanOptions,
 ): AppKeyboardShortcutCommandPlan {
   const { activeTab, event, keyboardRowIndex, selectedRows, tableHasKeyboardFocus, visibleRows } =

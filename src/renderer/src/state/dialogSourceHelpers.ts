@@ -17,13 +17,7 @@ export {
   isConnectionSelectionTargetInState,
   isTabActivationTargetInState,
 } from "./dialogSourceStateGuards.js";
-export {
-  areBrowseTabsSameLocation,
-  areMetadataDialogValuesEqual,
-  areObjectRowsEqual,
-  areStringArraysEqual,
-  areStringRecordsEqual,
-} from "./dialogValueComparisons.js";
+export { areBrowseTabsSameLocation } from "./dialogValueComparisons.js";
 export {
   isSameDeleteBucketDialog,
   isSameDeleteDialog,

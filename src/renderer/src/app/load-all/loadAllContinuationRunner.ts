@@ -71,7 +71,7 @@ export async function continueLoadAllRows(
   }
 }
 
-export function handleLoadAllError(
+function handleLoadAllError(
   error: unknown,
   source: DialogSource,
   progress: LoadAllProgress,
@@ -102,7 +102,7 @@ export function handleLoadAllError(
   return false;
 }
 
-export function requestNextLoadAllPage(
+function requestNextLoadAllPage(
   source: DialogSource,
   progress: LoadAllProgress,
   cancelState: LoadAllCancelState,

@@ -102,7 +102,7 @@ interface BatchRenameRiskNoticeProps {
   dialog: RenameDialogState;
 }
 
-export function BatchRenameRiskNotice({ dialog }: BatchRenameRiskNoticeProps): ReactElement {
+function BatchRenameRiskNotice({ dialog }: BatchRenameRiskNoticeProps): ReactElement {
   return (
     <>
       <Alert>

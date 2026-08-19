@@ -119,7 +119,7 @@ export async function markSuccessfulOperation(
   });
 }
 
-export async function markConnectionValidation(
+async function markConnectionValidation(
   host: S3AdapterConnectionStateHost,
   connection: ConnectionMetadata,
   result: ValidationResult,

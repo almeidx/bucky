@@ -9,7 +9,6 @@ export {
 export {
   formatObjectKindLabel,
   formatRowStatus,
-  formatRowType,
   formatRowTypeForDisplay,
 } from "./formatters/objectRowFormatters.js";
 

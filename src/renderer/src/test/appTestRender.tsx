@@ -161,7 +161,7 @@ export async function emitNativeMenuCommand(
   });
 }
 
-export function makeApi(snapshot: RendererSnapshot): BuckyApi {
+function makeApi(snapshot: RendererSnapshot): BuckyApi {
   const context = createAppTestApiContext(snapshot);
   return {
     ...makeConfigApiMocks(context),
@@ -173,7 +173,7 @@ export function makeApi(snapshot: RendererSnapshot): BuckyApi {
 
 /* oxlint-disable vitest/require-mock-type-parameters */
 
-export function makeLocalStorage(): Storage {
+function makeLocalStorage(): Storage {
   const values = new Map<string, string>();
   return {
     get length() {

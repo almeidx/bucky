@@ -186,7 +186,7 @@ export interface BrowserPreviewCleanupActions {
   clearPreview(): void;
 }
 
-export function createBrowserPreviewCleanupActions({
+function createBrowserPreviewCleanupActions({
   setPreview,
 }: BrowserPreviewCleanupActionsOptions): BrowserPreviewCleanupActions {
   function clearPreview(): void {

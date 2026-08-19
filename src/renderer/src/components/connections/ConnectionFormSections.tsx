@@ -160,7 +160,7 @@ type ConnectionFormImportSlotProps = Pick<
   "connection" | "importAvailable" | "importUnavailableMessage" | "onLoadImports"
 >;
 
-export function ConnectionFormImportSlot({
+function ConnectionFormImportSlot({
   connection,
   importAvailable,
   importUnavailableMessage,

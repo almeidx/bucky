@@ -67,7 +67,7 @@ export interface ApplyOptimisticUploadOptions {
   setObjectPage(update: ObjectPageUpdater): void;
 }
 
-export function applyOptimisticUpload({
+function applyOptimisticUpload({
   uploadDialog,
   latestActiveTab,
   setObjectPage,

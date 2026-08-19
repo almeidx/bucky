@@ -19,7 +19,6 @@ import { countPreviewTextMatches } from "./previewFind.js";
 import { buildPreviewOverlayBodyModel } from "./previewOverlayBodyModel.js";
 import { buildPreviewOverlayHeaderModel } from "./previewOverlayHeaderModel.js";
 import { type PreviewOverlayProps, type PreviewRequestView } from "./previewOverlayTypes.js";
-export type { PreviewOverlayProps, PreviewRequestView } from "./previewOverlayTypes.js";
 
 export function PreviewOverlay({
   preview,
@@ -79,7 +78,7 @@ interface PreviewOverlayFooterProps {
   onClose(): void;
 }
 
-export function PreviewOverlayFooter({
+function PreviewOverlayFooter({
   model,
   onCancel,
   onClose,
@@ -117,7 +116,7 @@ interface PreviewFindState {
   setFindQuery: Dispatch<SetStateAction<string>>;
 }
 
-export function usePreviewFind(previewText: string | undefined): PreviewFindState {
+function usePreviewFind(previewText: string | undefined): PreviewFindState {
   const [findQuery, setFindQuery] = useState("");
   const bodyRef = useRef<HTMLDivElement>(null);
   const findInputRef = useRef<HTMLInputElement>(null);

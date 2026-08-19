@@ -24,9 +24,7 @@ export function createBucketDeleteActions(
   };
 }
 
-export function createConfirmDeleteBucketAction(
-  options: BucketDeleteActionsOptions,
-): () => Promise<void> {
+function createConfirmDeleteBucketAction(options: BucketDeleteActionsOptions): () => Promise<void> {
   const { dialog, latestActiveTab, latestSnapshot } = options;
   const staleActions = createBucketDeleteStaleConfirmationActions(options);
 

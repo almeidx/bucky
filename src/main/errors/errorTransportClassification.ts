@@ -44,7 +44,7 @@ export function classifyTransportError(
   return undefined;
 }
 
-export function isNetworkFailure(lower: string): boolean {
+function isNetworkFailure(lower: string): boolean {
   const transportMarkers = [
     "econnaborted",
     "econnrefused",
@@ -68,7 +68,7 @@ export function isNetworkFailure(lower: string): boolean {
   return transportMarkers.some((needle) => lower.includes(needle)) || /\bdns\b/u.test(lower);
 }
 
-export function isTlsFailure(lower: string): boolean {
+function isTlsFailure(lower: string): boolean {
   const explicitTlsMarkers = [/\btls\b/u, /\btlsv\d/u, /\berr_(?:ssl_)?tls/u];
 
   return (

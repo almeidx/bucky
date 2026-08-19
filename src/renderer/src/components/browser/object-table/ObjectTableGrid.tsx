@@ -199,7 +199,7 @@ function objectTablePointerColumnIndex(
 
 export type ObjectTableHorizontalNavigationKey = "ArrowLeft" | "ArrowRight";
 
-export function isObjectTableHorizontalNavigationKey(
+function isObjectTableHorizontalNavigationKey(
   key: string,
 ): key is ObjectTableHorizontalNavigationKey {
   return key === "ArrowLeft" || key === "ArrowRight";

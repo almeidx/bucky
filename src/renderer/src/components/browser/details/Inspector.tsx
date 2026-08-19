@@ -94,7 +94,7 @@ interface InspectorErrorStateProps {
   onRetry(objectKey: string): void;
 }
 
-export function InspectorErrorState({
+function InspectorErrorState({
   message,
   objectKey,
   onRetry,
@@ -126,7 +126,7 @@ interface InspectorLoadingStateProps {
   objectKey: string;
 }
 
-export function InspectorLoadingState({ objectKey }: InspectorLoadingStateProps): ReactElement {
+function InspectorLoadingState({ objectKey }: InspectorLoadingStateProps): ReactElement {
   return (
     <output
       aria-label={`Loading details for ${objectKey}`}

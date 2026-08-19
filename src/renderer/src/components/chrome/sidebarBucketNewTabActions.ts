@@ -81,7 +81,7 @@ export function bucketNewTabForSource(
   return newBucketRootTab(source.connectionId, bucket);
 }
 
-export function isCurrentBucketNewTabActivation({
+function isCurrentBucketNewTabActivation({
   activeTab,
   source,
   state,

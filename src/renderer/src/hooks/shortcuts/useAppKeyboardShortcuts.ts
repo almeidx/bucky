@@ -14,13 +14,6 @@ import {
   type UseAppKeyboardShortcutsOptions,
 } from "../../shortcuts/appKeyboardShortcutTypes.js";
 import { useBucketContextMenuOpen, useContextMenuOpen } from "../../state/contextMenuStore.js";
-export type {
-  CopySelectionKind,
-  InputFocusActions,
-  InputFocusActionsOptions,
-  UseAppKeyboardShortcutsOptions,
-} from "../../shortcuts/appKeyboardShortcutTypes.js";
-export { isEditableTarget } from "../../shortcuts/appKeyboardShortcutHelpers.js";
 
 export function useAppKeyboardShortcuts(options: UseAppKeyboardShortcutsOptions): void {
   const bucketContextMenuOpen = useBucketContextMenuOpen();
@@ -56,7 +49,7 @@ export function useAppKeyboardShortcuts(options: UseAppKeyboardShortcutsOptions)
   });
 }
 
-export function useAppWindowKeyboardShortcuts(options: AppKeyboardShortcutListenerOptions): void {
+function useAppWindowKeyboardShortcuts(options: AppKeyboardShortcutListenerOptions): void {
   useEffect(() => {
     const listener = createAppKeyboardShortcutListener(options);
     window.addEventListener("keydown", listener);
