@@ -1,20 +1,24 @@
-/* oxlint-disable vitest/require-mock-type-parameters */
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { StrictMode } from "react";
 import { toast } from "sonner";
 import { afterEach, beforeEach, expect, vi } from "vitest";
-import type { BuckyApi } from "../../../preload/api.js";
-import type {
-  AppState,
-  BrowseTabState,
-  NativeMenuCommand,
-  RendererSnapshot,
+import { type BuckyApi } from "../../../preload/api.js";
+import {
+  type AppState,
+  type BrowseTabState,
+  type NativeMenuCommand,
+  type RendererSnapshot,
 } from "../../../shared/types.js";
 import { loadThemeMode, themeModeStore } from "../state/themeModeStore.js";
-import { makeApi } from "./appTestApi.js";
+import { makeConfigApiMocks } from "./appTestApiConfigMocks.js";
+import { createAppTestApiContext } from "./appTestApiContext.js";
+import { makeObjectApiMocks } from "./appTestApiObjectMocks.js";
+import { makeOperationApiMocks } from "./appTestApiOperationMocks.js";
+import { makeStateApiMocks } from "./appTestApiStateMocks.js";
 import { makeSnapshot, makeState } from "./appTestFixtures.js";
-import { makeLocalStorage } from "./appTestStorage.js";
 import { resetRendererStores } from "./rendererStateResets.js";
+
+/* oxlint-disable vitest/require-mock-type-parameters */
 
 const nativeGetBoundingClientRect = Element.prototype.getBoundingClientRect;
 
@@ -155,4 +159,30 @@ export async function emitNativeMenuCommand(
     listener?.(command);
     await Promise.resolve();
   });
+}
+
+export function makeApi(snapshot: RendererSnapshot): BuckyApi {
+  const context = createAppTestApiContext(snapshot);
+  return {
+    ...makeConfigApiMocks(context),
+    ...makeObjectApiMocks(),
+    ...makeOperationApiMocks(),
+    ...makeStateApiMocks(context),
+  };
+}
+
+/* oxlint-disable vitest/require-mock-type-parameters */
+
+export function makeLocalStorage(): Storage {
+  const values = new Map<string, string>();
+  return {
+    get length() {
+      return values.size;
+    },
+    clear: vi.fn(() => values.clear()),
+    getItem: vi.fn((key: string) => values.get(key) ?? null),
+    key: vi.fn((index: number) => Array.from(values.keys())[index] ?? null),
+    removeItem: vi.fn((key: string) => values.delete(key)),
+    setItem: vi.fn((key: string, value: string) => values.set(key, value)),
+  };
 }

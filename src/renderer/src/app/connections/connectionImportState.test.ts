@@ -8,12 +8,12 @@ import {
 import {
   connectionImportSubmitFailedDialogState,
   connectionImportSubmittingDialogState,
-} from "./connectionImportSubmitDialogState.js";
+} from "./connectionImportSubmitAction.js";
 import {
   connectionImportPlaintextWarningDialogState,
   connectionImportWarningDialogState,
   requiresImportHttpWarning,
-} from "./connectionImportWarningDialogState.js";
+} from "./connectionImportSubmitAction.js";
 import {
   awsProdCandidate,
   candidate,

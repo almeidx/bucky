@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { downloadDialogState, downloadOptionsDialogState } from "./downloadRequestDialogState.js";
+import { downloadDialogState, downloadOptionsDialogState } from "./downloadRequestIntentState.js";
 import {
   defaultDownloadStartRequest,
   initialDownloadRequestIntent,
@@ -10,7 +10,7 @@ import {
   downloadStartFailedStatus,
   downloadTargetCheckFailedStatus,
   downloadTargetCheckIntent,
-} from "./downloadRequestTargetState.js";
+} from "./downloadRequestTargetRunner.js";
 import {
   batchSelection,
   connectionId,

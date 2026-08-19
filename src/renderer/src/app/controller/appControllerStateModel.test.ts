@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAppControllerStateModel } from "./appControllerStateModel.js";
+import { buildAppControllerStateModel } from "./useAppController.js";
 import {
   modelOptions,
   readyStateModelScenario,

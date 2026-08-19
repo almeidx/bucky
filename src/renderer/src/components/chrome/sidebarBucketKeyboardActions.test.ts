@@ -1,7 +1,7 @@
 /* @vitest-environment happy-dom */
 import { describe, expect, it, vi } from "vitest";
 import type { KeyboardEvent } from "react";
-import { openSidebarBucketContextMenuFromKeyboard } from "./sidebarBucketKeyboardActions.js";
+import { openSidebarBucketContextMenuFromKeyboard } from "./SidebarBucketList.js";
 
 describe("sidebar bucket keyboard actions", () => {
   it.each([

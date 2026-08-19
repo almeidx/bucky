@@ -1,12 +1,15 @@
 import {
-  createConnectionRemovalActions,
   type ConnectionRemovalActionRunnerOptions,
   type ConnectionRemovalActions,
-} from "./connectionRemovalActionRunner.js";
+} from "./connectionRemovalActionTypes.js";
+import { createConfirmRemoveConnectionAction } from "./connectionRemovalConfirmationActions.js";
+export type {
+  ConnectionRemovalActionRunnerOptions,
+  ConnectionRemovalActions,
+  ConnectionRemovalApi,
+} from "./connectionRemovalActionTypes.js";
 
 type ConnectionRemovalActionsOptions = ConnectionRemovalActionRunnerOptions;
-
-export type { ConnectionRemovalActions } from "./connectionRemovalActionRunner.js";
 
 export function useConnectionRemovalActions({
   activeTab,
@@ -40,4 +43,12 @@ export function useConnectionRemovalActions({
     setObjectPage,
     updateActiveTab,
   });
+}
+
+export function createConnectionRemovalActions(
+  options: ConnectionRemovalActionRunnerOptions,
+): ConnectionRemovalActions {
+  return {
+    confirmRemoveConnection: createConfirmRemoveConnectionAction(options),
+  };
 }

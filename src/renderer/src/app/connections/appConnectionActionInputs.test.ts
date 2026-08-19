@@ -12,12 +12,12 @@ import type { SidebarNavigationActions } from "../../components/chrome/useSideba
 import type { BucketListNotice } from "../../state/bucketListStore.js";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
-import { buildConnectionCommandOptions } from "./appConnectionCommandActionInputs.js";
-import { buildConnectionEditorOptions } from "./appConnectionEditorActionInputs.js";
-import { buildConnectionImportOptions } from "./appConnectionImportActionInputs.js";
-import { buildConnectionManualBucketOptions } from "./appConnectionManualBucketActionInputs.js";
-import { buildConnectionRemovalOptions } from "./appConnectionRemovalActionInputs.js";
-import { buildConnectionSidebarOptions } from "./appConnectionSidebarActionInputs.js";
+import { buildConnectionCommandOptions } from "./useAppConnectionActions.js";
+import { buildConnectionEditorOptions } from "./useAppConnectionActions.js";
+import { buildConnectionImportOptions } from "./useAppConnectionActions.js";
+import { buildConnectionManualBucketOptions } from "./useAppConnectionActions.js";
+import { buildConnectionRemovalOptions } from "./useAppConnectionActions.js";
+import { buildConnectionSidebarOptions } from "./useAppConnectionActions.js";
 import type { AppConnectionActionBuilderOptions } from "./useAppConnectionActions.js";
 import type { BucketListActions } from "../buckets/useBucketListActions.js";
 import type { ConnectionCommandActions } from "./useConnectionCommandActions.js";

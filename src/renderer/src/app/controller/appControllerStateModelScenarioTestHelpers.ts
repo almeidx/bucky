@@ -1,4 +1,4 @@
-import type { AppControllerStateModelOptions } from "./appControllerStateModel.js";
+import type { AppControllerStateModelOptions } from "./useAppController.js";
 import { rendererSnapshot } from "./appControllerStateModelSnapshotTestFixtures.js";
 
 export function modelOptions(

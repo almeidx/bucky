@@ -1,10 +1,7 @@
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
 import { describe, expect, it } from "vitest";
 import type { ObjectRow } from "../../../../../shared/types.js";
-import {
-  objectTableColumnAccessorValue,
-  objectTableColumnDisplayValue,
-} from "./objectTableColumnValues.js";
+import { objectTableColumnAccessorValue, objectTableColumnDisplayValue } from "./ObjectTable.js";
 import {
   buildObjectTableRowPresentationModel,
   objectRowElementId,

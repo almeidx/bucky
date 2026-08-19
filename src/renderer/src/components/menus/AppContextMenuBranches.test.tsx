@@ -10,10 +10,10 @@ import type {
   ContextMenuState,
   WorkspaceContextMenuState,
 } from "../../state/contextMenuStore.js";
-import { AppBucketContextMenu } from "./AppBucketContextMenu.js";
+import { AppBucketContextMenu } from "./AppContextMenuLayer.js";
 import type { AppContextMenuBindings } from "./appContextMenuBindings.js";
-import { AppSelectionContextMenu } from "./AppSelectionContextMenu.js";
-import { AppWorkspaceContextMenu } from "./AppWorkspaceContextMenu.js";
+import { AppSelectionContextMenu } from "./AppContextMenuLayer.js";
+import { AppWorkspaceContextMenu } from "./AppContextMenuLayer.js";
 import { bucketMenu, objectMenu } from "./contextMenuTestFixtures.js";
 
 afterEach(() => {

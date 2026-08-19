@@ -1,11 +1,13 @@
-import type { BucketSummary } from "../../../../shared/types.js";
-import type { ConnectionDialogSource } from "../../state/dialogSources.js";
+import { type BucketSummary } from "../../../../shared/types.js";
+import { type ConnectionDialogSource } from "../../state/dialogSources.js";
 import {
   type BucketDeleteActions,
   type BucketDeleteActionsOptions,
 } from "./bucketDeleteActionTypes.js";
-import { createConfirmDeleteBucketAction } from "./bucketDeleteConfirmationActions.js";
-import { confirmDeleteBucketDialog } from "./bucketDeleteState.js";
+import { completeBucketDeleteOperation } from "./bucketDeleteCompletionActions.js";
+import { executeBucketDeleteOperation } from "./bucketDeleteOperationActions.js";
+import { createBucketDeleteStaleConfirmationActions } from "./bucketDeleteStaleConfirmationActions.js";
+import { confirmDeleteBucketDialog, planBucketDeleteConfirmation } from "./bucketDeleteState.js";
 
 export type { BucketDeleteActions, BucketDeleteActionsOptions };
 
@@ -19,5 +21,28 @@ export function createBucketDeleteActions(
   return {
     confirmDeleteBucket: createConfirmDeleteBucketAction(options),
     requestDeleteBucket,
+  };
+}
+
+export function createConfirmDeleteBucketAction(
+  options: BucketDeleteActionsOptions,
+): () => Promise<void> {
+  const { dialog, latestActiveTab, latestSnapshot } = options;
+  const staleActions = createBucketDeleteStaleConfirmationActions(options);
+
+  return async function confirmDeleteBucket(): Promise<void> {
+    const plan = planBucketDeleteConfirmation(dialog, latestActiveTab(), latestSnapshot());
+    if (plan.kind === "noop") {
+      return;
+    }
+    const { bucket, source } = plan;
+    if (plan.kind === "stale") {
+      staleActions.closeDeleteBucketDialogAsStale(bucket, source);
+      return;
+    }
+    const deleted = await executeBucketDeleteOperation(plan, options, staleActions);
+    if (deleted) {
+      await completeBucketDeleteOperation(plan, options);
+    }
   };
 }

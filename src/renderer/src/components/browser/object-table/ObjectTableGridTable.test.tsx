@@ -9,7 +9,7 @@ import { ObjectTableGridTable } from "./ObjectTableGridTable.js";
 import { ObjectTableSortHeaderTable } from "./ObjectTableSortHeaderTable.js";
 import { objectRowElementId, objectTableCellElementId } from "./objectTableRowPresentationModel.js";
 import type { ObjectTableVirtualizerModel } from "./useObjectTableVirtualizer.js";
-import { useObjectTableModel } from "./useObjectTableModel.js";
+import { useObjectTableModel } from "./ObjectTable.js";
 
 describe("ObjectTableGridTable", () => {
   it("builds stable TanStack Table rows for object rendering", () => {

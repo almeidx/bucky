@@ -6,7 +6,7 @@ import {
 import {
   type PreviewOverlayFooterModel,
   buildPreviewOverlayFooterModel,
-} from "./previewOverlayFooterModel.js";
+} from "./PreviewOverlay.js";
 import {
   type PreviewOverlayHeaderModel,
   buildPreviewOverlayHeaderModel,
@@ -24,7 +24,7 @@ import {
 import {
   buildPreviewOverlayFooterModel as buildPreviewOverlayFooterModelSource,
   type PreviewOverlayFooterModel as PreviewOverlayFooterModelSource,
-} from "./previewOverlayFooterModel.js";
+} from "./PreviewOverlay.js";
 import {
   buildPreviewOverlayHeaderModel as buildPreviewOverlayHeaderModelSource,
   type PreviewOverlayHeaderModel as PreviewOverlayHeaderModelSource,

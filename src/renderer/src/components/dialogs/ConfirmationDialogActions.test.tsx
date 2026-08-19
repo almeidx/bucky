@@ -12,7 +12,7 @@ import { makeConnection, makeTab } from "../app/appRenderPropsStateTestFixtures.
 import { ConfirmDeleteBucketDialog } from "./ConfirmDeleteBucketDialog.js";
 import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog.js";
 import { ConfirmRemoveConnectionDialog } from "./ConfirmRemoveConnectionDialog.js";
-import { RegionMismatchDialog } from "./RegionMismatchDialog.js";
+import { RegionMismatchDialog } from "./ConnectionScopedDialogContent.js";
 
 afterEach(() => {
   cleanup();

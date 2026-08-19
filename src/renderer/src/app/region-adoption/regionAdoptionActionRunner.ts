@@ -1,19 +1,14 @@
-import type { RendererSnapshot } from "../../../../shared/types.js";
+import { type BuckyApi } from "../../../../preload/api.js";
+import { type BrowseTabState, type RendererSnapshot } from "../../../../shared/types.js";
+import { type DialogState, type DialogStateUpdater } from "../../state/dialogStore.js";
+import { type ObjectPageUpdater } from "../../state/objectPageStore.js";
 import { isSameRegionMismatchDialog, userActionErrorMessage } from "../../utils/appHelpers.js";
-import type {
-  RegionAdoptionActionRunnerOptions,
-  RegionAdoptionConfirmationActions,
-} from "./regionAdoptionActionTypes.js";
-import { retryAfterRegionAdoption } from "./regionAdoptionRetryActions.js";
-import { regionAdoptionSaveFailureObjectPage } from "./regionAdoptionState.js";
-import { closeStaleRegionMismatchDialog } from "./regionAdoptionStaleDialogActions.js";
-
-export type {
-  RegionAdoptionActionRunnerOptions,
-  RegionAdoptionApi,
-  RegionAdoptionConfirmationActions,
-  RegionAdoptionRetryOptions,
-} from "./regionAdoptionActionTypes.js";
+import {
+  isStaleRegionAdoptionDialog,
+  regionAdoptionRetryTarget,
+  regionAdoptionSaveFailureObjectPage,
+  staleRegionAdoptionObjectPage,
+} from "./regionAdoptionState.js";
 
 export function createRegionAdoptionConfirmationActions({
   api,
@@ -70,3 +65,82 @@ export function createRegionAdoptionConfirmationActions({
 
   return { confirmRegionAdoption };
 }
+
+export interface RegionAdoptionRetryActionOptions {
+  jumpPathFromTab(
+    tab: BrowseTabState,
+    path: string,
+    options?: RegionAdoptionRetryOptions,
+  ): Promise<void>;
+  latestActiveTab(): BrowseTabState | undefined;
+  refreshPrefix(tab: BrowseTabState, options?: RegionAdoptionRetryOptions): Promise<void>;
+}
+
+export async function retryAfterRegionAdoption({
+  regionDialog,
+  state,
+  jumpPathFromTab,
+  latestActiveTab,
+  refreshPrefix,
+}: RegionAdoptionRetryActionOptions & {
+  regionDialog: RegionMismatchDialog;
+  state: RendererSnapshot["state"];
+}): Promise<void> {
+  const retryTarget = regionAdoptionRetryTarget(regionDialog, latestActiveTab(), state);
+  if (!retryTarget) {
+    return;
+  }
+  const retryOptions = { regionAdoptionAttempted: true };
+  if (retryTarget.retryPath !== undefined) {
+    await jumpPathFromTab(retryTarget.retryTab, retryTarget.retryPath, retryOptions);
+    return;
+  }
+  await refreshPrefix(retryTarget.retryTab, retryOptions);
+}
+
+export interface RegionAdoptionStaleDialogOptions {
+  latestActiveTab(): BrowseTabState | undefined;
+  setDialog(update: DialogStateUpdater): void;
+  setObjectPage(update: ObjectPageUpdater): void;
+}
+
+export function closeStaleRegionMismatchDialog(
+  regionDialog: RegionMismatchDialog,
+  { latestActiveTab, setDialog, setObjectPage }: RegionAdoptionStaleDialogOptions,
+): boolean {
+  if (!isStaleRegionAdoptionDialog(regionDialog, latestActiveTab())) {
+    return false;
+  }
+  setDialog((current) =>
+    isSameRegionMismatchDialog(current, regionDialog) ? { kind: "none" } : current,
+  );
+  setObjectPage(staleRegionAdoptionObjectPage);
+  return true;
+}
+
+export type RegionAdoptionApi = Pick<BuckyApi, "rememberBucketRegion">;
+
+export interface RegionAdoptionRetryOptions {
+  regionAdoptionAttempted?: boolean;
+}
+
+export interface RegionAdoptionConfirmationActions {
+  confirmRegionAdoption(): Promise<void>;
+}
+
+export interface RegionAdoptionActionRunnerOptions {
+  api: RegionAdoptionApi;
+  dialog: DialogState;
+  applyConfigSnapshot(next: RendererSnapshot): void;
+  jumpPathFromTab(
+    tab: BrowseTabState,
+    path: string,
+    options?: RegionAdoptionRetryOptions,
+  ): Promise<void>;
+  latestActiveTab(): BrowseTabState | undefined;
+  refreshPrefix(tab: BrowseTabState, options?: RegionAdoptionRetryOptions): Promise<void>;
+  setDialog(update: DialogStateUpdater): void;
+  setObjectPage(update: ObjectPageUpdater): void;
+}
+
+export type RegionMismatchDialog = Extract<DialogState, { kind: "region-mismatch" }>;

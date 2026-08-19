@@ -1,22 +1,24 @@
 import { useStore } from "@tanstack/react-form";
 import { Check } from "lucide-react";
-import type { ReactElement } from "react";
-import { Button } from "#components/ui/button";
-import { Spinner } from "#components/ui/spinner";
-import type { RenameDialogState } from "../../state/dialogStore.js";
+import { type ReactElement } from "react";
+import { type RenameDialogState } from "../../state/dialogStore.js";
+import { PreviewItemList } from "../PreviewItemList.js";
+import { Alert, AlertDescription } from "../ui/alert.js";
+import { Button } from "../ui/button.js";
 import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";
+import { Spinner } from "../ui/spinner.js";
 import { BatchRenameDestinationControls } from "./BatchRenameDestinationControls.js";
-import { BatchRenameRiskNotice } from "./BatchRenameRiskNotice.js";
 import { BatchRenameTypedConfirmation } from "./BatchRenameTypedConfirmation.js";
-import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
-import { isRenameDisabled } from "./renameDialogSubmitState.js";
 import { DialogFormCancelButton } from "./DialogFormCancelButton.js";
 import { DialogFormFooter } from "./DialogFormFooter.js";
 import { DialogFormHeaderGroup } from "./DialogFormHeaderGroup.js";
+import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
+import { renameOverwriteExamples } from "./renameDialogPreviewState.js";
+import { isRenameDisabled } from "./renameDialogSubmitState.js";
 import {
-  renameDialogWithFormValues,
   type RenameDialogFormApi,
   type RenameDialogFormFieldChange,
+  renameDialogWithFormValues,
 } from "./useRenameDialogForm.js";
 
 interface BatchRenameDialogProps {
@@ -93,5 +95,39 @@ export function BatchRenameDialog({
         </form.Subscribe>
       </DialogFormFooter>
     </form>
+  );
+}
+
+interface BatchRenameRiskNoticeProps {
+  dialog: RenameDialogState;
+}
+
+export function BatchRenameRiskNotice({ dialog }: BatchRenameRiskNoticeProps): ReactElement {
+  return (
+    <>
+      <Alert>
+        <AlertDescription>
+          {dialog.operation === "copy"
+            ? "S3 copy leaves originals in place. Partial failure may copy only some destination objects."
+            : "S3 move is copy followed by delete. Originals are deleted only after each copy succeeds. The operation is not atomic, so partial failure may leave data in both locations."}
+        </AlertDescription>
+      </Alert>
+      {dialog.remoteConflictPolicy === "overwrite" && (
+        <Alert variant="destructive">
+          <AlertDescription>
+            Overwrite policy may replace existing destination objects in{" "}
+            {dialog.destinationBucket || "the current bucket"}.
+            <PreviewItemList
+              aria-label="Objects that may be overwritten"
+              items={renameOverwriteExamples(
+                dialog.rows,
+                dialog.destinationPrefix,
+                dialog.source.prefix,
+              )}
+            />
+          </AlertDescription>
+        </Alert>
+      )}
+    </>
   );
 }

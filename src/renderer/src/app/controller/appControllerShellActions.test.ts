@@ -3,15 +3,15 @@ import { closeCommandPalette, setCommandPaletteQuery } from "../../state/command
 import { closeBucketContextMenu, closeContextMenu } from "../../state/contextMenuStore.js";
 import { setDialog } from "../../state/dialogStore.js";
 import { dismissWarning } from "../../state/transferActivityStore.js";
-import { buildAppControllerShellActions } from "./appControllerShellActions.js";
-import { buildShellContextMenuActions } from "./appControllerShellContextMenuActionSection.js";
-import { buildShellDialogActions } from "./appControllerShellDialogActionSection.js";
+import { buildAppControllerShellActions } from "./useAppControllerActions.js";
+import { buildShellContextMenuActions } from "./useAppControllerActions.js";
+import { buildShellDialogActions } from "./useAppControllerActions.js";
 import {
   buildShellDiagnosticsActions,
   buildShellPaletteActions,
   buildShellPreviewActions,
   buildShellUploadHandlers,
-} from "./appControllerShellOverlayActionSections.js";
+} from "./useAppControllerActions.js";
 import { buildShellWorkspaceActions } from "./appControllerShellWorkspaceActionSection.js";
 import { createShellActionsInputHarness } from "./appControllerShellActionsTestHelpers.js";
 

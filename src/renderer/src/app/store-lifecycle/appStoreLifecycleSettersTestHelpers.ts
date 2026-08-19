@@ -10,8 +10,8 @@ import { resetAppUi } from "../../state/appUiStore.js";
 import { resetBucketList } from "../../state/bucketListStore.js";
 import { resetObjectDetails } from "../../state/objectDetailsStore.js";
 import { resetObjectPage } from "../../state/objectPageStore.js";
-import { createMountedAppStoreSetters } from "./appStoreLifecycleSetters.js";
-import type { MountedAppStoreSetterOptions } from "./appStoreLifecycleSetterTypes.js";
+import { createMountedAppStoreSetters } from "./useAppStoreLifecycle.js";
+import type { MountedAppStoreSetterOptions } from "./useAppStoreLifecycle.js";
 import type { AppStoreSetters, MutableValueRef } from "./appStoreLifecycleTypes.js";
 
 export const lifecycleConnectionId = "connection-1" as ConnectionId;

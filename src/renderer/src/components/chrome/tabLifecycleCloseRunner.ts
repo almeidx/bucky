@@ -1,8 +1,12 @@
-import type { AppState, BrowseTabState } from "../../../../shared/types.js";
-import { completeActiveTabClose } from "./tabLifecycleActiveCloseCompletion.js";
-import type { TabLifecycleActionsOptions } from "./tabLifecycleActionTypes.js";
-import { tabLifecycleCloseContext } from "./tabLifecycleCloseContext.js";
+import { type AppState, type BrowseTabState } from "../../../../shared/types.js";
+import { type ConnectionSelectionSource } from "../../state/dialogSources.js";
 import {
+  connectionDialogSourceFromTab,
+  connectionSelectionSourceFromTab,
+} from "../../utils/appHelpers.js";
+import { type TabLifecycleActionsOptions } from "./tabLifecycleActionTypes.js";
+import {
+  closedActiveTabObjectPageState,
   closeTabFailureStatus,
   isStaleCloseResponse,
   staleTabLifecycleObjectPageState,
@@ -84,4 +88,61 @@ export async function runTabClose(
     setObjectPage,
     setPreview,
   });
+}
+
+export type TabLifecycleActiveCloseCompletionOptions = Pick<
+  TabLifecycleActionsOptions,
+  | "cleanupActions"
+  | "focusActions"
+  | "loadBuckets"
+  | "refreshPrefix"
+  | "setBuckets"
+  | "setObjectPage"
+  | "setPreview"
+>;
+
+export async function completeActiveTabClose(
+  next: BrowseTabState | undefined,
+  {
+    cleanupActions,
+    focusActions,
+    loadBuckets,
+    refreshPrefix,
+    setBuckets,
+    setObjectPage,
+    setPreview,
+  }: TabLifecycleActiveCloseCompletionOptions,
+): Promise<void> {
+  cleanupActions.clearInspectorDetails();
+  setPreview(undefined);
+  focusActions.setSelectedIndexAnchor(undefined);
+  focusActions.setFocusedRowId(undefined);
+  if (next?.connectionId) {
+    void loadBuckets(next.connectionId, { source: connectionDialogSourceFromTab(next) });
+  } else {
+    setBuckets([]);
+  }
+  if (next?.connectionId && next.bucket) {
+    await refreshPrefix(next);
+    return;
+  }
+  setObjectPage(closedActiveTabObjectPageState(next));
+}
+
+export interface TabLifecycleCloseContext {
+  activeBeforeClose?: BrowseTabState;
+  closingActiveTab: boolean;
+  source?: ConnectionSelectionSource;
+}
+
+export function tabLifecycleCloseContext(
+  tabToClose: BrowseTabState,
+  activeBeforeClose?: BrowseTabState,
+): TabLifecycleCloseContext {
+  const closingActiveTab = activeBeforeClose?.id === tabToClose.id;
+  return {
+    activeBeforeClose,
+    closingActiveTab,
+    source: closingActiveTab ? connectionSelectionSourceFromTab(tabToClose) : undefined,
+  };
 }

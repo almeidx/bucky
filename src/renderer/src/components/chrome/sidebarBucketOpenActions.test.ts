@@ -13,13 +13,13 @@ import {
   tabId,
 } from "./sidebarBucketOpenActionsTestFixtures.js";
 import type { SidebarBucketOpenActions } from "./sidebarBucketOpenActionTypes.js";
-import { createSidebarBucketOpenEventActions } from "./sidebarBucketOpenEventActions.js";
-import { bucketNewTabForSource } from "./sidebarBucketOpenNewTabState.js";
+import { createSidebarBucketOpenEventActions } from "./useSidebarBucketOpenActions.js";
+import { bucketNewTabForSource } from "./sidebarBucketNewTabActions.js";
 import {
   bucketNewTabFailedObjectPage,
   openingBucketNewTabObjectPage,
   staleBucketNewTabObjectPage,
-} from "./sidebarBucketOpenObjectPageState.js";
+} from "./sidebarBucketNewTabActions.js";
 import { bucketContextMenuPosition } from "./sidebarBucketOpenPointerState.js";
 import { STALE_TAB_ACTIVATION_STATUS } from "./tabLifecycleActionTypes.js";
 

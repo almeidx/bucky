@@ -1,13 +1,19 @@
 import { useHotkeys } from "@tanstack/react-hotkeys";
-import { useBucketContextMenuOpen, useContextMenuOpen } from "../../state/contextMenuStore.js";
+import { useEffect } from "react";
+import { createInputFocusActions } from "../../shortcuts/appKeyboardShortcutFocusActions.js";
 import { controlOrMetaHotkeys } from "../../shortcuts/appKeyboardShortcutHelpers.js";
+import { createAppKeyboardShortcutListener } from "../../shortcuts/appKeyboardShortcutListener.js";
 import {
   hasOpenAppTransientSurfaceElement,
   isAppTransientSurfaceOpen,
 } from "../../shortcuts/appKeyboardShortcutSurfaceGuards.js";
-import type { UseAppKeyboardShortcutsOptions } from "../../shortcuts/appKeyboardShortcutTypes.js";
-import { useAppWindowKeyboardShortcuts } from "./useAppWindowKeyboardShortcuts.js";
-
+import {
+  type AppKeyboardShortcutListenerOptions,
+  type InputFocusActions,
+  type InputFocusActionsOptions,
+  type UseAppKeyboardShortcutsOptions,
+} from "../../shortcuts/appKeyboardShortcutTypes.js";
+import { useBucketContextMenuOpen, useContextMenuOpen } from "../../state/contextMenuStore.js";
 export type {
   CopySelectionKind,
   InputFocusActions,
@@ -15,7 +21,6 @@ export type {
   UseAppKeyboardShortcutsOptions,
 } from "../../shortcuts/appKeyboardShortcutTypes.js";
 export { isEditableTarget } from "../../shortcuts/appKeyboardShortcutHelpers.js";
-export { useInputFocusActions } from "./useInputFocusActions.js";
 
 export function useAppKeyboardShortcuts(options: UseAppKeyboardShortcutsOptions): void {
   const bucketContextMenuOpen = useBucketContextMenuOpen();
@@ -49,4 +54,19 @@ export function useAppKeyboardShortcuts(options: UseAppKeyboardShortcutsOptions)
     bucketContextMenuOpen,
     contextMenuOpen,
   });
+}
+
+export function useAppWindowKeyboardShortcuts(options: AppKeyboardShortcutListenerOptions): void {
+  useEffect(() => {
+    const listener = createAppKeyboardShortcutListener(options);
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  });
+}
+
+export function useInputFocusActions({
+  filterInputRef,
+  pathInputRef,
+}: InputFocusActionsOptions): InputFocusActions {
+  return createInputFocusActions({ filterInputRef, pathInputRef });
 }

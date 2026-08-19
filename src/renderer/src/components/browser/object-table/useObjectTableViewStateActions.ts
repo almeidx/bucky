@@ -1,13 +1,12 @@
-import type { LoadAllActions } from "../../../app/load-all/useLoadAllActions.js";
+import { type LoadAllActions } from "../../../app/load-all/useLoadAllActions.js";
 import {
   useObjectPageFullyLoaded,
   useObjectPageIsTruncated,
 } from "../../../state/objectPageStore.js";
 import { useRendererActiveTab } from "../../../state/rendererSnapshotStore.js";
-import type { ObjectTableSortColumn } from "./objectTableTypes.js";
-import { objectTableSortStateForView } from "./objectTableViewModel.js";
-import { objectTableSortActionPlan } from "./objectTableViewStatePlan.js";
-import type { ViewStateActions } from "../view-state/useViewStateActions.js";
+import { type ViewStateActions } from "../view-state/useViewStateActions.js";
+import { type ObjectTableSortColumn, type ObjectTableSortState } from "./objectTableTypes.js";
+import { getNextObjectTableSort, objectTableSortStateForView } from "./objectTableViewModel.js";
 
 interface ObjectTableViewStateActionsOptions {
   requestLoadAll: LoadAllActions["requestLoadAll"];
@@ -53,4 +52,31 @@ export function useObjectTableViewStateActions({
   }
 
   return { requestSort, updateFilterText };
+}
+
+export type ObjectTableSortActionPlan =
+  | { kind: "noop" }
+  | { kind: "request-load-all"; sort: ObjectTableSortState }
+  | { kind: "update-view-state"; sort: ObjectTableSortState & { complete: boolean } };
+
+export interface ObjectTableSortActionPlanOptions {
+  column: ObjectTableSortColumn;
+  loadAllSortAvailable: boolean;
+  pageFullyLoaded: boolean;
+  pageIsTruncated: boolean;
+  tableSort?: ObjectTableSortState;
+}
+
+export function objectTableSortActionPlan({
+  column,
+  loadAllSortAvailable,
+  pageFullyLoaded,
+  pageIsTruncated,
+  tableSort,
+}: ObjectTableSortActionPlanOptions): ObjectTableSortActionPlan {
+  const sort = getNextObjectTableSort(tableSort, column);
+  if (pageIsTruncated && !pageFullyLoaded) {
+    return loadAllSortAvailable ? { kind: "request-load-all", sort } : { kind: "noop" };
+  }
+  return { kind: "update-view-state", sort: { ...sort, complete: pageFullyLoaded } };
 }

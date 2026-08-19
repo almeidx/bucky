@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { objectPage, objectRows } from "./loadAllStateTestFixtures.js";
-import { failedLoadAllObjectPage, loadAllProgressObjectPage } from "./loadAllProgressState.js";
+import { failedLoadAllObjectPage, loadAllProgressObjectPage } from "./loadAllContinuationRunner.js";
 import {
   STALE_LOAD_ALL_STATUS,
   cancelingLoadAllObjectPage,
@@ -8,7 +8,7 @@ import {
   loadingLoadAllObjectPage,
   staleLoadAllObjectPage,
 } from "./loadAllStatusState.js";
-import { canceledLoadAllObjectPage, loadAllSoftCeilingObjectPage } from "./loadAllTerminalState.js";
+import { canceledLoadAllObjectPage, loadAllSoftCeilingObjectPage } from "./loadAllRunnerGuards.js";
 
 describe("loadAllProgressState", () => {
   it("builds progress pages for continuing and complete load-all responses", () => {

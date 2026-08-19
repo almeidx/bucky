@@ -1,17 +1,14 @@
+import { type AppState, type BrowseTabState } from "../../../../shared/types.js";
+import { type ObjectPageState } from "../../state/objectPageStore.js";
 import {
   connectionSelectionSourceFromTab,
   isActiveConnectionSelectionSource,
 } from "../../utils/appHelpers.js";
+import { type ConnectionRemovalActionRunnerOptions } from "./connectionRemovalActionTypes.js";
 import {
-  appStateWithClearedActiveTab,
-  clearedConnectionObjectPage,
-  clearedConnectionSelectionPatch,
-} from "./connectionRemovalCleanupState.js";
-import {
-  STALE_CONNECTION_REMOVAL_CLEANUP_STATUS,
   connectionRemovalCleanupFailedStatus,
+  STALE_CONNECTION_REMOVAL_CLEANUP_STATUS,
 } from "./connectionRemovalStatusState.js";
-import type { ConnectionRemovalActionRunnerOptions } from "./connectionRemovalActionTypes.js";
 
 type ActiveCleanupOptions = Pick<
   ConnectionRemovalActionRunnerOptions,
@@ -67,4 +64,39 @@ export async function clearActiveConnectionSelection({
   cleanupActions.clearBrowserSelection();
   setBuckets([]);
   setObjectPage(clearedConnectionObjectPage(status));
+}
+
+export function clearedConnectionSelectionPatch(): Partial<BrowseTabState> {
+  return {
+    connectionId: undefined,
+    bucket: undefined,
+    prefix: "",
+    filterText: "",
+    sort: undefined,
+    selectedKeys: [],
+    selectedRowIds: [],
+    loaded: false,
+    historyBack: [],
+    historyForward: [],
+  };
+}
+
+export function appStateWithClearedActiveTab(
+  state: AppState,
+  patch: Partial<BrowseTabState>,
+): AppState {
+  return {
+    ...state,
+    tabs: state.tabs.map((item) => (item.id === state.activeTabId ? { ...item, ...patch } : item)),
+  };
+}
+
+export function clearedConnectionObjectPage(status: string): ObjectPageState {
+  return {
+    rows: [],
+    isTruncated: false,
+    loading: false,
+    status,
+    fullyLoaded: false,
+  };
 }

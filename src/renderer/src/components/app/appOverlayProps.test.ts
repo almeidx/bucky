@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildAppOverlayProps } from "./appOverlayProps.js";
+import { buildAppOverlayProps } from "./appRenderProps.js";
 import type { ContextMenuProps, OverlayProps } from "./appRenderPropsTestHelpers.js";
 import { contextMenuProps, diagnosticsProps, dialogProps } from "./appRenderPropsTestHelpers.js";
 

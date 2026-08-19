@@ -1,18 +1,21 @@
-import type { BuckyApi } from "../../../../preload/api.js";
-import type {
-  BrowseTabState,
-  BucketSummary,
-  ConnectionId,
-  NormalizedError,
-} from "../../../../shared/types.js";
-import type { ConnectionDialogSource } from "../../state/dialogSources.js";
-import type { BucketListNotice } from "../../state/bucketListStore.js";
-import { createBucketListLoadActions } from "./bucketListLoadActionFactory.js";
+import { type BuckyApi } from "../../../../preload/api.js";
 import {
-  type BucketListRequestController,
-  type BucketListUpdater,
-} from "./bucketListLoadActionTypes.js";
-import { bucketStatusBuckets } from "./bucketListState.js";
+  type BrowseTabState,
+  type BucketSummary,
+  type ConnectionId,
+  type NormalizedError,
+} from "../../../../shared/types.js";
+import { type BucketListNotice } from "../../state/bucketListStore.js";
+import { type ConnectionDialogSource } from "../../state/dialogSources.js";
+import { isActiveConnectionDialogSource } from "../../utils/appHelpers.js";
+import {
+  bucketDiscoveryFailedNotice,
+  bucketDiscoveryFailureBuckets,
+  bucketListWithVisibleBucket,
+  bucketStatusBuckets,
+  loadingBucketListNotice,
+  visibleBucketDiscoveryFailedNotice,
+} from "./bucketListState.js";
 
 interface BucketListActionsOptions {
   api: BuckyApi;
@@ -71,4 +74,148 @@ export function useBucketListActions({
     loadBucketsWithVisibleBucket,
     updateVisibleBucketStatus,
   };
+}
+
+export function createBucketListLoadActions(
+  options: BucketListLoadActionsOptions,
+): BucketListLoadActions {
+  function invalidateBucketListRequest(): void {
+    options.bucketListRequests.invalidateBucketListRequest();
+    options.setBucketListNotice(undefined);
+  }
+
+  return {
+    invalidateBucketListRequest,
+    loadBuckets: createLoadBucketsAction(options),
+    loadBucketsWithVisibleBucket: createLoadBucketsWithVisibleBucketAction(options),
+  };
+}
+
+export function createLoadBucketsAction(
+  options: BucketListLoadActionsOptions,
+): BucketListLoadActions["loadBuckets"] {
+  const { api, setBucketListNotice, setBuckets } = options;
+
+  return async function loadBuckets(
+    connectionId,
+    loadOptions: BucketListLoadOptions = {},
+  ): Promise<void> {
+    const requestId = beginBucketListLoad(options, loadOptions.preserveOnError);
+    try {
+      const nextBuckets = await api.listBuckets(connectionId);
+      if (!isCurrentBucketListLoad(options, requestId, loadOptions.source)) {
+        return;
+      }
+      setBuckets(nextBuckets);
+      setBucketListNotice(undefined);
+    } catch (error) {
+      if (!isCurrentBucketListLoad(options, requestId, loadOptions.source)) {
+        return;
+      }
+      setBuckets((current) => bucketDiscoveryFailureBuckets(current, loadOptions.preserveOnError));
+      setBucketListNotice(bucketDiscoveryFailedNotice(error, loadOptions.preserveOnError));
+    }
+  };
+}
+
+export function createLoadBucketsWithVisibleBucketAction(
+  options: BucketListLoadActionsOptions,
+): BucketListLoadActions["loadBucketsWithVisibleBucket"] {
+  const { api, setBucketListNotice, setBuckets } = options;
+
+  return async function loadBucketsWithVisibleBucket(
+    connectionId,
+    bucket,
+    status = "verified",
+    loadOptions: VisibleBucketListLoadOptions = {},
+  ): Promise<void> {
+    const requestId = beginBucketListLoad(options);
+    try {
+      const nextBuckets = bucketListWithVisibleBucket(
+        await api.listBuckets(connectionId),
+        bucket,
+        status,
+      );
+      if (!isCurrentBucketListLoad(options, requestId, loadOptions.source)) {
+        return;
+      }
+      setBuckets(nextBuckets);
+      setBucketListNotice(undefined);
+    } catch (error) {
+      if (!isCurrentBucketListLoad(options, requestId, loadOptions.source)) {
+        return;
+      }
+      setBuckets((current) => bucketListWithVisibleBucket(current, bucket, status));
+      setBucketListNotice(visibleBucketDiscoveryFailedNotice(error, loadOptions.showErrorNotice));
+    }
+  };
+}
+
+type BucketListLoadGuardOptions = Pick<
+  BucketListLoadActionsOptions,
+  "bucketListRequests" | "latestActiveTab" | "setBucketListNotice"
+>;
+
+export function beginBucketListLoad(
+  {
+    bucketListRequests,
+    setBucketListNotice,
+  }: Pick<BucketListLoadGuardOptions, "bucketListRequests" | "setBucketListNotice">,
+  refreshing = false,
+): number {
+  const requestId = bucketListRequests.beginBucketListRequest();
+  setBucketListNotice(loadingBucketListNotice(refreshing));
+  return requestId;
+}
+
+export function isCurrentBucketListLoad(
+  { bucketListRequests, latestActiveTab, setBucketListNotice }: BucketListLoadGuardOptions,
+  requestId: number,
+  source: ConnectionDialogSource | undefined,
+): boolean {
+  if (!bucketListRequests.isCurrentBucketListRequest(requestId)) {
+    return false;
+  }
+  if (source && !isActiveConnectionDialogSource(latestActiveTab(), source)) {
+    setBucketListNotice(undefined);
+    return false;
+  }
+  return true;
+}
+
+export type BucketListUpdater = BucketSummary[] | ((current: BucketSummary[]) => BucketSummary[]);
+
+export interface BucketListRequestController {
+  beginBucketListRequest(): number;
+  invalidateBucketListRequest(): void;
+  isCurrentBucketListRequest(requestId: number): boolean;
+}
+
+export interface BucketListLoadOptions {
+  preserveOnError?: boolean;
+  source?: ConnectionDialogSource;
+}
+
+export interface VisibleBucketListLoadOptions {
+  showErrorNotice?: boolean;
+  source?: ConnectionDialogSource;
+}
+
+export interface BucketListLoadActionsOptions {
+  api: Pick<BuckyApi, "listBuckets">;
+  bucketListRequests: BucketListRequestController;
+  latestActiveTab(): BrowseTabState | undefined;
+  setBucketListNotice(update: BucketListNotice | undefined): void;
+  setBuckets(update: BucketListUpdater): void;
+}
+
+export interface BucketListLoadActions {
+  invalidateBucketListRequest(): void;
+  loadBuckets(connectionId: ConnectionId, options?: BucketListLoadOptions): Promise<void>;
+  loadBucketsWithVisibleBucket(
+    connectionId: ConnectionId,
+    bucket: string,
+    status?: BucketSummary["status"],
+    options?: VisibleBucketListLoadOptions,
+  ): Promise<void>;
 }

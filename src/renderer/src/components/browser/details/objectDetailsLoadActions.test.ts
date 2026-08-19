@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { BrowseTabState, HeadObjectDetails } from "../../../../../shared/types.js";
-import { createObjectDetailsInspectorActions } from "./objectDetailsInspectorActions.js";
+import { createObjectDetailsInspectorActions } from "./useObjectDetailsActions.js";
 import type { LoadObjectDetailsForLocation } from "./objectDetailsTypes.js";
 import { createHarness } from "./objectDetailsLoadActionsHarness.js";
 import {

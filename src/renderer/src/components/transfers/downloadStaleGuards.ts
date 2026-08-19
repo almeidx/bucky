@@ -1,13 +1,17 @@
-import type { BrowseTabState, RendererSnapshot } from "../../../../shared/types.js";
-import { isActiveDialogSource, isActiveDialogSourceInState } from "../../utils/appHelpers.js";
-import type { DialogSource } from "../../state/dialogSources.js";
-import type { DialogStateUpdater, DownloadDialogState } from "../../state/dialogStore.js";
-import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
+import { type BrowseTabState, type RendererSnapshot } from "../../../../shared/types.js";
+import { type DialogSource } from "../../state/dialogSources.js";
 import {
-  closeDownloadDialogForSource,
-  closeMatchingDownloadDialog,
-  staleDownloadSelectionObjectPage,
-} from "./downloadStaleGuardState.js";
+  type DialogState,
+  type DialogStateUpdater,
+  type DownloadDialogState,
+} from "../../state/dialogStore.js";
+import { type ObjectPageState, type ObjectPageUpdater } from "../../state/objectPageStore.js";
+import {
+  isActiveDialogSource,
+  isActiveDialogSourceInState,
+  isSameDialogSource,
+  isSameDownloadDialog,
+} from "../../utils/appHelpers.js";
 
 export interface DownloadStaleGuards {
   closeDownloadDialog(downloadDialog: DownloadDialogState): void;
@@ -76,5 +80,31 @@ export function createDownloadStaleGuards({
     closeStaleDownloadDialog,
     closeStaleDownloadDialogFor,
     closeStaleDownloadDialogAfterSnapshot,
+  };
+}
+
+export const STALE_DOWNLOAD_SELECTION_STATUS =
+  "Download selection changed. Select the items again to start a download.";
+
+export function closeMatchingDownloadDialog(
+  current: DialogState,
+  downloadDialog: DownloadDialogState,
+): DialogState {
+  return isSameDownloadDialog(current, downloadDialog) ? { kind: "none" } : current;
+}
+
+export function closeDownloadDialogForSource(
+  current: DialogState,
+  source: DialogSource,
+): DialogState {
+  return current.kind === "download" && isSameDialogSource(current.source, source)
+    ? { kind: "none" }
+    : current;
+}
+
+export function staleDownloadSelectionObjectPage(current: ObjectPageState): ObjectPageState {
+  return {
+    ...current,
+    status: STALE_DOWNLOAD_SELECTION_STATUS,
   };
 }

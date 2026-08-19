@@ -8,7 +8,7 @@ import {
   optimisticUploadLoadedRowsStatus,
   optimisticUploadObjectPage,
   uploadQueuedObjectPage,
-} from "./uploadOptimisticState.js";
+} from "./uploadConfirmActionRunner.js";
 
 const connectionId = "connection-1" as ConnectionId;
 const tabId = "tab-1" as TabId;

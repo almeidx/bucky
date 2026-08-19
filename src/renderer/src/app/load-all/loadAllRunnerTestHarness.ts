@@ -9,7 +9,7 @@ import {
   source,
   type ListPrefix,
 } from "./loadAllActionRunnerTestHelpers.js";
-import { runLoadAllRows } from "./loadAllRunner.js";
+import { runLoadAllRows } from "./loadAllActionRunner.js";
 import type { LoadAllRunnerDependencies } from "./loadAllTypes.js";
 import type { LoadAllCancelState } from "../request-guards/requestGuards.js";
 

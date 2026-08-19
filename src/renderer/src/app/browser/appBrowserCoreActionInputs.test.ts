@@ -10,16 +10,16 @@ import {
   buildCorePrefixPageListOptions,
   buildCoreTabLifecycleOptions,
 } from "./appBrowserCoreListingActionInputs.js";
-import { buildCoreBrowserNavigationOptions } from "./appBrowserCoreBrowserNavigationActionInputs.js";
-import { buildCoreDirectJumpOptions } from "./appBrowserCoreDirectJumpActionInputs.js";
-import { buildCoreObjectDetailsOptions } from "./appBrowserCoreObjectDetailsActionInputs.js";
-import { buildCoreRegionAdoptionOptions } from "./appBrowserCoreRegionAdoptionActionInputs.js";
-import { buildCoreViewStateOptions } from "./appBrowserCoreViewStateActionInputs.js";
-import { buildCoreBrowserNavigationOptions as buildCoreBrowserNavigationOptionsSource } from "./appBrowserCoreBrowserNavigationActionInputs.js";
-import { buildCoreDirectJumpOptions as buildCoreDirectJumpOptionsSource } from "./appBrowserCoreDirectJumpActionInputs.js";
-import { buildCoreObjectDetailsOptions as buildCoreObjectDetailsOptionsSource } from "./appBrowserCoreObjectDetailsActionInputs.js";
-import { buildCoreRegionAdoptionOptions as buildCoreRegionAdoptionOptionsSource } from "./appBrowserCoreRegionAdoptionActionInputs.js";
-import { buildCoreViewStateOptions as buildCoreViewStateOptionsSource } from "./appBrowserCoreViewStateActionInputs.js";
+import { buildCoreBrowserNavigationOptions } from "./appBrowserCoreActionInputs.js";
+import { buildCoreDirectJumpOptions } from "./appBrowserCoreActionInputs.js";
+import { buildCoreObjectDetailsOptions } from "./appBrowserCoreActionInputs.js";
+import { buildCoreRegionAdoptionOptions } from "./appBrowserCoreActionInputs.js";
+import { buildCoreViewStateOptions } from "./appBrowserCoreActionInputs.js";
+import { buildCoreBrowserNavigationOptions as buildCoreBrowserNavigationOptionsSource } from "./appBrowserCoreActionInputs.js";
+import { buildCoreDirectJumpOptions as buildCoreDirectJumpOptionsSource } from "./appBrowserCoreActionInputs.js";
+import { buildCoreObjectDetailsOptions as buildCoreObjectDetailsOptionsSource } from "./appBrowserCoreActionInputs.js";
+import { buildCoreRegionAdoptionOptions as buildCoreRegionAdoptionOptionsSource } from "./appBrowserCoreActionInputs.js";
+import { buildCoreViewStateOptions as buildCoreViewStateOptionsSource } from "./appBrowserCoreActionInputs.js";
 import {
   activeTab,
   browserOptions,

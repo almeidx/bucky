@@ -6,7 +6,7 @@ import type {
   TabId,
 } from "../../../../../shared/types.js";
 import { currentKeyboardRowIndex, rowAtKeyboardFocus } from "./objectSelectionKeyboardFocus.js";
-import { pointerSelectionRowIds } from "./objectSelectionPointer.js";
+import { pointerSelectionRowIds } from "./objectSelectionPointerActions.js";
 import { clampedVisibleRowIndex } from "./objectSelectionRowRange.js";
 import { selectionPatchForRowIds, tabHasSelection } from "./objectSelectionState.js";
 

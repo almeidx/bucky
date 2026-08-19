@@ -6,9 +6,9 @@ import { userEvent } from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ConnectionBucketsSection } from "./ConnectionBucketsSection.js";
-import { ConnectionCredentialsSection } from "./ConnectionCredentialsSection.js";
-import { ConnectionEndpointAddressFields } from "./ConnectionEndpointAddressFields.js";
-import { ConnectionEndpointIdentityFields } from "./ConnectionEndpointIdentityFields.js";
+import { ConnectionCredentialsSection } from "./ConnectionFormFieldGroups.js";
+import { ConnectionEndpointAddressFields } from "./ConnectionFormFieldGroups.js";
+import { ConnectionEndpointIdentityFields } from "./ConnectionFormFieldGroups.js";
 import {
   connectionFormDefaultValues,
   type ProviderTemplateFieldUpdates,

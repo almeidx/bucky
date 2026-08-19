@@ -5,11 +5,11 @@ import {
   closeContextMenus,
 } from "../../state/contextMenuStore.js";
 import { setDialog } from "../../state/dialogStore.js";
-import { buildDomainBucketActionsOptions } from "./appControllerDomainBucketActionInputs.js";
-import { buildDomainClipboardActionsOptions } from "./appControllerDomainClipboardActionInputs.js";
-import { buildDomainContextMenuActionsOptions } from "./appControllerDomainContextMenuActionInputs.js";
-import { buildDomainTransferActionsOptions } from "./appControllerDomainTransferActionInputs.js";
-import { buildDomainConnectionActionsOptions } from "./appControllerDomainConnectionActionInputs.js";
+import { buildDomainBucketActionsOptions } from "./useAppControllerDomainActions.js";
+import { buildDomainClipboardActionsOptions } from "./useAppControllerDomainActions.js";
+import { buildDomainContextMenuActionsOptions } from "./useAppControllerDomainActions.js";
+import { buildDomainTransferActionsOptions } from "./useAppControllerDomainActions.js";
+import { buildDomainConnectionActionsOptions } from "./useAppControllerDomainActions.js";
 import { buildDomainObjectActionsOptions } from "./appControllerDomainObjectActionInputs.js";
 import {
   clipboardActions,

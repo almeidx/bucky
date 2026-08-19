@@ -1,19 +1,18 @@
-import { useStore } from "@tanstack/react-form";
+import { useForm, useStore } from "@tanstack/react-form";
 import { Upload } from "lucide-react";
-import { type ReactElement } from "react";
-import type { UploadRequest } from "../../../../shared/types.js";
+import { type ReactElement, useEffect } from "react";
+import { type UploadRequest } from "../../../../shared/types.js";
 import { pluralize } from "../../formatters.js";
-import { PreviewItemList } from "#components/PreviewItemList";
-import { Button } from "#components/ui/button";
-import { Spinner } from "#components/ui/spinner";
+import { PreviewItemList } from "../PreviewItemList.js";
+import { Button } from "../ui/button.js";
 import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { Field, FieldGroup, FieldLabel } from "../ui/field.js";
 import { NativeSelect, NativeSelectOption } from "../ui/native-select.js";
-import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
+import { Spinner } from "../ui/spinner.js";
 import { DialogFormCancelButton } from "./DialogFormCancelButton.js";
 import { DialogFormFooter } from "./DialogFormFooter.js";
 import { DialogFormHeaderGroup } from "./DialogFormHeaderGroup.js";
-import { useUploadDialogForm } from "./useUploadDialogForm.js";
+import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
 
 export function UploadDialog({
   bucket,
@@ -116,4 +115,36 @@ export function UploadDialog({
       </DialogFormFooter>
     </form>
   );
+}
+
+export interface UploadDialogFormValues {
+  conflictPolicy: UploadRequest["conflictPolicy"];
+}
+
+interface UseUploadDialogFormOptions {
+  conflictPolicy: UploadRequest["conflictPolicy"];
+  confirmUpload(): void | Promise<void>;
+}
+
+export function useUploadDialogForm({ conflictPolicy, confirmUpload }: UseUploadDialogFormOptions) {
+  const form = useForm({
+    defaultValues: uploadDialogFormValues(conflictPolicy),
+    onSubmit: async () => {
+      await confirmUpload();
+    },
+  });
+
+  useEffect(() => {
+    if (form.state.values.conflictPolicy !== conflictPolicy) {
+      form.setFieldValue("conflictPolicy", conflictPolicy);
+    }
+  }, [conflictPolicy, form]);
+
+  return form;
+}
+
+function uploadDialogFormValues(
+  conflictPolicy: UploadRequest["conflictPolicy"],
+): UploadDialogFormValues {
+  return { conflictPolicy };
 }

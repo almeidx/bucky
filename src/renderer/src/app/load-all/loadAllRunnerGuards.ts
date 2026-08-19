@@ -1,10 +1,12 @@
+import { formatCount } from "../../../../shared/model.js";
+import { type DialogSource } from "../../state/dialogSources.js";
+import { type ObjectPageState } from "../../state/objectPageStore.js";
 import { isActiveDialogSource } from "../../utils/appHelpers.js";
-import type { DialogSource } from "../../state/dialogSources.js";
+import { type LoadAllCancelState } from "../request-guards/requestGuards.js";
+import { type LoadAllPageSnapshot } from "./loadAllPageSnapshots.js";
+import { type LoadAllProgress } from "./loadAllRunnerProgress.js";
 import { staleLoadAllObjectPage } from "./loadAllStatusState.js";
-import { canceledLoadAllObjectPage, loadAllSoftCeilingObjectPage } from "./loadAllTerminalState.js";
-import type { LoadAllRunnerDependencies } from "./loadAllTypes.js";
-import type { LoadAllCancelState } from "../request-guards/requestGuards.js";
-import type { LoadAllProgress } from "./loadAllRunnerProgress.js";
+import { type LoadAllRunnerDependencies } from "./loadAllTypes.js";
 
 type LoadAllStatusDependencies = Pick<
   LoadAllRunnerDependencies,
@@ -59,4 +61,34 @@ function showStaleLoadAllStatus({
   setObjectPage: LoadAllRunnerDependencies["setObjectPage"];
 }): void {
   setObjectPage(staleLoadAllObjectPage);
+}
+
+export function canceledLoadAllObjectPage({
+  continuationToken,
+  isTruncated,
+  rows,
+}: LoadAllPageSnapshot): ObjectPageState {
+  return {
+    rows,
+    continuationToken,
+    isTruncated,
+    loading: false,
+    status: `Load all canceled after ${formatCount(rows.length)} loaded.`,
+    fullyLoaded: !isTruncated,
+  };
+}
+
+export function loadAllSoftCeilingObjectPage({
+  continuationToken,
+  isTruncated,
+  rows,
+}: LoadAllPageSnapshot): ObjectPageState {
+  return {
+    rows,
+    continuationToken,
+    isTruncated,
+    loading: false,
+    status: `Loaded ${formatCount(rows.length)} rows; row soft ceiling reached.`,
+    fullyLoaded: !isTruncated,
+  };
 }

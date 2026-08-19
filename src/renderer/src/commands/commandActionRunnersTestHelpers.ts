@@ -8,7 +8,7 @@ import type {
   TabId,
 } from "../../../shared/types.js";
 import type { NativeMenuCommandRunnerContext } from "./nativeMenuCommandRunner.js";
-import type { PaletteCommandRunnerContext } from "./paletteCommandRunner.js";
+import type { PaletteCommandRunnerContext } from "./usePaletteCommandActions.js";
 
 const connectionId = "connection-1" as ConnectionId;
 

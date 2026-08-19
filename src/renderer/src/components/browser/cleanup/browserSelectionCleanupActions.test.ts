@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createBrowserSelectionCleanupActions } from "./browserSelectionCleanupActions.js";
+import { createBrowserSelectionCleanupActions } from "./browserCleanupActions.js";
 
 describe("browserSelectionCleanupActions", () => {
   it("clears browser selection with request invalidation and UI cleanup", () => {

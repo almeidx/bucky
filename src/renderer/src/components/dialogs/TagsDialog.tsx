@@ -1,19 +1,18 @@
-import { useStore } from "@tanstack/react-form";
+import { useForm, useStore } from "@tanstack/react-form";
 import { Check } from "lucide-react";
-import type { ReactElement } from "react";
-import { Button } from "#components/ui/button";
-import { Spinner } from "#components/ui/spinner";
-import type { ActiveDialogState } from "./DialogRenderer.types.js";
-import { tagDialogWarnings } from "./tagDialogState.js";
-import { useTagDialogForm } from "./useTagDialogForm.js";
-import type { DialogStateUpdater } from "../../state/dialogStore.js";
+import { type ReactElement, useEffect } from "react";
+import { type DialogStateUpdater } from "../../state/dialogStore.js";
+import { Button } from "../ui/button.js";
 import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { Field, FieldError, FieldGroup, FieldLabel } from "../ui/field.js";
+import { Spinner } from "../ui/spinner.js";
 import { Textarea } from "../ui/textarea.js";
-import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
 import { DialogFormCancelButton } from "./DialogFormCancelButton.js";
 import { DialogFormFooter } from "./DialogFormFooter.js";
 import { DialogFormHeaderGroup } from "./DialogFormHeaderGroup.js";
+import { type ActiveDialogState } from "./DialogRenderer.types.js";
+import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
+import { tagDialogWarnings } from "./tagDialogState.js";
 
 const TAGS_ERROR_ID = "object-tags-error";
 
@@ -107,4 +106,34 @@ export function TagsDialog({ dialog, setDialog, confirmTags }: TagsDialogProps):
       </form.Field>
     </form>
   );
+}
+
+export interface TagDialogFormValues {
+  tags: string;
+}
+
+interface UseTagDialogFormOptions {
+  confirmTags(): void | Promise<void>;
+  tags: string;
+}
+
+export function useTagDialogForm({ confirmTags, tags }: UseTagDialogFormOptions) {
+  const form = useForm({
+    defaultValues: tagDialogFormValues(tags),
+    onSubmit: async () => {
+      await confirmTags();
+    },
+  });
+
+  useEffect(() => {
+    if (form.state.values.tags !== tags) {
+      form.setFieldValue("tags", tags);
+    }
+  }, [form, tags]);
+
+  return form;
+}
+
+function tagDialogFormValues(tags: string): TagDialogFormValues {
+  return { tags };
 }

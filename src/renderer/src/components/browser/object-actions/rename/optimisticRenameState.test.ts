@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ObjectRow, TabId } from "../../../../../../shared/types.js";
-import { optimisticRenameInspectorDetails } from "./optimisticRenameInspectorState.js";
+import { optimisticRenameInspectorDetails } from "./optimisticRenameActionRunner.js";
 import {
   optimisticRenameLoadedRowsDecision,
   optimisticRenameObjectPage,

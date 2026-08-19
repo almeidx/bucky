@@ -7,7 +7,7 @@ import {
   createManualBucketActions,
   type ManualBucketActionRunnerOptions,
   type ManualBucketApi,
-} from "./manualBucketActionRunner.js";
+} from "./useManualBucketActions.js";
 import { activeTab, connection, rendererSnapshot } from "./manualBucketActionRunnerTestFixtures.js";
 
 export type UpdateConnection = ManualBucketApi["updateConnection"];

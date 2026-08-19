@@ -1,13 +1,11 @@
-import { createCounterRequestGuards } from "./counterRequestGuards.js";
 import { createLoadAllRequestGuards } from "../load-all/loadAllRequestGuards.js";
 import { createPageListRequestGuards } from "./pageListRequestGuards.js";
-import { beginDirectJumpRequestWithInvalidation } from "./requestGuardDirectJump.js";
 import {
   createRequestGuardRefs,
   nextSequencedRequestId,
   resetRequestGuardRefs,
 } from "./requestGuardRefs.js";
-import type { RequestGuardsOptions } from "./requestGuardTypes.js";
+import { type CurrentRef, type RequestGuardsOptions } from "./requestGuardTypes.js";
 
 export function createRequestGuards({
   setLoadAllRequest,
@@ -83,3 +81,60 @@ export function createRequestGuards({
 }
 
 export type RequestGuards = ReturnType<typeof createRequestGuards>;
+
+export function createCounterRequestGuards(requestRef: CurrentRef<number>) {
+  function beginRequest(): number {
+    requestRef.current += 1;
+    return requestRef.current;
+  }
+
+  function invalidateRequest(): void {
+    requestRef.current += 1;
+  }
+
+  function isCurrentRequest(requestId: number): boolean {
+    return requestRef.current === requestId;
+  }
+
+  return {
+    beginRequest,
+    invalidateRequest,
+    isCurrentRequest,
+  };
+}
+
+interface CounterRequestGuardSection {
+  beginRequest(): number;
+  invalidateRequest(): void;
+}
+
+interface LoadAllRequestGuardSection {
+  invalidateLoadAllRequest(): void;
+}
+
+interface PageListRequestGuardSection {
+  invalidatePageListRequest(): void;
+}
+
+export interface DirectJumpRequestGuardOptions {
+  directJumpRequests: CounterRequestGuardSection;
+  loadAllRequests: LoadAllRequestGuardSection;
+  objectDetailsRequests: Pick<CounterRequestGuardSection, "invalidateRequest">;
+  pageListRequests: PageListRequestGuardSection;
+  tabActivationRequests: Pick<CounterRequestGuardSection, "invalidateRequest">;
+}
+
+export function beginDirectJumpRequestWithInvalidation({
+  directJumpRequests,
+  loadAllRequests,
+  objectDetailsRequests,
+  pageListRequests,
+  tabActivationRequests,
+}: DirectJumpRequestGuardOptions): number {
+  tabActivationRequests.invalidateRequest();
+  pageListRequests.invalidatePageListRequest();
+  loadAllRequests.invalidateLoadAllRequest();
+  const requestId = directJumpRequests.beginRequest();
+  objectDetailsRequests.invalidateRequest();
+  return requestId;
+}

@@ -22,7 +22,7 @@ import {
 import {
   connectionEditorValidationStartState,
   type ConnectionEditorValidationStartState,
-} from "./connectionEditorValidationStartState.js";
+} from "./connectionEditorValidationAction.js";
 
 const checkedAt = "2026-06-21T12:30:00.000Z";
 

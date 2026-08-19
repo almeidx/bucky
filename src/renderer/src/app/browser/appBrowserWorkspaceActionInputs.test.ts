@@ -5,8 +5,8 @@ import type { ObjectPageState } from "../../state/objectPageStore.js";
 import type { LoadAllActions } from "../load-all/useLoadAllActions.js";
 import type { AppBrowserActions, AppBrowserActionsOptions } from "./appBrowserActionTypes.js";
 import type { AppBrowserCoreActions } from "./useAppBrowserCoreActions.js";
-import { buildWorkspaceLoadAllOptions } from "./appBrowserWorkspaceLoadAllActionInputs.js";
-import { buildWorkspaceSidebarNavigationOptions } from "./appBrowserWorkspaceSidebarNavigationActionInputs.js";
+import { buildWorkspaceLoadAllOptions } from "./appBrowserWorkspaceActionInputs.js";
+import { buildWorkspaceSidebarNavigationOptions } from "./appBrowserWorkspaceActionInputs.js";
 import {
   buildWorkspaceBrowserPanelOptions,
   buildWorkspaceObjectSelectionOptions,

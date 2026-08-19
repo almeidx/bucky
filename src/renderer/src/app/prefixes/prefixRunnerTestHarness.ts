@@ -10,7 +10,7 @@ import type {
   TabId,
 } from "../../../../shared/types.js";
 import type { ObjectPageState, ObjectPageUpdater } from "../../state/objectPageStore.js";
-import { createPrefixPrefetchActions } from "./prefixPrefetchActionFactory.js";
+import { createPrefixPrefetchActions } from "./usePrefixPageListActions.js";
 import type { PrefixPrefetchActionsOptions } from "./prefixPrefetchTypes.js";
 import { createRefreshPrefixAction } from "./prefixRefreshAction.js";
 import type { PrefixRefreshActionsOptions } from "./prefixRefreshTypes.js";

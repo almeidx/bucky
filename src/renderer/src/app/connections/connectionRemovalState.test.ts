@@ -3,12 +3,12 @@ import {
   appStateWithClearedActiveTab,
   clearedConnectionObjectPage,
   clearedConnectionSelectionPatch,
-} from "./connectionRemovalCleanupState.js";
+} from "./connectionRemovalActiveCleanupActions.js";
 import {
   type ConnectionRemovalFollowUp,
   type ConnectionRemovalFollowUpInput,
   connectionRemovalFollowUp,
-} from "./connectionRemovalFollowUpState.js";
+} from "./connectionRemovalConfirmationActions.js";
 import {
   appState,
   connection,
