@@ -21,8 +21,22 @@ export function ManualBucketDialog({
   setDialog,
   saveManualBucket,
 }: ManualBucketDialogProps): ReactElement {
-  const { form, submitIntent } = useManualBucketDialogForm({ dialog, saveManualBucket });
+  const { form, submitIntent } = useManualBucketDialogForm({
+    dialog,
+    saveManualBucket,
+    onSubmitStart: clearError,
+  });
   const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
+
+  function clearError(): void {
+    setDialog((current) =>
+      current.kind === "manual-bucket" &&
+      current.source.tabId === dialog.source.tabId &&
+      current.source.connectionId === dialog.source.connectionId
+        ? { ...current, error: undefined }
+        : current,
+    );
+  }
 
   function updateBucket(bucket: string): void {
     setDialog((current) =>
@@ -62,7 +76,11 @@ export function ManualBucketDialog({
       </DialogFormHeaderGroup>
       <DialogScrollableBody>
         <FieldGroup>
-          <ManualBucketDialogField form={form} onBucketChange={updateBucket} />
+          <ManualBucketDialogField
+            disabled={isSubmitting}
+            form={form}
+            onBucketChange={updateBucket}
+          />
         </FieldGroup>
       </DialogScrollableBody>
       <ManualBucketDialogActions form={form} submitIntent={submitIntent} />

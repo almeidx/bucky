@@ -40,9 +40,12 @@ export type DeleteBucketDialogState = DialogFeedbackState & {
   typed: string;
 };
 
+export type ManualBucketDialogOrigin = "command-palette" | "sidebar";
+
 export type ManualBucketDialogState = DialogFeedbackState & {
   kind: "manual-bucket";
   bucket: string;
+  origin: ManualBucketDialogOrigin;
   source: ConnectionDialogSource;
 };
 

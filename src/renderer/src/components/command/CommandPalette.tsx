@@ -27,6 +27,10 @@ import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty.js";
 import { ItemContent, ItemDescription, ItemTitle } from "../ui/item.js";
 import { Separator } from "../ui/separator.js";
 import { Spinner } from "../ui/spinner.js";
+import {
+  rememberCommandPaletteReturnFocus,
+  restoreCommandPaletteReturnFocus,
+} from "./commandPaletteFocusTarget.js";
 
 function CommandActiveDescendantSync({
   inputRef,
@@ -149,7 +153,6 @@ export function CommandPalette({
   onAction(value: string): Promise<void>;
 }): ReactElement {
   const inputRef = useRef<HTMLInputElement>(null);
-  const restoreFocusRef = useRef<HTMLElement | null>(null);
   const themeMode = useThemeMode();
   const resultSetKey = JSON.stringify([query, actions.map((action) => action.value)]);
   const groupedActions = PALETTE_ACTION_GROUPS.map((group) => ({
@@ -159,9 +162,11 @@ export function CommandPalette({
 
   useEffect(() => {
     const activeElement = document.activeElement;
-    if (activeElement instanceof HTMLElement && activeElement !== document.body) {
-      restoreFocusRef.current = activeElement;
-    }
+    rememberCommandPaletteReturnFocus(
+      activeElement instanceof HTMLElement && activeElement !== document.body
+        ? activeElement
+        : null,
+    );
     const timeoutId = window.setTimeout(() => inputRef.current?.focus());
     return () => window.clearTimeout(timeoutId);
   }, []);
@@ -172,10 +177,7 @@ export function CommandPalette({
       if (document.querySelector("[role='dialog'][data-open]")) {
         return;
       }
-      const target = restoreFocusRef.current;
-      if (target?.isConnected) {
-        target.focus();
-      }
+      restoreCommandPaletteReturnFocus();
     });
   };
 

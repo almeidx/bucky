@@ -4,6 +4,7 @@ import type {
   ConnectionMetadata,
   ObjectRow,
 } from "../../../shared/types.js";
+import type { ManualBucketDialogOrigin } from "../state/dialogConnectionState.js";
 
 export interface PaletteCommandRunnerContext {
   activeConnection?: ConnectionMetadata;
@@ -18,7 +19,7 @@ export interface PaletteCommandRunnerContext {
   loadImportCandidates(): Promise<void>;
   openConnectionEditor(connection: ConnectionMetadata): void;
   openCopySelectionDialog(rows: ObjectRow[]): void;
-  openManualBucketDialog(): void;
+  openManualBucketDialog(origin?: ManualBucketDialogOrigin): void;
   openMetadataDialog(key: string): Promise<void>;
   openNewConnectionDialog(): void;
   openNewTab(): Promise<void>;

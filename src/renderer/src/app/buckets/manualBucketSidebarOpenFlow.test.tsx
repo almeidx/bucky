@@ -68,6 +68,7 @@ describe("manual bucket sidebar open flow", () => {
       ),
     );
     expect(await screen.findByText("welcome.txt")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText("Object list")).toHaveFocus());
   });
 
   it("opens an already pinned manual bucket without rewriting connection config", async () => {

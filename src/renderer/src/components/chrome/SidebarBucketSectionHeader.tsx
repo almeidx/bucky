@@ -55,6 +55,7 @@ export function SidebarBucketSectionHeader({
                 aria-label="Bucket actions"
                 className="top-2.5 right-2.5 size-7"
                 data-bucket-actions-trigger
+                data-manual-bucket-dialog-opener
                 type="button"
               />
             }

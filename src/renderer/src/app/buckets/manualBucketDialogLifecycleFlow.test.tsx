@@ -39,7 +39,7 @@ describe("manual bucket dialog lifecycle flow", () => {
       vi.mocked(api.listBuckets).mockClear();
 
       const dialog = await fillManualBucketName(user, "logs");
-      await user.click(within(dialog).getByRole("button", { name: "Save manual bucket" }));
+      await user.click(within(dialog).getByRole("button", { name: "Save and open manual bucket" }));
 
       await waitFor(() =>
         expect(api.updateConnection).toHaveBeenCalledWith({
@@ -54,11 +54,49 @@ describe("manual bucket dialog lifecycle flow", () => {
       ).toBeInTheDocument();
       expect(within(dialog).getByLabelText(manualBucketInputName)).toHaveValue("logs");
       expect(api.listBuckets).not.toHaveBeenCalled();
+      await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Bucket actions" })).toHaveFocus(),
+      );
       await nextTick();
       expect(unhandled).toEqual([]);
     } finally {
       process.off("unhandledRejection", onUnhandled);
     }
+  });
+
+  it("clears a previous failure while a retry is pending", async () => {
+    const { api } = await renderWithMockApi();
+    const updateConnection = vi.mocked(api.updateConnection);
+    const defaultUpdateConnection = updateConnection.getMockImplementation();
+    if (!defaultUpdateConnection) {
+      throw new Error("Expected the app test API to provide an updateConnection implementation.");
+    }
+    const retryGate = deferred<void>();
+    updateConnection
+      .mockRejectedValueOnce(new Error("Config file is read-only."))
+      .mockImplementationOnce(async (input) => {
+        await retryGate.promise;
+        return defaultUpdateConnection(input);
+      });
+    const user = userEvent.setup();
+
+    const dialog = await fillManualBucketName(user, "logs");
+    const save = within(dialog).getByRole("button", { name: "Save manual bucket" });
+    await user.click(save);
+    expect(await within(dialog).findByRole("alert", { name: "Action failed" })).toBeInTheDocument();
+
+    await user.click(save);
+
+    expect(within(dialog).queryByRole("alert", { name: "Action failed" })).not.toBeInTheDocument();
+    expect(within(dialog).getByLabelText(manualBucketInputName)).toBeDisabled();
+
+    retryGate.resolve();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: manualBucketHeadingName }),
+      ).not.toBeInTheDocument(),
+    );
   });
 
   it("closes manual bucket dialogs without saving", async () => {
@@ -74,6 +112,9 @@ describe("manual bucket dialog lifecycle flow", () => {
       screen.queryByRole("heading", { name: manualBucketHeadingName }),
     ).not.toBeInTheDocument();
     expect(api.updateConnection).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Bucket actions" })).toHaveFocus(),
+    );
 
     const reopenedDialog = await openManualBucketDialog(user);
     const reopenedInput = within(reopenedDialog).getByLabelText(manualBucketInputName);
@@ -81,3 +122,14 @@ describe("manual bucket dialog lifecycle flow", () => {
     expect(reopenedInput).toHaveValue("");
   });
 });
+
+function deferred<T>(): { promise: Promise<T>; resolve(value?: T): void } {
+  let resolvePromise!: (value: T | PromiseLike<T>) => void;
+  const promise = new Promise<T>((resolve) => {
+    resolvePromise = resolve;
+  });
+  return {
+    promise,
+    resolve: (value) => resolvePromise(value as T),
+  };
+}

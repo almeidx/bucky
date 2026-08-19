@@ -18,6 +18,7 @@ export function manualBucketDialog(
   return {
     kind: "manual-bucket",
     bucket,
+    origin: "sidebar",
     source,
   };
 }

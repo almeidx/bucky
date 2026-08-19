@@ -14,6 +14,7 @@ export type ManualBucketSubmitIntent = "save" | "save-and-open";
 
 interface UseManualBucketDialogFormOptions {
   dialog: ManualBucketDialogState;
+  onSubmitStart?(): void;
   saveManualBucket(openAfterSave?: boolean): void | Promise<void>;
 }
 
@@ -23,6 +24,7 @@ const DEFAULT_MANUAL_BUCKET_SUBMIT_META: ManualBucketSubmitMeta = {
 
 export function useManualBucketDialogForm({
   dialog,
+  onSubmitStart,
   saveManualBucket,
 }: UseManualBucketDialogFormOptions) {
   const [submitIntent, setSubmitIntent] = useState<ManualBucketSubmitIntent>();
@@ -31,6 +33,7 @@ export function useManualBucketDialogForm({
     onSubmitMeta: DEFAULT_MANUAL_BUCKET_SUBMIT_META,
     onSubmit: async ({ meta }) => {
       setSubmitIntent(meta.openAfterSave ? "save-and-open" : "save");
+      onSubmitStart?.();
       try {
         await saveManualBucket(meta.openAfterSave);
       } finally {

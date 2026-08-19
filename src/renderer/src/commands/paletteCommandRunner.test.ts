@@ -32,7 +32,7 @@ describe("paletteCommandRunner", () => {
     expect(context.closeActiveTab).toHaveBeenCalledOnce();
     expect(context.focusPathInput).toHaveBeenCalledOnce();
     expect(context.openNewConnectionDialog).toHaveBeenCalledOnce();
-    expect(context.openManualBucketDialog).toHaveBeenCalledOnce();
+    expect(context.openManualBucketDialog).toHaveBeenCalledWith("command-palette");
     expect(context.openConnectionEditor).toHaveBeenCalledWith(activeConnection);
     expect(context.openConnectionEditor).toHaveBeenCalledTimes(2);
     expect(context.testConnectionFromEditor).toHaveBeenCalledWith(activeConnection);

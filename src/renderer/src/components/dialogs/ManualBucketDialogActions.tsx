@@ -31,9 +31,10 @@ export function ManualBucketDialogActions({
         return (
           <DialogFormFooter>
             <DialogFormCancelButton disabled={isSubmitting} />
-            <ButtonGroup aria-label="Save manual bucket options">
+            <ButtonGroup aria-label="Save manual bucket options" className="w-full sm:w-fit">
               <Button
                 aria-label={savePending ? "Saving manual bucket" : "Save manual bucket"}
+                className="min-w-0 flex-1 sm:flex-none"
                 disabled={!canSubmit || !hasValidBucketName || isSubmitting}
                 onClick={() => {
                   if (!form.state.isSubmitting) {
@@ -56,6 +57,7 @@ export function ManualBucketDialogActions({
                     ? "Saving and opening manual bucket"
                     : "Save and open manual bucket"
                 }
+                className="min-w-0 flex-1 sm:flex-none"
                 disabled={!canSubmit || !hasValidBucketName || isSubmitting}
                 type="submit"
               >
