@@ -4,6 +4,8 @@ import type { TabId } from "../../shared/types.js";
 import type { IpcContext } from "./ipc.js";
 import { electronMock, getIpcHandler, resetIpcTestHarnessMocks } from "./ipcTestHarness.js";
 
+const mainWindowWebContents = Symbol("main-window-web-contents");
+
 const appState = {
   schemaVersion: 1,
   activeTabId: "tab-1" as TabId,
@@ -78,6 +80,7 @@ function makeValidationHarness() {
       warnings: [],
     })),
     broadcast: vi.fn(async () => undefined),
+    getMainWindow: () => ({ webContents: mainWindowWebContents }),
   } as unknown as IpcContext;
 
   return { configStore, context, logger, queue, s3, stateStore };
@@ -88,7 +91,8 @@ async function register(context: IpcContext): Promise<void> {
   registerIpc(context);
 }
 
-const call = async (channel: string, ...args: unknown[]) => getIpcHandler(channel)({}, ...args);
+const call = async (channel: string, ...args: unknown[]) =>
+  getIpcHandler(channel)({ sender: mainWindowWebContents }, ...args);
 
 describe("IPC input validation", () => {
   const originalPath = process.env.PATH;
@@ -442,6 +446,34 @@ describe("IPC input validation", () => {
       await expect(call("platform:open", {})).rejects.toThrow(
         "Local path must be a non-empty string",
       );
+      expect(electronMock.shell.showItemInFolder).not.toHaveBeenCalled();
+      expect(electronMock.shell.openPath).not.toHaveBeenCalled();
+    });
+
+    it("refuses platform requests that did not come from the main window", async () => {
+      const { context } = makeValidationHarness();
+      const foreign = Symbol("some-other-web-contents");
+
+      await register(context);
+
+      const fromForeignSender = async (channel: string, ...args: unknown[]) =>
+        getIpcHandler(channel)({ sender: foreign }, ...args);
+
+      for (const channel of [
+        "platform:choose-directory",
+        "platform:choose-save-path",
+        "platform:choose-upload-paths",
+        "platform:path-exists",
+        "platform:reveal",
+        "platform:open",
+      ]) {
+        await expect(fromForeignSender(channel, "/tmp/downloads")).rejects.toThrow(
+          "Platform requests are only accepted from the main window",
+        );
+      }
+
+      expect(electronMock.dialog.showOpenDialog).not.toHaveBeenCalled();
+      expect(electronMock.dialog.showSaveDialog).not.toHaveBeenCalled();
       expect(electronMock.shell.showItemInFolder).not.toHaveBeenCalled();
       expect(electronMock.shell.openPath).not.toHaveBeenCalled();
     });

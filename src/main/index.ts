@@ -104,6 +104,7 @@ async function boot(): Promise<void> {
     queue,
     logger,
     capabilities: capabilityCache.get,
+    getMainWindow: () => mainWindow,
     refreshCapabilities: capabilityCache.refresh,
     broadcast,
   };

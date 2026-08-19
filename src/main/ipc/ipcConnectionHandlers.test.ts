@@ -90,7 +90,9 @@ async function register(context: IpcContext): Promise<void> {
   registerIpc(context);
 }
 
-const call = async (channel: string, ...args: unknown[]) => getIpcHandler(channel)({}, ...args);
+const mainWindowWebContents = Symbol("main-window-web-contents");
+const call = async (channel: string, ...args: unknown[]) =>
+  getIpcHandler(channel)({ sender: mainWindowWebContents }, ...args);
 
 function createTlsInput(overrides: Partial<CreateConnectionInput> = {}): CreateConnectionInput {
   return {

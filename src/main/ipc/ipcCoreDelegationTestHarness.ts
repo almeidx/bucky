@@ -14,6 +14,7 @@ type CoreDelegationHarness = CoreDelegationFixtures & {
 
 export async function setupCoreDelegationHarness(): Promise<CoreDelegationHarness> {
   const { registerIpc } = await import("./ipc.js");
+  const mainWindow = { webContents: Symbol("main-window-web-contents") };
   const fixtures = createCoreDelegationFixtures();
   const { configStore, stateStore, secretStore, s3, queue, logger } = fixtures;
   const context = {
@@ -38,10 +39,12 @@ export async function setupCoreDelegationHarness(): Promise<CoreDelegationHarnes
       warnings: [],
     })),
     broadcast: vi.fn(async () => undefined),
+    getMainWindow: () => mainWindow,
   } as unknown as IpcContext;
 
   registerIpc(context);
-  const call: IpcCall = async (channel, ...args) => getIpcHandler(channel)({}, ...args);
+  const call: IpcCall = async (channel, ...args) =>
+    getIpcHandler(channel)({ sender: mainWindow.webContents }, ...args);
 
   return {
     ...fixtures,

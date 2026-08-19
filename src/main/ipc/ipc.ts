@@ -38,6 +38,7 @@ export interface IpcContext {
   queue: OperationQueue;
   logger: Logger;
   capabilities(): Promise<CapabilityStatus>;
+  getMainWindow(): { webContents: unknown } | undefined;
   refreshCapabilities(): Promise<CapabilityStatus>;
   broadcast(): Promise<void>;
 }
@@ -64,7 +65,7 @@ export function registerIpc(context: IpcContext): void {
     broadcast: () => context.broadcast(),
     snapshot: () => snapshot(context),
   });
-  registerPlatformIpc();
+  registerPlatformIpc({ getMainWindow: () => context.getMainWindow() });
   registerStateIpc(context);
 }
 
