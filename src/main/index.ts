@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, shell } from "electron";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import type { IpcEvents, RendererSnapshot } from "../shared/types.js";
+import type { IpcEvents } from "../shared/types.js";
 import { ConfigStore } from "./config/configStore.js";
 import { Logger, warnBestEffort } from "./logging/logger.js";
 import { createAppPaths, sweepTemp } from "./app/paths.js";
@@ -186,5 +186,3 @@ app.on(
     quit: () => app.quit(),
   }),
 );
-
-void (async (_snapshot?: RendererSnapshot) => undefined)();
