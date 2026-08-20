@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_PRESIGN_SECONDS, MAX_SIGV4_PRESIGN_SECONDS } from "../../../shared/constants.js";
 import type { ConnectionId, ConnectionMetadata, NormalizedError } from "../../../shared/types.js";
-import { shouldOfferRegionAdoption } from "../app/region-adoption/regionAdoptionEligibility.js";
+import { shouldOfferRegionAdoption } from "../app/region-adoption/regionAdoptionPromptState.js";
 import {
   isImportCapabilityWarning,
   isSecretStorageCapabilityWarning,
