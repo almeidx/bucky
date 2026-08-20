@@ -36,7 +36,7 @@ describe("real context menu triggers", () => {
     const props = contextMenuProps();
     props.closeBucketContextMenu = closeBucketContextMenu;
     props.closeContextMenu = closeContextMenu;
-    vi.mocked(props.runBucketContextMenuAction).mockImplementation((action) => action(menu));
+    vi.mocked(props.runBucketContextMenuAction).mockImplementation((_menu, action) => action(menu));
 
     render(
       <AppContextMenuLayer {...props}>
@@ -98,7 +98,7 @@ describe("real context menu triggers", () => {
     const coordinates = vi.fn<(x: number, y: number) => void>();
     props.closeBucketContextMenu = closeBucketContextMenu;
     props.closeContextMenu = closeContextMenu;
-    vi.mocked(props.runContextMenuAction).mockImplementation((action) => action(menu));
+    vi.mocked(props.runContextMenuAction).mockImplementation((_menu, action) => action(menu));
 
     render(
       <AppContextMenuLayer {...props}>
@@ -146,7 +146,7 @@ describe("real context menu triggers", () => {
     const props = contextMenuProps();
     props.closeBucketContextMenu = closeBucketContextMenu;
     props.closeContextMenu = closeContextMenu;
-    vi.mocked(props.runContextMenuAction).mockImplementation((action) => action(menu));
+    vi.mocked(props.runContextMenuAction).mockImplementation((_menu, action) => action(menu));
 
     render(
       <AppContextMenuLayer {...props}>
@@ -178,7 +178,7 @@ describe("real context menu triggers", () => {
     const props = contextMenuProps();
     props.closeBucketContextMenu = closeBucketContextMenu;
     props.closeContextMenu = closeContextMenu;
-    vi.mocked(props.runBucketContextMenuAction).mockImplementation((action) => action(menu));
+    vi.mocked(props.runBucketContextMenuAction).mockImplementation((_menu, action) => action(menu));
 
     render(
       <>
@@ -234,7 +234,7 @@ describe("real context menu triggers", () => {
     const coordinates = vi.fn<(x: number, y: number) => void>();
     props.closeBucketContextMenu = closeBucketContextMenu;
     props.closeContextMenu = closeContextMenu;
-    vi.mocked(props.runBucketContextMenuAction).mockImplementation((action) => action(menu));
+    vi.mocked(props.runBucketContextMenuAction).mockImplementation((_menu, action) => action(menu));
     const onChooseBucket = vi.fn<(bucketName: string) => void>();
 
     render(
@@ -289,7 +289,7 @@ describe("real context menu triggers", () => {
     const props = contextMenuProps();
     props.closeBucketContextMenu = closeBucketContextMenu;
     props.closeContextMenu = closeContextMenu;
-    vi.mocked(props.runBucketContextMenuAction).mockImplementation((action) => action(menu));
+    vi.mocked(props.runBucketContextMenuAction).mockImplementation((_menu, action) => action(menu));
 
     render(
       <AppContextMenuLayer {...props}>

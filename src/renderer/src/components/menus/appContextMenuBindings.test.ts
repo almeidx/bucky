@@ -12,8 +12,8 @@ import { bucketMenu, objectMenu } from "./contextMenuTestFixtures.js";
 describe("appContextMenuBindings", () => {
   it("binds selection menu actions through the guarded object menu runner", () => {
     const bindings = createBindings();
-    const handlers = bindSelectionContextMenuActions(bindings);
     const menu = objectMenu();
+    const handlers = bindSelectionContextMenuActions(bindings, menu);
 
     handlers.onDownload();
     runSelectionAction(bindings, menu);
@@ -55,22 +55,27 @@ describe("appContextMenuBindings", () => {
       key: "archives/",
       displayName: "archives",
     };
+    // The rows come from the menu the handlers were bound to, so this half of
+    // the case rebinds rather than replaying against a menu the handlers never
+    // saw.
     const prefixMenu = { ...menu, rows: [firstPrefixRow, menu.rows[0]!, secondPrefixRow] };
-    handlers.onCalculateSize();
+    const prefixHandlers = bindSelectionContextMenuActions(bindings, prefixMenu);
+
+    prefixHandlers.onCalculateSize();
     runSelectionAction(bindings, prefixMenu);
     expect(bindings.calculateFolderSize).toHaveBeenCalledTimes(2);
     expect(bindings.calculateFolderSize).toHaveBeenNthCalledWith(1, firstPrefixRow);
     expect(bindings.calculateFolderSize).toHaveBeenNthCalledWith(2, secondPrefixRow);
 
-    handlers.onOpenNewTab("logs/");
+    prefixHandlers.onOpenNewTab("logs/");
     runSelectionAction(bindings, prefixMenu);
     expect(bindings.openFolderInNewTab).toHaveBeenLastCalledWith(firstPrefixRow);
   });
 
   it("binds single-object menu actions to the clicked key", () => {
     const bindings = createBindings();
-    const handlers = bindSelectionContextMenuActions(bindings);
     const menu = objectMenu();
+    const handlers = bindSelectionContextMenuActions(bindings, menu);
 
     handlers.onPreview("logs/app.json");
     runSelectionAction(bindings, menu);
@@ -91,8 +96,8 @@ describe("appContextMenuBindings", () => {
 
   it("binds bucket menu actions through the guarded bucket menu runner", () => {
     const bindings = createBindings();
-    const handlers = bindBucketContextMenuActions(bindings);
     const menu = bucketMenu();
+    const handlers = bindBucketContextMenuActions(bindings, menu);
 
     handlers.onOpen();
     runBucketAction(bindings, menu);
@@ -137,19 +142,32 @@ function createBindings(): AppContextMenuBindings {
       vi.fn<(bucket: BucketSummary, source: BucketContextMenuState["source"]) => void>(),
     requestDownload:
       vi.fn<(showOptions?: boolean, rows?: ObjectRow[], source?: DialogSource) => void>(),
-    runBucketContextMenuAction: vi.fn<(action: (menu: BucketContextMenuState) => void) => void>(),
-    runContextMenuAction: vi.fn<(action: (menu: ContextMenuState) => void) => void>(),
+    runBucketContextMenuAction:
+      vi.fn<
+        (
+          menu: BucketContextMenuState | undefined,
+          action: (menu: BucketContextMenuState) => void,
+        ) => void
+      >(),
+    runContextMenuAction:
+      vi.fn<
+        (menu: ContextMenuState | undefined, action: (menu: ContextMenuState) => void) => void
+      >(),
   };
 }
 
+// Every handler hands the runner the menu the binding was built for, so these
+// assert that pairing before replaying the action the runner would have run.
 function runSelectionAction(bindings: AppContextMenuBindings, menu: ContextMenuState): void {
-  const action = vi.mocked(bindings.runContextMenuAction).mock.lastCall?.[0];
+  const [bound, action] = vi.mocked(bindings.runContextMenuAction).mock.lastCall ?? [];
+  expect(bound).toBe(menu);
   expect(action).toBeDefined();
   action?.(menu);
 }
 
 function runBucketAction(bindings: AppContextMenuBindings, menu: BucketContextMenuState): void {
-  const action = vi.mocked(bindings.runBucketContextMenuAction).mock.lastCall?.[0];
+  const [bound, action] = vi.mocked(bindings.runBucketContextMenuAction).mock.lastCall ?? [];
+  expect(bound).toBe(menu);
   expect(action).toBeDefined();
   action?.(menu);
 }

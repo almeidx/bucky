@@ -18,6 +18,7 @@ import type {
   TransferItem,
 } from "../../../../shared/types.js";
 import { openCommandPalette } from "../../state/commandPaletteStore.js";
+import { showContextMenu } from "../../state/contextMenuStore.js";
 import { setDialog } from "../../state/dialogStore.js";
 import { setInspector } from "../../state/objectDetailsStore.js";
 import { setFocusedRowId } from "../../state/objectListFocusStore.js";
@@ -279,6 +280,32 @@ describe("app render isolation", () => {
       transferDrawer: 1,
       workspace: 1,
     });
+  });
+
+  // The context menu renders itself from its own subscription, and the actions
+  // it runs read the open menu when the user picks an item. Opening one used to
+  // re-render all ten: the action graph held the menu so its handlers could
+  // close over it.
+  it("re-renders nothing outside the overlay when a context menu opens", async () => {
+    expect(
+      await measure(() => {
+        const tab = getRendererSnapshot()?.state.tabs[0];
+        if (!tab?.connectionId || !tab.bucket) {
+          throw new Error("The mock snapshot has no bucket tab to open a menu on.");
+        }
+        showContextMenu({
+          x: 24,
+          y: 24,
+          source: {
+            tabId: tab.id,
+            connectionId: tab.connectionId,
+            bucket: tab.bucket,
+            prefix: tab.prefix,
+          },
+          rows: [],
+        });
+      }),
+    ).toEqual(noRenders);
   });
 });
 

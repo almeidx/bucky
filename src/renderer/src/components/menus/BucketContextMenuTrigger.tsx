@@ -64,7 +64,10 @@ export function BucketContextMenuTrigger({
         runAfterDismissal={(action) => {
           afterDismissalActionRef.current = action;
         }}
-        {...bindBucketContextMenuActions({ ...layer, chooseBucket: onOpenCurrentTab })}
+        {...bindBucketContextMenuActions(
+          { ...layer, chooseBucket: onOpenCurrentTab },
+          ownsOpenMenu ? bucketContextMenu : undefined,
+        )}
       />
     </ContextMenuTargetFrame>
   );

@@ -1,8 +1,8 @@
 import { type ClipboardActions, useClipboardActions } from "../../commands/useClipboardActions.js";
 import {
   type ContextMenuActions,
-  useContextMenuActions,
-} from "../../components/menus/useContextMenuActions.js";
+  createContextMenuActions,
+} from "../../components/menus/contextMenuActionRunner.js";
 import {
   closeBucketContextMenu,
   closeContextMenu,
@@ -42,7 +42,9 @@ export function useAppControllerDomainActions({
   const options = { api, browserActions, browserRequests, chromeActions, store };
   const transferActions = useAppTransferActions(buildDomainTransferActionsOptions(options));
   const clipboardActions = useClipboardActions(buildDomainClipboardActionsOptions(options));
-  const contextMenuActions = useContextMenuActions(buildDomainContextMenuActionsOptions(options));
+  const contextMenuActions = createContextMenuActions(
+    buildDomainContextMenuActionsOptions(options),
+  );
   const bucketActions = useAppBucketActions(buildDomainBucketActionsOptions(options));
   const connectionActions = useAppConnectionActions(buildDomainConnectionActionsOptions(options));
   const objectActions = useAppObjectActions(
@@ -138,7 +140,7 @@ export function buildDomainConnectionActionsOptions({
   };
 }
 
-type ContextMenuActionsOptions = Parameters<typeof useContextMenuActions>[0];
+type ContextMenuActionsOptions = Parameters<typeof createContextMenuActions>[0];
 
 export function buildDomainContextMenuActionsOptions({
   store,

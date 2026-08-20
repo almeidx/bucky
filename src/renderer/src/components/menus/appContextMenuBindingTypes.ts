@@ -26,7 +26,13 @@ export interface AppContextMenuBindings {
     rows?: ObjectRow[],
     source?: DialogSource,
   ): void | Promise<void>;
-  runBucketContextMenuAction(action: (menu: BucketContextMenuState) => void): void;
-  runContextMenuAction(action: (menu: ContextMenuState) => void): void;
+  runBucketContextMenuAction(
+    menu: BucketContextMenuState | undefined,
+    action: (menu: BucketContextMenuState) => void,
+  ): void;
+  runContextMenuAction(
+    menu: ContextMenuState | undefined,
+    action: (menu: ContextMenuState) => void,
+  ): void;
   chooseBucket(bucketName: string): void | Promise<void>;
 }
