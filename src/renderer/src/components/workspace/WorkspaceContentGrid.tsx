@@ -1,27 +1,26 @@
 import type { ReactElement } from "react";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "#components/ui/resizable";
+import { useObjectPageState } from "../../state/objectPageStore.js";
+import {
+  useRendererActiveTab,
+  useRendererInspectorOpen,
+} from "../../state/rendererSnapshotStore.js";
 import { BrowserPanel } from "../browser/shell/BrowserPanel.js";
 import { InspectorPanel } from "../browser/details/InspectorPanel.js";
+import { useBrowserViewModel } from "../browser/shell/useBrowserViewModel.js";
 import { useWorkspaceInspectorOrientation } from "./useWorkspaceInspectorOrientation.js";
 import type { WorkspaceProps } from "./workspaceTypes.js";
 
 interface WorkspaceContentGridProps {
   actions: Pick<WorkspaceProps["actions"], "browser" | "inspector">;
-  browser: WorkspaceProps["browser"];
-  inspectorOpen: WorkspaceProps["layout"]["inspectorOpen"];
-  page: WorkspaceProps["page"];
   refs: Pick<WorkspaceProps["refs"], "tableRef">;
-  tab: WorkspaceProps["tab"];
 }
 
-export function WorkspaceContentGrid({
-  actions,
-  browser,
-  inspectorOpen,
-  page,
-  refs,
-  tab,
-}: WorkspaceContentGridProps): ReactElement {
+export function WorkspaceContentGrid({ actions, refs }: WorkspaceContentGridProps): ReactElement {
+  const browser = useBrowserViewModel();
+  const inspectorOpen = useRendererInspectorOpen();
+  const page = useObjectPageState();
+  const tab = useRendererActiveTab();
   const { containerRef, horizontalInspector } = useWorkspaceInspectorOrientation();
   const inspectorPanel = (
     <InspectorPanel

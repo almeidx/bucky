@@ -20,6 +20,7 @@ describe("workspace browse surface flow", () => {
     expect(screen.getByText("2 / 2")).toBeInTheDocument();
     expect(screen.getByText("2 items")).toBeInTheDocument();
     expect(screen.getByText("1 selected")).toBeInTheDocument();
+    expect(screen.getByText("Workspace · us-east-1")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "app.log" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Hide inspector" })).toHaveAttribute(
       "aria-pressed",
@@ -70,11 +71,6 @@ describe("workspace browse surface flow", () => {
 
   it("renders the object grid from visible rows instead of all loaded page rows", () => {
     renderWorkspace({
-      browser: {
-        selectedRowIdSet: new Set([secondRow.id]),
-        selectedRows: [secondRow],
-        visibleRows: [secondRow],
-      },
       tab: {
         ...tab,
         filterText: "audit",

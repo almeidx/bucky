@@ -48,6 +48,10 @@ export function useObjectPageRows(): ObjectRow[] {
   return useSelector(objectPageStore, (state) => state.rows);
 }
 
+export function useObjectPageStatus(): string {
+  return useSelector(objectPageStore, (state) => state.status);
+}
+
 export function useObjectPageFullyLoaded(): boolean {
   return useSelector(objectPageStore, (state) => state.fullyLoaded);
 }

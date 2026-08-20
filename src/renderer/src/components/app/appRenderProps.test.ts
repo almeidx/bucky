@@ -60,10 +60,11 @@ describe("app shell prop builder", () => {
     expect(props.workspace.firstRunActions.onImportConnections).toBe(
       props.overlays.dialogs.loadImportCandidates,
     );
-    expect(props.workspace.warnings.onDismiss).toBeDefined();
-    expect("items" in props.workspace.warnings).toBe(false);
+    expect(props.workspace.actions.onDismissWarning).toBeDefined();
+    expect("warnings" in props.workspace).toBe(false);
     expect("browser" in props.workspace).toBe(false);
     expect("inspector" in props.workspace).toBe(false);
+    expect("layout" in props.workspace).toBe(false);
     expect("page" in props.workspace).toBe(false);
     expect("tab" in props.workspace).toBe(false);
     expect(props.overlays.palette).toMatchObject({

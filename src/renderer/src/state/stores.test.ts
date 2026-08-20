@@ -75,6 +75,7 @@ import {
   objectPageStore,
   resetObjectPage,
   setObjectPage,
+  useObjectPageStatus,
 } from "./objectPageStore.js";
 import {
   INITIAL_RENDERER_SNAPSHOT_STATE,
@@ -83,11 +84,15 @@ import {
   setRendererSnapshot,
   useRendererActiveConnection,
   useRendererActiveTab,
+  useRendererActiveTabId,
   useRendererCapabilityWarnings,
   useRendererConnections,
+  useRendererFirstRun,
   useRendererImportAvailable,
+  useRendererInspectorOpen,
   useRendererLayout,
   useRendererRowSoftCeiling,
+  useRendererTransferDrawerOpen,
 } from "./rendererSnapshotStore.js";
 import {
   requestLifecycleStore,
@@ -96,6 +101,7 @@ import {
   setObjectDetailsRequest,
   setPageListRequest,
   setPreviewRequest,
+  usePreviewPending,
 } from "./requestLifecycleStore.js";
 import {
   cycleThemeMode,
@@ -698,6 +704,38 @@ describe("themeModeStore", () => {
   });
 });
 
+describe("workspace leaf selectors", () => {
+  it("narrows the object page to the status the first-run surface renders", () => {
+    const status = renderHook(() => useObjectPageStatus());
+
+    expect(status.result.current).toBe("No prefix loaded.");
+
+    act(() => {
+      setObjectPage((current) => ({ ...current, status: "End of prefix." }));
+    });
+
+    expect(status.result.current).toBe("End of prefix.");
+  });
+
+  it("narrows the preview request to the pending flag the inspector renders", () => {
+    const pending = renderHook(() => usePreviewPending());
+
+    expect(pending.result.current).toBe(false);
+
+    act(() => {
+      setPreviewRequest({ requestId: "preview-1", key: "logs/app.log", canceling: false });
+    });
+
+    expect(pending.result.current).toBe(true);
+
+    act(() => {
+      setPreviewRequest((current) => (current ? { ...current, canceling: true } : current));
+    });
+
+    expect(pending.result.current).toBe(true);
+  });
+});
+
 describe("filterDraftStore", () => {
   it("sets and clears a draft for a tab", () => {
     setFilterDraft(tabId, "readme");
@@ -731,11 +769,15 @@ describe("rendererSnapshotStore selectors", () => {
     expect(readProbe()).toEqual({
       activeConnectionName: null,
       activeTabBucket: null,
+      activeTabId: null,
       capabilityWarnings: [],
       connectionCount: 0,
+      firstRun: false,
       importAvailable: false,
+      inspectorOpen: false,
       layout: undefined,
       rowSoftCeiling: undefined,
+      transferDrawerOpen: false,
     });
   });
 
@@ -768,38 +810,72 @@ describe("rendererSnapshotStore selectors", () => {
     expect(readProbe()).toEqual({
       activeConnectionName: "AWS",
       activeTabBucket: "demo-bucket",
+      activeTabId: snapshotTab.id,
       capabilityWarnings: ["Desktop integration fallback active."],
       connectionCount: 1,
+      firstRun: false,
       importAvailable: true,
+      inspectorOpen: false,
       layout: {
         diagnosticsOpen: true,
         inspectorOpen: false,
         transferDrawerOpen: true,
       },
       rowSoftCeiling: 5_000,
+      transferDrawerOpen: true,
     });
+  });
+
+  it("reports first run only once an empty snapshot has an unbound active tab", () => {
+    const emptyConfig = { ...snapshot.config, connections: [] };
+    setRendererSnapshot({ ...snapshot, config: emptyConfig });
+
+    render(createElement(SnapshotSelectorProbe));
+
+    expect((readProbe() as { firstRun: boolean }).firstRun).toBe(false);
+
+    act(() =>
+      setRendererSnapshot({
+        ...snapshot,
+        config: emptyConfig,
+        state: {
+          ...snapshot.state,
+          tabs: [{ ...snapshotTab, bucket: undefined, connectionId: undefined }],
+        },
+      }),
+    );
+
+    expect((readProbe() as { firstRun: boolean }).firstRun).toBe(true);
   });
 });
 
 function SnapshotSelectorProbe(): ReactElement {
   const activeConnection = useRendererActiveConnection();
   const activeTab = useRendererActiveTab();
+  const activeTabId = useRendererActiveTabId();
   const capabilityWarnings = useRendererCapabilityWarnings();
   const connections = useRendererConnections();
+  const firstRun = useRendererFirstRun();
   const importAvailable = useRendererImportAvailable();
+  const inspectorOpen = useRendererInspectorOpen();
   const layout = useRendererLayout();
   const rowSoftCeiling = useRendererRowSoftCeiling();
+  const transferDrawerOpen = useRendererTransferDrawerOpen();
   return createElement(
     "output",
     { "data-testid": "snapshot-selectors" },
     JSON.stringify({
       activeConnectionName: activeConnection?.displayName ?? null,
       activeTabBucket: activeTab?.bucket ?? null,
+      activeTabId: activeTabId ?? null,
       capabilityWarnings,
       connectionCount: connections.length,
+      firstRun,
       importAvailable,
+      inspectorOpen,
       layout,
       rowSoftCeiling,
+      transferDrawerOpen,
     }),
   );
 }

@@ -116,6 +116,7 @@ function buildAppShellWorkspaceProps({
     actions: {
       browser: actions.workspace.browser,
       inspector: actions.workspace.inspector,
+      onDismissWarning: actions.warnings.onDismiss,
       topBar: actions.workspace.topBar,
       transferActivity: actions.workspace.transferActivity,
       toggleTransferDrawer: actions.workspace.toggleTransferDrawer,
@@ -125,7 +126,6 @@ function buildAppShellWorkspaceProps({
       onImportConnections: actions.dialogs.loadImportCandidates,
     },
     refs,
-    warnings: { onDismiss: actions.warnings.onDismiss },
   });
 }
 
@@ -139,14 +139,12 @@ interface AppWorkspacePropsOptions {
   actions: AppWorkspaceActions;
   firstRunActions: WorkspaceProps["firstRunActions"];
   refs: WorkspaceProps["refs"];
-  warnings: WorkspaceProps["warnings"];
 }
 
 function buildAppWorkspaceProps({
   actions,
   firstRunActions,
   refs,
-  warnings,
 }: AppWorkspacePropsOptions): WorkspaceProps {
   const { toggleTransferDrawer, ...workspaceActions } = actions;
   return {
@@ -156,6 +154,5 @@ function buildAppWorkspaceProps({
     },
     firstRunActions,
     refs,
-    warnings,
   };
 }

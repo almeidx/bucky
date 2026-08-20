@@ -63,7 +63,7 @@ export interface AppShellActions {
   warnings: {
     onDismiss(key: string): void;
   };
-  workspace: Omit<AppShellWorkspaceProps["actions"], "onToggleTransfers"> & {
+  workspace: Omit<AppShellWorkspaceProps["actions"], "onDismissWarning" | "onToggleTransfers"> & {
     toggleTransferDrawer(): void | Promise<void>;
   };
 }

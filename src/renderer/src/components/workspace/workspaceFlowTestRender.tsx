@@ -1,33 +1,47 @@
 /* @vitest-environment happy-dom */
 import { render } from "@testing-library/react";
 import { vi } from "vitest";
+import type { BrowseTabState, ConnectionMetadata } from "../../../../shared/types.js";
 import { setInspector } from "../../state/objectDetailsStore.js";
+import { setObjectPage, type ObjectPageState } from "../../state/objectPageStore.js";
+import { setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { setLoadAllRequest } from "../../state/requestLifecycleStore.js";
 import { SidebarProvider } from "../ui/sidebar.js";
 import { makeWorkspaceActions, type WorkspaceActions } from "./workspaceFlowTestActions.js";
-import { details, page, row, secondRow, tab as defaultTab } from "./workspaceFlowTestFixtures.js";
+import {
+  connection as defaultConnection,
+  details,
+  makeWorkspaceSnapshot,
+  page,
+  tab as defaultTab,
+} from "./workspaceFlowTestFixtures.js";
 import { Workspace } from "./Workspace.js";
-import type { WorkspaceProps } from "./workspaceTypes.js";
 
 export function renderWorkspace({
   actions = makeWorkspaceActions(),
-  browser = {},
+  connection = {},
   layout = { inspectorOpen: true, transferDrawerOpen: true },
   page: pageOverride = page,
   sidebarDefaultOpen = true,
   tab = defaultTab,
   viewportWidth = 1440,
-  warnings = { items: [], onDismiss: vi.fn<(key: string) => void>() },
 }: {
   actions?: WorkspaceActions;
-  browser?: Partial<WorkspaceProps["browser"]>;
+  connection?: Partial<ConnectionMetadata>;
   layout?: { inspectorOpen: boolean; transferDrawerOpen: boolean };
-  page?: WorkspaceProps["page"];
+  page?: ObjectPageState;
   sidebarDefaultOpen?: boolean;
-  tab?: WorkspaceProps["tab"];
+  tab?: BrowseTabState;
   viewportWidth?: number;
-  warnings?: WorkspaceProps["warnings"];
 } = {}): void {
+  setRendererSnapshot(
+    makeWorkspaceSnapshot({
+      connection: { ...defaultConnection, ...connection },
+      layout,
+      tab,
+    }),
+  );
+  setObjectPage(pageOverride);
   setInspector(details);
   setLoadAllRequest({ requestId: "load-all", loadedCount: 2, canceling: false });
   installMatchMedia(viewportWidth);
@@ -82,28 +96,11 @@ export function renderWorkspace({
     <SidebarProvider defaultOpen={sidebarDefaultOpen}>
       <Workspace
         actions={actions}
-        browser={{
-          activeRowElementId: undefined,
-          browserStatusLocation: "Workspace · us-east-1",
-          canRefreshEmptyState: false,
-          emptyState: { description: pageOverride.status, kind: "prefix" },
-          emptyRefreshLabel: "Retry refresh",
-          selectedRowIdSet: new Set([row.id]),
-          selectedRows: [row],
-          tableSort: { column: "name", direction: "asc" },
-          visibleRows: [row, secondRow],
-          ...browser,
-        }}
-        layout={layout}
-        page={pageOverride}
         refs={{
           filterInputRef: { current: null },
           pathInputRef: { current: null },
           tableRef: { current: null },
         }}
-        tab={tab}
-        tabs={tab ? [tab] : []}
-        warnings={warnings}
       />
     </SidebarProvider>,
   );

@@ -3,6 +3,7 @@ import type {
   BrowseTabState,
   ConnectionMetadata,
   RendererSnapshot,
+  TabId,
 } from "../../../shared/types.js";
 
 export interface RendererSnapshotState {
@@ -70,6 +71,23 @@ export function useRendererActiveConnection(): ConnectionMetadata | undefined {
   });
 }
 
+export function useRendererActiveTabId(): TabId | undefined {
+  return useSelector(rendererSnapshotStore, (state) => activeTabFromSnapshot(state.snapshot)?.id);
+}
+
+// The first-run surface replaces the workspace entirely, so this collapses the
+// whole decision to one boolean: nothing below re-renders while an unrelated
+// part of the snapshot changes.
+export function useRendererFirstRun(): boolean {
+  return useSelector(rendererSnapshotStore, (state) => {
+    const snapshot = state.snapshot;
+    if (!snapshot || snapshot.config.connections.length > 0) {
+      return false;
+    }
+    return !activeTabFromSnapshot(snapshot)?.connectionId;
+  });
+}
+
 export function useRendererTabs(): RendererSnapshot["state"]["tabs"] {
   return useSelector(rendererSnapshotStore, (state) => state.snapshot?.state.tabs ?? EMPTY_TABS);
 }
@@ -128,16 +146,6 @@ export function useRendererImportRcloneReadable(): boolean {
   );
 }
 
-type WorkspaceLayout = Pick<
-  RendererSnapshot["state"]["layout"],
-  "inspectorOpen" | "transferDrawerOpen"
->;
-
-const DEFAULT_WORKSPACE_LAYOUT: WorkspaceLayout = {
-  inspectorOpen: false,
-  transferDrawerOpen: false,
-};
-
 export function useRendererLayout(): RendererSnapshot["state"]["layout"] | undefined {
   return useSelector(rendererSnapshotStore, (state) => state.snapshot?.state.layout);
 }
@@ -148,10 +156,17 @@ export function useRendererRowSoftCeiling():
   return useSelector(rendererSnapshotStore, (state) => state.snapshot?.config.rowSoftCeiling);
 }
 
-export function useRendererWorkspaceLayout(): WorkspaceLayout {
+export function useRendererInspectorOpen(): boolean {
   return useSelector(
     rendererSnapshotStore,
-    (state) => state.snapshot?.state.layout ?? DEFAULT_WORKSPACE_LAYOUT,
+    (state) => state.snapshot?.state.layout.inspectorOpen ?? false,
+  );
+}
+
+export function useRendererTransferDrawerOpen(): boolean {
+  return useSelector(
+    rendererSnapshotStore,
+    (state) => state.snapshot?.state.layout.transferDrawerOpen ?? false,
   );
 }
 

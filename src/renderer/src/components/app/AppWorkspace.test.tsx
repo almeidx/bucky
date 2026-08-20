@@ -3,18 +3,8 @@
 import { render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ComponentProps } from "react";
-import type { ObjectRow } from "../../../../shared/types.js";
-import { resetDialog } from "../../state/dialogStore.js";
-import { resetObjectDetails } from "../../state/objectDetailsStore.js";
-import { resetObjectListFocus, setFocusedRowId } from "../../state/objectListFocusStore.js";
 import { resetObjectPage, setObjectPage } from "../../state/objectPageStore.js";
-import { resetRequestLifecycle } from "../../state/requestLifecycleStore.js";
 import { resetRendererSnapshot, setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
-import {
-  resetTransferActivity,
-  setDismissedWarningKeys,
-} from "../../state/transferActivityStore.js";
-import { objectRowElementId } from "../browser/object-table/objectTableRowPresentationModel.js";
 import {
   makeConnection,
   makeSnapshot,
@@ -49,98 +39,30 @@ describe("AppWorkspace", () => {
   afterEach(() => {
     workspaceMock.mockClear();
     firstRunWorkspaceMock.mockClear();
-    resetDialog();
-    resetObjectDetails();
-    resetObjectListFocus();
     resetObjectPage();
-    resetRequestLifecycle();
     resetRendererSnapshot();
-    resetTransferActivity();
   });
 
-  it("builds workspace render state from store selectors", () => {
-    const connection = { ...makeConnection(), skipTlsVerify: true };
-    const selectedRow: ObjectRow = {
-      id: "object:logs/app.log",
-      type: "object",
-      key: "logs/app.log",
-      displayName: "app.log",
-    };
-    const tab = {
-      ...makeTab(connection.id),
-      selectedRowIds: [selectedRow.id],
-      sort: { column: "name" as const, direction: "asc" as const, complete: true },
-    };
-    const snapshot = makeSnapshot(connection, tab);
-    setRendererSnapshot({
-      ...snapshot,
-      state: {
-        ...snapshot.state,
-        layout: {
-          ...snapshot.state.layout,
-          inspectorOpen: false,
-          transferDrawerOpen: true,
-        },
-      },
-    });
-    setFocusedRowId(selectedRow.id);
-    setObjectPage({
-      ...objectPage(),
-      rows: [selectedRow],
-      status: "Ready.",
-    });
+  it("hands the workspace only the actions and refs it cannot read from a store", () => {
+    const connection = makeConnection();
+    const tab = makeTab(connection.id);
+    setRendererSnapshot(makeSnapshot(connection, tab));
+    const props = appWorkspaceProps();
 
-    render(<AppWorkspace {...appWorkspaceProps()} />);
+    render(<AppWorkspace {...props} />);
 
-    expect(workspaceMock.mock.calls[0]?.[0]).toMatchObject({
-      browser: {
-        activeRowElementId: objectRowElementId(selectedRow.id),
-        browserStatusLocation: "AWS · us-east-1",
-        selectedRows: [selectedRow],
-        tableSort: { column: "name", direction: "asc" },
-        visibleRows: [selectedRow],
-      },
-      layout: expect.objectContaining({
-        inspectorOpen: false,
-        transferDrawerOpen: true,
-      }),
-      page: expect.objectContaining({
-        rows: [selectedRow],
-        status: "Ready.",
-      }),
-      tab,
-      tabs: [tab],
-      warnings: {
-        items: [
-          {
-            key: `connection:${connection.id}:tls:${connection.updatedAt}`,
-            kind: "tls",
-            message: "TLS verification is disabled for this connection.",
-          },
-        ],
-        onDismiss: expect.any(Function),
-      },
+    expect(firstRunWorkspaceMock).not.toHaveBeenCalled();
+    expect(workspaceMock.mock.calls[0]?.[0]).toEqual({
+      actions: props.actions,
+      refs: props.refs,
     });
   });
 
-  it("passes stable empty workspace state before the renderer snapshot is ready", () => {
+  it("renders the workspace before the renderer snapshot is ready", () => {
     render(<AppWorkspace {...appWorkspaceProps()} />);
 
-    expect(workspaceMock.mock.calls[0]?.[0]).toMatchObject({
-      browser: {
-        browserStatusLocation: undefined,
-        selectedRows: [],
-        visibleRows: [],
-      },
-      layout: { inspectorOpen: false, transferDrawerOpen: false },
-      page: expect.objectContaining({
-        rows: [],
-        status: "No prefix loaded.",
-      }),
-      tab: undefined,
-      tabs: [],
-      warnings: { items: [], onDismiss: expect.any(Function) },
-    });
+    expect(firstRunWorkspaceMock).not.toHaveBeenCalled();
+    expect(workspaceMock).toHaveBeenCalled();
   });
 
   it("renders the first-run workspace only after an empty snapshot is ready", () => {
@@ -151,6 +73,7 @@ describe("AppWorkspace", () => {
       ...snapshot,
       config: { ...snapshot.config, connections: [] },
     });
+    setObjectPage({ ...objectPage(), status: "No prefix loaded." });
     const props = appWorkspaceProps();
 
     render(<AppWorkspace {...props} />);
@@ -180,19 +103,6 @@ describe("AppWorkspace", () => {
     expect(firstRunWorkspaceMock).not.toHaveBeenCalled();
     expect(workspaceMock).toHaveBeenCalled();
   });
-
-  it("filters dismissed status warnings from store-backed workspace warnings", () => {
-    const connection = { ...makeConnection(), skipTlsVerify: true };
-    const tab = makeTab(connection.id);
-    setRendererSnapshot(makeSnapshot(connection, tab));
-    setDismissedWarningKeys(new Set([`connection:${connection.id}:tls:${connection.updatedAt}`]));
-
-    render(<AppWorkspace {...appWorkspaceProps()} />);
-
-    expect(workspaceMock.mock.calls[0]?.[0]).toMatchObject({
-      warnings: { items: [], onDismiss: expect.any(Function) },
-    });
-  });
 });
 
 function appWorkspaceProps(overrides: Partial<AppWorkspaceProps> = {}): AppWorkspaceProps {
@@ -202,6 +112,7 @@ function appWorkspaceProps(overrides: Partial<AppWorkspaceProps> = {}): AppWorks
       inspector: {} as AppWorkspaceProps["actions"]["inspector"],
       topBar: {} as AppWorkspaceProps["actions"]["topBar"],
       transferActivity: {} as AppWorkspaceProps["actions"]["transferActivity"],
+      onDismissWarning: vi.fn<(key: string) => void>(),
       onToggleTransfers: vi.fn<() => void>(),
     },
     firstRunActions: {
@@ -213,7 +124,6 @@ function appWorkspaceProps(overrides: Partial<AppWorkspaceProps> = {}): AppWorks
       pathInputRef: { current: null },
       tableRef: { current: null },
     },
-    warnings: { onDismiss: vi.fn<(key: string) => void>() },
     ...overrides,
   };
 }

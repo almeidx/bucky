@@ -8,6 +8,7 @@ import type { TransferActivityActions } from "../transfers/useTransferActivityAc
 export interface WorkspaceActions {
   browser: BrowserPanelActions;
   inspector: InspectorPanelActions;
+  onDismissWarning: (key: string) => void;
   onToggleTransfers: () => void;
   topBar: WorkspaceTopBarActions;
   transferActivity: TransferActivityActions;
@@ -43,6 +44,7 @@ export function makeWorkspaceActions(): WorkspaceActions {
       onRetryDetails: vi.fn<InspectorPanelActions["onRetryDetails"]>(),
       onTags: vi.fn<InspectorPanelActions["onTags"]>(),
     },
+    onDismissWarning: vi.fn<(key: string) => void>(),
     onToggleTransfers: vi.fn<() => void>(),
     topBar: {
       creatingNewTab: false,
