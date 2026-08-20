@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ReactElement } from "react";
+import { useRendererTransferDrawerOpen } from "../../state/rendererSnapshotStore.js";
 import { useTransferReports, useTransfers } from "../../state/transferActivityStore.js";
 import { TransferDrawer } from "../transfers/TransferDrawer.js";
 import { TransferActivityAnnouncer } from "../transfers/TransferActivityAnnouncer.js";
@@ -6,13 +7,12 @@ import type { WorkspaceProps } from "./workspaceTypes.js";
 
 interface WorkspaceTransferDrawerProps {
   actions: Pick<WorkspaceProps["actions"], "onToggleTransfers" | "transferActivity">;
-  open: WorkspaceProps["layout"]["transferDrawerOpen"];
 }
 
 export function WorkspaceTransferDrawer({
   actions,
-  open,
 }: WorkspaceTransferDrawerProps): ReactElement | null {
+  const open = useRendererTransferDrawerOpen();
   const transfers = useTransfers();
   const reports = useTransferReports();
   const keyboardHideTriggerRef = useRef<HTMLButtonElement | null>(null);

@@ -2,26 +2,29 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { resetDialog, setDialog } from "../../state/dialogStore.js";
+import { setDismissedWarningKeys } from "../../state/transferActivityStore.js";
 import { makeWorkspaceActions } from "./workspaceFlowTestActions.js";
+import { connection } from "./workspaceFlowTestFixtures.js";
 import { renderWorkspace } from "./workspaceFlowTestRender.js";
+
+const tlsWarningKey = `connection:${connection.id}:tls:${connection.updatedAt}`;
+const tlsWarningMessage = "TLS verification is disabled for this connection.";
 
 describe("workspace chrome status flow", () => {
   afterEach(() => {
     cleanup();
+    resetDialog();
   });
 
   it("wires inspector layout and warning dismissal", async () => {
     const user = userEvent.setup();
     const actions = makeWorkspaceActions();
-    const onDismiss = vi.fn<(key: string) => void>();
     renderWorkspace({
       actions,
+      connection: { skipTlsVerify: true },
       layout: { inspectorOpen: false, transferDrawerOpen: true },
-      warnings: {
-        items: [{ key: "tls", kind: "tls", message: "TLS validation is disabled." }],
-        onDismiss,
-      },
     });
 
     const inspectorToggle = screen.getByRole("button", { name: "Show inspector" });
@@ -36,18 +39,27 @@ describe("workspace chrome status flow", () => {
     expect(document.querySelector("aside.inspector")).not.toBeInTheDocument();
     const warning = screen.getByRole("alert");
     expect(warning).toHaveAttribute("data-slot", "alert");
-    expect(warning).toHaveTextContent("TLS validation is disabled.");
+    expect(warning).toHaveTextContent(tlsWarningMessage);
 
     await user.click(inspectorToggle);
     await user.click(transferToggle);
-    await user.click(
-      screen.getByRole("button", { name: "Dismiss warning: TLS validation is disabled." }),
-    );
+    await user.click(screen.getByRole("button", { name: `Dismiss warning: ${tlsWarningMessage}` }));
 
     expect(actions.topBar.onToggleInspector).toHaveBeenCalledOnce();
     expect(actions.topBar.onToggleTransfers).toHaveBeenCalledOnce();
     expect(actions.onToggleTransfers).not.toHaveBeenCalled();
-    expect(onDismiss).toHaveBeenCalledWith("tls");
+    expect(actions.onDismissWarning).toHaveBeenCalledWith(tlsWarningKey);
+  });
+
+  it("hides a status warning the transfer activity store records as dismissed", () => {
+    setDismissedWarningKeys(new Set([tlsWarningKey]));
+
+    renderWorkspace({
+      connection: { skipTlsVerify: true },
+      layout: { inspectorOpen: false, transferDrawerOpen: true },
+    });
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("uses the stock resizable composition when both browser and inspector fit", async () => {
@@ -159,8 +171,8 @@ describe("workspace chrome status flow", () => {
   });
 
   it("keeps a single layout inspector while another modal overlay is open", async () => {
+    setDialog({ kind: "connection" });
     renderWorkspace({
-      inspector: { modalOverlayOpen: true },
       layout: { inspectorOpen: true, transferDrawerOpen: false },
       viewportWidth: 960,
     });

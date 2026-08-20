@@ -1,9 +1,6 @@
 import { Fragment, type ReactElement } from "react";
 import type { ObjectPageState } from "../../../state/objectPageStore.js";
-import type {
-  LoadAllRequestState,
-  PageListRequestState,
-} from "../../../state/requestLifecycleStore.js";
+import { useLoadAllRequest, usePageListRequest } from "../../../state/requestLifecycleStore.js";
 import { Badge } from "#components/ui/badge";
 import { Button } from "#components/ui/button";
 import { Item, ItemActions, ItemContent, ItemDescription } from "#components/ui/item";
@@ -12,9 +9,7 @@ import { Spinner } from "#components/ui/spinner";
 import { buildBrowserStatusBarModel } from "./browserStatusBarModel.js";
 
 interface BrowserStatusBarProps {
-  loadAllRequest?: LoadAllRequestState;
   page: ObjectPageState;
-  pageListRequest?: PageListRequestState;
   selectedRowCount: number;
   statusLocation?: string;
   onCancelLoadAll(): void;
@@ -22,14 +17,14 @@ interface BrowserStatusBarProps {
 }
 
 export function BrowserStatusBar({
-  loadAllRequest,
   page,
-  pageListRequest,
   selectedRowCount,
   statusLocation,
   onCancelLoadAll,
   onCancelPageList,
 }: BrowserStatusBarProps): ReactElement {
+  const loadAllRequest = useLoadAllRequest();
+  const pageListRequest = usePageListRequest();
   const statusBar = buildBrowserStatusBarModel({
     loadAllRequest,
     page,

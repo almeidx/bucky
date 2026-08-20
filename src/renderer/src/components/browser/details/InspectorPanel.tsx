@@ -1,17 +1,18 @@
 import type { ReactElement } from "react";
 import { ScrollArea } from "#components/ui/scroll-area";
 import { cn } from "../../../lib/utils.js";
-import type { ConnectionId, HeadObjectDetails, ObjectRow } from "../../../../../shared/types.js";
-import type { ObjectDetailsRequestState } from "../../../state/requestLifecycleStore.js";
+import type { ConnectionId, ObjectRow } from "../../../../../shared/types.js";
+import { useInspectorDetails } from "../../../state/objectDetailsStore.js";
+import {
+  useObjectDetailsRequest,
+  usePreviewPending,
+} from "../../../state/requestLifecycleStore.js";
 import { Inspector } from "./Inspector.js";
 
 interface InspectorPanelProps {
   bucket?: string;
   connectionId?: ConnectionId;
-  details?: HeadObjectDetails;
   inspectorOpen: boolean;
-  previewPending: boolean;
-  request?: ObjectDetailsRequestState;
   selectedRows: ObjectRow[];
   onCopyBucket(): void;
   onCopyKeys(): void;
@@ -33,10 +34,7 @@ interface InspectorPanelProps {
 export function InspectorPanel({
   bucket,
   connectionId,
-  details,
   inspectorOpen,
-  previewPending,
-  request,
   selectedRows,
   onCopyBucket,
   onCopyKeys,
@@ -52,6 +50,10 @@ export function InspectorPanel({
   onRetryDetails,
   onTags,
 }: InspectorPanelProps): ReactElement {
+  const details = useInspectorDetails();
+  const request = useObjectDetailsRequest();
+  const previewPending = usePreviewPending();
+
   return (
     <aside
       aria-label="Inspector"

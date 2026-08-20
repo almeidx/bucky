@@ -3,6 +3,7 @@ import { type ReactElement, useRef } from "react";
 import { cn } from "../../lib/utils.js";
 import { setFilterDraft, useFilterDraftValue } from "../../state/filterDraftStore.js";
 import { PathBar } from "../browser/shell/PathBar.js";
+import { visibleObjectTableRowCount } from "../browser/object-table/objectTableViewModel.js";
 import { Field, FieldGroup, FieldLabel } from "../ui/field.js";
 import {
   InputGroup,
@@ -26,7 +27,6 @@ export function WorkspaceToolbar({
   pageListRequest,
   pathInputRef,
   transferDrawerOpen,
-  visibleRowCount,
   onFilterTextChange,
   onNavigateHistory,
   onNavigateUp,
@@ -147,7 +147,7 @@ export function WorkspaceToolbar({
         <WorkspaceToolbarLoadStatus
           filterText={filterText}
           page={page}
-          visibleRowCount={visibleRowCount}
+          visibleRowCount={visibleObjectTableRowCount(page.rows, { filterText })}
           onRequestLoadAll={onRequestLoadAll}
         />
         {!compact && (

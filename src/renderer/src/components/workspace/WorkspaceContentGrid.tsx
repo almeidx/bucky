@@ -1,38 +1,30 @@
 import type { ReactElement } from "react";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "#components/ui/resizable";
+import {
+  useRendererActiveTab,
+  useRendererInspectorOpen,
+} from "../../state/rendererSnapshotStore.js";
 import { BrowserPanel } from "../browser/shell/BrowserPanel.js";
 import { InspectorPanel } from "../browser/details/InspectorPanel.js";
+import { useBrowserViewModel } from "../browser/shell/useBrowserViewModel.js";
 import { useWorkspaceInspectorOrientation } from "./useWorkspaceInspectorOrientation.js";
 import type { WorkspaceProps } from "./workspaceTypes.js";
 
 interface WorkspaceContentGridProps {
   actions: Pick<WorkspaceProps["actions"], "browser" | "inspector">;
-  browser: WorkspaceProps["browser"];
-  inspector: WorkspaceProps["inspector"];
-  inspectorOpen: WorkspaceProps["layout"]["inspectorOpen"];
-  page: WorkspaceProps["page"];
   refs: Pick<WorkspaceProps["refs"], "tableRef">;
-  tab: WorkspaceProps["tab"];
 }
 
-export function WorkspaceContentGrid({
-  actions,
-  browser,
-  inspector,
-  inspectorOpen,
-  page,
-  refs,
-  tab,
-}: WorkspaceContentGridProps): ReactElement {
+export function WorkspaceContentGrid({ actions, refs }: WorkspaceContentGridProps): ReactElement {
+  const browser = useBrowserViewModel();
+  const inspectorOpen = useRendererInspectorOpen();
+  const tab = useRendererActiveTab();
   const { containerRef, horizontalInspector } = useWorkspaceInspectorOrientation();
   const inspectorPanel = (
     <InspectorPanel
       bucket={tab?.bucket}
       connectionId={tab?.connectionId}
-      details={inspector.details}
       inspectorOpen
-      previewPending={inspector.previewPending}
-      request={inspector.request}
       selectedRows={browser.selectedRows}
       {...actions.inspector}
     />
@@ -57,9 +49,6 @@ export function WorkspaceContentGrid({
           emptyRefreshLabel={browser.emptyRefreshLabel}
           focusedRowId={browser.focusedVisibleRowId}
           focusedTableRef={refs.tableRef}
-          loadAllRequest={browser.loadAllRequest}
-          page={page}
-          pageListRequest={browser.pageListRequest}
           rows={browser.visibleRows}
           selectedRowCount={browser.selectedRows.length}
           selectedRowIds={browser.selectedRowIdSet}

@@ -1,35 +1,24 @@
 import type { ReactElement } from "react";
 import { cn } from "../../lib/utils.js";
+import { useRendererActiveTabId, useRendererTabs } from "../../state/rendererSnapshotStore.js";
 import { Tabs, TabsContent } from "../ui/tabs.js";
 import { StatusWarningStack } from "../chrome/StatusWarningStack.js";
+import { useStatusWarnings } from "../chrome/useStatusWarnings.js";
 import { WorkspaceContentGrid } from "./WorkspaceContentGrid.js";
 import { WorkspaceTopBarSection } from "./WorkspaceTopBarSection.js";
 import { WorkspaceTransferDrawer } from "./WorkspaceTransferDrawer.js";
 import type { WorkspaceProps } from "./workspaceTypes.js";
 
-export function Workspace({
-  actions,
-  browser,
-  inspector,
-  layout,
-  page,
-  refs,
-  tab,
-  tabs,
-  warnings,
-}: WorkspaceProps): ReactElement {
+export function Workspace({ actions, refs }: WorkspaceProps): ReactElement {
+  const activeTabId = useRendererActiveTabId();
+  const tabs = useRendererTabs();
   const activeTabContent = (
     <>
-      <StatusWarningStack warnings={warnings.items} onDismiss={warnings.onDismiss} />
+      <WorkspaceStatusWarnings onDismiss={actions.onDismissWarning} />
 
       <WorkspaceContentGrid
         actions={{ browser: actions.browser, inspector: actions.inspector }}
-        browser={browser}
-        inspector={inspector}
-        inspectorOpen={layout.inspectorOpen}
-        page={page}
-        refs={refs}
-        tab={tab}
+        refs={{ tableRef: refs.tableRef }}
       />
 
       <WorkspaceTransferDrawer
@@ -37,7 +26,6 @@ export function Workspace({
           onToggleTransfers: actions.onToggleTransfers,
           transferActivity: actions.transferActivity,
         }}
-        open={layout.transferDrawerOpen}
       />
     </>
   );
@@ -45,36 +33,44 @@ export function Workspace({
   return (
     <Tabs
       className="workspace"
-      value={tab?.id ?? null}
+      value={activeTabId ?? null}
       onValueChange={(value) => {
         const nextTab = tabs.find((item) => item.id === value);
-        if (nextTab && nextTab.id !== tab?.id) {
+        if (nextTab && nextTab.id !== activeTabId) {
           actions.topBar.onActivateTab(nextTab);
         }
       }}
     >
       <WorkspaceTopBarSection
         actions={actions.topBar}
-        browser={browser}
-        layout={layout}
-        page={page}
-        refs={refs}
-        tab={tab}
-        tabs={tabs}
+        refs={{ filterInputRef: refs.filterInputRef, pathInputRef: refs.pathInputRef }}
       />
 
-      {tab
+      {activeTabId
         ? tabs.map((item) => (
             <TabsContent
-              className={cn(item.id === tab.id && "contents")}
+              className={cn(item.id === activeTabId && "contents")}
               keepMounted
               key={item.id}
               value={item.id}
             >
-              {item.id === tab.id ? activeTabContent : null}
+              {item.id === activeTabId ? activeTabContent : null}
             </TabsContent>
           ))
         : activeTabContent}
     </Tabs>
   );
+}
+
+// The warning stack stays presentational so it can be rendered from a fixed
+// list in its own test; this adapter is the one place that binds it to the
+// store, and it is the only thing that re-renders when a warning appears.
+function WorkspaceStatusWarnings({
+  onDismiss,
+}: {
+  onDismiss: WorkspaceProps["actions"]["onDismissWarning"];
+}): ReactElement | undefined {
+  const warnings = useStatusWarnings();
+
+  return <StatusWarningStack warnings={warnings} onDismiss={onDismiss} />;
 }

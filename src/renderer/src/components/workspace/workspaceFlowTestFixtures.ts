@@ -1,10 +1,12 @@
 import type {
   BrowseTabState,
   ConnectionId,
+  ConnectionMetadata,
   HeadObjectDetails,
   ObjectRow,
   OperationId,
   OperationReport,
+  RendererSnapshot,
   TabId,
   TransferId,
   TransferItem,
@@ -36,12 +38,70 @@ export const tab: BrowseTabState = {
   bucket: "workspace-bucket",
   prefix: "logs/",
   filterText: "",
+  sort: { column: "name", direction: "asc", complete: true },
   selectedKeys: [row.key],
   selectedRowIds: [row.id],
   loaded: true,
   historyBack: [],
   historyForward: [],
 };
+
+export const connection: ConnectionMetadata = {
+  id: connectionId,
+  displayName: "Workspace",
+  provider: "aws-s3",
+  endpoint: "https://s3.amazonaws.com",
+  region: "us-east-1",
+  addressing: "virtual",
+  maskedAccessKeyId: "AKIA...TEST",
+  skipTlsVerify: false,
+  acceptedHttpWarning: true,
+  acceptedTlsWarning: false,
+  pinnedBuckets: ["workspace-bucket"],
+  bucketRegions: {},
+  status: "verified",
+  secretStorage: "keyring",
+  createdAt: "2026-06-20T00:00:00.000Z",
+  updatedAt: "2026-06-20T00:00:00.000Z",
+};
+
+export interface WorkspaceSnapshotOptions {
+  connection: ConnectionMetadata;
+  layout: Pick<RendererSnapshot["state"]["layout"], "inspectorOpen" | "transferDrawerOpen">;
+  tab?: BrowseTabState;
+}
+
+export function makeWorkspaceSnapshot({
+  connection: activeConnection,
+  layout,
+  tab: activeTab,
+}: WorkspaceSnapshotOptions): RendererSnapshot {
+  return {
+    config: {
+      schemaVersion: 1,
+      rowSoftCeiling: 250_000,
+      alwaysAskDownloadDirectory: false,
+      verboseLogging: false,
+      connections: [activeConnection],
+    },
+    state: {
+      schemaVersion: 1,
+      activeTabId: activeTab?.id,
+      tabs: activeTab ? [activeTab] : [],
+      layout: { ...layout, diagnosticsOpen: false },
+      recentReports: [],
+    },
+    capabilities: {
+      keyringAvailable: true,
+      importAwsReadable: false,
+      importRcloneReadable: false,
+      desktopIntegration: "electron-shell",
+      warnings: [],
+    },
+    diagnostics: [],
+    transfers: [],
+  };
+}
 
 export const page: ObjectPageState = {
   rows: [row, secondRow],
