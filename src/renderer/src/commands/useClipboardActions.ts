@@ -1,9 +1,10 @@
 import type { BrowseTabState, ObjectRow } from "../../../shared/types.js";
 import { dialogSourceFromTab } from "../state/dialogSourceFactories.js";
+import { getRendererActiveTab } from "../state/rendererSnapshotStore.js";
 import type { CopyContextSource, DialogSource } from "../state/dialogSources.js";
-import { useInspectorDetails } from "../state/objectDetailsStore.js";
+import { getInspectorDetails } from "../state/objectDetailsStore.js";
 import type { ObjectPageUpdater } from "../state/objectPageStore.js";
-import { useActiveObjectSelection } from "../state/objectSelectionStoreSelectors.js";
+import { getActiveObjectSelection } from "../state/objectSelectionStoreSelectors.js";
 import { copySelectionLabel, copySelectionText, type CopySelectionKind } from "./clipboardState.js";
 import { createClipboardWriteAction } from "./clipboardWriteAction.js";
 
@@ -20,27 +21,36 @@ export interface ClipboardActions {
   copyText(label: string, text: string, source?: CopyContextSource): Promise<void>;
 }
 
+// Every copy runs from a menu item, a shortcut or a button, so the selection
+// and inspector details are read when the copy happens rather than subscribed
+// to: a copy triggered after the selection moved should copy what is selected
+// now, and nothing here is rendered.
 export function useClipboardActions({
   latestActiveTab,
   setObjectPage,
 }: ClipboardActionsOptions): ClipboardActions {
-  const { activeTab, selectedRows } = useActiveObjectSelection();
-  const inspector = useInspectorDetails();
   const copyText = createClipboardWriteAction({ latestActiveTab, setObjectPage });
 
   async function copySelection(
     kind: CopySelectionKind,
-    rows = selectedRows,
-    source = dialogSourceFromTab(activeTab),
+    rows?: ObjectRow[],
+    source?: DialogSource,
   ): Promise<void> {
-    if (rows.length === 0) {
+    const selection = getActiveObjectSelection();
+    const copiedRows = rows ?? selection.selectedRows;
+    const copiedSource = source ?? dialogSourceFromTab(selection.activeTab);
+    if (copiedRows.length === 0) {
       return;
     }
-    await copyText(copySelectionLabel(kind), copySelectionText(kind, rows, source), source);
+    await copyText(
+      copySelectionLabel(kind),
+      copySelectionText(kind, copiedRows, copiedSource),
+      copiedSource,
+    );
   }
 
   async function copyBucketName(): Promise<void> {
-    const source = dialogSourceFromTab(activeTab);
+    const source = dialogSourceFromTab(getRendererActiveTab());
     const bucket = source?.bucket;
     if (bucket) {
       await copyText("Copy bucket name", bucket, source);
@@ -48,14 +58,16 @@ export function useClipboardActions({
   }
 
   async function copyInspectorRawKey(): Promise<void> {
-    const source = dialogSourceFromTab(activeTab);
+    const source = dialogSourceFromTab(getRendererActiveTab());
+    const inspector = getInspectorDetails();
     if (inspector?.key) {
       await copyText("Copy raw key", inspector.key, source);
     }
   }
 
   async function copyInspectorS3Uri(): Promise<void> {
-    const source = dialogSourceFromTab(activeTab);
+    const source = dialogSourceFromTab(getRendererActiveTab());
+    const inspector = getInspectorDetails();
     if (inspector?.s3Uri) {
       await copyText("Copy S3 URI", inspector.s3Uri, source);
     }

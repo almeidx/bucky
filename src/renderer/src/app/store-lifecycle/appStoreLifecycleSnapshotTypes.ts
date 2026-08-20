@@ -3,8 +3,6 @@ import type { AppStoreSnapshotActions, MutableValueRef } from "./appStoreLifecyc
 
 export interface AppStoreSnapshotActionOptions {
   rendererSnapshotMountedRef: MutableValueRef<boolean>;
-  snapshot?: RendererSnapshot;
-  snapshotRef: MutableValueRef<RendererSnapshot | undefined>;
 }
 
 export interface AppStoreSnapshotActionDependencies {

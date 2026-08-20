@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { closeCommandPalette, openCommandPalette } from "../../state/commandPaletteStore.js";
 import { showBucketContextMenu, showContextMenu } from "../../state/contextMenuStore.js";
 import { setPreview } from "../../state/objectDetailsStore.js";
-import { setPreviewRequest } from "../../state/requestLifecycleStore.js";
+import { objectListFocusStore } from "../../state/objectListFocusStore.js";
+import { requestLifecycleStore, setPreviewRequest } from "../../state/requestLifecycleStore.js";
 import { bucketMenu, objectMenu } from "../../components/menus/contextMenuTestFixtures.js";
 import {
   defaultOptions,
@@ -40,10 +41,10 @@ describe("useBrowserRequestController cleanup actions", () => {
       result.current.cleanup.clearBrowserSelection();
     });
 
-    expect(result.current.state.focusedRowId).toBeUndefined();
-    expect(result.current.state.selectedIndexAnchor).toBeUndefined();
-    expect(result.current.state.pageListRequest).toBeUndefined();
-    expect(result.current.state.loadAllRequest).toBeUndefined();
+    expect(objectListFocusStore.state.focusedRowId).toBeUndefined();
+    expect(objectListFocusStore.state.selectedIndexAnchor).toBeUndefined();
+    expect(requestLifecycleStore.state.pageListRequest).toBeUndefined();
+    expect(requestLifecycleStore.state.loadAllRequest).toBeUndefined();
     expect(result.current.pageList.isCurrentPageListRequest(pageList!)).toBe(false);
     expect(result.current.loadAll.isCurrentLoadAllRequest(loadAll!)).toBe(false);
     expect(result.current.objectDetails.isCurrentObjectDetailsLoad(objectDetails!)).toBe(false);
@@ -57,7 +58,7 @@ describe("useBrowserRequestController cleanup actions", () => {
 
     expect(result.current.cleanup.shouldIgnoreHistoryMouseNavigation()).toBe(false);
 
-    rerender({ ...defaultOptions(), dialogOpen: true });
+    rerender({ ...defaultOptions(), dialogOpen: () => true });
     expect(result.current.cleanup.shouldIgnoreHistoryMouseNavigation()).toBe(true);
     rerender(defaultOptions());
 

@@ -2,47 +2,47 @@ import {
   useBrowserCleanupActions,
   type BrowserCleanupActions,
 } from "../../components/browser/cleanup/useBrowserCleanupActions.js";
-import { useCommandPaletteOpen } from "../../state/commandPaletteStore.js";
-import { useBucketContextMenuOpen, useContextMenuOpen } from "../../state/contextMenuStore.js";
-import { useObjectPreviewOpen } from "../../state/objectDetailsStore.js";
+import { isCommandPaletteOpen } from "../../state/commandPaletteStore.js";
+import { isBucketContextMenuOpen, isContextMenuOpen } from "../../state/contextMenuStore.js";
+import { isObjectPreviewOpen } from "../../state/objectDetailsStore.js";
+import { setFocusedRowId, setSelectedIndexAnchor } from "../../state/objectListFocusStore.js";
+import {
+  isPreviewRequestOpen,
+  setObjectDetailsRequest,
+} from "../../state/requestLifecycleStore.js";
 import type { RequestGuards } from "../request-guards/requestGuardRunner.js";
-import type { BrowserRequestControllerStoreAccess } from "./browserRequestControllerState.js";
 import type { BrowserRequestControllerOptions } from "./browserRequestControllerTypes.js";
 
 interface BrowserRequestControllerCleanupOptions {
   controllerOptions: BrowserRequestControllerOptions;
-  controllerState: BrowserRequestControllerStoreAccess;
   guards: RequestGuards;
 }
 
+// Every open-surface flag here is read when a cleanup guard runs, never during
+// render, so these are call-time store reads rather than subscriptions: the app
+// root has no reason to re-render because a context menu opened.
 export function useBrowserRequestControllerCleanup({
   controllerOptions,
-  controllerState,
   guards,
 }: BrowserRequestControllerCleanupOptions): BrowserCleanupActions {
-  const bucketContextMenuOpen = useBucketContextMenuOpen();
-  const contextMenuOpen = useContextMenuOpen();
-  const paletteOpen = useCommandPaletteOpen();
-  const previewOpen = useObjectPreviewOpen();
-
   return useBrowserCleanupActions({
     beginObjectDetailsRequest: guards.beginObjectDetailsRequest,
-    bucketContextMenuOpen,
+    bucketContextMenuOpen: isBucketContextMenuOpen,
     closeContextMenus: controllerOptions.closeContextMenus,
-    contextMenuOpen,
+    contextMenuOpen: isContextMenuOpen,
     dialogOpen: controllerOptions.dialogOpen,
     invalidateDirectJumpRequest: guards.invalidateDirectJumpRequest,
     invalidateLoadAllRequest: guards.invalidateLoadAllRequest,
     invalidateObjectDetailsRequest: guards.invalidateObjectDetailsRequest,
     invalidatePageListRequest: guards.invalidatePageListRequest,
     isCurrentObjectDetailsRequest: guards.isCurrentObjectDetailsRequest,
-    paletteOpen,
-    previewOpen,
-    previewRequestOpen: Boolean(controllerState.state.previewRequest),
-    setFocusedRowId: controllerState.setFocusedRowId,
+    paletteOpen: isCommandPaletteOpen,
+    previewOpen: isObjectPreviewOpen,
+    previewRequestOpen: isPreviewRequestOpen,
+    setFocusedRowId,
     setInspector: controllerOptions.setInspector,
-    setObjectDetailsRequest: controllerState.setObjectDetailsRequest,
+    setObjectDetailsRequest,
     setPreview: controllerOptions.setPreview,
-    setSelectedIndexAnchor: controllerState.setSelectedIndexAnchor,
+    setSelectedIndexAnchor,
   });
 }

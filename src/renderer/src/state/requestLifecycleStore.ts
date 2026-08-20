@@ -119,6 +119,10 @@ export function useLoadAllRequest(): LoadAllRequestState | undefined {
   return useSelector(requestLifecycleStore, (state) => state.loadAllRequest);
 }
 
+export function getObjectDetailsRequest(): ObjectDetailsRequestState | undefined {
+  return requestLifecycleStore.state.objectDetailsRequest;
+}
+
 export function useObjectDetailsRequest(): ObjectDetailsRequestState | undefined {
   return useSelector(requestLifecycleStore, (state) => state.objectDetailsRequest);
 }
@@ -129,6 +133,10 @@ export function usePageListRequest(): PageListRequestState | undefined {
 
 export function usePreviewRequest(): PreviewRequestState | undefined {
   return useSelector(requestLifecycleStore, (state) => state.previewRequest);
+}
+
+export function isPreviewRequestOpen(): boolean {
+  return Boolean(requestLifecycleStore.state.previewRequest);
 }
 
 export function usePreviewPending(): boolean {

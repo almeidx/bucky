@@ -40,6 +40,18 @@ export function setRendererSnapshot(update: RendererSnapshotUpdater): void {
   rendererSnapshotStore.actions.setRendererSnapshot(update);
 }
 
+// Call-time readers for code that runs in event handlers and effects rather
+// than during render. Subscribing there would re-render the caller for state it
+// only reads when something happens, and a render-time value can be stale by
+// the time the handler runs.
+export function getRendererSnapshot(): RendererSnapshot | undefined {
+  return rendererSnapshotStore.state.snapshot;
+}
+
+export function getRendererActiveTab(): BrowseTabState | undefined {
+  return activeTabFromSnapshot(rendererSnapshotStore.state.snapshot);
+}
+
 export function useRendererSnapshotState(): RendererSnapshotState {
   return useSelector(rendererSnapshotStore);
 }

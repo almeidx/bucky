@@ -124,12 +124,20 @@ export function useContextMenu(): ContextMenuState | undefined {
   return useSelector(contextMenuStore, (state) => state.contextMenu);
 }
 
+export function isContextMenuOpen(): boolean {
+  return Boolean(contextMenuStore.state.contextMenu);
+}
+
 export function useContextMenuOpen(): boolean {
   return useSelector(contextMenuStore, (state) => Boolean(state.contextMenu));
 }
 
 export function useBucketContextMenu(): BucketContextMenuState | undefined {
   return useSelector(contextMenuStore, (state) => state.bucketContextMenu);
+}
+
+export function isBucketContextMenuOpen(): boolean {
+  return Boolean(contextMenuStore.state.bucketContextMenu);
 }
 
 export function useBucketContextMenuOpen(): boolean {

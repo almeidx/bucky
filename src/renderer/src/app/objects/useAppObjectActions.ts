@@ -1,17 +1,16 @@
-import type { BrowseTabState, HeadObjectDetails, ObjectRow } from "../../../../shared/types.js";
 import { matchingInspectorDetails } from "../../components/browser/details/inspectorSelectionModel.js";
 import {
   type InspectorPanelActionsOptions,
   useInspectorPanelActions,
 } from "../../components/browser/details/useInspectorPanelActions.js";
 import { useDialogState } from "../../state/dialogStore.js";
-import { useInspectorDetails } from "../../state/objectDetailsStore.js";
+import { getInspectorDetails, useInspectorDetails } from "../../state/objectDetailsStore.js";
 import { useObjectPageState } from "../../state/objectPageStore.js";
-import { useActiveObjectSelection } from "../../state/objectSelectionStoreSelectors.js";
 import {
-  type ObjectDetailsRequestState,
-  useObjectDetailsRequest,
-} from "../../state/requestLifecycleStore.js";
+  getActiveObjectSelection,
+  useActiveObjectSelection,
+} from "../../state/objectSelectionStoreSelectors.js";
+import { getObjectDetailsRequest } from "../../state/requestLifecycleStore.js";
 import type { AppObjectActions, AppObjectActionsOptions } from "./appObjectActionTypes.js";
 import type { AppObjectOperationActions } from "./appObjectOperationActionTypes.js";
 import { useAppObjectOperationActions } from "./useAppObjectOperationActions.js";
@@ -22,7 +21,6 @@ export function useAppObjectActions(options: AppObjectActionsOptions): AppObject
   const dialog = useDialogState();
   const inspector = useInspectorDetails();
   const page = useObjectPageState();
-  const objectDetailsRequest = useObjectDetailsRequest();
   const { activeTab, selectedRows } = useActiveObjectSelection();
   const operationState = { activeTab, dialog, inspector, page, selectedRows };
   const operationActions = useAppObjectOperationActions({
@@ -35,14 +33,7 @@ export function useAppObjectActions(options: AppObjectActionsOptions): AppObject
     state: operationState,
   });
   const inspectorPanelActions = useInspectorPanelActions(
-    buildObjectInspectorPanelActionsOptions(
-      options,
-      operationActions,
-      activeTab,
-      selectedRows,
-      inspector,
-      objectDetailsRequest,
-    ),
+    buildObjectInspectorPanelActionsOptions(options, operationActions),
   );
 
   return {
@@ -57,13 +48,19 @@ export function buildObjectInspectorPanelActionsOptions(
     openRenameDialog,
     requestDelete,
   }: Pick<AppObjectOperationActions, "openRenameDialog" | "requestDelete">,
-  activeTab: BrowseTabState | undefined,
-  selectedRows: ObjectRow[],
-  inspector: HeadObjectDetails | undefined,
-  request: ObjectDetailsRequestState | undefined,
 ): InspectorPanelActionsOptions {
   return {
-    inspector: matchingInspectorDetails(activeTab, selectedRows, inspector, request),
+    // Read when the inspector action fires: which object the inspector is
+    // showing is a question about now, not about the last render.
+    inspector: () => {
+      const { activeTab, selectedRows } = getActiveObjectSelection();
+      return matchingInspectorDetails(
+        activeTab,
+        selectedRows,
+        getInspectorDetails(),
+        getObjectDetailsRequest(),
+      );
+    },
     copyBucketName: clipboardActions.copyBucketName,
     copyInspectorRawKey: clipboardActions.copyInspectorRawKey,
     copyInspectorS3Uri: clipboardActions.copyInspectorS3Uri,

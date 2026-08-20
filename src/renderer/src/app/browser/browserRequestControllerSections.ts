@@ -1,16 +1,15 @@
 import type { BrowserCleanupActions } from "../../components/browser/cleanup/useBrowserCleanupActions.js";
+import { setFocusedRowId, setSelectedIndexAnchor } from "../../state/objectListFocusStore.js";
+import { setObjectDetailsRequest } from "../../state/requestLifecycleStore.js";
 import type { RequestGuards } from "../request-guards/requestGuardRunner.js";
-import type { BrowserRequestControllerStoreAccess } from "./browserRequestControllerState.js";
 
 interface BrowserRequestControllerSectionsOptions {
   cleanup: BrowserCleanupActions;
-  controllerState: BrowserRequestControllerStoreAccess;
   guards: RequestGuards;
 }
 
 export function buildBrowserRequestControllerSections({
   cleanup,
-  controllerState,
   guards,
 }: BrowserRequestControllerSectionsOptions) {
   return {
@@ -26,8 +25,8 @@ export function buildBrowserRequestControllerSections({
       isCurrentDirectJumpRequest: guards.isCurrentDirectJumpRequest,
     },
     focus: {
-      setFocusedRowId: controllerState.setFocusedRowId,
-      setSelectedIndexAnchor: controllerState.setSelectedIndexAnchor,
+      setFocusedRowId,
+      setSelectedIndexAnchor,
     },
     loadAll: {
       beginLoadAllRequest: guards.beginLoadAllRequest,
@@ -42,7 +41,7 @@ export function buildBrowserRequestControllerSections({
       beginObjectDetailsLoad: cleanup.beginObjectDetailsLoad,
       isCurrentObjectDetailsLoad: cleanup.isCurrentObjectDetailsLoad,
       nextPreviewRequestId: () => guards.nextRequestId("preview"),
-      setObjectDetailsRequest: controllerState.setObjectDetailsRequest,
+      setObjectDetailsRequest,
     },
     pageList: {
       beginPageListRequest: guards.beginPageListRequest,
@@ -53,7 +52,6 @@ export function buildBrowserRequestControllerSections({
       isPrefetchContinuationActive: guards.isPrefetchContinuationActive,
       setPrefetchContinuation: guards.setPrefetchContinuation,
     },
-    state: controllerState.state,
     tabActivation: {
       beginTabActivationRequest: guards.beginTabActivationRequest,
       isCurrentTabActivationRequest: guards.isCurrentTabActivationRequest,

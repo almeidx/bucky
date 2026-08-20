@@ -54,12 +54,20 @@ export function useObjectDetailsState(): ObjectDetailsState {
   return useSelector(objectDetailsStore);
 }
 
+export function getInspectorDetails(): HeadObjectDetails | undefined {
+  return objectDetailsStore.state.inspector;
+}
+
 export function useInspectorDetails(): HeadObjectDetails | undefined {
   return useSelector(objectDetailsStore, (state) => state.inspector);
 }
 
 export function useObjectPreview(): PreviewResult | undefined {
   return useSelector(objectDetailsStore, (state) => state.preview);
+}
+
+export function isObjectPreviewOpen(): boolean {
+  return Boolean(objectDetailsStore.state.preview);
 }
 
 export function useObjectPreviewOpen(): boolean {

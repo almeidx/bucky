@@ -89,7 +89,7 @@ function inspectorOptions({
   inspector?: HeadObjectDetails;
 } = {}): InspectorPanelActionsOptions {
   return {
-    inspector,
+    inspector: () => inspector,
     copyBucketName: vi.fn<() => void>(),
     copyInspectorRawKey: vi.fn<() => void>(),
     copyInspectorS3Uri: vi.fn<() => void>(),

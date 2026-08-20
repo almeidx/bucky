@@ -27,7 +27,7 @@ export function renderController(overrides: Partial<ControllerOptions> = {}) {
 export function defaultOptions(): ControllerOptions {
   return {
     closeContextMenus: vi.fn<() => void>(),
-    dialogOpen: false,
+    dialogOpen: () => false,
     setInspector: vi.fn<ControllerOptions["setInspector"]>(),
     setPreview: vi.fn<ControllerOptions["setPreview"]>(),
   };

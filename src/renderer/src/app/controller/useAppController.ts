@@ -4,7 +4,7 @@ import type { RendererSnapshot } from "../../../../shared/types.js";
 import type { AppShell } from "../../components/app/AppShell.js";
 import { buildAppShellProps } from "../../components/app/appRenderProps.js";
 import { closeContextMenus } from "../../state/contextMenuStore.js";
-import { useDialogState } from "../../state/dialogStore.js";
+import { isDialogOpen } from "../../state/dialogStore.js";
 import { useRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { useThemeModeSync } from "../../state/themeModeStore.js";
 import {
@@ -77,13 +77,12 @@ interface AppControllerState {
 }
 
 export function useAppControllerState(): AppControllerState {
-  const dialog = useDialogState();
   const snapshot = useRendererSnapshot();
   const refs = useAppControllerRefs();
-  const store = useAppStoreLifecycle({ snapshot });
+  const store = useAppStoreLifecycle();
   const browserRequests = useBrowserRequestController({
     closeContextMenus,
-    dialogOpen: dialog.kind !== "none",
+    dialogOpen: isDialogOpen,
     setInspector: store.setInspector,
     setPreview: store.setPreview,
   });
