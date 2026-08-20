@@ -37,6 +37,14 @@ Diff across the whole pass: 694 files changed, 9,566 insertions, 11,507 deletion
 LOC falls much less than file count, which is the point: almost everything removed was
 import blocks, export lines and file headers rather than logic.
 
+One caveat on reading the diff: the merge tooling emits combined
+`import { type X, y } from "…"` where the original files had a separate
+`import type { X }` line, so `import type {` falls 3,160 → 2,405 and `import { type`
+rises 31 → 362. Both forms are type-only and erase identically (`verbatimModuleSyntax`
+is off, and oxfmt/oxlint accept either), but it is restyling rather than removal: of the
+338 surviving files this pass touches, **96 differ only in import formatting**. Worth
+skimming past rather than reviewing.
+
 ### Dependencies
 
 |                        |     Before | After |
