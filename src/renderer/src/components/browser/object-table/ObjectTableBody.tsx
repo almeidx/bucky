@@ -4,7 +4,6 @@ import type { MouseEvent, ReactElement } from "react";
 import { TableBody } from "#components/ui/table";
 import type { ObjectRow } from "../../../../../shared/types.js";
 import { ObjectTableRow } from "./ObjectTableRow.js";
-import { VirtualPaddingRow } from "./ObjectTableVirtualPaddingRow.js";
 import type { ObjectTableVirtualRow } from "./objectTableTypes.js";
 
 export interface ObjectTableBodyProps {
@@ -68,5 +67,18 @@ export function ObjectTableBody({
       })}
       {bottomPadding > 0 && <VirtualPaddingRow colSpan={columnCount} height={bottomPadding} />}
     </TableBody>
+  );
+}
+
+interface VirtualPaddingRowProps {
+  colSpan: number;
+  height: number;
+}
+
+function VirtualPaddingRow({ colSpan, height }: VirtualPaddingRowProps): ReactElement {
+  return (
+    <tr aria-hidden="true" className="virtual-padding-row">
+      <td aria-label="Virtual scroll spacer" colSpan={colSpan} style={{ height }} />
+    </tr>
   );
 }

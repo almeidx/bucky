@@ -7,10 +7,7 @@ import {
   tagDialog,
 } from "./objectDetailSubmitStateTestHelpers.js";
 import { createTagHarness, type StartTagEdit } from "./tagSubmitActionRunnerTestHelpers.js";
-import {
-  closeCompletedTagSubmitDialog,
-  closeStaleTagSubmitDialog,
-} from "./tagSubmitLifecycleState.js";
+import { closeCompletedTagSubmitDialog, closeStaleTagSubmitDialog } from "./tagSubmitState.js";
 
 describe("tagSubmitActionRunner guards", () => {
   it("ignores non-tag dialogs", async () => {

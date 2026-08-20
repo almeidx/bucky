@@ -5,7 +5,6 @@ import type {
   UpdateConnectionInput,
 } from "../../../../shared/types.js";
 import type { ConnectionFormValues } from "../../components/connections/connectionFormTypes.js";
-import { stringOrUndefined } from "../state/optionalStringState.js";
 
 export type ConnectionSaveRequest =
   | { kind: "create"; input: CreateConnectionInput }
@@ -73,4 +72,9 @@ export function parsePinnedBuckets(value: string): string[] {
     .split(/[,\n]/u)
     .map((bucket) => bucket.trim())
     .filter(Boolean);
+}
+
+export function stringOrUndefined(value: string | undefined): string | undefined {
+  const trimmed = value?.trim() ?? "";
+  return trimmed ? trimmed : undefined;
 }

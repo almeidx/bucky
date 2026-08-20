@@ -1,7 +1,6 @@
 import { formatCount } from "../../../../shared/modelFormatting.js";
 import type { DialogState } from "../../state/dialogStore.js";
 import { userActionErrorMessage } from "../../app/state/appErrorState.js";
-import { suggestedRowSoftCeiling } from "./rowSoftCeilingSuggestionState.js";
 
 export type RowCeilingDialogState = Extract<DialogState, { kind: "row-ceiling" }>;
 
@@ -46,4 +45,8 @@ export function rowSoftCeilingSaveFailureStatus(error: unknown): string {
 
 export function rowSoftCeilingSavedStatus(nextCeiling: number): string {
   return `Row soft ceiling raised to ${formatCount(nextCeiling)} rows.`;
+}
+
+export function suggestedRowSoftCeiling(loadedCount: number, ceiling: number): number {
+  return Math.max(loadedCount + 1000, ceiling + 1000, ceiling * 2);
 }
