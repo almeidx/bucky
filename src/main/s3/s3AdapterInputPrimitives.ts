@@ -1,4 +1,5 @@
 import { SINGLE_COPY_LIMIT_BYTES } from "../../shared/constants.js";
+import { isRecord } from "../../shared/guards.js";
 
 export function normalizeAdapterRequiredString(value: unknown, label: string): string {
   if (typeof value !== "string") {
@@ -53,6 +54,4 @@ export function normalizeAdapterContinuationToken(value: unknown): string {
   return value.trim();
 }
 
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value && typeof value === "object" && !Array.isArray(value));
-}
+export { isRecord };

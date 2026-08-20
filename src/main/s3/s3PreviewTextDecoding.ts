@@ -1,6 +1,6 @@
 import { detect } from "chardet";
 import { decode } from "iconv-lite";
-import { sanitizeControlText } from "../../shared/model.js";
+import { sanitizeControlText } from "../../shared/modelTextEscaping.js";
 
 export function decodePreviewText(
   bytes: Buffer,

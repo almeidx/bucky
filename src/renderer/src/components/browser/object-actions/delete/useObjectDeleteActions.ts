@@ -8,9 +8,18 @@ import type {
 import type { DialogState, DialogStateUpdater } from "../../../../state/dialogStore.js";
 import type { ObjectDetailsUpdater } from "../../../../state/objectDetailsStore.js";
 import type { ObjectPageState, ObjectPageUpdater } from "../../../../state/objectPageStore.js";
-import { createObjectDeleteActions, type ObjectDeleteActions } from "./objectDeleteActionRunner.js";
 import type { ObjectDetailsActions } from "../../details/useObjectDetailsActions.js";
-import { useOptimisticDeleteActions } from "./useOptimisticDeleteActions.js";
+import { createObjectDeleteActions, type ObjectDeleteActions } from "./objectDeleteActionRunner.js";
+import { createOptimisticDeleteActionRunner } from "./optimisticDeleteActionRunner.js";
+import type {
+  OptimisticDeleteActions,
+  OptimisticDeleteActionsOptions,
+} from "./optimisticDeleteActionTypes.js";
+export type { ObjectDeleteActions } from "./objectDeleteActionRunner.js";
+export type {
+  OptimisticDeleteActions,
+  OptimisticDeleteApi,
+} from "./optimisticDeleteActionTypes.js";
 
 type FocusUpdater<T extends number | string> =
   | T
@@ -37,8 +46,6 @@ interface DeleteActionsOptions {
   setInspector(update: ObjectDetailsUpdater<HeadObjectDetails>): void;
   setObjectPage(update: ObjectPageUpdater): void;
 }
-
-export type { ObjectDeleteActions } from "./objectDeleteActionRunner.js";
 
 export function useObjectDeleteActions({
   activeTab,
@@ -81,4 +88,10 @@ export function useObjectDeleteActions({
     setDialog,
     setObjectPage,
   });
+}
+
+export function useOptimisticDeleteActions(
+  options: OptimisticDeleteActionsOptions,
+): OptimisticDeleteActions {
+  return createOptimisticDeleteActionRunner(options);
 }

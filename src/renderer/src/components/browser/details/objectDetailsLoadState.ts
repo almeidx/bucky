@@ -7,7 +7,7 @@ import {
   normalizedProviderError,
   objectDetailsErrorMarksBucketError,
 } from "../../../app/state/appErrorState.js";
-import { isActiveDialogSource } from "../../../utils/appHelpers.js";
+import { isActiveDialogSource } from "../../../state/dialogSourceActiveGuards.js";
 import type { DialogSource } from "../../../state/dialogSources.js";
 import type { ObjectPageState } from "../../../state/objectPageStore.js";
 

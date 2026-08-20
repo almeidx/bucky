@@ -8,7 +8,7 @@ import type {
 } from "../../../../../../shared/types.js";
 import type { ObjectPageState } from "../../../../state/objectPageStore.js";
 
-export const optimisticDeleteConnectionId = "connection-1" as ConnectionId;
+const optimisticDeleteConnectionId = "connection-1" as ConnectionId;
 export const optimisticDeleteTabId = "tab-1" as TabId;
 
 export const deletedRow: ObjectRow = {

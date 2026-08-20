@@ -8,21 +8,23 @@ import {
   connectionMetadata,
   rendererSnapshot,
 } from "./connectionEditorActionRunnerTestFixtures.js";
+import { refreshedConnectionForValidation } from "./connectionEditorDialogState.js";
+import {
+  connectionTestFailureState,
+  isPlaintextConsentRequiredError,
+} from "./connectionEditorFailureState.js";
 import {
   connectionInputFromValues,
   connectionSaveRequest,
   connectionSecretFromValues,
-  connectionTestFailureState,
   createConnectionInputFromValues,
-  isPlaintextConsentRequiredError,
   parsePinnedBuckets,
-  refreshedConnectionForValidation,
   updateConnectionInputFromValues,
-} from "./connectionEditorState.js";
+} from "./connectionEditorInputState.js";
 import {
   connectionEditorValidationStartState,
   type ConnectionEditorValidationStartState,
-} from "./connectionEditorValidationStartState.js";
+} from "./connectionEditorValidationAction.js";
 
 const checkedAt = "2026-06-21T12:30:00.000Z";
 

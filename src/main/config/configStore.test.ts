@@ -2,7 +2,7 @@ import { chmod, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promis
 import { join } from "node:path";
 import { parse } from "smol-toml";
 import { describe, expect, it, vi } from "vitest";
-import { defaultConfig } from "../../shared/model.js";
+import { defaultConfig } from "../../shared/modelDefaults.js";
 import { ConfigStore } from "./configStore.js";
 import { createConnectionInput, useTempConfigDir } from "./configStoreTestHarness.js";
 
@@ -189,31 +189,36 @@ rowSoftCeiling = 9000
       expect(loaded.verboseLogging).toBe(true);
     });
 
-    it("retries a deferred corrupt-config backup before the next overwrite", async () => {
-      const corruptContent = "[[connections]\nnot toml";
-      await writeFile(temp.paths.configFile, corruptContent);
-      // Denying write on the containing directory makes the preserve-aside rename fail
-      // with a real, transient-style EACCES instead of mocking fs.
-      await chmod(temp.root, 0o500);
-      const logger = { warn: vi.fn<(message: string, detail?: unknown) => void>() };
-      const store = new ConfigStore(temp.paths, logger);
+    // Root ignores directory permission bits, so the chmod below cannot produce the
+    // EACCES this test needs to observe the deferred-backup retry.
+    it.skipIf(process.getuid?.() === 0)(
+      "retries a deferred corrupt-config backup before the next overwrite",
+      async () => {
+        const corruptContent = "[[connections]\nnot toml";
+        await writeFile(temp.paths.configFile, corruptContent);
+        // Denying write on the containing directory makes the preserve-aside rename fail
+        // with a real, transient-style EACCES instead of mocking fs.
+        await chmod(temp.root, 0o500);
+        const logger = { warn: vi.fn<(message: string, detail?: unknown) => void>() };
+        const store = new ConfigStore(temp.paths, logger);
 
-      const loaded = await store.load();
-      await chmod(temp.root, 0o700);
+        const loaded = await store.load();
+        await chmod(temp.root, 0o700);
 
-      expect(loaded).toEqual(defaultConfig());
-      expect(await readFile(temp.paths.configFile, "utf8")).toBe(corruptContent);
+        expect(loaded).toEqual(defaultConfig());
+        expect(await readFile(temp.paths.configFile, "utf8")).toBe(corruptContent);
 
-      await store.setVerboseLogging(true);
+        await store.setVerboseLogging(true);
 
-      const entries = await readdir(temp.root);
-      const backups = entries.filter((name) => name.startsWith("config.toml.corrupt-"));
-      expect(backups).toHaveLength(1);
-      expect(await readFile(join(temp.root, backups[0]!), "utf8")).toBe(corruptContent);
-      const rawConfig = await readFile(temp.paths.configFile, "utf8");
-      expect((parse(rawConfig) as { verboseLogging: boolean }).verboseLogging).toBe(true);
-      expect(logger.warn).toHaveBeenCalledTimes(2);
-    });
+        const entries = await readdir(temp.root);
+        const backups = entries.filter((name) => name.startsWith("config.toml.corrupt-"));
+        expect(backups).toHaveLength(1);
+        expect(await readFile(join(temp.root, backups[0]!), "utf8")).toBe(corruptContent);
+        const rawConfig = await readFile(temp.paths.configFile, "utf8");
+        expect((parse(rawConfig) as { verboseLogging: boolean }).verboseLogging).toBe(true);
+        expect(logger.warn).toHaveBeenCalledTimes(2);
+      },
+    );
   });
 
   describe("connection upserts", () => {

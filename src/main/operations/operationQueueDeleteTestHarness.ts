@@ -1,12 +1,14 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { vi } from "vitest";
-import type { ConnectionId } from "../../shared/types.js";
-import type { Logger } from "../logging/logger.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 
-export { waitForCondition, waitForReport } from "./operationQueueTestUtils.js";
-
-export const connectionId = "conn" as ConnectionId;
+export {
+  connectionId,
+  deferred,
+  makeLogger,
+  waitForCondition,
+  waitForReport,
+} from "./operationQueueTestUtils.js";
 
 export function makeAdapter(overrides: Partial<S3Adapter> = {}): S3Adapter {
   return {
@@ -31,18 +33,4 @@ export function makeAdapter(overrides: Partial<S3Adapter> = {}): S3Adapter {
     rewriteMetadata: vi.fn(async () => undefined),
     ...overrides,
   } as unknown as S3Adapter;
-}
-
-export function makeLogger(): Logger {
-  return {
-    warn: vi.fn(),
-  } as unknown as Logger;
-}
-
-export function deferred(): { promise: Promise<void>; resolve(): void } {
-  let resolve: () => void = () => undefined;
-  const promise = new Promise<void>((next) => {
-    resolve = next;
-  });
-  return { promise, resolve };
 }

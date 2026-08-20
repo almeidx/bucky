@@ -1,12 +1,16 @@
-import type { OperationId, OperationReport, TransferId } from "../../shared/types.js";
+import { SINGLE_COPY_LIMIT_BYTES } from "../../shared/constants.js";
+import type {
+  OperationId,
+  OperationReport,
+  RenamePlan,
+  RenamePlanItem,
+  TransferId,
+  TransferItem,
+} from "../../shared/types.js";
 import { runDownloadTransferRetry } from "./operationQueueDownloadOperation.js";
-import { renameRetryPlanFromFailedDetails } from "./operationQueueRenameRetryPlan.js";
 import type { OperationQueueRetryHost, OperationRetryContext } from "./operationQueueRetryTypes.js";
-import { prepareTransferForRetry } from "./operationQueueTransferRetryState.js";
 import { runUploadOperation, runUploadTransferRetry } from "./operationQueueUploadOperation.js";
 import { uploadRetryItemsFromFailedDetails } from "./operationQueueUploadRetryItems.js";
-
-export type { OperationQueueRetryHost, OperationRetryContext } from "./operationQueueRetryTypes.js";
 
 export async function retryTransfer(
   host: OperationQueueRetryHost,
@@ -113,4 +117,49 @@ async function retryRenameOperation(
       failedDetails,
     }),
   );
+}
+
+function renameRetryPlanFromFailedDetails(input: {
+  plan: RenamePlan;
+  attemptedItems: RenamePlanItem[];
+  failedDetails: OperationReport["details"];
+}): RenamePlan {
+  const items = input.failedDetails.flatMap((detail) => {
+    if (!detail.targetKey) {
+      return [];
+    }
+    const attempted = input.attemptedItems.find(
+      (item) => item.sourceKey === detail.key && item.destinationKey === detail.targetKey,
+    );
+    const retryItem: RenamePlanItem = {
+      sourceKey: detail.key,
+      destinationKey: detail.targetKey,
+      deleteOriginalAfterCopy:
+        attempted?.deleteOriginalAfterCopy ?? input.plan.operation === "move",
+    };
+    if (attempted?.size !== undefined) {
+      retryItem.size = attempted.size;
+    }
+    return [retryItem];
+  });
+  if (items.length === 0) {
+    throw new Error("Rename report has no failed object moves to retry.");
+  }
+  return {
+    ...input.plan,
+    items,
+    prefixItems: [],
+    requiresMultipartCopy: items.some((item) => (item.size ?? 0) > SINGLE_COPY_LIMIT_BYTES),
+  };
+}
+
+export function prepareTransferForRetry(transfer: TransferItem, operationId: OperationId): void {
+  transfer.operationId = operationId;
+  transfer.status = "queued";
+  transfer.message = "Retry queued.";
+  transfer.error = undefined;
+  transfer.startedAt = undefined;
+  transfer.completedAt = undefined;
+  transfer.bytesDone = 0;
+  transfer.bytesTotal = undefined;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeRenamePlan } from "./operationQueueInputs.js";
+import { normalizeRenamePlan } from "./operationQueueRenameInputs.js";
 
 describe("operation queue rename input normalization", () => {
   it("normalizes rename plans", () => {

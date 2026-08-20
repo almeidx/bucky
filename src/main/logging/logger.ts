@@ -1,7 +1,7 @@
 import { appendFile, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
-import { nowIso } from "../../shared/model.js";
+import { nowIso } from "../../shared/modelDefaults.js";
 import type { DiagnosticEntry } from "../../shared/types.js";
 import { normalizeDiagnosticEntry } from "./loggerDiagnostics.js";
 import { repairLogFileMode, rotateLogIfNeeded } from "./loggerRotation.js";

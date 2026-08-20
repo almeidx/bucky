@@ -178,7 +178,6 @@ EOF
   if [[ "${tls_enabled}" == "1" ]]; then
     cat <<EOF
 export BUCKY_TEST_S3_CUSTOM_CA_BUNDLE=${cert_dir}/ca.pem
-export BUCKY_TEST_S3_SKIP_TLS=1
 EOF
   fi
 }
@@ -240,7 +239,6 @@ run_tests() {
   if [[ "${tls_enabled}" == "1" ]]; then
     env_args+=(
       "BUCKY_TEST_S3_CUSTOM_CA_BUNDLE=${cert_dir}/ca.pem"
-      "BUCKY_TEST_S3_SKIP_TLS=1"
     )
   fi
   env "${env_args[@]}" pnpm run test:integration

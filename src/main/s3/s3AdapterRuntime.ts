@@ -2,11 +2,11 @@ import type { ConnectionId } from "../../shared/types.js";
 import { ConnectionOperationLimiter } from "../operations/connectionOperationLimiter.js";
 import type { ConfigStore } from "../config/configStore.js";
 import { warnBestEffort, type Logger } from "../logging/logger.js";
+import { normalizeAdapterConnectionId } from "./s3AdapterIdentityInputs.js";
 import {
-  normalizeAdapterConnectionId,
   normalizeAdapterRequiredString,
   normalizeMultipartCopyThresholdBytes,
-} from "./s3AdapterInputs.js";
+} from "./s3AdapterInputPrimitives.js";
 import { createS3ClientBundle, type S3ClientBundle } from "./s3ClientFactory.js";
 import { S3AdapterRuntimeHosts } from "./s3AdapterRuntimeHosts.js";
 import type { SecretStore } from "../security/secretStore.js";

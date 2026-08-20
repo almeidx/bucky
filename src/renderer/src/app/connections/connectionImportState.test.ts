@@ -1,15 +1,19 @@
 import { describe, expect, it } from "vitest";
 import type { ImportCandidate } from "../../../../shared/types.js";
 import {
-  connectionImportPlaintextWarningDialogState,
   connectionImportScanFailedDialogState,
   connectionImportScanStartedDialogState,
   connectionImportScanSucceededDialogState,
+} from "./connectionImportDiscoveryDialogState.js";
+import {
   connectionImportSubmitFailedDialogState,
   connectionImportSubmittingDialogState,
+} from "./connectionImportSubmitAction.js";
+import {
+  connectionImportPlaintextWarningDialogState,
   connectionImportWarningDialogState,
   requiresImportHttpWarning,
-} from "./connectionImportState.js";
+} from "./connectionImportSubmitAction.js";
 import {
   awsProdCandidate,
   candidate,

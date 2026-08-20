@@ -17,7 +17,9 @@ export async function commandExists(command: string): Promise<boolean> {
     }
   }
   return new Promise((resolve) => {
-    const child = spawn("sh", ["-c", `command -v ${command}`]);
+    // The name goes in as a positional argument, never interpolated into the
+    // script, so a command name can never be read as shell syntax.
+    const child = spawn("sh", ["-c", 'command -v "$1"', "sh", command]);
     child.on("close", (code) => resolve(code === 0));
     child.on("error", () => resolve(false));
   });

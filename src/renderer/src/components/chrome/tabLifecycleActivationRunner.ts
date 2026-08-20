@@ -1,5 +1,5 @@
 import type { AppState, BrowseTabState } from "../../../../shared/types.js";
-import { connectionSelectionSourceFromTab } from "../../utils/appHelpers.js";
+import { connectionSelectionSourceFromTab } from "../../state/dialogSourceFactories.js";
 import { completeTabActivation } from "./tabLifecycleActivationCompletion.js";
 import type { TabLifecycleActionsOptions } from "./tabLifecycleActionTypes.js";
 import {

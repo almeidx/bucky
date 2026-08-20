@@ -2,7 +2,6 @@ import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/pr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { APP_NAME, APP_VERSION } from "../../shared/constants.js";
 
 const electronMock = vi.hoisted(() => ({
   app: {
@@ -12,7 +11,7 @@ const electronMock = vi.hoisted(() => ({
 
 vi.mock("electron", () => electronMock);
 
-import { appUserAgent, createAppPaths, pathExists, sweepTemp } from "./paths.js";
+import { createAppPaths, sweepTemp } from "./paths.js";
 
 describe("app paths", () => {
   const previousConfigHome = process.env.XDG_CONFIG_HOME;
@@ -107,19 +106,6 @@ describe("app paths", () => {
       }
     } finally {
       electronMock.app.getPath.mockImplementation((name) => `/unused/${name}`);
-      await rm(root, { recursive: true, force: true });
-    }
-  });
-
-  it("checks path existence and formats the app user agent", async () => {
-    const root = await mkdtemp(join(tmpdir(), "bucky-path-exists-"));
-    try {
-      expect(await pathExists(root)).toBe(true);
-      expect(await pathExists(join(root, "missing"))).toBe(false);
-      expect(appUserAgent()).toBe(
-        `${APP_NAME}/${APP_VERSION} Electron/${process.versions.electron ?? "unknown"}`,
-      );
-    } finally {
       await rm(root, { recursive: true, force: true });
     }
   });

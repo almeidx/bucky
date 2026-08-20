@@ -10,10 +10,10 @@ import type { DownloadDialogState } from "../../state/dialogStore.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
 
 export const connectionId = "connection-1" as ConnectionId;
-export const tabId = "tab-1" as TabId;
-export const operationId = "operation-1" as OperationId;
+const tabId = "tab-1" as TabId;
+const operationId = "operation-1" as OperationId;
 
-export const source: DialogSource = {
+const source: DialogSource = {
   tabId,
   connectionId,
   bucket: "example-backups",

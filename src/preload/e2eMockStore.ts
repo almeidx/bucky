@@ -10,13 +10,8 @@ import type {
   TransferItem,
   UpdateConnectionInput,
 } from "../shared/types.js";
-import {
-  makeFirstRunState,
-  makeReport,
-  makeSnapshot,
-  makeState,
-  makeTransferStressFixtures,
-} from "./e2eMockFixtures.js";
+import { makeReport, makeTransferStressFixtures } from "./e2eMockOperationFixtures.js";
+import { makeFirstRunState, makeSnapshot, makeState } from "./e2eMockSnapshotFixtures.js";
 import {
   addMockConnection,
   rememberMockBucketRegion,

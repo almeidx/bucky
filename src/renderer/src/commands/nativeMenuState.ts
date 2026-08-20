@@ -4,7 +4,7 @@ import type {
   ConnectionMetadata,
   NativeMenuState,
 } from "../../../shared/types.js";
-import { isObjectContextKeyboardFocus } from "../shortcuts/appKeyboardShortcutResolution.js";
+import { isObjectContextKeyboardFocus } from "../shortcuts/appKeyboardShortcutResolutionGuards.js";
 import { isEditableTarget } from "../shortcuts/appKeyboardShortcutHelpers.js";
 import { hasOpenAppTransientSurfaceElement } from "../shortcuts/appKeyboardShortcutSurfaceGuards.js";
 

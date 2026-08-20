@@ -7,7 +7,7 @@ import { Dialog, DialogContent } from "#components/ui/dialog";
 import { makeSnapshot, makeState } from "../../test/appTestFixtures.js";
 import { ConnectionFieldError } from "./ConnectionFieldError.js";
 import { ConnectionFormActions } from "./ConnectionFormActions.js";
-import { ConnectionFormHeader } from "./ConnectionFormHeader.js";
+import { ConnectionFormHeader } from "./ConnectionFormSections.js";
 import { ConnectionImportWarningMessage } from "./ConnectionImportWarningMessage.js";
 import { ConnectionSecurityWarnings } from "./ConnectionSecurityWarnings.js";
 import { ConnectionValidationResult } from "./ConnectionValidationResult.js";

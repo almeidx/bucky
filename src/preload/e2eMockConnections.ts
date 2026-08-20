@@ -1,5 +1,5 @@
-import { maskAccessKey } from "../shared/model.js";
-import { CUSTOM_PROVIDER_TEMPLATE, PROVIDER_TEMPLATES } from "../shared/providers.js";
+import { maskAccessKey } from "../shared/modelPathHelpers.js";
+import { CUSTOM_PROVIDER_TEMPLATE, PROVIDER_TEMPLATES } from "../shared/providerTemplates.js";
 import type {
   AddressingMode,
   ConnectionId,
@@ -9,7 +9,7 @@ import type {
   SecretPayload,
   UpdateConnectionInput,
 } from "../shared/types.js";
-import { e2eTimestamp } from "./e2eMockFixtures.js";
+import { e2eTimestamp } from "./e2eMockFixtureConstants.js";
 
 export function buildCreatedConnection(
   input: CreateConnectionInput,

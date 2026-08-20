@@ -8,12 +8,9 @@ import type {
 } from "../../shared/types.js";
 import type { ConfigStore } from "../config/configStore.js";
 import type { Logger } from "../logging/logger.js";
-import {
-  createConnectionStateHost,
-  createObjectCopyHost,
-  createPreviewOperationsHost,
-  type S3AdapterHostContext,
-} from "./s3AdapterHosts.js";
+import { createConnectionStateHost } from "./s3AdapterRuntimeHosts.js";
+import type { S3AdapterHostContext } from "./s3AdapterHostContext.js";
+import { createObjectCopyHost, createPreviewOperationsHost } from "./s3AdapterObjectHosts.js";
 import {
   S3AdapterRuntimeHosts,
   type S3AdapterFacadeBoundary,

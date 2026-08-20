@@ -1,14 +1,22 @@
 import type { BuckyApi } from "../../../../../../preload/api.js";
-import type { BrowseTabState } from "../../../../../../shared/types.js";
-import { isRenameDisabled } from "../../../dialogs/renameDialogSubmitState.js";
-import type { DialogState, DialogStateUpdater } from "../../../../state/dialogStore.js";
+import { buildRenamePlan } from "../../../../../../shared/modelRenamePlan.js";
+import type { BrowseTabState, ObjectRow, RenamePlan } from "../../../../../../shared/types.js";
+import type {
+  DialogState,
+  DialogStateUpdater,
+  RenameDialogState,
+} from "../../../../state/dialogStore.js";
 import type { ObjectPageUpdater } from "../../../../state/objectPageStore.js";
+import { isRenameDisabled } from "../../../dialogs/renameDialogSubmitState.js";
+import {
+  singleObjectRenamePlan,
+  singleObjectRenameRow,
+} from "../../../dialogs/singleObjectRenameState.js";
 import {
   closeMatchingRenameDialog,
   closeStaleRenameDialog,
-  objectRenamePlanForDialog,
   renameStartFailedStatus,
-} from "./objectRenameActionHelpers.js";
+} from "./objectRenameDialogLifecycleState.js";
 import type { OptimisticRenameActions } from "./optimisticRenameActionRunner.js";
 
 export type ObjectRenameApi = Pick<BuckyApi, "startRename">;
@@ -67,4 +75,30 @@ export function createObjectRenameActionRunner({
   }
 
   return { confirmRename };
+}
+
+export interface ObjectRenamePlanResult {
+  plan: RenamePlan;
+  singleObject?: ObjectRow;
+}
+
+export function objectRenamePlanForDialog(dialog: RenameDialogState): ObjectRenamePlanResult {
+  const singleObject = singleObjectRenameRow(dialog);
+  return {
+    singleObject,
+    plan:
+      (singleObject ? singleObjectRenamePlan(dialog, singleObject) : undefined) ??
+      buildRenamePlan({
+        sourceBucket: dialog.source.bucket,
+        destinationBucket: dialog.destinationBucket || dialog.source.bucket,
+        sourcePrefix: dialog.rows.some((row) => row.type === "prefix")
+          ? dialog.rows.find((row) => row.type === "prefix")?.key
+          : undefined,
+        currentPrefix: dialog.source.prefix,
+        destinationPrefix: dialog.destinationPrefix,
+        operation: dialog.operation,
+        remoteConflictPolicy: dialog.remoteConflictPolicy,
+        rows: dialog.rows,
+      }),
+  };
 }

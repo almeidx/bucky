@@ -8,7 +8,6 @@ import type {
 
 export type {
   ObjectSelectionActionRunnerOptions,
-  ObjectSelectionActions,
   PointerSelectionModifiers,
 } from "./objectSelectionActionTypes.js";
 

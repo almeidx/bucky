@@ -1,17 +1,20 @@
 import type { SafeStorage } from "electron";
-import type { ConnectionMetadata, SecretPayload } from "../../shared/types.js";
-import type { ConfigStore } from "../config/configStore.js";
 import { PLAINTEXT_CONSENT_REQUIRED_ERROR, SERVICE_NAME } from "../../shared/constants.js";
-import { normalizeSecretPayload } from "./secretPayloadNormalization.js";
-import {
-  normalizePlaintextSecret,
-  parseKeyringSecret,
-  writePlaintextSecret,
-} from "./secretStorePlaintext.js";
+import { nowIso } from "../../shared/modelDefaults.js";
+import type {
+  ConnectionMetadata,
+  SecretPayload,
+  StoredPlaintextSecret,
+} from "../../shared/types.js";
+import type { ConfigStore } from "../config/configStore.js";
 import {
   decodeSafeStorageCiphertext,
   encodeSafeStorageCiphertext,
 } from "./safeStorageCiphertext.js";
+import {
+  normalizeCredentialTimestamp,
+  normalizeSecretPayload,
+} from "./secretPayloadNormalization.js";
 
 interface KeytarModule {
   getPassword(service: string, account: string): Promise<string | null>;
@@ -317,4 +320,33 @@ function hasSameSafeStorageSecret(left: ConnectionMetadata, right: ConnectionMet
     left.safeStorageSecret?.version === right.safeStorageSecret?.version &&
     left.safeStorageSecret?.ciphertext === right.safeStorageSecret?.ciphertext
   );
+}
+
+export function writePlaintextSecret(connection: ConnectionMetadata, secret: SecretPayload): void {
+  connection.secretStorage = "plaintext";
+  connection.plaintextSecret = {
+    ...secret,
+    disclosureAcceptedAt: nowIso(),
+  };
+}
+
+export function parseKeyringSecret(raw: string): SecretPayload | undefined {
+  try {
+    return normalizeSecretPayload(JSON.parse(raw) as unknown);
+  } catch {
+    return undefined;
+  }
+}
+
+export function normalizePlaintextSecret(value: unknown): SecretPayload | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return undefined;
+  }
+  const disclosure = normalizeCredentialTimestamp(
+    (value as Partial<StoredPlaintextSecret>).disclosureAcceptedAt,
+  );
+  if (!disclosure) {
+    return undefined;
+  }
+  return normalizeSecretPayload(value);
 }

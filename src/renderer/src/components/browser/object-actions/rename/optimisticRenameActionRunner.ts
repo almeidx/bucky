@@ -1,16 +1,19 @@
-import type { ObjectRow, RenamePlan } from "../../../../../../shared/types.js";
-import { isActiveDialogSource } from "../../../../utils/appHelpers.js";
+import { escapeKeyForDisplay } from "../../../../../../shared/modelObjectRows.js";
+import type { HeadObjectDetails, ObjectRow, RenamePlan } from "../../../../../../shared/types.js";
 import type { RenameDialogState } from "../../../../state/dialogStore.js";
+import type { ObjectDetailsUpdater } from "../../../../state/objectDetailsStore.js";
+import { isActiveDialogSource } from "../../../../state/dialogSourceActiveGuards.js";
 import type {
   OptimisticRenameActions,
   OptimisticRenameActionsOptions,
 } from "./optimisticRenameActionTypes.js";
 import { applyOptimisticRenameLoadedRowActions } from "./optimisticRenameLoadedRowActions.js";
-import { applyOptimisticRenameRetargetEffects } from "./optimisticRenameRetargetEffects.js";
 import { persistOptimisticRenameSelection } from "./optimisticRenameSelectionPersistence.js";
 import { optimisticRenameSelectionPatch } from "./optimisticRenameSelectionState.js";
-import { optimisticRenameTarget } from "./optimisticRenameTargetState.js";
-
+import {
+  optimisticRenameTarget,
+  type OptimisticRenameTarget,
+} from "./optimisticRenameTargetState.js";
 export type {
   OptimisticRenameActions,
   OptimisticRenameActionsOptions,
@@ -82,4 +85,41 @@ export function createOptimisticRenameActionRunner({
   }
 
   return { applyOptimisticSingleObjectRename };
+}
+
+interface OptimisticRenameRetargetEffectsOptions {
+  renamePreviewKey(sourceKey: string, destinationKey: string): void;
+  row: ObjectRow;
+  setInspector(update: ObjectDetailsUpdater<HeadObjectDetails>): void;
+  sourceBucket: string;
+  target: OptimisticRenameTarget;
+}
+
+export function applyOptimisticRenameRetargetEffects({
+  renamePreviewKey,
+  row,
+  setInspector,
+  sourceBucket,
+  target,
+}: OptimisticRenameRetargetEffectsOptions): void {
+  setInspector((current) =>
+    optimisticRenameInspectorDetails(current, row.key, target.destinationKey, sourceBucket),
+  );
+  renamePreviewKey(row.key, target.destinationKey);
+}
+
+export function optimisticRenameInspectorDetails(
+  current: HeadObjectDetails | undefined,
+  sourceKey: string,
+  destinationKey: string,
+  bucket: string,
+): HeadObjectDetails | undefined {
+  return current?.key === sourceKey
+    ? {
+        ...current,
+        key: destinationKey,
+        escapedKey: escapeKeyForDisplay(destinationKey),
+        s3Uri: `s3://${bucket}/${destinationKey}`,
+      }
+    : current;
 }

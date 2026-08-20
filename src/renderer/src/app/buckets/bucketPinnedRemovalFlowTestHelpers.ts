@@ -4,7 +4,7 @@ import { expect } from "vitest";
 import type { AppState } from "../../../../shared/types.js";
 import { makeSnapshot, makeState } from "../../test/appTestHarness.js";
 
-export const missingPinnedBucketName = "missing-archive";
+const missingPinnedBucketName = "missing-archive";
 
 export function connectionWithMissingPinnedBucket(state: AppState = makeState()) {
   const connection = makeSnapshot(state).config.connections[0]!;

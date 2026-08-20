@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { connectionConcurrency } from "../../shared/model.js";
+import { connectionConcurrency } from "../../shared/modelDefaults.js";
 import type { ConnectionId, OperationReport } from "../../shared/types.js";
 import { OperationQueue } from "./operationQueue.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";

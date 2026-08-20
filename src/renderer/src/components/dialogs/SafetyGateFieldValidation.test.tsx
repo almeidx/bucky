@@ -4,7 +4,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { afterEach, describe, expect, it } from "vitest";
-import { deleteConfirmationPlan } from "../../../../shared/model.js";
+import { deleteConfirmationPlan } from "../../../../shared/modelPlans.js";
 import { AlertDialog, AlertDialogContent } from "#components/ui/alert-dialog";
 import type { DialogState, RenameDialogState } from "../../state/dialogStore.js";
 import { BatchRenameTypedConfirmation } from "./BatchRenameTypedConfirmation.js";

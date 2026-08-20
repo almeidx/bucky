@@ -1,5 +1,5 @@
 import type { ObjectRow } from "../../../shared/types.js";
-import { userActionErrorMessage } from "../utils/appHelpers.js";
+import { userActionErrorMessage } from "../app/state/appErrorState.js";
 import type { CopyContextSource } from "../state/dialogSources.js";
 import type { ObjectPageState } from "../state/objectPageStore.js";
 

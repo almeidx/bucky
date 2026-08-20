@@ -10,7 +10,7 @@ import type {
   TabId,
 } from "../../../../shared/types.js";
 import type { ObjectPageState, ObjectPageUpdater } from "../../state/objectPageStore.js";
-import { createPrefixPrefetchActions } from "./prefixPrefetchRunner.js";
+import { createPrefixPrefetchActions } from "./usePrefixPageListActions.js";
 import type { PrefixPrefetchActionsOptions } from "./prefixPrefetchTypes.js";
 import { createRefreshPrefixAction } from "./prefixRefreshAction.js";
 import type { PrefixRefreshActionsOptions } from "./prefixRefreshTypes.js";
@@ -24,7 +24,7 @@ export type UpdateVisibleBucketStatus = (
 ) => void;
 
 export const connectionId = "connection-1" as ConnectionId;
-export const tabId = "tab-1" as TabId;
+const tabId = "tab-1" as TabId;
 
 export const existingRow: ObjectRow = {
   id: "object:logs/existing.log",

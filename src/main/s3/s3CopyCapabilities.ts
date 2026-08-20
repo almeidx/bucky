@@ -1,4 +1,4 @@
-import { isCloudflareR2Endpoint } from "../../shared/providers.js";
+import { isCloudflareR2Endpoint } from "../../shared/providerInference.js";
 import type { ConnectionMetadata } from "../../shared/types.js";
 
 export interface ProviderCapabilities {

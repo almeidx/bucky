@@ -1,8 +1,9 @@
 import { PutObjectCommand } from "@aws-sdk/client-s3";
-import { createObjectKey, makeObjectRow } from "../../shared/model.js";
+import { createObjectKey } from "../../shared/modelCreateObject.js";
+import { makeObjectRow } from "../../shared/modelObjectRows.js";
 import type { CreateObjectRequest, NormalizedError, ObjectRow } from "../../shared/types.js";
 import { normalizeError } from "../errors/errors.js";
-import { normalizeAdapterCreateObjectInput } from "./s3AdapterInputs.js";
+import { normalizeAdapterCreateObjectInput } from "./s3AdapterMutationInputs.js";
 import type { S3ObjectDataHost } from "./s3ObjectDataOperationTypes.js";
 import { normalizeOptionalProviderString } from "./s3ProviderValues.js";
 

@@ -1,4 +1,4 @@
-import { createId, nowIso } from "../../shared/model.js";
+import { createId, nowIso } from "../../shared/modelDefaults.js";
 import type { NormalizedError, OperationDetail, OperationReport } from "../../shared/types.js";
 import { normalizeError } from "../errors/errors.js";
 

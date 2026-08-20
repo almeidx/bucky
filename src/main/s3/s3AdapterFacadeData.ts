@@ -1,5 +1,6 @@
 import type { ConnectionId, DeleteObjectOutcome } from "../../shared/types.js";
-import type { AdapterPutObjectInput, S3OperationOptions } from "./s3AdapterInputs.js";
+import type { S3OperationOptions } from "./s3AdapterIdentityInputs.js";
+import type { AdapterPutObjectInput } from "./s3AdapterMutationInputs.js";
 import type { S3AdapterFacadeBoundary, S3AdapterRuntime } from "./s3AdapterRuntime.js";
 import {
   deleteObjectsOperation,

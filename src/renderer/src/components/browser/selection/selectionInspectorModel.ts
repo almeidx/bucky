@@ -1,4 +1,4 @@
-import { formatCount } from "../../../../../shared/model.js";
+import { formatCount } from "../../../../../shared/modelFormatting.js";
 import type { ObjectRow } from "../../../../../shared/types.js";
 
 export const SELECTION_INSPECTOR_VISIBLE_ROW_LIMIT = 8;

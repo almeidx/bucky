@@ -13,7 +13,7 @@ import {
 import {
   failedPrefixNavigationObjectPage,
   stalePrefixNavigationObjectPage,
-} from "./browserNavigationObjectPageState.js";
+} from "./browserNavigationState.js";
 import { STALE_PREFIX_NAVIGATION_STATUS } from "./browserNavigationState.js";
 
 type HarnessOptions = Parameters<typeof createHarness>[0];

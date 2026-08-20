@@ -1,4 +1,5 @@
 import type { NativeMenuState } from "../../shared/types.js";
+import { isRecord } from "../../shared/guards.js";
 
 export const INITIAL_NATIVE_MENU_STATE: NativeMenuState = {
   ready: false,
@@ -47,10 +48,6 @@ export function parseNativeMenuState(value: unknown): NativeMenuState | undefine
     return undefined;
   }
   return value as unknown as NativeMenuState;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isCount(value: unknown): value is number {

@@ -5,22 +5,18 @@ import { useMetadataActions } from "../../components/dialogs/useMetadataActions.
 import { usePresignActions } from "../../components/dialogs/usePresignActions.js";
 import { useTagActions } from "../../components/dialogs/useTagActions.js";
 import {
-  buildOperationDeleteOptions,
   buildOperationMetadataOptions,
   buildOperationPresignOptions,
-  buildOperationRenameOptions,
   buildOperationTagOptions,
-} from "./appObjectOperationActionInputs.js";
+} from "./appObjectDialogActionInputs.js";
+import {
+  buildOperationDeleteOptions,
+  buildOperationRenameOptions,
+} from "./appObjectMutationActionInputs.js";
 import { createFolderSizeActionRunner } from "./folderSizeActionRunner.js";
 import type {
   AppObjectOperationActions,
   AppObjectOperationActionsOptions,
-} from "./appObjectOperationActionTypes.js";
-
-export type {
-  AppObjectOperationActions,
-  AppObjectOperationActionsOptions,
-  ObjectListFocusActions,
 } from "./appObjectOperationActionTypes.js";
 
 export function useAppObjectOperationActions({

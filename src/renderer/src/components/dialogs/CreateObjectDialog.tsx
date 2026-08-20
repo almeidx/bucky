@@ -1,7 +1,7 @@
 import { useState, type ReactElement } from "react";
 import { FilePlus2, FolderPlus } from "lucide-react";
-import { createObjectNameError } from "../../../../shared/model.js";
-import { isSameDialogSource } from "../../utils/appHelpers.js";
+import { createObjectNameError } from "../../../../shared/modelCreateObject.js";
+import { isSameDialogSource } from "../../state/dialogSourceBaseComparisons.js";
 import type { CreateObjectDialogState, DialogStateUpdater } from "../../state/dialogStore.js";
 import { Button } from "../ui/button.js";
 import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";

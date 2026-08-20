@@ -12,8 +12,8 @@ import {
   selectManifest,
 } from "../../test/appTestHarness.js";
 
-export const problemContentType = "application/problem+json";
-export const staleMetadataSelectionStatus =
+const problemContentType = "application/problem+json";
+const staleMetadataSelectionStatus =
   "Metadata rewrite selection changed. Select the object again to rewrite metadata.";
 
 export type HeadObjectResult = Awaited<ReturnType<BuckyApi["headObject"]>>;

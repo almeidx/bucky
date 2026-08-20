@@ -11,7 +11,7 @@ import {
   presignResult,
   source,
 } from "./objectDetailSubmitStateTestHelpers.js";
-import { applyPresignSubmitResult } from "./presignSubmitState.js";
+import { applyPresignSubmitResult } from "./objectDetailSubmitState.js";
 import { createPresignHarness, type Presign } from "./presignSubmitActionRunnerTestHelpers.js";
 
 const staleStatus = "Presign selection changed. Select the object again to create a presigned URL.";

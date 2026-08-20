@@ -17,8 +17,8 @@ import type {
 
 export type UpdateViewState = ObjectSelectionActionRunnerOptions["updateViewState"];
 
-export const tabId = "tab-1" as TabId;
-export const connectionId = "connection-1" as ConnectionId;
+const tabId = "tab-1" as TabId;
+const connectionId = "connection-1" as ConnectionId;
 
 export function createHarness(
   options: {

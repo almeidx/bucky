@@ -6,7 +6,7 @@ import type { Logger } from "../main/logging/logger.js";
 import { OperationQueue } from "../main/operations/operationQueue.js";
 import type { S3Adapter } from "../main/s3/s3Adapter.js";
 import type { ConnectionId } from "../shared/types.js";
-import type { S3IntegrationScenario } from "./integrationS3Scenario.js";
+import type { S3IntegrationScenario } from "./integrationS3ScenarioModel.js";
 import { failingReadableAfter, waitForReport } from "./integrationS3TestHarness.js";
 
 export async function exerciseS3IntegrationResumeFlow(input: {

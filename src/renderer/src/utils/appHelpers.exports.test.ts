@@ -1,19 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_PRESIGN_SECONDS, MAX_SIGV4_PRESIGN_SECONDS } from "../../../shared/constants.js";
 import type { ConnectionId, ConnectionMetadata, NormalizedError } from "../../../shared/types.js";
+import { shouldOfferRegionAdoption } from "../app/region-adoption/regionAdoptionEligibility.js";
 import {
-  boundedPresignExpiry,
-  bucketDiscoveryErrorMessage,
   isImportCapabilityWarning,
   isSecretStorageCapabilityWarning,
   isSetupOnlyCapabilityWarning,
+} from "../app/state/appCapabilityWarnings.js";
+import {
+  bucketDiscoveryErrorMessage,
   normalizedProviderError,
   objectDetailsErrorMarksBucketError,
-  shouldOfferRegionAdoption,
-  stringOrUndefined,
-  suggestedRowSoftCeiling,
   userActionErrorMessage,
-} from "./appHelpers.js";
+} from "../app/state/appErrorState.js";
+import { stringOrUndefined } from "../app/state/optionalStringState.js";
+import { boundedPresignExpiry } from "../components/dialogs/presignExpiryState.js";
+import { suggestedRowSoftCeiling } from "../components/dialogs/rowSoftCeilingSuggestionState.js";
 
 const connectionId = "connection-1" as ConnectionId;
 

@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import { chooseSidebarBucketAction } from "../../components/chrome/sidebarBucketActionsTestHelpers.js";
 
-export const manualBucketDialogName = "Manual Bucket";
+const manualBucketDialogName = "Manual Bucket";
 export const manualBucketHeadingName = "Manual Bucket";
 export const manualBucketInputName = "Bucket name";
 

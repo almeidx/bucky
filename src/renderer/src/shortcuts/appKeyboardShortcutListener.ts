@@ -1,12 +1,31 @@
-import { createAppKeyboardShortcutCommandRunner } from "./appKeyboardShortcutCommandRunner.js";
-import { resolveAppKeyboardShortcutCommands } from "./appKeyboardShortcutCommandPlan.js";
-import { createInputFocusActions } from "./appKeyboardShortcutFocusActions.js";
 import {
+  isPlainF5RefreshShortcut,
+  resolveAcceleratorShortcutCommands,
+} from "./appKeyboardShortcutAcceleratorCommandPlan.js";
+import {
+  isAppObjectActionShortcutAllowed,
+  isAppObjectSelectionShortcutAllowed,
+} from "./appKeyboardShortcutCommandGuards.js";
+import { createAppKeyboardShortcutCommandRunner } from "./appKeyboardShortcutCommandRunner.js";
+import type {
+  AppKeyboardShortcutCommand,
+  AppKeyboardShortcutCommandPlan,
+  AppKeyboardShortcutCommandPlanOptions,
+} from "./appKeyboardShortcutCommandTypes.js";
+import { createInputFocusActions } from "./appKeyboardShortcutFocusActions.js";
+import { isPreviewShortcutKey } from "./appKeyboardShortcutHelpers.js";
+import { resolvePreviewShortcut } from "./appKeyboardShortcutPreviewResolution.js";
+import {
+  hasActiveObjectSelection,
   isObjectContextKeyboardFocus,
   isTableKeyboardFocus,
-} from "./appKeyboardShortcutResolution.js";
-import { hasOpenAppTransientSurfaceElement } from "./appKeyboardShortcutSurfaceGuards.js";
+} from "./appKeyboardShortcutResolutionGuards.js";
+import {
+  hasOpenAppTransientSurfaceElement,
+  isAppTransientSurfaceOpen,
+} from "./appKeyboardShortcutSurfaceGuards.js";
 import type { AppKeyboardShortcutListenerOptions } from "./appKeyboardShortcutTypes.js";
+export type { AppKeyboardShortcutCommandPlanEvent } from "./appKeyboardShortcutCommandTypes.js";
 
 export function createAppKeyboardShortcutListener(
   options: AppKeyboardShortcutListenerOptions,
@@ -56,5 +75,77 @@ export function createAppKeyboardShortcutListener(
     for (const command of plan.commands) {
       runCommand(command);
     }
+  };
+}
+
+export function resolveAppKeyboardShortcutCommands(
+  options: AppKeyboardShortcutCommandPlanOptions,
+): AppKeyboardShortcutCommandPlan {
+  if (options.transientSurfaceElementOpen || isAppTransientSurfaceOpen(options)) {
+    return { commands: [], preventDefault: isPlainF5RefreshShortcut(options.event) };
+  }
+
+  const plans = [
+    resolveObjectSelectionShortcutCommands(options),
+    resolvePreviewShortcutCommands(options),
+    resolveAcceleratorShortcutCommands(options),
+  ];
+  const commands = plans.flatMap((plan) => plan.commands);
+
+  return {
+    commands,
+    preventDefault: plans.some((plan) => plan.preventDefault),
+  };
+}
+
+function resolveObjectSelectionShortcutCommands(
+  options: AppKeyboardShortcutCommandPlanOptions,
+): AppKeyboardShortcutCommandPlan {
+  const { activeTab, event, selectedRows } = options;
+  const commands: AppKeyboardShortcutCommand[] = [];
+
+  if (!isAppObjectSelectionShortcutAllowed(options)) {
+    return { commands, preventDefault: false };
+  }
+
+  if (event.key === "Escape" && hasActiveObjectSelection(activeTab)) {
+    commands.push({ command: "clear-selected-rows" });
+  }
+  if (
+    event.key === "Delete" &&
+    selectedRows.length > 0 &&
+    isAppObjectActionShortcutAllowed(options)
+  ) {
+    commands.push({ command: "request-delete" });
+  }
+  if (event.key === "F2" && selectedRows.length > 0 && isAppObjectActionShortcutAllowed(options)) {
+    commands.push({ command: "open-single-object-rename" });
+  }
+
+  return { commands, preventDefault: commands.length > 0 };
+}
+
+function resolvePreviewShortcutCommands(
+  options: AppKeyboardShortcutCommandPlanOptions,
+): AppKeyboardShortcutCommandPlan {
+  const { activeTab, event, keyboardRowIndex, selectedRows, tableHasKeyboardFocus, visibleRows } =
+    options;
+
+  if (!isPreviewShortcutKey(event.key) || !isAppObjectSelectionShortcutAllowed(options)) {
+    return { commands: [], preventDefault: false };
+  }
+
+  const previewShortcut = resolvePreviewShortcut({
+    activeTab,
+    keyboardRowIndex,
+    selectedRows,
+    tableHasKeyboardFocus,
+    visibleRows,
+  });
+  return {
+    commands: previewShortcut.row
+      ? [{ command: "preview-object", key: previewShortcut.row.key }]
+      : [],
+    preventDefault: previewShortcut.preventDefault,
   };
 }

@@ -1,5 +1,5 @@
 import { Readable } from "node:stream";
-import { createObjectKey } from "../../shared/model.js";
+import { createObjectKey } from "../../shared/modelCreateObject.js";
 import type { ConnectionId, CreateObjectKind, CreateObjectRequest } from "../../shared/types.js";
 import { normalizeAdapterObjectIdentity } from "./s3AdapterIdentityInputs.js";
 import {

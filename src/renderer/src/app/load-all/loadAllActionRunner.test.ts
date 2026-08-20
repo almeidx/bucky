@@ -1,14 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { STALE_LOAD_ALL_STATUS } from "./loadAllStatusState.js";
+import { type CancelListPrefixRequest, createHarness } from "./loadAllActionRunnerHarness.js";
 import {
   activeTab,
-  createHarness,
   loadAllDialog,
   objectPage,
   objectRow,
   source,
-  type CancelListPrefixRequest,
-} from "./loadAllActionRunnerTestHelpers.js";
+} from "./loadAllActionRunnerTestFixtures.js";
 
 const sort = { column: "lastModified" as const, direction: "asc" as const };
 

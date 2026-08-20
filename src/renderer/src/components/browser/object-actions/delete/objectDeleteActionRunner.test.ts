@@ -2,16 +2,15 @@ import { describe, expect, it, vi } from "vitest";
 import type { ConnectionId } from "../../../../../../shared/types.js";
 import { confirmDeleteDialogState } from "./objectDeleteState.js";
 import { objectPage } from "./objectDeleteActionRunnerTestFixtures.js";
+import { createHarness } from "./objectDeleteActionRunnerHarness.js";
 import {
   activeTab,
-  createHarness,
   connectionId,
   objectRow,
   prefixRow,
   source,
-  type BucketVersioning,
-  type StartDelete,
-} from "./objectDeleteActionRunnerTestHelpers.js";
+} from "./objectDeleteActionRunnerTestFixtures.js";
+import type { BucketVersioning, StartDelete } from "./objectDeleteActionRunnerTestTypes.js";
 
 const versioningWarning =
   "This bucket appears versioned. Delete creates a delete marker and does not purge previous versions.";

@@ -13,11 +13,11 @@ import type { ObjectDetailsUpdater } from "../../state/objectDetailsStore.js";
 import type { ObjectPageState, ObjectPageUpdater } from "../../state/objectPageStore.js";
 import type { ObjectDetailsRequestState } from "../../state/requestLifecycleStore.js";
 import type { AppObjectActionsOptions } from "./appObjectActionTypes.js";
-import { buildObjectInspectorPanelActionsOptions } from "./appObjectInspectorActionInputs.js";
+import { buildObjectInspectorPanelActionsOptions } from "./useAppObjectActions.js";
 import {
   buildOperationDeleteOptions,
   buildOperationRenameOptions,
-} from "./appObjectOperationActionInputs.js";
+} from "./appObjectMutationActionInputs.js";
 import type {
   AppObjectOperationActions,
   AppObjectOperationActionsOptions,

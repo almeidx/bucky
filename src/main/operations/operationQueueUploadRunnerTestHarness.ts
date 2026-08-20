@@ -1,12 +1,11 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
-import type { Readable } from "node:stream";
 import { vi } from "vitest";
-import type { ConnectionId, OperationId, TransferId, TransferItem } from "../../shared/types.js";
+import type { OperationId, TransferId, TransferItem } from "../../shared/types.js";
 import type { UploadPlanItem } from "./operationQueueUploadDiscovery.js";
 import type { UploadTransferHost } from "./operationQueueUploadRunner.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
-
-export const connectionId = "conn" as ConnectionId;
+import { connectionId, drainReadable } from "./operationQueueTestUtils.js";
+export { connectionId, drainReadable } from "./operationQueueTestUtils.js";
 
 export function makeRequest(conflictPolicy: "overwrite" | "skip" | "cancel") {
   return {
@@ -59,10 +58,4 @@ export function makeAdapter(
     }) as S3Adapter["putObject"],
     ...overrides,
   };
-}
-
-export async function drainReadable(readable: Readable): Promise<void> {
-  for await (const _chunk of readable) {
-    // drain stream
-  }
 }

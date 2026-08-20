@@ -6,7 +6,7 @@ import type { ObjectSelectionCleanupActions } from "./objectSelectionControllerT
 import type { ObjectSelectionKeyboardActions } from "./objectSelectionKeyboardActions.js";
 import { objectSelectionKeyboardPlan } from "./objectSelectionKeyboardPlan.js";
 
-export const DEFAULT_OBJECT_SELECTION_PAGE_SIZE = 10;
+const DEFAULT_OBJECT_SELECTION_PAGE_SIZE = 10;
 
 export interface ObjectSelectionKeyboardEventHandlerOptions {
   activeTab?: BrowseTabState;

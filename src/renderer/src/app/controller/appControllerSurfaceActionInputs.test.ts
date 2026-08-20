@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { openCommandPalette } from "../../state/commandPaletteStore.js";
-import {
-  buildSurfaceInteractionEffectsOptions,
-  buildSurfaceWorkspaceTopBarActionsOptions,
-} from "./appControllerSurfaceActionInputs.js";
+import { buildSurfaceInteractionEffectsOptions } from "./useAppControllerActions.js";
+import { buildSurfaceWorkspaceTopBarActionsOptions } from "./appControllerSurfaceTopBarActionInputs.js";
 import { surfaceOptions } from "./appControllerSurfaceActionInputsTestHelpers.js";
 
 const options = surfaceOptions();

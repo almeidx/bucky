@@ -1,4 +1,4 @@
-import { makeObjectRow } from "../../../../shared/model.js";
+import { makeObjectRow } from "../../../../shared/modelObjectRows.js";
 import type { LocalUploadEntry, ObjectRow } from "../../../../shared/types.js";
 
 export function optimisticUploadRows(entries: LocalUploadEntry[], prefix: string): ObjectRow[] {

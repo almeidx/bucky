@@ -3,7 +3,7 @@ import { expect } from "vitest";
 import type { OperationId, RendererSnapshot, TransferId } from "../../../../shared/types.js";
 import { connectionId } from "../../test/appTestHarness.js";
 
-export const visibleTransferKey = "manual.json";
+const visibleTransferKey = "manual.json";
 export const transfersRegionName = "Transfers";
 export const toggleTransfersButtonName = "Toggle transfers";
 

@@ -9,7 +9,7 @@ import {
 import {
   closeCompletedMetadataSubmitDialog,
   closeStaleMetadataSubmitDialog,
-} from "./metadataSubmitLifecycleState.js";
+} from "./metadataSubmitState.js";
 import {
   createMetadataHarness,
   type StartMetadataRewrite,

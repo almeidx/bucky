@@ -1,16 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import { optimisticDeleteLoadedRowsStatus } from "./optimisticDeleteState.js";
+import { type UpdateTab, createHarness } from "./optimisticDeleteActionRunnerHarness.js";
 import {
   appState,
   browseTab,
-  createHarness,
   deletedPrefixChildRow,
   deletedPrefixRow,
   deletedRow,
   keptRow,
   source,
-  type UpdateTab,
-} from "./optimisticDeleteActionRunnerTestHelpers.js";
+} from "./optimisticDeleteActionRunnerTestFixtures.js";
 
 describe("optimisticDeleteActionRunner", () => {
   it("does nothing without an active matching source", async () => {

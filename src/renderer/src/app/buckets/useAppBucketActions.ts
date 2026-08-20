@@ -1,9 +1,13 @@
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { BucketListNotice } from "../../state/bucketListStore.js";
-import { useDialogState, type DialogStateUpdater } from "../../state/dialogStore.js";
-import { useBucketDeleteActions, type BucketDeleteActions } from "./useBucketDeleteActions.js";
+import { type DialogStateUpdater, useDialogState } from "../../state/dialogStore.js";
 import type { BrowserRequestController } from "../browser/useBrowserRequestController.js";
 import type { AppStoreLifecycle } from "../store-lifecycle/useAppStoreLifecycle.js";
+import {
+  type BucketDeleteActions,
+  type BucketDeleteActionsOptions,
+  createBucketDeleteActions,
+} from "./bucketDeleteActions.js";
 
 interface AppBucketActionsOptions {
   api: BuckyApi;
@@ -56,4 +60,42 @@ export function useAppBucketActions({
   });
 
   return { deleteActions };
+}
+
+export type { BucketDeleteActions };
+
+export function useBucketDeleteActions({
+  api,
+  dialog,
+  applyConfigSnapshot,
+  applySnapshot,
+  closeContextMenus,
+  cleanupActions,
+  focusActions,
+  invalidateBucketListRequest,
+  latestActiveTab,
+  latestSnapshot,
+  setBucketListNotice,
+  setBuckets,
+  setDialog,
+  setObjectPage,
+  setPreview,
+}: BucketDeleteActionsOptions): BucketDeleteActions {
+  return createBucketDeleteActions({
+    api,
+    applyConfigSnapshot,
+    applySnapshot,
+    cleanupActions,
+    closeContextMenus,
+    dialog,
+    focusActions,
+    invalidateBucketListRequest,
+    latestActiveTab,
+    latestSnapshot,
+    setBucketListNotice,
+    setBuckets,
+    setDialog,
+    setObjectPage,
+    setPreview,
+  });
 }

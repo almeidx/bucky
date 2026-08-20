@@ -1,4 +1,7 @@
-import { normalizeUserMetadataKey, normalizeUserMetadataRecord } from "../../../../shared/model.js";
+import {
+  normalizeUserMetadataKey,
+  normalizeUserMetadataRecord,
+} from "../../../../shared/modelMetadata.js";
 import type { HeadObjectDetails } from "../../../../shared/types.js";
 import type { MetadataDialogState, MetadataDialogValues } from "../../state/dialogStore.js";
 import { parseKeyValueLines } from "./keyValueDialogState.js";

@@ -6,7 +6,7 @@ import {
   createConnectionRemovalActions,
   type ConnectionRemovalActionRunnerOptions,
   type ConnectionRemovalApi,
-} from "./connectionRemovalActionRunner.js";
+} from "./useConnectionRemovalActions.js";
 import {
   activeTab,
   connection,

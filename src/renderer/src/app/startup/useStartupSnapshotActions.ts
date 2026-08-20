@@ -1,8 +1,12 @@
 import { useRef } from "react";
-import { useStartupPrefixLoader } from "./useStartupPrefixLoader.js";
+import type { BrowseTabState, RendererSnapshot } from "../../../../shared/types.js";
 import { createStartupInitialSnapshotLoader } from "./startupInitialSnapshotLoader.js";
-import { useStartupSnapshotListeners } from "./useStartupSnapshotListeners.js";
+import {
+  runStartupPrefixLoad,
+  type StartupPrefixRunnerDependencies,
+} from "./startupPrefixRunner.js";
 import type { StartupSnapshotActionsOptions } from "./startupSnapshotTypes.js";
+import { useStartupSnapshotListeners } from "./useStartupSnapshotListeners.js";
 
 export interface StartupSnapshotActions {
   loadInitialSnapshot(): Promise<void>;
@@ -77,4 +81,18 @@ export function useStartupSnapshotActions({
   });
 
   return { loadInitialSnapshot };
+}
+
+type StartupPrefixLoaderOptions = StartupPrefixRunnerDependencies;
+
+interface StartupPrefixLoader {
+  loadStartupPrefix(active: BrowseTabState, next: RendererSnapshot): void;
+}
+
+function useStartupPrefixLoader(options: StartupPrefixLoaderOptions): StartupPrefixLoader {
+  function loadStartupPrefix(active: BrowseTabState, next: RendererSnapshot): void {
+    void runStartupPrefixLoad(active, next, options);
+  }
+
+  return { loadStartupPrefix };
 }

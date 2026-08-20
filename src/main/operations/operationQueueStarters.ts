@@ -6,16 +6,13 @@ import {
   createUploadOperationHost,
   type OperationQueueHostContext,
 } from "./operationQueueHosts.js";
-import {
-  normalizeDeleteInput,
-  normalizeDownloadInput,
-  normalizeRenamePlan,
-  normalizeUploadInput,
-} from "./operationQueueInputs.js";
+import { normalizeDeleteInput } from "./operationQueueMutationInputs.js";
+import { normalizeRenamePlan } from "./operationQueueRenameInputs.js";
+import { normalizeDownloadInput, normalizeUploadInput } from "./operationQueueTransferInputs.js";
 import { runDeleteOperation } from "./operationQueueDeleteRunner.js";
 import { runDownloadOperation } from "./operationQueueDownloadOperation.js";
 import { runRenameOperation } from "./operationQueueRenameRunner.js";
-import { type OperationRetryContext } from "./operationQueueRetryTypes.js";
+import type { OperationRetryContext } from "./operationQueueRetryTypes.js";
 export {
   startMetadataRewriteOperation,
   startTagEditOperation,

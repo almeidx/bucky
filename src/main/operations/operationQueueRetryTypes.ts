@@ -11,7 +11,7 @@ import type {
 } from "../../shared/types.js";
 import type { DownloadOperationHost } from "./operationQueueDownloadOperationTypes.js";
 import type { DownloadTransferContext } from "./operationQueueDownloadRunner.js";
-import type { DeleteInput, TagEditInput } from "./operationQueueInputs.js";
+import type { DeleteInput, TagEditInput } from "./operationQueueMutationInputs.js";
 import type {
   UploadOperationHost,
   UploadRetryContext,

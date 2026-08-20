@@ -1,19 +1,19 @@
 import type { BrowseTabState, ConnectionMetadata } from "../../../../shared/types.js";
 import type { OptionalConnectionUpdater } from "../../state/appUiStore.js";
-import { connectionDialogSourceFromTab } from "../../state/dialogSourceHelpers.js";
+import { connectionDialogSourceFromTab } from "../../state/dialogSourceFactories.js";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
 import type {
-  ConnectionEditorApplyConfigSnapshot,
   ConnectionEditorActions,
+  ConnectionEditorApplyConfigSnapshot,
   ConnectionEditorLoadBuckets,
   ConnectionEditorValidationApi,
 } from "./connectionEditorActionTypes.js";
+import { connectionTestingDialogState } from "./connectionEditorDialogState.js";
 import {
   applyConnectionEditorSnapshotRefreshFailure,
   applyConnectionEditorValidationFailure,
 } from "./connectionEditorValidationFailures.js";
-import { connectionEditorValidationStartState } from "./connectionEditorValidationStartState.js";
 import { applyConnectionEditorValidationSuccess } from "./connectionEditorValidationSuccess.js";
 
 export interface ConnectionEditorValidationActionOptions {
@@ -83,5 +83,29 @@ export function createConnectionEditorValidationAction({
     } finally {
       setTestingConnectionId((current) => (current === connection.id ? undefined : current));
     }
+  };
+}
+
+export interface ConnectionEditorValidationStartState {
+  connection: ConnectionMetadata;
+  dialog: DialogState;
+}
+
+export function connectionEditorValidationStartState(
+  dialog: DialogState,
+  connectionToTest?: ConnectionMetadata,
+): ConnectionEditorValidationStartState | undefined {
+  const connection =
+    connectionToTest ?? (dialog.kind === "connection" ? dialog.connection : undefined);
+  if (!connection) {
+    return undefined;
+  }
+
+  return {
+    connection,
+    dialog: connectionTestingDialogState(
+      connection,
+      dialog.kind === "connection" ? dialog.validation : connection.lastValidation,
+    ),
   };
 }

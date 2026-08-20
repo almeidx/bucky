@@ -1,5 +1,5 @@
 import type { BrowseTabState, DirectJumpResult, ObjectRow } from "../../../../shared/types.js";
-import { historyForDestination } from "../../utils/appHelpers.js";
+import { historyForDestination } from "../../state/browseTabNavigationHelpers.js";
 import type { DialogSource } from "../../state/dialogSources.js";
 
 export interface DirectJumpResultPlan {

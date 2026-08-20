@@ -25,6 +25,10 @@ export function redact(value: unknown): string {
   );
 }
 
+export function redactText(value: unknown): string {
+  return typeof value === "string" ? redact(value.trim()) : "";
+}
+
 export function redactUrl(url: string): string {
   try {
     const parsed = new URL(url);

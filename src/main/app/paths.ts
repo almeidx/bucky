@@ -1,7 +1,6 @@
 import { app } from "electron";
-import { chmod, mkdir, rm, stat } from "node:fs/promises";
+import { chmod, mkdir, rm } from "node:fs/promises";
 import { dirname, isAbsolute, join } from "node:path";
-import { APP_NAME, APP_VERSION } from "../../shared/constants.js";
 
 export interface AppPaths {
   configDir: string;
@@ -57,17 +56,4 @@ export async function sweepTemp(paths: AppPaths): Promise<void> {
 async function ensurePrivateDirectory(directory: string): Promise<void> {
   await mkdir(directory, { recursive: true, mode: 0o700 });
   await chmod(directory, 0o700);
-}
-
-export async function pathExists(path: string): Promise<boolean> {
-  try {
-    await stat(path);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export function appUserAgent(): string {
-  return `${APP_NAME}/${APP_VERSION} Electron/${process.versions.electron ?? "unknown"}`;
 }

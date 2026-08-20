@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useState } from "react";
 
-export const WORKSPACE_HORIZONTAL_INSPECTOR_MIN_WIDTH = 1272;
+const WORKSPACE_HORIZONTAL_INSPECTOR_MIN_WIDTH = 1272;
 const WORKSPACE_HORIZONTAL_INSPECTOR_INITIAL_QUERY = "(min-width: 1528px)";
 
 export interface WorkspaceInspectorOrientation {

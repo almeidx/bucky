@@ -8,7 +8,7 @@ import {
   closeDownloadDialogForSource,
   closeMatchingDownloadDialog,
   staleDownloadSelectionObjectPage,
-} from "./downloadStaleGuardState.js";
+} from "./downloadStaleGuards.js";
 
 const source: DialogSource = {
   tabId: "tab-1" as TabId,

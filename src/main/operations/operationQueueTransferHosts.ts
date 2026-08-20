@@ -1,7 +1,7 @@
 import type { DownloadOperationHost } from "./operationQueueDownloadOperation.js";
 import type { DownloadTransferHost } from "./operationQueueDownloadRunner.js";
 import type { OperationQueueHostContext } from "./operationQueueHostContext.js";
-import { operationDetailStatusForTransfer } from "./operationQueueState.js";
+import { operationDetailStatusForTransfer } from "./operationQueueTransferState.js";
 import type { UploadOperationHost } from "./operationQueueUploadOperation.js";
 import type { UploadTransferHost } from "./operationQueueUploadRunner.js";
 
@@ -26,7 +26,7 @@ export function createDownloadOperationHost(ctx: OperationQueueHostContext): Dow
   };
 }
 
-export function createDownloadTransferHost(ctx: OperationQueueHostContext): DownloadTransferHost {
+function createDownloadTransferHost(ctx: OperationQueueHostContext): DownloadTransferHost {
   return {
     adapter: ctx.adapter,
     partialRegistry: ctx.partialRegistry,
@@ -55,7 +55,7 @@ export function createUploadOperationHost(ctx: OperationQueueHostContext): Uploa
   };
 }
 
-export function createUploadTransferHost(ctx: OperationQueueHostContext): UploadTransferHost {
+function createUploadTransferHost(ctx: OperationQueueHostContext): UploadTransferHost {
   return {
     adapter: ctx.adapter,
     setAbortController: ctx.setAbortController,

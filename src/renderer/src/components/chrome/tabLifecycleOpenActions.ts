@@ -1,13 +1,11 @@
-import { createDefaultTab } from "../../../../shared/model.js";
+import { createDefaultTab } from "../../../../shared/modelDefaults.js";
 import type { AppState } from "../../../../shared/types.js";
 import { toast } from "sonner";
-import {
-  areBrowseTabsSameLocation,
-  connectionSelectionSourceFromTab,
-  isActiveConnectionSelectionSource,
-  isTabActivationTargetInState,
-  userActionErrorMessage,
-} from "../../utils/appHelpers.js";
+import { userActionErrorMessage } from "../../app/state/appErrorState.js";
+import { isActiveConnectionSelectionSource } from "../../state/dialogSourceActiveGuards.js";
+import { connectionSelectionSourceFromTab } from "../../state/dialogSourceFactories.js";
+import { isTabActivationTargetInState } from "../../state/dialogSourceStateGuards.js";
+import { areBrowseTabsSameLocation } from "../../state/dialogValueComparisons.js";
 import {
   STALE_TAB_LIFECYCLE_STATUS,
   type TabLifecycleActions,

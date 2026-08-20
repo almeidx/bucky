@@ -14,8 +14,6 @@ import {
 } from "./transferDrawerListState.js";
 import type { TransferDrawerProps } from "./transferDrawerTypes.js";
 
-export type { TransferDrawerProps } from "./transferDrawerTypes.js";
-
 interface TransferDrawerComponentProps extends TransferDrawerProps {
   onHideActivation(trigger: HTMLButtonElement, keyboard: boolean): void;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
-import { makeObjectRow } from "../../../../shared/model.js";
+import { makeObjectRow } from "../../../../shared/modelObjectRows.js";
 import type { BrowseTabState, ConnectionId, ObjectRow, TabId } from "../../../../shared/types.js";
 import type { ObjectPageState, ObjectPageUpdater } from "../../state/objectPageStore.js";
 import { createFolderSizeActionRunner } from "./folderSizeActionRunner.js";

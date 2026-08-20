@@ -1,4 +1,4 @@
-import { formatBytes } from "../../../../shared/model.js";
+import { formatBytes } from "../../../../shared/modelFormatting.js";
 import type { PreviewResult } from "../../../../shared/types.js";
 import type { PreviewRequestView } from "./previewOverlayTypes.js";
 

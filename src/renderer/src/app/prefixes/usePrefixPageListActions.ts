@@ -1,9 +1,9 @@
-import type { PrefixPageListActions, PrefixPageListActionsOptions } from "./prefixPageListTypes.js";
 import { createPrefixPageListStatusActions } from "./prefixPageListStatus.js";
-import { createPrefixRefreshActions } from "./prefixRefreshRunner.js";
-import { usePrefixPrefetchActions } from "./usePrefixPrefetchActions.js";
-
-export type { PrefixPageListActions, PrefixPageListActionsOptions } from "./prefixPageListTypes.js";
+import type { PrefixPageListActions, PrefixPageListActionsOptions } from "./prefixPageListTypes.js";
+import { createPrefetchNextPageAction } from "./prefixPrefetchAction.js";
+import type { PrefixPrefetchActions, PrefixPrefetchActionsOptions } from "./prefixPrefetchTypes.js";
+import { createRefreshPrefixAction } from "./prefixRefreshAction.js";
+import type { PrefixRefreshActions, PrefixRefreshActionsOptions } from "./prefixRefreshTypes.js";
 
 export function usePrefixPageListActions({
   activeTab,
@@ -62,4 +62,72 @@ export function usePrefixPageListActions({
     setCanceledPageList,
     showStalePrefixRefreshStatus,
   };
+}
+
+export type { PrefixRefreshActions };
+
+function createPrefixRefreshActions({
+  api,
+  applyTabState,
+  directJumpRequests,
+  isRowSoftCeilingReached,
+  openRowSoftCeilingDialog,
+  pageListRequests,
+  promptForRegionAdoption,
+  setCanceledPageList,
+  setObjectPage,
+  setOpeningBucket,
+  showStalePrefixRefreshStatus,
+  updateVisibleBucketStatus,
+}: PrefixRefreshActionsOptions): PrefixRefreshActions {
+  return {
+    refreshPrefix: createRefreshPrefixAction({
+      api,
+      applyTabState,
+      directJumpRequests,
+      isRowSoftCeilingReached,
+      openRowSoftCeilingDialog,
+      pageListRequests,
+      promptForRegionAdoption,
+      setCanceledPageList,
+      setObjectPage,
+      setOpeningBucket,
+      showStalePrefixRefreshStatus,
+      updateVisibleBucketStatus,
+    }),
+  };
+}
+
+export type { PrefixPrefetchActions };
+
+function usePrefixPrefetchActions({
+  activeTab,
+  api,
+  isRowSoftCeilingReached,
+  openRowSoftCeilingDialog,
+  page,
+  pageListRequests,
+  setCanceledPageList,
+  setObjectPage,
+  showStalePrefixRefreshStatus,
+  updateVisibleBucketStatus,
+}: PrefixPrefetchActionsOptions): PrefixPrefetchActions {
+  return createPrefixPrefetchActions({
+    activeTab,
+    api,
+    isRowSoftCeilingReached,
+    openRowSoftCeilingDialog,
+    page,
+    pageListRequests,
+    setCanceledPageList,
+    setObjectPage,
+    showStalePrefixRefreshStatus,
+    updateVisibleBucketStatus,
+  });
+}
+
+export function createPrefixPrefetchActions(
+  options: PrefixPrefetchActionsOptions,
+): PrefixPrefetchActions {
+  return { prefetchNextPage: createPrefetchNextPageAction(options) };
 }

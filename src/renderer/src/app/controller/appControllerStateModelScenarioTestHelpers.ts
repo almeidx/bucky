@@ -1,5 +1,5 @@
-import type { AppControllerStateModelOptions } from "./appControllerStateModel.js";
-import { rendererSnapshot } from "./appControllerStateModelTestFixtures.js";
+import type { AppControllerStateModelOptions } from "./useAppController.js";
+import { rendererSnapshot } from "./appControllerStateModelSnapshotTestFixtures.js";
 
 export function modelOptions(
   overrides: Partial<AppControllerStateModelOptions> = {},

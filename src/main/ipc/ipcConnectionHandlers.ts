@@ -1,5 +1,5 @@
 import { ipcMain } from "electron";
-import { PROVIDER_TEMPLATES } from "../../shared/providers.js";
+import { PROVIDER_TEMPLATES } from "../../shared/providerTemplates.js";
 import type {
   ConnectionId,
   ConnectionMetadata,
@@ -19,6 +19,7 @@ import {
   normalizeUpdateConnectionInput,
 } from "./ipcConnectionInputs.js";
 import { registerConnectionImportIpc } from "./ipcConnectionImportHandlers.js";
+import { normalizeConnectionId } from "./ipcInputPrimitives.js";
 
 export interface ConnectionIpcHost {
   configStore: {
@@ -96,17 +97,3 @@ export function registerConnectionIpc(host: ConnectionIpcHost): void {
 }
 
 const CONNECTION_NOT_FOUND_ERROR = "Connection not found.";
-function normalizeConnectionId(value: unknown): ConnectionId {
-  return normalizeRequiredString(value, "Connection id") as ConnectionId;
-}
-
-function normalizeRequiredString(value: unknown, label: string): string {
-  if (typeof value !== "string") {
-    throw new Error(`${label} must be a string.`);
-  }
-  const trimmed = value.trim();
-  if (!trimmed) {
-    throw new Error(`${label} must not be empty.`);
-  }
-  return trimmed;
-}

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { APP_VERSION } from "../../shared/constants.js";
-import { connectionConcurrency } from "../../shared/model.js";
+import { connectionConcurrency } from "../../shared/modelDefaults.js";
 import type { ConnectionId, ConnectionMetadata } from "../../shared/types.js";
 import {
   awsMock,

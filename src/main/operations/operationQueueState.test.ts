@@ -9,17 +9,19 @@ import type {
 import {
   addOperationReportDetail,
   createQueuedOperationReport,
-  createQueuedTransfer,
   failOperationReport,
   finishOperationReport,
   isTerminalOperationStatus,
   markOperationReportRunning,
+  updateOperationReportSummary,
+} from "./operationQueueReportState.js";
+import {
+  createQueuedTransfer,
   markTransferCanceled,
   operationDetailStatusForTransfer,
   queuedCancelMessage,
   transferByteProgress,
-  updateOperationReportSummary,
-} from "./operationQueueState.js";
+} from "./operationQueueTransferState.js";
 import { makeTransfer } from "./operationQueueRuntimeTestHarness.js";
 
 function transferItem(

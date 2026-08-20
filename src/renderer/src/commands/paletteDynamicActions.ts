@@ -4,7 +4,7 @@ import type {
   ConnectionId,
   RendererConnectionMetadata,
 } from "../../../shared/types.js";
-import { getProviderTemplate } from "../../../shared/providers.js";
+import { getProviderTemplate } from "../../../shared/providerTemplates.js";
 import type { PaletteAction } from "./paletteActionTypes.js";
 
 export function buildConnectionPaletteActions(

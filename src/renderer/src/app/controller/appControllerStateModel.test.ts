@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { buildAppControllerStateModel } from "./appControllerStateModel.js";
-import { modelOptions, readyStateModelScenario } from "./appControllerStateModelTestHelpers.js";
+import { buildAppControllerStateModel } from "./useAppController.js";
+import {
+  modelOptions,
+  readyStateModelScenario,
+} from "./appControllerStateModelScenarioTestHelpers.js";
 
 describe("appControllerStateModel", () => {
   it("uses snapshot presence as the ready marker without a shell state payload", () => {

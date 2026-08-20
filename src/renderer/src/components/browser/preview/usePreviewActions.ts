@@ -8,7 +8,6 @@ import { createPreviewCancelActions } from "./previewCancelActions.js";
 import { createPreviewRequestActions } from "./previewRequestActions.js";
 import { createPreviewStateActions } from "./previewStateActions.js";
 import type { PreviewApi, PreviewCancelState, PreviewRequests } from "./previewActionTypes.js";
-export type { PreviewApi } from "./previewActionTypes.js";
 
 type PreviewRequestUpdater =
   | PreviewRequestState

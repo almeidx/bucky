@@ -9,8 +9,8 @@ import { setDialog } from "../../state/dialogStore.js";
 import { setPreviewRequest } from "../../state/requestLifecycleStore.js";
 import { setReports, setTransfers } from "../../state/transferActivityStore.js";
 import { buildCoreBrowserActionsOptions } from "./appControllerCoreBrowserActionInputs.js";
-import { buildCoreChromeActionsOptions } from "./appControllerCoreChromeActionInputs.js";
-import { buildCoreStartupSnapshotActionsOptions } from "./appControllerCoreStartupActionInputs.js";
+import { buildCoreChromeActionsOptions } from "./useAppControllerCoreActions.js";
+import { buildCoreStartupSnapshotActionsOptions } from "./useAppControllerCoreActions.js";
 import {
   appBrowserActions,
   appChromeActions,

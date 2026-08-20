@@ -1,7 +1,7 @@
 import type { Stats } from "node:fs";
 import { lstat } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
-import { localRelativePathForKey } from "../../shared/model.js";
+import { localRelativePathForKey } from "../../shared/modelLocalPaths.js";
 import type { DownloadRequest } from "../../shared/types.js";
 
 export type DownloadTargetResolution =

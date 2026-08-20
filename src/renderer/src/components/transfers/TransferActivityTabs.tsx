@@ -1,14 +1,15 @@
 import type { ReactElement } from "react";
+import type { OperationReport } from "../../../../shared/types.js";
 import { Badge } from "../ui/badge.js";
 import { ScrollArea } from "../ui/scroll-area.js";
 import { Separator } from "../ui/separator.js";
 import { TabsContent, TabsList, TabsTrigger } from "../ui/tabs.js";
-import { OperationReportList } from "./OperationReportList.js";
+import { OperationReportItem } from "./OperationReportItem.js";
 import { TransferList } from "./TransferList.js";
-import {
-  type TransferActivitySection,
-  type TransferActivitySections,
-  type TransferActivityTab,
+import type {
+  TransferActivitySection,
+  TransferActivitySections,
+  TransferActivityTab,
 } from "./transferDrawerListState.js";
 import type {
   TransferDrawerOperationActions,
@@ -122,5 +123,32 @@ function TransferActivityPanel({
         </div>
       </ScrollArea>
     </TabsContent>
+  );
+}
+
+interface OperationReportListProps extends TransferDrawerOperationActions {
+  reports: OperationReport[];
+}
+
+function OperationReportList({
+  reports,
+  onCancelOperation,
+  onRetryOperation,
+}: OperationReportListProps): ReactElement | null {
+  if (reports.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="operation-report-list flex flex-col gap-2">
+      {reports.map((report) => (
+        <OperationReportItem
+          key={report.id}
+          report={report}
+          onCancelOperation={onCancelOperation}
+          onRetryOperation={onRetryOperation}
+        />
+      ))}
+    </div>
   );
 }

@@ -4,7 +4,7 @@ import type {
   RenamePlan,
   RenamePlanItem,
 } from "../../shared/types.js";
-import { deleteOriginalAfterRename } from "./operationQueueRenameOriginalDelete.js";
+import { successfulDeleteOutcomes } from "./operationQueueDeleteRunner.js";
 import type { RenameItemRunnerHost } from "./operationQueueRenameItemRunner.js";
 
 export interface RenameItemCopyState {
@@ -54,4 +54,25 @@ export async function copyRenameItemDestination(input: {
       });
     }
   });
+}
+
+async function deleteOriginalAfterRename(input: {
+  host: RenameItemRunnerHost;
+  connectionId: ConnectionId;
+  bucket: string;
+  key: string;
+  signal: AbortSignal;
+}): Promise<DeleteObjectOutcome> {
+  const { host, connectionId, bucket, key, signal } = input;
+  const outcomes =
+    (await host.adapter.deleteObjects(connectionId, bucket, [key], {
+      abortSignal: signal,
+    })) ?? successfulDeleteOutcomes([key]);
+  return (
+    outcomes[0] ?? {
+      key,
+      status: "succeeded",
+      message: "Deleted current version.",
+    }
+  );
 }

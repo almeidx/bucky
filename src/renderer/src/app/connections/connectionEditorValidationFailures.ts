@@ -2,11 +2,13 @@ import type { ConnectionMetadata, ValidationResult } from "../../../../shared/ty
 import type { DialogStateUpdater } from "../../state/dialogStore.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
 import {
-  connectionSnapshotRefreshFailedStatus,
-  connectionTestFailureState,
   connectionTestedDialogState,
   pendingConnectionValidationDialogUpdate,
-} from "./connectionEditorState.js";
+} from "./connectionEditorDialogState.js";
+import {
+  connectionSnapshotRefreshFailedStatus,
+  connectionTestFailureState,
+} from "./connectionEditorFailureState.js";
 
 export function applyConnectionEditorSnapshotRefreshFailure({
   connection,

@@ -1,16 +1,12 @@
 import type { BuckyApi } from "../../../../../preload/api.js";
-import { createDefaultTab } from "../../../../../shared/model.js";
+import { createDefaultTab } from "../../../../../shared/modelDefaults.js";
 import type { AppState, BrowseTabState } from "../../../../../shared/types.js";
-import {
-  connectionSelectionSourceFromTab,
-  isActiveConnectionSelectionSource,
-  isTabActivationTargetInState,
-} from "../../../utils/appHelpers.js";
 import type { ConnectionSelectionSource } from "../../../state/dialogSources.js";
-import type { ObjectPageUpdater } from "../../../state/objectPageStore.js";
-import { failedViewStateObjectPage, staleViewStateObjectPage } from "./viewStateObjectPageState.js";
-
-export { STALE_VIEW_STATE_STATUS } from "./viewStateObjectPageState.js";
+import type { ObjectPageState, ObjectPageUpdater } from "../../../state/objectPageStore.js";
+import { userActionErrorMessage } from "../../../app/state/appErrorState.js";
+import { isActiveConnectionSelectionSource } from "../../../state/dialogSourceActiveGuards.js";
+import { connectionSelectionSourceFromTab } from "../../../state/dialogSourceFactories.js";
+import { isTabActivationTargetInState } from "../../../state/dialogSourceStateGuards.js";
 
 export type ViewStateApi = Pick<BuckyApi, "updateTab">;
 
@@ -74,4 +70,28 @@ export function createViewStateActions({
   }
 
   return { updateActiveTab, updateViewState };
+}
+
+export const STALE_VIEW_STATE_STATUS = "View state changed. Repeat the action to continue.";
+
+export function staleViewStateObjectPage(
+  current: ObjectPageState,
+  status = STALE_VIEW_STATE_STATUS,
+): ObjectPageState {
+  return {
+    ...current,
+    loading: false,
+    status,
+  };
+}
+
+export function failedViewStateObjectPage(
+  current: ObjectPageState,
+  failureLabel: string,
+  error: unknown,
+): ObjectPageState {
+  return {
+    ...current,
+    status: `${failureLabel}: ${userActionErrorMessage(error)}`,
+  };
 }

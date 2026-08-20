@@ -51,6 +51,10 @@ nothing in the fast test loop touches.
   bridge between them.
 - `src/shared/` stays dependency-free: only relative imports within `src/shared/` and Node
   builtins (`node:*`). Nothing there imports from `main`, `renderer`, or `preload`.
+- `src/renderer/` may import from `src/preload/` for **types only** (`import type { BuckyApi }`),
+  which is how the bridge contract is declared. No value import crosses that line.
+- `src/main/operations/` must not import from `src/main/ipc/`: the queue sits below the IPC
+  layer and has its own input normalizers in `operationQueueScalarInputs.ts`.
 
 ## Conventions
 
@@ -60,8 +64,21 @@ nothing in the fast test loop touches.
   field and are what the shadcn CLI (`components.json`) emits for new components. A lot of
   existing code still uses relative imports for the same modules instead — a known inconsistency,
   not a signal to "fix" wholesale as a side effect of an unrelated change.
-- Modules are file-per-concern with colocated `*.test.ts` / `*.test.tsx`. Files named
-  `*TestHarness.ts` hold shared test scaffolding, not tests themselves.
+- Modules are per-concern with colocated `*.test.ts` / `*.test.tsx`. Files named
+  `*TestHarness.ts` hold shared test scaffolding, not tests themselves. A concern is not
+  a function: a helper used by exactly one other module belongs _in_ that module, not in a
+  file of its own. Split one out when a second consumer appears, not before.
+- Re-export barrels are not the way modules are reached here: import from the module that
+  declares the symbol, and do not add a module whose whole content is `export … from`.
+  Exactly two aggregates survive, both by decision rather than accident — `shared/types.ts`
+  (type-only, so it compiles away) and `test/appTestHarness.tsx` (test scaffolding). The
+  `state/*Store.ts` modules are not barrels; each one now declares its store, actions and
+  selectors directly.
+- Cross-cutting primitives live in one place: `shared/guards.ts` (`isRecord`),
+  `main/storage/fsErrors.ts` (`isMissingFileError`, `lstatIfExists`),
+  `main/ipc/ipcInputPrimitives.ts` (the IPC input normalizers),
+  `main/operations/operationQueueTestUtils.ts` (operation-queue test scaffolding). Reach for
+  those before writing a local copy — several were previously duplicated up to nine times.
 - Renderer DOM tests need the `/* @vitest-environment happy-dom */` pragma at the top of the
   file, and typically render through the `renderWithMockApi` harness in
   `src/renderer/src/test/appTestRender.tsx`. (`uploadDropDragFlow.test.tsx` stays on jsdom for

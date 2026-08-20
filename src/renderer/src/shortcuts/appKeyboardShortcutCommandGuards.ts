@@ -1,4 +1,4 @@
-import { shouldHandleObjectSelectionShortcut } from "./appKeyboardShortcutResolution.js";
+import { shouldHandleObjectSelectionShortcut } from "./appKeyboardShortcutResolutionGuards.js";
 import type { AppKeyboardShortcutCommandPlanOptions } from "./appKeyboardShortcutCommandTypes.js";
 
 type ObjectSelectionShortcutGateOptions = Pick<

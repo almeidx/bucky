@@ -1,17 +1,13 @@
+import { formatBytes, formatCount } from "../../shared/modelFormatting.js";
 import type { OperationReport, UploadRequest } from "../../shared/types.js";
 import { discoverUploadItems, type UploadPlanItem } from "./operationQueueUploadDiscovery.js";
 import type {
+  ByteProgress,
   UploadOperationHost,
   UploadOperationRetryContext,
 } from "./operationQueueUploadOperationTypes.js";
-import {
-  createUploadOperationProgressState,
-  queueUpload,
-  updateUploadOperationProgress,
-} from "./operationQueueUploadProgressState.js";
 import { rememberUploadRetryItem } from "./operationQueueUploadRetryItems.js";
 import { enqueueUploadTransfer } from "./operationQueueUploadTransferExecution.js";
-
 export type {
   ByteProgress,
   UploadOperationHost,
@@ -59,4 +55,52 @@ export async function runUploadOperation(
       host.failReport(report, error);
     }
   }
+}
+
+export interface UploadOperationProgressState {
+  queued: number;
+}
+
+export interface UploadOperationProgressHost {
+  transferByteProgress(reportId: OperationReport["id"], kind: "upload"): ByteProgress;
+  updateReportSummary(report: OperationReport, summary: string): void;
+}
+
+export function createUploadOperationProgressState(): UploadOperationProgressState {
+  return {
+    queued: 0,
+  };
+}
+
+export function queueUpload(progress: UploadOperationProgressState): void {
+  progress.queued += 1;
+}
+
+export function updateUploadOperationProgress(
+  host: UploadOperationProgressHost,
+  report: OperationReport,
+  progress: UploadOperationProgressState,
+): void {
+  host.updateReportSummary(
+    report,
+    runningUploadSummary({
+      queued: progress.queued,
+      completed: report.succeeded,
+      bytes: host.transferByteProgress(report.id, "upload"),
+    }),
+  );
+}
+
+export function runningUploadSummary(input: {
+  queued: number;
+  completed: number;
+  bytes: ByteProgress;
+}): string {
+  return `Upload running: ${formatCount(input.queued)} queued, ${formatCount(input.completed)} complete, ${formatByteProgress(input.bytes)} uploaded.`;
+}
+
+function formatByteProgress(progress: ByteProgress): string {
+  return progress.total === undefined
+    ? formatBytes(progress.done)
+    : formatBytes(progress.done) + " / " + formatBytes(progress.total);
 }

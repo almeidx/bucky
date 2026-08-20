@@ -1,14 +1,21 @@
-import { isActiveDialogSource } from "../../../../utils/appHelpers.js";
+import type { HeadObjectDetails } from "../../../../../../shared/types.js";
 import type { DialogSource } from "../../../../state/dialogSources.js";
+import type { ObjectDetailsUpdater } from "../../../../state/objectDetailsStore.js";
+import type { ObjectPageUpdater } from "../../../../state/objectPageStore.js";
+import { isActiveDialogSource } from "../../../../state/dialogSourceActiveGuards.js";
+import type { ObjectDetailsActions } from "../../details/useObjectDetailsActions.js";
 import type {
+  FocusUpdater,
   OptimisticDeleteActions,
   OptimisticDeleteActionsOptions,
 } from "./optimisticDeleteActionTypes.js";
-import { applyOptimisticDeleteDetailCleanup } from "./optimisticDeleteDetailCleanupActions.js";
-import { applyOptimisticDeleteLoadedRowActions } from "./optimisticDeleteLoadedRowActions.js";
 import { persistOptimisticDeleteSelection } from "./optimisticDeleteSelectionPersistence.js";
-import { buildOptimisticDeletePlan } from "./optimisticDeleteState.js";
-
+import {
+  buildOptimisticDeletePlan,
+  optimisticDeleteInspectorDetails,
+  optimisticDeleteObjectPage,
+  type OptimisticDeletePlan,
+} from "./optimisticDeleteState.js";
 export type {
   OptimisticDeleteActions,
   OptimisticDeleteActionsOptions,
@@ -67,4 +74,51 @@ export function createOptimisticDeleteActionRunner({
   }
 
   return { applyOptimisticDelete };
+}
+
+interface ApplyOptimisticDeleteDetailCleanupOptions {
+  clearDeletedPreviewState: ObjectDetailsActions["clearDeletedPreviewState"];
+  deletePlan: OptimisticDeletePlan;
+  prefixes: readonly string[];
+  setInspector(update: ObjectDetailsUpdater<HeadObjectDetails>): void;
+}
+
+export function applyOptimisticDeleteDetailCleanup({
+  clearDeletedPreviewState,
+  deletePlan,
+  prefixes,
+  setInspector,
+}: ApplyOptimisticDeleteDetailCleanupOptions): void {
+  setInspector((current) =>
+    optimisticDeleteInspectorDetails(current, deletePlan.deletedKeySet, prefixes),
+  );
+  clearDeletedPreviewState(deletePlan.deletedKeySet, prefixes);
+}
+
+interface ApplyOptimisticDeleteLoadedRowActionsOptions {
+  closeContextMenus(): void;
+  deletePlan: OptimisticDeletePlan;
+  focusActions: {
+    setFocusedRowId(update: FocusUpdater<string>): void;
+    setSelectedIndexAnchor(update: FocusUpdater<number>): void;
+  };
+  prefixes: readonly string[];
+  setObjectPage(update: ObjectPageUpdater): void;
+}
+
+export function applyOptimisticDeleteLoadedRowActions({
+  closeContextMenus,
+  deletePlan,
+  focusActions,
+  prefixes,
+  setObjectPage,
+}: ApplyOptimisticDeleteLoadedRowActionsOptions): void {
+  setObjectPage((current) =>
+    optimisticDeleteObjectPage(current, deletePlan.deletedKeySet, prefixes),
+  );
+  focusActions.setFocusedRowId((current) =>
+    current && deletePlan.removedRowIds.has(current) ? undefined : current,
+  );
+  focusActions.setSelectedIndexAnchor(undefined);
+  closeContextMenus();
 }

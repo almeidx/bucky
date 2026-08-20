@@ -1,19 +1,18 @@
-import type { AppState } from "../../../../shared/types.js";
-import { connectionDialogSourceFromTab } from "../../utils/appHelpers.js";
-import {
-  bucketNewTabForSource,
-  isCurrentBucketNewTabActivation,
-} from "./sidebarBucketOpenNewTabState.js";
-import {
-  bucketNewTabFailedObjectPage,
-  openingBucketNewTabObjectPage,
-  staleBucketNewTabObjectPage,
-} from "./sidebarBucketOpenObjectPageState.js";
-import { loadingBucketSelectionObjectPage } from "./sidebarNavigationObjectPageState.js";
+import type { AppState, BrowseTabState } from "../../../../shared/types.js";
+import type { ConnectionDialogSource } from "../../state/dialogSources.js";
+import type { ObjectPageState } from "../../state/objectPageStore.js";
+import { userActionErrorMessage } from "../../app/state/appErrorState.js";
+import { isActiveConnectionDialogSource } from "../../state/dialogSourceActiveGuards.js";
+import { connectionDialogSourceFromTab } from "../../state/dialogSourceFactories.js";
+import { isTabActivationTargetInState } from "../../state/dialogSourceStateGuards.js";
+import { areBrowseTabsSameLocation } from "../../state/dialogValueComparisons.js";
 import type {
   SidebarBucketOpenActionOptions,
   SidebarBucketOpenActions,
 } from "./sidebarBucketOpenActionTypes.js";
+import { loadingBucketSelectionObjectPage } from "./sidebarNavigationObjectPageState.js";
+import { newBucketRootTab } from "./sidebarNavigationTabBuilders.js";
+import { STALE_TAB_ACTIVATION_STATUS } from "./tabLifecycleActionTypes.js";
 
 export function createOpenBucketInNewTab({
   activeTab,
@@ -70,5 +69,58 @@ export function createOpenBucketInNewTab({
     }
     clearSidebarNavigationState();
     await refreshPrefix(nextTab);
+  };
+}
+
+export function bucketNewTabForSource(
+  source: ConnectionDialogSource,
+  bucket: string,
+): BrowseTabState {
+  return newBucketRootTab(source.connectionId, bucket);
+}
+
+function isCurrentBucketNewTabActivation({
+  activeTab,
+  source,
+  state,
+  target,
+}: {
+  activeTab: BrowseTabState | undefined;
+  source: ConnectionDialogSource;
+  state: AppState;
+  target: BrowseTabState;
+}): boolean {
+  return (
+    (isActiveConnectionDialogSource(activeTab, source) ||
+      areBrowseTabsSameLocation(activeTab, target)) &&
+    isTabActivationTargetInState(state, target)
+  );
+}
+
+export function bucketNewTabFailedObjectPage(
+  current: ObjectPageState,
+  error: unknown,
+): ObjectPageState {
+  return {
+    ...current,
+    status: `Open bucket in new tab failed: ${userActionErrorMessage(error)}`,
+  };
+}
+
+export function openingBucketNewTabObjectPage(
+  current: ObjectPageState,
+  bucket: string,
+): ObjectPageState {
+  return {
+    ...current,
+    status: `Opening s3://${bucket}/ in a new tab.`,
+  };
+}
+
+export function staleBucketNewTabObjectPage(current: ObjectPageState): ObjectPageState {
+  return {
+    ...current,
+    loading: false,
+    status: STALE_TAB_ACTIVATION_STATUS,
   };
 }

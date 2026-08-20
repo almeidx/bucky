@@ -1,7 +1,6 @@
 export type Brand<TName extends string> = string & { readonly __brand: TName };
 
 export type ConnectionId = Brand<"ConnectionId">;
-export type BucketName = Brand<"BucketName">;
 export type TabId = Brand<"TabId">;
 export type TransferId = Brand<"TransferId">;
 export type OperationId = Brand<"OperationId">;

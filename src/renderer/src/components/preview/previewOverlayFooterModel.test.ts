@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPreviewOverlayFooterModel } from "./previewOverlayFooterModel.js";
+import { buildPreviewOverlayFooterModel } from "./PreviewOverlay.js";
 
 describe("previewOverlayFooterModel", () => {
   it("builds footer cancel and close button state", () => {

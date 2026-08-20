@@ -2,6 +2,7 @@ import { ipcMain } from "electron";
 import { NORMALIZED_IPC_ERROR_PREFIX } from "../../shared/constants.js";
 import type { RendererSnapshot } from "../../shared/types.js";
 import { normalizeError } from "../errors/errors.js";
+import type { S3Adapter } from "../s3/s3Adapter.js";
 import {
   normalizeBucketName,
   normalizeConnectionId,
@@ -15,8 +16,6 @@ import {
   normalizeRequiredRequestId,
   normalizeRequiredString,
 } from "./ipcBrowserInputs.js";
-import { createIpcCancellableRequestRegistry } from "./ipcCancellableRequestRegistry.js";
-import type { S3Adapter } from "../s3/s3Adapter.js";
 
 export interface BrowserIpcHost {
   s3: Pick<
@@ -134,4 +133,44 @@ function throwNormalizedIpcError(error: unknown, operation: string): never {
   throw new Error(
     `${NORMALIZED_IPC_ERROR_PREFIX}${JSON.stringify(normalizeError(error, operation))}`,
   );
+}
+
+export interface TrackedIpcCancellableRequest {
+  readonly abortSignal: AbortSignal | undefined;
+  complete(): void;
+}
+
+export interface IpcCancellableRequestRegistry {
+  start(requestId: string | undefined): TrackedIpcCancellableRequest;
+  cancel(requestId: string): void;
+}
+
+function createIpcCancellableRequestRegistry(): IpcCancellableRequestRegistry {
+  const controllers = new Map<string, AbortController>();
+
+  return {
+    start(requestId) {
+      if (!requestId) {
+        return {
+          abortSignal: undefined,
+          complete: () => undefined,
+        };
+      }
+
+      const controller = new AbortController();
+      controllers.set(requestId, controller);
+      return {
+        abortSignal: controller.signal,
+        complete: () => {
+          if (controllers.get(requestId) === controller) {
+            controllers.delete(requestId);
+          }
+        },
+      };
+    },
+    cancel(requestId) {
+      controllers.get(requestId)?.abort();
+      controllers.delete(requestId);
+    },
+  };
 }

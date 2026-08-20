@@ -1,28 +1,179 @@
-export {
-  INITIAL_RENDERER_SNAPSHOT_STATE,
-  rendererSnapshotStore,
-  resetRendererSnapshot,
-  setRendererSnapshot,
-  type RendererSnapshotState,
-  type RendererSnapshotUpdater,
-} from "./rendererSnapshotStoreCore.js";
-export {
-  useRendererActiveConnection,
-  useRendererActiveTab,
-  useRendererCapabilityWarnings,
-  useRendererConnections,
-  useRendererDesktopIntegration,
-  useRendererDiagnostics,
-  useRendererDiagnosticsOpen,
-  useRendererImportAvailable,
-  useRendererImportAwsReadable,
-  useRendererImportRcloneReadable,
-  useRendererKeyringAvailable,
-  useRendererLayout,
-  useRendererRowSoftCeiling,
-  useRendererSnapshot,
-  useRendererSnapshotState,
-  useRendererTabs,
-  useRendererVerboseLogging,
-  useRendererWorkspaceLayout,
-} from "./rendererSnapshotSelectors.js";
+import { createStore, useSelector } from "@tanstack/react-store";
+import type {
+  BrowseTabState,
+  ConnectionMetadata,
+  RendererSnapshot,
+} from "../../../shared/types.js";
+
+export interface RendererSnapshotState {
+  snapshot?: RendererSnapshot;
+}
+
+export type RendererSnapshotUpdater =
+  | RendererSnapshot
+  | undefined
+  | ((current: RendererSnapshot | undefined) => RendererSnapshot | undefined);
+
+export const INITIAL_RENDERER_SNAPSHOT_STATE: RendererSnapshotState = {};
+
+export const rendererSnapshotStore = createStore(INITIAL_RENDERER_SNAPSHOT_STATE, (store) => ({
+  resetRendererSnapshot(): void {
+    store.setState(() => INITIAL_RENDERER_SNAPSHOT_STATE);
+  },
+  setRendererSnapshot(update: RendererSnapshotUpdater): void {
+    store.setState((state) => {
+      const snapshot = typeof update === "function" ? update(state.snapshot) : update;
+      if (snapshot === state.snapshot) {
+        return state;
+      }
+      return snapshot === undefined ? INITIAL_RENDERER_SNAPSHOT_STATE : { snapshot };
+    });
+  },
+}));
+
+export function resetRendererSnapshot(): void {
+  rendererSnapshotStore.actions.resetRendererSnapshot();
+}
+
+export function setRendererSnapshot(update: RendererSnapshotUpdater): void {
+  rendererSnapshotStore.actions.setRendererSnapshot(update);
+}
+
+export function useRendererSnapshotState(): RendererSnapshotState {
+  return useSelector(rendererSnapshotStore);
+}
+
+export function useRendererSnapshot(): RendererSnapshot | undefined {
+  return useSelector(rendererSnapshotStore, (state) => state.snapshot);
+}
+
+const EMPTY_RENDERER_CONNECTIONS: RendererSnapshot["config"]["connections"] = [];
+const EMPTY_TABS: RendererSnapshot["state"]["tabs"] = [];
+
+export function useRendererConnections(): RendererSnapshot["config"]["connections"] {
+  return useSelector(
+    rendererSnapshotStore,
+    (state) => state.snapshot?.config.connections ?? EMPTY_RENDERER_CONNECTIONS,
+  );
+}
+
+export function useRendererActiveTab(): BrowseTabState | undefined {
+  return useSelector(rendererSnapshotStore, (state) => activeTabFromSnapshot(state.snapshot));
+}
+
+export function useRendererActiveConnection(): ConnectionMetadata | undefined {
+  return useSelector(rendererSnapshotStore, (state) => {
+    const activeTab = activeTabFromSnapshot(state.snapshot);
+    return state.snapshot?.config.connections.find(
+      (connection) => connection.id === activeTab?.connectionId,
+    );
+  });
+}
+
+export function useRendererTabs(): RendererSnapshot["state"]["tabs"] {
+  return useSelector(rendererSnapshotStore, (state) => state.snapshot?.state.tabs ?? EMPTY_TABS);
+}
+
+function activeTabFromSnapshot(snapshot: RendererSnapshot | undefined): BrowseTabState | undefined {
+  return snapshot?.state.tabs.find((tab) => tab.id === snapshot.state.activeTabId);
+}
+
+const EMPTY_CAPABILITY_WARNINGS: RendererSnapshot["capabilities"]["warnings"] = [];
+
+export function useRendererCapabilityWarnings(): RendererSnapshot["capabilities"]["warnings"] {
+  return useSelector(
+    rendererSnapshotStore,
+    (state) => state.snapshot?.capabilities.warnings ?? EMPTY_CAPABILITY_WARNINGS,
+  );
+}
+
+export function useRendererDesktopIntegration():
+  | RendererSnapshot["capabilities"]["desktopIntegration"]
+  | undefined {
+  return useSelector(
+    rendererSnapshotStore,
+    (state) => state.snapshot?.capabilities.desktopIntegration,
+  );
+}
+
+export function useRendererKeyringAvailable():
+  | RendererSnapshot["capabilities"]["keyringAvailable"]
+  | undefined {
+  return useSelector(
+    rendererSnapshotStore,
+    (state) => state.snapshot?.capabilities.keyringAvailable,
+  );
+}
+
+export function useRendererImportAvailable(): boolean {
+  return useSelector(
+    rendererSnapshotStore,
+    (state) =>
+      Boolean(state.snapshot?.capabilities.importAwsReadable) ||
+      Boolean(state.snapshot?.capabilities.importRcloneReadable),
+  );
+}
+
+export function useRendererImportAwsReadable(): boolean {
+  return useSelector(
+    rendererSnapshotStore,
+    (state) => state.snapshot?.capabilities.importAwsReadable ?? false,
+  );
+}
+
+export function useRendererImportRcloneReadable(): boolean {
+  return useSelector(
+    rendererSnapshotStore,
+    (state) => state.snapshot?.capabilities.importRcloneReadable ?? false,
+  );
+}
+
+type WorkspaceLayout = Pick<
+  RendererSnapshot["state"]["layout"],
+  "inspectorOpen" | "transferDrawerOpen"
+>;
+
+const DEFAULT_WORKSPACE_LAYOUT: WorkspaceLayout = {
+  inspectorOpen: false,
+  transferDrawerOpen: false,
+};
+
+export function useRendererLayout(): RendererSnapshot["state"]["layout"] | undefined {
+  return useSelector(rendererSnapshotStore, (state) => state.snapshot?.state.layout);
+}
+
+export function useRendererRowSoftCeiling():
+  | RendererSnapshot["config"]["rowSoftCeiling"]
+  | undefined {
+  return useSelector(rendererSnapshotStore, (state) => state.snapshot?.config.rowSoftCeiling);
+}
+
+export function useRendererWorkspaceLayout(): WorkspaceLayout {
+  return useSelector(
+    rendererSnapshotStore,
+    (state) => state.snapshot?.state.layout ?? DEFAULT_WORKSPACE_LAYOUT,
+  );
+}
+
+const EMPTY_DIAGNOSTICS: RendererSnapshot["diagnostics"] = [];
+
+export function useRendererDiagnostics(): RendererSnapshot["diagnostics"] {
+  return useSelector(
+    rendererSnapshotStore,
+    (state) => state.snapshot?.diagnostics ?? EMPTY_DIAGNOSTICS,
+  );
+}
+
+export function useRendererDiagnosticsOpen(): boolean {
+  return useSelector(
+    rendererSnapshotStore,
+    (state) => state.snapshot?.state.layout.diagnosticsOpen ?? false,
+  );
+}
+
+export function useRendererVerboseLogging(): boolean {
+  return useSelector(
+    rendererSnapshotStore,
+    (state) => state.snapshot?.config.verboseLogging ?? false,
+  );
+}

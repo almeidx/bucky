@@ -5,7 +5,7 @@ import { expect, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
 import { renderWithMockApi } from "../../../test/appTestHarness.js";
 
-export function mouseHistoryListPrefix({ withContentType = false } = {}) {
+function mouseHistoryListPrefix({ withContentType = false } = {}) {
   return vi.fn(async (request: Parameters<BuckyApi["listPrefix"]>[0]) => ({
     bucket: request.bucket,
     prefix: request.prefix,

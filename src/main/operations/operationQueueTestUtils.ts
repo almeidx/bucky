@@ -1,3 +1,7 @@
+import type { Readable } from "node:stream";
+import { vi } from "vitest";
+import type { ConnectionId } from "../../shared/types.js";
+import type { Logger } from "../logging/logger.js";
 import type { OperationQueue } from "./operationQueue.js";
 
 const DEFAULT_WAIT_TIMEOUT_MS = 5000;
@@ -59,4 +63,26 @@ export async function waitForCondition(
     }
     await new Promise<void>((resolve) => setImmediate(resolve));
   }
+}
+
+export const connectionId = "conn" as ConnectionId;
+
+export function deferred(): { promise: Promise<void>; resolve(): void } {
+  let resolve: () => void = () => undefined;
+  const promise = new Promise<void>((next) => {
+    resolve = next;
+  });
+  return { promise, resolve };
+}
+
+export async function drainReadable(readable: Readable): Promise<void> {
+  for await (const _chunk of readable) {
+    // drain stream
+  }
+}
+
+export function makeLogger(): Logger {
+  return {
+    warn: vi.fn<Logger["warn"]>(),
+  } as unknown as Logger;
 }

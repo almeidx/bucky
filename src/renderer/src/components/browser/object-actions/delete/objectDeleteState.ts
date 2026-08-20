@@ -1,6 +1,7 @@
-import { deleteConfirmationPlan } from "../../../../../../shared/model.js";
+import { deleteConfirmationPlan } from "../../../../../../shared/modelPlans.js";
 import type { ObjectRow } from "../../../../../../shared/types.js";
-import { isSameDeleteDialog, userActionErrorMessage } from "../../../../utils/appHelpers.js";
+import { userActionErrorMessage } from "../../../../app/state/appErrorState.js";
+import { isSameDeleteDialog } from "../../../../state/dialogObjectComparisons.js";
 import type { DialogSource } from "../../../../state/dialogSources.js";
 import type { DialogState } from "../../../../state/dialogStore.js";
 import type { ObjectPageState } from "../../../../state/objectPageStore.js";

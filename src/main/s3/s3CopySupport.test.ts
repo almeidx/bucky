@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   copyObjectTaggingDirective,
-  encodeCopySource,
-  encodeTagging,
   ensureObjectTaggingSupported,
+  providerCapabilitiesFor,
+} from "./s3CopyCapabilities.js";
+import { encodeCopySource, encodeTagging, sdkStorageClass } from "./s3CopyEncoding.js";
+import {
   isUnsupportedProviderOperationError,
   isUnsupportedServerSideCopyError,
-  providerCapabilitiesFor,
-  sdkStorageClass,
-} from "./s3CopySupport.js";
+} from "./s3CopyProviderErrors.js";
 
 describe("s3CopySupport", () => {
   it("derives provider capabilities for default and Cloudflare R2 endpoints", () => {

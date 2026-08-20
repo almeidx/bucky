@@ -18,7 +18,7 @@ import {
   makeConnection,
   makeSnapshot,
   makeTab,
-} from "../components/app/appRenderPropsTestHelpers.js";
+} from "../components/app/appRenderPropsStateTestFixtures.js";
 import { bucketMenu, objectMenu } from "../components/menus/contextMenuTestFixtures.js";
 import {
   appUiStore,

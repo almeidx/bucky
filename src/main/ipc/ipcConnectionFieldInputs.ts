@@ -1,4 +1,4 @@
-import { PROVIDER_TEMPLATES } from "../../shared/providers.js";
+import { PROVIDER_TEMPLATES } from "../../shared/providerTemplates.js";
 import type { AddressingMode, ProviderTemplateId } from "../../shared/types.js";
 
 const INVALID_PROVIDER_ERROR = "Connection provider is not supported.";

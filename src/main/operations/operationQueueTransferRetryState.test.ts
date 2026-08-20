@@ -6,7 +6,7 @@ import type {
   TransferId,
   TransferItem,
 } from "../../shared/types.js";
-import { prepareTransferForRetry } from "./operationQueueTransferRetryState.js";
+import { prepareTransferForRetry } from "./operationQueueRetry.js";
 
 describe("operation queue transfer retry state", () => {
   it("resets failed transfer state for a queued retry report", () => {

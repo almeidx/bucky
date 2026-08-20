@@ -1,5 +1,5 @@
 import type { OperationDetail } from "../../shared/types.js";
-import { redact } from "../security/redaction.js";
+import { redact, redactText } from "../security/redaction.js";
 import { normalizeRestoredError } from "./reportPersistenceRestoredErrors.js";
 
 export function normalizeOperationDetails(input: unknown): OperationDetail[] {
@@ -20,8 +20,8 @@ function normalizeOperationDetail(input: unknown): OperationDetail | undefined {
     return undefined;
   }
   return {
-    key: redactString(detail.key),
-    targetKey: isNonEmptyString(detail.targetKey) ? redactString(detail.targetKey) : undefined,
+    key: redact(detail.key),
+    targetKey: isNonEmptyString(detail.targetKey) ? redact(detail.targetKey) : undefined,
     status: detail.status,
     message: redactText(detail.message),
     error: normalizeRestoredError(detail.error),
@@ -34,12 +34,4 @@ function isOperationDetailStatus(value: unknown): value is OperationDetail["stat
 
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.length > 0;
-}
-
-function redactString(value: string): string {
-  return redact(value);
-}
-
-function redactText(value: unknown): string {
-  return typeof value === "string" ? redact(value.trim()) : "";
 }

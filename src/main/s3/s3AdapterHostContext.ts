@@ -7,7 +7,7 @@ import type {
 } from "../../shared/types.js";
 import type { ConfigStore } from "../config/configStore.js";
 import type { Logger } from "../logging/logger.js";
-import type { S3OperationOptions } from "./s3AdapterInputs.js";
+import type { S3OperationOptions } from "./s3AdapterIdentityInputs.js";
 import type { S3ClientBundle } from "./s3ClientFactory.js";
 
 export interface S3AdapterHostContext {

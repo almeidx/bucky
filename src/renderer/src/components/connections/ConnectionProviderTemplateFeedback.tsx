@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 import { CheckCircle2Icon, InfoIcon } from "lucide-react";
-import { getProviderTemplate } from "../../../../shared/providers.js";
+import { getProviderTemplate } from "../../../../shared/providerTemplates.js";
 import { cn } from "../../lib/utils.js";
 import { Alert, AlertDescription } from "../ui/alert.js";
 import type { ProviderTemplateFieldUpdates } from "./connectionFormInitialState.js";

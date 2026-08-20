@@ -17,7 +17,7 @@ export function ConnectionFieldError({
   return <FieldError id={id}>{message}</FieldError>;
 }
 
-export function connectionFieldErrorMessage(errors: readonly unknown[]): string | undefined {
+function connectionFieldErrorMessage(errors: readonly unknown[]): string | undefined {
   const error = errors.find(Boolean);
   if (!error) {
     return undefined;

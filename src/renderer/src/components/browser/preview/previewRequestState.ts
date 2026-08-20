@@ -1,5 +1,5 @@
 import type { PreviewResult } from "../../../../../shared/types.js";
-import { normalizedProviderError } from "../../../utils/appHelpers.js";
+import { normalizedProviderError } from "../../../app/state/appErrorState.js";
 import type { ObjectPageState } from "../../../state/objectPageStore.js";
 import type { PreviewCancelState } from "./previewActionTypes.js";
 

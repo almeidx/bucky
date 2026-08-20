@@ -14,7 +14,7 @@ import type {
 } from "./operationQueueDownloadRunner.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 
-export const connectionId = "conn" as ConnectionId;
+const connectionId = "conn" as ConnectionId;
 
 export function makeContext(
   destinationRoot: string,

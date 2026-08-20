@@ -2,7 +2,7 @@ import { Link } from "lucide-react";
 import { useEffect, useState, type ReactElement } from "react";
 import { DescriptionList } from "#components/DescriptionList";
 import { Alert, AlertDescription } from "#components/ui/alert";
-import { formatCount } from "../../../../shared/model.js";
+import { formatCount } from "../../../../shared/modelFormatting.js";
 import type { PresignResult } from "../../../../shared/types.js";
 import { Field, FieldGroup, FieldLabel } from "../ui/field.js";
 import {

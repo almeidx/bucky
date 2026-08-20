@@ -1,9 +1,7 @@
 import type { AppState, BrowseTabState } from "../../../../shared/types.js";
-import {
-  dialogSourceFromTab,
-  isActiveDialogSource,
-  isActiveDialogSourceInState,
-} from "../../utils/appHelpers.js";
+import { isActiveDialogSource } from "../../state/dialogSourceActiveGuards.js";
+import { dialogSourceFromTab } from "../../state/dialogSourceFactories.js";
+import { isActiveDialogSourceInState } from "../../state/dialogSourceStateGuards.js";
 import type { DialogSource } from "../../state/dialogSources.js";
 import { staleStartupPrefixObjectPage } from "./startupPrefixState.js";
 import type { StartupPrefixRunnerDependencies } from "./startupPrefixRunnerTypes.js";

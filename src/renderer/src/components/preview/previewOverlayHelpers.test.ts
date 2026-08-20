@@ -1,16 +1,22 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import {
+  type PreviewOverlayBodyModel,
   buildPreviewOverlayBodyModel,
+} from "./previewOverlayBodyModel.js";
+import {
+  type PreviewOverlayFooterModel,
   buildPreviewOverlayFooterModel,
+} from "./PreviewOverlay.js";
+import {
+  type PreviewOverlayHeaderModel,
   buildPreviewOverlayHeaderModel,
+} from "./previewOverlayHeaderModel.js";
+import {
   formatPreviewKind,
   isSafeImagePreviewDataUrl,
   previewOverlaySubtitle,
   previewOverlayTitle,
-  type PreviewOverlayBodyModel,
-  type PreviewOverlayFooterModel,
-  type PreviewOverlayHeaderModel,
-} from "./previewOverlayHelpers.js";
+} from "./previewOverlayPreviewModel.js";
 import {
   buildPreviewOverlayBodyModel as buildPreviewOverlayBodyModelSource,
   type PreviewOverlayBodyModel as PreviewOverlayBodyModelSource,
@@ -18,7 +24,7 @@ import {
 import {
   buildPreviewOverlayFooterModel as buildPreviewOverlayFooterModelSource,
   type PreviewOverlayFooterModel as PreviewOverlayFooterModelSource,
-} from "./previewOverlayFooterModel.js";
+} from "./PreviewOverlay.js";
 import {
   buildPreviewOverlayHeaderModel as buildPreviewOverlayHeaderModelSource,
   type PreviewOverlayHeaderModel as PreviewOverlayHeaderModelSource,

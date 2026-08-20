@@ -13,8 +13,7 @@ import {
 } from "../../test/appTestHarness.js";
 
 export const tagsDialogName = "Tags";
-export const staleTagSelectionStatus =
-  "Tag edit selection changed. Select the object again to edit tags.";
+const staleTagSelectionStatus = "Tag edit selection changed. Select the object again to edit tags.";
 
 export type HeadObjectResult = Awaited<ReturnType<BuckyApi["headObject"]>>;
 export type StartTagEditResult = Awaited<ReturnType<BuckyApi["startTagEdit"]>>;

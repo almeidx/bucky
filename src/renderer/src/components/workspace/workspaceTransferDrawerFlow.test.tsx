@@ -8,7 +8,8 @@ import {
   setReports,
   setTransfers,
 } from "../../state/transferActivityStore.js";
-import { makeWorkspaceActions, renderWorkspace } from "./workspaceFlowTestHelpers.js";
+import { makeWorkspaceActions } from "./workspaceFlowTestActions.js";
+import { renderWorkspace } from "./workspaceFlowTestRender.js";
 import { report, transfer } from "./workspaceFlowTestFixtures.js";
 
 describe("workspace transfer drawer flow", () => {

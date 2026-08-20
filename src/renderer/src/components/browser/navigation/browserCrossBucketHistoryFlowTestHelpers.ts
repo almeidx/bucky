@@ -43,7 +43,7 @@ export function discoveryDeniedBucketList() {
   });
 }
 
-export function crossBucketHistoryListPrefix() {
+function crossBucketHistoryListPrefix() {
   return vi.fn<ListPrefix>(async (request) => ({
     bucket: request.bucket,
     prefix: request.prefix,
@@ -73,7 +73,7 @@ export function crossBucketHistoryListPrefix() {
   }));
 }
 
-export function resetCrossBucketHistoryMocks({
+function resetCrossBucketHistoryMocks({
   api,
   listBuckets,
   listPrefix,

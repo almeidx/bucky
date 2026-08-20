@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { connectionConcurrency } from "../../shared/model.js";
+import { connectionConcurrency } from "../../shared/modelDefaults.js";
 import type { OperationId, OperationReport, TransferId } from "../../shared/types.js";
 import type { Logger } from "../logging/logger.js";
 import { OperationQueue } from "./operationQueue.js";

@@ -1,4 +1,4 @@
-import { nowIso } from "../../shared/model.js";
+import { nowIso } from "../../shared/modelDefaults.js";
 import type {
   ConnectionId,
   ConnectionMetadata,
@@ -20,8 +20,6 @@ import {
 } from "./configStoreConnectionFieldNormalization.js";
 import { normalizeValidationResult } from "./configStoreValidationNormalization.js";
 import { normalizeSafeStorageCiphertext } from "../security/safeStorageCiphertext.js";
-
-export { buildCreatedConnection, buildUpdatedConnection } from "./configStoreConnectionBuilders.js";
 
 export function normalizeConnection(input: Partial<ConnectionMetadata>): ConnectionMetadata {
   const at = nowIso();

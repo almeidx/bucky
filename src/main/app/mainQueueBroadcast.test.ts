@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { defaultState } from "../../shared/model.js";
+import { defaultState } from "../../shared/modelDefaults.js";
 import type {
   AppState,
   ConnectionId,

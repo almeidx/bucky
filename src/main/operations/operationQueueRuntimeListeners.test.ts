@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { WarningLogger } from "../logging/logger.js";
-import { OperationQueueRuntimeListeners } from "./operationQueueRuntimeListeners.js";
+import { OperationQueueRuntimeListeners } from "./operationQueueRuntime.js";
 
 describe("operation queue runtime listeners", () => {
   it("notifies registered listeners and stops after unsubscribe", () => {

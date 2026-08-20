@@ -23,8 +23,8 @@ import {
   isStaleActivationResponse,
   staleTabActivationObjectPageState,
 } from "./tabLifecycleActivationState.js";
-import { completeActiveTabClose } from "./tabLifecycleActiveCloseCompletion.js";
-import { tabLifecycleCloseContext } from "./tabLifecycleCloseContext.js";
+import { completeActiveTabClose } from "./tabLifecycleCloseRunner.js";
+import { tabLifecycleCloseContext } from "./tabLifecycleCloseRunner.js";
 import {
   closedActiveTabObjectPageState,
   closeTabFailureStatus,

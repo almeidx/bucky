@@ -8,15 +8,15 @@ import type {
 import type { ConnectionDialogSource, DialogSource } from "../../state/dialogSources.js";
 import type { BucketContextMenuState, ContextMenuState } from "../../state/contextMenuStore.js";
 
-export const connectionId = "connection-1" as ConnectionId;
-export const tabId = "tab-1" as TabId;
-export const objectSource: DialogSource = {
+const connectionId = "connection-1" as ConnectionId;
+const tabId = "tab-1" as TabId;
+const objectSource: DialogSource = {
   tabId,
   connectionId,
   bucket: "example-backups",
   prefix: "logs/",
 };
-export const bucketSource: ConnectionDialogSource = { tabId, connectionId };
+const bucketSource: ConnectionDialogSource = { tabId, connectionId };
 
 export function objectMenu(): ContextMenuState {
   return {

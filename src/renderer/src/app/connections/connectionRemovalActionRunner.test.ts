@@ -1,22 +1,22 @@
 import { describe, expect, it, vi } from "vitest";
 import type { BrowseTabState } from "../../../../shared/types.js";
-import type { ConnectionRemovalActionRunnerOptions } from "./connectionRemovalActionRunner.js";
+import type { ConnectionRemovalActionRunnerOptions } from "./useConnectionRemovalActions.js";
+import {
+  type RemoveConnection,
+  type UpdateActiveTab,
+  createHarness,
+} from "./connectionRemovalActionRunnerHarness.js";
 import {
   activeTab,
   connection,
   connectionId,
-  createHarness,
   fallbackConnectionId,
   removalDialog,
   rendererSnapshot,
   source,
-  type RemoveConnection,
-  type UpdateActiveTab,
-} from "./connectionRemovalActionRunnerTestHelpers.js";
-import {
-  STALE_CONNECTION_REMOVAL_CLEANUP_STATUS,
-  clearedConnectionSelectionPatch,
-} from "./connectionRemovalState.js";
+} from "./connectionRemovalActionRunnerTestFixtures.js";
+import { clearedConnectionSelectionPatch } from "./connectionRemovalActiveCleanupActions.js";
+import { STALE_CONNECTION_REMOVAL_CLEANUP_STATUS } from "./connectionRemovalStatusState.js";
 
 type SelectConnection = ConnectionRemovalActionRunnerOptions["selectConnection"];
 

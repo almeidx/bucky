@@ -1,11 +1,11 @@
-import { formatCount } from "../../../../shared/model.js";
+import { formatCount } from "../../../../shared/modelFormatting.js";
 import type {
   BrowseTabState,
   ListPrefixResult,
   NormalizedError,
   ObjectRow,
 } from "../../../../shared/types.js";
-import { dialogSourceFromTab } from "../../utils/appHelpers.js";
+import { dialogSourceFromTab } from "../../state/dialogSourceFactories.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
 import { normalizedProviderError } from "../state/appErrorState.js";
 import { mergeRows } from "../state/appCollectionState.js";

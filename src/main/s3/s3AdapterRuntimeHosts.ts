@@ -7,21 +7,21 @@ import type {
 } from "../../shared/types.js";
 import type { ConfigStore } from "../config/configStore.js";
 import type { Logger } from "../logging/logger.js";
-import type { S3OperationOptions } from "./s3AdapterInputs.js";
-import type { S3AdapterConnectionStateHost } from "./s3AdapterConnectionState.js";
 import {
-  createBucketOperationsHost,
-  createConnectionStateHost,
+  markSuccessfulOperation,
+  type S3AdapterConnectionStateHost,
+} from "./s3AdapterConnectionState.js";
+import type { S3AdapterHostContext } from "./s3AdapterHostContext.js";
+import type { S3OperationOptions } from "./s3AdapterIdentityInputs.js";
+import {
   createDirectJumpHost,
   createHeadObjectHost,
   createObjectCopyHost,
   createObjectDataHost,
   createObjectMetadataHost,
-  createPrefixListingHost,
   createPresignHost,
   createPreviewOperationsHost,
-  type S3AdapterHostContext,
-} from "./s3AdapterHosts.js";
+} from "./s3AdapterObjectHosts.js";
 import type { S3BucketOperationsHost } from "./s3BucketOperations.js";
 import type { S3ClientBundle } from "./s3ClientFactory.js";
 import type { S3DirectJumpHost } from "./s3DirectJumpOperations.js";
@@ -124,4 +124,35 @@ export class S3AdapterRuntimeHosts {
         facade.getTags(connectionId, bucket, key, options),
     };
   }
+}
+
+function createBucketOperationsHost(ctx: S3AdapterHostContext): S3BucketOperationsHost {
+  return {
+    bundle: ctx.bundle,
+    runSdk: ctx.runSdk,
+    addDiagnostic: (entry) => {
+      ctx.logger.addDiagnostic(entry);
+    },
+  };
+}
+
+function createPrefixListingHost(ctx: S3AdapterHostContext): S3PrefixListingHost {
+  return {
+    bundle: ctx.bundle,
+    runSdk: ctx.runSdk,
+    addDiagnostic: (entry) => {
+      ctx.logger.addDiagnostic(entry);
+    },
+    markSuccessfulOperation: (connection, message) =>
+      markSuccessfulOperation(createConnectionStateHost(ctx), connection, message),
+  };
+}
+
+export function createConnectionStateHost(ctx: S3AdapterHostContext): S3AdapterConnectionStateHost {
+  return {
+    configStore: ctx.configStore,
+    logger: ctx.logger,
+    bundle: (connectionId) => ctx.bundle(connectionId),
+    listBuckets: ctx.listBuckets,
+  };
 }

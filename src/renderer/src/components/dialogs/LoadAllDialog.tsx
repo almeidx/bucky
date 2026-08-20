@@ -1,6 +1,6 @@
 import { ListFilter } from "lucide-react";
-import { type ReactElement } from "react";
-import { formatCount } from "../../../../shared/model.js";
+import type { ReactElement } from "react";
+import { formatCount } from "../../../../shared/modelFormatting.js";
 import { Button } from "#components/ui/button";
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog.js";
 
@@ -45,7 +45,7 @@ export function LoadAllDialog({
   );
 }
 
-export function loadAllDialogTitle(reason: LoadAllReason): string {
+function loadAllDialogTitle(reason: LoadAllReason): string {
   if (reason === "filter") {
     return "Load All and Filter";
   }

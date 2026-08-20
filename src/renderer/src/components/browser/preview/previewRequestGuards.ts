@@ -1,6 +1,6 @@
 import type { MutableRefObject } from "react";
 import type { BrowseTabState } from "../../../../../shared/types.js";
-import { isActiveDialogSource } from "../../../utils/appHelpers.js";
+import { isActiveDialogSource } from "../../../state/dialogSourceActiveGuards.js";
 import type { DialogSource } from "../../../state/dialogSources.js";
 import type { PreviewCancelState } from "./previewActionTypes.js";
 

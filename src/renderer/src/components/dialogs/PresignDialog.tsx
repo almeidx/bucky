@@ -1,6 +1,6 @@
 import { useStore } from "@tanstack/react-form";
 import { KeyRound } from "lucide-react";
-import { type ReactElement } from "react";
+import type { ReactElement } from "react";
 import { Button } from "#components/ui/button";
 import { Spinner } from "#components/ui/spinner";
 import type { PresignResult } from "../../../../shared/types.js";

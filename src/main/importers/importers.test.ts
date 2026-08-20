@@ -9,7 +9,6 @@ import {
   loadImportMaterial,
   loadImportMaterialFromDiscovery,
   parseIni,
-  sourceFileLabel,
 } from "./importers.js";
 
 const AWS_CONFIG = [".aws", "config"];
@@ -141,7 +140,6 @@ force_path_style = true
       expect(rcloneMaterial?.candidate.provider).toBe("minio");
       expect(rcloneMaterial?.candidate.requiresHttpWarning).toBe(true);
       expect(rcloneMaterial?.secret?.secretAccessKey).toBe("minioadmin");
-      expect(sourceFileLabel(join(root, ...RCLONE_CONF))).toBe("rclone.conf");
     });
   });
 

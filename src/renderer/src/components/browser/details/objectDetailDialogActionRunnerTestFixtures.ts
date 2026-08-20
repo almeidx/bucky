@@ -9,7 +9,7 @@ import type { DialogSource } from "../../../state/dialogSources.js";
 import type { ObjectPageState } from "../../../state/objectPageStore.js";
 
 export const connectionId = "connection-1" as ConnectionId;
-export const tabId = "tab-1" as TabId;
+const tabId = "tab-1" as TabId;
 export const objectSource = {
   tabId,
   connectionId,

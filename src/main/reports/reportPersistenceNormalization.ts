@@ -4,12 +4,9 @@ import type {
   OperationReport,
   OperationStatus,
 } from "../../shared/types.js";
-import {
-  detailBackedCounts,
-  normalizeOperationDetails,
-  statusForDetails,
-} from "./reportPersistenceDetailNormalization.js";
-import { redact } from "../security/redaction.js";
+import { detailBackedCounts, statusForDetails } from "./reportPersistenceDetailCounts.js";
+import { normalizeOperationDetails } from "./reportPersistenceRestoredDetails.js";
+import { redactText } from "../security/redaction.js";
 
 export function normalizeOperationReport(
   input: unknown,
@@ -95,10 +92,6 @@ function normalizeTimestamp(value: unknown): string {
   }
   const parsed = Date.parse(trimmed);
   return Number.isFinite(parsed) ? new Date(parsed).toISOString() : new Date().toISOString();
-}
-
-function redactText(value: unknown): string {
-  return typeof value === "string" ? redact(value.trim()) : "";
 }
 
 function normalizeCount(value: unknown): number {

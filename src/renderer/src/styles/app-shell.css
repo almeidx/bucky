@@ -11,10 +11,6 @@
   background: var(--background);
 }
 
-.boot-panel {
-  max-width: 360px;
-}
-
 .app-shell {
   position: relative;
   overflow: hidden;

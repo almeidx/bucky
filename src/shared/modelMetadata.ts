@@ -1,5 +1,6 @@
 import { MAX_OBJECT_TAGS } from "./constants.js";
 import type { MetadataRewriteInput } from "./types.js";
+import { isRecord } from "./guards.js";
 
 export function validateMetadataRewrite(input: MetadataRewriteInput): string[] {
   const warnings = [
@@ -105,8 +106,4 @@ function hasCaseInsensitiveDuplicateKeys(
     seen.add(normalized);
   }
   return false;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value && typeof value === "object" && !Array.isArray(value));
 }

@@ -10,15 +10,17 @@ import type { OperationRetryContext } from "./operationQueueRetryTypes.js";
 import {
   addOperationReportDetail,
   createQueuedOperationReport,
-  createQueuedTransfer,
   failOperationReport,
   finishOperationReport,
   markOperationReportRunning,
+  updateOperationReportSummary,
+} from "./operationQueueReportState.js";
+import {
+  type ByteProgress,
+  createQueuedTransfer,
   markTransferCanceled,
   transferByteProgress,
-  updateOperationReportSummary,
-  type ByteProgress,
-} from "./operationQueueState.js";
+} from "./operationQueueTransferState.js";
 
 export interface OperationQueueRuntimeRecordsState {
   transfers: TransferItem[];

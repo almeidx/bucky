@@ -1,16 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import type { BrowseTabState, ConnectionId } from "../../../../shared/types.js";
 import { deferred } from "../../test/appTestAsync.js";
+import { type UpdateConnection, createHarness } from "./manualBucketActionRunnerHarness.js";
 import {
   activeTab,
   connection,
   connectionId,
-  createHarness,
   manualBucketDialog,
   rendererSnapshot,
   source,
-  type UpdateConnection,
-} from "./manualBucketActionRunnerTestHelpers.js";
+} from "./manualBucketActionRunnerTestFixtures.js";
 import { STALE_MANUAL_BUCKET_STATUS } from "./manualBucketState.js";
 
 describe("manualBucketActionRunner", () => {

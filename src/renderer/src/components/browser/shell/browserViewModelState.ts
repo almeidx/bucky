@@ -1,9 +1,6 @@
 import type { BrowseTabState, ConnectionMetadata, ObjectRow } from "../../../../../shared/types.js";
 import type { ObjectPageState } from "../../../state/objectPageStore.js";
-import {
-  activeConnectionForTab,
-  browserStatusLocationForTab,
-} from "./browserViewConnectionState.js";
+import type { ObjectTableSortState } from "../object-table/objectTableTypes.js";
 import {
   browserEmptyRefreshLabel,
   browserEmptyStateModel,
@@ -11,7 +8,6 @@ import {
   canRefreshBrowserEmptyState,
 } from "./browserViewEmptyState.js";
 import { browserViewRowsStateForTab } from "./browserViewRowsState.js";
-import type { ObjectTableSortState } from "../object-table/objectTableTypes.js";
 
 export interface BrowserViewModelOptions {
   activeTab?: BrowseTabState;
@@ -57,4 +53,31 @@ export function buildBrowserViewModel({
     tableSort: rowState.tableSort,
     visibleRows: rowState.visibleRows,
   };
+}
+
+function activeConnectionForTab(
+  connections: readonly ConnectionMetadata[],
+  activeTab?: Pick<BrowseTabState, "connectionId">,
+): ConnectionMetadata | undefined {
+  return connections.find((connection) => connection.id === activeTab?.connectionId);
+}
+
+function browserStatusLocationForTab(
+  activeConnection: ConnectionMetadata | undefined,
+  activeTab?: Pick<BrowseTabState, "bucket">,
+): string | undefined {
+  if (!activeConnection) {
+    return undefined;
+  }
+  const region = activeRegionForTab(activeConnection, activeTab);
+  return `${activeConnection.displayName}${region ? ` · ${region}` : ""}`;
+}
+
+function activeRegionForTab(
+  activeConnection: Pick<ConnectionMetadata, "bucketRegions" | "region">,
+  activeTab?: Pick<BrowseTabState, "bucket">,
+): string {
+  return activeTab?.bucket
+    ? (activeConnection.bucketRegions[activeTab.bucket] ?? activeConnection.region)
+    : activeConnection.region;
 }

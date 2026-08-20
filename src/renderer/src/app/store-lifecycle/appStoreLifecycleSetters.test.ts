@@ -3,7 +3,7 @@ import { appUiStore } from "../../state/appUiStore.js";
 import { bucketListStore } from "../../state/bucketListStore.js";
 import { objectDetailsStore } from "../../state/objectDetailsStore.js";
 import { INITIAL_OBJECT_PAGE_STATE, objectPageStore } from "../../state/objectPageStore.js";
-import { createMountedAppStoreSetters } from "./appStoreLifecycleSetters.js";
+import { createMountedAppStoreSetters } from "./useAppStoreLifecycle.js";
 import type { AppStoreSetters } from "./appStoreLifecycleTypes.js";
 import {
   applyAllLifecycleSetterUpdates,

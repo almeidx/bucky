@@ -13,9 +13,9 @@ import {
   contextMenuProps,
   diagnosticsProps,
   dialogProps,
-  sidebarProps,
-} from "./appRenderPropsTestHelpers.js";
-import type { AppShellProps, ContextMenuProps } from "./appRenderPropsTestHelpers.js";
+} from "./appRenderPropsOverlayTestHelpers.js";
+import { sidebarProps } from "./appRenderPropsSidebarTestHelpers.js";
+import type { AppShellProps, ContextMenuProps } from "./appRenderPropsTestTypes.js";
 import { APP_SIDEBAR_OVERLAY_QUERY } from "./useResponsiveAppSidebar.js";
 import { AppShell } from "./AppShell.js";
 

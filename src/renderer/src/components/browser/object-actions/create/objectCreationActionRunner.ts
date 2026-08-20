@@ -1,4 +1,4 @@
-import { createObjectKey } from "../../../../../../shared/model.js";
+import { createObjectKey } from "../../../../../../shared/modelCreateObject.js";
 import type {
   BrowseTabState,
   CreateObjectKind,
@@ -7,11 +7,9 @@ import type {
 } from "../../../../../../shared/types.js";
 import type { BuckyApi } from "../../../../../../preload/api.js";
 import { userActionErrorMessage } from "../../../../app/state/appErrorState.js";
-import {
-  dialogSourceFromTab,
-  isActiveDialogSource,
-  isSameDialogSource,
-} from "../../../../utils/appHelpers.js";
+import { isActiveDialogSource } from "../../../../state/dialogSourceActiveGuards.js";
+import { isSameDialogSource } from "../../../../state/dialogSourceBaseComparisons.js";
+import { dialogSourceFromTab } from "../../../../state/dialogSourceFactories.js";
 import type { DialogSource } from "../../../../state/dialogSources.js";
 import type { DialogState, DialogStateUpdater } from "../../../../state/dialogStore.js";
 import type { ObjectPageState, ObjectPageUpdater } from "../../../../state/objectPageStore.js";

@@ -19,12 +19,12 @@ import type {
   CopySelectionKind,
 } from "./appKeyboardShortcutCommandTypes.js";
 import { createInputFocusActions } from "./appKeyboardShortcutFocusActions.js";
+import { resolvePreviewShortcut } from "./appKeyboardShortcutPreviewResolution.js";
 import {
   hasActiveObjectSelection,
   isObjectContextKeyboardFocus,
   isTableKeyboardFocus,
-  resolvePreviewShortcut,
-} from "./appKeyboardShortcutResolution.js";
+} from "./appKeyboardShortcutResolutionGuards.js";
 import {
   hasOpenAppTransientSurfaceElement,
   isAppTransientSurfaceOpen,

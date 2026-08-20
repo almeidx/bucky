@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import { DescriptionList, type DescriptionListItem } from "#components/DescriptionList";
 import { Item, ItemContent, ItemTitle } from "#components/ui/item";
-import { formatBytes } from "../../../../../shared/model.js";
+import { formatBytes } from "../../../../../shared/modelFormatting.js";
 import {
   formatRowTypeForDisplay,
   formatS3UriForDisplay,

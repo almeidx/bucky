@@ -1,8 +1,6 @@
-import {
-  isActiveDialogSource,
-  isSameTagsDialog,
-  userActionErrorMessage,
-} from "../../utils/appHelpers.js";
+import { userActionErrorMessage } from "../../app/state/appErrorState.js";
+import { isSameTagsDialog } from "../../state/dialogObjectComparisons.js";
+import { isActiveDialogSource } from "../../state/dialogSourceActiveGuards.js";
 import type { DialogSource } from "../../state/dialogSources.js";
 import type { DialogState } from "../../state/dialogStore.js";
 import type { BrowseTabState } from "../../../../shared/types.js";

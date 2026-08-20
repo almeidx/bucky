@@ -7,7 +7,7 @@ import {
 import {
   type PaletteCommandRunnerContext,
   runPaletteCommandAction,
-} from "./paletteCommandRunner.js";
+} from "./usePaletteCommandActions.js";
 import {
   activeConnection,
   activeTab,

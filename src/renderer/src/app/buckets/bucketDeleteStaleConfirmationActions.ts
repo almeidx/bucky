@@ -1,11 +1,9 @@
 import type { BucketSummary } from "../../../../shared/types.js";
-import { isActiveConnectionDialogSource } from "../../utils/appHelpers.js";
+import { isActiveConnectionDialogSource } from "../../state/dialogSourceActiveGuards.js";
 import type { ConnectionDialogSource } from "../../state/dialogSources.js";
 import type { BucketDeleteActionsOptions } from "./bucketDeleteActionTypes.js";
-import {
-  STALE_DELETE_BUCKET_STATUS,
-  closeMatchingDeleteBucketDialog,
-} from "./bucketDeleteState.js";
+import { closeMatchingDeleteBucketDialog } from "./bucketDeleteCleanupState.js";
+import { STALE_DELETE_BUCKET_STATUS } from "./bucketDeleteStatusState.js";
 
 type BucketDeleteStaleConfirmationOptions = Pick<
   BucketDeleteActionsOptions,

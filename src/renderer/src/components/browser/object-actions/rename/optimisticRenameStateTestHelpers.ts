@@ -10,7 +10,7 @@ import type {
 import type { RenameDialogState } from "../../../../state/dialogStore.js";
 import type { ObjectPageState } from "../../../../state/objectPageStore.js";
 
-export const connectionId = "connection-1" as ConnectionId;
+const connectionId = "connection-1" as ConnectionId;
 export const tabId = "tab-1" as TabId;
 export const source = {
   tabId,

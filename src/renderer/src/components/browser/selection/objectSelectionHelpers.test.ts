@@ -5,14 +5,10 @@ import type {
   ObjectRow,
   TabId,
 } from "../../../../../shared/types.js";
-import {
-  clampedVisibleRowIndex,
-  currentKeyboardRowIndex,
-  pointerSelectionRowIds,
-  rowAtKeyboardFocus,
-  selectionPatchForRowIds,
-  tabHasSelection,
-} from "./objectSelectionHelpers.js";
+import { currentKeyboardRowIndex, rowAtKeyboardFocus } from "./objectSelectionKeyboardFocus.js";
+import { pointerSelectionRowIds } from "./objectSelectionPointerActions.js";
+import { clampedVisibleRowIndex } from "./objectSelectionRowRange.js";
+import { selectionPatchForRowIds, tabHasSelection } from "./objectSelectionState.js";
 
 const connectionId = "connection-1" as ConnectionId;
 const tabId = "tab-1" as TabId;

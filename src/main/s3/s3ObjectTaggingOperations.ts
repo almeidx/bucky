@@ -4,10 +4,13 @@ import {
   PutObjectTaggingCommand,
   type Tag,
 } from "@aws-sdk/client-s3";
-import { validateObjectTags } from "../../shared/model.js";
+import { validateObjectTags } from "../../shared/modelMetadata.js";
 import type { ConnectionId } from "../../shared/types.js";
-import { normalizeAdapterObjectIdentity, type S3OperationOptions } from "./s3AdapterInputs.js";
-import { ensureObjectTaggingSupported } from "./s3CopyOperations.js";
+import {
+  type S3OperationOptions,
+  normalizeAdapterObjectIdentity,
+} from "./s3AdapterIdentityInputs.js";
+import { ensureObjectTaggingSupported } from "./s3CopyCapabilities.js";
 import type { S3ObjectMetadataHost } from "./s3ObjectMetadataHost.js";
 import { providerTagSet } from "./s3ProviderValues.js";
 

@@ -15,12 +15,8 @@ import { resetObjectPage } from "../../state/objectPageStore.js";
 import { resetRendererSnapshot, setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { resetRequestLifecycle, setPreviewRequest } from "../../state/requestLifecycleStore.js";
 import { previewResult } from "../preview/previewOverlayModelTestFixtures.js";
-import {
-  diagnosticsProps,
-  makeConnection,
-  makeSnapshot,
-  makeTab,
-} from "./appRenderPropsTestHelpers.js";
+import { diagnosticsProps } from "./appRenderPropsOverlayTestHelpers.js";
+import { makeConnection, makeSnapshot, makeTab } from "./appRenderPropsStateTestFixtures.js";
 import { AppCommandPaletteOverlay } from "./AppCommandPaletteOverlay.js";
 import { AppDiagnosticsOverlay } from "./AppDiagnosticsOverlay.js";
 import { AppPreviewOverlay } from "./AppPreviewOverlay.js";

@@ -1,10 +1,19 @@
-import { useNativeMenuCommands } from "../../commands/useNativeMenuCommands.js";
+import { useEffect, useRef } from "react";
+import type { BuckyApi } from "../../../../preload/api.js";
+import {
+  type NativeMenuCommandRunnerContext,
+  runNativeMenuCommand,
+} from "../../commands/nativeMenuCommandRunner.js";
 import { useNativeMenuState } from "../../commands/useNativeMenuState.js";
+import {
+  hasOpenAppTransientSurfaceElement,
+  isAppTransientSurfaceOpen,
+} from "../../shortcuts/appKeyboardShortcutSurfaceGuards.js";
 import { useCommandPaletteOpen } from "../../state/commandPaletteStore.js";
 import { useBucketContextMenuOpen, useContextMenuOpen } from "../../state/contextMenuStore.js";
 import { useDialogState } from "../../state/dialogStore.js";
 import { useObjectPreviewOpen } from "../../state/objectDetailsStore.js";
-import { usePreviewRequest } from "../../state/requestLifecycleStore.js";
+import { useObjectPageRows } from "../../state/objectPageStore.js";
 import {
   useRendererActiveConnection,
   useRendererDiagnosticsOpen,
@@ -12,8 +21,7 @@ import {
   useRendererLayout,
   useRendererSnapshot,
 } from "../../state/rendererSnapshotStore.js";
-import { useObjectPageRows } from "../../state/objectPageStore.js";
-import { isAppTransientSurfaceOpen } from "../../shortcuts/appKeyboardShortcutSurfaceGuards.js";
+import { usePreviewRequest } from "../../state/requestLifecycleStore.js";
 import type { AppCommandSurfaceActionsOptions } from "./appCommandSurfaceActionTypes.js";
 
 type AppNativeMenuSurfaceCommandsOptions = AppCommandSurfaceActionsOptions;
@@ -90,4 +98,28 @@ export function useAppNativeMenuSurfaceCommands({
     toggleTransferDrawer: commandActions.toggleTransferDrawer,
     transientSurfaceOpen,
   });
+}
+
+interface NativeMenuCommandOptions extends NativeMenuCommandRunnerContext {
+  api: BuckyApi;
+}
+
+function useNativeMenuCommands(options: NativeMenuCommandOptions): void {
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
+
+  useEffect(() => {
+    return options.api.onNativeMenuCommand((command) => {
+      const current = optionsRef.current;
+      void runNativeMenuCommand(
+        {
+          ...current,
+          transientSurfaceOpen:
+            current.transientSurfaceOpen ||
+            hasOpenAppTransientSurfaceElement(typeof document === "undefined" ? null : document),
+        },
+        command,
+      );
+    });
+  }, [options.api]);
 }

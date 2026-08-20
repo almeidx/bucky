@@ -3,14 +3,14 @@ import type { RendererSnapshot } from "../../../../shared/types.js";
 import { rendererSnapshotStore, resetRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { makeSnapshot, makeState } from "../../test/appTestFixtures.js";
 import { createAppStoreConfigSnapshotActions } from "./appStoreLifecycleConfigSnapshots.js";
-import { createAppStoreSnapshotActions } from "./appStoreLifecycleSnapshot.js";
-import { createAppStoreSnapshotAccess } from "./appStoreLifecycleSnapshotAccess.js";
+import { createAppStoreSnapshotActions } from "./useAppStoreLifecycle.js";
+import { createAppStoreSnapshotAccess } from "./useAppStoreLifecycle.js";
 import {
   createSnapshotRecorder,
   snapshotWithConfig,
 } from "./appStoreLifecycleSnapshotTestHelpers.js";
 import type { AppStoreSnapshotActionOptions } from "./appStoreLifecycleSnapshotTypes.js";
-import { createAppStoreStateSnapshotActions } from "./appStoreLifecycleStateSnapshots.js";
+import { createAppStoreStateSnapshotActions } from "./useAppStoreLifecycle.js";
 import type { MutableValueRef } from "./appStoreLifecycleTypes.js";
 
 type SnapshotRecorder = ReturnType<typeof createSnapshotRecorder>;

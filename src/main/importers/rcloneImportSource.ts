@@ -1,5 +1,5 @@
-import { maskAccessKey } from "../../shared/model.js";
-import { inferProviderTemplateId } from "../../shared/providers.js";
+import { maskAccessKey } from "../../shared/modelPathHelpers.js";
+import { inferProviderTemplateId } from "../../shared/providerInference.js";
 import type { ImportCandidate, SecretPayload } from "../../shared/types.js";
 import { parseAddressing, requiresHttpWarning } from "./importCandidateHelpers.js";
 import { parseIni } from "./importIni.js";

@@ -3,7 +3,7 @@ import { render } from "@testing-library/react";
 import type { ReactElement, RefObject } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ObjectRow } from "../../../../../shared/types.js";
-import { useObjectTableRenderModel } from "./useObjectTableRenderModel.js";
+import { useObjectTableRenderModel } from "./ObjectTable.js";
 
 interface VirtualizerOptionsProbe {
   count: number;

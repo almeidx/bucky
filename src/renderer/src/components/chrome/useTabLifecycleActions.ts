@@ -1,13 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { BrowseTabState } from "../../../../shared/types.js";
-import {
-  createTabLifecycleActions,
-  type TabLifecycleActions,
-  type TabLifecycleActionsOptions,
-} from "./tabLifecycleActions.js";
-
+import type { TabLifecycleActions, TabLifecycleActionsOptions } from "./tabLifecycleActionTypes.js";
+import { runTabActivation } from "./tabLifecycleActivationRunner.js";
+import { createTabLifecycleCloseActions } from "./tabLifecycleCloseActions.js";
+import { createTabLifecycleOpenActions } from "./tabLifecycleOpenActions.js";
 export {
-  createTabLifecycleActions,
   STALE_TAB_ACTIVATION_STATUS,
   STALE_TAB_LIFECYCLE_STATUS,
   type TabLifecycleActions,
@@ -15,7 +12,7 @@ export {
   type TabLifecycleBucketListUpdater,
   type TabLifecycleFocusUpdater,
   type TabLifecycleTabActivationRequests,
-} from "./tabLifecycleActions.js";
+} from "./tabLifecycleActionTypes.js";
 
 export function useTabLifecycleActions(options: TabLifecycleActionsOptions): TabLifecycleActions {
   const pendingCloseRequests = useRef(new Map<BrowseTabState["id"], Promise<void>>());
@@ -53,4 +50,67 @@ export function useTabLifecycleActions(options: TabLifecycleActionsOptions): Tab
   }
 
   return { ...actions, creatingNewTab, openNewTab };
+}
+
+export function createTabLifecycleActions(
+  options: TabLifecycleActionsOptions,
+  pendingCloseRequests?: Map<BrowseTabState["id"], Promise<void>>,
+): TabLifecycleActions {
+  const { activateTab } = createTabLifecycleActivationActions(options);
+  const { closeActiveTab, closeTab, closeTabFromAuxClick } = createTabLifecycleCloseActions(
+    options,
+    pendingCloseRequests,
+  );
+  const { openNewTab } = createTabLifecycleOpenActions(options);
+
+  return {
+    activateTab,
+    closeActiveTab,
+    closeTab,
+    closeTabFromAuxClick,
+    creatingNewTab: false,
+    openNewTab,
+  };
+}
+
+export function createTabLifecycleActivationActions({
+  activeTab,
+  api,
+  applySnapshot,
+  closeContextMenus,
+  cleanupActions,
+  focusActions,
+  invalidateBucketListRequest,
+  latestActiveTab,
+  latestSnapshot,
+  loadBuckets,
+  refreshPrefix,
+  setBuckets,
+  setObjectPage,
+  setOpeningBucket,
+  setPreview,
+  tabActivationRequests,
+}: TabLifecycleActionsOptions): Pick<TabLifecycleActions, "activateTab"> {
+  async function activateTab(tab: BrowseTabState): Promise<void> {
+    await runTabActivation(tab, {
+      activeTab,
+      api,
+      applySnapshot,
+      closeContextMenus,
+      cleanupActions,
+      focusActions,
+      invalidateBucketListRequest,
+      latestActiveTab,
+      latestSnapshot,
+      loadBuckets,
+      refreshPrefix,
+      setBuckets,
+      setObjectPage,
+      setOpeningBucket,
+      setPreview,
+      tabActivationRequests,
+    });
+  }
+
+  return { activateTab };
 }

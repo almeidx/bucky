@@ -1,5 +1,6 @@
 import type { AppState } from "../../../../shared/types.js";
-import { isActiveDialogSource, isActiveDialogSourceInState } from "../../utils/appHelpers.js";
+import { isActiveDialogSource } from "../../state/dialogSourceActiveGuards.js";
+import { isActiveDialogSourceInState } from "../../state/dialogSourceStateGuards.js";
 import type { DialogSource } from "../../state/dialogSources.js";
 import { staleDirectJumpObjectPage } from "./directJumpState.js";
 import type { DirectJumpRunnerDependencies } from "./directJumpTypes.js";
@@ -9,7 +10,7 @@ type DirectJumpFreshnessDependencies = Pick<
   "directJumpRequests" | "latestActiveTab" | "setObjectPage"
 >;
 
-export function showStaleDirectJumpStatus(
+function showStaleDirectJumpStatus(
   setObjectPage: DirectJumpRunnerDependencies["setObjectPage"],
 ): void {
   setObjectPage(staleDirectJumpObjectPage);

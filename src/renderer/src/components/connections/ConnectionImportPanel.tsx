@@ -1,15 +1,19 @@
-import { AlertCircle, Archive } from "lucide-react";
+import { AlertCircle, Archive, RefreshCw, ShieldAlert } from "lucide-react";
 import type { ReactElement, Ref } from "react";
-import { Alert, AlertDescription, AlertTitle } from "#components/ui/alert";
-import { Badge } from "#components/ui/badge";
-import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "#components/ui/empty";
-import { Skeleton } from "#components/ui/skeleton";
 import type { ImportCandidate } from "../../../../shared/types.js";
+import { DescriptionList } from "../DescriptionList.js";
+import { Alert, AlertDescription, AlertTitle } from "../ui/alert.js";
+import { Badge } from "../ui/badge.js";
+import { Button } from "../ui/button.js";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty.js";
+import { Skeleton } from "../ui/skeleton.js";
+import { Spinner } from "../ui/spinner.js";
 import { ConnectionImportCandidateList } from "./ConnectionImportCandidateList.js";
-import { ConnectionImportHttpWarning } from "./ConnectionImportHttpWarning.js";
-import { ConnectionImportPlaintextWarning } from "./ConnectionImportPlaintextWarning.js";
-import { ConnectionImportScanButton } from "./ConnectionImportScanButton.js";
-import type { ConnectionImportSectionModel } from "./connectionImportSectionModel.js";
+import type {
+  ConnectionImportHttpWarningModel,
+  ConnectionImportScanButtonModel,
+  ConnectionImportSectionModel,
+} from "./connectionImportSectionModel.js";
 
 interface ConnectionImportPanelProps {
   importAwsReadable: boolean;
@@ -111,5 +115,90 @@ function ConnectionImportErrorAlert({ message }: { message: string }): ReactElem
         {discoveryFailure ? "Check the profile files, then retry." : "Retry the selected profile."}
       </AlertDescription>
     </Alert>
+  );
+}
+
+interface ConnectionImportHttpWarningProps {
+  candidate?: ImportCandidate;
+  warning?: ConnectionImportHttpWarningModel;
+}
+
+function ConnectionImportHttpWarning({
+  candidate,
+  warning,
+}: ConnectionImportHttpWarningProps): ReactElement | null {
+  if (!candidate || !warning) {
+    return null;
+  }
+
+  return (
+    <Alert id="connection-import-http-warning">
+      <ShieldAlert aria-hidden="true" />
+      <AlertTitle>Unencrypted HTTP connection</AlertTitle>
+      <AlertDescription className="grid gap-2">
+        <span>{warning.message}</span>
+        <DescriptionList items={[{ label: "Endpoint", value: warning.endpointPreview }]} />
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+interface ConnectionImportPlaintextWarningProps {
+  candidate?: ImportCandidate;
+}
+
+function ConnectionImportPlaintextWarning({
+  candidate,
+}: ConnectionImportPlaintextWarningProps): ReactElement | null {
+  if (!candidate) {
+    return null;
+  }
+  return (
+    <Alert id="connection-import-plaintext-warning">
+      <ShieldAlert aria-hidden="true" />
+      <AlertTitle>Plaintext credential storage</AlertTitle>
+      <AlertDescription>
+        {candidate.displayName} credentials cannot be stored in the OS keyring. Importing stores
+        them in the plaintext config file.
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+interface ConnectionImportScanButtonProps {
+  scanButton: ConnectionImportScanButtonModel;
+  onLoadImports(): Promise<void>;
+}
+
+function ConnectionImportScanButton({
+  scanButton,
+  onLoadImports,
+}: ConnectionImportScanButtonProps): ReactElement {
+  return (
+    <Button
+      aria-label={scanButton.ariaLabel}
+      className="w-fit"
+      disabled={scanButton.disabled}
+      id="connection-import-scan"
+      onClick={() => void onLoadImports()}
+      size="sm"
+      type="button"
+      variant="secondary"
+    >
+      <ScanButtonIcon scanButton={scanButton} />
+      {scanButton.label}
+    </Button>
+  );
+}
+
+function ScanButtonIcon({
+  scanButton,
+}: {
+  scanButton: ConnectionImportScanButtonModel;
+}): ReactElement {
+  return scanButton.loading ? (
+    <Spinner aria-hidden="true" data-icon="inline-start" />
+  ) : (
+    <RefreshCw aria-hidden="true" data-icon="inline-start" />
   );
 }

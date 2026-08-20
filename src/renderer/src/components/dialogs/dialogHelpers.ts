@@ -1,19 +1,5 @@
 import type { BucketSummary } from "../../../../shared/types.js";
 
-export {
-  formatKeyValueLines,
-  metadataDialogHasChanges,
-  metadataDialogHasDuplicateUserMetadata,
-  metadataDialogHasInvalidUserMetadata,
-  metadataDialogWarnings,
-  metadataValuesFromDetails,
-  metadataValuesFromDialog,
-  parseKeyValueLines,
-  tagDialogWarnings,
-} from "./metadataDialogHelpers.js";
-
-export { isValidRowSoftCeiling } from "./rowSoftCeilingState.js";
-
 export function isLocalPinnedBucketRemoval(bucket: BucketSummary): boolean {
   return bucket.manuallyPinned && bucket.status !== "verified";
 }

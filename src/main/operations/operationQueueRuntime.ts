@@ -1,34 +1,30 @@
 import type { OperationId, OperationReport, TransferId, TransferItem } from "../../shared/types.js";
+import { type Logger, warnBestEffort, type WarningLogger } from "../logging/logger.js";
+import type { S3Adapter } from "../s3/s3Adapter.js";
 import { ConnectionOperationLimiter } from "./connectionOperationLimiter.js";
-import type { Logger } from "../logging/logger.js";
-import { createRetryHost, type OperationQueueHostContext } from "./operationQueueHosts.js";
 import type {
   DownloadPartialRegistry,
   DownloadTransferContext,
 } from "./operationQueueDownloadRunner.js";
-import type { UploadRetryContext } from "./operationQueueUploadOperation.js";
+import { createRetryHost, type OperationQueueHostContext } from "./operationQueueHosts.js";
 import {
   retryOperation as retryOperationReport,
   retryTransfer as retryTransferItem,
 } from "./operationQueueRetry.js";
 import type { OperationRetryContext } from "./operationQueueRetryTypes.js";
 import {
-  cancelRuntimeOperation,
-  cancelRuntimeTransfer,
-  cleanupRuntimeIncompletePartFiles,
-  shutdownRuntimeOperations,
-  type OperationQueueRuntimeLifecycleState,
-} from "./operationQueueRuntimeLifecycle.js";
-import {
   createOperationQueueRuntimeHostContext,
   type OperationQueueRetryStarters,
 } from "./operationQueueRuntimeHostContext.js";
 import {
-  OperationQueueRuntimeListeners,
-  type OperationQueueChangeListener,
-} from "./operationQueueRuntimeListeners.js";
+  cancelRuntimeOperation,
+  cancelRuntimeTransfer,
+  cleanupRuntimeIncompletePartFiles,
+  type OperationQueueRuntimeLifecycleState,
+  shutdownRuntimeOperations,
+} from "./operationQueueRuntimeLifecycle.js";
 import { OperationQueueRuntimeRecords } from "./operationQueueRuntimeRecords.js";
-import type { S3Adapter } from "../s3/s3Adapter.js";
+import type { UploadRetryContext } from "./operationQueueUploadOperation.js";
 
 interface OperationQueueRuntimeOptions {
   adapter: S3Adapter;
@@ -123,5 +119,28 @@ export class OperationQueueRuntime {
 
   private emit(): void {
     this.listeners.emit();
+  }
+}
+
+export type OperationQueueChangeListener = () => void;
+
+export class OperationQueueRuntimeListeners {
+  private readonly listeners = new Set<OperationQueueChangeListener>();
+
+  constructor(private readonly logger: WarningLogger) {}
+
+  onChange(listener: OperationQueueChangeListener): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  emit(): void {
+    for (const listener of this.listeners) {
+      try {
+        listener();
+      } catch (error) {
+        warnBestEffort(this.logger, "Operation queue listener failed", error);
+      }
+    }
   }
 }

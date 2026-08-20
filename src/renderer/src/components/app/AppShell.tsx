@@ -1,5 +1,4 @@
 import { useLayoutEffect, useRef, type ComponentProps, type ReactElement } from "react";
-import { useDraggingUpload } from "../../state/appUiStore.js";
 import { Sidebar } from "../chrome/Sidebar.js";
 import { AppContextMenuLayer } from "../menus/AppContextMenuLayer.js";
 import { UploadDropHint } from "../transfers/UploadDropHint.js";
@@ -22,7 +21,6 @@ export function AppShell({
   uploadHandlers,
   workspace,
 }: AppShellProps): ReactElement {
-  const draggingUpload = useDraggingUpload();
   const sidebarLayout = useResponsiveAppSidebar();
   const previousSidebarOverlayRef = useRef(sidebarLayout.overlay);
   useLayoutEffect(() => {
@@ -54,7 +52,7 @@ export function AppShell({
         onOpenChange={sidebarLayout.onOpenChange}
         {...uploadHandlers}
       >
-        <UploadDropHint visible={draggingUpload} />
+        <UploadDropHint />
         <Sidebar
           {...sidebar}
           overlay={sidebarLayout.overlay}

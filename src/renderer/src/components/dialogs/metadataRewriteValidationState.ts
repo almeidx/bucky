@@ -2,7 +2,7 @@ import {
   metadataRewriteRestoreWarning,
   normalizeUserMetadataKey,
   validateMetadataRewrite,
-} from "../../../../shared/model.js";
+} from "../../../../shared/modelMetadata.js";
 import type { ConnectionId } from "../../../../shared/types.js";
 import type { MetadataDialogState } from "../../state/dialogStore.js";
 import { hasDuplicateKeyValueKeys, uniqueTrimmedStrings } from "./keyValueDialogState.js";

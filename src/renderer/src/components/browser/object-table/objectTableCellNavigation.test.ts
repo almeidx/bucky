@@ -1,9 +1,6 @@
 /* @vitest-environment happy-dom */
 import { describe, expect, it } from "vitest";
-import {
-  nextObjectTableColumnIndex,
-  objectTableVisibleColumnIndices,
-} from "./objectTableCellNavigation.js";
+import { nextObjectTableColumnIndex, objectTableVisibleColumnIndices } from "./ObjectTableGrid.js";
 
 describe("object table cell navigation", () => {
   it("skips responsive columns hidden from the rendered grid", () => {

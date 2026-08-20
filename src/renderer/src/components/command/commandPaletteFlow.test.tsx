@@ -4,7 +4,7 @@ import "@testing-library/jest-dom/vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { makeObjectRow } from "../../../../shared/model.js";
+import { makeObjectRow } from "../../../../shared/modelObjectRows.js";
 import {
   connectionId,
   emitNativeMenuCommand,

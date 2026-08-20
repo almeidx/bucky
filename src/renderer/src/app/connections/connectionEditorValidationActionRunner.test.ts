@@ -1,16 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ConnectionId, NormalizedError } from "../../../../shared/types.js";
 import {
+  type Snapshot,
+  type TestConnection,
+  createHarness,
+} from "./connectionEditorActionRunnerHarness.js";
+import {
   activeTab,
   connectionId,
   connectionMetadata,
-  createHarness,
   rendererSnapshot,
   tabId,
   validation,
-  type Snapshot,
-  type TestConnection,
-} from "./connectionEditorActionRunnerTestHelpers.js";
+} from "./connectionEditorActionRunnerTestFixtures.js";
 
 describe("connectionEditorValidationActionRunner", () => {
   it("ignores connection tests without an explicit or edited connection", async () => {

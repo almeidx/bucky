@@ -1,4 +1,4 @@
-import { getProviderTemplate } from "../../../../shared/providers.js";
+import { getProviderTemplate } from "../../../../shared/providerTemplates.js";
 import type { ConnectionMetadata, ImportCandidate } from "../../../../shared/types.js";
 
 export function providerDisplayName(provider: ConnectionMetadata["provider"]): string {

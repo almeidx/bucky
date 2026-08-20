@@ -6,7 +6,7 @@ import {
   normalizeAdapterCreateObjectInput,
   normalizeAdapterDeleteInput,
   normalizeAdapterPutObjectInput,
-} from "./s3AdapterInputs.js";
+} from "./s3AdapterMutationInputs.js";
 
 describe("s3Adapter mutation inputs", () => {
   it("normalizes copy, put, and delete inputs while preserving abort signals", () => {

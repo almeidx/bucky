@@ -1,5 +1,5 @@
 import type { S3Client, StorageClass as S3StorageClass } from "@aws-sdk/client-s3";
-import type { S3OperationOptions } from "./s3AdapterInputs.js";
+import type { S3OperationOptions } from "./s3AdapterIdentityInputs.js";
 import type { ProviderCapabilities } from "./s3CopyCapabilities.js";
 
 export interface CopyObjectClients {

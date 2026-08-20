@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { beginDirectJumpRequestWithInvalidation } from "./requestGuardDirectJump.js";
+import { beginDirectJumpRequestWithInvalidation } from "./requestGuardRunner.js";
 
 describe("requestGuardDirectJump", () => {
   it("invalidates competing requests around direct-jump request creation in order", () => {

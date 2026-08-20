@@ -7,7 +7,6 @@ import { SelectionContextMenuTrigger } from "../../menus/SelectionContextMenuTri
 import { ObjectTableRowCells } from "./ObjectTableRowCells.js";
 import { buildObjectTableRowPresentationModel } from "./objectTableRowPresentationModel.js";
 export { objectRowElementId } from "./objectTableRowPresentationModel.js";
-export { VirtualPaddingRow } from "./ObjectTableVirtualPaddingRow.js";
 
 interface ObjectTableRowProps {
   activeCellElementId?: string;

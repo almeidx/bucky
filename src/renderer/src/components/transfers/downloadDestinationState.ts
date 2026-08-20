@@ -1,4 +1,5 @@
-import { userActionErrorMessage, isSameDialogSource } from "../../utils/appHelpers.js";
+import { userActionErrorMessage } from "../../app/state/appErrorState.js";
+import { isSameDialogSource } from "../../state/dialogSourceBaseComparisons.js";
 import type { DialogSource } from "../../state/dialogSources.js";
 import type { DialogState } from "../../state/dialogStore.js";
 import type { DownloadDialogState } from "../../state/dialogState.js";

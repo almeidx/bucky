@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
+import { downloadDialogState, downloadOptionsDialogState } from "./downloadRequestIntentState.js";
 import {
   defaultDownloadStartRequest,
-  downloadDialogState,
-  downloadOptionsDialogState,
-  downloadSelectionFromRows,
+  initialDownloadRequestIntent,
+} from "./downloadRequestIntentState.js";
+import { downloadSelectionFromRows } from "./downloadRequestSelectionState.js";
+import {
+  type DownloadTargetCheckIntent,
   downloadStartFailedStatus,
   downloadTargetCheckFailedStatus,
   downloadTargetCheckIntent,
-  initialDownloadRequestIntent,
-  type DownloadTargetCheckIntent,
-} from "./downloadRequestState.js";
+} from "./downloadRequestTargetRunner.js";
 import {
   batchSelection,
   connectionId,

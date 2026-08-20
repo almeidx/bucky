@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ObjectRow } from "../../../shared/types.js";
-import { formatItemCount, formatSelectionCount, pluralize } from "./countFormatters.js";
+import { formatItemCount, formatSelectionCount, pluralize } from "../formatters.js";
 import {
   formatChecksums,
   formatMetadata,

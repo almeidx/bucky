@@ -1,4 +1,4 @@
-import { createDefaultTab } from "../../../../shared/model.js";
+import { createDefaultTab } from "../../../../shared/modelDefaults.js";
 import type { BrowseTabState, ConnectionId } from "../../../../shared/types.js";
 
 export function connectionShellTabForSelection(

@@ -1,4 +1,4 @@
-import { userActionErrorMessage } from "../../utils/appHelpers.js";
+import { userActionErrorMessage } from "../state/appErrorState.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
 
 export function connectionImportFailedStatus(error: unknown): string {

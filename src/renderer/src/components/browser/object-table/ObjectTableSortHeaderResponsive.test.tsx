@@ -8,7 +8,7 @@ import { ObjectTableResponsiveSortMenu } from "./ObjectTableResponsiveSortMenu.j
 import { ObjectTableSortHeaderTable } from "./ObjectTableSortHeaderTable.js";
 import { buildObjectTableResponsiveSortModel } from "./objectTableResponsiveSortModel.js";
 import type { ObjectTableSortColumn, ObjectTableSortState } from "./objectTableTypes.js";
-import { useObjectTableModel } from "./useObjectTableModel.js";
+import { useObjectTableModel } from "./ObjectTable.js";
 
 const nativeGetBoundingClientRect = Element.prototype.getBoundingClientRect;
 const NativeResizeObserver = globalThis.ResizeObserver;

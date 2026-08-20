@@ -1,18 +1,11 @@
 import type { BuckyApi } from "../../../../../preload/api.js";
 import type { AppState, BrowseTabState, RendererSnapshot } from "../../../../../shared/types.js";
-import {
-  dialogSourceFromTab,
-  isActiveDialogSource,
-  isActiveDialogSourceInState,
-} from "../../../utils/appHelpers.js";
 import type { DialogSource } from "../../../state/dialogSources.js";
-import type { ObjectPageUpdater } from "../../../state/objectPageStore.js";
-import {
-  failedPrefixNavigationObjectPage,
-  stalePrefixNavigationObjectPage,
-} from "./browserNavigationObjectPageState.js";
-
-export { STALE_PREFIX_NAVIGATION_STATUS } from "./browserNavigationObjectPageState.js";
+import type { ObjectPageState, ObjectPageUpdater } from "../../../state/objectPageStore.js";
+import { userActionErrorMessage } from "../../../app/state/appErrorState.js";
+import { isActiveDialogSource } from "../../../state/dialogSourceActiveGuards.js";
+import { dialogSourceFromTab } from "../../../state/dialogSourceFactories.js";
+import { isActiveDialogSourceInState } from "../../../state/dialogSourceStateGuards.js";
 
 interface BrowserNavigationStateActionsOptions {
   api: Pick<BuckyApi, "updateTab">;
@@ -76,4 +69,26 @@ export function createBrowserNavigationStateActions({
   }
 
   return { updateNavigationState };
+}
+
+export const STALE_PREFIX_NAVIGATION_STATUS =
+  "Navigation context changed. Repeat the navigation to continue.";
+
+export function stalePrefixNavigationObjectPage(current: ObjectPageState): ObjectPageState {
+  return {
+    ...current,
+    loading: false,
+    status: STALE_PREFIX_NAVIGATION_STATUS,
+  };
+}
+
+export function failedPrefixNavigationObjectPage(
+  current: ObjectPageState,
+  failureLabel: string,
+  error: unknown,
+): ObjectPageState {
+  return {
+    ...current,
+    status: `${failureLabel}: ${userActionErrorMessage(error)}`,
+  };
 }

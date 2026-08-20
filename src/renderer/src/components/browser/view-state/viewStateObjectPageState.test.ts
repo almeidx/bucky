@@ -3,7 +3,7 @@ import {
   failedViewStateObjectPage,
   staleViewStateObjectPage,
   STALE_VIEW_STATE_STATUS,
-} from "./viewStateObjectPageState.js";
+} from "./viewStateActionRunner.js";
 
 describe("viewStateObjectPageState", () => {
   it("marks stale view-state actions as not loading with the default status", () => {

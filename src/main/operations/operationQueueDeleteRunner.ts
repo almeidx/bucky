@@ -1,7 +1,7 @@
-import { formatCount } from "../../shared/model.js";
+import { formatCount } from "../../shared/modelFormatting.js";
 import type { ConnectionId, OperationDetail, OperationReport } from "../../shared/types.js";
 import { deleteBatchDetails } from "./operationQueueDeleteBatch.js";
-import type { DeleteInput } from "./operationQueueInputs.js";
+import type { DeleteInput } from "./operationQueueMutationInputs.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 
 export { successfulDeleteOutcomes } from "./operationQueueDeleteBatch.js";

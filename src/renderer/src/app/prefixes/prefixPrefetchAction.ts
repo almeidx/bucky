@@ -1,9 +1,15 @@
-import { handlePrefixPrefetchFailure } from "./prefixPrefetchFailure.js";
-import { handlePrefixPrefetchSuccess } from "./prefixPrefetchSuccess.js";
-import { loadingNextPageObjectPage, prefixPrefetchOptions } from "./prefixPrefetchState.js";
+import type { ListPrefixResult } from "../../../../shared/types.js";
+import {
+  loadingNextPageObjectPage,
+  prefetchedNextPageObjectPage,
+  prefetchedNextPageRows,
+  prefixPrefetchFailureState,
+  prefixPrefetchOptions,
+} from "./prefixPrefetchState.js";
 import type {
   PrefixPrefetchActions,
   PrefixPrefetchActionsOptions,
+  PrefixPrefetchResultHandlerOptions,
   PrefixPrefetchTab,
 } from "./prefixPrefetchTypes.js";
 
@@ -70,4 +76,81 @@ function stopForPrefetchSoftCeiling({
   }
   openRowSoftCeilingDialog(page.rows.length);
   return true;
+}
+
+interface HandlePrefixPrefetchFailureOptions extends PrefixPrefetchResultHandlerOptions {
+  error: unknown;
+}
+
+function handlePrefixPrefetchFailure({
+  cancelState,
+  error,
+  options,
+  prefetchOptions,
+  tab,
+}: HandlePrefixPrefetchFailureOptions): void {
+  const {
+    pageListRequests,
+    setCanceledPageList,
+    setObjectPage,
+    showStalePrefixRefreshStatus,
+    updateVisibleBucketStatus,
+  } = options;
+  if (!pageListRequests.isCurrentPageListRequest(cancelState)) {
+    return;
+  }
+  if (showStalePrefixRefreshStatus(prefetchOptions)) {
+    return;
+  }
+  if (cancelState.canceled) {
+    setCanceledPageList(cancelState);
+    return;
+  }
+  const failure = prefixPrefetchFailureState(error);
+  updateVisibleBucketStatus(tab.bucket, "error", failure.normalized);
+  setObjectPage((current) => ({
+    ...current,
+    loading: false,
+    status: failure.status,
+  }));
+}
+
+interface HandlePrefixPrefetchSuccessOptions extends PrefixPrefetchResultHandlerOptions {
+  result: ListPrefixResult;
+}
+
+function handlePrefixPrefetchSuccess({
+  cancelState,
+  options,
+  prefetchOptions,
+  result,
+  tab,
+}: HandlePrefixPrefetchSuccessOptions): void {
+  const {
+    isRowSoftCeilingReached,
+    openRowSoftCeilingDialog,
+    page,
+    pageListRequests,
+    setCanceledPageList,
+    setObjectPage,
+    showStalePrefixRefreshStatus,
+    updateVisibleBucketStatus,
+  } = options;
+  if (!pageListRequests.isCurrentPageListRequest(cancelState)) {
+    return;
+  }
+  if (showStalePrefixRefreshStatus(prefetchOptions)) {
+    return;
+  }
+  if (cancelState.canceled) {
+    setCanceledPageList(cancelState);
+    return;
+  }
+  const rows = prefetchedNextPageRows(page.rows, result);
+  const reachedCeiling = isRowSoftCeilingReached(rows.length, result.isTruncated);
+  setObjectPage(prefetchedNextPageObjectPage(rows, result, reachedCeiling));
+  updateVisibleBucketStatus(tab.bucket, "verified");
+  if (reachedCeiling) {
+    openRowSoftCeilingDialog(rows.length);
+  }
 }

@@ -9,7 +9,7 @@ import {
   queueUpload,
   updateUploadOperationProgress,
   type UploadOperationProgressHost,
-} from "./operationQueueUploadProgressState.js";
+} from "./operationQueueUploadOperation.js";
 import {
   connectionId,
   drainReadable,

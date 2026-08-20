@@ -1,17 +1,16 @@
 import { Folder } from "lucide-react";
-import type { ReactElement } from "react";
+import type { KeyboardEvent, ReactElement } from "react";
+import type { BucketSummary } from "../../../../shared/types.js";
+import { BucketContextMenuTrigger } from "../menus/BucketContextMenuTrigger.js";
+import { BucketDropdownMenu } from "../menus/BucketDropdownMenu.js";
 import {
   SidebarMenu,
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSkeleton,
-} from "#components/ui/sidebar";
-import type { BucketSummary } from "../../../../shared/types.js";
-import { BucketContextMenuTrigger } from "../menus/BucketContextMenuTrigger.js";
-import { BucketDropdownMenu } from "../menus/BucketDropdownMenu.js";
+} from "../ui/sidebar.js";
 import { Spinner } from "../ui/spinner.js";
-import { openSidebarBucketContextMenuFromKeyboard } from "./sidebarBucketKeyboardActions.js";
 import type { SidebarBucketRowModel } from "./sidebarBucketRowModel.js";
 import { buildSidebarRowDescriptionModel } from "./sidebarRowDescriptionModel.js";
 import type { SidebarBucketActions } from "./sidebarTypes.js";
@@ -121,4 +120,24 @@ export function SidebarBucketList({
       })}
     </SidebarMenu>
   );
+}
+
+export function openSidebarBucketContextMenuFromKeyboard(
+  event: KeyboardEvent<HTMLButtonElement>,
+): boolean {
+  if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) {
+    return false;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  const bounds = event.currentTarget.getBoundingClientRect();
+  event.currentTarget.dispatchEvent(
+    new MouseEvent("contextmenu", {
+      bubbles: true,
+      cancelable: true,
+      clientX: Math.round(bounds.left + 24),
+      clientY: Math.round(bounds.top + Math.min(bounds.height / 2, 24)),
+    }),
+  );
+  return true;
 }

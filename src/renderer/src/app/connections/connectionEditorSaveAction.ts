@@ -8,9 +8,9 @@ import type {
 } from "./connectionEditorActionTypes.js";
 import {
   connectionSaveFailedStatus,
-  connectionSaveRequest,
   isPlaintextConsentRequiredError,
-} from "./connectionEditorState.js";
+} from "./connectionEditorFailureState.js";
+import { connectionSaveRequest } from "./connectionEditorInputState.js";
 
 export interface ConnectionEditorSaveActionOptions {
   api: ConnectionEditorSaveApi;

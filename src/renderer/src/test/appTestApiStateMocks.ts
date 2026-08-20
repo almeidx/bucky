@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 import type { BuckyApi } from "../../../preload/api.js";
-import { appStateAfterTabClose } from "../../../shared/model.js";
+import { appStateAfterTabClose } from "../../../shared/modelTabState.js";
 import type { AppTestApiContext } from "./appTestApiContext.js";
 
 export function makeStateApiMocks(

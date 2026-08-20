@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { PLAINTEXT_CONSENT_REQUIRED_ERROR } from "../../shared/constants.js";
 import type { ConnectionMetadata, SecretPayload } from "../../shared/types.js";
 import { SecretStore } from "./secretStore.js";
-import { normalizePlaintextSecret } from "./secretStorePlaintext.js";
+import { normalizePlaintextSecret } from "./secretStore.js";
 import {
   legacyKeytar,
   makeConfigStore,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createBrowserOverlayCleanupGuards } from "./browserOverlayCleanupGuards.js";
+import { createBrowserOverlayCleanupGuards } from "./browserCleanupActions.js";
 
 describe("browserOverlayCleanupGuards", () => {
   it("detects preview overlays from preview state, request state, or injected popover state", () => {

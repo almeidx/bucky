@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   isKeyboardContextMenuKey,
   objectSelectionContextMenuKeyboardPlan,
-} from "./objectSelectionKeyboardContextMenuPlan.js";
+} from "./objectSelectionKeyboardPlan.js";
 import {
   isKeyboardNavigationKey,
   objectSelectionNavigationKeyboardPlan,
 } from "./objectSelectionKeyboardNavigationPlan.js";
 import { objectSelectionKeyboardPlan } from "./objectSelectionKeyboardPlan.js";
 import { keyboardPlanOptions, keyboardPlanRows } from "./objectSelectionKeyboardPlanTestHelpers.js";
-import { objectSelectionRowOpenKeyboardPlan } from "./objectSelectionKeyboardRowOpenPlan.js";
+import { objectSelectionRowOpenKeyboardPlan } from "./objectSelectionKeyboardPlan.js";
 
 const noopPlan = { kind: "noop", preventDefault: false, stopPropagation: false };
 

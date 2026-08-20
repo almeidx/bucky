@@ -1,10 +1,9 @@
-/* oxlint-disable jsx-a11y/prefer-tag-over-role -- shadcn ItemGroup is a role=list div, so composed Item children need role=listitem rather than invalid li children. */
 import { X } from "lucide-react";
 import type { ReactElement } from "react";
 import type { TransferItem } from "../../../../shared/types.js";
 import { Badge } from "../ui/badge.js";
-import { Button } from "../ui/button.js";
 import { ButtonGroup } from "../ui/button-group.js";
+import { Button } from "../ui/button.js";
 import {
   Item,
   ItemActions,
@@ -15,9 +14,13 @@ import {
 } from "../ui/item.js";
 import { Progress } from "../ui/progress.js";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.js";
-import { buildTransferItemModel } from "./transferDrawerTransferItemModel.js";
+import {
+  buildTransferItemModel,
+  type TransferLocalActionKind,
+} from "./transferDrawerTransferItemModel.js";
 import type { TransferDrawerTransferActions } from "./transferDrawerTypes.js";
-import { handleTransferLocalAction } from "./transferListItemActions.js";
+
+/* oxlint-disable jsx-a11y/prefer-tag-over-role -- shadcn ItemGroup is a role=list div, so composed Item children need role=listitem rather than invalid li children. */
 
 interface TransferListItemProps extends TransferDrawerTransferActions {
   transfer: TransferItem;
@@ -106,4 +109,27 @@ function transferProgressValue(transfer: TransferItem): number | undefined {
   }
 
   return Math.min(100, Math.max(0, (transfer.bytesDone / transfer.bytesTotal) * 100));
+}
+
+type TransferLocalActionHandlers = Pick<
+  TransferDrawerTransferActions,
+  "onCopyPath" | "onOpen" | "onReveal"
+>;
+
+function handleTransferLocalAction(
+  kind: TransferLocalActionKind,
+  destination: string,
+  actions: TransferLocalActionHandlers,
+): void {
+  switch (kind) {
+    case "copy":
+      actions.onCopyPath(destination);
+      return;
+    case "open":
+      actions.onOpen(destination);
+      return;
+    case "reveal":
+      actions.onReveal(destination);
+      return;
+  }
 }

@@ -1,5 +1,5 @@
 import type { AppState } from "../../../../shared/types.js";
-import { userActionErrorMessage } from "../../utils/appHelpers.js";
+import { userActionErrorMessage } from "../../app/state/appErrorState.js";
 
 export type LayoutState = AppState["layout"];
 

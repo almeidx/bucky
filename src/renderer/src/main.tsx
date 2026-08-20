@@ -1,6 +1,7 @@
+import { HotkeysProvider } from "@tanstack/react-hotkeys";
 import React from "react";
 import { createRoot } from "react-dom/client";
-import { AppRouter } from "./router.js";
+import App from "./App.js";
 import { applyInitialThemeMode } from "./state/themeModeStore.js";
 import "./styles/app.css";
 import "./styles/browser.css";
@@ -16,6 +17,8 @@ if (!root) {
 
 createRoot(root).render(
   <React.StrictMode>
-    <AppRouter />
+    <HotkeysProvider>
+      <App />
+    </HotkeysProvider>
   </React.StrictMode>,
 );

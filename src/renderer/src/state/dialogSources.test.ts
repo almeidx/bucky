@@ -1,20 +1,24 @@
 import { describe, expect, it } from "vitest";
 import type { ConnectionId } from "../../../shared/types.js";
 import {
+  isActiveBucketSelectionSource,
+  isActiveConnectionDialogSource,
+  isActiveConnectionSelectionSource,
+  isActiveCopyContextSource,
+  isActiveDialogSource,
+} from "./dialogSourceActiveGuards.js";
+import {
   bucketSelectionSourceFromTab,
   connectionDialogSourceFromTab,
   connectionSelectionSourceFromTab,
   dialogSourceFromTab,
-  isActiveBucketSelectionSource,
-  isActiveConnectionDialogSource,
+} from "./dialogSourceFactories.js";
+import {
   isActiveConnectionDialogSourceInState,
-  isActiveConnectionSelectionSource,
-  isActiveCopyContextSource,
-  isActiveDialogSource,
   isActiveDialogSourceInState,
   isConnectionSelectionTargetInState,
   isTabActivationTargetInState,
-} from "./dialogSourceActivity.js";
+} from "./dialogSourceStateGuards.js";
 import {
   isSameDeleteBucketDialog,
   isSameDeleteDialog,
@@ -30,19 +34,21 @@ import {
   bucketSummary,
   connectionId,
   connectionSource,
-  deleteBucketDialog,
-  deleteDialog,
-  downloadDialog,
   makeState,
-  metadataDialog,
-  regionDialog,
-  renameDialog,
   rows,
   source,
   tab,
   tabWith,
+} from "./dialogSourceBaseTestFixtures.js";
+import {
+  deleteBucketDialog,
+  deleteDialog,
+  downloadDialog,
+  metadataDialog,
+  regionDialog,
+  renameDialog,
   uploadDialog,
-} from "./dialogSourceTestHelpers.js";
+} from "./dialogSourceDialogTestFixtures.js";
 import type { MetadataDialogValues } from "./dialogState.js";
 import {
   areBrowseTabsSameLocation,

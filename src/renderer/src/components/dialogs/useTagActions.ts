@@ -1,12 +1,12 @@
 import {
-  createTagActions,
-  type TagActions,
   type TagActionRunnerOptions,
-} from "./objectDetailSubmitActionRunner.js";
+  type TagActions,
+  createTagActions,
+} from "./tagSubmitActionRunner.js";
 
 type TagActionsOptions = TagActionRunnerOptions;
 
-export type { TagActions } from "./objectDetailSubmitActionRunner.js";
+export type { TagActions } from "./tagSubmitActionRunner.js";
 
 export function useTagActions({
   api,

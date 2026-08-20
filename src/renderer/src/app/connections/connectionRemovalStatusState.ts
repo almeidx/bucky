@@ -1,4 +1,4 @@
-import { userActionErrorMessage } from "../../utils/appHelpers.js";
+import { userActionErrorMessage } from "../state/appErrorState.js";
 
 export const STALE_CONNECTION_REMOVAL_CLEANUP_STATUS =
   "Tab context changed. Repeat the tab action to continue.";

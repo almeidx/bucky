@@ -1,12 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildAppShellProps } from "./appRenderProps.js";
-import type { AppShellProps, DialogProps, WorkspaceProps } from "./appRenderPropsTestHelpers.js";
-import {
-  appRefs,
-  contextMenuProps,
-  dialogProps,
-  sidebarProps,
-} from "./appRenderPropsTestHelpers.js";
+import type { AppShellProps, DialogProps, WorkspaceProps } from "./appRenderPropsTestTypes.js";
+import { contextMenuProps, dialogProps } from "./appRenderPropsOverlayTestHelpers.js";
+import { sidebarProps } from "./appRenderPropsSidebarTestHelpers.js";
+import { appRefs } from "./appRenderPropsStateTestFixtures.js";
 
 describe("app shell prop builder", () => {
   it("builds AppShell props from post-boot renderer state", () => {

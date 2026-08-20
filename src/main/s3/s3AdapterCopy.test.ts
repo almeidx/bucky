@@ -866,7 +866,7 @@ describe("S3Adapter copy", () => {
 
     it("falls back directly when a provider reports tag-copy rejection without a request header", async () => {
       const { S3Client } = await import("@aws-sdk/client-s3");
-      const { sendCopyObjectWithTaggingFallback } = await import("./s3Adapter.js");
+      const { sendCopyObjectWithTaggingFallback } = await import("./s3CopyFallback.js");
       const fallback = vi.fn<() => Promise<void>>(async () => undefined);
       awsMock.send.mockRejectedValueOnce(notImplementedError("TaggingDirective is not supported"));
 
@@ -890,7 +890,7 @@ describe("S3Adapter copy", () => {
 
     it("rethrows tag-copy rejection without a request header when no fallback is configured", async () => {
       const { S3Client } = await import("@aws-sdk/client-s3");
-      const { sendCopyObjectWithTaggingFallback } = await import("./s3Adapter.js");
+      const { sendCopyObjectWithTaggingFallback } = await import("./s3CopyFallback.js");
       const unsupported = notImplementedError("TaggingDirective is not supported");
       awsMock.send.mockRejectedValueOnce(unsupported);
 

@@ -51,11 +51,11 @@ export function exactObjectDirectJump() {
   return vi.fn<DirectJump>(async () => exactObjectDirectJumpResult());
 }
 
-export function exactObjectHeadObject() {
+function exactObjectHeadObject() {
   return vi.fn<HeadObject>(async () => exactObjectDetails());
 }
 
-export function exactObjectDirectJumpResult(): DirectJumpResult {
+function exactObjectDirectJumpResult(): DirectJumpResult {
   return {
     bucket: exactObjectBucket,
     prefix: exactObjectPrefix,
@@ -80,7 +80,7 @@ export function exactObjectDirectJumpResult(): DirectJumpResult {
   };
 }
 
-export function exactObjectDetails(patch: Partial<HeadObjectDetails> = {}): HeadObjectDetails {
+function exactObjectDetails(patch: Partial<HeadObjectDetails> = {}): HeadObjectDetails {
   return {
     bucket: exactObjectBucket,
     key: exactObjectKey,

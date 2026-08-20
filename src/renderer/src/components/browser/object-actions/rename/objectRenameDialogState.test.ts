@@ -8,7 +8,7 @@ import {
   renameStartFailedStatus,
 } from "./objectRenameDialogLifecycleState.js";
 import { buildObjectRenameDialogState } from "./objectRenameDialogState.js";
-import { objectRenamePlanForDialog } from "./objectRenamePlanState.js";
+import { objectRenamePlanForDialog } from "./objectRenameActionRunner.js";
 import {
   applyObjectPageUpdate,
   browseTab,

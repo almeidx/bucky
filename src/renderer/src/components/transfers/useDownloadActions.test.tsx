@@ -3,7 +3,7 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { resetRendererSnapshot, setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
-import { makeConnection, makeSnapshot, makeTab } from "../app/appRenderPropsTestHelpers.js";
+import { makeConnection, makeSnapshot, makeTab } from "../app/appRenderPropsStateTestFixtures.js";
 import { useDownloadActions } from "./useDownloadActions.js";
 
 interface SnapshotInput {

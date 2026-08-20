@@ -11,7 +11,7 @@ import {
   resetRendererSnapshot,
   setRendererSnapshot,
 } from "../state/rendererSnapshotStore.js";
-import { makeSnapshot } from "../components/app/appRenderPropsTestHelpers.js";
+import { makeSnapshot } from "../components/app/appRenderPropsStateTestFixtures.js";
 import {
   browserConnection,
   browserObjectPage,

@@ -1,7 +1,7 @@
 import type { OperationQueue } from "../main/operations/operationQueue.js";
 import type { S3Adapter } from "../main/s3/s3Adapter.js";
 import type { ConnectionId } from "../shared/types.js";
-import type { S3IntegrationScenario } from "./integrationS3Scenario.js";
+import type { S3IntegrationScenario } from "./integrationS3ScenarioModel.js";
 import { exerciseS3IntegrationCopyFlow } from "./integrationS3CopyFlow.js";
 import { exerciseS3IntegrationDeleteFlow } from "./integrationS3DeleteFlow.js";
 import { exerciseS3IntegrationRenameFlow } from "./integrationS3RenameFlow.js";

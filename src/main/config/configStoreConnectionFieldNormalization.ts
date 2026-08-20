@@ -1,4 +1,4 @@
-import { CUSTOM_PROVIDER_TEMPLATE, PROVIDER_TEMPLATES } from "../../shared/providers.js";
+import { CUSTOM_PROVIDER_TEMPLATE, PROVIDER_TEMPLATES } from "../../shared/providerTemplates.js";
 import type { AddressingMode, ProviderTemplateId } from "../../shared/types.js";
 
 export function normalizeProvider(value: unknown): ProviderTemplateId {

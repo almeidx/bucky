@@ -1,4 +1,4 @@
-import { normalizeUserMetadataKey } from "../../shared/model.js";
+import { normalizeUserMetadataKey } from "../../shared/modelMetadata.js";
 import type { ConnectionId, MetadataRewriteInput } from "../../shared/types.js";
 import {
   isRecord,

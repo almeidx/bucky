@@ -1,14 +1,10 @@
 import type { BuckyApi } from "../../../../preload/api.js";
+import { userActionErrorMessage } from "../../app/state/appErrorState.js";
 import type { DialogSource } from "../../state/dialogSources.js";
 import type { DialogStateUpdater } from "../../state/dialogStore.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
 import type { DownloadRequestIntent } from "./downloadRequestIntentState.js";
 import type { DownloadStaleGuards } from "./downloadStaleGuards.js";
-import {
-  downloadStartFailedStatus,
-  downloadTargetCheckFailedStatus,
-  downloadTargetCheckIntent,
-} from "./downloadRequestTargetState.js";
 
 export type DownloadRequestApi = Pick<BuckyApi, "localPathExists" | "startDownload">;
 
@@ -63,4 +59,18 @@ export async function runDownloadRequestTargetCheck({
       status: downloadStartFailedStatus(error),
     }));
   }
+}
+
+export type DownloadTargetCheckIntent = "open-dialog" | "start-default";
+
+export function downloadTargetCheckIntent(targetExists: boolean): DownloadTargetCheckIntent {
+  return targetExists ? "open-dialog" : "start-default";
+}
+
+export function downloadTargetCheckFailedStatus(error: unknown): string {
+  return `Download target check failed: ${userActionErrorMessage(error)}`;
+}
+
+export function downloadStartFailedStatus(error: unknown): string {
+  return `Download start failed: ${userActionErrorMessage(error)}`;
 }

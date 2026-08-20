@@ -5,7 +5,7 @@ import {
   downloadDialogWithField,
   isSameDownloadDialogScope,
   updateDownloadDialogField,
-} from "./downloadDialogAdapterState.js";
+} from "./DownloadDialogAdapter.js";
 
 describe("downloadDialogAdapterState", () => {
   it("updates fields only on matching download dialog scopes", () => {

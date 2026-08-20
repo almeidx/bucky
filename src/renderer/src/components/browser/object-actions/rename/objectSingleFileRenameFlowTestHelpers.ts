@@ -3,7 +3,7 @@ import { screen, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import { vi } from "vitest";
 import type { BuckyApi } from "../../../../../../preload/api.js";
-import { makeObjectRow } from "../../../../../../shared/model.js";
+import { makeObjectRow } from "../../../../../../shared/modelObjectRows.js";
 import type { ObjectRow } from "../../../../../../shared/types.js";
 import { renderWithMockApi } from "../../../../test/appTestHarness.js";
 
