@@ -15,10 +15,6 @@ import type {
   OptionalOpeningBucketUpdater,
 } from "../../state/appUiStore.js";
 
-export interface AppStoreLifecycleOptions {
-  snapshot?: RendererSnapshot;
-}
-
 export interface AppStoreSnapshotActions {
   applyConfigSnapshot(next: RendererSnapshot): void;
   applyDownloadPreferencesSnapshot(next: RendererSnapshot): void;

@@ -80,7 +80,7 @@ export function useAppControllerState(): AppControllerState {
   const dialog = useDialogState();
   const snapshot = useRendererSnapshot();
   const refs = useAppControllerRefs();
-  const store = useAppStoreLifecycle({ snapshot });
+  const store = useAppStoreLifecycle();
   const browserRequests = useBrowserRequestController({
     closeContextMenus,
     dialogOpen: dialog.kind !== "none",

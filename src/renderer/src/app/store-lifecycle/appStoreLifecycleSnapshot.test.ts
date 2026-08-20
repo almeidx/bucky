@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { RendererSnapshot } from "../../../../shared/types.js";
-import { rendererSnapshotStore, resetRendererSnapshot } from "../../state/rendererSnapshotStore.js";
+import {
+  rendererSnapshotStore,
+  resetRendererSnapshot,
+  setRendererSnapshot,
+} from "../../state/rendererSnapshotStore.js";
 import { makeSnapshot, makeState } from "../../test/appTestFixtures.js";
 import { createAppStoreConfigSnapshotActions } from "./appStoreLifecycleConfigSnapshots.js";
 import { createAppStoreSnapshotActions } from "./useAppStoreLifecycle.js";
@@ -15,27 +19,16 @@ import type { MutableValueRef } from "./appStoreLifecycleTypes.js";
 
 type SnapshotRecorder = ReturnType<typeof createSnapshotRecorder>;
 
-function createHarness(
-  options: {
-    mounted?: boolean;
-    snapshot?: RendererSnapshot;
-    snapshotRef?: RendererSnapshot;
-  } = {},
-) {
+function createHarness(options: { mounted?: boolean; snapshot?: RendererSnapshot } = {}) {
   const rendererSnapshotMountedRef: MutableValueRef<boolean> = {
     current: options.mounted ?? true,
   };
-  const snapshotRef: MutableValueRef<RendererSnapshot | undefined> = {
-    current: options.snapshotRef,
-  };
+  if (options.snapshot) {
+    setRendererSnapshot(options.snapshot);
+  }
 
   return {
-    options: {
-      rendererSnapshotMountedRef,
-      snapshot: options.snapshot,
-      snapshotRef,
-    } satisfies AppStoreSnapshotActionOptions,
-    snapshotRef,
+    options: { rendererSnapshotMountedRef } satisfies AppStoreSnapshotActionOptions,
   };
 }
 
@@ -45,7 +38,7 @@ describe("appStoreLifecycleSnapshot", () => {
   });
 
   describe("snapshot access", () => {
-    it("reads the constructor snapshot until a ref snapshot is available", () => {
+    it("reads the store rather than a snapshot captured at construction time", () => {
       const initial = makeSnapshot(makeState({ prefix: "initial/" }));
       const next = makeSnapshot(makeState({ prefix: "next/" }));
       const harness = createHarness({ snapshot: initial });
@@ -54,21 +47,21 @@ describe("appStoreLifecycleSnapshot", () => {
       expect(actions.latestSnapshot()).toBe(initial);
       expect(actions.latestActiveTab()?.prefix).toBe("initial/");
 
-      harness.snapshotRef.current = next;
+      setRendererSnapshot(next);
 
       expect(actions.latestSnapshot()).toBe(next);
       expect(actions.latestActiveTab()?.prefix).toBe("next/");
     });
 
-    it("applies snapshots to the local ref and TanStack store while mounted", () => {
+    it("reads back a snapshot it applied without waiting for a re-render", () => {
       const next = makeSnapshot(makeState({ prefix: "next/" }));
       const harness = createHarness();
       const actions = createAppStoreSnapshotAccess(harness.options);
 
       actions.applySnapshot(next);
 
-      expect(harness.snapshotRef.current).toBe(next);
       expect(rendererSnapshotStore.state.snapshot).toBe(next);
+      expect(actions.latestSnapshot()).toBe(next);
     });
 
     it("ignores snapshot application after unmount", () => {
@@ -78,8 +71,8 @@ describe("appStoreLifecycleSnapshot", () => {
 
       actions.applySnapshot(next);
 
-      expect(harness.snapshotRef.current).toBeUndefined();
       expect(rendererSnapshotStore.state.snapshot).toBeUndefined();
+      expect(actions.latestSnapshot()).toBeUndefined();
       expect(actions.isRendererSnapshotMounted()).toBe(false);
     });
 
@@ -237,12 +230,11 @@ describe("appStoreLifecycleSnapshot", () => {
         config: { ...initial.config, rowSoftCeiling: 5000 },
       });
 
-      expect(harness.snapshotRef.current).toBeUndefined();
-      expect(rendererSnapshotStore.state.snapshot).toBeUndefined();
+      expect(rendererSnapshotStore.state.snapshot).toBe(initial);
     });
   });
 
-  it("composes config and state actions against the same latest snapshot ref", () => {
+  it("composes config and state actions against the same stored snapshot", () => {
     const initial = makeSnapshot(makeState({ filterText: "before" }));
     const harness = createHarness({ snapshot: initial });
     const actions = createAppStoreSnapshotActions(harness.options);

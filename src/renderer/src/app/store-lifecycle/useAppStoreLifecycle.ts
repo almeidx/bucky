@@ -26,7 +26,12 @@ import {
   resetObjectPage,
   setObjectPage as setObjectPageState,
 } from "../../state/objectPageStore.js";
-import { resetRendererSnapshot, setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
+import {
+  getRendererActiveTab,
+  getRendererSnapshot,
+  resetRendererSnapshot,
+  setRendererSnapshot,
+} from "../../state/rendererSnapshotStore.js";
 import { resetRequestLifecycle } from "../../state/requestLifecycleStore.js";
 import { resetTransferActivity } from "../../state/transferActivityStore.js";
 import { createAppStoreConfigSnapshotActions } from "./appStoreLifecycleConfigSnapshots.js";
@@ -38,21 +43,18 @@ import type {
 } from "./appStoreLifecycleSnapshotTypes.js";
 import type {
   AppStoreLifecycle,
-  AppStoreLifecycleOptions,
   AppStoreSetters,
   AppStoreSnapshotActions,
   MutableValueRef,
 } from "./appStoreLifecycleTypes.js";
 export type {
   AppStoreLifecycle,
-  AppStoreLifecycleOptions,
   AppStoreSetters,
   AppStoreSnapshotActions,
 } from "./appStoreLifecycleTypes.js";
 export type { AppStoreSnapshotActionOptions } from "./appStoreLifecycleSnapshotTypes.js";
 
-export function useAppStoreLifecycle({ snapshot }: AppStoreLifecycleOptions): AppStoreLifecycle {
-  const snapshotRef = useRef<RendererSnapshot | undefined>(undefined);
+export function useAppStoreLifecycle(): AppStoreLifecycle {
   const appUiMountedRef = useRef(true);
   const bucketListMountedRef = useRef(true);
   const objectDetailsMountedRef = useRef(true);
@@ -71,20 +73,11 @@ export function useAppStoreLifecycle({ snapshot }: AppStoreLifecycleOptions): Ap
       objectDetailsMountedRef.current = false;
       objectPageMountedRef.current = false;
       rendererSnapshotMountedRef.current = false;
-      snapshotRef.current = undefined;
       resetAppStoresOnUnmount();
     };
   }, []);
 
-  useEffect(() => {
-    snapshotRef.current = snapshot;
-  }, [snapshot]);
-
-  const snapshotActions = createAppStoreSnapshotActions({
-    rendererSnapshotMountedRef,
-    snapshot,
-    snapshotRef,
-  });
+  const snapshotActions = createAppStoreSnapshotActions({ rendererSnapshotMountedRef });
   const setters = createMountedAppStoreSetters({
     appUiMountedRef,
     bucketListMountedRef,
@@ -156,14 +149,8 @@ export interface MountedAppStoreSetterOptions {
 
 export function createAppStoreSnapshotActions({
   rendererSnapshotMountedRef,
-  snapshot,
-  snapshotRef,
 }: AppStoreSnapshotActionOptions): AppStoreSnapshotActions {
-  const snapshotAccess = createAppStoreSnapshotAccess({
-    rendererSnapshotMountedRef,
-    snapshot,
-    snapshotRef,
-  });
+  const snapshotAccess = createAppStoreSnapshotAccess({ rendererSnapshotMountedRef });
   const dependencies = {
     applySnapshot: snapshotAccess.applySnapshot,
     latestSnapshot: snapshotAccess.latestSnapshot,
@@ -178,24 +165,12 @@ export function createAppStoreSnapshotActions({
 
 export function createAppStoreSnapshotAccess({
   rendererSnapshotMountedRef,
-  snapshot,
-  snapshotRef,
 }: AppStoreSnapshotActionOptions): AppStoreSnapshotAccess {
-  function applySnapshot(next: NonNullable<AppStoreSnapshotActionOptions["snapshot"]>): void {
+  function applySnapshot(next: RendererSnapshot): void {
     if (!rendererSnapshotMountedRef.current) {
       return;
     }
-    snapshotRef.current = next;
     setRendererSnapshot(next);
-  }
-
-  function latestSnapshot(): AppStoreSnapshotActionOptions["snapshot"] {
-    return snapshotRef.current ?? snapshot;
-  }
-
-  function latestActiveTab() {
-    const latest = latestSnapshot();
-    return latest?.state.tabs.find((tab) => tab.id === latest.state.activeTabId);
   }
 
   function isRendererSnapshotMounted(): boolean {
@@ -205,8 +180,8 @@ export function createAppStoreSnapshotAccess({
   return {
     applySnapshot,
     isRendererSnapshotMounted,
-    latestActiveTab,
-    latestSnapshot,
+    latestActiveTab: getRendererActiveTab,
+    latestSnapshot: getRendererSnapshot,
   };
 }
 
