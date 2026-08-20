@@ -5,7 +5,8 @@ sprawl, unify code that was copied rather than shared, and close the security ga
 were actually reachable. Behaviour is unchanged throughout — the test suite is the proof,
 and it stayed green at every commit.
 
-Baseline is `3b85525` ("test: consolidate the test suite"). 15 commits, one concern each.
+Baseline is `3b85525` ("test: consolidate the test suite"), landing as PR #129. 16 commits,
+one concern each.
 
 ## Metrics
 
@@ -407,14 +408,15 @@ runtime by `normalizePresignRequest`, so this is a typing inconsistency rather t
 - **Did not re-run the 36 renderer merges that failed their own typecheck.** They are
   reverted and untouched; each needs a hand-written merge because of overlapping type names
   or aliased re-exports.
-- **Did not verify the packaged AppImage launches.** `pnpm run verify:appimage` passes (the
-  check that catches a removed packaging pin), but `pnpm run test:appimage` cannot run in this
-  container — no FUSE, so the AppImage cannot mount. Worth running once on a normal Linux
-  host before release.
-- **Did not run the MinIO/S3 integration suite.** It skips itself without
+- **Did not verify the packaged AppImage launches locally.** `pnpm run verify:appimage`
+  passes (the check that catches a removed packaging pin), but `pnpm run test:appimage`
+  cannot run in this container — no FUSE, so the AppImage cannot mount. CI covers it: the
+  `package` job installs `libfuse2` and runs the launch smoke test, and it is triggered for
+  this branch because `pnpm-workspace.yaml` and `pnpm-lock.yaml` changed.
+- **Did not run the MinIO/S3 integration suite locally.** It skips itself without
   `BUCKY_TEST_S3_*`, and no MinIO is reachable here. The `xml2js` override and the
   `commandExists` change are both outside the S3 path, but the suite is the honest place to
-  confirm that.
+  confirm that — CI's `runtime` job runs it against podman MinIO over both HTTP and TLS.
 
 ## Verification
 
