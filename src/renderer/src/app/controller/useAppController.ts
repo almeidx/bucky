@@ -1,11 +1,10 @@
 import { type ComponentProps, useRef, useState } from "react";
 import type { BuckyApi } from "../../../../preload/api.js";
-import type { RendererSnapshot } from "../../../../shared/types.js";
 import type { AppShell } from "../../components/app/AppShell.js";
 import { buildAppShellProps } from "../../components/app/appRenderProps.js";
 import { closeContextMenus } from "../../state/contextMenuStore.js";
 import { isDialogOpen } from "../../state/dialogStore.js";
-import { useRendererSnapshot } from "../../state/rendererSnapshotStore.js";
+import { useRendererSnapshotReady } from "../../state/rendererSnapshotStore.js";
 import { useThemeModeSync } from "../../state/themeModeStore.js";
 import {
   type BrowserRequestController,
@@ -83,7 +82,7 @@ interface AppControllerState {
 }
 
 export function useAppControllerState(): AppControllerState {
-  const snapshot = useRendererSnapshot();
+  const ready = useRendererSnapshotReady();
   const refs = useAppControllerRefs();
   const store = useAppStoreLifecycle();
   const browserRequests = useBrowserRequestController({
@@ -92,23 +91,11 @@ export function useAppControllerState(): AppControllerState {
     setInspector: store.setInspector,
     setPreview: store.setPreview,
   });
-  const model = buildAppControllerStateModel({
-    snapshot,
-  });
-
   return {
     browserRequests,
-    ready: model.ready,
+    ready,
     refs,
     store,
-  };
-}
-
-export function buildAppControllerStateModel(
-  options: AppControllerStateModelOptions,
-): AppControllerStateModel {
-  return {
-    ready: options.snapshot !== undefined,
   };
 }
 
@@ -126,12 +113,4 @@ export function getBuckyApi(): BuckyApi {
     throw new Error("Missing Bucky preload API.");
   }
   return api;
-}
-
-export interface AppControllerStateModel {
-  ready: boolean;
-}
-
-export interface AppControllerStateModelOptions {
-  snapshot?: RendererSnapshot;
 }

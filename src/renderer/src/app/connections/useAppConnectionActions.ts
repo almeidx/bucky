@@ -1,6 +1,5 @@
 import { useSidebarActions } from "../../components/chrome/useSidebarActions.js";
 import { getDialogState } from "../../state/dialogStore.js";
-import { useRendererActiveTab } from "../../state/rendererSnapshotStore.js";
 import {
   type ManualBucketActions,
   useManualBucketActions,
@@ -35,9 +34,7 @@ export function useAppConnectionActions({
   snapshotActions,
   viewActions,
 }: AppConnectionActionsOptions): AppConnectionActions {
-  const activeTab = useRendererActiveTab();
   const options: AppConnectionActionBuilderOptions = {
-    activeTab,
     api,
     bucketActions,
     cleanupActions,
@@ -69,12 +66,12 @@ export function useAppConnectionActions({
 type ConnectionCommandOptions = Parameters<typeof useConnectionCommandActions>[0];
 
 export function buildConnectionCommandOptions({
-  activeTab,
   bucketActions,
   setters,
+  snapshotActions,
 }: AppConnectionActionBuilderOptions): ConnectionCommandOptions {
   return {
-    activeTab,
+    latestActiveTab: snapshotActions.latestActiveTab,
     loadBuckets: bucketActions.loadBuckets,
     setDialog: setters.setDialog,
   };
@@ -83,7 +80,6 @@ export function buildConnectionCommandOptions({
 type ConnectionEditorOptions = Parameters<typeof useConnectionEditorActions>[0];
 
 export function buildConnectionEditorOptions({
-  activeTab,
   api,
   bucketActions,
   latestDialog,
@@ -91,7 +87,6 @@ export function buildConnectionEditorOptions({
   snapshotActions,
 }: AppConnectionActionBuilderOptions): ConnectionEditorOptions {
   return {
-    activeTab,
     api,
     latestDialog,
     applyConfigSnapshot: snapshotActions.applyConfigSnapshot,
@@ -122,7 +117,6 @@ export function buildConnectionImportOptions({
 type ManualBucketOptions = Parameters<typeof useManualBucketActions>[0];
 
 export function buildConnectionManualBucketOptions({
-  activeTab,
   api,
   bucketActions,
   latestDialog,
@@ -131,7 +125,6 @@ export function buildConnectionManualBucketOptions({
   snapshotActions,
 }: AppConnectionActionBuilderOptions): ManualBucketOptions {
   return {
-    activeTab,
     api,
     latestDialog,
     applyConfigSnapshot: snapshotActions.applyConfigSnapshot,
@@ -148,7 +141,6 @@ export function buildConnectionManualBucketOptions({
 type ConnectionRemovalOptions = Parameters<typeof useConnectionRemovalActions>[0];
 
 export function buildConnectionRemovalOptions({
-  activeTab,
   api,
   bucketActions,
   cleanupActions,
@@ -159,7 +151,6 @@ export function buildConnectionRemovalOptions({
   viewActions,
 }: AppConnectionActionBuilderOptions): ConnectionRemovalOptions {
   return {
-    activeTab,
     api,
     latestDialog,
     applyConfigSnapshot: snapshotActions.applyConfigSnapshot,

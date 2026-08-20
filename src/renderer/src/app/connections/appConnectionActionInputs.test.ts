@@ -1,11 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
-import type {
-  BrowseTabState,
-  ConnectionId,
-  RendererSnapshot,
-  TabId,
-} from "../../../../shared/types.js";
+import type { BrowseTabState, ConnectionId, RendererSnapshot } from "../../../../shared/types.js";
 import type { BrowserCleanupActions } from "../../components/browser/cleanup/useBrowserCleanupActions.js";
 import type { ViewStateActions } from "../../components/browser/view-state/useViewStateActions.js";
 import type { SidebarNavigationActions } from "../../components/chrome/useSidebarNavigationActions.js";
@@ -33,10 +28,9 @@ describe("appConnectionActionInputs", () => {
     const manualInput = buildConnectionManualBucketOptions(options);
     const importInput = buildConnectionImportOptions(options);
 
-    expect(commandInput.activeTab).toBe(options.activeTab);
+    expect(commandInput.latestActiveTab).toBe(options.snapshotActions.latestActiveTab);
     expect(commandInput.loadBuckets).toBe(options.bucketActions.loadBuckets);
     expect(commandInput.setDialog).toBe(options.setters.setDialog);
-    expect(manualInput.activeTab).toBe(options.activeTab);
     expect(manualInput.api).toBe(options.api);
     expect(manualInput.latestDialog).toBe(options.latestDialog);
     expect(manualInput.applyConfigSnapshot).toBe(options.snapshotActions.applyConfigSnapshot);
@@ -61,7 +55,6 @@ describe("appConnectionActionInputs", () => {
     const editorInput = buildConnectionEditorOptions(options);
     const removalInput = buildConnectionRemovalOptions(options);
 
-    expect(editorInput.activeTab).toBe(options.activeTab);
     expect(editorInput.api).toBe(options.api);
     expect(editorInput.latestDialog).toBe(options.latestDialog);
     expect(editorInput.applyConfigSnapshot).toBe(options.snapshotActions.applyConfigSnapshot);
@@ -70,7 +63,6 @@ describe("appConnectionActionInputs", () => {
     expect(editorInput.setDialog).toBe(options.setters.setDialog);
     expect(editorInput.setObjectPage).toBe(options.setters.setObjectPage);
     expect(editorInput.setTestingConnectionId).toBe(options.setters.setTestingConnectionId);
-    expect(removalInput.activeTab).toBe(options.activeTab);
     expect(removalInput.api).toBe(options.api);
     expect(removalInput.latestDialog).toBe(options.latestDialog);
     expect(removalInput.applyConfigSnapshot).toBe(options.snapshotActions.applyConfigSnapshot);
@@ -110,18 +102,6 @@ describe("appConnectionActionInputs", () => {
 
 function connectionOptions(): AppConnectionActionBuilderOptions {
   return {
-    activeTab: {
-      id: "tab-1" as TabId,
-      connectionId: "connection-1" as ConnectionId,
-      bucket: "example-backups",
-      prefix: "docs/",
-      filterText: "",
-      selectedKeys: [],
-      selectedRowIds: [],
-      loaded: true,
-      historyBack: [],
-      historyForward: [],
-    },
     api: { marker: "api" } as unknown as BuckyApi,
     bucketActions: {
       invalidateBucketListRequest: vi.fn<() => void>(),

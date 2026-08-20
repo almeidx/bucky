@@ -171,6 +171,18 @@ export function useRendererImportRcloneReadable(): boolean {
   );
 }
 
+export function getRendererLayout(): RendererSnapshot["state"]["layout"] | undefined {
+  return rendererSnapshotStore.state.snapshot?.state.layout;
+}
+
+export function getRendererConnections(): RendererSnapshot["config"]["connections"] {
+  return rendererSnapshotStore.state.snapshot?.config.connections ?? EMPTY_RENDERER_CONNECTIONS;
+}
+
+export function useRendererSnapshotReady(): boolean {
+  return useSelector(rendererSnapshotStore, (state) => state.snapshot !== undefined);
+}
+
 export function useRendererLayout(): RendererSnapshot["state"]["layout"] | undefined {
   return useSelector(rendererSnapshotStore, (state) => state.snapshot?.state.layout);
 }

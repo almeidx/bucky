@@ -12,7 +12,7 @@ import {
 } from "./regionAdoptionState.js";
 
 interface RegionAdoptionPromptActionsOptions {
-  connections: readonly ConnectionMetadata[];
+  latestConnections(): readonly ConnectionMetadata[];
   setDialog(update: DialogStateUpdater): void;
   setObjectPage(update: ObjectPageUpdater): void;
 }
@@ -28,7 +28,7 @@ export interface RegionAdoptionPromptActions {
 export type { RegionAdoptionConfirmationActions };
 
 export function useRegionAdoptionPromptActions({
-  connections,
+  latestConnections,
   setDialog,
   setObjectPage,
 }: RegionAdoptionPromptActionsOptions): RegionAdoptionPromptActions {
@@ -37,7 +37,12 @@ export function useRegionAdoptionPromptActions({
     retryTab: BrowseTabState,
     options: RegionAdoptionPromptOptions = {},
   ): boolean {
-    const prompt = regionAdoptionPromptState({ connections, error, options, retryTab });
+    const prompt = regionAdoptionPromptState({
+      connections: latestConnections(),
+      error,
+      options,
+      retryTab,
+    });
     if (!prompt) {
       return false;
     }
