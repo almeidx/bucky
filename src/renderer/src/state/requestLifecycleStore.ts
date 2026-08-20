@@ -119,6 +119,10 @@ export function useLoadAllRequest(): LoadAllRequestState | undefined {
   return useSelector(requestLifecycleStore, (state) => state.loadAllRequest);
 }
 
+export function getObjectDetailsRequest(): ObjectDetailsRequestState | undefined {
+  return requestLifecycleStore.state.objectDetailsRequest;
+}
+
 export function useObjectDetailsRequest(): ObjectDetailsRequestState | undefined {
   return useSelector(requestLifecycleStore, (state) => state.objectDetailsRequest);
 }

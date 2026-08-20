@@ -54,6 +54,10 @@ export function useObjectDetailsState(): ObjectDetailsState {
   return useSelector(objectDetailsStore);
 }
 
+export function getInspectorDetails(): HeadObjectDetails | undefined {
+  return objectDetailsStore.state.inspector;
+}
+
 export function useInspectorDetails(): HeadObjectDetails | undefined {
   return useSelector(objectDetailsStore, (state) => state.inspector);
 }

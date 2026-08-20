@@ -1,7 +1,7 @@
 import type { HeadObjectDetails } from "../../../../../shared/types.js";
 
 export interface InspectorPanelActionsOptions {
-  inspector?: HeadObjectDetails;
+  inspector(): HeadObjectDetails | undefined;
   copyBucketName(): void | Promise<void>;
   copyInspectorRawKey(): void | Promise<void>;
   copyInspectorS3Uri(): void | Promise<void>;
@@ -51,12 +51,12 @@ export function useInspectorPanelActions({
     onCopyBucket: () => void copyBucketName(),
     onCopyKeys: () => void copySelection("key"),
     onCopyRawKey: () => {
-      if (inspector) {
+      if (inspector()) {
         void copyInspectorRawKey();
       }
     },
     onCopyS3Uri: () => {
-      if (inspector) {
+      if (inspector()) {
         void copyInspectorS3Uri();
       }
     },
@@ -64,25 +64,29 @@ export function useInspectorPanelActions({
     onDelete: () => void requestDelete(),
     onDownload: () => void requestDownload(),
     onMetadata: () => {
-      if (inspector) {
-        void openMetadataDialog(inspector.key);
+      const details = inspector();
+      if (details) {
+        void openMetadataDialog(details.key);
       }
     },
     onPresign: () => {
-      if (inspector) {
-        void openPresignDialog(inspector.key);
+      const details = inspector();
+      if (details) {
+        void openPresignDialog(details.key);
       }
     },
     onPreview: () => {
-      if (inspector) {
-        void previewObject(inspector.key);
+      const details = inspector();
+      if (details) {
+        void previewObject(details.key);
       }
     },
     onRename: () => openRenameDialog(),
     onRetryDetails: (key) => void loadInspector(key),
     onTags: () => {
-      if (inspector) {
-        void openTagsDialog(inspector.key);
+      const details = inspector();
+      if (details) {
+        void openTagsDialog(details.key);
       }
     },
   };

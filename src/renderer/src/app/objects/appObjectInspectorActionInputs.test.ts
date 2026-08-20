@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
 import type {
   BrowseTabState,
@@ -9,9 +9,23 @@ import type {
   TabId,
 } from "../../../../shared/types.js";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
-import type { ObjectDetailsUpdater } from "../../state/objectDetailsStore.js";
-import type { ObjectPageState, ObjectPageUpdater } from "../../state/objectPageStore.js";
-import type { ObjectDetailsRequestState } from "../../state/requestLifecycleStore.js";
+import {
+  resetObjectDetails,
+  setInspector,
+  type ObjectDetailsUpdater,
+} from "../../state/objectDetailsStore.js";
+import {
+  resetObjectPage,
+  setObjectPage,
+  type ObjectPageState,
+  type ObjectPageUpdater,
+} from "../../state/objectPageStore.js";
+import { resetRendererSnapshot, setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
+import {
+  resetRequestLifecycle,
+  setObjectDetailsRequest,
+  type ObjectDetailsRequestState,
+} from "../../state/requestLifecycleStore.js";
 import type { AppObjectActionsOptions } from "./appObjectActionTypes.js";
 import { buildObjectInspectorPanelActionsOptions } from "./useAppObjectActions.js";
 import {
@@ -63,6 +77,13 @@ const pendingRequest: ObjectDetailsRequestState = {
 };
 
 describe("app object inspector action input builder", () => {
+  afterEach(() => {
+    resetObjectDetails();
+    resetObjectPage();
+    resetRendererSnapshot();
+    resetRequestLifecycle();
+  });
+
   it.each([
     {
       name: "surfaces details matching the single selected row",
@@ -93,16 +114,27 @@ describe("app object inspector action input builder", () => {
       expected: undefined,
     },
   ])("$name", ({ selectedRows, details, request, expected }) => {
+    seedInspectorStores({ details, request, selectedRows });
     const input = buildObjectInspectorPanelActionsOptions(
       objectOptions(),
       objectOperationActions(),
-      activeTab,
-      selectedRows,
-      details,
-      request,
     );
 
-    expect(input.inspector).toBe(expected);
+    expect(input.inspector()).toBe(expected);
+  });
+
+  it("resolves the inspector against the selection at call time, not build time", () => {
+    seedInspectorStores({ details: objectDetails, selectedRows: [objectRow] });
+    const input = buildObjectInspectorPanelActionsOptions(
+      objectOptions(),
+      objectOperationActions(),
+    );
+
+    expect(input.inspector()).toBe(objectDetails);
+
+    seedInspectorStores({ details: objectDetails, selectedRows: [otherRow] });
+
+    expect(input.inspector()).toBeUndefined();
   });
 });
 
@@ -118,6 +150,55 @@ describe("app object operation action input builders", () => {
     );
   });
 });
+
+function seedInspectorStores({
+  details,
+  request,
+  selectedRows,
+}: {
+  details?: HeadObjectDetails;
+  request?: ObjectDetailsRequestState;
+  selectedRows: ObjectRow[];
+}): void {
+  setRendererSnapshot(
+    inspectorSnapshot({
+      ...activeTab,
+      selectedKeys: selectedRows.map((row) => row.key),
+      selectedRowIds: selectedRows.map((row) => row.id),
+    }),
+  );
+  setObjectPage((current) => ({ ...current, rows: selectedRows }));
+  setInspector(details);
+  setObjectDetailsRequest(request);
+}
+
+function inspectorSnapshot(tab: BrowseTabState): RendererSnapshot {
+  return {
+    config: {
+      schemaVersion: 1,
+      rowSoftCeiling: 250_000,
+      alwaysAskDownloadDirectory: false,
+      verboseLogging: false,
+      connections: [],
+    },
+    state: {
+      schemaVersion: 1,
+      activeTabId: tab.id,
+      tabs: [tab],
+      layout: { inspectorOpen: true, transferDrawerOpen: false, diagnosticsOpen: false },
+      recentReports: [],
+    },
+    capabilities: {
+      keyringAvailable: true,
+      importAwsReadable: false,
+      importRcloneReadable: false,
+      desktopIntegration: "electron-shell",
+      warnings: [],
+    },
+    diagnostics: [],
+    transfers: [],
+  };
+}
 
 function objectOperationActions(): Pick<
   AppObjectOperationActions,
