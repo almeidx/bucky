@@ -1,5 +1,5 @@
 import type { useTabLifecycleActions } from "../../components/chrome/useTabLifecycleActions.js";
-import type { ObjectPageState } from "../../state/objectPageStore.js";
+import { getObjectPage } from "../../state/objectPageStore.js";
 import type { AppBrowserActionsOptions } from "./appBrowserActionTypes.js";
 import type {
   PrefixPageListActions,
@@ -8,25 +8,22 @@ import type {
 
 type TabLifecycleOptions = Parameters<typeof useTabLifecycleActions>[0];
 
-export function buildCorePrefixPageListOptions(
-  {
-    api,
-    browserRequests,
-    bucketActions,
-    regionPromptActions,
-    rowSoftCeilingActions,
-    setters,
-    snapshotActions,
-  }: AppBrowserActionsOptions,
-  page: ObjectPageState,
-): PrefixPageListActionsOptions {
+export function buildCorePrefixPageListOptions({
+  api,
+  browserRequests,
+  bucketActions,
+  regionPromptActions,
+  rowSoftCeilingActions,
+  setters,
+  snapshotActions,
+}: AppBrowserActionsOptions): PrefixPageListActionsOptions {
   return {
     api,
-    page,
     applyTabState: snapshotActions.applyTabState,
     directJumpRequests: browserRequests.directJump,
     isRowSoftCeilingReached: rowSoftCeilingActions.isRowSoftCeilingReached,
     latestActiveTab: snapshotActions.latestActiveTab,
+    latestPage: getObjectPage,
     openRowSoftCeilingDialog: rowSoftCeilingActions.openRowSoftCeilingDialog,
     pageListRequests: browserRequests.pageList,
     promptForRegionAdoption: regionPromptActions.promptForRegionAdoption,

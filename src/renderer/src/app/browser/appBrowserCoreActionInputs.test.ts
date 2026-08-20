@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { ObjectDetailsActions } from "../../components/browser/details/useObjectDetailsActions.js";
 import { getDialogState } from "../../state/dialogStore.js";
-import type { ObjectPageState } from "../../state/objectPageStore.js";
+import { getObjectPage } from "../../state/objectPageStore.js";
 import type { DirectJumpActions } from "../direct-jump/useDirectJumpActions.js";
 import type { PrefixPageListActions } from "../prefixes/prefixPageListTypes.js";
 import type { AppBrowserActionsOptions } from "./appBrowserActionTypes.js";
@@ -23,7 +23,6 @@ import {
   browserOptions,
   directJumpActions,
   objectDetailsActions,
-  objectPage,
   prefixActions,
   projection,
   type Projection,
@@ -31,14 +30,12 @@ import {
 
 describe("app browser core action input builders", () => {
   let options: AppBrowserActionsOptions;
-  let page: ObjectPageState;
   let prefixPageListActions: PrefixPageListActions;
   let detailsActions: ObjectDetailsActions;
   let jumpActions: DirectJumpActions;
 
   beforeEach(() => {
     options = browserOptions();
-    page = objectPage();
     prefixPageListActions = prefixActions();
     detailsActions = objectDetailsActions();
     jumpActions = directJumpActions();
@@ -126,13 +123,13 @@ describe("app browser core action input builders", () => {
     {
       name: "prefix-page-list",
       project: () =>
-        projection(buildCorePrefixPageListOptions(options, page), {
+        projection(buildCorePrefixPageListOptions(options), {
           api: options.api,
-          page,
           applyTabState: options.snapshotActions.applyTabState,
           directJumpRequests: options.browserRequests.directJump,
           isRowSoftCeilingReached: options.rowSoftCeilingActions.isRowSoftCeilingReached,
           latestActiveTab: options.snapshotActions.latestActiveTab,
+          latestPage: getObjectPage,
           openRowSoftCeilingDialog: options.rowSoftCeilingActions.openRowSoftCeilingDialog,
           pageListRequests: options.browserRequests.pageList,
           promptForRegionAdoption: options.regionPromptActions.promptForRegionAdoption,

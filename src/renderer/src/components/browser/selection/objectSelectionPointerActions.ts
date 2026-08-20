@@ -12,9 +12,9 @@ export interface ObjectSelectionPointerActionOptions {
   applySelectedRowsByIds: ObjectSelectionActions["applySelectedRowsByIds"];
   focusActions: ObjectSelectionActionRunnerOptions["focusActions"];
   latestActiveTab: ObjectSelectionActionRunnerOptions["latestActiveTab"];
-  rows: ObjectRow[];
-  selectedIndexAnchor: ObjectSelectionActionRunnerOptions["selectedIndexAnchor"];
-  visibleRows: ObjectRow[];
+  latestRows: ObjectSelectionActionRunnerOptions["latestRows"];
+  latestSelectedIndexAnchor: ObjectSelectionActionRunnerOptions["latestSelectedIndexAnchor"];
+  latestVisibleRows: ObjectSelectionActionRunnerOptions["latestVisibleRows"];
 }
 
 export function createObjectSelectionPointerActions({
@@ -22,9 +22,9 @@ export function createObjectSelectionPointerActions({
   applySelectedRowsByIds,
   focusActions,
   latestActiveTab,
-  rows,
-  selectedIndexAnchor,
-  visibleRows,
+  latestRows,
+  latestSelectedIndexAnchor,
+  latestVisibleRows,
 }: ObjectSelectionPointerActionOptions): Pick<
   ObjectSelectionActions,
   "selectAllLoaded" | "selectRow"
@@ -38,16 +38,17 @@ export function createObjectSelectionPointerActions({
     if (!tab) {
       return;
     }
+    const selectedIndexAnchor = latestSelectedIndexAnchor();
     focusActions.setFocusedRowId(row.id);
     const nextRowIds = pointerSelectionRowIds({
       index,
-      rows,
+      rows: latestRows(),
       row,
       selectedIndexAnchor,
       shiftKey: modifiers.shiftKey,
       toggleKey: modifiers.toggleKey,
       tab,
-      visibleRows,
+      visibleRows: latestVisibleRows(),
     });
     if (modifiers.toggleKey) {
       focusActions.setSelectedIndexAnchor(index);
@@ -59,6 +60,7 @@ export function createObjectSelectionPointerActions({
 
   async function selectAllLoaded(): Promise<void> {
     const tab = latestActiveTab();
+    const visibleRows = latestVisibleRows();
     if (!tab || visibleRows.length === 0) {
       return;
     }

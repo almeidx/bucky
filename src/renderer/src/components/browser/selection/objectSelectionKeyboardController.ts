@@ -14,12 +14,12 @@ import {
 export function createObjectSelectionKeyboardController({
   cleanupActions,
   focusActions,
-  focusedRowId,
   latestActiveTab,
-  rows,
-  selectedIndexAnchor,
+  latestFocusedRowId,
+  latestRows,
+  latestSelectedIndexAnchor,
+  latestVisibleRows,
   tableRef,
-  visibleRows,
   applySelectedRows,
   clearSelectedRows,
   openContextMenuForRow,
@@ -34,33 +34,30 @@ export function createObjectSelectionKeyboardController({
   });
   const { handleTableKeyDown } = createObjectSelectionKeyboardEventHandler({
     cleanupActions,
-    focusedRowId,
     latestActiveTab,
-    rows,
-    selectedIndexAnchor,
+    latestFocusedRowId,
+    latestRows,
+    latestSelectedIndexAnchor,
+    latestVisibleRows,
     tableRef,
-    visibleRows,
     executeKeyboardPlan,
   });
 
+  function keyboardFocusInputs() {
+    return {
+      focusedRowId: latestFocusedRowId(),
+      rows: latestRows(),
+      selectedIndexAnchor: latestSelectedIndexAnchor(),
+      visibleRows: latestVisibleRows(),
+    };
+  }
+
   function rowAtKeyboardFocus(tab: BrowseTabState): ObjectRow | undefined {
-    return keyboardFocusRow({
-      focusedRowId,
-      rows,
-      selectedIndexAnchor,
-      tab,
-      visibleRows,
-    });
+    return keyboardFocusRow({ ...keyboardFocusInputs(), tab });
   }
 
   function currentKeyboardRowIndex(tab: BrowseTabState): number | undefined {
-    return keyboardRowIndex({
-      focusedRowId,
-      rows,
-      selectedIndexAnchor,
-      tab,
-      visibleRows,
-    });
+    return keyboardRowIndex({ ...keyboardFocusInputs(), tab });
   }
 
   return { currentKeyboardRowIndex, handleTableKeyDown, rowAtKeyboardFocus };
@@ -69,13 +66,12 @@ export function createObjectSelectionKeyboardController({
 export interface ObjectSelectionKeyboardContext {
   cleanupActions: ObjectSelectionCleanupActions;
   focusActions: ObjectSelectionFocusActions;
-  focusedRowId?: string;
   latestActiveTab(): BrowseTabState | undefined;
-
-  rows: ObjectRow[];
-  selectedIndexAnchor?: number;
+  latestFocusedRowId(): string | undefined;
+  latestRows(): ObjectRow[];
+  latestSelectedIndexAnchor(): number | undefined;
+  latestVisibleRows(): ObjectRow[];
   tableRef: RefObject<HTMLDivElement | null>;
-  visibleRows: ObjectRow[];
   applySelectedRows(selectedRows: ObjectRow[]): Promise<boolean>;
   clearSelectedRows(): Promise<void>;
   openContextMenuForRow(row: ObjectRow, index: number, x: number, y: number): Promise<void>;

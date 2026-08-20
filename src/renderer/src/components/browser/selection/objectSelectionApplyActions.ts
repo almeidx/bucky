@@ -7,21 +7,22 @@ import type {
 
 export interface ObjectSelectionApplyActionOptions {
   cleanupActions: ObjectSelectionActionRunnerOptions["cleanupActions"];
+  latestRows: ObjectSelectionActionRunnerOptions["latestRows"];
   loadInspector: ObjectSelectionActionRunnerOptions["loadInspector"];
-  rows: ObjectRow[];
   updateViewState: ObjectSelectionActionRunnerOptions["updateViewState"];
 }
 
 export function createObjectSelectionApplyActions({
   cleanupActions,
+  latestRows,
   loadInspector,
-  rows,
   updateViewState,
 }: ObjectSelectionApplyActionOptions): Pick<
   ObjectSelectionActions,
   "applySelectedRows" | "applySelectedRowsByIds"
 > {
   async function applySelectedRowsByIds(rowIds: string[]): Promise<boolean> {
+    const rows = latestRows();
     const patch = selectionPatchForRowIds(rows, rowIds);
     const nextSelection = selectedRowsForIds(rows, patch.selectedRowIds);
     const updated = await updateViewState(patch, "Selection update failed");

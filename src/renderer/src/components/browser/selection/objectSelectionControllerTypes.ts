@@ -17,9 +17,11 @@ export interface ObjectSelectionControllerOptions {
   cleanupActions: ObjectSelectionCleanupActions;
   focusActions: ObjectSelectionFocusActions;
   latestActiveTab(): BrowseTabState | undefined;
-  rows: ObjectRow[];
+  latestFocusedRowId(): string | undefined;
+  latestRows(): ObjectRow[];
+  latestSelectedIndexAnchor(): number | undefined;
+  latestVisibleRows(): ObjectRow[];
   tableRef: RefObject<HTMLDivElement | null>;
-  visibleRows: ObjectRow[];
   closeContextMenus(): void;
   loadInspector(key: string): Promise<void>;
   openRow(row: ObjectRow): Promise<void>;

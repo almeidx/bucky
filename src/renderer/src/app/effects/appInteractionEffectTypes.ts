@@ -6,7 +6,7 @@ import type { BrowserNavigationActions } from "../../components/browser/navigati
 import type { ObjectDeleteActions } from "../../components/browser/object-actions/delete/useObjectDeleteActions.js";
 import type { ObjectDetailsActions } from "../../components/browser/details/useObjectDetailsActions.js";
 import type { ObjectRenameActions } from "../../components/browser/object-actions/rename/objectRenameActionTypes.js";
-import type { ObjectSelectionController } from "../../components/browser/selection/useObjectSelectionController.js";
+import type { ObjectSelectionController } from "../../components/browser/selection/objectSelectionController.js";
 import type { LayoutActions } from "../../components/chrome/useLayoutActions.js";
 import type { ManualBucketActions } from "../buckets/useManualBucketActions.js";
 import type { SidebarNavigationActions } from "../../components/chrome/useSidebarNavigationActions.js";

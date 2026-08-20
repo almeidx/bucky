@@ -1,34 +1,36 @@
 import type { useBrowserPanelActions } from "../../components/browser/shell/useBrowserPanelActions.js";
 import type {
   ObjectSelectionController,
-  useObjectSelectionController,
-} from "../../components/browser/selection/useObjectSelectionController.js";
+  createObjectSelectionController,
+} from "../../components/browser/selection/objectSelectionController.js";
 import type {
   ObjectTableViewStateActions,
-  useObjectTableViewStateActions,
-} from "../../components/browser/object-table/useObjectTableViewStateActions.js";
-import type { ObjectRow } from "../../../../shared/types.js";
+  createObjectTableViewStateActions,
+} from "../../components/browser/object-table/objectTableViewStateActions.js";
+import { getVisibleObjectRows } from "../../components/browser/shell/useBrowserViewModel.js";
+import { getFocusedRowId, getSelectedIndexAnchor } from "../../state/objectListFocusStore.js";
+import { getObjectPageRows } from "../../state/objectPageStore.js";
 import type { AppBrowserActionsOptions } from "./appBrowserActionTypes.js";
 import type { AppBrowserCoreActions } from "./useAppBrowserCoreActions.js";
 import type { LoadAllActions } from "../load-all/useLoadAllActions.js";
 
-type ObjectSelectionOptions = Parameters<typeof useObjectSelectionController>[0];
-type TableViewStateOptions = Parameters<typeof useObjectTableViewStateActions>[0];
+type ObjectSelectionOptions = Parameters<typeof createObjectSelectionController>[0];
+type TableViewStateOptions = Parameters<typeof createObjectTableViewStateActions>[0];
 type BrowserPanelOptions = Parameters<typeof useBrowserPanelActions>[0];
 
 export function buildWorkspaceObjectSelectionOptions(
   { browserRequests, contextMenuActions, refs, snapshotActions }: AppBrowserActionsOptions,
   { browserNavigationActions, objectDetailsActions, viewStateActions }: AppBrowserCoreActions,
-  rows: ObjectRow[],
-  visibleRows: ObjectRow[],
 ): ObjectSelectionOptions {
   return {
     cleanupActions: browserRequests.cleanup,
     focusActions: browserRequests.focus,
     latestActiveTab: snapshotActions.latestActiveTab,
-    rows,
+    latestFocusedRowId: getFocusedRowId,
+    latestRows: getObjectPageRows,
+    latestSelectedIndexAnchor: getSelectedIndexAnchor,
+    latestVisibleRows: getVisibleObjectRows,
     tableRef: refs.tableRef,
-    visibleRows,
     closeContextMenus: contextMenuActions.closeContextMenus,
     loadInspector: objectDetailsActions.loadInspector,
     openRow: browserNavigationActions.openRow,

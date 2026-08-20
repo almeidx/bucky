@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import type { ObjectRow } from "../../../../shared/types.js";
+import { getVisibleObjectRows } from "../../components/browser/shell/useBrowserViewModel.js";
 import { getDialogState } from "../../state/dialogStore.js";
-import type { ObjectPageState } from "../../state/objectPageStore.js";
+import { getFocusedRowId, getSelectedIndexAnchor } from "../../state/objectListFocusStore.js";
+import { getObjectPage, getObjectPageRows } from "../../state/objectPageStore.js";
 import type { LoadAllActions } from "../load-all/useLoadAllActions.js";
 import type { AppBrowserActions, AppBrowserActionsOptions } from "./appBrowserActionTypes.js";
 import type { AppBrowserCoreActions } from "./useAppBrowserCoreActions.js";
@@ -16,7 +17,6 @@ import {
   browserOptions,
   coreActions,
   loadAllActions,
-  objectPage,
   objectSelectionController,
   projection,
   tableViewStateActions,
@@ -26,8 +26,6 @@ import {
 describe("app browser workspace action input builders", () => {
   let options: AppBrowserActionsOptions;
   let core: AppBrowserCoreActions;
-  let page: ObjectPageState;
-  let visibleRows: ObjectRow[];
   let loadAll: Pick<LoadAllActions, "cancelLoadAllRows" | "requestLoadAll">;
   let objectSelection: AppBrowserActions["objectSelection"];
   let tableViewState: AppBrowserActions["tableViewStateActions"];
@@ -35,8 +33,6 @@ describe("app browser workspace action input builders", () => {
   beforeEach(() => {
     options = browserOptions();
     core = coreActions();
-    page = objectPage();
-    visibleRows = page.rows.slice(0, 1);
     loadAll = loadAllActions();
     objectSelection = objectSelectionController();
     tableViewState = tableViewStateActions();
@@ -46,13 +42,15 @@ describe("app browser workspace action input builders", () => {
     {
       name: "object-selection",
       project: () =>
-        projection(buildWorkspaceObjectSelectionOptions(options, core, page.rows, visibleRows), {
+        projection(buildWorkspaceObjectSelectionOptions(options, core), {
           cleanupActions: options.browserRequests.cleanup,
           focusActions: options.browserRequests.focus,
           latestActiveTab: options.snapshotActions.latestActiveTab,
-          rows: page.rows,
+          latestFocusedRowId: getFocusedRowId,
+          latestRows: getObjectPageRows,
+          latestSelectedIndexAnchor: getSelectedIndexAnchor,
+          latestVisibleRows: getVisibleObjectRows,
           tableRef: options.refs.tableRef,
-          visibleRows,
           closeContextMenus: options.contextMenuActions.closeContextMenus,
           loadInspector: core.objectDetailsActions.loadInspector,
           openRow: core.browserNavigationActions.openRow,
@@ -121,13 +119,13 @@ describe("app browser workspace action input builders", () => {
     {
       name: "load-all",
       project: () =>
-        projection(buildWorkspaceLoadAllOptions(options, core, page), {
+        projection(buildWorkspaceLoadAllOptions(options, core), {
           api: options.api,
           latestDialog: getDialogState,
-          page,
           loadAllRequests: options.browserRequests.loadAll,
           isRowSoftCeilingReached: options.rowSoftCeilingActions.isRowSoftCeilingReached,
           latestActiveTab: options.snapshotActions.latestActiveTab,
+          latestPage: getObjectPage,
           openRowSoftCeilingDialog: options.rowSoftCeilingActions.openRowSoftCeilingDialog,
           setDialog: options.setters.setDialog,
           setObjectPage: options.setters.setObjectPage,

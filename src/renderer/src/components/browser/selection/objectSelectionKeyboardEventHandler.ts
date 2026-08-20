@@ -10,24 +10,23 @@ const DEFAULT_OBJECT_SELECTION_PAGE_SIZE = 10;
 
 export interface ObjectSelectionKeyboardEventHandlerOptions {
   cleanupActions: ObjectSelectionCleanupActions;
-  focusedRowId?: string;
   latestActiveTab(): BrowseTabState | undefined;
-
-  rows: ObjectRow[];
-  selectedIndexAnchor?: number;
+  latestFocusedRowId(): string | undefined;
+  latestRows(): ObjectRow[];
+  latestSelectedIndexAnchor(): number | undefined;
+  latestVisibleRows(): ObjectRow[];
   tableRef: RefObject<HTMLDivElement | null>;
-  visibleRows: ObjectRow[];
   executeKeyboardPlan: ObjectSelectionKeyboardActions["executeKeyboardPlan"];
 }
 
 export function createObjectSelectionKeyboardEventHandler({
   cleanupActions,
-  focusedRowId,
   latestActiveTab,
-  rows,
-  selectedIndexAnchor,
+  latestFocusedRowId,
+  latestRows,
+  latestSelectedIndexAnchor,
+  latestVisibleRows,
   tableRef,
-  visibleRows,
   executeKeyboardPlan,
 }: ObjectSelectionKeyboardEventHandlerOptions): {
   handleTableKeyDown(event: KeyboardEvent<HTMLElement>): Promise<void>;
@@ -35,14 +34,14 @@ export function createObjectSelectionKeyboardEventHandler({
   async function handleTableKeyDown(event: KeyboardEvent<HTMLElement>): Promise<void> {
     const plan = objectSelectionKeyboardPlan({
       activeTab: latestActiveTab(),
-      focusedRowId,
+      focusedRowId: latestFocusedRowId(),
       key: event.key,
       pageSize: objectSelectionKeyboardPageSize(tableRef),
       previewOverlayOpen: cleanupActions.isPreviewOverlayOpen(),
-      rows,
-      selectedIndexAnchor,
+      rows: latestRows(),
+      selectedIndexAnchor: latestSelectedIndexAnchor(),
       shiftKey: event.shiftKey,
-      visibleRows,
+      visibleRows: latestVisibleRows(),
     });
     if (plan.preventDefault) {
       event.preventDefault();

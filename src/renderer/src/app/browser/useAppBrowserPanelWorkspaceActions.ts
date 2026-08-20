@@ -2,11 +2,11 @@ import {
   type BrowserPanelActions,
   useBrowserPanelActions,
 } from "../../components/browser/shell/useBrowserPanelActions.js";
-import type { ObjectSelectionController } from "../../components/browser/selection/useObjectSelectionController.js";
+import type { ObjectSelectionController } from "../../components/browser/selection/objectSelectionController.js";
 import {
   type ObjectTableViewStateActions,
-  useObjectTableViewStateActions,
-} from "../../components/browser/object-table/useObjectTableViewStateActions.js";
+  createObjectTableViewStateActions,
+} from "../../components/browser/object-table/objectTableViewStateActions.js";
 import {
   buildWorkspaceBrowserPanelOptions,
   buildWorkspaceTableViewStateOptions,
@@ -30,7 +30,7 @@ export function useAppBrowserPanelWorkspaceActions(
   coreActions: AppBrowserCoreActions,
   { loadAllActions, objectSelection }: AppBrowserPanelWorkspaceActionDependencies,
 ): AppBrowserPanelWorkspaceActions {
-  const tableViewStateActions = useObjectTableViewStateActions(
+  const tableViewStateActions = createObjectTableViewStateActions(
     buildWorkspaceTableViewStateOptions(loadAllActions, coreActions),
   );
   const browserPanelActions = useBrowserPanelActions(

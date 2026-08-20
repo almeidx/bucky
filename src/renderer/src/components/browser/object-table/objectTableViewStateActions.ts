@@ -1,9 +1,6 @@
 import type { LoadAllActions } from "../../../app/load-all/useLoadAllActions.js";
-import {
-  useObjectPageFullyLoaded,
-  useObjectPageIsTruncated,
-} from "../../../state/objectPageStore.js";
-import { useRendererActiveTab } from "../../../state/rendererSnapshotStore.js";
+import { getObjectPage } from "../../../state/objectPageStore.js";
+import { getRendererActiveTab } from "../../../state/rendererSnapshotStore.js";
 import type { ViewStateActions } from "../view-state/useViewStateActions.js";
 import type { ObjectTableSortColumn, ObjectTableSortState } from "./objectTableTypes.js";
 import { getNextObjectTableSort, objectTableSortStateForView } from "./objectTableViewModel.js";
@@ -18,25 +15,24 @@ export interface ObjectTableViewStateActions {
   updateFilterText(filterText: string): Promise<void>;
 }
 
-export function useObjectTableViewStateActions({
+export function createObjectTableViewStateActions({
   requestLoadAll,
   updateViewState,
 }: ObjectTableViewStateActionsOptions): ObjectTableViewStateActions {
-  const activeTab = useRendererActiveTab();
-  const pageFullyLoaded = useObjectPageFullyLoaded();
-  const pageIsTruncated = useObjectPageIsTruncated();
-  const loadAllSortAvailable = Boolean(activeTab?.connectionId && activeTab.bucket);
-  const tableSort = objectTableSortStateForView(
-    activeTab ? { filterText: activeTab.filterText, sort: activeTab.sort } : undefined,
-  );
-
   async function requestSort(column: ObjectTableSortColumn): Promise<void> {
+    // Read the tab and the page here rather than subscribing: this builder runs
+    // in the app root, where a subscription would re-render the whole shell on
+    // every listing and every tab edit to keep a value only this handler reads.
+    const activeTab = getRendererActiveTab();
+    const page = getObjectPage();
     const plan = objectTableSortActionPlan({
       column,
-      loadAllSortAvailable,
-      pageFullyLoaded,
-      pageIsTruncated,
-      tableSort,
+      loadAllSortAvailable: Boolean(activeTab?.connectionId && activeTab.bucket),
+      pageFullyLoaded: page.fullyLoaded,
+      pageIsTruncated: page.isTruncated,
+      tableSort: objectTableSortStateForView(
+        activeTab ? { filterText: activeTab.filterText, sort: activeTab.sort } : undefined,
+      ),
     });
     if (plan.kind === "request-load-all") {
       requestLoadAll("sort", plan.sort);

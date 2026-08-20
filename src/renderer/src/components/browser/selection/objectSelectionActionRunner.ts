@@ -14,19 +14,19 @@ export type {
 export function createObjectSelectionActions({
   cleanupActions,
   closeContextMenus,
-  focusedRowId,
   focusActions,
   latestActiveTab,
+  latestFocusedRowId,
+  latestRows,
+  latestSelectedIndexAnchor,
+  latestVisibleRows,
   loadInspector,
-  rows,
-  selectedIndexAnchor,
   updateViewState,
-  visibleRows,
 }: ObjectSelectionActionRunnerOptions): ObjectSelectionActions {
   const applyActions = createObjectSelectionApplyActions({
     cleanupActions,
+    latestRows,
     loadInspector,
-    rows,
     updateViewState,
   });
   const pointerActions = createObjectSelectionPointerActions({
@@ -34,9 +34,9 @@ export function createObjectSelectionActions({
     applySelectedRowsByIds: applyActions.applySelectedRowsByIds,
     focusActions,
     latestActiveTab,
-    rows,
-    selectedIndexAnchor,
-    visibleRows,
+    latestRows,
+    latestSelectedIndexAnchor,
+    latestVisibleRows,
   });
 
   return {
@@ -44,9 +44,9 @@ export function createObjectSelectionActions({
     clearSelectedRows: createObjectSelectionClearAction({
       cleanupActions,
       closeContextMenus,
-      focusedRowId,
       focusActions,
       latestActiveTab,
+      latestFocusedRowId,
       updateViewState,
     }),
     ...pointerActions,

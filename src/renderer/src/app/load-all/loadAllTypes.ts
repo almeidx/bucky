@@ -21,7 +21,7 @@ export interface LoadAllActions {
 
 export interface LoadAllRunnerDependencies {
   api: Pick<BuckyApi, "listPrefix">;
-  page: ObjectPageState;
+  latestPage(): ObjectPageState;
   loadAllRequests: {
     beginLoadAllRequest(rowsLoaded: number): LoadAllCancelState;
     cancelLoadAllRequest(): LoadAllCancelState | undefined;

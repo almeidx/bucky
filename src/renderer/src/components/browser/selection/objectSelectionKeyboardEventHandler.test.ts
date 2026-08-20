@@ -257,9 +257,11 @@ function handlerOptions(): Omit<
   return {
     cleanupActions: cleanupActions(),
     latestActiveTab: activeTab,
-    rows,
+    latestFocusedRowId: () => undefined,
+    latestRows: () => rows,
+    latestSelectedIndexAnchor: () => undefined,
+    latestVisibleRows: () => rows,
     tableRef: tableRefWithBounds({ left: 0, top: 0 }),
-    visibleRows: rows,
   };
 }
 
@@ -311,11 +313,12 @@ function createKeyboardControllerHarness(
   const controller = createObjectSelectionKeyboardController({
     cleanupActions: cleanupActions(),
     focusActions,
-    focusedRowId: options.focusedRowId,
     latestActiveTab: activeTab,
-    rows,
+    latestFocusedRowId: () => options.focusedRowId,
+    latestRows: () => rows,
+    latestSelectedIndexAnchor: () => undefined,
+    latestVisibleRows: () => rows,
     tableRef: options.tableRef ?? tableRefWithBounds({ left: 0, top: 0 }),
-    visibleRows: rows,
     applySelectedRows,
     clearSelectedRows,
     openContextMenuForRow,

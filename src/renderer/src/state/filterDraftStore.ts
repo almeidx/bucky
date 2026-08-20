@@ -29,6 +29,11 @@ export function clearFilterDraft(): void {
   filterDraftStore.actions.clearFilterDraft();
 }
 
+export function getFilterDraftValue(tabId: TabId | undefined): string | undefined {
+  const { draft } = filterDraftStore.state;
+  return draft && draft.tabId === tabId ? draft.value : undefined;
+}
+
 export function useFilterDraftValue(tabId: TabId | undefined): string | undefined {
   return useSelector(filterDraftStore, (state) =>
     state.draft && state.draft.tabId === tabId ? state.draft.value : undefined,

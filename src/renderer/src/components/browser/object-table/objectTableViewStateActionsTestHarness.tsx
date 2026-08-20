@@ -19,9 +19,9 @@ import {
   setRendererSnapshot,
 } from "../../../state/rendererSnapshotStore.js";
 import {
-  useObjectTableViewStateActions,
+  createObjectTableViewStateActions,
   type ObjectTableViewStateActions,
-} from "./useObjectTableViewStateActions.js";
+} from "./objectTableViewStateActions.js";
 import type { ViewStateActions } from "../view-state/useViewStateActions.js";
 
 const connectionId = "connection-1" as ConnectionId;
@@ -84,7 +84,7 @@ function ObjectTableViewStateActionsProbe({
   requestLoadAll: LoadAllActions["requestLoadAll"];
   updateViewState: ViewStateActions["updateViewState"];
 }): ReactElement | null {
-  onActions(useObjectTableViewStateActions({ requestLoadAll, updateViewState }));
+  onActions(createObjectTableViewStateActions({ requestLoadAll, updateViewState }));
   return null;
 }
 

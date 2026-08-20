@@ -77,10 +77,10 @@ export function createLoadAllRunnerHarness(
     vi.fn<(bucketName: string, status: BucketSummary["status"], error?: NormalizedError) => void>();
   const dependencies = {
     api,
-    page,
     loadAllRequests,
     isRowSoftCeilingReached: options.isRowSoftCeilingReached ?? (() => false),
     latestActiveTab,
+    latestPage: () => page,
     openRowSoftCeilingDialog,
     setObjectPage,
     updateVisibleBucketStatus,

@@ -19,13 +19,13 @@ export interface RegionRetryOptions {
 
 export interface PrefixPageListActionsOptions {
   api: Pick<BuckyApi, "cancelListPrefixRequest" | "listPrefix" | "updateTab">;
-  page: ObjectPageState;
   applyTabState(state: AppState): void;
   directJumpRequests: {
     invalidateDirectJumpRequest(): void;
   };
   isRowSoftCeilingReached(loadedCount: number, isTruncated: boolean): boolean;
   latestActiveTab(): BrowseTabState | undefined;
+  latestPage(): ObjectPageState;
   openRowSoftCeilingDialog(loadedCount: number): void;
   pageListRequests: {
     beginPageListRequest(kind: PageListCancelState["kind"]): PageListCancelState;

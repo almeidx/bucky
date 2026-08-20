@@ -41,8 +41,8 @@ export function createContextMenuActionsHarness(options: ContextMenuActionsHarne
   const actions = createObjectSelectionContextMenuActions({
     focusActions,
     latestActiveTab: () => ("activeTab" in options ? options.activeTab : contextMenuActiveTab()),
-    rows,
-    visibleRows,
+    latestRows: () => rows,
+    latestVisibleRows: () => visibleRows,
     applySelectedRows,
     showContextMenu,
   });
@@ -66,8 +66,8 @@ export function createContextMenuControllerHarness(options: ContextMenuActionsHa
   const controller = createObjectSelectionContextMenuController({
     focusActions,
     latestActiveTab: () => ("activeTab" in options ? options.activeTab : contextMenuActiveTab()),
-    rows,
-    visibleRows,
+    latestRows: () => rows,
+    latestVisibleRows: () => visibleRows,
     applySelectedRows: vi.fn<ApplySelectedRows>(options.applySelectedRows ?? (async () => true)),
     showContextMenu,
   });

@@ -84,10 +84,10 @@ export function createHarness(
   const actions = createLoadAllActions({
     api,
     latestDialog: () => dialog,
-    page,
     loadAllRequests,
     isRowSoftCeilingReached: options.isRowSoftCeilingReached ?? (() => false),
     latestActiveTab,
+    latestPage: () => page,
     openRowSoftCeilingDialog: vi.fn<(loadedCount: number) => void>(),
     setDialog,
     setObjectPage,

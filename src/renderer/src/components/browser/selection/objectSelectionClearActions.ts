@@ -7,18 +7,18 @@ import type {
 export interface ObjectSelectionClearActionOptions {
   cleanupActions: ObjectSelectionActionRunnerOptions["cleanupActions"];
   closeContextMenus: ObjectSelectionActionRunnerOptions["closeContextMenus"];
-  focusedRowId: ObjectSelectionActionRunnerOptions["focusedRowId"];
   focusActions: ObjectSelectionActionRunnerOptions["focusActions"];
   latestActiveTab: ObjectSelectionActionRunnerOptions["latestActiveTab"];
+  latestFocusedRowId: ObjectSelectionActionRunnerOptions["latestFocusedRowId"];
   updateViewState: ObjectSelectionActionRunnerOptions["updateViewState"];
 }
 
 export function createObjectSelectionClearAction({
   cleanupActions,
   closeContextMenus,
-  focusedRowId,
   focusActions,
   latestActiveTab,
+  latestFocusedRowId,
   updateViewState,
 }: ObjectSelectionClearActionOptions): ObjectSelectionActions["clearSelectedRows"] {
   return async function clearSelectedRows(): Promise<void> {
@@ -26,7 +26,7 @@ export function createObjectSelectionClearAction({
     if (!tab) {
       return;
     }
-    if (!tabHasSelection(tab) && !focusedRowId) {
+    if (!tabHasSelection(tab) && !latestFocusedRowId()) {
       return;
     }
     if (tabHasSelection(tab)) {

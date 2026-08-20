@@ -7,8 +7,8 @@ import type { ObjectSelectionFocusActions } from "./objectSelectionControllerTyp
 export interface ObjectSelectionContextMenuActionsOptions {
   focusActions: ObjectSelectionFocusActions;
   latestActiveTab(): BrowseTabState | undefined;
-  rows: ObjectRow[];
-  visibleRows: ObjectRow[];
+  latestRows(): ObjectRow[];
+  latestVisibleRows(): ObjectRow[];
   applySelectedRows(selectedRows: ObjectRow[]): Promise<boolean>;
   showContextMenu(menu: ContextMenuState): void;
 }
@@ -26,8 +26,8 @@ export interface ObjectSelectionContextMenuActions {
 export function createObjectSelectionContextMenuActions({
   focusActions,
   latestActiveTab,
-  rows,
-  visibleRows,
+  latestRows,
+  latestVisibleRows,
   applySelectedRows,
   showContextMenu,
 }: ObjectSelectionContextMenuActionsOptions): ObjectSelectionContextMenuActions {
@@ -42,6 +42,7 @@ export function createObjectSelectionContextMenuActions({
     if (!tab) {
       return;
     }
+    const rows = latestRows();
     focusActions.setFocusedRowId(row.id);
     focusActions.setSelectedIndexAnchor(index);
     const selectedRowIds = selectedRowIdsForTab(tab, rows);
@@ -55,14 +56,14 @@ export function createObjectSelectionContextMenuActions({
     if (!source) {
       return;
     }
-    const currentSelection = selectedRowIdsForTab(tab, rows);
+    const currentSelection = selectedRowIdsForTab(tab, latestRows());
     showContextMenu({
       x,
       y,
       source,
       ...(triggerId ? { triggerId } : {}),
       rows: currentSelection.includes(row.id)
-        ? visibleRows.filter((visibleRow) => currentSelection.includes(visibleRow.id))
+        ? latestVisibleRows().filter((visibleRow) => currentSelection.includes(visibleRow.id))
         : [row],
     });
   }

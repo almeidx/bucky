@@ -46,14 +46,14 @@ export function createHarness(
   const actions = createObjectSelectionActions({
     cleanupActions,
     closeContextMenus,
-    focusedRowId: options.focusedRowId,
     focusActions,
     latestActiveTab: () => ("activeTab" in options ? options.activeTab : activeTab()),
+    latestFocusedRowId: () => options.focusedRowId,
+    latestRows: () => rows,
+    latestSelectedIndexAnchor: () => options.selectedIndexAnchor,
+    latestVisibleRows: () => visibleRows,
     loadInspector,
-    rows,
-    selectedIndexAnchor: options.selectedIndexAnchor,
     updateViewState,
-    visibleRows,
   });
 
   return {

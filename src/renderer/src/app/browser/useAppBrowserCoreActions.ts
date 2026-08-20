@@ -24,7 +24,7 @@ import {
   buildCorePrefixPageListOptions,
   buildCoreTabLifecycleOptions,
 } from "./appBrowserCoreActionInputs.js";
-import { type AppBrowserCoreState, useAppBrowserCoreState } from "./useAppBrowserCoreState.js";
+import { getObjectPage } from "../../state/objectPageStore.js";
 import { useAppBrowserNavigationCoreActions } from "./useAppBrowserNavigationCoreActions.js";
 
 export interface AppBrowserCoreActions {
@@ -43,9 +43,8 @@ export function useAppBrowserCoreActions({
   ...options
 }: AppBrowserActionsOptions): AppBrowserCoreActions {
   const coreOptions = { refs, ...options };
-  const coreState = useAppBrowserCoreState();
   const { onTableScroll, prefixPageListActions, tabLifecycleActions } =
-    useAppBrowserPrefixCoreActions(coreOptions, coreState);
+    useAppBrowserPrefixCoreActions(coreOptions);
   const { directJumpActions, objectDetailsActions } = useAppBrowserObjectCoreActions(coreOptions);
   const { browserNavigationActions, regionAdoptionActions, viewStateActions } =
     useAppBrowserNavigationCoreActions(coreOptions, {
@@ -90,13 +89,15 @@ export interface AppBrowserPrefixCoreActions {
 
 export function useAppBrowserPrefixCoreActions(
   coreOptions: AppBrowserActionsOptions,
-  { page }: Pick<AppBrowserCoreState, "page">,
 ): AppBrowserPrefixCoreActions {
   const prefixPageListActions = usePrefixPageListActions(
-    buildCorePrefixPageListOptions(coreOptions, page),
+    buildCorePrefixPageListOptions(coreOptions),
   );
   const onTableScroll = useObjectTablePrefetchScroll({
-    canPrefetch: page.isTruncated && !page.loading,
+    canPrefetch: () => {
+      const page = getObjectPage();
+      return page.isTruncated && !page.loading;
+    },
     scrollElementRef: coreOptions.refs.tableRef,
     onPrefetch: () => void prefixPageListActions.prefetchNextPage(),
   });
@@ -111,7 +112,7 @@ const OBJECT_TABLE_PREFETCH_THRESHOLD_PX = 320;
 const OBJECT_TABLE_SCROLL_THROTTLE_MS = 50;
 
 export interface ObjectTablePrefetchScrollOptions {
-  canPrefetch: boolean;
+  canPrefetch(): boolean;
   scrollElementRef: RefObject<HTMLElement | null>;
   onPrefetch(): void;
 }
@@ -124,7 +125,7 @@ export function useObjectTablePrefetchScroll({
   return useThrottledCallback(
     () => {
       const element = scrollElementRef.current;
-      if (!element || !canPrefetch) {
+      if (!element || !canPrefetch()) {
         return;
       }
       if (

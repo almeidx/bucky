@@ -7,12 +7,12 @@ import type { DirectJumpActions } from "../../app/direct-jump/useDirectJumpActio
 import type { LoadAllActions } from "../../app/load-all/useLoadAllActions.js";
 import type { PrefixPageListActions } from "../../app/prefixes/prefixPageListTypes.js";
 import type { BrowserNavigationActions } from "../browser/navigation/useBrowserNavigationActions.js";
-import type { ObjectTableViewStateActions } from "../browser/object-table/useObjectTableViewStateActions.js";
+import type { ObjectTableViewStateActions } from "../browser/object-table/objectTableViewStateActions.js";
 import type { TransferActions } from "../transfers/useTransferActions.js";
 import type { LayoutActions } from "./useLayoutActions.js";
 import type { TabLifecycleActions } from "./useTabLifecycleActions.js";
 import { clearFilterDraft, filterDraftStore } from "../../state/filterDraftStore.js";
-import { useRendererActiveTab } from "../../state/rendererSnapshotStore.js";
+import { getRendererActiveTab, useRendererActiveTabId } from "../../state/rendererSnapshotStore.js";
 
 export interface WorkspaceTopBarActionsOptions {
   activateTab: TabLifecycleActions["activateTab"];
@@ -72,7 +72,12 @@ export function useWorkspaceTopBarActions({
   toggleTransferDrawer,
   updateFilterText,
 }: WorkspaceTopBarActionsOptions): WorkspaceTopBarActions {
-  const activeTab = useRendererActiveTab();
+  // This hook runs in the app root, so it subscribes to the active tab's id
+  // rather than the tab: the pending filter edit has to be flushed and dropped
+  // when the user switches tabs, but not when they edit the prefix, the filter
+  // or the sort of the tab they are already on. The handlers below read the
+  // whole tab when they run.
+  const activeTabId = useRendererActiveTabId();
   const [activatingTabId, setActivatingTabId] = useState<BrowseTabState["id"]>();
   const tabActivationSequenceRef = useRef(0);
   const filterDebouncer = useDebouncer(
@@ -98,7 +103,7 @@ export function useWorkspaceTopBarActions({
       filterDebouncer.flush();
       clearFilterDraft();
     },
-    [activeTab?.id, filterDebouncer],
+    [activeTabId, filterDebouncer],
   );
   useEffect(
     () => () => {
@@ -125,7 +130,7 @@ export function useWorkspaceTopBarActions({
     onCloseTab: closeTab,
     onCloseTabAuxClick: closeTabFromAuxClick,
     onFilterTextChange: (value) =>
-      filterDebouncer.maybeExecute(updateFilterText, activeTab?.id, value),
+      filterDebouncer.maybeExecute(updateFilterText, getRendererActiveTab()?.id, value),
     onNavigateHistory: (direction) => void navigateHistory(direction),
     onNewFolder: () => openCreateObjectDialog("folder"),
     onNewTextFile: () => openCreateObjectDialog("text-file"),
@@ -134,6 +139,7 @@ export function useWorkspaceTopBarActions({
     onOpenDiagnostics: () => void setDiagnosticsOpen(true),
     onPathSubmit: jumpPath,
     onRefresh: () => {
+      const activeTab = getRendererActiveTab();
       if (activeTab) {
         void refreshPrefix(activeTab);
       }

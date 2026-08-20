@@ -23,7 +23,7 @@ import type {
 export function createLoadAllActions({
   api,
   latestDialog,
-  page,
+  latestPage,
   loadAllRequests,
   isRowSoftCeilingReached,
   latestActiveTab,
@@ -35,7 +35,7 @@ export function createLoadAllActions({
 }: LoadAllActionRunnerOptions): LoadAllActions {
   const runnerDependencies: LoadAllRunnerDependencies = {
     api,
-    page,
+    latestPage,
     loadAllRequests,
     isRowSoftCeilingReached,
     latestActiveTab,
@@ -50,7 +50,7 @@ export function createLoadAllActions({
     setDialog,
     updateViewState,
   });
-  const requestLoadAll = createRequestLoadAllAction({ latestActiveTab, page, setDialog });
+  const requestLoadAll = createRequestLoadAllAction({ latestActiveTab, latestPage, setDialog });
 
   return {
     cancelLoadAllRows,
@@ -137,17 +137,18 @@ function showStaleLoadAllStatus({ setObjectPage }: LoadAllRunnerDependencies): v
 
 interface LoadAllRequestActionOptions {
   latestActiveTab(): BrowseTabState | undefined;
-  page: ObjectPageState;
+  latestPage(): ObjectPageState;
   setDialog(update: DialogStateUpdater): void;
 }
 
 function createRequestLoadAllAction({
   latestActiveTab,
-  page,
+  latestPage,
   setDialog,
 }: LoadAllRequestActionOptions) {
   return function requestLoadAll(reason: LoadAllReason = "manual", sort?: LoadAllSort): void {
     const activeTab = latestActiveTab();
+    const page = latestPage();
     const source = dialogSourceFromTab(activeTab);
     if (!source || !page.isTruncated) {
       return;
@@ -182,8 +183,9 @@ export async function runLoadAllRows(
   if (stopForStaleLoadAllSource(source, dependencies)) {
     return false;
   }
-  if (!dependencies.page.continuationToken || dependencies.page.loading) {
-    return !dependencies.page.isTruncated;
+  const page = dependencies.latestPage();
+  if (!page.continuationToken || page.loading) {
+    return !page.isTruncated;
   }
   return continueLoadAllRows(source, dependencies);
 }

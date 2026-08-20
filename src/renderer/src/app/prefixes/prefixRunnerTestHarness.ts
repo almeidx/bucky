@@ -118,8 +118,8 @@ export function createHarness(
     api: { listPrefix },
     isRowSoftCeilingReached,
     latestActiveTab: () => activeTab,
+    latestPage: () => page,
     openRowSoftCeilingDialog,
-    page,
     pageListRequests: {
       beginPageListRequest,
       finishPageListRequest,

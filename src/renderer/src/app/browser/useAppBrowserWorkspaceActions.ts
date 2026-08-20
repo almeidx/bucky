@@ -1,8 +1,8 @@
-import type { ObjectTableViewStateActions } from "../../components/browser/object-table/useObjectTableViewStateActions.js";
+import type { ObjectTableViewStateActions } from "../../components/browser/object-table/objectTableViewStateActions.js";
 import {
   type ObjectSelectionController,
-  useObjectSelectionController,
-} from "../../components/browser/selection/useObjectSelectionController.js";
+  createObjectSelectionController,
+} from "../../components/browser/selection/objectSelectionController.js";
 import type { BrowserPanelActions } from "../../components/browser/shell/useBrowserPanelActions.js";
 import {
   type SidebarNavigationActions,
@@ -17,10 +17,6 @@ import {
 } from "./appBrowserWorkspaceActionInputs.js";
 import type { AppBrowserCoreActions } from "./useAppBrowserCoreActions.js";
 import { useAppBrowserPanelWorkspaceActions } from "./useAppBrowserPanelWorkspaceActions.js";
-import {
-  type AppBrowserWorkspaceState,
-  useAppBrowserWorkspaceState,
-} from "./useAppBrowserWorkspaceState.js";
 
 export interface AppBrowserWorkspaceActions {
   browserPanelActions: BrowserPanelActions;
@@ -34,13 +30,8 @@ export function useAppBrowserWorkspaceActions(
   options: AppBrowserActionsOptions,
   coreActions: AppBrowserCoreActions,
 ): AppBrowserWorkspaceActions {
-  const workspaceState = useAppBrowserWorkspaceState();
-  const objectSelection = useAppBrowserSelectionWorkspaceActions(
-    options,
-    coreActions,
-    workspaceState,
-  );
-  const loadAllActions = useAppBrowserLoadAllWorkspaceActions(options, coreActions, workspaceState);
+  const objectSelection = buildSelectionWorkspaceActions(options, coreActions);
+  const loadAllActions = useLoadAllActions(buildWorkspaceLoadAllOptions(options, coreActions));
   const { browserPanelActions, tableViewStateActions } = useAppBrowserPanelWorkspaceActions(
     options,
     coreActions,
@@ -57,21 +48,12 @@ export function useAppBrowserWorkspaceActions(
   };
 }
 
-function useAppBrowserLoadAllWorkspaceActions(
+function buildSelectionWorkspaceActions(
   options: AppBrowserActionsOptions,
   coreActions: AppBrowserCoreActions,
-  { page }: Pick<AppBrowserWorkspaceState, "page">,
-): LoadAllActions {
-  return useLoadAllActions(buildWorkspaceLoadAllOptions(options, coreActions, page));
-}
-
-function useAppBrowserSelectionWorkspaceActions(
-  options: AppBrowserActionsOptions,
-  coreActions: AppBrowserCoreActions,
-  { page, visibleRows }: Pick<AppBrowserWorkspaceState, "page" | "visibleRows">,
 ): ObjectSelectionController {
-  return useObjectSelectionController(
-    buildWorkspaceObjectSelectionOptions(options, coreActions, page.rows, visibleRows),
+  return createObjectSelectionController(
+    buildWorkspaceObjectSelectionOptions(options, coreActions),
   );
 }
 
