@@ -57,9 +57,10 @@ export function createPrefetchNextPageAction(
 }
 
 function runnablePrefixPrefetchTab({
-  activeTab,
+  latestActiveTab,
   page,
 }: PrefixPrefetchActionsOptions): PrefixPrefetchTab | undefined {
+  const activeTab = latestActiveTab();
   if (!activeTab?.connectionId || !activeTab.bucket || !page.continuationToken || page.loading) {
     return undefined;
   }

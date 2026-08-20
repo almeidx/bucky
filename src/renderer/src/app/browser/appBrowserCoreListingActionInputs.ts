@@ -1,5 +1,4 @@
 import type { useTabLifecycleActions } from "../../components/chrome/useTabLifecycleActions.js";
-import type { BrowseTabState } from "../../../../shared/types.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
 import type { AppBrowserActionsOptions } from "./appBrowserActionTypes.js";
 import type {
@@ -19,11 +18,9 @@ export function buildCorePrefixPageListOptions(
     setters,
     snapshotActions,
   }: AppBrowserActionsOptions,
-  activeTab: BrowseTabState | undefined,
   page: ObjectPageState,
 ): PrefixPageListActionsOptions {
   return {
-    activeTab,
     api,
     page,
     applyTabState: snapshotActions.applyTabState,
@@ -49,10 +46,8 @@ export function buildCoreTabLifecycleOptions(
     snapshotActions,
   }: AppBrowserActionsOptions,
   { refreshPrefix }: Pick<PrefixPageListActions, "refreshPrefix">,
-  activeTab: BrowseTabState | undefined,
 ): TabLifecycleOptions {
   return {
-    activeTab,
     api,
     applySnapshot: snapshotActions.applySnapshot,
     cleanupActions: browserRequests.cleanup,

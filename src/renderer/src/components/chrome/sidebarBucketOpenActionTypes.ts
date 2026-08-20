@@ -21,7 +21,6 @@ export interface SidebarBucketOpenActions {
 }
 
 export interface SidebarBucketOpenActionOptions {
-  activeTab?: BrowseTabState;
   api: SidebarBucketOpenApi;
   applySnapshot(next: RendererSnapshot): void;
   clearSidebarNavigationState(): void;

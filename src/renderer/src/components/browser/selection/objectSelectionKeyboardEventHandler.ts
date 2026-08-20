@@ -9,9 +9,10 @@ import { objectSelectionKeyboardPlan } from "./objectSelectionKeyboardPlan.js";
 const DEFAULT_OBJECT_SELECTION_PAGE_SIZE = 10;
 
 export interface ObjectSelectionKeyboardEventHandlerOptions {
-  activeTab?: BrowseTabState;
   cleanupActions: ObjectSelectionCleanupActions;
   focusedRowId?: string;
+  latestActiveTab(): BrowseTabState | undefined;
+
   rows: ObjectRow[];
   selectedIndexAnchor?: number;
   tableRef: RefObject<HTMLDivElement | null>;
@@ -20,9 +21,9 @@ export interface ObjectSelectionKeyboardEventHandlerOptions {
 }
 
 export function createObjectSelectionKeyboardEventHandler({
-  activeTab,
   cleanupActions,
   focusedRowId,
+  latestActiveTab,
   rows,
   selectedIndexAnchor,
   tableRef,
@@ -33,7 +34,7 @@ export function createObjectSelectionKeyboardEventHandler({
 } {
   async function handleTableKeyDown(event: KeyboardEvent<HTMLElement>): Promise<void> {
     const plan = objectSelectionKeyboardPlan({
-      activeTab,
+      activeTab: latestActiveTab(),
       focusedRowId,
       key: event.key,
       pageSize: objectSelectionKeyboardPageSize(tableRef),

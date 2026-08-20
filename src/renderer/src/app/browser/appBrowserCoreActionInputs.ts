@@ -1,4 +1,3 @@
-import type { BrowseTabState } from "../../../../shared/types.js";
 import type {
   ObjectDetailsActions,
   useObjectDetailsActions,
@@ -24,10 +23,8 @@ export function buildCoreBrowserNavigationOptions(
   { api, browserRequests, bucketActions, setters, snapshotActions }: AppBrowserActionsOptions,
   { refreshPrefix }: Pick<PrefixPageListActions, "refreshPrefix">,
   { loadInspector }: Pick<ObjectDetailsActions, "loadInspector">,
-  activeTab: BrowseTabState | undefined,
 ): BrowserNavigationOptions {
   return {
-    activeTab,
     api,
     applySnapshot: snapshotActions.applySnapshot,
     cleanupActions: browserRequests.cleanup,
@@ -53,10 +50,8 @@ export function buildCoreDirectJumpOptions(
     snapshotActions,
   }: AppBrowserActionsOptions,
   { loadObjectDetailsForLocation }: Pick<ObjectDetailsActions, "loadObjectDetailsForLocation">,
-  activeTab: BrowseTabState | undefined,
 ): DirectJumpOptions {
   return {
-    activeTab,
     api,
     applyTabState: snapshotActions.applyTabState,
     cleanupActions: browserRequests.cleanup,
@@ -77,12 +72,14 @@ export function buildCoreDirectJumpOptions(
 
 type ObjectDetailsOptions = Parameters<typeof useObjectDetailsActions>[0];
 
-export function buildCoreObjectDetailsOptions(
-  { api, browserRequests, bucketActions, setters, snapshotActions }: AppBrowserActionsOptions,
-  activeTab: BrowseTabState | undefined,
-): ObjectDetailsOptions {
+export function buildCoreObjectDetailsOptions({
+  api,
+  browserRequests,
+  bucketActions,
+  setters,
+  snapshotActions,
+}: AppBrowserActionsOptions): ObjectDetailsOptions {
   return {
-    activeTab,
     api,
     latestActiveTab: snapshotActions.latestActiveTab,
     objectDetailsRequests: browserRequests.objectDetails,
@@ -117,12 +114,12 @@ export function buildCoreRegionAdoptionOptions(
 
 type ViewStateOptions = Parameters<typeof useViewStateActions>[0];
 
-export function buildCoreViewStateOptions(
-  { api, setters, snapshotActions }: AppBrowserActionsOptions,
-  activeTab: BrowseTabState | undefined,
-): ViewStateOptions {
+export function buildCoreViewStateOptions({
+  api,
+  setters,
+  snapshotActions,
+}: AppBrowserActionsOptions): ViewStateOptions {
   return {
-    activeTab,
     api,
     applyTabState: snapshotActions.applyTabState,
     latestActiveTab: snapshotActions.latestActiveTab,

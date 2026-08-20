@@ -22,11 +22,11 @@ export function createSidebarBucketOpenActions(
 }
 
 function createOpenBucketContextMenu({
-  activeTab,
+  latestActiveTab,
   showBucketContextMenu,
 }: SidebarBucketOpenActionOptions): SidebarBucketOpenActions["openBucketContextMenu"] {
   return function openBucketContextMenu(bucket, position): void {
-    const source = connectionDialogSourceFromTab(activeTab);
+    const source = connectionDialogSourceFromTab(latestActiveTab());
     if (!source) {
       return;
     }

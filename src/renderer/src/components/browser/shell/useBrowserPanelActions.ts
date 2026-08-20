@@ -10,9 +10,9 @@ import type { PrefixPageListActions } from "../../../app/prefixes/prefixPageList
 import type { BrowserNavigationActions } from "../navigation/useBrowserNavigationActions.js";
 
 interface BrowserPanelActionsOptions {
-  activeTab?: BrowseTabState;
   cancelLoadAllRows: LoadAllActions["cancelLoadAllRows"];
   cancelPageListRequest: PrefixPageListActions["cancelPageListRequest"];
+  latestActiveTab(): BrowseTabState | undefined;
   objectSelection: Pick<
     ObjectSelectionController,
     "handleTableKeyDown" | "openRowContextMenu" | "selectRow"
@@ -40,9 +40,9 @@ export interface BrowserPanelActions {
 }
 
 export function useBrowserPanelActions({
-  activeTab,
   cancelLoadAllRows,
   cancelPageListRequest,
+  latestActiveTab,
   objectSelection,
   onTableScroll,
   openFolderInNewTab,
@@ -57,6 +57,7 @@ export function useBrowserPanelActions({
     onKeyDown: (event) => void objectSelection.handleTableKeyDown(event),
     onOpenRow: (row) => void openRow(row),
     onRefresh: () => {
+      const activeTab = latestActiveTab();
       if (activeTab) {
         void refreshPrefix(activeTab);
       }
@@ -77,7 +78,7 @@ export function useBrowserPanelActions({
       if (!isBlankWorkspaceContextMenuTarget(event.target, event.currentTarget)) {
         return;
       }
-      const source = dialogSourceFromTab(activeTab);
+      const source = dialogSourceFromTab(latestActiveTab());
       if (!source) {
         return;
       }

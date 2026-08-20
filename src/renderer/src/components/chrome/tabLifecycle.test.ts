@@ -446,7 +446,6 @@ describe("tabLifecycleActivationRunner", () => {
     const source = tab();
     const target = tab({ id: "tab-2" as TabId, prefix: "archive/" });
     const options = createLifecycleOptions({
-      activeTab: source,
       api: {
         closeTab: vi.fn<TabLifecycleActivationRunnerOptions["api"]["closeTab"]>(),
         updateTab: vi.fn<(next: BrowseTabState) => Promise<AppState>>(() => persistence.promise),
@@ -471,7 +470,6 @@ function createLifecycleOptions(
   overrides: Partial<TabLifecycleActivationRunnerOptions> = {},
 ): TabLifecycleActivationRunnerOptions {
   return {
-    activeTab: tab(),
     api: {
       closeTab: vi.fn<TabLifecycleActivationRunnerOptions["api"]["closeTab"]>(),
       updateTab: vi.fn<(next: BrowseTabState) => Promise<AppState>>(async (next) => appState(next)),

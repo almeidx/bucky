@@ -8,20 +8,20 @@ import type {
 import { rowRange } from "./objectSelectionRowRange.js";
 
 export interface ObjectSelectionPointerActionOptions {
-  activeTab: ObjectSelectionActionRunnerOptions["activeTab"];
   applySelectedRows: ObjectSelectionActions["applySelectedRows"];
   applySelectedRowsByIds: ObjectSelectionActions["applySelectedRowsByIds"];
   focusActions: ObjectSelectionActionRunnerOptions["focusActions"];
+  latestActiveTab: ObjectSelectionActionRunnerOptions["latestActiveTab"];
   rows: ObjectRow[];
   selectedIndexAnchor: ObjectSelectionActionRunnerOptions["selectedIndexAnchor"];
   visibleRows: ObjectRow[];
 }
 
 export function createObjectSelectionPointerActions({
-  activeTab,
   applySelectedRows,
   applySelectedRowsByIds,
   focusActions,
+  latestActiveTab,
   rows,
   selectedIndexAnchor,
   visibleRows,
@@ -34,7 +34,7 @@ export function createObjectSelectionPointerActions({
     index: number,
     modifiers: PointerSelectionModifiers,
   ): Promise<void> {
-    const tab = activeTab;
+    const tab = latestActiveTab();
     if (!tab) {
       return;
     }
@@ -58,7 +58,7 @@ export function createObjectSelectionPointerActions({
   }
 
   async function selectAllLoaded(): Promise<void> {
-    const tab = activeTab;
+    const tab = latestActiveTab();
     if (!tab || visibleRows.length === 0) {
       return;
     }

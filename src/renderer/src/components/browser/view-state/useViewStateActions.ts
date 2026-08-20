@@ -7,7 +7,6 @@ import {
 } from "./viewStateActionRunner.js";
 
 interface ViewStateActionsOptions {
-  activeTab?: BrowseTabState;
   api: ViewStateApi;
   applyTabState(state: AppState): void;
   latestActiveTab(): BrowseTabState | undefined;
@@ -17,14 +16,12 @@ interface ViewStateActionsOptions {
 export type { ViewStateActions } from "./viewStateActionRunner.js";
 
 export function useViewStateActions({
-  activeTab,
   api,
   applyTabState,
   latestActiveTab,
   setObjectPage,
 }: ViewStateActionsOptions): ViewStateActionsContract {
   return createViewStateActions({
-    activeTab,
     api,
     applyTabState,
     latestActiveTab,

@@ -9,7 +9,6 @@ import {
 } from "./sidebarBucketOpenActions.js";
 
 interface SidebarBucketOpenActionsOptions {
-  activeTab?: BrowseTabState;
   api: SidebarBucketOpenApi;
   applySnapshot(next: RendererSnapshot): void;
   clearSidebarNavigationState(): void;
@@ -40,7 +39,6 @@ export interface SidebarBucketOpenActions {
 }
 
 export function useSidebarBucketOpenActions({
-  activeTab,
   api,
   applySnapshot,
   clearSidebarNavigationState,
@@ -55,7 +53,6 @@ export function useSidebarBucketOpenActions({
   showBucketContextMenu,
 }: SidebarBucketOpenActionsOptions): SidebarBucketOpenActions {
   const actions: SidebarBucketOpenActionContract = createSidebarBucketOpenActions({
-    activeTab,
     api,
     applySnapshot,
     clearSidebarNavigationState,

@@ -46,12 +46,9 @@ export function useAppBrowserCoreActions({
   const coreState = useAppBrowserCoreState();
   const { onTableScroll, prefixPageListActions, tabLifecycleActions } =
     useAppBrowserPrefixCoreActions(coreOptions, coreState);
-  const { directJumpActions, objectDetailsActions } = useAppBrowserObjectCoreActions(
-    coreOptions,
-    coreState,
-  );
+  const { directJumpActions, objectDetailsActions } = useAppBrowserObjectCoreActions(coreOptions);
   const { browserNavigationActions, regionAdoptionActions, viewStateActions } =
-    useAppBrowserNavigationCoreActions(coreOptions, coreState, {
+    useAppBrowserNavigationCoreActions(coreOptions, {
       directJumpActions,
       objectDetailsActions,
       prefixPageListActions,
@@ -76,13 +73,10 @@ export interface AppBrowserObjectCoreActions {
 
 export function useAppBrowserObjectCoreActions(
   coreOptions: AppBrowserActionsOptions,
-  { activeTab }: Pick<AppBrowserCoreState, "activeTab">,
 ): AppBrowserObjectCoreActions {
-  const objectDetailsActions = useObjectDetailsActions(
-    buildCoreObjectDetailsOptions(coreOptions, activeTab),
-  );
+  const objectDetailsActions = useObjectDetailsActions(buildCoreObjectDetailsOptions(coreOptions));
   const directJumpActions = useDirectJumpActions(
-    buildCoreDirectJumpOptions(coreOptions, objectDetailsActions, activeTab),
+    buildCoreDirectJumpOptions(coreOptions, objectDetailsActions),
   );
 
   return { directJumpActions, objectDetailsActions };
@@ -96,10 +90,10 @@ export interface AppBrowserPrefixCoreActions {
 
 export function useAppBrowserPrefixCoreActions(
   coreOptions: AppBrowserActionsOptions,
-  { activeTab, page }: Pick<AppBrowserCoreState, "activeTab" | "page">,
+  { page }: Pick<AppBrowserCoreState, "page">,
 ): AppBrowserPrefixCoreActions {
   const prefixPageListActions = usePrefixPageListActions(
-    buildCorePrefixPageListOptions(coreOptions, activeTab, page),
+    buildCorePrefixPageListOptions(coreOptions, page),
   );
   const onTableScroll = useObjectTablePrefetchScroll({
     canPrefetch: page.isTruncated && !page.loading,
@@ -107,7 +101,7 @@ export function useAppBrowserPrefixCoreActions(
     onPrefetch: () => void prefixPageListActions.prefetchNextPage(),
   });
   const tabLifecycleActions = useTabLifecycleActions(
-    buildCoreTabLifecycleOptions(coreOptions, prefixPageListActions, activeTab),
+    buildCoreTabLifecycleOptions(coreOptions, prefixPageListActions),
   );
 
   return { onTableScroll, prefixPageListActions, tabLifecycleActions };

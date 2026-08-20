@@ -13,9 +13,9 @@ export interface PrefixPrefetchPageListRequests {
 }
 
 export interface PrefixPrefetchActionsOptions {
-  activeTab?: BrowseTabState;
   api: Pick<BuckyApi, "listPrefix">;
   isRowSoftCeilingReached(loadedCount: number, isTruncated: boolean): boolean;
+  latestActiveTab(): BrowseTabState | undefined;
   openRowSoftCeilingDialog(loadedCount: number): void;
   page: ObjectPageState;
   pageListRequests: PrefixPrefetchPageListRequests;

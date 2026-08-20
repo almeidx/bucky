@@ -72,7 +72,6 @@ export function createHarness(
   });
   const showBucketContextMenu = vi.fn<(menu: BucketContextMenuState) => void>();
   const actions = createSidebarBucketOpenActions({
-    activeTab: initialTab,
     api,
     applySnapshot,
     clearSidebarNavigationState,

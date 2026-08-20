@@ -12,11 +12,11 @@ export type {
 } from "./objectSelectionActionTypes.js";
 
 export function createObjectSelectionActions({
-  activeTab,
   cleanupActions,
   closeContextMenus,
   focusedRowId,
   focusActions,
+  latestActiveTab,
   loadInspector,
   rows,
   selectedIndexAnchor,
@@ -30,10 +30,10 @@ export function createObjectSelectionActions({
     updateViewState,
   });
   const pointerActions = createObjectSelectionPointerActions({
-    activeTab,
     applySelectedRows: applyActions.applySelectedRows,
     applySelectedRowsByIds: applyActions.applySelectedRowsByIds,
     focusActions,
+    latestActiveTab,
     rows,
     selectedIndexAnchor,
     visibleRows,
@@ -42,11 +42,11 @@ export function createObjectSelectionActions({
   return {
     ...applyActions,
     clearSelectedRows: createObjectSelectionClearAction({
-      activeTab,
       cleanupActions,
       closeContextMenus,
       focusedRowId,
       focusActions,
+      latestActiveTab,
       updateViewState,
     }),
     ...pointerActions,

@@ -209,7 +209,7 @@ describe("objectDetailsLoadActions", () => {
   ])("$label", async ({ withTags }) => {
     const loadObjectDetailsForLocation = vi.fn<LoadObjectDetailsForLocation>();
     const actions = createObjectDetailsInspectorActions({
-      activeTab: activeTabForSource(),
+      latestActiveTab: activeTabForSource,
       loadObjectDetailsForLocation,
     });
 
@@ -232,7 +232,7 @@ describe("objectDetailsLoadActions", () => {
       activeTabForSource({ connectionId: undefined }),
     ] satisfies Array<BrowseTabState | undefined>) {
       const actions = createObjectDetailsInspectorActions({
-        activeTab,
+        latestActiveTab: () => activeTab,
         loadObjectDetailsForLocation,
       });
 

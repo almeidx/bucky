@@ -15,7 +15,6 @@ import { newBucketRootTab } from "./sidebarNavigationTabBuilders.js";
 import { STALE_TAB_ACTIVATION_STATUS } from "./tabLifecycleActionTypes.js";
 
 export function createOpenBucketInNewTab({
-  activeTab,
   api,
   applySnapshot,
   clearSidebarNavigationState,
@@ -29,7 +28,7 @@ export function createOpenBucketInNewTab({
   setObjectPage,
 }: SidebarBucketOpenActionOptions): SidebarBucketOpenActions["openBucketInNewTab"] {
   return async function openBucketInNewTab(bucket: string): Promise<void> {
-    const source = connectionDialogSourceFromTab(activeTab);
+    const source = connectionDialogSourceFromTab(latestActiveTab());
     if (!source) {
       return;
     }

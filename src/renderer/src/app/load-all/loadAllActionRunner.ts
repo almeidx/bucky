@@ -21,7 +21,6 @@ import type {
 } from "./loadAllTypes.js";
 
 export function createLoadAllActions({
-  activeTab,
   api,
   latestDialog,
   page,
@@ -51,7 +50,7 @@ export function createLoadAllActions({
     setDialog,
     updateViewState,
   });
-  const requestLoadAll = createRequestLoadAllAction({ activeTab, page, setDialog });
+  const requestLoadAll = createRequestLoadAllAction({ latestActiveTab, page, setDialog });
 
   return {
     cancelLoadAllRows,
@@ -137,13 +136,18 @@ function showStaleLoadAllStatus({ setObjectPage }: LoadAllRunnerDependencies): v
 }
 
 interface LoadAllRequestActionOptions {
-  activeTab?: BrowseTabState;
+  latestActiveTab(): BrowseTabState | undefined;
   page: ObjectPageState;
   setDialog(update: DialogStateUpdater): void;
 }
 
-function createRequestLoadAllAction({ activeTab, page, setDialog }: LoadAllRequestActionOptions) {
+function createRequestLoadAllAction({
+  latestActiveTab,
+  page,
+  setDialog,
+}: LoadAllRequestActionOptions) {
   return function requestLoadAll(reason: LoadAllReason = "manual", sort?: LoadAllSort): void {
+    const activeTab = latestActiveTab();
     const source = dialogSourceFromTab(activeTab);
     if (!source || !page.isTruncated) {
       return;
@@ -165,7 +169,6 @@ export type LoadAllActionApi = LoadAllRunnerDependencies["api"] & {
 };
 
 export interface LoadAllActionRunnerOptions extends Omit<LoadAllRunnerDependencies, "api"> {
-  activeTab?: BrowseTabState;
   api: LoadAllActionApi;
   latestDialog(): DialogState;
   setDialog(update: DialogStateUpdater): void;

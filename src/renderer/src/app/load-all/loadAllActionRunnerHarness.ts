@@ -82,7 +82,6 @@ export function createHarness(
   const updateVisibleBucketStatus =
     vi.fn<(bucketName: string, status: BucketSummary["status"], error?: NormalizedError) => void>();
   const actions = createLoadAllActions({
-    activeTab: active,
     api,
     latestDialog: () => dialog,
     page,

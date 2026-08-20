@@ -14,9 +14,9 @@ export interface ObjectSelectionFocusActions {
 }
 
 export interface ObjectSelectionControllerOptions {
-  activeTab?: BrowseTabState;
   cleanupActions: ObjectSelectionCleanupActions;
   focusActions: ObjectSelectionFocusActions;
+  latestActiveTab(): BrowseTabState | undefined;
   rows: ObjectRow[];
   tableRef: RefObject<HTMLDivElement | null>;
   visibleRows: ObjectRow[];

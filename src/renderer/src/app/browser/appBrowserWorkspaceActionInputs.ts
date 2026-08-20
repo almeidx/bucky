@@ -1,4 +1,3 @@
-import type { BrowseTabState } from "../../../../shared/types.js";
 import type { useSidebarNavigationActions } from "../../components/chrome/useSidebarNavigationActions.js";
 import { getDialogState } from "../../state/dialogStore.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
@@ -24,10 +23,8 @@ export function buildWorkspaceLoadAllOptions(
   }: AppBrowserActionsOptions,
   { viewStateActions }: AppBrowserCoreActions,
   page: ObjectPageState,
-  activeTab: BrowseTabState | undefined,
 ): LoadAllOptions {
   return {
-    activeTab,
     api,
     latestDialog: getDialogState,
     page,
@@ -54,10 +51,8 @@ export function buildWorkspaceSidebarNavigationOptions(
     snapshotActions,
   }: AppBrowserActionsOptions,
   { prefixPageListActions }: AppBrowserCoreActions,
-  activeTab: BrowseTabState | undefined,
 ): SidebarNavigationOptions {
   return {
-    activeTab,
     api,
     applySnapshot: snapshotActions.applySnapshot,
     closeContextMenus: contextMenuActions.closeContextMenus,

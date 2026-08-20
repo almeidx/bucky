@@ -13,7 +13,6 @@ import {
 } from "./appBrowserWorkspaceActionInputs.js";
 import type { AppBrowserActionsOptions } from "./appBrowserActionTypes.js";
 import type { AppBrowserCoreActions } from "./useAppBrowserCoreActions.js";
-import type { AppBrowserWorkspaceState } from "./useAppBrowserWorkspaceState.js";
 import type { LoadAllActions } from "../load-all/useLoadAllActions.js";
 
 export interface AppBrowserPanelWorkspaceActionDependencies {
@@ -29,7 +28,6 @@ export interface AppBrowserPanelWorkspaceActions {
 export function useAppBrowserPanelWorkspaceActions(
   options: AppBrowserActionsOptions,
   coreActions: AppBrowserCoreActions,
-  { activeTab }: Pick<AppBrowserWorkspaceState, "activeTab">,
   { loadAllActions, objectSelection }: AppBrowserPanelWorkspaceActionDependencies,
 ): AppBrowserPanelWorkspaceActions {
   const tableViewStateActions = useObjectTableViewStateActions(
@@ -42,7 +40,6 @@ export function useAppBrowserPanelWorkspaceActions(
       loadAllActions,
       objectSelection,
       tableViewStateActions,
-      activeTab,
     ),
   );
 

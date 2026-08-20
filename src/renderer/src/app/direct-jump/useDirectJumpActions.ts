@@ -6,17 +6,13 @@ import type {
   DirectJumpRunnerDependencies,
 } from "./directJumpTypes.js";
 
-interface DirectJumpActionsOptions extends DirectJumpRunnerDependencies {
-  activeTab?: BrowseTabState;
-}
-
 export type { DirectJumpActions, DirectJumpRetryOptions } from "./directJumpTypes.js";
 
-export function useDirectJumpActions(options: DirectJumpActionsOptions): DirectJumpActions {
-  const { activeTab, ...dependencies } = options;
-
+export function useDirectJumpActions(
+  dependencies: DirectJumpRunnerDependencies,
+): DirectJumpActions {
   async function jumpPath(path: string): Promise<void> {
-    const tab = activeTab;
+    const tab = dependencies.latestActiveTab();
     if (!tab?.connectionId || !tab.bucket) {
       return;
     }

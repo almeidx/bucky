@@ -13,7 +13,6 @@ import {
   buildCoreViewStateOptions,
 } from "./appBrowserCoreActionInputs.js";
 import type { AppBrowserActionsOptions } from "./appBrowserActionTypes.js";
-import type { AppBrowserCoreState } from "./useAppBrowserCoreState.js";
 import type { PrefixPageListActions } from "../prefixes/prefixPageListTypes.js";
 import type { DirectJumpActions } from "../direct-jump/useDirectJumpActions.js";
 import {
@@ -35,7 +34,6 @@ export interface AppBrowserNavigationCoreActions {
 
 export function useAppBrowserNavigationCoreActions(
   coreOptions: AppBrowserActionsOptions,
-  { activeTab }: Pick<AppBrowserCoreState, "activeTab">,
   {
     directJumpActions,
     objectDetailsActions,
@@ -45,14 +43,9 @@ export function useAppBrowserNavigationCoreActions(
   const regionAdoptionActions = useRegionAdoptionConfirmationActions(
     buildCoreRegionAdoptionOptions(coreOptions, prefixPageListActions, directJumpActions),
   );
-  const viewStateActions = useViewStateActions(buildCoreViewStateOptions(coreOptions, activeTab));
+  const viewStateActions = useViewStateActions(buildCoreViewStateOptions(coreOptions));
   const browserNavigationActions = useBrowserNavigationActions(
-    buildCoreBrowserNavigationOptions(
-      coreOptions,
-      prefixPageListActions,
-      objectDetailsActions,
-      activeTab,
-    ),
+    buildCoreBrowserNavigationOptions(coreOptions, prefixPageListActions, objectDetailsActions),
   );
 
   return { browserNavigationActions, regionAdoptionActions, viewStateActions };

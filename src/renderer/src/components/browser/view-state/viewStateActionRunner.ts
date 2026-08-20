@@ -19,7 +19,6 @@ export interface ViewStateActions {
 }
 
 export interface ViewStateActionRunnerOptions {
-  activeTab?: BrowseTabState;
   api: ViewStateApi;
   applyTabState(state: AppState): void;
   latestActiveTab(): BrowseTabState | undefined;
@@ -27,7 +26,6 @@ export interface ViewStateActionRunnerOptions {
 }
 
 export function createViewStateActions({
-  activeTab,
   api,
   applyTabState,
   latestActiveTab,
@@ -37,7 +35,7 @@ export function createViewStateActions({
     patch: Partial<BrowseTabState>,
     options: { source?: ConnectionSelectionSource; staleStatus?: string } = {},
   ): Promise<boolean> {
-    const current = activeTab ?? createDefaultTab();
+    const current = latestActiveTab() ?? createDefaultTab();
     const next = { ...current, ...patch };
     const state = await api.updateTab(next);
     if (
@@ -56,7 +54,7 @@ export function createViewStateActions({
     patch: Partial<BrowseTabState>,
     failureLabel: string,
   ): Promise<boolean> {
-    const source = connectionSelectionSourceFromTab(activeTab);
+    const source = connectionSelectionSourceFromTab(latestActiveTab());
     try {
       return await updateActiveTab(patch, source ? { source } : {});
     } catch (error) {

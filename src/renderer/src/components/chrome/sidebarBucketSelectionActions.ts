@@ -17,7 +17,6 @@ import type { SidebarNavigationStateActions } from "./sidebarNavigationStateActi
 
 type SidebarBucketSelectionOptions = Pick<
   SidebarNavigationActionsOptions,
-  | "activeTab"
   | "api"
   | "applySnapshot"
   | "latestActiveTab"
@@ -31,7 +30,6 @@ type SidebarBucketSelectionOptions = Pick<
 };
 
 export function createSidebarBucketSelectionActions({
-  activeTab,
   api,
   applySnapshot,
   latestActiveTab,
@@ -45,6 +43,7 @@ export function createSidebarBucketSelectionActions({
   chooseBucket(bucket: string, options?: BucketSelectionOptions): Promise<void>;
 } {
   async function chooseBucket(bucket: string, options?: BucketSelectionOptions): Promise<void> {
+    const activeTab = latestActiveTab();
     const source = bucketSelectionSourceFromTab(activeTab);
     if (!source || !activeTab) {
       return;
@@ -104,7 +103,9 @@ export function createSidebarBucketSelectionActions({
 function isAppliedBucketSelectionTarget(
   tab: ReturnType<SidebarBucketSelectionOptions["latestActiveTab"]>,
   tabId: AppState["activeTabId"],
-  connectionId: NonNullable<SidebarNavigationActionsOptions["activeTab"]>["connectionId"],
+  connectionId: NonNullable<
+    ReturnType<SidebarNavigationActionsOptions["latestActiveTab"]>
+  >["connectionId"],
   bucket: string,
 ): boolean {
   if (!tab) {

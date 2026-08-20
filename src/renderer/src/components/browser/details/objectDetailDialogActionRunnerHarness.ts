@@ -42,7 +42,6 @@ export function createHarness(
     preview = typeof update === "function" ? update(preview) : update;
   });
   const actions = createObjectDetailDialogActions({
-    activeTab: active,
     latestActiveTab,
     loadObjectDetailsForLocation,
     setDialog,

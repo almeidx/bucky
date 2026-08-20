@@ -15,7 +15,6 @@ import { runPreviewRequest } from "./previewRequestRunner.js";
 import { previewSelectionChangedObjectPage } from "./previewRequestState.js";
 
 interface PreviewRequestActionsOptions {
-  activeTab?: BrowseTabState;
   api: Pick<PreviewApi, "preview">;
   latestActiveTab(): BrowseTabState | undefined;
   loadObjectDetailsForLocation: LoadObjectDetailsForLocation;
@@ -31,7 +30,6 @@ export interface PreviewRequestActions {
 }
 
 export function createPreviewRequestActions({
-  activeTab,
   api,
   latestActiveTab,
   loadObjectDetailsForLocation,
@@ -42,7 +40,7 @@ export function createPreviewRequestActions({
   setPreviewRequest,
 }: PreviewRequestActionsOptions): PreviewRequestActions {
   async function previewObject(key: string): Promise<void> {
-    const source = dialogSourceFromTab(activeTab);
+    const source = dialogSourceFromTab(latestActiveTab());
     if (!source) {
       return;
     }

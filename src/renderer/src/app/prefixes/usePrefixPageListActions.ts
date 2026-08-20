@@ -6,7 +6,6 @@ import { createRefreshPrefixAction } from "./prefixRefreshAction.js";
 import type { PrefixRefreshActions, PrefixRefreshActionsOptions } from "./prefixRefreshTypes.js";
 
 export function usePrefixPageListActions({
-  activeTab,
   api,
   page,
   applyTabState,
@@ -43,9 +42,9 @@ export function usePrefixPageListActions({
   });
 
   const { prefetchNextPage } = usePrefixPrefetchActions({
-    activeTab,
     api,
     isRowSoftCeilingReached,
+    latestActiveTab,
     openRowSoftCeilingDialog,
     page,
     pageListRequests,
@@ -101,9 +100,9 @@ function createPrefixRefreshActions({
 export type { PrefixPrefetchActions };
 
 function usePrefixPrefetchActions({
-  activeTab,
   api,
   isRowSoftCeilingReached,
+  latestActiveTab,
   openRowSoftCeilingDialog,
   page,
   pageListRequests,
@@ -113,9 +112,9 @@ function usePrefixPrefetchActions({
   updateVisibleBucketStatus,
 }: PrefixPrefetchActionsOptions): PrefixPrefetchActions {
   return createPrefixPrefetchActions({
-    activeTab,
     api,
     isRowSoftCeilingReached,
+    latestActiveTab,
     openRowSoftCeilingDialog,
     page,
     pageListRequests,

@@ -7,7 +7,7 @@ import type {
   ObjectTableViewStateActions,
   useObjectTableViewStateActions,
 } from "../../components/browser/object-table/useObjectTableViewStateActions.js";
-import type { BrowseTabState, ObjectRow } from "../../../../shared/types.js";
+import type { ObjectRow } from "../../../../shared/types.js";
 import type { AppBrowserActionsOptions } from "./appBrowserActionTypes.js";
 import type { AppBrowserCoreActions } from "./useAppBrowserCoreActions.js";
 import type { LoadAllActions } from "../load-all/useLoadAllActions.js";
@@ -17,16 +17,15 @@ type TableViewStateOptions = Parameters<typeof useObjectTableViewStateActions>[0
 type BrowserPanelOptions = Parameters<typeof useBrowserPanelActions>[0];
 
 export function buildWorkspaceObjectSelectionOptions(
-  { browserRequests, contextMenuActions, refs }: AppBrowserActionsOptions,
+  { browserRequests, contextMenuActions, refs, snapshotActions }: AppBrowserActionsOptions,
   { browserNavigationActions, objectDetailsActions, viewStateActions }: AppBrowserCoreActions,
-  activeTab: BrowseTabState | undefined,
   rows: ObjectRow[],
   visibleRows: ObjectRow[],
 ): ObjectSelectionOptions {
   return {
-    activeTab,
     cleanupActions: browserRequests.cleanup,
     focusActions: browserRequests.focus,
+    latestActiveTab: snapshotActions.latestActiveTab,
     rows,
     tableRef: refs.tableRef,
     visibleRows,
@@ -49,18 +48,17 @@ export function buildWorkspaceTableViewStateOptions(
 }
 
 export function buildWorkspaceBrowserPanelOptions(
-  { contextMenuActions }: AppBrowserActionsOptions,
+  { contextMenuActions, snapshotActions }: AppBrowserActionsOptions,
   { onTableScroll, prefixPageListActions, browserNavigationActions }: AppBrowserCoreActions,
   { cancelLoadAllRows }: Pick<LoadAllActions, "cancelLoadAllRows">,
   objectSelection: ObjectSelectionController,
   { requestSort }: ObjectTableViewStateActions,
-  activeTab: BrowseTabState | undefined,
 ): BrowserPanelOptions {
   return {
-    activeTab,
     showWorkspaceContextMenu: contextMenuActions.showWorkspaceContextMenu,
     cancelLoadAllRows,
     cancelPageListRequest: prefixPageListActions.cancelPageListRequest,
+    latestActiveTab: snapshotActions.latestActiveTab,
     objectSelection,
     onTableScroll,
     openFolderInNewTab: browserNavigationActions.openFolderInNewTab,

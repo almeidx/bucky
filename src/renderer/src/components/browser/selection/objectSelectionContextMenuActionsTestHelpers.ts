@@ -39,8 +39,8 @@ export function createContextMenuActionsHarness(options: ContextMenuActionsHarne
   );
   const showContextMenu = vi.fn<(menu: ContextMenuState) => void>();
   const actions = createObjectSelectionContextMenuActions({
-    activeTab: "activeTab" in options ? options.activeTab : contextMenuActiveTab(),
     focusActions,
+    latestActiveTab: () => ("activeTab" in options ? options.activeTab : contextMenuActiveTab()),
     rows,
     visibleRows,
     applySelectedRows,
@@ -64,8 +64,8 @@ export function createContextMenuControllerHarness(options: ContextMenuActionsHa
   };
   const showContextMenu = vi.fn<(menu: ContextMenuState) => void>();
   const controller = createObjectSelectionContextMenuController({
-    activeTab: "activeTab" in options ? options.activeTab : contextMenuActiveTab(),
     focusActions,
+    latestActiveTab: () => ("activeTab" in options ? options.activeTab : contextMenuActiveTab()),
     rows,
     visibleRows,
     applySelectedRows: vi.fn<ApplySelectedRows>(options.applySelectedRows ?? (async () => true)),

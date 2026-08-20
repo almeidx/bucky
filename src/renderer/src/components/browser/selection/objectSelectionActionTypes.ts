@@ -10,11 +10,11 @@ export interface PointerSelectionModifiers {
 }
 
 export interface ObjectSelectionActionRunnerOptions {
-  activeTab?: BrowseTabState;
   cleanupActions: ObjectSelectionCleanupActions;
   closeContextMenus(): void;
   focusedRowId?: string;
   focusActions: ObjectSelectionFocusActions;
+  latestActiveTab(): BrowseTabState | undefined;
   loadInspector(key: string): Promise<void>;
   rows: ObjectRow[];
   selectedIndexAnchor?: number;

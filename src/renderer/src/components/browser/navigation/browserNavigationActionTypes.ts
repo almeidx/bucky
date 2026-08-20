@@ -16,10 +16,10 @@ export interface BrowserNavigationActions {
 }
 
 export interface BrowserNavigationActionsOptions {
-  activeTab?: BrowseTabState;
   cleanupActions: {
     clearBrowserSelection(): void;
   };
+  latestActiveTab(): BrowseTabState | undefined;
   loadBucketsWithVisibleBucket(
     connectionId: ConnectionId,
     bucket: string,

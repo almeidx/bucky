@@ -44,17 +44,9 @@ export function useAppBrowserWorkspaceActions(
   const { browserPanelActions, tableViewStateActions } = useAppBrowserPanelWorkspaceActions(
     options,
     coreActions,
-    workspaceState,
-    {
-      loadAllActions,
-      objectSelection,
-    },
+    { loadAllActions, objectSelection },
   );
-  const sidebarNavigationActions = useAppBrowserSidebarWorkspaceActions(
-    options,
-    coreActions,
-    workspaceState,
-  );
+  const sidebarNavigationActions = useAppBrowserSidebarWorkspaceActions(options, coreActions);
 
   return {
     browserPanelActions,
@@ -68,31 +60,24 @@ export function useAppBrowserWorkspaceActions(
 function useAppBrowserLoadAllWorkspaceActions(
   options: AppBrowserActionsOptions,
   coreActions: AppBrowserCoreActions,
-  { activeTab, page }: Pick<AppBrowserWorkspaceState, "activeTab" | "page">,
+  { page }: Pick<AppBrowserWorkspaceState, "page">,
 ): LoadAllActions {
-  return useLoadAllActions(buildWorkspaceLoadAllOptions(options, coreActions, page, activeTab));
+  return useLoadAllActions(buildWorkspaceLoadAllOptions(options, coreActions, page));
 }
 
 function useAppBrowserSelectionWorkspaceActions(
   options: AppBrowserActionsOptions,
   coreActions: AppBrowserCoreActions,
-  {
-    activeTab,
-    page,
-    visibleRows,
-  }: Pick<AppBrowserWorkspaceState, "activeTab" | "page" | "visibleRows">,
+  { page, visibleRows }: Pick<AppBrowserWorkspaceState, "page" | "visibleRows">,
 ): ObjectSelectionController {
   return useObjectSelectionController(
-    buildWorkspaceObjectSelectionOptions(options, coreActions, activeTab, page.rows, visibleRows),
+    buildWorkspaceObjectSelectionOptions(options, coreActions, page.rows, visibleRows),
   );
 }
 
 function useAppBrowserSidebarWorkspaceActions(
   options: AppBrowserActionsOptions,
   coreActions: AppBrowserCoreActions,
-  { activeTab }: Pick<AppBrowserWorkspaceState, "activeTab">,
 ): SidebarNavigationActions {
-  return useSidebarNavigationActions(
-    buildWorkspaceSidebarNavigationOptions(options, coreActions, activeTab),
-  );
+  return useSidebarNavigationActions(buildWorkspaceSidebarNavigationOptions(options, coreActions));
 }

@@ -13,9 +13,9 @@ export type {
 } from "./objectSelectionControllerTypes.js";
 
 export function useObjectSelectionController({
-  activeTab,
   cleanupActions,
   focusActions,
+  latestActiveTab,
   rows,
   tableRef,
   visibleRows,
@@ -29,11 +29,11 @@ export function useObjectSelectionController({
   const selectedIndexAnchor = useSelectedIndexAnchor();
 
   const actionController = createObjectSelectionActions({
-    activeTab,
     cleanupActions,
     closeContextMenus,
     focusedRowId,
     focusActions,
+    latestActiveTab,
     loadInspector,
     rows,
     selectedIndexAnchor,
@@ -42,18 +42,18 @@ export function useObjectSelectionController({
   });
 
   const contextMenuController = createObjectSelectionContextMenuController({
-    activeTab,
     focusActions,
+    latestActiveTab,
     rows,
     visibleRows,
     applySelectedRows: actionController.applySelectedRows,
     showContextMenu,
   });
   const keyboardController = createObjectSelectionKeyboardController({
-    activeTab,
     cleanupActions,
     focusActions,
     focusedRowId,
+    latestActiveTab,
     rows,
     selectedIndexAnchor,
     tableRef,

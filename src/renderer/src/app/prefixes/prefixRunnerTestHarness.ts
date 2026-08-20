@@ -115,9 +115,9 @@ export function createHarness(
   const setPrefetchContinuation = vi.fn<(continuationToken: string | undefined) => void>();
   const updateVisibleBucketStatus = vi.fn<UpdateVisibleBucketStatus>();
   const actions = createPrefixPrefetchActions({
-    activeTab,
     api: { listPrefix },
     isRowSoftCeilingReached,
+    latestActiveTab: () => activeTab,
     openRowSoftCeilingDialog,
     page,
     pageListRequests: {

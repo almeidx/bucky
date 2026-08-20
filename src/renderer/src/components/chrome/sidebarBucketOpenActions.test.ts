@@ -70,10 +70,12 @@ describe("sidebarBucketOpenActions", () => {
 
   it("accepts the new target when its snapshot arrives before persistence resolves", async () => {
     let target: Parameters<UpdateTab>[0] | undefined;
+    let current = activeTab();
     const harness = createHarness({
-      latestActiveTab: () => target,
+      latestActiveTab: () => current,
       updateTab: vi.fn<UpdateTab>(async (nextTab) => {
         target = nextTab;
+        current = nextTab;
         return appState([activeTab(), nextTab], nextTab.id);
       }),
     });
@@ -125,8 +127,15 @@ describe("sidebarBucketOpenActions", () => {
   });
 
   it("suppresses stale new-tab activations", async () => {
+    // The source is captured from the active tab when the open runs, so the tab
+    // has to move while `updateTab` is in flight for the activation to go stale.
+    let current = activeTab();
     const harness = createHarness({
-      latestActiveTab: () => activeTab({ id: "tab-other" as TabId }),
+      latestActiveTab: () => current,
+      updateTab: vi.fn<UpdateTab>(async (nextTab) => {
+        current = activeTab({ id: "tab-other" as TabId });
+        return appState([activeTab(), nextTab], nextTab.id);
+      }),
     });
 
     await harness.actions.openBucketInNewTab("logs");

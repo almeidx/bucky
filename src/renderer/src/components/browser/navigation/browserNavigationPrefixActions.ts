@@ -10,7 +10,7 @@ import {
 } from "./browserPrefixNavigationTargets.js";
 
 export async function navigateBrowserUp(options: BrowserNavigationActionsOptions): Promise<void> {
-  const tab = options.activeTab;
+  const tab = options.latestActiveTab();
   if (!tab?.connectionId || !tab.bucket || !tab.prefix) {
     return;
   }
@@ -29,7 +29,7 @@ export async function openBrowserPrefixRow(
   options: BrowserNavigationActionsOptions,
   row: ObjectRow,
 ): Promise<void> {
-  const tab = options.activeTab;
+  const tab = options.latestActiveTab();
   if (!tab) {
     return;
   }
@@ -51,7 +51,7 @@ export async function openBrowserPrefixRowInNewTab(
   options: BrowserNavigationActionsOptions,
   row: ObjectRow,
 ): Promise<void> {
-  const tab = options.activeTab;
+  const tab = options.latestActiveTab();
   if (!tab) {
     return;
   }

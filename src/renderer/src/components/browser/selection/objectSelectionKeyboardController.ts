@@ -12,10 +12,10 @@ import {
 } from "./objectSelectionKeyboardFocus.js";
 
 export function createObjectSelectionKeyboardController({
-  activeTab,
   cleanupActions,
   focusActions,
   focusedRowId,
+  latestActiveTab,
   rows,
   selectedIndexAnchor,
   tableRef,
@@ -33,9 +33,9 @@ export function createObjectSelectionKeyboardController({
     openRow,
   });
   const { handleTableKeyDown } = createObjectSelectionKeyboardEventHandler({
-    activeTab,
     cleanupActions,
     focusedRowId,
+    latestActiveTab,
     rows,
     selectedIndexAnchor,
     tableRef,
@@ -67,10 +67,11 @@ export function createObjectSelectionKeyboardController({
 }
 
 export interface ObjectSelectionKeyboardContext {
-  activeTab?: BrowseTabState;
   cleanupActions: ObjectSelectionCleanupActions;
   focusActions: ObjectSelectionFocusActions;
   focusedRowId?: string;
+  latestActiveTab(): BrowseTabState | undefined;
+
   rows: ObjectRow[];
   selectedIndexAnchor?: number;
   tableRef: RefObject<HTMLDivElement | null>;

@@ -18,7 +18,6 @@ export interface RegionRetryOptions {
 }
 
 export interface PrefixPageListActionsOptions {
-  activeTab?: BrowseTabState;
   api: Pick<BuckyApi, "cancelListPrefixRequest" | "listPrefix" | "updateTab">;
   page: ObjectPageState;
   applyTabState(state: AppState): void;

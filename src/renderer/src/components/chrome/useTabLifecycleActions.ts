@@ -74,7 +74,6 @@ export function createTabLifecycleActions(
 }
 
 export function createTabLifecycleActivationActions({
-  activeTab,
   api,
   applySnapshot,
   closeContextMenus,
@@ -93,7 +92,6 @@ export function createTabLifecycleActivationActions({
 }: TabLifecycleActionsOptions): Pick<TabLifecycleActions, "activateTab"> {
   async function activateTab(tab: BrowseTabState): Promise<void> {
     await runTabActivation(tab, {
-      activeTab,
       api,
       applySnapshot,
       closeContextMenus,

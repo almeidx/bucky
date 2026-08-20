@@ -19,7 +19,6 @@ export interface ObjectDetailDialogActions {
 }
 
 export interface ObjectDetailDialogActionRunnerOptions {
-  activeTab?: BrowseTabState;
   latestActiveTab(): BrowseTabState | undefined;
   loadObjectDetailsForLocation: LoadObjectDetailsForLocation;
   setDialog(update: DialogStateUpdater): void;
@@ -28,7 +27,6 @@ export interface ObjectDetailDialogActionRunnerOptions {
 }
 
 export function createObjectDetailDialogActions({
-  activeTab,
   latestActiveTab,
   loadObjectDetailsForLocation,
   setDialog,
@@ -36,7 +34,7 @@ export function createObjectDetailDialogActions({
   setPreview,
 }: ObjectDetailDialogActionRunnerOptions): ObjectDetailDialogActions {
   async function openObjectDetailDialog(kind: ObjectDetailDialogKind, key: string): Promise<void> {
-    const source = dialogSourceFromTab(activeTab);
+    const source = dialogSourceFromTab(latestActiveTab());
     if (!source) {
       return;
     }
