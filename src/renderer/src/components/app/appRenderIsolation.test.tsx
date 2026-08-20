@@ -4,7 +4,9 @@
 // rendering, this one pins it with the whole app mounted, where a subscription
 // anywhere in `useAppController` re-renders the root and cascades through every
 // counter below. Each update covered here re-rendered all ten before the
-// controller stopped subscribing to state it never renders.
+// controller stopped subscribing to state it never renders. `app: 0` is the
+// assertion that matters in every case: once the root re-renders, nothing below
+// it can be isolated.
 import { act, waitFor } from "@testing-library/react";
 import { screen } from "@testing-library/dom";
 import type { ComponentProps } from "react";
@@ -17,6 +19,10 @@ import type {
 } from "../../../../shared/types.js";
 import { openCommandPalette } from "../../state/commandPaletteStore.js";
 import { setDialog } from "../../state/dialogStore.js";
+import { setInspector } from "../../state/objectDetailsStore.js";
+import { setFocusedRowId } from "../../state/objectListFocusStore.js";
+import { setObjectPage } from "../../state/objectPageStore.js";
+import { getRendererSnapshot, setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { setLoadAllRequest, setPageListRequest } from "../../state/requestLifecycleStore.js";
 import { setTransfers } from "../../state/transferActivityStore.js";
 import { installAppTestHooks, renderWithMockApi } from "../../test/appTestHarness.js";
@@ -201,6 +207,78 @@ describe("app render isolation", () => {
 
   it("re-renders nothing outside the overlay when the command palette opens", async () => {
     expect(await measure(() => openCommandPalette())).toEqual(noRenders);
+  });
+
+  // The app root and the workspace shell hold no listing state, so a new page of
+  // rows repaints only the views that render rows. Before the action graph read
+  // the page when the action runs, this re-rendered all ten.
+  it("re-renders only the row views for a new object page", async () => {
+    expect(
+      await measure(() => setObjectPage((current) => ({ ...current, status: "Loaded." }))),
+    ).toEqual({
+      ...noRenders,
+      browserPanel: 1,
+      contentGrid: 1,
+      inspectorPanel: 1,
+      sidebar: 1,
+      statusBar: 1,
+      topBar: 1,
+    });
+  });
+
+  // Row focus never leaves the table, so the sidebar and the toolbar stay put.
+  it("re-renders only the table views when the focused row changes", async () => {
+    expect(await measure(() => setFocusedRowId("object:logs/app.log"))).toEqual({
+      ...noRenders,
+      browserPanel: 1,
+      contentGrid: 1,
+      inspectorPanel: 1,
+      statusBar: 1,
+    });
+  });
+
+  it("re-renders only the inspector panel for inspector details", async () => {
+    expect(
+      await measure(() =>
+        setInspector({
+          bucket: "app-bucket",
+          key: "logs/app.log",
+          escapedKey: "logs/app.log",
+          s3Uri: "s3://app-bucket/logs/app.log",
+          metadata: {},
+        }),
+      ),
+    ).toEqual({ ...noRenders, inspectorPanel: 1 });
+  });
+
+  // A tab edit is the one update that legitimately reaches most of the shell —
+  // the prefix, the filter and the sort all live on the tab. What it must not do
+  // is re-render the root, which holds nothing that reads it.
+  it("re-renders the tab-bound views but not the app root when the active tab changes", async () => {
+    expect(
+      await measure(() => {
+        const snapshot = getRendererSnapshot();
+        const [tab, ...rest] = snapshot?.state.tabs ?? [];
+        if (!snapshot || !tab) {
+          throw new Error("The mock snapshot has no tabs to edit.");
+        }
+        setRendererSnapshot({
+          ...snapshot,
+          state: { ...snapshot.state, tabs: [{ ...tab, filterText: "app" }, ...rest] },
+        });
+      }),
+    ).toEqual({
+      ...noRenders,
+      browserPanel: 1,
+      contentGrid: 1,
+      inspectorPanel: 1,
+      sidebar: 1,
+      statusBar: 1,
+      statusWarnings: 1,
+      topBar: 1,
+      transferDrawer: 1,
+      workspace: 1,
+    });
   });
 });
 
