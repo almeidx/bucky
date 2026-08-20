@@ -13,6 +13,7 @@ const sharedTestOptions = {
 // file here.
 const moduleMockingRendererTests = [
   "src/renderer/src/components/app/AppShell.test.tsx",
+  "src/renderer/src/components/app/appRenderIsolation.test.tsx",
   "src/renderer/src/components/app/AppWorkspace.test.tsx",
   "src/renderer/src/components/app/appOverlays.test.tsx",
   "src/renderer/src/components/browser/object-table/useObjectTableRenderModel.test.tsx",
