@@ -94,7 +94,6 @@ export function renderWorkspace({
         }}
         inspector={{
           details,
-          modalOverlayOpen: false,
           previewPending: false,
           ...inspector,
         }}

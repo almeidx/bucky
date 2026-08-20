@@ -39,7 +39,6 @@ export interface WorkspaceProps {
   };
   inspector: {
     details?: HeadObjectDetails;
-    modalOverlayOpen: boolean;
     previewPending: boolean;
     request?: ObjectDetailsRequestState;
   };

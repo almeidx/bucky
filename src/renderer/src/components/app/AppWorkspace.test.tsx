@@ -1,10 +1,10 @@
 /* @vitest-environment happy-dom */
 /* oxlint-disable vitest/require-mock-type-parameters */
-import { render, waitFor } from "@testing-library/react";
+import { render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ComponentProps } from "react";
 import type { HeadObjectDetails, ObjectRow } from "../../../../shared/types.js";
-import { resetDialog, setDialog } from "../../state/dialogStore.js";
+import { resetDialog } from "../../state/dialogStore.js";
 import { resetObjectDetails, setInspector } from "../../state/objectDetailsStore.js";
 import { resetObjectListFocus, setFocusedRowId } from "../../state/objectListFocusStore.js";
 import { resetObjectPage, setObjectPage } from "../../state/objectPageStore.js";
@@ -125,7 +125,6 @@ describe("AppWorkspace", () => {
       },
       inspector: {
         details,
-        modalOverlayOpen: true,
         previewPending: true,
         request: {
           bucket: details.bucket,
@@ -169,7 +168,6 @@ describe("AppWorkspace", () => {
       },
       inspector: {
         details: undefined,
-        modalOverlayOpen: false,
         previewPending: false,
         request: undefined,
       },
@@ -233,18 +231,6 @@ describe("AppWorkspace", () => {
     expect(workspaceMock.mock.calls[0]?.[0]).toMatchObject({
       warnings: { items: [], onDismiss: expect.any(Function) },
     });
-  });
-
-  it("suppresses the compact inspector sheet while an app dialog is active", async () => {
-    setDialog({ kind: "connection" });
-
-    render(<AppWorkspace {...appWorkspaceProps()} />);
-
-    await waitFor(() =>
-      expect(workspaceMock.mock.calls.at(-1)?.[0]).toMatchObject({
-        inspector: { modalOverlayOpen: true },
-      }),
-    );
   });
 });
 

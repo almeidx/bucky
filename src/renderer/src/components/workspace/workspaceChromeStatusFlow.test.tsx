@@ -3,12 +3,14 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { resetDialog, setDialog } from "../../state/dialogStore.js";
 import { makeWorkspaceActions } from "./workspaceFlowTestActions.js";
 import { renderWorkspace } from "./workspaceFlowTestRender.js";
 
 describe("workspace chrome status flow", () => {
   afterEach(() => {
     cleanup();
+    resetDialog();
   });
 
   it("wires inspector layout and warning dismissal", async () => {
@@ -159,8 +161,8 @@ describe("workspace chrome status flow", () => {
   });
 
   it("keeps a single layout inspector while another modal overlay is open", async () => {
+    setDialog({ kind: "connection" });
     renderWorkspace({
-      inspector: { modalOverlayOpen: true },
       layout: { inspectorOpen: true, transferDrawerOpen: false },
       viewportWidth: 960,
     });
