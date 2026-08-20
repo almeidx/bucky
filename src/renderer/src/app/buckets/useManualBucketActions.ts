@@ -16,7 +16,7 @@ type ManualBucketActionsOptions = ManualBucketActionRunnerOptions;
 export function useManualBucketActions({
   activeTab,
   api,
-  dialog,
+  latestDialog,
   applyConfigSnapshot,
   chooseBucket,
   latestActiveTab,
@@ -31,7 +31,7 @@ export function useManualBucketActions({
     api,
     applyConfigSnapshot,
     chooseBucket,
-    dialog,
+    latestDialog,
     latestActiveTab,
     latestSnapshot,
     loadBucketsWithVisibleBucket,

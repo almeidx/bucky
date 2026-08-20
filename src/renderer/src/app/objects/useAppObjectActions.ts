@@ -3,7 +3,6 @@ import {
   type InspectorPanelActionsOptions,
   useInspectorPanelActions,
 } from "../../components/browser/details/useInspectorPanelActions.js";
-import { useDialogState } from "../../state/dialogStore.js";
 import { getInspectorDetails, useInspectorDetails } from "../../state/objectDetailsStore.js";
 import { useObjectPageState } from "../../state/objectPageStore.js";
 import {
@@ -18,11 +17,10 @@ import { useAppObjectOperationActions } from "./useAppObjectOperationActions.js"
 export function useAppObjectActions(options: AppObjectActionsOptions): AppObjectActions {
   const { api, contextMenuActions, focusActions, objectDetailsActions, setters, snapshotActions } =
     options;
-  const dialog = useDialogState();
   const inspector = useInspectorDetails();
   const page = useObjectPageState();
   const { activeTab, selectedRows } = useActiveObjectSelection();
-  const operationState = { activeTab, dialog, inspector, page, selectedRows };
+  const operationState = { activeTab, inspector, page, selectedRows };
   const operationActions = useAppObjectOperationActions({
     api,
     contextMenuActions,

@@ -20,8 +20,8 @@ export interface RowSoftCeilingActions {
 
 export interface RowSoftCeilingActionRunnerOptions {
   api: RowSoftCeilingApi;
-  dialog: DialogState;
-  rowSoftCeiling?: number;
+  latestDialog(): DialogState;
+  latestRowSoftCeiling(): number | undefined;
   applyRowSoftCeilingSnapshot(next: RendererSnapshot): void;
   setDialog(update: DialogStateUpdater): void;
   setObjectPage(update: ObjectPageUpdater): void;
@@ -29,8 +29,8 @@ export interface RowSoftCeilingActionRunnerOptions {
 
 export function createRowSoftCeilingActions({
   api,
-  dialog,
-  rowSoftCeiling,
+  latestDialog,
+  latestRowSoftCeiling,
   applyRowSoftCeilingSnapshot,
   setDialog,
   setObjectPage,
@@ -38,20 +38,20 @@ export function createRowSoftCeilingActions({
   function isRowSoftCeilingReached(
     loadedCount: number,
     isTruncated: boolean,
-    ceiling = rowSoftCeiling ?? Number.POSITIVE_INFINITY,
+    ceiling = latestRowSoftCeiling() ?? Number.POSITIVE_INFINITY,
   ): boolean {
     return isRowSoftCeilingReachedState(loadedCount, isTruncated, ceiling);
   }
 
   function openRowSoftCeilingDialog(
     loadedCount: number,
-    ceiling = rowSoftCeiling ?? loadedCount,
+    ceiling = latestRowSoftCeiling() ?? loadedCount,
   ): void {
     setDialog(rowSoftCeilingDialogState(loadedCount, ceiling));
   }
 
   async function confirmRowSoftCeiling(): Promise<void> {
-    const nextCeiling = rowSoftCeilingConfirmValue(dialog);
+    const nextCeiling = rowSoftCeilingConfirmValue(latestDialog());
     if (nextCeiling === undefined) {
       return;
     }

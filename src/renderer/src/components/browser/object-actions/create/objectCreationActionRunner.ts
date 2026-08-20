@@ -25,8 +25,8 @@ export interface ObjectCreationActionRunnerOptions {
   activeTab?: BrowseTabState;
   api: ObjectCreationApi;
   closeContextMenus(): void;
-  dialog: DialogState;
   latestActiveTab(): BrowseTabState | undefined;
+  latestDialog(): DialogState;
   page: ObjectPageState;
   setDialog(update: DialogStateUpdater): void;
   setObjectPage(update: ObjectPageUpdater): void;
@@ -36,8 +36,8 @@ export function createObjectCreationActionRunner({
   activeTab,
   api,
   closeContextMenus,
-  dialog,
   latestActiveTab,
+  latestDialog,
   page,
   setDialog,
   setObjectPage,
@@ -51,6 +51,7 @@ export function createObjectCreationActionRunner({
   }
 
   async function confirmCreateObject(): Promise<void> {
+    const dialog = latestDialog();
     if (dialog.kind !== "create-object") {
       return;
     }

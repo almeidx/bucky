@@ -8,7 +8,7 @@ import type {
   RendererSnapshot,
   TabId,
 } from "../../../../shared/types.js";
-import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
+import type { DialogStateUpdater } from "../../state/dialogStore.js";
 import {
   resetObjectDetails,
   setInspector,
@@ -211,7 +211,6 @@ function objectOperationActions(): Pick<
 }
 
 function operationOptions(): AppObjectOperationActionsOptions {
-  const dialog: DialogState = { kind: "none" };
   return {
     api: { marker: "api" } as unknown as BuckyApi,
     contextMenuActions: {
@@ -238,7 +237,6 @@ function operationOptions(): AppObjectOperationActionsOptions {
     },
     state: {
       activeTab,
-      dialog,
       inspector: objectDetails,
       page: objectPage(),
       selectedRows: [objectRow],

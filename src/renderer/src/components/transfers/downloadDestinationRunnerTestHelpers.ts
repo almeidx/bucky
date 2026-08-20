@@ -52,10 +52,10 @@ export function createHarness(
   const actions = createDownloadDestinationActions({
     api: { chooseDirectory, chooseSavePath },
     closeStaleDownloadDialog,
-    dialog,
+    latestDialog: () => dialog,
+    latestSnapshot: () => options.snapshot,
     setDialog,
     setObjectPage,
-    snapshot: options.snapshot,
   });
 
   return {

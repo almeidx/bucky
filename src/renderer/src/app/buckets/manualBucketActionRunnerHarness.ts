@@ -71,7 +71,7 @@ export function createHarness(
     api,
     applyConfigSnapshot,
     chooseBucket,
-    dialog,
+    latestDialog: () => dialog,
     latestActiveTab,
     latestSnapshot,
     loadBucketsWithVisibleBucket,

@@ -20,8 +20,8 @@ export interface DownloadRequestActions {
 interface DownloadRequestActionsOptions {
   activeTab?: BrowseTabState;
   api: DownloadRequestApi;
+  latestSnapshot(): RendererSnapshot | undefined;
   selectedRows: ObjectRow[];
-  snapshot?: RendererSnapshot;
   staleGuards: Pick<DownloadStaleGuards, "closeStaleDownloadDialog">;
   setDialog(update: DialogStateUpdater): void;
   setObjectPage(update: ObjectPageUpdater): void;
@@ -30,8 +30,8 @@ interface DownloadRequestActionsOptions {
 export function createDownloadRequestActions({
   activeTab,
   api,
+  latestSnapshot,
   selectedRows,
-  snapshot,
   staleGuards,
   setDialog,
   setObjectPage,
@@ -48,6 +48,7 @@ export function createDownloadRequestActions({
     if (!selection) {
       return;
     }
+    const snapshot = latestSnapshot();
     const defaultDestination = snapshot?.config.defaultDownloadDirectory ?? "";
     const intent = initialDownloadRequestIntent({
       alwaysAskDownloadDirectory: snapshot?.config.alwaysAskDownloadDirectory,

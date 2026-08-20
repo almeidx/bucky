@@ -38,7 +38,7 @@ export interface ConnectionEditorActions {
 export interface ConnectionEditorActionRunnerOptions {
   activeTab?: BrowseTabState;
   api: ConnectionEditorApi;
-  dialog: DialogState;
+  latestDialog(): DialogState;
   applyConfigSnapshot: ConnectionEditorApplyConfigSnapshot;
   latestActiveTab(): BrowseTabState | undefined;
   loadBuckets: ConnectionEditorLoadBuckets;

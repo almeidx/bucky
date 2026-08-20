@@ -1,3 +1,4 @@
+import { getDialogState } from "../../state/dialogStore.js";
 import { useObjectDeleteActions } from "../../components/browser/object-actions/delete/useObjectDeleteActions.js";
 import { useObjectCreationActions } from "../../components/browser/object-actions/create/useObjectCreationActions.js";
 import { useObjectRenameActions } from "../../components/browser/object-actions/rename/useObjectRenameActions.js";
@@ -42,8 +43,8 @@ export function useAppObjectOperationActions({
     activeTab: state.activeTab,
     api,
     closeContextMenus: contextMenuActions.closeContextMenus,
-    dialog: state.dialog,
     latestActiveTab: snapshotActions.latestActiveTab,
+    latestDialog: getDialogState,
     page: state.page,
     setDialog: setters.setDialog,
     setObjectPage: setters.setObjectPage,

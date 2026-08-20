@@ -36,7 +36,7 @@ export function createHarness(
   const actions = createObjectRenameActionRunner({
     api,
     applyOptimisticSingleObjectRename,
-    dialog,
+    latestDialog: () => dialog,
     latestActiveTab,
     setDialog,
     setObjectPage,

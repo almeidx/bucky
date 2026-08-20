@@ -162,6 +162,12 @@ export function useRendererLayout(): RendererSnapshot["state"]["layout"] | undef
   return useSelector(rendererSnapshotStore, (state) => state.snapshot?.state.layout);
 }
 
+export function getRendererRowSoftCeiling():
+  | RendererSnapshot["config"]["rowSoftCeiling"]
+  | undefined {
+  return rendererSnapshotStore.state.snapshot?.config.rowSoftCeiling;
+}
+
 export function useRendererRowSoftCeiling():
   | RendererSnapshot["config"]["rowSoftCeiling"]
   | undefined {

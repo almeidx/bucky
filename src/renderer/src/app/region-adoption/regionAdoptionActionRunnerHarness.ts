@@ -48,7 +48,7 @@ export function createHarness(
   });
   const actions = createRegionAdoptionConfirmationActions({
     api,
-    dialog,
+    latestDialog: () => dialog,
     applyConfigSnapshot,
     jumpPathFromTab,
     latestActiveTab,

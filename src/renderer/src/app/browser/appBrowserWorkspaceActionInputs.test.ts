@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { BrowseTabState, ObjectRow } from "../../../../shared/types.js";
-import type { DialogState } from "../../state/dialogStore.js";
+import { getDialogState } from "../../state/dialogStore.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
 import type { LoadAllActions } from "../load-all/useLoadAllActions.js";
 import type { AppBrowserActions, AppBrowserActionsOptions } from "./appBrowserActionTypes.js";
@@ -25,7 +25,6 @@ import {
 } from "./appBrowserActionInputsTestHelpers.js";
 
 describe("app browser workspace action input builders", () => {
-  const dialog: DialogState = { kind: "none" };
   let options: AppBrowserActionsOptions;
   let core: AppBrowserCoreActions;
   let tab: BrowseTabState;
@@ -130,10 +129,10 @@ describe("app browser workspace action input builders", () => {
     {
       name: "load-all",
       project: () =>
-        projection(buildWorkspaceLoadAllOptions(options, core, dialog, page, tab), {
+        projection(buildWorkspaceLoadAllOptions(options, core, page, tab), {
           activeTab: tab,
           api: options.api,
-          dialog,
+          latestDialog: getDialogState,
           page,
           loadAllRequests: options.browserRequests.loadAll,
           isRowSoftCeilingReached: options.rowSoftCeilingActions.isRowSoftCeilingReached,

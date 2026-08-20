@@ -20,21 +20,21 @@ export interface TagActions {
 
 export interface TagActionRunnerOptions {
   api: TagSubmitApi;
-  dialog: DialogState;
   latestActiveTab(): BrowseTabState | undefined;
+  latestDialog(): DialogState;
   setDialog(update: DialogStateUpdater): void;
   setObjectPage(update: ObjectPageUpdater): void;
 }
 
 export function createTagActions({
   api,
-  dialog,
   latestActiveTab,
+  latestDialog,
   setDialog,
   setObjectPage,
 }: TagActionRunnerOptions): TagActions {
   async function confirmTags(): Promise<void> {
-    const plan = planTagSubmit(dialog, latestActiveTab());
+    const plan = planTagSubmit(latestDialog(), latestActiveTab());
     if (plan.kind === "noop") {
       return;
     }

@@ -1,7 +1,7 @@
 import type { BrowseTabState, ObjectRow, RendererSnapshot } from "../../../../shared/types.js";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
-import { useRendererSnapshot } from "../../state/rendererSnapshotStore.js";
+import { getRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { createDownloadStaleGuards } from "./downloadStaleGuards.js";
 import {
   createDownloadRequestActions,
@@ -23,7 +23,7 @@ export type DownloadApi = DownloadConfirmationApi & DownloadRequestApi;
 interface DownloadActionsOptions {
   activeTab?: BrowseTabState;
   api: DownloadApi;
-  dialog: DialogState;
+  latestDialog(): DialogState;
   selectedRows: ObjectRow[];
   applyDownloadPreferencesSnapshot(next: RendererSnapshot): void;
   latestActiveTab(): BrowseTabState | undefined;
@@ -37,14 +37,13 @@ export interface DownloadActions
 export function useDownloadActions({
   activeTab,
   api,
-  dialog,
+  latestDialog,
   selectedRows,
   applyDownloadPreferencesSnapshot,
   latestActiveTab,
   setDialog,
   setObjectPage,
 }: DownloadActionsOptions): DownloadActions {
-  const snapshot = useRendererSnapshot();
   const staleGuards = createDownloadStaleGuards({
     latestActiveTab,
     setDialog,
@@ -53,17 +52,17 @@ export function useDownloadActions({
   const { chooseDownloadDestination, chooseDownloadFileDestination } =
     useDownloadDestinationActions({
       api,
-      dialog,
-      snapshot,
       closeStaleDownloadDialog: staleGuards.closeStaleDownloadDialog,
+      latestDialog,
+      latestSnapshot: getRendererSnapshot,
       setDialog,
       setObjectPage,
     });
   const { confirmDownload } = useDownloadConfirmationActions({
     api,
-    dialog,
-    snapshot,
     applyDownloadPreferencesSnapshot,
+    latestDialog,
+    latestSnapshot: getRendererSnapshot,
     staleGuards,
     setDialog,
     setObjectPage,
@@ -71,8 +70,8 @@ export function useDownloadActions({
   const { requestDownload } = createDownloadRequestActions({
     activeTab,
     api,
+    latestSnapshot: getRendererSnapshot,
     selectedRows,
-    snapshot,
     staleGuards,
     setDialog,
     setObjectPage,

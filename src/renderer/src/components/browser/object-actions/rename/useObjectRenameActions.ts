@@ -13,7 +13,7 @@ import { useOptimisticRenameActions } from "./useOptimisticRenameActions.js";
 export function useObjectRenameActions({
   activeTab,
   api,
-  dialog,
+  latestDialog,
   focusActions,
   page,
   selectedRows,
@@ -45,7 +45,7 @@ export function useObjectRenameActions({
   });
   const { confirmRename } = createObjectRenameActionRunner({
     api,
-    dialog,
+    latestDialog,
     applyOptimisticSingleObjectRename,
     latestActiveTab,
     setDialog,

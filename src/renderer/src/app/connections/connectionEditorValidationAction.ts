@@ -20,7 +20,7 @@ export interface ConnectionEditorValidationActionOptions {
   activeTab?: BrowseTabState;
   api: ConnectionEditorValidationApi;
   applyConfigSnapshot: ConnectionEditorApplyConfigSnapshot;
-  dialog: DialogState;
+  latestDialog(): DialogState;
   latestActiveTab(): BrowseTabState | undefined;
   loadBuckets: ConnectionEditorLoadBuckets;
   setDialog(update: DialogStateUpdater): void;
@@ -32,8 +32,8 @@ export function createConnectionEditorValidationAction({
   activeTab,
   api,
   applyConfigSnapshot,
-  dialog,
   latestActiveTab,
+  latestDialog,
   loadBuckets,
   setDialog,
   setObjectPage,
@@ -42,7 +42,7 @@ export function createConnectionEditorValidationAction({
   return async function testConnectionFromEditor(
     connectionToTest?: ConnectionMetadata,
   ): Promise<void> {
-    const startState = connectionEditorValidationStartState(dialog, connectionToTest);
+    const startState = connectionEditorValidationStartState(latestDialog(), connectionToTest);
     if (!startState) {
       return;
     }

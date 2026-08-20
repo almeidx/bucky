@@ -10,15 +10,16 @@ export function createConfirmRemoveConnectionAction(
 ): () => Promise<void> {
   const {
     api,
-    dialog,
     applyConfigSnapshot,
     latestActiveTab,
+    latestDialog,
     selectConnection,
     setDialog,
     setObjectPage,
   } = options;
 
   return async function confirmRemoveConnection(): Promise<void> {
+    const dialog = latestDialog();
     if (dialog.kind !== "confirm-remove-connection") {
       return;
     }

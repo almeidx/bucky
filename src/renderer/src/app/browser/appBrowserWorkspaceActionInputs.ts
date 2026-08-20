@@ -1,6 +1,6 @@
 import type { BrowseTabState } from "../../../../shared/types.js";
 import type { useSidebarNavigationActions } from "../../components/chrome/useSidebarNavigationActions.js";
-import type { DialogState } from "../../state/dialogStore.js";
+import { getDialogState } from "../../state/dialogStore.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
 import type { useLoadAllActions } from "../load-all/useLoadAllActions.js";
 import type { AppBrowserActionsOptions } from "./appBrowserActionTypes.js";
@@ -23,14 +23,13 @@ export function buildWorkspaceLoadAllOptions(
     snapshotActions,
   }: AppBrowserActionsOptions,
   { viewStateActions }: AppBrowserCoreActions,
-  dialog: DialogState,
   page: ObjectPageState,
   activeTab: BrowseTabState | undefined,
 ): LoadAllOptions {
   return {
     activeTab,
     api,
-    dialog,
+    latestDialog: getDialogState,
     page,
     loadAllRequests: browserRequests.loadAll,
     isRowSoftCeilingReached: rowSoftCeilingActions.isRowSoftCeilingReached,

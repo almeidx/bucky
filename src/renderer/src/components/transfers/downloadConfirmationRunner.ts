@@ -20,8 +20,8 @@ export interface DownloadConfirmationActions {
 
 interface DownloadConfirmationActionsOptions {
   api: DownloadConfirmationApi;
-  dialog: DialogState;
-  snapshot?: RendererSnapshot;
+  latestDialog(): DialogState;
+  latestSnapshot(): RendererSnapshot | undefined;
   applyDownloadPreferencesSnapshot(next: RendererSnapshot): void;
   staleGuards: DownloadStaleGuards;
   setDialog(update: DialogStateUpdater): void;
@@ -30,21 +30,22 @@ interface DownloadConfirmationActionsOptions {
 
 export function createDownloadConfirmationActions({
   api,
-  dialog,
-  snapshot,
+  latestDialog,
+  latestSnapshot,
   applyDownloadPreferencesSnapshot,
   staleGuards,
   setDialog,
   setObjectPage,
 }: DownloadConfirmationActionsOptions): DownloadConfirmationActions {
   async function confirmDownload(): Promise<void> {
-    if (dialog.kind !== "download") {
+    const downloadDialog = latestDialog();
+    if (downloadDialog.kind !== "download") {
       return;
     }
-    const downloadDialog = dialog;
+    const snapshot = latestSnapshot();
     const destinationResolution = await resolveDownloadConfirmationDestination({
       api,
-      dialog,
+      dialog: downloadDialog,
       setDialog,
       setObjectPage,
       snapshot,

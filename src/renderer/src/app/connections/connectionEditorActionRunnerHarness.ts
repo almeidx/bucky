@@ -61,7 +61,7 @@ export function createHarness(
     activeTab: active,
     api,
     applyConfigSnapshot,
-    dialog,
+    latestDialog: () => dialog,
     latestActiveTab,
     loadBuckets,
     setDialog,

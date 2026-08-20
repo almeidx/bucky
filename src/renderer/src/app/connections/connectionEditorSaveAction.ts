@@ -15,7 +15,7 @@ import { connectionSaveRequest } from "./connectionEditorInputState.js";
 export interface ConnectionEditorSaveActionOptions {
   api: ConnectionEditorSaveApi;
   applyConfigSnapshot: ConnectionEditorApplyConfigSnapshot;
-  dialog: DialogState;
+  latestDialog(): DialogState;
   setDialog(update: DialogStateUpdater): void;
   setObjectPage(update: ObjectPageUpdater): void;
 }
@@ -23,11 +23,12 @@ export interface ConnectionEditorSaveActionOptions {
 export function createConnectionEditorSaveAction({
   api,
   applyConfigSnapshot,
-  dialog,
+  latestDialog,
   setDialog,
   setObjectPage,
 }: ConnectionEditorSaveActionOptions): ConnectionEditorActions["saveConnection"] {
   return async function saveConnection(values: ConnectionFormValues): Promise<void> {
+    const dialog = latestDialog();
     const editingConnection =
       dialog.kind === "connection" && dialog.connection ? dialog.connection : undefined;
     try {

@@ -86,7 +86,7 @@ export function createHarness(
     applySnapshot,
     cleanupActions: { clearInspectorDetails },
     closeContextMenus,
-    dialog,
+    latestDialog: () => dialog,
     focusActions: {
       setFocusedRowId,
       setSelectedIndexAnchor,

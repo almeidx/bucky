@@ -5,14 +5,10 @@ import { createBrowserHistoryNavigationActions } from "../../components/browser/
 import { useInputFocusActions } from "../../hooks/shortcuts/useAppKeyboardShortcuts.js";
 import { useSelectedObjectRows } from "../../state/objectSelectionStoreSelectors.js";
 import { useRendererActiveTab } from "../../state/rendererSnapshotStore.js";
-import type { AppCommandSurfaceActionsOptions } from "../commands/appCommandSurfaceActionTypes.js";
-import { useAppNativeMenuSurfaceCommands } from "../commands/useAppNativeMenuSurfaceCommands.js";
 import { useAppPaletteSurfaceActions } from "../commands/useAppPaletteSurfaceActions.js";
 import type { AppInteractionEffectsOptions } from "./appInteractionEffectTypes.js";
-import { useAppKeyboardInteractionEffects } from "./useAppKeyboardInteractionEffects.js";
 
 export function useAppInteractionEffects({
-  api,
   cleanupActions,
   objectSelection,
   refs,
@@ -20,21 +16,12 @@ export function useAppInteractionEffects({
   commandActions,
   objectActions,
 }: AppInteractionEffectsOptions): PaletteCommandActions {
-  useAppKeyboardInteractionEffects({
-    commandActions,
-    navigationActions,
-    objectActions,
-    objectSelection,
-    refs,
-  });
-
   useAppHistoryInteractionEffects({
     cleanupActions,
     navigationActions,
   });
 
   const paletteActions = useAppCommandInteractionActions({
-    api,
     commandActions,
     navigationActions,
     objectActions,
@@ -47,11 +34,10 @@ export function useAppInteractionEffects({
 
 type AppCommandInteractionActionsOptions = Pick<
   AppInteractionEffectsOptions,
-  "api" | "commandActions" | "navigationActions" | "objectActions" | "objectSelection" | "refs"
+  "commandActions" | "navigationActions" | "objectActions" | "objectSelection" | "refs"
 >;
 
 function useAppCommandInteractionActions({
-  api,
   commandActions,
   navigationActions,
   objectActions,
@@ -65,10 +51,9 @@ function useAppCommandInteractionActions({
     pathInputRef: refs.pathInputRef,
   });
 
-  return useAppCommandSurfaceActions({
-    api,
-    commandActions,
+  return useAppPaletteSurfaceActions({
     activeTab,
+    commandActions,
     focusPathInput,
     navigationActions,
     objectActions,
@@ -89,38 +74,6 @@ function useAppHistoryInteractionEffects({
   useBrowserHistoryNavigation({
     cleanupActions,
     navigateHistory: navigationActions.navigateHistory,
-  });
-}
-
-function useAppCommandSurfaceActions({
-  api,
-  activeTab,
-  commandActions,
-  focusPathInput,
-  navigationActions,
-  objectActions,
-  objectSelection,
-  selectedRows,
-}: AppCommandSurfaceActionsOptions): PaletteCommandActions {
-  useAppNativeMenuSurfaceCommands({
-    api,
-    activeTab,
-    commandActions,
-    focusPathInput,
-    navigationActions,
-    objectActions,
-    objectSelection,
-    selectedRows,
-  });
-
-  return useAppPaletteSurfaceActions({
-    activeTab,
-    commandActions,
-    focusPathInput,
-    navigationActions,
-    objectActions,
-    objectSelection,
-    selectedRows,
   });
 }
 

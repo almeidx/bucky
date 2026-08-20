@@ -1,5 +1,6 @@
 import type { useObjectDeleteActions } from "../../components/browser/object-actions/delete/useObjectDeleteActions.js";
 import type { ObjectRenameActionsOptions } from "../../components/browser/object-actions/rename/objectRenameActionTypes.js";
+import { getDialogState } from "../../state/dialogStore.js";
 import type { AppObjectOperationActionsOptions } from "./appObjectOperationActionTypes.js";
 
 type ObjectDeleteActionsOptions = Parameters<typeof useObjectDeleteActions>[0];
@@ -16,8 +17,8 @@ export function buildOperationDeleteOptions({
   return {
     activeTab: state.activeTab,
     api,
-    dialog: state.dialog,
     inspector: state.inspector,
+    latestDialog: getDialogState,
     page: state.page,
     selectedRows: state.selectedRows,
     applySnapshot: snapshotActions.applySnapshot,
@@ -44,8 +45,8 @@ export function buildOperationRenameOptions({
   return {
     activeTab: state.activeTab,
     api,
-    dialog: state.dialog,
     focusActions,
+    latestDialog: getDialogState,
     page: state.page,
     selectedRows: state.selectedRows,
     applySnapshot: snapshotActions.applySnapshot,

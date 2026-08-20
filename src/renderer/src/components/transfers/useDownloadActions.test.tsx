@@ -2,12 +2,13 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { RendererSnapshot } from "../../../../shared/types.js";
 import { resetRendererSnapshot, setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { makeConnection, makeSnapshot, makeTab } from "../app/appRenderPropsStateTestFixtures.js";
 import { useDownloadActions } from "./useDownloadActions.js";
 
 interface SnapshotInput {
-  snapshot?: unknown;
+  latestSnapshot(): RendererSnapshot | undefined;
 }
 
 const destinationActionsMock = vi.hoisted(() =>
@@ -67,17 +68,31 @@ describe("useDownloadActions", () => {
 
     render(<DownloadActionsProbe options={downloadActionsOptions({ activeTab })} />);
 
-    expect(destinationActionsMock.mock.calls[0]?.[0].snapshot).toBe(snapshot);
-    expect(confirmationActionsMock.mock.calls[0]?.[0].snapshot).toBe(snapshot);
-    expect(requestActionsMock.mock.calls[0]?.[0].snapshot).toBe(snapshot);
+    expect(destinationActionsMock.mock.calls[0]?.[0].latestSnapshot()).toBe(snapshot);
+    expect(confirmationActionsMock.mock.calls[0]?.[0].latestSnapshot()).toBe(snapshot);
+    expect(requestActionsMock.mock.calls[0]?.[0].latestSnapshot()).toBe(snapshot);
+  });
+
+  it("re-reads the renderer snapshot after the render that built the helpers", () => {
+    render(<DownloadActionsProbe options={downloadActionsOptions()} />);
+    const latestSnapshot = requestActionsMock.mock.calls[0]?.[0].latestSnapshot;
+
+    expect(latestSnapshot?.()).toBeUndefined();
+
+    const connection = makeConnection();
+    const snapshot = makeSnapshot(connection, makeTab(connection.id));
+    setRendererSnapshot(snapshot);
+
+    expect(latestSnapshot?.()).toBe(snapshot);
+    expect(requestActionsMock).toHaveBeenCalledOnce();
   });
 
   it("passes an empty snapshot while the renderer snapshot is not ready", () => {
     render(<DownloadActionsProbe options={downloadActionsOptions()} />);
 
-    expect(destinationActionsMock.mock.calls[0]?.[0].snapshot).toBeUndefined();
-    expect(confirmationActionsMock.mock.calls[0]?.[0].snapshot).toBeUndefined();
-    expect(requestActionsMock.mock.calls[0]?.[0].snapshot).toBeUndefined();
+    expect(destinationActionsMock.mock.calls[0]?.[0].latestSnapshot()).toBeUndefined();
+    expect(confirmationActionsMock.mock.calls[0]?.[0].latestSnapshot()).toBeUndefined();
+    expect(requestActionsMock.mock.calls[0]?.[0].latestSnapshot()).toBeUndefined();
   });
 });
 
@@ -94,7 +109,7 @@ function downloadActionsOptions(
   return {
     activeTab,
     api: {} as DownloadActionsOptions["api"],
-    dialog: { kind: "none" },
+    latestDialog: () => ({ kind: "none" }),
     selectedRows: [],
     applyDownloadPreferencesSnapshot:
       vi.fn<DownloadActionsOptions["applyDownloadPreferencesSnapshot"]>(),

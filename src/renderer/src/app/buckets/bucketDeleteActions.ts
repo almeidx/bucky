@@ -25,11 +25,11 @@ export function createBucketDeleteActions(
 }
 
 function createConfirmDeleteBucketAction(options: BucketDeleteActionsOptions): () => Promise<void> {
-  const { dialog, latestActiveTab, latestSnapshot } = options;
+  const { latestActiveTab, latestDialog, latestSnapshot } = options;
   const staleActions = createBucketDeleteStaleConfirmationActions(options);
 
   return async function confirmDeleteBucket(): Promise<void> {
-    const plan = planBucketDeleteConfirmation(dialog, latestActiveTab(), latestSnapshot());
+    const plan = planBucketDeleteConfirmation(latestDialog(), latestActiveTab(), latestSnapshot());
     if (plan.kind === "noop") {
       return;
     }

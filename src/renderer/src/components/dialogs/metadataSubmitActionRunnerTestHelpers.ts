@@ -43,7 +43,7 @@ export function createMetadataHarness(
   });
   const actions = createMetadataActions({
     api,
-    dialog,
+    latestDialog: () => dialog,
     latestActiveTab,
     setDialog,
     setObjectPage,

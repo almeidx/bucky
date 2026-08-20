@@ -10,9 +10,9 @@ import {
 
 export function createConfirmObjectDeleteAction({
   api,
-  dialog,
   applyOptimisticDelete,
   latestActiveTab,
+  latestDialog,
   setDialog,
   setObjectPage,
 }: ObjectDeleteActionsOptions): ObjectDeleteActions["confirmDelete"] {
@@ -31,6 +31,7 @@ export function createConfirmObjectDeleteAction({
   }
 
   return async function confirmDelete(): Promise<void> {
+    const dialog = latestDialog();
     if (dialog.kind !== "confirm-delete") {
       return;
     }

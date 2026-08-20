@@ -11,7 +11,7 @@ import { useUploadActions, type UploadActions, type UploadApi } from "./useUploa
 interface TransferActionsOptions {
   activeTab?: BrowseTabState;
   api: DownloadApi & UploadApi;
-  dialog: DialogState;
+  latestDialog(): DialogState;
   selectedRows: ObjectRow[];
   applyDownloadPreferencesSnapshot(next: RendererSnapshot): void;
   latestActiveTab(): BrowseTabState | undefined;
@@ -25,7 +25,7 @@ export interface TransferActions extends DownloadActions, UploadActions {}
 export function useTransferActions({
   activeTab,
   api,
-  dialog,
+  latestDialog,
   selectedRows,
   applyDownloadPreferencesSnapshot,
   latestActiveTab,
@@ -36,7 +36,7 @@ export function useTransferActions({
   const downloadActions = useDownloadActions({
     activeTab,
     api,
-    dialog,
+    latestDialog,
     selectedRows,
     applyDownloadPreferencesSnapshot,
     latestActiveTab,
@@ -46,8 +46,8 @@ export function useTransferActions({
   const uploadActions = useUploadActions({
     activeTab,
     api,
-    dialog,
     latestActiveTab,
+    latestDialog,
     setDialog,
     setDraggingUpload,
     setObjectPage,

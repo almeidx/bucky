@@ -1,5 +1,5 @@
 import { useSidebarActions } from "../../components/chrome/useSidebarActions.js";
-import { useDialogState } from "../../state/dialogStore.js";
+import { getDialogState } from "../../state/dialogStore.js";
 import { useRendererActiveTab } from "../../state/rendererSnapshotStore.js";
 import {
   type ManualBucketActions,
@@ -36,13 +36,12 @@ export function useAppConnectionActions({
   viewActions,
 }: AppConnectionActionsOptions): AppConnectionActions {
   const activeTab = useRendererActiveTab();
-  const dialog = useDialogState();
   const options: AppConnectionActionBuilderOptions = {
     activeTab,
     api,
     bucketActions,
     cleanupActions,
-    dialog,
+    latestDialog: getDialogState,
     setters,
     sidebarNavigationActions,
     snapshotActions,
@@ -87,14 +86,14 @@ export function buildConnectionEditorOptions({
   activeTab,
   api,
   bucketActions,
-  dialog,
+  latestDialog,
   setters,
   snapshotActions,
 }: AppConnectionActionBuilderOptions): ConnectionEditorOptions {
   return {
     activeTab,
     api,
-    dialog,
+    latestDialog,
     applyConfigSnapshot: snapshotActions.applyConfigSnapshot,
     latestActiveTab: snapshotActions.latestActiveTab,
     loadBuckets: bucketActions.loadBuckets,
@@ -126,7 +125,7 @@ export function buildConnectionManualBucketOptions({
   activeTab,
   api,
   bucketActions,
-  dialog,
+  latestDialog,
   setters,
   sidebarNavigationActions,
   snapshotActions,
@@ -134,7 +133,7 @@ export function buildConnectionManualBucketOptions({
   return {
     activeTab,
     api,
-    dialog,
+    latestDialog,
     applyConfigSnapshot: snapshotActions.applyConfigSnapshot,
     chooseBucket: sidebarNavigationActions.chooseBucket,
     latestActiveTab: snapshotActions.latestActiveTab,
@@ -153,7 +152,7 @@ export function buildConnectionRemovalOptions({
   api,
   bucketActions,
   cleanupActions,
-  dialog,
+  latestDialog,
   setters,
   sidebarNavigationActions,
   snapshotActions,
@@ -162,7 +161,7 @@ export function buildConnectionRemovalOptions({
   return {
     activeTab,
     api,
-    dialog,
+    latestDialog,
     applyConfigSnapshot: snapshotActions.applyConfigSnapshot,
     applySnapshot: snapshotActions.applySnapshot,
     cleanupActions,

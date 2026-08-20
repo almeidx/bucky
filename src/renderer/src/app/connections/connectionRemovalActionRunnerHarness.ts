@@ -75,7 +75,7 @@ export function createHarness(
     applyConfigSnapshot,
     applySnapshot,
     cleanupActions: { clearBrowserSelection },
-    dialog,
+    latestDialog: () => dialog,
     invalidateBucketListRequest,
     latestActiveTab,
     latestSnapshot,

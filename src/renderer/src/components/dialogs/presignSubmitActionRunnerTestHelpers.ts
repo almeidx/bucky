@@ -36,7 +36,7 @@ export function createPresignHarness(
   });
   const actions = createPresignActions({
     api,
-    dialog,
+    latestDialog: () => dialog,
     latestActiveTab,
     setDialog,
     setObjectPage,

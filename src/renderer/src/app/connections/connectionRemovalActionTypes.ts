@@ -20,7 +20,7 @@ export interface ConnectionRemovalActions {
 export interface ConnectionRemovalActionRunnerOptions {
   activeTab?: BrowseTabState;
   api: ConnectionRemovalApi;
-  dialog: DialogState;
+  latestDialog(): DialogState;
   applyConfigSnapshot(next: RendererSnapshot): void;
   applySnapshot(next: RendererSnapshot): void;
   cleanupActions: {

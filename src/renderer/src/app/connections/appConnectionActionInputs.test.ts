@@ -10,7 +10,7 @@ import type { BrowserCleanupActions } from "../../components/browser/cleanup/use
 import type { ViewStateActions } from "../../components/browser/view-state/useViewStateActions.js";
 import type { SidebarNavigationActions } from "../../components/chrome/useSidebarNavigationActions.js";
 import type { BucketListNotice } from "../../state/bucketListStore.js";
-import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
+import { getDialogState, type DialogStateUpdater } from "../../state/dialogStore.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
 import { buildConnectionCommandOptions } from "./useAppConnectionActions.js";
 import { buildConnectionEditorOptions } from "./useAppConnectionActions.js";
@@ -38,7 +38,7 @@ describe("appConnectionActionInputs", () => {
     expect(commandInput.setDialog).toBe(options.setters.setDialog);
     expect(manualInput.activeTab).toBe(options.activeTab);
     expect(manualInput.api).toBe(options.api);
-    expect(manualInput.dialog).toBe(options.dialog);
+    expect(manualInput.latestDialog).toBe(options.latestDialog);
     expect(manualInput.applyConfigSnapshot).toBe(options.snapshotActions.applyConfigSnapshot);
     expect(manualInput.chooseBucket).toBe(options.sidebarNavigationActions.chooseBucket);
     expect(manualInput.latestActiveTab).toBe(options.snapshotActions.latestActiveTab);
@@ -63,7 +63,7 @@ describe("appConnectionActionInputs", () => {
 
     expect(editorInput.activeTab).toBe(options.activeTab);
     expect(editorInput.api).toBe(options.api);
-    expect(editorInput.dialog).toBe(options.dialog);
+    expect(editorInput.latestDialog).toBe(options.latestDialog);
     expect(editorInput.applyConfigSnapshot).toBe(options.snapshotActions.applyConfigSnapshot);
     expect(editorInput.latestActiveTab).toBe(options.snapshotActions.latestActiveTab);
     expect(editorInput.loadBuckets).toBe(options.bucketActions.loadBuckets);
@@ -72,7 +72,7 @@ describe("appConnectionActionInputs", () => {
     expect(editorInput.setTestingConnectionId).toBe(options.setters.setTestingConnectionId);
     expect(removalInput.activeTab).toBe(options.activeTab);
     expect(removalInput.api).toBe(options.api);
-    expect(removalInput.dialog).toBe(options.dialog);
+    expect(removalInput.latestDialog).toBe(options.latestDialog);
     expect(removalInput.applyConfigSnapshot).toBe(options.snapshotActions.applyConfigSnapshot);
     expect(removalInput.applySnapshot).toBe(options.snapshotActions.applySnapshot);
     expect(removalInput.cleanupActions).toBe(options.cleanupActions);
@@ -133,7 +133,7 @@ function connectionOptions(): AppConnectionActionBuilderOptions {
     cleanupActions: {
       clearBrowserSelection: vi.fn<() => void>(),
     } as unknown as Pick<BrowserCleanupActions, "clearBrowserSelection">,
-    dialog: { kind: "none" } satisfies DialogState,
+    latestDialog: getDialogState,
     setters: {
       setBuckets: vi.fn<AppStoreLifecycle["setBuckets"]>(),
       setBucketListNotice: vi.fn<(update: BucketListNotice | undefined) => void>(),

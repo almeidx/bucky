@@ -15,7 +15,7 @@ export type BucketListUpdater = BucketSummary[] | ((current: BucketSummary[]) =>
 
 export interface BucketDeleteActionsOptions {
   api: Pick<BuckyApi, "deleteBucket" | "updateConnection" | "updateTab">;
-  dialog: DialogState;
+  latestDialog(): DialogState;
   applyConfigSnapshot(next: RendererSnapshot): void;
   applySnapshot(next: RendererSnapshot): void;
   closeContextMenus(): void;

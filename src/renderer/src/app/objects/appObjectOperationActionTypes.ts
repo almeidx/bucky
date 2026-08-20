@@ -12,7 +12,7 @@ import type { ObjectRenameActions } from "../../components/browser/object-action
 import type { MetadataActions } from "../../components/dialogs/useMetadataActions.js";
 import type { PresignActions } from "../../components/dialogs/usePresignActions.js";
 import type { TagActions } from "../../components/dialogs/useTagActions.js";
-import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
+import type { DialogStateUpdater } from "../../state/dialogStore.js";
 import type { ObjectDetailsUpdater } from "../../state/objectDetailsStore.js";
 import type { ObjectPageState, ObjectPageUpdater } from "../../state/objectPageStore.js";
 
@@ -46,7 +46,6 @@ export interface AppObjectOperationActionsOptions {
   };
   state: {
     activeTab?: BrowseTabState;
-    dialog: DialogState;
     inspector?: HeadObjectDetails;
     page: ObjectPageState;
     selectedRows: ObjectRow[];

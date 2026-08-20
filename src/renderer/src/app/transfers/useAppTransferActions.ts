@@ -8,7 +8,7 @@ import {
   useTransferActions,
   type TransferActions,
 } from "../../components/transfers/useTransferActions.js";
-import { useDialogState, type DialogStateUpdater } from "../../state/dialogStore.js";
+import { getDialogState, type DialogStateUpdater } from "../../state/dialogStore.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
 import { useActiveObjectSelection } from "../../state/objectSelectionStoreSelectors.js";
 
@@ -35,11 +35,10 @@ export function useAppTransferActions({
   snapshotActions,
 }: AppTransferActionsOptions): AppTransferActions {
   const { activeTab, selectedRows } = useActiveObjectSelection();
-  const dialog = useDialogState();
   const transferActions = useTransferActions({
     activeTab,
     api,
-    dialog,
+    latestDialog: getDialogState,
     selectedRows,
     applyDownloadPreferencesSnapshot: snapshotActions.applyDownloadPreferencesSnapshot,
     latestActiveTab: snapshotActions.latestActiveTab,

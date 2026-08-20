@@ -21,21 +21,21 @@ export interface PresignActions {
 
 export interface PresignActionRunnerOptions {
   api: PresignSubmitApi;
-  dialog: DialogState;
   latestActiveTab(): BrowseTabState | undefined;
+  latestDialog(): DialogState;
   setDialog(update: DialogStateUpdater): void;
   setObjectPage(update: ObjectPageUpdater): void;
 }
 
 export function createPresignActions({
   api,
-  dialog,
   latestActiveTab,
+  latestDialog,
   setDialog,
   setObjectPage,
 }: PresignActionRunnerOptions): PresignActions {
   async function confirmPresign(): Promise<void> {
-    const plan = planPresignSubmit(dialog, latestActiveTab());
+    const plan = planPresignSubmit(latestDialog(), latestActiveTab());
     if (plan.kind === "noop") {
       return;
     }

@@ -35,7 +35,7 @@ export interface AppBrowserNavigationCoreActions {
 
 export function useAppBrowserNavigationCoreActions(
   coreOptions: AppBrowserActionsOptions,
-  { activeTab, dialog }: Pick<AppBrowserCoreState, "activeTab" | "dialog">,
+  { activeTab }: Pick<AppBrowserCoreState, "activeTab">,
   {
     directJumpActions,
     objectDetailsActions,
@@ -43,7 +43,7 @@ export function useAppBrowserNavigationCoreActions(
   }: AppBrowserNavigationCoreActionDependencies,
 ): AppBrowserNavigationCoreActions {
   const regionAdoptionActions = useRegionAdoptionConfirmationActions(
-    buildCoreRegionAdoptionOptions(coreOptions, prefixPageListActions, directJumpActions, dialog),
+    buildCoreRegionAdoptionOptions(coreOptions, prefixPageListActions, directJumpActions),
   );
   const viewStateActions = useViewStateActions(buildCoreViewStateOptions(coreOptions, activeTab));
   const browserNavigationActions = useBrowserNavigationActions(

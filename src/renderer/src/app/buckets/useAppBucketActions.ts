@@ -1,6 +1,6 @@
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { BucketListNotice } from "../../state/bucketListStore.js";
-import { type DialogStateUpdater, useDialogState } from "../../state/dialogStore.js";
+import { getDialogState, type DialogStateUpdater } from "../../state/dialogStore.js";
 import type { BrowserRequestController } from "../browser/useBrowserRequestController.js";
 import type { AppStoreLifecycle } from "../store-lifecycle/useAppStoreLifecycle.js";
 import {
@@ -40,10 +40,9 @@ export function useAppBucketActions({
   setters,
   snapshotActions,
 }: AppBucketActionsOptions): AppBucketActions {
-  const dialog = useDialogState();
   const deleteActions = useBucketDeleteActions({
     api,
-    dialog,
+    latestDialog: getDialogState,
     applyConfigSnapshot: snapshotActions.applyConfigSnapshot,
     applySnapshot: snapshotActions.applySnapshot,
     closeContextMenus: contextMenuActions.closeContextMenus,
@@ -66,7 +65,7 @@ export type { BucketDeleteActions };
 
 export function useBucketDeleteActions({
   api,
-  dialog,
+  latestDialog,
   applyConfigSnapshot,
   applySnapshot,
   closeContextMenus,
@@ -87,10 +86,10 @@ export function useBucketDeleteActions({
     applySnapshot,
     cleanupActions,
     closeContextMenus,
-    dialog,
     focusActions,
     invalidateBucketListRequest,
     latestActiveTab,
+    latestDialog,
     latestSnapshot,
     setBucketListNotice,
     setBuckets,

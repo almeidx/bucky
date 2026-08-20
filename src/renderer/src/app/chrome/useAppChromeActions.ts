@@ -1,11 +1,11 @@
 import { useLayoutActions } from "../../components/chrome/useLayoutActions.js";
 import { useDiagnosticsActions } from "../../components/diagnostics/useDiagnosticsActions.js";
 import { useRowSoftCeilingActions } from "../../components/dialogs/useRowSoftCeilingActions.js";
-import { useDialogState } from "../../state/dialogStore.js";
+import { getDialogState } from "../../state/dialogStore.js";
 import {
+  getRendererRowSoftCeiling,
   useRendererConnections,
   useRendererLayout,
-  useRendererRowSoftCeiling,
 } from "../../state/rendererSnapshotStore.js";
 import { useBucketListActions } from "../buckets/useBucketListActions.js";
 import type { AppChromeActions, AppChromeActionsOptions } from "./appChromeActionTypes.js";
@@ -21,10 +21,8 @@ export function useAppChromeActions({
   setters,
   snapshotActions,
 }: AppChromeActionsOptions): AppChromeActions {
-  const dialog = useDialogState();
   const connections = useRendererConnections();
   const layout = useRendererLayout();
-  const rowSoftCeiling = useRendererRowSoftCeiling();
   const layoutActions = useLayoutActions({
     api,
     layout,
@@ -46,8 +44,8 @@ export function useAppChromeActions({
   });
   const rowSoftCeilingActions = useRowSoftCeilingActions({
     api,
-    dialog,
-    rowSoftCeiling,
+    latestDialog: getDialogState,
+    latestRowSoftCeiling: getRendererRowSoftCeiling,
     applyRowSoftCeilingSnapshot: snapshotActions.applyRowSoftCeilingSnapshot,
     setDialog: setters.setDialog,
     setObjectPage: setters.setObjectPage,

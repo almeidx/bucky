@@ -15,6 +15,8 @@ import type {
   TransferId,
   TransferItem,
 } from "../../../../shared/types.js";
+import { openCommandPalette } from "../../state/commandPaletteStore.js";
+import { setDialog } from "../../state/dialogStore.js";
 import { setLoadAllRequest, setPageListRequest } from "../../state/requestLifecycleStore.js";
 import { setTransfers } from "../../state/transferActivityStore.js";
 import { installAppTestHooks, renderWithMockApi } from "../../test/appTestHarness.js";
@@ -189,6 +191,16 @@ describe("app render isolation", () => {
       ...noRenders,
       transferDrawer: 1,
     });
+  });
+
+  // The dialog and the palette render themselves from their own subscriptions,
+  // so nothing outside them has to re-render to put them on screen.
+  it("re-renders nothing outside the overlay when a dialog opens", async () => {
+    expect(await measure(() => setDialog({ kind: "connection" }))).toEqual(noRenders);
+  });
+
+  it("re-renders nothing outside the overlay when the command palette opens", async () => {
+    expect(await measure(() => openCommandPalette())).toEqual(noRenders);
   });
 });
 
