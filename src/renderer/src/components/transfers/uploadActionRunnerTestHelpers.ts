@@ -59,8 +59,8 @@ export function createHarness(
   const actions = createUploadActionRunner({
     activeTab,
     api,
-    dialog,
     latestActiveTab,
+    latestDialog: () => dialog,
     setDialog,
     setObjectPage,
   });

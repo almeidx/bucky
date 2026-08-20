@@ -53,7 +53,7 @@ export function createHarness(
     activeTab: active,
     api,
     applyOptimisticDelete,
-    dialog,
+    latestDialog: () => dialog,
     inspector: options.inspector,
     latestActiveTab,
     selectedRows: options.selectedRows ?? [objectRow, prefixRow],

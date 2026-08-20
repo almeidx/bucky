@@ -11,8 +11,8 @@ export type UploadApi = UploadActionRunnerApi & Pick<BuckyApi, "droppedFilePaths
 interface UploadActionsOptions {
   activeTab?: BrowseTabState;
   api: UploadApi;
-  dialog: DialogState;
   latestActiveTab(): BrowseTabState | undefined;
+  latestDialog(): DialogState;
   setDialog(update: DialogStateUpdater): void;
   setDraggingUpload(update: boolean): void;
   setObjectPage(update: ObjectPageUpdater): void;
@@ -26,8 +26,8 @@ export interface UploadActions extends UploadDropActions {
 export function useUploadActions({
   activeTab,
   api,
-  dialog,
   latestActiveTab,
+  latestDialog,
   setDialog,
   setDraggingUpload,
   setObjectPage,
@@ -35,8 +35,8 @@ export function useUploadActions({
   const uploadActionRunner = createUploadActionRunner({
     activeTab,
     api,
-    dialog,
     latestActiveTab,
+    latestDialog,
     setDialog,
     setObjectPage,
   });

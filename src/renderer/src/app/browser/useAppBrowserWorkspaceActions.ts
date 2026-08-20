@@ -68,11 +68,9 @@ export function useAppBrowserWorkspaceActions(
 function useAppBrowserLoadAllWorkspaceActions(
   options: AppBrowserActionsOptions,
   coreActions: AppBrowserCoreActions,
-  { activeTab, dialog, page }: Pick<AppBrowserWorkspaceState, "activeTab" | "dialog" | "page">,
+  { activeTab, page }: Pick<AppBrowserWorkspaceState, "activeTab" | "page">,
 ): LoadAllActions {
-  return useLoadAllActions(
-    buildWorkspaceLoadAllOptions(options, coreActions, dialog, page, activeTab),
-  );
+  return useLoadAllActions(buildWorkspaceLoadAllOptions(options, coreActions, page, activeTab));
 }
 
 function useAppBrowserSelectionWorkspaceActions(

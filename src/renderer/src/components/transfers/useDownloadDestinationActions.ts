@@ -12,27 +12,15 @@ export type { DownloadDestinationActions, DownloadDestinationApi };
 
 interface DownloadDestinationActionsOptions {
   api: DownloadDestinationApi;
-  dialog: DialogState;
-  snapshot?: RendererSnapshot;
   closeStaleDownloadDialog: DownloadStaleGuards["closeStaleDownloadDialog"];
+  latestDialog(): DialogState;
+  latestSnapshot(): RendererSnapshot | undefined;
   setDialog(update: DialogStateUpdater): void;
   setObjectPage(update: ObjectPageUpdater): void;
 }
 
-export function useDownloadDestinationActions({
-  api,
-  dialog,
-  snapshot,
-  closeStaleDownloadDialog,
-  setDialog,
-  setObjectPage,
-}: DownloadDestinationActionsOptions): DownloadDestinationActions {
-  return createDownloadDestinationActions({
-    api,
-    closeStaleDownloadDialog,
-    dialog,
-    setDialog,
-    setObjectPage,
-    snapshot,
-  });
+export function useDownloadDestinationActions(
+  options: DownloadDestinationActionsOptions,
+): DownloadDestinationActions {
+  return createDownloadDestinationActions(options);
 }

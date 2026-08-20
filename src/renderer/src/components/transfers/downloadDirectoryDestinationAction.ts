@@ -9,20 +9,21 @@ type DownloadDirectoryDestinationActionOptions = DownloadDestinationActionsOptio
 
 export function createDownloadDirectoryDestinationAction({
   api,
-  dialog,
-  snapshot,
   closeStaleDownloadDialog,
+  latestDialog,
+  latestSnapshot,
   setDialog,
   setObjectPage,
 }: DownloadDirectoryDestinationActionOptions): () => Promise<void> {
   return async function chooseDownloadDestination(): Promise<void> {
+    const dialog = latestDialog();
     if (dialog.kind !== "download") {
       return;
     }
     const source = dialog.source;
     try {
       const destination = await api.chooseDirectory(
-        downloadDirectoryPickerDefault(dialog, snapshot?.config.defaultDownloadDirectory),
+        downloadDirectoryPickerDefault(dialog, latestSnapshot()?.config.defaultDownloadDirectory),
       );
       if (closeStaleDownloadDialog(source)) {
         return;

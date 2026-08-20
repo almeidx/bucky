@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { BrowseTabState } from "../../../../shared/types.js";
 import type { ObjectDetailsActions } from "../../components/browser/details/useObjectDetailsActions.js";
-import type { DialogState } from "../../state/dialogStore.js";
+import { getDialogState } from "../../state/dialogStore.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
 import type { DirectJumpActions } from "../direct-jump/useDirectJumpActions.js";
 import type { PrefixPageListActions } from "../prefixes/prefixPageListTypes.js";
@@ -32,7 +32,6 @@ import {
 } from "./appBrowserActionInputsTestHelpers.js";
 
 describe("app browser core action input builders", () => {
-  const dialog: DialogState = { kind: "none" };
   let options: AppBrowserActionsOptions;
   let tab: BrowseTabState;
   let page: ObjectPageState;
@@ -91,19 +90,16 @@ describe("app browser core action input builders", () => {
     {
       name: "region-adoption",
       project: () =>
-        projection(
-          buildCoreRegionAdoptionOptions(options, prefixPageListActions, jumpActions, dialog),
-          {
-            api: options.api,
-            dialog,
-            applyConfigSnapshot: options.snapshotActions.applyConfigSnapshot,
-            jumpPathFromTab: jumpActions.jumpPathFromTab,
-            latestActiveTab: options.snapshotActions.latestActiveTab,
-            refreshPrefix: prefixPageListActions.refreshPrefix,
-            setDialog: options.setters.setDialog,
-            setObjectPage: options.setters.setObjectPage,
-          },
-        ),
+        projection(buildCoreRegionAdoptionOptions(options, prefixPageListActions, jumpActions), {
+          api: options.api,
+          latestDialog: getDialogState,
+          applyConfigSnapshot: options.snapshotActions.applyConfigSnapshot,
+          jumpPathFromTab: jumpActions.jumpPathFromTab,
+          latestActiveTab: options.snapshotActions.latestActiveTab,
+          refreshPrefix: prefixPageListActions.refreshPrefix,
+          setDialog: options.setters.setDialog,
+          setObjectPage: options.setters.setObjectPage,
+        }),
     },
     {
       name: "view-state",

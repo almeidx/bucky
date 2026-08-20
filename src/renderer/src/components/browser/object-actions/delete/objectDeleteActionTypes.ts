@@ -19,8 +19,8 @@ export interface ObjectDeleteActions {
 export interface ObjectDeleteActionsOptions {
   activeTab?: BrowseTabState;
   api: ObjectDeleteApi;
-  dialog: DialogState;
   inspector?: HeadObjectDetails;
+  latestDialog(): DialogState;
   selectedRows: ObjectRow[];
   applyOptimisticDelete: OptimisticDeleteActions["applyOptimisticDelete"];
   latestActiveTab(): BrowseTabState | undefined;

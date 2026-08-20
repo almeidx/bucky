@@ -12,30 +12,16 @@ export type { DownloadConfirmationActions, DownloadConfirmationApi };
 
 interface DownloadConfirmationActionsOptions {
   api: DownloadConfirmationApi;
-  dialog: DialogState;
-  snapshot?: RendererSnapshot;
+  latestDialog(): DialogState;
+  latestSnapshot(): RendererSnapshot | undefined;
   applyDownloadPreferencesSnapshot(next: RendererSnapshot): void;
   staleGuards: DownloadStaleGuards;
   setDialog(update: DialogStateUpdater): void;
   setObjectPage(update: ObjectPageUpdater): void;
 }
 
-export function useDownloadConfirmationActions({
-  api,
-  dialog,
-  snapshot,
-  applyDownloadPreferencesSnapshot,
-  staleGuards,
-  setDialog,
-  setObjectPage,
-}: DownloadConfirmationActionsOptions): DownloadConfirmationActions {
-  return createDownloadConfirmationActions({
-    api,
-    applyDownloadPreferencesSnapshot,
-    dialog,
-    setDialog,
-    setObjectPage,
-    snapshot,
-    staleGuards,
-  });
+export function useDownloadConfirmationActions(
+  options: DownloadConfirmationActionsOptions,
+): DownloadConfirmationActions {
+  return createDownloadConfirmationActions(options);
 }

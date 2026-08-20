@@ -234,7 +234,7 @@ function createHarness(
     activeTab: tab,
     api,
     closeContextMenus,
-    dialog,
+    latestDialog: () => dialog,
     latestActiveTab: options.latestActiveTab ?? (() => tab),
     page,
     setDialog,

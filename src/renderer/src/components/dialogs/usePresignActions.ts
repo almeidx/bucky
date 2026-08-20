@@ -8,12 +8,6 @@ type PresignActionsOptions = PresignActionRunnerOptions;
 
 export type { PresignActions } from "./presignSubmitActionRunner.js";
 
-export function usePresignActions({
-  api,
-  dialog,
-  latestActiveTab,
-  setDialog,
-  setObjectPage,
-}: PresignActionsOptions): PresignActions {
-  return createPresignActions({ api, dialog, latestActiveTab, setDialog, setObjectPage });
+export function usePresignActions(options: PresignActionsOptions): PresignActions {
+  return createPresignActions(options);
 }

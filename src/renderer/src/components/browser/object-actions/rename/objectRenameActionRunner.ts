@@ -27,7 +27,7 @@ export interface ObjectRenameConfirmationActions {
 
 export interface ObjectRenameActionRunnerOptions {
   api: ObjectRenameApi;
-  dialog: DialogState;
+  latestDialog(): DialogState;
   applyOptimisticSingleObjectRename: OptimisticRenameActions["applyOptimisticSingleObjectRename"];
   latestActiveTab(): BrowseTabState | undefined;
   setDialog(update: DialogStateUpdater): void;
@@ -36,13 +36,14 @@ export interface ObjectRenameActionRunnerOptions {
 
 export function createObjectRenameActionRunner({
   api,
-  dialog,
+  latestDialog,
   applyOptimisticSingleObjectRename,
   latestActiveTab,
   setDialog,
   setObjectPage,
 }: ObjectRenameActionRunnerOptions): ObjectRenameConfirmationActions {
   async function confirmRename(): Promise<void> {
+    const dialog = latestDialog();
     if (dialog.kind !== "rename") {
       return;
     }

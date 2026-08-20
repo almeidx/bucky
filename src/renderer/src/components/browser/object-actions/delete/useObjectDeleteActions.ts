@@ -29,7 +29,7 @@ type FocusUpdater<T extends number | string> =
 interface DeleteActionsOptions {
   activeTab?: BrowseTabState;
   api: Pick<BuckyApi, "bucketVersioning" | "startDelete" | "updateTab">;
-  dialog: DialogState;
+  latestDialog(): DialogState;
   focusActions: {
     setFocusedRowId(update: FocusUpdater<string>): void;
     setSelectedIndexAnchor(update: FocusUpdater<number>): void;
@@ -50,7 +50,7 @@ interface DeleteActionsOptions {
 export function useObjectDeleteActions({
   activeTab,
   api,
-  dialog,
+  latestDialog,
   focusActions,
   inspector,
   page,
@@ -81,8 +81,8 @@ export function useObjectDeleteActions({
     activeTab,
     api,
     applyOptimisticDelete,
-    dialog,
     inspector,
+    latestDialog,
     latestActiveTab,
     selectedRows,
     setDialog,

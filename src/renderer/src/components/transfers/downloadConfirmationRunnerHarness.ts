@@ -55,13 +55,14 @@ export function createHarness(
   };
   const applyDownloadPreferencesSnapshot = vi.fn<(next: RendererSnapshot) => void>();
   const setDialog = vi.fn<(update: DialogStateUpdater) => void>();
+  const dialog = options.dialog ?? downloadDialog();
   const actions = createDownloadConfirmationActions({
     api,
     applyDownloadPreferencesSnapshot,
-    dialog: options.dialog ?? downloadDialog(),
+    latestDialog: () => dialog,
+    latestSnapshot: () => options.snapshot,
     setDialog,
     setObjectPage,
-    snapshot: options.snapshot,
     staleGuards,
   });
 

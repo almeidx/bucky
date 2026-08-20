@@ -18,8 +18,8 @@ export type UploadActionRunnerApi = UploadRequestActionApi & UploadConfirmAction
 interface UploadActionRunnerOptions {
   activeTab?: BrowseTabState;
   api: UploadActionRunnerApi;
-  dialog: DialogState;
   latestActiveTab(): BrowseTabState | undefined;
+  latestDialog(): DialogState;
   setDialog(update: DialogStateUpdater): void;
   setObjectPage(update: ObjectPageUpdater): void;
 }
@@ -32,8 +32,8 @@ export interface UploadActionRunner {
 export function createUploadActionRunner({
   activeTab,
   api,
-  dialog,
   latestActiveTab,
+  latestDialog,
   setDialog,
   setObjectPage,
 }: UploadActionRunnerOptions): UploadActionRunner {
@@ -60,7 +60,7 @@ export function createUploadActionRunner({
   async function confirmUpload(): Promise<void> {
     await runUploadConfirmAction({
       api,
-      dialog,
+      dialog: latestDialog(),
       latestActiveTab,
       setDialog,
       setObjectPage,

@@ -23,7 +23,7 @@ export interface ManualBucketActions {
 export interface ManualBucketActionRunnerOptions {
   activeTab?: BrowseTabState;
   api: ManualBucketApi;
-  dialog: DialogState;
+  latestDialog(): DialogState;
   applyConfigSnapshot(next: RendererSnapshot): void;
   chooseBucket(bucket: string): Promise<void>;
   latestActiveTab(): BrowseTabState | undefined;

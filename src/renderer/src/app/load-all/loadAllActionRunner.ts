@@ -23,7 +23,7 @@ import type {
 export function createLoadAllActions({
   activeTab,
   api,
-  dialog,
+  latestDialog,
   page,
   loadAllRequests,
   isRowSoftCeilingReached,
@@ -46,7 +46,7 @@ export function createLoadAllActions({
   };
   const cancelLoadAllRows = createCancelLoadAllAction({ api, loadAllRequests, setObjectPage });
   const confirmLoadAll = createConfirmLoadAllAction({
-    dialog,
+    latestDialog,
     runnerDependencies,
     setDialog,
     updateViewState,
@@ -99,23 +99,23 @@ async function cancelListPrefixRequest(
 }
 
 interface LoadAllConfirmActionOptions {
-  dialog: DialogState;
+  latestDialog(): DialogState;
   runnerDependencies: LoadAllRunnerDependencies;
   setDialog(update: DialogStateUpdater): void;
   updateViewState(patch: Partial<BrowseTabState>, failureLabel: string): Promise<boolean>;
 }
 
 function createConfirmLoadAllAction({
-  dialog,
+  latestDialog,
   runnerDependencies,
   setDialog,
   updateViewState,
 }: LoadAllConfirmActionOptions) {
   return async function confirmLoadAll(): Promise<void> {
-    if (dialog.kind !== "load-all") {
+    const intent = latestDialog();
+    if (intent.kind !== "load-all") {
       return;
     }
-    const intent = dialog;
     setDialog({ kind: "none" });
     if (!isActiveDialogSource(runnerDependencies.latestActiveTab(), intent.source)) {
       showStaleLoadAllStatus(runnerDependencies);
@@ -167,7 +167,7 @@ export type LoadAllActionApi = LoadAllRunnerDependencies["api"] & {
 export interface LoadAllActionRunnerOptions extends Omit<LoadAllRunnerDependencies, "api"> {
   activeTab?: BrowseTabState;
   api: LoadAllActionApi;
-  dialog: DialogState;
+  latestDialog(): DialogState;
   setDialog(update: DialogStateUpdater): void;
   updateViewState(patch: Partial<BrowseTabState>, failureLabel: string): Promise<boolean>;
 }

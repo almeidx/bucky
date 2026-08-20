@@ -5,7 +5,7 @@ import type {
 } from "../../components/browser/details/useObjectDetailsActions.js";
 import type { useBrowserNavigationActions } from "../../components/browser/navigation/useBrowserNavigationActions.js";
 import type { useViewStateActions } from "../../components/browser/view-state/useViewStateActions.js";
-import type { DialogState } from "../../state/dialogStore.js";
+import { getDialogState } from "../../state/dialogStore.js";
 import type {
   DirectJumpActions,
   useDirectJumpActions,
@@ -102,11 +102,10 @@ export function buildCoreRegionAdoptionOptions(
   { api, setters, snapshotActions }: AppBrowserActionsOptions,
   { refreshPrefix }: Pick<PrefixPageListActions, "refreshPrefix">,
   { jumpPathFromTab }: Pick<DirectJumpActions, "jumpPathFromTab">,
-  dialog: DialogState,
 ): RegionAdoptionOptions {
   return {
     api,
-    dialog,
+    latestDialog: getDialogState,
     applyConfigSnapshot: snapshotActions.applyConfigSnapshot,
     jumpPathFromTab,
     latestActiveTab: snapshotActions.latestActiveTab,

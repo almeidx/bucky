@@ -14,7 +14,7 @@ import {
 
 export function createSaveManualBucketAction({
   api,
-  dialog,
+  latestDialog,
   applyConfigSnapshot,
   chooseBucket,
   latestActiveTab,
@@ -32,6 +32,7 @@ export function createSaveManualBucketAction({
   }
 
   return async function saveManualBucket(openAfterSave = false): Promise<void> {
+    const dialog = latestDialog();
     if (dialog.kind !== "manual-bucket") {
       return;
     }

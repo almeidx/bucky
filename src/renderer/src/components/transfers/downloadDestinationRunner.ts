@@ -8,30 +8,11 @@ import { createDownloadFileDestinationAction } from "./downloadFileDestinationAc
 
 export type { DownloadDestinationActions, DownloadDestinationApi };
 
-export function createDownloadDestinationActions({
-  api,
-  dialog,
-  snapshot,
-  closeStaleDownloadDialog,
-  setDialog,
-  setObjectPage,
-}: DownloadDestinationActionsOptions): DownloadDestinationActions {
+export function createDownloadDestinationActions(
+  options: DownloadDestinationActionsOptions,
+): DownloadDestinationActions {
   return {
-    chooseDownloadDestination: createDownloadDirectoryDestinationAction({
-      api,
-      closeStaleDownloadDialog,
-      dialog,
-      setDialog,
-      setObjectPage,
-      snapshot,
-    }),
-    chooseDownloadFileDestination: createDownloadFileDestinationAction({
-      api,
-      closeStaleDownloadDialog,
-      dialog,
-      setDialog,
-      setObjectPage,
-      snapshot,
-    }),
+    chooseDownloadDestination: createDownloadDirectoryDestinationAction(options),
+    chooseDownloadFileDestination: createDownloadFileDestinationAction(options),
   };
 }

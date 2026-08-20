@@ -84,7 +84,7 @@ export function createHarness(
   const actions = createLoadAllActions({
     activeTab: active,
     api,
-    dialog,
+    latestDialog: () => dialog,
     page,
     loadAllRequests,
     isRowSoftCeilingReached: options.isRowSoftCeilingReached ?? (() => false),

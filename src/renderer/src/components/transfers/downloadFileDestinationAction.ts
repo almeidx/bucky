@@ -9,20 +9,21 @@ type DownloadFileDestinationActionOptions = DownloadDestinationActionsOptions;
 
 export function createDownloadFileDestinationAction({
   api,
-  dialog,
-  snapshot,
   closeStaleDownloadDialog,
+  latestDialog,
+  latestSnapshot,
   setDialog,
   setObjectPage,
 }: DownloadFileDestinationActionOptions): () => Promise<void> {
   return async function chooseDownloadFileDestination(): Promise<void> {
+    const dialog = latestDialog();
     if (dialog.kind !== "download" || dialog.keys.length !== 1 || dialog.prefixes.length > 0) {
       return;
     }
     const source = dialog.source;
     try {
       const destination = await api.chooseSavePath(
-        downloadFilePickerDefault(dialog, snapshot?.config.defaultDownloadDirectory),
+        downloadFilePickerDefault(dialog, latestSnapshot()?.config.defaultDownloadDirectory),
       );
       if (closeStaleDownloadDialog(source)) {
         return;

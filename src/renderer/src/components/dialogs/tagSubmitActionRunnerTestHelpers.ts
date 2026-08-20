@@ -41,7 +41,7 @@ export function createTagHarness(
   });
   const actions = createTagActions({
     api,
-    dialog,
+    latestDialog: () => dialog,
     latestActiveTab,
     setDialog,
     setObjectPage,

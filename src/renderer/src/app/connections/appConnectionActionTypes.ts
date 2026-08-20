@@ -35,7 +35,7 @@ export interface AppConnectionActionsOptions {
 
 export interface AppConnectionActionBuilderOptions extends AppConnectionActionsOptions {
   activeTab?: BrowseTabState;
-  dialog: DialogState;
+  latestDialog(): DialogState;
 }
 
 export interface AppConnectionActions {

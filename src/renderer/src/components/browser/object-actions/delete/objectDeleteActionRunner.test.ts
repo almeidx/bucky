@@ -7,6 +7,7 @@ import {
   activeTab,
   connectionId,
   objectRow,
+  operationReport,
   prefixRow,
   source,
 } from "./objectDeleteActionRunnerTestFixtures.js";
@@ -254,9 +255,15 @@ describe("objectDeleteActionRunner confirm", () => {
 
   it("preserves newer delete dialogs when closing the completed request", async () => {
     const newerDialog = prefixDialog();
-    const harness = createHarness({ dialog: objectDialog() });
-
-    harness.setDialog(newerDialog);
+    const harness = createHarness({
+      dialog: objectDialog(),
+      api: {
+        startDelete: vi.fn<StartDelete>(async () => {
+          harness.setDialog(newerDialog);
+          return operationReport();
+        }),
+      },
+    });
 
     await harness.actions.confirmDelete();
 

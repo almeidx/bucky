@@ -22,7 +22,7 @@ export type FocusUpdater<T extends number | string> =
 export interface ObjectRenameActionsOptions {
   activeTab?: BrowseTabState;
   api: ObjectRenameApi & OptimisticRenameApi;
-  dialog: DialogState;
+  latestDialog(): DialogState;
   focusActions: {
     setFocusedRowId(update: FocusUpdater<string>): void;
     setSelectedIndexAnchor(update: FocusUpdater<number>): void;

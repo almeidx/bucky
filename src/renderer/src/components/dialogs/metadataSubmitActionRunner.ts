@@ -23,21 +23,21 @@ export interface MetadataActions {
 
 export interface MetadataActionRunnerOptions {
   api: MetadataSubmitApi;
-  dialog: DialogState;
   latestActiveTab(): BrowseTabState | undefined;
+  latestDialog(): DialogState;
   setDialog(update: DialogStateUpdater): void;
   setObjectPage(update: ObjectPageUpdater): void;
 }
 
 export function createMetadataActions({
   api,
-  dialog,
   latestActiveTab,
+  latestDialog,
   setDialog,
   setObjectPage,
 }: MetadataActionRunnerOptions): MetadataActions {
   async function confirmMetadata(): Promise<void> {
-    const plan = planMetadataSubmit(dialog, latestActiveTab());
+    const plan = planMetadataSubmit(latestDialog(), latestActiveTab());
     if (plan.kind === "noop") {
       return;
     }

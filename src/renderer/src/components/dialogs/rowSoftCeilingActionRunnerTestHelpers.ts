@@ -35,8 +35,8 @@ export function createHarness(
   });
   const actions = createRowSoftCeilingActions({
     api,
-    dialog,
-    rowSoftCeiling: options.rowSoftCeiling,
+    latestDialog: () => dialog,
+    latestRowSoftCeiling: () => options.rowSoftCeiling,
     applyRowSoftCeilingSnapshot,
     setDialog,
     setObjectPage,

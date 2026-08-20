@@ -13,7 +13,7 @@ import {
 
 export function createRegionAdoptionConfirmationActions({
   api,
-  dialog,
+  latestDialog,
   applyConfigSnapshot,
   jumpPathFromTab,
   latestActiveTab,
@@ -28,10 +28,10 @@ export function createRegionAdoptionConfirmationActions({
   };
 
   async function confirmRegionAdoption(): Promise<void> {
-    if (dialog.kind !== "region-mismatch") {
+    const regionDialog = latestDialog();
+    if (regionDialog.kind !== "region-mismatch") {
       return;
     }
-    const regionDialog = dialog;
     let next: RendererSnapshot;
     try {
       next = await api.rememberBucketRegion(
@@ -131,7 +131,7 @@ export interface RegionAdoptionConfirmationActions {
 
 export interface RegionAdoptionActionRunnerOptions {
   api: RegionAdoptionApi;
-  dialog: DialogState;
+  latestDialog(): DialogState;
   applyConfigSnapshot(next: RendererSnapshot): void;
   jumpPathFromTab(
     tab: BrowseTabState,
