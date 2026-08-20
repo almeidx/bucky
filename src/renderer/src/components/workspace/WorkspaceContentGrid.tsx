@@ -1,6 +1,5 @@
 import type { ReactElement } from "react";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "#components/ui/resizable";
-import { useObjectPageState } from "../../state/objectPageStore.js";
 import {
   useRendererActiveTab,
   useRendererInspectorOpen,
@@ -19,7 +18,6 @@ interface WorkspaceContentGridProps {
 export function WorkspaceContentGrid({ actions, refs }: WorkspaceContentGridProps): ReactElement {
   const browser = useBrowserViewModel();
   const inspectorOpen = useRendererInspectorOpen();
-  const page = useObjectPageState();
   const tab = useRendererActiveTab();
   const { containerRef, horizontalInspector } = useWorkspaceInspectorOrientation();
   const inspectorPanel = (
@@ -51,7 +49,6 @@ export function WorkspaceContentGrid({ actions, refs }: WorkspaceContentGridProp
           emptyRefreshLabel={browser.emptyRefreshLabel}
           focusedRowId={browser.focusedVisibleRowId}
           focusedTableRef={refs.tableRef}
-          page={page}
           rows={browser.visibleRows}
           selectedRowCount={browser.selectedRows.length}
           selectedRowIds={browser.selectedRowIdSet}
