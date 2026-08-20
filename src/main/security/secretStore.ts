@@ -1,6 +1,6 @@
 import type { SafeStorage } from "electron";
 import { PLAINTEXT_CONSENT_REQUIRED_ERROR, SERVICE_NAME } from "../../shared/constants.js";
-import { nowIso } from "../../shared/model.js";
+import { nowIso } from "../../shared/modelDefaults.js";
 import type {
   ConnectionMetadata,
   SecretPayload,

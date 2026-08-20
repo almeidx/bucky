@@ -7,7 +7,7 @@ import type {
 } from "../../../../shared/types.js";
 import type { BucketListNotice } from "../../state/bucketListStore.js";
 import type { ConnectionDialogSource } from "../../state/dialogSources.js";
-import { isActiveConnectionDialogSource } from "../../utils/appHelpers.js";
+import { isActiveConnectionDialogSource } from "../../state/dialogSourceActiveGuards.js";
 import {
   bucketDiscoveryFailedNotice,
   bucketDiscoveryFailureBuckets,

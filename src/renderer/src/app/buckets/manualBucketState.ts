@@ -1,5 +1,6 @@
 import type { BrowseTabState, RendererConnectionMetadata } from "../../../../shared/types.js";
-import { connectionDialogSourceFromTab, userActionErrorMessage } from "../../utils/appHelpers.js";
+import { userActionErrorMessage } from "../state/appErrorState.js";
+import { connectionDialogSourceFromTab } from "../../state/dialogSourceFactories.js";
 import { normalizeManualBucketName } from "../../components/dialogs/dialogHelpers.js";
 import type { DialogState } from "../../state/dialogStore.js";
 import type { ManualBucketDialogOrigin } from "../../state/dialogConnectionState.js";

@@ -4,7 +4,7 @@ import type {
   ListPrefixInput,
   ListPrefixResult,
 } from "../../shared/types.js";
-import type { S3OperationOptions } from "./s3AdapterInputs.js";
+import type { S3OperationOptions } from "./s3AdapterIdentityInputs.js";
 import type { S3AdapterFacadeBoundary, S3AdapterRuntime } from "./s3AdapterRuntime.js";
 import { deleteBucketOperation, headBucketOperation } from "./s3BucketOperations.js";
 import { listBucketsOperation } from "./s3BucketDiscoveryOperations.js";

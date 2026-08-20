@@ -1,6 +1,6 @@
-import { formatCount } from "../../../../shared/model.js";
+import { formatCount } from "../../../../shared/modelFormatting.js";
 import type { ListPrefixResult } from "../../../../shared/types.js";
-import { userActionErrorMessage } from "../../utils/appHelpers.js";
+import { userActionErrorMessage } from "../state/appErrorState.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
 
 export const STALE_DIRECT_JUMP_STATUS = "Path context changed. Submit the path again to continue.";

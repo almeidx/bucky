@@ -1,5 +1,6 @@
 import type { BrowseTabState, RendererSnapshot, TransferItem } from "../../../../shared/types.js";
-import { connectionDialogSourceFromTab, userActionErrorMessage } from "../../utils/appHelpers.js";
+import { userActionErrorMessage } from "../state/appErrorState.js";
+import { connectionDialogSourceFromTab } from "../../state/dialogSourceFactories.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
 import type {
   ReportsUpdater,

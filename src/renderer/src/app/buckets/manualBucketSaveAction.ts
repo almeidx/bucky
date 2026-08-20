@@ -1,8 +1,6 @@
-import {
-  isActiveConnectionDialogSource,
-  isActiveConnectionDialogSourceInState,
-  userActionErrorMessage,
-} from "../../utils/appHelpers.js";
+import { userActionErrorMessage } from "../state/appErrorState.js";
+import { isActiveConnectionDialogSource } from "../../state/dialogSourceActiveGuards.js";
+import { isActiveConnectionDialogSourceInState } from "../../state/dialogSourceStateGuards.js";
 import type {
   ManualBucketActionRunnerOptions,
   ManualBucketActions,

@@ -1,5 +1,6 @@
-import { isBucketVersioningVisible } from "../../../../../../shared/model.js";
-import { dialogSourceFromTab, isActiveDialogSource } from "../../../../utils/appHelpers.js";
+import { isBucketVersioningVisible } from "../../../../../../shared/modelIntegrity.js";
+import { isActiveDialogSource } from "../../../../state/dialogSourceActiveGuards.js";
+import { dialogSourceFromTab } from "../../../../state/dialogSourceFactories.js";
 import type { ObjectDeleteActions, ObjectDeleteActionsOptions } from "./objectDeleteActionTypes.js";
 import { createConfirmObjectDeleteAction } from "./objectDeleteConfirmActions.js";
 import {

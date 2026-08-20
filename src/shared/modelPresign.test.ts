@@ -1,11 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_PRESIGN_SECONDS } from "./constants.js";
-import {
-  clampPresignExpiry,
-  contentDispositionForFilename,
-  formatBytes,
-  formatDuration,
-} from "./model.js";
+import { contentDispositionForFilename, formatBytes, formatDuration } from "./modelFormatting.js";
+import { clampPresignExpiry } from "./modelPresign.js";
 import type { PresignRequest } from "./types.js";
 
 describe("shared model presign helpers", () => {

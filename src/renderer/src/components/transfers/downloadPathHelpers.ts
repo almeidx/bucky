@@ -1,4 +1,4 @@
-import { localRelativePathForKey } from "../../../../shared/model.js";
+import { localRelativePathForKey } from "../../../../shared/modelLocalPaths.js";
 import type { DownloadRequest } from "../../../../shared/types.js";
 
 export function suggestedDownloadFilePath(

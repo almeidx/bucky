@@ -1,8 +1,8 @@
-import { escapeKeyForDisplay } from "../../../../../../shared/model.js";
+import { escapeKeyForDisplay } from "../../../../../../shared/modelObjectRows.js";
 import type { HeadObjectDetails, ObjectRow, RenamePlan } from "../../../../../../shared/types.js";
 import type { RenameDialogState } from "../../../../state/dialogStore.js";
 import type { ObjectDetailsUpdater } from "../../../../state/objectDetailsStore.js";
-import { isActiveDialogSource } from "../../../../utils/appHelpers.js";
+import { isActiveDialogSource } from "../../../../state/dialogSourceActiveGuards.js";
 import type {
   OptimisticRenameActions,
   OptimisticRenameActionsOptions,

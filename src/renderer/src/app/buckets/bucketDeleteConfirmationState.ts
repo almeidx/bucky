@@ -4,7 +4,7 @@ import type {
   RendererSnapshot,
   UpdateConnectionInput,
 } from "../../../../shared/types.js";
-import { isActiveConnectionDialogSource } from "../../utils/appHelpers.js";
+import { isActiveConnectionDialogSource } from "../../state/dialogSourceActiveGuards.js";
 import { isLocalPinnedBucketRemoval } from "../../components/dialogs/dialogHelpers.js";
 import type { ConnectionDialogSource } from "../../state/dialogSources.js";
 import type { DialogState } from "../../state/dialogStore.js";

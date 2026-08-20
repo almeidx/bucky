@@ -26,7 +26,7 @@ import {
   activeBucketClearFailureStatus,
   deleteBucketFailureStatus,
   deletedBucketStatus,
-} from "./bucketDeleteState.js";
+} from "./bucketDeleteStatusState.js";
 
 const notEmptyFailure =
   "Delete bucket failed: Bucket is not empty. Remove all objects, object versions, and delete markers, then retry.";

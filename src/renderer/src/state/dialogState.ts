@@ -1,4 +1,4 @@
-import type { estimateLoadAll } from "../../../shared/model.js";
+import type { estimateLoadAll } from "../../../shared/modelPlans.js";
 import type {
   ConflictPolicy,
   DownloadRequest,

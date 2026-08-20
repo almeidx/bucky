@@ -1,5 +1,6 @@
-import { PROVIDER_TEMPLATES } from "../shared/providers.js";
-import { createObjectKey, makeObjectRow } from "../shared/model.js";
+import { PROVIDER_TEMPLATES } from "../shared/providerTemplates.js";
+import { createObjectKey } from "../shared/modelCreateObject.js";
+import { makeObjectRow } from "../shared/modelObjectRows.js";
 import type { LocalUploadEntry, NormalizedError } from "../shared/types.js";
 import type { BuckyApi } from "./api.js";
 import {
@@ -9,7 +10,7 @@ import {
   makeListPrefixResult,
   makePresignResult,
   makePreviewResult,
-} from "./e2eMockFixtures.js";
+} from "./e2eMockObjectFixtures.js";
 import { createE2eMockStartupSnapshot } from "./e2eMockStartup.js";
 import {
   delayE2eImport,

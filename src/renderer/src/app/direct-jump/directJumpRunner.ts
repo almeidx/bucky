@@ -5,7 +5,7 @@ import type {
   DirectJumpResult,
 } from "../../../../shared/types.js";
 import type { DialogSource } from "../../state/dialogSources.js";
-import { dialogSourceFromTab } from "../../utils/appHelpers.js";
+import { dialogSourceFromTab } from "../../state/dialogSourceFactories.js";
 import { isFreshDirectJump, isFreshReturnedDirectJumpState } from "./directJumpFreshnessGuards.js";
 import { applyResolvedDirectJumpUi } from "./directJumpResolvedUi.js";
 import type { DirectJumpResultPlan } from "./directJumpResultPlanState.js";

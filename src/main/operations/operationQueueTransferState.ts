@@ -1,4 +1,4 @@
-import { createId, nowIso } from "../../shared/model.js";
+import { createId, nowIso } from "../../shared/modelDefaults.js";
 import type {
   ConnectionId,
   OperationDetail,

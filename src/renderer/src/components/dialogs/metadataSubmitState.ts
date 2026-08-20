@@ -1,12 +1,10 @@
 import type { BuckyApi } from "../../../../preload/api.js";
-import { metadataRewriteRestoreWarning } from "../../../../shared/model.js";
+import { metadataRewriteRestoreWarning } from "../../../../shared/modelMetadata.js";
 import type { BrowseTabState } from "../../../../shared/types.js";
 import type { DialogState, MetadataDialogState } from "../../state/dialogStore.js";
-import {
-  isActiveDialogSource,
-  isSameMetadataDialog,
-  userActionErrorMessage,
-} from "../../utils/appHelpers.js";
+import { userActionErrorMessage } from "../../app/state/appErrorState.js";
+import { isSameMetadataDialog } from "../../state/dialogObjectComparisons.js";
+import { isActiveDialogSource } from "../../state/dialogSourceActiveGuards.js";
 import {
   metadataDialogHasChanges,
   metadataDialogHasDuplicateUserMetadata,

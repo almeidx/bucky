@@ -1,4 +1,4 @@
-import { nowIso } from "../../shared/model.js";
+import { nowIso } from "../../shared/modelDefaults.js";
 import type {
   ConnectionId,
   ConnectionMetadata,

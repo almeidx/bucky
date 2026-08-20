@@ -6,7 +6,7 @@ import type {
   PresignRequest,
   PreviewRequest,
 } from "../../shared/types.js";
-import { createObjectKey } from "../../shared/model.js";
+import { createObjectKey } from "../../shared/modelCreateObject.js";
 import {
   isRecord,
   normalizeBucketName,

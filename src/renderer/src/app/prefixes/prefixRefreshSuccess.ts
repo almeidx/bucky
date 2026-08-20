@@ -1,5 +1,5 @@
 import type { AppState, ListPrefixResult } from "../../../../shared/types.js";
-import { isActiveDialogSourceInState } from "../../utils/appHelpers.js";
+import { isActiveDialogSourceInState } from "../../state/dialogSourceStateGuards.js";
 import type { RegionRetryOptions } from "./prefixPageListTypes.js";
 import {
   prefixStateUpdateFailedObjectPage,

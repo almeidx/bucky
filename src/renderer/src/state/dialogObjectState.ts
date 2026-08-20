@@ -1,4 +1,4 @@
-import type { deleteConfirmationPlan } from "../../../shared/model.js";
+import type { deleteConfirmationPlan } from "../../../shared/modelPlans.js";
 import type {
   CreateObjectKind,
   ObjectRow,

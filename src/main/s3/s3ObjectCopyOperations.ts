@@ -1,16 +1,15 @@
 import type { ConnectionId } from "../../shared/types.js";
-import { normalizeAdapterCopyInput, type AdapterCopyInput } from "./s3AdapterInputs.js";
+import { type AdapterCopyInput, normalizeAdapterCopyInput } from "./s3AdapterMutationInputs.js";
 import type { S3ClientBundle } from "./s3ClientFactory.js";
+import { clientSideCopyObject } from "./s3ClientSideCopyOperations.js";
+import { copyObjectTaggingDirective, providerCapabilitiesFor } from "./s3CopyCapabilities.js";
+import { encodeCopySource } from "./s3CopyEncoding.js";
+import { sendCopyObjectWithTaggingFallback } from "./s3CopyFallback.js";
 import {
-  clientSideCopyObject,
-  copyObjectTaggingDirective,
-  encodeCopySource,
   isUnsupportedProviderOperationError,
   isUnsupportedServerSideCopyError,
-  multipartCopyObject,
-  providerCapabilitiesFor,
-  sendCopyObjectWithTaggingFallback,
-} from "./s3CopyOperations.js";
+} from "./s3CopyProviderErrors.js";
+import { multipartCopyObject } from "./s3MultipartCopyOperations.js";
 
 export interface S3ObjectCopyHost {
   bundle(connectionId: ConnectionId, bucket?: string): Promise<S3ClientBundle>;

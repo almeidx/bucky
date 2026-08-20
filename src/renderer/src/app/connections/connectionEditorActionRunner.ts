@@ -4,7 +4,7 @@ import type {
   ConnectionEditorActions,
 } from "./connectionEditorActionTypes.js";
 import { createConnectionEditorSaveAction } from "./connectionEditorSaveAction.js";
-import { connectionEditorDialogState } from "./connectionEditorState.js";
+import { connectionEditorDialogState } from "./connectionEditorDialogState.js";
 import { createConnectionEditorValidationAction } from "./connectionEditorValidationAction.js";
 
 export type {

@@ -7,7 +7,8 @@ import type {
   PreviewRequest,
   PreviewResult,
 } from "../../shared/types.js";
-import { normalizeAdapterPreviewRequest, type S3OperationOptions } from "./s3AdapterInputs.js";
+import type { S3OperationOptions } from "./s3AdapterIdentityInputs.js";
+import { normalizeAdapterPreviewRequest } from "./s3AdapterRequestInputs.js";
 import type { S3ClientBundle } from "./s3ClientFactory.js";
 import { previewBodyToBuffer } from "./s3PreviewBody.js";
 import {

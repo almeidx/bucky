@@ -1,4 +1,5 @@
-import { estimateLoadAll, formatCount } from "../../../../shared/model.js";
+import { formatCount } from "../../../../shared/modelFormatting.js";
+import { estimateLoadAll } from "../../../../shared/modelPlans.js";
 import type { LoadAllReason } from "../../app/load-all/loadAllTypes.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
 

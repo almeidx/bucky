@@ -1,4 +1,4 @@
-import { nowIso } from "../../shared/model.js";
+import { nowIso } from "../../shared/modelDefaults.js";
 import type { DiagnosticEntry } from "../../shared/types.js";
 import { redact, redactUrl } from "../security/redaction.js";
 

@@ -1,4 +1,4 @@
-import { userActionErrorMessage } from "../../utils/appHelpers.js";
+import { userActionErrorMessage } from "../../app/state/appErrorState.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
 
 export type TransferActivityActionLabel =

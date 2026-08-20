@@ -1,4 +1,4 @@
-import { maskAccessKey } from "../../shared/model.js";
+import { maskAccessKey } from "../../shared/modelPathHelpers.js";
 import type {
   ConnectionId,
   ConnectionMetadata,

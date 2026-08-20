@@ -1,5 +1,5 @@
 import type { BrowseTabState, LocalUploadEntry } from "../../../../shared/types.js";
-import { dialogSourceFromTab } from "../../utils/appHelpers.js";
+import { dialogSourceFromTab } from "../../state/dialogSourceFactories.js";
 import type { DialogSource } from "../../state/dialogSources.js";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";

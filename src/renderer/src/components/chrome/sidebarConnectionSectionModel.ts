@@ -1,5 +1,5 @@
-import { formatCount } from "../../../../shared/model.js";
-import { getProviderTemplate } from "../../../../shared/providers.js";
+import { formatCount } from "../../../../shared/modelFormatting.js";
+import { getProviderTemplate } from "../../../../shared/providerTemplates.js";
 import type { ConnectionMetadata } from "../../../../shared/types.js";
 
 export interface SidebarConnectionSectionModel {

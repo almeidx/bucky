@@ -1,4 +1,4 @@
-import { connectionDialogSourceFromTab } from "../../utils/appHelpers.js";
+import { connectionDialogSourceFromTab } from "../../state/dialogSourceFactories.js";
 import { createOpenBucketInNewTab } from "./sidebarBucketNewTabActions.js";
 import type {
   SidebarBucketOpenActionOptions,

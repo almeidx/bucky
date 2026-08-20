@@ -1,5 +1,5 @@
 import type { BrowseTabState, ObjectRow } from "../../../../../shared/types.js";
-import { dialogSourceFromTab } from "../../../utils/appHelpers.js";
+import { dialogSourceFromTab } from "../../../state/dialogSourceFactories.js";
 import { selectedRowIdsForTab } from "../../../app/state/appCollectionState.js";
 import type { ContextMenuState } from "../../../state/contextMenuStore.js";
 import type { ObjectSelectionFocusActions } from "./objectSelectionControllerTypes.js";

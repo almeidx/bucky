@@ -1,9 +1,7 @@
 import type { AppState, BrowseTabState } from "../../../../shared/types.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
-import {
-  connectionSelectionSourceFromTab,
-  isActiveConnectionSelectionSource,
-} from "../../utils/appHelpers.js";
+import { isActiveConnectionSelectionSource } from "../../state/dialogSourceActiveGuards.js";
+import { connectionSelectionSourceFromTab } from "../../state/dialogSourceFactories.js";
 import type { ConnectionRemovalActionRunnerOptions } from "./connectionRemovalActionTypes.js";
 import {
   connectionRemovalCleanupFailedStatus,

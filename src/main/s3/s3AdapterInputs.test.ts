@@ -3,15 +3,19 @@ import { SINGLE_COPY_LIMIT_BYTES } from "../../shared/constants.js";
 import {
   normalizeAdapterBucketIdentity,
   normalizeAdapterConnectionId,
+  normalizeAdapterObjectIdentity,
+} from "./s3AdapterIdentityInputs.js";
+import {
+  normalizeMultipartCopyThresholdBytes,
+  normalizeRememberedRegionPart,
+} from "./s3AdapterInputPrimitives.js";
+import {
   normalizeAdapterDirectJumpInput,
   normalizeAdapterListPrefixInput,
-  normalizeAdapterObjectIdentity,
   normalizeAdapterPresignRequest,
   normalizeAdapterPreviewRequest,
   normalizeAdapterRecursiveListInput,
-  normalizeMultipartCopyThresholdBytes,
-  normalizeRememberedRegionPart,
-} from "./s3AdapterInputs.js";
+} from "./s3AdapterRequestInputs.js";
 
 describe("s3AdapterInputs", () => {
   it("normalizes identity inputs while preserving literal object keys", () => {

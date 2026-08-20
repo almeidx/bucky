@@ -1,6 +1,7 @@
 import { chmod, readFile, rename, writeFile } from "node:fs/promises";
 import { STATE_SCHEMA_VERSION } from "../../shared/constants.js";
-import { appStateAfterTabClose, defaultState } from "../../shared/model.js";
+import { defaultState } from "../../shared/modelDefaults.js";
+import { appStateAfterTabClose } from "../../shared/modelTabState.js";
 import type { AppState, BrowseTabState, OperationReport, TabId } from "../../shared/types.js";
 import type { AppPaths } from "../app/paths.js";
 import { mergeRecentReports, operationReportsEqual } from "../reports/reportPersistence.js";

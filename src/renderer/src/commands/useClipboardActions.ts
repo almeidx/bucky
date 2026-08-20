@@ -1,5 +1,5 @@
 import type { BrowseTabState, ObjectRow } from "../../../shared/types.js";
-import { dialogSourceFromTab } from "../utils/appHelpers.js";
+import { dialogSourceFromTab } from "../state/dialogSourceFactories.js";
 import type { CopyContextSource, DialogSource } from "../state/dialogSources.js";
 import { useInspectorDetails } from "../state/objectDetailsStore.js";
 import type { ObjectPageUpdater } from "../state/objectPageStore.js";

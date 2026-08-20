@@ -1,6 +1,6 @@
 import type { KeyboardEvent, MouseEvent } from "react";
 import type { BrowseTabState, ObjectRow } from "../../../../../shared/types.js";
-import { dialogSourceFromTab } from "../../../utils/appHelpers.js";
+import { dialogSourceFromTab } from "../../../state/dialogSourceFactories.js";
 import type { WorkspaceContextMenuState } from "../../../state/contextMenuStore.js";
 import type { LoadAllActions } from "../../../app/load-all/useLoadAllActions.js";
 import type { ObjectSelectionController } from "../selection/useObjectSelectionController.js";

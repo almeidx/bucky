@@ -7,7 +7,7 @@ import type {
   PreviewRequest,
   PreviewResult,
 } from "../../shared/types.js";
-import type { S3OperationOptions } from "./s3AdapterInputs.js";
+import type { S3OperationOptions } from "./s3AdapterIdentityInputs.js";
 import type { S3AdapterFacadeBoundary, S3AdapterRuntime } from "./s3AdapterRuntime.js";
 import { directJumpOperation } from "./s3DirectJumpOperations.js";
 import { headObjectOperation } from "./s3HeadObjectOperations.js";

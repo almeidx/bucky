@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ConnectionId, FolderSizeInput } from "../../shared/types.js";
-import { calculateFolderSizeOperation, type FolderSizeHost } from "./s3AdapterFacade.js";
+import { calculateFolderSizeOperation, type FolderSizeHost } from "./s3Adapter.js";
 
 describe("calculateFolderSizeOperation", () => {
   it("sums object sizes from a recursive prefix listing", async () => {

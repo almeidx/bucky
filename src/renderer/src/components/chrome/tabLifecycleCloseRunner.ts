@@ -3,7 +3,7 @@ import type { ConnectionSelectionSource } from "../../state/dialogSources.js";
 import {
   connectionDialogSourceFromTab,
   connectionSelectionSourceFromTab,
-} from "../../utils/appHelpers.js";
+} from "../../state/dialogSourceFactories.js";
 import type { TabLifecycleActionsOptions } from "./tabLifecycleActionTypes.js";
 import {
   closedActiveTabObjectPageState,

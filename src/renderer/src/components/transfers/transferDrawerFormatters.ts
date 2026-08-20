@@ -1,4 +1,4 @@
-import { formatBytes } from "../../../../shared/model.js";
+import { formatBytes } from "../../../../shared/modelFormatting.js";
 import type { OperationReport, TransferItem, TransferStatus } from "../../../../shared/types.js";
 
 export type StatusBadgeVariant = "default" | "destructive" | "outline" | "secondary";

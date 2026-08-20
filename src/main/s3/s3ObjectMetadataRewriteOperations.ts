@@ -1,14 +1,16 @@
-import { normalizeUserMetadataRecord, validateMetadataRewrite } from "../../shared/model.js";
-import type { MetadataRewriteInput } from "../../shared/types.js";
-import { normalizeAdapterObjectIdentity, type S3OperationOptions } from "./s3AdapterInputs.js";
 import {
-  clientSideCopyObject,
-  copyObjectTaggingDirective,
-  encodeCopySource,
-  providerCapabilitiesFor,
-  sdkStorageClass,
-  sendCopyObjectWithTaggingFallback,
-} from "./s3CopyOperations.js";
+  normalizeUserMetadataRecord,
+  validateMetadataRewrite,
+} from "../../shared/modelMetadata.js";
+import type { MetadataRewriteInput } from "../../shared/types.js";
+import {
+  type S3OperationOptions,
+  normalizeAdapterObjectIdentity,
+} from "./s3AdapterIdentityInputs.js";
+import { clientSideCopyObject } from "./s3ClientSideCopyOperations.js";
+import { copyObjectTaggingDirective, providerCapabilitiesFor } from "./s3CopyCapabilities.js";
+import { encodeCopySource, sdkStorageClass } from "./s3CopyEncoding.js";
+import { sendCopyObjectWithTaggingFallback } from "./s3CopyFallback.js";
 import type { S3ObjectMetadataHost } from "./s3ObjectMetadataHost.js";
 import { normalizeOptionalHeaderValue } from "./s3ProviderValues.js";
 

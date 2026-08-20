@@ -1,14 +1,14 @@
 import { vi } from "vitest";
 import type { BrowseTabState, BucketSummary, NormalizedError } from "../../../../shared/types.js";
 import type { ObjectPageState, ObjectPageUpdater } from "../../state/objectPageStore.js";
+import type { ListPrefix } from "./loadAllActionRunnerHarness.js";
 import {
   activeTab,
   connectionId,
   objectPage,
   objectRow,
   source,
-  type ListPrefix,
-} from "./loadAllActionRunnerTestHelpers.js";
+} from "./loadAllActionRunnerTestFixtures.js";
 import { runLoadAllRows } from "./loadAllActionRunner.js";
 import type { LoadAllRunnerDependencies } from "./loadAllTypes.js";
 import type { LoadAllCancelState } from "../request-guards/requestGuards.js";

@@ -1,16 +1,18 @@
 import { toast } from "sonner";
 import type { AppState } from "../../../../shared/types.js";
-import { userActionErrorMessage } from "../../utils/appHelpers.js";
+import { userActionErrorMessage } from "../state/appErrorState.js";
 import type { BucketDeleteActionsOptions } from "./bucketDeleteActionTypes.js";
 import {
   clearedDeletedBucketTabs,
   closeMatchingDeleteBucketDialog,
+  removeDeletedBucket,
+} from "./bucketDeleteCleanupState.js";
+import { deletedBucketPinRemovalRequest } from "./bucketDeletePinnedState.js";
+import {
   deletedBucketCleanupFailureStatus,
   deletedBucketObjectPage,
-  deletedBucketPinRemovalRequest,
   deletedBucketStatus,
-  removeDeletedBucket,
-} from "./bucketDeleteState.js";
+} from "./bucketDeleteStatusState.js";
 import type { ConfirmedBucketDeletePlan } from "./bucketDeleteOperationActions.js";
 
 export async function completeBucketDeleteOperation(

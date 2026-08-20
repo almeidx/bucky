@@ -1,9 +1,7 @@
 import type { BrowseTabState, RemoteCopyMode } from "../../../../../../shared/types.js";
-import {
-  isActiveDialogSource,
-  isSameRenameDialog,
-  userActionErrorMessage,
-} from "../../../../utils/appHelpers.js";
+import { userActionErrorMessage } from "../../../../app/state/appErrorState.js";
+import { isSameRenameDialog } from "../../../../state/dialogObjectComparisons.js";
+import { isActiveDialogSource } from "../../../../state/dialogSourceActiveGuards.js";
 import type { DialogStateUpdater, RenameDialogState } from "../../../../state/dialogStore.js";
 import type { ObjectPageUpdater } from "../../../../state/objectPageStore.js";
 

@@ -9,11 +9,9 @@ import {
   createS3IntegrationSeedClient,
   readS3IntegrationEnvironment,
 } from "./integrationS3Runtime.js";
-import {
-  cleanupS3IntegrationScenario,
-  createS3IntegrationScenario,
-  seedS3IntegrationObjects,
-} from "./integrationS3Scenario.js";
+import { cleanupS3IntegrationScenario } from "./integrationS3ScenarioCleanup.js";
+import { createS3IntegrationScenario } from "./integrationS3ScenarioModel.js";
+import { seedS3IntegrationObjects } from "./integrationS3ScenarioSeed.js";
 import { exerciseS3IntegrationMutationFlow } from "./integrationS3MutationFlow.js";
 import { exerciseS3IntegrationReadFlow } from "./integrationS3ReadFlow.js";
 import { exerciseS3IntegrationResumeFlow } from "./integrationS3ResumeFlow.js";

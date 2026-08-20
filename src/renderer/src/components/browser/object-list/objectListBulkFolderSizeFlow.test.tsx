@@ -5,7 +5,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
-import { makeObjectRow } from "../../../../../shared/model.js";
+import { makeObjectRow } from "../../../../../shared/modelObjectRows.js";
 import { installAppTestHooks, renderWithMockApi } from "../../../test/appTestHarness.js";
 
 describe("object list bulk folder-size flow", () => {

@@ -1,5 +1,5 @@
 import type { BrowseTabState, ConnectionMetadata } from "../../../../shared/types.js";
-import { connectionDialogSourceFromTab } from "../../utils/appHelpers.js";
+import { connectionDialogSourceFromTab } from "../../state/dialogSourceFactories.js";
 import type { DialogStateUpdater } from "../../state/dialogStore.js";
 import type { BucketListActions } from "../buckets/useBucketListActions.js";
 

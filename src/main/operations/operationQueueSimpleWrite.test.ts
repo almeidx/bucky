@@ -1,6 +1,6 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { describe, expect, it, vi } from "vitest";
-import { connectionConcurrency } from "../../shared/model.js";
+import { connectionConcurrency } from "../../shared/modelDefaults.js";
 import type { ConnectionId, OperationReport } from "../../shared/types.js";
 import { OperationQueue } from "./operationQueue.js";
 import {

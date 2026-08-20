@@ -5,7 +5,7 @@ import { Alert, AlertDescription } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { Spinner } from "#components/ui/spinner";
 import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";
-import { metadataRewriteRestoreWarning } from "../../../../shared/model.js";
+import { metadataRewriteRestoreWarning } from "../../../../shared/modelMetadata.js";
 import type { DialogStateUpdater, MetadataDialogState } from "../../state/dialogStore.js";
 import { MetadataRewriteFields } from "./MetadataRewriteFields.js";
 import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";

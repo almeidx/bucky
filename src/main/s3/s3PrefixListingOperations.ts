@@ -1,6 +1,6 @@
 import { ListObjectsV2Command } from "@aws-sdk/client-s3";
 import { MAX_LIST_KEYS } from "../../shared/constants.js";
-import { escapeKeyForDisplay } from "../../shared/model.js";
+import { escapeKeyForDisplay } from "../../shared/modelObjectRows.js";
 import type {
   ConnectionId,
   ConnectionMetadata,
@@ -10,7 +10,8 @@ import type {
   ObjectRow,
 } from "../../shared/types.js";
 import { normalizeError } from "../errors/errors.js";
-import { normalizeAdapterListPrefixInput, type S3OperationOptions } from "./s3AdapterInputs.js";
+import type { S3OperationOptions } from "./s3AdapterIdentityInputs.js";
+import { normalizeAdapterListPrefixInput } from "./s3AdapterRequestInputs.js";
 import type { S3ClientBundle } from "./s3ClientFactory.js";
 import { commonPrefixToRow, objectToRow, providerContinuationToken } from "./s3ProviderValues.js";
 

@@ -1,5 +1,5 @@
 import type { AppState, BrowseTabState, TabId } from "../shared/types.js";
-import { appStateAfterTabClose } from "../shared/model.js";
+import { appStateAfterTabClose } from "../shared/modelTabState.js";
 
 export function upsertMockTabState(state: AppState, tab: BrowseTabState): AppState {
   const tabs = state.tabs.some((item) => item.id === tab.id)

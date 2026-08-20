@@ -1,12 +1,12 @@
 import {
-  createMetadataActions,
-  type MetadataActions,
   type MetadataActionRunnerOptions,
-} from "./objectDetailSubmitActionRunner.js";
+  type MetadataActions,
+  createMetadataActions,
+} from "./metadataSubmitActionRunner.js";
 
 type MetadataActionsOptions = MetadataActionRunnerOptions;
 
-export type { MetadataActions } from "./objectDetailSubmitActionRunner.js";
+export type { MetadataActions } from "./metadataSubmitActionRunner.js";
 
 export function useMetadataActions({
   api,

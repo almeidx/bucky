@@ -1,4 +1,4 @@
-import { formatCount } from "../../shared/model.js";
+import { formatCount } from "../../shared/modelFormatting.js";
 import type {
   ConnectionId,
   OperationReport,

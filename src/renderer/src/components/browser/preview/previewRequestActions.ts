@@ -1,6 +1,7 @@
 import type { MutableRefObject } from "react";
 import type { BrowseTabState, PreviewResult } from "../../../../../shared/types.js";
-import { dialogSourceFromTab, isActiveDialogSource } from "../../../utils/appHelpers.js";
+import { isActiveDialogSource } from "../../../state/dialogSourceActiveGuards.js";
+import { dialogSourceFromTab } from "../../../state/dialogSourceFactories.js";
 import type { ObjectDetailsUpdater } from "../../../state/objectDetailsStore.js";
 import type { ObjectPageUpdater } from "../../../state/objectPageStore.js";
 import type { LoadObjectDetailsForLocation } from "../details/objectDetailsTypes.js";

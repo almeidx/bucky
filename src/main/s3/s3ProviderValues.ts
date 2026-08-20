@@ -1,5 +1,5 @@
 import type { _Object, CommonPrefix } from "@aws-sdk/client-s3";
-import { makeObjectRow } from "../../shared/model.js";
+import { makeObjectRow } from "../../shared/modelObjectRows.js";
 import type { ObjectRow } from "../../shared/types.js";
 import { isRecord } from "../../shared/guards.js";
 

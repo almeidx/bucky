@@ -1,4 +1,4 @@
-import { formatCount } from "../../../../shared/model.js";
+import { formatCount } from "../../../../shared/modelFormatting.js";
 import type { DialogState } from "../../state/dialogStore.js";
 import { userActionErrorMessage } from "../../app/state/appErrorState.js";
 import { suggestedRowSoftCeiling } from "./rowSoftCeilingSuggestionState.js";

@@ -2,7 +2,7 @@ import { createReadStream } from "node:fs";
 import { createHash } from "node:crypto";
 import { rm, stat } from "node:fs/promises";
 import { pipeline } from "node:stream/promises";
-import { integrityDecision, isSinglePartMd5Etag } from "../../shared/model.js";
+import { integrityDecision, isSinglePartMd5Etag } from "../../shared/modelIntegrity.js";
 import { normalizeOptionalProviderString } from "../s3/s3ProviderValues.js";
 
 export async function verifyDownload(

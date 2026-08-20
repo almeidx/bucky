@@ -1,4 +1,4 @@
-import { formatCount } from "../../../../shared/model.js";
+import { formatCount } from "../../../../shared/modelFormatting.js";
 import type {
   BrowseTabState,
   ListPrefixResult,
@@ -6,7 +6,7 @@ import type {
   ObjectRow,
 } from "../../../../shared/types.js";
 import { selectedRowsForTab, uniqueStrings } from "../state/appCollectionState.js";
-import { dialogSourceFromTab } from "../../utils/appHelpers.js";
+import { dialogSourceFromTab } from "../../state/dialogSourceFactories.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
 import { normalizedProviderError, userActionErrorMessage } from "../state/appErrorState.js";
 import type { RegionRetryOptions } from "./prefixPageListTypes.js";

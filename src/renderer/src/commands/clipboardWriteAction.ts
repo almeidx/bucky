@@ -1,6 +1,6 @@
 import { toast } from "sonner";
 import type { BrowseTabState } from "../../../shared/types.js";
-import { isActiveCopyContextSource } from "../utils/appHelpers.js";
+import { isActiveCopyContextSource } from "../state/dialogSourceActiveGuards.js";
 import type { CopyContextSource } from "../state/dialogSources.js";
 import type { ObjectPageUpdater } from "../state/objectPageStore.js";
 import { copyFailedObjectPage, staleCopyObjectPage } from "./clipboardState.js";

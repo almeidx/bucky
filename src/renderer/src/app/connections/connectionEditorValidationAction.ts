@@ -1,6 +1,6 @@
 import type { BrowseTabState, ConnectionMetadata } from "../../../../shared/types.js";
 import type { OptionalConnectionUpdater } from "../../state/appUiStore.js";
-import { connectionDialogSourceFromTab } from "../../state/dialogSourceHelpers.js";
+import { connectionDialogSourceFromTab } from "../../state/dialogSourceFactories.js";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
 import type {
@@ -9,7 +9,7 @@ import type {
   ConnectionEditorLoadBuckets,
   ConnectionEditorValidationApi,
 } from "./connectionEditorActionTypes.js";
-import { connectionTestingDialogState } from "./connectionEditorState.js";
+import { connectionTestingDialogState } from "./connectionEditorDialogState.js";
 import {
   applyConnectionEditorSnapshotRefreshFailure,
   applyConnectionEditorValidationFailure,

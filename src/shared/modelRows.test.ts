@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest";
-import {
-  escapeKeyForDisplay,
-  filterRows,
-  makeObjectRow,
-  sanitizeControlText,
-  sortRows,
-} from "./model.js";
+import { escapeKeyForDisplay, makeObjectRow } from "./modelObjectRows.js";
+import { filterRows, sortRows } from "./modelRowCollections.js";
+import { sanitizeControlText } from "./modelTextEscaping.js";
 
 describe("shared model row display names", () => {
   it("keeps ambiguous S3 prefix, object, and folder-marker rows distinct", () => {

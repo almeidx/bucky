@@ -1,11 +1,9 @@
 import type { AppState, BrowseTabState } from "../../../../shared/types.js";
-import {
-  areBrowseTabsSameLocation,
-  isActiveConnectionSelectionSource,
-  isTabActivationTargetInState,
-  shellStatusForTab,
-  userActionErrorMessage,
-} from "../../utils/appHelpers.js";
+import { userActionErrorMessage } from "../../app/state/appErrorState.js";
+import { shellStatusForTab } from "../../state/browseTabNavigationHelpers.js";
+import { isActiveConnectionSelectionSource } from "../../state/dialogSourceActiveGuards.js";
+import { isTabActivationTargetInState } from "../../state/dialogSourceStateGuards.js";
+import { areBrowseTabsSameLocation } from "../../state/dialogValueComparisons.js";
 import type { ConnectionSelectionSource } from "../../state/dialogSources.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
 import { STALE_TAB_ACTIVATION_STATUS } from "./tabLifecycleActionTypes.js";

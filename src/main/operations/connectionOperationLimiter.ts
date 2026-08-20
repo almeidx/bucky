@@ -1,5 +1,5 @@
 import pLimit, { type LimitFunction } from "p-limit";
-import { connectionConcurrency } from "../../shared/model.js";
+import { connectionConcurrency } from "../../shared/modelDefaults.js";
 import type { ConnectionId } from "../../shared/types.js";
 
 export class ConnectionOperationLimiter {

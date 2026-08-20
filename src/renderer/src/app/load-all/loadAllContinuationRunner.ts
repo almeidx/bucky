@@ -1,4 +1,4 @@
-import { formatCount } from "../../../../shared/model.js";
+import { formatCount } from "../../../../shared/modelFormatting.js";
 import type { DialogSource } from "../../state/dialogSources.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
 import type { LoadAllCancelState } from "../request-guards/requestGuards.js";

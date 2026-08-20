@@ -1,9 +1,7 @@
 import type { AppState, ConnectionId } from "../../../../shared/types.js";
-import {
-  connectionSelectionSourceFromTab,
-  isActiveConnectionSelectionSource,
-  isConnectionSelectionTargetInState,
-} from "../../utils/appHelpers.js";
+import { isActiveConnectionSelectionSource } from "../../state/dialogSourceActiveGuards.js";
+import { connectionSelectionSourceFromTab } from "../../state/dialogSourceFactories.js";
+import { isConnectionSelectionTargetInState } from "../../state/dialogSourceStateGuards.js";
 import {
   connectionSwitchFailedObjectPage,
   emptyConnectionSelectionObjectPage,

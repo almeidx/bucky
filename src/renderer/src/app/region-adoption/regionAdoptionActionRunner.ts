@@ -2,7 +2,8 @@ import type { BuckyApi } from "../../../../preload/api.js";
 import type { BrowseTabState, RendererSnapshot } from "../../../../shared/types.js";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
-import { isSameRegionMismatchDialog, userActionErrorMessage } from "../../utils/appHelpers.js";
+import { userActionErrorMessage } from "../state/appErrorState.js";
+import { isSameRegionMismatchDialog } from "../../state/dialogSourceComparisons.js";
 import {
   isStaleRegionAdoptionDialog,
   regionAdoptionRetryTarget,

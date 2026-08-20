@@ -1,11 +1,9 @@
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { BrowseTabState, ObjectRow } from "../../../../shared/types.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
-import {
-  dialogSourceFromTab,
-  isActiveDialogSource,
-  userActionErrorMessage,
-} from "../../utils/appHelpers.js";
+import { userActionErrorMessage } from "../state/appErrorState.js";
+import { isActiveDialogSource } from "../../state/dialogSourceActiveGuards.js";
+import { dialogSourceFromTab } from "../../state/dialogSourceFactories.js";
 
 export interface FolderSizeActionRunnerOptions {
   activeTab?: BrowseTabState;

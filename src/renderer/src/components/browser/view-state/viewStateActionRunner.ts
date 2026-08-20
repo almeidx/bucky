@@ -1,14 +1,12 @@
 import type { BuckyApi } from "../../../../../preload/api.js";
-import { createDefaultTab } from "../../../../../shared/model.js";
+import { createDefaultTab } from "../../../../../shared/modelDefaults.js";
 import type { AppState, BrowseTabState } from "../../../../../shared/types.js";
 import type { ConnectionSelectionSource } from "../../../state/dialogSources.js";
 import type { ObjectPageState, ObjectPageUpdater } from "../../../state/objectPageStore.js";
-import {
-  connectionSelectionSourceFromTab,
-  isActiveConnectionSelectionSource,
-  isTabActivationTargetInState,
-  userActionErrorMessage,
-} from "../../../utils/appHelpers.js";
+import { userActionErrorMessage } from "../../../app/state/appErrorState.js";
+import { isActiveConnectionSelectionSource } from "../../../state/dialogSourceActiveGuards.js";
+import { connectionSelectionSourceFromTab } from "../../../state/dialogSourceFactories.js";
+import { isTabActivationTargetInState } from "../../../state/dialogSourceStateGuards.js";
 
 export type ViewStateApi = Pick<BuckyApi, "updateTab">;
 

@@ -1,5 +1,5 @@
 import type { ObjectRow } from "../../../../../shared/types.js";
-import { dialogSourceFromTab } from "../../../utils/appHelpers.js";
+import { dialogSourceFromTab } from "../../../state/dialogSourceFactories.js";
 import {
   type BrowserNavigationDirection,
   historyNavigationTarget,

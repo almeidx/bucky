@@ -3,7 +3,7 @@ import type {
   ConnectionMetadata,
   ValidationResult,
 } from "../../../../shared/types.js";
-import { isActiveConnectionDialogSource } from "../../state/dialogSourceHelpers.js";
+import { isActiveConnectionDialogSource } from "../../state/dialogSourceActiveGuards.js";
 import type { ConnectionDialogSource } from "../../state/dialogSources.js";
 import type { DialogStateUpdater } from "../../state/dialogStore.js";
 import type {
@@ -15,7 +15,7 @@ import {
   connectionTestedDialogState,
   pendingConnectionValidationDialogUpdate,
   refreshedConnectionForValidation,
-} from "./connectionEditorState.js";
+} from "./connectionEditorDialogState.js";
 
 export async function applyConnectionEditorValidationSuccess({
   api,

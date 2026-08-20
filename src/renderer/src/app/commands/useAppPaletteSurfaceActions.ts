@@ -1,4 +1,4 @@
-import { dialogSourceFromTab } from "../../utils/appHelpers.js";
+import { dialogSourceFromTab } from "../../state/dialogSourceFactories.js";
 import {
   usePaletteCommandActions,
   type PaletteCommandActions,

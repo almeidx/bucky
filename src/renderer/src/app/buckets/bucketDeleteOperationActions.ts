@@ -1,7 +1,7 @@
-import { normalizedProviderError, userActionErrorMessage } from "../../utils/appHelpers.js";
+import { normalizedProviderError, userActionErrorMessage } from "../state/appErrorState.js";
 import type { BucketDeleteActionsOptions } from "./bucketDeleteActionTypes.js";
 import type { BucketDeleteConfirmationPlan } from "./bucketDeleteConfirmationState.js";
-import { deleteBucketFailureStatus } from "./bucketDeleteState.js";
+import { deleteBucketFailureStatus } from "./bucketDeleteStatusState.js";
 import type { BucketDeleteStaleConfirmationActions } from "./bucketDeleteStaleConfirmationActions.js";
 
 export type ConfirmedBucketDeletePlan = Exclude<

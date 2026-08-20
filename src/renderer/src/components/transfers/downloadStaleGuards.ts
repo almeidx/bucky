@@ -6,12 +6,10 @@ import type {
   DownloadDialogState,
 } from "../../state/dialogStore.js";
 import type { ObjectPageState, ObjectPageUpdater } from "../../state/objectPageStore.js";
-import {
-  isActiveDialogSource,
-  isActiveDialogSourceInState,
-  isSameDialogSource,
-  isSameDownloadDialog,
-} from "../../utils/appHelpers.js";
+import { isActiveDialogSource } from "../../state/dialogSourceActiveGuards.js";
+import { isSameDialogSource } from "../../state/dialogSourceBaseComparisons.js";
+import { isSameDownloadDialog } from "../../state/dialogSourceComparisons.js";
+import { isActiveDialogSourceInState } from "../../state/dialogSourceStateGuards.js";
 
 export interface DownloadStaleGuards {
   closeDownloadDialog(downloadDialog: DownloadDialogState): void;

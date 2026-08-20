@@ -1,5 +1,5 @@
 import { useState, type ReactElement } from "react";
-import { getProviderTemplate, PROVIDER_TEMPLATES } from "../../../../shared/providers.js";
+import { PROVIDER_TEMPLATES, getProviderTemplate } from "../../../../shared/providerTemplates.js";
 import { Field, FieldDescription, FieldLabel } from "../ui/field.js";
 import { NativeSelect, NativeSelectOption } from "../ui/native-select.js";
 import type { ProviderTemplateFieldUpdates } from "./connectionFormInitialState.js";

@@ -1,4 +1,4 @@
-import { formatBytes } from "../../../../../shared/model.js";
+import { formatBytes } from "../../../../../shared/modelFormatting.js";
 import type { HeadObjectDetails } from "../../../../../shared/types.js";
 import {
   formatChecksums,

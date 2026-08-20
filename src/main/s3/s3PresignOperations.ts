@@ -1,8 +1,9 @@
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { clampPresignExpiry, contentDispositionForFilename } from "../../shared/model.js";
+import { contentDispositionForFilename } from "../../shared/modelFormatting.js";
+import { clampPresignExpiry } from "../../shared/modelPresign.js";
 import type { ConnectionId, PresignRequest, PresignResult } from "../../shared/types.js";
-import { normalizeAdapterPresignRequest } from "./s3AdapterInputs.js";
+import { normalizeAdapterPresignRequest } from "./s3AdapterRequestInputs.js";
 import type { S3ClientBundle } from "./s3ClientFactory.js";
 
 export interface S3PresignHost {

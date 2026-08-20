@@ -3,12 +3,9 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  makeWorkspaceActions,
-  renderWorkspace,
-  row,
-  secondRow,
-} from "./workspaceFlowTestHelpers.js";
+import { makeWorkspaceActions } from "./workspaceFlowTestActions.js";
+import { row, secondRow } from "./workspaceFlowTestFixtures.js";
+import { renderWorkspace } from "./workspaceFlowTestRender.js";
 
 describe("workspace browse surface flow", () => {
   afterEach(() => {

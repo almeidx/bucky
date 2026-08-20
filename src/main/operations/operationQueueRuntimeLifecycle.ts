@@ -1,13 +1,10 @@
-import { nowIso } from "../../shared/model.js";
+import { nowIso } from "../../shared/modelDefaults.js";
 import type { OperationId, OperationReport, TransferId, TransferItem } from "../../shared/types.js";
 import type { Logger } from "../logging/logger.js";
 import { cleanupIncompleteDownloadPartFiles } from "./operationQueueCleanup.js";
 import type { DownloadPartialRegistry } from "./operationQueueDownloadRunner.js";
-import {
-  isTerminalOperationStatus,
-  markTransferCanceled,
-  queuedCancelMessage,
-} from "./operationQueueState.js";
+import { isTerminalOperationStatus } from "./operationQueueReportState.js";
+import { markTransferCanceled, queuedCancelMessage } from "./operationQueueTransferState.js";
 
 export interface OperationQueueRuntimeLifecycleState {
   transfers: TransferItem[];

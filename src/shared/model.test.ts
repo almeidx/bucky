@@ -1,20 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
+import { createObjectKey, createObjectNameError } from "./modelCreateObject.js";
+import { createId } from "./modelDefaults.js";
 import {
-  createId,
-  createObjectKey,
-  createObjectNameError,
-  deleteConfirmationPlan,
-  escapeKeyForDisplay,
-  estimateLoadAll,
   integrityDecision,
   isBucketVersioningVisible,
   isMultipartEtag,
   isSinglePartMd5Etag,
-  localRelativePathForKey,
-  parentPrefixFor,
-  sanitizeControlText,
-  sanitizeLocalPathSegment,
-} from "./model.js";
+} from "./modelIntegrity.js";
+import { localRelativePathForKey, sanitizeLocalPathSegment } from "./modelLocalPaths.js";
+import { escapeKeyForDisplay } from "./modelObjectRows.js";
+import { parentPrefixFor } from "./modelPathHelpers.js";
+import { deleteConfirmationPlan, estimateLoadAll } from "./modelPlans.js";
+import { sanitizeControlText } from "./modelTextEscaping.js";
 
 describe("shared model invariants", () => {
   it("creates deterministic fallback ids when randomUUID is unavailable", () => {

@@ -9,7 +9,7 @@ import {
   resetRendererSnapshot,
   setRendererSnapshot,
 } from "../../../state/rendererSnapshotStore.js";
-import { makeSnapshot } from "../../app/appRenderPropsTestHelpers.js";
+import { makeSnapshot } from "../../app/appRenderPropsStateTestFixtures.js";
 import { objectRowElementId } from "../object-table/ObjectTableRow.js";
 import {
   browserConnection,

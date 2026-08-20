@@ -8,17 +8,19 @@ import {
   connectionMetadata,
   rendererSnapshot,
 } from "./connectionEditorActionRunnerTestFixtures.js";
+import { refreshedConnectionForValidation } from "./connectionEditorDialogState.js";
+import {
+  connectionTestFailureState,
+  isPlaintextConsentRequiredError,
+} from "./connectionEditorFailureState.js";
 import {
   connectionInputFromValues,
   connectionSaveRequest,
   connectionSecretFromValues,
-  connectionTestFailureState,
   createConnectionInputFromValues,
-  isPlaintextConsentRequiredError,
   parsePinnedBuckets,
-  refreshedConnectionForValidation,
   updateConnectionInputFromValues,
-} from "./connectionEditorState.js";
+} from "./connectionEditorInputState.js";
 import {
   connectionEditorValidationStartState,
   type ConnectionEditorValidationStartState,

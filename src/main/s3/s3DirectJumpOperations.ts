@@ -5,7 +5,8 @@ import type {
   ListPrefixResult,
 } from "../../shared/types.js";
 import { normalizeError } from "../errors/errors.js";
-import { normalizeAdapterDirectJumpInput, type S3OperationOptions } from "./s3AdapterInputs.js";
+import type { S3OperationOptions } from "./s3AdapterIdentityInputs.js";
+import { normalizeAdapterDirectJumpInput } from "./s3AdapterRequestInputs.js";
 import { parentPrefix, parseJumpInput } from "./s3DirectJump.js";
 
 export interface S3DirectJumpHost {

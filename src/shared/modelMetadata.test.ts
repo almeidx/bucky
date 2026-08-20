@@ -5,7 +5,7 @@ import {
   normalizeUserMetadataRecord,
   validateMetadataRewrite,
   validateObjectTags,
-} from "./model.js";
+} from "./modelMetadata.js";
 import type { PresignRequest } from "./types.js";
 
 describe("shared model metadata and tag helpers", () => {

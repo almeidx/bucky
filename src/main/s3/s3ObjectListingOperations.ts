@@ -1,7 +1,8 @@
 import { ListObjectsV2Command } from "@aws-sdk/client-s3";
 import { MAX_LIST_KEYS } from "../../shared/constants.js";
 import type { ConnectionId } from "../../shared/types.js";
-import { normalizeAdapterRecursiveListInput, type S3OperationOptions } from "./s3AdapterInputs.js";
+import type { S3OperationOptions } from "./s3AdapterIdentityInputs.js";
+import { normalizeAdapterRecursiveListInput } from "./s3AdapterRequestInputs.js";
 import type { RecursiveObjectSummary, S3ObjectDataHost } from "./s3ObjectDataOperationTypes.js";
 import {
   dateToIsoString,

@@ -2,12 +2,10 @@ import type { BuckyApi } from "../../../../../preload/api.js";
 import type { AppState, BrowseTabState, RendererSnapshot } from "../../../../../shared/types.js";
 import type { DialogSource } from "../../../state/dialogSources.js";
 import type { ObjectPageState, ObjectPageUpdater } from "../../../state/objectPageStore.js";
-import {
-  dialogSourceFromTab,
-  isActiveDialogSource,
-  isActiveDialogSourceInState,
-  userActionErrorMessage,
-} from "../../../utils/appHelpers.js";
+import { userActionErrorMessage } from "../../../app/state/appErrorState.js";
+import { isActiveDialogSource } from "../../../state/dialogSourceActiveGuards.js";
+import { dialogSourceFromTab } from "../../../state/dialogSourceFactories.js";
+import { isActiveDialogSourceInState } from "../../../state/dialogSourceStateGuards.js";
 
 interface BrowserNavigationStateActionsOptions {
   api: Pick<BuckyApi, "updateTab">;

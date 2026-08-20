@@ -20,7 +20,12 @@ import {
   setDismissedWarningKeys,
 } from "../../state/transferActivityStore.js";
 import { objectRowElementId } from "../browser/object-table/objectTableRowPresentationModel.js";
-import { makeConnection, makeSnapshot, makeTab, objectPage } from "./appRenderPropsTestHelpers.js";
+import {
+  makeConnection,
+  makeSnapshot,
+  makeTab,
+  objectPage,
+} from "./appRenderPropsStateTestFixtures.js";
 import { AppWorkspace } from "./AppWorkspace.js";
 
 const workspaceMock = vi.hoisted(() =>

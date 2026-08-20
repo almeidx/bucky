@@ -1,12 +1,12 @@
 import {
-  createPresignActions,
-  type PresignActions,
   type PresignActionRunnerOptions,
-} from "./objectDetailSubmitActionRunner.js";
+  type PresignActions,
+  createPresignActions,
+} from "./presignSubmitActionRunner.js";
 
 type PresignActionsOptions = PresignActionRunnerOptions;
 
-export type { PresignActions } from "./objectDetailSubmitActionRunner.js";
+export type { PresignActions } from "./presignSubmitActionRunner.js";
 
 export function usePresignActions({
   api,

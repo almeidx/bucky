@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import type { BuckyApi } from "../../../../../preload/api.js";
-import { makeObjectRow } from "../../../../../shared/model.js";
+import { makeObjectRow } from "../../../../../shared/modelObjectRows.js";
 import type { ObjectRow } from "../../../../../shared/types.js";
 
 export type ListPrefixRequest = Parameters<BuckyApi["listPrefix"]>[0];

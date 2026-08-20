@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { chmod, readFile, rename, writeFile } from "node:fs/promises";
 import { parse, stringify } from "smol-toml";
 import { CONFIG_SCHEMA_VERSION } from "../../shared/constants.js";
-import { defaultConfig, nowIso } from "../../shared/model.js";
+import { defaultConfig, nowIso } from "../../shared/modelDefaults.js";
 import type {
   AppConfig,
   ConnectionId,

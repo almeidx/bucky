@@ -1,7 +1,7 @@
 import type { DownloadOperationHost } from "./operationQueueDownloadOperation.js";
 import type { DownloadTransferHost } from "./operationQueueDownloadRunner.js";
 import type { OperationQueueHostContext } from "./operationQueueHostContext.js";
-import { operationDetailStatusForTransfer } from "./operationQueueState.js";
+import { operationDetailStatusForTransfer } from "./operationQueueTransferState.js";
 import type { UploadOperationHost } from "./operationQueueUploadOperation.js";
 import type { UploadTransferHost } from "./operationQueueUploadRunner.js";
 

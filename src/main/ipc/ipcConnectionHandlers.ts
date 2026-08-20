@@ -1,5 +1,5 @@
 import { ipcMain } from "electron";
-import { PROVIDER_TEMPLATES } from "../../shared/providers.js";
+import { PROVIDER_TEMPLATES } from "../../shared/providerTemplates.js";
 import type {
   ConnectionId,
   ConnectionMetadata,

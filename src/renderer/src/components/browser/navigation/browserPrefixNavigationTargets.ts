@@ -1,4 +1,5 @@
-import { createDefaultTab, parentPrefixFor } from "../../../../../shared/model.js";
+import { createDefaultTab } from "../../../../../shared/modelDefaults.js";
+import { parentPrefixFor } from "../../../../../shared/modelPathHelpers.js";
 import type { BrowseTabState, ObjectRow } from "../../../../../shared/types.js";
 import { historyForDestination } from "../../../state/browseTabNavigationHelpers.js";
 

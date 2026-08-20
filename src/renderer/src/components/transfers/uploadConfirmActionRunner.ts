@@ -1,5 +1,5 @@
 import type { BuckyApi } from "../../../../preload/api.js";
-import { formatCount } from "../../../../shared/model.js";
+import { formatCount } from "../../../../shared/modelFormatting.js";
 import type { BrowseTabState } from "../../../../shared/types.js";
 import { mergeRows } from "../../app/state/appCollectionState.js";
 import type {
@@ -8,11 +8,9 @@ import type {
   UploadDialogState,
 } from "../../state/dialogStore.js";
 import type { ObjectPageState, ObjectPageUpdater } from "../../state/objectPageStore.js";
-import {
-  isActiveDialogSource,
-  isSameUploadDialog,
-  userActionErrorMessage,
-} from "../../utils/appHelpers.js";
+import { userActionErrorMessage } from "../../app/state/appErrorState.js";
+import { isActiveDialogSource } from "../../state/dialogSourceActiveGuards.js";
+import { isSameUploadDialog } from "../../state/dialogSourceComparisons.js";
 import { optimisticUploadRows } from "./uploadPathHelpers.js";
 import { uploadStartFailedObjectPage, uploadStartRequest } from "./uploadRequestState.js";
 import type { UploadStaleGuards } from "./uploadStaleGuards.js";

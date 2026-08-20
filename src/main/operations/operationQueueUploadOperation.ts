@@ -1,4 +1,4 @@
-import { formatBytes, formatCount } from "../../shared/model.js";
+import { formatBytes, formatCount } from "../../shared/modelFormatting.js";
 import type { OperationReport, UploadRequest } from "../../shared/types.js";
 import { discoverUploadItems, type UploadPlanItem } from "./operationQueueUploadDiscovery.js";
 import type {

@@ -2,11 +2,9 @@ import type { AppState, BrowseTabState } from "../../../../shared/types.js";
 import type { DialogSource } from "../../state/dialogSources.js";
 import type { DialogState } from "../../state/dialogStore.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
-import {
-  dialogSourceFromTab,
-  isActiveDialogSource,
-  isActiveDialogSourceInState,
-} from "../../utils/appHelpers.js";
+import { isActiveDialogSource } from "../../state/dialogSourceActiveGuards.js";
+import { dialogSourceFromTab } from "../../state/dialogSourceFactories.js";
+import { isActiveDialogSourceInState } from "../../state/dialogSourceStateGuards.js";
 export {
   type RegionAdoptionPromptOptions,
   regionAdoptionPromptState,

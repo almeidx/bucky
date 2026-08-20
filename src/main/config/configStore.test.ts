@@ -2,7 +2,7 @@ import { chmod, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promis
 import { join } from "node:path";
 import { parse } from "smol-toml";
 import { describe, expect, it, vi } from "vitest";
-import { defaultConfig } from "../../shared/model.js";
+import { defaultConfig } from "../../shared/modelDefaults.js";
 import { ConfigStore } from "./configStore.js";
 import { createConnectionInput, useTempConfigDir } from "./configStoreTestHarness.js";
 

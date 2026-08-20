@@ -1,8 +1,12 @@
 import { HeadObjectCommand } from "@aws-sdk/client-s3";
-import { isBucketVersioningVisible, objectDetailsToInspector } from "../../shared/model.js";
+import { isBucketVersioningVisible } from "../../shared/modelIntegrity.js";
+import { objectDetailsToInspector } from "../../shared/modelObjectRows.js";
 import type { ConnectionId, HeadObjectDetails } from "../../shared/types.js";
 import { normalizeError } from "../errors/errors.js";
-import { normalizeAdapterObjectIdentity, type S3OperationOptions } from "./s3AdapterInputs.js";
+import {
+  type S3OperationOptions,
+  normalizeAdapterObjectIdentity,
+} from "./s3AdapterIdentityInputs.js";
 import type { S3ClientBundle } from "./s3ClientFactory.js";
 import {
   dateToIsoString,

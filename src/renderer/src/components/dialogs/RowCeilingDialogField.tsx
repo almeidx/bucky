@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { formatCount } from "../../../../shared/model.js";
+import { formatCount } from "../../../../shared/modelFormatting.js";
 import type { RowCeilingDialogState } from "../../state/dialogState.js";
 import { Field, FieldError, FieldLabel } from "../ui/field.js";
 import { Input } from "../ui/input.js";

@@ -6,7 +6,8 @@ import type {
 } from "../../shared/types.js";
 import { normalizeError } from "../errors/errors.js";
 import type { Logger } from "../logging/logger.js";
-import { normalizeAdapterConnectionId, normalizeRememberedRegionPart } from "./s3AdapterInputs.js";
+import { normalizeAdapterConnectionId } from "./s3AdapterIdentityInputs.js";
+import { normalizeRememberedRegionPart } from "./s3AdapterInputPrimitives.js";
 import type { S3ClientBundle } from "./s3ClientFactory.js";
 
 export interface S3AdapterConnectionStateHost {

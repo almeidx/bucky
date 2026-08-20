@@ -1,5 +1,5 @@
 import type { BrowseTabState, BucketSummary } from "../../../../shared/types.js";
-import { isSameDeleteBucketDialog } from "../../utils/appHelpers.js";
+import { isSameDeleteBucketDialog } from "../../state/dialogSourceComparisons.js";
 import type { ConnectionDialogSource } from "../../state/dialogSources.js";
 import type { DialogState } from "../../state/dialogStore.js";
 import { deletedBucketObjectPage } from "./bucketDeleteStatusState.js";

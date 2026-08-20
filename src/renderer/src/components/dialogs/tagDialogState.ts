@@ -1,4 +1,4 @@
-import { validateObjectTags } from "../../../../shared/model.js";
+import { validateObjectTags } from "../../../../shared/modelMetadata.js";
 import {
   hasDuplicateKeyValueKeys,
   parseKeyValueLines,

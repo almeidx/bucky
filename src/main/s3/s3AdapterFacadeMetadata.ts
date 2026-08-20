@@ -1,5 +1,5 @@
 import type { ConnectionId, MetadataRewriteInput } from "../../shared/types.js";
-import type { S3OperationOptions } from "./s3AdapterInputs.js";
+import type { S3OperationOptions } from "./s3AdapterIdentityInputs.js";
 import type { S3AdapterFacadeBoundary, S3AdapterRuntime } from "./s3AdapterRuntime.js";
 import {
   bucketVersioningOperation,

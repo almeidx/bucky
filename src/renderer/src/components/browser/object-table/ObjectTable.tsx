@@ -12,7 +12,7 @@ import {
   type RefObject,
   useMemo,
 } from "react";
-import { formatBytes } from "../../../../../shared/model.js";
+import { formatBytes } from "../../../../../shared/modelFormatting.js";
 import type { ObjectRow } from "../../../../../shared/types.js";
 import { formatRowTypeForDisplay, formatTimestamp } from "../../../formatters.js";
 import type { BrowserEmptyStateModel } from "../shell/browserViewEmptyState.js";

@@ -2,7 +2,7 @@ import { HeadBucketCommand, ListBucketsCommand, ListObjectsV2Command } from "@aw
 import type { BucketSummary, ConnectionId } from "../../shared/types.js";
 import { normalizeError } from "../errors/errors.js";
 import type { S3BucketOperationsHost } from "./s3BucketOperations.js";
-import { normalizeAdapterConnectionId } from "./s3AdapterInputs.js";
+import { normalizeAdapterConnectionId } from "./s3AdapterIdentityInputs.js";
 import { dateToIsoString, providerString } from "./s3ProviderValues.js";
 
 export async function listBucketsOperation(

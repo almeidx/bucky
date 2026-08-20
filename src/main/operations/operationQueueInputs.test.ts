@@ -2,11 +2,10 @@ import { describe, expect, it } from "vitest";
 import type { ConnectionId } from "../../shared/types.js";
 import {
   normalizeDeleteInput,
-  normalizeDownloadInput,
   normalizeMetadataRewriteInput,
   normalizeTagEditInput,
-  normalizeUploadInput,
-} from "./operationQueueInputs.js";
+} from "./operationQueueMutationInputs.js";
+import { normalizeDownloadInput, normalizeUploadInput } from "./operationQueueTransferInputs.js";
 
 const connectionId = "conn" as ConnectionId;
 

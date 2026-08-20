@@ -9,7 +9,7 @@ import {
   escapeKeyForDisplay,
   makeObjectRow,
   objectDetailsToInspector,
-} from "../../../../../shared/model.js";
+} from "../../../../../shared/modelObjectRows.js";
 import type { ObjectRow } from "../../../../../shared/types.js";
 import {
   connectionId,

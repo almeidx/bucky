@@ -1,8 +1,6 @@
-import {
-  formatCount,
-  makeObjectRow,
-  renameDestinationKeyForRow,
-} from "../../../../shared/model.js";
+import { formatCount } from "../../../../shared/modelFormatting.js";
+import { makeObjectRow } from "../../../../shared/modelObjectRows.js";
+import { renameDestinationKeyForRow } from "../../../../shared/modelRenamePlan.js";
 import type { ObjectRow } from "../../../../shared/types.js";
 
 export function renamedObjectRow(

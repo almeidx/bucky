@@ -2,7 +2,7 @@ import type { HeadObjectDetails } from "../../../../../../shared/types.js";
 import type { DialogSource } from "../../../../state/dialogSources.js";
 import type { ObjectDetailsUpdater } from "../../../../state/objectDetailsStore.js";
 import type { ObjectPageUpdater } from "../../../../state/objectPageStore.js";
-import { isActiveDialogSource } from "../../../../utils/appHelpers.js";
+import { isActiveDialogSource } from "../../../../state/dialogSourceActiveGuards.js";
 import type { ObjectDetailsActions } from "../../details/useObjectDetailsActions.js";
 import type {
   FocusUpdater,

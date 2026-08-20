@@ -4,7 +4,10 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../../preload/api.js";
-import { makeObjectRow, objectDetailsToInspector } from "../../../../../../shared/model.js";
+import {
+  makeObjectRow,
+  objectDetailsToInspector,
+} from "../../../../../../shared/modelObjectRows.js";
 import type { RendererSnapshot } from "../../../../../../shared/types.js";
 import {
   chooseInspectorAction,

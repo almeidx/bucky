@@ -1,7 +1,7 @@
-import { formatCount } from "../../../../shared/model.js";
+import { formatCount } from "../../../../shared/modelFormatting.js";
 import type { DialogSource } from "../../state/dialogSources.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
-import { isActiveDialogSource } from "../../utils/appHelpers.js";
+import { isActiveDialogSource } from "../../state/dialogSourceActiveGuards.js";
 import type { LoadAllCancelState } from "../request-guards/requestGuards.js";
 import type { LoadAllPageSnapshot } from "./loadAllPageSnapshots.js";
 import type { LoadAllProgress } from "./loadAllRunnerProgress.js";

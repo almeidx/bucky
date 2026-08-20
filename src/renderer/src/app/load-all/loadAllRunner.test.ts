@@ -1,12 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { NormalizedError } from "../../../../shared/types.js";
 import { STALE_LOAD_ALL_STATUS } from "./loadAllStatusState.js";
-import {
-  activeTab,
-  objectPage,
-  objectRow,
-  type ListPrefix,
-} from "./loadAllActionRunnerTestHelpers.js";
+import type { ListPrefix } from "./loadAllActionRunnerHarness.js";
+import { activeTab, objectPage, objectRow } from "./loadAllActionRunnerTestFixtures.js";
 import { createLoadAllRunnerHarness } from "./loadAllRunnerTestHarness.js";
 import type { LoadAllCancelState } from "../request-guards/requestGuards.js";
 

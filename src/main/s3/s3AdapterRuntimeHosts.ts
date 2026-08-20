@@ -12,7 +12,7 @@ import {
   type S3AdapterConnectionStateHost,
 } from "./s3AdapterConnectionState.js";
 import type { S3AdapterHostContext } from "./s3AdapterHostContext.js";
-import type { S3OperationOptions } from "./s3AdapterInputs.js";
+import type { S3OperationOptions } from "./s3AdapterIdentityInputs.js";
 import {
   createDirectJumpHost,
   createHeadObjectHost,

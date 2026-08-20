@@ -1,4 +1,4 @@
-import { formatBytes, formatCount } from "../../shared/model.js";
+import { formatBytes, formatCount } from "../../shared/modelFormatting.js";
 import type { DownloadRequest, OperationReport } from "../../shared/types.js";
 import type { ByteProgress } from "./operationQueueDownloadOperationTypes.js";
 

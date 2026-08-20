@@ -1,6 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import { expect } from "vitest";
-import { makeObjectRow } from "../../../../../shared/model.js";
+import { makeObjectRow } from "../../../../../shared/modelObjectRows.js";
 import type { ObjectRow } from "../../../../../shared/types.js";
 
 export function manifestTableRow(): HTMLTableRowElement {

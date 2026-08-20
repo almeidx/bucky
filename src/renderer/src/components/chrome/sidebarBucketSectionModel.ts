@@ -1,4 +1,4 @@
-import { formatCount } from "../../../../shared/model.js";
+import { formatCount } from "../../../../shared/modelFormatting.js";
 import type { BrowseTabState, BucketSummary } from "../../../../shared/types.js";
 import type { BucketListNotice } from "../../state/bucketListStore.js";
 import {

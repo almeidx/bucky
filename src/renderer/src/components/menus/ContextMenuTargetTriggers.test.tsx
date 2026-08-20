@@ -5,11 +5,8 @@ import { userEvent } from "@testing-library/user-event";
 import type { MouseEvent } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BucketSummary } from "../../../../shared/types.js";
-import {
-  contextMenuProps,
-  makeConnection,
-  makeSnapshot,
-} from "../app/appRenderPropsTestHelpers.js";
+import { contextMenuProps } from "../app/appRenderPropsOverlayTestHelpers.js";
+import { makeConnection, makeSnapshot } from "../app/appRenderPropsStateTestFixtures.js";
 import { SidebarBucketList } from "../chrome/SidebarBucketList.js";
 import { SidebarProvider } from "../ui/sidebar.js";
 import {

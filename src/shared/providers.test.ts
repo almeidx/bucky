@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { inferProviderTemplateId, isCloudflareR2Endpoint } from "./providerInference.js";
 import {
   CUSTOM_PROVIDER_TEMPLATE,
-  getProviderTemplate,
-  inferProviderTemplateId,
-  isCloudflareR2Endpoint,
   PROVIDER_TEMPLATES,
-} from "./providers.js";
+  getProviderTemplate,
+} from "./providerTemplates.js";
 import type { ProviderTemplateId } from "./types.js";
 
 describe("provider templates", () => {

@@ -1,6 +1,9 @@
 import { GetBucketVersioningCommand } from "@aws-sdk/client-s3";
 import type { ConnectionId } from "../../shared/types.js";
-import { normalizeAdapterBucketIdentity, type S3OperationOptions } from "./s3AdapterInputs.js";
+import {
+  type S3OperationOptions,
+  normalizeAdapterBucketIdentity,
+} from "./s3AdapterIdentityInputs.js";
 import type { S3ObjectMetadataHost } from "./s3ObjectMetadataHost.js";
 import { providerString } from "./s3ProviderValues.js";
 export type { S3ObjectMetadataHost } from "./s3ObjectMetadataHost.js";

@@ -1,10 +1,13 @@
-import { validateObjectTags } from "../../shared/model.js";
+import { validateObjectTags } from "../../shared/modelMetadata.js";
 import type { OperationReport } from "../../shared/types.js";
 import {
   createSingleObjectOperationHost,
   type OperationQueueHostContext,
 } from "./operationQueueHosts.js";
-import { normalizeMetadataRewriteInput, normalizeTagEditInput } from "./operationQueueInputs.js";
+import {
+  normalizeMetadataRewriteInput,
+  normalizeTagEditInput,
+} from "./operationQueueMutationInputs.js";
 import { runSingleObjectOperation } from "./operationQueueSimpleRunner.js";
 
 export async function startTagEditOperation(

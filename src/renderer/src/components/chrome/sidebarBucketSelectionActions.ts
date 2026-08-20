@@ -1,9 +1,7 @@
 import type { AppState } from "../../../../shared/types.js";
-import {
-  bucketSelectionSourceFromTab,
-  isActiveBucketSelectionSource,
-  isActiveConnectionDialogSourceInState,
-} from "../../utils/appHelpers.js";
+import { isActiveBucketSelectionSource } from "../../state/dialogSourceActiveGuards.js";
+import { bucketSelectionSourceFromTab } from "../../state/dialogSourceFactories.js";
+import { isActiveConnectionDialogSourceInState } from "../../state/dialogSourceStateGuards.js";
 import {
   bucketSelectionFailedObjectPage,
   loadingBucketSelectionObjectPage,

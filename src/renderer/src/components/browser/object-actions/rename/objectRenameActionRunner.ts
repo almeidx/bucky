@@ -1,5 +1,5 @@
 import type { BuckyApi } from "../../../../../../preload/api.js";
-import { buildRenamePlan } from "../../../../../../shared/model.js";
+import { buildRenamePlan } from "../../../../../../shared/modelRenamePlan.js";
 import type { BrowseTabState, ObjectRow, RenamePlan } from "../../../../../../shared/types.js";
 import type {
   DialogState,

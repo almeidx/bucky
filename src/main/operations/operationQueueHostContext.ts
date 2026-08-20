@@ -11,7 +11,7 @@ import type {
   DownloadTransferContext,
 } from "./operationQueueDownloadRunner.js";
 import type { OperationRetryContext } from "./operationQueueRetryTypes.js";
-import type { ByteProgress } from "./operationQueueState.js";
+import type { ByteProgress } from "./operationQueueTransferState.js";
 import type { UploadRetryContext } from "./operationQueueUploadOperation.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 

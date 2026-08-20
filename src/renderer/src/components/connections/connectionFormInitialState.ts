@@ -1,4 +1,4 @@
-import { getProviderTemplate } from "../../../../shared/providers.js";
+import { getProviderTemplate } from "../../../../shared/providerTemplates.js";
 import type { ConnectionMetadata } from "../../../../shared/types.js";
 import type { ConnectionFormValues } from "./connectionFormTypes.js";
 

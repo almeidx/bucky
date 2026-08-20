@@ -4,14 +4,18 @@ import {
   clearedDeletedBucketTab,
   clearedDeletedBucketTabs,
   closeMatchingDeleteBucketDialog,
+  removeDeletedBucket,
+} from "./bucketDeleteCleanupState.js";
+import {
   confirmDeleteBucketDialog,
-  deletedBucketObjectPage,
+  planBucketDeleteConfirmation,
+} from "./bucketDeleteConfirmationState.js";
+import {
   deletedBucketPinRemovalRequest,
   pinnedBucketRemovalRequest,
-  planBucketDeleteConfirmation,
-  removeDeletedBucket,
   removePinnedBucketName,
-} from "./bucketDeleteState.js";
+} from "./bucketDeletePinnedState.js";
+import { deletedBucketObjectPage } from "./bucketDeleteStatusState.js";
 import {
   activeTab,
   bucket,

@@ -1,7 +1,7 @@
 import type { BrowseTabState, ObjectRow, RemoteCopyMode } from "../../../../../../shared/types.js";
 import type { DialogSource } from "../../../../state/dialogSources.js";
 import type { DialogStateUpdater } from "../../../../state/dialogStore.js";
-import { dialogSourceFromTab } from "../../../../utils/appHelpers.js";
+import { dialogSourceFromTab } from "../../../../state/dialogSourceFactories.js";
 import { createObjectRenameActionRunner } from "./objectRenameActionRunner.js";
 import type { ObjectRenameActions, ObjectRenameActionsOptions } from "./objectRenameActionTypes.js";
 import {

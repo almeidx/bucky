@@ -1,13 +1,11 @@
 import type { AppState, BrowseTabState } from "../../../../shared/types.js";
 import type { ConnectionDialogSource } from "../../state/dialogSources.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
-import {
-  areBrowseTabsSameLocation,
-  connectionDialogSourceFromTab,
-  isActiveConnectionDialogSource,
-  isTabActivationTargetInState,
-  userActionErrorMessage,
-} from "../../utils/appHelpers.js";
+import { userActionErrorMessage } from "../../app/state/appErrorState.js";
+import { isActiveConnectionDialogSource } from "../../state/dialogSourceActiveGuards.js";
+import { connectionDialogSourceFromTab } from "../../state/dialogSourceFactories.js";
+import { isTabActivationTargetInState } from "../../state/dialogSourceStateGuards.js";
+import { areBrowseTabsSameLocation } from "../../state/dialogValueComparisons.js";
 import type {
   SidebarBucketOpenActionOptions,
   SidebarBucketOpenActions,

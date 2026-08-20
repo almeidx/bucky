@@ -3,7 +3,8 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { makeWorkspaceActions, renderWorkspace } from "./workspaceFlowTestHelpers.js";
+import { makeWorkspaceActions } from "./workspaceFlowTestActions.js";
+import { renderWorkspace } from "./workspaceFlowTestRender.js";
 
 describe("workspace chrome status flow", () => {
   afterEach(() => {

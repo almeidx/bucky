@@ -4,7 +4,10 @@ import type { BucketDeleteActions, BucketDeleteActionsOptions } from "./bucketDe
 import { completeBucketDeleteOperation } from "./bucketDeleteCompletionActions.js";
 import { executeBucketDeleteOperation } from "./bucketDeleteOperationActions.js";
 import { createBucketDeleteStaleConfirmationActions } from "./bucketDeleteStaleConfirmationActions.js";
-import { confirmDeleteBucketDialog, planBucketDeleteConfirmation } from "./bucketDeleteState.js";
+import {
+  confirmDeleteBucketDialog,
+  planBucketDeleteConfirmation,
+} from "./bucketDeleteConfirmationState.js";
 
 export type { BucketDeleteActions, BucketDeleteActionsOptions };
 

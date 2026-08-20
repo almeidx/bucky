@@ -1,6 +1,6 @@
 import type { MutableRefObject } from "react";
 import type { PreviewResult } from "../../../../../shared/types.js";
-import { userActionErrorMessage } from "../../../utils/appHelpers.js";
+import { userActionErrorMessage } from "../../../app/state/appErrorState.js";
 import type { ObjectDetailsUpdater } from "../../../state/objectDetailsStore.js";
 import type { ObjectPageUpdater } from "../../../state/objectPageStore.js";
 import type {

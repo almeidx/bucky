@@ -1,5 +1,5 @@
 import type { DownloadRequest } from "../../../../shared/types.js";
-import { userActionErrorMessage } from "../../utils/appHelpers.js";
+import { userActionErrorMessage } from "../../app/state/appErrorState.js";
 import type { DownloadDialogState } from "../../state/dialogState.js";
 export { downloadConfirmationPreferencesUpdate } from "./downloadConfirmationPreferencesState.js";
 import { suggestedDownloadFilePath } from "./downloadPathHelpers.js";

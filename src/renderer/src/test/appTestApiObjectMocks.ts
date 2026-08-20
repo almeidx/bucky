@@ -1,6 +1,7 @@
 import { vi } from "vitest";
 import type { BuckyApi } from "../../../preload/api.js";
-import { createObjectKey, makeObjectRow } from "../../../shared/model.js";
+import { createObjectKey } from "../../../shared/modelCreateObject.js";
+import { makeObjectRow } from "../../../shared/modelObjectRows.js";
 
 export function makeObjectApiMocks(): Pick<
   BuckyApi,

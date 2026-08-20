@@ -1,7 +1,7 @@
 import { DeleteBucketCommand, HeadBucketCommand } from "@aws-sdk/client-s3";
 import type { ConnectionId, DiagnosticEntry } from "../../shared/types.js";
 import { normalizeError } from "../errors/errors.js";
-import { normalizeAdapterBucketIdentity } from "./s3AdapterInputs.js";
+import { normalizeAdapterBucketIdentity } from "./s3AdapterIdentityInputs.js";
 import type { S3ClientBundle } from "./s3ClientFactory.js";
 
 export interface S3BucketOperationsHost {
