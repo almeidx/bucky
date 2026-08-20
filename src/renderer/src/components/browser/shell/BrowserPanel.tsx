@@ -1,10 +1,6 @@
 import type { KeyboardEvent, MouseEvent, ReactElement, RefObject } from "react";
 import type { ObjectRow } from "../../../../../shared/types.js";
 import type { ObjectPageState } from "../../../state/objectPageStore.js";
-import type {
-  LoadAllRequestState,
-  PageListRequestState,
-} from "../../../state/requestLifecycleStore.js";
 import type { BrowserEmptyStateModel } from "./browserViewEmptyState.js";
 import { BrowserStatusBar } from "./BrowserStatusBar.js";
 import {
@@ -20,9 +16,7 @@ interface BrowserPanelProps {
   emptyRefreshLabel: string;
   focusedRowId?: string;
   focusedTableRef: RefObject<HTMLDivElement | null>;
-  loadAllRequest?: LoadAllRequestState;
   page: ObjectPageState;
-  pageListRequest?: PageListRequestState;
   rows: ObjectRow[];
   selectedRowCount: number;
   selectedRowIds: ReadonlySet<string>;
@@ -48,9 +42,7 @@ export function BrowserPanel({
   emptyRefreshLabel,
   focusedRowId,
   focusedTableRef,
-  loadAllRequest,
   page,
-  pageListRequest,
   rows,
   selectedRowCount,
   selectedRowIds,
@@ -92,9 +84,7 @@ export function BrowserPanel({
         onSort={onSort}
       />
       <BrowserStatusBar
-        loadAllRequest={loadAllRequest}
         page={page}
-        pageListRequest={pageListRequest}
         selectedRowCount={selectedRowCount}
         statusLocation={statusLocation}
         onCancelLoadAll={onCancelLoadAll}

@@ -10,7 +10,6 @@ import type { WorkspaceProps } from "./workspaceTypes.js";
 export function Workspace({
   actions,
   browser,
-  inspector,
   layout,
   page,
   refs,
@@ -25,7 +24,6 @@ export function Workspace({
       <WorkspaceContentGrid
         actions={{ browser: actions.browser, inspector: actions.inspector }}
         browser={browser}
-        inspector={inspector}
         inspectorOpen={layout.inspectorOpen}
         page={page}
         refs={refs}
@@ -55,7 +53,6 @@ export function Workspace({
     >
       <WorkspaceTopBarSection
         actions={actions.topBar}
-        browser={browser}
         layout={layout}
         page={page}
         refs={refs}

@@ -130,3 +130,7 @@ export function usePageListRequest(): PageListRequestState | undefined {
 export function usePreviewRequest(): PreviewRequestState | undefined {
   return useSelector(requestLifecycleStore, (state) => state.previewRequest);
 }
+
+export function usePreviewPending(): boolean {
+  return useSelector(requestLifecycleStore, (state) => Boolean(state.previewRequest));
+}

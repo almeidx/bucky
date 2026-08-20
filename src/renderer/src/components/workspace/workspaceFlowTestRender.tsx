@@ -1,6 +1,8 @@
 /* @vitest-environment happy-dom */
 import { render } from "@testing-library/react";
 import { vi } from "vitest";
+import { setInspector } from "../../state/objectDetailsStore.js";
+import { setLoadAllRequest } from "../../state/requestLifecycleStore.js";
 import { SidebarProvider } from "../ui/sidebar.js";
 import { makeWorkspaceActions, type WorkspaceActions } from "./workspaceFlowTestActions.js";
 import { details, page, row, secondRow, tab as defaultTab } from "./workspaceFlowTestFixtures.js";
@@ -10,7 +12,6 @@ import type { WorkspaceProps } from "./workspaceTypes.js";
 export function renderWorkspace({
   actions = makeWorkspaceActions(),
   browser = {},
-  inspector = {},
   layout = { inspectorOpen: true, transferDrawerOpen: true },
   page: pageOverride = page,
   sidebarDefaultOpen = true,
@@ -20,7 +21,6 @@ export function renderWorkspace({
 }: {
   actions?: WorkspaceActions;
   browser?: Partial<WorkspaceProps["browser"]>;
-  inspector?: Partial<WorkspaceProps["inspector"]>;
   layout?: { inspectorOpen: boolean; transferDrawerOpen: boolean };
   page?: WorkspaceProps["page"];
   sidebarDefaultOpen?: boolean;
@@ -28,6 +28,8 @@ export function renderWorkspace({
   viewportWidth?: number;
   warnings?: WorkspaceProps["warnings"];
 } = {}): void {
+  setInspector(details);
+  setLoadAllRequest({ requestId: "load-all", loadedCount: 2, canceling: false });
   installMatchMedia(viewportWidth);
   Object.defineProperty(window, "innerWidth", {
     configurable: true,
@@ -86,18 +88,11 @@ export function renderWorkspace({
           canRefreshEmptyState: false,
           emptyState: { description: pageOverride.status, kind: "prefix" },
           emptyRefreshLabel: "Retry refresh",
-          loadAllRequest: { requestId: "load-all", loadedCount: 2, canceling: false },
-          pageListRequest: undefined,
           selectedRowIdSet: new Set([row.id]),
           selectedRows: [row],
           tableSort: { column: "name", direction: "asc" },
           visibleRows: [row, secondRow],
           ...browser,
-        }}
-        inspector={{
-          details,
-          previewPending: false,
-          ...inspector,
         }}
         layout={layout}
         page={pageOverride}

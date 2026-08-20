@@ -1,13 +1,6 @@
 import type { ComponentProps, ReactElement } from "react";
 import { useStatusWarnings } from "../chrome/useStatusWarnings.js";
-import { useInspectorDetails } from "../../state/objectDetailsStore.js";
 import { useObjectPageState } from "../../state/objectPageStore.js";
-import {
-  useLoadAllRequest,
-  useObjectDetailsRequest,
-  usePageListRequest,
-  usePreviewRequest,
-} from "../../state/requestLifecycleStore.js";
 import {
   useRendererActiveTab,
   useRendererImportAvailable,
@@ -22,7 +15,7 @@ import { Workspace } from "../workspace/Workspace.js";
 type WorkspaceProps = ComponentProps<typeof Workspace>;
 export type AppWorkspaceProps = Omit<
   WorkspaceProps,
-  "browser" | "inspector" | "layout" | "page" | "tab" | "tabs" | "warnings"
+  "browser" | "layout" | "page" | "tab" | "tabs" | "warnings"
 > & {
   firstRunActions: {
     onCreateConnection(): void;
@@ -37,13 +30,8 @@ export function AppWorkspace({
   ...props
 }: AppWorkspaceProps): ReactElement {
   const activeTab = useRendererActiveTab();
-  const inspectorDetails = useInspectorDetails();
   const layout = useRendererWorkspaceLayout();
-  const loadAllRequest = useLoadAllRequest();
-  const objectDetailsRequest = useObjectDetailsRequest();
   const page = useObjectPageState();
-  const pageListRequest = usePageListRequest();
-  const previewRequest = usePreviewRequest();
   const rendererSnapshot = useRendererSnapshot();
   const importAvailable = useRendererImportAvailable();
   const statusWarnings = useStatusWarnings();
@@ -67,12 +55,7 @@ export function AppWorkspace({
   return (
     <Workspace
       {...props}
-      browser={{ ...browser, loadAllRequest, pageListRequest }}
-      inspector={{
-        details: inspectorDetails,
-        previewPending: Boolean(previewRequest),
-        request: objectDetailsRequest,
-      }}
+      browser={browser}
       layout={layout}
       page={page}
       tab={activeTab}

@@ -8,7 +8,6 @@ import type { WorkspaceProps } from "./workspaceTypes.js";
 interface WorkspaceContentGridProps {
   actions: Pick<WorkspaceProps["actions"], "browser" | "inspector">;
   browser: WorkspaceProps["browser"];
-  inspector: WorkspaceProps["inspector"];
   inspectorOpen: WorkspaceProps["layout"]["inspectorOpen"];
   page: WorkspaceProps["page"];
   refs: Pick<WorkspaceProps["refs"], "tableRef">;
@@ -18,7 +17,6 @@ interface WorkspaceContentGridProps {
 export function WorkspaceContentGrid({
   actions,
   browser,
-  inspector,
   inspectorOpen,
   page,
   refs,
@@ -29,10 +27,7 @@ export function WorkspaceContentGrid({
     <InspectorPanel
       bucket={tab?.bucket}
       connectionId={tab?.connectionId}
-      details={inspector.details}
       inspectorOpen
-      previewPending={inspector.previewPending}
-      request={inspector.request}
       selectedRows={browser.selectedRows}
       {...actions.inspector}
     />
@@ -57,9 +52,7 @@ export function WorkspaceContentGrid({
           emptyRefreshLabel={browser.emptyRefreshLabel}
           focusedRowId={browser.focusedVisibleRowId}
           focusedTableRef={refs.tableRef}
-          loadAllRequest={browser.loadAllRequest}
           page={page}
-          pageListRequest={browser.pageListRequest}
           rows={browser.visibleRows}
           selectedRowCount={browser.selectedRows.length}
           selectedRowIds={browser.selectedRowIdSet}

@@ -3,17 +3,12 @@
 import { render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ComponentProps } from "react";
-import type { HeadObjectDetails, ObjectRow } from "../../../../shared/types.js";
+import type { ObjectRow } from "../../../../shared/types.js";
 import { resetDialog } from "../../state/dialogStore.js";
-import { resetObjectDetails, setInspector } from "../../state/objectDetailsStore.js";
+import { resetObjectDetails } from "../../state/objectDetailsStore.js";
 import { resetObjectListFocus, setFocusedRowId } from "../../state/objectListFocusStore.js";
 import { resetObjectPage, setObjectPage } from "../../state/objectPageStore.js";
-import {
-  resetRequestLifecycle,
-  setLoadAllRequest,
-  setObjectDetailsRequest,
-  setPreviewRequest,
-} from "../../state/requestLifecycleStore.js";
+import { resetRequestLifecycle } from "../../state/requestLifecycleStore.js";
 import { resetRendererSnapshot, setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import {
   resetTransferActivity,
@@ -71,13 +66,6 @@ describe("AppWorkspace", () => {
       key: "logs/app.log",
       displayName: "app.log",
     };
-    const details: HeadObjectDetails = {
-      bucket: "logs",
-      key: selectedRow.key,
-      escapedKey: selectedRow.key,
-      s3Uri: `s3://logs/${selectedRow.key}`,
-      metadata: {},
-    };
     const tab = {
       ...makeTab(connection.id),
       selectedRowIds: [selectedRow.id],
@@ -96,16 +84,6 @@ describe("AppWorkspace", () => {
       },
     });
     setFocusedRowId(selectedRow.id);
-    setInspector(details);
-    setLoadAllRequest({ requestId: "load-all", loadedCount: 1, canceling: false });
-    setObjectDetailsRequest({
-      bucket: details.bucket,
-      connectionId: connection.id,
-      key: details.key,
-      requestId: 2,
-      status: "loading",
-    });
-    setPreviewRequest({ requestId: "preview-1", key: selectedRow.key, canceling: false });
     setObjectPage({
       ...objectPage(),
       rows: [selectedRow],
@@ -118,21 +96,9 @@ describe("AppWorkspace", () => {
       browser: {
         activeRowElementId: objectRowElementId(selectedRow.id),
         browserStatusLocation: "AWS · us-east-1",
-        loadAllRequest: { requestId: "load-all", loadedCount: 1, canceling: false },
         selectedRows: [selectedRow],
         tableSort: { column: "name", direction: "asc" },
         visibleRows: [selectedRow],
-      },
-      inspector: {
-        details,
-        previewPending: true,
-        request: {
-          bucket: details.bucket,
-          connectionId: connection.id,
-          key: details.key,
-          requestId: 2,
-          status: "loading",
-        },
       },
       layout: expect.objectContaining({
         inspectorOpen: false,
@@ -165,11 +131,6 @@ describe("AppWorkspace", () => {
         browserStatusLocation: undefined,
         selectedRows: [],
         visibleRows: [],
-      },
-      inspector: {
-        details: undefined,
-        previewPending: false,
-        request: undefined,
       },
       layout: { inspectorOpen: false, transferDrawerOpen: false },
       page: expect.objectContaining({
