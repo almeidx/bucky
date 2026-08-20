@@ -77,7 +77,7 @@ export function createHarness(
     focusActions: { setFocusedRowId, setSelectedIndexAnchor },
     latestActiveTab,
     latestSnapshot,
-    page,
+    latestPage: () => page,
     renamePreviewKey,
     setInspector,
     setObjectPage,

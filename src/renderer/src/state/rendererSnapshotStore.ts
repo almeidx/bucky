@@ -74,6 +74,14 @@ export function useRendererActiveTab(): BrowseTabState | undefined {
   return useSelector(rendererSnapshotStore, (state) => activeTabFromSnapshot(state.snapshot));
 }
 
+export function getRendererActiveConnection(): ConnectionMetadata | undefined {
+  const snapshot = rendererSnapshotStore.state.snapshot;
+  const activeTab = activeTabFromSnapshot(snapshot);
+  return snapshot?.config.connections.find(
+    (connection) => connection.id === activeTab?.connectionId,
+  );
+}
+
 export function useRendererActiveConnection(): ConnectionMetadata | undefined {
   return useSelector(rendererSnapshotStore, (state) => {
     const activeTab = activeTabFromSnapshot(state.snapshot);
@@ -135,6 +143,11 @@ export function useRendererKeyringAvailable():
   );
 }
 
+export function isRendererImportAvailable(): boolean {
+  const capabilities = rendererSnapshotStore.state.snapshot?.capabilities;
+  return Boolean(capabilities?.importAwsReadable) || Boolean(capabilities?.importRcloneReadable);
+}
+
 export function useRendererImportAvailable(): boolean {
   return useSelector(
     rendererSnapshotStore,
@@ -156,6 +169,18 @@ export function useRendererImportRcloneReadable(): boolean {
     rendererSnapshotStore,
     (state) => state.snapshot?.capabilities.importRcloneReadable ?? false,
   );
+}
+
+export function getRendererLayout(): RendererSnapshot["state"]["layout"] | undefined {
+  return rendererSnapshotStore.state.snapshot?.state.layout;
+}
+
+export function getRendererConnections(): RendererSnapshot["config"]["connections"] {
+  return rendererSnapshotStore.state.snapshot?.config.connections ?? EMPTY_RENDERER_CONNECTIONS;
+}
+
+export function useRendererSnapshotReady(): boolean {
+  return useSelector(rendererSnapshotStore, (state) => state.snapshot !== undefined);
 }
 
 export function useRendererLayout(): RendererSnapshot["state"]["layout"] | undefined {

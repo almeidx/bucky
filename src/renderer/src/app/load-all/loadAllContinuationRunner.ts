@@ -22,7 +22,7 @@ export async function continueLoadAllRows(
   source: DialogSource,
   dependencies: LoadAllRunnerDependencies,
 ): Promise<boolean> {
-  let progress = loadAllProgressFromPage(dependencies.page);
+  let progress = loadAllProgressFromPage(dependencies.latestPage());
   const cancelState = dependencies.loadAllRequests.beginLoadAllRequest(progress.rows.length);
   dependencies.setObjectPage(loadingLoadAllObjectPage);
   try {

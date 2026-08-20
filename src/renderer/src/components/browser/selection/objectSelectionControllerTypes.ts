@@ -14,12 +14,14 @@ export interface ObjectSelectionFocusActions {
 }
 
 export interface ObjectSelectionControllerOptions {
-  activeTab?: BrowseTabState;
   cleanupActions: ObjectSelectionCleanupActions;
   focusActions: ObjectSelectionFocusActions;
-  rows: ObjectRow[];
+  latestActiveTab(): BrowseTabState | undefined;
+  latestFocusedRowId(): string | undefined;
+  latestRows(): ObjectRow[];
+  latestSelectedIndexAnchor(): number | undefined;
+  latestVisibleRows(): ObjectRow[];
   tableRef: RefObject<HTMLDivElement | null>;
-  visibleRows: ObjectRow[];
   closeContextMenus(): void;
   loadInspector(key: string): Promise<void>;
   openRow(row: ObjectRow): Promise<void>;

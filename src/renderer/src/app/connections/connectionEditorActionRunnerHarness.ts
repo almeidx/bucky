@@ -58,7 +58,6 @@ export function createHarness(
     testingConnectionId = typeof update === "function" ? update(testingConnectionId) : update;
   });
   const actions = createConnectionEditorActions({
-    activeTab: active,
     api,
     applyConfigSnapshot,
     latestDialog: () => dialog,

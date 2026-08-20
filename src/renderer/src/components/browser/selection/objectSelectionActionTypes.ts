@@ -10,16 +10,16 @@ export interface PointerSelectionModifiers {
 }
 
 export interface ObjectSelectionActionRunnerOptions {
-  activeTab?: BrowseTabState;
   cleanupActions: ObjectSelectionCleanupActions;
   closeContextMenus(): void;
-  focusedRowId?: string;
   focusActions: ObjectSelectionFocusActions;
+  latestActiveTab(): BrowseTabState | undefined;
+  latestFocusedRowId(): string | undefined;
+  latestRows(): ObjectRow[];
+  latestSelectedIndexAnchor(): number | undefined;
+  latestVisibleRows(): ObjectRow[];
   loadInspector(key: string): Promise<void>;
-  rows: ObjectRow[];
-  selectedIndexAnchor?: number;
   updateViewState(patch: Partial<BrowseTabState>, failureLabel: string): Promise<boolean>;
-  visibleRows: ObjectRow[];
 }
 
 export interface ObjectSelectionActions {

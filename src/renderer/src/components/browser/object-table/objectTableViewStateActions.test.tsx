@@ -7,9 +7,9 @@ import {
   resetObjectTableViewStateActionStores,
   setObjectTableObjectPage,
   setObjectTableViewStateSnapshot,
-} from "./useObjectTableViewStateActionsTestHarness.js";
+} from "./objectTableViewStateActionsTestHarness.js";
 
-describe("useObjectTableViewStateActions", () => {
+describe("createObjectTableViewStateActions", () => {
   afterEach(() => {
     resetObjectTableViewStateActionStores();
   });

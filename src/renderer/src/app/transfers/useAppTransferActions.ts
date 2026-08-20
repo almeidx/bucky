@@ -10,7 +10,7 @@ import {
 } from "../../components/transfers/useTransferActions.js";
 import { getDialogState, type DialogStateUpdater } from "../../state/dialogStore.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
-import { useActiveObjectSelection } from "../../state/objectSelectionStoreSelectors.js";
+import { getActiveObjectSelection } from "../../state/objectSelectionStoreSelectors.js";
 
 interface AppTransferActionsOptions {
   api: BuckyApi;
@@ -34,12 +34,10 @@ export function useAppTransferActions({
   setters,
   snapshotActions,
 }: AppTransferActionsOptions): AppTransferActions {
-  const { activeTab, selectedRows } = useActiveObjectSelection();
   const transferActions = useTransferActions({
-    activeTab,
     api,
     latestDialog: getDialogState,
-    selectedRows,
+    latestSelection: getActiveObjectSelection,
     applyDownloadPreferencesSnapshot: snapshotActions.applyDownloadPreferencesSnapshot,
     latestActiveTab: snapshotActions.latestActiveTab,
     setDialog: setters.setDialog,

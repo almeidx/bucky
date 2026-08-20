@@ -66,14 +66,22 @@ describe("connectionEditorValidationActionRunner", () => {
   });
 
   it("does not refresh buckets when the live active connection source changes during testing", async () => {
+    // The tab moves while `testConnection` is in flight, which is the only way
+    // the source captured when the action started can go stale.
+    let moved = false;
     const harness = createHarness({
       api: {
         snapshot: vi.fn<Snapshot>(async () =>
           rendererSnapshot([connectionMetadata()], activeTab()),
         ),
+        testConnection: vi.fn<TestConnection>(async () => {
+          moved = true;
+          return validation;
+        }),
       },
       dialog: { kind: "connection", connection: connectionMetadata(), validation },
-      latestActiveTab: () => activeTab({ connectionId: "other-connection" as ConnectionId }),
+      latestActiveTab: () =>
+        moved ? activeTab({ connectionId: "other-connection" as ConnectionId }) : activeTab(),
     });
 
     await harness.actions.testConnectionFromEditor();

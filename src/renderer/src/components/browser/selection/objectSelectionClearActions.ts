@@ -5,28 +5,28 @@ import type {
 } from "./objectSelectionActionTypes.js";
 
 export interface ObjectSelectionClearActionOptions {
-  activeTab: ObjectSelectionActionRunnerOptions["activeTab"];
   cleanupActions: ObjectSelectionActionRunnerOptions["cleanupActions"];
   closeContextMenus: ObjectSelectionActionRunnerOptions["closeContextMenus"];
-  focusedRowId: ObjectSelectionActionRunnerOptions["focusedRowId"];
   focusActions: ObjectSelectionActionRunnerOptions["focusActions"];
+  latestActiveTab: ObjectSelectionActionRunnerOptions["latestActiveTab"];
+  latestFocusedRowId: ObjectSelectionActionRunnerOptions["latestFocusedRowId"];
   updateViewState: ObjectSelectionActionRunnerOptions["updateViewState"];
 }
 
 export function createObjectSelectionClearAction({
-  activeTab,
   cleanupActions,
   closeContextMenus,
-  focusedRowId,
   focusActions,
+  latestActiveTab,
+  latestFocusedRowId,
   updateViewState,
 }: ObjectSelectionClearActionOptions): ObjectSelectionActions["clearSelectedRows"] {
   return async function clearSelectedRows(): Promise<void> {
-    const tab = activeTab;
+    const tab = latestActiveTab();
     if (!tab) {
       return;
     }
-    if (!tabHasSelection(tab) && !focusedRowId) {
+    if (!tabHasSelection(tab) && !latestFocusedRowId()) {
       return;
     }
     if (tabHasSelection(tab)) {

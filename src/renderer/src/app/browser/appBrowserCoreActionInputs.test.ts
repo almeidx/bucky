@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import type { BrowseTabState } from "../../../../shared/types.js";
 import type { ObjectDetailsActions } from "../../components/browser/details/useObjectDetailsActions.js";
 import { getDialogState } from "../../state/dialogStore.js";
-import type { ObjectPageState } from "../../state/objectPageStore.js";
+import { getObjectPage } from "../../state/objectPageStore.js";
 import type { DirectJumpActions } from "../direct-jump/useDirectJumpActions.js";
 import type { PrefixPageListActions } from "../prefixes/prefixPageListTypes.js";
 import type { AppBrowserActionsOptions } from "./appBrowserActionTypes.js";
@@ -21,11 +20,9 @@ import { buildCoreObjectDetailsOptions as buildCoreObjectDetailsOptionsSource } 
 import { buildCoreRegionAdoptionOptions as buildCoreRegionAdoptionOptionsSource } from "./appBrowserCoreActionInputs.js";
 import { buildCoreViewStateOptions as buildCoreViewStateOptionsSource } from "./appBrowserCoreActionInputs.js";
 import {
-  activeTab,
   browserOptions,
   directJumpActions,
   objectDetailsActions,
-  objectPage,
   prefixActions,
   projection,
   type Projection,
@@ -33,16 +30,12 @@ import {
 
 describe("app browser core action input builders", () => {
   let options: AppBrowserActionsOptions;
-  let tab: BrowseTabState;
-  let page: ObjectPageState;
   let prefixPageListActions: PrefixPageListActions;
   let detailsActions: ObjectDetailsActions;
   let jumpActions: DirectJumpActions;
 
   beforeEach(() => {
     options = browserOptions();
-    tab = activeTab();
-    page = objectPage();
     prefixPageListActions = prefixActions();
     detailsActions = objectDetailsActions();
     jumpActions = directJumpActions();
@@ -52,8 +45,7 @@ describe("app browser core action input builders", () => {
     {
       name: "object-details",
       project: () =>
-        projection(buildCoreObjectDetailsOptions(options, tab), {
-          activeTab: tab,
+        projection(buildCoreObjectDetailsOptions(options), {
           api: options.api,
           latestActiveTab: options.snapshotActions.latestActiveTab,
           objectDetailsRequests: options.browserRequests.objectDetails,
@@ -68,8 +60,7 @@ describe("app browser core action input builders", () => {
     {
       name: "direct-jump",
       project: () =>
-        projection(buildCoreDirectJumpOptions(options, detailsActions, tab), {
-          activeTab: tab,
+        projection(buildCoreDirectJumpOptions(options, detailsActions), {
           api: options.api,
           applyTabState: options.snapshotActions.applyTabState,
           cleanupActions: options.browserRequests.cleanup,
@@ -104,8 +95,7 @@ describe("app browser core action input builders", () => {
     {
       name: "view-state",
       project: () =>
-        projection(buildCoreViewStateOptions(options, tab), {
-          activeTab: tab,
+        projection(buildCoreViewStateOptions(options), {
           api: options.api,
           applyTabState: options.snapshotActions.applyTabState,
           latestActiveTab: options.snapshotActions.latestActiveTab,
@@ -116,9 +106,8 @@ describe("app browser core action input builders", () => {
       name: "browser-navigation",
       project: () =>
         projection(
-          buildCoreBrowserNavigationOptions(options, prefixPageListActions, detailsActions, tab),
+          buildCoreBrowserNavigationOptions(options, prefixPageListActions, detailsActions),
           {
-            activeTab: tab,
             api: options.api,
             applySnapshot: options.snapshotActions.applySnapshot,
             cleanupActions: options.browserRequests.cleanup,
@@ -134,14 +123,13 @@ describe("app browser core action input builders", () => {
     {
       name: "prefix-page-list",
       project: () =>
-        projection(buildCorePrefixPageListOptions(options, tab, page), {
-          activeTab: tab,
+        projection(buildCorePrefixPageListOptions(options), {
           api: options.api,
-          page,
           applyTabState: options.snapshotActions.applyTabState,
           directJumpRequests: options.browserRequests.directJump,
           isRowSoftCeilingReached: options.rowSoftCeilingActions.isRowSoftCeilingReached,
           latestActiveTab: options.snapshotActions.latestActiveTab,
+          latestPage: getObjectPage,
           openRowSoftCeilingDialog: options.rowSoftCeilingActions.openRowSoftCeilingDialog,
           pageListRequests: options.browserRequests.pageList,
           promptForRegionAdoption: options.regionPromptActions.promptForRegionAdoption,
@@ -153,8 +141,7 @@ describe("app browser core action input builders", () => {
     {
       name: "tab-lifecycle",
       project: () =>
-        projection(buildCoreTabLifecycleOptions(options, prefixPageListActions, tab), {
-          activeTab: tab,
+        projection(buildCoreTabLifecycleOptions(options, prefixPageListActions), {
           api: options.api,
           applySnapshot: options.snapshotActions.applySnapshot,
           cleanupActions: options.browserRequests.cleanup,

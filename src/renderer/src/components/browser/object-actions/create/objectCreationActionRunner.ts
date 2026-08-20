@@ -22,27 +22,28 @@ export interface ObjectCreationActions {
 }
 
 export interface ObjectCreationActionRunnerOptions {
-  activeTab?: BrowseTabState;
   api: ObjectCreationApi;
   closeContextMenus(): void;
   latestActiveTab(): BrowseTabState | undefined;
   latestDialog(): DialogState;
-  page: ObjectPageState;
+  latestPage(): ObjectPageState;
   setDialog(update: DialogStateUpdater): void;
   setObjectPage(update: ObjectPageUpdater): void;
 }
 
 export function createObjectCreationActionRunner({
-  activeTab,
   api,
   closeContextMenus,
   latestActiveTab,
   latestDialog,
-  page,
+  latestPage,
   setDialog,
   setObjectPage,
 }: ObjectCreationActionRunnerOptions): ObjectCreationActions {
-  function openCreateObjectDialog(kind: CreateObjectKind, source = dialogSourceFromTab(activeTab)) {
+  function openCreateObjectDialog(
+    kind: CreateObjectKind,
+    source = dialogSourceFromTab(latestActiveTab()),
+  ) {
     if (!source) {
       return;
     }
@@ -66,7 +67,7 @@ export function createObjectCreationActionRunner({
       applyCreationFailure(dialog, userActionErrorMessage(error), setDialog, setObjectPage);
       return;
     }
-    if (page.rows.some((row) => row.key === key)) {
+    if (latestPage().rows.some((row) => row.key === key)) {
       applyCreationFailure(dialog, existingNameMessage(dialog), setDialog, setObjectPage);
       return;
     }

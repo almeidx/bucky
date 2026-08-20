@@ -2,12 +2,12 @@ import type { BuckyApi } from "../../../../../../preload/api.js";
 import type {
   BrowseTabState,
   HeadObjectDetails,
-  ObjectRow,
   RendererSnapshot,
 } from "../../../../../../shared/types.js";
 import type { DialogState, DialogStateUpdater } from "../../../../state/dialogStore.js";
 import type { ObjectDetailsUpdater } from "../../../../state/objectDetailsStore.js";
 import type { ObjectPageState, ObjectPageUpdater } from "../../../../state/objectPageStore.js";
+import type { ActiveObjectSelection } from "../../../../state/objectSelectionStoreSelectors.js";
 import type { ObjectDetailsActions } from "../../details/useObjectDetailsActions.js";
 import { createObjectDeleteActions, type ObjectDeleteActions } from "./objectDeleteActionRunner.js";
 import { createOptimisticDeleteActionRunner } from "./optimisticDeleteActionRunner.js";
@@ -27,16 +27,15 @@ type FocusUpdater<T extends number | string> =
   | ((current: T | undefined) => T | undefined);
 
 interface DeleteActionsOptions {
-  activeTab?: BrowseTabState;
   api: Pick<BuckyApi, "bucketVersioning" | "startDelete" | "updateTab">;
   latestDialog(): DialogState;
+  latestInspector(): HeadObjectDetails | undefined;
+  latestPage(): ObjectPageState;
+  latestSelection(): ActiveObjectSelection;
   focusActions: {
     setFocusedRowId(update: FocusUpdater<string>): void;
     setSelectedIndexAnchor(update: FocusUpdater<number>): void;
   };
-  inspector?: HeadObjectDetails;
-  page: ObjectPageState;
-  selectedRows: ObjectRow[];
   applySnapshot(next: RendererSnapshot): void;
   clearDeletedPreviewState: ObjectDetailsActions["clearDeletedPreviewState"];
   closeContextMenus(): void;
@@ -48,13 +47,12 @@ interface DeleteActionsOptions {
 }
 
 export function useObjectDeleteActions({
-  activeTab,
   api,
   latestDialog,
+  latestInspector,
+  latestPage,
+  latestSelection,
   focusActions,
-  inspector,
-  page,
-  selectedRows,
   applySnapshot,
   clearDeletedPreviewState,
   closeContextMenus,
@@ -71,20 +69,19 @@ export function useObjectDeleteActions({
     closeContextMenus,
     focusActions,
     latestActiveTab,
+    latestPage,
     latestSnapshot,
-    page,
     setInspector,
     setObjectPage,
   });
 
   return createObjectDeleteActions({
-    activeTab,
     api,
     applyOptimisticDelete,
-    inspector,
-    latestDialog,
     latestActiveTab,
-    selectedRows,
+    latestDialog,
+    latestInspector,
+    latestSelection,
     setDialog,
     setObjectPage,
   });

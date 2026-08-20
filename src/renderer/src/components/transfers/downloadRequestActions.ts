@@ -1,5 +1,6 @@
-import type { BrowseTabState, ObjectRow, RendererSnapshot } from "../../../../shared/types.js";
+import type { ObjectRow, RendererSnapshot } from "../../../../shared/types.js";
 import { dialogSourceFromTab } from "../../state/dialogSourceFactories.js";
+import type { ActiveObjectSelection } from "../../state/objectSelectionStoreSelectors.js";
 import type { DialogSource } from "../../state/dialogSources.js";
 import type { DialogStateUpdater } from "../../state/dialogStore.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
@@ -18,33 +19,34 @@ export interface DownloadRequestActions {
 }
 
 interface DownloadRequestActionsOptions {
-  activeTab?: BrowseTabState;
   api: DownloadRequestApi;
+  latestSelection(): ActiveObjectSelection;
   latestSnapshot(): RendererSnapshot | undefined;
-  selectedRows: ObjectRow[];
   staleGuards: Pick<DownloadStaleGuards, "closeStaleDownloadDialog">;
   setDialog(update: DialogStateUpdater): void;
   setObjectPage(update: ObjectPageUpdater): void;
 }
 
 export function createDownloadRequestActions({
-  activeTab,
   api,
+  latestSelection,
   latestSnapshot,
-  selectedRows,
   staleGuards,
   setDialog,
   setObjectPage,
 }: DownloadRequestActionsOptions): DownloadRequestActions {
   async function requestDownload(
     forceOptions = false,
-    rows = selectedRows,
-    source = dialogSourceFromTab(activeTab),
+    rows?: ObjectRow[],
+    source?: DialogSource,
   ): Promise<void> {
-    if (!source) {
+    const target = latestSelection();
+    const requestedRows = rows ?? target.selectedRows;
+    const requestedSource = source ?? dialogSourceFromTab(target.activeTab);
+    if (!requestedSource) {
       return;
     }
-    const selection = downloadSelectionFromRows(rows);
+    const selection = downloadSelectionFromRows(requestedRows);
     if (!selection) {
       return;
     }
@@ -55,7 +57,7 @@ export function createDownloadRequestActions({
       defaultDestination,
       forceOptions,
       selection,
-      source,
+      source: requestedSource,
     });
     if (intent.kind === "open-dialog") {
       setDialog(intent.dialog);
@@ -64,7 +66,7 @@ export function createDownloadRequestActions({
     await runDownloadRequestTargetCheck({
       api,
       intent,
-      source,
+      source: requestedSource,
       staleGuards,
       setDialog,
       setObjectPage,

@@ -104,7 +104,6 @@ export function createHarness(
     ),
   };
   const actions = createSidebarNavigationActions({
-    activeTab: initialTab,
     api: { updateTab },
     applySnapshot,
     closeContextMenus,

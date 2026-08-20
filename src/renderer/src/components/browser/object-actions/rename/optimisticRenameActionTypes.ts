@@ -24,7 +24,7 @@ export interface OptimisticRenameActionsOptions {
     setFocusedRowId(update: FocusUpdater<string>): void;
     setSelectedIndexAnchor(update: FocusUpdater<number>): void;
   };
-  page: ObjectPageState;
+  latestPage(): ObjectPageState;
   applySnapshot(next: RendererSnapshot): void;
   latestActiveTab(): BrowseTabState | undefined;
   latestSnapshot(): RendererSnapshot | undefined;

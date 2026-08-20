@@ -14,7 +14,6 @@ import {
 import { createBrowserNavigationStateActions } from "./browserNavigationState.js";
 
 interface UseBrowserNavigationActionsOptions {
-  activeTab?: BrowseTabState;
   api: Pick<BuckyApi, "updateTab">;
   applySnapshot(next: RendererSnapshot): void;
   cleanupActions: {
@@ -39,7 +38,6 @@ interface UseBrowserNavigationActionsOptions {
 export type { BrowserNavigationActions };
 
 export function useBrowserNavigationActions({
-  activeTab,
   api,
   applySnapshot,
   cleanupActions,
@@ -58,8 +56,8 @@ export function useBrowserNavigationActions({
     setObjectPage,
   });
   return createBrowserNavigationActions({
-    activeTab,
     cleanupActions,
+    latestActiveTab,
     loadBucketsWithVisibleBucket,
     loadInspector,
     navigationStateActions,

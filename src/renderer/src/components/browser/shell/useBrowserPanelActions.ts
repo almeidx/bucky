@@ -3,16 +3,16 @@ import type { BrowseTabState, ObjectRow } from "../../../../../shared/types.js";
 import { dialogSourceFromTab } from "../../../state/dialogSourceFactories.js";
 import type { WorkspaceContextMenuState } from "../../../state/contextMenuStore.js";
 import type { LoadAllActions } from "../../../app/load-all/useLoadAllActions.js";
-import type { ObjectSelectionController } from "../selection/useObjectSelectionController.js";
+import type { ObjectSelectionController } from "../selection/objectSelectionController.js";
 import type { ObjectTableSortColumn } from "../object-table/ObjectTable.js";
-import type { ObjectTableViewStateActions } from "../object-table/useObjectTableViewStateActions.js";
+import type { ObjectTableViewStateActions } from "../object-table/objectTableViewStateActions.js";
 import type { PrefixPageListActions } from "../../../app/prefixes/prefixPageListTypes.js";
 import type { BrowserNavigationActions } from "../navigation/useBrowserNavigationActions.js";
 
 interface BrowserPanelActionsOptions {
-  activeTab?: BrowseTabState;
   cancelLoadAllRows: LoadAllActions["cancelLoadAllRows"];
   cancelPageListRequest: PrefixPageListActions["cancelPageListRequest"];
+  latestActiveTab(): BrowseTabState | undefined;
   objectSelection: Pick<
     ObjectSelectionController,
     "handleTableKeyDown" | "openRowContextMenu" | "selectRow"
@@ -40,9 +40,9 @@ export interface BrowserPanelActions {
 }
 
 export function useBrowserPanelActions({
-  activeTab,
   cancelLoadAllRows,
   cancelPageListRequest,
+  latestActiveTab,
   objectSelection,
   onTableScroll,
   openFolderInNewTab,
@@ -57,6 +57,7 @@ export function useBrowserPanelActions({
     onKeyDown: (event) => void objectSelection.handleTableKeyDown(event),
     onOpenRow: (row) => void openRow(row),
     onRefresh: () => {
+      const activeTab = latestActiveTab();
       if (activeTab) {
         void refreshPrefix(activeTab);
       }
@@ -77,7 +78,7 @@ export function useBrowserPanelActions({
       if (!isBlankWorkspaceContextMenuTarget(event.target, event.currentTarget)) {
         return;
       }
-      const source = dialogSourceFromTab(activeTab);
+      const source = dialogSourceFromTab(latestActiveTab());
       if (!source) {
         return;
       }

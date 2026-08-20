@@ -21,10 +21,9 @@ import type {
 } from "./loadAllTypes.js";
 
 export function createLoadAllActions({
-  activeTab,
   api,
   latestDialog,
-  page,
+  latestPage,
   loadAllRequests,
   isRowSoftCeilingReached,
   latestActiveTab,
@@ -36,7 +35,7 @@ export function createLoadAllActions({
 }: LoadAllActionRunnerOptions): LoadAllActions {
   const runnerDependencies: LoadAllRunnerDependencies = {
     api,
-    page,
+    latestPage,
     loadAllRequests,
     isRowSoftCeilingReached,
     latestActiveTab,
@@ -51,7 +50,7 @@ export function createLoadAllActions({
     setDialog,
     updateViewState,
   });
-  const requestLoadAll = createRequestLoadAllAction({ activeTab, page, setDialog });
+  const requestLoadAll = createRequestLoadAllAction({ latestActiveTab, latestPage, setDialog });
 
   return {
     cancelLoadAllRows,
@@ -137,13 +136,19 @@ function showStaleLoadAllStatus({ setObjectPage }: LoadAllRunnerDependencies): v
 }
 
 interface LoadAllRequestActionOptions {
-  activeTab?: BrowseTabState;
-  page: ObjectPageState;
+  latestActiveTab(): BrowseTabState | undefined;
+  latestPage(): ObjectPageState;
   setDialog(update: DialogStateUpdater): void;
 }
 
-function createRequestLoadAllAction({ activeTab, page, setDialog }: LoadAllRequestActionOptions) {
+function createRequestLoadAllAction({
+  latestActiveTab,
+  latestPage,
+  setDialog,
+}: LoadAllRequestActionOptions) {
   return function requestLoadAll(reason: LoadAllReason = "manual", sort?: LoadAllSort): void {
+    const activeTab = latestActiveTab();
+    const page = latestPage();
     const source = dialogSourceFromTab(activeTab);
     if (!source || !page.isTruncated) {
       return;
@@ -165,7 +170,6 @@ export type LoadAllActionApi = LoadAllRunnerDependencies["api"] & {
 };
 
 export interface LoadAllActionRunnerOptions extends Omit<LoadAllRunnerDependencies, "api"> {
-  activeTab?: BrowseTabState;
   api: LoadAllActionApi;
   latestDialog(): DialogState;
   setDialog(update: DialogStateUpdater): void;
@@ -179,8 +183,9 @@ export async function runLoadAllRows(
   if (stopForStaleLoadAllSource(source, dependencies)) {
     return false;
   }
-  if (!dependencies.page.continuationToken || dependencies.page.loading) {
-    return !dependencies.page.isTruncated;
+  const page = dependencies.latestPage();
+  if (!page.continuationToken || page.loading) {
+    return !page.isTruncated;
   }
   return continueLoadAllRows(source, dependencies);
 }

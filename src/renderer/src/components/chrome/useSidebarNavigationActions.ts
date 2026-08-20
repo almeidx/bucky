@@ -13,7 +13,6 @@ export function useSidebarNavigationActions(
   const { chooseBucket, clearSidebarNavigationState, selectConnection } =
     createSidebarNavigationActions(options);
   const bucketOpenActions = useSidebarBucketOpenActions({
-    activeTab: options.activeTab,
     api: options.api,
     applySnapshot: options.applySnapshot,
     clearSidebarNavigationState,

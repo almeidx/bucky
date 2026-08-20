@@ -23,7 +23,6 @@ export interface BucketSelectionOptions {
 }
 
 export interface SidebarNavigationActionsOptions {
-  activeTab?: BrowseTabState;
   api: Pick<BuckyApi, "updateTab">;
   applySnapshot(next: RendererSnapshot): void;
   closeContextMenus(): void;

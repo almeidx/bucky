@@ -13,7 +13,6 @@ import type { SidebarNavigationStateActions } from "./sidebarNavigationStateActi
 
 type SidebarConnectionSelectionOptions = Pick<
   SidebarNavigationActionsOptions,
-  | "activeTab"
   | "api"
   | "applySnapshot"
   | "latestActiveTab"
@@ -29,7 +28,6 @@ type SidebarConnectionSelectionOptions = Pick<
 };
 
 export function createSidebarConnectionSelectionActions({
-  activeTab,
   api,
   applySnapshot,
   latestActiveTab,
@@ -45,6 +43,7 @@ export function createSidebarConnectionSelectionActions({
   selectConnection(connectionId: ConnectionId): Promise<void>;
 } {
   async function selectConnection(connectionId: ConnectionId): Promise<void> {
+    const activeTab = latestActiveTab();
     if (activeTab?.connectionId === connectionId) {
       return;
     }

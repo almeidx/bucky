@@ -6,7 +6,7 @@ import {
   visibleObjectTableRowCount,
   visibleObjectTableRows,
 } from "./objectTableViewModel.js";
-import { objectTableSortActionPlan } from "./useObjectTableViewStateActions.js";
+import { objectTableSortActionPlan } from "./objectTableViewStateActions.js";
 
 const rows: ObjectRow[] = [
   row("object:beta.txt", "beta.txt", {

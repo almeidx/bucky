@@ -1,6 +1,5 @@
 import type { useTabLifecycleActions } from "../../components/chrome/useTabLifecycleActions.js";
-import type { BrowseTabState } from "../../../../shared/types.js";
-import type { ObjectPageState } from "../../state/objectPageStore.js";
+import { getObjectPage } from "../../state/objectPageStore.js";
 import type { AppBrowserActionsOptions } from "./appBrowserActionTypes.js";
 import type {
   PrefixPageListActions,
@@ -9,27 +8,22 @@ import type {
 
 type TabLifecycleOptions = Parameters<typeof useTabLifecycleActions>[0];
 
-export function buildCorePrefixPageListOptions(
-  {
-    api,
-    browserRequests,
-    bucketActions,
-    regionPromptActions,
-    rowSoftCeilingActions,
-    setters,
-    snapshotActions,
-  }: AppBrowserActionsOptions,
-  activeTab: BrowseTabState | undefined,
-  page: ObjectPageState,
-): PrefixPageListActionsOptions {
+export function buildCorePrefixPageListOptions({
+  api,
+  browserRequests,
+  bucketActions,
+  regionPromptActions,
+  rowSoftCeilingActions,
+  setters,
+  snapshotActions,
+}: AppBrowserActionsOptions): PrefixPageListActionsOptions {
   return {
-    activeTab,
     api,
-    page,
     applyTabState: snapshotActions.applyTabState,
     directJumpRequests: browserRequests.directJump,
     isRowSoftCeilingReached: rowSoftCeilingActions.isRowSoftCeilingReached,
     latestActiveTab: snapshotActions.latestActiveTab,
+    latestPage: getObjectPage,
     openRowSoftCeilingDialog: rowSoftCeilingActions.openRowSoftCeilingDialog,
     pageListRequests: browserRequests.pageList,
     promptForRegionAdoption: regionPromptActions.promptForRegionAdoption,
@@ -49,10 +43,8 @@ export function buildCoreTabLifecycleOptions(
     snapshotActions,
   }: AppBrowserActionsOptions,
   { refreshPrefix }: Pick<PrefixPageListActions, "refreshPrefix">,
-  activeTab: BrowseTabState | undefined,
 ): TabLifecycleOptions {
   return {
-    activeTab,
     api,
     applySnapshot: snapshotActions.applySnapshot,
     cleanupActions: browserRequests.cleanup,

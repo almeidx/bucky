@@ -1,7 +1,6 @@
-import type { BrowseTabState } from "../../../../shared/types.js";
 import type { useSidebarNavigationActions } from "../../components/chrome/useSidebarNavigationActions.js";
 import { getDialogState } from "../../state/dialogStore.js";
-import type { ObjectPageState } from "../../state/objectPageStore.js";
+import { getObjectPage } from "../../state/objectPageStore.js";
 import type { useLoadAllActions } from "../load-all/useLoadAllActions.js";
 import type { AppBrowserActionsOptions } from "./appBrowserActionTypes.js";
 import type { AppBrowserCoreActions } from "./useAppBrowserCoreActions.js";
@@ -23,17 +22,14 @@ export function buildWorkspaceLoadAllOptions(
     snapshotActions,
   }: AppBrowserActionsOptions,
   { viewStateActions }: AppBrowserCoreActions,
-  page: ObjectPageState,
-  activeTab: BrowseTabState | undefined,
 ): LoadAllOptions {
   return {
-    activeTab,
     api,
     latestDialog: getDialogState,
-    page,
     loadAllRequests: browserRequests.loadAll,
     isRowSoftCeilingReached: rowSoftCeilingActions.isRowSoftCeilingReached,
     latestActiveTab: snapshotActions.latestActiveTab,
+    latestPage: getObjectPage,
     openRowSoftCeilingDialog: rowSoftCeilingActions.openRowSoftCeilingDialog,
     setDialog: setters.setDialog,
     setObjectPage: setters.setObjectPage,
@@ -54,10 +50,8 @@ export function buildWorkspaceSidebarNavigationOptions(
     snapshotActions,
   }: AppBrowserActionsOptions,
   { prefixPageListActions }: AppBrowserCoreActions,
-  activeTab: BrowseTabState | undefined,
 ): SidebarNavigationOptions {
   return {
-    activeTab,
     api,
     applySnapshot: snapshotActions.applySnapshot,
     closeContextMenus: contextMenuActions.closeContextMenus,

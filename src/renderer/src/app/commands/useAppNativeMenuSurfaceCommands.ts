@@ -22,9 +22,7 @@ import {
   useRendererSnapshot,
 } from "../../state/rendererSnapshotStore.js";
 import { usePreviewRequest } from "../../state/requestLifecycleStore.js";
-import type { AppCommandSurfaceActionsOptions } from "./appCommandSurfaceActionTypes.js";
-
-type AppNativeMenuSurfaceCommandsOptions = AppCommandSurfaceActionsOptions;
+import type { AppNativeMenuSurfaceCommandsOptions } from "./appCommandSurfaceActionTypes.js";
 
 export function useAppNativeMenuSurfaceCommands({
   api,

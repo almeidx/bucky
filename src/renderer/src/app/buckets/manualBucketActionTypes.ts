@@ -21,7 +21,7 @@ export interface ManualBucketActions {
 }
 
 export interface ManualBucketActionRunnerOptions {
-  activeTab?: BrowseTabState;
+  latestActiveTab(): BrowseTabState | undefined;
   api: ManualBucketApi;
   latestDialog(): DialogState;
   applyConfigSnapshot(next: RendererSnapshot): void;

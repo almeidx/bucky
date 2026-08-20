@@ -1,8 +1,8 @@
-import type { ObjectTableViewStateActions } from "../../components/browser/object-table/useObjectTableViewStateActions.js";
+import type { ObjectTableViewStateActions } from "../../components/browser/object-table/objectTableViewStateActions.js";
 import {
   type ObjectSelectionController,
-  useObjectSelectionController,
-} from "../../components/browser/selection/useObjectSelectionController.js";
+  createObjectSelectionController,
+} from "../../components/browser/selection/objectSelectionController.js";
 import type { BrowserPanelActions } from "../../components/browser/shell/useBrowserPanelActions.js";
 import {
   type SidebarNavigationActions,
@@ -17,10 +17,6 @@ import {
 } from "./appBrowserWorkspaceActionInputs.js";
 import type { AppBrowserCoreActions } from "./useAppBrowserCoreActions.js";
 import { useAppBrowserPanelWorkspaceActions } from "./useAppBrowserPanelWorkspaceActions.js";
-import {
-  type AppBrowserWorkspaceState,
-  useAppBrowserWorkspaceState,
-} from "./useAppBrowserWorkspaceState.js";
 
 export interface AppBrowserWorkspaceActions {
   browserPanelActions: BrowserPanelActions;
@@ -34,27 +30,14 @@ export function useAppBrowserWorkspaceActions(
   options: AppBrowserActionsOptions,
   coreActions: AppBrowserCoreActions,
 ): AppBrowserWorkspaceActions {
-  const workspaceState = useAppBrowserWorkspaceState();
-  const objectSelection = useAppBrowserSelectionWorkspaceActions(
-    options,
-    coreActions,
-    workspaceState,
-  );
-  const loadAllActions = useAppBrowserLoadAllWorkspaceActions(options, coreActions, workspaceState);
+  const objectSelection = buildSelectionWorkspaceActions(options, coreActions);
+  const loadAllActions = useLoadAllActions(buildWorkspaceLoadAllOptions(options, coreActions));
   const { browserPanelActions, tableViewStateActions } = useAppBrowserPanelWorkspaceActions(
     options,
     coreActions,
-    workspaceState,
-    {
-      loadAllActions,
-      objectSelection,
-    },
+    { loadAllActions, objectSelection },
   );
-  const sidebarNavigationActions = useAppBrowserSidebarWorkspaceActions(
-    options,
-    coreActions,
-    workspaceState,
-  );
+  const sidebarNavigationActions = useAppBrowserSidebarWorkspaceActions(options, coreActions);
 
   return {
     browserPanelActions,
@@ -65,34 +48,18 @@ export function useAppBrowserWorkspaceActions(
   };
 }
 
-function useAppBrowserLoadAllWorkspaceActions(
+function buildSelectionWorkspaceActions(
   options: AppBrowserActionsOptions,
   coreActions: AppBrowserCoreActions,
-  { activeTab, page }: Pick<AppBrowserWorkspaceState, "activeTab" | "page">,
-): LoadAllActions {
-  return useLoadAllActions(buildWorkspaceLoadAllOptions(options, coreActions, page, activeTab));
-}
-
-function useAppBrowserSelectionWorkspaceActions(
-  options: AppBrowserActionsOptions,
-  coreActions: AppBrowserCoreActions,
-  {
-    activeTab,
-    page,
-    visibleRows,
-  }: Pick<AppBrowserWorkspaceState, "activeTab" | "page" | "visibleRows">,
 ): ObjectSelectionController {
-  return useObjectSelectionController(
-    buildWorkspaceObjectSelectionOptions(options, coreActions, activeTab, page.rows, visibleRows),
+  return createObjectSelectionController(
+    buildWorkspaceObjectSelectionOptions(options, coreActions),
   );
 }
 
 function useAppBrowserSidebarWorkspaceActions(
   options: AppBrowserActionsOptions,
   coreActions: AppBrowserCoreActions,
-  { activeTab }: Pick<AppBrowserWorkspaceState, "activeTab">,
 ): SidebarNavigationActions {
-  return useSidebarNavigationActions(
-    buildWorkspaceSidebarNavigationOptions(options, coreActions, activeTab),
-  );
+  return useSidebarNavigationActions(buildWorkspaceSidebarNavigationOptions(options, coreActions));
 }

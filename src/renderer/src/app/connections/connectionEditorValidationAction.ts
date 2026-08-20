@@ -17,7 +17,6 @@ import {
 import { applyConnectionEditorValidationSuccess } from "./connectionEditorValidationSuccess.js";
 
 export interface ConnectionEditorValidationActionOptions {
-  activeTab?: BrowseTabState;
   api: ConnectionEditorValidationApi;
   applyConfigSnapshot: ConnectionEditorApplyConfigSnapshot;
   latestDialog(): DialogState;
@@ -29,7 +28,6 @@ export interface ConnectionEditorValidationActionOptions {
 }
 
 export function createConnectionEditorValidationAction({
-  activeTab,
   api,
   applyConfigSnapshot,
   latestActiveTab,
@@ -47,7 +45,7 @@ export function createConnectionEditorValidationAction({
       return;
     }
     const { connection } = startState;
-    const source = connectionDialogSourceFromTab(activeTab);
+    const source = connectionDialogSourceFromTab(latestActiveTab());
     setDialog(startState.dialog);
     setTestingConnectionId(connection.id);
     try {

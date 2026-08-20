@@ -1,7 +1,8 @@
-import type { BrowseTabState, ObjectRow, RemoteCopyMode } from "../../../../../../shared/types.js";
+import type { ObjectRow, RemoteCopyMode } from "../../../../../../shared/types.js";
 import type { DialogSource } from "../../../../state/dialogSources.js";
 import type { DialogStateUpdater } from "../../../../state/dialogStore.js";
 import { dialogSourceFromTab } from "../../../../state/dialogSourceFactories.js";
+import type { ActiveObjectSelection } from "../../../../state/objectSelectionStoreSelectors.js";
 import { createObjectRenameActionRunner } from "./objectRenameActionRunner.js";
 import type { ObjectRenameActions, ObjectRenameActionsOptions } from "./objectRenameActionTypes.js";
 import {
@@ -11,12 +12,11 @@ import {
 import { useOptimisticRenameActions } from "./useOptimisticRenameActions.js";
 
 export function useObjectRenameActions({
-  activeTab,
   api,
   latestDialog,
+  latestPage,
+  latestSelection,
   focusActions,
-  page,
-  selectedRows,
   applySnapshot,
   closeContextMenu,
   latestActiveTab,
@@ -30,7 +30,7 @@ export function useObjectRenameActions({
     api,
     closeContextMenu,
     focusActions,
-    page,
+    latestPage,
     applySnapshot,
     latestActiveTab,
     latestSnapshot,
@@ -39,8 +39,7 @@ export function useObjectRenameActions({
     setObjectPage,
   });
   const { openRenameDialog } = useObjectRenameDialogActions({
-    activeTab,
-    selectedRows,
+    latestSelection,
     setDialog,
   });
   const { confirmRename } = createObjectRenameActionRunner({
@@ -56,8 +55,7 @@ export function useObjectRenameActions({
 }
 
 interface ObjectRenameDialogActionsOptions {
-  activeTab?: BrowseTabState;
-  selectedRows: ObjectRow[];
+  latestSelection(): ActiveObjectSelection;
   setDialog(update: DialogStateUpdater): void;
 }
 
@@ -71,17 +69,22 @@ export interface ObjectRenameDialogActions {
 }
 
 function useObjectRenameDialogActions({
-  activeTab,
-  selectedRows,
+  latestSelection,
   setDialog,
 }: ObjectRenameDialogActionsOptions): ObjectRenameDialogActions {
   function openRenameDialog(
-    rows = selectedRows,
-    source = dialogSourceFromTab(activeTab),
+    rows?: ObjectRow[],
+    source?: DialogSource,
     operation: RemoteCopyMode = "move",
     mode: RenameDialogOpenMode = "move-dialog",
   ): void {
-    const dialog = buildObjectRenameDialogState({ mode, operation, rows, source });
+    const selection = latestSelection();
+    const dialog = buildObjectRenameDialogState({
+      mode,
+      operation,
+      rows: rows ?? selection.selectedRows,
+      source: source ?? dialogSourceFromTab(selection.activeTab),
+    });
     if (!dialog) {
       return;
     }

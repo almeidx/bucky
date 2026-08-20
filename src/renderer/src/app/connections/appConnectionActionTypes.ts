@@ -1,5 +1,4 @@
 import type { BuckyApi } from "../../../../preload/api.js";
-import type { BrowseTabState } from "../../../../shared/types.js";
 import type { BrowserCleanupActions } from "../../components/browser/cleanup/useBrowserCleanupActions.js";
 import type { ViewStateActions } from "../../components/browser/view-state/useViewStateActions.js";
 import type { SidebarActions } from "../../components/chrome/useSidebarActions.js";
@@ -34,7 +33,6 @@ export interface AppConnectionActionsOptions {
 }
 
 export interface AppConnectionActionBuilderOptions extends AppConnectionActionsOptions {
-  activeTab?: BrowseTabState;
   latestDialog(): DialogState;
 }
 

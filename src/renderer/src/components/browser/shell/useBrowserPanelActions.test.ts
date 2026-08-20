@@ -33,14 +33,15 @@ describe("blank workspace context-menu targeting", () => {
   it("opens the workspace menu at the pointer with a captured tab source", () => {
     const showWorkspaceContextMenu = vi.fn();
     const actions = useBrowserPanelActions({
-      activeTab: {
-        id: "tab-1",
-        connectionId: "connection-1",
-        bucket: "example-backups",
-        prefix: "docs/",
-      } as BrowseTabState,
       cancelLoadAllRows: vi.fn(),
       cancelPageListRequest: vi.fn(),
+      latestActiveTab: () =>
+        ({
+          id: "tab-1",
+          connectionId: "connection-1",
+          bucket: "example-backups",
+          prefix: "docs/",
+        }) as BrowseTabState,
       objectSelection: {
         handleTableKeyDown: vi.fn(),
         openRowContextMenu: vi.fn(),

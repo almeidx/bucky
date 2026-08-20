@@ -255,11 +255,13 @@ function handlerOptions(): Omit<
   "executeKeyboardPlan"
 > {
   return {
-    activeTab: activeTab(),
     cleanupActions: cleanupActions(),
-    rows,
+    latestActiveTab: activeTab,
+    latestFocusedRowId: () => undefined,
+    latestRows: () => rows,
+    latestSelectedIndexAnchor: () => undefined,
+    latestVisibleRows: () => rows,
     tableRef: tableRefWithBounds({ left: 0, top: 0 }),
-    visibleRows: rows,
   };
 }
 
@@ -309,13 +311,14 @@ function createKeyboardControllerHarness(
   >(async () => undefined);
   const openRow = vi.fn<(row: ObjectRow) => Promise<void>>(async () => undefined);
   const controller = createObjectSelectionKeyboardController({
-    activeTab: activeTab(),
     cleanupActions: cleanupActions(),
     focusActions,
-    focusedRowId: options.focusedRowId,
-    rows,
+    latestActiveTab: activeTab,
+    latestFocusedRowId: () => options.focusedRowId,
+    latestRows: () => rows,
+    latestSelectedIndexAnchor: () => undefined,
+    latestVisibleRows: () => rows,
     tableRef: options.tableRef ?? tableRefWithBounds({ left: 0, top: 0 }),
-    visibleRows: rows,
     applySelectedRows,
     clearSelectedRows,
     openContextMenuForRow,

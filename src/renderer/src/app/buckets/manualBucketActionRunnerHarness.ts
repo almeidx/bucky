@@ -67,7 +67,6 @@ export function createHarness(
     page = typeof update === "function" ? update(page) : update;
   });
   const actions = createManualBucketActions({
-    activeTab: active,
     api,
     applyConfigSnapshot,
     chooseBucket,

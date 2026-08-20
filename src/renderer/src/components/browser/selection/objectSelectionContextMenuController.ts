@@ -5,10 +5,10 @@ import type { ObjectSelectionFocusActions } from "./objectSelectionControllerTyp
 import { createObjectSelectionContextMenuActions } from "./objectSelectionContextMenuActions.js";
 
 export interface ObjectSelectionContextMenuContext {
-  activeTab?: BrowseTabState;
   focusActions: ObjectSelectionFocusActions;
-  rows: ObjectRow[];
-  visibleRows: ObjectRow[];
+  latestActiveTab(): BrowseTabState | undefined;
+  latestRows(): ObjectRow[];
+  latestVisibleRows(): ObjectRow[];
   applySelectedRows(selectedRows: ObjectRow[]): Promise<boolean>;
   showContextMenu(menu: ContextMenuState): void;
 }
@@ -23,18 +23,18 @@ export interface ObjectSelectionContextMenuController {
 }
 
 export function createObjectSelectionContextMenuController({
-  activeTab,
   focusActions,
-  rows,
-  visibleRows,
+  latestActiveTab,
+  latestRows,
+  latestVisibleRows,
   applySelectedRows,
   showContextMenu,
 }: ObjectSelectionContextMenuContext): ObjectSelectionContextMenuController {
   const { openContextMenuForRow } = createObjectSelectionContextMenuActions({
-    activeTab,
     focusActions,
-    rows,
-    visibleRows,
+    latestActiveTab,
+    latestRows,
+    latestVisibleRows,
     applySelectedRows,
     showContextMenu,
   });

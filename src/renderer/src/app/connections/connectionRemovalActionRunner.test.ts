@@ -163,14 +163,17 @@ describe("connectionRemovalActiveCleanupActionRunner", () => {
   });
 
   it("suppresses local cleanup failure state after active tab changes", async () => {
-    const latestActiveTab = vi
-      .fn<() => BrowseTabState | undefined>()
-      .mockReturnValueOnce(activeTab())
-      .mockReturnValue(activeTab({ prefix: "archive/" }));
+    // The tab moves while `updateActiveTab` is in flight, which is when the
+    // source captured at the start of the cleanup can go stale.
+    let moved = false;
+    const latestActiveTab = vi.fn<() => BrowseTabState | undefined>(() =>
+      moved ? activeTab({ prefix: "archive/" }) : activeTab(),
+    );
     const harness = createHarness({
       api: { removeConnection: vi.fn<RemoveConnection>(async () => rendererSnapshot([])) },
       latestActiveTab,
       updateActiveTab: vi.fn<UpdateActiveTab>(async () => {
+        moved = true;
         throw new Error("State store unavailable.");
       }),
     });

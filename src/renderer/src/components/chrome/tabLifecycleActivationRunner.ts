@@ -10,7 +10,6 @@ import {
 
 export type TabLifecycleActivationRunnerOptions = Pick<
   TabLifecycleActionsOptions,
-  | "activeTab"
   | "api"
   | "applySnapshot"
   | "closeContextMenus"
@@ -31,7 +30,6 @@ export type TabLifecycleActivationRunnerOptions = Pick<
 export async function runTabActivation(
   tab: BrowseTabState,
   {
-    activeTab,
     api,
     applySnapshot,
     closeContextMenus,
@@ -49,7 +47,7 @@ export async function runTabActivation(
     tabActivationRequests,
   }: TabLifecycleActivationRunnerOptions,
 ): Promise<void> {
-  const source = connectionSelectionSourceFromTab(activeTab);
+  const source = connectionSelectionSourceFromTab(latestActiveTab());
   const requestId = tabActivationRequests.beginTabActivationRequest();
   setOpeningBucket(undefined);
   invalidateBucketListRequest();

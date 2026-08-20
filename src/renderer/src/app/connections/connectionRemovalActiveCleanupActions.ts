@@ -10,7 +10,6 @@ import {
 
 type ActiveCleanupOptions = Pick<
   ConnectionRemovalActionRunnerOptions,
-  | "activeTab"
   | "applySnapshot"
   | "cleanupActions"
   | "invalidateBucketListRequest"
@@ -22,7 +21,6 @@ type ActiveCleanupOptions = Pick<
 >;
 
 export async function clearActiveConnectionSelection({
-  activeTab,
   applySnapshot,
   cleanupActions,
   invalidateBucketListRequest,
@@ -34,7 +32,7 @@ export async function clearActiveConnectionSelection({
 }: ActiveCleanupOptions): Promise<void> {
   const reset = clearedConnectionSelectionPatch();
   let status = "Choose a connection.";
-  const source = connectionSelectionSourceFromTab(activeTab);
+  const source = connectionSelectionSourceFromTab(latestActiveTab());
   try {
     const updated = await updateActiveTab(reset, source ? { source } : {});
     if (!updated) {

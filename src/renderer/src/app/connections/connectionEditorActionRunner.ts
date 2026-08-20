@@ -14,7 +14,6 @@ export type {
 } from "./connectionEditorActionTypes.js";
 
 export function createConnectionEditorActions({
-  activeTab,
   api,
   applyConfigSnapshot,
   latestActiveTab,
@@ -38,7 +37,6 @@ export function createConnectionEditorActions({
       setObjectPage,
     }),
     testConnectionFromEditor: createConnectionEditorValidationAction({
-      activeTab,
       api,
       applyConfigSnapshot,
       latestActiveTab,

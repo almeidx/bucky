@@ -13,7 +13,6 @@ import {
 } from "./tabLifecycleActionTypes.js";
 
 export function createTabLifecycleOpenActions({
-  activeTab,
   api,
   applySnapshot,
   cleanupActions,
@@ -24,7 +23,7 @@ export function createTabLifecycleOpenActions({
   setObjectPage,
 }: TabLifecycleActionsOptions): Pick<TabLifecycleActions, "openNewTab"> {
   async function openNewTab(): Promise<void> {
-    const source = connectionSelectionSourceFromTab(activeTab);
+    const source = connectionSelectionSourceFromTab(latestActiveTab());
     const next = createDefaultTab();
     invalidateBucketListRequest();
     let state: AppState;

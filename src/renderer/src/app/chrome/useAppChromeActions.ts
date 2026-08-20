@@ -3,9 +3,9 @@ import { useDiagnosticsActions } from "../../components/diagnostics/useDiagnosti
 import { useRowSoftCeilingActions } from "../../components/dialogs/useRowSoftCeilingActions.js";
 import { getDialogState } from "../../state/dialogStore.js";
 import {
+  getRendererConnections,
+  getRendererLayout,
   getRendererRowSoftCeiling,
-  useRendererConnections,
-  useRendererLayout,
 } from "../../state/rendererSnapshotStore.js";
 import { useBucketListActions } from "../buckets/useBucketListActions.js";
 import type { AppChromeActions, AppChromeActionsOptions } from "./appChromeActionTypes.js";
@@ -21,11 +21,9 @@ export function useAppChromeActions({
   setters,
   snapshotActions,
 }: AppChromeActionsOptions): AppChromeActions {
-  const connections = useRendererConnections();
-  const layout = useRendererLayout();
   const layoutActions = useLayoutActions({
     api,
-    layout,
+    latestLayout: getRendererLayout,
     applyLayoutState: snapshotActions.applyLayoutState,
     captureInspectorFocusHandoff: () => captureInspectorFocusHandoff(refs.tableRef),
     setObjectPage: setters.setObjectPage,
@@ -51,7 +49,7 @@ export function useAppChromeActions({
     setObjectPage: setters.setObjectPage,
   });
   const regionPromptActions = useRegionAdoptionPromptActions({
-    connections,
+    latestConnections: getRendererConnections,
     setDialog: setters.setDialog,
     setObjectPage: setters.setObjectPage,
   });

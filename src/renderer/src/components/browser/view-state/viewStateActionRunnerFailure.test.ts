@@ -25,13 +25,17 @@ describe("view state action runner failures", () => {
   });
 
   it("suppresses raw failures after the source goes stale", async () => {
+    // The runner reads the active tab when the action runs, so the tab has to
+    // move while `updateTab` is in flight for the update to land stale.
+    let current = activeTab();
     const harness = createViewStateHarness({
       api: {
         updateTab: vi.fn<UpdateTab>(async () => {
+          current = activeTab({ prefix: "archive/" });
           throw new Error("State store unavailable.");
         }),
       },
-      latestActiveTab: () => activeTab({ prefix: "archive/" }),
+      latestActiveTab: () => current,
     });
 
     const updated = await harness.actions.updateViewState(

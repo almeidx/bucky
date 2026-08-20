@@ -16,7 +16,6 @@ import { createUploadStaleGuards } from "./uploadStaleGuards.js";
 export type UploadActionRunnerApi = UploadRequestActionApi & UploadConfirmActionApi;
 
 interface UploadActionRunnerOptions {
-  activeTab?: BrowseTabState;
   api: UploadActionRunnerApi;
   latestActiveTab(): BrowseTabState | undefined;
   latestDialog(): DialogState;
@@ -30,7 +29,6 @@ export interface UploadActionRunner {
 }
 
 export function createUploadActionRunner({
-  activeTab,
   api,
   latestActiveTab,
   latestDialog,
@@ -45,7 +43,7 @@ export function createUploadActionRunner({
 
   async function requestUpload(
     entries?: LocalUploadEntry[],
-    source = dialogSourceFromTab(activeTab),
+    source = dialogSourceFromTab(latestActiveTab()),
   ): Promise<void> {
     await runUploadRequestAction({
       api,

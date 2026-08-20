@@ -7,6 +7,7 @@ import type {
 import type { DialogSource } from "../../../../state/dialogSources.js";
 import type { DialogState, DialogStateUpdater } from "../../../../state/dialogStore.js";
 import type { ObjectPageUpdater } from "../../../../state/objectPageStore.js";
+import type { ActiveObjectSelection } from "../../../../state/objectSelectionStoreSelectors.js";
 import type { OptimisticDeleteActions } from "./optimisticDeleteActionRunner.js";
 
 export type ObjectDeleteApi = Pick<BuckyApi, "bucketVersioning" | "startDelete">;
@@ -17,11 +18,10 @@ export interface ObjectDeleteActions {
 }
 
 export interface ObjectDeleteActionsOptions {
-  activeTab?: BrowseTabState;
   api: ObjectDeleteApi;
-  inspector?: HeadObjectDetails;
   latestDialog(): DialogState;
-  selectedRows: ObjectRow[];
+  latestInspector(): HeadObjectDetails | undefined;
+  latestSelection(): ActiveObjectSelection;
   applyOptimisticDelete: OptimisticDeleteActions["applyOptimisticDelete"];
   latestActiveTab(): BrowseTabState | undefined;
   setDialog(update: DialogStateUpdater): void;

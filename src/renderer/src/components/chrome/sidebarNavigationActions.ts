@@ -14,7 +14,6 @@ export interface SidebarSelectionActions extends Pick<
 }
 
 export function createSidebarNavigationActions({
-  activeTab,
   api,
   applySnapshot,
   closeContextMenus,
@@ -46,7 +45,6 @@ export function createSidebarNavigationActions({
     setPreview,
   });
   const { selectConnection } = createSidebarConnectionSelectionActions({
-    activeTab,
     api,
     applySnapshot,
     latestActiveTab,
@@ -60,7 +58,6 @@ export function createSidebarNavigationActions({
     tabActivationRequests,
   });
   const { chooseBucket } = createSidebarBucketSelectionActions({
-    activeTab,
     api,
     applySnapshot,
     latestActiveTab,

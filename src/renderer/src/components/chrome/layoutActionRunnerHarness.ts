@@ -32,7 +32,7 @@ export function createHarness(
   });
   const actions = createLayoutActions({
     api,
-    layout: currentLayout,
+    latestLayout: () => currentLayout,
     applyLayoutState,
     captureInspectorFocusHandoff: options.captureInspectorFocusHandoff,
     setObjectPage,

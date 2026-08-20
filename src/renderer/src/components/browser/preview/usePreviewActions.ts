@@ -15,7 +15,6 @@ type PreviewRequestUpdater =
   | ((current: PreviewRequestState | undefined) => PreviewRequestState | undefined);
 
 interface PreviewActionsOptions {
-  activeTab?: BrowseTabState;
   api: PreviewApi;
   latestActiveTab(): BrowseTabState | undefined;
   loadObjectDetailsForLocation: LoadObjectDetailsForLocation;
@@ -34,7 +33,6 @@ export interface PreviewActions {
 }
 
 export function usePreviewActions({
-  activeTab,
   api,
   latestActiveTab,
   loadObjectDetailsForLocation,
@@ -52,7 +50,6 @@ export function usePreviewActions({
     setPreviewRequest,
   });
   const { previewObject } = createPreviewRequestActions({
-    activeTab,
     api,
     latestActiveTab,
     loadObjectDetailsForLocation,

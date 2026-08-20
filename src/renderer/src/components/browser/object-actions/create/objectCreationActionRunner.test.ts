@@ -231,12 +231,11 @@ function createHarness(
   });
   const closeContextMenus = vi.fn<() => void>();
   const actions = createObjectCreationActionRunner({
-    activeTab: tab,
     api,
     closeContextMenus,
     latestDialog: () => dialog,
     latestActiveTab: options.latestActiveTab ?? (() => tab),
-    page,
+    latestPage: () => page,
     setDialog,
     setObjectPage,
   } satisfies ObjectCreationActionRunnerOptions);

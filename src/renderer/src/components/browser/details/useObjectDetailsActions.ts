@@ -20,7 +20,6 @@ export type {
 export type { ObjectDetailDialogActions } from "./objectDetailDialogActionRunner.js";
 
 export function useObjectDetailsActions({
-  activeTab,
   api,
   latestActiveTab,
   objectDetailsRequests,
@@ -42,7 +41,6 @@ export function useObjectDetailsActions({
     updateVisibleBucketStatus,
   });
   const dialogActions = useObjectDetailDialogActions({
-    activeTab,
     latestActiveTab,
     loadObjectDetailsForLocation,
     setDialog,
@@ -50,7 +48,6 @@ export function useObjectDetailsActions({
     setPreview,
   });
   const previewActions = usePreviewActions({
-    activeTab,
     api,
     latestActiveTab,
     loadObjectDetailsForLocation,
@@ -60,7 +57,7 @@ export function useObjectDetailsActions({
     setPreviewRequest,
   });
   const inspectorActions = createObjectDetailsInspectorActions({
-    activeTab,
+    latestActiveTab,
     loadObjectDetailsForLocation,
   });
 
@@ -102,7 +99,6 @@ export function buildObjectDetailsActions({
 type ObjectDetailDialogActionsOptions = ObjectDetailDialogActionRunnerOptions;
 
 export function useObjectDetailDialogActions({
-  activeTab,
   latestActiveTab,
   loadObjectDetailsForLocation,
   setDialog,
@@ -110,7 +106,6 @@ export function useObjectDetailDialogActions({
   setPreview,
 }: ObjectDetailDialogActionsOptions): ObjectDetailDialogActions {
   return createObjectDetailDialogActions({
-    activeTab,
     latestActiveTab,
     loadObjectDetailsForLocation,
     setDialog,
@@ -124,16 +119,16 @@ export interface ObjectDetailsInspectorActions {
 }
 
 interface ObjectDetailsInspectorActionsOptions {
-  activeTab?: BrowseTabState;
+  latestActiveTab(): BrowseTabState | undefined;
   loadObjectDetailsForLocation: LoadObjectDetailsForLocation;
 }
 
 export function createObjectDetailsInspectorActions({
-  activeTab,
+  latestActiveTab,
   loadObjectDetailsForLocation,
 }: ObjectDetailsInspectorActionsOptions): ObjectDetailsInspectorActions {
   async function loadInspector(key: string, includeTags = false): Promise<void> {
-    const tab = activeTab;
+    const tab = latestActiveTab();
     if (!tab?.connectionId || !tab.bucket) {
       return;
     }

@@ -4,7 +4,7 @@ import type { DialogStateUpdater } from "../../state/dialogStore.js";
 import type { BucketListActions } from "../buckets/useBucketListActions.js";
 
 interface ConnectionCommandActionsOptions {
-  activeTab?: BrowseTabState;
+  latestActiveTab(): BrowseTabState | undefined;
   loadBuckets: BucketListActions["loadBuckets"];
   setDialog(update: DialogStateUpdater): void;
 }
@@ -15,7 +15,7 @@ export interface ConnectionCommandActions {
 }
 
 export function useConnectionCommandActions({
-  activeTab,
+  latestActiveTab,
   loadBuckets,
   setDialog,
 }: ConnectionCommandActionsOptions): ConnectionCommandActions {
@@ -26,7 +26,7 @@ export function useConnectionCommandActions({
   async function refreshBuckets(connection: ConnectionMetadata): Promise<void> {
     await loadBuckets(connection.id, {
       preserveOnError: true,
-      source: connectionDialogSourceFromTab(activeTab),
+      source: connectionDialogSourceFromTab(latestActiveTab()),
     });
   }
 

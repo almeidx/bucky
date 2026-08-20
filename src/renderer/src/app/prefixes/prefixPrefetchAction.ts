@@ -16,9 +16,11 @@ import type {
 export function createPrefetchNextPageAction(
   options: PrefixPrefetchActionsOptions,
 ): PrefixPrefetchActions["prefetchNextPage"] {
-  const { api, page, pageListRequests, setObjectPage, showStalePrefixRefreshStatus } = options;
+  const { api, latestPage, pageListRequests, setObjectPage, showStalePrefixRefreshStatus } =
+    options;
 
   return async function prefetchNextPage(): Promise<void> {
+    const page = latestPage();
     const tab = runnablePrefixPrefetchTab(options);
     if (!tab || !page.continuationToken) {
       return;
@@ -57,9 +59,11 @@ export function createPrefetchNextPageAction(
 }
 
 function runnablePrefixPrefetchTab({
-  activeTab,
-  page,
+  latestActiveTab,
+  latestPage,
 }: PrefixPrefetchActionsOptions): PrefixPrefetchTab | undefined {
+  const activeTab = latestActiveTab();
+  const page = latestPage();
   if (!activeTab?.connectionId || !activeTab.bucket || !page.continuationToken || page.loading) {
     return undefined;
   }
@@ -68,9 +72,10 @@ function runnablePrefixPrefetchTab({
 
 function stopForPrefetchSoftCeiling({
   isRowSoftCeilingReached,
+  latestPage,
   openRowSoftCeilingDialog,
-  page,
 }: PrefixPrefetchActionsOptions): boolean {
+  const page = latestPage();
   if (!isRowSoftCeilingReached(page.rows.length, page.isTruncated)) {
     return false;
   }
@@ -128,8 +133,8 @@ function handlePrefixPrefetchSuccess({
 }: HandlePrefixPrefetchSuccessOptions): void {
   const {
     isRowSoftCeilingReached,
+    latestPage,
     openRowSoftCeilingDialog,
-    page,
     pageListRequests,
     setCanceledPageList,
     setObjectPage,
@@ -146,7 +151,7 @@ function handlePrefixPrefetchSuccess({
     setCanceledPageList(cancelState);
     return;
   }
-  const rows = prefetchedNextPageRows(page.rows, result);
+  const rows = prefetchedNextPageRows(latestPage().rows, result);
   const reachedCeiling = isRowSoftCeilingReached(rows.length, result.isTruncated);
   setObjectPage(prefetchedNextPageObjectPage(rows, result, reachedCeiling));
   updateVisibleBucketStatus(tab.bucket, "verified");

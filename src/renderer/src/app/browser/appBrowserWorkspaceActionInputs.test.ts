@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import type { BrowseTabState, ObjectRow } from "../../../../shared/types.js";
+import { getVisibleObjectRows } from "../../components/browser/shell/useBrowserViewModel.js";
 import { getDialogState } from "../../state/dialogStore.js";
-import type { ObjectPageState } from "../../state/objectPageStore.js";
+import { getFocusedRowId, getSelectedIndexAnchor } from "../../state/objectListFocusStore.js";
+import { getObjectPage, getObjectPageRows } from "../../state/objectPageStore.js";
 import type { LoadAllActions } from "../load-all/useLoadAllActions.js";
 import type { AppBrowserActions, AppBrowserActionsOptions } from "./appBrowserActionTypes.js";
 import type { AppBrowserCoreActions } from "./useAppBrowserCoreActions.js";
@@ -13,11 +14,9 @@ import {
   buildWorkspaceTableViewStateOptions,
 } from "./appBrowserWorkspaceTableActionInputs.js";
 import {
-  activeTab,
   browserOptions,
   coreActions,
   loadAllActions,
-  objectPage,
   objectSelectionController,
   projection,
   tableViewStateActions,
@@ -27,9 +26,6 @@ import {
 describe("app browser workspace action input builders", () => {
   let options: AppBrowserActionsOptions;
   let core: AppBrowserCoreActions;
-  let tab: BrowseTabState;
-  let page: ObjectPageState;
-  let visibleRows: ObjectRow[];
   let loadAll: Pick<LoadAllActions, "cancelLoadAllRows" | "requestLoadAll">;
   let objectSelection: AppBrowserActions["objectSelection"];
   let tableViewState: AppBrowserActions["tableViewStateActions"];
@@ -37,9 +33,6 @@ describe("app browser workspace action input builders", () => {
   beforeEach(() => {
     options = browserOptions();
     core = coreActions();
-    tab = activeTab();
-    page = objectPage();
-    visibleRows = page.rows.slice(0, 1);
     loadAll = loadAllActions();
     objectSelection = objectSelectionController();
     tableViewState = tableViewStateActions();
@@ -49,22 +42,21 @@ describe("app browser workspace action input builders", () => {
     {
       name: "object-selection",
       project: () =>
-        projection(
-          buildWorkspaceObjectSelectionOptions(options, core, tab, page.rows, visibleRows),
-          {
-            activeTab: tab,
-            cleanupActions: options.browserRequests.cleanup,
-            focusActions: options.browserRequests.focus,
-            rows: page.rows,
-            tableRef: options.refs.tableRef,
-            visibleRows,
-            closeContextMenus: options.contextMenuActions.closeContextMenus,
-            loadInspector: core.objectDetailsActions.loadInspector,
-            openRow: core.browserNavigationActions.openRow,
-            showContextMenu: options.contextMenuActions.showContextMenu,
-            updateViewState: core.viewStateActions.updateViewState,
-          },
-        ),
+        projection(buildWorkspaceObjectSelectionOptions(options, core), {
+          cleanupActions: options.browserRequests.cleanup,
+          focusActions: options.browserRequests.focus,
+          latestActiveTab: options.snapshotActions.latestActiveTab,
+          latestFocusedRowId: getFocusedRowId,
+          latestRows: getObjectPageRows,
+          latestSelectedIndexAnchor: getSelectedIndexAnchor,
+          latestVisibleRows: getVisibleObjectRows,
+          tableRef: options.refs.tableRef,
+          closeContextMenus: options.contextMenuActions.closeContextMenus,
+          loadInspector: core.objectDetailsActions.loadInspector,
+          openRow: core.browserNavigationActions.openRow,
+          showContextMenu: options.contextMenuActions.showContextMenu,
+          updateViewState: core.viewStateActions.updateViewState,
+        }),
     },
     {
       name: "table view-state",
@@ -84,12 +76,11 @@ describe("app browser workspace action input builders", () => {
             loadAll,
             objectSelection,
             tableViewState,
-            tab,
           ),
           {
-            activeTab: tab,
             cancelLoadAllRows: loadAll.cancelLoadAllRows,
             cancelPageListRequest: core.prefixPageListActions.cancelPageListRequest,
+            latestActiveTab: options.snapshotActions.latestActiveTab,
             objectSelection,
             onTableScroll: core.onTableScroll,
             openFolderInNewTab: core.browserNavigationActions.openFolderInNewTab,
@@ -102,8 +93,7 @@ describe("app browser workspace action input builders", () => {
     {
       name: "sidebar navigation",
       project: () =>
-        projection(buildWorkspaceSidebarNavigationOptions(options, core, tab), {
-          activeTab: tab,
+        projection(buildWorkspaceSidebarNavigationOptions(options, core), {
           api: options.api,
           applySnapshot: options.snapshotActions.applySnapshot,
           closeContextMenus: options.contextMenuActions.closeContextMenus,
@@ -129,14 +119,13 @@ describe("app browser workspace action input builders", () => {
     {
       name: "load-all",
       project: () =>
-        projection(buildWorkspaceLoadAllOptions(options, core, page, tab), {
-          activeTab: tab,
+        projection(buildWorkspaceLoadAllOptions(options, core), {
           api: options.api,
           latestDialog: getDialogState,
-          page,
           loadAllRequests: options.browserRequests.loadAll,
           isRowSoftCeilingReached: options.rowSoftCeilingActions.isRowSoftCeilingReached,
           latestActiveTab: options.snapshotActions.latestActiveTab,
+          latestPage: getObjectPage,
           openRowSoftCeilingDialog: options.rowSoftCeilingActions.openRowSoftCeilingDialog,
           setDialog: options.setters.setDialog,
           setObjectPage: options.setters.setObjectPage,

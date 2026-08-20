@@ -23,7 +23,7 @@ export interface LayoutActions {
 
 export interface LayoutActionRunnerOptions {
   api: LayoutApi;
-  layout?: LayoutState;
+  latestLayout(): LayoutState | undefined;
   applyLayoutState(state: AppState): void;
   captureInspectorFocusHandoff?(): InspectorFocusRestore | undefined;
   setObjectPage(update: ObjectPageUpdater): void;
@@ -31,7 +31,7 @@ export interface LayoutActionRunnerOptions {
 
 export function createLayoutActions({
   api,
-  layout,
+  latestLayout,
   applyLayoutState,
   captureInspectorFocusHandoff,
   setObjectPage,
@@ -59,7 +59,7 @@ export function createLayoutActions({
   async function setInspectorOpen(inspectorOpen: boolean): Promise<void> {
     const restoreFocus = inspectorOpen ? undefined : captureInspectorFocusHandoff?.();
     const persisted = await persistLayout(
-      inspectorLayoutPatch(layout, inspectorOpen),
+      inspectorLayoutPatch(latestLayout(), inspectorOpen),
       inspectorLayoutFailureStatus,
     );
     if (persisted) {
@@ -68,12 +68,13 @@ export function createLayoutActions({
   }
 
   async function setDiagnosticsOpen(diagnosticsOpen: boolean): Promise<void> {
-    await persistLayout(diagnosticsLayoutPatch(layout, diagnosticsOpen), (error) =>
+    await persistLayout(diagnosticsLayoutPatch(latestLayout(), diagnosticsOpen), (error) =>
       diagnosticsLayoutFailureStatus(diagnosticsOpen, error),
     );
   }
 
   async function toggleInspector(): Promise<void> {
+    const layout = latestLayout();
     if (!layout) {
       return;
     }
@@ -81,7 +82,10 @@ export function createLayoutActions({
   }
 
   async function toggleTransferDrawer(): Promise<void> {
-    await persistLayout(toggledTransferDrawerLayout(layout), transferDrawerLayoutFailureStatus);
+    await persistLayout(
+      toggledTransferDrawerLayout(latestLayout()),
+      transferDrawerLayoutFailureStatus,
+    );
   }
 
   return {

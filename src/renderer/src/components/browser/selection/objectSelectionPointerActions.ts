@@ -8,23 +8,23 @@ import type {
 import { rowRange } from "./objectSelectionRowRange.js";
 
 export interface ObjectSelectionPointerActionOptions {
-  activeTab: ObjectSelectionActionRunnerOptions["activeTab"];
   applySelectedRows: ObjectSelectionActions["applySelectedRows"];
   applySelectedRowsByIds: ObjectSelectionActions["applySelectedRowsByIds"];
   focusActions: ObjectSelectionActionRunnerOptions["focusActions"];
-  rows: ObjectRow[];
-  selectedIndexAnchor: ObjectSelectionActionRunnerOptions["selectedIndexAnchor"];
-  visibleRows: ObjectRow[];
+  latestActiveTab: ObjectSelectionActionRunnerOptions["latestActiveTab"];
+  latestRows: ObjectSelectionActionRunnerOptions["latestRows"];
+  latestSelectedIndexAnchor: ObjectSelectionActionRunnerOptions["latestSelectedIndexAnchor"];
+  latestVisibleRows: ObjectSelectionActionRunnerOptions["latestVisibleRows"];
 }
 
 export function createObjectSelectionPointerActions({
-  activeTab,
   applySelectedRows,
   applySelectedRowsByIds,
   focusActions,
-  rows,
-  selectedIndexAnchor,
-  visibleRows,
+  latestActiveTab,
+  latestRows,
+  latestSelectedIndexAnchor,
+  latestVisibleRows,
 }: ObjectSelectionPointerActionOptions): Pick<
   ObjectSelectionActions,
   "selectAllLoaded" | "selectRow"
@@ -34,20 +34,21 @@ export function createObjectSelectionPointerActions({
     index: number,
     modifiers: PointerSelectionModifiers,
   ): Promise<void> {
-    const tab = activeTab;
+    const tab = latestActiveTab();
     if (!tab) {
       return;
     }
+    const selectedIndexAnchor = latestSelectedIndexAnchor();
     focusActions.setFocusedRowId(row.id);
     const nextRowIds = pointerSelectionRowIds({
       index,
-      rows,
+      rows: latestRows(),
       row,
       selectedIndexAnchor,
       shiftKey: modifiers.shiftKey,
       toggleKey: modifiers.toggleKey,
       tab,
-      visibleRows,
+      visibleRows: latestVisibleRows(),
     });
     if (modifiers.toggleKey) {
       focusActions.setSelectedIndexAnchor(index);
@@ -58,7 +59,8 @@ export function createObjectSelectionPointerActions({
   }
 
   async function selectAllLoaded(): Promise<void> {
-    const tab = activeTab;
+    const tab = latestActiveTab();
+    const visibleRows = latestVisibleRows();
     if (!tab || visibleRows.length === 0) {
       return;
     }

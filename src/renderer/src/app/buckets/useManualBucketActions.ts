@@ -14,7 +14,6 @@ export type {
 type ManualBucketActionsOptions = ManualBucketActionRunnerOptions;
 
 export function useManualBucketActions({
-  activeTab,
   api,
   latestDialog,
   applyConfigSnapshot,
@@ -27,7 +26,6 @@ export function useManualBucketActions({
   setObjectPage,
 }: ManualBucketActionsOptions): ManualBucketActions {
   return createManualBucketActions({
-    activeTab,
     api,
     applyConfigSnapshot,
     chooseBucket,
@@ -45,7 +43,7 @@ export function createManualBucketActions(
   options: ManualBucketActionRunnerOptions,
 ): ManualBucketActions {
   function openManualBucketDialog(origin: ManualBucketDialogOrigin = "sidebar"): void {
-    const nextDialog = manualBucketDialogState(options.activeTab, origin);
+    const nextDialog = manualBucketDialogState(options.latestActiveTab(), origin);
     if (!nextDialog) {
       return;
     }

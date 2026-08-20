@@ -28,7 +28,6 @@ export interface TabLifecycleTabActivationRequests {
 }
 
 export interface TabLifecycleActionsOptions {
-  activeTab?: BrowseTabState;
   api: Pick<BuckyApi, "closeTab" | "updateTab">;
   applySnapshot(next: RendererSnapshot): void;
   closeContextMenus(): void;

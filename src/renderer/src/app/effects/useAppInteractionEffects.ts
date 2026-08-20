@@ -3,8 +3,6 @@ import type { PaletteCommandActions } from "../../commands/usePaletteCommandActi
 import type { BrowserHistoryMouseState } from "../../components/browser/navigation/browserHistoryMouseState.js";
 import { createBrowserHistoryNavigationActions } from "../../components/browser/navigation/browserHistoryNavigationActions.js";
 import { useInputFocusActions } from "../../hooks/shortcuts/useAppKeyboardShortcuts.js";
-import { useSelectedObjectRows } from "../../state/objectSelectionStoreSelectors.js";
-import { useRendererActiveTab } from "../../state/rendererSnapshotStore.js";
 import { useAppPaletteSurfaceActions } from "../commands/useAppPaletteSurfaceActions.js";
 import type { AppInteractionEffectsOptions } from "./appInteractionEffectTypes.js";
 
@@ -44,21 +42,17 @@ function useAppCommandInteractionActions({
   objectSelection,
   refs,
 }: AppCommandInteractionActionsOptions): PaletteCommandActions {
-  const activeTab = useRendererActiveTab();
-  const selectedRows = useSelectedObjectRows();
   const { focusPathInput } = useInputFocusActions({
     filterInputRef: refs.filterInputRef,
     pathInputRef: refs.pathInputRef,
   });
 
   return useAppPaletteSurfaceActions({
-    activeTab,
     commandActions,
     focusPathInput,
     navigationActions,
     objectActions,
     objectSelection,
-    selectedRows,
   });
 }
 

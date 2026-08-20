@@ -41,8 +41,8 @@ export function createHarness(
     options.updateNavigationState ?? (async () => true),
   );
   const actions = createBrowserNavigationActions({
-    activeTab,
     cleanupActions: { clearBrowserSelection },
+    latestActiveTab: () => activeTab,
     loadBucketsWithVisibleBucket,
     loadInspector,
     navigationStateActions: { updateNavigationState },

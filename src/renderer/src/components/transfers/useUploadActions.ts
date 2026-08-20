@@ -9,7 +9,6 @@ import { useUploadDropActions, type UploadDropActions } from "./useUploadDropAct
 export type UploadApi = UploadActionRunnerApi & Pick<BuckyApi, "droppedFilePaths">;
 
 interface UploadActionsOptions {
-  activeTab?: BrowseTabState;
   api: UploadApi;
   latestActiveTab(): BrowseTabState | undefined;
   latestDialog(): DialogState;
@@ -24,7 +23,6 @@ export interface UploadActions extends UploadDropActions {
 }
 
 export function useUploadActions({
-  activeTab,
   api,
   latestActiveTab,
   latestDialog,
@@ -33,7 +31,6 @@ export function useUploadActions({
   setObjectPage,
 }: UploadActionsOptions): UploadActions {
   const uploadActionRunner = createUploadActionRunner({
-    activeTab,
     api,
     latestActiveTab,
     latestDialog,
@@ -41,7 +38,7 @@ export function useUploadActions({
     setObjectPage,
   });
   const uploadDropActions = useUploadDropActions({
-    activeTab,
+    latestActiveTab,
     api,
     requestUpload: uploadActionRunner.requestUpload,
     setDraggingUpload,

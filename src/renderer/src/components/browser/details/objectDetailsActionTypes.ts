@@ -24,7 +24,6 @@ export interface ObjectDetailsRequests extends ObjectDetailsLoadRequests {
 }
 
 export interface ObjectDetailsActionsOptions {
-  activeTab?: BrowseTabState;
   api: ObjectDetailsApi;
   latestActiveTab(): BrowseTabState | undefined;
   objectDetailsRequests: ObjectDetailsRequests;

@@ -12,41 +12,41 @@ export type {
 } from "./objectSelectionActionTypes.js";
 
 export function createObjectSelectionActions({
-  activeTab,
   cleanupActions,
   closeContextMenus,
-  focusedRowId,
   focusActions,
+  latestActiveTab,
+  latestFocusedRowId,
+  latestRows,
+  latestSelectedIndexAnchor,
+  latestVisibleRows,
   loadInspector,
-  rows,
-  selectedIndexAnchor,
   updateViewState,
-  visibleRows,
 }: ObjectSelectionActionRunnerOptions): ObjectSelectionActions {
   const applyActions = createObjectSelectionApplyActions({
     cleanupActions,
+    latestRows,
     loadInspector,
-    rows,
     updateViewState,
   });
   const pointerActions = createObjectSelectionPointerActions({
-    activeTab,
     applySelectedRows: applyActions.applySelectedRows,
     applySelectedRowsByIds: applyActions.applySelectedRowsByIds,
     focusActions,
-    rows,
-    selectedIndexAnchor,
-    visibleRows,
+    latestActiveTab,
+    latestRows,
+    latestSelectedIndexAnchor,
+    latestVisibleRows,
   });
 
   return {
     ...applyActions,
     clearSelectedRows: createObjectSelectionClearAction({
-      activeTab,
       cleanupActions,
       closeContextMenus,
-      focusedRowId,
       focusActions,
+      latestActiveTab,
+      latestFocusedRowId,
       updateViewState,
     }),
     ...pointerActions,

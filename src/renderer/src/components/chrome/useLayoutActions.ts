@@ -10,7 +10,7 @@ import type { LayoutState } from "./layoutState.js";
 
 interface LayoutActionsOptions {
   api: LayoutApi;
-  layout?: LayoutState;
+  latestLayout(): LayoutState | undefined;
   applyLayoutState(state: AppState): void;
   captureInspectorFocusHandoff?(): InspectorFocusRestore | undefined;
   setObjectPage(update: ObjectPageUpdater): void;
@@ -18,18 +18,6 @@ interface LayoutActionsOptions {
 
 export type { LayoutActions } from "./layoutActionRunner.js";
 
-export function useLayoutActions({
-  api,
-  layout,
-  applyLayoutState,
-  captureInspectorFocusHandoff,
-  setObjectPage,
-}: LayoutActionsOptions): LayoutActionsContract {
-  return createLayoutActions({
-    api,
-    layout,
-    applyLayoutState,
-    captureInspectorFocusHandoff,
-    setObjectPage,
-  });
+export function useLayoutActions(options: LayoutActionsOptions): LayoutActionsContract {
+  return createLayoutActions(options);
 }

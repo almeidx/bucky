@@ -3,9 +3,15 @@ import type { AppInteractionEffectsOptions } from "../effects/appInteractionEffe
 
 export type AppCommandSurfaceActionsOptions = Pick<
   AppInteractionEffectsOptions,
-  "api" | "commandActions" | "navigationActions" | "objectActions" | "objectSelection"
+  "commandActions" | "navigationActions" | "objectActions" | "objectSelection"
 > & {
-  activeTab?: BrowseTabState;
   focusPathInput(): void;
-  selectedRows: ObjectRow[];
 };
+
+// The native menu still renders from these: it pushes command enablement to the
+// main process, so it needs them as values rather than as a call-time read.
+export type AppNativeMenuSurfaceCommandsOptions = AppCommandSurfaceActionsOptions &
+  Pick<AppInteractionEffectsOptions, "api"> & {
+    activeTab?: BrowseTabState;
+    selectedRows: ObjectRow[];
+  };

@@ -38,7 +38,6 @@ export function createViewStateHarness(
     page = typeof update === "function" ? update(page) : update;
   });
   const actions = createViewStateActions({
-    activeTab: active,
     api,
     applyTabState,
     latestActiveTab,

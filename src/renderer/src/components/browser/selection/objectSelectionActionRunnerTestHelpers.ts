@@ -44,16 +44,16 @@ export function createHarness(
   const closeContextMenus = vi.fn<() => void>();
   const loadInspector = vi.fn<(key: string) => Promise<void>>(async () => undefined);
   const actions = createObjectSelectionActions({
-    activeTab: "activeTab" in options ? options.activeTab : activeTab(),
     cleanupActions,
     closeContextMenus,
-    focusedRowId: options.focusedRowId,
     focusActions,
+    latestActiveTab: () => ("activeTab" in options ? options.activeTab : activeTab()),
+    latestFocusedRowId: () => options.focusedRowId,
+    latestRows: () => rows,
+    latestSelectedIndexAnchor: () => options.selectedIndexAnchor,
+    latestVisibleRows: () => visibleRows,
     loadInspector,
-    rows,
-    selectedIndexAnchor: options.selectedIndexAnchor,
     updateViewState,
-    visibleRows,
   });
 
   return {

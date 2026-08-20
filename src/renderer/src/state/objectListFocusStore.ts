@@ -52,6 +52,14 @@ export function resetObjectListFocus(): void {
   objectListFocusStore.actions.resetObjectListFocus();
 }
 
+export function getFocusedRowId(): string | undefined {
+  return objectListFocusStore.state.focusedRowId;
+}
+
+export function getSelectedIndexAnchor(): number | undefined {
+  return objectListFocusStore.state.selectedIndexAnchor;
+}
+
 export function useFocusedRowId(): string | undefined {
   return useSelector(objectListFocusStore, (state) => state.focusedRowId);
 }

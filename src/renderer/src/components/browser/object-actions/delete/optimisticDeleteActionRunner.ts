@@ -30,7 +30,7 @@ export function createOptimisticDeleteActionRunner({
   focusActions,
   latestActiveTab,
   latestSnapshot,
-  page,
+  latestPage,
   setInspector,
   setObjectPage,
 }: OptimisticDeleteActionsOptions): OptimisticDeleteActions {
@@ -43,7 +43,7 @@ export function createOptimisticDeleteActionRunner({
     if (!tab || !isActiveDialogSource(tab, source)) {
       return;
     }
-    const deletePlan = buildOptimisticDeletePlan(tab, page.rows, keys, prefixes);
+    const deletePlan = buildOptimisticDeletePlan(tab, latestPage().rows, keys, prefixes);
 
     applyOptimisticDeleteLoadedRowActions({
       closeContextMenus,

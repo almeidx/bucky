@@ -93,6 +93,20 @@ const bucketVariant: SelectionVariant = {
 
 const selectionVariants = [connectionVariant, bucketVariant];
 
+// `latestActiveTab` answers with the tab the selection started from until
+// `updateTab` resolves, then with wherever the tab ended up.
+function tabMovingDuringPersistence(next: BrowseTabState) {
+  let current = activeTab();
+
+  return {
+    latestActiveTab: () => current,
+    updateTab: vi.fn<UpdateTab>(async (nextTab) => {
+      current = next;
+      return appState([nextTab]);
+    }),
+  };
+}
+
 describe("sidebarNavigationActions", () => {
   it("keeps the current connection and its complete browser state unchanged", async () => {
     const current = activeTab();
@@ -238,7 +252,9 @@ describe("sidebar selection response handling", () => {
   });
 
   it.each(selectionVariants)("suppresses stale $name responses", async (variant) => {
-    const harness = createHarness({ latestActiveTab: () => variant.staleLatestActiveTab() });
+    // The selection source is captured from the active tab when the action
+    // runs, so the tab has to move while `updateTab` is in flight to go stale.
+    const harness = createHarness(tabMovingDuringPersistence(variant.staleLatestActiveTab()));
 
     await variant.select(harness, variant.first);
 
@@ -251,9 +267,9 @@ describe("sidebar selection response handling", () => {
   it.each(selectionVariants)(
     "accepts the selected $name target when its snapshot arrives before persistence resolves",
     async (variant) => {
-      const harness = createHarness({
-        latestActiveTab: () => variant.acceptedLatestActiveTab(variant.first),
-      });
+      const harness = createHarness(
+        tabMovingDuringPersistence(variant.acceptedLatestActiveTab(variant.first)),
+      );
 
       await variant.select(harness, variant.first);
 

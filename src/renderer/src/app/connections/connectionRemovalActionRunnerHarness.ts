@@ -70,7 +70,6 @@ export function createHarness(
   });
   const updateActiveTab = vi.fn<UpdateActiveTab>(options.updateActiveTab ?? (async () => true));
   const actions = createConnectionRemovalActions({
-    activeTab: active,
     api,
     applyConfigSnapshot,
     applySnapshot,

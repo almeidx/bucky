@@ -33,7 +33,7 @@ export async function navigateBrowserHistory(
   options: BrowserNavigationActionsOptions,
   direction: BrowserNavigationDirection,
 ): Promise<void> {
-  const tab = options.activeTab;
+  const tab = options.latestActiveTab();
   if (!tab?.connectionId || !tab.bucket) {
     return;
   }
@@ -66,7 +66,7 @@ export async function openBrowserRow(
   options: BrowserNavigationActionsOptions,
   row: ObjectRow,
 ): Promise<void> {
-  if (!options.activeTab) {
+  if (!options.latestActiveTab()) {
     return;
   }
   if (row.type === "prefix") {

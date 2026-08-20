@@ -27,7 +27,7 @@ export interface OptimisticDeleteActionsOptions {
   };
   latestActiveTab(): BrowseTabState | undefined;
   latestSnapshot(): RendererSnapshot | undefined;
-  page: ObjectPageState;
+  latestPage(): ObjectPageState;
   setInspector(update: ObjectDetailsUpdater<HeadObjectDetails>): void;
   setObjectPage(update: ObjectPageUpdater): void;
 }

@@ -1,7 +1,6 @@
 import { createObjectSelectionActions } from "./objectSelectionActionRunner.js";
 import { createObjectSelectionContextMenuController } from "./objectSelectionContextMenuController.js";
 import { createObjectSelectionKeyboardController } from "./objectSelectionKeyboardController.js";
-import { useFocusedRowId, useSelectedIndexAnchor } from "../../../state/objectListFocusStore.js";
 import type {
   ObjectSelectionController,
   ObjectSelectionControllerOptions,
@@ -12,52 +11,51 @@ export type {
   ObjectSelectionControllerOptions,
 } from "./objectSelectionControllerTypes.js";
 
-export function useObjectSelectionController({
-  activeTab,
+export function createObjectSelectionController({
   cleanupActions,
   focusActions,
-  rows,
+  latestActiveTab,
+  latestFocusedRowId,
+  latestRows,
+  latestSelectedIndexAnchor,
+  latestVisibleRows,
   tableRef,
-  visibleRows,
   closeContextMenus,
   loadInspector,
   openRow,
   showContextMenu,
   updateViewState,
 }: ObjectSelectionControllerOptions): ObjectSelectionController {
-  const focusedRowId = useFocusedRowId();
-  const selectedIndexAnchor = useSelectedIndexAnchor();
-
   const actionController = createObjectSelectionActions({
-    activeTab,
     cleanupActions,
     closeContextMenus,
-    focusedRowId,
     focusActions,
+    latestActiveTab,
+    latestFocusedRowId,
+    latestRows,
+    latestSelectedIndexAnchor,
+    latestVisibleRows,
     loadInspector,
-    rows,
-    selectedIndexAnchor,
     updateViewState,
-    visibleRows,
   });
 
   const contextMenuController = createObjectSelectionContextMenuController({
-    activeTab,
     focusActions,
-    rows,
-    visibleRows,
+    latestActiveTab,
+    latestRows,
+    latestVisibleRows,
     applySelectedRows: actionController.applySelectedRows,
     showContextMenu,
   });
   const keyboardController = createObjectSelectionKeyboardController({
-    activeTab,
     cleanupActions,
     focusActions,
-    focusedRowId,
-    rows,
-    selectedIndexAnchor,
+    latestActiveTab,
+    latestFocusedRowId,
+    latestRows,
+    latestSelectedIndexAnchor,
+    latestVisibleRows,
     tableRef,
-    visibleRows,
     applySelectedRows: actionController.applySelectedRows,
     clearSelectedRows: actionController.clearSelectedRows,
     openContextMenuForRow: contextMenuController.openContextMenuForRow,

@@ -10,7 +10,6 @@ type TabLifecycleCloseActions = Pick<
 
 export function createTabLifecycleCloseActions(
   {
-    activeTab,
     api,
     applySnapshot,
     closeContextMenus,
@@ -57,7 +56,7 @@ export function createTabLifecycleCloseActions(
   }
 
   async function closeActiveTab(): Promise<void> {
-    const tab = activeTab;
+    const tab = latestActiveTab();
     if (!tab) {
       return;
     }

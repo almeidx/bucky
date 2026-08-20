@@ -65,7 +65,6 @@ function createHarness(folder: ObjectRow, options: { staleOnResponse?: boolean }
 
   return {
     actions: createFolderSizeActionRunner({
-      activeTab: currentTab,
       api: { calculateFolderSize },
       latestActiveTab: () => currentTab,
       setObjectPage,
