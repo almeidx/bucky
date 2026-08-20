@@ -6,11 +6,14 @@ import type {
 } from "../../../shared/types.js";
 import type { ManualBucketDialogOrigin } from "../state/dialogConnectionState.js";
 
-export interface PaletteCommandRunnerContext {
+export interface PaletteCommandTarget {
   activeConnection?: ConnectionMetadata;
   activeTab?: BrowseTabState;
   importAvailable: boolean;
   selectedRows: ObjectRow[];
+}
+
+export interface PaletteCommandRunnerContext extends PaletteCommandTarget {
   chooseBucket(bucket: string): Promise<void>;
   closeActiveTab(): Promise<void>;
   copySelection(kind: "key" | "uri"): Promise<void>;

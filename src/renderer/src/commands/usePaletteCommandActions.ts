@@ -1,11 +1,19 @@
 import type { ConnectionId } from "../../../shared/types.js";
 import { completeCommandPaletteAction } from "../state/commandPaletteStore.js";
-import type { PaletteCommandRunnerContext } from "./paletteCommandRunnerTypes.js";
+import type {
+  PaletteCommandRunnerContext,
+  PaletteCommandTarget,
+} from "./paletteCommandRunnerTypes.js";
 import { runPaletteObjectCommand } from "./paletteObjectCommandRunner.js";
 import { runPaletteWorkspaceCommand } from "./paletteWorkspaceCommandRunner.js";
 export type { PaletteCommandRunnerContext } from "./paletteCommandRunnerTypes.js";
 
-type PaletteCommandActionsOptions = PaletteCommandRunnerContext;
+type PaletteCommandActionsOptions = Omit<
+  PaletteCommandRunnerContext,
+  keyof PaletteCommandTarget
+> & {
+  latestPaletteTarget(): PaletteCommandTarget;
+};
 
 export interface PaletteCommandActions {
   runPaletteAction(value: string): Promise<void>;
@@ -16,7 +24,9 @@ export function usePaletteCommandActions(
 ): PaletteCommandActions {
   async function runPaletteAction(value: string): Promise<void> {
     completeCommandPaletteAction();
-    await runPaletteCommandAction(options, value);
+    // The palette closes as the command runs, so which connection, tab and rows
+    // it acts on is a question about now, not about the render that built this.
+    await runPaletteCommandAction({ ...options, ...options.latestPaletteTarget() }, value);
     if (value === "new-tab") {
       window.setTimeout(() => {
         const activeTab = document.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');

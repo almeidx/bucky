@@ -1,4 +1,5 @@
 import { getDialogState } from "../../state/dialogStore.js";
+import { getObjectPage } from "../../state/objectPageStore.js";
 import { useObjectDeleteActions } from "../../components/browser/object-actions/delete/useObjectDeleteActions.js";
 import { useObjectCreationActions } from "../../components/browser/object-actions/create/useObjectCreationActions.js";
 import { useObjectRenameActions } from "../../components/browser/object-actions/rename/useObjectRenameActions.js";
@@ -27,7 +28,6 @@ export function useAppObjectOperationActions({
   objectDetailsActions,
   setters,
   snapshotActions,
-  state,
 }: AppObjectOperationActionsOptions): AppObjectOperationActions {
   const options = {
     api,
@@ -36,16 +36,14 @@ export function useAppObjectOperationActions({
     objectDetailsActions,
     setters,
     snapshotActions,
-    state,
   };
   const { confirmPresign } = usePresignActions(buildOperationPresignOptions(options));
   const { confirmCreateObject, openCreateObjectDialog } = useObjectCreationActions({
-    activeTab: state.activeTab,
     api,
     closeContextMenus: contextMenuActions.closeContextMenus,
     latestActiveTab: snapshotActions.latestActiveTab,
     latestDialog: getDialogState,
-    page: state.page,
+    latestPage: getObjectPage,
     setDialog: setters.setDialog,
     setObjectPage: setters.setObjectPage,
   });
@@ -58,7 +56,6 @@ export function useAppObjectOperationActions({
     buildOperationRenameOptions(options),
   );
   const { calculateFolderSize } = createFolderSizeActionRunner({
-    activeTab: state.activeTab,
     api,
     latestActiveTab: snapshotActions.latestActiveTab,
     setObjectPage: setters.setObjectPage,

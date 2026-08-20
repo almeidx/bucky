@@ -57,7 +57,6 @@ export function createHarness(
     page = typeof update === "function" ? update(page) : update;
   });
   const actions = createUploadActionRunner({
-    activeTab,
     api,
     latestActiveTab,
     latestDialog: () => dialog,

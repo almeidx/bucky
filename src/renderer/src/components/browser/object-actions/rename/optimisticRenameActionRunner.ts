@@ -24,7 +24,7 @@ export function createOptimisticRenameActionRunner({
   api,
   closeContextMenu,
   focusActions,
-  page,
+  latestPage,
   applySnapshot,
   latestActiveTab,
   latestSnapshot,
@@ -45,12 +45,12 @@ export function createOptimisticRenameActionRunner({
     if (!target) {
       return;
     }
-    const rowsBeforeRename = page.rows;
+    const rowsBeforeRename = latestPage().rows;
     if (
       !applyOptimisticRenameLoadedRowActions({
         closeContextMenu,
         focusActions,
-        page,
+        page: latestPage(),
         remoteConflictPolicy: renameDialog.remoteConflictPolicy,
         setObjectPage,
         sourceBucket: renameDialog.source.bucket,

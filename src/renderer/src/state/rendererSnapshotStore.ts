@@ -74,6 +74,14 @@ export function useRendererActiveTab(): BrowseTabState | undefined {
   return useSelector(rendererSnapshotStore, (state) => activeTabFromSnapshot(state.snapshot));
 }
 
+export function getRendererActiveConnection(): ConnectionMetadata | undefined {
+  const snapshot = rendererSnapshotStore.state.snapshot;
+  const activeTab = activeTabFromSnapshot(snapshot);
+  return snapshot?.config.connections.find(
+    (connection) => connection.id === activeTab?.connectionId,
+  );
+}
+
 export function useRendererActiveConnection(): ConnectionMetadata | undefined {
   return useSelector(rendererSnapshotStore, (state) => {
     const activeTab = activeTabFromSnapshot(state.snapshot);
@@ -133,6 +141,11 @@ export function useRendererKeyringAvailable():
     rendererSnapshotStore,
     (state) => state.snapshot?.capabilities.keyringAvailable,
   );
+}
+
+export function isRendererImportAvailable(): boolean {
+  const capabilities = rendererSnapshotStore.state.snapshot?.capabilities;
+  return Boolean(capabilities?.importAwsReadable) || Boolean(capabilities?.importRcloneReadable);
 }
 
 export function useRendererImportAvailable(): boolean {

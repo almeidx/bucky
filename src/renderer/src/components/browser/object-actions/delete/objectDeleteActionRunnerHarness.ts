@@ -50,13 +50,15 @@ export function createHarness(
     page = typeof update === "function" ? update(page) : update;
   });
   const actions = createObjectDeleteActions({
-    activeTab: active,
     api,
     applyOptimisticDelete,
-    latestDialog: () => dialog,
-    inspector: options.inspector,
     latestActiveTab,
-    selectedRows: options.selectedRows ?? [objectRow, prefixRow],
+    latestDialog: () => dialog,
+    latestInspector: () => options.inspector,
+    latestSelection: () => ({
+      activeTab: active,
+      selectedRows: options.selectedRows ?? [objectRow, prefixRow],
+    }),
     setDialog,
     setObjectPage,
   } satisfies ObjectDeleteActionsOptions);

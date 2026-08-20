@@ -66,7 +66,7 @@ describe("useDownloadActions", () => {
     const snapshot = makeSnapshot(connection, activeTab);
     setRendererSnapshot(snapshot);
 
-    render(<DownloadActionsProbe options={downloadActionsOptions({ activeTab })} />);
+    render(<DownloadActionsProbe options={downloadActionsOptions()} />);
 
     expect(destinationActionsMock.mock.calls[0]?.[0].latestSnapshot()).toBe(snapshot);
     expect(confirmationActionsMock.mock.calls[0]?.[0].latestSnapshot()).toBe(snapshot);
@@ -107,10 +107,9 @@ function downloadActionsOptions(
   const connection = makeConnection();
   const activeTab = makeTab(connection.id);
   return {
-    activeTab,
     api: {} as DownloadActionsOptions["api"],
     latestDialog: () => ({ kind: "none" }),
-    selectedRows: [],
+    latestSelection: () => ({ activeTab, selectedRows: [] }),
     applyDownloadPreferencesSnapshot:
       vi.fn<DownloadActionsOptions["applyDownloadPreferencesSnapshot"]>(),
     latestActiveTab: vi.fn<DownloadActionsOptions["latestActiveTab"]>(() => activeTab),

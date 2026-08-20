@@ -1,6 +1,7 @@
-import type { BrowseTabState, ObjectRow, RendererSnapshot } from "../../../../shared/types.js";
+import type { BrowseTabState, RendererSnapshot } from "../../../../shared/types.js";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
+import type { ActiveObjectSelection } from "../../state/objectSelectionStoreSelectors.js";
 import { getRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { createDownloadStaleGuards } from "./downloadStaleGuards.js";
 import {
@@ -21,10 +22,9 @@ import {
 export type DownloadApi = DownloadConfirmationApi & DownloadRequestApi;
 
 interface DownloadActionsOptions {
-  activeTab?: BrowseTabState;
   api: DownloadApi;
   latestDialog(): DialogState;
-  selectedRows: ObjectRow[];
+  latestSelection(): ActiveObjectSelection;
   applyDownloadPreferencesSnapshot(next: RendererSnapshot): void;
   latestActiveTab(): BrowseTabState | undefined;
   setDialog(update: DialogStateUpdater): void;
@@ -35,10 +35,9 @@ export interface DownloadActions
   extends DownloadDestinationActions, DownloadConfirmationActions, DownloadRequestActions {}
 
 export function useDownloadActions({
-  activeTab,
   api,
   latestDialog,
-  selectedRows,
+  latestSelection,
   applyDownloadPreferencesSnapshot,
   latestActiveTab,
   setDialog,
@@ -68,10 +67,9 @@ export function useDownloadActions({
     setObjectPage,
   });
   const { requestDownload } = createDownloadRequestActions({
-    activeTab,
     api,
+    latestSelection,
     latestSnapshot: getRendererSnapshot,
-    selectedRows,
     staleGuards,
     setDialog,
     setObjectPage,

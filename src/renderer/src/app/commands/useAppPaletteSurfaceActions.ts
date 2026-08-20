@@ -3,31 +3,26 @@ import {
   usePaletteCommandActions,
   type PaletteCommandActions,
 } from "../../commands/usePaletteCommandActions.js";
+import type { PaletteCommandTarget } from "../../commands/paletteCommandRunnerTypes.js";
+import { getActiveObjectSelection } from "../../state/objectSelectionStoreSelectors.js";
 import {
-  useRendererActiveConnection,
-  useRendererImportAvailable,
+  getRendererActiveConnection,
+  getRendererActiveTab,
+  isRendererImportAvailable,
 } from "../../state/rendererSnapshotStore.js";
 import type { AppCommandSurfaceActionsOptions } from "./appCommandSurfaceActionTypes.js";
 
-type AppPaletteSurfaceActionsOptions = Omit<AppCommandSurfaceActionsOptions, "api">;
+type AppPaletteSurfaceActionsOptions = AppCommandSurfaceActionsOptions;
 
 export function useAppPaletteSurfaceActions({
-  activeTab,
   commandActions,
   focusPathInput,
   navigationActions,
   objectActions,
   objectSelection,
-  selectedRows,
 }: AppPaletteSurfaceActionsOptions): PaletteCommandActions {
-  const activeConnection = useRendererActiveConnection();
-  const importAvailable = useRendererImportAvailable();
-
   return usePaletteCommandActions({
-    activeConnection,
-    activeTab,
-    importAvailable,
-    selectedRows,
+    latestPaletteTarget: paletteCommandTarget,
     chooseBucket: navigationActions.chooseBucket,
     closeActiveTab: navigationActions.closeActiveTab,
     copySelection: objectActions.copySelection,
@@ -36,7 +31,7 @@ export function useAppPaletteSurfaceActions({
     loadImportCandidates: commandActions.loadImportCandidates,
     openConnectionEditor: commandActions.openConnectionEditor,
     openCopySelectionDialog: (rows) =>
-      objectActions.openRenameDialog(rows, dialogSourceFromTab(activeTab), "copy"),
+      objectActions.openRenameDialog(rows, dialogSourceFromTab(getRendererActiveTab()), "copy"),
     openManualBucketDialog: commandActions.openManualBucketDialog,
     openMetadataDialog: objectActions.openMetadataDialog,
     openNewConnectionDialog: commandActions.openNewConnectionDialog,
@@ -57,4 +52,14 @@ export function useAppPaletteSurfaceActions({
     toggleInspector: commandActions.toggleInspector,
     toggleTransferDrawer: commandActions.toggleTransferDrawer,
   });
+}
+
+function paletteCommandTarget(): PaletteCommandTarget {
+  const { activeTab, selectedRows } = getActiveObjectSelection();
+  return {
+    activeConnection: getRendererActiveConnection(),
+    activeTab,
+    importAvailable: isRendererImportAvailable(),
+    selectedRows,
+  };
 }

@@ -6,7 +6,6 @@ import { isActiveDialogSource } from "../../state/dialogSourceActiveGuards.js";
 import { dialogSourceFromTab } from "../../state/dialogSourceFactories.js";
 
 export interface FolderSizeActionRunnerOptions {
-  activeTab?: BrowseTabState;
   api: Pick<BuckyApi, "calculateFolderSize">;
   latestActiveTab(): BrowseTabState | undefined;
   setObjectPage(update: ObjectPageUpdater): void;
@@ -17,13 +16,12 @@ export interface FolderSizeActions {
 }
 
 export function createFolderSizeActionRunner({
-  activeTab,
   api,
   latestActiveTab,
   setObjectPage,
 }: FolderSizeActionRunnerOptions): FolderSizeActions {
   async function calculateFolderSize(row: ObjectRow): Promise<void> {
-    const source = dialogSourceFromTab(activeTab);
+    const source = dialogSourceFromTab(latestActiveTab());
     if (!source || row.type !== "prefix") {
       return;
     }

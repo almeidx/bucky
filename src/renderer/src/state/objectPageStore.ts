@@ -40,6 +40,10 @@ export function setObjectPage(update: ObjectPageUpdater): void {
   objectPageStore.actions.setObjectPage(update);
 }
 
+export function getObjectPage(): ObjectPageState {
+  return objectPageStore.state;
+}
+
 export function useObjectPageState(): ObjectPageState {
   return useSelector(objectPageStore);
 }

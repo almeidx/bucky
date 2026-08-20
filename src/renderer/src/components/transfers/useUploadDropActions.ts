@@ -7,7 +7,7 @@ import { uploadDragLeavePlan, uploadDragOverPlan, uploadDropPlan } from "./uploa
 import { createUploadDropRunner, type UploadDropApi } from "./uploadDropRunner.js";
 
 interface UploadDropActionsOptions {
-  activeTab?: BrowseTabState;
+  latestActiveTab(): BrowseTabState | undefined;
   api: UploadDropApi;
   requestUpload(entries?: LocalUploadEntry[], source?: DialogSource): Promise<void>;
   setDraggingUpload(update: boolean): void;
@@ -21,7 +21,7 @@ export interface UploadDropActions {
 }
 
 export function useUploadDropActions({
-  activeTab,
+  latestActiveTab,
   api,
   requestUpload,
   setDraggingUpload,
@@ -35,7 +35,7 @@ export function useUploadDropActions({
 
   function handleUploadDragOver(event: DragEvent<HTMLElement>): void {
     const plan = uploadDragOverPlan({
-      hasUploadTarget: Boolean(dialogSourceFromTab(activeTab)),
+      hasUploadTarget: Boolean(dialogSourceFromTab(latestActiveTab())),
       types: event.dataTransfer.types,
     });
     if (plan.kind !== "show-drag-feedback") {
@@ -55,7 +55,7 @@ export function useUploadDropActions({
   }
 
   function handleUploadDrop(event: DragEvent<HTMLElement>): void {
-    const source = dialogSourceFromTab(activeTab);
+    const source = dialogSourceFromTab(latestActiveTab());
     const plan = uploadDropPlan({
       dataTransfer: event.dataTransfer,
       hasUploadTarget: Boolean(source),

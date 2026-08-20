@@ -3,12 +3,8 @@ import {
   type InspectorPanelActionsOptions,
   useInspectorPanelActions,
 } from "../../components/browser/details/useInspectorPanelActions.js";
-import { getInspectorDetails, useInspectorDetails } from "../../state/objectDetailsStore.js";
-import { useObjectPageState } from "../../state/objectPageStore.js";
-import {
-  getActiveObjectSelection,
-  useActiveObjectSelection,
-} from "../../state/objectSelectionStoreSelectors.js";
+import { getInspectorDetails } from "../../state/objectDetailsStore.js";
+import { getActiveObjectSelection } from "../../state/objectSelectionStoreSelectors.js";
 import { getObjectDetailsRequest } from "../../state/requestLifecycleStore.js";
 import type { AppObjectActions, AppObjectActionsOptions } from "./appObjectActionTypes.js";
 import type { AppObjectOperationActions } from "./appObjectOperationActionTypes.js";
@@ -17,10 +13,6 @@ import { useAppObjectOperationActions } from "./useAppObjectOperationActions.js"
 export function useAppObjectActions(options: AppObjectActionsOptions): AppObjectActions {
   const { api, contextMenuActions, focusActions, objectDetailsActions, setters, snapshotActions } =
     options;
-  const inspector = useInspectorDetails();
-  const page = useObjectPageState();
-  const { activeTab, selectedRows } = useActiveObjectSelection();
-  const operationState = { activeTab, inspector, page, selectedRows };
   const operationActions = useAppObjectOperationActions({
     api,
     contextMenuActions,
@@ -28,7 +20,6 @@ export function useAppObjectActions(options: AppObjectActionsOptions): AppObject
     objectDetailsActions,
     setters,
     snapshotActions,
-    state: operationState,
   });
   const inspectorPanelActions = useInspectorPanelActions(
     buildObjectInspectorPanelActionsOptions(options, operationActions),

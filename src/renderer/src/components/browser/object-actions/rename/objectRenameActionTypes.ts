@@ -9,6 +9,7 @@ import type { DialogSource } from "../../../../state/dialogSources.js";
 import type { DialogState, DialogStateUpdater } from "../../../../state/dialogStore.js";
 import type { ObjectDetailsUpdater } from "../../../../state/objectDetailsStore.js";
 import type { ObjectPageState, ObjectPageUpdater } from "../../../../state/objectPageStore.js";
+import type { ActiveObjectSelection } from "../../../../state/objectSelectionStoreSelectors.js";
 import type { ObjectRenameApi } from "./objectRenameActionRunner.js";
 import type { RenameDialogOpenMode } from "./objectRenameDialogState.js";
 import type { ObjectDetailsActions } from "../../details/useObjectDetailsActions.js";
@@ -20,15 +21,14 @@ export type FocusUpdater<T extends number | string> =
   | ((current: T | undefined) => T | undefined);
 
 export interface ObjectRenameActionsOptions {
-  activeTab?: BrowseTabState;
   api: ObjectRenameApi & OptimisticRenameApi;
   latestDialog(): DialogState;
+  latestPage(): ObjectPageState;
+  latestSelection(): ActiveObjectSelection;
   focusActions: {
     setFocusedRowId(update: FocusUpdater<string>): void;
     setSelectedIndexAnchor(update: FocusUpdater<number>): void;
   };
-  page: ObjectPageState;
-  selectedRows: ObjectRow[];
   applySnapshot(next: RendererSnapshot): void;
   closeContextMenu(): void;
   latestActiveTab(): BrowseTabState | undefined;

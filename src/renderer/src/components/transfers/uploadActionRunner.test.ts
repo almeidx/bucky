@@ -20,7 +20,8 @@ describe("uploadActionRunner", () => {
       await harness.actions.requestUpload();
 
       expect(harness.api.chooseUploadPaths).not.toHaveBeenCalled();
-      expect(harness.latestActiveTab).not.toHaveBeenCalled();
+      // Asked for the active tab to resolve a default source, and found none.
+      expect(harness.latestActiveTab).toHaveBeenCalledOnce();
       expect(harness.setDialog).not.toHaveBeenCalled();
       expect(harness.setObjectPage).not.toHaveBeenCalled();
       expect(harness.dialog).toEqual({ kind: "none" });

@@ -14,7 +14,7 @@ import type { PresignActions } from "../../components/dialogs/usePresignActions.
 import type { TagActions } from "../../components/dialogs/useTagActions.js";
 import type { DialogStateUpdater } from "../../state/dialogStore.js";
 import type { ObjectDetailsUpdater } from "../../state/objectDetailsStore.js";
-import type { ObjectPageState, ObjectPageUpdater } from "../../state/objectPageStore.js";
+import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
 
 type FocusUpdater<T extends number | string> =
   | T
@@ -43,12 +43,6 @@ export interface AppObjectOperationActionsOptions {
     applySnapshot(next: RendererSnapshot): void;
     latestActiveTab(): BrowseTabState | undefined;
     latestSnapshot(): RendererSnapshot | undefined;
-  };
-  state: {
-    activeTab?: BrowseTabState;
-    inspector?: HeadObjectDetails;
-    page: ObjectPageState;
-    selectedRows: ObjectRow[];
   };
 }
 

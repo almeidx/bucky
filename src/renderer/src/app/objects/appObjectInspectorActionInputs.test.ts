@@ -17,7 +17,6 @@ import {
 import {
   resetObjectPage,
   setObjectPage,
-  type ObjectPageState,
   type ObjectPageUpdater,
 } from "../../state/objectPageStore.js";
 import { resetRendererSnapshot, setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
@@ -235,12 +234,6 @@ function operationOptions(): AppObjectOperationActionsOptions {
       latestActiveTab: vi.fn<() => BrowseTabState | undefined>(),
       latestSnapshot: vi.fn<() => RendererSnapshot | undefined>(),
     },
-    state: {
-      activeTab,
-      inspector: objectDetails,
-      page: objectPage(),
-      selectedRows: [objectRow],
-    },
   };
 }
 
@@ -267,16 +260,6 @@ function objectOptions(): AppObjectActionsOptions {
     requestDownload: asyncMock(),
     setters: operation.setters,
     snapshotActions: operation.snapshotActions,
-  };
-}
-
-function objectPage(): ObjectPageState {
-  return {
-    rows: [objectRow],
-    isTruncated: false,
-    loading: false,
-    status: "Ready.",
-    fullyLoaded: true,
   };
 }
 
