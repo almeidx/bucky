@@ -16,7 +16,6 @@ export function WorkspaceTopBar({
   pathInputRef,
   tabs,
   transferDrawerOpen,
-  visibleRowCount,
   onCloseTab,
   onCloseTabAuxClick,
   onFilterTextChange,
@@ -56,7 +55,6 @@ export function WorkspaceTopBar({
           pageListRequest={pageListRequest}
           pathInputRef={pathInputRef}
           transferDrawerOpen={transferDrawerOpen}
-          visibleRowCount={visibleRowCount}
           onFilterTextChange={onFilterTextChange}
           onNavigateHistory={onNavigateHistory}
           onNavigateUp={onNavigateUp}

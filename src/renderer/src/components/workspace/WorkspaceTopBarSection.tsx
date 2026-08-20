@@ -4,7 +4,7 @@ import type { WorkspaceProps } from "./workspaceTypes.js";
 
 interface WorkspaceTopBarSectionProps {
   actions: WorkspaceProps["actions"]["topBar"];
-  browser: Pick<WorkspaceProps["browser"], "pageListRequest" | "visibleRows">;
+  browser: Pick<WorkspaceProps["browser"], "pageListRequest">;
   layout: WorkspaceProps["layout"];
   page: WorkspaceProps["page"];
   refs: Pick<WorkspaceProps["refs"], "filterInputRef" | "pathInputRef">;
@@ -31,7 +31,6 @@ export function WorkspaceTopBarSection({
       pathInputRef={refs.pathInputRef}
       tabs={tabs}
       transferDrawerOpen={layout.transferDrawerOpen}
-      visibleRowCount={browser.visibleRows.length}
       {...actions}
     />
   );

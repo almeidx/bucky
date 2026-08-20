@@ -17,6 +17,16 @@ export function visibleObjectTableRows(
   return sort ? sortRows(filtered, sort.column, sort.direction) : filtered;
 }
 
+// Sorting reorders the filtered rows but cannot change how many survive the
+// filter, so the count skips it. Sharing `filterRows` with
+// `visibleObjectTableRows` keeps the two from drifting.
+export function visibleObjectTableRowCount(
+  rows: ObjectRow[],
+  state?: ObjectTableViewState,
+): number {
+  return filterRows(rows, state?.filterText ?? "").length;
+}
+
 export function objectTableSortStateForView(
   state?: ObjectTableViewState,
 ): ObjectTableSortState | undefined {

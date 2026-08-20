@@ -3,7 +3,7 @@ import { render } from "@testing-library/react";
 import { vi } from "vitest";
 import { SidebarProvider } from "../ui/sidebar.js";
 import { makeWorkspaceActions, type WorkspaceActions } from "./workspaceFlowTestActions.js";
-import { details, page, row, secondRow, tab } from "./workspaceFlowTestFixtures.js";
+import { details, page, row, secondRow, tab as defaultTab } from "./workspaceFlowTestFixtures.js";
 import { Workspace } from "./Workspace.js";
 import type { WorkspaceProps } from "./workspaceTypes.js";
 
@@ -14,6 +14,7 @@ export function renderWorkspace({
   layout = { inspectorOpen: true, transferDrawerOpen: true },
   page: pageOverride = page,
   sidebarDefaultOpen = true,
+  tab = defaultTab,
   viewportWidth = 1440,
   warnings = { items: [], onDismiss: vi.fn<(key: string) => void>() },
 }: {
@@ -23,6 +24,7 @@ export function renderWorkspace({
   layout?: { inspectorOpen: boolean; transferDrawerOpen: boolean };
   page?: WorkspaceProps["page"];
   sidebarDefaultOpen?: boolean;
+  tab?: WorkspaceProps["tab"];
   viewportWidth?: number;
   warnings?: WorkspaceProps["warnings"];
 } = {}): void {
@@ -105,7 +107,7 @@ export function renderWorkspace({
           tableRef: { current: null },
         }}
         tab={tab}
-        tabs={[tab]}
+        tabs={tab ? [tab] : []}
         warnings={warnings}
       />
     </SidebarProvider>,

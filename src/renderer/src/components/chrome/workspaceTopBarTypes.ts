@@ -13,7 +13,6 @@ export interface WorkspaceTopBarDataProps {
   pathInputRef?: RefObject<HTMLInputElement | null>;
   tabs: BrowseTabState[];
   transferDrawerOpen: boolean;
-  visibleRowCount: number;
 }
 
 export type WorkspaceTopBarProps = WorkspaceTopBarDataProps & WorkspaceTopBarActions;
@@ -43,7 +42,6 @@ export interface WorkspaceToolbarProps {
   pageListRequest?: PageListRequestState;
   pathInputRef?: RefObject<HTMLInputElement | null>;
   transferDrawerOpen: boolean;
-  visibleRowCount: number;
   onFilterTextChange: WorkspaceTopBarActions["onFilterTextChange"];
   onNavigateHistory: WorkspaceTopBarActions["onNavigateHistory"];
   onNewFolder: WorkspaceTopBarActions["onNewFolder"];

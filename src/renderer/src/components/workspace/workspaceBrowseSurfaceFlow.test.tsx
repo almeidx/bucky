@@ -4,7 +4,7 @@ import { cleanup, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { makeWorkspaceActions } from "./workspaceFlowTestActions.js";
-import { row, secondRow } from "./workspaceFlowTestFixtures.js";
+import { row, secondRow, tab } from "./workspaceFlowTestFixtures.js";
 import { renderWorkspace } from "./workspaceFlowTestRender.js";
 
 describe("workspace browse surface flow", () => {
@@ -74,6 +74,12 @@ describe("workspace browse surface flow", () => {
         selectedRowIdSet: new Set([secondRow.id]),
         selectedRows: [secondRow],
         visibleRows: [secondRow],
+      },
+      tab: {
+        ...tab,
+        filterText: "audit",
+        selectedKeys: [secondRow.key],
+        selectedRowIds: [secondRow.id],
       },
     });
 

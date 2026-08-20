@@ -548,7 +548,6 @@ function renderToolbar(): void {
         inspectorOpen
         page={page}
         transferDrawerOpen={false}
-        visibleRowCount={page.rows.length}
         onFilterTextChange={vi.fn()}
         onNavigateHistory={vi.fn()}
         onNavigateUp={vi.fn()}
