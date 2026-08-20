@@ -1,16 +1,13 @@
 import { vi } from "vitest";
 import type { BrowseTabState } from "../../../../shared/types.js";
-import type { BucketContextMenuState, ContextMenuState } from "../../state/contextMenuStore.js";
 import type { ObjectPageState, ObjectPageUpdater } from "../../state/objectPageStore.js";
 import { createContextMenuActions } from "./contextMenuActionRunner.js";
 import { activeTab } from "./contextMenuTestFixtures.js";
 
 export function createContextMenuHarness(
   options: {
-    bucketContextMenu?: BucketContextMenuState;
     closeBucketContextMenu?: () => void;
     closeContextMenu?: () => void;
-    contextMenu?: ContextMenuState;
     latestActiveTab?: () => BrowseTabState | undefined;
     objectPagePatch?: Partial<ObjectPageState>;
   } = {},
@@ -25,10 +22,8 @@ export function createContextMenuHarness(
     page = typeof update === "function" ? update(page) : update;
   });
   const actions = createContextMenuActions({
-    bucketContextMenu: options.bucketContextMenu,
     closeBucketContextMenu,
     closeContextMenu,
-    contextMenu: options.contextMenu,
     latestActiveTab,
     setObjectPage,
   });

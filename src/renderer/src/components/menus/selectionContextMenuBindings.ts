@@ -1,44 +1,47 @@
+import type { ContextMenuState } from "../../state/contextMenuStore.js";
 import type { AppContextMenuBindings } from "./appContextMenuBindingTypes.js";
 import type { SelectionContextMenuActionHandlers } from "./selectionContextMenuActions.js";
 
 export type { SelectionContextMenuActionHandlers } from "./selectionContextMenuActions.js";
 
-export function bindSelectionContextMenuActions({
-  calculateFolderSize,
-  copySelection,
-  openCopyDialog,
-  openFolderInNewTab,
-  openMetadataDialog,
-  openPresignDialog,
-  openRenameDialog,
-  openTagsDialog,
-  previewObject,
-  requestDelete,
-  requestDownload,
-  runContextMenuAction,
-}: AppContextMenuBindings): SelectionContextMenuActionHandlers {
+export function bindSelectionContextMenuActions(
+  {
+    calculateFolderSize,
+    copySelection,
+    openCopyDialog,
+    openFolderInNewTab,
+    openMetadataDialog,
+    openPresignDialog,
+    openRenameDialog,
+    openTagsDialog,
+    previewObject,
+    requestDelete,
+    requestDownload,
+    runContextMenuAction,
+  }: AppContextMenuBindings,
+  menu: ContextMenuState | undefined,
+): SelectionContextMenuActionHandlers {
+  const run = (action: (open: ContextMenuState) => void): void =>
+    runContextMenuAction(menu, action);
+
   return {
-    onCopyKeys: () =>
-      runContextMenuAction((menu) => void copySelection("key", menu.rows, menu.source)),
-    onCopyRemote: () => runContextMenuAction((menu) => openCopyDialog(menu.rows, menu.source)),
-    onCopyUris: () =>
-      runContextMenuAction((menu) => void copySelection("uri", menu.rows, menu.source)),
+    onCopyKeys: () => run((menu) => void copySelection("key", menu.rows, menu.source)),
+    onCopyRemote: () => run((menu) => openCopyDialog(menu.rows, menu.source)),
+    onCopyUris: () => run((menu) => void copySelection("uri", menu.rows, menu.source)),
     onCalculateSize: () =>
-      runContextMenuAction((menu) => {
+      run((menu) => {
         for (const row of menu.rows) {
           if (row.type === "prefix") {
             void calculateFolderSize(row);
           }
         }
       }),
-    onDelete: () => runContextMenuAction((menu) => void requestDelete(menu.rows, menu.source)),
-    onDownload: () =>
-      runContextMenuAction((menu) => void requestDownload(false, menu.rows, menu.source)),
-    onDownloadOptions: () =>
-      runContextMenuAction((menu) => void requestDownload(true, menu.rows, menu.source)),
-    onMetadata: (key) => runContextMenuAction(() => void openMetadataDialog(key)),
+    onDelete: () => run((menu) => void requestDelete(menu.rows, menu.source)),
+    onDownload: () => run((menu) => void requestDownload(false, menu.rows, menu.source)),
+    onDownloadOptions: () => run((menu) => void requestDownload(true, menu.rows, menu.source)),
+    onMetadata: (key) => run(() => void openMetadataDialog(key)),
     onOpenNewTab: (prefix) =>
-      runContextMenuAction((menu) => {
+      run((menu) => {
         const row = menu.rows.find(
           (candidate) => candidate.type === "prefix" && candidate.key === prefix,
         );
@@ -46,9 +49,9 @@ export function bindSelectionContextMenuActions({
           void openFolderInNewTab(row);
         }
       }),
-    onPresign: (key) => runContextMenuAction(() => void openPresignDialog(key)),
-    onPreview: (key) => runContextMenuAction(() => void previewObject(key)),
-    onRename: () => runContextMenuAction((menu) => openRenameDialog(menu.rows, menu.source)),
-    onTags: (key) => runContextMenuAction(() => void openTagsDialog(key)),
+    onPresign: (key) => run(() => void openPresignDialog(key)),
+    onPreview: (key) => run(() => void previewObject(key)),
+    onRename: () => run((menu) => openRenameDialog(menu.rows, menu.source)),
+    onTags: (key) => run(() => void openTagsDialog(key)),
   };
 }

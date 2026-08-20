@@ -18,7 +18,7 @@ interface MenuKindCase {
   name: string;
   open(onClose?: () => void): { menu: AnyMenu; options: HarnessOptions };
   otherCloseKey: CloseKey;
-  run(harness: Harness, action: (menu: AnyMenu) => void): void;
+  run(harness: Harness, menu: AnyMenu | undefined, action: (menu: AnyMenu) => void): void;
   staleStatus: string;
   staleTab(): BrowseTabState;
 }
@@ -28,11 +28,11 @@ const menuKinds: MenuKindCase[] = [
     closeKey: "closeContextMenu",
     name: "object",
     open(onClose) {
-      const menu = objectMenu();
-      return { menu, options: { closeContextMenu: onClose, contextMenu: menu } };
+      return { menu: objectMenu(), options: { closeContextMenu: onClose } };
     },
     otherCloseKey: "closeBucketContextMenu",
-    run: (harness, action) => harness.actions.runContextMenuAction(action),
+    run: (harness, menu, action) =>
+      harness.actions.runContextMenuAction(menu as ContextMenuState | undefined, action),
     staleStatus: STALE_CONTEXT_MENU_STATUS,
     staleTab: () => activeTab({ prefix: "archive/" }),
   },
@@ -40,11 +40,14 @@ const menuKinds: MenuKindCase[] = [
     closeKey: "closeBucketContextMenu",
     name: "bucket",
     open(onClose) {
-      const menu = bucketMenu();
-      return { menu, options: { bucketContextMenu: menu, closeBucketContextMenu: onClose } };
+      return { menu: bucketMenu(), options: { closeBucketContextMenu: onClose } };
     },
     otherCloseKey: "closeContextMenu",
-    run: (harness, action) => harness.actions.runBucketContextMenuAction(action),
+    run: (harness, menu, action) =>
+      harness.actions.runBucketContextMenuAction(
+        menu as BucketContextMenuState | undefined,
+        action,
+      ),
     staleStatus: STALE_BUCKET_CONTEXT_MENU_STATUS,
     staleTab: () => activeTab({ connectionId: "connection-2" as ConnectionId }),
   },
@@ -57,7 +60,7 @@ describe("contextMenuActionRunner", () => {
     const harness = createContextMenuHarness(options);
     const action = vi.fn<(menu: AnyMenu) => void>(() => order.push("action"));
 
-    kind.run(harness, action);
+    kind.run(harness, menu, action);
 
     expect(order).toEqual(["close", "action"]);
     expect(action).toHaveBeenCalledWith(menu);
@@ -68,7 +71,7 @@ describe("contextMenuActionRunner", () => {
   });
 
   it.each(menuKinds)("records stale $name context menus without running actions", (kind) => {
-    const { options } = kind.open();
+    const { menu, options } = kind.open();
     const harness = createContextMenuHarness({
       ...options,
       latestActiveTab: () => kind.staleTab(),
@@ -76,7 +79,7 @@ describe("contextMenuActionRunner", () => {
     });
     const action = vi.fn<(menu: AnyMenu) => void>();
 
-    kind.run(harness, action);
+    kind.run(harness, menu, action);
 
     expect(harness[kind.closeKey]).toHaveBeenCalledOnce();
     expect(harness[kind.otherCloseKey]).not.toHaveBeenCalled();
@@ -90,7 +93,7 @@ describe("contextMenuActionRunner", () => {
     const harness = createContextMenuHarness();
     const action = vi.fn<(menu: AnyMenu) => void>();
 
-    kind.run(harness, action);
+    kind.run(harness, undefined, action);
 
     expect(harness.closeContextMenu).not.toHaveBeenCalled();
     expect(harness.closeBucketContextMenu).not.toHaveBeenCalled();

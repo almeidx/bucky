@@ -25,7 +25,7 @@ describe("AppContextMenu branches", () => {
     const menu = objectMenu();
     const bindings = createBindings();
     const onClose = vi.fn<() => void>();
-    vi.mocked(bindings.runContextMenuAction).mockImplementation((action) => action(menu));
+    vi.mocked(bindings.runContextMenuAction).mockImplementation((_menu, action) => action(menu));
 
     render(<AppSelectionContextMenu bindings={bindings} contextMenu={menu} onClose={onClose} />);
 
@@ -66,7 +66,9 @@ describe("AppContextMenu branches", () => {
     const menu = bucketMenu();
     const bindings = createBindings();
     const onClose = vi.fn<() => void>();
-    vi.mocked(bindings.runBucketContextMenuAction).mockImplementation((action) => action(menu));
+    vi.mocked(bindings.runBucketContextMenuAction).mockImplementation((_menu, action) =>
+      action(menu),
+    );
 
     render(<AppBucketContextMenu bindings={bindings} bucketContextMenu={menu} onClose={onClose} />);
 
@@ -111,7 +113,16 @@ function createBindings(): AppContextMenuBindings {
       vi.fn<(bucket: BucketSummary, source: BucketContextMenuState["source"]) => void>(),
     requestDownload:
       vi.fn<(showOptions?: boolean, rows?: ObjectRow[], source?: DialogSource) => void>(),
-    runBucketContextMenuAction: vi.fn<(action: (menu: BucketContextMenuState) => void) => void>(),
-    runContextMenuAction: vi.fn<(action: (menu: ContextMenuState) => void) => void>(),
+    runBucketContextMenuAction:
+      vi.fn<
+        (
+          menu: BucketContextMenuState | undefined,
+          action: (menu: BucketContextMenuState) => void,
+        ) => void
+      >(),
+    runContextMenuAction:
+      vi.fn<
+        (menu: ContextMenuState | undefined, action: (menu: ContextMenuState) => void) => void
+      >(),
   };
 }

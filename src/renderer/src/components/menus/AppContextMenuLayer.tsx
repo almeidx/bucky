@@ -101,7 +101,7 @@ export function AppBucketContextMenu({
       position={bucketContextMenu}
       model={buildBucketContextMenuModel(bucketContextMenu.bucket)}
       onClose={onClose}
-      {...bindBucketContextMenuActions(bindings)}
+      {...bindBucketContextMenuActions(bindings, bucketContextMenu)}
     />
   );
 }
@@ -122,7 +122,7 @@ export function AppSelectionContextMenu({
       position={contextMenu}
       selectedRows={contextMenu.rows}
       onClose={onClose}
-      {...bindSelectionContextMenuActions(bindings)}
+      {...bindSelectionContextMenuActions(bindings, contextMenu)}
     />
   );
 }

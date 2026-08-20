@@ -1,7 +1,7 @@
 import type { AppShellActions } from "../../components/app/appShellPropTypes.js";
 import type { PaletteCommandActions } from "../../commands/usePaletteCommandActions.js";
 import type { WorkspaceTopBarActions } from "../../components/chrome/useWorkspaceTopBarActions.js";
-import type { ContextMenuActions } from "../../components/menus/useContextMenuActions.js";
+import type { ContextMenuActions } from "../../components/menus/contextMenuActionRunner.js";
 import type { ClipboardActions } from "../../commands/useClipboardActions.js";
 import type { AppBrowserActions } from "../browser/appBrowserActionTypes.js";
 import type { AppBucketActions } from "../buckets/useAppBucketActions.js";

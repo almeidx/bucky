@@ -11,14 +11,22 @@ export const STALE_CONTEXT_MENU_STATUS =
 export const STALE_BUCKET_CONTEXT_MENU_STATUS =
   "Bucket context changed. Open the bucket menu again to continue.";
 
+// The menu is passed in rather than read from the store: a menu item dismisses
+// its menu before running its action, so by the time these run the store has
+// already been cleared. The component that rendered the menu supplies the one it
+// was showing.
 export interface ContextMenuActions {
-  runBucketContextMenuAction(action: (menu: BucketContextMenuState) => void): void;
-  runContextMenuAction(action: (menu: ContextMenuState) => void): void;
+  runBucketContextMenuAction(
+    menu: BucketContextMenuState | undefined,
+    action: (menu: BucketContextMenuState) => void,
+  ): void;
+  runContextMenuAction(
+    menu: ContextMenuState | undefined,
+    action: (menu: ContextMenuState) => void,
+  ): void;
 }
 
 export interface ContextMenuActionRunnerOptions {
-  bucketContextMenu?: BucketContextMenuState;
-  contextMenu?: ContextMenuState;
   closeBucketContextMenu(): void;
   closeContextMenu(): void;
   latestActiveTab(): BrowseTabState | undefined;
@@ -26,15 +34,15 @@ export interface ContextMenuActionRunnerOptions {
 }
 
 export function createContextMenuActions({
-  bucketContextMenu,
-  contextMenu,
   closeBucketContextMenu,
   closeContextMenu,
   latestActiveTab,
   setObjectPage,
 }: ContextMenuActionRunnerOptions): ContextMenuActions {
-  function runContextMenuAction(action: (menu: ContextMenuState) => void): void {
-    const menu = contextMenu;
+  function runContextMenuAction(
+    menu: ContextMenuState | undefined,
+    action: (menu: ContextMenuState) => void,
+  ): void {
     if (!menu) {
       return;
     }
@@ -49,8 +57,10 @@ export function createContextMenuActions({
     action(menu);
   }
 
-  function runBucketContextMenuAction(action: (menu: BucketContextMenuState) => void): void {
-    const menu = bucketContextMenu;
+  function runBucketContextMenuAction(
+    menu: BucketContextMenuState | undefined,
+    action: (menu: BucketContextMenuState) => void,
+  ): void {
     if (!menu) {
       return;
     }
