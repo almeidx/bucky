@@ -1,22 +1,17 @@
-import {
-  type OperationId,
-  type OperationReport,
-  type TransferId,
-  type TransferItem,
-} from "../../shared/types.js";
+import type { OperationId, OperationReport, TransferId, TransferItem } from "../../shared/types.js";
 import { type Logger, warnBestEffort, type WarningLogger } from "../logging/logger.js";
-import { type S3Adapter } from "../s3/s3Adapter.js";
+import type { S3Adapter } from "../s3/s3Adapter.js";
 import { ConnectionOperationLimiter } from "./connectionOperationLimiter.js";
-import {
-  type DownloadPartialRegistry,
-  type DownloadTransferContext,
+import type {
+  DownloadPartialRegistry,
+  DownloadTransferContext,
 } from "./operationQueueDownloadRunner.js";
 import { createRetryHost, type OperationQueueHostContext } from "./operationQueueHosts.js";
 import {
   retryOperation as retryOperationReport,
   retryTransfer as retryTransferItem,
 } from "./operationQueueRetry.js";
-import { type OperationRetryContext } from "./operationQueueRetryTypes.js";
+import type { OperationRetryContext } from "./operationQueueRetryTypes.js";
 import {
   createOperationQueueRuntimeHostContext,
   type OperationQueueRetryStarters,
@@ -29,7 +24,7 @@ import {
   shutdownRuntimeOperations,
 } from "./operationQueueRuntimeLifecycle.js";
 import { OperationQueueRuntimeRecords } from "./operationQueueRuntimeRecords.js";
-import { type UploadRetryContext } from "./operationQueueUploadOperation.js";
+import type { UploadRetryContext } from "./operationQueueUploadOperation.js";
 
 interface OperationQueueRuntimeOptions {
   adapter: S3Adapter;

@@ -1,9 +1,9 @@
-import { type ReactElement } from "react";
+import type { ReactElement } from "react";
 import { Field, FieldLabel } from "../ui/field.js";
 import { NativeSelect, NativeSelectOption } from "../ui/native-select.js";
 import { DownloadPreferenceControls } from "./DownloadPreferenceControls.js";
-import { type DownloadConflictPolicy, type DownloadDialogModel } from "./dialogContentState.js";
-import { type DownloadDialogFormApi } from "./useDownloadDialogForm.js";
+import type { DownloadConflictPolicy, DownloadDialogModel } from "./dialogContentState.js";
+import type { DownloadDialogFormApi } from "./useDownloadDialogForm.js";
 
 interface DownloadOptionsControlsProps {
   form: DownloadDialogFormApi;

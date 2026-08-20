@@ -1,7 +1,7 @@
-import { type BuckyApi } from "../../../../preload/api.js";
-import { type ImportCandidate, type RendererSnapshot } from "../../../../shared/types.js";
-import { type DialogStateUpdater } from "../../state/dialogStore.js";
-import { type ObjectPageUpdater } from "../../state/objectPageStore.js";
+import type { BuckyApi } from "../../../../preload/api.js";
+import type { ImportCandidate, RendererSnapshot } from "../../../../shared/types.js";
+import type { DialogStateUpdater } from "../../state/dialogStore.js";
+import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
 import {
   connectionImportScanFailedDialogState,
   connectionImportScanStartedDialogState,

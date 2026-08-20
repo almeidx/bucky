@@ -10,7 +10,7 @@ import {
   prefixRow,
   source,
 } from "./objectDeleteActionRunnerTestFixtures.js";
-import { type BucketVersioning, type StartDelete } from "./objectDeleteActionRunnerTestTypes.js";
+import type { BucketVersioning, StartDelete } from "./objectDeleteActionRunnerTestTypes.js";
 
 const versioningWarning =
   "This bucket appears versioned. Delete creates a delete marker and does not purge previous versions.";

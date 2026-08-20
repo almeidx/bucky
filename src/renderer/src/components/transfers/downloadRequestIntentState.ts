@@ -1,8 +1,8 @@
-import { type DownloadRequest } from "../../../../shared/types.js";
-import { type DialogSource } from "../../state/dialogSources.js";
-import { type DownloadDialogState } from "../../state/dialogState.js";
+import type { DownloadRequest } from "../../../../shared/types.js";
+import type { DialogSource } from "../../state/dialogSources.js";
+import type { DownloadDialogState } from "../../state/dialogState.js";
 import { localDownloadPath } from "./downloadPathHelpers.js";
-import { type DownloadSelection } from "./downloadRequestSelectionState.js";
+import type { DownloadSelection } from "./downloadRequestSelectionState.js";
 
 export type DownloadRequestIntent =
   | { kind: "open-dialog"; dialog: DownloadDialogState }

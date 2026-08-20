@@ -1,10 +1,10 @@
-import { type BuckyApi } from "../../../../preload/api.js";
+import type { BuckyApi } from "../../../../preload/api.js";
 import { userActionErrorMessage } from "../../app/state/appErrorState.js";
-import { type DialogSource } from "../../state/dialogSources.js";
-import { type DialogStateUpdater } from "../../state/dialogStore.js";
-import { type ObjectPageUpdater } from "../../state/objectPageStore.js";
-import { type DownloadRequestIntent } from "./downloadRequestIntentState.js";
-import { type DownloadStaleGuards } from "./downloadStaleGuards.js";
+import type { DialogSource } from "../../state/dialogSources.js";
+import type { DialogStateUpdater } from "../../state/dialogStore.js";
+import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
+import type { DownloadRequestIntent } from "./downloadRequestIntentState.js";
+import type { DownloadStaleGuards } from "./downloadStaleGuards.js";
 
 export type DownloadRequestApi = Pick<BuckyApi, "localPathExists" | "startDownload">;
 

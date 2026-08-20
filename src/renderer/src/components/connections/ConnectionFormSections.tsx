@@ -1,5 +1,5 @@
 import { ReactElement } from "react";
-import { type ConnectionMetadata } from "../../../../shared/types.js";
+import type { ConnectionMetadata } from "../../../../shared/types.js";
 import { DialogFormHeaderGroup } from "../dialogs/DialogFormHeaderGroup.js";
 import { DialogScrollableBody } from "../dialogs/DialogScrollableBody.js";
 import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";
@@ -8,11 +8,11 @@ import { ConnectionFormActions } from "./ConnectionFormActions.js";
 import { ConnectionFormFieldGroups } from "./ConnectionFormFieldGroups.js";
 import { ConnectionImportSection } from "./ConnectionImportSection.js";
 import { ConnectionValidationResult } from "./ConnectionValidationResult.js";
-import { type ProviderTemplateFieldUpdates } from "./connectionFormInitialState.js";
-import { type ConnectionFormProps, type ConnectionFormValues } from "./connectionFormTypes.js";
-import { type ConnectionFormViewState } from "./connectionFormViewState.js";
+import type { ProviderTemplateFieldUpdates } from "./connectionFormInitialState.js";
+import type { ConnectionFormProps, ConnectionFormValues } from "./connectionFormTypes.js";
+import type { ConnectionFormViewState } from "./connectionFormViewState.js";
 import { providerDisplayName } from "./connectionHelpers.js";
-import { type ConnectionFormApi } from "./useConnectionForm.js";
+import type { ConnectionFormApi } from "./useConnectionForm.js";
 
 /* oxlint-disable jsx-a11y/no-noninteractive-tabindex, jsx-a11y/prefer-tag-over-role -- The focusable group is the keyboard scroll target inside the stock Base ScrollArea. */
 

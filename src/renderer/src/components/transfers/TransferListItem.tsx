@@ -1,6 +1,6 @@
 import { X } from "lucide-react";
-import { type ReactElement } from "react";
-import { type TransferItem } from "../../../../shared/types.js";
+import type { ReactElement } from "react";
+import type { TransferItem } from "../../../../shared/types.js";
 import { Badge } from "../ui/badge.js";
 import { ButtonGroup } from "../ui/button-group.js";
 import { Button } from "../ui/button.js";
@@ -18,7 +18,7 @@ import {
   buildTransferItemModel,
   type TransferLocalActionKind,
 } from "./transferDrawerTransferItemModel.js";
-import { type TransferDrawerTransferActions } from "./transferDrawerTypes.js";
+import type { TransferDrawerTransferActions } from "./transferDrawerTypes.js";
 
 /* oxlint-disable jsx-a11y/prefer-tag-over-role -- shadcn ItemGroup is a role=list div, so composed Item children need role=listitem rather than invalid li children. */
 

@@ -1,19 +1,19 @@
-import { type BuckyApi } from "../../../../../../preload/api.js";
-import {
-  type BrowseTabState,
-  type HeadObjectDetails,
-  type ObjectRow,
-  type RendererSnapshot,
+import type { BuckyApi } from "../../../../../../preload/api.js";
+import type {
+  BrowseTabState,
+  HeadObjectDetails,
+  ObjectRow,
+  RendererSnapshot,
 } from "../../../../../../shared/types.js";
-import { type DialogState, type DialogStateUpdater } from "../../../../state/dialogStore.js";
-import { type ObjectDetailsUpdater } from "../../../../state/objectDetailsStore.js";
-import { type ObjectPageState, type ObjectPageUpdater } from "../../../../state/objectPageStore.js";
-import { type ObjectDetailsActions } from "../../details/useObjectDetailsActions.js";
+import type { DialogState, DialogStateUpdater } from "../../../../state/dialogStore.js";
+import type { ObjectDetailsUpdater } from "../../../../state/objectDetailsStore.js";
+import type { ObjectPageState, ObjectPageUpdater } from "../../../../state/objectPageStore.js";
+import type { ObjectDetailsActions } from "../../details/useObjectDetailsActions.js";
 import { createObjectDeleteActions, type ObjectDeleteActions } from "./objectDeleteActionRunner.js";
 import { createOptimisticDeleteActionRunner } from "./optimisticDeleteActionRunner.js";
-import {
-  type OptimisticDeleteActions,
-  type OptimisticDeleteActionsOptions,
+import type {
+  OptimisticDeleteActions,
+  OptimisticDeleteActionsOptions,
 } from "./optimisticDeleteActionTypes.js";
 export type { ObjectDeleteActions } from "./objectDeleteActionRunner.js";
 export type {

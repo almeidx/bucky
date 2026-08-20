@@ -1,18 +1,18 @@
-import { type BrowseTabState } from "../../../../shared/types.js";
-import {
-  type ObjectDetailsActions,
-  type useObjectDetailsActions,
+import type { BrowseTabState } from "../../../../shared/types.js";
+import type {
+  ObjectDetailsActions,
+  useObjectDetailsActions,
 } from "../../components/browser/details/useObjectDetailsActions.js";
-import { type useBrowserNavigationActions } from "../../components/browser/navigation/useBrowserNavigationActions.js";
-import { type useViewStateActions } from "../../components/browser/view-state/useViewStateActions.js";
-import { type DialogState } from "../../state/dialogStore.js";
-import {
-  type DirectJumpActions,
-  type useDirectJumpActions,
+import type { useBrowserNavigationActions } from "../../components/browser/navigation/useBrowserNavigationActions.js";
+import type { useViewStateActions } from "../../components/browser/view-state/useViewStateActions.js";
+import type { DialogState } from "../../state/dialogStore.js";
+import type {
+  DirectJumpActions,
+  useDirectJumpActions,
 } from "../direct-jump/useDirectJumpActions.js";
-import { type PrefixPageListActions } from "../prefixes/prefixPageListTypes.js";
-import { type useRegionAdoptionConfirmationActions } from "../region-adoption/useRegionAdoptionActions.js";
-import { type AppBrowserActionsOptions } from "./appBrowserActionTypes.js";
+import type { PrefixPageListActions } from "../prefixes/prefixPageListTypes.js";
+import type { useRegionAdoptionConfirmationActions } from "../region-adoption/useRegionAdoptionActions.js";
+import type { AppBrowserActionsOptions } from "./appBrowserActionTypes.js";
 export {
   buildCorePrefixPageListOptions,
   buildCoreTabLifecycleOptions,

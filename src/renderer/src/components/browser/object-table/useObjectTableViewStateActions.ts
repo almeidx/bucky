@@ -1,11 +1,11 @@
-import { type LoadAllActions } from "../../../app/load-all/useLoadAllActions.js";
+import type { LoadAllActions } from "../../../app/load-all/useLoadAllActions.js";
 import {
   useObjectPageFullyLoaded,
   useObjectPageIsTruncated,
 } from "../../../state/objectPageStore.js";
 import { useRendererActiveTab } from "../../../state/rendererSnapshotStore.js";
-import { type ViewStateActions } from "../view-state/useViewStateActions.js";
-import { type ObjectTableSortColumn, type ObjectTableSortState } from "./objectTableTypes.js";
+import type { ViewStateActions } from "../view-state/useViewStateActions.js";
+import type { ObjectTableSortColumn, ObjectTableSortState } from "./objectTableTypes.js";
 import { getNextObjectTableSort, objectTableSortStateForView } from "./objectTableViewModel.js";
 
 interface ObjectTableViewStateActionsOptions {

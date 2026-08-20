@@ -1,10 +1,6 @@
-import {
-  type BrowseTabState,
-  type ConnectionMetadata,
-  type ObjectRow,
-} from "../../../../../shared/types.js";
-import { type ObjectPageState } from "../../../state/objectPageStore.js";
-import { type ObjectTableSortState } from "../object-table/objectTableTypes.js";
+import type { BrowseTabState, ConnectionMetadata, ObjectRow } from "../../../../../shared/types.js";
+import type { ObjectPageState } from "../../../state/objectPageStore.js";
+import type { ObjectTableSortState } from "../object-table/objectTableTypes.js";
 import {
   browserEmptyRefreshLabel,
   browserEmptyStateModel,

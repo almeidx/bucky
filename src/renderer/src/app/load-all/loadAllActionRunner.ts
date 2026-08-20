@@ -1,8 +1,8 @@
 import { estimateLoadAll } from "../../../../shared/model.js";
-import { type BrowseTabState } from "../../../../shared/types.js";
-import { type DialogSource } from "../../state/dialogSources.js";
-import { type DialogState, type DialogStateUpdater } from "../../state/dialogStore.js";
-import { type ObjectPageState } from "../../state/objectPageStore.js";
+import type { BrowseTabState } from "../../../../shared/types.js";
+import type { DialogSource } from "../../state/dialogSources.js";
+import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
+import type { ObjectPageState } from "../../state/objectPageStore.js";
 import {
   dialogSourceFromTab,
   isActiveDialogSource,
@@ -15,11 +15,11 @@ import {
   loadAllCancelFailureObjectPage,
   staleLoadAllObjectPage,
 } from "./loadAllStatusState.js";
-import {
-  type LoadAllActions,
-  type LoadAllReason,
-  type LoadAllRunnerDependencies,
-  type LoadAllSort,
+import type {
+  LoadAllActions,
+  LoadAllReason,
+  LoadAllRunnerDependencies,
+  LoadAllSort,
 } from "./loadAllTypes.js";
 
 export function createLoadAllActions({

@@ -1,11 +1,11 @@
-import { type BrowseTabState, type RendererSnapshot } from "../../../../shared/types.js";
-import { type DialogSource } from "../../state/dialogSources.js";
-import {
-  type DialogState,
-  type DialogStateUpdater,
-  type DownloadDialogState,
+import type { BrowseTabState, RendererSnapshot } from "../../../../shared/types.js";
+import type { DialogSource } from "../../state/dialogSources.js";
+import type {
+  DialogState,
+  DialogStateUpdater,
+  DownloadDialogState,
 } from "../../state/dialogStore.js";
-import { type ObjectPageState, type ObjectPageUpdater } from "../../state/objectPageStore.js";
+import type { ObjectPageState, ObjectPageUpdater } from "../../state/objectPageStore.js";
 import {
   isActiveDialogSource,
   isActiveDialogSourceInState,

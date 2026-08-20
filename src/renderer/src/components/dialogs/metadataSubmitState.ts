@@ -1,7 +1,7 @@
-import { type BuckyApi } from "../../../../preload/api.js";
+import type { BuckyApi } from "../../../../preload/api.js";
 import { metadataRewriteRestoreWarning } from "../../../../shared/model.js";
-import { type BrowseTabState } from "../../../../shared/types.js";
-import { type DialogState, type MetadataDialogState } from "../../state/dialogStore.js";
+import type { BrowseTabState } from "../../../../shared/types.js";
+import type { DialogState, MetadataDialogState } from "../../state/dialogStore.js";
 import {
   isActiveDialogSource,
   isSameMetadataDialog,

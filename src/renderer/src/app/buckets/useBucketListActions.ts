@@ -1,12 +1,12 @@
-import { type BuckyApi } from "../../../../preload/api.js";
-import {
-  type BrowseTabState,
-  type BucketSummary,
-  type ConnectionId,
-  type NormalizedError,
+import type { BuckyApi } from "../../../../preload/api.js";
+import type {
+  BrowseTabState,
+  BucketSummary,
+  ConnectionId,
+  NormalizedError,
 } from "../../../../shared/types.js";
-import { type BucketListNotice } from "../../state/bucketListStore.js";
-import { type ConnectionDialogSource } from "../../state/dialogSources.js";
+import type { BucketListNotice } from "../../state/bucketListStore.js";
+import type { ConnectionDialogSource } from "../../state/dialogSources.js";
 import { isActiveConnectionDialogSource } from "../../utils/appHelpers.js";
 import {
   bucketDiscoveryFailedNotice,

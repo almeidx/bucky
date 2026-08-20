@@ -1,6 +1,6 @@
-import { type ConnectionId } from "../../../shared/types.js";
+import type { ConnectionId } from "../../../shared/types.js";
 import { completeCommandPaletteAction } from "../state/commandPaletteStore.js";
-import { type PaletteCommandRunnerContext } from "./paletteCommandRunnerTypes.js";
+import type { PaletteCommandRunnerContext } from "./paletteCommandRunnerTypes.js";
 import { runPaletteObjectCommand } from "./paletteObjectCommandRunner.js";
 import { runPaletteWorkspaceCommand } from "./paletteWorkspaceCommandRunner.js";
 export type { PaletteCommandRunnerContext } from "./paletteCommandRunnerTypes.js";

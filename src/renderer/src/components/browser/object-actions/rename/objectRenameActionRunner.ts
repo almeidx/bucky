@@ -1,16 +1,12 @@
-import { type BuckyApi } from "../../../../../../preload/api.js";
+import type { BuckyApi } from "../../../../../../preload/api.js";
 import { buildRenamePlan } from "../../../../../../shared/model.js";
-import {
-  type BrowseTabState,
-  type ObjectRow,
-  type RenamePlan,
-} from "../../../../../../shared/types.js";
-import {
-  type DialogState,
-  type DialogStateUpdater,
-  type RenameDialogState,
+import type { BrowseTabState, ObjectRow, RenamePlan } from "../../../../../../shared/types.js";
+import type {
+  DialogState,
+  DialogStateUpdater,
+  RenameDialogState,
 } from "../../../../state/dialogStore.js";
-import { type ObjectPageUpdater } from "../../../../state/objectPageStore.js";
+import type { ObjectPageUpdater } from "../../../../state/objectPageStore.js";
 import { isRenameDisabled } from "../../../dialogs/renameDialogSubmitState.js";
 import {
   singleObjectRenamePlan,
@@ -21,7 +17,7 @@ import {
   closeStaleRenameDialog,
   renameStartFailedStatus,
 } from "./objectRenameDialogLifecycleState.js";
-import { type OptimisticRenameActions } from "./optimisticRenameActionRunner.js";
+import type { OptimisticRenameActions } from "./optimisticRenameActionRunner.js";
 
 export type ObjectRenameApi = Pick<BuckyApi, "startRename">;
 

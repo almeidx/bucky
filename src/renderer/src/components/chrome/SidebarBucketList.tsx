@@ -1,6 +1,6 @@
 import { Folder } from "lucide-react";
-import { type KeyboardEvent, type ReactElement } from "react";
-import { type BucketSummary } from "../../../../shared/types.js";
+import type { KeyboardEvent, ReactElement } from "react";
+import type { BucketSummary } from "../../../../shared/types.js";
 import { BucketContextMenuTrigger } from "../menus/BucketContextMenuTrigger.js";
 import { BucketDropdownMenu } from "../menus/BucketDropdownMenu.js";
 import {
@@ -11,9 +11,9 @@ import {
   SidebarMenuSkeleton,
 } from "../ui/sidebar.js";
 import { Spinner } from "../ui/spinner.js";
-import { type SidebarBucketRowModel } from "./sidebarBucketRowModel.js";
+import type { SidebarBucketRowModel } from "./sidebarBucketRowModel.js";
 import { buildSidebarRowDescriptionModel } from "./sidebarRowDescriptionModel.js";
-import { type SidebarBucketActions } from "./sidebarTypes.js";
+import type { SidebarBucketActions } from "./sidebarTypes.js";
 
 interface SidebarBucketListProps extends Pick<
   SidebarBucketActions,

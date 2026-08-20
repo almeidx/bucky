@@ -1,6 +1,6 @@
 import { useStore } from "@tanstack/react-form";
 import { Download } from "lucide-react";
-import { type ReactElement } from "react";
+import type { ReactElement } from "react";
 import { Button } from "#components/ui/button";
 import { Spinner } from "#components/ui/spinner";
 import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";

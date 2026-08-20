@@ -13,9 +13,9 @@ import {
   useMemo,
 } from "react";
 import { formatBytes } from "../../../../../shared/model.js";
-import { type ObjectRow } from "../../../../../shared/types.js";
+import type { ObjectRow } from "../../../../../shared/types.js";
 import { formatRowTypeForDisplay, formatTimestamp } from "../../../formatters.js";
-import { type BrowserEmptyStateModel } from "../shell/browserViewEmptyState.js";
+import type { BrowserEmptyStateModel } from "../shell/browserViewEmptyState.js";
 import { ObjectTableEmptyState } from "./ObjectTableEmptyState.js";
 import { ObjectTableGrid } from "./ObjectTableGrid.js";
 import {

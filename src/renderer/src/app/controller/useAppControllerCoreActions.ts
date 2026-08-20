@@ -1,16 +1,16 @@
 import { setDialog } from "../../state/dialogStore.js";
 import { setReports, setTransfers } from "../../state/transferActivityStore.js";
-import {
-  type AppBrowserActions,
-  type AppBrowserActionsOptions,
+import type {
+  AppBrowserActions,
+  AppBrowserActionsOptions,
 } from "../browser/appBrowserActionTypes.js";
 import { useAppBrowserCoreActions } from "../browser/useAppBrowserCoreActions.js";
 import { useAppBrowserWorkspaceActions } from "../browser/useAppBrowserWorkspaceActions.js";
-import { type AppChromeActionsOptions } from "../chrome/appChromeActionTypes.js";
+import type { AppChromeActionsOptions } from "../chrome/appChromeActionTypes.js";
 import { type AppChromeActions, useAppChromeActions } from "../chrome/useAppChromeActions.js";
-import { type StartupSnapshotActionsOptions } from "../startup/startupSnapshotTypes.js";
+import type { StartupSnapshotActionsOptions } from "../startup/startupSnapshotTypes.js";
 import { useStartupSnapshotActions } from "../startup/useStartupSnapshotActions.js";
-import { type AppControllerCoreActionsOptions } from "./appControllerCoreActionTypes.js";
+import type { AppControllerCoreActionsOptions } from "./appControllerCoreActionTypes.js";
 import { buildCoreBrowserActionsOptions } from "./appControllerCoreBrowserActionInputs.js";
 export type {
   AppBrowserActions,

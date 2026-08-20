@@ -1,14 +1,14 @@
 import { useEffect, useRef } from "react";
-import { type PaletteCommandActions } from "../../commands/usePaletteCommandActions.js";
-import { type BrowserHistoryMouseState } from "../../components/browser/navigation/browserHistoryMouseState.js";
+import type { PaletteCommandActions } from "../../commands/usePaletteCommandActions.js";
+import type { BrowserHistoryMouseState } from "../../components/browser/navigation/browserHistoryMouseState.js";
 import { createBrowserHistoryNavigationActions } from "../../components/browser/navigation/browserHistoryNavigationActions.js";
 import { useInputFocusActions } from "../../hooks/shortcuts/useAppKeyboardShortcuts.js";
 import { useSelectedObjectRows } from "../../state/objectSelectionStoreSelectors.js";
 import { useRendererActiveTab } from "../../state/rendererSnapshotStore.js";
-import { type AppCommandSurfaceActionsOptions } from "../commands/appCommandSurfaceActionTypes.js";
+import type { AppCommandSurfaceActionsOptions } from "../commands/appCommandSurfaceActionTypes.js";
 import { useAppNativeMenuSurfaceCommands } from "../commands/useAppNativeMenuSurfaceCommands.js";
 import { useAppPaletteSurfaceActions } from "../commands/useAppPaletteSurfaceActions.js";
-import { type AppInteractionEffectsOptions } from "./appInteractionEffectTypes.js";
+import type { AppInteractionEffectsOptions } from "./appInteractionEffectTypes.js";
 import { useAppKeyboardInteractionEffects } from "./useAppKeyboardInteractionEffects.js";
 
 export function useAppInteractionEffects({

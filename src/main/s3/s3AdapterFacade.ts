@@ -1,26 +1,26 @@
-import {
-  type BucketSummary,
-  type ConnectionId,
-  type ConnectionMetadata,
-  type CreateObjectRequest,
-  type DeleteObjectOutcome,
-  type DirectJumpResult,
-  type FolderSizeInput,
-  type FolderSizeResult,
-  type HeadObjectDetails,
-  type ListPrefixInput,
-  type ListPrefixResult,
-  type MetadataRewriteInput,
-  type ObjectRow,
-  type PresignRequest,
-  type PresignResult,
-  type PreviewRequest,
-  type PreviewResult,
-  type ValidationResult,
+import type {
+  BucketSummary,
+  ConnectionId,
+  ConnectionMetadata,
+  CreateObjectRequest,
+  DeleteObjectOutcome,
+  DirectJumpResult,
+  FolderSizeInput,
+  FolderSizeResult,
+  HeadObjectDetails,
+  ListPrefixInput,
+  ListPrefixResult,
+  MetadataRewriteInput,
+  ObjectRow,
+  PresignRequest,
+  PresignResult,
+  PreviewRequest,
+  PreviewResult,
+  ValidationResult,
 } from "../../shared/types.js";
-import { type ConfigStore } from "../config/configStore.js";
-import { type Logger } from "../logging/logger.js";
-import { type SecretStore } from "../security/secretStore.js";
+import type { ConfigStore } from "../config/configStore.js";
+import type { Logger } from "../logging/logger.js";
+import type { SecretStore } from "../security/secretStore.js";
 import {
   rememberBucketRegionOperation,
   testConnectionOperation,
@@ -59,10 +59,10 @@ import {
   S3AdapterRuntime,
   type S3AdapterRuntimeOptions,
 } from "./s3AdapterRuntime.js";
-import { type S3ClientBundle } from "./s3ClientFactory.js";
+import type { S3ClientBundle } from "./s3ClientFactory.js";
 import { createObjectOperation } from "./s3CreateObjectOperations.js";
 import { copyObjectOperation } from "./s3ObjectCopyOperations.js";
-import { type RecursiveObjectSummary } from "./s3ObjectDataOperationTypes.js";
+import type { RecursiveObjectSummary } from "./s3ObjectDataOperationTypes.js";
 
 export interface S3AdapterOptions extends S3AdapterRuntimeOptions {}
 

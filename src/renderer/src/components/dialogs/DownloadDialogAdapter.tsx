@@ -1,8 +1,8 @@
-import { type ReactElement } from "react";
+import type { ReactElement } from "react";
 import { isSameDialogSource } from "../../state/dialogSourceComparisons.js";
-import { type DialogState, type DialogStateUpdater } from "../../state/dialogStore.js";
+import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
 import { areStringArraysEqual } from "../../state/dialogValueComparisons.js";
-import { type ActiveDialogState, type DialogRendererProps } from "./DialogRenderer.types.js";
+import type { ActiveDialogState, DialogRendererProps } from "./DialogRenderer.types.js";
 import { DownloadDialog } from "./DownloadDialog.js";
 import { downloadDialogModel } from "./dialogContentState.js";
 

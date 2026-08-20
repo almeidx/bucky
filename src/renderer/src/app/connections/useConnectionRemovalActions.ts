@@ -1,6 +1,6 @@
-import {
-  type ConnectionRemovalActionRunnerOptions,
-  type ConnectionRemovalActions,
+import type {
+  ConnectionRemovalActionRunnerOptions,
+  ConnectionRemovalActions,
 } from "./connectionRemovalActionTypes.js";
 import { createConfirmRemoveConnectionAction } from "./connectionRemovalConfirmationActions.js";
 export type {

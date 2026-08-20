@@ -1,5 +1,5 @@
 import { ChevronDown, Download, PanelRight, TerminalSquare } from "lucide-react";
-import { type ReactElement } from "react";
+import type { ReactElement } from "react";
 import { themeModeLabel, useThemeMode } from "../../state/themeModeStore.js";
 import { ThemeModeIcon } from "../theme/ThemeModeIcon.js";
 import { ThemeModeMenuItems } from "../theme/ThemeModeMenuItems.js";
@@ -13,8 +13,8 @@ import {
 } from "../ui/dropdown-menu.js";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group.js";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.js";
-import { type WorkspaceToolbarModel } from "./workspaceToolbarModel.js";
-import { type WorkspaceToolbarProps } from "./workspaceTopBarTypes.js";
+import type { WorkspaceToolbarModel } from "./workspaceToolbarModel.js";
+import type { WorkspaceToolbarProps } from "./workspaceTopBarTypes.js";
 
 interface WorkspaceToolbarViewControlsProps {
   model: Pick<WorkspaceToolbarModel, "inspectorButton" | "transferButton">;

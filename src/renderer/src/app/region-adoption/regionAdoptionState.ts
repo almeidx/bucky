@@ -1,7 +1,7 @@
-import { type AppState, type BrowseTabState } from "../../../../shared/types.js";
-import { type DialogSource } from "../../state/dialogSources.js";
-import { type DialogState } from "../../state/dialogStore.js";
-import { type ObjectPageState } from "../../state/objectPageStore.js";
+import type { AppState, BrowseTabState } from "../../../../shared/types.js";
+import type { DialogSource } from "../../state/dialogSources.js";
+import type { DialogState } from "../../state/dialogStore.js";
+import type { ObjectPageState } from "../../state/objectPageStore.js";
 import {
   dialogSourceFromTab,
   isActiveDialogSource,

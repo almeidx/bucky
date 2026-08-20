@@ -1,11 +1,11 @@
 import { useThrottledCallback } from "@tanstack/react-pacer/throttler";
-import { type RefObject } from "react";
+import type { RefObject } from "react";
 import {
   type ObjectDetailsActions,
   useObjectDetailsActions,
 } from "../../components/browser/details/useObjectDetailsActions.js";
-import { type BrowserNavigationActions } from "../../components/browser/navigation/useBrowserNavigationActions.js";
-import { type ViewStateActions } from "../../components/browser/view-state/useViewStateActions.js";
+import type { BrowserNavigationActions } from "../../components/browser/navigation/useBrowserNavigationActions.js";
+import type { ViewStateActions } from "../../components/browser/view-state/useViewStateActions.js";
 import {
   type TabLifecycleActions,
   useTabLifecycleActions,
@@ -14,10 +14,10 @@ import {
   type DirectJumpActions,
   useDirectJumpActions,
 } from "../direct-jump/useDirectJumpActions.js";
-import { type PrefixPageListActions } from "../prefixes/prefixPageListTypes.js";
+import type { PrefixPageListActions } from "../prefixes/prefixPageListTypes.js";
 import { usePrefixPageListActions } from "../prefixes/usePrefixPageListActions.js";
-import { type RegionAdoptionConfirmationActions } from "../region-adoption/useRegionAdoptionActions.js";
-import { type AppBrowserActionsOptions } from "./appBrowserActionTypes.js";
+import type { RegionAdoptionConfirmationActions } from "../region-adoption/useRegionAdoptionActions.js";
+import type { AppBrowserActionsOptions } from "./appBrowserActionTypes.js";
 import {
   buildCoreDirectJumpOptions,
   buildCoreObjectDetailsOptions,

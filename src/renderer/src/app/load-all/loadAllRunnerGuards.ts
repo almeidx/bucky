@@ -1,12 +1,12 @@
 import { formatCount } from "../../../../shared/model.js";
-import { type DialogSource } from "../../state/dialogSources.js";
-import { type ObjectPageState } from "../../state/objectPageStore.js";
+import type { DialogSource } from "../../state/dialogSources.js";
+import type { ObjectPageState } from "../../state/objectPageStore.js";
 import { isActiveDialogSource } from "../../utils/appHelpers.js";
-import { type LoadAllCancelState } from "../request-guards/requestGuards.js";
-import { type LoadAllPageSnapshot } from "./loadAllPageSnapshots.js";
-import { type LoadAllProgress } from "./loadAllRunnerProgress.js";
+import type { LoadAllCancelState } from "../request-guards/requestGuards.js";
+import type { LoadAllPageSnapshot } from "./loadAllPageSnapshots.js";
+import type { LoadAllProgress } from "./loadAllRunnerProgress.js";
 import { staleLoadAllObjectPage } from "./loadAllStatusState.js";
-import { type LoadAllRunnerDependencies } from "./loadAllTypes.js";
+import type { LoadAllRunnerDependencies } from "./loadAllTypes.js";
 
 type LoadAllStatusDependencies = Pick<
   LoadAllRunnerDependencies,

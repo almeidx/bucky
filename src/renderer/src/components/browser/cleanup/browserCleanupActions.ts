@@ -1,8 +1,8 @@
-import { type HeadObjectDetails, type PreviewResult } from "../../../../../shared/types.js";
-import { type ObjectDetailsUpdater } from "../../../state/objectDetailsStore.js";
-import {
-  type ObjectDetailsRequestState,
-  type RequestUpdater,
+import type { HeadObjectDetails, PreviewResult } from "../../../../../shared/types.js";
+import type { ObjectDetailsUpdater } from "../../../state/objectDetailsStore.js";
+import type {
+  ObjectDetailsRequestState,
+  RequestUpdater,
 } from "../../../state/requestLifecycleStore.js";
 import { createBrowserObjectDetailsCleanupActions } from "./browserObjectDetailsCleanupActions.js";
 

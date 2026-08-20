@@ -1,18 +1,18 @@
-import {
-  type BucketSummary,
-  type ConnectionId,
-  type HeadObjectDetails,
-  type ListPrefixInput,
-  type ListPrefixResult,
+import type {
+  BucketSummary,
+  ConnectionId,
+  HeadObjectDetails,
+  ListPrefixInput,
+  ListPrefixResult,
 } from "../../shared/types.js";
-import { type ConfigStore } from "../config/configStore.js";
-import { type Logger } from "../logging/logger.js";
+import type { ConfigStore } from "../config/configStore.js";
+import type { Logger } from "../logging/logger.js";
 import {
   markSuccessfulOperation,
   type S3AdapterConnectionStateHost,
 } from "./s3AdapterConnectionState.js";
-import { type S3AdapterHostContext } from "./s3AdapterHostContext.js";
-import { type S3OperationOptions } from "./s3AdapterInputs.js";
+import type { S3AdapterHostContext } from "./s3AdapterHostContext.js";
+import type { S3OperationOptions } from "./s3AdapterInputs.js";
 import {
   createDirectJumpHost,
   createHeadObjectHost,
@@ -22,16 +22,16 @@ import {
   createPresignHost,
   createPreviewOperationsHost,
 } from "./s3AdapterObjectHosts.js";
-import { type S3BucketOperationsHost } from "./s3BucketOperations.js";
-import { type S3ClientBundle } from "./s3ClientFactory.js";
-import { type S3DirectJumpHost } from "./s3DirectJumpOperations.js";
-import { type S3HeadObjectHost } from "./s3HeadObjectOperations.js";
-import { type S3ObjectCopyHost } from "./s3ObjectCopyOperations.js";
-import { type S3ObjectDataHost } from "./s3ObjectDataOperations.js";
-import { type S3ObjectMetadataHost } from "./s3ObjectMetadataOperations.js";
-import { type S3PrefixListingHost } from "./s3PrefixListingOperations.js";
-import { type S3PresignHost } from "./s3PresignOperations.js";
-import { type S3PreviewOperationsHost } from "./s3PreviewOperations.js";
+import type { S3BucketOperationsHost } from "./s3BucketOperations.js";
+import type { S3ClientBundle } from "./s3ClientFactory.js";
+import type { S3DirectJumpHost } from "./s3DirectJumpOperations.js";
+import type { S3HeadObjectHost } from "./s3HeadObjectOperations.js";
+import type { S3ObjectCopyHost } from "./s3ObjectCopyOperations.js";
+import type { S3ObjectDataHost } from "./s3ObjectDataOperations.js";
+import type { S3ObjectMetadataHost } from "./s3ObjectMetadataOperations.js";
+import type { S3PrefixListingHost } from "./s3PrefixListingOperations.js";
+import type { S3PresignHost } from "./s3PresignOperations.js";
+import type { S3PreviewOperationsHost } from "./s3PreviewOperations.js";
 
 export interface S3AdapterFacadeBoundary {
   listBuckets(connectionId: ConnectionId): Promise<BucketSummary[]>;

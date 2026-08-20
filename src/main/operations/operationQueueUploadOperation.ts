@@ -1,10 +1,10 @@
 import { formatBytes, formatCount } from "../../shared/model.js";
-import { type OperationReport, type UploadRequest } from "../../shared/types.js";
+import type { OperationReport, UploadRequest } from "../../shared/types.js";
 import { discoverUploadItems, type UploadPlanItem } from "./operationQueueUploadDiscovery.js";
-import {
-  type ByteProgress,
-  type UploadOperationHost,
-  type UploadOperationRetryContext,
+import type {
+  ByteProgress,
+  UploadOperationHost,
+  UploadOperationRetryContext,
 } from "./operationQueueUploadOperationTypes.js";
 import { rememberUploadRetryItem } from "./operationQueueUploadRetryItems.js";
 import { enqueueUploadTransfer } from "./operationQueueUploadTransferExecution.js";

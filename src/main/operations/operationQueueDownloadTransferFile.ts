@@ -1,9 +1,9 @@
-import { type S3Client } from "@aws-sdk/client-s3";
+import type { S3Client } from "@aws-sdk/client-s3";
 import { createWriteStream } from "node:fs";
 import { mkdir, open, rename } from "node:fs/promises";
 import { dirname } from "node:path";
 import { pipeline } from "node:stream/promises";
-import { type DownloadRequest, type TransferItem } from "../../shared/types.js";
+import type { DownloadRequest, TransferItem } from "../../shared/types.js";
 import { verifyDownload } from "./operationQueueDownloadIntegrity.js";
 import {
   type DownloadPartialRegistry,

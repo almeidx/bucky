@@ -2,12 +2,12 @@ import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { StrictMode } from "react";
 import { toast } from "sonner";
 import { afterEach, beforeEach, expect, vi } from "vitest";
-import { type BuckyApi } from "../../../preload/api.js";
-import {
-  type AppState,
-  type BrowseTabState,
-  type NativeMenuCommand,
-  type RendererSnapshot,
+import type { BuckyApi } from "../../../preload/api.js";
+import type {
+  AppState,
+  BrowseTabState,
+  NativeMenuCommand,
+  RendererSnapshot,
 } from "../../../shared/types.js";
 import { loadThemeMode, themeModeStore } from "../state/themeModeStore.js";
 import { makeConfigApiMocks } from "./appTestApiConfigMocks.js";

@@ -1,4 +1,4 @@
-import { type ListPrefixResult } from "../../../../shared/types.js";
+import type { ListPrefixResult } from "../../../../shared/types.js";
 import {
   loadingNextPageObjectPage,
   prefetchedNextPageObjectPage,
@@ -6,11 +6,11 @@ import {
   prefixPrefetchFailureState,
   prefixPrefetchOptions,
 } from "./prefixPrefetchState.js";
-import {
-  type PrefixPrefetchActions,
-  type PrefixPrefetchActionsOptions,
-  type PrefixPrefetchResultHandlerOptions,
-  type PrefixPrefetchTab,
+import type {
+  PrefixPrefetchActions,
+  PrefixPrefetchActionsOptions,
+  PrefixPrefetchResultHandlerOptions,
+  PrefixPrefetchTab,
 } from "./prefixPrefetchTypes.js";
 
 export function createPrefetchNextPageAction(

@@ -1,16 +1,16 @@
-import { type BrowseTabState } from "../../../../../shared/types.js";
+import type { BrowseTabState } from "../../../../../shared/types.js";
 import { type PreviewActions, usePreviewActions } from "../preview/usePreviewActions.js";
 import {
   createObjectDetailDialogActions,
   type ObjectDetailDialogActionRunnerOptions,
   type ObjectDetailDialogActions,
 } from "./objectDetailDialogActionRunner.js";
-import {
-  type ObjectDetailsActions,
-  type ObjectDetailsActionsOptions,
+import type {
+  ObjectDetailsActions,
+  ObjectDetailsActionsOptions,
 } from "./objectDetailsActionTypes.js";
 import { createObjectDetailsLoadActions } from "./objectDetailsLoadActions.js";
-import { type LoadObjectDetailsForLocation } from "./objectDetailsTypes.js";
+import type { LoadObjectDetailsForLocation } from "./objectDetailsTypes.js";
 export type {
   ObjectDetailsActions,
   ObjectDetailsActionsOptions,

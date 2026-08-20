@@ -1,10 +1,10 @@
-import { type ReactElement } from "react";
-import {
-  type BrowseTabState,
-  type BucketSummary,
-  type ConnectionId,
-  type ObjectRow,
-  type RendererSnapshot,
+import type { ReactElement } from "react";
+import type {
+  BrowseTabState,
+  BucketSummary,
+  ConnectionId,
+  ObjectRow,
+  RendererSnapshot,
 } from "../../../../shared/types.js";
 import { buildPaletteActions } from "../../commands/paletteActions.js";
 import { useOpeningBucket, useSwitchingConnectionId } from "../../state/appUiStore.js";

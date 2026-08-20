@@ -1,15 +1,15 @@
 import { formatCount } from "../../../../../../shared/model.js";
-import {
-  type AppState,
-  type BrowseTabState,
-  type HeadObjectDetails,
+import type {
+  AppState,
+  BrowseTabState,
+  HeadObjectDetails,
 } from "../../../../../../shared/types.js";
 import {
   isObjectKeyDeletedByRequest,
   isRowDeletedByRequest,
 } from "../../../../app/state/appCollectionState.js";
-import { type ObjectPageState } from "../../../../state/objectPageStore.js";
-import { type OptimisticDeleteSelectionPatch } from "./optimisticDeletePlanState.js";
+import type { ObjectPageState } from "../../../../state/objectPageStore.js";
+import type { OptimisticDeleteSelectionPatch } from "./optimisticDeletePlanState.js";
 export { buildOptimisticDeletePlan } from "./optimisticDeletePlanState.js";
 export type {
   OptimisticDeletePlan,

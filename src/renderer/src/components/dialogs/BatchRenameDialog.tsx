@@ -1,7 +1,7 @@
 import { useStore } from "@tanstack/react-form";
 import { Check } from "lucide-react";
-import { type ReactElement } from "react";
-import { type RenameDialogState } from "../../state/dialogStore.js";
+import type { ReactElement } from "react";
+import type { RenameDialogState } from "../../state/dialogStore.js";
 import { PreviewItemList } from "../PreviewItemList.js";
 import { Alert, AlertDescription } from "../ui/alert.js";
 import { Button } from "../ui/button.js";

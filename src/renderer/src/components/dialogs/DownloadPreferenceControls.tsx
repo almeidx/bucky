@@ -1,4 +1,4 @@
-import { type ReactElement } from "react";
+import type { ReactElement } from "react";
 import { Checkbox } from "#components/ui/checkbox";
 import { Field, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "../ui/field.js";
 import type { DownloadDialogFormApi } from "./useDownloadDialogForm.js";

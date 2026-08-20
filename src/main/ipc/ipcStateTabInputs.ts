@@ -1,4 +1,4 @@
-import { type BrowseLocation, type BrowseTabState, type ConnectionId } from "../../shared/types.js";
+import type { BrowseLocation, BrowseTabState, ConnectionId } from "../../shared/types.js";
 import {
   isRecord,
   normalizeOptionalStateId,

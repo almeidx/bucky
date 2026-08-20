@@ -1,4 +1,4 @@
-import { type AppContextMenuBindings } from "./appContextMenuBindingTypes.js";
+import type { AppContextMenuBindings } from "./appContextMenuBindingTypes.js";
 export type { AppContextMenuBindings } from "./appContextMenuBindingTypes.js";
 export {
   bindSelectionContextMenuActions,

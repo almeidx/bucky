@@ -3,14 +3,14 @@ import { chmod, readFile, rename, writeFile } from "node:fs/promises";
 import { parse, stringify } from "smol-toml";
 import { CONFIG_SCHEMA_VERSION } from "../../shared/constants.js";
 import { defaultConfig, nowIso } from "../../shared/model.js";
-import {
-  type AppConfig,
-  type ConnectionId,
-  type ConnectionMetadata,
-  type CreateConnectionInput,
-  type UpdateConnectionInput,
+import type {
+  AppConfig,
+  ConnectionId,
+  ConnectionMetadata,
+  CreateConnectionInput,
+  UpdateConnectionInput,
 } from "../../shared/types.js";
-import { type AppPaths } from "../app/paths.js";
+import type { AppPaths } from "../app/paths.js";
 import { warnBestEffort, type WarningLogger } from "../logging/logger.js";
 import { buildCreatedConnection, buildUpdatedConnection } from "./configStoreConnectionBuilders.js";
 import {

@@ -10,9 +10,9 @@ import {
   httpCandidate,
   rendererSnapshot,
 } from "./connectionImportActionRunnerTestFixtures.js";
-import {
-  type ImportCandidates,
-  type ImportConnection,
+import type {
+  ImportCandidates,
+  ImportConnection,
 } from "./connectionImportActionRunnerTestTypes.js";
 
 function busyObjectPage(): ObjectPageState {

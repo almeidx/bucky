@@ -15,7 +15,7 @@ import {
 import { runDeleteOperation } from "./operationQueueDeleteRunner.js";
 import { runDownloadOperation } from "./operationQueueDownloadOperation.js";
 import { runRenameOperation } from "./operationQueueRenameRunner.js";
-import { type OperationRetryContext } from "./operationQueueRetryTypes.js";
+import type { OperationRetryContext } from "./operationQueueRetryTypes.js";
 export {
   startMetadataRewriteOperation,
   startTagEditOperation,

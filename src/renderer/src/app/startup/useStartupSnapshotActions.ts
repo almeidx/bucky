@@ -1,11 +1,11 @@
 import { useRef } from "react";
-import { type BrowseTabState, type RendererSnapshot } from "../../../../shared/types.js";
+import type { BrowseTabState, RendererSnapshot } from "../../../../shared/types.js";
 import { createStartupInitialSnapshotLoader } from "./startupInitialSnapshotLoader.js";
 import {
   runStartupPrefixLoad,
   type StartupPrefixRunnerDependencies,
 } from "./startupPrefixRunner.js";
-import { type StartupSnapshotActionsOptions } from "./startupSnapshotTypes.js";
+import type { StartupSnapshotActionsOptions } from "./startupSnapshotTypes.js";
 import { useStartupSnapshotListeners } from "./useStartupSnapshotListeners.js";
 
 export interface StartupSnapshotActions {

@@ -1,6 +1,6 @@
 import { AlertCircle, Archive, RefreshCw, ShieldAlert } from "lucide-react";
-import { type ReactElement, type Ref } from "react";
-import { type ImportCandidate } from "../../../../shared/types.js";
+import type { ReactElement, Ref } from "react";
+import type { ImportCandidate } from "../../../../shared/types.js";
 import { DescriptionList } from "../DescriptionList.js";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert.js";
 import { Badge } from "../ui/badge.js";
@@ -9,10 +9,10 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "..
 import { Skeleton } from "../ui/skeleton.js";
 import { Spinner } from "../ui/spinner.js";
 import { ConnectionImportCandidateList } from "./ConnectionImportCandidateList.js";
-import {
-  type ConnectionImportHttpWarningModel,
-  type ConnectionImportScanButtonModel,
-  type ConnectionImportSectionModel,
+import type {
+  ConnectionImportHttpWarningModel,
+  ConnectionImportScanButtonModel,
+  ConnectionImportSectionModel,
 } from "./connectionImportSectionModel.js";
 
 interface ConnectionImportPanelProps {

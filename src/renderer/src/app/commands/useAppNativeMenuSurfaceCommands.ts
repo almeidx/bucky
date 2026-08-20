@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { type BuckyApi } from "../../../../preload/api.js";
+import type { BuckyApi } from "../../../../preload/api.js";
 import {
   type NativeMenuCommandRunnerContext,
   runNativeMenuCommand,
@@ -22,7 +22,7 @@ import {
   useRendererSnapshot,
 } from "../../state/rendererSnapshotStore.js";
 import { usePreviewRequest } from "../../state/requestLifecycleStore.js";
-import { type AppCommandSurfaceActionsOptions } from "./appCommandSurfaceActionTypes.js";
+import type { AppCommandSurfaceActionsOptions } from "./appCommandSurfaceActionTypes.js";
 
 type AppNativeMenuSurfaceCommandsOptions = AppCommandSurfaceActionsOptions;
 

@@ -5,10 +5,10 @@ import {
   type ManualBucketActions,
   useManualBucketActions,
 } from "../buckets/useManualBucketActions.js";
-import {
-  type AppConnectionActionBuilderOptions,
-  type AppConnectionActions,
-  type AppConnectionActionsOptions,
+import type {
+  AppConnectionActionBuilderOptions,
+  AppConnectionActions,
+  AppConnectionActionsOptions,
 } from "./appConnectionActionTypes.js";
 import {
   type ConnectionCommandActions,

@@ -1,8 +1,8 @@
 import { connectionDialogSourceFromTab } from "../../utils/appHelpers.js";
 import { createOpenBucketInNewTab } from "./sidebarBucketNewTabActions.js";
-import {
-  type SidebarBucketOpenActionOptions,
-  type SidebarBucketOpenActions,
+import type {
+  SidebarBucketOpenActionOptions,
+  SidebarBucketOpenActions,
 } from "./sidebarBucketOpenActionTypes.js";
 import { bucketContextMenuState, isBucketNewTabAuxClick } from "./sidebarBucketOpenPointerState.js";
 export type {

@@ -1,5 +1,5 @@
 import { ListFilter } from "lucide-react";
-import { type ReactElement } from "react";
+import type { ReactElement } from "react";
 import { formatCount } from "../../../../shared/model.js";
 import { Button } from "#components/ui/button";
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog.js";

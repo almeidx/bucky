@@ -1,16 +1,16 @@
-import { type estimateLoadAll } from "../../../shared/model.js";
-import {
-  type ConflictPolicy,
-  type DownloadRequest,
-  type LocalUploadEntry,
-  type SortColumn,
-  type SortDirection,
-  type UploadRequest,
+import type { estimateLoadAll } from "../../../shared/model.js";
+import type {
+  ConflictPolicy,
+  DownloadRequest,
+  LocalUploadEntry,
+  SortColumn,
+  SortDirection,
+  UploadRequest,
 } from "../../../shared/types.js";
-import { type ConnectionScopedDialogState } from "./dialogConnectionState.js";
-import { type DialogFeedbackState } from "./dialogFeedbackState.js";
-import { type ObjectDialogState } from "./dialogObjectState.js";
-import { type DialogSource } from "./dialogSources.js";
+import type { ConnectionScopedDialogState } from "./dialogConnectionState.js";
+import type { DialogFeedbackState } from "./dialogFeedbackState.js";
+import type { ObjectDialogState } from "./dialogObjectState.js";
+import type { DialogSource } from "./dialogSources.js";
 export type {
   ConnectionDialogState,
   ConnectionScopedDialogState,

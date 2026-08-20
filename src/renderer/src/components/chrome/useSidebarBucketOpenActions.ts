@@ -1,11 +1,7 @@
-import { type MouseEvent } from "react";
-import {
-  type BrowseTabState,
-  type BucketSummary,
-  type RendererSnapshot,
-} from "../../../../shared/types.js";
-import { type BucketContextMenuState } from "../../state/contextMenuStore.js";
-import { type ObjectPageUpdater } from "../../state/objectPageStore.js";
+import type { MouseEvent } from "react";
+import type { BrowseTabState, BucketSummary, RendererSnapshot } from "../../../../shared/types.js";
+import type { BucketContextMenuState } from "../../state/contextMenuStore.js";
+import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
 import {
   createSidebarBucketOpenActions,
   type SidebarBucketOpenActions as SidebarBucketOpenActionContract,

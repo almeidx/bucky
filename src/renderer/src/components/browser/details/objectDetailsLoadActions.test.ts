@@ -13,7 +13,7 @@ import {
   objectPage,
   source,
 } from "./objectDetailsLoadActionsTestFixtures.js";
-import { type HeadObject } from "./objectDetailsLoadActionsTestTypes.js";
+import type { HeadObject } from "./objectDetailsLoadActionsTestTypes.js";
 
 type Harness = ReturnType<typeof createHarness>;
 type HarnessOptions = Parameters<typeof createHarness>[0];

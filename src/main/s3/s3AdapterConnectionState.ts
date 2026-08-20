@@ -1,13 +1,13 @@
-import {
-  type BucketSummary,
-  type ConnectionId,
-  type ConnectionMetadata,
-  type ValidationResult,
+import type {
+  BucketSummary,
+  ConnectionId,
+  ConnectionMetadata,
+  ValidationResult,
 } from "../../shared/types.js";
 import { normalizeError } from "../errors/errors.js";
-import { type Logger } from "../logging/logger.js";
+import type { Logger } from "../logging/logger.js";
 import { normalizeAdapterConnectionId, normalizeRememberedRegionPart } from "./s3AdapterInputs.js";
-import { type S3ClientBundle } from "./s3ClientFactory.js";
+import type { S3ClientBundle } from "./s3ClientFactory.js";
 
 export interface S3AdapterConnectionStateHost {
   configStore: {

@@ -1,11 +1,11 @@
-import {
-  type ConnectionId,
-  type DeleteObjectOutcome,
-  type RenamePlan,
-  type RenamePlanItem,
+import type {
+  ConnectionId,
+  DeleteObjectOutcome,
+  RenamePlan,
+  RenamePlanItem,
 } from "../../shared/types.js";
 import { successfulDeleteOutcomes } from "./operationQueueDeleteRunner.js";
-import { type RenameItemRunnerHost } from "./operationQueueRenameItemRunner.js";
+import type { RenameItemRunnerHost } from "./operationQueueRenameItemRunner.js";
 
 export interface RenameItemCopyState {
   canceledAfterCopy: boolean;

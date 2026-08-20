@@ -1,7 +1,7 @@
 import { useForm, useStore } from "@tanstack/react-form";
 import { Check } from "lucide-react";
 import { type ReactElement, useEffect } from "react";
-import { type DialogStateUpdater } from "../../state/dialogStore.js";
+import type { DialogStateUpdater } from "../../state/dialogStore.js";
 import { Button } from "../ui/button.js";
 import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { Field, FieldError, FieldGroup, FieldLabel } from "../ui/field.js";
@@ -10,7 +10,7 @@ import { Textarea } from "../ui/textarea.js";
 import { DialogFormCancelButton } from "./DialogFormCancelButton.js";
 import { DialogFormFooter } from "./DialogFormFooter.js";
 import { DialogFormHeaderGroup } from "./DialogFormHeaderGroup.js";
-import { type ActiveDialogState } from "./DialogRenderer.types.js";
+import type { ActiveDialogState } from "./DialogRenderer.types.js";
 import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
 import { tagDialogWarnings } from "./tagDialogState.js";
 

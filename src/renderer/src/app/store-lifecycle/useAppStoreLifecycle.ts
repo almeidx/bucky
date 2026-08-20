@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { type AppState, type RendererSnapshot } from "../../../../shared/types.js";
+import type { AppState, RendererSnapshot } from "../../../../shared/types.js";
 import {
   resetAppUi,
   setDraggingUpload as setDraggingUploadState,
@@ -30,18 +30,18 @@ import { resetRendererSnapshot, setRendererSnapshot } from "../../state/renderer
 import { resetRequestLifecycle } from "../../state/requestLifecycleStore.js";
 import { resetTransferActivity } from "../../state/transferActivityStore.js";
 import { createAppStoreConfigSnapshotActions } from "./appStoreLifecycleConfigSnapshots.js";
-import {
-  type AppStoreSnapshotAccess,
-  type AppStoreSnapshotActionDependencies,
-  type AppStoreSnapshotActionOptions,
-  type AppStoreStateSnapshotActions,
+import type {
+  AppStoreSnapshotAccess,
+  AppStoreSnapshotActionDependencies,
+  AppStoreSnapshotActionOptions,
+  AppStoreStateSnapshotActions,
 } from "./appStoreLifecycleSnapshotTypes.js";
-import {
-  type AppStoreLifecycle,
-  type AppStoreLifecycleOptions,
-  type AppStoreSetters,
-  type AppStoreSnapshotActions,
-  type MutableValueRef,
+import type {
+  AppStoreLifecycle,
+  AppStoreLifecycleOptions,
+  AppStoreSetters,
+  AppStoreSnapshotActions,
+  MutableValueRef,
 } from "./appStoreLifecycleTypes.js";
 export type {
   AppStoreLifecycle,

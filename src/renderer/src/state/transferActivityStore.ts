@@ -1,5 +1,5 @@
 import { createStore, useSelector } from "@tanstack/react-store";
-import { type OperationReport, type TransferItem } from "../../../shared/types.js";
+import type { OperationReport, TransferItem } from "../../../shared/types.js";
 
 export interface TransferActivityState {
   dismissedWarningKeys: ReadonlySet<string>;

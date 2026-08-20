@@ -6,10 +6,10 @@ import {
   objectPage,
   snapshotWithConfig,
 } from "./downloadConfirmationRunnerTestFixtures.js";
-import {
-  type ChooseDirectory,
-  type SetDownloadPreferences,
-  type StartDownload,
+import type {
+  ChooseDirectory,
+  SetDownloadPreferences,
+  StartDownload,
 } from "./downloadConfirmationRunnerTestTypes.js";
 
 describe("downloadConfirmationRunner", () => {

@@ -1,5 +1,5 @@
 import { createStore, useSelector } from "@tanstack/react-store";
-import { type HeadObjectDetails, type PreviewResult } from "../../../shared/types.js";
+import type { HeadObjectDetails, PreviewResult } from "../../../shared/types.js";
 
 export interface ObjectDetailsState {
   inspector?: HeadObjectDetails;

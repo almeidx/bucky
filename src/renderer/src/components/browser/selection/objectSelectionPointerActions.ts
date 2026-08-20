@@ -1,9 +1,9 @@
-import { type BrowseTabState, type ObjectRow } from "../../../../../shared/types.js";
+import type { BrowseTabState, ObjectRow } from "../../../../../shared/types.js";
 import { selectedRowIdsForTab } from "../../../app/state/appCollectionState.js";
-import {
-  type ObjectSelectionActionRunnerOptions,
-  type ObjectSelectionActions,
-  type PointerSelectionModifiers,
+import type {
+  ObjectSelectionActionRunnerOptions,
+  ObjectSelectionActions,
+  PointerSelectionModifiers,
 } from "./objectSelectionActionTypes.js";
 import { rowRange } from "./objectSelectionRowRange.js";
 

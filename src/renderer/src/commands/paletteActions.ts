@@ -1,12 +1,12 @@
-import {
-  type BrowseTabState,
-  type BucketSummary,
-  type ConnectionId,
-  type ObjectRow,
-  type RendererSnapshot,
+import type {
+  BrowseTabState,
+  BucketSummary,
+  ConnectionId,
+  ObjectRow,
+  RendererSnapshot,
 } from "../../../shared/types.js";
 import { paletteActionMatchesQuery } from "./paletteActionPresentation.js";
-import { type PaletteAction } from "./paletteActionTypes.js";
+import type { PaletteAction } from "./paletteActionTypes.js";
 import {
   buildBucketPaletteActions,
   buildConnectionPaletteActions,

@@ -8,7 +8,7 @@ import {
   renameDialog,
   source,
 } from "./objectRenameActionRunnerTestFixtures.js";
-import { type StartRename } from "./objectRenameActionRunnerTestTypes.js";
+import type { StartRename } from "./objectRenameActionRunnerTestTypes.js";
 
 const RENAME_SELECTION_CHANGED_STATUS =
   "Rename selection changed. Select the items again to rename or move.";

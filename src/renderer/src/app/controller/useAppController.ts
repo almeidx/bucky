@@ -1,7 +1,7 @@
 import { type ComponentProps, useRef, useState } from "react";
-import { type BuckyApi } from "../../../../preload/api.js";
-import { type RendererSnapshot } from "../../../../shared/types.js";
-import { type AppShell } from "../../components/app/AppShell.js";
+import type { BuckyApi } from "../../../../preload/api.js";
+import type { RendererSnapshot } from "../../../../shared/types.js";
+import type { AppShell } from "../../components/app/AppShell.js";
 import { buildAppShellProps } from "../../components/app/appRenderProps.js";
 import { closeContextMenus } from "../../state/contextMenuStore.js";
 import { useDialogState } from "../../state/dialogStore.js";
@@ -15,7 +15,7 @@ import {
   type AppStoreLifecycle,
   useAppStoreLifecycle,
 } from "../store-lifecycle/useAppStoreLifecycle.js";
-import { type AppControllerActionRefs } from "./appControllerActionTypes.js";
+import type { AppControllerActionRefs } from "./appControllerActionTypes.js";
 import { useAppControllerActions } from "./useAppControllerActions.js";
 
 type AppShellProps = ComponentProps<typeof AppShell>;

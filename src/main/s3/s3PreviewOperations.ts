@@ -1,14 +1,14 @@
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { lookup as lookupMime } from "mime-types";
 import { DEFAULT_PREVIEW_BYTE_LIMIT } from "../../shared/constants.js";
-import {
-  type ConnectionId,
-  type HeadObjectDetails,
-  type PreviewRequest,
-  type PreviewResult,
+import type {
+  ConnectionId,
+  HeadObjectDetails,
+  PreviewRequest,
+  PreviewResult,
 } from "../../shared/types.js";
 import { normalizeAdapterPreviewRequest, type S3OperationOptions } from "./s3AdapterInputs.js";
-import { type S3ClientBundle } from "./s3ClientFactory.js";
+import type { S3ClientBundle } from "./s3ClientFactory.js";
 import { previewBodyToBuffer } from "./s3PreviewBody.js";
 import {
   previewReadErrorResult,

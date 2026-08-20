@@ -1,7 +1,7 @@
 import { useForm, useStore } from "@tanstack/react-form";
 import { Upload } from "lucide-react";
 import { type ReactElement, useEffect } from "react";
-import { type UploadRequest } from "../../../../shared/types.js";
+import type { UploadRequest } from "../../../../shared/types.js";
 import { pluralize } from "../../formatters.js";
 import { PreviewItemList } from "../PreviewItemList.js";
 import { Button } from "../ui/button.js";

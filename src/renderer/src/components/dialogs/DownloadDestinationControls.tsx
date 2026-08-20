@@ -1,4 +1,4 @@
-import { type ReactElement } from "react";
+import type { ReactElement } from "react";
 import { Field, FieldDescription, FieldLabel } from "../ui/field.js";
 import {
   InputGroup,

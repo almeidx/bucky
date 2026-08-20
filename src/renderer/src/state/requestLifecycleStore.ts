@@ -1,5 +1,5 @@
 import { createStore, useSelector } from "@tanstack/react-store";
-import { type ConnectionId } from "../../../shared/types.js";
+import type { ConnectionId } from "../../../shared/types.js";
 
 export interface LoadAllRequestState {
   requestId: string;

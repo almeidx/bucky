@@ -18,7 +18,7 @@ import { PreviewOverlayHeader } from "./PreviewOverlayHeader.js";
 import { countPreviewTextMatches } from "./previewFind.js";
 import { buildPreviewOverlayBodyModel } from "./previewOverlayBodyModel.js";
 import { buildPreviewOverlayHeaderModel } from "./previewOverlayHeaderModel.js";
-import { type PreviewOverlayProps, type PreviewRequestView } from "./previewOverlayTypes.js";
+import type { PreviewOverlayProps, PreviewRequestView } from "./previewOverlayTypes.js";
 
 export function PreviewOverlay({
   preview,

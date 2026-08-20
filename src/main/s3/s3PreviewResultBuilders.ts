@@ -1,6 +1,6 @@
 import { DEFAULT_IMAGE_PIXEL_LIMIT, DEFAULT_PREVIEW_BYTE_LIMIT } from "../../shared/constants.js";
 import { formatCount } from "../../shared/model.js";
-import { type PreviewResult } from "../../shared/types.js";
+import type { PreviewResult } from "../../shared/types.js";
 import { PreviewByteLimitError, PreviewTimeoutError } from "./s3PreviewBody.js";
 import {
   genericBinaryImagePreviewInfo,

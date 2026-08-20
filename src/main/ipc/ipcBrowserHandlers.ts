@@ -1,8 +1,8 @@
 import { ipcMain } from "electron";
 import { NORMALIZED_IPC_ERROR_PREFIX } from "../../shared/constants.js";
-import { type RendererSnapshot } from "../../shared/types.js";
+import type { RendererSnapshot } from "../../shared/types.js";
 import { normalizeError } from "../errors/errors.js";
-import { type S3Adapter } from "../s3/s3Adapter.js";
+import type { S3Adapter } from "../s3/s3Adapter.js";
 import {
   normalizeBucketName,
   normalizeConnectionId,

@@ -1,6 +1,6 @@
-import { type AppState, type BrowseTabState } from "../../../../shared/types.js";
-import { type ConnectionDialogSource } from "../../state/dialogSources.js";
-import { type ObjectPageState } from "../../state/objectPageStore.js";
+import type { AppState, BrowseTabState } from "../../../../shared/types.js";
+import type { ConnectionDialogSource } from "../../state/dialogSources.js";
+import type { ObjectPageState } from "../../state/objectPageStore.js";
 import {
   areBrowseTabsSameLocation,
   connectionDialogSourceFromTab,
@@ -8,9 +8,9 @@ import {
   isTabActivationTargetInState,
   userActionErrorMessage,
 } from "../../utils/appHelpers.js";
-import {
-  type SidebarBucketOpenActionOptions,
-  type SidebarBucketOpenActions,
+import type {
+  SidebarBucketOpenActionOptions,
+  SidebarBucketOpenActions,
 } from "./sidebarBucketOpenActionTypes.js";
 import { loadingBucketSelectionObjectPage } from "./sidebarNavigationObjectPageState.js";
 import { newBucketRootTab } from "./sidebarNavigationTabBuilders.js";

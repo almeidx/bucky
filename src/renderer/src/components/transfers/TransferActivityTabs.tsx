@@ -1,19 +1,19 @@
-import { type ReactElement } from "react";
-import { type OperationReport } from "../../../../shared/types.js";
+import type { ReactElement } from "react";
+import type { OperationReport } from "../../../../shared/types.js";
 import { Badge } from "../ui/badge.js";
 import { ScrollArea } from "../ui/scroll-area.js";
 import { Separator } from "../ui/separator.js";
 import { TabsContent, TabsList, TabsTrigger } from "../ui/tabs.js";
 import { OperationReportItem } from "./OperationReportItem.js";
 import { TransferList } from "./TransferList.js";
-import {
-  type TransferActivitySection,
-  type TransferActivitySections,
-  type TransferActivityTab,
+import type {
+  TransferActivitySection,
+  TransferActivitySections,
+  TransferActivityTab,
 } from "./transferDrawerListState.js";
-import {
-  type TransferDrawerOperationActions,
-  type TransferDrawerTransferActions,
+import type {
+  TransferDrawerOperationActions,
+  TransferDrawerTransferActions,
 } from "./transferDrawerTypes.js";
 
 interface TransferActivityPanelsProps

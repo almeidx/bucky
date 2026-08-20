@@ -7,11 +7,11 @@ import {
   hasOpenAppTransientSurfaceElement,
   isAppTransientSurfaceOpen,
 } from "../../shortcuts/appKeyboardShortcutSurfaceGuards.js";
-import {
-  type AppKeyboardShortcutListenerOptions,
-  type InputFocusActions,
-  type InputFocusActionsOptions,
-  type UseAppKeyboardShortcutsOptions,
+import type {
+  AppKeyboardShortcutListenerOptions,
+  InputFocusActions,
+  InputFocusActionsOptions,
+  UseAppKeyboardShortcutsOptions,
 } from "../../shortcuts/appKeyboardShortcutTypes.js";
 import { useBucketContextMenuOpen, useContextMenuOpen } from "../../state/contextMenuStore.js";
 

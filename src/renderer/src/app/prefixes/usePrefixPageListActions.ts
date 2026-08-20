@@ -1,18 +1,9 @@
 import { createPrefixPageListStatusActions } from "./prefixPageListStatus.js";
-import {
-  type PrefixPageListActions,
-  type PrefixPageListActionsOptions,
-} from "./prefixPageListTypes.js";
+import type { PrefixPageListActions, PrefixPageListActionsOptions } from "./prefixPageListTypes.js";
 import { createPrefetchNextPageAction } from "./prefixPrefetchAction.js";
-import {
-  type PrefixPrefetchActions,
-  type PrefixPrefetchActionsOptions,
-} from "./prefixPrefetchTypes.js";
+import type { PrefixPrefetchActions, PrefixPrefetchActionsOptions } from "./prefixPrefetchTypes.js";
 import { createRefreshPrefixAction } from "./prefixRefreshAction.js";
-import {
-  type PrefixRefreshActions,
-  type PrefixRefreshActionsOptions,
-} from "./prefixRefreshTypes.js";
+import type { PrefixRefreshActions, PrefixRefreshActionsOptions } from "./prefixRefreshTypes.js";
 
 export function usePrefixPageListActions({
   activeTab,

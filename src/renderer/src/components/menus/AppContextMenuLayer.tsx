@@ -1,6 +1,6 @@
 import { FilePlus2, FolderPlus } from "lucide-react";
 import { createContext, type ReactElement, type ReactNode, useContext } from "react";
-import { type CreateObjectKind } from "../../../../shared/types.js";
+import type { CreateObjectKind } from "../../../../shared/types.js";
 import {
   type BucketContextMenuState,
   type ContextMenuState,

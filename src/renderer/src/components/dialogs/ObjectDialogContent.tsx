@@ -1,11 +1,11 @@
-import { type ReactElement } from "react";
-import { type ObjectDialogState } from "../../state/dialogState.js";
-import { type DialogStateUpdater, type RenameDialogState } from "../../state/dialogStore.js";
+import type { ReactElement } from "react";
+import type { ObjectDialogState } from "../../state/dialogState.js";
+import type { DialogStateUpdater, RenameDialogState } from "../../state/dialogStore.js";
 import { BatchRenameDialog } from "./BatchRenameDialog.js";
 import { ConfirmDeleteDialog } from "./ConfirmDeleteDialog.js";
 import { CreateObjectDialog } from "./CreateObjectDialog.js";
 import { PresignDialogAdapter } from "./DialogContentAdapters.js";
-import { type ObjectDialogContentProps as ObjectDialogActions } from "./DialogRenderer.types.js";
+import type { ObjectDialogContentProps as ObjectDialogActions } from "./DialogRenderer.types.js";
 import { MetadataRewriteDialog } from "./MetadataRewriteDialog.js";
 import { SingleObjectRenameDialog } from "./SingleObjectRenameDialog.js";
 import { TagsDialog } from "./TagsDialog.js";

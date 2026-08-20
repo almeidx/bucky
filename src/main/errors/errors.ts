@@ -1,8 +1,8 @@
-import { type NormalizedError } from "../../shared/types.js";
+import type { NormalizedError } from "../../shared/types.js";
 import { redact } from "../security/redaction.js";
-import {
-  type ErrorClassificationContext,
-  type NormalizedErrorCommon,
+import type {
+  ErrorClassificationContext,
+  NormalizedErrorCommon,
 } from "./errorClassificationTypes.js";
 import {
   normalizeHttpStatus,

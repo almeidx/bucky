@@ -1,10 +1,10 @@
-import { type AppState, type BrowseTabState } from "../../../../shared/types.js";
-import { type ConnectionSelectionSource } from "../../state/dialogSources.js";
+import type { AppState, BrowseTabState } from "../../../../shared/types.js";
+import type { ConnectionSelectionSource } from "../../state/dialogSources.js";
 import {
   connectionDialogSourceFromTab,
   connectionSelectionSourceFromTab,
 } from "../../utils/appHelpers.js";
-import { type TabLifecycleActionsOptions } from "./tabLifecycleActionTypes.js";
+import type { TabLifecycleActionsOptions } from "./tabLifecycleActionTypes.js";
 import {
   closedActiveTabObjectPageState,
   closeTabFailureStatus,

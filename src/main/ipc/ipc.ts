@@ -1,15 +1,15 @@
 import { ipcMain } from "electron";
-import {
-  type AppConfig,
-  type AppState,
-  type BrowseTabState,
-  type CapabilityStatus,
-  type RendererConfig,
-  type RendererSnapshot,
-  type TabId,
+import type {
+  AppConfig,
+  AppState,
+  BrowseTabState,
+  CapabilityStatus,
+  RendererConfig,
+  RendererSnapshot,
+  TabId,
 } from "../../shared/types.js";
 import { ConfigStore } from "../config/configStore.js";
-import { type Logger } from "../logging/logger.js";
+import type { Logger } from "../logging/logger.js";
 import { OperationQueue } from "../operations/operationQueue.js";
 import { S3Adapter } from "../s3/s3Adapter.js";
 import { SecretStore } from "../security/secretStore.js";

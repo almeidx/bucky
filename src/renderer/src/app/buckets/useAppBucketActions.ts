@@ -1,8 +1,8 @@
-import { type BuckyApi } from "../../../../preload/api.js";
-import { type BucketListNotice } from "../../state/bucketListStore.js";
+import type { BuckyApi } from "../../../../preload/api.js";
+import type { BucketListNotice } from "../../state/bucketListStore.js";
 import { type DialogStateUpdater, useDialogState } from "../../state/dialogStore.js";
-import { type BrowserRequestController } from "../browser/useBrowserRequestController.js";
-import { type AppStoreLifecycle } from "../store-lifecycle/useAppStoreLifecycle.js";
+import type { BrowserRequestController } from "../browser/useBrowserRequestController.js";
+import type { AppStoreLifecycle } from "../store-lifecycle/useAppStoreLifecycle.js";
 import {
   type BucketDeleteActions,
   type BucketDeleteActionsOptions,

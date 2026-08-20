@@ -1,15 +1,11 @@
 import { escapeKeyForDisplay } from "../../../../../../shared/model.js";
-import {
-  type HeadObjectDetails,
-  type ObjectRow,
-  type RenamePlan,
-} from "../../../../../../shared/types.js";
-import { type RenameDialogState } from "../../../../state/dialogStore.js";
-import { type ObjectDetailsUpdater } from "../../../../state/objectDetailsStore.js";
+import type { HeadObjectDetails, ObjectRow, RenamePlan } from "../../../../../../shared/types.js";
+import type { RenameDialogState } from "../../../../state/dialogStore.js";
+import type { ObjectDetailsUpdater } from "../../../../state/objectDetailsStore.js";
 import { isActiveDialogSource } from "../../../../utils/appHelpers.js";
-import {
-  type OptimisticRenameActions,
-  type OptimisticRenameActionsOptions,
+import type {
+  OptimisticRenameActions,
+  OptimisticRenameActionsOptions,
 } from "./optimisticRenameActionTypes.js";
 import { applyOptimisticRenameLoadedRowActions } from "./optimisticRenameLoadedRowActions.js";
 import { persistOptimisticRenameSelection } from "./optimisticRenameSelectionPersistence.js";

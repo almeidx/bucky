@@ -1,13 +1,13 @@
-import { type BrowseTabState, type ConnectionMetadata } from "../../../../shared/types.js";
-import { type OptionalConnectionUpdater } from "../../state/appUiStore.js";
+import type { BrowseTabState, ConnectionMetadata } from "../../../../shared/types.js";
+import type { OptionalConnectionUpdater } from "../../state/appUiStore.js";
 import { connectionDialogSourceFromTab } from "../../state/dialogSourceHelpers.js";
-import { type DialogState, type DialogStateUpdater } from "../../state/dialogStore.js";
-import { type ObjectPageUpdater } from "../../state/objectPageStore.js";
-import {
-  type ConnectionEditorActions,
-  type ConnectionEditorApplyConfigSnapshot,
-  type ConnectionEditorLoadBuckets,
-  type ConnectionEditorValidationApi,
+import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
+import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
+import type {
+  ConnectionEditorActions,
+  ConnectionEditorApplyConfigSnapshot,
+  ConnectionEditorLoadBuckets,
+  ConnectionEditorValidationApi,
 } from "./connectionEditorActionTypes.js";
 import { connectionTestingDialogState } from "./connectionEditorState.js";
 import {

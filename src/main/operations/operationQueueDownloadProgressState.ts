@@ -1,6 +1,6 @@
 import { formatBytes, formatCount } from "../../shared/model.js";
-import { type DownloadRequest, type OperationReport } from "../../shared/types.js";
-import { type ByteProgress } from "./operationQueueDownloadOperationTypes.js";
+import type { DownloadRequest, OperationReport } from "../../shared/types.js";
+import type { ByteProgress } from "./operationQueueDownloadOperationTypes.js";
 
 export interface DownloadOperationProgressState {
   discoveredFromPrefixes: number;

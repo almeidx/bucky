@@ -1,11 +1,7 @@
 import { AlertCircle, Info, RefreshCw } from "lucide-react";
-import { type ReactElement } from "react";
-import {
-  type ConnectionId,
-  type HeadObjectDetails,
-  type ObjectRow,
-} from "../../../../../shared/types.js";
-import { type ObjectDetailsRequestState } from "../../../state/requestLifecycleStore.js";
+import type { ReactElement } from "react";
+import type { ConnectionId, HeadObjectDetails, ObjectRow } from "../../../../../shared/types.js";
+import type { ObjectDetailsRequestState } from "../../../state/requestLifecycleStore.js";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../../ui/alert.js";
 import { Button } from "../../ui/button.js";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "../../ui/empty.js";
@@ -13,7 +9,7 @@ import { Skeleton } from "../../ui/skeleton.js";
 import { SelectionInspector } from "../selection/SelectionInspector.js";
 import { InspectorDetails } from "./InspectorDetails.js";
 import { buildInspectorSelectionModel } from "./inspectorSelectionModel.js";
-import { type InspectorActions } from "./inspectorTypes.js";
+import type { InspectorActions } from "./inspectorTypes.js";
 
 export interface InspectorProps extends InspectorActions {
   bucket?: string;

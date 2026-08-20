@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { type BrowseTabState } from "../../../../shared/types.js";
-import {
-  type TabLifecycleActions,
-  type TabLifecycleActionsOptions,
-} from "./tabLifecycleActionTypes.js";
+import type { BrowseTabState } from "../../../../shared/types.js";
+import type { TabLifecycleActions, TabLifecycleActionsOptions } from "./tabLifecycleActionTypes.js";
 import { runTabActivation } from "./tabLifecycleActivationRunner.js";
 import { createTabLifecycleCloseActions } from "./tabLifecycleCloseActions.js";
 import { createTabLifecycleOpenActions } from "./tabLifecycleOpenActions.js";

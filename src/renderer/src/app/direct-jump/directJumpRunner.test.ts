@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { BrowseTabState } from "../../../../shared/types.js";
 import { connectionId, tab, tabId } from "./directJumpRunnerTestFixtures.js";
 import { createHarness } from "./directJumpRunnerTestHarness.js";
-import { type DirectJump } from "./directJumpRunnerTestTypes.js";
+import type { DirectJump } from "./directJumpRunnerTestTypes.js";
 import { STALE_DIRECT_JUMP_STATUS } from "./directJumpState.js";
 
 describe("directJumpRunner", () => {

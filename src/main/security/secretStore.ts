@@ -1,12 +1,12 @@
-import { type SafeStorage } from "electron";
+import type { SafeStorage } from "electron";
 import { PLAINTEXT_CONSENT_REQUIRED_ERROR, SERVICE_NAME } from "../../shared/constants.js";
 import { nowIso } from "../../shared/model.js";
-import {
-  type ConnectionMetadata,
-  type SecretPayload,
-  type StoredPlaintextSecret,
+import type {
+  ConnectionMetadata,
+  SecretPayload,
+  StoredPlaintextSecret,
 } from "../../shared/types.js";
-import { type ConfigStore } from "../config/configStore.js";
+import type { ConfigStore } from "../config/configStore.js";
 import {
   decodeSafeStorageCiphertext,
   encodeSafeStorageCiphertext,

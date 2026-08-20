@@ -1,8 +1,8 @@
-import { type BuckyApi } from "../../../../../preload/api.js";
+import type { BuckyApi } from "../../../../../preload/api.js";
 import { createDefaultTab } from "../../../../../shared/model.js";
-import { type AppState, type BrowseTabState } from "../../../../../shared/types.js";
-import { type ConnectionSelectionSource } from "../../../state/dialogSources.js";
-import { type ObjectPageState, type ObjectPageUpdater } from "../../../state/objectPageStore.js";
+import type { AppState, BrowseTabState } from "../../../../../shared/types.js";
+import type { ConnectionSelectionSource } from "../../../state/dialogSources.js";
+import type { ObjectPageState, ObjectPageUpdater } from "../../../state/objectPageStore.js";
 import {
   connectionSelectionSourceFromTab,
   isActiveConnectionSelectionSource,

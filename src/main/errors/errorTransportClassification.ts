@@ -1,5 +1,5 @@
-import { type NormalizedError } from "../../shared/types.js";
-import { type ErrorClassificationContext } from "./errorClassificationTypes.js";
+import type { NormalizedError } from "../../shared/types.js";
+import type { ErrorClassificationContext } from "./errorClassificationTypes.js";
 
 export function classifyTransportError(
   context: ErrorClassificationContext,

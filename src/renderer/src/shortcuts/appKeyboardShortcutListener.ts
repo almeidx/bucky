@@ -7,10 +7,10 @@ import {
   isAppObjectSelectionShortcutAllowed,
 } from "./appKeyboardShortcutCommandGuards.js";
 import { createAppKeyboardShortcutCommandRunner } from "./appKeyboardShortcutCommandRunner.js";
-import {
-  type AppKeyboardShortcutCommand,
-  type AppKeyboardShortcutCommandPlan,
-  type AppKeyboardShortcutCommandPlanOptions,
+import type {
+  AppKeyboardShortcutCommand,
+  AppKeyboardShortcutCommandPlan,
+  AppKeyboardShortcutCommandPlanOptions,
 } from "./appKeyboardShortcutCommandTypes.js";
 import { createInputFocusActions } from "./appKeyboardShortcutFocusActions.js";
 import { isPreviewShortcutKey } from "./appKeyboardShortcutHelpers.js";
@@ -24,7 +24,7 @@ import {
   hasOpenAppTransientSurfaceElement,
   isAppTransientSurfaceOpen,
 } from "./appKeyboardShortcutSurfaceGuards.js";
-import { type AppKeyboardShortcutListenerOptions } from "./appKeyboardShortcutTypes.js";
+import type { AppKeyboardShortcutListenerOptions } from "./appKeyboardShortcutTypes.js";
 export type { AppKeyboardShortcutCommandPlanEvent } from "./appKeyboardShortcutCommandTypes.js";
 
 export function createAppKeyboardShortcutListener(

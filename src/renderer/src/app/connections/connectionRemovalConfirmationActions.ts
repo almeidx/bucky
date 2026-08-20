@@ -1,11 +1,7 @@
-import {
-  type BrowseTabState,
-  type ConnectionId,
-  type RendererSnapshot,
-} from "../../../../shared/types.js";
-import { type ConnectionSelectionSource } from "../../state/dialogSources.js";
+import type { BrowseTabState, ConnectionId, RendererSnapshot } from "../../../../shared/types.js";
+import type { ConnectionSelectionSource } from "../../state/dialogSources.js";
 import { isActiveConnectionSelectionSource } from "../../utils/appHelpers.js";
-import { type ConnectionRemovalActionRunnerOptions } from "./connectionRemovalActionTypes.js";
+import type { ConnectionRemovalActionRunnerOptions } from "./connectionRemovalActionTypes.js";
 import { clearActiveConnectionSelection } from "./connectionRemovalActiveCleanupActions.js";
 import { connectionRemovalFailedStatus } from "./connectionRemovalStatusState.js";
 

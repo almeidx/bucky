@@ -1,4 +1,4 @@
-import { type NormalizedError } from "../../../../shared/types.js";
+import type { NormalizedError } from "../../../../shared/types.js";
 import { directJumpBucketForPath } from "../../components/dialogs/dialogHelpers.js";
 import { normalizedProviderError } from "../state/appErrorState.js";
 export * from "./directJumpObjectPageState.js";

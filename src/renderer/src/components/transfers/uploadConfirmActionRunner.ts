@@ -1,13 +1,13 @@
-import { type BuckyApi } from "../../../../preload/api.js";
+import type { BuckyApi } from "../../../../preload/api.js";
 import { formatCount } from "../../../../shared/model.js";
-import { type BrowseTabState } from "../../../../shared/types.js";
+import type { BrowseTabState } from "../../../../shared/types.js";
 import { mergeRows } from "../../app/state/appCollectionState.js";
-import {
-  type DialogState,
-  type DialogStateUpdater,
-  type UploadDialogState,
+import type {
+  DialogState,
+  DialogStateUpdater,
+  UploadDialogState,
 } from "../../state/dialogStore.js";
-import { type ObjectPageState, type ObjectPageUpdater } from "../../state/objectPageStore.js";
+import type { ObjectPageState, ObjectPageUpdater } from "../../state/objectPageStore.js";
 import {
   isActiveDialogSource,
   isSameUploadDialog,
@@ -15,7 +15,7 @@ import {
 } from "../../utils/appHelpers.js";
 import { optimisticUploadRows } from "./uploadPathHelpers.js";
 import { uploadStartFailedObjectPage, uploadStartRequest } from "./uploadRequestState.js";
-import { type UploadStaleGuards } from "./uploadStaleGuards.js";
+import type { UploadStaleGuards } from "./uploadStaleGuards.js";
 
 export type UploadConfirmActionApi = Pick<BuckyApi, "startUpload">;
 

@@ -1,16 +1,16 @@
-import { type ReactElement } from "react";
-import { type LoadDialogState, type TransferDialogState } from "../../state/dialogState.js";
+import type { ReactElement } from "react";
+import type { LoadDialogState, TransferDialogState } from "../../state/dialogState.js";
 import { ConnectionScopedDialogContent } from "./ConnectionScopedDialogContent.js";
 import {
   DownloadDialogAdapter,
   RowCeilingDialogAdapter,
   UploadDialogAdapter,
 } from "./DialogContentAdapters.js";
-import {
-  type ActiveDialogState,
-  type DialogRendererContentProps,
-  type LoadDialogContentProps as LoadDialogActions,
-  type TransferDialogContentProps as TransferDialogActions,
+import type {
+  ActiveDialogState,
+  DialogRendererContentProps,
+  LoadDialogContentProps as LoadDialogActions,
+  TransferDialogContentProps as TransferDialogActions,
 } from "./DialogRenderer.types.js";
 import { LoadAllDialog } from "./LoadAllDialog.js";
 import { ObjectDialogContent } from "./ObjectDialogContent.js";

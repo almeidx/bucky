@@ -1,8 +1,8 @@
-import { type BuckyApi } from "../../../../preload/api.js";
-import { type ImportCandidate, type RendererSnapshot } from "../../../../shared/types.js";
+import type { BuckyApi } from "../../../../preload/api.js";
+import type { ImportCandidate, RendererSnapshot } from "../../../../shared/types.js";
 import { requiresImportHttpWarning } from "../../components/connections/connectionHelpers.js";
-import { type DialogState, type DialogStateUpdater } from "../../state/dialogStore.js";
-import { type ObjectPageUpdater } from "../../state/objectPageStore.js";
+import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
+import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
 import { isPlaintextConsentRequiredError } from "./connectionEditorFailureState.js";
 import {
   connectionImportFailedStatus,

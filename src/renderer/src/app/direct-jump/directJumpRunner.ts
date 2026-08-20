@@ -1,14 +1,14 @@
-import {
-  type AppState,
-  type BrowseTabState,
-  type ConnectionId,
-  type DirectJumpResult,
+import type {
+  AppState,
+  BrowseTabState,
+  ConnectionId,
+  DirectJumpResult,
 } from "../../../../shared/types.js";
-import { type DialogSource } from "../../state/dialogSources.js";
+import type { DialogSource } from "../../state/dialogSources.js";
 import { dialogSourceFromTab } from "../../utils/appHelpers.js";
 import { isFreshDirectJump, isFreshReturnedDirectJumpState } from "./directJumpFreshnessGuards.js";
 import { applyResolvedDirectJumpUi } from "./directJumpResolvedUi.js";
-import { type DirectJumpResultPlan } from "./directJumpResultPlanState.js";
+import type { DirectJumpResultPlan } from "./directJumpResultPlanState.js";
 import {
   directJumpFailurePlan,
   directJumpResultPlan,
@@ -16,10 +16,7 @@ import {
   failedDirectJumpTabUpdateObjectPage,
   resolvingDirectJumpObjectPage,
 } from "./directJumpState.js";
-import {
-  type DirectJumpRetryOptions,
-  type DirectJumpRunnerDependencies,
-} from "./directJumpTypes.js";
+import type { DirectJumpRetryOptions, DirectJumpRunnerDependencies } from "./directJumpTypes.js";
 
 export async function runDirectJumpFromTab(
   tab: BrowseTabState,

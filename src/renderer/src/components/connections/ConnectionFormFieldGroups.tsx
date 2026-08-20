@@ -1,6 +1,6 @@
 import { ShieldAlert } from "lucide-react";
 import { ReactElement } from "react";
-import { type ConnectionMetadata } from "../../../../shared/types.js";
+import type { ConnectionMetadata } from "../../../../shared/types.js";
 import { Alert, AlertDescription } from "../ui/alert.js";
 import {
   Field,
@@ -21,10 +21,10 @@ import { ConnectionProviderField } from "./ConnectionProviderField.js";
 import { ConnectionRegionField } from "./ConnectionRegionField.js";
 import { ConnectionSecuritySection } from "./ConnectionSecuritySection.js";
 import { ConnectionSessionCredentialFields } from "./ConnectionSessionCredentialFields.js";
-import { type ProviderTemplateFieldUpdates } from "./connectionFormInitialState.js";
-import { type ConnectionFormValues } from "./connectionFormTypes.js";
-import { type ConnectionFormViewState } from "./connectionFormViewState.js";
-import { type ConnectionFormApi } from "./useConnectionForm.js";
+import type { ProviderTemplateFieldUpdates } from "./connectionFormInitialState.js";
+import type { ConnectionFormValues } from "./connectionFormTypes.js";
+import type { ConnectionFormViewState } from "./connectionFormViewState.js";
+import type { ConnectionFormApi } from "./useConnectionForm.js";
 
 interface ConnectionFormFieldGroupsProps {
   connection?: ConnectionMetadata;

@@ -7,19 +7,19 @@ import {
 } from "../../state/contextMenuStore.js";
 import { setDialog } from "../../state/dialogStore.js";
 import { dismissWarning } from "../../state/transferActivityStore.js";
-import { type AppInteractionEffectsOptions } from "../effects/appInteractionEffectTypes.js";
+import type { AppInteractionEffectsOptions } from "../effects/appInteractionEffectTypes.js";
 import { useAppInteractionEffects } from "../effects/useAppInteractionEffects.js";
-import { type AppControllerActionsOptions } from "./appControllerActionTypes.js";
-import { type AppControllerCoreActionsOptions } from "./appControllerCoreActionTypes.js";
-import { type AppControllerDomainActionsOptions } from "./appControllerDomainActionTypes.js";
-import {
-  type AppControllerShellActions,
-  type AppControllerShellActionsInput,
+import type { AppControllerActionsOptions } from "./appControllerActionTypes.js";
+import type { AppControllerCoreActionsOptions } from "./appControllerCoreActionTypes.js";
+import type { AppControllerDomainActionsOptions } from "./appControllerDomainActionTypes.js";
+import type {
+  AppControllerShellActions,
+  AppControllerShellActionsInput,
 } from "./appControllerShellActionTypes.js";
 import { buildShellWorkspaceActions } from "./appControllerShellWorkspaceActionSection.js";
-import {
-  type AppControllerSurfaceActions,
-  type AppControllerSurfaceActionsOptions,
+import type {
+  AppControllerSurfaceActions,
+  AppControllerSurfaceActionsOptions,
 } from "./appControllerSurfaceActionTypes.js";
 import { buildSurfaceCommandActions } from "./appControllerSurfaceInteractionCommandInputs.js";
 import { buildSurfaceNavigationActions } from "./appControllerSurfaceInteractionNavigationInputs.js";

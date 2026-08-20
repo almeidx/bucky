@@ -1,5 +1,5 @@
 import { useStore } from "@tanstack/react-form";
-import { type ReactElement } from "react";
+import type { ReactElement } from "react";
 import { formatCount } from "../../../../shared/model.js";
 import type { RowCeilingDialogState } from "../../state/dialogState.js";
 import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";

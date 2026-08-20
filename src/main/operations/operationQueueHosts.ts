@@ -1,5 +1,5 @@
-import { type OperationQueueHostContext } from "./operationQueueHostContext.js";
-import { type OperationQueueRetryHost } from "./operationQueueRetryTypes.js";
+import type { OperationQueueHostContext } from "./operationQueueHostContext.js";
+import type { OperationQueueRetryHost } from "./operationQueueRetryTypes.js";
 import {
   createDownloadOperationHost,
   createUploadOperationHost,

@@ -1,8 +1,8 @@
 import { useStore } from "@tanstack/react-form";
 import { Check } from "lucide-react";
-import { type ReactElement } from "react";
-import { type ObjectRow, type RemoteConflictPolicy } from "../../../../shared/types.js";
-import { type RenameDialogState } from "../../state/dialogStore.js";
+import type { ReactElement } from "react";
+import type { ObjectRow, RemoteConflictPolicy } from "../../../../shared/types.js";
+import type { RenameDialogState } from "../../state/dialogStore.js";
 import { DescriptionList } from "../DescriptionList.js";
 import { PreviewItemList } from "../PreviewItemList.js";
 import { Alert, AlertDescription } from "../ui/alert.js";

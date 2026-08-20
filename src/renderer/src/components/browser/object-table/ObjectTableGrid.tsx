@@ -11,7 +11,7 @@ import {
 import { ObjectTableGridTable, type ObjectTableGridTableProps } from "./ObjectTableGridTable.js";
 import { ObjectTableSortHeaderTable } from "./ObjectTableSortHeaderTable.js";
 import { objectRowElementId, objectTableCellElementId } from "./objectTableRowPresentationModel.js";
-import { type ObjectTableSortColumn } from "./objectTableTypes.js";
+import type { ObjectTableSortColumn } from "./objectTableTypes.js";
 
 interface ObjectTableGridProps extends Omit<
   ObjectTableGridTableProps,

@@ -1,5 +1,5 @@
 import { createStore, useSelector } from "@tanstack/react-store";
-import { type ObjectRow } from "../../../shared/types.js";
+import type { ObjectRow } from "../../../shared/types.js";
 
 export interface ObjectPageState {
   rows: ObjectRow[];

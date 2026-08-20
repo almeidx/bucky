@@ -1,5 +1,5 @@
 import { createStore, useSelector } from "@tanstack/react-store";
-import { type BucketSummary } from "../../../shared/types.js";
+import type { BucketSummary } from "../../../shared/types.js";
 
 export interface BucketListNotice {
   kind: "loading" | "error";

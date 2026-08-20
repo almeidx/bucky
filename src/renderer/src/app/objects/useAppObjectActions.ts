@@ -1,8 +1,4 @@
-import {
-  type BrowseTabState,
-  type HeadObjectDetails,
-  type ObjectRow,
-} from "../../../../shared/types.js";
+import type { BrowseTabState, HeadObjectDetails, ObjectRow } from "../../../../shared/types.js";
 import { matchingInspectorDetails } from "../../components/browser/details/inspectorSelectionModel.js";
 import {
   type InspectorPanelActionsOptions,
@@ -16,8 +12,8 @@ import {
   type ObjectDetailsRequestState,
   useObjectDetailsRequest,
 } from "../../state/requestLifecycleStore.js";
-import { type AppObjectActions, type AppObjectActionsOptions } from "./appObjectActionTypes.js";
-import { type AppObjectOperationActions } from "./appObjectOperationActionTypes.js";
+import type { AppObjectActions, AppObjectActionsOptions } from "./appObjectActionTypes.js";
+import type { AppObjectOperationActions } from "./appObjectOperationActionTypes.js";
 import { useAppObjectOperationActions } from "./useAppObjectOperationActions.js";
 
 export function useAppObjectActions(options: AppObjectActionsOptions): AppObjectActions {

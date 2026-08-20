@@ -14,13 +14,13 @@ import {
   type AppConnectionActions,
   useAppConnectionActions,
 } from "../connections/useAppConnectionActions.js";
-import { type AppObjectActions } from "../objects/appObjectActionTypes.js";
+import type { AppObjectActions } from "../objects/appObjectActionTypes.js";
 import { useAppObjectActions } from "../objects/useAppObjectActions.js";
 import {
   type AppTransferActions,
   useAppTransferActions,
 } from "../transfers/useAppTransferActions.js";
-import { type AppControllerDomainActionsOptions } from "./appControllerDomainActionTypes.js";
+import type { AppControllerDomainActionsOptions } from "./appControllerDomainActionTypes.js";
 import { buildDomainObjectActionsOptions } from "./appControllerDomainObjectActionInputs.js";
 
 export interface AppControllerDomainActions {

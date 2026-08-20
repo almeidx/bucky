@@ -1,8 +1,8 @@
-import { type KeyboardEvent, type RefObject } from "react";
-import { type BrowseTabState, type ObjectRow } from "../../../../../shared/types.js";
-import {
-  type ObjectSelectionCleanupActions,
-  type ObjectSelectionFocusActions,
+import type { KeyboardEvent, RefObject } from "react";
+import type { BrowseTabState, ObjectRow } from "../../../../../shared/types.js";
+import type {
+  ObjectSelectionCleanupActions,
+  ObjectSelectionFocusActions,
 } from "./objectSelectionControllerTypes.js";
 import { createObjectSelectionKeyboardActions } from "./objectSelectionKeyboardActions.js";
 import { createObjectSelectionKeyboardEventHandler } from "./objectSelectionKeyboardEventHandler.js";

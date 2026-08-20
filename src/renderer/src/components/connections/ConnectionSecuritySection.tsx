@@ -1,4 +1,4 @@
-import { type ReactElement } from "react";
+import type { ReactElement } from "react";
 import {
   Field,
   FieldDescription,
@@ -9,7 +9,7 @@ import {
 } from "../ui/field.js";
 import { Input } from "../ui/input.js";
 import { ConnectionSecurityCheckFields } from "./ConnectionSecurityCheckFields.js";
-import { type ConnectionFormApi } from "./useConnectionForm.js";
+import type { ConnectionFormApi } from "./useConnectionForm.js";
 
 interface ConnectionSecuritySectionProps {
   form: ConnectionFormApi;

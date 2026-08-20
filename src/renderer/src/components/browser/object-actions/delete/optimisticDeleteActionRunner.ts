@@ -1,13 +1,13 @@
-import { type HeadObjectDetails } from "../../../../../../shared/types.js";
-import { type DialogSource } from "../../../../state/dialogSources.js";
-import { type ObjectDetailsUpdater } from "../../../../state/objectDetailsStore.js";
-import { type ObjectPageUpdater } from "../../../../state/objectPageStore.js";
+import type { HeadObjectDetails } from "../../../../../../shared/types.js";
+import type { DialogSource } from "../../../../state/dialogSources.js";
+import type { ObjectDetailsUpdater } from "../../../../state/objectDetailsStore.js";
+import type { ObjectPageUpdater } from "../../../../state/objectPageStore.js";
 import { isActiveDialogSource } from "../../../../utils/appHelpers.js";
-import { type ObjectDetailsActions } from "../../details/useObjectDetailsActions.js";
-import {
-  type FocusUpdater,
-  type OptimisticDeleteActions,
-  type OptimisticDeleteActionsOptions,
+import type { ObjectDetailsActions } from "../../details/useObjectDetailsActions.js";
+import type {
+  FocusUpdater,
+  OptimisticDeleteActions,
+  OptimisticDeleteActionsOptions,
 } from "./optimisticDeleteActionTypes.js";
 import { persistOptimisticDeleteSelection } from "./optimisticDeleteSelectionPersistence.js";
 import {

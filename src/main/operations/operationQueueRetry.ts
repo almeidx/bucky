@@ -1,17 +1,14 @@
 import { SINGLE_COPY_LIMIT_BYTES } from "../../shared/constants.js";
-import {
-  type OperationId,
-  type OperationReport,
-  type RenamePlan,
-  type RenamePlanItem,
-  type TransferId,
-  type TransferItem,
+import type {
+  OperationId,
+  OperationReport,
+  RenamePlan,
+  RenamePlanItem,
+  TransferId,
+  TransferItem,
 } from "../../shared/types.js";
 import { runDownloadTransferRetry } from "./operationQueueDownloadOperation.js";
-import {
-  type OperationQueueRetryHost,
-  type OperationRetryContext,
-} from "./operationQueueRetryTypes.js";
+import type { OperationQueueRetryHost, OperationRetryContext } from "./operationQueueRetryTypes.js";
 import { runUploadOperation, runUploadTransferRetry } from "./operationQueueUploadOperation.js";
 import { uploadRetryItemsFromFailedDetails } from "./operationQueueUploadRetryItems.js";
 

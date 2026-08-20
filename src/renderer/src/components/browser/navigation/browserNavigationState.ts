@@ -1,11 +1,7 @@
-import { type BuckyApi } from "../../../../../preload/api.js";
-import {
-  type AppState,
-  type BrowseTabState,
-  type RendererSnapshot,
-} from "../../../../../shared/types.js";
-import { type DialogSource } from "../../../state/dialogSources.js";
-import { type ObjectPageState, type ObjectPageUpdater } from "../../../state/objectPageStore.js";
+import type { BuckyApi } from "../../../../../preload/api.js";
+import type { AppState, BrowseTabState, RendererSnapshot } from "../../../../../shared/types.js";
+import type { DialogSource } from "../../../state/dialogSources.js";
+import type { ObjectPageState, ObjectPageUpdater } from "../../../state/objectPageStore.js";
 import {
   dialogSourceFromTab,
   isActiveDialogSource,

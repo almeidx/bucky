@@ -1,13 +1,13 @@
 import { Check } from "lucide-react";
-import { type ReactElement } from "react";
-import { type ConnectionScopedDialogState } from "../../state/dialogState.js";
+import type { ReactElement } from "react";
+import type { ConnectionScopedDialogState } from "../../state/dialogState.js";
 import { Button } from "../ui/button.js";
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { Spinner } from "../ui/spinner.js";
 import { ConfirmDeleteBucketDialog } from "./ConfirmDeleteBucketDialog.js";
 import { ConfirmRemoveConnectionDialog } from "./ConfirmRemoveConnectionDialog.js";
 import { ConnectionDialogContent } from "./ConnectionDialogContent.js";
-import { type ConnectionDialogContentProps as ConnectionDialogActions } from "./DialogRenderer.types.js";
+import type { ConnectionDialogContentProps as ConnectionDialogActions } from "./DialogRenderer.types.js";
 import { ManualBucketDialog } from "./ManualBucketDialog.js";
 import { assertNever } from "./dialogContentExhaustive.js";
 import { usePendingDialogAction } from "./usePendingDialogAction.js";

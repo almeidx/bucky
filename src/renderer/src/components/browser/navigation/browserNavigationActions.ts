@@ -1,12 +1,12 @@
-import { type ObjectRow } from "../../../../../shared/types.js";
+import type { ObjectRow } from "../../../../../shared/types.js";
 import { dialogSourceFromTab } from "../../../utils/appHelpers.js";
 import {
   type BrowserNavigationDirection,
   historyNavigationTarget,
 } from "./browserHistoryNavigationTargets.js";
-import {
-  type BrowserNavigationActions,
-  type BrowserNavigationActionsOptions,
+import type {
+  BrowserNavigationActions,
+  BrowserNavigationActionsOptions,
 } from "./browserNavigationActionTypes.js";
 import {
   navigateBrowserUp,

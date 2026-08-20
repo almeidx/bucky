@@ -1,7 +1,7 @@
-import {
-  type ManualBucketActionRunnerOptions,
-  type ManualBucketActions,
-  type ManualBucketDialogOrigin,
+import type {
+  ManualBucketActionRunnerOptions,
+  ManualBucketActions,
+  ManualBucketDialogOrigin,
 } from "./manualBucketActionTypes.js";
 import { createSaveManualBucketAction } from "./manualBucketSaveAction.js";
 import { manualBucketDialogState } from "./manualBucketState.js";

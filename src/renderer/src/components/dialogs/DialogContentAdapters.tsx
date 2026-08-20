@@ -1,6 +1,6 @@
-import { type ReactElement } from "react";
-import { type DialogStateUpdater } from "../../state/dialogStore.js";
-import { type ActiveDialogState, type DialogRendererProps } from "./DialogRenderer.types.js";
+import type { ReactElement } from "react";
+import type { DialogStateUpdater } from "../../state/dialogStore.js";
+import type { ActiveDialogState, DialogRendererProps } from "./DialogRenderer.types.js";
 import { PresignDialog } from "./PresignDialog.js";
 import { RowCeilingDialog } from "./RowCeilingDialog.js";
 import { UploadDialog } from "./UploadDialog.js";

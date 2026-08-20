@@ -1,9 +1,6 @@
-import { type BucketSummary } from "../../../../shared/types.js";
-import { type ConnectionDialogSource } from "../../state/dialogSources.js";
-import {
-  type BucketDeleteActions,
-  type BucketDeleteActionsOptions,
-} from "./bucketDeleteActionTypes.js";
+import type { BucketSummary } from "../../../../shared/types.js";
+import type { ConnectionDialogSource } from "../../state/dialogSources.js";
+import type { BucketDeleteActions, BucketDeleteActionsOptions } from "./bucketDeleteActionTypes.js";
 import { completeBucketDeleteOperation } from "./bucketDeleteCompletionActions.js";
 import { executeBucketDeleteOperation } from "./bucketDeleteOperationActions.js";
 import { createBucketDeleteStaleConfirmationActions } from "./bucketDeleteStaleConfirmationActions.js";

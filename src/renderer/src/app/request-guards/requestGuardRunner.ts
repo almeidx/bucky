@@ -5,7 +5,7 @@ import {
   nextSequencedRequestId,
   resetRequestGuardRefs,
 } from "./requestGuardRefs.js";
-import { type CurrentRef, type RequestGuardsOptions } from "./requestGuardTypes.js";
+import type { CurrentRef, RequestGuardsOptions } from "./requestGuardTypes.js";
 
 export function createRequestGuards({
   setLoadAllRequest,

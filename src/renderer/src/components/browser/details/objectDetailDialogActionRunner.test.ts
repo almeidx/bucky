@@ -11,7 +11,7 @@ import {
   objectSource,
   previewResult,
 } from "./objectDetailDialogActionRunnerTestFixtures.js";
-import { type LoadObjectDetails } from "./objectDetailDialogActionRunnerTestTypes.js";
+import type { LoadObjectDetails } from "./objectDetailDialogActionRunnerTestTypes.js";
 
 type OpenDialog = (actions: ObjectDetailDialogActions, key: string) => Promise<void>;
 

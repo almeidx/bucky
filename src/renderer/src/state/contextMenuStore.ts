@@ -1,6 +1,6 @@
 import { createStore, useSelector } from "@tanstack/react-store";
-import { type BucketSummary, type ObjectRow } from "../../../shared/types.js";
-import { type ConnectionDialogSource, type DialogSource } from "./dialogSources.js";
+import type { BucketSummary, ObjectRow } from "../../../shared/types.js";
+import type { ConnectionDialogSource, DialogSource } from "./dialogSources.js";
 
 export interface ContextMenuState {
   x: number;

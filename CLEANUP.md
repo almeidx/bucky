@@ -37,13 +37,25 @@ Diff across the whole pass: 694 files changed, 9,566 insertions, 11,507 deletion
 LOC falls much less than file count, which is the point: almost everything removed was
 import blocks, export lines and file headers rather than logic.
 
-One caveat on reading the diff: the merge tooling emits combined
-`import { type X, y } from "…"` where the original files had a separate
-`import type { X }` line, so `import type {` falls 3,160 → 2,405 and `import { type`
-rises 31 → 362. Both forms are type-only and erase identically (`verbatimModuleSyntax`
-is off, and oxfmt/oxlint accept either), but it is restyling rather than removal: of the
-338 surviving files this pass touches, **96 differ only in import formatting**. Worth
-skimming past rather than reviewing.
+The merge tooling initially rewrote all-type import statements from
+`import type { X } from "m"` into `import { type X } from "m"`. Those are **not**
+equivalent: under `verbatimModuleSyntax` the first is erased entirely while the second
+degrades to `import {} from "m"` — a side-effect import that evaluates the module.
+Demonstrated with `tsc`:
+
+```
+verbatimModuleSyntax: false        verbatimModuleSyntax: true
+import type { X }  → (erased)      import type { X }  → (erased)
+import { type X }  → (erased)      import { type X }  → import {} from "./m.js"
+```
+
+The flag is off today, so nothing shipped wrong, but leaving 409 statements in a form
+whose meaning depends on a compiler flag is exactly the latent hazard this pass exists to
+remove. All 409 are back to `import type { … }`, and no surviving file now differs from
+`main` only in import formatting (it was 96 before the fix). The 413 genuinely mixed
+`import { …, type X }` statements are untouched and semantically identical under every
+flag setting, since the value binding imports the module anyway — the baseline had 434 of
+those, so that form is the codebase's own convention, not something introduced here.
 
 ### Dependencies
 

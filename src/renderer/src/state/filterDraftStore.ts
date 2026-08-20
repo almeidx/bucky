@@ -1,5 +1,5 @@
 import { createStore, useSelector } from "@tanstack/react-store";
-import { type TabId } from "../../../shared/types.js";
+import type { TabId } from "../../../shared/types.js";
 
 export interface FilterDraft {
   tabId: TabId;

@@ -1,5 +1,5 @@
 import { createStore, useSelector } from "@tanstack/react-store";
-import { type ConnectionId, type TabId } from "../../../shared/types.js";
+import type { ConnectionId, TabId } from "../../../shared/types.js";
 
 export interface OpeningBucketTarget {
   bucket: string;

@@ -1,14 +1,14 @@
-import { type ComponentProps } from "react";
-import { type ObjectRenameActions } from "../browser/object-actions/rename/objectRenameActionTypes.js";
-import { type AppOverlayLayer } from "./AppOverlayLayer.js";
-import { type AppShell } from "./AppShell.js";
-import { type AppWorkspace } from "./AppWorkspace.js";
+import type { ComponentProps } from "react";
+import type { ObjectRenameActions } from "../browser/object-actions/rename/objectRenameActionTypes.js";
+import type { AppOverlayLayer } from "./AppOverlayLayer.js";
+import type { AppShell } from "./AppShell.js";
+import type { AppWorkspace } from "./AppWorkspace.js";
 import { buildAppDialogProps } from "./appDialogProps.js";
-import {
-  type AppShellDialogProps,
-  type AppShellOverlayProps,
-  type AppShellPropsOptions,
-  type AppShellWorkspaceProps,
+import type {
+  AppShellDialogProps,
+  AppShellOverlayProps,
+  AppShellPropsOptions,
+  AppShellWorkspaceProps,
 } from "./appShellPropTypes.js";
 
 type AppShellProps = ComponentProps<typeof AppShell>;

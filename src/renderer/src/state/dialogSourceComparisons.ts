@@ -1,11 +1,11 @@
-import { type BucketSummary } from "../../../shared/types.js";
+import type { BucketSummary } from "../../../shared/types.js";
 import { isSameDialogSource } from "./dialogSourceBaseComparisons.js";
-import { type ConnectionDialogSource } from "./dialogSources.js";
-import {
-  type DialogState,
-  type DownloadDialogState,
-  type RegionMismatchDialogState,
-  type UploadDialogState,
+import type { ConnectionDialogSource } from "./dialogSources.js";
+import type {
+  DialogState,
+  DownloadDialogState,
+  RegionMismatchDialogState,
+  UploadDialogState,
 } from "./dialogState.js";
 import { areBrowseTabsSameLocation, areStringArraysEqual } from "./dialogValueComparisons.js";
 export { isSameDialogSource } from "./dialogSourceBaseComparisons.js";
