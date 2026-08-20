@@ -6,16 +6,16 @@ import {
   isImportCapabilityWarning,
   isSecretStorageCapabilityWarning,
   isSetupOnlyCapabilityWarning,
-} from "../app/state/appCapabilityWarnings.js";
+} from "../components/chrome/statusWarningModel.js";
 import {
   bucketDiscoveryErrorMessage,
   normalizedProviderError,
   objectDetailsErrorMarksBucketError,
   userActionErrorMessage,
 } from "../app/state/appErrorState.js";
-import { stringOrUndefined } from "../app/state/optionalStringState.js";
-import { boundedPresignExpiry } from "../components/dialogs/presignExpiryState.js";
-import { suggestedRowSoftCeiling } from "../components/dialogs/rowSoftCeilingSuggestionState.js";
+import { stringOrUndefined } from "../app/connections/connectionEditorInputState.js";
+import { boundedPresignExpiry } from "../components/dialogs/presignSubmitPlanning.js";
+import { suggestedRowSoftCeiling } from "../components/dialogs/rowSoftCeilingState.js";
 
 const connectionId = "connection-1" as ConnectionId;
 
