@@ -15,12 +15,16 @@ import {
   type AppStoreLifecycle,
   useAppStoreLifecycle,
 } from "../store-lifecycle/useAppStoreLifecycle.js";
+import type { AppInteractionEffectsOptions } from "../effects/appInteractionEffectTypes.js";
 import type { AppControllerActionRefs } from "./appControllerActionTypes.js";
 import { useAppControllerActions } from "./useAppControllerActions.js";
 
 type AppShellProps = ComponentProps<typeof AppShell>;
 
-type AppController =
+// `interactionEffects` is available in both states: the native menu listener has
+// to be registered while the boot screen is up so snapshot-bound commands are
+// received and ignored rather than missed.
+type AppController = { interactionEffects: AppInteractionEffectsOptions } & (
   | {
       kind: "boot";
       isRetrying: boolean;
@@ -29,13 +33,14 @@ type AppController =
   | {
       kind: "ready";
       shellProps: AppShellProps;
-    };
+    }
+);
 
 export function useAppController(): AppController {
   const api = getBuckyApi();
   useThemeModeSync();
   const controllerState = useAppControllerState();
-  const { loadInitialSnapshot, shellActions } = useAppControllerActions({
+  const { interactionEffects, loadInitialSnapshot, shellActions } = useAppControllerActions({
     api,
     browserRequests: controllerState.browserRequests,
     refs: controllerState.refs,
@@ -57,11 +62,12 @@ export function useAppController(): AppController {
   }
 
   if (!controllerState.ready) {
-    return { kind: "boot", isRetrying, onRetry: retryStartup };
+    return { kind: "boot", interactionEffects, isRetrying, onRetry: retryStartup };
   }
 
   return {
     kind: "ready",
+    interactionEffects,
     shellProps: buildAppShellProps({
       refs: controllerState.refs,
       actions: shellActions,

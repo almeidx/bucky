@@ -35,6 +35,7 @@ import {
 } from "./useAppControllerDomainActions.js";
 
 export interface AppControllerActions {
+  interactionEffects: AppInteractionEffectsOptions;
   loadInitialSnapshot(): Promise<void>;
   shellActions: AppControllerShellActions;
 }
@@ -73,6 +74,7 @@ export function useAppControllerActions({
   const { loadInitialSnapshot } = coreActions;
 
   return {
+    interactionEffects: surfaceActions.interactionEffects,
     loadInitialSnapshot,
     shellActions: buildAppControllerShellActions(
       buildAppControllerShellActionsInput(coreActions, domainActions, surfaceActions),
@@ -229,9 +231,10 @@ function useAppControllerSurfaceActions({
     buildSurfaceWorkspaceTopBarActionsOptions(options),
   );
 
-  const paletteActions = useAppInteractionEffects(buildSurfaceInteractionEffectsOptions(options));
+  const interactionEffects = buildSurfaceInteractionEffectsOptions(options);
+  const paletteActions = useAppInteractionEffects(interactionEffects);
 
-  return { paletteActions, workspaceTopBarActions };
+  return { interactionEffects, paletteActions, workspaceTopBarActions };
 }
 
 export function buildSurfaceInteractionEffectsOptions(

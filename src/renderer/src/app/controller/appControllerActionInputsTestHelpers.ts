@@ -58,6 +58,9 @@ export function controllerDomainActions(): AppControllerDomainActions {
 
 export function controllerSurfaceActions(): AppControllerSurfaceActions {
   return {
+    interactionEffects: {
+      marker: "interaction-effects",
+    } as unknown as AppControllerSurfaceActions["interactionEffects"],
     paletteActions: {
       marker: "palette-actions",
     } as unknown as AppControllerSurfaceActions["paletteActions"],

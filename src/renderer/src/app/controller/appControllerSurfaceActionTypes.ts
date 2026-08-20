@@ -22,6 +22,7 @@ export interface AppControllerSurfaceActionsOptions {
 }
 
 export interface AppControllerSurfaceActions {
+  interactionEffects: AppInteractionEffectsOptions;
   paletteActions: PaletteCommandActions;
   workspaceTopBarActions: WorkspaceTopBarActions;
 }
