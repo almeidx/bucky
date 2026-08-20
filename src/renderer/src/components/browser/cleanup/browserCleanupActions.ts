@@ -8,19 +8,19 @@ import { createBrowserObjectDetailsCleanupActions } from "./browserObjectDetails
 
 export interface BrowserCleanupActionsOptions {
   beginObjectDetailsRequest(): number;
-  bucketContextMenuOpen: boolean;
+  bucketContextMenuOpen(): boolean;
   closeContextMenus(): void;
-  contextMenuOpen: boolean;
-  dialogOpen: boolean;
+  contextMenuOpen(): boolean;
+  dialogOpen(): boolean;
   invalidateDirectJumpRequest(): void;
   invalidateLoadAllRequest(): void;
   invalidateObjectDetailsRequest(): void;
   invalidatePageListRequest(): void;
   isCurrentObjectDetailsRequest(requestId: number): boolean;
-  paletteOpen: boolean;
-  previewOpen: boolean;
+  paletteOpen(): boolean;
+  previewOpen(): boolean;
   previewPopoverOpen(): boolean;
-  previewRequestOpen: boolean;
+  previewRequestOpen(): boolean;
   setFocusedRowId(rowId: string | undefined): void;
   setInspector(update: ObjectDetailsUpdater<HeadObjectDetails>): void;
   setObjectDetailsRequest(update: RequestUpdater<ObjectDetailsRequestState>): void;
@@ -96,13 +96,13 @@ export function createBrowserCleanupActions({
 }
 
 export interface BrowserOverlayCleanupGuardsOptions {
-  bucketContextMenuOpen: boolean;
-  contextMenuOpen: boolean;
-  dialogOpen: boolean;
-  paletteOpen: boolean;
-  previewOpen: boolean;
+  bucketContextMenuOpen(): boolean;
+  contextMenuOpen(): boolean;
+  dialogOpen(): boolean;
+  paletteOpen(): boolean;
+  previewOpen(): boolean;
   previewPopoverOpen(): boolean;
-  previewRequestOpen: boolean;
+  previewRequestOpen(): boolean;
 }
 
 export interface BrowserOverlayCleanupGuards {
@@ -120,15 +120,15 @@ export function createBrowserOverlayCleanupGuards({
   previewRequestOpen,
 }: BrowserOverlayCleanupGuardsOptions): BrowserOverlayCleanupGuards {
   function isPreviewOverlayOpen(): boolean {
-    return Boolean(previewOpen || previewRequestOpen || previewPopoverOpen());
+    return Boolean(previewOpen() || previewRequestOpen() || previewPopoverOpen());
   }
 
   function shouldIgnoreHistoryMouseNavigation(): boolean {
     return (
-      dialogOpen ||
-      paletteOpen ||
-      contextMenuOpen ||
-      bucketContextMenuOpen ||
+      dialogOpen() ||
+      paletteOpen() ||
+      contextMenuOpen() ||
+      bucketContextMenuOpen() ||
       isPreviewOverlayOpen()
     );
   }

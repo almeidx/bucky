@@ -62,6 +62,10 @@ export function useObjectPreview(): PreviewResult | undefined {
   return useSelector(objectDetailsStore, (state) => state.preview);
 }
 
+export function isObjectPreviewOpen(): boolean {
+  return Boolean(objectDetailsStore.state.preview);
+}
+
 export function useObjectPreviewOpen(): boolean {
   return useSelector(objectDetailsStore, (state) => Boolean(state.preview));
 }

@@ -131,6 +131,10 @@ export function usePreviewRequest(): PreviewRequestState | undefined {
   return useSelector(requestLifecycleStore, (state) => state.previewRequest);
 }
 
+export function isPreviewRequestOpen(): boolean {
+  return Boolean(requestLifecycleStore.state.previewRequest);
+}
+
 export function usePreviewPending(): boolean {
   return useSelector(requestLifecycleStore, (state) => Boolean(state.previewRequest));
 }

@@ -29,6 +29,10 @@ export function resetDialog(): void {
   dialogStore.actions.resetDialog();
 }
 
+export function isDialogOpen(): boolean {
+  return dialogStore.state.kind !== "none";
+}
+
 export function useDialogState(): DialogState {
   return useSelector(dialogStore);
 }

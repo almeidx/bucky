@@ -11,18 +11,18 @@ import {
 
 interface BrowserCleanupActionsOptions {
   beginObjectDetailsRequest(): number;
-  bucketContextMenuOpen: boolean;
+  bucketContextMenuOpen(): boolean;
   closeContextMenus(): void;
-  contextMenuOpen: boolean;
-  dialogOpen: boolean;
+  contextMenuOpen(): boolean;
+  dialogOpen(): boolean;
   invalidateDirectJumpRequest(): void;
   invalidateLoadAllRequest(): void;
   invalidateObjectDetailsRequest(): void;
   invalidatePageListRequest(): void;
   isCurrentObjectDetailsRequest(requestId: number): boolean;
-  paletteOpen: boolean;
-  previewOpen: boolean;
-  previewRequestOpen: boolean;
+  paletteOpen(): boolean;
+  previewOpen(): boolean;
+  previewRequestOpen(): boolean;
   setFocusedRowId(rowId: string | undefined): void;
   setInspector(update: ObjectDetailsUpdater<HeadObjectDetails>): void;
   setObjectDetailsRequest(update: RequestUpdater<ObjectDetailsRequestState>): void;

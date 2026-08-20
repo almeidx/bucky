@@ -1,6 +1,7 @@
 /* @vitest-environment happy-dom */
 import { act } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { requestLifecycleStore } from "../../state/requestLifecycleStore.js";
 import {
   renderController,
   resetControllerStores,
@@ -19,7 +20,7 @@ describe("useBrowserRequestController cancellation state", () => {
     act(() => {
       result.current.pageList.cancelPageListRequest();
     });
-    expect(result.current.state.pageListRequest).toMatchObject({
+    expect(requestLifecycleStore.state.pageListRequest).toMatchObject({
       canceling: true,
       requestId: firstPageList!.requestId,
     });
@@ -31,7 +32,7 @@ describe("useBrowserRequestController cancellation state", () => {
     act(() => {
       result.current.pageList.finishPageListRequest(firstPageList!);
     });
-    expect(result.current.state.pageListRequest).toMatchObject({
+    expect(requestLifecycleStore.state.pageListRequest).toMatchObject({
       canceling: false,
       requestId: secondPageList!.requestId,
     });
@@ -44,7 +45,7 @@ describe("useBrowserRequestController cancellation state", () => {
       result.current.loadAll.setLoadAllPageRequest(firstLoadAll, "load-all-1", 3);
       result.current.loadAll.cancelLoadAllRequest();
     });
-    expect(result.current.state.loadAllRequest).toEqual({
+    expect(requestLifecycleStore.state.loadAllRequest).toEqual({
       canceling: true,
       loadedCount: 3,
       requestId: "load-all-1",
@@ -58,7 +59,7 @@ describe("useBrowserRequestController cancellation state", () => {
       result.current.loadAll.setLoadAllPageRequest(secondLoadAll, "load-all-2", 5);
       result.current.loadAll.finishLoadAllRequest(firstLoadAll!);
     });
-    expect(result.current.state.loadAllRequest).toEqual({
+    expect(requestLifecycleStore.state.loadAllRequest).toEqual({
       canceling: false,
       loadedCount: 5,
       requestId: "load-all-2",

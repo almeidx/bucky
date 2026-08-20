@@ -62,6 +62,10 @@ export function resetCommandPalette(): void {
   commandPaletteStore.actions.resetCommandPalette();
 }
 
+export function isCommandPaletteOpen(): boolean {
+  return commandPaletteStore.state.open;
+}
+
 export function useCommandPaletteOpen(): boolean {
   return useSelector(commandPaletteStore, (state) => state.open);
 }
