@@ -14,16 +14,17 @@ one concern each.
 
 | Area            | Before | After | Δ        |
 | --------------- | -----: | ----: | -------- |
-| `src/main`      |    361 |   315 | −46      |
-| `src/renderer`  |   1440 |  1136 | −304     |
-| `src/shared`    |     35 |    36 | +1       |
-| `src/preload`   |     21 |    21 | —        |
-| **`src` total** |   1857 |  1508 | **−349** |
+| `src/main`      |    361 |   310 | −51      |
+| `src/renderer`  |   1440 |  1127 | −313     |
+| `src/shared`    |     35 |    34 | −1       |
+| `src/preload`   |     21 |    20 | −1       |
+| `src/test`      |     14 |    13 | −1       |
+| **`src` total** |   1871 |  1504 | **−367** |
 
-Non-test source files 1412 → 1063 (−349). Test files: 418, unchanged. Source files under
-25 lines: 316 → 145. Pure re-export barrel modules: 108 → 20.
+Non-test source files 1412 → 1045 (−367). Test files: 418, unchanged. Source files under
+25 lines: 316 → 145. **Pure re-export barrel modules: 108 → 2.**
 
-Diff across the whole pass: 694 files changed, 9,566 insertions, 11,507 deletions.
+Diff across the whole pass: 914 files changed, 10,338 insertions, 12,175 deletions.
 
 ### Lines
 
@@ -172,16 +173,33 @@ The merge surfaced one real bug-in-waiting: `THEME_MODE_STORAGE_KEY` was declare
 identically in two files of the theme family. Now one declaration, same `"bucky.themeMode"`
 value.
 
-### Barrels: 108 → 20
+### Barrels: 108 → 2
 
-51 modules containing nothing but `export … from` lines stood between one or two call sites
-and the modules that actually define the symbols. Each call site now imports from the
-defining module and the barrel is gone; barrel-of-barrel chains were collapsed in dependency
-order so no intermediate hop survives.
+106 modules containing nothing but `export … from` lines stood between call sites and the
+modules that actually define the symbols. Each call site now imports from the defining
+module; barrel-of-barrel chains were collapsed in dependency order so no intermediate hop
+survives.
 
-The 20 survivors are genuine layer surfaces with wide use — `shared/types.ts` (907
-importers), `shared/model.ts` (112), `utils/appHelpers.ts` (96), `s3Adapter.ts` (43), and the
-per-store modules. Collapsing those would rewrite hundreds of imports for no gain.
+The cost of removing even the wide ones was far lower than the importer counts suggest,
+because most importers were already pulling names that all came from a single module behind
+the barrel. `shared/model.ts` had 110 importers and needed 20 extra import statements;
+`s3Adapter.ts` (43 importers), `state/dialogSourceHelpers.ts` and
+`dialogs/objectDetailSubmitActionRunner.ts` needed none at all. Across the last 17, 74 extra
+import statements against 18 deleted files — **net 278 fewer lines**.
+
+`s3Adapter.ts` was handled differently: it existed only to give `s3AdapterFacade.ts` a nicer
+name, so the facade now carries that name directly and the hop disappears without renaming
+anything at a call site.
+
+Two remain, both deliberate:
+
+| Barrel                    | Importers | Cost to inline         | Why it stays                                                                                                                                                                                                  |
+| ------------------------- | --------: | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shared/types.ts`         |       839 | +578 import statements | `export type *` over six type modules. Type-only, so it compiles to nothing — no runtime indirection at all. Inlining touches more files than the rest of this branch combined and belongs in its own change. |
+| `test/appTestHarness.tsx` |       138 | +193 import statements | Test scaffolding only. Every importer is a test file; splitting it makes each one name up to four harness modules.                                                                                            |
+
+Neither is load-bearing — both are one mechanical pass away from gone if that trade looks
+different to you.
 
 ### Single-consumer micro-modules: 249 folded in
 

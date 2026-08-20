@@ -68,10 +68,12 @@ nothing in the fast test loop touches.
   `*TestHarness.ts` hold shared test scaffolding, not tests themselves. A concern is not
   a function: a helper used by exactly one other module belongs _in_ that module, not in a
   file of its own. Split one out when a second consumer appears, not before.
-- Re-export barrels are not the way modules are reached here. Import from the module that
-  declares the symbol. The few surviving aggregate modules (`shared/types.ts`,
-  `shared/model.ts`, `renderer/src/utils/appHelpers.ts`, each `state/*Store.ts`) are the
-  layer's public surface, not indirection to add to.
+- Re-export barrels are not the way modules are reached here: import from the module that
+  declares the symbol, and do not add a module whose whole content is `export … from`.
+  Exactly two aggregates survive, both by decision rather than accident — `shared/types.ts`
+  (type-only, so it compiles away) and `test/appTestHarness.tsx` (test scaffolding). The
+  `state/*Store.ts` modules are not barrels; each one now declares its store, actions and
+  selectors directly.
 - Cross-cutting primitives live in one place: `shared/guards.ts` (`isRecord`),
   `main/storage/fsErrors.ts` (`isMissingFileError`, `lstatIfExists`),
   `main/ipc/ipcInputPrimitives.ts` (the IPC input normalizers),
