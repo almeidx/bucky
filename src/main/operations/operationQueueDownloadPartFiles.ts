@@ -68,7 +68,7 @@ export async function unregisterMissingTransferPartFile(
   }
 }
 
-function partPathForDestination(destination: string): string {
+export function partPathForDestination(destination: string): string {
   return destination + ".part";
 }
 

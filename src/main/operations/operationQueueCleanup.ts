@@ -3,6 +3,7 @@ import type { TransferItem } from "../../shared/types.js";
 import type { Logger } from "../logging/logger.js";
 import { isMissingFileError } from "../storage/fsErrors.js";
 import type { DownloadPartialRegistry } from "./operationQueueDownloadRunner.js";
+import { partPathForDestination } from "./operationQueueDownloadPartFiles.js";
 
 interface CleanupIncompleteDownloadPartFilesInput {
   transfers: readonly TransferItem[];
@@ -44,8 +45,4 @@ export async function cleanupIncompleteDownloadPartFiles({
     }
   }
   return removed;
-}
-
-function partPathForDestination(destination: string): string {
-  return destination + ".part";
 }
