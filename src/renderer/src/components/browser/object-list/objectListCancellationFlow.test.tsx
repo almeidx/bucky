@@ -5,12 +5,7 @@ import { act, screen, waitFor } from "@testing-library/react";
 import { userEvent, type UserEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
-import {
-  deferred,
-  installAppTestHooks,
-  nextTick,
-  renderWithMockApi,
-} from "../../../test/appTestHarness.js";
+import { installAppTestHooks, nextTick, renderWithMockApi } from "../../../test/appTestHarness.js";
 import {
   lateNextPageResult,
   startCancelableNextPage,
@@ -90,7 +85,7 @@ async function startNextPageCancellation(
 async function startLoadAllCancellation(
   apiOverrides: Partial<BuckyApi> = {},
 ): Promise<CancelableRun> {
-  const nextPage = deferred<ListPrefixResult>();
+  const nextPage = Promise.withResolvers<ListPrefixResult>();
   const listPrefix = createCancelableLoadAllListPrefix(nextPage);
   const { api } = await renderWithMockApi({ api: { ...apiOverrides, listPrefix } });
   const { requestId, user } = await startCancelableLoadAll(listPrefix);
@@ -235,12 +230,12 @@ describe.each(cancelEntryPoints)("object list $entryPoint cancellation", (scenar
 describe("object list manual refresh cancellation", () => {
   async function startRefreshCancellation(): Promise<{
     api: BuckyApi;
-    refreshResult: ReturnType<typeof deferred<ListPrefixResult>>;
+    refreshResult: PromiseWithResolvers<ListPrefixResult>;
     refreshButton: HTMLElement;
     requestId: string | undefined;
     user: UserEvent;
   }> {
-    const refreshResult = deferred<ListPrefixResult>();
+    const refreshResult = Promise.withResolvers<ListPrefixResult>();
     const listPrefix = vi
       .fn<BuckyApi["listPrefix"]>()
       .mockResolvedValueOnce(prefixResult([startupRow("initial.log", 1)]))

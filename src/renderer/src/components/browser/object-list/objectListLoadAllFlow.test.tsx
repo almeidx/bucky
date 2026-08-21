@@ -7,7 +7,6 @@ import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
 import {
   connectionId,
-  deferred,
   installAppTestHooks,
   renderWithMockApi,
 } from "../../../test/appTestHarness.js";
@@ -27,7 +26,7 @@ import {
 
 installAppTestHooks();
 
-type StaleNextPage = ReturnType<typeof deferred<ListPrefixResult>>;
+type StaleNextPage = PromiseWithResolvers<ListPrefixResult>;
 
 const staleContinuationCases = [
   {
@@ -108,7 +107,7 @@ describe("object list prefix load-all continuation", () => {
   });
 
   it("keeps multi-page load-all progress visible between continuation pages", async () => {
-    const finalPage = deferred<ListPrefixResult>();
+    const finalPage = Promise.withResolvers<ListPrefixResult>();
     const listPrefix = vi.fn<BuckyApi["listPrefix"]>(async (request) => {
       if (request.continuationToken === "page-3") {
         return finalPage.promise;
@@ -187,7 +186,7 @@ describe("object list prefix load-all continuation", () => {
 
 describe("object list prefix load-all context guards", () => {
   it("ignores stale load-all responses after a direct path jump", async () => {
-    const nextPage = deferred<ListPrefixResult>();
+    const nextPage = Promise.withResolvers<ListPrefixResult>();
     const listPrefix = vi.fn<BuckyApi["listPrefix"]>(async (request) => {
       if (request.continuationToken) {
         return nextPage.promise;

@@ -6,7 +6,6 @@ import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { RendererSnapshot } from "../../../../shared/types.js";
 import {
-  deferred,
   emitNativeMenuCommand,
   installAppTestHooks,
   makeSnapshot,
@@ -112,7 +111,7 @@ describe("Bucky renderer startup flow", () => {
     });
 
     it("ignores stale StrictMode startup snapshot resolutions", async () => {
-      const staleSnapshotRequest = deferred<RendererSnapshot>();
+      const staleSnapshotRequest = Promise.withResolvers<RendererSnapshot>();
       const staleSnapshot = makeSnapshot(makeState({ connectionId: undefined, bucket: undefined }));
       const currentSnapshot = makeSnapshot(
         makeState({ connectionId: undefined, bucket: undefined, prefix: "current/" }),

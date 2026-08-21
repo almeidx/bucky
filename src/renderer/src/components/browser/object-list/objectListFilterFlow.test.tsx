@@ -7,7 +7,6 @@ import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
 import type { AppState } from "../../../../../shared/types.js";
 import {
-  deferred,
   installAppTestHooks,
   makeState,
   nextTick,
@@ -24,7 +23,7 @@ const viewStateChangedMessage = "View state changed. Repeat the action to contin
 const stalePendingFilterCases = [
   {
     name: "does not apply loaded-row filters after active tab changes during persistence",
-    settle: async (filterUpdate: ReturnType<typeof deferred<AppState>>) => {
+    settle: async (filterUpdate: PromiseWithResolvers<AppState>) => {
       filterUpdate.resolve(makeState({ filterText: "readme" }));
       await filterUpdate.promise;
     },
@@ -32,7 +31,7 @@ const stalePendingFilterCases = [
   },
   {
     name: "does not surface filter persistence failures after active tab changes",
-    settle: async (filterUpdate: ReturnType<typeof deferred<AppState>>) => {
+    settle: async (filterUpdate: PromiseWithResolvers<AppState>) => {
       filterUpdate.reject(new Error("State store unavailable."));
       await filterUpdate.promise.catch(() => undefined);
     },
@@ -53,7 +52,7 @@ describe("object list filter loaded rows flow", () => {
     );
 
     const filterInput = screen.getByLabelText("Toolbar filter loaded rows");
-    const filterUpdate = deferred<AppState>();
+    const filterUpdate = Promise.withResolvers<AppState>();
     vi.mocked(api.updateTab).mockClear();
     vi.mocked(api.updateTab).mockImplementationOnce(() => filterUpdate.promise);
     vi.useFakeTimers();

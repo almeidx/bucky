@@ -9,7 +9,6 @@ import type { RendererSnapshot } from "../../../../../../shared/types.js";
 import {
   chooseInspectorAction,
   connectionId,
-  deferred,
   installAppTestHooks,
   makeActiveTabSwitchSnapshot,
   makeState,
@@ -93,7 +92,7 @@ describe("object operation dialog stale flow", () => {
 
   it("does not surface rename start failures after active tab changes during start", async () => {
     let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
-    const renameStart = deferred<Awaited<ReturnType<BuckyApi["startRename"]>>>();
+    const renameStart = Promise.withResolvers<Awaited<ReturnType<BuckyApi["startRename"]>>>();
     const initialState = makeState();
     const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
     const { api } = await renderWithMockApi({

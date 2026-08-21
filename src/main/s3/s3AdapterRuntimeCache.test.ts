@@ -84,7 +84,7 @@ describe("S3AdapterRuntime client cache", () => {
   });
 
   it("restarts a pending client build invalidated before it resolves", async () => {
-    const secretGate = deferred<SecretPayload>();
+    const secretGate = Promise.withResolvers<SecretPayload>();
     const { loadSecret, runtime } = createRuntimeHarness({}, async () => secretGate.promise);
 
     const pending = runtime.bundle(connectionId);
@@ -179,14 +179,6 @@ function createRuntimeHarness(
     },
     warn,
   };
-}
-
-function deferred<T>(): { promise: Promise<T>; resolve(value: T): void } {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((settle) => {
-    resolve = settle;
-  });
-  return { promise, resolve };
 }
 
 function makeConnection(overrides: Partial<ConnectionMetadata>): ConnectionMetadata {

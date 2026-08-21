@@ -7,7 +7,6 @@ import type { NormalizedError } from "../../../../shared/types.js";
 import {
   chooseInspectorAction,
   connectionId,
-  deferred,
   installAppTestHooks,
   makeManifestDetails,
 } from "../../test/appTestHarness.js";
@@ -45,7 +44,7 @@ describe("presign dialog guard flow", () => {
   });
 
   it("does not open presign after active tab changes during detail preflight", async () => {
-    const detailsResult = deferred<Awaited<ReturnType<BuckyApi["headObject"]>>>();
+    const detailsResult = Promise.withResolvers<Awaited<ReturnType<BuckyApi["headObject"]>>>();
     const { api, pushSwitchedSnapshot, user, waitForSnapshotListener } =
       await renderPresignStaleHarness();
     vi.mocked(api.headObject).mockClear();
@@ -89,7 +88,7 @@ describe("presign dialog guard flow", () => {
   });
 
   it("does not apply presigned URL results after active tab changes during generation", async () => {
-    const presignResult = deferred<Awaited<ReturnType<BuckyApi["presign"]>>>();
+    const presignResult = Promise.withResolvers<Awaited<ReturnType<BuckyApi["presign"]>>>();
     const { api, pushSwitchedSnapshot, user, waitForSnapshotListener } =
       await renderPresignStaleHarness({
         api: {

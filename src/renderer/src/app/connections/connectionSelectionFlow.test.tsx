@@ -8,7 +8,6 @@ import type { BuckyApi } from "../../../../preload/api.js";
 import type { AppState, RendererSnapshot } from "../../../../shared/types.js";
 import { chooseSidebarBucketAction } from "../../components/chrome/sidebarBucketActionsTestHelpers.js";
 import {
-  deferred,
   installAppTestHooks,
   makeActiveTabSwitchSnapshot,
   makeState,
@@ -44,7 +43,7 @@ describe("connection selection flow", () => {
     await screen.findByText("manifest.json");
     vi.mocked(api.updateTab).mockClear();
     listBuckets.mockClear();
-    const persistence = deferred<AppState>();
+    const persistence = Promise.withResolvers<AppState>();
     vi.mocked(api.updateTab).mockImplementationOnce(() => persistence.promise);
     process.on("unhandledRejection", onUnhandled);
     try {
@@ -84,7 +83,7 @@ describe("connection selection flow", () => {
 
   it("does not load selected connection buckets after active tab changes during selection", async () => {
     let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
-    const connectionSelection = deferred<AppState>();
+    const connectionSelection = Promise.withResolvers<AppState>();
     const initialState = makeState();
     const connections = twoConnectionConfig();
     const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
@@ -145,7 +144,7 @@ describe("connection selection flow", () => {
   });
 
   it("ignores stale bucket discovery after switching connections", async () => {
-    const stalePrimaryBuckets = deferred<BucketListResult>();
+    const stalePrimaryBuckets = Promise.withResolvers<BucketListResult>();
     let primaryBucketCalls = 0;
     const listBuckets = vi.fn<BuckyApi["listBuckets"]>((id) => {
       if (id === archiveConnectionId) {
@@ -203,8 +202,8 @@ describe("connection selection flow", () => {
   it("keeps pending, discovery failure, retry, and bucket handoff visible in Navigation", async () => {
     stubSidebarOverlayMatchMedia();
     const initialState = makeState();
-    const switchPersistence = deferred<AppState>();
-    const firstArchiveDiscovery = deferred<BucketListResult>();
+    const switchPersistence = Promise.withResolvers<AppState>();
+    const firstArchiveDiscovery = Promise.withResolvers<BucketListResult>();
     let archiveDiscoveryCount = 0;
     const listBuckets = vi.fn(async (connectionId) => {
       if (connectionId !== archiveConnectionId) {

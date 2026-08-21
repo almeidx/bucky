@@ -396,11 +396,11 @@ describe("S3Adapter connection", () => {
   describe("SDK limiter", () => {
     it("bounds direct SDK sends per connection", async () => {
       const adapter = await createAdapter();
-      const gate = deferred();
+      const gate = Promise.withResolvers<void>();
       let active = 0;
       let maxActive = 0;
       let started = 0;
-      const saturated = deferred();
+      const saturated = Promise.withResolvers<void>();
       awsMock.send.mockImplementation(async () => {
         started += 1;
         active += 1;
@@ -435,9 +435,9 @@ describe("S3Adapter connection", () => {
 
     it("keeps direct SDK pools isolated per connection", async () => {
       const adapter = await createAdapter();
-      const primaryGate = deferred();
-      const primarySaturated = deferred();
-      const secondaryStartedSignal = deferred();
+      const primaryGate = Promise.withResolvers<void>();
+      const primarySaturated = Promise.withResolvers<void>();
+      const secondaryStartedSignal = Promise.withResolvers<void>();
       const secondaryConnectionId = "conn-secondary" as ConnectionId;
       let activePrimary = 0;
       let secondaryStarted = false;
@@ -483,14 +483,6 @@ describe("S3Adapter connection", () => {
     });
   });
 });
-
-function deferred(): { promise: Promise<void>; resolve(): void } {
-  let resolve!: () => void;
-  const promise = new Promise<void>((innerResolve) => {
-    resolve = innerResolve;
-  });
-  return { promise, resolve };
-}
 
 function setProxyEnvironment(patch: Record<string, string>): () => void {
   const keys = [

@@ -8,7 +8,6 @@ import type { AppState, RendererSnapshot } from "../../../../shared/types.js";
 import { APP_SIDEBAR_OVERLAY_QUERY } from "../../components/app/useResponsiveAppSidebar.js";
 import {
   connectionId,
-  deferred,
   installAppTestHooks,
   makeActiveTabSwitchSnapshot,
   makeSnapshot,
@@ -75,7 +74,7 @@ describe("bucket selection flow", () => {
     expect(await screen.findByText("example-backups-welcome.txt")).toBeInTheDocument();
     vi.mocked(api.updateTab).mockClear();
     vi.mocked(api.listPrefix).mockClear();
-    const pendingPrefix = deferred<Awaited<ReturnType<typeof listPrefix>>>();
+    const pendingPrefix = Promise.withResolvers<Awaited<ReturnType<typeof listPrefix>>>();
     listPrefix.mockImplementationOnce(() => pendingPrefix.promise);
 
     await user.click(screen.getByLabelText("Open bucket logs"));
@@ -184,7 +183,7 @@ describe("bucket selection flow", () => {
   });
 
   it("does not load selected buckets after active tab changes during selection", async () => {
-    const bucketSelection = deferred<AppState>();
+    const bucketSelection = Promise.withResolvers<AppState>();
     const initialState = makeState();
     const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
     const listPrefix = bucketWelcomeListPrefix();
@@ -225,7 +224,7 @@ describe("bucket selection flow", () => {
 
   it("keeps a failed direct selection available to retry and dismisses after acceptance", async () => {
     installSidebarMatchMedia(true);
-    const persistence = deferred<AppState>();
+    const persistence = Promise.withResolvers<AppState>();
     const listPrefix = bucketWelcomeListPrefix();
     const { api, user } = await renderBucketSelectionReady({
       api: { listBuckets: twoBucketList(), listPrefix },
@@ -300,7 +299,7 @@ describe("bucket selection flow", () => {
     installSidebarMatchMedia(true);
     const initialState = makeState();
     const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
-    const persistence = deferred<AppState>();
+    const persistence = Promise.withResolvers<AppState>();
     const listPrefix = bucketJsonListPrefix();
     const snapshotPush = captureSnapshotPush();
     const { api, user } = await renderBucketSelectionReady({
@@ -337,7 +336,7 @@ describe("bucket selection flow", () => {
 
   it("leaves wide pending and failure announcements to Browser status", async () => {
     installSidebarMatchMedia(false);
-    const persistence = deferred<AppState>();
+    const persistence = Promise.withResolvers<AppState>();
     const listPrefix = bucketJsonListPrefix();
     const { api, user } = await renderBucketSelectionReady({
       api: { listBuckets: twoBucketList(), listPrefix },

@@ -9,7 +9,6 @@ import type { RendererSnapshot } from "../../../../../shared/types.js";
 import {
   chooseInspectorAction,
   connectionId,
-  deferred,
   installAppTestHooks,
   makeActiveTabSwitchSnapshot,
   makeState,
@@ -123,7 +122,7 @@ describe("object selection delete flow", () => {
   });
 
   it("does not open delete confirmations after active tab changes during versioning checks", async () => {
-    const versioning = deferred<string | undefined>();
+    const versioning = Promise.withResolvers<string | undefined>();
     const { api, switchActiveTab, user } = await renderWithTabSwitch({
       bucketVersioning: vi.fn(() => versioning.promise),
     });
@@ -159,7 +158,7 @@ describe("object selection delete flow", () => {
   });
 
   it("does not surface delete start failures after active tab changes during start", async () => {
-    const deleteStart = deferred<Awaited<ReturnType<BuckyApi["startDelete"]>>>();
+    const deleteStart = Promise.withResolvers<Awaited<ReturnType<BuckyApi["startDelete"]>>>();
     const { api, switchActiveTab, user } = await renderWithTabSwitch({
       startDelete: vi.fn(() => deleteStart.promise),
     });

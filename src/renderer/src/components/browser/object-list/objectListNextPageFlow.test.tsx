@@ -6,7 +6,6 @@ import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
 import type { NormalizedError } from "../../../../../shared/types.js";
 import {
-  deferred,
   installAppTestHooks,
   makeScrollableAwayFromEnd,
   makeScrollableNearEnd,
@@ -73,7 +72,7 @@ const nextPageFailureCases = [
 
 describe("object list next-page flow", () => {
   it("prefetches the next page near the list end without duplicate continuation requests", async () => {
-    const nextPage = deferred<ListPrefixResult>();
+    const nextPage = Promise.withResolvers<ListPrefixResult>();
     const listPrefix = pagedListPrefix(() => nextPage.promise);
     await renderWithMockApi({ api: { listPrefix } });
 
@@ -158,7 +157,7 @@ describe("object list next-page recovery flow", () => {
 
 describe("object list next-page stale flow", () => {
   it("ignores next-page prefetch rows after active tab snapshot changes", async () => {
-    const nextPage = deferred<ListPrefixResult>();
+    const nextPage = Promise.withResolvers<ListPrefixResult>();
     const listPrefix = pagedListPrefix(() => nextPage.promise);
     const { switchActiveTab } = await renderWithSnapshotSwitch({ listPrefix });
 

@@ -12,7 +12,6 @@ import type {
 } from "../../../../shared/types.js";
 import {
   connectionId,
-  deferred,
   installAppTestHooks,
   makeActiveTabSwitchSnapshot,
   makeState,
@@ -82,7 +81,7 @@ describe("direct jump flow", () => {
     });
 
     it("shows a resolving status while direct path jumps are running", async () => {
-      const gate = deferred<DirectJumpResult>();
+      const gate = Promise.withResolvers<DirectJumpResult>();
       const directJump = vi.fn(() => gate.promise);
       const { api, pathInput, user } = await renderDirectJumpPathInput({ api: { directJump } });
 
@@ -166,7 +165,7 @@ describe("direct jump flow", () => {
 
   describe("stale and superseded submissions", () => {
     it("does not apply direct path jumps after active tab changes during resolution", async () => {
-      const pathJump = deferred<DirectJumpResult>();
+      const pathJump = Promise.withResolvers<DirectJumpResult>();
       let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
       const initialState = makeState();
       const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
@@ -205,7 +204,7 @@ describe("direct jump flow", () => {
     });
 
     it("does not render direct path rows after active tab changes during persistence", async () => {
-      const pathUpdate = deferred<AppState>();
+      const pathUpdate = Promise.withResolvers<AppState>();
       let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
       const initialState = makeState();
       const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
@@ -267,8 +266,8 @@ describe("direct jump flow", () => {
     });
 
     it("ignores stale direct path jump responses from older submits", async () => {
-      const configsJump = deferred<DirectJumpResult>();
-      const logsJump = deferred<DirectJumpResult>();
+      const configsJump = Promise.withResolvers<DirectJumpResult>();
+      const logsJump = Promise.withResolvers<DirectJumpResult>();
       const directJump = vi.fn<BuckyApi["directJump"]>((_connection, _bucket, path) => {
         if (path === "configs/") {
           return configsJump.promise;
@@ -304,7 +303,7 @@ describe("direct jump flow", () => {
     });
 
     it("ignores stale prefix refresh responses after a direct path jump", async () => {
-      const refreshGate = deferred<ListPrefixResult>();
+      const refreshGate = Promise.withResolvers<ListPrefixResult>();
       const directJump = vi.fn(async () => logsResult());
       const { api, pathInput, user } = await renderDirectJumpPathInput({ api: { directJump } });
       vi.mocked(api.listPrefix).mockClear();

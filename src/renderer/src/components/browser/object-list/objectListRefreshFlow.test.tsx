@@ -5,12 +5,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
-import {
-  deferred,
-  installAppTestHooks,
-  nextTick,
-  renderWithMockApi,
-} from "../../../test/appTestHarness.js";
+import { installAppTestHooks, nextTick, renderWithMockApi } from "../../../test/appTestHarness.js";
 import {
   prefixResult,
   startupRow,
@@ -24,8 +19,8 @@ installAppTestHooks();
 
 describe("object list refresh indicator flow", () => {
   it("tracks repeated manual refreshes from pending to completion without duplicate dispatches", async () => {
-    const firstRefresh = deferred<ListPrefixResult>();
-    const secondRefresh = deferred<ListPrefixResult>();
+    const firstRefresh = Promise.withResolvers<ListPrefixResult>();
+    const secondRefresh = Promise.withResolvers<ListPrefixResult>();
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
 
@@ -88,7 +83,7 @@ describe("object list refresh failure flow", () => {
   });
 
   it("keeps loaded rows visible when manual refresh fails", async () => {
-    const refreshResult = deferred<ListPrefixResult>();
+    const refreshResult = Promise.withResolvers<ListPrefixResult>();
     const listPrefix = vi
       .fn<BuckyApi["listPrefix"]>()
       .mockResolvedValueOnce(
@@ -181,7 +176,7 @@ describe("object list refresh persistence flow", () => {
 
 describe("object list refresh stale flow", () => {
   it("ignores manual refresh rows after active tab snapshot changes", async () => {
-    const refreshGate = deferred<ListPrefixResult>();
+    const refreshGate = Promise.withResolvers<ListPrefixResult>();
     const { api, switchActiveTab } = await renderWithSnapshotSwitch();
     const user = userEvent.setup();
 

@@ -8,7 +8,6 @@ import type { BuckyApi } from "../../../../preload/api.js";
 import type { AppState, RendererSnapshot } from "../../../../shared/types.js";
 import {
   connectionId,
-  deferred,
   installAppTestHooks,
   makeActiveTabSwitchSnapshot,
   makeSnapshot,
@@ -308,7 +307,7 @@ describe("bucket context menu flow", () => {
   });
 
   it("suppresses stale bucket context menu copy failures after active tab changes", async () => {
-    const copyResult = deferred<void>();
+    const copyResult = Promise.withResolvers<void>();
     const { api, initialState, pushSnapshot } = await renderWithSnapshotPush();
     const user = userEvent.setup();
     const writeText = vi

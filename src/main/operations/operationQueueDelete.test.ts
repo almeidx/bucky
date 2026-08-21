@@ -6,7 +6,6 @@ import type { S3Adapter } from "../s3/s3Adapter.js";
 import { OperationQueue } from "./operationQueue.js";
 import {
   connectionId,
-  deferred,
   makeAdapter,
   makeLogger,
   waitForCondition,
@@ -79,7 +78,7 @@ describe("operationQueue delete operation", () => {
   });
 
   it("updates recursive delete reports while listing and deleting", async () => {
-    const deleteGate = deferred();
+    const deleteGate = Promise.withResolvers<void>();
     const adapter = makeAdapter({
       listObjectsRecursive: vi.fn(async function* () {
         yield { key: "prefix/a.txt" };
@@ -113,7 +112,7 @@ describe("operationQueue delete operation", () => {
   });
 
   it("streams recursive delete batches before enumeration completes", async () => {
-    const continueListing = deferred();
+    const continueListing = Promise.withResolvers<void>();
     const adapter = makeAdapter({
       listObjectsRecursive: vi.fn(async function* () {
         for (let index = 0; index < 1000; index += 1) {
@@ -159,8 +158,8 @@ describe("operationQueue delete operation", () => {
 
 describe("operationQueue delete cancellation", () => {
   it("does not flush discovered recursive delete keys after cancellation", async () => {
-    const firstKeyProcessed = deferred();
-    const continueListing = deferred();
+    const firstKeyProcessed = Promise.withResolvers<void>();
+    const continueListing = Promise.withResolvers<void>();
     const adapter = makeAdapter({
       listObjectsRecursive: vi.fn(async function* () {
         yield { key: "prefix/a.txt" };
@@ -235,7 +234,7 @@ describe("operationQueue delete cancellation", () => {
   });
 
   it("reports recursive delete listing abort errors as canceled after operation cancellation", async () => {
-    const continueListing = deferred();
+    const continueListing = Promise.withResolvers<void>();
     const warn = vi.fn(async () => undefined);
     const adapter = makeAdapter({
       listObjectsRecursive: vi.fn(
@@ -277,7 +276,7 @@ describe("operationQueue delete cancellation", () => {
   });
 
   it("rolls up per-key canceled outcomes when a delete batch rejects after cancellation", async () => {
-    const deleteStarted = deferred();
+    const deleteStarted = Promise.withResolvers<void>();
     let rejectDelete: (error: unknown) => void = () => undefined;
     const adapter = makeAdapter({
       deleteObjects: vi.fn(async () => {

@@ -8,7 +8,6 @@ import type { BuckyApi } from "../../../../preload/api.js";
 import type { RendererSnapshot } from "../../../../shared/types.js";
 import {
   connectionId,
-  deferred,
   emitNativeMenuCommand,
   installAppTestHooks,
   makeSnapshot,
@@ -97,7 +96,7 @@ describe("command native menu flow", () => {
   });
 
   it("ignores native layout commands before the startup snapshot loads", async () => {
-    const snapshotLoad = deferred<RendererSnapshot>();
+    const snapshotLoad = Promise.withResolvers<RendererSnapshot>();
     const { api } = await renderWithMockApi({
       api: {
         snapshot: vi.fn(() => snapshotLoad.promise),

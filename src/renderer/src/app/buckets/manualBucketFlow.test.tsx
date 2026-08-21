@@ -8,7 +8,6 @@ import type { BucketSummary, RendererSnapshot } from "../../../../shared/types.j
 import { chooseSidebarBucketAction } from "../../components/chrome/sidebarBucketActionsTestHelpers.js";
 import {
   connectionId,
-  deferred,
   installAppTestHooks,
   makeActiveTabSwitchSnapshot,
   makeSnapshot,
@@ -247,7 +246,7 @@ describe("manual bucket flow", () => {
     if (!defaultUpdateConnection) {
       throw new Error("Expected the app test API to provide an updateConnection implementation.");
     }
-    const retryGate = deferred<void>();
+    const retryGate = Promise.withResolvers<void>();
     updateConnection
       .mockRejectedValueOnce(new Error("Config file is read-only."))
       .mockImplementationOnce(async (input) => {
@@ -342,7 +341,7 @@ describe("manual bucket flow", () => {
 
   it("does not open already pinned manual buckets after active tab changes during bucket refresh", async () => {
     const snapshotPush = captureSnapshotPush();
-    const bucketRefresh = deferred<BucketSummary[]>();
+    const bucketRefresh = Promise.withResolvers<BucketSummary[]>();
     const initialState = makeState();
     const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
     const listBuckets = vi
@@ -384,7 +383,7 @@ describe("manual bucket flow", () => {
 
   it("does not open manual buckets after active tab changes during save", async () => {
     const snapshotPush = captureSnapshotPush();
-    const updateConnection = deferred<RendererSnapshot>();
+    const updateConnection = Promise.withResolvers<RendererSnapshot>();
     const initialState = makeState();
     const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
     const { api } = await renderWithMockApi({

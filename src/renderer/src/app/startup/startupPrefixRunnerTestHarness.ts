@@ -112,15 +112,13 @@ export function deferredPersistence(): {
   started(): void;
   waitUntilStarted: Promise<void>;
 } {
-  let reject!: (error: unknown) => void;
-  let resolve!: (state: AppState) => void;
-  let started!: () => void;
-  const promise = new Promise<AppState>((innerResolve, innerReject) => {
-    resolve = innerResolve;
-    reject = innerReject;
-  });
-  const waitUntilStarted = new Promise<void>((innerResolve) => {
-    started = innerResolve;
-  });
-  return { promise, reject, resolve, started, waitUntilStarted };
+  const persistence = Promise.withResolvers<AppState>();
+  const startSignal = Promise.withResolvers<void>();
+  return {
+    promise: persistence.promise,
+    reject: persistence.reject,
+    resolve: persistence.resolve,
+    started: startSignal.resolve,
+    waitUntilStarted: startSignal.promise,
+  };
 }

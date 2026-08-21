@@ -4,7 +4,6 @@ import { E2E_BOOT_RELEASE_CHANNEL, NORMALIZED_IPC_ERROR_PREFIX } from "../shared
 import type { NormalizedError } from "../shared/types.js";
 import type { BuckyApi } from "./api.js";
 import {
-  deferred,
   e2eMock,
   electronMock,
   emitPreloadEvent,
@@ -307,7 +306,7 @@ describe("preload bridge", () => {
       const api = await loadPreloadApi();
       const callback = vi.fn();
       const snapshot = { state: { tabs: [] } };
-      const snapshotRefresh = deferred<unknown>();
+      const snapshotRefresh = Promise.withResolvers<unknown>();
       electronMock.ipcRenderer.invoke.mockReturnValueOnce(snapshotRefresh.promise);
 
       const unsubscribe = api.onSnapshotChanged(callback);

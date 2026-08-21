@@ -8,7 +8,6 @@ import type { BuckyApi } from "../../../../../preload/api.js";
 import type { AppState } from "../../../../../shared/types.js";
 import {
   connectionId,
-  deferred,
   installAppTestHooks,
   renderWithMockApi,
 } from "../../../test/appTestHarness.js";
@@ -157,7 +156,7 @@ describe("browser navigation flow", () => {
   );
 
   it("does not render parent prefix rows after active tab changes during navigation load", async () => {
-    const parentPrefix = deferred<ListPrefixResult>();
+    const parentPrefix = Promise.withResolvers<ListPrefixResult>();
     const listPrefix = vi.fn<ListPrefix>(async (request) => {
       if (request.prefix === "configs/") {
         return parentPrefix.promise;
@@ -207,7 +206,7 @@ describe("browser navigation flow", () => {
   });
 
   it("does not load parent prefixes after active tab changes during navigation persistence", async () => {
-    const navigationUpdate = deferred<AppState>();
+    const navigationUpdate = Promise.withResolvers<AppState>();
     const listPrefix = parentNavigationListPrefix();
     const state = parentNavigationState();
     const targetState = parentNavigationTargetState(state);

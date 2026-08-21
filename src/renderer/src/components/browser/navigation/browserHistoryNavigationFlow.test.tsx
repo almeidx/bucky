@@ -8,7 +8,6 @@ import type { BuckyApi } from "../../../../../preload/api.js";
 import type { AppState, RendererSnapshot } from "../../../../../shared/types.js";
 import {
   connectionId,
-  deferred,
   installAppTestHooks,
   makeActiveTabSwitchSnapshot,
   renderWithMockApi,
@@ -219,7 +218,7 @@ describe("browser toolbar history navigation flow", () => {
 
   it("does not surface toolbar Back persistence failures after active tab changes", async () => {
     let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
-    const navigationUpdate = deferred<AppState>();
+    const navigationUpdate = Promise.withResolvers<AppState>();
     const initialState = historyBackState();
     const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
     const listPrefix = historyListPrefix();

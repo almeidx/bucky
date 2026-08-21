@@ -8,7 +8,6 @@ import type { BuckyApi } from "../../../../preload/api.js";
 import type { ConnectionId, RendererSnapshot } from "../../../../shared/types.js";
 import {
   connectionId,
-  deferred,
   installAppTestHooks,
   makeActiveTabSwitchSnapshot,
   makeSnapshot,
@@ -242,7 +241,7 @@ describe("connection removal flow", () => {
   it("does not clear a newer active tab when last-connection cleanup fails late", async () => {
     type UpdateTabResult = Awaited<ReturnType<BuckyApi["updateTab"]>>;
     let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
-    const cleanupUpdate = deferred<UpdateTabResult>();
+    const cleanupUpdate = Promise.withResolvers<UpdateTabResult>();
     const initialState = makeState();
     const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
     switchedSnapshot.config.connections = [];

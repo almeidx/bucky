@@ -12,7 +12,6 @@ import type {
 } from "../../../../shared/types.js";
 import {
   connectionId,
-  deferred,
   emitNativeMenuCommand,
   installAppTestHooks,
   makeSnapshot,
@@ -146,7 +145,7 @@ describe("workspace tab close flow", () => {
   });
 
   it("does not steal focus moved elsewhere while an active close is pending", async () => {
-    const closeTab = deferred<AppState>();
+    const closeTab = Promise.withResolvers<AppState>();
     const state = stateWithDbSnapshotsTab();
     const activeTab = state.tabs[0]!;
     const successor = state.tabs[1]!;
@@ -181,7 +180,7 @@ describe("workspace tab close flow", () => {
   });
 
   it("does not steal focus moved elsewhere while an active close fails", async () => {
-    const closeTab = deferred<AppState>();
+    const closeTab = Promise.withResolvers<AppState>();
     const state = stateWithDbSnapshotsTab();
     const activeTab = state.tabs[0]!;
     const { api } = await renderWithMockApi({
@@ -242,7 +241,7 @@ describe("workspace tab close flow", () => {
   });
 
   it("announces a pending close and prevents repeated close-button requests", async () => {
-    const closeRequest = deferred<AppState>();
+    const closeRequest = Promise.withResolvers<AppState>();
     const state = stateWithDbSnapshotsTab();
     const activeTab = state.tabs[0]!;
     const { api } = await renderWithMockApi({
@@ -275,7 +274,7 @@ describe("workspace tab close flow", () => {
   });
 
   it("coalesces repeated keyboard close commands while persistence is pending", async () => {
-    const closeRequest = deferred<AppState>();
+    const closeRequest = Promise.withResolvers<AppState>();
     const state = stateWithDbSnapshotsTab();
     const activeTab = state.tabs[0]!;
     const successor = state.tabs[1]!;
@@ -378,7 +377,7 @@ describe("workspace tab close flow", () => {
 
   it("does not restore stale active tabs after delayed tab close responses", async () => {
     const broadcast = snapshotBroadcast();
-    const closeTab = deferred<AppState>();
+    const closeTab = Promise.withResolvers<AppState>();
     const secondTab = dbSnapshotsTab();
     const thirdTab = logsArchiveTab();
     const initialState = stateWithSecondTab(secondTab);
@@ -426,7 +425,7 @@ describe("workspace tab close flow", () => {
 
   it("ignores post-close bucket discovery after active tab snapshot changes", async () => {
     const broadcast = snapshotBroadcast();
-    const postCloseBuckets = deferred<BucketListResult>();
+    const postCloseBuckets = Promise.withResolvers<BucketListResult>();
     const secondTab = connectionShellTab();
     const thirdTab = logsArchiveTab();
     const initialState = stateWithSecondTab(secondTab);

@@ -7,7 +7,6 @@ import type { ConnectionId, OperationReport } from "../../shared/types.js";
 import { OperationQueue } from "./operationQueue.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 import {
-  deferred,
   drainReadable,
   makeAdapter,
   makeLogger,
@@ -34,7 +33,7 @@ afterEach(async () => {
 });
 
 function gate(): { promise: Promise<void>; resolve(): void } {
-  const pending = deferred();
+  const pending = Promise.withResolvers<void>();
   openGates.push(pending.resolve);
   return pending;
 }

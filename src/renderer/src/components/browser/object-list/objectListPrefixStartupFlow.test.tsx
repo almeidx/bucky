@@ -7,7 +7,6 @@ import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
 import type { AppState } from "../../../../../shared/types.js";
 import {
-  deferred,
   installAppTestHooks,
   makeState,
   nextTick,
@@ -29,7 +28,7 @@ import {
 
 installAppTestHooks();
 
-type StartupDeferred = ReturnType<typeof deferred<ListPrefixResult>>;
+type StartupDeferred = PromiseWithResolvers<ListPrefixResult>;
 
 const staleStartupCases = [
   {
@@ -85,7 +84,7 @@ describe("object list startup prefix active-tab guards", () => {
   it.each(staleStartupCases)(
     "$name",
     async ({ absentTexts, clearUpdateTabBeforeSwitch, settle }) => {
-      const firstPage = deferred<ListPrefixResult>();
+      const firstPage = Promise.withResolvers<ListPrefixResult>();
       const listPrefix = vi.fn<BuckyApi["listPrefix"]>(() => firstPage.promise);
       const { api, switchActiveTab } = await renderWithSnapshotSwitch({ listPrefix });
 
@@ -109,8 +108,8 @@ describe("object list startup prefix active-tab guards", () => {
   );
 
   it("does not apply startup prefix state after active tab changes during persistence", async () => {
-    const firstPage = deferred<ListPrefixResult>();
-    const persistedState = deferred<AppState>();
+    const firstPage = Promise.withResolvers<ListPrefixResult>();
+    const persistedState = Promise.withResolvers<AppState>();
     const listPrefix = vi.fn<BuckyApi["listPrefix"]>(() => firstPage.promise);
     const updateTab = vi.fn<BuckyApi["updateTab"]>(() => persistedState.promise);
     const { initialState, switchActiveTab } = await renderWithSnapshotSwitch({
@@ -148,9 +147,9 @@ describe("object list startup prefix active-tab guards", () => {
 
 describe("object list startup prefix refresh races", () => {
   it("does not surface startup prefix persistence failures after a newer refresh starts", async () => {
-    const startupPage = deferred<ListPrefixResult>();
-    const refreshPage = deferred<ListPrefixResult>();
-    const startupState = deferred<AppState>();
+    const startupPage = Promise.withResolvers<ListPrefixResult>();
+    const refreshPage = Promise.withResolvers<ListPrefixResult>();
+    const startupState = Promise.withResolvers<AppState>();
     const initialState = makeState();
     const listPrefix = vi
       .fn<BuckyApi["listPrefix"]>()

@@ -11,7 +11,6 @@ import { getInspectorView } from "./objectDetailsFlowTestHelpers.js";
 import {
   chooseInspectorAction,
   connectionId,
-  deferred,
   installAppTestHooks,
   makeActiveTabSwitchSnapshot,
   makeSnapshot,
@@ -139,8 +138,8 @@ describe("object details flow", () => {
   });
 
   it("ignores stale row detail responses from older selections", async () => {
-    const manifestRequest = deferred<HeadObjectDetails>();
-    const readmeRequest = deferred<HeadObjectDetails>();
+    const manifestRequest = Promise.withResolvers<HeadObjectDetails>();
+    const readmeRequest = Promise.withResolvers<HeadObjectDetails>();
     const headObject = vi.fn((_connection, _bucket, key) =>
       key === "manifest.json" ? manifestRequest.promise : readmeRequest.promise,
     );
@@ -330,7 +329,7 @@ describe("object details flow", () => {
     let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
     const initialState = makeState();
     const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
-    const copyResult = deferred<void>();
+    const copyResult = Promise.withResolvers<void>();
     const user = userEvent.setup();
     const writeText = vi
       .spyOn(navigator.clipboard, "writeText")

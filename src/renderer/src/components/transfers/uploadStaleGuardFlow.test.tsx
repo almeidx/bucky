@@ -3,7 +3,7 @@
 import "@testing-library/jest-dom/vitest";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { deferred, installAppTestHooks, makeOperationReport } from "../../test/appTestHarness.js";
+import { installAppTestHooks, makeOperationReport } from "../../test/appTestHarness.js";
 import { openUploadDialog, startUploadFromDialog } from "./uploadFlowTestHelpers.js";
 import {
   expectStaleUploadStatus,
@@ -13,7 +13,7 @@ import {
   type StartUploadResult,
 } from "./uploadStaleGuardFlowTestHelpers.js";
 
-type Deferred<T> = ReturnType<typeof deferred<T>>;
+type Deferred<T> = PromiseWithResolvers<T>;
 
 describe("upload stale guard flow", () => {
   installAppTestHooks();
@@ -40,7 +40,7 @@ describe("upload stale guard flow", () => {
   ])(
     "closes stale upload picks when the picker $settlement after the active tab changes",
     async ({ settle }) => {
-      const picker = deferred<ChooseUploadPathsResult>();
+      const picker = Promise.withResolvers<ChooseUploadPathsResult>();
       const { api, switchActiveTab, user } = await renderUploadSwitchHarness({
         api: {
           chooseUploadPaths: vi.fn(() => picker.promise),
@@ -60,7 +60,7 @@ describe("upload stale guard flow", () => {
   );
 
   it("suppresses stale upload start failures after the active tab changes", async () => {
-    const uploadStart = deferred<StartUploadResult>();
+    const uploadStart = Promise.withResolvers<StartUploadResult>();
     const { api, switchActiveTab, user } = await renderUploadSwitchHarness({
       api: {
         chooseUploadPaths: vi.fn(async () => [{ path: "/tmp/site", kind: "directory" as const }]),
@@ -83,7 +83,7 @@ describe("upload stale guard flow", () => {
   });
 
   it("does not add optimistic rows when upload queueing finishes after the active tab changes", async () => {
-    const uploadStart = deferred<StartUploadResult>();
+    const uploadStart = Promise.withResolvers<StartUploadResult>();
     const { api, switchActiveTab, user } = await renderUploadSwitchHarness({
       api: {
         chooseUploadPaths: vi.fn(async () => [

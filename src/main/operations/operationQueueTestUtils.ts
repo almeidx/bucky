@@ -67,14 +67,6 @@ export async function waitForCondition(
 
 export const connectionId = "conn" as ConnectionId;
 
-export function deferred(): { promise: Promise<void>; resolve(): void } {
-  let resolve: () => void = () => undefined;
-  const promise = new Promise<void>((next) => {
-    resolve = next;
-  });
-  return { promise, resolve };
-}
-
 export async function drainReadable(readable: Readable): Promise<void> {
   for await (const _chunk of readable) {
     // drain stream

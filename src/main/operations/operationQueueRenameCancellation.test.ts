@@ -6,7 +6,6 @@ import { OperationQueue } from "./operationQueue.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 import {
   connectionId,
-  deferred,
   makeAdapter,
   makeLogger,
   waitForCondition,
@@ -47,7 +46,7 @@ function cancelOnRunning(queue: OperationQueue, isReady: (succeeded: number) => 
 
 describe("operationQueue rename cancellation", () => {
   it("cancels rename while waiting for a destination conflict check", async () => {
-    const destinationCheckGate = deferred();
+    const destinationCheckGate = Promise.withResolvers<void>();
     let headSignal: AbortSignal | undefined;
     const adapter = makeAdapter({
       headObject: vi.fn(async (_connectionId, _bucket, _key, _includeTags, options) => {
@@ -93,7 +92,7 @@ describe("operationQueue rename cancellation", () => {
   });
 
   it("cancels rename after destination check before copy starts", async () => {
-    const destinationCheckGate = deferred();
+    const destinationCheckGate = Promise.withResolvers<void>();
     let headSignal: AbortSignal | undefined;
     const adapter = makeAdapter({
       headObject: vi.fn(async (_connectionId, _bucket, _key, _includeTags, options) => {
@@ -147,7 +146,7 @@ describe("operationQueue rename cancellation", () => {
       message: "Cancel requested after destination copy; original was left untouched.",
     },
   ])("$name", async ({ abortInCopy, message }) => {
-    const copyGate = deferred();
+    const copyGate = Promise.withResolvers<void>();
     let copySignal: AbortSignal | undefined;
     const adapter = makeAdapter({
       copyObject: vi.fn(async (input: { abortSignal?: AbortSignal }) => {
@@ -215,7 +214,7 @@ describe("operationQueue rename cancellation", () => {
   });
 
   it("stops recursive prefix rename enumeration after cancellation", async () => {
-    const continueListing = deferred();
+    const continueListing = Promise.withResolvers<void>();
     const adapter = makeAdapter({
       listObjectsRecursive: vi.fn(async function* () {
         yield { key: "old/a.txt", size: 100 };
@@ -305,7 +304,7 @@ describe("operationQueue rename cancellation", () => {
   });
 
   it("reports recursive rename listing abort errors as canceled after operation cancellation", async () => {
-    const continueListing = deferred();
+    const continueListing = Promise.withResolvers<void>();
     const warn = vi.fn(async () => undefined);
     const adapter = makeAdapter({
       listObjectsRecursive: vi.fn(

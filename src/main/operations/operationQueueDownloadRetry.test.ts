@@ -10,7 +10,6 @@ import { OperationQueue } from "./operationQueue.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 import {
   connectionId,
-  deferred,
   failingReadable,
   hangingReadable,
   makeAdapter,
@@ -296,7 +295,7 @@ describe("operationQueue download retry", () => {
   });
 
   it("cancels queued retries before issuing another provider GET", async () => {
-    const gate = deferred();
+    const gate = Promise.withResolvers<void>();
     let retryGetCalls = 0;
     let activeBlockingGets = 0;
     const send = vi.fn(

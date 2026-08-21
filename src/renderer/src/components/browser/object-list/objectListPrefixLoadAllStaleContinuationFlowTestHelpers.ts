@@ -3,7 +3,6 @@ import { expect, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
 import type { ObjectRow, RendererSnapshot } from "../../../../../shared/types.js";
 import {
-  deferred,
   makeActiveTabSwitchSnapshot,
   makeState,
   renderWithMockApi,
@@ -22,11 +21,11 @@ export async function renderStaleLoadAllContinuationHarness({
 }): Promise<{
   api: BuckyApi;
   listPrefix: BuckyApi["listPrefix"];
-  nextPage: ReturnType<typeof deferred<ListPrefixResult>>;
+  nextPage: PromiseWithResolvers<ListPrefixResult>;
   switchActiveTab: () => Promise<void>;
 }> {
   let pushSnapshot: SnapshotListener | undefined;
-  const nextPage = deferred<ListPrefixResult>();
+  const nextPage = Promise.withResolvers<ListPrefixResult>();
   const initialState = makeState();
   const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
   const listPrefix = vi.fn<BuckyApi["listPrefix"]>(async (request) => {

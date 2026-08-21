@@ -11,7 +11,6 @@ import {
 import type { RendererSnapshot } from "../../../../../../shared/types.js";
 import {
   chooseInspectorAction,
-  deferred,
   emitNativeMenuCommand,
   installAppTestHooks,
   makeState,
@@ -91,7 +90,7 @@ describe("optimistic delete flow", () => {
       loadedCount: 1,
       statusMessage: "End of prefix.",
     };
-    const refresh = deferred<typeof refreshedPage>();
+    const refresh = Promise.withResolvers<typeof refreshedPage>();
     const listPrefix = vi
       .fn<ListPrefix>()
       .mockResolvedValueOnce({

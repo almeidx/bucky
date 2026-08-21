@@ -7,7 +7,6 @@ import type { RendererSnapshot } from "../../../../shared/types.js";
 import { chooseSidebarBucketAction } from "../../components/chrome/sidebarBucketActionsTestHelpers.js";
 import {
   connectionId,
-  deferred,
   makeActiveTabSwitchSnapshot,
   makeState,
   renderWithMockApi,
@@ -15,7 +14,7 @@ import {
 
 export type BucketListResult = Awaited<ReturnType<BuckyApi["listBuckets"]>>;
 
-type DeferredBucketList = ReturnType<typeof deferred<BucketListResult>>;
+type DeferredBucketList = PromiseWithResolvers<BucketListResult>;
 interface SnapshotSwitchRender {
   switchActiveTab(): void;
 }
@@ -24,7 +23,7 @@ export async function renderStaleStartupBucketDiscovery(): Promise<{
   bucketList: DeferredBucketList;
   switchActiveTab(): void;
 }> {
-  const bucketList = deferred<BucketListResult>();
+  const bucketList = Promise.withResolvers<BucketListResult>();
   const listBuckets = vi.fn<BuckyApi["listBuckets"]>(() => bucketList.promise);
   const render = await renderWithSnapshotSwitch(listBuckets);
 
@@ -41,7 +40,7 @@ export async function renderStaleExplicitBucketRefresh(): Promise<{
   bucketRefresh: DeferredBucketList;
   switchActiveTab(): void;
 }> {
-  const bucketRefresh = deferred<BucketListResult>();
+  const bucketRefresh = Promise.withResolvers<BucketListResult>();
   const listBuckets = vi
     .fn<BuckyApi["listBuckets"]>()
     .mockResolvedValueOnce([bucket("example-backups")])

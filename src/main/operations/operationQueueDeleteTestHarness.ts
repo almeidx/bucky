@@ -4,7 +4,6 @@ import type { S3Adapter } from "../s3/s3Adapter.js";
 
 export {
   connectionId,
-  deferred,
   makeLogger,
   waitForCondition,
   waitForReport,

@@ -7,7 +7,6 @@ import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
 import type { AppState } from "../../../../../shared/types.js";
 import {
-  deferred,
   installAppTestHooks,
   makeState,
   nextTick,
@@ -321,7 +320,7 @@ describe("object list selection persistence", () => {
   );
 
   it("does not load object details after active tab changes during row selection persistence", async () => {
-    const selectionUpdate = deferred<AppState>();
+    const selectionUpdate = Promise.withResolvers<AppState>();
     const { api, switchActiveTab } = await renderWithSnapshotSwitch();
 
     await screen.findByText("manifest.json");

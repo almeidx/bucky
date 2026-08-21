@@ -3,16 +3,12 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { expect, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
-import {
-  deferred,
-  makeScrollableNearEnd,
-  renderWithMockApi,
-} from "../../../test/appTestHarness.js";
+import { makeScrollableNearEnd, renderWithMockApi } from "../../../test/appTestHarness.js";
 
 export type NextPageListPrefixResult = Awaited<ReturnType<BuckyApi["listPrefix"]>>;
 
 type ListPrefixRequest = Parameters<BuckyApi["listPrefix"]>[0];
-type CancelableNextPage = ReturnType<typeof deferred<NextPageListPrefixResult>>;
+type CancelableNextPage = PromiseWithResolvers<NextPageListPrefixResult>;
 type CancelableNextPageListPrefix = ReturnType<typeof createCancelableNextPageListPrefix>;
 type TestUser = ReturnType<typeof userEvent.setup>;
 
@@ -23,7 +19,7 @@ export async function startCancelableNextPage(apiOverrides: Partial<BuckyApi> = 
   requestId: string;
   user: TestUser;
 }> {
-  const nextPage = deferred<NextPageListPrefixResult>();
+  const nextPage = Promise.withResolvers<NextPageListPrefixResult>();
   const listPrefix = createCancelableNextPageListPrefix(nextPage);
   const { api } = await renderWithMockApi({
     api: {
