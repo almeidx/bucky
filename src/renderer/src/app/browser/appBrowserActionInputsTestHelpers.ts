@@ -1,4 +1,5 @@
 import { vi } from "vitest";
+import { mockAsyncFn, mockFn } from "../../test/appTestActionMocks.js";
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { BrowseTabState, ObjectRow } from "../../../../shared/types.js";
 import type { ObjectDetailsActions } from "../../components/browser/details/useObjectDetailsActions.js";
@@ -174,14 +175,6 @@ function objectRow(id: string): ObjectRow {
   };
 }
 
-function mockFn(): () => void {
-  return vi.fn<() => void>();
-}
-
 function mockBooleanFn(): () => boolean {
   return vi.fn<() => boolean>(() => false);
-}
-
-function mockAsyncFn(): () => Promise<void> {
-  return vi.fn<() => Promise<void>>(async () => undefined);
 }
