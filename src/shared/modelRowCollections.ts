@@ -5,7 +5,7 @@ export function sortRows(
   column: SortColumn,
   direction: SortDirection,
 ): ObjectRow[] {
-  const sorted = [...rows].sort((left, right) => {
+  const sorted = rows.toSorted((left, right) => {
     const group = rowTypeRank(left.type) - rowTypeRank(right.type);
     if (group !== 0) {
       return group;

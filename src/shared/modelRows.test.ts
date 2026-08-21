@@ -210,7 +210,7 @@ describe("shared model row sorting and filtering", () => {
         type: "object",
       }),
     ];
-    const reversedRows = [...rows].reverse();
+    const reversedRows = rows.toReversed();
 
     expect(sortRows(rows, "size", "asc").map((row) => row.key)).toEqual([
       "logs/unknown.bin",
