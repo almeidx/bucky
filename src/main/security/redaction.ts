@@ -1,3 +1,5 @@
+import { normalizeOptionalTrimmedString } from "../normalization.js";
+
 const SECRET_PATTERNS = [
   /AWS4-HMAC-SHA256\s+Credential=[^,\s]+/giu,
   /(Authorization=)[^&\s]+/giu,
@@ -23,6 +25,11 @@ export function redact(value: unknown): string {
     (current, pattern) => current.replace(pattern, "$1[REDACTED]"),
     serialized,
   );
+}
+
+export function redactOptionalText(value: unknown): string | undefined {
+  const trimmed = normalizeOptionalTrimmedString(value);
+  return trimmed === undefined ? undefined : redact(trimmed);
 }
 
 export function redactText(value: unknown): string {

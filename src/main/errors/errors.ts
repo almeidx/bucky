@@ -4,9 +4,8 @@ import type {
   ErrorClassificationContext,
   NormalizedErrorCommon,
 } from "./errorClassificationTypes.js";
-import { normalizeOptionalTrimmedString } from "../normalization.js";
+import { normalizeHttpStatus, normalizeOptionalTrimmedString } from "../normalization.js";
 import {
-  normalizeHttpStatus,
   normalizeRequestId,
   normalizeRetryCountFromAttempts,
   responseHeader,

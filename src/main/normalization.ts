@@ -42,6 +42,20 @@ export function normalizeRequiredBoolean(value: unknown, label: string): boolean
   return value;
 }
 
+export function normalizeHttpStatus(value: unknown): number | undefined {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 100 || value > 599) {
+    return undefined;
+  }
+  return value;
+}
+
+export function normalizeNonNegativeInteger(value: unknown): number | undefined {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+    return undefined;
+  }
+  return value;
+}
+
 export function normalizeCreateObjectKind(value: unknown): CreateObjectKind {
   if (value !== "folder" && value !== "text-file") {
     throw new Error("Create object kind must be folder or text-file.");

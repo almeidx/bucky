@@ -1,6 +1,6 @@
 import type { OperationDetail } from "../../shared/types.js";
 import { redact, redactText } from "../security/redaction.js";
-import { normalizeRestoredError } from "./reportPersistenceRestoredErrors.js";
+import { normalizeRestoredError } from "../errors/normalizedErrorRestore.js";
 
 export function normalizeOperationDetails(input: unknown): OperationDetail[] {
   if (!Array.isArray(input)) {

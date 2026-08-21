@@ -30,13 +30,6 @@ function normalizeHeaderValue(value: unknown): string | undefined {
   return normalizeOptionalTrimmedString(value);
 }
 
-export function normalizeHttpStatus(value: unknown): number | undefined {
-  if (typeof value !== "number" || !Number.isInteger(value) || value < 100 || value > 599) {
-    return undefined;
-  }
-  return value;
-}
-
 export function normalizeRetryCountFromAttempts(value: unknown): number | undefined {
   if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
     return undefined;
