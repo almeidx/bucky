@@ -1,8 +1,5 @@
 import type { ConnectionId } from "../../shared/types.js";
-import {
-  normalizeAdapterObjectKey,
-  normalizeAdapterRequiredString,
-} from "./s3AdapterInputPrimitives.js";
+import { normalizeNonEmptyString, normalizeRequiredString } from "../normalization.js";
 
 export interface S3OperationOptions {
   abortSignal?: AbortSignal;
@@ -20,7 +17,7 @@ export interface AdapterBucketIdentity {
 }
 
 export function normalizeAdapterConnectionId(value: unknown): ConnectionId {
-  return normalizeAdapterRequiredString(value, "Connection id") as ConnectionId;
+  return normalizeRequiredString(value, "Connection id") as ConnectionId;
 }
 
 export function normalizeAdapterBucketIdentity(input: {
@@ -29,7 +26,7 @@ export function normalizeAdapterBucketIdentity(input: {
 }): AdapterBucketIdentity {
   return {
     connectionId: normalizeAdapterConnectionId(input.connectionId),
-    bucket: normalizeAdapterRequiredString(input.bucket, "Bucket"),
+    bucket: normalizeRequiredString(input.bucket, "Bucket"),
   };
 }
 
@@ -39,11 +36,8 @@ export function normalizeAdapterObjectIdentity(input: {
   key?: unknown;
 }): AdapterObjectIdentity {
   return {
-    connectionId: normalizeAdapterRequiredString(
-      input.connectionId,
-      "Connection id",
-    ) as ConnectionId,
-    bucket: normalizeAdapterRequiredString(input.bucket, "Bucket"),
-    key: normalizeAdapterObjectKey(input.key),
+    connectionId: normalizeRequiredString(input.connectionId, "Connection id") as ConnectionId,
+    bucket: normalizeRequiredString(input.bucket, "Bucket"),
+    key: normalizeNonEmptyString(input.key, "Object key"),
   };
 }

@@ -5,10 +5,8 @@ import {
   normalizeAdapterConnectionId,
   normalizeAdapterObjectIdentity,
 } from "./s3AdapterIdentityInputs.js";
-import {
-  normalizeMultipartCopyThresholdBytes,
-  normalizeRememberedRegionPart,
-} from "./s3AdapterInputPrimitives.js";
+import { normalizeRequiredString } from "../normalization.js";
+import { normalizeMultipartCopyThresholdBytes } from "./s3AdapterInputPrimitives.js";
 import {
   normalizeAdapterDirectJumpInput,
   normalizeAdapterListPrefixInput,
@@ -155,9 +153,9 @@ describe("s3AdapterInputs", () => {
   });
 
   it("normalizes remembered bucket regions and multipart copy thresholds", () => {
-    expect(normalizeRememberedRegionPart(" bucket ", "Bucket")).toBe("bucket");
-    expect(normalizeRememberedRegionPart(" us-east-1 ", "Region")).toBe("us-east-1");
-    expect(() => normalizeRememberedRegionPart(" ", "Bucket")).toThrow("Bucket must not be empty.");
+    expect(normalizeRequiredString(" bucket ", "Bucket")).toBe("bucket");
+    expect(normalizeRequiredString(" us-east-1 ", "Region")).toBe("us-east-1");
+    expect(() => normalizeRequiredString(" ", "Bucket")).toThrow("Bucket must not be empty.");
     expect(normalizeMultipartCopyThresholdBytes(undefined)).toBe(SINGLE_COPY_LIMIT_BYTES);
     expect(normalizeMultipartCopyThresholdBytes(0)).toBe(SINGLE_COPY_LIMIT_BYTES);
     expect(normalizeMultipartCopyThresholdBytes(12.8)).toBe(12);

@@ -5,11 +5,11 @@ import type {
   DownloadRequest,
   UploadRequest,
 } from "../../shared/types.js";
+import { normalizeRequiredString } from "../normalization.js";
 import {
   normalizeObjectKeyArray,
   normalizePrefixArray,
   normalizeRemoteConflictPolicy,
-  normalizeRequiredString,
 } from "./operationQueueInputPrimitives.js";
 
 export function normalizeDownloadInput(input: unknown): DownloadRequest {

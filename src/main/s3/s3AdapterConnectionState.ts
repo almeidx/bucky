@@ -5,9 +5,9 @@ import type {
   ValidationResult,
 } from "../../shared/types.js";
 import { normalizeError } from "../errors/errors.js";
+import { normalizeRequiredString } from "../normalization.js";
 import type { Logger } from "../logging/logger.js";
 import { normalizeAdapterConnectionId } from "./s3AdapterIdentityInputs.js";
-import { normalizeRememberedRegionPart } from "./s3AdapterInputPrimitives.js";
 import type { S3ClientBundle } from "./s3ClientFactory.js";
 
 export interface S3AdapterConnectionStateHost {
@@ -87,8 +87,8 @@ export async function rememberBucketRegionOperation(
   region: unknown,
 ): Promise<ConnectionMetadata> {
   const normalizedConnectionId = normalizeAdapterConnectionId(connectionId);
-  const normalizedBucket = normalizeRememberedRegionPart(bucket, "Bucket");
-  const normalizedRegion = normalizeRememberedRegionPart(region, "Region");
+  const normalizedBucket = normalizeRequiredString(bucket, "Bucket");
+  const normalizedRegion = normalizeRequiredString(region, "Region");
   const connection = host.configStore.findConnection(normalizedConnectionId);
   if (!connection) {
     throw new Error("Connection not found.");

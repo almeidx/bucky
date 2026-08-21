@@ -1,0 +1,41 @@
+import type { CreateObjectKind } from "../shared/types.js";
+
+/** Asserts `value` is a string and returns it verbatim. */
+export function normalizeStringValue(value: unknown, label: string): string {
+  if (typeof value !== "string") {
+    throw new Error(`${label} must be a string.`);
+  }
+  return value;
+}
+
+/** Asserts `value` is a string with non-whitespace content and returns it trimmed. */
+export function normalizeRequiredString(value: unknown, label: string): string {
+  const trimmed = normalizeStringValue(value, label).trim();
+  if (!trimmed) {
+    throw new Error(`${label} must not be empty.`);
+  }
+  return trimmed;
+}
+
+/** Asserts `value` is a non-empty string, keeping any surrounding whitespace. */
+export function normalizeNonEmptyString(value: unknown, label: string): string {
+  const string = normalizeStringValue(value, label);
+  if (!string) {
+    throw new Error(`${label} must not be empty.`);
+  }
+  return string;
+}
+
+export function normalizeRequiredBoolean(value: unknown, label: string): boolean {
+  if (typeof value !== "boolean") {
+    throw new Error(`${label} must be a boolean.`);
+  }
+  return value;
+}
+
+export function normalizeCreateObjectKind(value: unknown): CreateObjectKind {
+  if (value !== "folder" && value !== "text-file") {
+    throw new Error("Create object kind must be folder or text-file.");
+  }
+  return value;
+}

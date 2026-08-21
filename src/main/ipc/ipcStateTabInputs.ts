@@ -1,9 +1,8 @@
 import type { BrowseLocation, BrowseTabState, ConnectionId } from "../../shared/types.js";
+import { normalizeRequiredBoolean, normalizeStringValue } from "../normalization.js";
 import {
   isRecord,
   normalizeOptionalStateId,
-  normalizeRequiredBoolean,
-  normalizeRequiredStateString,
   normalizeRequiredTabId,
 } from "./ipcStateInputPrimitives.js";
 
@@ -17,8 +16,8 @@ export function normalizeStateTab(input: unknown): BrowseTabState {
   }
   const tab: BrowseTabState = {
     id: normalizeRequiredTabId(input.id),
-    prefix: normalizeRequiredStateString(input.prefix, "Tab prefix"),
-    filterText: normalizeRequiredStateString(input.filterText, "Tab filter text"),
+    prefix: normalizeStringValue(input.prefix, "Tab prefix"),
+    filterText: normalizeStringValue(input.filterText, "Tab filter text"),
     selectedKeys: normalizeSelectedKeys(input.selectedKeys),
     loaded: normalizeRequiredBoolean(input.loaded, "Tab loaded state"),
   };
@@ -124,7 +123,7 @@ function normalizeNavigationHistoryItem(value: unknown): BrowseLocation {
     throw new Error(INVALID_HISTORY_ITEM_ERROR);
   }
   const item: BrowseLocation = {
-    prefix: normalizeRequiredStateString(value.prefix, "Navigation history prefix"),
+    prefix: normalizeStringValue(value.prefix, "Navigation history prefix"),
   };
   const connectionId = normalizeOptionalStateId(value.connectionId, "Connection id");
   if (connectionId) {

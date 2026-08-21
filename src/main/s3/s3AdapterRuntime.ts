@@ -3,10 +3,8 @@ import { ConnectionOperationLimiter } from "../operations/connectionOperationLim
 import type { ConfigStore } from "../config/configStore.js";
 import { warnBestEffort, type Logger } from "../logging/logger.js";
 import { normalizeAdapterConnectionId } from "./s3AdapterIdentityInputs.js";
-import {
-  normalizeAdapterRequiredString,
-  normalizeMultipartCopyThresholdBytes,
-} from "./s3AdapterInputPrimitives.js";
+import { normalizeRequiredString } from "../normalization.js";
+import { normalizeMultipartCopyThresholdBytes } from "./s3AdapterInputPrimitives.js";
 import { createS3ClientBundle, type S3ClientBundle } from "./s3ClientFactory.js";
 import { S3AdapterRuntimeHosts } from "./s3AdapterRuntimeHosts.js";
 import type { SecretStore } from "../security/secretStore.js";
@@ -49,7 +47,7 @@ export class S3AdapterRuntime {
   async bundle(connectionId: ConnectionId, bucket?: string): Promise<S3ClientBundle> {
     const normalizedConnectionId = normalizeAdapterConnectionId(connectionId);
     const normalizedBucket =
-      bucket === undefined ? undefined : normalizeAdapterRequiredString(bucket, "Bucket");
+      bucket === undefined ? undefined : normalizeRequiredString(bucket, "Bucket");
     const connection = this.configStore.findConnection(normalizedConnectionId);
     if (!connection) {
       throw new Error("Connection not found.");

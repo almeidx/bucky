@@ -1,12 +1,11 @@
 import { isRecord } from "../../shared/guards.js";
 import { normalizeUserMetadataKey } from "../../shared/modelMetadata.js";
 import type { ConnectionId, MetadataRewriteInput } from "../../shared/types.js";
+import { normalizeNonEmptyString, normalizeRequiredString } from "../normalization.js";
 import {
-  normalizeObjectKey,
   normalizeObjectKeyArray,
   normalizeOptionalString,
   normalizePrefixArray,
-  normalizeRequiredString,
   normalizeStringRecord,
 } from "./operationQueueInputPrimitives.js";
 
@@ -31,7 +30,7 @@ export function normalizeTagEditInput(input: unknown): TagEditInput {
   return {
     connectionId: normalizeRequiredString(input.connectionId, "Connection id") as ConnectionId,
     bucket: normalizeRequiredString(input.bucket, "Bucket"),
-    key: normalizeObjectKey(input.key),
+    key: normalizeNonEmptyString(input.key, "Object key"),
     tags: normalizeStringRecord(input.tags, "Tags", { rejectEmptyKeys: false }),
   };
 }
@@ -59,7 +58,7 @@ export function normalizeMetadataRewriteInput(input: unknown): MetadataRewriteIn
   return {
     connectionId: normalizeRequiredString(input.connectionId, "Connection id") as ConnectionId,
     bucket: normalizeRequiredString(input.bucket, "Bucket"),
-    key: normalizeObjectKey(input.key),
+    key: normalizeNonEmptyString(input.key, "Object key"),
     storageClass: normalizeOptionalString(input.storageClass),
     contentType: normalizeOptionalString(input.contentType),
     contentDisposition: normalizeOptionalString(input.contentDisposition),

@@ -1,15 +1,15 @@
 import { isRecord } from "../../shared/guards.js";
 import type { RenamePlan, RenamePlanItem, RenamePrefixPlanItem } from "../../shared/types.js";
 import {
-  normalizeDestinationObjectKey,
-  normalizeObjectKey,
+  normalizeNonEmptyString,
+  normalizeRequiredBoolean,
+  normalizeRequiredString,
+  normalizeStringValue,
+} from "../normalization.js";
+import {
   normalizeOptionalObjectSize,
   normalizeOptionalPlanString,
   normalizeRemoteConflictPolicy,
-  normalizeRequiredBoolean,
-  normalizeRequiredPrefix,
-  normalizeRequiredSourcePrefix,
-  normalizeRequiredString,
 } from "./operationQueueInputPrimitives.js";
 
 export function normalizeRenamePlan(input: unknown): RenamePlan {
@@ -62,8 +62,8 @@ function normalizeRenamePlanItems(value: unknown): RenamePlanItem[] {
       throw new Error("Rename items must contain only objects.");
     }
     const normalized: RenamePlanItem = {
-      sourceKey: normalizeObjectKey(item.sourceKey),
-      destinationKey: normalizeDestinationObjectKey(item.destinationKey),
+      sourceKey: normalizeNonEmptyString(item.sourceKey, "Object key"),
+      destinationKey: normalizeNonEmptyString(item.destinationKey, "Destination object key"),
       deleteOriginalAfterCopy: normalizeDeleteOriginalAfterCopy(item.deleteOriginalAfterCopy),
     };
     const size = normalizeOptionalObjectSize(item.size);
@@ -96,8 +96,8 @@ function normalizeRenamePrefixPlanItems(value: unknown): RenamePrefixPlanItem[] 
       throw new Error("Rename prefix items must contain only objects.");
     }
     return {
-      sourcePrefix: normalizeRequiredSourcePrefix(item.sourcePrefix),
-      destinationPrefix: normalizeRequiredPrefix(item.destinationPrefix, "Destination prefix"),
+      sourcePrefix: normalizeNonEmptyString(item.sourcePrefix, "Source prefix"),
+      destinationPrefix: normalizeStringValue(item.destinationPrefix, "Destination prefix"),
     };
   });
 }
