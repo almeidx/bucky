@@ -10,3 +10,7 @@ export function maskAccessKey(accessKeyId: string): string {
   }
   return `${accessKeyId.slice(0, 4)}...${accessKeyId.slice(-4)}`;
 }
+
+export function startsWithS3UriScheme(value: string): boolean {
+  return value.slice(0, "s3://".length).toLowerCase() === "s3://";
+}
