@@ -7,12 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { NormalizedError } from "../../../../shared/types.js";
 import { chooseSidebarBucketAction } from "../../components/chrome/sidebarBucketActionsTestHelpers.js";
-import {
-  deferred,
-  installAppTestHooks,
-  nextTick,
-  renderWithMockApi,
-} from "../../test/appTestHarness.js";
+import { installAppTestHooks, nextTick, renderWithMockApi } from "../../test/appTestHarness.js";
 import {
   bucket,
   expectSwitchedTabVisible,
@@ -23,7 +18,7 @@ import {
 } from "./bucketListStaleFlowTestHelpers.js";
 
 type BucketListResult = Awaited<ReturnType<BuckyApi["listBuckets"]>>;
-type DeferredBucketList = ReturnType<typeof deferred<BucketListResult>>;
+type DeferredBucketList = PromiseWithResolvers<BucketListResult>;
 
 interface AbsenceExpectation {
   absentLabels: string[];
@@ -114,7 +109,7 @@ describe("bucket list flow", () => {
   installAppTestHooks();
 
   it("shows visible bucket discovery loading state", async () => {
-    const bucketList = deferred<BucketListResult>();
+    const bucketList = Promise.withResolvers<BucketListResult>();
     const listBuckets = vi.fn(() => bucketList.promise);
     await renderWithMockApi({ api: { listBuckets } });
 
@@ -134,7 +129,7 @@ describe("bucket list flow", () => {
   });
 
   it("shows an actionable empty state after settled discovery", async () => {
-    const refreshedBuckets = deferred<BucketListResult>();
+    const refreshedBuckets = Promise.withResolvers<BucketListResult>();
     const listBuckets = vi
       .fn()
       .mockResolvedValueOnce([])
@@ -169,7 +164,7 @@ describe("bucket list flow", () => {
   });
 
   it("keeps existing bucket rows visible without skeletons during refresh", async () => {
-    const refreshedBuckets = deferred<BucketListResult>();
+    const refreshedBuckets = Promise.withResolvers<BucketListResult>();
     const listBuckets = vi
       .fn()
       .mockResolvedValueOnce([
@@ -204,7 +199,7 @@ describe("bucket list flow", () => {
   });
 
   it("moves focus into the empty state when refresh removes the focused bucket", async () => {
-    const refreshedBuckets = deferred<BucketListResult>();
+    const refreshedBuckets = Promise.withResolvers<BucketListResult>();
     const listBuckets = vi
       .fn()
       .mockResolvedValueOnce([
@@ -225,7 +220,7 @@ describe("bucket list flow", () => {
   });
 
   it("does not update the bucket list store after unmounting during bucket discovery", async () => {
-    const bucketList = deferred<BucketListResult>();
+    const bucketList = Promise.withResolvers<BucketListResult>();
     const listBuckets = vi.fn(() => bucketList.promise);
     await renderWithMockApi({ api: { listBuckets } });
     const { bucketListStore } = await import("../../state/bucketListStore.js");
@@ -389,8 +384,8 @@ describe("bucket list flow", () => {
   it.each(supersededCases)(
     "ignores superseded $label after a later refresh starts",
     async ({ shellState, settleStale, absentLabels, absentTexts, freshBucket }) => {
-      const startupBuckets = deferred<BucketListResult>();
-      const refreshBuckets = deferred<BucketListResult>();
+      const startupBuckets = Promise.withResolvers<BucketListResult>();
+      const refreshBuckets = Promise.withResolvers<BucketListResult>();
       const listBuckets = vi
         .fn()
         .mockImplementationOnce(() => startupBuckets.promise)

@@ -122,20 +122,6 @@ export async function emitPreloadEvent<TName extends keyof IpcEvents>(
   await Promise.resolve();
 }
 
-export function deferred<T>(): {
-  promise: Promise<T>;
-  resolve(value: T): void;
-} {
-  let resolve: ((value: T) => void) | undefined;
-  const promise = new Promise<T>((innerResolve) => {
-    resolve = innerResolve;
-  });
-  return {
-    promise,
-    resolve: (value) => resolve?.(value),
-  };
-}
-
 export async function nextTick(): Promise<void> {
   await new Promise<void>((resolve) => setImmediate(resolve));
 }

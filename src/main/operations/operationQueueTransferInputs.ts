@@ -1,3 +1,4 @@
+import { isRecord } from "../../shared/guards.js";
 import type {
   ConnectionId,
   ConflictPolicy,
@@ -6,7 +7,6 @@ import type {
   UploadRequest,
 } from "../../shared/types.js";
 import {
-  isRecord,
   normalizeObjectKeyArray,
   normalizePrefixArray,
   normalizeRequiredString,

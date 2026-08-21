@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 import type { BrowseTabState, ConnectionId } from "../../../../shared/types.js";
-import { deferred } from "../../test/appTestAsync.js";
 import { type UpdateConnection, createHarness } from "./manualBucketActionRunnerHarness.js";
 import {
   activeTab,
@@ -127,7 +126,7 @@ describe("manualBucketActionRunner", () => {
   });
 
   it("keeps the pending dialog mounted until Save and Open reaches the workspace", async () => {
-    const openGate = deferred<void>();
+    const openGate = Promise.withResolvers<void>();
     const dialog = manualBucketDialog("logs");
     const harness = createHarness({
       chooseBucket: async () => openGate.promise,

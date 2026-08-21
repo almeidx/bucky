@@ -1,3 +1,4 @@
+import { isRecord } from "../../shared/guards.js";
 import type {
   RenamePlan,
   RenamePlanItem,
@@ -5,7 +6,6 @@ import type {
   RemoteConflictPolicy,
 } from "../../shared/types.js";
 import {
-  isRecord,
   normalizeDestinationObjectKey,
   normalizeObjectKey,
   normalizeOptionalObjectSize,

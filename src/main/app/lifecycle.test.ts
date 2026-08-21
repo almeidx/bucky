@@ -162,7 +162,7 @@ describe("main lifecycle", () => {
 
 describe("createGuardedBoot", () => {
   it("shares a single boot across concurrent run() calls", async () => {
-    const bootGate = deferred();
+    const bootGate = Promise.withResolvers<void>();
     const boot = vi.fn(async () => bootGate.promise);
     const dialog = { showErrorBox: vi.fn() };
     const quit = vi.fn();
@@ -243,10 +243,10 @@ describe("createGuardedBoot", () => {
 
 describe("main lifecycle before-quit shutdown", () => {
   it("waits for queue shutdown and temp cleanup before quitting on the first before-quit event", async () => {
-    const shutdownGate = deferred();
-    const cleanupGate = deferred();
-    const cleanupStarted = deferred();
-    const quitCalled = deferred();
+    const shutdownGate = Promise.withResolvers<void>();
+    const cleanupGate = Promise.withResolvers<void>();
+    const cleanupStarted = Promise.withResolvers<void>();
+    const quitCalled = Promise.withResolvers<void>();
     const queue = {
       shutdown: vi.fn(async () => shutdownGate.promise),
     };
@@ -298,7 +298,7 @@ describe("main lifecycle before-quit shutdown", () => {
     },
   ])("still quits when $name", async ({ shutdown, cleanupTemp }) => {
     const queue = { shutdown };
-    const quitCalled = deferred();
+    const quitCalled = Promise.withResolvers<void>();
     const quit = vi.fn(() => quitCalled.resolve());
     const handler = createBeforeQuitHandler({
       getQueue: () => queue,
@@ -316,7 +316,7 @@ describe("main lifecycle before-quit shutdown", () => {
 
   it("quits cleanly on before-quit when no operation queue exists yet", async () => {
     const cleanupTemp = vi.fn(async () => undefined);
-    const quitCalled = deferred();
+    const quitCalled = Promise.withResolvers<void>();
     const quit = vi.fn(() => quitCalled.resolve());
     const event = { preventDefault: vi.fn() };
     const handler = createBeforeQuitHandler({
@@ -350,17 +350,3 @@ describe("app metadata", () => {
     });
   });
 });
-
-function deferred(): {
-  promise: Promise<void>;
-  resolve(): void;
-} {
-  let resolve: (() => void) | undefined;
-  const promise = new Promise<void>((innerResolve) => {
-    resolve = innerResolve;
-  });
-  return {
-    promise,
-    resolve: () => resolve?.(),
-  };
-}

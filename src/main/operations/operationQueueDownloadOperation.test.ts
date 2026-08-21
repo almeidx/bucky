@@ -10,7 +10,6 @@ import type { Logger } from "../logging/logger.js";
 import { OperationQueue } from "./operationQueue.js";
 import {
   connectionId,
-  deferred,
   hangingReadable,
   makeAdapter,
   makeLogger,
@@ -267,7 +266,7 @@ describe("operationQueue download operation", () => {
 
   it("waits for queued recursive downloads before failing on listing errors", async () => {
     const root = await makeRoot();
-    const finishBody = deferred();
+    const finishBody = Promise.withResolvers<void>();
     let getStarted = false;
     let listingFailed = false;
     const warn = vi.fn(async () => undefined);
@@ -349,7 +348,7 @@ describe("operationQueue download operation", () => {
     },
   ])("$name", async ({ keys, prefixes, prefixWording }) => {
     const root = await makeRoot();
-    const continueListing = deferred();
+    const continueListing = Promise.withResolvers<void>();
     const send = vi
       .fn()
       .mockResolvedValueOnce({ ContentLength: 5 })
@@ -402,7 +401,7 @@ describe("operationQueue download operation", () => {
     const root = await makeRoot();
     const primaryConnectionId = connectionId;
     const secondaryConnectionId = "conn-secondary" as ConnectionId;
-    const primaryGate = deferred();
+    const primaryGate = Promise.withResolvers<void>();
     let activePrimaryGets = 0;
     let primaryGateReleased = false;
     let secondaryGetStarted = false;

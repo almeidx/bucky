@@ -8,7 +8,6 @@ import type { BuckyApi } from "../../../../preload/api.js";
 import type { NormalizedError, RendererSnapshot } from "../../../../shared/types.js";
 import {
   connectionId,
-  deferred,
   installAppTestHooks,
   makeActiveTabSwitchSnapshot,
   makeManifestDetails,
@@ -23,7 +22,7 @@ describe("object preview request flow", () => {
 
   it("does not start object previews after active tab changes during detail preflight", async () => {
     let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
-    const detailsResult = deferred<Awaited<ReturnType<BuckyApi["headObject"]>>>();
+    const detailsResult = Promise.withResolvers<Awaited<ReturnType<BuckyApi["headObject"]>>>();
     const initialState = makeState();
     const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
     const { api } = await renderWithMockApi({
@@ -69,7 +68,7 @@ describe("object preview request flow", () => {
   it("does not render object preview results after active tab changes", async () => {
     type Preview = Awaited<ReturnType<BuckyApi["preview"]>>;
     let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
-    const previewResult = deferred<Preview>();
+    const previewResult = Promise.withResolvers<Preview>();
     const initialState = makeState();
     const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
     const { api } = await renderWithMockApi({
@@ -109,7 +108,7 @@ describe("object preview request flow", () => {
 
   it("does not update the object details store after unmounting during object preview", async () => {
     type Preview = Awaited<ReturnType<BuckyApi["preview"]>>;
-    const previewResult = deferred<Preview>();
+    const previewResult = Promise.withResolvers<Preview>();
     const { api } = await renderWithMockApi({
       api: {
         preview: vi.fn(() => previewResult.promise),

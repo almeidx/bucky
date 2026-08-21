@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NormalizedError } from "../../../../shared/types.js";
 import {
   chooseInspectorAction,
-  deferred,
   installAppTestHooks,
   makeManifestDetails,
   makeState,
@@ -70,7 +69,7 @@ describe("tag dialog guard flow", () => {
   });
 
   it("does not open tag edits after active tab changes during detail preflight", async () => {
-    const detailsResult = deferred<HeadObjectResult>();
+    const detailsResult = Promise.withResolvers<HeadObjectResult>();
     const { api, switchActiveTab, user } = await renderTagSwitchHarness({
       appState: makeState(),
     });
@@ -132,7 +131,7 @@ describe("tag dialog guard flow", () => {
   });
 
   it("does not surface tag edit start failures after active tab changes during start", async () => {
-    const tagStart = deferred<StartTagEditResult>();
+    const tagStart = Promise.withResolvers<StartTagEditResult>();
     const { api, switchActiveTab, user } = await renderTagSwitchHarness({
       appState: makeState(),
       api: {

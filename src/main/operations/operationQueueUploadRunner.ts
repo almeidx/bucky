@@ -34,7 +34,7 @@ export async function runUploadTransfer(
   const controller = new AbortController();
   host.setAbortController(transfer.id, controller);
   try {
-    throwIfAborted(operationSignal);
+    operationSignal.throwIfAborted();
     startUploadTransfer(transfer, item.size);
     host.emit();
     const conflict = await resolveRemoteUploadTarget(
@@ -53,7 +53,7 @@ export async function runUploadTransfer(
       host.emit();
       return;
     }
-    throwIfAborted(operationSignal);
+    operationSignal.throwIfAborted();
     await host.adapter.putObject({
       connectionId: request.connectionId,
       bucket: request.bucket,
@@ -68,7 +68,7 @@ export async function runUploadTransfer(
       size: item.size,
       abortSignal: controller.signal,
     });
-    throwIfAborted(operationSignal);
+    operationSignal.throwIfAborted();
     completeSucceededUploadTransfer(transfer, item.size);
     host.emit();
   } catch (error) {
@@ -80,11 +80,5 @@ export async function runUploadTransfer(
     host.emit();
   } finally {
     host.deleteAbortController(transfer.id);
-  }
-}
-
-function throwIfAborted(signal: AbortSignal): void {
-  if (signal.aborted) {
-    throw new Error("Canceled.");
   }
 }

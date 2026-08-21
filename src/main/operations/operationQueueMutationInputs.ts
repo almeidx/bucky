@@ -1,7 +1,7 @@
+import { isRecord } from "../../shared/guards.js";
 import { normalizeUserMetadataKey } from "../../shared/modelMetadata.js";
 import type { ConnectionId, MetadataRewriteInput } from "../../shared/types.js";
 import {
-  isRecord,
   normalizeObjectKey,
   normalizeObjectKeyArray,
   normalizeOptionalString,

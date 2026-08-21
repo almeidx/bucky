@@ -8,7 +8,6 @@ import type { BucketSummary, RendererSnapshot } from "../../../../shared/types.j
 import { chooseSidebarBucketAction } from "../../components/chrome/sidebarBucketActionsTestHelpers.js";
 import {
   connectionId,
-  deferred,
   installAppTestHooks,
   makeActiveTabSwitchSnapshot,
   makeState,
@@ -110,7 +109,7 @@ describe("bucket delete flow", () => {
   });
 
   it("prevents an older bucket refresh from restoring a deleted bucket", async () => {
-    const refresh = deferred<BucketSummary[]>();
+    const refresh = Promise.withResolvers<BucketSummary[]>();
     const initialBuckets = [bucketRow("example-backups")];
     const listBuckets = vi
       .fn<BuckyApi["listBuckets"]>()
@@ -249,7 +248,7 @@ describe("bucket delete flow", () => {
 
   it("reconciles successful bucket deletes when the active tab changes during deletion", async () => {
     const snapshotPush = captureSnapshotPush();
-    const deleteBucket = deferred<void>();
+    const deleteBucket = Promise.withResolvers<void>();
     const initialState = makeState();
     const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
     const { api } = await renderWithMockApi({
@@ -286,7 +285,7 @@ describe("bucket delete flow", () => {
 
   it("suppresses stale bucket delete failures after the active tab changes during deletion", async () => {
     const snapshotPush = captureSnapshotPush();
-    const deleteBucket = deferred<void>();
+    const deleteBucket = Promise.withResolvers<void>();
     const initialState = makeState();
     const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
     const { api } = await renderWithMockApi({

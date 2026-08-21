@@ -6,7 +6,6 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import {
   connectionId,
-  deferred,
   installAppTestHooks,
   makeSnapshot,
   makeState,
@@ -57,7 +56,7 @@ describe("Bucky renderer", () => {
   });
 
   it("preserves retry context while pending and focuses the recovered shell", async () => {
-    const recovery = deferred<ReturnType<typeof makeSnapshot>>();
+    const recovery = Promise.withResolvers<ReturnType<typeof makeSnapshot>>();
     const recoveredSnapshot = makeSnapshot(makeState());
     const snapshot = vi
       .fn<() => Promise<ReturnType<typeof makeSnapshot>>>()

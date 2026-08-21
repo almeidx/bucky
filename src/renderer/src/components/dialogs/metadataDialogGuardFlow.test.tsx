@@ -7,7 +7,6 @@ import { describe, expect, it, vi } from "vitest";
 import type { NormalizedError } from "../../../../shared/types.js";
 import {
   chooseInspectorAction,
-  deferred,
   installAppTestHooks,
   makeManifestDetails,
   makeState,
@@ -55,7 +54,7 @@ describe("metadata dialog guard flow", () => {
   });
 
   it("does not open metadata rewrites after active tab changes during detail preflight", async () => {
-    const detailsResult = deferred<HeadObjectResult>();
+    const detailsResult = Promise.withResolvers<HeadObjectResult>();
     const { api, switchActiveTab, user } = await renderMetadataSwitchHarness({
       appState: makeState(),
     });
@@ -131,7 +130,7 @@ describe("metadata dialog guard flow", () => {
     const onUnhandled = (reason: unknown): void => {
       unhandled.push(reason);
     };
-    const metadataStart = deferred<StartMetadataRewriteResult>();
+    const metadataStart = Promise.withResolvers<StartMetadataRewriteResult>();
     const { api, switchActiveTab, user } = await renderMetadataSwitchHarness({
       appState: makeState(),
       api: {

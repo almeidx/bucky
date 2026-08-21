@@ -2,7 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { expect, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
-import { deferred, renderWithMockApi, selectManifest } from "../../test/appTestHarness.js";
+import { renderWithMockApi, selectManifest } from "../../test/appTestHarness.js";
 
 export type Preview = Awaited<ReturnType<BuckyApi["preview"]>>;
 
@@ -26,7 +26,7 @@ interface InProgressPreview {
 export async function renderInProgressPreview({
   cancelPreviewRequest,
 }: InProgressPreviewOptions = {}): Promise<InProgressPreview> {
-  const previewResult = deferred<Preview>();
+  const previewResult = Promise.withResolvers<Preview>();
   const { api } = await renderWithMockApi({
     api: {
       preview: vi.fn<BuckyApi["preview"]>(() => previewResult.promise),

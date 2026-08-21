@@ -1,3 +1,4 @@
+import { patchTabSelectionInState } from "../tabSelectionPatch.js";
 import { describe, expect, it } from "vitest";
 import type { ObjectRow, TabId } from "../../../../../../shared/types.js";
 import { optimisticRenameInspectorDetails } from "./optimisticRenameActionRunner.js";
@@ -5,10 +6,7 @@ import {
   optimisticRenameLoadedRowsDecision,
   optimisticRenameObjectPage,
 } from "./optimisticRenameLoadedRowsState.js";
-import {
-  optimisticRenameSelectionPatch,
-  patchTabSelectionInState,
-} from "./optimisticRenameSelectionState.js";
+import { optimisticRenameSelectionPatch } from "./optimisticRenameSelectionState.js";
 import {
   RENAME_DESTINATION_LOADED_STATUS,
   RENAME_QUEUED_STATUS,

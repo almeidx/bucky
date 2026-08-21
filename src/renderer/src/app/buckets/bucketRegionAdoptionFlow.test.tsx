@@ -8,7 +8,6 @@ import type { BuckyApi } from "../../../../preload/api.js";
 import type { AppState, ConnectionId, RendererSnapshot } from "../../../../shared/types.js";
 import {
   connectionId,
-  deferred,
   installAppTestHooks,
   makeActiveTabSwitchSnapshot,
   makeSnapshot,
@@ -42,7 +41,7 @@ function makeEmptyPrefixResult(): Awaited<ReturnType<BuckyApi["listPrefix"]>> {
 
 async function adoptRegionThenSwitchActiveTab(options: {
   listPrefix: Mock;
-  rememberedRegion: ReturnType<typeof deferred<RendererSnapshot>>;
+  rememberedRegion: PromiseWithResolvers<RendererSnapshot>;
 }): Promise<{ api: BuckyApi; initialState: AppState }> {
   let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
   const initialState = makeState();
@@ -256,7 +255,7 @@ describe("bucket region adoption flow", () => {
   });
 
   it("does not retry region adoption after active tab changes during persistence", async () => {
-    const rememberedRegion = deferred<RendererSnapshot>();
+    const rememberedRegion = Promise.withResolvers<RendererSnapshot>();
     const listPrefix = vi
       .fn()
       .mockRejectedValueOnce(makeRegionMismatchError())
@@ -326,7 +325,7 @@ describe("bucket region adoption flow", () => {
   });
 
   it("does not surface region adoption save failures after active tab changes during persistence", async () => {
-    const rememberedRegion = deferred<RendererSnapshot>();
+    const rememberedRegion = Promise.withResolvers<RendererSnapshot>();
     const listPrefix = vi.fn().mockRejectedValueOnce(makeRegionMismatchError());
     await adoptRegionThenSwitchActiveTab({ listPrefix, rememberedRegion });
 

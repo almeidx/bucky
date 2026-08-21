@@ -1,3 +1,4 @@
+import { patchTabSelectionInState } from "../tabSelectionPatch.js";
 import { describe, expect, it } from "vitest";
 import type { TabId } from "../../../../../../shared/types.js";
 import {
@@ -5,7 +6,6 @@ import {
   optimisticDeleteInspectorDetails,
   optimisticDeleteLoadedRowsStatus,
   optimisticDeleteObjectPage,
-  patchTabSelectionInState,
 } from "./optimisticDeleteState.js";
 import {
   appState,

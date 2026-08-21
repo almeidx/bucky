@@ -12,7 +12,6 @@ import type {
 } from "../../../../shared/types.js";
 import {
   connectionId,
-  deferred,
   emitNativeMenuCommand,
   getObjectTableScrollElement,
   installAppTestHooks,
@@ -69,7 +68,7 @@ describe("workspace new tab flow", () => {
 
   it("shows immediate pending feedback and coalesces duplicate creation commands", async () => {
     const initialState = makeState();
-    const persistence = deferred<AppState>();
+    const persistence = Promise.withResolvers<AppState>();
     const { api } = await renderWithMockApi({ appState: initialState });
     const user = userEvent.setup();
 
@@ -189,7 +188,7 @@ describe("workspace new tab flow", () => {
   });
 
   it("does not restore stale active tabs after delayed new tab responses", async () => {
-    const newTabPersistence = deferred<AppState>();
+    const newTabPersistence = Promise.withResolvers<AppState>();
     const initialState = makeState();
     const staleNewTab: BrowseTabState = {
       id: "tab_stale_new" as TabId,

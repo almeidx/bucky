@@ -6,7 +6,6 @@ import { userEvent, type UserEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
 import {
-  deferred,
   installAppTestHooks,
   makeActiveTabSwitchSnapshot,
   makeScrollableNearEnd,
@@ -134,7 +133,7 @@ const softCeilingEntryPoints = [
     presentTexts: ["second-page.log", softCeilingReachedMessage, "More available"],
     absentTexts: [],
     start: async (): Promise<GuardRun> => {
-      const nextPage = deferred<ListPrefixResult>();
+      const nextPage = Promise.withResolvers<ListPrefixResult>();
       const listPrefix = vi.fn<BuckyApi["listPrefix"]>(async (request) => {
         if (request.continuationToken) {
           return nextPage.promise;

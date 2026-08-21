@@ -6,7 +6,6 @@ import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { AppState, RendererSnapshot } from "../../../../shared/types.js";
 import {
-  deferred,
   installAppTestHooks,
   makeActiveTabSwitchSnapshot,
   makeState,
@@ -88,7 +87,7 @@ describe("workspace inspector flow", () => {
 
   it("does not restore stale active tabs after delayed layout persistence", async () => {
     let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
-    const layoutUpdate = deferred<AppState>();
+    const layoutUpdate = Promise.withResolvers<AppState>();
     const initialState = makeState();
     const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
     const { api } = await renderWithMockApi({

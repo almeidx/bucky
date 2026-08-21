@@ -1,5 +1,5 @@
+import { isAsyncIterable, isIterable, isWebReadableStream } from "./s3ResponseBodyGuards.js";
 import { Readable } from "node:stream";
-import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 import { PreviewByteLimitError, PreviewTimeoutError } from "./s3PreviewBodyErrors.js";
 
 export async function streamPreviewBodyToBuffer(
@@ -38,30 +38,6 @@ function previewBodyToReadable(body: unknown): Readable {
     return Readable.from(body);
   }
   throw new Error("Provider did not return a readable preview body.");
-}
-
-function isWebReadableStream(body: unknown): body is NodeReadableStream {
-  return Boolean(
-    body &&
-    typeof body === "object" &&
-    typeof (body as { getReader?: unknown }).getReader === "function",
-  );
-}
-
-function isAsyncIterable(body: unknown): body is AsyncIterable<unknown> {
-  return Boolean(
-    body &&
-    (typeof body === "object" || typeof body === "function") &&
-    typeof (body as { [Symbol.asyncIterator]?: unknown })[Symbol.asyncIterator] === "function",
-  );
-}
-
-function isIterable(body: unknown): body is Iterable<unknown> {
-  return Boolean(
-    body &&
-    (typeof body === "object" || typeof body === "function") &&
-    typeof (body as { [Symbol.iterator]?: unknown })[Symbol.iterator] === "function",
-  );
 }
 
 async function readStreamToBuffer(stream: Readable, limit: number): Promise<Buffer> {

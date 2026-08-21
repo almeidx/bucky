@@ -8,7 +8,6 @@ import type { BuckyApi } from "../../../../preload/api.js";
 import type { ConnectionId, NormalizedError, RendererSnapshot } from "../../../../shared/types.js";
 import {
   connectionId,
-  deferred,
   installAppTestHooks,
   makeActiveTabSwitchSnapshot,
   makeSnapshot,
@@ -163,7 +162,7 @@ describe("connection editor flow", () => {
 
   it("shows the active connection row as loading while validation is running", async () => {
     type Validation = Awaited<ReturnType<BuckyApi["testConnection"]>>;
-    const validation = deferred<Validation>();
+    const validation = Promise.withResolvers<Validation>();
     const testConnection = vi.fn(async () => validation.promise);
     await renderWithMockApi({ api: { testConnection } });
     const user = userEvent.setup();
@@ -364,7 +363,7 @@ describe("connection editor flow", () => {
 
   it("does not refresh tested-connection buckets after live active tab changes during validation", async () => {
     let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
-    const snapshotRefresh = deferred<RendererSnapshot>();
+    const snapshotRefresh = Promise.withResolvers<RendererSnapshot>();
     const initialState = makeState();
     const initialSnapshot = makeSnapshot(initialState);
     const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
@@ -618,7 +617,7 @@ describe("connection editor flow", () => {
   });
 
   it.each(pendingDismissalCases)("$name", async (pendingCase) => {
-    const pending = deferred<never>();
+    const pending = Promise.withResolvers<never>();
     await renderWithMockApi({ api: pendingCase.api(pending.promise) });
     const user = userEvent.setup();
     const editConnection = await screen.findByRole("button", { name: "Edit active connection" });

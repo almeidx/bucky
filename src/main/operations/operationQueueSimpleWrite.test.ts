@@ -4,7 +4,6 @@ import { connectionConcurrency } from "../../shared/modelDefaults.js";
 import type { ConnectionId, OperationReport } from "../../shared/types.js";
 import { OperationQueue } from "./operationQueue.js";
 import {
-  deferred,
   makeAdapter,
   makeLogger,
   waitForCondition,
@@ -212,8 +211,8 @@ describe("operationQueue simple write cancellation", () => {
       }),
     },
   ])("$name", async ({ throwsOnAbort, expectedReport, expectedDetail }) => {
-    const startGate = deferred();
-    const releaseGate = deferred();
+    const startGate = Promise.withResolvers<void>();
+    const releaseGate = Promise.withResolvers<void>();
     let tagSignal: AbortSignal | undefined;
     const adapter = makeAdapter({
       putTags: vi.fn(async (_connectionId, _bucket, _key, _tags, options) => {
@@ -266,7 +265,7 @@ describe("operationQueue simple write cancellation", () => {
   });
 
   it("does not start queued simple write operations after cancellation", async () => {
-    const releaseGate = deferred();
+    const releaseGate = Promise.withResolvers<void>();
     const activeKeys = new Set<string>();
     const adapter = makeAdapter({
       putTags: vi.fn(async (_connectionId, _bucket, key) => {

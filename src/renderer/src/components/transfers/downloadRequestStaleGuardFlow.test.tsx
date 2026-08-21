@@ -7,7 +7,6 @@ import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
 import {
   connectionId,
-  deferred,
   installAppTestHooks,
   makeActiveTabSwitchSnapshot,
   makeState,
@@ -19,7 +18,7 @@ import {
   renderDownloadConfirmationStaleHarness,
 } from "./downloadRequestConfirmationStaleGuardFlowTestHelpers.js";
 
-type Deferred<T> = ReturnType<typeof deferred<T>>;
+type Deferred<T> = PromiseWithResolvers<T>;
 
 async function settleResolved<T>(target: Deferred<T>, value: T): Promise<void> {
   await act(async () => {
@@ -56,7 +55,7 @@ describe("download request stale guard flow", () => {
     ])(
       "does not act on stored-default downloads when the active tab changes before $settlement",
       async ({ settle }) => {
-        const targetExists = deferred<boolean>();
+        const targetExists = Promise.withResolvers<boolean>();
         const { api, user, switchActiveTab } = await renderDownloadConfirmationStaleHarness({
           config: { defaultDownloadDirectory: "/tmp/default-downloads" },
           api: {
@@ -81,7 +80,7 @@ describe("download request stale guard flow", () => {
 
   describe("destination pickers", () => {
     it("does not apply directory picker results after active tab changes", async () => {
-      const directoryPick = deferred<string | undefined>();
+      const directoryPick = Promise.withResolvers<string | undefined>();
       const { api, user, switchActiveTab } = await renderDownloadConfirmationStaleHarness({
         api: {
           chooseDirectory: vi.fn(() => directoryPick.promise),
@@ -102,7 +101,7 @@ describe("download request stale guard flow", () => {
     });
 
     it("does not surface directory picker failures after active tab changes", async () => {
-      const directoryPick = deferred<string | undefined>();
+      const directoryPick = Promise.withResolvers<string | undefined>();
       const { api, user, switchActiveTab } = await renderDownloadConfirmationStaleHarness({
         api: {
           chooseDirectory: vi.fn(() => directoryPick.promise),
@@ -126,7 +125,7 @@ describe("download request stale guard flow", () => {
     });
 
     it("does not apply exact-file picker results after active tab changes", async () => {
-      const filePick = deferred<string | undefined>();
+      const filePick = Promise.withResolvers<string | undefined>();
       const { api, user, switchActiveTab } = await renderDownloadConfirmationStaleHarness({
         api: {
           chooseSavePath: vi.fn(() => filePick.promise),
@@ -148,7 +147,7 @@ describe("download request stale guard flow", () => {
 
   describe("start-time destination pickers", () => {
     it("does not start downloads when the start-time picker resolves after active tab changes", async () => {
-      const directoryPick = deferred<string | undefined>();
+      const directoryPick = Promise.withResolvers<string | undefined>();
       const { api, user, switchActiveTab } = await renderDownloadConfirmationStaleHarness({
         api: {
           chooseDirectory: vi.fn(() => directoryPick.promise),
@@ -169,7 +168,7 @@ describe("download request stale guard flow", () => {
     });
 
     it("does not surface start-time picker failures after active tab changes", async () => {
-      const directoryPick = deferred<string | undefined>();
+      const directoryPick = Promise.withResolvers<string | undefined>();
       const { api, user, switchActiveTab } = await renderDownloadConfirmationStaleHarness({
         api: {
           chooseDirectory: vi.fn(() => directoryPick.promise),
@@ -193,7 +192,7 @@ describe("download request stale guard flow", () => {
     });
 
     it("does not surface blank exact-file picker failures after active tab changes", async () => {
-      const filePick = deferred<string | undefined>();
+      const filePick = Promise.withResolvers<string | undefined>();
       const chooseSavePath = vi
         .fn()
         .mockResolvedValueOnce("/tmp/downloads/manifest.json")
@@ -227,7 +226,7 @@ describe("download request stale guard flow", () => {
 
   describe("confirmation completion", () => {
     it("does not surface download start failures after active tab changes during dialog start", async () => {
-      const downloadStart = deferred<Awaited<ReturnType<BuckyApi["startDownload"]>>>();
+      const downloadStart = Promise.withResolvers<Awaited<ReturnType<BuckyApi["startDownload"]>>>();
       const { api, user, switchActiveTab } = await renderDownloadConfirmationStaleHarness({
         api: {
           startDownload: vi.fn(() => downloadStart.promise),

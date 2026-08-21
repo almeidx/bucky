@@ -2,12 +2,7 @@
 import { vi } from "vitest";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 
-export {
-  deferred,
-  makeLogger,
-  waitForCondition,
-  waitForReport,
-} from "./operationQueueTestUtils.js";
+export { makeLogger, waitForCondition, waitForReport } from "./operationQueueTestUtils.js";
 
 export function makeAdapter(overrides: Partial<S3Adapter> = {}): S3Adapter {
   return {

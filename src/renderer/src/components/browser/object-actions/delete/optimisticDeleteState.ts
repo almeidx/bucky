@@ -1,20 +1,12 @@
 import { formatCount } from "../../../../../../shared/modelFormatting.js";
-import type {
-  AppState,
-  BrowseTabState,
-  HeadObjectDetails,
-} from "../../../../../../shared/types.js";
+import type { HeadObjectDetails } from "../../../../../../shared/types.js";
 import {
   isObjectKeyDeletedByRequest,
   isRowDeletedByRequest,
 } from "../../../../app/state/appCollectionState.js";
 import type { ObjectPageState } from "../../../../state/objectPageStore.js";
-import type { OptimisticDeleteSelectionPatch } from "./optimisticDeletePlanState.js";
 export { buildOptimisticDeletePlan } from "./optimisticDeletePlanState.js";
-export type {
-  OptimisticDeletePlan,
-  OptimisticDeleteSelectionPatch,
-} from "./optimisticDeletePlanState.js";
+export type { OptimisticDeletePlan } from "./optimisticDeletePlanState.js";
 
 export function optimisticDeleteInspectorDetails(
   current: HeadObjectDetails | undefined,
@@ -24,17 +16,6 @@ export function optimisticDeleteInspectorDetails(
   return current && isObjectKeyDeletedByRequest(current.key, deletedKeySet, prefixes)
     ? undefined
     : current;
-}
-
-export function patchTabSelectionInState(
-  state: AppState,
-  tabIdToPatch: BrowseTabState["id"],
-  patch: OptimisticDeleteSelectionPatch,
-): AppState {
-  return {
-    ...state,
-    tabs: state.tabs.map((item) => (item.id === tabIdToPatch ? { ...item, ...patch } : item)),
-  };
 }
 
 export function optimisticDeleteObjectPage(

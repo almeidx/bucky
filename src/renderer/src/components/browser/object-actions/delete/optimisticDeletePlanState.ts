@@ -1,3 +1,4 @@
+import type { TabSelectionPatch } from "../tabSelectionPatch.js";
 import type { BrowseTabState, ObjectRow } from "../../../../../../shared/types.js";
 import {
   isRowDeletedByRequest,
@@ -6,15 +7,10 @@ import {
 } from "../../../../app/state/appCollectionState.js";
 import { areStringArraysEqual } from "../../../../state/dialogValueComparisons.js";
 
-export interface OptimisticDeleteSelectionPatch {
-  selectedKeys: string[];
-  selectedRowIds: string[];
-}
-
 export interface OptimisticDeletePlan {
   deletedKeySet: ReadonlySet<string>;
   removedRowIds: ReadonlySet<string>;
-  selectionPatch?: OptimisticDeleteSelectionPatch;
+  selectionPatch?: TabSelectionPatch;
 }
 
 export function buildOptimisticDeletePlan(
@@ -30,7 +26,7 @@ export function buildOptimisticDeletePlan(
   const remainingSelectedRows = rows.filter(
     (row) => selectedIds.has(row.id) && !isRowDeletedByRequest(row, deletedKeySet, prefixes),
   );
-  const selectionPatch: OptimisticDeleteSelectionPatch = {
+  const selectionPatch: TabSelectionPatch = {
     selectedKeys: uniqueStrings(remainingSelectedRows.map((row) => row.key)),
     selectedRowIds: remainingSelectedRows.map((row) => row.id),
   };

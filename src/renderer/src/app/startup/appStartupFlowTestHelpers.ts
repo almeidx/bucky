@@ -1,7 +1,7 @@
 import { vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { RendererSnapshot } from "../../../../shared/types.js";
-import { deferred, renderWithMockApi } from "../../test/appTestHarness.js";
+import { renderWithMockApi } from "../../test/appTestHarness.js";
 
 export function trackUnhandledRejections(): {
   readonly unhandled: unknown[];
@@ -19,10 +19,8 @@ export function trackUnhandledRejections(): {
   };
 }
 
-export async function renderPendingStartup(): Promise<
-  ReturnType<typeof deferred<RendererSnapshot>>
-> {
-  const snapshotRequest = deferred<RendererSnapshot>();
+export async function renderPendingStartup(): Promise<PromiseWithResolvers<RendererSnapshot>> {
+  const snapshotRequest = Promise.withResolvers<RendererSnapshot>();
   await renderWithMockApi({
     api: { snapshot: vi.fn<BuckyApi["snapshot"]>(() => snapshotRequest.promise) },
   });

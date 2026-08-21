@@ -1,4 +1,4 @@
-import { formatBytes, formatCount } from "../../shared/modelFormatting.js";
+import { formatByteProgress, formatCount } from "../../shared/modelFormatting.js";
 import type { DownloadRequest, OperationReport } from "../../shared/types.js";
 import type { ByteProgress } from "./operationQueueDownloadOperationTypes.js";
 
@@ -79,10 +79,4 @@ function runningDownloadSummary(input: {
 
 function listingDownloadPrefixSummary(prefix: string, discoveredFromPrefixes: number): string {
   return `Download running: listing ${prefix} (${formatCount(discoveredFromPrefixes)} discovered from prefixes). Prefix totals are still being discovered.`;
-}
-
-function formatByteProgress(progress: ByteProgress): string {
-  return progress.total === undefined
-    ? formatBytes(progress.done)
-    : formatBytes(progress.done) + " / " + formatBytes(progress.total);
 }

@@ -40,20 +40,6 @@ const mainWindowWebContents = Symbol("main-window-web-contents");
 const call = async (channel: string, ...args: unknown[]) =>
   getIpcHandler(channel)({ sender: mainWindowWebContents }, ...args);
 
-function deferred<T>(): {
-  promise: Promise<T>;
-  resolve(value: T): void;
-} {
-  let resolve: ((value: T) => void) | undefined;
-  const promise = new Promise<T>((innerResolve) => {
-    resolve = innerResolve;
-  });
-  return {
-    promise,
-    resolve: (value) => resolve?.(value),
-  };
-}
-
 describe("IPC browser handlers", () => {
   const originalPath = process.env.PATH;
 
@@ -181,7 +167,7 @@ describe("IPC browser handlers", () => {
 
   describe("cancellation", () => {
     it("aborts tagged prefix list requests", async () => {
-      const gate = deferred<{ rows: unknown[] }>();
+      const gate = Promise.withResolvers<{ rows: unknown[] }>();
       let capturedSignal: AbortSignal | undefined;
       const { context } = makeBrowserHarness({
         listPrefix: vi.fn((_input, options?: { abortSignal?: AbortSignal }) => {
@@ -208,8 +194,8 @@ describe("IPC browser handlers", () => {
     });
 
     it("keeps newer tagged prefix list controllers when request ids overlap", async () => {
-      const firstGate = deferred<{ rows: unknown[] }>();
-      const secondGate = deferred<{ rows: unknown[] }>();
+      const firstGate = Promise.withResolvers<{ rows: unknown[] }>();
+      const secondGate = Promise.withResolvers<{ rows: unknown[] }>();
       const capturedSignals: AbortSignal[] = [];
       const { context } = makeBrowserHarness({
         listPrefix: vi.fn((_input, options?: { abortSignal?: AbortSignal }) => {
@@ -243,7 +229,7 @@ describe("IPC browser handlers", () => {
     });
 
     it("aborts tagged preview requests", async () => {
-      const gate = deferred<PreviewResult>();
+      const gate = Promise.withResolvers<PreviewResult>();
       let capturedSignal: AbortSignal | undefined;
       const { context } = makeBrowserHarness({
         preview: vi.fn((_request, options?: { abortSignal?: AbortSignal }) => {

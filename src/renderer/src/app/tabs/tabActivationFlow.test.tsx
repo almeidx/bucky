@@ -8,7 +8,6 @@ import type { BuckyApi } from "../../../../preload/api.js";
 import type { AppState, BrowseTabState } from "../../../../shared/types.js";
 import {
   connectionId,
-  deferred,
   getObjectTableScrollElement,
   installAppTestHooks,
   makeSnapshot,
@@ -96,8 +95,8 @@ describe("tab activation flow", () => {
     });
 
     it("keeps the current tab stable while persistence is pending, then clears stale rows", async () => {
-      const activation = deferred<AppState>();
-      const activatedPrefix = deferred<ListPrefixResult>();
+      const activation = Promise.withResolvers<AppState>();
+      const activatedPrefix = Promise.withResolvers<ListPrefixResult>();
       const targetTab = dbSnapshotsTab();
       const listPrefix = bucketObjectListPrefix();
       listPrefix.mockImplementation(async (request) =>
@@ -207,7 +206,7 @@ describe("tab activation flow", () => {
 
   describe("stale and superseded activations", () => {
     it("does not load activated tabs after active tab changes during activation", async () => {
-      const tabActivation = deferred<AppState>();
+      const tabActivation = Promise.withResolvers<AppState>();
       const secondTab = dbSnapshotsTab();
       const thirdTab = logsTab();
       const listPrefix = bucketObjectListPrefix();
@@ -237,7 +236,7 @@ describe("tab activation flow", () => {
     });
 
     it("does not render activated tab rows after active tab changes during activation load", async () => {
-      const activatedPrefix = deferred<ListPrefixResult>();
+      const activatedPrefix = Promise.withResolvers<ListPrefixResult>();
       const secondTab = dbSnapshotsTab();
       const thirdTab = logsTab();
       const listPrefix = vi.fn<ListPrefix>(async (request) =>
@@ -278,7 +277,7 @@ describe("tab activation flow", () => {
     });
 
     it("ignores older tab activation responses after a newer activation starts", async () => {
-      const firstActivation = deferred<AppState>();
+      const firstActivation = Promise.withResolvers<AppState>();
       const secondTab = dbSnapshotsTab();
       const thirdTab = logsTab();
       const listPrefix = bucketObjectListPrefix();
@@ -320,7 +319,7 @@ describe("tab activation flow", () => {
     });
 
     it("ignores an older activation failure after a newer activation succeeds", async () => {
-      const firstActivation = deferred<AppState>();
+      const firstActivation = Promise.withResolvers<AppState>();
       const secondTab = dbSnapshotsTab();
       const thirdTab = logsTab();
       const listPrefix = bucketObjectListPrefix();

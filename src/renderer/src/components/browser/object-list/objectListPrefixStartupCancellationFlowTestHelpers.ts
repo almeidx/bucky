@@ -3,14 +3,14 @@ import { waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { expect, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
-import { deferred, renderWithMockApi } from "../../../test/appTestHarness.js";
+import { renderWithMockApi } from "../../../test/appTestHarness.js";
 import {
   prefixResult,
   startupRow,
   type ListPrefixResult,
 } from "./objectListPrefixListingFlowTestHelpers.js";
 
-type CancelableStartupPrefix = ReturnType<typeof deferred<ListPrefixResult>>;
+type CancelableStartupPrefix = PromiseWithResolvers<ListPrefixResult>;
 type CancelableStartupPrefixList = ReturnType<typeof createCancelableStartupPrefixList>;
 type TestUser = ReturnType<typeof userEvent.setup>;
 
@@ -21,7 +21,7 @@ export async function startCancelableStartupPrefix(apiOverrides: Partial<BuckyAp
   startupPage: CancelableStartupPrefix;
   user: TestUser;
 }> {
-  const startupPage = deferred<ListPrefixResult>();
+  const startupPage = Promise.withResolvers<ListPrefixResult>();
   const listPrefix = createCancelableStartupPrefixList(startupPage);
   const { api } = await renderWithMockApi({
     api: {

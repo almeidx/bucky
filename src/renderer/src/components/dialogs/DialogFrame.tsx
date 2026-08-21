@@ -1,3 +1,4 @@
+import { captureActiveElement } from "./dialogReturnFocus.js";
 import { useRef, type ReactElement, type ReactNode } from "react";
 import { cn } from "#lib/utils";
 import { Dialog, DialogContent } from "../ui/dialog.js";
@@ -110,13 +111,6 @@ function resolveManualBucketDialogFinalFocus(
     return bucketActions;
   }
   return document.querySelector<HTMLElement>("[data-slot='sidebar-trigger']");
-}
-
-function captureActiveElement(): HTMLElement | null {
-  const activeElement = document.activeElement;
-  return activeElement instanceof HTMLElement && activeElement !== document.body
-    ? activeElement
-    : null;
 }
 
 function resolveConnectionDialogFinalFocus(

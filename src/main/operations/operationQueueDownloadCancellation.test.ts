@@ -12,7 +12,6 @@ import { OperationQueue } from "./operationQueue.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 import {
   connectionId,
-  deferred,
   failingReadable,
   hangingReadable,
   makeAdapter,
@@ -22,7 +21,7 @@ import {
   waitForReport,
 } from "./operationQueueDownloadTestHarness.js";
 
-type Deferred = ReturnType<typeof deferred>;
+type Deferred = PromiseWithResolvers<void>;
 
 const roots: string[] = [];
 const gates: Deferred[] = [];
@@ -43,7 +42,7 @@ async function makeRoot(): Promise<string> {
 }
 
 function gate(): Deferred {
-  const pending = deferred();
+  const pending = Promise.withResolvers<void>();
   gates.push(pending);
   return pending;
 }

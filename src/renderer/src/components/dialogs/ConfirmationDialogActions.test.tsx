@@ -178,7 +178,7 @@ describe("confirmation dialog actions", () => {
         ),
     },
   ])("guards pending $name from repeat submission", async (scenario) => {
-    const pending = deferred<void>();
+    const pending = Promise.withResolvers<void>();
     const confirm = vi.fn<() => Promise<void>>(() => pending.promise);
     const user = userEvent.setup();
     scenario.renderScenario(confirm);
@@ -223,7 +223,7 @@ describe("confirmation dialog actions", () => {
         ),
     },
   ])("marks the typed $name field disabled while pending", async (scenario) => {
-    const pending = deferred<void>();
+    const pending = Promise.withResolvers<void>();
     const user = userEvent.setup();
     scenario.renderScenario(() => pending.promise);
 
@@ -264,7 +264,7 @@ describe("confirmation dialog actions", () => {
   });
 
   it("guards region adoption while the remote update is pending", async () => {
-    const pending = deferred<void>();
+    const pending = Promise.withResolvers<void>();
     const confirmRegionAdoption = vi.fn<() => Promise<void>>(() => pending.promise);
     const user = userEvent.setup();
 
@@ -368,15 +368,4 @@ function expectDialogMedia(): void {
   const media = dialog.querySelector('[data-slot="alert-dialog-media"]');
   expect(media).toBeInTheDocument();
   expect(media?.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
-}
-
-function deferred<T>(): { promise: Promise<T>; resolve(value?: T): void } {
-  let resolvePromise!: (value: T | PromiseLike<T>) => void;
-  const promise = new Promise<T>((resolve) => {
-    resolvePromise = resolve;
-  });
-  return {
-    promise,
-    resolve: (value) => resolvePromise(value as T),
-  };
 }

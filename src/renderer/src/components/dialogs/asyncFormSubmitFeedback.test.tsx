@@ -15,7 +15,7 @@ describe("async form submit feedback", () => {
   afterEach(cleanup);
 
   it("shows upload progress and prevents duplicate form submission", async () => {
-    const pending = deferred<void>();
+    const pending = Promise.withResolvers<void>();
     const confirmUpload = vi.fn<() => Promise<void>>(() => pending.promise);
     const setDialog = vi.fn<(value: DialogStateUpdater) => void>();
     const user = userEvent.setup();
@@ -64,7 +64,7 @@ describe("async form submit feedback", () => {
   });
 
   it("disables both manual-bucket submit choices while the selected action is pending", async () => {
-    const pending = deferred<void>();
+    const pending = Promise.withResolvers<void>();
     const saveManualBucket = vi.fn<(openAfterSave?: boolean) => Promise<void>>(
       () => pending.promise,
     );
@@ -108,14 +108,3 @@ describe("async form submit feedback", () => {
     expect(bucketInput).toBeEnabled();
   });
 });
-
-function deferred<T>(): { promise: Promise<T>; resolve(value?: T): void } {
-  let resolvePromise!: (value: T | PromiseLike<T>) => void;
-  const promise = new Promise<T>((resolve) => {
-    resolvePromise = resolve;
-  });
-  return {
-    promise,
-    resolve: (value) => resolvePromise(value as T),
-  };
-}

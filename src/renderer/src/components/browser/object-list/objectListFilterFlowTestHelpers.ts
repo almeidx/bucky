@@ -3,7 +3,6 @@ import { vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
 import type { AppState, RendererSnapshot } from "../../../../../shared/types.js";
 import {
-  deferred,
   makeActiveTabSwitchSnapshot,
   makeState,
   renderWithMockApi,
@@ -11,7 +10,7 @@ import {
 
 export async function renderPendingFilterUpdate() {
   let pushSnapshot: ((snapshot: RendererSnapshot) => void) | undefined;
-  const filterUpdate = deferred<AppState>();
+  const filterUpdate = Promise.withResolvers<AppState>();
   const initialState = makeState();
   const switchedSnapshot = makeActiveTabSwitchSnapshot(initialState);
   const result = await renderWithMockApi({
