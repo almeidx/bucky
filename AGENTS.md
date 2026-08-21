@@ -70,8 +70,9 @@ nothing in the fast test loop touches.
   file of its own. Split one out when a second consumer appears, not before.
 - Re-export barrels are not the way modules are reached here: import from the module that
   declares the symbol, and do not add a module whose whole content is `export … from`.
-  Exactly two aggregates survive, both by decision rather than accident — `shared/types.ts`
-  (type-only, so it compiles away) and `test/appTestHarness.tsx` (test scaffolding). The
+  One aggregate survives by decision rather than accident: `test/appTestHarness.tsx`
+  (test scaffolding). `shared/types.ts` is no longer one — it declares all 73 domain types
+  directly, in dependency order, and imports nothing. The
   `state/*Store.ts` modules are not barrels; each one now declares its store, actions and
   selectors directly.
 - Cross-cutting primitives live in one place: `shared/guards.ts` (`isRecord`),
