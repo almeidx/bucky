@@ -4,7 +4,8 @@ import type {
   SortColumn,
   SortDirection,
 } from "../../shared/types.js";
-import { normalizeOptionalString, normalizeString } from "./stateStoreNormalizationPrimitives.js";
+import { normalizeOptionalTrimmedString } from "../normalization.js";
+import { normalizeString } from "./stateStoreNormalizationPrimitives.js";
 import { normalizeConnectionId } from "./stateStoreTabIdentityNormalization.js";
 
 export function normalizeTabSort(input: unknown): BrowseTabState["sort"] {
@@ -37,7 +38,7 @@ export function normalizeTabHistory(input: unknown): BrowseLocation[] {
 
 function normalizeHistoryLocation(item: Partial<BrowseLocation>): BrowseLocation | undefined {
   const connectionId = normalizeConnectionId(item.connectionId);
-  const bucket = normalizeOptionalString(item.bucket);
+  const bucket = normalizeOptionalTrimmedString(item.bucket);
   if (!connectionId || !bucket) {
     return undefined;
   }

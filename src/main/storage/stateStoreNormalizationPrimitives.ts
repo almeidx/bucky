@@ -1,11 +1,8 @@
 import type { TabId } from "../../shared/types.js";
+import { normalizeOptionalTrimmedString } from "../normalization.js";
 
 export function normalizeOptionalTabId(value: unknown): TabId | undefined {
-  return typeof value === "string" && value.trim() ? (value.trim() as TabId) : undefined;
-}
-
-export function normalizeOptionalString(value: unknown): string | undefined {
-  return typeof value === "string" && value.trim() ? value.trim() : undefined;
+  return normalizeOptionalTrimmedString(value) as TabId | undefined;
 }
 
 export function normalizeString(value: unknown, fallback: string): string {

@@ -4,9 +4,9 @@ import type {
   ErrorClassificationContext,
   NormalizedErrorCommon,
 } from "./errorClassificationTypes.js";
+import { normalizeOptionalTrimmedString } from "../normalization.js";
 import {
   normalizeHttpStatus,
-  normalizeOptionalString,
   normalizeRequestId,
   normalizeRetryCountFromAttempts,
   responseHeader,
@@ -34,8 +34,8 @@ export function normalizeError(error: unknown, operation = "operation"): Normali
   };
   const lower = `${code} ${message} ${errorCauseText(err.cause)}`.toLowerCase();
   const correctRegion =
-    normalizeOptionalString(err.BucketRegion) ??
-    normalizeOptionalString(err.Region) ??
+    normalizeOptionalTrimmedString(err.BucketRegion) ??
+    normalizeOptionalTrimmedString(err.Region) ??
     responseHeader(err.$response, "x-amz-bucket-region");
 
   const context = { lower, operation, message, httpStatus, correctRegion, common };

@@ -1,10 +1,13 @@
 import { isRecord } from "../../shared/guards.js";
 import { normalizeUserMetadataKey } from "../../shared/modelMetadata.js";
 import type { ConnectionId, MetadataRewriteInput } from "../../shared/types.js";
-import { normalizeNonEmptyString, normalizeRequiredString } from "../normalization.js";
+import {
+  normalizeNonEmptyString,
+  normalizeOptionalTrimmedString,
+  normalizeRequiredString,
+} from "../normalization.js";
 import {
   normalizeObjectKeyArray,
-  normalizeOptionalString,
   normalizePrefixArray,
   normalizeStringRecord,
 } from "./operationQueueInputPrimitives.js";
@@ -59,11 +62,11 @@ export function normalizeMetadataRewriteInput(input: unknown): MetadataRewriteIn
     connectionId: normalizeRequiredString(input.connectionId, "Connection id") as ConnectionId,
     bucket: normalizeRequiredString(input.bucket, "Bucket"),
     key: normalizeNonEmptyString(input.key, "Object key"),
-    storageClass: normalizeOptionalString(input.storageClass),
-    contentType: normalizeOptionalString(input.contentType),
-    contentDisposition: normalizeOptionalString(input.contentDisposition),
-    contentEncoding: normalizeOptionalString(input.contentEncoding),
-    cacheControl: normalizeOptionalString(input.cacheControl),
+    storageClass: normalizeOptionalTrimmedString(input.storageClass),
+    contentType: normalizeOptionalTrimmedString(input.contentType),
+    contentDisposition: normalizeOptionalTrimmedString(input.contentDisposition),
+    contentEncoding: normalizeOptionalTrimmedString(input.contentEncoding),
+    cacheControl: normalizeOptionalTrimmedString(input.cacheControl),
     userMetadata: normalizeStringRecord(input.userMetadata, "User metadata", {
       rejectEmptyKeys: true,
       trimKeys: true,

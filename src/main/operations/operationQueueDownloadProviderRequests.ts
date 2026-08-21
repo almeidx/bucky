@@ -6,10 +6,8 @@ import {
 import type { DownloadRequest } from "../../shared/types.js";
 import { definedDownloadChecksum } from "./operationQueueDownloadIntegrity.js";
 import type { DownloadResumeIdentity } from "./operationQueueDownloadPartFiles.js";
-import {
-  normalizeOptionalProviderString,
-  providerNonNegativeNumber,
-} from "../s3/s3ProviderValues.js";
+import { normalizeOptionalTrimmedString } from "../normalization.js";
+import { providerNonNegativeNumber } from "../s3/s3ProviderValues.js";
 
 export interface DownloadObjectHead {
   checksum?: Record<string, string>;
@@ -33,7 +31,7 @@ export function buildDownloadHeadCommand(request: DownloadRequest, key: string):
 
 export function normalizeDownloadObjectHead(head: DownloadObjectHeadOutput): DownloadObjectHead {
   const contentLength = providerNonNegativeNumber(head.ContentLength);
-  const etag = normalizeOptionalProviderString(head.ETag);
+  const etag = normalizeOptionalTrimmedString(head.ETag);
   const resumeIdentity: DownloadResumeIdentity = {
     ...(etag ? { etag } : {}),
     ...(contentLength === undefined ? {} : { contentLength }),

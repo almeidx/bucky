@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { rm, stat } from "node:fs/promises";
 import { pipeline } from "node:stream/promises";
 import { integrityDecision, isSinglePartMd5Etag } from "../../shared/modelIntegrity.js";
-import { normalizeOptionalProviderString } from "../s3/s3ProviderValues.js";
+import { normalizeOptionalTrimmedString } from "../normalization.js";
 
 export async function verifyDownload(
   path: string,
@@ -90,7 +90,7 @@ export function definedDownloadChecksum(
 ): Record<string, string> | undefined {
   const entries: [string, string][] = [];
   for (const [key, value] of Object.entries(input)) {
-    const checksum = normalizeOptionalProviderString(value);
+    const checksum = normalizeOptionalTrimmedString(value);
     if (checksum) {
       entries.push([key, checksum]);
     }

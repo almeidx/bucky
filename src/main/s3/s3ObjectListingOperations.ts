@@ -4,9 +4,9 @@ import type { ConnectionId } from "../../shared/types.js";
 import type { S3OperationOptions } from "./s3AdapterIdentityInputs.js";
 import { normalizeAdapterRecursiveListInput } from "./s3AdapterRequestInputs.js";
 import type { RecursiveObjectSummary, S3ObjectDataHost } from "./s3ObjectDataOperationTypes.js";
+import { normalizeOptionalTrimmedString } from "../normalization.js";
 import {
   dateToIsoString,
-  normalizeOptionalProviderString,
   providerContinuationToken,
   providerNonNegativeNumber,
   providerString,
@@ -49,7 +49,7 @@ export async function* listObjectsRecursiveOperation(
         yield {
           key,
           size: providerNonNegativeNumber(object.Size),
-          etag: normalizeOptionalProviderString(object.ETag),
+          etag: normalizeOptionalTrimmedString(object.ETag),
           lastModified: dateToIsoString(object.LastModified),
         };
       }

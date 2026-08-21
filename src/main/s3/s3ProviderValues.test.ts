@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { normalizeOptionalTrimmedString } from "../normalization.js";
 import {
   commonPrefixToRow,
   dateToIsoString,
   definedChecksum,
-  normalizeOptionalHeaderValue,
-  normalizeOptionalProviderString,
   objectToRow,
   providerContinuationToken,
   providerNonNegativeNumber,
@@ -61,9 +60,8 @@ describe("s3ProviderValues", () => {
   it("normalizes provider primitive values conservatively", () => {
     expect(providerString(" value ")).toBe(" value ");
     expect(providerString(123)).toBeUndefined();
-    expect(normalizeOptionalProviderString(" value ")).toBe("value");
-    expect(normalizeOptionalProviderString(" ")).toBeUndefined();
-    expect(normalizeOptionalHeaderValue(" text/plain ")).toBe("text/plain");
+    expect(normalizeOptionalTrimmedString(" value ")).toBe("value");
+    expect(normalizeOptionalTrimmedString(" ")).toBeUndefined();
     expect(providerContinuationToken(" next ")).toBe("next");
     expect(providerContinuationToken(" ")).toBeUndefined();
     expect(providerNonNegativeNumber(0)).toBe(0);

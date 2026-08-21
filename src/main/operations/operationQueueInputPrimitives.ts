@@ -1,14 +1,6 @@
 import { isRecord } from "../../shared/guards.js";
 import type { RemoteConflictPolicy } from "../../shared/types.js";
 
-export function normalizeOptionalString(value: unknown): string | undefined {
-  if (typeof value !== "string") {
-    return undefined;
-  }
-  const trimmed = value.trim();
-  return trimmed || undefined;
-}
-
 export function normalizeOptionalPlanString(value: unknown, label: string): string | undefined {
   if (value === undefined) {
     return undefined;

@@ -7,6 +7,7 @@ import type {
   PreviewRequest,
   PreviewResult,
 } from "../../shared/types.js";
+import { normalizeOptionalTrimmedString } from "../normalization.js";
 import type { S3OperationOptions } from "./s3AdapterIdentityInputs.js";
 import { normalizeAdapterPreviewRequest } from "./s3AdapterRequestInputs.js";
 import type { S3ClientBundle } from "./s3ClientFactory.js";
@@ -76,9 +77,9 @@ export function inferPreviewContentType(
   key: string,
 ): string | undefined {
   return (
-    normalizeOptionalProviderString(responseContentType) ??
+    normalizeOptionalTrimmedString(responseContentType) ??
     headContentType ??
-    normalizeOptionalProviderString(lookupMime(key))
+    normalizeOptionalTrimmedString(lookupMime(key))
   );
 }
 
@@ -101,9 +102,4 @@ export async function previewResultFromBody(input: {
     contentType: input.contentType,
     key: input.key,
   });
-}
-
-function normalizeOptionalProviderString(value: unknown): string | undefined {
-  const normalized = typeof value === "string" ? value.trim() : undefined;
-  return normalized || undefined;
 }
