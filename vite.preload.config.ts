@@ -17,7 +17,8 @@ export default defineConfig({
       },
     },
     sourcemap: true,
-    target: "node22",
+    // Electron 43 bundles Node 24; this is not the .node-version toolchain.
+    target: "node24",
   },
   define: {
     "process.env.NODE_ENV": "process.env.NODE_ENV",
