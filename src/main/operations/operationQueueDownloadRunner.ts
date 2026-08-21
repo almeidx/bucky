@@ -62,7 +62,7 @@ export async function runDownloadTransfer(
     const head = normalizeDownloadObjectHead(headOutput);
     recordDownloadTransferHead(transfer, head.contentLength);
     onProgress?.();
-    throwIfAborted(controller.signal);
+    controller.signal.throwIfAborted();
     const target = await resolveDownloadTarget(
       destinationRoot,
       transfer.key,
@@ -71,7 +71,7 @@ export async function runDownloadTransfer(
       request.destinationKind ?? "directory",
       preferredDestination,
     );
-    throwIfAborted(controller.signal);
+    controller.signal.throwIfAborted();
     if (target.status === "skip") {
       completeSkippedDownloadTransfer(transfer, target.message);
       host.emit();
@@ -112,11 +112,5 @@ export async function runDownloadTransfer(
     host.emit();
   } finally {
     host.deleteAbortController(transfer.id);
-  }
-}
-
-function throwIfAborted(signal: AbortSignal): void {
-  if (signal.aborted) {
-    throw new Error("Canceled.");
   }
 }

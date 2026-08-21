@@ -39,12 +39,12 @@ export async function writeDownloadTransferFile(input: {
   input.onResumeIdentityAccepted(input.head.resumeIdentity);
   input.transfer.bytesDone = partFile.bytesDone;
   input.onProgress?.();
-  throwIfAborted(input.signal);
+  input.signal.throwIfAborted();
   const response = await input.client.send(
     buildDownloadGetCommand(input.request, input.transfer.key, partFile.bytesDone, input.head.etag),
     { abortSignal: input.signal },
   );
-  throwIfAborted(input.signal);
+  input.signal.throwIfAborted();
   await writeDownloadBodyToPart({
     body: response.Body,
     path: partFile.partPath,
@@ -56,7 +56,7 @@ export async function writeDownloadTransferFile(input: {
       input.onWriteProgress?.();
     },
   });
-  throwIfAborted(input.signal);
+  input.signal.throwIfAborted();
   await fsyncFile(partFile.partPath);
   await verifyDownload(
     partFile.partPath,
@@ -64,16 +64,10 @@ export async function writeDownloadTransferFile(input: {
     input.head.contentLength,
     input.head.checksum,
   );
-  throwIfAborted(input.signal);
+  input.signal.throwIfAborted();
   await rename(partFile.partPath, input.finalPath);
   await fsyncDirectory(dirname(input.finalPath));
   await input.partialRegistry?.unregister(partFile.partPath).catch(() => undefined);
-}
-
-function throwIfAborted(signal: AbortSignal): void {
-  if (signal.aborted) {
-    throw new Error("Canceled.");
-  }
 }
 
 async function writeDownloadBodyToPart(input: {
