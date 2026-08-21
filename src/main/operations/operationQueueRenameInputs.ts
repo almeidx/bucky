@@ -1,15 +1,11 @@
 import { isRecord } from "../../shared/guards.js";
-import type {
-  RenamePlan,
-  RenamePlanItem,
-  RenamePrefixPlanItem,
-  RemoteConflictPolicy,
-} from "../../shared/types.js";
+import type { RenamePlan, RenamePlanItem, RenamePrefixPlanItem } from "../../shared/types.js";
 import {
   normalizeDestinationObjectKey,
   normalizeObjectKey,
   normalizeOptionalObjectSize,
   normalizeOptionalPlanString,
+  normalizeRemoteConflictPolicy,
   normalizeRequiredBoolean,
   normalizeRequiredPrefix,
   normalizeRequiredSourcePrefix,
@@ -104,13 +100,6 @@ function normalizeRenamePrefixPlanItems(value: unknown): RenamePrefixPlanItem[] 
       destinationPrefix: normalizeRequiredPrefix(item.destinationPrefix, "Destination prefix"),
     };
   });
-}
-
-function normalizeRemoteConflictPolicy(value: unknown): RemoteConflictPolicy {
-  if (value !== "overwrite" && value !== "skip" && value !== "cancel") {
-    throw new Error("Remote conflict policy is invalid.");
-  }
-  return value;
 }
 
 function normalizeDeleteOriginalAfterCopy(value: unknown): boolean {

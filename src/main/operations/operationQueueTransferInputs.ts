@@ -3,12 +3,12 @@ import type {
   ConnectionId,
   ConflictPolicy,
   DownloadRequest,
-  RemoteConflictPolicy,
   UploadRequest,
 } from "../../shared/types.js";
 import {
   normalizeObjectKeyArray,
   normalizePrefixArray,
+  normalizeRemoteConflictPolicy,
   normalizeRequiredString,
 } from "./operationQueueInputPrimitives.js";
 
@@ -98,13 +98,6 @@ function normalizeConflictPolicy(value: unknown): ConflictPolicy {
     value !== "cancel"
   ) {
     throw new Error("Download conflict policy is invalid.");
-  }
-  return value;
-}
-
-function normalizeRemoteConflictPolicy(value: unknown): RemoteConflictPolicy {
-  if (value !== "overwrite" && value !== "skip" && value !== "cancel") {
-    throw new Error("Remote conflict policy is invalid.");
   }
   return value;
 }

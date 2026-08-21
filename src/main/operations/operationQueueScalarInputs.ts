@@ -1,3 +1,5 @@
+import type { RemoteConflictPolicy } from "../../shared/types.js";
+
 export function normalizeRequiredString(value: unknown, label: string): string {
   if (typeof value !== "string") {
     throw new Error(`${label} must be a string.`);
@@ -80,6 +82,13 @@ export function normalizeOptionalObjectSize(value: unknown): number | undefined 
 export function normalizeRequiredBoolean(value: unknown, label: string): boolean {
   if (typeof value !== "boolean") {
     throw new Error(`${label} must be a boolean.`);
+  }
+  return value;
+}
+
+export function normalizeRemoteConflictPolicy(value: unknown): RemoteConflictPolicy {
+  if (value !== "overwrite" && value !== "skip" && value !== "cancel") {
+    throw new Error("Remote conflict policy is invalid.");
   }
   return value;
 }
