@@ -5,6 +5,7 @@ export {
   normalizeOptionalObjectSize,
   normalizeOptionalPlanString,
   normalizeOptionalString,
+  normalizeRemoteConflictPolicy,
   normalizeRequiredBoolean,
   normalizeRequiredPrefix,
   normalizeRequiredSourcePrefix,

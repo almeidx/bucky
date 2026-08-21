@@ -1,4 +1,5 @@
 import type { BucketSummary } from "../../../../shared/types.js";
+import { startsWithS3UriScheme } from "../../../../shared/modelPathHelpers.js";
 
 export function isLocalPinnedBucketRemoval(bucket: BucketSummary): boolean {
   return bucket.manuallyPinned && bucket.status !== "verified";
@@ -47,10 +48,6 @@ export function directJumpBucketForPath(currentBucket: string, path: string): st
     return currentBucket;
   }
   return normalizeManualBucketSegment(trimmed.slice("s3://".length).split("/")[0] ?? "");
-}
-
-function startsWithS3UriScheme(value: string): boolean {
-  return value.slice(0, "s3://".length).toLowerCase() === "s3://";
 }
 
 function normalizeManualBucketSegment(segment: string): string {

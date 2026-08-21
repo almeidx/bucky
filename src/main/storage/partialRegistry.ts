@@ -2,6 +2,7 @@ import { chmod, lstat, readFile, rename, rm, writeFile } from "node:fs/promises"
 import { isAbsolute } from "node:path";
 import type { AppPaths } from "../app/paths.js";
 import { isMissingFileError } from "./fsErrors.js";
+import { repairFileMode } from "./filePermissions.js";
 
 interface PartialRegistryFile {
   schemaVersion: number;
@@ -101,14 +102,6 @@ export class PartialFileRegistry {
 
 function isSupportedSchemaVersion(value: unknown): boolean {
   return value === undefined || value === 0 || value === PARTIAL_REGISTRY_SCHEMA_VERSION;
-}
-
-async function repairFileMode(path: string): Promise<void> {
-  try {
-    await chmod(path, 0o600);
-  } catch {
-    return undefined;
-  }
 }
 
 function isPartialPath(path: unknown): path is string {

@@ -1,3 +1,4 @@
+import { startsWithS3UriScheme } from "../../shared/modelPathHelpers.js";
 export interface ParsedDirectJump {
   bucket: string;
   key: string;
@@ -21,10 +22,6 @@ export function parseJumpInput(currentBucket: string, value: string): ParsedDire
 export function parentPrefix(key: string): string {
   const slash = key.lastIndexOf("/");
   return slash === -1 ? "" : key.slice(0, slash + 1);
-}
-
-function startsWithS3UriScheme(value: string): boolean {
-  return value.slice(0, "s3://".length).toLowerCase() === "s3://";
 }
 
 function normalizeS3UriBucketSegment(segment: string): string {
