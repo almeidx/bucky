@@ -29,6 +29,7 @@ export {
   normalizeOptionalString,
   normalizePositiveInteger,
 } from "./configStoreNormalizationPrimitives.js";
+import { repairFileMode } from "../storage/filePermissions.js";
 
 const noopWarningLogger: WarningLogger = { warn: () => undefined };
 
@@ -170,14 +171,6 @@ export class ConfigStore {
     this.config.verboseLogging = normalized;
     await this.save();
     return normalized;
-  }
-}
-
-async function repairFileMode(path: string): Promise<void> {
-  try {
-    await chmod(path, 0o600);
-  } catch {
-    return undefined;
   }
 }
 

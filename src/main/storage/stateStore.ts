@@ -11,6 +11,7 @@ import {
   normalizeRestoredTabs,
   normalizeRuntimeTab,
 } from "./stateStoreTabNormalization.js";
+import { repairFileMode } from "./filePermissions.js";
 export { normalizeOptionalTabId, normalizeRuntimeTab } from "./stateStoreTabNormalization.js";
 
 export class StateStore {
@@ -110,14 +111,6 @@ export class StateStore {
       await this.save();
     }
     return this.snapshot;
-  }
-}
-
-async function repairFileMode(path: string): Promise<void> {
-  try {
-    await chmod(path, 0o600);
-  } catch {
-    return undefined;
   }
 }
 
