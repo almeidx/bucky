@@ -54,7 +54,8 @@ nothing in the fast test loop touches.
 - `src/renderer/` may import from `src/preload/` for **types only** (`import type { BuckyApi }`),
   which is how the bridge contract is declared. No value import crosses that line.
 - `src/main/operations/` must not import from `src/main/ipc/`: the queue sits below the IPC
-  layer and has its own input normalizers in `operationQueueScalarInputs.ts`.
+  layer. Both reach the same input validators through `src/main/normalization.ts`, which sits
+  below either of them and imports nothing but `shared/types.ts`.
 
 ## Conventions
 
@@ -76,10 +77,18 @@ nothing in the fast test loop touches.
   `state/*Store.ts` modules are not barrels; each one now declares its store, actions and
   selectors directly.
 - Cross-cutting primitives live in one place: `shared/guards.ts` (`isRecord`),
+  `main/normalization.ts` (the scalar value normalizers shared by `ipc`, `operations`, `s3`,
+  `storage`, `errors`, `logging` and `security`), `main/security/redaction.ts` (`redact`, `redactText`,
+  `redactOptionalText`, `redactUrl`), `main/errors/normalizedErrorRestore.ts`
+  (`normalizeRestoredError`, for rebuilding a persisted `NormalizedError`),
   `main/storage/fsErrors.ts` (`isMissingFileError`, `lstatIfExists`),
-  `main/ipc/ipcInputPrimitives.ts` (the IPC input normalizers),
-  `main/operations/operationQueueTestUtils.ts` (operation-queue test scaffolding). Reach for
+  `main/ipc/ipcInputPrimitives.ts` (the IPC-only input normalizers, which bind labels onto
+  `main/normalization.ts`), `main/operations/operationQueueTestUtils.ts` (operation-queue test
+  scaffolding), `renderer/src/test/appTestActionMocks.ts` (`mockFn`, `mockAsyncFn`). Reach for
   those before writing a local copy — several were previously duplicated up to nine times.
+  Watch the names: `configStoreNormalizationPrimitives.normalizeOptionalString` returns the
+  value **untrimmed** and is deliberately not the same function as
+  `normalization.normalizeOptionalTrimmedString`.
 - Renderer DOM tests need the `/* @vitest-environment happy-dom */` pragma at the top of the
   file, and typically render through the `renderWithMockApi` harness in
   `src/renderer/src/test/appTestRender.tsx`. (`uploadDropDragFlow.test.tsx` stays on jsdom for
