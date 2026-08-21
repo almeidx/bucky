@@ -8,7 +8,7 @@ import {
   makeLogger,
   waitForCondition,
   waitForReport,
-} from "./operationQueueSimpleWriteTestHarness.js";
+} from "./operationQueueTestUtils.js";
 
 const connectionId = "conn" as ConnectionId;
 const abortOptions = expect.objectContaining({ abortSignal: expect.any(AbortSignal) });

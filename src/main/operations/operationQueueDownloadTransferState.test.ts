@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { ConnectionId, OperationId, TransferId, TransferItem } from "../../shared/types.js";
 import {
-  completeCanceledDownloadTransfer,
-  completeSkippedDownloadTransfer,
+  completeCanceledTransfer,
+  completeSkippedTransfer,
+} from "./operationQueueTransferState.js";
+import {
   completeSucceededDownloadTransfer,
   failDownloadTransfer,
   recordDownloadTransferDestination,
@@ -37,8 +39,8 @@ describe("operation queue download transfer state", () => {
     const canceled = makeTransfer();
     const succeeded = makeTransfer();
 
-    completeSkippedDownloadTransfer(skipped, "Skipped existing local file.", timestamp);
-    completeCanceledDownloadTransfer(canceled, "Canceled by destination picker.", timestamp);
+    completeSkippedTransfer(skipped, "Skipped existing local file.", timestamp);
+    completeCanceledTransfer(canceled, "Canceled by destination picker.", timestamp);
     completeSucceededDownloadTransfer(succeeded, timestamp);
 
     expect(skipped).toEqual(

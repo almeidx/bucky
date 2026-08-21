@@ -12,7 +12,7 @@ import {
   makeLogger,
   waitForCondition,
   waitForReport,
-} from "./operationQueueUploadTestHarness.js";
+} from "./operationQueueTestUtils.js";
 
 type PutObjectInput = Parameters<S3Adapter["putObject"]>[0];
 

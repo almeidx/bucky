@@ -19,26 +19,6 @@ export function addUploadTransferProgress(transfer: TransferItem, bytes: number)
   transfer.bytesDone += bytes;
 }
 
-export function completeSkippedUploadTransfer(
-  transfer: TransferItem,
-  message: string,
-  timestamp = nowIso(),
-): void {
-  transfer.status = "skipped";
-  transfer.message = message;
-  transfer.completedAt = timestamp;
-}
-
-export function completeCanceledUploadTransfer(
-  transfer: TransferItem,
-  message = "Canceled.",
-  timestamp = nowIso(),
-): void {
-  transfer.status = "canceled";
-  transfer.message = message;
-  transfer.completedAt = timestamp;
-}
-
 export function completeSucceededUploadTransfer(
   transfer: TransferItem,
   bytesDone: number,

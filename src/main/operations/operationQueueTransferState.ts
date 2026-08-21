@@ -32,6 +32,26 @@ export function createQueuedTransfer(
   };
 }
 
+export function completeSkippedTransfer(
+  transfer: TransferItem,
+  message: string,
+  timestamp = nowIso(),
+): void {
+  transfer.status = "skipped";
+  transfer.message = message;
+  transfer.completedAt = timestamp;
+}
+
+export function completeCanceledTransfer(
+  transfer: TransferItem,
+  message = "Canceled.",
+  timestamp = nowIso(),
+): void {
+  transfer.status = "canceled";
+  transfer.message = message;
+  transfer.completedAt = timestamp;
+}
+
 export function markTransferCanceled(transfer: TransferItem, message: string): boolean {
   if (isTerminalTransferStatus(transfer.status)) {
     return false;

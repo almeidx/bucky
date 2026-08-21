@@ -23,26 +23,6 @@ export function recordDownloadTransferDestination(
   transfer.destination = destination;
 }
 
-export function completeSkippedDownloadTransfer(
-  transfer: TransferItem,
-  message: string,
-  timestamp = nowIso(),
-): void {
-  transfer.status = "skipped";
-  transfer.message = message;
-  transfer.completedAt = timestamp;
-}
-
-export function completeCanceledDownloadTransfer(
-  transfer: TransferItem,
-  message = "Canceled.",
-  timestamp = nowIso(),
-): void {
-  transfer.status = "canceled";
-  transfer.message = message;
-  transfer.completedAt = timestamp;
-}
-
 export function completeSucceededDownloadTransfer(
   transfer: TransferItem,
   timestamp = nowIso(),

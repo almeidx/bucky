@@ -4,9 +4,11 @@ import { resolveRemoteUploadTarget } from "./operationQueueRemoteTargets.js";
 import { progressTransform } from "./operationQueueTransferBodyStreams.js";
 import type { UploadPlanItem } from "./operationQueueUploadDiscovery.js";
 import {
+  completeCanceledTransfer,
+  completeSkippedTransfer,
+} from "./operationQueueTransferState.js";
+import {
   addUploadTransferProgress,
-  completeCanceledUploadTransfer,
-  completeSkippedUploadTransfer,
   completeSucceededUploadTransfer,
   failUploadTransfer,
   startUploadTransfer,
@@ -44,12 +46,12 @@ export async function runUploadTransfer(
       controller.signal,
     );
     if (conflict.status === "skip") {
-      completeSkippedUploadTransfer(transfer, conflict.message);
+      completeSkippedTransfer(transfer, conflict.message);
       host.emit();
       return;
     }
     if (conflict.status === "cancel") {
-      completeCanceledUploadTransfer(transfer, conflict.message);
+      completeCanceledTransfer(transfer, conflict.message);
       host.emit();
       return;
     }
@@ -73,7 +75,7 @@ export async function runUploadTransfer(
     host.emit();
   } catch (error) {
     if (controller.signal.aborted || operationSignal.aborted) {
-      completeCanceledUploadTransfer(transfer);
+      completeCanceledTransfer(transfer);
     } else {
       failUploadTransfer(transfer, error);
     }
