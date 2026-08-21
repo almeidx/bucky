@@ -1,3 +1,4 @@
+import { isRecord } from "../../shared/guards.js";
 export {
   normalizeDestinationObjectKey,
   normalizeObjectKey,
@@ -79,8 +80,4 @@ export function normalizeStringRecord(
     return [normalizedKey, entryValue] as const;
   });
   return Object.fromEntries(entries);
-}
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value && typeof value === "object" && !Array.isArray(value));
 }

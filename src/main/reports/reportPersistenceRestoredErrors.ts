@@ -1,4 +1,5 @@
-import type { ErrorCategory, NormalizedError } from "../../shared/types.js";
+import type { NormalizedError } from "../../shared/types.js";
+import { isErrorCategory } from "../../shared/guards.js";
 import { redact } from "../security/redaction.js";
 
 export function normalizeRestoredError(input: unknown): NormalizedError | undefined {
@@ -23,25 +24,6 @@ export function normalizeRestoredError(input: unknown): NormalizedError | undefi
     retryCount: normalizeRetryCount(error.retryCount),
     correctRegion: normalizeOptionalRedactedString(error.correctRegion),
   };
-}
-
-function isErrorCategory(value: unknown): value is ErrorCategory {
-  return (
-    value === "access-denied" ||
-    value === "not-found" ||
-    value === "signature" ||
-    value === "credentials-unavailable" ||
-    value === "session-expired" ||
-    value === "region-mismatch" ||
-    value === "throttling" ||
-    value === "clock-skew" ||
-    value === "network" ||
-    value === "tls" ||
-    value === "invalid-object-state" ||
-    value === "precondition-failed" ||
-    value === "partial-batch" ||
-    value === "unknown"
-  );
 }
 
 function normalizeRequiredRedactedString(value: unknown): string | undefined {

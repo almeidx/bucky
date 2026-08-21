@@ -73,3 +73,9 @@ function sanitizeContentDispositionFilename(value: string): string {
     })
     .join("");
 }
+
+export function formatByteProgress(progress: { done: number; total?: number }): string {
+  return progress.total === undefined
+    ? formatBytes(progress.done)
+    : formatBytes(progress.done) + " / " + formatBytes(progress.total);
+}

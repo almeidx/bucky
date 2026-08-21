@@ -1,3 +1,4 @@
+import { isAsyncIterable, isIterable, isWebReadableStream } from "../s3/s3ResponseBodyGuards.js";
 import { Readable, Transform } from "node:stream";
 import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 
@@ -50,33 +51,9 @@ export function progressTransform(onProgress: (bytes: number) => void): Transfor
   });
 }
 
-function isWebReadableStream(body: unknown): body is NodeReadableStream {
-  return Boolean(
-    body &&
-    typeof body === "object" &&
-    typeof (body as { getReader?: unknown }).getReader === "function",
-  );
-}
-
 function isStreamingBlobLike(body: unknown): body is { stream: () => NodeReadableStream } {
   return Boolean(
     body && typeof body === "object" && typeof (body as { stream?: unknown }).stream === "function",
-  );
-}
-
-function isAsyncIterable(body: unknown): body is AsyncIterable<unknown> {
-  return Boolean(
-    body &&
-    (typeof body === "object" || typeof body === "function") &&
-    typeof (body as { [Symbol.asyncIterator]?: unknown })[Symbol.asyncIterator] === "function",
-  );
-}
-
-function isIterable(body: unknown): body is Iterable<unknown> {
-  return Boolean(
-    body &&
-    (typeof body === "object" || typeof body === "function") &&
-    typeof (body as { [Symbol.iterator]?: unknown })[Symbol.iterator] === "function",
   );
 }
 

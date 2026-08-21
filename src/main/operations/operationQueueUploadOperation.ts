@@ -1,4 +1,4 @@
-import { formatBytes, formatCount } from "../../shared/modelFormatting.js";
+import { formatByteProgress, formatCount } from "../../shared/modelFormatting.js";
 import type { OperationReport, UploadRequest } from "../../shared/types.js";
 import { discoverUploadItems, type UploadPlanItem } from "./operationQueueUploadDiscovery.js";
 import type {
@@ -97,10 +97,4 @@ export function runningUploadSummary(input: {
   bytes: ByteProgress;
 }): string {
   return `Upload running: ${formatCount(input.queued)} queued, ${formatCount(input.completed)} complete, ${formatByteProgress(input.bytes)} uploaded.`;
-}
-
-function formatByteProgress(progress: ByteProgress): string {
-  return progress.total === undefined
-    ? formatBytes(progress.done)
-    : formatBytes(progress.done) + " / " + formatBytes(progress.total);
 }
