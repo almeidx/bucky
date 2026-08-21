@@ -5,17 +5,14 @@ import { isActiveDialogSourceInState } from "../../../../state/dialogSourceState
 import type { DialogSource } from "../../../../state/dialogSources.js";
 import type { ObjectPageUpdater } from "../../../../state/objectPageStore.js";
 import type { OptimisticDeleteApi } from "./optimisticDeleteActionTypes.js";
-import {
-  patchTabSelectionInState,
-  type OptimisticDeleteSelectionPatch,
-} from "./optimisticDeleteState.js";
+import { applyTabSelectionPatch, type TabSelectionPatch } from "../tabSelectionPatch.js";
 
 interface PersistOptimisticDeleteSelectionOptions {
   api: OptimisticDeleteApi;
   applySnapshot(next: RendererSnapshot): void;
   latestActiveTab(): BrowseTabState | undefined;
   latestSnapshot(): RendererSnapshot | undefined;
-  selectionPatch: OptimisticDeleteSelectionPatch;
+  selectionPatch: TabSelectionPatch;
   setObjectPage(update: ObjectPageUpdater): void;
   source: DialogSource;
   tab: BrowseTabState;
@@ -51,25 +48,4 @@ export async function persistOptimisticDeleteSelection({
       }));
     }
   }
-}
-
-function applyTabSelectionPatch({
-  applySnapshot,
-  latestSnapshot,
-  patch,
-  tabId,
-}: {
-  applySnapshot(next: RendererSnapshot): void;
-  latestSnapshot(): RendererSnapshot | undefined;
-  patch: OptimisticDeleteSelectionPatch;
-  tabId: BrowseTabState["id"];
-}): void {
-  const currentSnapshot = latestSnapshot();
-  if (!currentSnapshot) {
-    return;
-  }
-  applySnapshot({
-    ...currentSnapshot,
-    state: patchTabSelectionInState(currentSnapshot.state, tabId, patch),
-  });
 }

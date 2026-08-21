@@ -1,3 +1,4 @@
+import { captureActiveElement } from "./dialogReturnFocus.js";
 import { useRef, type ReactElement, type ReactNode } from "react";
 import type { DialogStateUpdater } from "../../state/dialogStore.js";
 import { AlertDialog, AlertDialogContent } from "../ui/alert-dialog.js";
@@ -46,13 +47,6 @@ export function ConfirmationDialogFrame({
       </AlertDialogContent>
     </AlertDialog>
   );
-}
-
-function captureActiveElement(): HTMLElement | null {
-  const activeElement = document.activeElement;
-  return activeElement instanceof HTMLElement && activeElement !== document.body
-    ? activeElement
-    : null;
 }
 
 function findBucketTarget(selector: string, bucketName: string): HTMLElement | undefined {

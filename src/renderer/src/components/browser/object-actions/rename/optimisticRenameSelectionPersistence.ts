@@ -5,10 +5,7 @@ import { isActiveDialogSourceInState } from "../../../../state/dialogSourceState
 import type { RenameDialogState } from "../../../../state/dialogStore.js";
 import type { ObjectPageUpdater } from "../../../../state/objectPageStore.js";
 import type { OptimisticRenameApi } from "./optimisticRenameActionTypes.js";
-import {
-  patchTabSelectionInState,
-  type OptimisticRenameSelectionPatch,
-} from "./optimisticRenameSelectionState.js";
+import { applyTabSelectionPatch, type TabSelectionPatch } from "../tabSelectionPatch.js";
 
 interface OptimisticRenameSelectionPersistenceOptions {
   api: OptimisticRenameApi;
@@ -16,7 +13,7 @@ interface OptimisticRenameSelectionPersistenceOptions {
   latestActiveTab(): BrowseTabState | undefined;
   latestSnapshot(): RendererSnapshot | undefined;
   renameDialog: RenameDialogState;
-  selectionPatch: OptimisticRenameSelectionPatch;
+  selectionPatch: TabSelectionPatch;
   setObjectPage(update: ObjectPageUpdater): void;
   tab: BrowseTabState;
 }
@@ -52,25 +49,4 @@ export async function persistOptimisticRenameSelection({
     }
     return activeSource;
   }
-}
-
-function applyTabSelectionPatch({
-  applySnapshot,
-  latestSnapshot,
-  patch,
-  tabId,
-}: {
-  applySnapshot(next: RendererSnapshot): void;
-  latestSnapshot(): RendererSnapshot | undefined;
-  patch: OptimisticRenameSelectionPatch;
-  tabId: BrowseTabState["id"];
-}): void {
-  const currentSnapshot = latestSnapshot();
-  if (!currentSnapshot) {
-    return;
-  }
-  applySnapshot({
-    ...currentSnapshot,
-    state: patchTabSelectionInState(currentSnapshot.state, tabId, patch),
-  });
 }
