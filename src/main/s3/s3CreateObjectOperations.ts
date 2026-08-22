@@ -5,7 +5,7 @@ import type { CreateObjectRequest, NormalizedError, ObjectRow } from "../../shar
 import { normalizeError } from "../errors/errors.js";
 import { normalizeAdapterCreateObjectInput } from "./s3AdapterMutationInputs.js";
 import type { S3ObjectDataHost } from "./s3ObjectDataOperationTypes.js";
-import { normalizeOptionalProviderString } from "./s3ProviderValues.js";
+import { normalizeOptionalTrimmedString } from "../normalization.js";
 
 export async function createObjectOperation(
   host: S3ObjectDataHost,
@@ -32,7 +32,7 @@ export async function createObjectOperation(
       prefix: normalized.prefix,
       type: normalized.kind === "folder" ? "prefix" : "object",
       size: 0,
-      etag: normalizeOptionalProviderString(response.ETag),
+      etag: normalizeOptionalTrimmedString(response.ETag),
       contentType: normalized.kind === "text-file" ? "text/plain; charset=utf-8" : undefined,
     });
   } catch (error) {

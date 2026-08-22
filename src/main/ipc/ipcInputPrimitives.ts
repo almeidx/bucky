@@ -1,6 +1,7 @@
 import { DEFAULT_PRESIGN_SECONDS, MAX_SIGV4_PRESIGN_SECONDS } from "../../shared/constants.js";
 import type { ConnectionId } from "../../shared/types.js";
 import { isRecord } from "../../shared/guards.js";
+import { normalizeRequiredString, normalizeStringValue } from "../normalization.js";
 
 const INVALID_REQUEST_ID_ERROR = "Request id must be a non-empty string.";
 const INVALID_CONTINUATION_TOKEN_ERROR = "Continuation token must be a non-empty string.";
@@ -18,28 +19,11 @@ export function normalizeRequiredRequestId(value: unknown): string {
 }
 
 export function normalizeRequiredPath(value: unknown): string {
-  if (typeof value !== "string") {
-    throw new Error("Path must be a string.");
-  }
-  return value;
-}
-
-export function normalizeRequiredString(value: unknown, label: string): string {
-  if (typeof value !== "string") {
-    throw new Error(`${label} must be a string.`);
-  }
-  const trimmed = value.trim();
-  if (!trimmed) {
-    throw new Error(`${label} must not be empty.`);
-  }
-  return trimmed;
+  return normalizeStringValue(value, "Path");
 }
 
 export function normalizeRequiredObjectKey(value: unknown): string {
-  if (typeof value !== "string") {
-    throw new Error("Object key must be a string.");
-  }
-  return value;
+  return normalizeStringValue(value, "Object key");
 }
 
 export function normalizePresignExpiry(value: unknown): number {
@@ -72,10 +56,7 @@ export function normalizeOptionalContinuationToken(value: unknown): string | und
 }
 
 export function normalizeRequiredPrefix(value: unknown): string {
-  if (typeof value !== "string") {
-    throw new Error("Prefix must be a string.");
-  }
-  return value;
+  return normalizeStringValue(value, "Prefix");
 }
 
 export function normalizeRequiredId(value: unknown, message: string): string {

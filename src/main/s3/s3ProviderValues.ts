@@ -2,6 +2,7 @@ import type { _Object, CommonPrefix } from "@aws-sdk/client-s3";
 import { makeObjectRow } from "../../shared/modelObjectRows.js";
 import type { ObjectRow } from "../../shared/types.js";
 import { isRecord } from "../../shared/guards.js";
+import { normalizeOptionalTrimmedString } from "../normalization.js";
 
 export interface NormalizedProviderTag {
   Key: string;
@@ -51,7 +52,7 @@ export function definedChecksum(
   input: Record<string, unknown>,
 ): Record<string, string> | undefined {
   const entries = Object.entries(input).flatMap(([key, value]) => {
-    const normalized = normalizeOptionalProviderString(value);
+    const normalized = normalizeOptionalTrimmedString(value);
     return normalized ? [[key, normalized]] : [];
   });
   return entries.length > 0 ? Object.fromEntries(entries) : undefined;
@@ -87,25 +88,13 @@ export function objectToRow(object: _Object, currentPrefix: string): ObjectRow |
     type: key.endsWith("/") && size === 0 ? "folder-marker" : "object",
     size,
     lastModified: dateToIsoString(object.LastModified),
-    etag: normalizeOptionalProviderString(object.ETag),
-    storageClass: normalizeOptionalProviderString(object.StorageClass),
+    etag: normalizeOptionalTrimmedString(object.ETag),
+    storageClass: normalizeOptionalTrimmedString(object.StorageClass),
   });
 }
 
 export function providerString(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
-}
-
-export function normalizeOptionalProviderString(value: unknown): string | undefined {
-  if (typeof value !== "string") {
-    return undefined;
-  }
-  const trimmed = value.trim();
-  return trimmed || undefined;
-}
-
-export function normalizeOptionalHeaderValue(value: unknown): string | undefined {
-  return normalizeOptionalProviderString(value);
 }
 
 export function providerContinuationToken(value: unknown): string | undefined {

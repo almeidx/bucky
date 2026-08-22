@@ -18,11 +18,8 @@ import { registerConfigIpc } from "./ipcConfigHandlers.js";
 import { registerConnectionIpc } from "./ipcConnectionHandlers.js";
 import { registerOperationIpc } from "./ipcOperationHandlers.js";
 import { registerPlatformIpc } from "./ipcPlatformHandlers.js";
-import {
-  isRecord,
-  normalizeRequiredBoolean,
-  normalizeRequiredTabId,
-} from "./ipcStateInputPrimitives.js";
+import { normalizeRequiredBoolean } from "../normalization.js";
+import { isRecord, normalizeRequiredTabId } from "./ipcStateInputPrimitives.js";
 import { normalizeStateTab } from "./ipcStateTabInputs.js";
 
 export interface IpcContext {

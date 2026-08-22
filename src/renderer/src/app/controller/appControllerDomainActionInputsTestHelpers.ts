@@ -1,4 +1,4 @@
-import { vi } from "vitest";
+import { mockAsyncFn, mockFn } from "../../test/appTestActionMocks.js";
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { AppControllerDomainActionsOptions } from "./appControllerDomainActionTypes.js";
 import type { AppStoreLifecycle } from "../store-lifecycle/useAppStoreLifecycle.js";
@@ -55,12 +55,4 @@ export function transferActions() {
   return {
     requestDownload: mockAsyncFn(),
   };
-}
-
-function mockFn(): () => void {
-  return vi.fn<() => void>();
-}
-
-function mockAsyncFn(): () => Promise<void> {
-  return vi.fn<() => Promise<void>>(async () => undefined);
 }

@@ -6,17 +6,6 @@ const INVALID_ADDRESSING_ERROR = "Connection addressing mode is not supported.";
 const INVALID_PINNED_BUCKETS_ERROR = "Pinned buckets must be an array.";
 const INVALID_PINNED_BUCKET_ERROR = "Pinned bucket names must be non-empty strings.";
 
-export function normalizeConnectionMetadataString(value: unknown, label: string): string {
-  if (typeof value !== "string") {
-    throw new Error(`${label} must be a string.`);
-  }
-  const trimmed = value.trim();
-  if (!trimmed) {
-    throw new Error(`${label} must not be empty.`);
-  }
-  return trimmed;
-}
-
 export function normalizeOptionalConnectionMetadataString(
   value: unknown,
   label: string,

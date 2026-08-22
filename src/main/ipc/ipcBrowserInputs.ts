@@ -1,5 +1,4 @@
 import type {
-  CreateObjectKind,
   CreateObjectRequest,
   FolderSizeInput,
   ListPrefixInput,
@@ -18,8 +17,8 @@ import {
   normalizeRequiredPath,
   normalizeRequiredPrefix,
   normalizeRequiredRequestId,
-  normalizeRequiredString,
 } from "./ipcInputPrimitives.js";
+import { normalizeCreateObjectKind } from "../normalization.js";
 
 const INVALID_LIST_PREFIX_INPUT_ERROR = "Prefix list input must be an object.";
 const INVALID_FOLDER_SIZE_INPUT_ERROR = "Folder size input must be an object.";
@@ -33,7 +32,6 @@ export {
   normalizeRequiredObjectKey,
   normalizeRequiredPath,
   normalizeRequiredRequestId,
-  normalizeRequiredString,
 };
 
 export function normalizeListPrefixInput(input: unknown): ListPrefixInput {
@@ -88,13 +86,6 @@ export function normalizeCreateObjectRequest(input: unknown): CreateObjectReques
     kind,
     conflictPolicy: "cancel",
   };
-}
-
-function normalizeCreateObjectKind(value: unknown): CreateObjectKind {
-  if (value !== "folder" && value !== "text-file") {
-    throw new Error("Create object kind must be folder or text-file.");
-  }
-  return value;
 }
 
 export function normalizePreviewRequest(input: unknown): PreviewRequest {

@@ -1,9 +1,9 @@
-import type { NormalizedError, ValidationResult } from "../../shared/types.js";
+import type { ValidationResult } from "../../shared/types.js";
 import {
   normalizeOptionalString,
   normalizeOptionalTimestamp,
 } from "./configStoreNormalizationPrimitives.js";
-import { isErrorCategory } from "../../shared/guards.js";
+import { normalizeRestoredError } from "../errors/normalizedErrorRestore.js";
 import { redact } from "../security/redaction.js";
 
 export function normalizeValidationResult(value: unknown): ValidationResult | undefined {
@@ -26,46 +26,4 @@ export function normalizeValidationResult(value: unknown): ValidationResult | un
     normalized.error = error;
   }
   return normalized;
-}
-
-function normalizeRestoredError(value: unknown): NormalizedError | undefined {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return undefined;
-  }
-  const error = value as Partial<NormalizedError>;
-  const title = normalizeRequiredRedactedString(error.title);
-  const message = normalizeRequiredRedactedString(error.message);
-  const hint = normalizeRequiredRedactedString(error.hint);
-  if (!isErrorCategory(error.category) || !title || !message || !hint) {
-    return undefined;
-  }
-  return {
-    category: error.category,
-    title,
-    message,
-    hint,
-    redactedDetail: normalizeOptionalRedactedString(error.redactedDetail),
-    httpStatus: normalizeHttpStatus(error.httpStatus),
-    providerRequestId: normalizeOptionalRedactedString(error.providerRequestId),
-    retryCount: normalizeRetryCount(error.retryCount),
-    correctRegion: normalizeOptionalRedactedString(error.correctRegion),
-  };
-}
-
-function normalizeOptionalRedactedString(value: unknown): string | undefined {
-  return typeof value === "string" && value.trim() ? redact(value.trim()) : undefined;
-}
-
-function normalizeRequiredRedactedString(value: unknown): string | undefined {
-  return typeof value === "string" && value.trim() ? redact(value.trim()) : undefined;
-}
-
-function normalizeHttpStatus(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isInteger(value) && value >= 100 && value <= 599
-    ? value
-    : undefined;
-}
-
-function normalizeRetryCount(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : undefined;
 }

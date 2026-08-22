@@ -1,5 +1,6 @@
 import { ipcMain } from "electron";
 import type { RendererSnapshot } from "../../shared/types.js";
+import { normalizeRequiredBoolean } from "../normalization.js";
 
 export interface ConfigIpcHost {
   configStore: {
@@ -59,11 +60,4 @@ function normalizeRowSoftCeiling(value: unknown): number {
     throw new Error(INVALID_ROW_SOFT_CEILING_ERROR);
   }
   return Math.floor(value);
-}
-
-function normalizeRequiredBoolean(value: unknown, label: string): boolean {
-  if (typeof value !== "boolean") {
-    throw new Error(`${label} must be a boolean.`);
-  }
-  return value;
 }

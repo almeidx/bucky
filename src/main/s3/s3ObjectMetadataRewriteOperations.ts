@@ -3,6 +3,7 @@ import {
   validateMetadataRewrite,
 } from "../../shared/modelMetadata.js";
 import type { MetadataRewriteInput } from "../../shared/types.js";
+import { normalizeOptionalTrimmedString } from "../normalization.js";
 import {
   type S3OperationOptions,
   normalizeAdapterObjectIdentity,
@@ -12,7 +13,6 @@ import { copyObjectTaggingDirective, providerCapabilitiesFor } from "./s3CopyCap
 import { encodeCopySource, sdkStorageClass } from "./s3CopyEncoding.js";
 import { sendCopyObjectWithTaggingFallback } from "./s3CopyFallback.js";
 import type { S3ObjectMetadataHost } from "./s3ObjectMetadataHost.js";
-import { normalizeOptionalHeaderValue } from "./s3ProviderValues.js";
 
 export async function rewriteMetadataOperation(
   host: S3ObjectMetadataHost,
@@ -26,10 +26,10 @@ export async function rewriteMetadataOperation(
   const { client, connection } = await host.bundle(identity.connectionId, identity.bucket);
   const capabilities = providerCapabilitiesFor(connection);
   const metadata = normalizeUserMetadataRecord(input.userMetadata);
-  const contentType = normalizeOptionalHeaderValue(input.contentType);
-  const contentDisposition = normalizeOptionalHeaderValue(input.contentDisposition);
-  const contentEncoding = normalizeOptionalHeaderValue(input.contentEncoding);
-  const cacheControl = normalizeOptionalHeaderValue(input.cacheControl);
+  const contentType = normalizeOptionalTrimmedString(input.contentType);
+  const contentDisposition = normalizeOptionalTrimmedString(input.contentDisposition);
+  const contentEncoding = normalizeOptionalTrimmedString(input.contentEncoding);
+  const cacheControl = normalizeOptionalTrimmedString(input.cacheControl);
   const storageClass = sdkStorageClass(input.storageClass);
   const runSdk = <T>(fn: () => Promise<T>) => host.runSdk(identity.connectionId, fn);
   if (!capabilities.singleCopyObject) {

@@ -3,6 +3,7 @@ import { isBucketVersioningVisible } from "../../shared/modelIntegrity.js";
 import { objectDetailsToInspector } from "../../shared/modelObjectRows.js";
 import type { ConnectionId, HeadObjectDetails } from "../../shared/types.js";
 import { normalizeError } from "../errors/errors.js";
+import { normalizeOptionalTrimmedString } from "../normalization.js";
 import {
   type S3OperationOptions,
   normalizeAdapterObjectIdentity,
@@ -11,7 +12,6 @@ import type { S3ClientBundle } from "./s3ClientFactory.js";
 import {
   dateToIsoString,
   definedChecksum,
-  normalizeOptionalProviderString,
   providerNonNegativeNumber,
   providerStringRecord,
 } from "./s3ProviderValues.js";
@@ -69,18 +69,18 @@ export async function headObjectOperation(
       key: identity.key,
       size: providerNonNegativeNumber(head.ContentLength),
       lastModified: dateToIsoString(head.LastModified),
-      etag: normalizeOptionalProviderString(head.ETag),
+      etag: normalizeOptionalTrimmedString(head.ETag),
       checksum: definedChecksum({
         crc32: head.ChecksumCRC32,
         crc32c: head.ChecksumCRC32C,
         sha1: head.ChecksumSHA1,
         sha256: head.ChecksumSHA256,
       }),
-      storageClass: normalizeOptionalProviderString(head.StorageClass),
-      contentType: normalizeOptionalProviderString(head.ContentType),
-      contentDisposition: normalizeOptionalProviderString(head.ContentDisposition),
-      contentEncoding: normalizeOptionalProviderString(head.ContentEncoding),
-      cacheControl: normalizeOptionalProviderString(head.CacheControl),
+      storageClass: normalizeOptionalTrimmedString(head.StorageClass),
+      contentType: normalizeOptionalTrimmedString(head.ContentType),
+      contentDisposition: normalizeOptionalTrimmedString(head.ContentDisposition),
+      contentEncoding: normalizeOptionalTrimmedString(head.ContentEncoding),
+      cacheControl: normalizeOptionalTrimmedString(head.CacheControl),
       metadata: providerStringRecord(head.Metadata),
       tags,
       versioningWarning: isBucketVersioningVisible(versioning)

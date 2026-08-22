@@ -7,11 +7,8 @@ import type {
 } from "./s3CopyOperationTypes.js";
 import { copyMultipartUploadParts } from "./s3MultipartCopyParts.js";
 import { loadMultipartCopySourceMetadata } from "./s3MultipartCopySourceMetadata.js";
-import {
-  normalizeOptionalProviderString,
-  providerString,
-  providerStringRecord,
-} from "./s3ProviderValues.js";
+import { normalizeOptionalTrimmedString } from "../normalization.js";
+import { providerString, providerStringRecord } from "./s3ProviderValues.js";
 
 export async function multipartCopyObject(
   clients: CopyObjectClients,
@@ -27,10 +24,10 @@ export async function multipartCopyObject(
       new CreateMultipartUploadCommand({
         Bucket: input.destinationBucket,
         Key: input.destinationKey,
-        ContentType: normalizeOptionalProviderString(head.ContentType),
-        ContentDisposition: normalizeOptionalProviderString(head.ContentDisposition),
-        ContentEncoding: normalizeOptionalProviderString(head.ContentEncoding),
-        CacheControl: normalizeOptionalProviderString(head.CacheControl),
+        ContentType: normalizeOptionalTrimmedString(head.ContentType),
+        ContentDisposition: normalizeOptionalTrimmedString(head.ContentDisposition),
+        ContentEncoding: normalizeOptionalTrimmedString(head.ContentEncoding),
+        CacheControl: normalizeOptionalTrimmedString(head.CacheControl),
         Metadata: providerStringRecord(head.Metadata),
         ...(shouldPreserveTags ? { Tagging: encodeTagging(tags) } : {}),
       }),

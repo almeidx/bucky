@@ -1,16 +1,35 @@
 import { isRecord } from "../../shared/guards.js";
-export {
-  normalizeDestinationObjectKey,
-  normalizeObjectKey,
-  normalizeOptionalObjectSize,
-  normalizeOptionalPlanString,
-  normalizeOptionalString,
-  normalizeRemoteConflictPolicy,
-  normalizeRequiredBoolean,
-  normalizeRequiredPrefix,
-  normalizeRequiredSourcePrefix,
-  normalizeRequiredString,
-} from "./operationQueueScalarInputs.js";
+import type { RemoteConflictPolicy } from "../../shared/types.js";
+
+export function normalizeOptionalPlanString(value: unknown, label: string): string | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (typeof value !== "string") {
+    throw new Error(`${label} must be a string.`);
+  }
+  if (!value.trim()) {
+    throw new Error(`${label} must not be empty.`);
+  }
+  return value;
+}
+
+export function normalizeOptionalObjectSize(value: unknown): number | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+    throw new Error("Object size must be a non-negative number.");
+  }
+  return value;
+}
+
+export function normalizeRemoteConflictPolicy(value: unknown): RemoteConflictPolicy {
+  if (value !== "overwrite" && value !== "skip" && value !== "cancel") {
+    throw new Error("Remote conflict policy is invalid.");
+  }
+  return value;
+}
 
 function normalizeStringArray(value: unknown, label: string): string[] {
   if (!Array.isArray(value)) {

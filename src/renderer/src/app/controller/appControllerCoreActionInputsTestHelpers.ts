@@ -1,4 +1,5 @@
 import { vi } from "vitest";
+import { mockAsyncFn, mockFn } from "../../test/appTestActionMocks.js";
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { AppBrowserActions } from "../browser/appBrowserActionTypes.js";
 import type { AppControllerCoreActionsOptions } from "./appControllerCoreActionTypes.js";
@@ -61,14 +62,6 @@ export function appBrowserActions(): AppBrowserActions {
       setCanceledPageList: mockFn(),
     },
   } as unknown as AppBrowserActions;
-}
-
-function mockFn(): () => void {
-  return vi.fn<() => void>();
-}
-
-function mockAsyncFn(): () => Promise<void> {
-  return vi.fn<() => Promise<void>>(async () => undefined);
 }
 
 function mockBooleanFn(): () => boolean {

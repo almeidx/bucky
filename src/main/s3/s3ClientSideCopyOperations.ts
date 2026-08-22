@@ -5,11 +5,8 @@ import type {
   CopyObjectClients,
   CopyObjectIdentity,
 } from "./s3CopyOperationTypes.js";
-import {
-  normalizeOptionalProviderString,
-  providerNonNegativeNumber,
-  providerStringRecord,
-} from "./s3ProviderValues.js";
+import { normalizeOptionalTrimmedString } from "../normalization.js";
+import { providerNonNegativeNumber, providerStringRecord } from "./s3ProviderValues.js";
 
 export async function clientSideCopyObject(
   clients: CopyObjectClients,
@@ -34,22 +31,22 @@ export async function clientSideCopyObject(
     Body: source.Body,
     ContentLength: providerNonNegativeNumber(source.ContentLength),
     ContentType: preserveSourceHeaders
-      ? (options.contentType ?? normalizeOptionalProviderString(source.ContentType))
+      ? (options.contentType ?? normalizeOptionalTrimmedString(source.ContentType))
       : options.contentType,
     ContentDisposition: preserveSourceHeaders
-      ? (options.contentDisposition ?? normalizeOptionalProviderString(source.ContentDisposition))
+      ? (options.contentDisposition ?? normalizeOptionalTrimmedString(source.ContentDisposition))
       : options.contentDisposition,
     ContentEncoding: preserveSourceHeaders
-      ? (options.contentEncoding ?? normalizeOptionalProviderString(source.ContentEncoding))
+      ? (options.contentEncoding ?? normalizeOptionalTrimmedString(source.ContentEncoding))
       : options.contentEncoding,
     CacheControl: preserveSourceHeaders
-      ? (options.cacheControl ?? normalizeOptionalProviderString(source.CacheControl))
+      ? (options.cacheControl ?? normalizeOptionalTrimmedString(source.CacheControl))
       : options.cacheControl,
     Metadata:
       options.metadata ?? (preserveSourceHeaders ? providerStringRecord(source.Metadata) : {}),
     StorageClass: preserveSourceHeaders
       ? (options.storageClass ??
-        sdkStorageClass(normalizeOptionalProviderString(source.StorageClass)))
+        sdkStorageClass(normalizeOptionalTrimmedString(source.StorageClass)))
       : options.storageClass,
   };
   await options.runSdk(() =>

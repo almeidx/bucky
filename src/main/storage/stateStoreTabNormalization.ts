@@ -1,7 +1,7 @@
 import type { BrowseTabState } from "../../shared/types.js";
+import { normalizeOptionalTrimmedString } from "../normalization.js";
 import {
   normalizeBoolean,
-  normalizeOptionalString,
   normalizeString,
   normalizeStringList,
 } from "./stateStoreNormalizationPrimitives.js";
@@ -43,7 +43,7 @@ function normalizeTab(
   return {
     id: normalizeTabId(input.id),
     connectionId: normalizeConnectionId(input.connectionId),
-    bucket: normalizeOptionalString(input.bucket),
+    bucket: normalizeOptionalTrimmedString(input.bucket),
     prefix: normalizeString(input.prefix, ""),
     filterText: normalizeString(input.filterText, ""),
     sort: normalizeTabSort(input.sort),

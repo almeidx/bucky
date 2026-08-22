@@ -1,11 +1,12 @@
 import { Readable } from "node:stream";
 import { createObjectKey } from "../../shared/modelCreateObject.js";
-import type { ConnectionId, CreateObjectKind, CreateObjectRequest } from "../../shared/types.js";
-import { normalizeAdapterObjectIdentity } from "./s3AdapterIdentityInputs.js";
+import type { ConnectionId, CreateObjectRequest } from "../../shared/types.js";
 import {
-  normalizeAdapterObjectKey,
-  normalizeAdapterRequiredString,
-} from "./s3AdapterInputPrimitives.js";
+  normalizeCreateObjectKind,
+  normalizeNonEmptyString,
+  normalizeRequiredString,
+} from "../normalization.js";
+import { normalizeAdapterObjectIdentity } from "./s3AdapterIdentityInputs.js";
 
 export interface AdapterCopyInput {
   connectionId: ConnectionId;
@@ -50,13 +51,6 @@ export function normalizeAdapterCreateObjectInput(input: CreateObjectRequest): C
     kind,
     conflictPolicy: "cancel",
   };
-}
-
-function normalizeCreateObjectKind(value: unknown): CreateObjectKind {
-  if (value !== "folder" && value !== "text-file") {
-    throw new Error("Create object kind must be folder or text-file.");
-  }
-  return value;
 }
 
 export function normalizeAdapterCopyInput(input: AdapterCopyInput): AdapterCopyInput {
@@ -104,11 +98,8 @@ export function normalizeAdapterPutObjectInput(
 
 export function normalizeAdapterDeleteInput(input: AdapterDeleteInput): AdapterDeleteInput {
   const identity = {
-    connectionId: normalizeAdapterRequiredString(
-      input.connectionId,
-      "Connection id",
-    ) as ConnectionId,
-    bucket: normalizeAdapterRequiredString(input.bucket, "Bucket"),
+    connectionId: normalizeRequiredString(input.connectionId, "Connection id") as ConnectionId,
+    bucket: normalizeRequiredString(input.bucket, "Bucket"),
   };
   if (!Array.isArray(input.keys)) {
     throw new Error("Delete keys must be an array.");
@@ -118,6 +109,6 @@ export function normalizeAdapterDeleteInput(input: AdapterDeleteInput): AdapterD
   }
   return {
     ...identity,
-    keys: input.keys.map((key) => normalizeAdapterObjectKey(key)),
+    keys: input.keys.map((key) => normalizeNonEmptyString(key, "Object key")),
   };
 }

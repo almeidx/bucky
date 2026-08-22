@@ -11,8 +11,10 @@ import {
 } from "./operationQueueDownloadProviderRequests.js";
 import { resolveDownloadTarget } from "./operationQueueDownloadTargets.js";
 import {
-  completeCanceledDownloadTransfer,
-  completeSkippedDownloadTransfer,
+  completeCanceledTransfer,
+  completeSkippedTransfer,
+} from "./operationQueueTransferState.js";
+import {
   completeSucceededDownloadTransfer,
   failDownloadTransfer,
   recordDownloadTransferDestination,
@@ -73,12 +75,12 @@ export async function runDownloadTransfer(
     );
     controller.signal.throwIfAborted();
     if (target.status === "skip") {
-      completeSkippedDownloadTransfer(transfer, target.message);
+      completeSkippedTransfer(transfer, target.message);
       host.emit();
       return;
     }
     if (target.status === "cancel") {
-      completeCanceledDownloadTransfer(transfer, target.message);
+      completeCanceledTransfer(transfer, target.message);
       host.emit();
       return;
     }
@@ -103,7 +105,7 @@ export async function runDownloadTransfer(
     host.emit();
   } catch (error) {
     if (controller.signal.aborted) {
-      completeCanceledDownloadTransfer(transfer);
+      completeCanceledTransfer(transfer);
       await cleanupTransferPartFile(host.partialRegistry, transfer);
     } else {
       failDownloadTransfer(transfer, error);

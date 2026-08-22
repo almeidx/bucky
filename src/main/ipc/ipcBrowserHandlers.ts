@@ -14,8 +14,8 @@ import {
   normalizeRequiredObjectKey,
   normalizeRequiredPath,
   normalizeRequiredRequestId,
-  normalizeRequiredString,
 } from "./ipcBrowserInputs.js";
+import { normalizeRequiredString } from "../normalization.js";
 
 export interface BrowserIpcHost {
   s3: Pick<

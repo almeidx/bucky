@@ -1,3 +1,5 @@
+import { normalizeOptionalTrimmedString } from "../normalization.js";
+
 export function responseHeader(response: unknown, name: string): string | undefined {
   const headers =
     typeof response === "object" && response && "headers" in response
@@ -18,21 +20,14 @@ export function responseHeader(response: unknown, name: string): string | undefi
 function normalizeHeaderValue(value: unknown): string | undefined {
   if (Array.isArray(value)) {
     for (const item of value) {
-      const normalized = normalizeOptionalString(item);
+      const normalized = normalizeOptionalTrimmedString(item);
       if (normalized) {
         return normalized;
       }
     }
     return undefined;
   }
-  return normalizeOptionalString(value);
-}
-
-export function normalizeHttpStatus(value: unknown): number | undefined {
-  if (typeof value !== "number" || !Number.isInteger(value) || value < 100 || value > 599) {
-    return undefined;
-  }
-  return value;
+  return normalizeOptionalTrimmedString(value);
 }
 
 export function normalizeRetryCountFromAttempts(value: unknown): number | undefined {
@@ -53,8 +48,4 @@ export function normalizeRequestId(...values: unknown[]): string | undefined {
     }
   }
   return undefined;
-}
-
-export function normalizeOptionalString(value: unknown): string | undefined {
-  return typeof value === "string" && value.trim() ? value.trim() : undefined;
 }
