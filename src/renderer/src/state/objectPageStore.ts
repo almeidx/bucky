@@ -4,6 +4,7 @@ import type { ObjectRow } from "../../../shared/types.js";
 export interface ObjectPageState {
   rows: ObjectRow[];
   continuationToken?: string;
+  continuationStatus?: "failed" | "row-ceiling";
   isTruncated: boolean;
   loading: boolean;
   status: string;

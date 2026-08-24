@@ -10,6 +10,7 @@ export interface BrowserStatusBarModel {
   contextItems: BrowserStatusBarTextItem[];
   loadAllCancelButton?: BrowserStatusBarButtonModel;
   pageListCancelButton?: BrowserStatusBarButtonModel;
+  retryNextPageButton?: BrowserStatusBarButtonModel;
   summaryItems: BrowserStatusBarTextItem[];
 }
 
@@ -20,13 +21,15 @@ export interface BrowserStatusBarButtonModel {
 }
 
 export interface BrowserStatusBarTextItem {
+  busy?: boolean;
   key: string;
   label: string;
+  variant?: "destructive" | "outline" | "secondary";
 }
 
 export interface BrowserStatusBarModelOptions {
   loadAllRequest?: LoadAllRequestState;
-  page: Pick<ObjectPageState, "isTruncated" | "loading" | "rows" | "status">;
+  page: Pick<ObjectPageState, "continuationStatus" | "isTruncated" | "loading" | "rows" | "status">;
   pageListRequest?: PageListRequestState;
   selectedRowCount: number;
   statusLocation?: string;
@@ -41,6 +44,19 @@ export function buildBrowserStatusBarModel({
 }: BrowserStatusBarModelOptions): BrowserStatusBarModel {
   const loadingWithoutRows = page.loading && page.rows.length === 0;
   const refreshingExistingRows = pageListRequest?.kind === "refresh" && page.rows.length > 0;
+  const prefetching = pageListRequest?.kind === "prefetch";
+  const continuationItem = prefetching
+    ? {
+        busy: true,
+        key: "continuation",
+        label: "Loading more",
+        variant: "secondary" as const,
+      }
+    : page.continuationStatus === "failed"
+      ? { key: "continuation", label: "Load failed", variant: "destructive" as const }
+      : page.continuationStatus === "row-ceiling"
+        ? { key: "continuation", label: "Limit reached", variant: "secondary" as const }
+        : undefined;
   return {
     announcement: refreshingExistingRows ? page.status : undefined,
     contextItems: [
@@ -49,15 +65,21 @@ export function buildBrowserStatusBarModel({
         : [
             {
               key: "truncation",
-              label: page.loading
+              label: prefetching
+                ? page.isTruncated
+                  ? "More available"
+                  : "Complete"
+                : page.loading
                 ? loadingWithoutRows
                   ? "Loading"
                   : "Refreshing"
                 : page.isTruncated
                   ? "More available"
                   : "Complete",
+              variant: "outline" as const,
             },
           ]),
+      ...(continuationItem ? [continuationItem] : []),
       ...(statusLocation ? [{ key: "location", label: statusLocation }] : []),
     ],
     loadAllCancelButton: loadAllRequest
@@ -74,6 +96,14 @@ export function buildBrowserStatusBarModel({
               pageListRequest.kind === "prefetch" ? "Cancel next page load" : "Cancel prefix load",
             disabled: pageListRequest.canceling,
             label: pageListRequest.canceling ? "Canceling" : "Cancel load",
+          }
+        : undefined,
+    retryNextPageButton:
+      page.continuationStatus === "failed" && !page.loading && !pageListRequest && !loadAllRequest
+        ? {
+            ariaLabel: "Retry next page",
+            disabled: false,
+            label: "Retry",
           }
         : undefined,
     summaryItems: [

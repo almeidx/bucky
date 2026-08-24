@@ -68,6 +68,11 @@ describe("prefix prefetch runner guards", () => {
     expect(harness.beginPageListRequest).not.toHaveBeenCalled();
     expect(harness.setPrefetchContinuation).not.toHaveBeenCalled();
     expect(harness.finishPageListRequest).not.toHaveBeenCalled();
+    expect(harness.page).toEqual({
+      ...objectPage(),
+      continuationStatus: "row-ceiling",
+      status: "Loaded 1 rows; row soft ceiling reached.",
+    });
   });
 
   it("cleans up when the prefix context is stale before loading", async () => {
@@ -116,9 +121,10 @@ describe("prefix prefetch runner responses", () => {
     expect(harness.page).toEqual({
       rows: [existingRow, nextRow],
       continuationToken: undefined,
+      continuationStatus: undefined,
       isTruncated: false,
       loading: false,
-      status: "End of prefix.",
+      status: "Loaded 2 rows. End of prefix.",
       fullyLoaded: true,
     });
     expect(harness.updateVisibleBucketStatus).toHaveBeenCalledWith("example-backups", "verified");
@@ -190,6 +196,7 @@ describe("prefix prefetch runner responses", () => {
     expect(harness.page).toEqual({
       rows: [existingRow, nextRow],
       continuationToken: "page-3",
+      continuationStatus: "row-ceiling",
       isTruncated: true,
       loading: false,
       status: "Loaded 2 rows; row soft ceiling reached.",
@@ -221,8 +228,9 @@ describe("prefix prefetch runner responses", () => {
     );
     expect(harness.page).toEqual({
       ...objectPage(),
+      continuationStatus: "failed",
       loading: false,
-      status: "The provider is offline.",
+      status: "Next page failed: The provider is offline.",
     });
   });
 });

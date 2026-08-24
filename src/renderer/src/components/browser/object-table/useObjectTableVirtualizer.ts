@@ -1,5 +1,5 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useCallback, useLayoutEffect, type RefObject } from "react";
+import { useCallback, useLayoutEffect, useRef, type RefObject } from "react";
 import {
   getObjectTableVirtualLayout,
   OBJECT_TABLE_ESTIMATED_ROW_HEIGHT,
@@ -44,11 +44,17 @@ export function useObjectTableVirtualizer({
     totalSize: rowVirtualizer.getTotalSize(),
     virtualRows: rowVirtualizer.getVirtualItems(),
   });
+  const lastScrolledActiveRowIndexRef = useRef<number | undefined>(undefined);
 
   useLayoutEffect(() => {
     if (activeRowIndex === undefined || activeRowIndex < 0 || activeRowIndex >= tableRows.length) {
+      lastScrolledActiveRowIndexRef.current = undefined;
       return;
     }
+    if (lastScrolledActiveRowIndexRef.current === activeRowIndex) {
+      return;
+    }
+    lastScrolledActiveRowIndexRef.current = activeRowIndex;
     rowVirtualizer.scrollToIndex(activeRowIndex, { align: "auto" });
   }, [activeRowIndex, rowVirtualizer, tableRows.length]);
 

@@ -73,6 +73,7 @@ export function createRowSoftCeilingActions({
     setDialog({ kind: "none" });
     setObjectPage((current) => ({
       ...current,
+      continuationStatus: undefined,
       status: rowSoftCeilingSavedStatus(nextCeiling),
     }));
   }

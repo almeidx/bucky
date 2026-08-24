@@ -110,6 +110,7 @@ export function ObjectTable({
       focusedTableRef={focusedTableRef}
       headerGroups={headerGroups}
       leafColumns={leafColumns}
+      loading={loading}
       selectedRowIds={selectedRowIds}
       sort={sort}
       tableRows={tableRows}

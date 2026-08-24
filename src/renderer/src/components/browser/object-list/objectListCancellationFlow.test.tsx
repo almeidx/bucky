@@ -227,6 +227,22 @@ describe.each(cancelEntryPoints)("object list $entryPoint cancellation", (scenar
   });
 });
 
+describe("object list next-page keyboard cancellation", () => {
+  it("returns focus to the grid before the cancel action disappears", async () => {
+    const run = await startNextPageCancellation();
+    const objectList = screen.getByLabelText("Object list");
+    const cancel = await screen.findByLabelText("Cancel next page load");
+    cancel.focus();
+
+    await run.user.keyboard("{Enter}");
+
+    expect(objectList).toHaveFocus();
+    await run.settleLate("resolve");
+    expect(await screen.findByText("Next page load canceled.")).toBeInTheDocument();
+    expect(objectList).toHaveFocus();
+  });
+});
+
 describe("object list manual refresh cancellation", () => {
   async function startRefreshCancellation(): Promise<{
     api: BuckyApi;

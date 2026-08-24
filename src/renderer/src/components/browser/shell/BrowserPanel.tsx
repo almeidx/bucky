@@ -33,6 +33,7 @@ interface BrowserPanelProps {
   onKeyDown(event: KeyboardEvent<HTMLElement>): void;
   onOpenRow(row: ObjectRow): void;
   onRefresh(): void;
+  onRetryNextPage(): void;
   onRowAuxClick(row: ObjectRow, event: MouseEvent<HTMLTableRowElement>): void;
   onRowContextMenu(row: ObjectRow, index: number, event: MouseEvent<HTMLTableRowElement>): void;
   onRowSelect(row: ObjectRow, index: number, event: MouseEvent<HTMLTableRowElement>): void;
@@ -58,6 +59,7 @@ export function BrowserPanel({
   onKeyDown,
   onOpenRow,
   onRefresh,
+  onRetryNextPage,
   onRowAuxClick,
   onRowContextMenu,
   onRowSelect,
@@ -112,6 +114,12 @@ export function BrowserPanel({
         statusLocation={statusLocation}
         onCancelLoadAll={onCancelLoadAll}
         onCancelPageList={onCancelPageList}
+        onRestoreTableFocus={() =>
+          focusedTableRef.current
+            ?.querySelector<HTMLElement>("[role='grid']")
+            ?.focus({ preventScroll: true })
+        }
+        onRetryNextPage={onRetryNextPage}
       />
     </section>
   );

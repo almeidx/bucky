@@ -130,7 +130,7 @@ const softCeilingEntryPoints = [
   {
     entryPoint: "next-page prefetch",
     listPrefixCalls: 2,
-    presentTexts: ["second-page.log", softCeilingReachedMessage, "More available"],
+    presentTexts: ["second-page.log", softCeilingReachedMessage, "More available", "Limit reached"],
     absentTexts: [],
     start: async (): Promise<GuardRun> => {
       const nextPage = Promise.withResolvers<ListPrefixResult>();
@@ -225,6 +225,7 @@ describe("object list row soft-ceiling guard", () => {
     expect(await screen.findByText("Row Soft Ceiling")).toBeInTheDocument();
     expect(listPrefix).not.toHaveBeenCalled();
     expect(screen.getByText("More available")).toBeInTheDocument();
+    expect(screen.getByText("Limit reached")).toBeInTheDocument();
   });
 
   it("does not start load-all when the current rows are already at the soft ceiling", async () => {

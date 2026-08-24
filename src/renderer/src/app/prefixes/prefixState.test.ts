@@ -189,6 +189,7 @@ describe("prefixPrefetchState", () => {
   it("marks the current page as loading the next page without dropping rows", () => {
     expect(loadingNextPageObjectPage(prefetchPage())).toEqual({
       ...prefetchPage(),
+      continuationStatus: undefined,
       loading: true,
       status: "Loading next page.",
     });
@@ -203,9 +204,10 @@ describe("prefixPrefetchState", () => {
     ).toEqual({
       rows,
       continuationToken: "next-token",
+      continuationStatus: undefined,
       isTruncated: false,
       loading: false,
-      status: "Loaded next page.",
+      status: "Loaded 2 rows. Loaded next page.",
       fullyLoaded: true,
     });
     expect(
@@ -213,6 +215,7 @@ describe("prefixPrefetchState", () => {
     ).toEqual({
       rows,
       continuationToken: "next-token",
+      continuationStatus: "row-ceiling",
       isTruncated: true,
       loading: false,
       status: "Loaded 2 rows; row soft ceiling reached.",
@@ -225,19 +228,23 @@ describe("prefix page list failure states", () => {
   it.each([
     {
       builder: prefixRefreshFailureState,
+      errorStatus: "Network unavailable.",
       fallbackStatus: "Refresh failed.",
       message: "Provider denied list.",
       name: "refresh",
+      normalizedStatus: "Provider denied list.",
     },
     {
       builder: prefixPrefetchFailureState,
-      fallbackStatus: "Next page load failed.",
+      errorStatus: "Next page failed: Network unavailable.",
+      fallbackStatus: "Next page failed: The request failed.",
       message: "Provider denied continuation.",
       name: "prefetch",
+      normalizedStatus: "Next page failed: Provider denied continuation.",
     },
   ])(
     "builds normalized, Error, and fallback $name failure states",
-    ({ builder, fallbackStatus, message }) => {
+    ({ builder, errorStatus, fallbackStatus, message, normalizedStatus }) => {
       const normalized: NormalizedError = {
         category: "access-denied",
         hint: "Check bucket policy.",
@@ -245,10 +252,10 @@ describe("prefix page list failure states", () => {
         title: "Access denied",
       };
 
-      expect(builder(normalized)).toEqual({ normalized, status: message });
+      expect(builder(normalized)).toEqual({ normalized, status: normalizedStatus });
       expect(builder(new Error("Network unavailable."))).toEqual({
         normalized: undefined,
-        status: "Network unavailable.",
+        status: errorStatus,
       });
       expect(builder("provider failed")).toEqual({
         normalized: undefined,

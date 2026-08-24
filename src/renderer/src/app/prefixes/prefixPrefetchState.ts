@@ -21,7 +21,21 @@ export function prefixPrefetchOptions(tab: BrowseTabState): RegionRetryOptions {
 }
 
 export function loadingNextPageObjectPage(current: ObjectPageState): ObjectPageState {
-  return { ...current, loading: true, status: "Loading next page." };
+  return {
+    ...current,
+    continuationStatus: undefined,
+    loading: true,
+    status: "Loading next page.",
+  };
+}
+
+export function prefetchRowSoftCeilingObjectPage(current: ObjectPageState): ObjectPageState {
+  return {
+    ...current,
+    continuationStatus: "row-ceiling",
+    loading: false,
+    status: `Loaded ${formatCount(current.rows.length)} rows; row soft ceiling reached.`,
+  };
 }
 
 export function prefetchedNextPageRows(
@@ -39,11 +53,12 @@ export function prefetchedNextPageObjectPage(
   return {
     rows,
     continuationToken: result.continuationToken,
+    continuationStatus: reachedCeiling ? "row-ceiling" : undefined,
     isTruncated: result.isTruncated,
     loading: false,
     status: reachedCeiling
       ? `Loaded ${formatCount(rows.length)} rows; row soft ceiling reached.`
-      : result.statusMessage,
+      : `Loaded ${formatCount(rows.length)} rows. ${result.statusMessage}`,
     fullyLoaded: !result.isTruncated,
   };
 }
@@ -53,6 +68,7 @@ export function prefixPrefetchFailureState(error: unknown): PrefixPrefetchFailur
   return {
     normalized,
     status:
-      normalized?.message ?? (error instanceof Error ? error.message : "Next page load failed."),
+      "Next page failed: " +
+      (normalized?.message ?? (error instanceof Error ? error.message : "The request failed.")),
   };
 }

@@ -46,7 +46,7 @@ function pagedListPrefix(nextPage: () => Promise<ListPrefixResult>) {
 const nextPageFailureCases = [
   {
     errorShape: "a normalized provider error",
-    expectedMessage: "The provider is offline.",
+    expectedMessage: "Next page failed: The provider is offline.",
     findMessage: (text: string) => screen.findAllByText(text),
     reject: () =>
       Promise.reject({
@@ -58,13 +58,13 @@ const nextPageFailureCases = [
   },
   {
     errorShape: "an unstructured error",
-    expectedMessage: "Next page load failed.",
+    expectedMessage: "Next page failed: The request failed.",
     findMessage: (text: string) => screen.findByText(text),
     reject: () => Promise.reject("provider failed"),
   },
   {
     errorShape: "a plain Error",
-    expectedMessage: "Continuation token expired.",
+    expectedMessage: "Next page failed: Continuation token expired.",
     findMessage: (text: string) => screen.findByText(text),
     reject: () => Promise.reject(new Error("Continuation token expired.")),
   },
@@ -88,6 +88,15 @@ describe("object list next-page flow", () => {
       expect.objectContaining({ continuationToken: "page-2" }),
     );
     expect(await screen.findByText("Loading next page.")).toBeInTheDocument();
+    const loadingBadge = screen.getByText("Loading more").closest('[data-slot="badge"]');
+    expect(loadingBadge).toHaveAttribute("data-variant", "secondary");
+    expect(loadingBadge?.querySelector('[data-slot="spinner"]')).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    expect(objectList).toHaveAttribute("aria-busy", "true");
+    expect(objectList.closest("section")).not.toHaveAttribute("aria-busy");
+    expect(screen.getByText("Loading next page.")).toHaveAttribute("aria-atomic", "true");
 
     fireEvent.scroll(objectListScroll);
     await nextTick();
@@ -97,6 +106,8 @@ describe("object list next-page flow", () => {
     nextPage.resolve(lastNextPage());
 
     expect(await screen.findByText("next-page.log")).toBeInTheDocument();
+    expect(screen.getByText("Loaded 2 rows. End of prefix.")).toBeInTheDocument();
+    expect(objectList).not.toHaveAttribute("aria-busy");
     expect(listPrefix).toHaveBeenCalledTimes(2);
   });
 
@@ -150,9 +161,37 @@ describe("object list next-page recovery flow", () => {
       await findMessage(expectedMessage);
       expect(screen.getByText("first-page.log")).toBeInTheDocument();
       expect(screen.getByText("More available")).toBeInTheDocument();
+      expect(screen.getByText("Load failed")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Retry next page" })).toBeEnabled();
       expect(listPrefix).toHaveBeenCalledTimes(2);
     },
   );
+
+  it("retries a failed continuation from the keyboard and returns focus to the grid", async () => {
+    let continuationAttempts = 0;
+    const listPrefix = pagedListPrefix(async () => {
+      continuationAttempts += 1;
+      if (continuationAttempts === 1) {
+        throw new Error("Continuation token expired.");
+      }
+      return lastNextPage();
+    });
+    await renderWithMockApi({ api: { listPrefix } });
+
+    await screen.findByText("first-page.log");
+    const objectList = screen.getByLabelText("Object list");
+    fireEvent.scroll(makeScrollableNearEnd(objectList));
+
+    const retry = await screen.findByRole("button", { name: "Retry next page" });
+    retry.focus();
+    fireEvent.click(retry, { detail: 0 });
+
+    expect(objectList).toHaveFocus();
+    expect(await screen.findByText("next-page.log")).toBeInTheDocument();
+    expect(listPrefix).toHaveBeenCalledTimes(3);
+    expect(screen.queryByRole("button", { name: "Retry next page" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Load failed")).not.toBeInTheDocument();
+  });
 });
 
 describe("object list next-page stale flow", () => {

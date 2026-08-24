@@ -24,6 +24,7 @@ export function directJumpObjectPageForRows(
 export function resolvingDirectJumpObjectPage(current: ObjectPageState): ObjectPageState {
   return {
     ...current,
+    continuationStatus: undefined,
     loading: true,
     status: "Resolving path.",
   };

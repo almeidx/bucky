@@ -45,6 +45,7 @@ export function ObjectTableGrid({
   focusedTableRef,
   headerGroups,
   leafColumns,
+  loading,
   selectedRowIds,
   sort,
   tableRows,
@@ -149,6 +150,7 @@ export function ObjectTableGrid({
         gridRef={gridRef}
         headerGroups={headerGroups}
         leafColumns={leafColumns}
+        loading={loading}
         selectedRowIds={selectedRowIds}
         sort={sort}
         tableRows={tableRows}

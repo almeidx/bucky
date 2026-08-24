@@ -1,4 +1,4 @@
-import { Fragment, type ReactElement } from "react";
+import { Fragment, type MouseEvent, type ReactElement } from "react";
 import type { ObjectPageState } from "../../../state/objectPageStore.js";
 import { useLoadAllRequest, usePageListRequest } from "../../../state/requestLifecycleStore.js";
 import { Badge } from "#components/ui/badge";
@@ -15,6 +15,8 @@ interface BrowserStatusBarProps {
   statusLocation?: string;
   onCancelLoadAll(): void;
   onCancelPageList(): void;
+  onRestoreTableFocus(): void;
+  onRetryNextPage(): void;
 }
 
 export function BrowserStatusBar({
@@ -23,6 +25,8 @@ export function BrowserStatusBar({
   statusLocation,
   onCancelLoadAll,
   onCancelPageList,
+  onRestoreTableFocus,
+  onRetryNextPage,
 }: BrowserStatusBarProps): ReactElement {
   const loadAllRequest = useLoadAllRequest();
   const pageListRequest = usePageListRequest();
@@ -41,8 +45,8 @@ export function BrowserStatusBar({
         </output>
       )}
       <Separator />
-      <Item className="statusbar-content min-w-0 flex-nowrap" size="xs">
-        <ItemContent className="statusbar-group min-w-0 flex-row items-center">
+      <Item className="statusbar-content min-w-0 lg:flex-nowrap" size="xs">
+        <ItemContent className="statusbar-group min-w-0 basis-full! flex-row items-center lg:basis-auto!">
           {statusBar.summaryItems.map((item, index) => (
             <Fragment key={item.key}>
               {index > 0 && <Separator orientation="vertical" />}
@@ -71,18 +75,41 @@ export function BrowserStatusBar({
                   <TooltipContent>{item.label}</TooltipContent>
                 </Tooltip>
               ) : (
-                <ItemDescription className="min-w-0 truncate">{item.label}</ItemDescription>
+                <ItemDescription
+                  aria-atomic={item.key === "status" ? "true" : undefined}
+                  aria-live={item.key === "status" ? "polite" : undefined}
+                  className="min-w-0 truncate"
+                >
+                  {item.label}
+                </ItemDescription>
               )}
             </Fragment>
           ))}
         </ItemContent>
-        {(statusBar.pageListCancelButton || statusBar.loadAllCancelButton) && (
-          <ItemActions>
+        {(statusBar.pageListCancelButton ||
+          statusBar.loadAllCancelButton ||
+          statusBar.retryNextPageButton) && (
+          <ItemActions className="shrink-0">
+            {statusBar.retryNextPageButton && (
+              <Button
+                aria-label={statusBar.retryNextPageButton.ariaLabel}
+                onClick={(event) =>
+                  activateStatusAction(event, onRetryNextPage, onRestoreTableFocus)
+                }
+                size="xs"
+                type="button"
+                variant="outline"
+              >
+                {statusBar.retryNextPageButton.label}
+              </Button>
+            )}
             {statusBar.pageListCancelButton && (
               <Button
                 aria-label={statusBar.pageListCancelButton.ariaLabel}
                 disabled={statusBar.pageListCancelButton.disabled}
-                onClick={onCancelPageList}
+                onClick={(event) =>
+                  activateStatusAction(event, onCancelPageList, onRestoreTableFocus)
+                }
                 size="xs"
                 type="button"
                 variant="outline"
@@ -97,7 +124,9 @@ export function BrowserStatusBar({
               <Button
                 aria-label={statusBar.loadAllCancelButton.ariaLabel}
                 disabled={statusBar.loadAllCancelButton.disabled}
-                onClick={onCancelLoadAll}
+                onClick={(event) =>
+                  activateStatusAction(event, onCancelLoadAll, onRestoreTableFocus)
+                }
                 size="xs"
                 type="button"
                 variant="outline"
@@ -110,14 +139,17 @@ export function BrowserStatusBar({
             )}
           </ItemActions>
         )}
-        <ItemContent className="statusbar-context min-w-0 flex-none flex-row items-center justify-end">
+        <ItemContent className="statusbar-context ml-auto min-w-0 flex-row items-center justify-end">
           {statusBar.contextItems.map((item, index) => (
             <Fragment key={item.key}>
               {index > 0 && <Separator orientation="vertical" />}
               {item.key === "location" ? (
                 <ItemDescription className="min-w-0 truncate">{item.label}</ItemDescription>
               ) : (
-                <Badge variant="outline">{item.label}</Badge>
+                <Badge variant={item.variant ?? "outline"}>
+                  {item.busy && <Spinner aria-hidden="true" data-icon="inline-start" />}
+                  {item.label}
+                </Badge>
               )}
             </Fragment>
           ))}
@@ -125,4 +157,15 @@ export function BrowserStatusBar({
       </Item>
     </footer>
   );
+}
+
+function activateStatusAction(
+  event: MouseEvent<HTMLButtonElement>,
+  action: () => void,
+  onRestoreTableFocus: () => void,
+): void {
+  action();
+  if (event.detail === 0) {
+    onRestoreTableFocus();
+  }
 }

@@ -31,6 +31,7 @@ export function prefixRefreshOptions(
 export function loadingPrefixObjectPage(current: ObjectPageState): ObjectPageState {
   return {
     ...current,
+    continuationStatus: undefined,
     loading: true,
     status:
       current.loading && current.status === "Loading prefix."

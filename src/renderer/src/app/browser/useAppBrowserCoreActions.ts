@@ -1,5 +1,5 @@
 import { useThrottledCallback } from "@tanstack/react-pacer/throttler";
-import type { RefObject } from "react";
+import { type RefObject, useRef } from "react";
 import {
   type ObjectDetailsActions,
   useObjectDetailsActions,
@@ -25,6 +25,7 @@ import {
   buildCoreTabLifecycleOptions,
 } from "./appBrowserCoreActionInputs.js";
 import { getObjectPage } from "../../state/objectPageStore.js";
+import { getRendererActiveTab } from "../../state/rendererSnapshotStore.js";
 import { useAppBrowserNavigationCoreActions } from "./useAppBrowserNavigationCoreActions.js";
 
 export interface AppBrowserCoreActions {
@@ -94,9 +95,25 @@ export function useAppBrowserPrefixCoreActions(
     buildCorePrefixPageListOptions(coreOptions),
   );
   const onTableScroll = useObjectTablePrefetchScroll({
-    canPrefetch: () => {
+    prefetchKey: () => {
       const page = getObjectPage();
-      return page.isTruncated && !page.loading;
+      const activeTab = getRendererActiveTab();
+      if (
+        !activeTab?.connectionId ||
+        !activeTab.bucket ||
+        !page.continuationToken ||
+        !page.isTruncated ||
+        page.loading
+      ) {
+        return undefined;
+      }
+      return JSON.stringify([
+        activeTab.id,
+        activeTab.connectionId,
+        activeTab.bucket,
+        activeTab.prefix,
+        page.continuationToken,
+      ]);
     },
     scrollElementRef: coreOptions.refs.tableRef,
     onPrefetch: () => void prefixPageListActions.prefetchNextPage(),
@@ -112,28 +129,36 @@ const OBJECT_TABLE_PREFETCH_THRESHOLD_PX = 320;
 const OBJECT_TABLE_SCROLL_THROTTLE_MS = 50;
 
 export interface ObjectTablePrefetchScrollOptions {
-  canPrefetch(): boolean;
+  prefetchKey(): string | undefined;
   scrollElementRef: RefObject<HTMLElement | null>;
   onPrefetch(): void;
 }
 
 export function useObjectTablePrefetchScroll({
-  canPrefetch,
+  prefetchKey,
   scrollElementRef,
   onPrefetch,
 }: ObjectTablePrefetchScrollOptions): () => void {
+  const triggeredPrefetchKeyRef = useRef<string | undefined>(undefined);
   return useThrottledCallback(
     () => {
       const element = scrollElementRef.current;
-      if (!element || !canPrefetch()) {
+      if (!element) {
         return;
       }
-      if (
+      const nearEnd =
         element.scrollTop + element.clientHeight >
-        element.scrollHeight - OBJECT_TABLE_PREFETCH_THRESHOLD_PX
-      ) {
-        onPrefetch();
+        element.scrollHeight - OBJECT_TABLE_PREFETCH_THRESHOLD_PX;
+      if (!nearEnd) {
+        triggeredPrefetchKeyRef.current = undefined;
+        return;
       }
+      const key = prefetchKey();
+      if (!key || triggeredPrefetchKeyRef.current === key) {
+        return;
+      }
+      triggeredPrefetchKeyRef.current = key;
+      onPrefetch();
     },
     {
       leading: true,

@@ -106,10 +106,16 @@ const bucketHealthOperations = [
       await renderWithMockApi({ api: { listPrefix } });
       await screen.findByText("first-page.log");
       const objectListScroll = makeScrollableNearEnd(screen.getByLabelText("Object list"));
+      let triggerCount = 0;
       return {
         listPrefix,
         triggerLoad: async () => {
-          fireEvent.scroll(objectListScroll);
+          triggerCount += 1;
+          if (triggerCount === 1) {
+            fireEvent.scroll(objectListScroll);
+          } else {
+            fireEvent.click(screen.getByRole("button", { name: "Retry next page" }));
+          }
         },
       };
     },
