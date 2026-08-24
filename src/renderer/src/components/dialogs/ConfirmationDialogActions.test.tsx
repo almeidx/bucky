@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReactElement } from "react";
 import type { BucketSummary } from "../../../../shared/types.js";
 import { AlertDialog, AlertDialogContent } from "#components/ui/alert-dialog";
-import { Dialog, DialogContent } from "#components/ui/dialog";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
 import { makeConnection, makeTab } from "../app/appRenderPropsStateTestFixtures.js";
 import { ConfirmDeleteBucketDialog } from "./ConfirmDeleteBucketDialog.js";
@@ -236,56 +235,31 @@ describe("confirmation dialog actions", () => {
     await act(async () => pending.resolve());
   });
 
-  it("preserves the region adoption label, icon, and callback", async () => {
-    const user = userEvent.setup();
-    const confirmRegionAdoption = vi.fn<() => Promise<void>>(async () => undefined);
-
-    render(
-      <Dialog defaultOpen>
-        <DialogContent>
-          <RegionMismatchDialog
-            bucket="example-backups"
-            confirmRegionAdoption={confirmRegionAdoption}
-            correctRegion="eu-west-1"
-            currentRegion="us-east-1"
-          />
-        </DialogContent>
-      </Dialog>,
-    );
-
-    const button = screen.getByRole("button", { name: "Use detected bucket region" });
-    expect(button).toHaveAttribute("data-slot", "button");
-    expect(button).toHaveAttribute("type", "button");
-    expect(button).toHaveClass("bg-primary");
-    expect(button.querySelector("svg")).toHaveAttribute("data-icon", "inline-start");
-    expect(button).toHaveTextContent("Use eu-west-1");
-    await user.click(button);
-    expect(confirmRegionAdoption).toHaveBeenCalledOnce();
-  });
-
-  it("guards region adoption while the remote update is pending", async () => {
+  it("exposes region adoption choices and guards the pending update", async () => {
     const pending = Promise.withResolvers<void>();
     const confirmRegionAdoption = vi.fn<() => Promise<void>>(() => pending.promise);
     const user = userEvent.setup();
 
-    render(
-      <Dialog defaultOpen>
-        <DialogContent>
-          <RegionMismatchDialog
-            bucket="example-backups"
-            confirmRegionAdoption={confirmRegionAdoption}
-            correctRegion="eu-west-1"
-            currentRegion="us-east-1"
-          />
-        </DialogContent>
-      </Dialog>,
+    renderConfirmation(
+      <RegionMismatchDialog
+        bucket="example-backups"
+        confirmRegionAdoption={confirmRegionAdoption}
+        correctRegion="eu-west-1"
+        currentRegion="us-east-1"
+      />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Use detected bucket region" }));
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    const action = screen.getByRole("button", { name: "Save and Retry" });
+    expect(cancel).toBeEnabled();
+    expect(action).toBeEnabled();
+    await user.click(action);
     const pendingButton = screen.getByRole("button", {
-      name: "Applying detected bucket region",
+      name: "Saving and Retrying",
     });
     expect(pendingButton).toBeDisabled();
+    expect(cancel).toBeDisabled();
+    expect(pendingButton.closest("[aria-busy]")).toHaveAttribute("aria-busy", "true");
     await user.click(pendingButton);
     expect(confirmRegionAdoption).toHaveBeenCalledOnce();
 

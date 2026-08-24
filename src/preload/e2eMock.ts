@@ -26,6 +26,9 @@ export function createE2eMockApi(snapshotReady: Promise<void> = Promise.resolve(
   const importCandidates = makeE2eImportCandidates();
   let importScanFailureRaised = false;
   let deleteBucketFailureRaised = false;
+  let regionMismatchFailureRaised = false;
+  let regionSaveFailureRaised = false;
+  let directJumpRegionMismatchFailureRaised = false;
 
   return {
     snapshot: async () => {
@@ -81,11 +84,27 @@ export function createE2eMockApi(snapshotReady: Promise<void> = Promise.resolve(
         } satisfies NormalizedError;
       }
     },
-    rememberBucketRegion: async (rememberedConnectionId, bucket, region) =>
-      store.rememberBucketRegion(rememberedConnectionId, bucket, region),
+    rememberBucketRegion: async (rememberedConnectionId, bucket, region) => {
+      await delayE2eRegionAdoption();
+      if (process.env.BUCKY_E2E_REGION_SAVE_FAILURE_ONCE === "1" && !regionSaveFailureRaised) {
+        regionSaveFailureRaised = true;
+        throw new Error("Config store unavailable.");
+      }
+      return store.rememberBucketRegion(rememberedConnectionId, bucket, region);
+    },
     bucketVersioning: async () => undefined,
     listPrefix: async (input) => {
       await delaySessionRestoreRequest();
+      if (process.env.BUCKY_E2E_REGION_MISMATCH_ONCE === "1" && !regionMismatchFailureRaised) {
+        regionMismatchFailureRaised = true;
+        throw {
+          category: "region-mismatch",
+          title: "Bucket region mismatch",
+          message: "The bucket appears to live in a different region.",
+          hint: "Use the detected bucket region, then retry.",
+          correctRegion: process.env.BUCKY_E2E_DETECTED_REGION ?? "eu-west-1",
+        } satisfies NormalizedError;
+      }
       return makeListPrefixResult(input);
     },
     createObject: async (request) => {
@@ -114,7 +133,22 @@ export function createE2eMockApi(snapshotReady: Promise<void> = Promise.resolve(
       objectCount: 3,
       totalBytes: 12_345,
     }),
-    directJump: async () => makeDirectJumpResult(),
+    directJump: async () => {
+      if (
+        process.env.BUCKY_E2E_DIRECT_JUMP_REGION_MISMATCH_ONCE === "1" &&
+        !directJumpRegionMismatchFailureRaised
+      ) {
+        directJumpRegionMismatchFailureRaised = true;
+        throw {
+          category: "region-mismatch",
+          title: "Bucket region mismatch",
+          message: "The bucket appears to live in a different region.",
+          hint: "Use the detected bucket region, then retry.",
+          correctRegion: process.env.BUCKY_E2E_DETECTED_REGION ?? "eu-west-1",
+        } satisfies NormalizedError;
+      }
+      return makeDirectJumpResult();
+    },
     headObject: async (_headConnectionId, bucket, key) => makeHeadObjectDetails(bucket, key),
     preview: async (request) => makePreviewResult(request),
     cancelPreviewRequest: async () => undefined,
@@ -191,6 +225,13 @@ async function delaySessionRestoreRequest(): Promise<void> {
 
 async function delayE2eDeleteBucket(): Promise<void> {
   const delayMs = Number.parseInt(process.env.BUCKY_E2E_DELETE_BUCKET_DELAY_MS ?? "", 10);
+  if (Number.isFinite(delayMs) && delayMs > 0) {
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+  }
+}
+
+async function delayE2eRegionAdoption(): Promise<void> {
+  const delayMs = Number.parseInt(process.env.BUCKY_E2E_REGION_SAVE_DELAY_MS ?? "", 10);
   if (Number.isFinite(delayMs) && delayMs > 0) {
     await new Promise((resolve) => setTimeout(resolve, delayMs));
   }

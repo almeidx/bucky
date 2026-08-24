@@ -67,6 +67,7 @@ function isConfirmationDialog(dialog: ActiveDialogState): dialog is Confirmation
   return (
     dialog.kind === "confirm-delete" ||
     dialog.kind === "confirm-delete-bucket" ||
-    dialog.kind === "confirm-remove-connection"
+    dialog.kind === "confirm-remove-connection" ||
+    dialog.kind === "region-mismatch"
   );
 }

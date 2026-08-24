@@ -84,7 +84,7 @@ describe("regionAdoptionActionRunner", () => {
         name: "keeps active dialogs open when saving the remembered region fails",
         rememberedSnapshot: undefined,
         latestActiveTab: undefined,
-        expectedDialog: "unchanged" as const,
+        expectedDialog: "failure" as const,
         expectedStatus: "Bucket region save failed: Config store unavailable.",
       },
       {
@@ -108,7 +108,11 @@ describe("regionAdoptionActionRunner", () => {
       await harness.actions.confirmRegionAdoption();
 
       expect(harness.appliedSnapshots).toEqual(remembered ? [remembered] : []);
-      expect(harness.dialog).toEqual(expectedDialog === "closed" ? { kind: "none" } : dialog);
+      expect(harness.dialog).toEqual(
+        expectedDialog === "closed"
+          ? { kind: "none" }
+          : { ...dialog, error: "Config store unavailable." },
+      );
       expect(harness.page.status).toBe(expectedStatus);
       expect(harness.refreshPrefix).not.toHaveBeenCalled();
       expect(harness.jumpPathFromTab).not.toHaveBeenCalled();

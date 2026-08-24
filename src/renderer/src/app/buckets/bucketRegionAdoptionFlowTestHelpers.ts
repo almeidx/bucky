@@ -2,7 +2,7 @@ import { screen } from "@testing-library/react";
 import { expect } from "vitest";
 import type { NormalizedError } from "../../../../shared/types.js";
 
-export const USE_DETECTED_BUCKET_REGION_LABEL = "Use detected bucket region";
+export const USE_DETECTED_BUCKET_REGION_LABEL = "Save and Retry";
 
 export function makeRegionMismatchError(overrides: Partial<NormalizedError> = {}): NormalizedError {
   return {
@@ -16,10 +16,10 @@ export function makeRegionMismatchError(overrides: Partial<NormalizedError> = {}
 }
 
 export async function findRegionAdoptionPrompt(region = "eu-west-1"): Promise<HTMLElement> {
-  return screen.findByText(new RegExp(`provider reports ${region}`, "u"));
+  return screen.findByText(region);
 }
 
 export function expectNoRegionAdoptionPrompt(region = "eu-west-1"): void {
-  expect(screen.queryByText(new RegExp(`provider reports ${region}`, "u"))).toBeNull();
-  expect(screen.queryByLabelText(USE_DETECTED_BUCKET_REGION_LABEL)).toBeNull();
+  expect(screen.queryByText(region)).toBeNull();
+  expect(screen.queryByRole("button", { name: USE_DETECTED_BUCKET_REGION_LABEL })).toBeNull();
 }

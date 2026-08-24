@@ -32,6 +32,11 @@ export function createRegionAdoptionConfirmationActions({
     if (regionDialog.kind !== "region-mismatch") {
       return;
     }
+    setDialog((current) =>
+      isSameRegionMismatchDialog(current, regionDialog)
+        ? { ...current, error: undefined }
+        : current,
+    );
     let next: RendererSnapshot;
     try {
       next = await api.rememberBucketRegion(
@@ -43,9 +48,13 @@ export function createRegionAdoptionConfirmationActions({
       if (closeStaleRegionMismatchDialog(regionDialog, staleDialogOptions)) {
         return;
       }
-      setObjectPage((current) =>
-        regionAdoptionSaveFailureObjectPage(current, userActionErrorMessage(error)),
+      const failure = userActionErrorMessage(error);
+      setDialog((current) =>
+        isSameRegionMismatchDialog(current, regionDialog)
+          ? { ...current, error: failure }
+          : current,
       );
+      setObjectPage((current) => regionAdoptionSaveFailureObjectPage(current, failure));
       return;
     }
     applyConfigSnapshot(next);
