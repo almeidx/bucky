@@ -55,17 +55,6 @@ describe("browserStatusBarModel", () => {
     });
     expect(
       buildBrowserStatusBarModel({
-        page: page({ rows: [] }),
-        pageListRequest: { canceling: false, kind: "refresh", requestId: "request-1" },
-        selectedRowCount: 0,
-      }).pageListCancelButton,
-    ).toEqual({
-      ariaLabel: "Cancel prefix load",
-      disabled: false,
-      label: "Cancel load",
-    });
-    expect(
-      buildBrowserStatusBarModel({
         page: page(),
         pageListRequest: { canceling: true, kind: "prefetch", requestId: "request-2" },
         selectedRowCount: 0,

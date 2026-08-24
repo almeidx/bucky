@@ -175,10 +175,7 @@ describe("object list startup prefix refresh races", () => {
 
     const refreshButton = screen.getByRole("button", { name: "Refresh objects" });
     expect(refreshButton).toHaveAttribute("aria-disabled", "false");
-    expect(refreshButton.querySelector('[data-slot="spinner"]')).toHaveAttribute(
-      "aria-hidden",
-      "true",
-    );
+    expect(refreshButton).toHaveAttribute("aria-busy", "true");
     await user.click(refreshButton);
     await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(2));
     await act(async () => {

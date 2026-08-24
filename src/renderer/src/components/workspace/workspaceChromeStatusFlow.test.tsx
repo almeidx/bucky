@@ -135,7 +135,7 @@ describe("workspace chrome status flow", () => {
     trigger.focus();
     await user.keyboard("{ArrowDown}");
 
-    expect(screen.queryByRole("menuitem", { name: "Refresh" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: /Refresh/u })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Refresh objects" }));
     expect(actions.topBar.onRefresh).toHaveBeenCalledOnce();
   });

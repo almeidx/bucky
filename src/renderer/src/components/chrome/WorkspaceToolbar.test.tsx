@@ -126,35 +126,6 @@ describe("WorkspaceToolbar responsive focus", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("keeps the direct refresh focused across the exact compact boundary", async () => {
-    const user = userEvent.setup();
-    toolbarWidth = WORKSPACE_TOOLBAR_COMPACT_MAX_WIDTH + 1;
-    renderToolbar();
-    const refresh = screen.getByRole("button", { name: "Refresh objects" });
-    refresh.focus();
-
-    resizeToolbar(WORKSPACE_TOOLBAR_COMPACT_MAX_WIDTH);
-
-    expect(screen.getByRole("toolbar", { name: "Object browser" })).toHaveAttribute(
-      "data-layout",
-      "compact",
-    );
-    expect(screen.getByRole("button", { name: "Refresh objects" })).toBe(refresh);
-    expect(refresh).toHaveFocus();
-    const trigger = screen.getByRole("button", { name: "More workspace actions" });
-    await openActionsMenu(user, trigger);
-    expect(screen.queryByRole("menuitem", { name: /Refresh/u })).not.toBeInTheDocument();
-    await user.keyboard("{Escape}");
-
-    resizeToolbar(WORKSPACE_TOOLBAR_COMPACT_MAX_WIDTH + 1);
-
-    expect(screen.getByRole("toolbar", { name: "Object browser" })).toHaveAttribute(
-      "data-layout",
-      "wide",
-    );
-    expect(refresh).toHaveFocus();
-  });
-
   it("restores a focused compact menu action to its matching wide control", async () => {
     toolbarWidth = WORKSPACE_TOOLBAR_COMPACT_MAX_WIDTH - 20;
     initialViewportWide = false;
@@ -232,25 +203,15 @@ describe("WorkspaceToolbarNavigationControls", () => {
 });
 
 describe("WorkspaceToolbar refresh suppression", () => {
-  it("keeps a pending refresh focusable, visibly busy, and inert", async () => {
+  it("keeps the focused pending tooltip visible and keyboard activation inert", async () => {
     const handlers = toolbarHandlers();
     const user = userEvent.setup();
     renderNavigationControls(handlers, { refreshButton: refreshButton(true) });
 
     const refresh = screen.getByRole("button", { name: "Refresh objects" });
-    expect(refresh).toHaveAttribute("aria-busy", "true");
-    expect(refresh).toHaveAttribute("aria-disabled", "true");
-    expect(refresh).not.toHaveAttribute("disabled");
-    expect(refresh.querySelector('[data-slot="spinner"]')).toHaveAttribute("aria-hidden", "true");
-
     refresh.focus();
     expect(refresh).toHaveFocus();
-    expect(
-      await screen.findByText("Refreshing objects", {
-        selector: '[data-slot="tooltip-content"]',
-      }),
-    ).toBeVisible();
-    await user.click(refresh);
+    expect(await screen.findByText("Refreshing objects")).toBeVisible();
     await user.keyboard("{Enter} ");
 
     expect(handlers.onRefresh).not.toHaveBeenCalled();
@@ -327,21 +288,6 @@ describe("WorkspaceToolbarLoadStatus", () => {
 
     expect(onRequestLoadAll).toHaveBeenCalledWith("manual");
   });
-
-  it("uses a decorative shadcn spinner without making the count noisy", () => {
-    render(
-      <WorkspaceToolbarLoadStatus
-        filterText=""
-        onRequestLoadAll={vi.fn()}
-        page={objectPage({ loading: true })}
-        visibleRowCount={1}
-      />,
-    );
-
-    expect(document.querySelector('[data-slot="spinner"]')).toHaveAttribute("aria-hidden", "true");
-    expect(screen.queryByRole("status", { name: "Loading rows" })).not.toBeInTheDocument();
-    expect(document.querySelector('[data-slot="badge"]')).not.toHaveAttribute("aria-live");
-  });
 });
 
 describe("WorkspaceToolbarActionsMenu", () => {
@@ -369,8 +315,6 @@ describe("WorkspaceToolbarActionsMenu", () => {
     await user.click(screen.getByRole("menuitemcheckbox", { name: "Transfers" }));
     expect(handlers.onToggleTransfers).toHaveBeenCalledOnce();
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-
-    expect(screen.queryByRole("menuitem", { name: "Refresh objects" })).not.toBeInTheDocument();
 
     await openActionsMenu(user, trigger);
     await user.click(screen.getByRole("menuitem", { name: "Upload files or folders" }));

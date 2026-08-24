@@ -107,7 +107,7 @@ describe("bucket selection flow", () => {
       ),
     );
     expect(screen.queryByText("example-backups-welcome.txt")).not.toBeInTheDocument();
-    expect(screen.getByText("Loading objects")).toHaveAttribute("data-slot", "empty-title");
+    expect(screen.getByText("Loading objects")).toBeVisible();
     expect(screen.getAllByText("Loading prefix.").length).toBeGreaterThan(0);
     await act(async () => {
       pendingPrefix.resolve({

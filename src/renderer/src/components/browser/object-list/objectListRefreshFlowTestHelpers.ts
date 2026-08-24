@@ -6,5 +6,4 @@ export function expectRefreshButtonState(
 ): void {
   expect(button).toHaveAttribute("aria-busy", String(state.busy));
   expect(button).toHaveAttribute("aria-disabled", String(state.disabled));
-  expect(button.querySelector('[data-slot="spinner"]') !== null).toBe(state.busy);
 }

@@ -41,9 +41,13 @@ describe("object list refresh indicator flow", () => {
     const announcedStatus = screen.getByText("Refreshing objects.");
     expect(announcedStatus).toHaveAttribute("aria-atomic", "true");
     expect(announcedStatus).toHaveAttribute("aria-live", "polite");
+    expect(announcedStatus.closest('[aria-busy="true"]')).toBeNull();
     expect(
-      screen.getByRole("toolbar", { name: "Object browser" }).querySelector('[data-slot="badge"]'),
-    ).not.toHaveAttribute("aria-live");
+      within(screen.getByRole("toolbar", { name: "Object browser" })).queryByRole("status"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("grid", { name: "Object list" }).closest('[aria-busy="true"]'),
+    ).not.toBeNull();
 
     await user.click(refreshButton);
     expect(api.listPrefix).toHaveBeenCalledTimes(1);
@@ -128,11 +132,12 @@ describe("object list refresh failure flow", () => {
   });
 
   it("offers an in-pane retry when manual refresh fails on an empty prefix", async () => {
+    const retryResult = Promise.withResolvers<ListPrefixResult>();
     const listPrefix = vi
       .fn<BuckyApi["listPrefix"]>()
       .mockResolvedValueOnce(prefixResult([]))
       .mockRejectedValueOnce(new Error("Provider offline"))
-      .mockResolvedValueOnce(prefixResult([startupRow("manifest.json", 3481)]));
+      .mockImplementationOnce(() => retryResult.promise);
     await renderWithMockApi({ api: { listPrefix } });
     const user = userEvent.setup();
 
@@ -142,7 +147,21 @@ describe("object list refresh failure flow", () => {
     await user.click(screen.getByRole("button", { name: "Refresh objects" }));
 
     expect(await screen.findAllByText("Provider offline")).toHaveLength(2);
-    await user.click(screen.getByRole("button", { name: "Retry refresh" }));
+    const retry = screen.getByRole("button", { name: "Retry refresh" });
+    await user.click(retry);
+
+    expect(retry).toHaveFocus();
+    expect(retry).toHaveAccessibleName("Retry refresh");
+    expect(retry).toHaveAttribute("aria-busy", "true");
+    expect(retry).toHaveAttribute("aria-disabled", "true");
+    expect(retry).toHaveTextContent("Refreshing objects");
+    await user.click(retry);
+    expect(listPrefix).toHaveBeenCalledTimes(3);
+
+    await act(async () => {
+      retryResult.resolve(prefixResult([startupRow("manifest.json", 3481)]));
+      await retryResult.promise;
+    });
 
     expect(await screen.findByText("manifest.json")).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole("grid", { name: "Object list" })).toHaveFocus());

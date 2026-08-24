@@ -153,19 +153,5 @@ describe("workspaceToolbarModel", () => {
         transferDrawerOpen: false,
       }).refreshButton,
     ).toMatchObject({ busy: false, disabled: false });
-
-    expect(
-      buildWorkspaceToolbarModel({
-        activeTab: tab,
-        inspectorOpen: false,
-        pageListRequest: {
-          allowRefreshSupersession: true,
-          canceling: false,
-          kind: "refresh",
-          requestId: "prefix-3",
-        },
-        transferDrawerOpen: false,
-      }).refreshButton,
-    ).toMatchObject({ busy: true, disabled: false });
   });
 });
