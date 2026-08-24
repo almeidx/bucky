@@ -60,7 +60,7 @@ async function adoptRegionThenSwitchActiveTab(options: {
   const user = userEvent.setup();
 
   expect(await findRegionAdoptionPrompt()).toBeInTheDocument();
-  await user.click(screen.getByLabelText(USE_DETECTED_BUCKET_REGION_LABEL));
+  await user.click(screen.getByRole("button", { name: USE_DETECTED_BUCKET_REGION_LABEL }));
 
   await waitFor(() =>
     expect(api.rememberBucketRegion).toHaveBeenCalledWith(
@@ -143,7 +143,7 @@ describe("bucket region adoption flow", () => {
     );
 
     expect(await findRegionAdoptionPrompt()).toBeInTheDocument();
-    await user.click(screen.getByLabelText(USE_DETECTED_BUCKET_REGION_LABEL));
+    await user.click(screen.getByRole("button", { name: USE_DETECTED_BUCKET_REGION_LABEL }));
 
     await waitFor(() =>
       expect(api.rememberBucketRegion).toHaveBeenCalledWith(connectionId, "reports", "eu-west-1"),
@@ -191,7 +191,7 @@ describe("bucket region adoption flow", () => {
     const { api } = await renderWithMockApi({ api: { listPrefix } });
 
     expect(await findRegionAdoptionPrompt()).toBeInTheDocument();
-    await user.click(screen.getByLabelText(USE_DETECTED_BUCKET_REGION_LABEL));
+    await user.click(screen.getByRole("button", { name: USE_DETECTED_BUCKET_REGION_LABEL }));
 
     await waitFor(() =>
       expect(api.rememberBucketRegion).toHaveBeenCalledWith(
@@ -202,6 +202,31 @@ describe("bucket region adoption flow", () => {
     );
     await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(2));
     expect(await screen.findByText("manifest.json")).toBeInTheDocument();
+  });
+
+  it("returns focus to refresh when a prefix region adoption is canceled", async () => {
+    const user = userEvent.setup();
+    const listPrefix = vi
+      .fn()
+      .mockResolvedValueOnce(makeEmptyPrefixResult())
+      .mockRejectedValueOnce(makeRegionMismatchError());
+    await renderWithMockApi({ api: { listPrefix } });
+    const refresh = await screen.findByRole("button", { name: "Refresh" });
+
+    await user.click(refresh);
+
+    expect(await findRegionAdoptionPrompt()).toBeInTheDocument();
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    await waitFor(() => expect(cancel).toHaveFocus());
+    await user.click(cancel);
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("alertdialog", { name: "Use Detected Region?" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(refresh).toHaveFocus();
+    expect(listPrefix).toHaveBeenCalledTimes(2);
   });
 
   it("does not retry region adoption after the refreshed snapshot switches active tabs", async () => {
@@ -239,7 +264,7 @@ describe("bucket region adoption flow", () => {
     });
 
     expect(await findRegionAdoptionPrompt()).toBeInTheDocument();
-    await user.click(screen.getByLabelText(USE_DETECTED_BUCKET_REGION_LABEL));
+    await user.click(screen.getByRole("button", { name: USE_DETECTED_BUCKET_REGION_LABEL }));
 
     await waitFor(() =>
       expect(api.rememberBucketRegion).toHaveBeenCalledWith(
@@ -248,7 +273,9 @@ describe("bucket region adoption flow", () => {
         "eu-west-1",
       ),
     );
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Bucket Region" })).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole("alertdialog", { name: "Use Detected Region?" })).toBeNull(),
+    );
     await nextTick();
     expect(listPrefix).toHaveBeenCalledTimes(1);
     expect(screen.getByLabelText("Select connection Archive Account")).toBeInTheDocument();
@@ -276,7 +303,9 @@ describe("bucket region adoption flow", () => {
       await rememberedRegion.promise;
     });
 
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Bucket Region" })).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole("alertdialog", { name: "Use Detected Region?" })).toBeNull(),
+    );
     await nextTick();
     expect(listPrefix).toHaveBeenCalledTimes(1);
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("archive/");
@@ -301,7 +330,7 @@ describe("bucket region adoption flow", () => {
     try {
       expect(await findRegionAdoptionPrompt()).toBeInTheDocument();
 
-      await user.click(screen.getByLabelText(USE_DETECTED_BUCKET_REGION_LABEL));
+      await user.click(screen.getByRole("button", { name: USE_DETECTED_BUCKET_REGION_LABEL }));
 
       await waitFor(() =>
         expect(api.rememberBucketRegion).toHaveBeenCalledWith(
@@ -315,7 +344,12 @@ describe("bucket region adoption flow", () => {
           screen.getAllByText("Bucket region save failed: Config store unavailable.").length,
         ).toBeGreaterThan(0),
       );
-      expect(screen.getByRole("dialog", { name: "Bucket Region" })).toBeInTheDocument();
+      const dialog = screen.getByRole("alertdialog", { name: "Use Detected Region?" });
+      expect(dialog).toBeInTheDocument();
+      expect(screen.getByRole("alert", { name: "Action failed" })).toHaveTextContent(
+        "Config store unavailable.",
+      );
+      expect(screen.getByRole("button", { name: "Try Again" })).toBeEnabled();
       expect(listPrefix).toHaveBeenCalledTimes(1);
       await nextTick();
       expect(unhandled).toEqual([]);
@@ -335,14 +369,11 @@ describe("bucket region adoption flow", () => {
     });
 
     expect(
-      (
-        await screen.findAllByText(
-          "Bucket region selection changed. Repeat the region adoption to continue.",
-        )
-      ).length,
+      (await screen.findAllByText("The original location changed, so the request was not retried."))
+        .length,
     ).toBeGreaterThan(0);
     expect(screen.queryByText("Bucket region save failed: Config store unavailable.")).toBeNull();
-    expect(screen.queryByRole("dialog", { name: "Bucket Region" })).toBeNull();
+    expect(screen.queryByRole("alertdialog", { name: "Use Detected Region?" })).toBeNull();
     expect(listPrefix).toHaveBeenCalledTimes(1);
   });
 
@@ -358,7 +389,7 @@ describe("bucket region adoption flow", () => {
       await start?.(user);
 
       expect(await findRegionAdoptionPrompt()).toBeInTheDocument();
-      await user.click(screen.getByLabelText(USE_DETECTED_BUCKET_REGION_LABEL));
+      await user.click(screen.getByRole("button", { name: USE_DETECTED_BUCKET_REGION_LABEL }));
 
       await waitFor(() => expect(failing).toHaveBeenCalledTimes(2));
       expect(api.rememberBucketRegion).toHaveBeenCalledTimes(1);
@@ -379,7 +410,9 @@ describe("bucket region adoption flow", () => {
     await waitFor(() => expect(listPrefix).toHaveBeenCalledOnce());
     expect(await screen.findAllByText("Refresh to load.")).not.toHaveLength(0);
     expect(screen.queryByText(/provider reports/u)).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(USE_DETECTED_BUCKET_REGION_LABEL)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: USE_DETECTED_BUCKET_REGION_LABEL }),
+    ).not.toBeInTheDocument();
     expect(api.rememberBucketRegion).not.toHaveBeenCalled();
     expect(listPrefix).toHaveBeenCalledOnce();
   });
@@ -399,7 +432,9 @@ describe("bucket region adoption flow", () => {
     await waitFor(() => expect(listPrefix).toHaveBeenCalledOnce());
     expect(await screen.findAllByText("Refresh to load.")).not.toHaveLength(0);
     expect(screen.queryByText(/provider reports eu-west-1/u)).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(USE_DETECTED_BUCKET_REGION_LABEL)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: USE_DETECTED_BUCKET_REGION_LABEL }),
+    ).not.toBeInTheDocument();
     expect(api.rememberBucketRegion).not.toHaveBeenCalled();
     expect(listPrefix).toHaveBeenCalledOnce();
   });

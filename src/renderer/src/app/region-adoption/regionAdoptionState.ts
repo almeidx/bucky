@@ -43,7 +43,7 @@ export function regionAdoptionRetryTarget(
 }
 
 export const STALE_REGION_ADOPTION_STATUS =
-  "Bucket region selection changed. Repeat the region adoption to continue.";
+  "The original location changed, so the request was not retried.";
 
 export function regionAdoptionSaveFailureObjectPage(
   current: ObjectPageState,

@@ -37,7 +37,9 @@ export function ConfirmationDialogFrame({
         finalFocus={
           dialog.kind === "confirm-delete-bucket"
             ? () => resolveBucketDeleteFinalFocus(dialog.bucket.name, returnFocusRef.current)
-            : undefined
+            : dialog.kind === "region-mismatch"
+              ? () => resolveRegionAdoptionFinalFocus(returnFocusRef.current)
+              : undefined
         }
         initialFocus={() =>
           contentRef.current?.querySelector<HTMLElement>("[data-slot='alert-dialog-cancel']")
@@ -47,6 +49,13 @@ export function ConfirmationDialogFrame({
       </AlertDialogContent>
     </AlertDialog>
   );
+}
+
+function resolveRegionAdoptionFinalFocus(initialTarget: HTMLElement | null): HTMLElement | null {
+  if (initialTarget?.isConnected) {
+    return initialTarget;
+  }
+  return document.querySelector<HTMLElement>("[aria-label='Path or S3 URI']");
 }
 
 function findBucketTarget(selector: string, bucketName: string): HTMLElement | undefined {
