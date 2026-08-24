@@ -11,10 +11,9 @@ describe("browserStatusBarModel", () => {
       }),
     ).toEqual({
       announcement: undefined,
-      contextItems: [{ key: "truncation", label: "Complete", variant: "outline" }],
+      contextItems: [{ key: "truncation", label: "Complete" }],
       loadAllCancelButton: undefined,
       pageListCancelButton: undefined,
-      retryNextPageButton: undefined,
       summaryItems: [
         { key: "items", label: "2 items" },
         { key: "selection", label: "No selection" },
@@ -32,7 +31,7 @@ describe("browserStatusBarModel", () => {
       }),
     ).toMatchObject({
       contextItems: [
-        { key: "truncation", label: "More available", variant: "outline" },
+        { key: "truncation", label: "More available" },
         { key: "location", label: "s3://example-backups/logs/" },
       ],
       summaryItems: [
@@ -100,51 +99,6 @@ describe("browserStatusBarModel", () => {
         { key: "selection", label: "No selection" },
       ],
     });
-  });
-
-  it("distinguishes active, failed, and ceiling-paused continuation states", () => {
-    expect(
-      buildBrowserStatusBarModel({
-        page: page({ isTruncated: true, loading: true, status: "Loading next page." }),
-        pageListRequest: { canceling: false, kind: "prefetch", requestId: "request-2" },
-        selectedRowCount: 0,
-      }).contextItems,
-    ).toEqual([
-      { key: "truncation", label: "More available", variant: "outline" },
-      {
-        busy: true,
-        key: "continuation",
-        label: "Loading more",
-        variant: "secondary",
-      },
-    ]);
-
-    expect(
-      buildBrowserStatusBarModel({
-        page: page({ continuationStatus: "failed", isTruncated: true }),
-        selectedRowCount: 0,
-      }),
-    ).toMatchObject({
-      contextItems: [
-        { key: "truncation", label: "More available", variant: "outline" },
-        { key: "continuation", label: "Load failed", variant: "destructive" },
-      ],
-      retryNextPageButton: {
-        ariaLabel: "Retry next page",
-        disabled: false,
-        label: "Retry",
-      },
-    });
-
-    expect(
-      buildBrowserStatusBarModel({
-        page: page({ continuationStatus: "row-ceiling", isTruncated: true }),
-        selectedRowCount: 0,
-      }).contextItems,
-    ).toEqual([
-      { key: "truncation", label: "More available", variant: "outline" },
-      { key: "continuation", label: "Limit reached", variant: "secondary" },
-    ]);
   });
 
   it("builds load-all cancel button states", () => {

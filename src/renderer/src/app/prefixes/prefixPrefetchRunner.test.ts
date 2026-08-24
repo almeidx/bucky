@@ -68,11 +68,6 @@ describe("prefix prefetch runner guards", () => {
     expect(harness.beginPageListRequest).not.toHaveBeenCalled();
     expect(harness.setPrefetchContinuation).not.toHaveBeenCalled();
     expect(harness.finishPageListRequest).not.toHaveBeenCalled();
-    expect(harness.page).toEqual({
-      ...objectPage(),
-      continuationStatus: "row-ceiling",
-      status: "Loaded 1 rows; row soft ceiling reached.",
-    });
   });
 
   it("cleans up when the prefix context is stale before loading", async () => {

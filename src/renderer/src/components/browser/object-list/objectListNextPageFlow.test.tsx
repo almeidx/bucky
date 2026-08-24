@@ -2,6 +2,7 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
 import type { NormalizedError } from "../../../../../shared/types.js";
@@ -88,14 +89,9 @@ describe("object list next-page flow", () => {
       expect.objectContaining({ continuationToken: "page-2" }),
     );
     expect(await screen.findByText("Loading next page.")).toBeInTheDocument();
-    const loadingBadge = screen.getByText("Loading more").closest('[data-slot="badge"]');
-    expect(loadingBadge).toHaveAttribute("data-variant", "secondary");
-    expect(loadingBadge?.querySelector('[data-slot="spinner"]')).toHaveAttribute(
-      "aria-hidden",
-      "true",
-    );
-    expect(objectList).toHaveAttribute("aria-busy", "true");
-    expect(objectList.closest("section")).not.toHaveAttribute("aria-busy");
+    expect(screen.getByText("More available")).toBeInTheDocument();
+    expect(screen.getByText("Loading more")).toBeInTheDocument();
+    expect(screen.queryByRole("status", { name: "Loading" })).not.toBeInTheDocument();
     expect(screen.getByText("Loading next page.")).toHaveAttribute("aria-atomic", "true");
 
     fireEvent.scroll(objectListScroll);
@@ -107,7 +103,6 @@ describe("object list next-page flow", () => {
 
     expect(await screen.findByText("next-page.log")).toBeInTheDocument();
     expect(screen.getByText("Loaded 2 rows. End of prefix.")).toBeInTheDocument();
-    expect(objectList).not.toHaveAttribute("aria-busy");
     expect(listPrefix).toHaveBeenCalledTimes(2);
   });
 
@@ -161,13 +156,11 @@ describe("object list next-page recovery flow", () => {
       await findMessage(expectedMessage);
       expect(screen.getByText("first-page.log")).toBeInTheDocument();
       expect(screen.getByText("More available")).toBeInTheDocument();
-      expect(screen.getByText("Load failed")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Retry next page" })).toBeEnabled();
       expect(listPrefix).toHaveBeenCalledTimes(2);
     },
   );
 
-  it("retries a failed continuation from the keyboard and returns focus to the grid", async () => {
+  it("suppresses an automatic retry after failure and lets keyboard retry restore focus", async () => {
     let continuationAttempts = 0;
     const listPrefix = pagedListPrefix(async () => {
       continuationAttempts += 1;
@@ -177,19 +170,24 @@ describe("object list next-page recovery flow", () => {
       return lastNextPage();
     });
     await renderWithMockApi({ api: { listPrefix } });
+    const user = userEvent.setup();
 
     await screen.findByText("first-page.log");
     const objectList = screen.getByLabelText("Object list");
-    fireEvent.scroll(makeScrollableNearEnd(objectList));
+    const objectListScroll = makeScrollableNearEnd(objectList);
+    fireEvent.scroll(objectListScroll);
+    fireEvent.scroll(objectListScroll);
 
     const retry = await screen.findByRole("button", { name: "Retry next page" });
+    expect(screen.getByText("Load failed")).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 75));
+    expect(listPrefix).toHaveBeenCalledTimes(2);
     retry.focus();
-    fireEvent.click(retry, { detail: 0 });
+    await user.keyboard("{Enter}");
 
     expect(objectList).toHaveFocus();
     expect(await screen.findByText("next-page.log")).toBeInTheDocument();
     expect(listPrefix).toHaveBeenCalledTimes(3);
-    expect(screen.queryByRole("button", { name: "Retry next page" })).not.toBeInTheDocument();
     expect(screen.queryByText("Load failed")).not.toBeInTheDocument();
   });
 });

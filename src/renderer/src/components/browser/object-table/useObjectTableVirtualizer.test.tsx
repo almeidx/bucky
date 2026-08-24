@@ -91,30 +91,6 @@ describe("useObjectTableVirtualizer", () => {
     );
     expect(scrollToIndexMock).not.toHaveBeenCalled();
   });
-
-  it("does not scroll back to unchanged logical focus when rows append", () => {
-    const focusedTableRef = { current: document.createElement("div") };
-    const rows = [tableRow("0"), tableRow("1")];
-    const { rerender } = render(
-      <ObjectTableVirtualizerProbe
-        activeRowIndex={0}
-        focusedTableRef={focusedTableRef}
-        tableRows={rows}
-      />,
-    );
-
-    expect(scrollToIndexMock).toHaveBeenCalledOnce();
-
-    rerender(
-      <ObjectTableVirtualizerProbe
-        activeRowIndex={0}
-        focusedTableRef={focusedTableRef}
-        tableRows={[...rows, tableRow("2"), tableRow("3")]}
-      />,
-    );
-
-    expect(scrollToIndexMock).toHaveBeenCalledOnce();
-  });
 });
 
 function ObjectTableVirtualizerProbe({

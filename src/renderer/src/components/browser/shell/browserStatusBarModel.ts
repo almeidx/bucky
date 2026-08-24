@@ -76,7 +76,6 @@ export function buildBrowserStatusBarModel({
                 : page.isTruncated
                   ? "More available"
                   : "Complete",
-              variant: "outline" as const,
             },
           ]),
       ...(continuationItem ? [continuationItem] : []),
@@ -98,14 +97,15 @@ export function buildBrowserStatusBarModel({
             label: pageListRequest.canceling ? "Canceling" : "Cancel load",
           }
         : undefined,
-    retryNextPageButton:
-      page.continuationStatus === "failed" && !page.loading && !pageListRequest && !loadAllRequest
-        ? {
+    ...(page.continuationStatus === "failed" && !page.loading && !pageListRequest && !loadAllRequest
+      ? {
+          retryNextPageButton: {
             ariaLabel: "Retry next page",
             disabled: false,
             label: "Retry",
-          }
-        : undefined,
+          },
+        }
+      : {}),
     summaryItems: [
       {
         key: "items",
