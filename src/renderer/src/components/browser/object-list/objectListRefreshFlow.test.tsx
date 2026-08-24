@@ -12,7 +12,10 @@ import {
   type ListPrefixResult,
 } from "./objectListPrefixListingFlowTestHelpers.js";
 import { expectRefreshButtonState } from "./objectListRefreshFlowTestHelpers.js";
-import { captureUnhandledRejections } from "./objectListSelectionPersistenceFlowTestHelpers.js";
+import {
+  captureUnhandledRejections,
+  manifestTableRow,
+} from "./objectListSelectionPersistenceFlowTestHelpers.js";
 import { renderWithSnapshotSwitch } from "./objectListSnapshotSwitchTestHelpers.js";
 
 installAppTestHooks();
@@ -30,10 +33,17 @@ describe("object list refresh indicator flow", () => {
       .mockImplementationOnce(() => firstRefresh.promise)
       .mockImplementationOnce(() => secondRefresh.promise);
 
-    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    await user.click(screen.getByRole("button", { name: "Refresh objects" }));
     await waitFor(() => expect(api.listPrefix).toHaveBeenCalledTimes(1));
-    const refreshButton = screen.getByRole("button", { name: "Refresh" });
-    expectRefreshButtonState(refreshButton, { disabled: true, spinning: true });
+    const refreshButton = screen.getByRole("button", { name: "Refresh objects" });
+    expectRefreshButtonState(refreshButton, { busy: true, disabled: true });
+    expect(refreshButton).toHaveFocus();
+    const announcedStatus = screen.getByText("Refreshing objects.");
+    expect(announcedStatus).toHaveAttribute("aria-atomic", "true");
+    expect(announcedStatus).toHaveAttribute("aria-live", "polite");
+    expect(
+      screen.getByRole("toolbar", { name: "Object browser" }).querySelector('[data-slot="badge"]'),
+    ).not.toHaveAttribute("aria-live");
 
     await user.click(refreshButton);
     expect(api.listPrefix).toHaveBeenCalledTimes(1);
@@ -44,16 +54,17 @@ describe("object list refresh indicator flow", () => {
     });
 
     expect(await screen.findByText("first-refresh.txt")).toBeInTheDocument();
-    expectRefreshButtonState(screen.getByRole("button", { name: "Refresh" }), {
+    expectRefreshButtonState(screen.getByRole("button", { name: "Refresh objects" }), {
+      busy: false,
       disabled: false,
-      spinning: false,
     });
+    expect(refreshButton).toHaveFocus();
 
-    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    await user.click(screen.getByRole("button", { name: "Refresh objects" }));
     await waitFor(() => expect(api.listPrefix).toHaveBeenCalledTimes(2));
-    expectRefreshButtonState(screen.getByRole("button", { name: "Refresh" }), {
+    expectRefreshButtonState(screen.getByRole("button", { name: "Refresh objects" }), {
+      busy: true,
       disabled: true,
-      spinning: true,
     });
 
     await act(async () => {
@@ -62,9 +73,9 @@ describe("object list refresh indicator flow", () => {
     });
 
     expect(await screen.findByText("second-refresh.txt")).toBeInTheDocument();
-    expectRefreshButtonState(screen.getByRole("button", { name: "Refresh" }), {
+    expectRefreshButtonState(screen.getByRole("button", { name: "Refresh objects" }), {
+      busy: false,
       disabled: false,
-      spinning: false,
     });
   });
 });
@@ -77,7 +88,7 @@ describe("object list refresh failure flow", () => {
 
     expect(await screen.findByRole("button", { name: "Refresh to load" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Refresh to load" }));
-    expect(await screen.findAllByText("Prefix load failed.")).toHaveLength(2);
+    expect(await screen.findAllByText("Refresh failed.")).toHaveLength(2);
     expect(screen.getByRole("button", { name: "Retry refresh" })).toBeInTheDocument();
     expect(listPrefix).toHaveBeenCalledTimes(2);
   });
@@ -94,19 +105,24 @@ describe("object list refresh failure flow", () => {
     const user = userEvent.setup();
 
     expect(await screen.findByText("manifest.json")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    await user.click(manifestTableRow());
+    expect(manifestTableRow()).toHaveAttribute("aria-selected", "true");
+    await user.click(screen.getByRole("button", { name: "Refresh objects" }));
 
     await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(2));
-    const refreshButton = screen.getByRole("button", { name: "Refresh" });
-    expect(refreshButton.querySelector("svg")).toHaveClass("motion-safe:animate-spin");
+    const refreshButton = screen.getByRole("button", { name: "Refresh objects" });
+    expectRefreshButtonState(refreshButton, { busy: true, disabled: true });
+    expect(refreshButton).toHaveFocus();
+    expect(manifestTableRow()).toHaveAttribute("aria-selected", "true");
     await act(async () => {
       refreshResult.reject(new Error("Provider offline"));
       await refreshResult.promise.catch(() => undefined);
     });
 
     expect(await screen.findByText("Provider offline")).toBeInTheDocument();
-    expectRefreshButtonState(refreshButton, { disabled: false, spinning: false });
-    expect(screen.getByText("manifest.json")).toBeInTheDocument();
+    expectRefreshButtonState(refreshButton, { busy: false, disabled: false });
+    expect(refreshButton).toHaveFocus();
+    expect(manifestTableRow()).toHaveAttribute("aria-selected", "true");
     expect(screen.getByText("README.md")).toBeInTheDocument();
     expect(listPrefix).toHaveBeenCalledTimes(2);
   });
@@ -123,12 +139,13 @@ describe("object list refresh failure flow", () => {
     expect(await screen.findAllByText("End of prefix.")).toHaveLength(2);
     expect(screen.queryByRole("button", { name: "Refresh to load" })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    await user.click(screen.getByRole("button", { name: "Refresh objects" }));
 
     expect(await screen.findAllByText("Provider offline")).toHaveLength(2);
     await user.click(screen.getByRole("button", { name: "Retry refresh" }));
 
     expect(await screen.findByText("manifest.json")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("grid", { name: "Object list" })).toHaveFocus());
     expect(listPrefix).toHaveBeenCalledTimes(3);
   });
 });
@@ -143,7 +160,7 @@ describe("object list refresh persistence flow", () => {
     vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
     const rejections = captureUnhandledRejections();
     try {
-      await user.click(screen.getByRole("button", { name: "Refresh" }));
+      await user.click(screen.getByRole("button", { name: "Refresh objects" }));
 
       await waitFor(() =>
         expect(api.updateTab).toHaveBeenLastCalledWith(
@@ -156,7 +173,7 @@ describe("object list refresh persistence flow", () => {
         ),
       );
       expect(
-        screen.getAllByText("Prefix state update failed: State store unavailable.").length,
+        screen.getAllByText("Refresh state update failed: State store unavailable.").length,
       ).toBeGreaterThan(0);
       expect(screen.getByText("manifest.json")).toBeInTheDocument();
       const bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
@@ -186,7 +203,7 @@ describe("object list refresh stale flow", () => {
     vi.mocked(api.listPrefix).mockImplementationOnce(() => refreshGate.promise);
     vi.mocked(api.updateTab).mockClear();
 
-    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    await user.click(screen.getByRole("button", { name: "Refresh objects" }));
 
     await waitFor(() => expect(api.listPrefix).toHaveBeenCalledTimes(1));
     await switchActiveTab();

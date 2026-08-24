@@ -99,7 +99,6 @@ export function WorkspaceToolbar({
           onOpenDiagnostics={onOpenDiagnostics}
           onNewFolder={onNewFolder}
           onNewTextFile={onNewTextFile}
-          onRefresh={onRefresh}
           onToggleInspector={onToggleInspector}
           onToggleTransfers={onToggleTransfers}
           onUpload={onUpload}

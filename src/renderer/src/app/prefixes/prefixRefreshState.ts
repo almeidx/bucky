@@ -16,6 +16,8 @@ export interface PrefixRefreshFailureState {
   status: string;
 }
 
+export const REFRESHING_OBJECTS_STATUS = "Refreshing objects.";
+
 export function prefixRefreshOptions(
   tab: BrowseTabState,
   options: RegionRetryOptions,
@@ -30,7 +32,10 @@ export function loadingPrefixObjectPage(current: ObjectPageState): ObjectPageSta
   return {
     ...current,
     loading: true,
-    status: "Loading prefix.",
+    status:
+      current.loading && current.status === "Loading prefix."
+        ? current.status
+        : REFRESHING_OBJECTS_STATUS,
   };
 }
 
@@ -72,11 +77,12 @@ export function restoredPrefixTab(tab: BrowseTabState, rows: ObjectRow[]): Brows
 export function prefixStateUpdateFailedObjectPage(
   current: ObjectPageState,
   error: unknown,
+  operation: "prefix" | "refresh" = "prefix",
 ): ObjectPageState {
   return {
     ...current,
     loading: false,
-    status: `Prefix state update failed: ${userActionErrorMessage(error)}`,
+    status: `${operation === "refresh" ? "Refresh" : "Prefix"} state update failed: ${userActionErrorMessage(error)}`,
   };
 }
 
@@ -84,6 +90,6 @@ export function prefixRefreshFailureState(error: unknown): PrefixRefreshFailureS
   const normalized = normalizedProviderError(error);
   return {
     normalized,
-    status: normalized?.message ?? (error instanceof Error ? error.message : "Prefix load failed."),
+    status: normalized?.message ?? (error instanceof Error ? error.message : "Refresh failed."),
   };
 }

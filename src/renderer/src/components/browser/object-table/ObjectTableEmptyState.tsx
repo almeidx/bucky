@@ -1,5 +1,5 @@
 import { Database, RefreshCw } from "lucide-react";
-import type { ReactElement } from "react";
+import { type ReactElement, useState } from "react";
 import { Button } from "#components/ui/button";
 import {
   Empty,
@@ -27,12 +27,19 @@ export function ObjectTableEmptyState({
   loading,
   onRefresh,
 }: ObjectTableEmptyStateProps): ReactElement {
+  const [pendingActionLabel, setPendingActionLabel] = useState(emptyRefreshLabel);
+
+  function refresh(): void {
+    setPendingActionLabel(emptyRefreshLabel);
+    onRefresh();
+  }
+
   return (
     <Empty className="min-h-[120px]">
       <EmptyHeader>
         {loading ? (
           <EmptyMedia variant="icon">
-            <Spinner aria-label="Loading objects" />
+            <Spinner aria-hidden="true" />
           </EmptyMedia>
         ) : emptyState.kind === "unbound" ? (
           <EmptyMedia variant="icon">
@@ -49,14 +56,22 @@ export function ObjectTableEmptyState({
       {canRefreshEmptyState && (
         <EmptyContent>
           <Button
-            aria-label={emptyRefreshLabel}
-            onClick={onRefresh}
+            aria-busy={loading}
+            aria-label={loading ? pendingActionLabel : emptyRefreshLabel}
+            className="aria-disabled:opacity-50"
+            disabled={loading}
+            focusableWhenDisabled
+            onClick={refresh}
             size="lg"
             type="button"
             variant="outline"
           >
-            <RefreshCw data-icon="inline-start" />
-            {emptyRefreshLabel}
+            {loading ? (
+              <Spinner aria-hidden="true" data-icon="inline-start" />
+            ) : (
+              <RefreshCw data-icon="inline-start" />
+            )}
+            {loading ? "Refreshing objects" : emptyRefreshLabel}
           </Button>
         </EmptyContent>
       )}

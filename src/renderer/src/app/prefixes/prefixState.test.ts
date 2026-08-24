@@ -24,6 +24,7 @@ import {
 } from "./prefixPrefetchState.js";
 import {
   loadingPrefixObjectPage,
+  REFRESHING_OBJECTS_STATUS,
   prefixRefreshFailureState,
   prefixRefreshOptions,
   prefixStateUpdateFailedObjectPage,
@@ -85,8 +86,11 @@ describe("prefixRefreshState", () => {
     expect(loadingPrefixObjectPage(objectPage({ rows: [docsRow] }))).toEqual({
       ...objectPage({ rows: [docsRow] }),
       loading: true,
-      status: "Loading prefix.",
+      status: REFRESHING_OBJECTS_STATUS,
     });
+    expect(
+      loadingPrefixObjectPage(objectPage({ loading: true, status: "Loading prefix." })),
+    ).toEqual(objectPage({ loading: true, status: "Loading prefix." }));
   });
 
   it("builds refreshed object pages and row-soft-ceiling status", () => {
@@ -170,6 +174,13 @@ describe("prefixRefreshState", () => {
       loading: false,
       status: "Prefix state update failed: Config locked.",
     });
+    expect(
+      prefixStateUpdateFailedObjectPage(objectPage(), new Error("Config locked."), "refresh"),
+    ).toEqual({
+      ...objectPage(),
+      loading: false,
+      status: "Refresh state update failed: Config locked.",
+    });
   });
 });
 
@@ -224,7 +235,7 @@ describe("prefix page list failure states", () => {
   it.each([
     {
       builder: prefixRefreshFailureState,
-      fallbackStatus: "Prefix load failed.",
+      fallbackStatus: "Refresh failed.",
       message: "Provider denied list.",
       name: "refresh",
     },
@@ -306,6 +317,20 @@ describe("prefixPageListStatusState", () => {
       status: "Bucket changed.",
     });
   });
+
+  it("describes cancellation as a refresh when existing rows stay visible", () => {
+    const current = statusPage({ rows: [existingRow] });
+    const refreshCancel = cancelState("refresh");
+
+    expect(cancelingPageListObjectPage(current, refreshCancel)).toMatchObject({
+      loading: true,
+      status: "Canceling refresh.",
+    });
+    expect(canceledPageListObjectPage(current, refreshCancel)).toMatchObject({
+      loading: false,
+      status: "Refresh canceled.",
+    });
+  });
 });
 
 function tab(overrides: Partial<BrowseTabState> = {}): BrowseTabState {
@@ -345,13 +370,14 @@ function prefetchPage(): ObjectPageState {
   });
 }
 
-function statusPage(): ObjectPageState {
+function statusPage(overrides: Partial<ObjectPageState> = {}): ObjectPageState {
   return objectPage({
     continuationToken: "next-token",
     isTruncated: true,
     loading: true,
     status: "Loading prefix.",
     fullyLoaded: false,
+    ...overrides,
   });
 }
 

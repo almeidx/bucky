@@ -39,6 +39,7 @@ export function buildBrowserStatusBarModel({
   statusLocation,
 }: BrowserStatusBarModelOptions): BrowserStatusBarModel {
   const loadingWithoutRows = page.loading && page.rows.length === 0;
+  const refreshingExistingRows = pageListRequest?.kind === "refresh" && page.rows.length > 0;
   return {
     contextItems: [
       {
@@ -63,9 +64,19 @@ export function buildBrowserStatusBarModel({
     pageListCancelButton: pageListRequest
       ? {
           ariaLabel:
-            pageListRequest.kind === "prefetch" ? "Cancel next page load" : "Cancel prefix load",
+            pageListRequest.kind === "prefetch"
+              ? "Cancel next page load"
+              : refreshingExistingRows
+                ? "Cancel refresh"
+                : "Cancel prefix load",
           disabled: pageListRequest.canceling,
-          label: pageListRequest.canceling ? "Canceling" : "Cancel load",
+          label: pageListRequest.canceling
+            ? refreshingExistingRows
+              ? "Canceling refresh"
+              : "Canceling"
+            : refreshingExistingRows
+              ? "Cancel refresh"
+              : "Cancel load",
         }
       : undefined,
     summaryItems: [

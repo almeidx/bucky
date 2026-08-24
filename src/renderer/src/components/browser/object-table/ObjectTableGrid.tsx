@@ -25,6 +25,7 @@ interface ObjectTableGridProps extends Omit<
 > {
   activeRowElementId?: string;
   activeRowRendered: boolean;
+  busy: boolean;
   emptyState?: ReactNode;
   focusedTableRef: RefObject<HTMLDivElement | null>;
   onKeyDown(event: KeyboardEvent<HTMLElement>): void;
@@ -39,6 +40,7 @@ interface ObjectTableGridProps extends Omit<
 export function ObjectTableGrid({
   activeRowElementId,
   activeRowRendered,
+  busy,
   emptyState,
   focusedTableRef,
   headerGroups,
@@ -88,6 +90,7 @@ export function ObjectTableGrid({
 
   useEffect(() => {
     if (activeRowElementId && activeRowRendered) {
+      // oxlint-disable-next-line react/set-state-in-effect -- Virtualization reports when the active row becomes rendered; this state preserves that rendered fallback for focus.
       setFallbackActiveRowElementId(activeRowElementId);
     }
   }, [activeRowElementId, activeRowRendered]);
@@ -126,6 +129,7 @@ export function ObjectTableGrid({
 
   return (
     <div
+      aria-busy={busy}
       className="object-table"
       data-slot="object-table-scroll"
       ref={focusedTableRef}

@@ -22,9 +22,9 @@ test("restores a persisted workspace without contradictory loading or stale sele
       page.getByRole("tab", { name: "Activate tab s3://db-snapshots/nightly/" }),
     ).toBeVisible();
 
-    const browserPanel = page.locator(".browser-panel");
+    const objectTable = page.locator(".object-table");
     const browserStatus = page.getByLabel("Browser status");
-    await expect(browserPanel).toHaveAttribute("aria-busy", "true");
+    await expect(objectTable).toHaveAttribute("aria-busy", "true");
     await expect(page.getByText("Loading objects", { exact: true })).toBeVisible();
     await expect(browserStatus).toContainText("Loading items");
     await expect(browserStatus).toContainText("Loading");
@@ -41,7 +41,7 @@ test("restores a persisted workspace without contradictory loading or stale sele
     const restoredRow = objectList.getByRole("row").filter({ hasText: "README.md" });
     await expect(restoredRow).toBeVisible();
     await expect(restoredRow).toHaveAttribute("aria-selected", "true");
-    await expect(browserPanel).toHaveAttribute("aria-busy", "false");
+    await expect(objectTable).toHaveAttribute("aria-busy", "false");
     await expect(browserStatus).toContainText("1 selected");
     await expect(page.locator("aside.inspector")).toContainText("README.md");
 

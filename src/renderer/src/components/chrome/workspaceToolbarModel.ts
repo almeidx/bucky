@@ -25,7 +25,7 @@ export interface WorkspaceToolbarToggleButtonModel extends WorkspaceToolbarButto
 }
 
 export interface WorkspaceToolbarRefreshButtonModel extends WorkspaceToolbarButtonModel {
-  refreshing: boolean;
+  busy: boolean;
 }
 
 export interface WorkspaceToolbarModelOptions {
@@ -42,6 +42,7 @@ export function buildWorkspaceToolbarModel({
   transferDrawerOpen,
 }: WorkspaceToolbarModelOptions): WorkspaceToolbarModel {
   const refreshRequest = pageListRequest?.kind === "refresh" ? pageListRequest : undefined;
+  const refreshDisabled = Boolean(refreshRequest && !refreshRequest.allowRefreshSupersession);
 
   return {
     backButton: {
@@ -66,10 +67,14 @@ export function buildWorkspaceToolbarModel({
     },
     pathValue: activeTab?.prefix ?? "",
     refreshButton: {
-      ariaLabel: "Refresh",
-      disabled: Boolean(refreshRequest && !refreshRequest.allowRefreshSupersession),
-      refreshing: Boolean(refreshRequest && !refreshRequest.canceling),
-      tooltip: "Refresh",
+      ariaLabel: "Refresh objects",
+      busy: Boolean(refreshRequest),
+      disabled: refreshDisabled,
+      tooltip: refreshRequest?.canceling
+        ? "Canceling refresh"
+        : refreshRequest && refreshDisabled
+          ? "Refreshing objects"
+          : "Refresh objects",
     },
     transferButton: toggleButtonModel("Toggle transfers", transferDrawerOpen),
     upButton: {

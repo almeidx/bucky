@@ -88,7 +88,7 @@ describe("WorkspaceToolbar responsive focus", () => {
       "data-layout",
       "wide",
     );
-    expect(screen.getByRole("button", { name: "Refresh" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Refresh objects" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "New Folder" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "New Text File" })).toBeInTheDocument();
     expect(
@@ -120,10 +120,39 @@ describe("WorkspaceToolbar responsive focus", () => {
       "data-layout",
       "wide",
     );
-    expect(screen.getByRole("button", { name: "Refresh" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Refresh objects" })).toHaveFocus();
     expect(
       screen.queryByRole("button", { name: "More workspace actions" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("keeps the direct refresh focused across the exact compact boundary", async () => {
+    const user = userEvent.setup();
+    toolbarWidth = WORKSPACE_TOOLBAR_COMPACT_MAX_WIDTH + 1;
+    renderToolbar();
+    const refresh = screen.getByRole("button", { name: "Refresh objects" });
+    refresh.focus();
+
+    resizeToolbar(WORKSPACE_TOOLBAR_COMPACT_MAX_WIDTH);
+
+    expect(screen.getByRole("toolbar", { name: "Object browser" })).toHaveAttribute(
+      "data-layout",
+      "compact",
+    );
+    expect(screen.getByRole("button", { name: "Refresh objects" })).toBe(refresh);
+    expect(refresh).toHaveFocus();
+    const trigger = screen.getByRole("button", { name: "More workspace actions" });
+    await openActionsMenu(user, trigger);
+    expect(screen.queryByRole("menuitem", { name: /Refresh/u })).not.toBeInTheDocument();
+    await user.keyboard("{Escape}");
+
+    resizeToolbar(WORKSPACE_TOOLBAR_COMPACT_MAX_WIDTH + 1);
+
+    expect(screen.getByRole("toolbar", { name: "Object browser" })).toHaveAttribute(
+      "data-layout",
+      "wide",
+    );
+    expect(refresh).toHaveFocus();
   });
 
   it("restores a focused compact menu action to its matching wide control", async () => {
@@ -197,62 +226,35 @@ describe("WorkspaceToolbarNavigationControls", () => {
     expect(handlers.onNewFolder).not.toHaveBeenCalled();
     expect(handlers.onNewTextFile).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    await user.click(screen.getByRole("button", { name: "Refresh objects" }));
     expect(handlers.onRefresh).toHaveBeenCalledOnce();
   });
 });
 
 describe("WorkspaceToolbar refresh suppression", () => {
-  it.each([
-    {
-      async activateRefresh(
-        user: ReturnType<typeof userEvent.setup>,
-        refresh: HTMLElement,
-      ): Promise<void> {
-        await user.click(refresh);
-        refresh.focus();
-        await user.keyboard("{Enter} ");
-      },
-      name: "wide-toolbar",
-      async openRefresh(handlers: ToolbarHandlers): Promise<HTMLElement> {
-        renderNavigationControls(handlers, { refreshButton: refreshButton(true) });
-        return screen.getByRole("button", { name: "Refresh" });
-      },
-    },
-    {
-      async activateRefresh(
-        user: ReturnType<typeof userEvent.setup>,
-        refresh: HTMLElement,
-      ): Promise<void> {
-        await user.click(refresh);
-      },
-      name: "compact-toolbar",
-      async openRefresh(
-        handlers: ToolbarHandlers,
-        user: ReturnType<typeof userEvent.setup>,
-      ): Promise<HTMLElement> {
-        renderActionsMenu(handlers, { refreshButton: refreshButton(true) });
-        await openActionsMenu(user, screen.getByRole("button", { name: "More workspace actions" }));
-        return screen.getByRole("menuitem", { name: "Refresh" });
-      },
-    },
-  ])(
-    "keeps the refresh name stable while suppressing repeated $name refreshes",
-    async ({ activateRefresh, openRefresh }) => {
-      const handlers = toolbarHandlers();
-      const user = userEvent.setup();
+  it("keeps a pending refresh focusable, visibly busy, and inert", async () => {
+    const handlers = toolbarHandlers();
+    const user = userEvent.setup();
+    renderNavigationControls(handlers, { refreshButton: refreshButton(true) });
 
-      const refresh = await openRefresh(handlers, user);
+    const refresh = screen.getByRole("button", { name: "Refresh objects" });
+    expect(refresh).toHaveAttribute("aria-busy", "true");
+    expect(refresh).toHaveAttribute("aria-disabled", "true");
+    expect(refresh).not.toHaveAttribute("disabled");
+    expect(refresh.querySelector('[data-slot="spinner"]')).toHaveAttribute("aria-hidden", "true");
 
-      expect(refresh).toHaveAttribute("aria-disabled", "true");
-      expect(refresh).not.toHaveAttribute("disabled");
-      expect(refresh.querySelector("svg")).toHaveClass("motion-safe:animate-spin");
+    refresh.focus();
+    expect(refresh).toHaveFocus();
+    expect(
+      await screen.findByText("Refreshing objects", {
+        selector: '[data-slot="tooltip-content"]',
+      }),
+    ).toBeVisible();
+    await user.click(refresh);
+    await user.keyboard("{Enter} ");
 
-      await activateRefresh(user, refresh);
-
-      expect(handlers.onRefresh).not.toHaveBeenCalled();
-    },
-  );
+    expect(handlers.onRefresh).not.toHaveBeenCalled();
+  });
 });
 
 describe("WorkspaceToolbarViewControls", () => {
@@ -326,7 +328,7 @@ describe("WorkspaceToolbarLoadStatus", () => {
     expect(onRequestLoadAll).toHaveBeenCalledWith("manual");
   });
 
-  it("uses the shadcn status spinner while rows are loading", () => {
+  it("uses a decorative shadcn spinner without making the count noisy", () => {
     render(
       <WorkspaceToolbarLoadStatus
         filterText=""
@@ -336,10 +338,9 @@ describe("WorkspaceToolbarLoadStatus", () => {
       />,
     );
 
-    expect(screen.getByRole("status", { name: "Loading rows" })).toHaveAttribute(
-      "data-slot",
-      "spinner",
-    );
+    expect(document.querySelector('[data-slot="spinner"]')).toHaveAttribute("aria-hidden", "true");
+    expect(screen.queryByRole("status", { name: "Loading rows" })).not.toBeInTheDocument();
+    expect(document.querySelector('[data-slot="badge"]')).not.toHaveAttribute("aria-live");
   });
 });
 
@@ -369,9 +370,7 @@ describe("WorkspaceToolbarActionsMenu", () => {
     expect(handlers.onToggleTransfers).toHaveBeenCalledOnce();
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
 
-    await openActionsMenu(user, trigger);
-    await user.click(screen.getByRole("menuitem", { name: "Refresh" }));
-    expect(handlers.onRefresh).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("menuitem", { name: "Refresh objects" })).not.toBeInTheDocument();
 
     await openActionsMenu(user, trigger);
     await user.click(screen.getByRole("menuitem", { name: "Upload files or folders" }));
@@ -524,7 +523,6 @@ function renderActionsMenu(
       model={{
         createButton: menuButton(false),
         inspectorButton: menuButton(false),
-        refreshButton: refreshButton(false),
         transferButton: menuButton(false),
         uploadButton: menuButton(false),
         ...model,
@@ -532,7 +530,6 @@ function renderActionsMenu(
       onOpenDiagnostics={handlers.onOpenDiagnostics}
       onNewFolder={handlers.onNewFolder}
       onNewTextFile={handlers.onNewTextFile}
-      onRefresh={handlers.onRefresh}
       onToggleInspector={handlers.onToggleInspector}
       onToggleTransfers={handlers.onToggleTransfers}
       onUpload={handlers.onUpload}
@@ -577,8 +574,13 @@ function disabledButton(label: string) {
   return { ariaLabel: label, disabled: true, tooltip: label };
 }
 
-function refreshButton(refreshing: boolean): WorkspaceToolbarRefreshButtonModel {
-  return { ariaLabel: "Refresh", disabled: refreshing, refreshing, tooltip: "Refresh" };
+function refreshButton(busy: boolean): WorkspaceToolbarRefreshButtonModel {
+  return {
+    ariaLabel: "Refresh objects",
+    busy,
+    disabled: busy,
+    tooltip: busy ? "Refreshing objects" : "Refresh objects",
+  };
 }
 
 function toggleButton(label: string, pressed: boolean, disabled = false) {

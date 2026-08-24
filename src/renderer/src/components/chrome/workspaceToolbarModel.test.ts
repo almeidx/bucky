@@ -56,10 +56,10 @@ describe("workspaceToolbarModel", () => {
       },
       pathValue: "logs/",
       refreshButton: {
-        ariaLabel: "Refresh",
+        ariaLabel: "Refresh objects",
+        busy: false,
         disabled: false,
-        refreshing: false,
-        tooltip: "Refresh",
+        tooltip: "Refresh objects",
       },
       transferButton: {
         ariaLabel: "Toggle transfers",
@@ -130,10 +130,10 @@ describe("workspaceToolbarModel", () => {
         transferDrawerOpen: false,
       }).refreshButton,
     ).toEqual({
-      ariaLabel: "Refresh",
+      ariaLabel: "Refresh objects",
+      busy: true,
       disabled: true,
-      refreshing: true,
-      tooltip: "Refresh",
+      tooltip: "Refreshing objects",
     });
 
     expect(
@@ -143,7 +143,7 @@ describe("workspaceToolbarModel", () => {
         pageListRequest: { canceling: true, kind: "refresh", requestId: "prefix-1" },
         transferDrawerOpen: false,
       }).refreshButton,
-    ).toMatchObject({ disabled: true, refreshing: false });
+    ).toMatchObject({ busy: true, disabled: true, tooltip: "Canceling refresh" });
 
     expect(
       buildWorkspaceToolbarModel({
@@ -152,7 +152,7 @@ describe("workspaceToolbarModel", () => {
         pageListRequest: { canceling: false, kind: "prefetch", requestId: "prefetch-2" },
         transferDrawerOpen: false,
       }).refreshButton,
-    ).toMatchObject({ disabled: false, refreshing: false });
+    ).toMatchObject({ busy: false, disabled: false });
 
     expect(
       buildWorkspaceToolbarModel({
@@ -166,6 +166,6 @@ describe("workspaceToolbarModel", () => {
         },
         transferDrawerOpen: false,
       }).refreshButton,
-    ).toMatchObject({ disabled: false, refreshing: true });
+    ).toMatchObject({ busy: true, disabled: false });
   });
 });

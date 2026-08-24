@@ -209,6 +209,7 @@ function ObjectTableGridProbe({
     <ObjectTableGrid
       activeRowElementId={activeRowElementId}
       activeRowRendered={activeRowRendered}
+      busy={false}
       focusedTableRef={createRef<HTMLDivElement>()}
       headerGroups={headerGroups}
       leafColumns={leafColumns}

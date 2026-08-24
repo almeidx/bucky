@@ -44,8 +44,8 @@ export function WorkspaceToolbarLoadStatus({
             <TooltipContent>{loadAllAction.title}</TooltipContent>
           </Tooltip>
         )}
-        <Badge aria-live="polite" variant="secondary">
-          {model.loading && <Spinner aria-label="Loading rows" data-icon="inline-start" />}
+        <Badge variant="secondary">
+          {model.loading && <Spinner aria-hidden="true" data-icon="inline-start" />}
           {model.loadedCountText}
         </Badge>
       </ItemActions>

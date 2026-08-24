@@ -125,7 +125,7 @@ describe("workspace chrome status flow", () => {
     expect(screen.getByRole("textbox", { name: "Path or S3 URI" })).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Toolbar filter loaded rows" })).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Workspace views" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Refresh" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Refresh objects" })).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Upload files or folders" }),
     ).not.toBeInTheDocument();
@@ -135,7 +135,8 @@ describe("workspace chrome status flow", () => {
     trigger.focus();
     await user.keyboard("{ArrowDown}");
 
-    await user.click(screen.getByRole("menuitem", { name: "Refresh" }));
+    expect(screen.queryByRole("menuitem", { name: "Refresh" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Refresh objects" }));
     expect(actions.topBar.onRefresh).toHaveBeenCalledOnce();
   });
 

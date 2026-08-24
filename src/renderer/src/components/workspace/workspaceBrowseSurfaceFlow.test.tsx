@@ -52,7 +52,7 @@ describe("workspace browse surface flow", () => {
       }),
     ).toHaveAttribute("aria-sort", "ascending");
 
-    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    await user.click(screen.getByRole("button", { name: "Refresh objects" }));
     await user.click(screen.getByRole("button", { name: "Upload files or folders" }));
     await user.click(screen.getByRole("button", { name: "Sort by name" }));
     await user.click(screen.getByRole("button", { name: "Cancel load all rows" }));

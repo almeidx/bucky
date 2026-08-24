@@ -71,6 +71,13 @@ describe("browser view model empty state", () => {
         page: browserObjectPage([], { loading: true, status: "Loading..." }),
       }),
     ).toMatchObject({ canRefreshEmptyState: false });
+    expect(
+      buildBrowserViewModel({
+        activeTab: browserTab(),
+        connections: [browserConnection()],
+        page: browserObjectPage([], { loading: true, status: "Refreshing objects." }),
+      }),
+    ).toMatchObject({ canRefreshEmptyState: true, emptyRefreshLabel: "Retry refresh" });
   });
 
   it("distinguishes no loaded-row filter matches from a genuinely empty prefix", () => {

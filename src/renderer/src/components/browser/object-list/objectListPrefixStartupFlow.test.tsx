@@ -173,9 +173,12 @@ describe("object list startup prefix refresh races", () => {
     await waitFor(() => expect(updateTab).toHaveBeenCalledTimes(1));
     expect(await screen.findByText("startup-visible.txt")).toBeInTheDocument();
 
-    const refreshButton = screen.getByRole("button", { name: "Refresh" });
+    const refreshButton = screen.getByRole("button", { name: "Refresh objects" });
     expect(refreshButton).toHaveAttribute("aria-disabled", "false");
-    expect(refreshButton.querySelector("svg")).toHaveClass("motion-safe:animate-spin");
+    expect(refreshButton.querySelector('[data-slot="spinner"]')).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
     await user.click(refreshButton);
     await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(2));
     await act(async () => {
@@ -183,8 +186,8 @@ describe("object list startup prefix refresh races", () => {
       await startupState.promise.catch(() => undefined);
     });
 
-    expect(screen.queryByText("Prefix state update failed: State store unavailable.")).toBeNull();
-    expect(screen.getByText("Loading prefix.")).toBeInTheDocument();
+    expect(screen.queryByText("Refresh state update failed: State store unavailable.")).toBeNull();
+    expect(screen.getByText("Refreshing objects.")).toBeInTheDocument();
   });
 });
 

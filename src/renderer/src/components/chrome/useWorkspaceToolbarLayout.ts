@@ -72,7 +72,9 @@ export function useWorkspaceToolbarLayout(): WorkspaceToolbarLayout {
       return;
     }
 
-    const preferredControl = compact ? "actions-menu" : wideFocusTarget(focusedControl);
+    const preferredControl = compact
+      ? compactFocusTarget(focusedControl)
+      : wideFocusTarget(focusedControl);
     const fallbackControl = compact ? "actions-menu" : "refresh";
     const preferredTarget = toolbarControl(toolbar, preferredControl);
     const fallbackTarget = toolbarControl(toolbar, fallbackControl);
@@ -106,6 +108,10 @@ function focusedToolbarControl(): WorkspaceToolbarControl | undefined {
 
 function wideFocusTarget(control: WorkspaceToolbarControl): WorkspaceToolbarControl {
   return control === "actions-menu" ? "refresh" : control;
+}
+
+function compactFocusTarget(control: WorkspaceToolbarControl): WorkspaceToolbarControl {
+  return control === "refresh" ? "refresh" : "actions-menu";
 }
 
 function toolbarControl(

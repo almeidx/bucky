@@ -39,10 +39,10 @@ describe("ObjectTableEmptyState", () => {
     );
 
     expect(screen.queryByRole("button", { name: "Refresh objects" })).not.toBeInTheDocument();
-    expect(screen.getByRole("status", { name: "Loading objects" })).toHaveAttribute(
-      "data-slot",
-      "spinner",
-    );
+    expect(
+      document.querySelector('[data-slot="empty-icon"] [data-slot="spinner"]'),
+    ).toHaveAttribute("aria-hidden", "true");
+    expect(screen.queryByRole("status", { name: "Loading objects" })).not.toBeInTheDocument();
     expect(screen.getByText("Loading objects")).toHaveAttribute("data-slot", "empty-title");
   });
 
@@ -71,6 +71,49 @@ describe("ObjectTableEmptyState", () => {
         "Filtering applies only to loaded rows. Clear the filter to show the rows currently loaded.",
       ),
     ).toHaveAttribute("data-slot", "empty-description");
+  });
+
+  it("keeps the manual refresh action focused and inert while the request is pending", async () => {
+    const onRefresh = vi.fn<() => void>();
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <ObjectTableEmptyState
+        canRefreshEmptyState
+        emptyState={{ description: "No objects found.", kind: "prefix" }}
+        emptyRefreshLabel="Refresh to load"
+        loading={false}
+        onRefresh={onRefresh}
+      />,
+    );
+
+    const refresh = screen.getByRole("button", { name: "Refresh to load" });
+    await user.click(refresh);
+    expect(refresh).toHaveFocus();
+
+    rerender(
+      <ObjectTableEmptyState
+        canRefreshEmptyState
+        emptyState={{ description: "Refreshing objects.", kind: "prefix" }}
+        emptyRefreshLabel="Refresh to load"
+        loading
+        onRefresh={onRefresh}
+      />,
+    );
+
+    const pendingRefresh = screen.getByRole("button", { name: "Refresh to load" });
+    expect(pendingRefresh).toBe(refresh);
+    expect(pendingRefresh).toHaveFocus();
+    expect(pendingRefresh).toHaveAttribute("aria-busy", "true");
+    expect(pendingRefresh).toHaveAttribute("aria-disabled", "true");
+    expect(pendingRefresh).not.toHaveAttribute("disabled");
+    expect(pendingRefresh.querySelector('[data-slot="spinner"]')).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
+    expect(pendingRefresh).toHaveTextContent("Refreshing objects");
+
+    await user.click(pendingRefresh);
+    expect(onRefresh).toHaveBeenCalledOnce();
   });
 
   it("uses stock icon media, a title, and sidebar guidance for an unbound tab", () => {

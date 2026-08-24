@@ -1,4 +1,4 @@
-import { Fragment, type ReactElement } from "react";
+import { Fragment, type MouseEvent, type ReactElement, useEffect, useRef } from "react";
 import type { ObjectPageState } from "../../../state/objectPageStore.js";
 import { useLoadAllRequest, usePageListRequest } from "../../../state/requestLifecycleStore.js";
 import { Badge } from "#components/ui/badge";
@@ -6,6 +6,7 @@ import { Button } from "#components/ui/button";
 import { Item, ItemActions, ItemContent, ItemDescription } from "#components/ui/item";
 import { Separator } from "#components/ui/separator";
 import { Spinner } from "#components/ui/spinner";
+import { Tooltip, TooltipContent, TooltipTrigger } from "#components/ui/tooltip";
 import { buildBrowserStatusBarModel } from "./browserStatusBarModel.js";
 
 interface BrowserStatusBarProps {
@@ -32,6 +33,21 @@ export function BrowserStatusBar({
     selectedRowCount,
     statusLocation,
   });
+  const restoreRefreshFocusRef = useRef(false);
+
+  useEffect(() => {
+    if (pageListRequest || !restoreRefreshFocusRef.current) {
+      return;
+    }
+    restoreRefreshFocusRef.current = false;
+    document.querySelector<HTMLElement>('[data-workspace-toolbar-control="refresh"]')?.focus();
+  }, [pageListRequest]);
+
+  function cancelPageList(event: MouseEvent<HTMLButtonElement>): void {
+    restoreRefreshFocusRef.current =
+      pageListRequest?.kind === "refresh" && document.activeElement === event.currentTarget;
+    onCancelPageList();
+  }
 
   return (
     <footer aria-label="Browser status" className="statusbar">
@@ -49,13 +65,24 @@ export function BrowserStatusBar({
                 >
                   {item.label}
                 </Badge>
+              ) : item.key === "status" ? (
+                <Tooltip>
+                  <TooltipTrigger
+                    data-slot="item-description"
+                    render={
+                      <ItemDescription
+                        aria-atomic="true"
+                        aria-live="polite"
+                        className="min-w-0 truncate"
+                      />
+                    }
+                  >
+                    {item.label}
+                  </TooltipTrigger>
+                  <TooltipContent>{item.label}</TooltipContent>
+                </Tooltip>
               ) : (
-                <ItemDescription
-                  aria-live={item.key === "status" ? "polite" : undefined}
-                  className="min-w-0 truncate"
-                >
-                  {item.label}
-                </ItemDescription>
+                <ItemDescription className="min-w-0 truncate">{item.label}</ItemDescription>
               )}
             </Fragment>
           ))}
@@ -66,12 +93,14 @@ export function BrowserStatusBar({
               <Button
                 aria-label={statusBar.pageListCancelButton.ariaLabel}
                 disabled={statusBar.pageListCancelButton.disabled}
-                onClick={onCancelPageList}
+                onClick={cancelPageList}
                 size="xs"
                 type="button"
                 variant="outline"
               >
-                {statusBar.pageListCancelButton.disabled && <Spinner data-icon="inline-start" />}
+                {statusBar.pageListCancelButton.disabled && (
+                  <Spinner aria-hidden="true" data-icon="inline-start" />
+                )}
                 {statusBar.pageListCancelButton.label}
               </Button>
             )}
@@ -84,7 +113,9 @@ export function BrowserStatusBar({
                 type="button"
                 variant="outline"
               >
-                {statusBar.loadAllCancelButton.disabled && <Spinner data-icon="inline-start" />}
+                {statusBar.loadAllCancelButton.disabled && (
+                  <Spinner aria-hidden="true" data-icon="inline-start" />
+                )}
                 {statusBar.loadAllCancelButton.label}
               </Button>
             )}

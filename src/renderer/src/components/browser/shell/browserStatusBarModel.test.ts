@@ -49,6 +49,17 @@ describe("browserStatusBarModel", () => {
         selectedRowCount: 0,
       }).pageListCancelButton,
     ).toEqual({
+      ariaLabel: "Cancel refresh",
+      disabled: false,
+      label: "Cancel refresh",
+    });
+    expect(
+      buildBrowserStatusBarModel({
+        page: page({ rows: [] }),
+        pageListRequest: { canceling: false, kind: "refresh", requestId: "request-1" },
+        selectedRowCount: 0,
+      }).pageListCancelButton,
+    ).toEqual({
       ariaLabel: "Cancel prefix load",
       disabled: false,
       label: "Cancel load",
