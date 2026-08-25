@@ -126,7 +126,7 @@ export function WorkspaceToolbar({
             <FieldLabel className="sr-only" htmlFor="toolbar-loaded-row-filter">
               Filter loaded rows
             </FieldLabel>
-            <InputGroup>
+            <InputGroup className="h-8">
               <InputGroupInput
                 aria-label="Toolbar filter loaded rows"
                 id="toolbar-loaded-row-filter"

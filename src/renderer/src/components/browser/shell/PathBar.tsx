@@ -61,7 +61,7 @@ export function PathBar({
           <FieldLabel className="sr-only" htmlFor="workspace-path">
             Path or S3 URI
           </FieldLabel>
-          <InputGroup>
+          <InputGroup className="h-8">
             <InputGroupInput
               aria-describedby={invalid ? "workspace-path-error" : undefined}
               aria-invalid={invalid || undefined}
