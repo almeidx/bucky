@@ -38,8 +38,6 @@ test("activates restored tabs with keyboard and pointer continuity", async () =>
     ).toBeVisible();
     await expect(page.getByLabel("Browser status")).toContainText("Loading items");
     await expect(page.getByLabel("Browser status")).not.toContainText("5 items");
-    await expect(page.getByText("0 / 0", { exact: true })).toBeVisible();
-    await expect(page.getByText("Filtering all 5 rows", { exact: true })).toHaveCount(0);
     await expect(page.getByLabel("Path or S3 URI")).toHaveValue("nightly/");
     await expect(page.getByRole("button", { name: "Open bucket db-snapshots" })).toHaveAttribute(
       "data-active",

@@ -8,48 +8,47 @@ describe("workspaceToolbarLoadStatusModel", () => {
     const model = buildWorkspaceToolbarLoadStatusModel({
       filterText: "",
       page: objectPage({ fullyLoaded: false, isTruncated: true, rows: rows(3) }),
-      visibleRowCount: 3,
     });
 
     expect(model.loadAllAction).toEqual({
+      description: undefined,
       ariaLabel: "Load all rows",
       busy: false,
       disabled: false,
       kind: "request",
       label: "Load all",
       reason: "manual",
+      title: "About 1,003 objects, 2 LIST requests, and 313.4 KiB RAM may be needed.",
     });
-    expect(model.loadedCountAriaLabel).toBe("3 loaded rows");
-    expect(model.loadedCountText).toBe("3 loaded");
   });
 
   it("builds filter load-all affordances for partial filtered pages", () => {
     const model = buildWorkspaceToolbarLoadStatusModel({
       filterText: "readme",
       page: objectPage({ fullyLoaded: false, isTruncated: true, rows: rows(1_200) }),
-      visibleRowCount: 2,
     });
 
-    expect(model.loadAllAction?.ariaLabel).toBe("Load all and filter");
-    expect(model.loadAllAction?.kind).toBe("request");
-    expect(model.loadAllAction?.label).toBe("Load all and filter");
-    expect(model.loadAllAction?.reason).toBe("filter");
-    expect(model.loadedCountAriaLabel).toBe("2 visible of 1,200 loaded rows");
-    expect(model.loadedCountText).toBe("2 / 1,200");
+    expect(model.loadAllAction).toEqual({
+      description:
+        "Filter searches loaded rows only. Load all rows to include any remaining matches.",
+      ariaLabel: "Load all rows to expand filter results",
+      busy: false,
+      disabled: false,
+      kind: "request",
+      label: "Load all",
+      reason: "filter",
+      title:
+        "Filter searches loaded rows only. About 4,800 objects, 5 LIST requests, and 1.46 MiB RAM may be needed.",
+    });
   });
 
-  it("shows all-row filter scope without load-all actions for complete filtered pages", () => {
+  it("omits load-all affordances for complete pages", () => {
     expect(
       buildWorkspaceToolbarLoadStatusModel({
         filterText: "readme",
         page: objectPage({ fullyLoaded: true, rows: rows(4) }),
-        visibleRowCount: 1,
       }),
-    ).toMatchObject({
-      loadAllAction: undefined,
-      loadedCountAriaLabel: "1 visible of 4 loaded rows",
-      loadedCountText: "1 / 4",
-    });
+    ).toEqual({ loadAllAction: undefined });
   });
 
   it("turns the load-all action into cancel and canceling states", () => {
@@ -58,7 +57,6 @@ describe("workspaceToolbarLoadStatusModel", () => {
         filterText: "",
         loadAllRequest: { canceling: false, loadedCount: 5, requestId: "load-all-1" },
         page: objectPage({ loading: true, rows: rows(5) }),
-        visibleRowCount: 5,
       }),
     ).toEqual({
       loadAllAction: {
@@ -68,8 +66,6 @@ describe("workspaceToolbarLoadStatusModel", () => {
         kind: "cancel",
         label: "Cancel load all",
       },
-      loadedCountAriaLabel: "5 loaded rows",
-      loadedCountText: "5 loaded",
     });
 
     expect(
@@ -77,7 +73,6 @@ describe("workspaceToolbarLoadStatusModel", () => {
         filterText: "",
         loadAllRequest: { canceling: true, loadedCount: 5, requestId: "load-all-1" },
         page: objectPage({ loading: true, rows: rows(5) }),
-        visibleRowCount: 5,
       }).loadAllAction,
     ).toEqual({
       ariaLabel: "Canceling load all rows",
@@ -86,6 +81,15 @@ describe("workspaceToolbarLoadStatusModel", () => {
       kind: "cancel",
       label: "Canceling",
     });
+  });
+
+  it("treats whitespace-only drafts as an unfiltered page", () => {
+    expect(
+      buildWorkspaceToolbarLoadStatusModel({
+        filterText: "   ",
+        page: objectPage({ fullyLoaded: false, isTruncated: true, rows: rows(3) }),
+      }).loadAllAction,
+    ).toMatchObject({ ariaLabel: "Load all rows", reason: "manual" });
   });
 });
 

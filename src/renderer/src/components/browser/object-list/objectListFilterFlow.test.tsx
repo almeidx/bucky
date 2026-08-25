@@ -125,11 +125,12 @@ describe("object list filter loaded rows flow", () => {
     const emptyTitle = await screen.findByText("No matches in loaded rows");
     const emptyState = emptyTitle.closest<HTMLElement>('[data-slot="empty"]');
     expect(emptyState).not.toBeNull();
-    expect(
-      within(emptyState!).getByText(
-        "Filtering applies only to loaded rows. Clear the filter to show the rows currently loaded.",
-      ),
-    ).toHaveAttribute("data-slot", "empty-description");
+    expect(emptyState).toHaveAttribute("aria-atomic", "true");
+    expect(emptyState).toHaveAttribute("role", "status");
+    expect(within(emptyState!).getByText("Try another filter or clear it.")).toHaveAttribute(
+      "data-slot",
+      "empty-description",
+    );
 
     const clearFilter = screen.getByRole("button", { name: "Clear loaded rows filter" });
     await user.click(clearFilter);
@@ -170,12 +171,24 @@ describe("object list filter load-all flow", () => {
     const user = userEvent.setup();
 
     await screen.findByText("manifest.json");
-    await user.type(screen.getByLabelText("Toolbar filter loaded rows"), "readme");
+    vi.mocked(api.updateTab).mockClear();
+    fireEvent.change(screen.getByLabelText("Toolbar filter loaded rows"), {
+      target: { value: "readme" },
+    });
 
-    expect(await screen.findByText("1 / 3")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Load all and filter" }));
+    expect(screen.queryByText(/Filtering .* loaded rows/u)).not.toBeInTheDocument();
+    expect(screen.queryByText("1 / 3")).not.toBeInTheDocument();
+    const loadAll = screen.getByRole("button", {
+      name: "Load all rows to expand filter results",
+    });
+    expect(loadAll).toHaveAccessibleDescription(
+      "Filter searches loaded rows only. Load all rows to include any remaining matches.",
+    );
+    expect(api.updateTab).not.toHaveBeenCalled();
+    fireEvent.click(loadAll);
     const dialog = await screen.findByRole("dialog", { name: "Load All and Filter" });
     expect(dialog).toBeInTheDocument();
+    expect(dialog).toHaveTextContent("Filter: readme");
     expect(screen.getByText(/LIST requests/u)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Load all and filter" }));
 
@@ -188,9 +201,11 @@ describe("object list filter load-all flow", () => {
         }),
       ),
     );
-    expect(await screen.findByText("2 / 4")).toBeInTheDocument();
     expect(screen.getByText("readme-archive.md")).toBeInTheDocument();
     expect(screen.queryByText("manifest.json")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Load all rows to expand filter results" }),
+    ).not.toBeInTheDocument();
     await waitFor(() =>
       expect(api.updateTab).toHaveBeenLastCalledWith(
         expect.objectContaining({ filterText: "readme" }),

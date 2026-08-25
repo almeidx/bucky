@@ -81,8 +81,7 @@ describe("browser view model empty state", () => {
         page: browserObjectPage(browserViewObjectRows()),
       }).emptyState,
     ).toEqual({
-      description:
-        "Filtering applies only to loaded rows. Clear the filter to show the rows currently loaded.",
+      description: "Try another filter or clear it.",
       kind: "filtered",
       title: "No matches in loaded rows",
     });

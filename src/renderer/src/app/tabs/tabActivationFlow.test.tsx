@@ -135,7 +135,6 @@ describe("tab activation flow", () => {
       expect(screen.getByLabelText("Browser status")).toHaveTextContent("Loading items");
       expect(screen.getByLabelText("Browser status")).not.toHaveTextContent("5 items");
       expect(screen.queryByText("Filtering all 5 rows")).not.toBeInTheDocument();
-      expect(screen.getByText("0 loaded")).toBeInTheDocument();
 
       await act(async () => {
         activatedPrefix.resolve(

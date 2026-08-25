@@ -35,7 +35,11 @@ export function ObjectTableEmptyState({
   }
 
   return (
-    <Empty className="min-h-[120px]">
+    <Empty
+      aria-atomic={emptyState.kind === "filtered" ? "true" : undefined}
+      className="min-h-[120px]"
+      role={emptyState.kind === "filtered" ? "status" : undefined}
+    >
       <EmptyHeader>
         {loading ? (
           <EmptyMedia variant="icon">

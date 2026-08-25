@@ -48,8 +48,7 @@ describe("ObjectTableEmptyState", () => {
       <ObjectTableEmptyState
         canRefreshEmptyState={false}
         emptyState={{
-          description:
-            "Filtering applies only to loaded rows. Clear the filter to show the rows currently loaded.",
+          description: "Try another filter or clear it.",
           kind: "filtered",
           title: "No matches in loaded rows",
         }}
@@ -63,11 +62,11 @@ describe("ObjectTableEmptyState", () => {
       "data-slot",
       "empty-title",
     );
-    expect(
-      screen.getByText(
-        "Filtering applies only to loaded rows. Clear the filter to show the rows currently loaded.",
-      ),
-    ).toHaveAttribute("data-slot", "empty-description");
+    expect(screen.getByRole("status")).toHaveAttribute("aria-atomic", "true");
+    expect(screen.getByText("Try another filter or clear it.")).toHaveAttribute(
+      "data-slot",
+      "empty-description",
+    );
   });
 
   it("uses stock icon media, a title, and sidebar guidance for an unbound tab", () => {
