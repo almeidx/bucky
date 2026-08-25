@@ -40,11 +40,11 @@ export function rowSoftCeilingConfirmValue(dialog: DialogState): number | undefi
 }
 
 export function rowSoftCeilingSaveFailureStatus(error: unknown): string {
-  return `Row soft ceiling save failed: ${userActionErrorMessage(error)}`;
+  return `Couldn’t save the row limit: ${userActionErrorMessage(error)}`;
 }
 
 export function rowSoftCeilingSavedStatus(nextCeiling: number): string {
-  return `Row soft ceiling raised to ${formatCount(nextCeiling)} rows.`;
+  return `Row limit set to ${formatCount(nextCeiling)} rows.`;
 }
 
 export function suggestedRowSoftCeiling(loadedCount: number, ceiling: number): number {

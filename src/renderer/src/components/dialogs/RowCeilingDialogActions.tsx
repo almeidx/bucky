@@ -2,6 +2,7 @@ import { Check } from "lucide-react";
 import type { ReactElement } from "react";
 import type { RowCeilingDialogState } from "../../state/dialogState.js";
 import { Button } from "#components/ui/button";
+import { DialogClose } from "#components/ui/dialog";
 import { Spinner } from "#components/ui/spinner";
 import { DialogFormFooter } from "./DialogFormFooter.js";
 import {
@@ -12,13 +13,11 @@ import {
 interface RowCeilingDialogActionsProps {
   dialog: RowCeilingDialogState;
   form: RowCeilingDialogFormApi;
-  onStop(): void;
 }
 
 export function RowCeilingDialogActions({
   dialog,
   form,
-  onStop,
 }: RowCeilingDialogActionsProps): ReactElement {
   return (
     <DialogFormFooter>
@@ -27,10 +26,14 @@ export function RowCeilingDialogActions({
       >
         {([values, canSubmit, isSubmitting]) => (
           <>
-            <Button disabled={isSubmitting} onClick={onStop} type="button" variant="outline">
-              Stop
-            </Button>
+            <DialogClose
+              disabled={isSubmitting}
+              render={<Button disabled={isSubmitting} type="button" variant="outline" />}
+            >
+              Keep current limit
+            </DialogClose>
             <Button
+              aria-label={isSubmitting ? "Saving row limit" : undefined}
               disabled={
                 !canSubmit || isSubmitting || !isValidRowCeilingDialogFormValues(dialog, values)
               }
@@ -41,7 +44,7 @@ export function RowCeilingDialogActions({
               ) : (
                 <Check data-icon="inline-start" />
               )}
-              {isSubmitting ? "Raising ceiling" : "Raise ceiling"}
+              {isSubmitting ? "Saving limit" : "Increase limit"}
             </Button>
           </>
         )}

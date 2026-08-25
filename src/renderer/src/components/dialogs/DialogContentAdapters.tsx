@@ -57,11 +57,10 @@ export function RowCeilingDialogAdapter({
           current.kind === "row-ceiling" &&
           current.ceiling === dialog.ceiling &&
           current.loadedCount === dialog.loadedCount
-            ? { ...current, nextCeiling }
+            ? { ...current, error: undefined, nextCeiling }
             : current,
         )
       }
-      onStop={() => setDialog({ kind: "none" })}
     />
   );
 }

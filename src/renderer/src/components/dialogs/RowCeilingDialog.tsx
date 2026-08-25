@@ -17,12 +17,10 @@ export function RowCeilingDialog({
   dialog,
   confirmRowCeiling,
   onNextCeilingChange,
-  onStop,
 }: {
   dialog: RowCeilingDialogState;
   confirmRowCeiling(): void | Promise<void>;
   onNextCeilingChange(nextCeiling: number): void;
-  onStop(): void;
 }): ReactElement {
   const form = useRowCeilingDialogForm({ confirmRowCeiling, dialog });
   const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
@@ -46,10 +44,9 @@ export function RowCeilingDialog({
     >
       <DialogFormHeaderGroup error={dialog.error}>
         <DialogHeader>
-          <DialogTitle>Row Soft Ceiling</DialogTitle>
+          <DialogTitle>Load more rows?</DialogTitle>
           <DialogDescription>
-            {formatCount(dialog.loadedCount)} rows are loaded and more rows are available.
-            Continuing may use substantial memory.
+            {formatCount(dialog.loadedCount)} rows are loaded. Loading more uses additional memory.
           </DialogDescription>
         </DialogHeader>
       </DialogFormHeaderGroup>
@@ -62,7 +59,7 @@ export function RowCeilingDialog({
           />
         </FieldGroup>
       </DialogScrollableBody>
-      <RowCeilingDialogActions dialog={dialog} form={form} onStop={onStop} />
+      <RowCeilingDialogActions dialog={dialog} form={form} />
     </form>
   );
 }

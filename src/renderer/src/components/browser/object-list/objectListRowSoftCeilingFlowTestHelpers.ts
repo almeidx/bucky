@@ -43,11 +43,11 @@ export function directJumpToLargePartialPrefix() {
 export async function openLargePartialPrefix(user: User): Promise<void> {
   await screen.findByText("manifest.json");
   await user.type(screen.getByLabelText("Path or S3 URI"), "logs/{Enter}");
-  await screen.findByText("Row Soft Ceiling");
+  await screen.findByText("Load more rows?");
 }
 
 export async function enterRowSoftCeiling(user: User, value: string): Promise<void> {
-  const ceilingInput = screen.getByLabelText("New row ceiling");
+  const ceilingInput = screen.getByLabelText("Maximum rows to load");
   await user.clear(ceilingInput);
   await user.type(ceilingInput, value);
 }
