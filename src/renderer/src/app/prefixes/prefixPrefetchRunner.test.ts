@@ -116,9 +116,11 @@ describe("prefix prefetch runner responses", () => {
     expect(harness.page).toEqual({
       rows: [existingRow, nextRow],
       continuationToken: undefined,
+      continuationMessage: undefined,
+      continuationStatus: undefined,
       isTruncated: false,
       loading: false,
-      status: "End of prefix.",
+      status: "Loaded 2 rows. End of prefix.",
       fullyLoaded: true,
     });
     expect(harness.updateVisibleBucketStatus).toHaveBeenCalledWith("example-backups", "verified");
@@ -190,6 +192,8 @@ describe("prefix prefetch runner responses", () => {
     expect(harness.page).toEqual({
       rows: [existingRow, nextRow],
       continuationToken: "page-3",
+      continuationMessage: "Loaded 2 rows; row soft ceiling reached.",
+      continuationStatus: "row-ceiling",
       isTruncated: true,
       loading: false,
       status: "Loaded 2 rows; row soft ceiling reached.",
@@ -221,8 +225,10 @@ describe("prefix prefetch runner responses", () => {
     );
     expect(harness.page).toEqual({
       ...objectPage(),
+      continuationMessage: "Couldn't load more objects: The provider is offline.",
+      continuationStatus: "failed",
       loading: false,
-      status: "The provider is offline.",
+      status: "Couldn't load more objects: The provider is offline.",
     });
   });
 });

@@ -16,6 +16,7 @@ export interface ObjectTableGridTableProps {
   gridRef?: RefObject<HTMLTableElement | null>;
   headerGroups: HeaderGroup<ObjectTableFeatures, ObjectRow>[];
   leafColumns: Column<ObjectTableFeatures, ObjectRow>[];
+  loading?: boolean;
   selectedRowIds: ReadonlySet<string>;
   sort?: ObjectTableSortState;
   tableRows: Row<ObjectTableFeatures, ObjectRow>[];
@@ -36,6 +37,7 @@ export function ObjectTableGridTable({
   gridRef,
   headerGroups,
   leafColumns,
+  loading,
   selectedRowIds,
   sort,
   tableRows,
@@ -53,6 +55,7 @@ export function ObjectTableGridTable({
       aria-activedescendant={activeCellElementId}
       aria-colcount={columnCount}
       aria-label="Object list"
+      aria-busy={loading || undefined}
       aria-multiselectable="true"
       aria-rowcount={tableRows.length + 1}
       className="object-table-grid w-full table-fixed text-xs"

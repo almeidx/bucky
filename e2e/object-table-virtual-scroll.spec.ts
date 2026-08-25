@@ -55,6 +55,46 @@ test("virtualized object table scrolls a large mock listing without React flushS
   }
 });
 
+test("continuation paging preserves a constrained large-list viewport and focus", async () => {
+  const { app, close } = await launchBuckyE2eApp({ BUCKY_E2E_LARGE_LIST: "paged" });
+
+  try {
+    const page = await app.firstWindow();
+    await page.setViewportSize({ width: 960, height: 640 });
+    const objectTable = page.locator('[data-slot="object-table-scroll"]');
+    const objectGrid = page.getByRole("grid", { name: "Object list" });
+
+    await objectGrid.getByText("object-0001.json").click();
+    await expect(objectGrid).toBeFocused();
+
+    const anchorScrollTop = await objectTable.evaluate((element) => {
+      element.scrollTop = element.scrollHeight - element.clientHeight - 100;
+      element.dispatchEvent(new Event("scroll", { bubbles: true }));
+      return element.scrollTop;
+    });
+
+    const continuation = page.locator("[data-object-table-continuation]");
+    await expect(continuation).toContainText("Loading more objects");
+    await expect(objectGrid).toHaveAttribute("aria-busy", "true");
+    await expect(objectGrid).toHaveAttribute("aria-rowcount", String(LARGE_LIST_ROW_COUNT + 1));
+    await expect(continuation).toHaveCount(0);
+
+    expect(await objectTable.evaluate((element) => element.scrollTop)).toBeGreaterThanOrEqual(
+      anchorScrollTop - 2,
+    );
+    await expect(objectGrid).toBeFocused();
+    const activeDescendant = await objectGrid.getAttribute("aria-activedescendant");
+    expect(
+      await page.evaluate(
+        (elementId) => Boolean(elementId && document.getElementById(elementId)),
+        activeDescendant,
+      ),
+    ).toBe(true);
+  } finally {
+    await close();
+  }
+});
+
 async function objectTableMetrics(objectTable: Locator): Promise<{
   clientHeight: number;
   firstIndex: number;

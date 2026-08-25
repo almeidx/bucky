@@ -50,6 +50,7 @@ describe("blank workspace context-menu targeting", () => {
       onTableScroll: vi.fn(),
       openFolderInNewTab: vi.fn(),
       openRow: vi.fn(),
+      prefetchNextPage: vi.fn(),
       refreshPrefix: vi.fn(),
       requestSort: vi.fn(async () => undefined),
       showWorkspaceContextMenu,

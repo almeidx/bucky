@@ -1,4 +1,4 @@
-import { Fragment, type ReactElement } from "react";
+import { Fragment, type MouseEvent, type ReactElement } from "react";
 import type { ObjectPageState } from "../../../state/objectPageStore.js";
 import { useLoadAllRequest, usePageListRequest } from "../../../state/requestLifecycleStore.js";
 import { Badge } from "#components/ui/badge";
@@ -15,6 +15,8 @@ interface BrowserStatusBarProps {
   statusLocation?: string;
   onCancelLoadAll(): void;
   onCancelPageList(): void;
+  onRestoreTableFocus(): void;
+  onRetryNextPage(): void;
 }
 
 export function BrowserStatusBar({
@@ -23,6 +25,8 @@ export function BrowserStatusBar({
   statusLocation,
   onCancelLoadAll,
   onCancelPageList,
+  onRestoreTableFocus,
+  onRetryNextPage,
 }: BrowserStatusBarProps): ReactElement {
   const loadAllRequest = useLoadAllRequest();
   const pageListRequest = usePageListRequest();
@@ -33,6 +37,13 @@ export function BrowserStatusBar({
     selectedRowCount,
     statusLocation,
   });
+  const loadingMore = pageListRequest?.kind === "prefetch";
+  const continuationFailed = page.continuationStatus === "failed" && !pageListRequest;
+  const continuationMessage = loadingMore
+    ? "Loading more objects"
+    : continuationFailed
+      ? (page.continuationMessage ?? "Couldn't load more objects.")
+      : undefined;
   return (
     <footer aria-label="Browser status" className="statusbar">
       {statusBar.announcement && (
@@ -71,18 +82,55 @@ export function BrowserStatusBar({
                   <TooltipContent>{item.label}</TooltipContent>
                 </Tooltip>
               ) : (
-                <ItemDescription className="min-w-0 truncate">{item.label}</ItemDescription>
+                <ItemDescription
+                  aria-atomic={item.key === "status" ? "true" : undefined}
+                  aria-live={item.key === "status" ? "polite" : undefined}
+                  className="min-w-0 truncate"
+                >
+                  {item.label}
+                </ItemDescription>
               )}
             </Fragment>
           ))}
+          {continuationMessage && (
+            <>
+              {statusBar.summaryItems.length > 0 && <Separator orientation="vertical" />}
+              <ItemDescription
+                aria-atomic="true"
+                aria-live="polite"
+                className="flex min-w-0 items-center gap-1"
+                data-object-table-continuation=""
+              >
+                {loadingMore && <Spinner aria-hidden="true" />}
+                <span className="min-w-0 truncate">{continuationMessage}</span>
+              </ItemDescription>
+            </>
+          )}
         </ItemContent>
-        {(statusBar.pageListCancelButton || statusBar.loadAllCancelButton) && (
-          <ItemActions>
+        {(continuationFailed ||
+          statusBar.pageListCancelButton ||
+          statusBar.loadAllCancelButton) && (
+          <ItemActions className="shrink-0">
+            {continuationFailed && (
+              <Button
+                aria-label="Retry loading more objects"
+                onClick={(event) =>
+                  activateStatusAction(event, onRetryNextPage, onRestoreTableFocus)
+                }
+                size="xs"
+                type="button"
+                variant="outline"
+              >
+                Retry
+              </Button>
+            )}
             {statusBar.pageListCancelButton && (
               <Button
                 aria-label={statusBar.pageListCancelButton.ariaLabel}
                 disabled={statusBar.pageListCancelButton.disabled}
-                onClick={onCancelPageList}
+                onClick={(event) =>
+                  activateStatusAction(event, onCancelPageList, onRestoreTableFocus)
+                }
                 size="xs"
                 type="button"
                 variant="outline"
@@ -97,7 +145,9 @@ export function BrowserStatusBar({
               <Button
                 aria-label={statusBar.loadAllCancelButton.ariaLabel}
                 disabled={statusBar.loadAllCancelButton.disabled}
-                onClick={onCancelLoadAll}
+                onClick={(event) =>
+                  activateStatusAction(event, onCancelLoadAll, onRestoreTableFocus)
+                }
                 size="xs"
                 type="button"
                 variant="outline"
@@ -125,4 +175,15 @@ export function BrowserStatusBar({
       </Item>
     </footer>
   );
+}
+
+function activateStatusAction(
+  event: MouseEvent<HTMLButtonElement>,
+  action: () => void,
+  onRestoreTableFocus: () => void,
+): void {
+  action();
+  if (event.detail === 0) {
+    onRestoreTableFocus();
+  }
 }

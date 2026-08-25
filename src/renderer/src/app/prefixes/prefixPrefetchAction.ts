@@ -1,6 +1,7 @@
 import type { ListPrefixResult } from "../../../../shared/types.js";
 import {
   loadingNextPageObjectPage,
+  prefetchRowSoftCeilingObjectPage,
   prefetchedNextPageObjectPage,
   prefetchedNextPageRows,
   prefixPrefetchFailureState,
@@ -74,11 +75,13 @@ function stopForPrefetchSoftCeiling({
   isRowSoftCeilingReached,
   latestPage,
   openRowSoftCeilingDialog,
+  setObjectPage,
 }: PrefixPrefetchActionsOptions): boolean {
   const page = latestPage();
   if (!isRowSoftCeilingReached(page.rows.length, page.isTruncated)) {
     return false;
   }
+  setObjectPage(prefetchRowSoftCeilingObjectPage);
   openRowSoftCeilingDialog(page.rows.length);
   return true;
 }
@@ -115,6 +118,8 @@ function handlePrefixPrefetchFailure({
   updateVisibleBucketStatus(tab.bucket, "error", failure.normalized);
   setObjectPage((current) => ({
     ...current,
+    continuationMessage: failure.status,
+    continuationStatus: "failed",
     loading: false,
     status: failure.status,
   }));

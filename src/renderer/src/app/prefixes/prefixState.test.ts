@@ -94,6 +94,8 @@ describe("prefixRefreshState", () => {
     expect(refreshedPrefixObjectPage(listResult({ isTruncated: false }), false)).toEqual({
       rows: [docsRow],
       continuationToken: "next-token",
+      continuationMessage: undefined,
+      continuationStatus: undefined,
       isTruncated: false,
       loading: false,
       status: "Loaded docs.",
@@ -102,6 +104,8 @@ describe("prefixRefreshState", () => {
     expect(refreshedPrefixObjectPage(listResult({ isTruncated: true }), true)).toEqual({
       rows: [docsRow],
       continuationToken: "next-token",
+      continuationMessage: "Loaded 1 rows; row soft ceiling reached.",
+      continuationStatus: "row-ceiling",
       isTruncated: true,
       loading: false,
       status: "Loaded 1 rows; row soft ceiling reached.",
@@ -189,6 +193,8 @@ describe("prefixPrefetchState", () => {
   it("marks the current page as loading the next page without dropping rows", () => {
     expect(loadingNextPageObjectPage(prefetchPage())).toEqual({
       ...prefetchPage(),
+      continuationMessage: undefined,
+      continuationStatus: undefined,
       loading: true,
       status: "Loading next page.",
     });
@@ -203,9 +209,11 @@ describe("prefixPrefetchState", () => {
     ).toEqual({
       rows,
       continuationToken: "next-token",
+      continuationMessage: undefined,
+      continuationStatus: undefined,
       isTruncated: false,
       loading: false,
-      status: "Loaded next page.",
+      status: "Loaded 2 rows. Loaded next page.",
       fullyLoaded: true,
     });
     expect(
@@ -213,6 +221,8 @@ describe("prefixPrefetchState", () => {
     ).toEqual({
       rows,
       continuationToken: "next-token",
+      continuationMessage: "Loaded 2 rows; row soft ceiling reached.",
+      continuationStatus: "row-ceiling",
       isTruncated: true,
       loading: false,
       status: "Loaded 2 rows; row soft ceiling reached.",
@@ -225,19 +235,23 @@ describe("prefix page list failure states", () => {
   it.each([
     {
       builder: prefixRefreshFailureState,
+      errorStatus: "Network unavailable.",
       fallbackStatus: "Refresh failed.",
       message: "Provider denied list.",
       name: "refresh",
+      normalizedStatus: "Provider denied list.",
     },
     {
       builder: prefixPrefetchFailureState,
-      fallbackStatus: "Next page load failed.",
+      errorStatus: "Couldn't load more objects: Network unavailable.",
+      fallbackStatus: "Couldn't load more objects: The request failed.",
       message: "Provider denied continuation.",
       name: "prefetch",
+      normalizedStatus: "Couldn't load more objects: Provider denied continuation.",
     },
   ])(
     "builds normalized, Error, and fallback $name failure states",
-    ({ builder, fallbackStatus, message }) => {
+    ({ builder, errorStatus, fallbackStatus, message, normalizedStatus }) => {
       const normalized: NormalizedError = {
         category: "access-denied",
         hint: "Check bucket policy.",
@@ -245,10 +259,10 @@ describe("prefix page list failure states", () => {
         title: "Access denied",
       };
 
-      expect(builder(normalized)).toEqual({ normalized, status: message });
+      expect(builder(normalized)).toEqual({ normalized, status: normalizedStatus });
       expect(builder(new Error("Network unavailable."))).toEqual({
         normalized: undefined,
-        status: "Network unavailable.",
+        status: errorStatus,
       });
       expect(builder("provider failed")).toEqual({
         normalized: undefined,

@@ -65,6 +65,7 @@ export function buildWorkspaceBrowserPanelOptions(
     onTableScroll,
     openFolderInNewTab: browserNavigationActions.openFolderInNewTab,
     openRow: browserNavigationActions.openRow,
+    prefetchNextPage: prefixPageListActions.prefetchNextPage,
     refreshPrefix: prefixPageListActions.refreshPrefix,
     requestSort,
   };

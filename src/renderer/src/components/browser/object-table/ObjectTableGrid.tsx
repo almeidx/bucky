@@ -25,7 +25,6 @@ interface ObjectTableGridProps extends Omit<
 > {
   activeRowElementId?: string;
   activeRowRendered: boolean;
-  busy: boolean;
   emptyState?: ReactNode;
   focusedTableRef: RefObject<HTMLDivElement | null>;
   onKeyDown(event: KeyboardEvent<HTMLElement>): void;
@@ -40,11 +39,11 @@ interface ObjectTableGridProps extends Omit<
 export function ObjectTableGrid({
   activeRowElementId,
   activeRowRendered,
-  busy,
   emptyState,
   focusedTableRef,
   headerGroups,
   leafColumns,
+  loading,
   selectedRowIds,
   sort,
   tableRows,
@@ -129,7 +128,6 @@ export function ObjectTableGrid({
 
   return (
     <div
-      aria-busy={busy}
       className="object-table"
       data-slot="object-table-scroll"
       ref={focusedTableRef}
@@ -149,6 +147,7 @@ export function ObjectTableGrid({
         gridRef={gridRef}
         headerGroups={headerGroups}
         leafColumns={leafColumns}
+        loading={loading}
         selectedRowIds={selectedRowIds}
         sort={sort}
         tableRows={tableRows}

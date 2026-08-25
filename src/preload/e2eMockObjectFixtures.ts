@@ -26,7 +26,7 @@ export function makeBuckets(): BucketSummary[] {
 }
 
 export function makeListPrefixResult(input: ListPrefixInput): ListPrefixResult {
-  if (process.env.BUCKY_E2E_LARGE_LIST === "1") {
+  if (["1", "paged"].includes(process.env.BUCKY_E2E_LARGE_LIST ?? "")) {
     return makeLargeListPrefixResult(input);
   }
   return {
@@ -82,10 +82,15 @@ export function makeListPrefixResult(input: ListPrefixInput): ListPrefixResult {
 }
 
 function makeLargeListPrefixResult(input: ListPrefixInput): ListPrefixResult {
+  const paged = process.env.BUCKY_E2E_LARGE_LIST === "paged";
+  const startIndex = paged && input.continuationToken === "large-page-2" ? 1_000 : 0;
+  const endIndex = paged ? startIndex + 1_000 : LARGE_LIST_ROW_COUNT;
+  const isTruncated = endIndex < LARGE_LIST_ROW_COUNT;
   return {
     bucket: input.bucket,
     prefix: input.prefix,
-    rows: Array.from({ length: LARGE_LIST_ROW_COUNT }, (_row, index) => {
+    rows: Array.from({ length: endIndex - startIndex }, (_row, pageIndex) => {
+      const index = startIndex + pageIndex;
       const paddedIndex = String(index + 1).padStart(4, "0");
       return {
         id: `object:large/object-${paddedIndex}.json`,
@@ -98,9 +103,10 @@ function makeLargeListPrefixResult(input: ListPrefixInput): ListPrefixResult {
         contentType: "application/json",
       };
     }),
-    isTruncated: false,
-    loadedCount: LARGE_LIST_ROW_COUNT,
-    statusMessage: "End of prefix.",
+    continuationToken: isTruncated ? "large-page-2" : undefined,
+    isTruncated,
+    loadedCount: endIndex,
+    statusMessage: isTruncated ? "More rows available." : "End of prefix.",
   };
 }
 

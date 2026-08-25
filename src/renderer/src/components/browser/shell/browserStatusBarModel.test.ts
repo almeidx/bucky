@@ -11,7 +11,7 @@ describe("browserStatusBarModel", () => {
       }),
     ).toEqual({
       announcement: undefined,
-      contextItems: [{ key: "truncation", label: "Complete" }],
+      contextItems: [],
       loadAllCancelButton: undefined,
       pageListCancelButton: undefined,
       summaryItems: [
@@ -22,27 +22,27 @@ describe("browserStatusBarModel", () => {
     });
   });
 
-  it("includes selected counts, truncation text, and optional status location", () => {
+  it("keeps paging-owned idle status quiet while retaining location context", () => {
     expect(
       buildBrowserStatusBarModel({
-        page: page({ isTruncated: true, status: "Loaded first page." }),
+        page: page({
+          continuationMessage: "More rows available.",
+          isTruncated: true,
+          status: "More rows available.",
+        }),
         selectedRowCount: 1,
         statusLocation: "s3://example-backups/logs/",
       }),
     ).toMatchObject({
-      contextItems: [
-        { key: "truncation", label: "More available" },
-        { key: "location", label: "s3://example-backups/logs/" },
-      ],
+      contextItems: [{ key: "location", label: "s3://example-backups/logs/" }],
       summaryItems: [
         { key: "items", label: "2 items" },
         { key: "selection", label: "1 selected" },
-        { key: "status", label: "Loaded first page." },
       ],
     });
   });
 
-  it("builds initial-prefix and next-page cancel button states", () => {
+  it("keeps initial-prefix cancellation in the status bar", () => {
     expect(
       buildBrowserStatusBarModel({
         page: page({ rows: [] }),
@@ -53,17 +53,6 @@ describe("browserStatusBarModel", () => {
       ariaLabel: "Cancel prefix load",
       disabled: false,
       label: "Cancel load",
-    });
-    expect(
-      buildBrowserStatusBarModel({
-        page: page(),
-        pageListRequest: { canceling: true, kind: "prefetch", requestId: "request-2" },
-        selectedRowCount: 0,
-      }).pageListCancelButton,
-    ).toEqual({
-      ariaLabel: "Cancel next page load",
-      disabled: true,
-      label: "Canceling",
     });
   });
 

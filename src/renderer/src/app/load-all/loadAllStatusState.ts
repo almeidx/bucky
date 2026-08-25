@@ -4,7 +4,13 @@ export const STALE_LOAD_ALL_STATUS =
   "Load all context changed. Open the load-all action again to continue.";
 
 export function loadingLoadAllObjectPage(current: ObjectPageState): ObjectPageState {
-  return { ...current, loading: true, status: "Loading all rows." };
+  return {
+    ...current,
+    continuationMessage: undefined,
+    continuationStatus: undefined,
+    loading: true,
+    status: "Loading all rows.",
+  };
 }
 
 export function cancelingLoadAllObjectPage(current: ObjectPageState): ObjectPageState {

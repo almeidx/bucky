@@ -20,6 +20,7 @@ interface BrowserPanelActionsOptions {
   onTableScroll(): void;
   openFolderInNewTab: BrowserNavigationActions["openFolderInNewTab"];
   openRow: BrowserNavigationActions["openRow"];
+  prefetchNextPage: PrefixPageListActions["prefetchNextPage"];
   refreshPrefix: PrefixPageListActions["refreshPrefix"];
   requestSort: ObjectTableViewStateActions["requestSort"];
   showWorkspaceContextMenu(menu: WorkspaceContextMenuState): void;
@@ -31,6 +32,7 @@ export interface BrowserPanelActions {
   onKeyDown(event: KeyboardEvent<HTMLElement>): void;
   onOpenRow(row: ObjectRow): void;
   onRefresh(): void;
+  onRetryNextPage(): void;
   onRowAuxClick(row: ObjectRow, event: MouseEvent<HTMLTableRowElement>): void;
   onRowContextMenu(row: ObjectRow, index: number, event: MouseEvent<HTMLTableRowElement>): void;
   onRowSelect(row: ObjectRow, index: number, event: MouseEvent<HTMLTableRowElement>): void;
@@ -47,6 +49,7 @@ export function useBrowserPanelActions({
   onTableScroll,
   openFolderInNewTab,
   openRow,
+  prefetchNextPage,
   refreshPrefix,
   requestSort,
   showWorkspaceContextMenu,
@@ -62,6 +65,7 @@ export function useBrowserPanelActions({
         void refreshPrefix(activeTab);
       }
     },
+    onRetryNextPage: () => void prefetchNextPage(),
     onRowAuxClick: (row, event) => {
       if (row.type !== "prefix" || event.button !== 1) {
         return;

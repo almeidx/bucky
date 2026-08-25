@@ -26,7 +26,10 @@ export interface BrowserStatusBarTextItem {
 
 export interface BrowserStatusBarModelOptions {
   loadAllRequest?: LoadAllRequestState;
-  page: Pick<ObjectPageState, "isTruncated" | "loading" | "rows" | "status">;
+  page: Pick<
+    ObjectPageState,
+    "continuationMessage" | "isTruncated" | "loading" | "rows" | "status"
+  >;
   pageListRequest?: PageListRequestState;
   selectedRowCount: number;
   statusLocation?: string;
@@ -41,23 +44,19 @@ export function buildBrowserStatusBarModel({
 }: BrowserStatusBarModelOptions): BrowserStatusBarModel {
   const loadingWithoutRows = page.loading && page.rows.length === 0;
   const refreshingExistingRows = pageListRequest?.kind === "refresh" && page.rows.length > 0;
+  const prefetching = pageListRequest?.kind === "prefetch";
+  const continuationActive = prefetching || page.status === page.continuationMessage;
   return {
     announcement: refreshingExistingRows ? page.status : undefined,
     contextItems: [
-      ...(refreshingExistingRows
-        ? []
-        : [
+      ...(page.rows.length === 0 && !refreshingExistingRows
+        ? [
             {
               key: "truncation",
-              label: page.loading
-                ? loadingWithoutRows
-                  ? "Loading"
-                  : "Refreshing"
-                : page.isTruncated
-                  ? "More available"
-                  : "Complete",
+              label: page.loading ? "Loading" : page.isTruncated ? "More available" : "Complete",
             },
-          ]),
+          ]
+        : []),
       ...(statusLocation ? [{ key: "location", label: statusLocation }] : []),
     ],
     loadAllCancelButton: loadAllRequest
@@ -68,10 +67,9 @@ export function buildBrowserStatusBarModel({
         }
       : undefined,
     pageListCancelButton:
-      pageListRequest && !refreshingExistingRows
+      pageListRequest && pageListRequest.kind !== "prefetch" && !refreshingExistingRows
         ? {
-            ariaLabel:
-              pageListRequest.kind === "prefetch" ? "Cancel next page load" : "Cancel prefix load",
+            ariaLabel: "Cancel prefix load",
             disabled: pageListRequest.canceling,
             label: pageListRequest.canceling ? "Canceling" : "Cancel load",
           }
@@ -82,7 +80,9 @@ export function buildBrowserStatusBarModel({
         label: loadingWithoutRows ? "Loading items" : formatItemCount(page.rows.length),
       },
       { key: "selection", label: formatSelectionCount(selectedRowCount) },
-      ...(refreshingExistingRows ? [] : [{ key: "status", label: page.status }]),
+      ...(refreshingExistingRows || continuationActive
+        ? []
+        : [{ key: "status", label: page.status }]),
     ],
   };
 }

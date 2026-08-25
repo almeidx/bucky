@@ -179,7 +179,6 @@ describe("object list prefix load-all continuation", () => {
     );
     expect(listPrefix).toHaveBeenCalledTimes(1);
     expect(screen.getByText("first-page.log")).toBeInTheDocument();
-    expect(screen.getByText("More available")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Cancel load all rows" })).not.toBeInTheDocument();
   });
 });

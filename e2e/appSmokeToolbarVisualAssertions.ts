@@ -41,11 +41,8 @@ export async function expectBrowserStatusLayout(page: Page): Promise<void> {
       throw new Error("Browser status should render primary and context status groups.");
     }
     return {
-      badgeCount: element.querySelectorAll("[data-slot='badge']").length,
-      descriptionCount: element.querySelectorAll("[data-slot='item-description']").length,
       groupGap: second.left - first.right,
       scrollWidth: element.scrollWidth,
-      separatorCount: element.querySelectorAll("[data-slot='separator']").length,
       text: element.textContent ?? "",
       width: element.clientWidth,
     };
@@ -53,12 +50,8 @@ export async function expectBrowserStatusLayout(page: Page): Promise<void> {
 
   expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.width + 1);
   expect(metrics.groupGap).toBeGreaterThanOrEqual(0);
-  expect(metrics.badgeCount).toBeGreaterThanOrEqual(2);
-  expect(metrics.descriptionCount).toBeGreaterThanOrEqual(3);
-  expect(metrics.separatorCount).toBeGreaterThanOrEqual(3);
   expect(metrics.text).toContain("5 items");
   expect(metrics.text).toContain("No selection");
   expect(metrics.text).toContain("End of prefix.");
-  expect(metrics.text).toContain("Complete");
   expect(metrics.text).toContain("AWS · us-east-1");
 }

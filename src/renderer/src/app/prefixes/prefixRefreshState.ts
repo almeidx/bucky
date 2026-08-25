@@ -31,6 +31,8 @@ export function prefixRefreshOptions(
 export function loadingPrefixObjectPage(current: ObjectPageState): ObjectPageState {
   return {
     ...current,
+    continuationMessage: undefined,
+    continuationStatus: undefined,
     loading: true,
     status:
       current.loading && current.status === "Loading prefix."
@@ -43,14 +45,17 @@ export function refreshedPrefixObjectPage(
   result: ListPrefixResult,
   reachedCeiling: boolean,
 ): ObjectPageState {
+  const status = reachedCeiling
+    ? `Loaded ${formatCount(result.rows.length)} rows; row soft ceiling reached.`
+    : result.statusMessage;
   return {
     rows: result.rows,
     continuationToken: result.continuationToken,
+    continuationMessage: result.isTruncated ? status : undefined,
+    continuationStatus: reachedCeiling ? "row-ceiling" : undefined,
     isTruncated: result.isTruncated,
     loading: false,
-    status: reachedCeiling
-      ? `Loaded ${formatCount(result.rows.length)} rows; row soft ceiling reached.`
-      : result.statusMessage,
+    status,
     fullyLoaded: !result.isTruncated,
   };
 }

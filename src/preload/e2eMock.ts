@@ -105,6 +105,9 @@ export function createE2eMockApi(snapshotReady: Promise<void> = Promise.resolve(
           correctRegion: process.env.BUCKY_E2E_DETECTED_REGION ?? "eu-west-1",
         } satisfies NormalizedError;
       }
+      if (process.env.BUCKY_E2E_LARGE_LIST === "paged" && input.continuationToken) {
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      }
       return makeListPrefixResult(input);
     },
     createObject: async (request) => {

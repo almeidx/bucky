@@ -211,7 +211,7 @@ describe("bucket region adoption flow", () => {
       .mockResolvedValueOnce(makeEmptyPrefixResult())
       .mockRejectedValueOnce(makeRegionMismatchError());
     await renderWithMockApi({ api: { listPrefix } });
-    const refresh = await screen.findByRole("button", { name: "Refresh" });
+    const refresh = await screen.findByRole("button", { name: "Refresh objects" });
 
     await user.click(refresh);
 
