@@ -8,18 +8,19 @@ test("restores the Electron shell from an accessible, stable loading scaffold", 
     const page = await app.firstWindow();
     await page.setViewportSize({ width: 960, height: 640 });
     expect(
-      await app.evaluate(({ BrowserWindow }) => {
+      await app.evaluate(({ app, BrowserWindow }) => {
         const window = BrowserWindow.getAllWindows()[0];
         if (!window) {
           throw new Error("Bucky E2E window is unavailable.");
         }
         return {
+          applicationActive: app.isActive(),
           focusable: window.isFocusable(),
           focused: window.isFocused(),
           visible: window.isVisible(),
         };
       }),
-    ).toEqual({ focusable: true, focused: false, visible: false });
+    ).toEqual({ applicationActive: false, focusable: true, focused: false, visible: false });
 
     const loadingStatus = page.getByRole("status", { name: "Restoring your workspace" });
     await expect(loadingStatus).toBeVisible();

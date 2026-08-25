@@ -35,6 +35,9 @@ const e2eBackgroundMode =
   process.env.NODE_ENV === "test" &&
   process.env.BUCKY_E2E_MOCK === "1" &&
   process.env.BUCKY_E2E_BACKGROUND === "1";
+if (process.platform === "darwin" && e2eBackgroundMode) {
+  app.setActivationPolicy("accessory");
+}
 let mainWindow: BrowserWindow | undefined;
 let appQueue: OperationQueue | undefined;
 let cleanupTempOnQuit: (() => Promise<void>) | undefined;
@@ -58,9 +61,6 @@ function describeBootError(error: unknown): string {
 
 async function boot(): Promise<void> {
   await app.whenReady();
-  if (process.platform === "darwin" && e2eBackgroundMode) {
-    app.setActivationPolicy("accessory");
-  }
   configureAppMetadata(app);
   const paths = await createAppPaths().catch((error: unknown) => {
     throw new Error(`Failed to prepare application directories: ${describeBootError(error)}`);
