@@ -58,7 +58,6 @@ function LoadDialogContent({ dialog, props }: LoadDialogContentProps): ReactElem
         <LoadAllDialog
           estimateMessage={dialog.estimate.message}
           filterText={dialog.filterText}
-          loadedCount={dialog.loadedCount}
           reason={dialog.reason}
           confirmLoadAll={props.confirmLoadAll}
         />

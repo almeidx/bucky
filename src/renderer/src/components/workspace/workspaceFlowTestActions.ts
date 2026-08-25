@@ -17,7 +17,6 @@ export interface WorkspaceActions {
 export function makeWorkspaceActions(): WorkspaceActions {
   return {
     browser: {
-      onCancelLoadAll: vi.fn<BrowserPanelActions["onCancelLoadAll"]>(),
       onCancelPageList: vi.fn<BrowserPanelActions["onCancelPageList"]>(),
       onKeyDown: vi.fn<BrowserPanelActions["onKeyDown"]>(),
       onOpenRow: vi.fn<BrowserPanelActions["onOpenRow"]>(),
@@ -50,6 +49,7 @@ export function makeWorkspaceActions(): WorkspaceActions {
     topBar: {
       creatingNewTab: false,
       onActivateTab: vi.fn<WorkspaceTopBarActions["onActivateTab"]>(),
+      onCancelLoadAll: vi.fn<WorkspaceTopBarActions["onCancelLoadAll"]>(),
       onCloseTab: vi.fn<WorkspaceTopBarActions["onCloseTab"]>(),
       onCloseTabAuxClick: vi.fn<WorkspaceTopBarActions["onCloseTabAuxClick"]>(),
       onFilterTextChange: vi.fn<WorkspaceTopBarActions["onFilterTextChange"]>(),

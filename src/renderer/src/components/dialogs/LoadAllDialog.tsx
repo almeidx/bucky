@@ -1,6 +1,4 @@
-import { ListFilter } from "lucide-react";
 import type { ReactElement } from "react";
-import { formatCount } from "../../../../shared/modelFormatting.js";
 import { Button } from "#components/ui/button";
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog.js";
 
@@ -9,39 +7,35 @@ export type LoadAllReason = "filter" | "manual" | "sort";
 export function LoadAllDialog({
   estimateMessage,
   filterText,
-  loadedCount,
   reason,
   confirmLoadAll,
 }: {
   estimateMessage: string;
   filterText: string;
-  loadedCount: number;
   reason: LoadAllReason;
   confirmLoadAll(): void | Promise<void>;
 }): ReactElement {
   const confirmLabel = loadAllConfirmLabel(reason);
   return (
-    <div className="flex flex-col gap-4">
+    <>
       <DialogHeader>
         <DialogTitle>{loadAllDialogTitle(reason)}</DialogTitle>
         <DialogDescription>
-          {formatCount(loadedCount)} rows are loaded, and this prefix may contain more.{" "}
           {estimateMessage}
           {filterText && (
             <>
               {" "}
-              Current filter: <strong>{filterText}</strong>
+              Filter: <strong className="break-all">{filterText}</strong>.
             </>
           )}
         </DialogDescription>
       </DialogHeader>
       <DialogFooter>
         <Button aria-label={confirmLabel} onClick={() => void confirmLoadAll()} type="button">
-          <ListFilter data-icon="inline-start" />
           {confirmLabel}
         </Button>
       </DialogFooter>
-    </div>
+    </>
   );
 }
 

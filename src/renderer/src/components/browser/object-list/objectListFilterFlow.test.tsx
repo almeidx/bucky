@@ -172,7 +172,7 @@ describe("object list filter load-all flow", () => {
     await screen.findByText("manifest.json");
     await user.type(screen.getByLabelText("Toolbar filter loaded rows"), "readme");
 
-    expect(await screen.findByText("Filtering 3 loaded rows; more may exist.")).toBeInTheDocument();
+    expect(await screen.findByText("1 / 3")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Load all and filter" }));
     const dialog = await screen.findByRole("dialog", { name: "Load All and Filter" });
     expect(dialog).toBeInTheDocument();
@@ -188,7 +188,7 @@ describe("object list filter load-all flow", () => {
         }),
       ),
     );
-    expect(await screen.findByText("Filtering all 4 rows")).toBeInTheDocument();
+    expect(await screen.findByText("2 / 4")).toBeInTheDocument();
     expect(screen.getByText("readme-archive.md")).toBeInTheDocument();
     expect(screen.queryByText("manifest.json")).not.toBeInTheDocument();
     await waitFor(() =>

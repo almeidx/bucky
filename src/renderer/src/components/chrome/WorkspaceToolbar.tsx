@@ -35,6 +35,7 @@ export function WorkspaceToolbar({
   onOpenDiagnostics,
   onPathSubmit,
   onRefresh,
+  onCancelLoadAll,
   onRequestLoadAll,
   onToggleInspector,
   onToggleTransfers,
@@ -147,6 +148,7 @@ export function WorkspaceToolbar({
           filterText={filterText}
           page={page}
           visibleRowCount={visibleObjectTableRowCount(page.rows, { filterText })}
+          onCancelLoadAll={onCancelLoadAll}
           onRequestLoadAll={onRequestLoadAll}
         />
         {!compact && (

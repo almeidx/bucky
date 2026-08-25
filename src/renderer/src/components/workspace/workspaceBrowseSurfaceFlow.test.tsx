@@ -17,7 +17,7 @@ describe("workspace browse surface flow", () => {
     const actions = makeWorkspaceActions();
     renderWorkspace({ actions });
 
-    expect(screen.getByText("2 / 2")).toBeInTheDocument();
+    expect(screen.getByText("2 loaded")).toBeInTheDocument();
     expect(screen.getByText("2 items")).toBeInTheDocument();
     expect(screen.getByText("1 selected")).toBeInTheDocument();
     expect(screen.getByText("Workspace · us-east-1")).toBeInTheDocument();
@@ -64,7 +64,7 @@ describe("workspace browse surface flow", () => {
     expect(actions.topBar.onRefresh).toHaveBeenCalledOnce();
     expect(actions.topBar.onUpload).toHaveBeenCalledOnce();
     expect(actions.browser.onSort).toHaveBeenCalledWith("name");
-    expect(actions.browser.onCancelLoadAll).toHaveBeenCalledOnce();
+    expect(actions.topBar.onCancelLoadAll).toHaveBeenCalledOnce();
     expect(actions.inspector.onPreview).toHaveBeenCalledOnce();
     expect(actions.browser.onOpenRow).toHaveBeenCalledWith(row);
   });

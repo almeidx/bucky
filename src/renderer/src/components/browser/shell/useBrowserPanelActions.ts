@@ -2,7 +2,6 @@ import type { KeyboardEvent, MouseEvent } from "react";
 import type { BrowseTabState, ObjectRow } from "../../../../../shared/types.js";
 import { dialogSourceFromTab } from "../../../state/dialogSourceFactories.js";
 import type { WorkspaceContextMenuState } from "../../../state/contextMenuStore.js";
-import type { LoadAllActions } from "../../../app/load-all/useLoadAllActions.js";
 import type { ObjectSelectionController } from "../selection/objectSelectionController.js";
 import type { ObjectTableSortColumn } from "../object-table/ObjectTable.js";
 import type { ObjectTableViewStateActions } from "../object-table/objectTableViewStateActions.js";
@@ -10,7 +9,6 @@ import type { PrefixPageListActions } from "../../../app/prefixes/prefixPageList
 import type { BrowserNavigationActions } from "../navigation/useBrowserNavigationActions.js";
 
 interface BrowserPanelActionsOptions {
-  cancelLoadAllRows: LoadAllActions["cancelLoadAllRows"];
   cancelPageListRequest: PrefixPageListActions["cancelPageListRequest"];
   latestActiveTab(): BrowseTabState | undefined;
   objectSelection: Pick<
@@ -27,7 +25,6 @@ interface BrowserPanelActionsOptions {
 }
 
 export interface BrowserPanelActions {
-  onCancelLoadAll(): void;
   onCancelPageList(): void;
   onKeyDown(event: KeyboardEvent<HTMLElement>): void;
   onOpenRow(row: ObjectRow): void;
@@ -42,7 +39,6 @@ export interface BrowserPanelActions {
 }
 
 export function useBrowserPanelActions({
-  cancelLoadAllRows,
   cancelPageListRequest,
   latestActiveTab,
   objectSelection,
@@ -55,7 +51,6 @@ export function useBrowserPanelActions({
   showWorkspaceContextMenu,
 }: BrowserPanelActionsOptions): BrowserPanelActions {
   return {
-    onCancelLoadAll: cancelLoadAllRows,
     onCancelPageList: cancelPageListRequest,
     onKeyDown: (event) => void objectSelection.handleTableKeyDown(event),
     onOpenRow: (row) => void openRow(row),

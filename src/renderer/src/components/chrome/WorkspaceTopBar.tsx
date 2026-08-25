@@ -27,6 +27,7 @@ export function WorkspaceTopBar({
   onOpenDiagnostics,
   onPathSubmit,
   onRefresh,
+  onCancelLoadAll,
   onRequestLoadAll,
   onToggleInspector,
   onToggleTransfers,
@@ -63,6 +64,7 @@ export function WorkspaceTopBar({
           onOpenDiagnostics={onOpenDiagnostics}
           onPathSubmit={onPathSubmit}
           onRefresh={onRefresh}
+          onCancelLoadAll={onCancelLoadAll}
           onRequestLoadAll={onRequestLoadAll}
           onToggleInspector={onToggleInspector}
           onToggleTransfers={onToggleTransfers}

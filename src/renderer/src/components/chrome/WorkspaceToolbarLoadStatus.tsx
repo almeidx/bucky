@@ -1,9 +1,9 @@
 import { Badge } from "#components/ui/badge";
 import { Button } from "#components/ui/button";
-import { Item, ItemActions, ItemContent, ItemDescription } from "#components/ui/item";
+import { Item, ItemActions } from "#components/ui/item";
 import { Spinner } from "#components/ui/spinner";
-import { Tooltip, TooltipContent, TooltipTrigger } from "#components/ui/tooltip";
 import type { ReactElement } from "react";
+import { useLoadAllRequest } from "../../state/requestLifecycleStore.js";
 import { buildWorkspaceToolbarLoadStatusModel } from "./workspaceToolbarLoadStatusModel.js";
 import type { WorkspaceToolbarLoadStatusProps } from "./workspaceTopBarTypes.js";
 
@@ -11,41 +11,44 @@ export function WorkspaceToolbarLoadStatus({
   filterText,
   page,
   visibleRowCount,
+  onCancelLoadAll,
   onRequestLoadAll,
 }: WorkspaceToolbarLoadStatusProps): ReactElement {
-  const model = buildWorkspaceToolbarLoadStatusModel({ filterText, page, visibleRowCount });
+  const loadAllRequest = useLoadAllRequest();
+  const model = buildWorkspaceToolbarLoadStatusModel({
+    filterText,
+    loadAllRequest,
+    page,
+    visibleRowCount,
+  });
   const loadAllAction = model.loadAllAction;
 
   return (
     <Item className="w-auto min-w-0 flex-nowrap" size="xs">
-      {model.filterScopeText && (
-        <ItemContent className="min-w-0">
-          <ItemDescription className="max-w-[210px] truncate">
-            {model.filterScopeText}
-          </ItemDescription>
-        </ItemContent>
-      )}
       <ItemActions>
         {loadAllAction && (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  aria-label={loadAllAction.ariaLabel}
-                  size="lg"
-                  type="button"
-                  variant="outline"
-                  onClick={() => onRequestLoadAll(loadAllAction.reason)}
-                />
+          <Button
+            aria-busy={loadAllAction.busy}
+            aria-label={loadAllAction.ariaLabel}
+            className="aria-disabled:opacity-50"
+            disabled={loadAllAction.disabled}
+            focusableWhenDisabled
+            size="lg"
+            type="button"
+            variant="outline"
+            onClick={() => {
+              if (loadAllAction.kind === "cancel") {
+                onCancelLoadAll();
+              } else {
+                onRequestLoadAll(loadAllAction.reason);
               }
-            >
-              {loadAllAction.label}
-            </TooltipTrigger>
-            <TooltipContent>{loadAllAction.title}</TooltipContent>
-          </Tooltip>
+            }}
+          >
+            {loadAllAction.busy && <Spinner aria-hidden="true" data-icon="inline-start" />}
+            {loadAllAction.label}
+          </Button>
         )}
-        <Badge variant="secondary">
-          {model.loading && <Spinner aria-hidden="true" data-icon="inline-start" />}
+        <Badge aria-label={model.loadedCountAriaLabel} variant="secondary">
           {model.loadedCountText}
         </Badge>
       </ItemActions>

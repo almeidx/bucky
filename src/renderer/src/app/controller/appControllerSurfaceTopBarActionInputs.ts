@@ -10,7 +10,7 @@ export function buildSurfaceWorkspaceTopBarActionsOptions({
   const {
     browserNavigationActions: { navigateHistory, navigateUp },
     directJumpActions: { jumpPath },
-    loadAllActions: { requestLoadAll },
+    loadAllActions: { cancelLoadAllRows, requestLoadAll },
     prefixPageListActions: { cancelPageListRequest, refreshPrefix },
     tabLifecycleActions: {
       activateTab,
@@ -29,6 +29,7 @@ export function buildSurfaceWorkspaceTopBarActionsOptions({
 
   return {
     activateTab,
+    cancelLoadAllRows,
     cancelPageListRequest,
     closeTab,
     closeTabFromAuxClick,

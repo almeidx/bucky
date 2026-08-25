@@ -17,6 +17,7 @@ import { requestLifecycleStore } from "../../state/requestLifecycleStore.js";
 
 export interface WorkspaceTopBarActionsOptions {
   activateTab: TabLifecycleActions["activateTab"];
+  cancelLoadAllRows: LoadAllActions["cancelLoadAllRows"];
   closeTab: TabLifecycleActions["closeTab"];
   closeTabFromAuxClick: TabLifecycleActions["closeTabFromAuxClick"];
   creatingNewTab: TabLifecycleActions["creatingNewTab"];
@@ -39,6 +40,7 @@ export interface WorkspaceTopBarActions {
   activatingTabId?: BrowseTabState["id"];
   creatingNewTab: boolean;
   onActivateTab(tab: BrowseTabState): void;
+  onCancelLoadAll(): void;
   onCloseTab(tab: BrowseTabState): Promise<void>;
   onCloseTabAuxClick(tab: BrowseTabState, event: MouseEvent): void;
   onFilterTextChange(value: string): void;
@@ -58,6 +60,7 @@ export interface WorkspaceTopBarActions {
 
 export function useWorkspaceTopBarActions({
   activateTab,
+  cancelLoadAllRows,
   cancelPageListRequest,
   closeTab,
   closeTabFromAuxClick,
@@ -129,6 +132,12 @@ export function useWorkspaceTopBarActions({
         }
       };
       void activateTab(tab).then(finishActivation, finishActivation);
+    },
+    onCancelLoadAll: () => {
+      const loadAllRequest = requestLifecycleStore.state.loadAllRequest;
+      if (loadAllRequest && !loadAllRequest.canceling) {
+        cancelLoadAllRows();
+      }
     },
     onCloseTab: closeTab,
     onCloseTabAuxClick: closeTabFromAuxClick,

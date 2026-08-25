@@ -34,13 +34,7 @@ export function useAppBrowserPanelWorkspaceActions(
     buildWorkspaceTableViewStateOptions(loadAllActions, coreActions),
   );
   const browserPanelActions = useBrowserPanelActions(
-    buildWorkspaceBrowserPanelOptions(
-      options,
-      coreActions,
-      loadAllActions,
-      objectSelection,
-      tableViewStateActions,
-    ),
+    buildWorkspaceBrowserPanelOptions(options, coreActions, objectSelection, tableViewStateActions),
   );
 
   return { browserPanelActions, tableViewStateActions };

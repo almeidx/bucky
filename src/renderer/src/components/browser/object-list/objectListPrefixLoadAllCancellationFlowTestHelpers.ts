@@ -1,12 +1,11 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { userEvent, type UserEvent } from "@testing-library/user-event";
 import { expect, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
 import {
-  confirmLoadAllRows,
   loadAllObjectRow,
   loadAllResult,
-  openLoadAllRowsDialog,
+  loadAllRowsDialogName,
   type ListPrefixRequest,
   type ListPrefixResult,
 } from "./objectListPrefixLoadAllFlowTestHelpers.js";
@@ -41,8 +40,11 @@ export async function startCancelableLoadAll(
 ): Promise<{ requestId: string | undefined; user: UserEvent }> {
   const user = userEvent.setup();
   await screen.findByText("a.bin");
-  const dialog = await openLoadAllRowsDialog(user);
-  await confirmLoadAllRows(user, dialog);
+  screen.getByRole("button", { name: "Load all rows" }).focus();
+  await user.keyboard("{Enter}");
+  const dialog = await screen.findByRole("dialog", { name: loadAllRowsDialogName });
+  within(dialog).getByRole("button", { name: "Load all rows" }).focus();
+  await user.keyboard("{Enter}");
   await vi.waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(2));
 
   return {

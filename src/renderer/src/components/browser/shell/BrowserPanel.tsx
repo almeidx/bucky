@@ -28,7 +28,6 @@ interface BrowserPanelProps {
   selectedRowIds: ReadonlySet<string>;
   statusLocation?: string;
   tableSort?: ObjectTableSortState;
-  onCancelLoadAll(): void;
   onCancelPageList(): void;
   onKeyDown(event: KeyboardEvent<HTMLElement>): void;
   onOpenRow(row: ObjectRow): void;
@@ -54,7 +53,6 @@ export function BrowserPanel({
   selectedRowIds,
   statusLocation,
   tableSort,
-  onCancelLoadAll,
   onCancelPageList,
   onKeyDown,
   onOpenRow,
@@ -118,7 +116,6 @@ export function BrowserPanel({
         page={page}
         selectedRowCount={selectedRowCount}
         statusLocation={statusLocation}
-        onCancelLoadAll={onCancelLoadAll}
         onCancelPageList={onCancelPageList}
         onRestoreTableFocus={restoreTableFocus}
         onRetryNextPage={onRetryNextPage}
