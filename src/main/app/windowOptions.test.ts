@@ -28,6 +28,13 @@ describe("main window options", () => {
     );
   });
 
+  it("hides only windows explicitly created in background mode", () => {
+    expect(createMainWindowOptions("/opt/bucky/preload/index.cjs")).not.toHaveProperty("show");
+    expect(
+      createMainWindowOptions("/opt/bucky/preload/index.cjs", { background: true }),
+    ).toHaveProperty("show", false);
+  });
+
   it.each([
     {
       name: "adds the native frame to the renderer minimum",

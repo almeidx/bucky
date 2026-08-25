@@ -31,6 +31,10 @@ import { createMainCapabilities } from "./app/mainCapabilities.js";
 import { installQueueBroadcast } from "./app/mainQueueBroadcast.js";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
+const e2eBackgroundMode =
+  process.env.NODE_ENV === "test" &&
+  process.env.BUCKY_E2E_MOCK === "1" &&
+  process.env.BUCKY_E2E_BACKGROUND === "1";
 let mainWindow: BrowserWindow | undefined;
 let appQueue: OperationQueue | undefined;
 let cleanupTempOnQuit: (() => Promise<void>) | undefined;
@@ -54,6 +58,9 @@ function describeBootError(error: unknown): string {
 
 async function boot(): Promise<void> {
   await app.whenReady();
+  if (process.platform === "darwin" && e2eBackgroundMode) {
+    app.setActivationPolicy("accessory");
+  }
   configureAppMetadata(app);
   const paths = await createAppPaths().catch((error: unknown) => {
     throw new Error(`Failed to prepare application directories: ${describeBootError(error)}`);
@@ -127,7 +134,11 @@ async function createAndShowMainWindow(): Promise<void> {
   applicationMenu?.reset();
   const rendererEntry = join(__dirname, "../renderer/index.html");
   const rendererUrl = process.env.VITE_DEV_SERVER_URL ?? pathToFileURL(rendererEntry).href;
-  mainWindow = new BrowserWindow(createMainWindowOptions(join(__dirname, "../preload/index.cjs")));
+  mainWindow = new BrowserWindow(
+    createMainWindowOptions(join(__dirname, "../preload/index.cjs"), {
+      background: e2eBackgroundMode,
+    }),
+  );
   enforceMainWindowMinimumContentSize(mainWindow);
   installPermissionPolicy(mainWindow.webContents.session);
   if (process.env.VITE_DEV_SERVER_URL) {

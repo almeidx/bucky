@@ -15,6 +15,7 @@ export async function launchBuckyE2eApp(
   const tempDir = await mkdtemp(join(tmpdir(), "bucky-e2e-"));
   const env: Record<string, string> = {
     ...stringEnv(),
+    BUCKY_E2E_BACKGROUND: "1",
     BUCKY_E2E_MOCK: "1",
     ELECTRON_DISABLE_SECURITY_WARNINGS: "true",
     ELECTRON_OZONE_PLATFORM_HINT: "x11",
