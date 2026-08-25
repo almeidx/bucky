@@ -63,7 +63,6 @@ test("continuation paging preserves a constrained large-list viewport and focus"
     await page.setViewportSize({ width: 960, height: 640 });
     const objectTable = page.locator('[data-slot="object-table-scroll"]');
     const objectGrid = page.getByRole("grid", { name: "Object list" });
-    const browserStatus = page.getByLabel("Browser status");
 
     await objectGrid.getByText("object-0001.json").click();
     await expect(objectGrid).toBeFocused();
@@ -74,13 +73,11 @@ test("continuation paging preserves a constrained large-list viewport and focus"
       return element.scrollTop;
     });
 
-    await expect(page.getByText("Loading more")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Cancel next page load" })).toBeVisible();
+    const continuation = page.locator("[data-object-table-continuation]");
+    await expect(continuation).toContainText("Loading more objects");
     await expect(objectGrid).toHaveAttribute("aria-busy", "true");
-    expect(
-      await browserStatus.evaluate((element) => element.scrollWidth <= element.clientWidth + 1),
-    ).toBe(true);
     await expect(objectGrid).toHaveAttribute("aria-rowcount", String(LARGE_LIST_ROW_COUNT + 1));
+    await expect(continuation).toHaveCount(0);
 
     expect(await objectTable.evaluate((element) => element.scrollTop)).toBeGreaterThanOrEqual(
       anchorScrollTop - 2,

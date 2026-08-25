@@ -118,6 +118,7 @@ function handlePrefixPrefetchFailure({
   updateVisibleBucketStatus(tab.bucket, "error", failure.normalized);
   setObjectPage((current) => ({
     ...current,
+    continuationMessage: failure.status,
     continuationStatus: "failed",
     loading: false,
     status: failure.status,

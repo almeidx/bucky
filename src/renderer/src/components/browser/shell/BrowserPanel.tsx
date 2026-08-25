@@ -85,6 +85,12 @@ export function BrowserPanel({
     onRefresh();
   }
 
+  function restoreTableFocus(): void {
+    focusedTableRef.current
+      ?.querySelector<HTMLElement>("[role='grid']")
+      ?.focus({ preventScroll: true });
+  }
+
   return (
     <section className="browser-panel" data-object-shortcut-scope>
       <ObjectTable
@@ -114,11 +120,7 @@ export function BrowserPanel({
         statusLocation={statusLocation}
         onCancelLoadAll={onCancelLoadAll}
         onCancelPageList={onCancelPageList}
-        onRestoreTableFocus={() =>
-          focusedTableRef.current
-            ?.querySelector<HTMLElement>("[role='grid']")
-            ?.focus({ preventScroll: true })
-        }
+        onRestoreTableFocus={restoreTableFocus}
         onRetryNextPage={onRetryNextPage}
       />
     </section>

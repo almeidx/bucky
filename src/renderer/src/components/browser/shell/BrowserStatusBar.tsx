@@ -37,6 +37,13 @@ export function BrowserStatusBar({
     selectedRowCount,
     statusLocation,
   });
+  const loadingMore = pageListRequest?.kind === "prefetch";
+  const continuationFailed = page.continuationStatus === "failed" && !pageListRequest;
+  const continuationMessage = loadingMore
+    ? "Loading more objects"
+    : continuationFailed
+      ? (page.continuationMessage ?? "Couldn't load more objects.")
+      : undefined;
   return (
     <footer aria-label="Browser status" className="statusbar">
       {statusBar.announcement && (
@@ -85,14 +92,28 @@ export function BrowserStatusBar({
               )}
             </Fragment>
           ))}
+          {continuationMessage && (
+            <>
+              {statusBar.summaryItems.length > 0 && <Separator orientation="vertical" />}
+              <ItemDescription
+                aria-atomic="true"
+                aria-live="polite"
+                className="flex min-w-0 items-center gap-1"
+                data-object-table-continuation=""
+              >
+                {loadingMore && <Spinner aria-hidden="true" />}
+                <span className="min-w-0">{continuationMessage}</span>
+              </ItemDescription>
+            </>
+          )}
         </ItemContent>
-        {(statusBar.pageListCancelButton ||
-          statusBar.loadAllCancelButton ||
-          statusBar.retryNextPageButton) && (
+        {(continuationFailed ||
+          statusBar.pageListCancelButton ||
+          statusBar.loadAllCancelButton) && (
           <ItemActions className="shrink-0">
-            {statusBar.retryNextPageButton && (
+            {continuationFailed && (
               <Button
-                aria-label={statusBar.retryNextPageButton.ariaLabel}
+                aria-label="Retry loading more objects"
                 onClick={(event) =>
                   activateStatusAction(event, onRetryNextPage, onRestoreTableFocus)
                 }
@@ -100,7 +121,7 @@ export function BrowserStatusBar({
                 type="button"
                 variant="outline"
               >
-                {statusBar.retryNextPageButton.label}
+                Retry
               </Button>
             )}
             {statusBar.pageListCancelButton && (
@@ -146,10 +167,7 @@ export function BrowserStatusBar({
               {item.key === "location" ? (
                 <ItemDescription className="min-w-0 truncate">{item.label}</ItemDescription>
               ) : (
-                <Badge variant={item.variant ?? "outline"}>
-                  {item.busy && <Spinner aria-hidden="true" data-icon="inline-start" />}
-                  {item.label}
-                </Badge>
+                <Badge variant="outline">{item.label}</Badge>
               )}
             </Fragment>
           ))}

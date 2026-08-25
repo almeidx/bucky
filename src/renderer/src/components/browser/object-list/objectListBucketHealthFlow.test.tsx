@@ -77,7 +77,6 @@ const bucketHealthOperations = [
     operation: "prefix refresh",
     initialRow: "manifest.json",
     recoveredRow: "manifest.json",
-    moreAvailableAfterError: false,
     continuationToken: undefined,
     start: async (): Promise<BucketHealthScenario> => {
       const listPrefix = vi
@@ -99,7 +98,6 @@ const bucketHealthOperations = [
     operation: "next-page prefetch",
     initialRow: "first-page.log",
     recoveredRow: "next-page.log",
-    moreAvailableAfterError: true,
     continuationToken: "page-2",
     start: async (): Promise<BucketHealthScenario> => {
       const listPrefix = failingContinuationListPrefix();
@@ -114,7 +112,7 @@ const bucketHealthOperations = [
           if (triggerCount === 1) {
             fireEvent.scroll(objectListScroll);
           } else {
-            fireEvent.click(screen.getByRole("button", { name: "Retry next page" }));
+            fireEvent.click(screen.getByRole("button", { name: "Retry loading more objects" }));
           }
         },
       };
@@ -124,7 +122,6 @@ const bucketHealthOperations = [
     operation: "load all rows",
     initialRow: "first-page.log",
     recoveredRow: "next-page.log",
-    moreAvailableAfterError: true,
     continuationToken: "page-2",
     start: async (): Promise<BucketHealthScenario> => {
       const listPrefix = failingContinuationListPrefix();
@@ -145,7 +142,7 @@ const bucketHealthOperations = [
 describe("object list bucket health flow", () => {
   it.each(bucketHealthOperations)(
     "marks the active bucket erroring when $operation fails and clears it on recovery",
-    async ({ continuationToken, initialRow, moreAvailableAfterError, recoveredRow, start }) => {
+    async ({ continuationToken, initialRow, recoveredRow, start }) => {
       const { listPrefix, triggerLoad } = await start();
 
       expect(screen.getByText(initialRow)).toBeInTheDocument();
@@ -159,7 +156,6 @@ describe("object list bucket health flow", () => {
       );
       expectBucketStatus("error");
       expect(screen.getByText(initialRow)).toBeInTheDocument();
-      expect(screen.queryByText("More available") !== null).toBe(moreAvailableAfterError);
       expect(listPrefix.mock.calls[1]?.[0].continuationToken).toBe(continuationToken);
 
       await triggerLoad();

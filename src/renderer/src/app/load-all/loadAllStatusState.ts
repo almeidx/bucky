@@ -6,6 +6,7 @@ export const STALE_LOAD_ALL_STATUS =
 export function loadingLoadAllObjectPage(current: ObjectPageState): ObjectPageState {
   return {
     ...current,
+    continuationMessage: undefined,
     continuationStatus: undefined,
     loading: true,
     status: "Loading all rows.",

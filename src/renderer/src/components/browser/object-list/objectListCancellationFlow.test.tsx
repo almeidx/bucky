@@ -6,10 +6,6 @@ import { userEvent, type UserEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
 import { installAppTestHooks, nextTick, renderWithMockApi } from "../../../test/appTestHarness.js";
-import {
-  lateNextPageResult,
-  startCancelableNextPage,
-} from "./objectListNextPageCancellationFlowTestHelpers.js";
 import { prefixResult, startupRow } from "./objectListPrefixListingFlowTestHelpers.js";
 import {
   createCancelableLoadAllListPrefix,
@@ -60,28 +56,6 @@ async function startStartupCancellation(
   };
 }
 
-async function startNextPageCancellation(
-  apiOverrides: Partial<BuckyApi> = {},
-): Promise<CancelableRun> {
-  const { api, nextPage, requestId, user } = await startCancelableNextPage(apiOverrides);
-  return {
-    api,
-    requestId,
-    user,
-    settleLate: async (outcome) => {
-      await act(async () => {
-        if (outcome === "resolve") {
-          nextPage.resolve(lateNextPageResult());
-          await nextPage.promise;
-          return;
-        }
-        nextPage.reject(new Error("Provider aborted the continuation request."));
-        await nextPage.promise.catch(() => undefined);
-      });
-    },
-  };
-}
-
 async function startLoadAllCancellation(
   apiOverrides: Partial<BuckyApi> = {},
 ): Promise<CancelableRun> {
@@ -120,19 +94,6 @@ const cancelEntryPoints = [
     absentLabelsAfterSettle: [],
     absentAfterResolve: ["late.txt"],
     absentAfterReject: ["Refresh to load.", "Provider aborted the request."],
-  },
-  {
-    entryPoint: "next-page prefetch",
-    cancelLabel: "Cancel next page load",
-    cancelingMessage: "Canceling next page load.",
-    canceledMessage: "Next page load canceled.",
-    cancelFailureMessage: "Cancel next page load failed: Cancel IPC unavailable.",
-    findStatus: (text: string) => screen.findByText(text),
-    start: startNextPageCancellation,
-    presentAfterSettle: ["first-page.log", "More available"],
-    absentLabelsAfterSettle: ["Cancel next page load"],
-    absentAfterResolve: ["late-next-page.log"],
-    absentAfterReject: ["late-next-page.log", "Provider aborted the continuation request."],
   },
   {
     entryPoint: "load-all prefix listing",
@@ -224,22 +185,6 @@ describe.each(cancelEntryPoints)("object list $entryPoint cancellation", (scenar
     } finally {
       rejections.stop();
     }
-  });
-});
-
-describe("object list next-page keyboard cancellation", () => {
-  it("returns focus to the grid before the cancel action disappears", async () => {
-    const run = await startNextPageCancellation();
-    const objectList = screen.getByLabelText("Object list");
-    const cancel = await screen.findByLabelText("Cancel next page load");
-    cancel.focus();
-
-    await run.user.keyboard("{Enter}");
-
-    expect(objectList).toHaveFocus();
-    await run.settleLate("resolve");
-    expect(await screen.findByText("Next page load canceled.")).toBeInTheDocument();
-    expect(objectList).toHaveFocus();
   });
 });
 

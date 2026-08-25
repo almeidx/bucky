@@ -116,6 +116,7 @@ describe("prefix prefetch runner responses", () => {
     expect(harness.page).toEqual({
       rows: [existingRow, nextRow],
       continuationToken: undefined,
+      continuationMessage: undefined,
       continuationStatus: undefined,
       isTruncated: false,
       loading: false,
@@ -191,6 +192,7 @@ describe("prefix prefetch runner responses", () => {
     expect(harness.page).toEqual({
       rows: [existingRow, nextRow],
       continuationToken: "page-3",
+      continuationMessage: "Loaded 2 rows; row soft ceiling reached.",
       continuationStatus: "row-ceiling",
       isTruncated: true,
       loading: false,
@@ -223,9 +225,10 @@ describe("prefix prefetch runner responses", () => {
     );
     expect(harness.page).toEqual({
       ...objectPage(),
+      continuationMessage: "Couldn't load more objects: The provider is offline.",
       continuationStatus: "failed",
       loading: false,
-      status: "Next page failed: The provider is offline.",
+      status: "Couldn't load more objects: The provider is offline.",
     });
   });
 });

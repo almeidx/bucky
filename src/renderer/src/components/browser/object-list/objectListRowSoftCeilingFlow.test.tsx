@@ -30,8 +30,6 @@ import { captureUnhandledRejections } from "./objectListSelectionPersistenceFlow
 
 installAppTestHooks();
 
-const softCeilingReachedMessage = "Loaded 2 rows; row soft ceiling reached.";
-
 type GuardRun = {
   api: BuckyApi;
   listPrefix: ReturnType<typeof vi.fn<BuckyApi["listPrefix"]>>;
@@ -86,11 +84,9 @@ const softCeilingEntryPoints = [
     entryPoint: "direct jump",
     listPrefixCalls: 1,
     presentTexts: [
-      softCeilingReachedMessage,
       "2 rows are loaded and more rows are available. Continuing may use substantial memory.",
       "a.log",
       "b.log",
-      "More available",
     ],
     absentTexts: [],
     start: async (): Promise<GuardRun> => {
@@ -106,7 +102,7 @@ const softCeilingEntryPoints = [
   {
     entryPoint: "manual refresh",
     listPrefixCalls: 2,
-    presentTexts: [softCeilingReachedMessage, "a.log", "b.log", "More available"],
+    presentTexts: ["a.log", "b.log"],
     absentTexts: ["initial.log"],
     start: async (): Promise<GuardRun> => {
       const listPrefix = vi
@@ -130,7 +126,10 @@ const softCeilingEntryPoints = [
   {
     entryPoint: "next-page prefetch",
     listPrefixCalls: 2,
-    presentTexts: ["second-page.log", softCeilingReachedMessage, "More available", "Limit reached"],
+    presentTexts: [
+      "second-page.log",
+      "2 rows are loaded and more rows are available. Continuing may use substantial memory.",
+    ],
     absentTexts: [],
     start: async (): Promise<GuardRun> => {
       const nextPage = Promise.withResolvers<ListPrefixResult>();
@@ -224,8 +223,6 @@ describe("object list row soft-ceiling guard", () => {
 
     expect(await screen.findByText("Row Soft Ceiling")).toBeInTheDocument();
     expect(listPrefix).not.toHaveBeenCalled();
-    expect(screen.getByText("More available")).toBeInTheDocument();
-    expect(screen.getByText("Limit reached")).toBeInTheDocument();
   });
 
   it("does not start load-all when the current rows are already at the soft ceiling", async () => {
@@ -254,9 +251,7 @@ describe("object list row soft-ceiling guard", () => {
     await confirmLoadAllRows(user, await openLoadAllRowsDialog(user));
 
     expect(await screen.findByText("Row Soft Ceiling")).toBeInTheDocument();
-    expect(screen.getByText(softCeilingReachedMessage)).toBeInTheDocument();
     expect(listPrefix).not.toHaveBeenCalled();
-    expect(screen.getByText("More available")).toBeInTheDocument();
   });
 });
 

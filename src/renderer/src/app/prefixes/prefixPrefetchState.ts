@@ -23,6 +23,7 @@ export function prefixPrefetchOptions(tab: BrowseTabState): RegionRetryOptions {
 export function loadingNextPageObjectPage(current: ObjectPageState): ObjectPageState {
   return {
     ...current,
+    continuationMessage: undefined,
     continuationStatus: undefined,
     loading: true,
     status: "Loading next page.",
@@ -30,11 +31,13 @@ export function loadingNextPageObjectPage(current: ObjectPageState): ObjectPageS
 }
 
 export function prefetchRowSoftCeilingObjectPage(current: ObjectPageState): ObjectPageState {
+  const status = `Loaded ${formatCount(current.rows.length)} rows; row soft ceiling reached.`;
   return {
     ...current,
+    continuationMessage: status,
     continuationStatus: "row-ceiling",
     loading: false,
-    status: `Loaded ${formatCount(current.rows.length)} rows; row soft ceiling reached.`,
+    status,
   };
 }
 
@@ -50,15 +53,17 @@ export function prefetchedNextPageObjectPage(
   result: ListPrefixResult,
   reachedCeiling: boolean,
 ): ObjectPageState {
+  const status = reachedCeiling
+    ? `Loaded ${formatCount(rows.length)} rows; row soft ceiling reached.`
+    : `Loaded ${formatCount(rows.length)} rows. ${result.statusMessage}`;
   return {
     rows,
     continuationToken: result.continuationToken,
+    continuationMessage: result.isTruncated ? status : undefined,
     continuationStatus: reachedCeiling ? "row-ceiling" : undefined,
     isTruncated: result.isTruncated,
     loading: false,
-    status: reachedCeiling
-      ? `Loaded ${formatCount(rows.length)} rows; row soft ceiling reached.`
-      : `Loaded ${formatCount(rows.length)} rows. ${result.statusMessage}`,
+    status,
     fullyLoaded: !result.isTruncated,
   };
 }
@@ -68,7 +73,7 @@ export function prefixPrefetchFailureState(error: unknown): PrefixPrefetchFailur
   return {
     normalized,
     status:
-      "Next page failed: " +
+      "Couldn't load more objects: " +
       (normalized?.message ?? (error instanceof Error ? error.message : "The request failed.")),
   };
 }

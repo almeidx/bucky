@@ -80,15 +80,19 @@ describe("direct jump state", () => {
 
       expect(directJumpObjectPageForRows(rows, false)).toEqual({
         continuationToken: "page-2",
+        continuationMessage: "Loaded first page.",
+        continuationStatus: undefined,
         fullyLoaded: false,
         isTruncated: true,
         loading: false,
         rows: [objectRow],
         status: "Loaded first page.",
       });
-      expect(directJumpObjectPageForRows(rows, true).status).toBe(
-        "Loaded 1 rows; row soft ceiling reached.",
-      );
+      expect(directJumpObjectPageForRows(rows, true)).toMatchObject({
+        continuationMessage: "Loaded 1 rows; row soft ceiling reached.",
+        continuationStatus: "row-ceiling",
+        status: "Loaded 1 rows; row soft ceiling reached.",
+      });
     });
 
     it("builds resolving, resolved, and stale object-page status updates", () => {

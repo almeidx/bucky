@@ -9,14 +9,17 @@ export function directJumpObjectPageForRows(
   rows: ListPrefixResult,
   reachedCeiling: boolean,
 ): ObjectPageState {
+  const status = reachedCeiling
+    ? `Loaded ${formatCount(rows.rows.length)} rows; row soft ceiling reached.`
+    : rows.statusMessage;
   return {
     rows: rows.rows,
     continuationToken: rows.continuationToken,
+    continuationMessage: rows.isTruncated ? status : undefined,
+    continuationStatus: reachedCeiling ? "row-ceiling" : undefined,
     isTruncated: rows.isTruncated,
     loading: false,
-    status: reachedCeiling
-      ? `Loaded ${formatCount(rows.rows.length)} rows; row soft ceiling reached.`
-      : rows.statusMessage,
+    status,
     fullyLoaded: !rows.isTruncated,
   };
 }
@@ -24,6 +27,7 @@ export function directJumpObjectPageForRows(
 export function resolvingDirectJumpObjectPage(current: ObjectPageState): ObjectPageState {
   return {
     ...current,
+    continuationMessage: undefined,
     continuationStatus: undefined,
     loading: true,
     status: "Resolving path.",

@@ -27,7 +27,7 @@ function truncatedFirstPage(): ListPrefixResult {
     ...prefixResult([startupRow("first-page.log", 1)]),
     continuationToken: "page-2",
     isTruncated: true,
-    statusMessage: "Loaded first page.",
+    statusMessage: "More rows available.",
   };
 }
 
@@ -47,7 +47,7 @@ function pagedListPrefix(nextPage: () => Promise<ListPrefixResult>) {
 const nextPageFailureCases = [
   {
     errorShape: "a normalized provider error",
-    expectedMessage: "Next page failed: The provider is offline.",
+    expectedMessage: "Couldn't load more objects: The provider is offline.",
     findMessage: (text: string) => screen.findAllByText(text),
     reject: () =>
       Promise.reject({
@@ -59,13 +59,13 @@ const nextPageFailureCases = [
   },
   {
     errorShape: "an unstructured error",
-    expectedMessage: "Next page failed: The request failed.",
+    expectedMessage: "Couldn't load more objects: The request failed.",
     findMessage: (text: string) => screen.findByText(text),
     reject: () => Promise.reject("provider failed"),
   },
   {
     errorShape: "a plain Error",
-    expectedMessage: "Next page failed: Continuation token expired.",
+    expectedMessage: "Couldn't load more objects: Continuation token expired.",
     findMessage: (text: string) => screen.findByText(text),
     reject: () => Promise.reject(new Error("Continuation token expired.")),
   },
@@ -88,11 +88,12 @@ describe("object list next-page flow", () => {
     expect(listPrefix).toHaveBeenLastCalledWith(
       expect.objectContaining({ continuationToken: "page-2" }),
     );
-    expect(await screen.findByText("Loading next page.")).toBeInTheDocument();
-    expect(screen.getByText("More available")).toBeInTheDocument();
-    expect(screen.getByText("Loading more")).toBeInTheDocument();
+    const progress = await screen.findByText("Loading more objects");
+    const progressRegion = progress.closest("[data-object-table-continuation]");
     expect(screen.queryByRole("status", { name: "Loading" })).not.toBeInTheDocument();
-    expect(screen.getByText("Loading next page.")).toHaveAttribute("aria-atomic", "true");
+    expect(progressRegion).toHaveAttribute("aria-atomic", "true");
+    expect(progressRegion).toHaveAttribute("aria-live", "polite");
+    expect(screen.queryByLabelText("Cancel next page load")).not.toBeInTheDocument();
 
     fireEvent.scroll(objectListScroll);
     await nextTick();
@@ -118,8 +119,7 @@ describe("object list next-page flow", () => {
     await nextTick();
 
     expect(listPrefix).toHaveBeenCalledTimes(1);
-    expect(screen.getByText("More available")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Cancel next page load")).not.toBeInTheDocument();
+    expect(screen.queryByText("More rows available.")).not.toBeInTheDocument();
   });
 
   it("does not prefetch near the list end without a continuation token", async () => {
@@ -138,7 +138,6 @@ describe("object list next-page flow", () => {
 
     expect(listPrefix).not.toHaveBeenCalled();
     expect(screen.getByText("End of prefix.")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Cancel next page load")).not.toBeInTheDocument();
   });
 });
 
@@ -155,7 +154,9 @@ describe("object list next-page recovery flow", () => {
 
       await findMessage(expectedMessage);
       expect(screen.getByText("first-page.log")).toBeInTheDocument();
-      expect(screen.getByText("More available")).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Retry loading more objects" }),
+      ).toBeInTheDocument();
       expect(listPrefix).toHaveBeenCalledTimes(2);
     },
   );
@@ -178,8 +179,10 @@ describe("object list next-page recovery flow", () => {
     fireEvent.scroll(objectListScroll);
     fireEvent.scroll(objectListScroll);
 
-    const retry = await screen.findByRole("button", { name: "Retry next page" });
-    expect(screen.getByText("Load failed")).toBeInTheDocument();
+    const retry = await screen.findByRole("button", { name: "Retry loading more objects" });
+    expect(
+      screen.getByText("Couldn't load more objects: Continuation token expired."),
+    ).toBeInTheDocument();
     await new Promise((resolve) => setTimeout(resolve, 75));
     expect(listPrefix).toHaveBeenCalledTimes(2);
     retry.focus();
@@ -188,7 +191,9 @@ describe("object list next-page recovery flow", () => {
     expect(objectList).toHaveFocus();
     expect(await screen.findByText("next-page.log")).toBeInTheDocument();
     expect(listPrefix).toHaveBeenCalledTimes(3);
-    expect(screen.queryByText("Load failed")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Retry loading more objects" }),
+    ).not.toBeInTheDocument();
   });
 });
 
