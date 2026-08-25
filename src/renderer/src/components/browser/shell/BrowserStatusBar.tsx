@@ -1,4 +1,4 @@
-import { Fragment, type MouseEvent, type ReactElement, useEffect, useRef } from "react";
+import { Fragment, type ReactElement } from "react";
 import type { ObjectPageState } from "../../../state/objectPageStore.js";
 import { useLoadAllRequest, usePageListRequest } from "../../../state/requestLifecycleStore.js";
 import { Badge } from "#components/ui/badge";
@@ -33,24 +33,13 @@ export function BrowserStatusBar({
     selectedRowCount,
     statusLocation,
   });
-  const restoreRefreshFocusRef = useRef(false);
-
-  useEffect(() => {
-    if (pageListRequest || !restoreRefreshFocusRef.current) {
-      return;
-    }
-    restoreRefreshFocusRef.current = false;
-    document.querySelector<HTMLElement>('[data-workspace-toolbar-control="refresh"]')?.focus();
-  }, [pageListRequest]);
-
-  function cancelPageList(event: MouseEvent<HTMLButtonElement>): void {
-    restoreRefreshFocusRef.current =
-      pageListRequest?.kind === "refresh" && document.activeElement === event.currentTarget;
-    onCancelPageList();
-  }
-
   return (
     <footer aria-label="Browser status" className="statusbar">
+      {statusBar.announcement && (
+        <output aria-atomic="true" aria-live="polite" className="sr-only">
+          {statusBar.announcement}
+        </output>
+      )}
       <Separator />
       <Item className="statusbar-content min-w-0 flex-nowrap" size="xs">
         <ItemContent className="statusbar-group min-w-0 flex-row items-center">
@@ -93,7 +82,7 @@ export function BrowserStatusBar({
               <Button
                 aria-label={statusBar.pageListCancelButton.ariaLabel}
                 disabled={statusBar.pageListCancelButton.disabled}
-                onClick={cancelPageList}
+                onClick={onCancelPageList}
                 size="xs"
                 type="button"
                 variant="outline"

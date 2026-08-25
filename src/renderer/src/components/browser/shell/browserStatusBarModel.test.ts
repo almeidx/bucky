@@ -10,6 +10,7 @@ describe("browserStatusBarModel", () => {
         selectedRowCount: 0,
       }),
     ).toEqual({
+      announcement: undefined,
       contextItems: [{ key: "truncation", label: "Complete" }],
       loadAllCancelButton: undefined,
       pageListCancelButton: undefined,
@@ -41,17 +42,17 @@ describe("browserStatusBarModel", () => {
     });
   });
 
-  it("builds prefix and next-page cancel button states", () => {
+  it("builds initial-prefix and next-page cancel button states", () => {
     expect(
       buildBrowserStatusBarModel({
-        page: page(),
+        page: page({ rows: [] }),
         pageListRequest: { canceling: false, kind: "refresh", requestId: "request-1" },
         selectedRowCount: 0,
       }).pageListCancelButton,
     ).toEqual({
-      ariaLabel: "Cancel refresh",
+      ariaLabel: "Cancel prefix load",
       disabled: false,
-      label: "Cancel refresh",
+      label: "Cancel load",
     });
     expect(
       buildBrowserStatusBarModel({
@@ -82,13 +83,22 @@ describe("browserStatusBarModel", () => {
     });
   });
 
-  it("labels an in-place reload as refreshing", () => {
+  it("moves in-place refresh feedback out of the visible status bar", () => {
     expect(
       buildBrowserStatusBarModel({
-        page: page({ loading: true }),
+        page: page({ loading: true, status: "Refreshing objects." }),
+        pageListRequest: { canceling: false, kind: "refresh", requestId: "request-1" },
         selectedRowCount: 0,
-      }).contextItems[0],
-    ).toEqual({ key: "truncation", label: "Refreshing" });
+      }),
+    ).toMatchObject({
+      announcement: "Refreshing objects.",
+      contextItems: [],
+      pageListCancelButton: undefined,
+      summaryItems: [
+        { key: "items", label: "2 items" },
+        { key: "selection", label: "No selection" },
+      ],
+    });
   });
 
   it("builds load-all cancel button states", () => {

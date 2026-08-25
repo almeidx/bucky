@@ -6,6 +6,7 @@ import type {
 } from "../../../state/requestLifecycleStore.js";
 
 export interface BrowserStatusBarModel {
+  announcement?: string;
   contextItems: BrowserStatusBarTextItem[];
   loadAllCancelButton?: BrowserStatusBarButtonModel;
   pageListCancelButton?: BrowserStatusBarButtonModel;
@@ -41,17 +42,22 @@ export function buildBrowserStatusBarModel({
   const loadingWithoutRows = page.loading && page.rows.length === 0;
   const refreshingExistingRows = pageListRequest?.kind === "refresh" && page.rows.length > 0;
   return {
+    announcement: refreshingExistingRows ? page.status : undefined,
     contextItems: [
-      {
-        key: "truncation",
-        label: page.loading
-          ? loadingWithoutRows
-            ? "Loading"
-            : "Refreshing"
-          : page.isTruncated
-            ? "More available"
-            : "Complete",
-      },
+      ...(refreshingExistingRows
+        ? []
+        : [
+            {
+              key: "truncation",
+              label: page.loading
+                ? loadingWithoutRows
+                  ? "Loading"
+                  : "Refreshing"
+                : page.isTruncated
+                  ? "More available"
+                  : "Complete",
+            },
+          ]),
       ...(statusLocation ? [{ key: "location", label: statusLocation }] : []),
     ],
     loadAllCancelButton: loadAllRequest
@@ -61,31 +67,22 @@ export function buildBrowserStatusBarModel({
           label: loadAllRequest.canceling ? "Canceling" : "Cancel load all",
         }
       : undefined,
-    pageListCancelButton: pageListRequest
-      ? {
-          ariaLabel:
-            pageListRequest.kind === "prefetch"
-              ? "Cancel next page load"
-              : refreshingExistingRows
-                ? "Cancel refresh"
-                : "Cancel prefix load",
-          disabled: pageListRequest.canceling,
-          label: pageListRequest.canceling
-            ? refreshingExistingRows
-              ? "Canceling refresh"
-              : "Canceling"
-            : refreshingExistingRows
-              ? "Cancel refresh"
-              : "Cancel load",
-        }
-      : undefined,
+    pageListCancelButton:
+      pageListRequest && !refreshingExistingRows
+        ? {
+            ariaLabel:
+              pageListRequest.kind === "prefetch" ? "Cancel next page load" : "Cancel prefix load",
+            disabled: pageListRequest.canceling,
+            label: pageListRequest.canceling ? "Canceling" : "Cancel load",
+          }
+        : undefined,
     summaryItems: [
       {
         key: "items",
         label: loadingWithoutRows ? "Loading items" : formatItemCount(page.rows.length),
       },
       { key: "selection", label: formatSelectionCount(selectedRowCount) },
-      { key: "status", label: page.status },
+      ...(refreshingExistingRows ? [] : [{ key: "status", label: page.status }]),
     ],
   };
 }

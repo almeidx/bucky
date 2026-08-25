@@ -251,7 +251,7 @@ describe("object list manual refresh cancellation", () => {
     return {
       api,
       refreshResult,
-      refreshButton: screen.getByRole("button", { name: "Refresh objects" }),
+      refreshButton: screen.getByRole("button", { name: "Cancel refresh" }),
       requestId: listPrefix.mock.calls[1]?.[0].requestId,
       user,
     };
@@ -260,33 +260,35 @@ describe("object list manual refresh cancellation", () => {
   it("cancels an in-progress prefix refresh without replacing visible rows", async () => {
     const { api, refreshButton, refreshResult, requestId, user } = await startRefreshCancellation();
 
-    expectRefreshButtonState(refreshButton, { busy: true, disabled: true });
+    expectRefreshButtonState(refreshButton, { busy: true, disabled: false });
     await user.click(refreshButton);
-    expect(api.listPrefix).toHaveBeenCalledTimes(2);
-    const cancel = await screen.findByLabelText("Cancel refresh");
-    await user.click(cancel);
 
     expect(api.cancelListPrefixRequest).toHaveBeenCalledWith(requestId);
-    expect(await screen.findByText("Canceling refresh.")).toBeInTheDocument();
+    const cancelingStatus = await screen.findByText("Canceling refresh.");
+    expect(cancelingStatus).toHaveAttribute("aria-live", "polite");
     expect(screen.getByText("initial.log")).toBeInTheDocument();
     expectRefreshButtonState(refreshButton, { busy: true, disabled: true });
+    expect(refreshButton).toHaveAccessibleName("Canceling refresh");
+    await user.click(refreshButton);
+    expect(api.cancelListPrefixRequest).toHaveBeenCalledTimes(1);
 
     refreshResult.resolve(prefixResult([startupRow("late-refresh.log", 2)]));
 
     expect(await screen.findByText("Refresh canceled.")).toBeInTheDocument();
     expect(screen.getByText("initial.log")).toBeInTheDocument();
     expect(screen.queryByText("late-refresh.log")).not.toBeInTheDocument();
+    expect(refreshButton).toHaveAccessibleName("Refresh objects");
     expect(refreshButton).toHaveAttribute("aria-disabled", "false");
     expect(refreshButton).toHaveFocus();
   });
 
   it("keeps prefix refresh cancellation visible when the canceled request rejects", async () => {
-    const { api, refreshResult, requestId, user } = await startRefreshCancellation();
+    const { api, refreshButton, refreshResult, requestId, user } = await startRefreshCancellation();
 
-    await user.click(await screen.findByLabelText("Cancel refresh"));
+    await user.click(refreshButton);
 
     expect(api.cancelListPrefixRequest).toHaveBeenCalledWith(requestId);
-    expect(await screen.findByText("Canceling refresh.")).toBeInTheDocument();
+    expect(await screen.findByText("Canceling refresh.")).toHaveAttribute("aria-live", "polite");
 
     await act(async () => {
       refreshResult.reject(new Error("Provider aborted the prefix request."));

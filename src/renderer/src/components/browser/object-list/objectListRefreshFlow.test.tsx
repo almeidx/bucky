@@ -21,7 +21,7 @@ import { renderWithSnapshotSwitch } from "./objectListSnapshotSwitchTestHelpers.
 installAppTestHooks();
 
 describe("object list refresh indicator flow", () => {
-  it("tracks repeated manual refreshes from pending to completion without duplicate dispatches", async () => {
+  it("tracks repeated manual refreshes from pending to completion", async () => {
     const firstRefresh = Promise.withResolvers<ListPrefixResult>();
     const secondRefresh = Promise.withResolvers<ListPrefixResult>();
     const { api } = await renderWithMockApi();
@@ -35,8 +35,8 @@ describe("object list refresh indicator flow", () => {
 
     await user.click(screen.getByRole("button", { name: "Refresh objects" }));
     await waitFor(() => expect(api.listPrefix).toHaveBeenCalledTimes(1));
-    const refreshButton = screen.getByRole("button", { name: "Refresh objects" });
-    expectRefreshButtonState(refreshButton, { busy: true, disabled: true });
+    const refreshButton = screen.getByRole("button", { name: "Cancel refresh" });
+    expectRefreshButtonState(refreshButton, { busy: true, disabled: false });
     expect(refreshButton).toHaveFocus();
     const announcedStatus = screen.getByText("Refreshing objects.");
     expect(announcedStatus).toHaveAttribute("aria-atomic", "true");
@@ -49,8 +49,9 @@ describe("object list refresh indicator flow", () => {
       screen.getByRole("grid", { name: "Object list" }).closest('[aria-busy="true"]'),
     ).not.toBeNull();
 
-    await user.click(refreshButton);
-    expect(api.listPrefix).toHaveBeenCalledTimes(1);
+    const browserStatus = screen.getByRole("contentinfo", { name: "Browser status" });
+    expect(within(browserStatus).queryByRole("button", { name: "Cancel refresh" })).toBeNull();
+    expect(within(browserStatus).queryByText("Refreshing", { exact: true })).toBeNull();
 
     await act(async () => {
       firstRefresh.resolve(prefixResult([startupRow("first-refresh.txt")]));
@@ -66,9 +67,9 @@ describe("object list refresh indicator flow", () => {
 
     await user.click(screen.getByRole("button", { name: "Refresh objects" }));
     await waitFor(() => expect(api.listPrefix).toHaveBeenCalledTimes(2));
-    expectRefreshButtonState(screen.getByRole("button", { name: "Refresh objects" }), {
+    expectRefreshButtonState(screen.getByRole("button", { name: "Cancel refresh" }), {
       busy: true,
-      disabled: true,
+      disabled: false,
     });
 
     await act(async () => {
@@ -114,8 +115,8 @@ describe("object list refresh failure flow", () => {
     await user.click(screen.getByRole("button", { name: "Refresh objects" }));
 
     await waitFor(() => expect(listPrefix).toHaveBeenCalledTimes(2));
-    const refreshButton = screen.getByRole("button", { name: "Refresh objects" });
-    expectRefreshButtonState(refreshButton, { busy: true, disabled: true });
+    const refreshButton = screen.getByRole("button", { name: "Cancel refresh" });
+    expectRefreshButtonState(refreshButton, { busy: true, disabled: false });
     expect(refreshButton).toHaveFocus();
     expect(manifestTableRow()).toHaveAttribute("aria-selected", "true");
     await act(async () => {

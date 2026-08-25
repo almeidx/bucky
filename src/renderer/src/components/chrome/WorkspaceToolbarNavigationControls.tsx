@@ -6,6 +6,7 @@ import {
   FolderPlus,
   RefreshCw,
   Upload,
+  X,
 } from "lucide-react";
 import type { ReactElement } from "react";
 import { Button } from "../ui/button.js";
@@ -125,7 +126,20 @@ export function WorkspaceToolbarNavigationControls({
             />
           }
         >
-          {model.refreshButton.busy ? (
+          {model.refreshButton.cancelable ? (
+            <>
+              <Spinner
+                aria-hidden="true"
+                className="group-focus-visible/button:hidden group-hover/button:hidden"
+                data-icon="inline-start"
+              />
+              <X
+                aria-hidden="true"
+                className="hidden group-focus-visible/button:block group-hover/button:block"
+                data-icon="inline-start"
+              />
+            </>
+          ) : model.refreshButton.busy ? (
             <Spinner aria-hidden="true" data-icon="inline-start" />
           ) : (
             <RefreshCw data-icon="inline-start" />

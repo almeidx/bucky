@@ -11,7 +11,7 @@ export function buildSurfaceWorkspaceTopBarActionsOptions({
     browserNavigationActions: { navigateHistory, navigateUp },
     directJumpActions: { jumpPath },
     loadAllActions: { requestLoadAll },
-    prefixPageListActions: { refreshPrefix },
+    prefixPageListActions: { cancelPageListRequest, refreshPrefix },
     tabLifecycleActions: {
       activateTab,
       closeTab,
@@ -29,6 +29,7 @@ export function buildSurfaceWorkspaceTopBarActionsOptions({
 
   return {
     activateTab,
+    cancelPageListRequest,
     closeTab,
     closeTabFromAuxClick,
     creatingNewTab,

@@ -202,19 +202,19 @@ describe("WorkspaceToolbarNavigationControls", () => {
   });
 });
 
-describe("WorkspaceToolbar refresh suppression", () => {
-  it("keeps the focused pending tooltip visible and keyboard activation inert", async () => {
+describe("WorkspaceToolbar refresh cancellation", () => {
+  it("keeps the focused pending action operable as cancel", async () => {
     const handlers = toolbarHandlers();
     const user = userEvent.setup();
     renderNavigationControls(handlers, { refreshButton: refreshButton(true) });
 
-    const refresh = screen.getByRole("button", { name: "Refresh objects" });
+    const refresh = screen.getByRole("button", { name: "Cancel refresh" });
     refresh.focus();
     expect(refresh).toHaveFocus();
-    expect(await screen.findByText("Refreshing objects")).toBeVisible();
-    await user.keyboard("{Enter} ");
+    expect(await screen.findByText("Cancel refresh")).toBeVisible();
+    await user.keyboard("{Enter}");
 
-    expect(handlers.onRefresh).not.toHaveBeenCalled();
+    expect(handlers.onRefresh).toHaveBeenCalledOnce();
   });
 });
 
@@ -520,10 +520,11 @@ function disabledButton(label: string) {
 
 function refreshButton(busy: boolean): WorkspaceToolbarRefreshButtonModel {
   return {
-    ariaLabel: "Refresh objects",
+    ariaLabel: busy ? "Cancel refresh" : "Refresh objects",
     busy,
-    disabled: busy,
-    tooltip: busy ? "Refreshing objects" : "Refresh objects",
+    cancelable: busy,
+    disabled: false,
+    tooltip: busy ? "Cancel refresh" : "Refresh objects",
   };
 }
 
