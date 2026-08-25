@@ -53,7 +53,7 @@ describe("workspace browse surface flow", () => {
 
     await user.click(screen.getByRole("button", { name: "Refresh objects" }));
     await user.click(screen.getByRole("button", { name: "Upload files or folders" }));
-    await user.click(screen.getByRole("button", { name: "Sort by name" }));
+    await user.click(screen.getByRole("button", { name: "Sort by Name, descending" }));
     await user.click(screen.getByRole("button", { name: "Cancel load all rows" }));
     await user.click(screen.getByRole("button", { name: "Preview object" }));
     await user.dblClick(

@@ -30,26 +30,35 @@ export function ObjectTableResponsiveSortMenu({
   const SortIcon = model.icon;
 
   return (
-    <div className="object-table-responsive-sort p-1.5" data-object-table-responsive-sort="">
+    <div
+      className="object-table-responsive-sort flex justify-end p-1.5"
+      data-object-table-responsive-sort=""
+    >
       <DropdownMenu open={open} onOpenChange={onOpenChange}>
         <DropdownMenuTrigger
           aria-label={model.triggerLabel}
           data-object-table-sort-control="compact"
           data-object-table-sort-owner={controlOwnerId}
           render={
-            <Button className="w-full justify-between" size="sm" type="button" variant="outline" />
+            <Button
+              className="w-52 max-w-full justify-between"
+              size="sm"
+              type="button"
+              variant="outline"
+            />
           }
         >
           <span className="truncate">{model.summary}</span>
           <SortIcon aria-hidden="true" data-icon="inline-end" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
+        <DropdownMenuContent align="end" className="w-64 max-w-[calc(100vw-1rem)]">
           <DropdownMenuGroup>
-            <DropdownMenuLabel>{model.summary}</DropdownMenuLabel>
+            <DropdownMenuLabel>{model.menuLabel}</DropdownMenuLabel>
             {model.actions.map((action) => {
               const ActionIcon = action.icon;
               return (
                 <DropdownMenuItem
+                  aria-label={action.ariaLabel}
                   data-object-table-sort-column={action.column}
                   data-object-table-sort-control="compact-item"
                   data-object-table-sort-owner={controlOwnerId}
@@ -57,7 +66,8 @@ export function ObjectTableResponsiveSortMenu({
                   onClick={() => void onSort(action.column)}
                 >
                   <ActionIcon aria-hidden="true" />
-                  {action.label}
+                  <span>{action.label}</span>
+                  <span className="ml-auto text-muted-foreground">{action.directionLabel}</span>
                 </DropdownMenuItem>
               );
             })}

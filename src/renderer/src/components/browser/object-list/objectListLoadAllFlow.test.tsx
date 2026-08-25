@@ -49,7 +49,7 @@ const staleContinuationCases = [
     firstRowText: "b.bin",
     clearUpdateTab: true,
     trigger: async (user: UserEvent) => {
-      await user.click(screen.getByRole("button", { name: "Sort by size" }));
+      await user.click(screen.getByRole("button", { name: "Sort by Size, ascending" }));
       const dialog = await screen.findByRole("dialog", { name: "Load All and Sort" });
       await user.click(within(dialog).getByRole("button", { name: "Load all and sort" }));
     },
@@ -86,7 +86,7 @@ describe("object list prefix load-all continuation", () => {
     await screen.findByText("b.bin");
     vi.mocked(api.updateTab).mockClear();
 
-    await user.click(screen.getByRole("button", { name: "Sort by size" }));
+    await user.click(screen.getByRole("button", { name: "Sort by Size, ascending" }));
     expect(await screen.findByText("Load All and Sort")).toBeInTheDocument();
     expect(api.updateTab).not.toHaveBeenCalledWith(
       expect.objectContaining({ sort: expect.anything() }),

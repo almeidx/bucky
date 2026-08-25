@@ -8,8 +8,10 @@ import {
 } from "./objectTableTypes.js";
 
 export interface ObjectTableResponsiveSortAction {
+  ariaLabel: string;
   column: ObjectTableSortColumn;
   direction: ObjectTableSortState["direction"];
+  directionLabel: string;
   icon: LucideIcon;
   label: string;
 }
@@ -17,6 +19,7 @@ export interface ObjectTableResponsiveSortAction {
 export interface ObjectTableResponsiveSortModel {
   actions: ObjectTableResponsiveSortAction[];
   icon: LucideIcon;
+  menuLabel: string;
   summary: string;
   triggerLabel: string;
 }
@@ -24,23 +27,28 @@ export interface ObjectTableResponsiveSortModel {
 export function buildObjectTableResponsiveSortModel(
   sort: ObjectTableSortState | undefined,
 ): ObjectTableResponsiveSortModel {
-  const summary = sort
-    ? `${OBJECT_TABLE_SORT_LABELS[sort.column]}, ${directionLabel(sort.direction)}`
-    : "Default order";
+  const summary = sort ? OBJECT_TABLE_SORT_LABELS[sort.column] : "Sort";
 
   return {
     actions: OBJECT_TABLE_SORT_COLUMNS.map((column) => {
       const nextSort = getNextObjectTableSort(sort, column);
+      const label = OBJECT_TABLE_SORT_LABELS[column];
+      const nextDirectionLabel = directionLabel(nextSort.direction);
       return {
+        ariaLabel: `Sort by ${label}, ${nextDirectionLabel.toLowerCase()}`,
         column,
         direction: nextSort.direction,
+        directionLabel: nextDirectionLabel,
         icon: directionIcon(nextSort.direction),
-        label: nextActionLabel(sort, column, nextSort.direction),
+        label,
       };
     }),
     icon: sort ? directionIcon(sort.direction) : ChevronsUpDown,
-    summary: `Sort: ${summary}`,
-    triggerLabel: `Sort objects. Current sort: ${summary}. Open sort actions.`,
+    menuLabel: "Sort by",
+    summary,
+    triggerLabel: sort
+      ? `Sort objects. Currently sorted by ${summary}, ${directionLabel(sort.direction).toLowerCase()}. Open sort menu.`
+      : "Sort objects. Open sort menu.",
   };
 }
 
@@ -49,17 +57,5 @@ function directionIcon(direction: ObjectTableSortState["direction"]): LucideIcon
 }
 
 function directionLabel(direction: ObjectTableSortState["direction"]): string {
-  return direction === "asc" ? "ascending" : "descending";
-}
-
-function nextActionLabel(
-  sort: ObjectTableSortState | undefined,
-  column: ObjectTableSortColumn,
-  direction: ObjectTableSortState["direction"],
-): string {
-  const columnLabel = OBJECT_TABLE_SORT_LABELS[column];
-  const nextDirectionLabel = directionLabel(direction);
-  return sort?.column === column
-    ? `Reverse ${columnLabel} to ${nextDirectionLabel}`
-    : `Sort ${columnLabel} ${nextDirectionLabel}`;
+  return direction === "asc" ? "Ascending" : "Descending";
 }

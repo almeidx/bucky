@@ -62,7 +62,9 @@ describe("ObjectTableGridTable", () => {
       activeCellElementId,
     );
     expect(screen.getByRole("columnheader", { name: "Name" })).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Sort by name" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Sort by Name, ascending" }),
+    ).not.toBeInTheDocument();
     expect(screen.getByText("app.log")).toBeVisible();
     expect(container.querySelector("thead")).toHaveAttribute("data-slot", "table-header");
     expect(container.querySelector("tbody")).toHaveAttribute("data-slot", "table-body");
@@ -97,7 +99,9 @@ describe("ObjectTableGridTable", () => {
 
     expect(container.querySelector("table")).toHaveAttribute("role", "presentation");
     expect(container.querySelector("thead")).toHaveAttribute("role", "presentation");
-    expect(within(container).getByRole("button", { name: "Sort by name" })).toBeVisible();
+    expect(
+      within(container).getByRole("button", { name: "Sort by Name, ascending" }),
+    ).toBeVisible();
     expect(within(container).queryByRole("columnheader")).not.toBeInTheDocument();
   });
 

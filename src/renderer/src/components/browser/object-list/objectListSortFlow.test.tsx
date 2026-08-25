@@ -17,7 +17,7 @@ describe("object list sort flow", () => {
     vi.mocked(api.updateTab).mockClear();
     vi.mocked(api.listPrefix).mockClear();
 
-    await user.click(screen.getByRole("button", { name: "Sort by size" }));
+    await user.click(screen.getByRole("button", { name: "Sort by Size, ascending" }));
 
     await waitFor(() =>
       expect(api.updateTab).toHaveBeenLastCalledWith(
@@ -32,7 +32,7 @@ describe("object list sort flow", () => {
       readme.compareDocumentPosition(manifest) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
 
-    await user.click(screen.getByRole("button", { name: "Sort by size" }));
+    await user.click(screen.getByRole("button", { name: "Sort by Size, descending" }));
 
     await waitFor(() =>
       expect(api.updateTab).toHaveBeenLastCalledWith(
@@ -61,7 +61,7 @@ describe("object list sort flow", () => {
     vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
     process.on("unhandledRejection", onUnhandled);
     try {
-      await user.click(screen.getByRole("button", { name: "Sort by size" }));
+      await user.click(screen.getByRole("button", { name: "Sort by Size, ascending" }));
 
       await waitFor(() =>
         expect(api.updateTab).toHaveBeenLastCalledWith(

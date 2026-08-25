@@ -79,8 +79,8 @@ describe("object list table a11y state", () => {
         .map((header) => header.getAttribute("aria-colindex")),
     ).toEqual(["1", "2", "3", "4"]);
 
-    for (const label of ["name", "type", "size", "last modified"]) {
-      expect(screen.getByRole("button", { name: `Sort by ${label}` })).toBeVisible();
+    for (const label of ["Name", "Type", "Size", "Last modified"]) {
+      expect(screen.getByRole("button", { name: `Sort by ${label}, ascending` })).toBeVisible();
     }
     expect(within(objectList).queryByRole("button")).not.toBeInTheDocument();
     expect(within(objectList).queryByRole("button", { name: "Sort by lastModified" })).toBeNull();
@@ -89,7 +89,7 @@ describe("object list table a11y state", () => {
     expect(within(objectList).queryByText("Storage class")).not.toBeInTheDocument();
 
     vi.mocked(api.updateTab).mockClear();
-    await user.click(screen.getByRole("button", { name: "Sort by last modified" }));
+    await user.click(screen.getByRole("button", { name: "Sort by Last modified, ascending" }));
 
     await waitFor(() =>
       expect(api.updateTab).toHaveBeenLastCalledWith(
