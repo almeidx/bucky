@@ -1,5 +1,6 @@
 import type { BrowseTabState } from "../../../../../shared/types.js";
 import type { ObjectPageState } from "../../../state/objectPageStore.js";
+import { REFRESHING_OBJECTS_STATUS } from "../../../app/prefixes/prefixRefreshState.js";
 
 export type BrowserEmptyStateModel =
   | {
@@ -56,7 +57,7 @@ export function canRefreshBrowserEmptyState(
 ): boolean {
   return (
     Boolean(activeTab?.connectionId && activeTab.bucket) &&
-    !page.loading &&
+    (!page.loading || page.status === REFRESHING_OBJECTS_STATUS) &&
     page.rows.length === 0 &&
     page.status !== "End of prefix."
   );

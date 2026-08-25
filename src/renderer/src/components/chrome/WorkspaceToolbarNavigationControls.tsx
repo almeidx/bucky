@@ -6,11 +6,12 @@ import {
   FolderPlus,
   RefreshCw,
   Upload,
+  X,
 } from "lucide-react";
 import type { ReactElement } from "react";
-import { cn } from "../../lib/utils.js";
 import { Button } from "../ui/button.js";
 import { ButtonGroup } from "../ui/button-group.js";
+import { Spinner } from "../ui/spinner.js";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.js";
 import type { WorkspaceToolbarModel } from "./workspaceToolbarModel.js";
 import type { WorkspaceToolbarProps } from "./workspaceTopBarTypes.js";
@@ -107,32 +108,47 @@ export function WorkspaceToolbarNavigationControls({
           <TooltipContent>{model.upButton.tooltip}</TooltipContent>
         </Tooltip>
       </ButtonGroup>
-      {showSecondaryActions && (
-        <>
-          <Tooltip>
-            <TooltipTrigger
-              data-slot="button"
-              render={
-                <Button
-                  aria-label={model.refreshButton.ariaLabel}
-                  className={FOCUSABLE_DISABLED_BUTTON_CLASS_NAME}
-                  data-workspace-toolbar-control="refresh"
-                  disabled={model.refreshButton.disabled}
-                  focusableWhenDisabled
-                  onClick={onRefresh}
-                  size="icon-lg"
-                  type="button"
-                  variant="outline"
-                />
-              }
-            >
-              <RefreshCw
-                className={cn(model.refreshButton.refreshing && "motion-safe:animate-spin")}
+      <Tooltip>
+        <TooltipTrigger
+          data-slot="button"
+          render={
+            <Button
+              aria-busy={model.refreshButton.busy}
+              aria-label={model.refreshButton.ariaLabel}
+              className={FOCUSABLE_DISABLED_BUTTON_CLASS_NAME}
+              data-workspace-toolbar-control="refresh"
+              disabled={model.refreshButton.disabled}
+              focusableWhenDisabled
+              onClick={onRefresh}
+              size="icon-lg"
+              type="button"
+              variant="outline"
+            />
+          }
+        >
+          {model.refreshButton.cancelable ? (
+            <>
+              <Spinner
+                aria-hidden="true"
+                className="group-focus-visible/button:hidden group-hover/button:hidden"
                 data-icon="inline-start"
               />
-            </TooltipTrigger>
-            <TooltipContent>{model.refreshButton.tooltip}</TooltipContent>
-          </Tooltip>
+              <X
+                aria-hidden="true"
+                className="hidden group-focus-visible/button:block group-hover/button:block"
+                data-icon="inline-start"
+              />
+            </>
+          ) : model.refreshButton.busy ? (
+            <Spinner aria-hidden="true" data-icon="inline-start" />
+          ) : (
+            <RefreshCw data-icon="inline-start" />
+          )}
+        </TooltipTrigger>
+        <TooltipContent>{model.refreshButton.tooltip}</TooltipContent>
+      </Tooltip>
+      {showSecondaryActions && (
+        <>
           <Tooltip>
             <TooltipTrigger
               data-slot="button"

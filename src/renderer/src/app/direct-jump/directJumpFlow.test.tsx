@@ -310,7 +310,7 @@ describe("direct jump flow", () => {
       vi.mocked(api.listPrefix).mockImplementationOnce(() => refreshGate.promise);
       vi.mocked(api.updateTab).mockClear();
 
-      await user.click(screen.getByRole("button", { name: "Refresh" }));
+      await user.click(screen.getByRole("button", { name: "Refresh objects" }));
       await waitFor(() => expect(api.listPrefix).toHaveBeenCalledTimes(1));
       await user.type(pathInput, "logs/{Enter}");
 

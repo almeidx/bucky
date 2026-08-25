@@ -68,7 +68,7 @@ export async function handlePrefixRefreshSuccess({
     if (!pageListRequests.isCurrentPageListRequest(cancelState)) {
       return;
     }
-    setObjectPage((current) => prefixStateUpdateFailedObjectPage(current, error));
+    setObjectPage((current) => prefixStateUpdateFailedObjectPage(current, error, "refresh"));
     return;
   }
   if (!pageListRequests.isCurrentPageListRequest(cancelState)) {

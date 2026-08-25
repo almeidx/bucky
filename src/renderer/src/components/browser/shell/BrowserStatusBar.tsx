@@ -6,6 +6,7 @@ import { Button } from "#components/ui/button";
 import { Item, ItemActions, ItemContent, ItemDescription } from "#components/ui/item";
 import { Separator } from "#components/ui/separator";
 import { Spinner } from "#components/ui/spinner";
+import { Tooltip, TooltipContent, TooltipTrigger } from "#components/ui/tooltip";
 import { buildBrowserStatusBarModel } from "./browserStatusBarModel.js";
 
 interface BrowserStatusBarProps {
@@ -32,9 +33,13 @@ export function BrowserStatusBar({
     selectedRowCount,
     statusLocation,
   });
-
   return (
     <footer aria-label="Browser status" className="statusbar">
+      {statusBar.announcement && (
+        <output aria-atomic="true" aria-live="polite" className="sr-only">
+          {statusBar.announcement}
+        </output>
+      )}
       <Separator />
       <Item className="statusbar-content min-w-0 flex-nowrap" size="xs">
         <ItemContent className="statusbar-group min-w-0 flex-row items-center">
@@ -49,13 +54,24 @@ export function BrowserStatusBar({
                 >
                   {item.label}
                 </Badge>
+              ) : item.key === "status" ? (
+                <Tooltip>
+                  <TooltipTrigger
+                    data-slot="item-description"
+                    render={
+                      <ItemDescription
+                        aria-atomic="true"
+                        aria-live="polite"
+                        className="min-w-0 truncate"
+                      />
+                    }
+                  >
+                    {item.label}
+                  </TooltipTrigger>
+                  <TooltipContent>{item.label}</TooltipContent>
+                </Tooltip>
               ) : (
-                <ItemDescription
-                  aria-live={item.key === "status" ? "polite" : undefined}
-                  className="min-w-0 truncate"
-                >
-                  {item.label}
-                </ItemDescription>
+                <ItemDescription className="min-w-0 truncate">{item.label}</ItemDescription>
               )}
             </Fragment>
           ))}
@@ -71,7 +87,9 @@ export function BrowserStatusBar({
                 type="button"
                 variant="outline"
               >
-                {statusBar.pageListCancelButton.disabled && <Spinner data-icon="inline-start" />}
+                {statusBar.pageListCancelButton.disabled && (
+                  <Spinner aria-hidden="true" data-icon="inline-start" />
+                )}
                 {statusBar.pageListCancelButton.label}
               </Button>
             )}
@@ -84,7 +102,9 @@ export function BrowserStatusBar({
                 type="button"
                 variant="outline"
               >
-                {statusBar.loadAllCancelButton.disabled && <Spinner data-icon="inline-start" />}
+                {statusBar.loadAllCancelButton.disabled && (
+                  <Spinner aria-hidden="true" data-icon="inline-start" />
+                )}
                 {statusBar.loadAllCancelButton.label}
               </Button>
             )}

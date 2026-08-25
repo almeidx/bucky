@@ -10,10 +10,15 @@ export function cancelingPageListObjectPage(
   current: ObjectPageState,
   cancelState: PageListCancelState,
 ): ObjectPageState {
+  const refreshingExistingRows = cancelState.kind === "refresh" && current.rows.length > 0;
   return {
     ...current,
     status:
-      cancelState.kind === "prefetch" ? "Canceling next page load." : "Canceling prefix load.",
+      cancelState.kind === "prefetch"
+        ? "Canceling next page load."
+        : refreshingExistingRows
+          ? "Canceling refresh."
+          : "Canceling prefix load.",
   };
 }
 
@@ -32,10 +37,16 @@ export function canceledPageListObjectPage(
   current: ObjectPageState,
   cancelState: PageListCancelState,
 ): ObjectPageState {
+  const refreshingExistingRows = cancelState.kind === "refresh" && current.rows.length > 0;
   return {
     ...current,
     loading: false,
-    status: cancelState.kind === "prefetch" ? "Next page load canceled." : "Prefix load canceled.",
+    status:
+      cancelState.kind === "prefetch"
+        ? "Next page load canceled."
+        : refreshingExistingRows
+          ? "Refresh canceled."
+          : "Prefix load canceled.",
   };
 }
 

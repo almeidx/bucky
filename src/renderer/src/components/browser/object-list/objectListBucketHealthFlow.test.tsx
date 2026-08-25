@@ -90,7 +90,7 @@ const bucketHealthOperations = [
       return {
         listPrefix,
         triggerLoad: async () => {
-          fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+          fireEvent.click(screen.getByRole("button", { name: "Refresh objects" }));
         },
       };
     },
@@ -187,7 +187,7 @@ describe("object list bucket health flow", () => {
 
     expect(await screen.findByText("manifest.json")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    fireEvent.click(screen.getByRole("button", { name: "Refresh objects" }));
 
     expect(await screen.findAllByText("The provider is slowing requests down.")).not.toHaveLength(
       0,

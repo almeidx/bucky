@@ -145,6 +145,7 @@ describe("app controller surface action input builders", () => {
 
     expect(Object.keys(input).sort()).toEqual([
       "activateTab",
+      "cancelPageListRequest",
       "closeTab",
       "closeTabFromAuxClick",
       "creatingNewTab",

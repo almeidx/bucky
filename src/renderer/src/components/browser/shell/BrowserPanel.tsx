@@ -1,4 +1,11 @@
-import type { KeyboardEvent, MouseEvent, ReactElement, RefObject } from "react";
+import {
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactElement,
+  type RefObject,
+  useEffect,
+  useRef,
+} from "react";
 import type { ObjectRow } from "../../../../../shared/types.js";
 import { useObjectPageState } from "../../../state/objectPageStore.js";
 import type { BrowserEmptyStateModel } from "./browserViewEmptyState.js";
@@ -59,9 +66,25 @@ export function BrowserPanel({
   onSort,
 }: BrowserPanelProps): ReactElement {
   const page = useObjectPageState();
+  const restoreTableFocusRef = useRef(false);
+
+  useEffect(() => {
+    if (page.loading || !restoreTableFocusRef.current) {
+      return;
+    }
+    restoreTableFocusRef.current = false;
+    if (page.rows.length > 0) {
+      focusedTableRef.current?.querySelector<HTMLElement>('[role="grid"]')?.focus();
+    }
+  }, [focusedTableRef, page.loading, page.rows.length]);
+
+  function refreshEmptyState(): void {
+    restoreTableFocusRef.current = true;
+    onRefresh();
+  }
 
   return (
-    <section aria-busy={page.loading} className="browser-panel" data-object-shortcut-scope>
+    <section className="browser-panel" data-object-shortcut-scope>
       <ObjectTable
         activeRowElementId={activeRowElementId}
         canRefreshEmptyState={canRefreshEmptyState}
@@ -75,7 +98,7 @@ export function BrowserPanel({
         sort={tableSort}
         onKeyDown={onKeyDown}
         onOpenRow={onOpenRow}
-        onRefresh={onRefresh}
+        onRefresh={refreshEmptyState}
         onRowAuxClick={onRowAuxClick}
         onRowContextMenu={onRowContextMenu}
         onRowSelect={onRowSelect}

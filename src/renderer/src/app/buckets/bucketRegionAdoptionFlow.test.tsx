@@ -510,7 +510,7 @@ describe("bucket region adoption flow", () => {
     });
 
     expect(await screen.findByText("manifest.json")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    await user.click(screen.getByRole("button", { name: "Refresh objects" }));
 
     expect(
       await screen.findAllByText("The bucket appears to live in a different region."),

@@ -56,10 +56,11 @@ describe("workspaceToolbarModel", () => {
       },
       pathValue: "logs/",
       refreshButton: {
-        ariaLabel: "Refresh",
+        ariaLabel: "Refresh objects",
+        busy: false,
+        cancelable: false,
         disabled: false,
-        refreshing: false,
-        tooltip: "Refresh",
+        tooltip: "Refresh objects",
       },
       transferButton: {
         ariaLabel: "Toggle transfers",
@@ -130,10 +131,11 @@ describe("workspaceToolbarModel", () => {
         transferDrawerOpen: false,
       }).refreshButton,
     ).toEqual({
-      ariaLabel: "Refresh",
-      disabled: true,
-      refreshing: true,
-      tooltip: "Refresh",
+      ariaLabel: "Cancel refresh",
+      busy: true,
+      cancelable: true,
+      disabled: false,
+      tooltip: "Cancel refresh",
     });
 
     expect(
@@ -143,16 +145,13 @@ describe("workspaceToolbarModel", () => {
         pageListRequest: { canceling: true, kind: "refresh", requestId: "prefix-1" },
         transferDrawerOpen: false,
       }).refreshButton,
-    ).toMatchObject({ disabled: true, refreshing: false });
-
-    expect(
-      buildWorkspaceToolbarModel({
-        activeTab: tab,
-        inspectorOpen: false,
-        pageListRequest: { canceling: false, kind: "prefetch", requestId: "prefetch-2" },
-        transferDrawerOpen: false,
-      }).refreshButton,
-    ).toMatchObject({ disabled: false, refreshing: false });
+    ).toMatchObject({
+      ariaLabel: "Canceling refresh",
+      busy: true,
+      cancelable: false,
+      disabled: true,
+      tooltip: "Canceling refresh",
+    });
 
     expect(
       buildWorkspaceToolbarModel({
@@ -162,10 +161,24 @@ describe("workspaceToolbarModel", () => {
           allowRefreshSupersession: true,
           canceling: false,
           kind: "refresh",
-          requestId: "prefix-3",
+          requestId: "startup-1",
         },
         transferDrawerOpen: false,
       }).refreshButton,
-    ).toMatchObject({ disabled: false, refreshing: true });
+    ).toMatchObject({
+      ariaLabel: "Refresh objects",
+      busy: true,
+      cancelable: false,
+      disabled: false,
+    });
+
+    expect(
+      buildWorkspaceToolbarModel({
+        activeTab: tab,
+        inspectorOpen: false,
+        pageListRequest: { canceling: false, kind: "prefetch", requestId: "prefetch-2" },
+        transferDrawerOpen: false,
+      }).refreshButton,
+    ).toMatchObject({ busy: false, cancelable: false, disabled: false });
   });
 });

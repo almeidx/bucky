@@ -4,10 +4,7 @@ import type {
   RendererSnapshot,
 } from "../../../../shared/types.js";
 import type { PageListCancelState } from "../request-guards/requestGuards.js";
-import {
-  loadingPrefixObjectPage,
-  refreshedPrefixObjectPage,
-} from "../prefixes/prefixRefreshState.js";
+import { refreshedPrefixObjectPage } from "../prefixes/prefixRefreshState.js";
 import {
   isStartupPrefixSourceActive,
   showStaleStartupPrefixStatus,
@@ -19,7 +16,7 @@ import type { StartupPrefixRunnerDependencies } from "./startupPrefixRunnerTypes
 export function startStartupPrefixLoading({
   setObjectPage,
 }: Pick<StartupPrefixRunnerDependencies, "setObjectPage">): void {
-  setObjectPage(loadingPrefixObjectPage);
+  setObjectPage((current) => ({ ...current, loading: true, status: "Loading prefix." }));
 }
 
 export async function handleStartupPrefixLoadSuccess({

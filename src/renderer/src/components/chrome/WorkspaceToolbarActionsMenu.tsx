@@ -4,12 +4,10 @@ import {
   FilePlus2,
   FolderPlus,
   PanelRight,
-  RefreshCw,
   TerminalSquare,
   Upload,
 } from "lucide-react";
 import type { ReactElement } from "react";
-import { cn } from "../../lib/utils.js";
 import { themeModeLabel, useThemeMode } from "../../state/themeModeStore.js";
 import { Button } from "../ui/button.js";
 import {
@@ -33,10 +31,9 @@ import type { WorkspaceToolbarProps } from "./workspaceTopBarTypes.js";
 interface WorkspaceToolbarActionsMenuProps {
   model: Pick<
     WorkspaceToolbarModel,
-    "createButton" | "inspectorButton" | "refreshButton" | "transferButton" | "uploadButton"
+    "createButton" | "inspectorButton" | "transferButton" | "uploadButton"
   >;
   onOpenDiagnostics: WorkspaceToolbarProps["onOpenDiagnostics"];
-  onRefresh: WorkspaceToolbarProps["onRefresh"];
   onNewFolder: WorkspaceToolbarProps["onNewFolder"];
   onNewTextFile: WorkspaceToolbarProps["onNewTextFile"];
   onToggleInspector: WorkspaceToolbarProps["onToggleInspector"];
@@ -47,7 +44,6 @@ interface WorkspaceToolbarActionsMenuProps {
 export function WorkspaceToolbarActionsMenu({
   model,
   onOpenDiagnostics,
-  onRefresh,
   onNewFolder,
   onNewTextFile,
   onToggleInspector,
@@ -75,16 +71,6 @@ export function WorkspaceToolbarActionsMenu({
       <DropdownMenuContent align="end">
         <DropdownMenuGroup>
           <DropdownMenuLabel>Workspace actions</DropdownMenuLabel>
-          <DropdownMenuItem
-            data-workspace-toolbar-control="refresh"
-            disabled={model.refreshButton.disabled}
-            onClick={onRefresh}
-          >
-            <RefreshCw
-              className={cn(model.refreshButton.refreshing && "motion-safe:animate-spin")}
-            />
-            Refresh
-          </DropdownMenuItem>
           <DropdownMenuItem
             data-workspace-toolbar-control="upload"
             disabled={model.uploadButton.disabled}

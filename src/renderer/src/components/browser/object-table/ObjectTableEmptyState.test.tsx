@@ -39,11 +39,8 @@ describe("ObjectTableEmptyState", () => {
     );
 
     expect(screen.queryByRole("button", { name: "Refresh objects" })).not.toBeInTheDocument();
-    expect(screen.getByRole("status", { name: "Loading objects" })).toHaveAttribute(
-      "data-slot",
-      "spinner",
-    );
-    expect(screen.getByText("Loading objects")).toHaveAttribute("data-slot", "empty-title");
+    expect(screen.queryByRole("status", { name: "Loading objects" })).not.toBeInTheDocument();
+    expect(screen.getByText("Loading objects")).toBeVisible();
   });
 
   it("uses the stock empty title and description for zero loaded-row filter matches", () => {

@@ -122,7 +122,7 @@ const softCeilingEntryPoints = [
       const user = userEvent.setup();
 
       await screen.findByText("initial.log");
-      await user.click(screen.getByRole("button", { name: "Refresh" }));
+      await user.click(screen.getByRole("button", { name: "Refresh objects" }));
       await screen.findByText("Row Soft Ceiling");
       return { api, listPrefix, user };
     },

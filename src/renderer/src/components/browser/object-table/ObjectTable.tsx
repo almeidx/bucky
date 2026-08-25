@@ -95,6 +95,7 @@ export function ObjectTable({
     <ObjectTableGrid
       activeRowElementId={activeRowElementId}
       activeRowRendered={virtualizer.activeRowRendered}
+      busy={loading}
       emptyState={
         rows.length === 0 ? (
           <ObjectTableEmptyState

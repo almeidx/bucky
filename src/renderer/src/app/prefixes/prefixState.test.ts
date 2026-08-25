@@ -24,6 +24,7 @@ import {
 } from "./prefixPrefetchState.js";
 import {
   loadingPrefixObjectPage,
+  REFRESHING_OBJECTS_STATUS,
   prefixRefreshFailureState,
   prefixRefreshOptions,
   prefixStateUpdateFailedObjectPage,
@@ -85,7 +86,7 @@ describe("prefixRefreshState", () => {
     expect(loadingPrefixObjectPage(objectPage({ rows: [docsRow] }))).toEqual({
       ...objectPage({ rows: [docsRow] }),
       loading: true,
-      status: "Loading prefix.",
+      status: REFRESHING_OBJECTS_STATUS,
     });
   });
 
@@ -224,7 +225,7 @@ describe("prefix page list failure states", () => {
   it.each([
     {
       builder: prefixRefreshFailureState,
-      fallbackStatus: "Prefix load failed.",
+      fallbackStatus: "Refresh failed.",
       message: "Provider denied list.",
       name: "refresh",
     },

@@ -13,12 +13,14 @@ import type { LayoutActions } from "./useLayoutActions.js";
 import type { TabLifecycleActions } from "./useTabLifecycleActions.js";
 import { clearFilterDraft, filterDraftStore } from "../../state/filterDraftStore.js";
 import { getRendererActiveTab, useRendererActiveTabId } from "../../state/rendererSnapshotStore.js";
+import { requestLifecycleStore } from "../../state/requestLifecycleStore.js";
 
 export interface WorkspaceTopBarActionsOptions {
   activateTab: TabLifecycleActions["activateTab"];
   closeTab: TabLifecycleActions["closeTab"];
   closeTabFromAuxClick: TabLifecycleActions["closeTabFromAuxClick"];
   creatingNewTab: TabLifecycleActions["creatingNewTab"];
+  cancelPageListRequest: PrefixPageListActions["cancelPageListRequest"];
   jumpPath: DirectJumpActions["jumpPath"];
   navigateHistory: BrowserNavigationActions["navigateHistory"];
   navigateUp: BrowserNavigationActions["navigateUp"];
@@ -56,6 +58,7 @@ export interface WorkspaceTopBarActions {
 
 export function useWorkspaceTopBarActions({
   activateTab,
+  cancelPageListRequest,
   closeTab,
   closeTabFromAuxClick,
   creatingNewTab,
@@ -139,6 +142,13 @@ export function useWorkspaceTopBarActions({
     onOpenDiagnostics: () => void setDiagnosticsOpen(true),
     onPathSubmit: jumpPath,
     onRefresh: () => {
+      const pageListRequest = requestLifecycleStore.state.pageListRequest;
+      if (pageListRequest?.kind === "refresh" && !pageListRequest.allowRefreshSupersession) {
+        if (!pageListRequest.canceling) {
+          cancelPageListRequest();
+        }
+        return;
+      }
       const activeTab = getRendererActiveTab();
       if (activeTab) {
         void refreshPrefix(activeTab);
