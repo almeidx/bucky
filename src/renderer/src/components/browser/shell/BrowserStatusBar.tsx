@@ -52,8 +52,8 @@ export function BrowserStatusBar({
         </output>
       )}
       <Separator />
-      <Item className="statusbar-content min-w-0 lg:flex-nowrap" size="xs">
-        <ItemContent className="statusbar-group min-w-0 basis-full! flex-row items-center lg:basis-auto!">
+      <Item className="statusbar-content min-w-0 flex-nowrap" size="xs">
+        <ItemContent className="statusbar-group min-w-0 flex-row items-center">
           {statusBar.summaryItems.map((item, index) => (
             <Fragment key={item.key}>
               {index > 0 && <Separator orientation="vertical" />}
@@ -102,7 +102,7 @@ export function BrowserStatusBar({
                 data-object-table-continuation=""
               >
                 {loadingMore && <Spinner aria-hidden="true" />}
-                <span className="min-w-0">{continuationMessage}</span>
+                <span className="min-w-0 truncate">{continuationMessage}</span>
               </ItemDescription>
             </>
           )}
@@ -160,7 +160,7 @@ export function BrowserStatusBar({
             )}
           </ItemActions>
         )}
-        <ItemContent className="statusbar-context ml-auto min-w-0 flex-row items-center justify-end">
+        <ItemContent className="statusbar-context min-w-0 flex-none flex-row items-center justify-end">
           {statusBar.contextItems.map((item, index) => (
             <Fragment key={item.key}>
               {index > 0 && <Separator orientation="vertical" />}
