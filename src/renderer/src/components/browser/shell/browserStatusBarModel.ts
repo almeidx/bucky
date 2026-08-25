@@ -1,4 +1,5 @@
 import { formatItemCount, formatSelectionCount } from "../../../formatters.js";
+import { isResolvingFieldDirectJumpObjectPage } from "../../../app/direct-jump/directJumpState.js";
 import type { ObjectPageState } from "../../../state/objectPageStore.js";
 import type {
   LoadAllRequestState,
@@ -27,7 +28,7 @@ export interface BrowserStatusBarModelOptions {
   loadAllRequest?: LoadAllRequestState;
   page: Pick<
     ObjectPageState,
-    "continuationMessage" | "isTruncated" | "loading" | "rows" | "status"
+    "continuationMessage" | "directJumpFeedback" | "isTruncated" | "loading" | "rows" | "status"
   >;
   pageListRequest?: PageListRequestState;
   selectedRowCount: number;
@@ -41,7 +42,8 @@ export function buildBrowserStatusBarModel({
   selectedRowCount,
   statusLocation,
 }: BrowserStatusBarModelOptions): BrowserStatusBarModel {
-  const loadingWithoutRows = page.loading && page.rows.length === 0;
+  const resolvingDirectJump = isResolvingFieldDirectJumpObjectPage(page);
+  const loadingWithoutRows = page.loading && page.rows.length === 0 && !resolvingDirectJump;
   const refreshingExistingRows = pageListRequest?.kind === "refresh" && page.rows.length > 0;
   const prefetching = pageListRequest?.kind === "prefetch";
   const continuationActive = prefetching || page.status === page.continuationMessage;
@@ -52,7 +54,7 @@ export function buildBrowserStatusBarModel({
   return {
     announcement: refreshingExistingRows || activeLoadAllProgress ? page.status : undefined,
     contextItems: [
-      ...(page.rows.length === 0 && !refreshingExistingRows
+      ...(page.rows.length === 0 && !refreshingExistingRows && !resolvingDirectJump
         ? [
             {
               key: "truncation",
@@ -76,7 +78,10 @@ export function buildBrowserStatusBarModel({
         label: loadingWithoutRows ? "Loading items" : formatItemCount(page.rows.length),
       },
       { key: "selection", label: formatSelectionCount(selectedRowCount) },
-      ...(refreshingExistingRows || continuationActive || activeLoadAllProgress
+      ...(refreshingExistingRows ||
+      continuationActive ||
+      activeLoadAllProgress ||
+      resolvingDirectJump
         ? []
         : [{ key: "status", label: page.status }]),
     ],

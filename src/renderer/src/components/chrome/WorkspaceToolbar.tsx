@@ -71,7 +71,7 @@ export function WorkspaceToolbar({
     <div
       aria-label="Object browser"
       className={cn(
-        "grid min-w-0 items-center gap-2",
+        "grid min-w-0 items-start gap-2",
         compact
           ? "grid-cols-[auto_minmax(0,1fr)_auto]"
           : "grid-cols-[auto_minmax(0,1fr)] xl:grid-cols-[auto_minmax(0,1fr)_minmax(200px,320px)_auto_auto]",
@@ -92,23 +92,32 @@ export function WorkspaceToolbar({
           showSecondaryActions={!compact}
         />
       </div>
-      <PathBar inputRef={pathInputRef} value={model.pathValue} onSubmit={onPathSubmit} />
-      {compact && (
-        <WorkspaceToolbarActionsMenu
-          model={model}
-          onOpenDiagnostics={onOpenDiagnostics}
-          onNewFolder={onNewFolder}
-          onNewTextFile={onNewTextFile}
-          onToggleInspector={onToggleInspector}
-          onToggleTransfers={onToggleTransfers}
-          onUpload={onUpload}
+      <div className={cn("min-w-0 pr-0.5 xl:pr-0", compact && "col-span-3 row-start-2")}>
+        <PathBar
+          contextKey={model.pathContextKey}
+          inputRef={pathInputRef}
+          value={model.pathValue}
+          onSubmit={onPathSubmit}
         />
+      </div>
+      {compact && (
+        <div className="col-start-3 row-start-1">
+          <WorkspaceToolbarActionsMenu
+            model={model}
+            onOpenDiagnostics={onOpenDiagnostics}
+            onNewFolder={onNewFolder}
+            onNewTextFile={onNewTextFile}
+            onToggleInspector={onToggleInspector}
+            onToggleTransfers={onToggleTransfers}
+            onUpload={onUpload}
+          />
+        </div>
       )}
       <div
         className={cn(
           "grid min-w-0 items-center gap-2",
           compact
-            ? "col-span-3 grid-cols-1 min-[640px]:grid-cols-[minmax(0,1fr)_auto]"
+            ? "col-span-3 row-start-3 grid-cols-1 min-[640px]:grid-cols-[minmax(0,1fr)_auto]"
             : "col-span-2 grid-cols-[minmax(0,1fr)_auto_auto] xl:contents",
         )}
       >

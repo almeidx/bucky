@@ -1,11 +1,17 @@
 import { createStore, useSelector } from "@tanstack/react-store";
 import type { ObjectRow } from "../../../shared/types.js";
 
+export const DIRECT_JUMP_RESOLVING_STATUS = "Resolving path.";
+
 export interface ObjectPageState {
   rows: ObjectRow[];
   continuationToken?: string;
   continuationMessage?: string;
   continuationStatus?: "failed" | "row-ceiling";
+  directJumpFeedback?: "field" | "page";
+  directJumpFieldError?: string;
+  directJumpPreviousStatus?: string;
+  directJumpSubmittedValue?: string;
   isTruncated: boolean;
   loading: boolean;
   status: string;
@@ -68,4 +74,19 @@ export function useObjectPageFullyLoaded(): boolean {
 
 export function useObjectPageIsTruncated(): boolean {
   return useSelector(objectPageStore, (state) => state.isTruncated);
+}
+
+export function useObjectPageFieldDirectJumpFeedback(): {
+  error?: string;
+  loading: boolean;
+  submittedValue?: string;
+} {
+  const target = useSelector(objectPageStore, (state) => state.directJumpFeedback);
+  const error = useSelector(objectPageStore, (state) => state.directJumpFieldError);
+  const loading = useSelector(objectPageStore, (state) => state.loading);
+  const status = useSelector(objectPageStore, (state) => state.status);
+  const submittedValue = useSelector(objectPageStore, (state) => state.directJumpSubmittedValue);
+  return target === "field"
+    ? { error, loading: loading && status === DIRECT_JUMP_RESOLVING_STATUS, submittedValue }
+    : { error: undefined, loading: false, submittedValue: undefined };
 }

@@ -7,6 +7,7 @@ export interface WorkspaceToolbarModel {
   forwardButton: WorkspaceToolbarButtonModel;
   inspectorButton: WorkspaceToolbarToggleButtonModel;
   createButton: WorkspaceToolbarButtonModel;
+  pathContextKey?: BrowseTabState["id"];
   pathValue: string;
   refreshButton: WorkspaceToolbarRefreshButtonModel;
   transferButton: WorkspaceToolbarToggleButtonModel;
@@ -68,6 +69,7 @@ export function buildWorkspaceToolbarModel({
       disabled: !activeTab?.connectionId || !activeTab.bucket,
       tooltip: "Create folder or text file",
     },
+    pathContextKey: activeTab?.id,
     pathValue: activeTab?.prefix ?? "",
     refreshButton: {
       ariaLabel: refreshRequest?.canceling

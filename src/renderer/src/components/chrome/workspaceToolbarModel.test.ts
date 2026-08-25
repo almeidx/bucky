@@ -54,6 +54,7 @@ describe("workspaceToolbarModel", () => {
         pressed: true,
         tooltip: "Hide inspector",
       },
+      pathContextKey: tab.id,
       pathValue: "logs/",
       refreshButton: {
         ariaLabel: "Refresh objects",

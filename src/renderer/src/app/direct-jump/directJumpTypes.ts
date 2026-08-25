@@ -13,11 +13,12 @@ import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
 import type { OptionalOpeningBucketUpdater } from "../../state/appUiStore.js";
 
 export interface DirectJumpRetryOptions {
+  feedbackTarget?: "field" | "page";
   regionAdoptionAttempted?: boolean;
 }
 
 export interface DirectJumpActions {
-  jumpPath(path: string): Promise<void>;
+  jumpPath(path: string, options?: DirectJumpRetryOptions): Promise<void>;
   jumpPathFromTab(
     tab: BrowseTabState,
     path: string,
@@ -57,7 +58,12 @@ export interface DirectJumpRunnerDependencies {
   promptForRegionAdoption(
     error: unknown,
     retryTab: BrowseTabState,
-    options?: { bucket?: string; retryPath?: string; regionAdoptionAttempted?: boolean },
+    options?: {
+      bucket?: string;
+      feedbackTarget?: "field" | "page";
+      retryPath?: string;
+      regionAdoptionAttempted?: boolean;
+    },
   ): boolean;
   setObjectPage(update: ObjectPageUpdater): void;
   setOpeningBucket(update: OptionalOpeningBucketUpdater): void;

@@ -55,6 +55,7 @@ export type RegionMismatchDialogState = DialogFeedbackState & {
   bucket: string;
   currentRegion?: string;
   correctRegion: string;
+  feedbackTarget?: "field" | "page";
   retryTab?: BrowseTabState;
   retryPath?: string;
 };

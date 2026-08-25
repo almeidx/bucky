@@ -8,6 +8,7 @@ import type {
   TabId,
 } from "../../../../shared/types.js";
 import type { DialogSource } from "../../state/dialogSources.js";
+import type { ObjectPageState } from "../../state/objectPageStore.js";
 import {
   STALE_DIRECT_JUMP_STATUS,
   directJumpFailurePlan,
@@ -96,77 +97,71 @@ describe("direct jump state", () => {
     });
 
     it("builds resolving, resolved, and stale object-page status updates", () => {
-      expect(
-        resolvingDirectJumpObjectPage({
-          fullyLoaded: true,
-          isTruncated: false,
-          loading: false,
-          rows: [objectRow],
-          status: "Ready.",
-        }),
-      ).toEqual({
+      const readyPage = {
         fullyLoaded: true,
         isTruncated: false,
-        loading: true,
+        loading: false,
         rows: [objectRow],
+        status: "Ready.",
+      } satisfies ObjectPageState;
+      const resolvingPage = resolvingDirectJumpObjectPage(readyPage, "field", "configs/");
+
+      expect(resolvingPage).toEqual({
+        ...readyPage,
+        continuationMessage: undefined,
+        continuationStatus: undefined,
+        directJumpFeedback: "field",
+        directJumpFieldError: undefined,
+        directJumpPreviousStatus: "Ready.",
+        directJumpSubmittedValue: "configs/",
+        loading: true,
         status: "Resolving path.",
       });
-      expect(
-        resolvedDirectJumpObjectPage({
-          fullyLoaded: true,
-          isTruncated: false,
-          loading: true,
-          rows: [objectRow],
-          status: "Resolving path.",
-        }),
-      ).toEqual({
-        fullyLoaded: true,
-        isTruncated: false,
-        loading: false,
-        rows: [objectRow],
-        status: "Path resolved.",
+      expect(resolvedDirectJumpObjectPage(resolvingPage)).toEqual({
+        ...readyPage,
+        continuationMessage: undefined,
+        continuationStatus: undefined,
       });
-      expect(
-        staleDirectJumpObjectPage({
-          fullyLoaded: false,
-          isTruncated: true,
-          loading: true,
-          rows: [objectRow],
-          status: "Resolving path.",
-        }),
-      ).toEqual({
-        fullyLoaded: false,
-        isTruncated: true,
+      expect(staleDirectJumpObjectPage(resolvingPage)).toEqual({
+        ...readyPage,
+        continuationMessage: undefined,
+        continuationStatus: undefined,
         loading: false,
-        rows: [objectRow],
         status: STALE_DIRECT_JUMP_STATUS,
       });
     });
 
     it("builds failed object-page status updates", () => {
-      expect(
-        failedDirectJumpObjectPage("Path jump failed.")({
-          fullyLoaded: true,
-          isTruncated: false,
-          loading: true,
-          rows: [objectRow],
-          status: "Resolving path.",
-        }),
-      ).toEqual({
+      const resolvingPage = resolvingDirectJumpObjectPage({
         fullyLoaded: true,
         isTruncated: false,
-        loading: false,
+        loading: true,
         rows: [objectRow],
+        status: "Ready.",
+      });
+      expect(failedDirectJumpObjectPage("Path jump failed.", false)(resolvingPage)).toMatchObject({
+        loading: false,
         status: "Path jump failed.",
       });
+      const fieldResolvingPage = resolvingDirectJumpObjectPage(
+        resolvingPage,
+        "field",
+        "restricted/",
+      );
       expect(
-        failedDirectJumpTabUpdateObjectPage(new Error("State store unavailable."))({
-          fullyLoaded: true,
-          isTruncated: false,
-          loading: true,
-          rows: [objectRow],
-          status: "Resolving path.",
-        }).status,
+        failedDirectJumpObjectPage("Path jump failed.", true)(fieldResolvingPage),
+      ).toMatchObject({
+        directJumpFeedback: "field",
+        directJumpFieldError: "Path jump failed.",
+        directJumpSubmittedValue: "restricted/",
+        loading: false,
+        status: "Ready.",
+      });
+      expect(
+        failedDirectJumpTabUpdateObjectPage(
+          new Error("State store unavailable."),
+          false,
+        )(resolvingPage).status,
       ).toBe("Path update failed: State store unavailable.");
     });
   });

@@ -56,7 +56,10 @@ describe("regionAdoptionActionRunner", () => {
   });
 
   it("retries the original direct path after successful region adoption", async () => {
-    const dialog = regionDialog({ retryPath: "s3://example-backups/logs/" });
+    const dialog = regionDialog({
+      feedbackTarget: "field",
+      retryPath: "s3://example-backups/logs/",
+    });
     const harness = createHarness({ dialog });
 
     await harness.actions.confirmRegionAdoption();
@@ -64,7 +67,7 @@ describe("regionAdoptionActionRunner", () => {
     expect(harness.jumpPathFromTab).toHaveBeenCalledWith(
       dialog.retryTab,
       "s3://example-backups/logs/",
-      retryOptions(),
+      { ...retryOptions(), feedbackTarget: "field" },
     );
     expect(harness.refreshPrefix).not.toHaveBeenCalled();
   });

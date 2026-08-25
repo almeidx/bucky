@@ -149,7 +149,7 @@ export function useWorkspaceTopBarActions({
     onNavigateUp: () => void navigateUp(),
     onNewTab: () => void openNewTab(),
     onOpenDiagnostics: () => void setDiagnosticsOpen(true),
-    onPathSubmit: jumpPath,
+    onPathSubmit: (value) => jumpPath(value, { feedbackTarget: "field" }),
     onRefresh: () => {
       const pageListRequest = requestLifecycleStore.state.pageListRequest;
       if (pageListRequest?.kind === "refresh" && !pageListRequest.allowRefreshSupersession) {

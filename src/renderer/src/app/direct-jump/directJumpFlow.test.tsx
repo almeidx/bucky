@@ -43,7 +43,8 @@ describe("direct jump flow", () => {
     it("submits direct S3 path jumps through the path bar", async () => {
       const { api, pathInput, user } = await renderDirectJumpPathInput();
 
-      await user.type(pathInput, "configs/{Enter}");
+      await user.type(pathInput, "configs/");
+      await user.click(screen.getByRole("button", { name: "Go to location" }));
 
       await waitFor(() =>
         expect(api.directJump).toHaveBeenCalledWith(connectionId, "example-backups", "configs/"),
@@ -76,7 +77,7 @@ describe("direct jump flow", () => {
           }),
         ),
       );
-      expect(await screen.findByText("Path resolved.")).toBeInTheDocument();
+      expect(screen.queryByText("Path resolved.")).not.toBeInTheDocument();
       expect(screen.getByText("manifest.json")).toBeInTheDocument();
     });
 
@@ -87,7 +88,12 @@ describe("direct jump flow", () => {
 
       await user.type(pathInput, "configs/{Enter}");
 
+      const submitButton = screen.getByRole("button", { name: "Go to location" });
       expect(await screen.findByText("Resolving path.")).toBeInTheDocument();
+      expect(submitButton).toHaveAttribute("aria-busy", "true");
+      expect(submitButton).toBeEnabled();
+      expect(pathInput).toBeEnabled();
+      expect(screen.getAllByText("Resolving path.")).toHaveLength(1);
 
       gate.resolve(configsResult());
 
@@ -97,6 +103,7 @@ describe("direct jump flow", () => {
         ),
       );
       expect(await screen.findByText("app.json")).toBeInTheDocument();
+      expect(submitButton).not.toHaveAttribute("aria-busy");
     });
   });
 
@@ -363,16 +370,44 @@ describe("direct jump flow", () => {
       fireEvent.submit(screen.getByRole("form", { name: "Path navigation" }));
 
       expect(await screen.findAllByText("The provider denied direct jump.")).not.toHaveLength(0);
+      expect(screen.getByRole("alert")).toHaveTextContent("The provider denied direct jump.");
+      expect(pathInput).toHaveAttribute("aria-invalid", "true");
+      expect(pathInput).toHaveValue("restricted/");
+      expect(pathInput.closest('[data-slot="field"]')).toHaveAttribute("data-invalid", "true");
       let bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
       expect(bucketButton).toHaveTextContent("The provider denied direct jump.");
       expectBucketStatus(bucketButton, "error");
       expect(screen.getByText("manifest.json")).toBeInTheDocument();
       expect(api.updateTab).not.toHaveBeenCalled();
 
+      const refreshGate = Promise.withResolvers<ListPrefixResult>();
+      vi.mocked(api.listPrefix).mockClear();
+      vi.mocked(api.listPrefix).mockImplementationOnce(() => refreshGate.promise);
+      fireEvent.click(screen.getByRole("button", { name: "Refresh objects" }));
+      await waitFor(() => expect(api.listPrefix).toHaveBeenCalledOnce());
+      expect(screen.getByRole("button", { name: "Go to location" })).not.toHaveAttribute(
+        "aria-busy",
+      );
+      expect(screen.queryByText("Resolving path.")).not.toBeInTheDocument();
+      expect(screen.getByRole("alert")).toHaveTextContent("The provider denied direct jump.");
+      refreshGate.resolve({
+        bucket: "example-backups",
+        prefix: "",
+        rows: [],
+        isTruncated: false,
+        loadedCount: 0,
+        statusMessage: "End of prefix.",
+      });
+      await act(async () => refreshGate.promise);
+
       fireEvent.change(pathInput, { target: { value: "configs/" } });
+      expect(pathInput).not.toHaveAttribute("aria-invalid");
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
       fireEvent.submit(screen.getByRole("form", { name: "Path navigation" }));
 
       expect(await screen.findByText("app.json")).toBeInTheDocument();
+      expect(pathInput).not.toHaveAttribute("aria-invalid");
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
       bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
       expectBucketStatus(bucketButton, "verified");
       expect(
@@ -389,7 +424,8 @@ describe("direct jump flow", () => {
       fireEvent.change(pathInput, { target: { value: "s3:///restricted" } });
       fireEvent.submit(screen.getByRole("form", { name: "Path navigation" }));
 
-      expect(await screen.findByText("Path jump failed.")).toBeInTheDocument();
+      expect(await screen.findByRole("alert")).toHaveTextContent("Path jump failed.");
+      expect(pathInput).toHaveValue("s3:///restricted");
       expect(directJump).toHaveBeenCalledWith(connectionId, "example-backups", "s3:///restricted");
       const bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
       expectBucketStatus(bucketButton, "error");
@@ -419,9 +455,9 @@ describe("direct jump flow", () => {
             }),
           ),
         );
-        expect(
-          screen.getAllByText("Path update failed: State store unavailable.").length,
-        ).toBeGreaterThan(0);
+        expect(screen.getByRole("alert")).toHaveTextContent(
+          "Path update failed: State store unavailable.",
+        );
         expect(screen.getByText("manifest.json")).toBeInTheDocument();
         expect(screen.queryByText("run.log")).not.toBeInTheDocument();
         await nextTick();

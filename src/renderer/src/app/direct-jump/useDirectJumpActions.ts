@@ -11,12 +11,12 @@ export type { DirectJumpActions, DirectJumpRetryOptions } from "./directJumpType
 export function useDirectJumpActions(
   dependencies: DirectJumpRunnerDependencies,
 ): DirectJumpActions {
-  async function jumpPath(path: string): Promise<void> {
+  async function jumpPath(path: string, options: DirectJumpRetryOptions = {}): Promise<void> {
     const tab = dependencies.latestActiveTab();
     if (!tab?.connectionId || !tab.bucket) {
       return;
     }
-    await jumpPathFromTab(tab, path);
+    await runDirectJumpFromTab(tab, path, options, dependencies);
   }
 
   async function jumpPathFromTab(
