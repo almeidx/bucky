@@ -274,6 +274,7 @@ describe("WorkspaceToolbarLoadStatus", () => {
       <TooltipProvider>
         <WorkspaceToolbarLoadStatus
           filterText=""
+          onCancelLoadAll={vi.fn()}
           onRequestLoadAll={onRequestLoadAll}
           page={objectPage({ fullyLoaded: false, isTruncated: true })}
           visibleRowCount={1}
@@ -489,6 +490,7 @@ function renderToolbar(): void {
         inspectorOpen
         page={page}
         transferDrawerOpen={false}
+        onCancelLoadAll={vi.fn()}
         onFilterTextChange={vi.fn()}
         onNavigateHistory={vi.fn()}
         onNavigateUp={vi.fn()}

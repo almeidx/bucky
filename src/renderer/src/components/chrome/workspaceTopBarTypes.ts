@@ -31,6 +31,7 @@ export interface WorkspaceToolbarLoadStatusProps {
   filterText: string;
   page: ObjectPageState;
   visibleRowCount: number;
+  onCancelLoadAll: WorkspaceTopBarActions["onCancelLoadAll"];
   onRequestLoadAll: WorkspaceTopBarActions["onRequestLoadAll"];
 }
 
@@ -50,6 +51,7 @@ export interface WorkspaceToolbarProps {
   onOpenDiagnostics: WorkspaceTopBarActions["onOpenDiagnostics"];
   onPathSubmit: WorkspaceTopBarActions["onPathSubmit"];
   onRefresh: WorkspaceTopBarActions["onRefresh"];
+  onCancelLoadAll: WorkspaceTopBarActions["onCancelLoadAll"];
   onRequestLoadAll: WorkspaceTopBarActions["onRequestLoadAll"];
   onToggleInspector: WorkspaceTopBarActions["onToggleInspector"];
   onToggleTransfers: WorkspaceTopBarActions["onToggleTransfers"];

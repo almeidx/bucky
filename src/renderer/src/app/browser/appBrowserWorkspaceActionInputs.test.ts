@@ -70,15 +70,8 @@ describe("app browser workspace action input builders", () => {
       name: "browser panel",
       project: () =>
         projection(
-          buildWorkspaceBrowserPanelOptions(
-            options,
-            core,
-            loadAll,
-            objectSelection,
-            tableViewState,
-          ),
+          buildWorkspaceBrowserPanelOptions(options, core, objectSelection, tableViewState),
           {
-            cancelLoadAllRows: loadAll.cancelLoadAllRows,
             cancelPageListRequest: core.prefixPageListActions.cancelPageListRequest,
             latestActiveTab: options.snapshotActions.latestActiveTab,
             objectSelection,

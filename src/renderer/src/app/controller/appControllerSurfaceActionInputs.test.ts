@@ -145,6 +145,7 @@ describe("app controller surface action input builders", () => {
 
     expect(Object.keys(input).sort()).toEqual([
       "activateTab",
+      "cancelLoadAllRows",
       "cancelPageListRequest",
       "closeTab",
       "closeTabFromAuxClick",
@@ -163,6 +164,7 @@ describe("app controller surface action input builders", () => {
       "updateFilterText",
     ]);
     expect(input.activateTab).toBe(options.browserActions.tabLifecycleActions.activateTab);
+    expect(input.cancelLoadAllRows).toBe(options.browserActions.loadAllActions.cancelLoadAllRows);
     expect(input.closeTab).toBe(options.browserActions.tabLifecycleActions.closeTab);
     expect(input.closeTabFromAuxClick).toBe(
       options.browserActions.tabLifecycleActions.closeTabFromAuxClick,

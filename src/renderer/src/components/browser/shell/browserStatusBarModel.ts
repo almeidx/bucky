@@ -8,7 +8,6 @@ import type {
 export interface BrowserStatusBarModel {
   announcement?: string;
   contextItems: BrowserStatusBarTextItem[];
-  loadAllCancelButton?: BrowserStatusBarButtonModel;
   pageListCancelButton?: BrowserStatusBarButtonModel;
   summaryItems: BrowserStatusBarTextItem[];
 }
@@ -46,8 +45,12 @@ export function buildBrowserStatusBarModel({
   const refreshingExistingRows = pageListRequest?.kind === "refresh" && page.rows.length > 0;
   const prefetching = pageListRequest?.kind === "prefetch";
   const continuationActive = prefetching || page.status === page.continuationMessage;
+  const activeLoadAllProgress = Boolean(
+    loadAllRequest &&
+    (page.status === "Canceling load all." || page.status.startsWith("Loading all rows")),
+  );
   return {
-    announcement: refreshingExistingRows ? page.status : undefined,
+    announcement: refreshingExistingRows || activeLoadAllProgress ? page.status : undefined,
     contextItems: [
       ...(page.rows.length === 0 && !refreshingExistingRows
         ? [
@@ -59,13 +62,6 @@ export function buildBrowserStatusBarModel({
         : []),
       ...(statusLocation ? [{ key: "location", label: statusLocation }] : []),
     ],
-    loadAllCancelButton: loadAllRequest
-      ? {
-          ariaLabel: "Cancel load all rows",
-          disabled: loadAllRequest.canceling,
-          label: loadAllRequest.canceling ? "Canceling" : "Cancel load all",
-        }
-      : undefined,
     pageListCancelButton:
       pageListRequest && pageListRequest.kind !== "prefetch" && !refreshingExistingRows
         ? {
@@ -80,7 +76,7 @@ export function buildBrowserStatusBarModel({
         label: loadingWithoutRows ? "Loading items" : formatItemCount(page.rows.length),
       },
       { key: "selection", label: formatSelectionCount(selectedRowCount) },
-      ...(refreshingExistingRows || continuationActive
+      ...(refreshingExistingRows || continuationActive || activeLoadAllProgress
         ? []
         : [{ key: "status", label: page.status }]),
     ],

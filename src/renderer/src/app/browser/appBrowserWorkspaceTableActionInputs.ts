@@ -52,13 +52,11 @@ export function buildWorkspaceTableViewStateOptions(
 export function buildWorkspaceBrowserPanelOptions(
   { contextMenuActions, snapshotActions }: AppBrowserActionsOptions,
   { onTableScroll, prefixPageListActions, browserNavigationActions }: AppBrowserCoreActions,
-  { cancelLoadAllRows }: Pick<LoadAllActions, "cancelLoadAllRows">,
   objectSelection: ObjectSelectionController,
   { requestSort }: ObjectTableViewStateActions,
 ): BrowserPanelOptions {
   return {
     showWorkspaceContextMenu: contextMenuActions.showWorkspaceContextMenu,
-    cancelLoadAllRows,
     cancelPageListRequest: prefixPageListActions.cancelPageListRequest,
     latestActiveTab: snapshotActions.latestActiveTab,
     objectSelection,

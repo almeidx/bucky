@@ -13,7 +13,6 @@ interface BrowserStatusBarProps {
   page: ObjectPageState;
   selectedRowCount: number;
   statusLocation?: string;
-  onCancelLoadAll(): void;
   onCancelPageList(): void;
   onRestoreTableFocus(): void;
   onRetryNextPage(): void;
@@ -23,7 +22,6 @@ export function BrowserStatusBar({
   page,
   selectedRowCount,
   statusLocation,
-  onCancelLoadAll,
   onCancelPageList,
   onRestoreTableFocus,
   onRetryNextPage,
@@ -107,9 +105,7 @@ export function BrowserStatusBar({
             </>
           )}
         </ItemContent>
-        {(continuationFailed ||
-          statusBar.pageListCancelButton ||
-          statusBar.loadAllCancelButton) && (
+        {(continuationFailed || statusBar.pageListCancelButton) && (
           <ItemActions className="shrink-0">
             {continuationFailed && (
               <Button
@@ -139,23 +135,6 @@ export function BrowserStatusBar({
                   <Spinner aria-hidden="true" data-icon="inline-start" />
                 )}
                 {statusBar.pageListCancelButton.label}
-              </Button>
-            )}
-            {statusBar.loadAllCancelButton && (
-              <Button
-                aria-label={statusBar.loadAllCancelButton.ariaLabel}
-                disabled={statusBar.loadAllCancelButton.disabled}
-                onClick={(event) =>
-                  activateStatusAction(event, onCancelLoadAll, onRestoreTableFocus)
-                }
-                size="xs"
-                type="button"
-                variant="outline"
-              >
-                {statusBar.loadAllCancelButton.disabled && (
-                  <Spinner aria-hidden="true" data-icon="inline-start" />
-                )}
-                {statusBar.loadAllCancelButton.label}
               </Button>
             )}
           </ItemActions>

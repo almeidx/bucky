@@ -1,67 +1,79 @@
 import { formatCount } from "../../../../shared/modelFormatting.js";
-import { estimateLoadAll } from "../../../../shared/modelPlans.js";
 import type { LoadAllReason } from "../../app/load-all/loadAllTypes.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
+import type { LoadAllRequestState } from "../../state/requestLifecycleStore.js";
 
 export interface WorkspaceToolbarLoadStatusModel {
-  filterScopeText?: string;
   loadAllAction?: WorkspaceToolbarLoadAllAction;
+  loadedCountAriaLabel: string;
   loadedCountText: string;
-  loading: boolean;
 }
 
-export interface WorkspaceToolbarLoadAllAction {
+interface WorkspaceToolbarLoadAllActionBase {
   ariaLabel: string;
+  busy: boolean;
+  disabled: boolean;
   label: string;
-  reason: LoadAllReason;
-  title: string;
 }
+
+export type WorkspaceToolbarLoadAllAction = WorkspaceToolbarLoadAllActionBase &
+  (
+    | { kind: "cancel"; reason?: undefined }
+    | {
+        kind: "request";
+        reason: LoadAllReason;
+      }
+  );
 
 export interface WorkspaceToolbarLoadStatusModelOptions {
   filterText: string;
-  page: Pick<ObjectPageState, "fullyLoaded" | "isTruncated" | "loading" | "rows">;
+  loadAllRequest?: LoadAllRequestState;
+  page: Pick<ObjectPageState, "fullyLoaded" | "isTruncated" | "rows">;
   visibleRowCount: number;
 }
 
 export function buildWorkspaceToolbarLoadStatusModel({
   filterText,
+  loadAllRequest,
   page,
   visibleRowCount,
 }: WorkspaceToolbarLoadStatusModelOptions): WorkspaceToolbarLoadStatusModel {
   const filtered = Boolean(filterText);
-  const loadAllAction = loadAllActionForPage(page, filtered);
+  const loadedCount = formatCount(page.rows.length);
+  const visibleCount = formatCount(visibleRowCount);
+  const loadedRowLabel = `${loadedCount} loaded ${page.rows.length === 1 ? "row" : "rows"}`;
   return {
-    filterScopeText: filterScopeTextForPage(page, filtered),
-    loadAllAction,
-    loadedCountText: `${formatCount(visibleRowCount)} / ${formatCount(page.rows.length)}`,
-    loading: page.loading,
+    loadAllAction: loadAllActionForPage(page, filtered, loadAllRequest),
+    loadedCountAriaLabel: filtered
+      ? `${visibleCount} visible of ${loadedRowLabel}`
+      : loadedRowLabel,
+    loadedCountText: filtered ? `${visibleCount} / ${loadedCount}` : `${loadedCount} loaded`,
   };
-}
-
-function filterScopeTextForPage(
-  page: Pick<ObjectPageState, "fullyLoaded" | "isTruncated" | "rows">,
-  filtered: boolean,
-): string | undefined {
-  if (page.isTruncated && !page.fullyLoaded) {
-    return `${filtered ? "Filtering" : "Showing"} ${formatCount(page.rows.length)} loaded rows; more may exist.`;
-  }
-  if (page.fullyLoaded && filtered) {
-    return `Filtering all ${formatCount(page.rows.length)} rows`;
-  }
-  return undefined;
 }
 
 function loadAllActionForPage(
   page: Pick<ObjectPageState, "fullyLoaded" | "isTruncated" | "rows">,
   filtered: boolean,
+  loadAllRequest: LoadAllRequestState | undefined,
 ): WorkspaceToolbarLoadAllAction | undefined {
+  if (loadAllRequest) {
+    return {
+      ariaLabel: loadAllRequest.canceling ? "Canceling load all rows" : "Cancel load all rows",
+      busy: true,
+      disabled: loadAllRequest.canceling,
+      kind: "cancel",
+      label: loadAllRequest.canceling ? "Canceling" : "Cancel load all",
+    };
+  }
   if (!page.isTruncated || page.fullyLoaded) {
     return undefined;
   }
   return {
     ariaLabel: filtered ? "Load all and filter" : "Load all rows",
+    busy: false,
+    disabled: false,
+    kind: "request",
     label: filtered ? "Load all and filter" : "Load all",
     reason: filtered ? "filter" : "manual",
-    title: estimateLoadAll(page.rows.length, page.isTruncated).message,
   };
 }

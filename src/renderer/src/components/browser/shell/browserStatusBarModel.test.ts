@@ -12,7 +12,6 @@ describe("browserStatusBarModel", () => {
     ).toEqual({
       announcement: undefined,
       contextItems: [],
-      loadAllCancelButton: undefined,
       pageListCancelButton: undefined,
       summaryItems: [
         { key: "items", label: "2 items" },
@@ -90,27 +89,36 @@ describe("browserStatusBarModel", () => {
     });
   });
 
-  it("builds load-all cancel button states", () => {
+  it("keeps active load-all progress quiet without hiding cancellation failures", () => {
     expect(
       buildBrowserStatusBarModel({
         loadAllRequest: { canceling: false, loadedCount: 2, requestId: "request-1" },
-        page: page(),
+        page: page({ loading: true, status: "Loading all rows (2 loaded)." }),
         selectedRowCount: 0,
-      }).loadAllCancelButton,
-    ).toEqual({
-      ariaLabel: "Cancel load all rows",
-      disabled: false,
-      label: "Cancel load all",
+      }),
+    ).toMatchObject({
+      announcement: "Loading all rows (2 loaded).",
+      summaryItems: [
+        { key: "items", label: "2 items" },
+        { key: "selection", label: "No selection" },
+      ],
     });
     expect(
       buildBrowserStatusBarModel({
         loadAllRequest: { canceling: true, loadedCount: 2, requestId: "request-1" },
-        page: page(),
+        page: page({
+          loading: true,
+          status: "Cancel load all failed: IPC unavailable.",
+        }),
         selectedRowCount: 0,
-      }).loadAllCancelButton,
+      }),
     ).toMatchObject({
-      disabled: true,
-      label: "Canceling",
+      announcement: undefined,
+      summaryItems: [
+        { key: "items", label: "2 items" },
+        { key: "selection", label: "No selection" },
+        { key: "status", label: "Cancel load all failed: IPC unavailable." },
+      ],
     });
   });
 });

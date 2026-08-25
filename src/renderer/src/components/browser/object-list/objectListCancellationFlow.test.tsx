@@ -1,7 +1,7 @@
 /* @vitest-environment happy-dom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { userEvent, type UserEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
@@ -81,6 +81,44 @@ async function startLoadAllCancellation(
   };
 }
 
+async function activateStartupCancel(run: CancelableRun, cancelButton: HTMLElement): Promise<void> {
+  await run.user.click(cancelButton);
+}
+
+async function activateLoadAllCancel(run: CancelableRun, cancelButton: HTMLElement): Promise<void> {
+  expect(screen.getAllByRole("button", { name: "Cancel load all rows" })).toHaveLength(1);
+  expect(
+    within(screen.getByRole("toolbar", { name: "Object browser" })).getByRole("button", {
+      name: "Cancel load all rows",
+    }),
+  ).toBe(cancelButton);
+  expect(cancelButton).toHaveFocus();
+  expect(cancelButton).toHaveAttribute("aria-busy", "true");
+  expect(cancelButton).toBeEnabled();
+  await run.user.keyboard("{Enter}");
+}
+
+function expectNoAdditionalCancelState(_run: CancelableRun, _cancelButton: HTMLElement): void {}
+
+async function expectLoadAllCanceling(
+  run: CancelableRun,
+  cancelButton: HTMLElement,
+): Promise<void> {
+  expect(cancelButton).toHaveAccessibleName("Canceling load all rows");
+  expect(cancelButton).toHaveAttribute("aria-busy", "true");
+  expect(cancelButton).toHaveAttribute("aria-disabled", "true");
+  expect(cancelButton).toBeEnabled();
+  expect(cancelButton).toHaveFocus();
+  await run.user.keyboard("{Enter}");
+  expect(run.api.cancelListPrefixRequest).toHaveBeenCalledTimes(1);
+}
+
+function expectNoSettledFocus(): void {}
+
+function expectLoadAllSettledFocus(): void {
+  expect(screen.getByRole("button", { name: "Load all rows" })).toHaveFocus();
+}
+
 const cancelEntryPoints = [
   {
     entryPoint: "startup prefix listing",
@@ -90,6 +128,9 @@ const cancelEntryPoints = [
     cancelFailureMessage: "Cancel prefix load failed: Cancel IPC unavailable.",
     findStatus: (text: string) => screen.findAllByText(text),
     start: startStartupCancellation,
+    activateCancel: activateStartupCancel,
+    expectCancelingState: expectNoAdditionalCancelState,
+    expectSettledFocus: expectNoSettledFocus,
     presentAfterSettle: [],
     absentLabelsAfterSettle: [],
     absentAfterResolve: ["late.txt"],
@@ -103,6 +144,9 @@ const cancelEntryPoints = [
     cancelFailureMessage: "Cancel load all failed: Cancel IPC unavailable.",
     findStatus: (text: string) => screen.findByText(text),
     start: startLoadAllCancellation,
+    activateCancel: activateLoadAllCancel,
+    expectCancelingState: expectLoadAllCanceling,
+    expectSettledFocus: expectLoadAllSettledFocus,
     presentAfterSettle: [],
     absentLabelsAfterSettle: [],
     absentAfterResolve: ["d.bin"],
@@ -129,11 +173,13 @@ function expectRowsAfterSettle(
 describe.each(cancelEntryPoints)("object list $entryPoint cancellation", (scenario) => {
   it("cancels an in-progress request and drops the late page", async () => {
     const run = await scenario.start();
+    const cancelButton = await screen.findByLabelText(scenario.cancelLabel);
 
-    await run.user.click(await screen.findByLabelText(scenario.cancelLabel));
+    await scenario.activateCancel(run, cancelButton);
 
     expect(run.api.cancelListPrefixRequest).toHaveBeenCalledWith(run.requestId);
     await scenario.findStatus(scenario.cancelingMessage);
+    await scenario.expectCancelingState(run, cancelButton);
 
     await run.settleLate("resolve");
 
@@ -143,6 +189,7 @@ describe.each(cancelEntryPoints)("object list $entryPoint cancellation", (scenar
       scenario.absentAfterResolve,
       scenario.absentLabelsAfterSettle,
     );
+    scenario.expectSettledFocus();
   });
 
   it("keeps cancellation visible when the canceled request rejects", async () => {
