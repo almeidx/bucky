@@ -277,7 +277,6 @@ describe("WorkspaceToolbarLoadStatus", () => {
           onCancelLoadAll={vi.fn()}
           onRequestLoadAll={onRequestLoadAll}
           page={objectPage({ fullyLoaded: false, isTruncated: true })}
-          visibleRowCount={1}
         />
       </TooltipProvider>,
     );

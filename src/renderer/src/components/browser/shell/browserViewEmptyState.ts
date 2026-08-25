@@ -41,8 +41,7 @@ export function browserEmptyStateModel(
   const hasActiveFilter = Boolean(activeTab?.filterText.trim());
   if (hasActiveFilter && page.rows.length > 0 && visibleRowCount === 0) {
     return {
-      description:
-        "Filtering applies only to loaded rows. Clear the filter to show the rows currently loaded.",
+      description: "Try another filter or clear it.",
       kind: "filtered",
       title: "No matches in loaded rows",
     };

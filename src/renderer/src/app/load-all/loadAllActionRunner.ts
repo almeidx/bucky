@@ -2,6 +2,7 @@ import { estimateLoadAll } from "../../../../shared/modelPlans.js";
 import type { BrowseTabState } from "../../../../shared/types.js";
 import type { DialogSource } from "../../state/dialogSources.js";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
+import { getFilterDraftValue } from "../../state/filterDraftStore.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
 import { userActionErrorMessage } from "../state/appErrorState.js";
 import { isActiveDialogSource } from "../../state/dialogSourceActiveGuards.js";
@@ -158,7 +159,7 @@ function createRequestLoadAllAction({
       source,
       reason,
       estimate: estimateLoadAll(page.rows.length, page.isTruncated),
-      filterText: activeTab?.filterText ?? "",
+      filterText: getFilterDraftValue(activeTab?.id) ?? activeTab?.filterText ?? "",
       loadedCount: page.rows.length,
       sort,
     });

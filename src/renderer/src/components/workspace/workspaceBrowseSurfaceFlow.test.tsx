@@ -17,7 +17,6 @@ describe("workspace browse surface flow", () => {
     const actions = makeWorkspaceActions();
     renderWorkspace({ actions });
 
-    expect(screen.getByText("2 loaded")).toBeInTheDocument();
     expect(screen.getByText("2 items")).toBeInTheDocument();
     expect(screen.getByText("1 selected")).toBeInTheDocument();
     expect(screen.getByText("Workspace · us-east-1")).toBeInTheDocument();
@@ -79,7 +78,6 @@ describe("workspace browse surface flow", () => {
       },
     });
 
-    expect(screen.getByText("1 / 2")).toBeInTheDocument();
     expect(screen.getByText("2 items")).toBeInTheDocument();
     expect(screen.getByRole("grid", { name: "Object list" })).toHaveAttribute("aria-rowcount", "2");
     expect(screen.getByText("audit.json")).toBeInTheDocument();

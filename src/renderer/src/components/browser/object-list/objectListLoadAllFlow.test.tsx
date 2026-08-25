@@ -169,7 +169,8 @@ describe("object list prefix load-all continuation", () => {
     const user = userEvent.setup();
 
     expect(await screen.findByText("first-page.log")).toBeInTheDocument();
-    expect(screen.getByText("1 loaded")).toBeInTheDocument();
+    expect(screen.queryByText(/Showing .* loaded rows/u)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Load all rows" })).toBeInTheDocument();
 
     const dialog = await openLoadAllRowsDialog(user);
     await confirmLoadAllRows(user, dialog);

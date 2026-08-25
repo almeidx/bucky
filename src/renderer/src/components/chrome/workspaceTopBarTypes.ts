@@ -30,7 +30,6 @@ export interface WorkspaceTabStripProps {
 export interface WorkspaceToolbarLoadStatusProps {
   filterText: string;
   page: ObjectPageState;
-  visibleRowCount: number;
   onCancelLoadAll: WorkspaceTopBarActions["onCancelLoadAll"];
   onRequestLoadAll: WorkspaceTopBarActions["onRequestLoadAll"];
 }
