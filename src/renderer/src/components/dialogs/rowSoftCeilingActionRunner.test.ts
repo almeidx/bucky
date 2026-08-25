@@ -51,10 +51,10 @@ describe("rowSoftCeilingActionRunner", () => {
     expect(harness.api.setRowSoftCeiling).toHaveBeenCalledWith(20_000);
     expect(harness.appliedSnapshots).toEqual([next]);
     expect(harness.dialog).toEqual({ kind: "none" });
-    expect(harness.page.status).toBe("Row soft ceiling raised to 20,000 rows.");
+    expect(harness.page.status).toBe("Row limit set to 20,000 rows.");
   });
 
-  it("keeps active dialogs open and records object-page status when persistence fails", async () => {
+  it("keeps persistence failures in the active dialog", async () => {
     const dialog = rowCeilingDialog({ nextCeiling: 20_000 });
     const harness = createHarness({
       api: {
@@ -70,8 +70,8 @@ describe("rowSoftCeilingActionRunner", () => {
     expect(harness.appliedSnapshots).toEqual([]);
     expect(harness.dialog).toEqual({
       ...dialog,
-      error: "Row soft ceiling save failed: Config store unavailable.",
+      error: "Couldn’t save the row limit: Config store unavailable.",
     });
-    expect(harness.page.status).toBe("Row soft ceiling save failed: Config store unavailable.");
+    expect(harness.page.status).toBe("Ready.");
   });
 });

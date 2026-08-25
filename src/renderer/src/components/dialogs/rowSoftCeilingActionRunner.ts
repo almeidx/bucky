@@ -55,6 +55,9 @@ export function createRowSoftCeilingActions({
     if (nextCeiling === undefined) {
       return;
     }
+    setDialog((current) =>
+      current.kind === "row-ceiling" ? { ...current, error: undefined } : current,
+    );
     let next: RendererSnapshot;
     try {
       next = await api.setRowSoftCeiling(nextCeiling);
@@ -63,10 +66,6 @@ export function createRowSoftCeilingActions({
       setDialog((current) =>
         current.kind === "row-ceiling" ? { ...current, error: failure } : current,
       );
-      setObjectPage((current) => ({
-        ...current,
-        status: failure,
-      }));
       return;
     }
     applyRowSoftCeilingSnapshot(next);

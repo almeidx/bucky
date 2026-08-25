@@ -51,9 +51,9 @@ describe("rowSoftCeilingState", () => {
 
   it("builds persistence status copy", () => {
     expect(rowSoftCeilingSaveFailureStatus(new Error("Config store unavailable."))).toBe(
-      "Row soft ceiling save failed: Config store unavailable.",
+      "Couldn’t save the row limit: Config store unavailable.",
     );
-    expect(rowSoftCeilingSavedStatus(20_000)).toBe("Row soft ceiling raised to 20,000 rows.");
+    expect(rowSoftCeilingSavedStatus(20_000)).toBe("Row limit set to 20,000 rows.");
   });
 });
 

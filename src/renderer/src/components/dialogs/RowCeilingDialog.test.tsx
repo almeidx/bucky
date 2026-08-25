@@ -22,23 +22,21 @@ describe("RowCeilingDialog", () => {
             confirmRowCeiling={confirmRowCeiling}
             dialog={rowCeilingDialog({ nextCeiling: 10_000 })}
             onNextCeilingChange={onNextCeilingChange}
-            onStop={() => {}}
           />
         </DialogContent>
       </Dialog>,
     );
 
-    const input = screen.getByLabelText("New row ceiling");
+    const input = screen.getByLabelText("Maximum rows to load");
     const field = input.closest('[data-slot="field"]');
 
     expect(input).toHaveValue(10_000);
+    expect(input).toHaveAttribute("min", "10001");
     expect(input).toHaveAttribute("aria-invalid", "true");
     expect(input).toHaveAttribute("aria-describedby", "row-soft-ceiling-error");
     expect(field).toHaveAttribute("data-invalid", "true");
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Enter a finite value greater than 10,000.",
-    );
-    expect(screen.getByRole("button", { name: "Raise ceiling" })).toBeDisabled();
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter a number greater than 10,000.");
+    expect(screen.getByRole("button", { name: "Increase limit" })).toBeDisabled();
 
     const form = input.closest("form");
     expect(form).toBeInstanceOf(HTMLFormElement);
@@ -55,7 +53,7 @@ describe("RowCeilingDialog", () => {
     expect(input).not.toHaveAttribute("aria-describedby");
     expect(field).toHaveAttribute("data-invalid", "false");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Raise ceiling" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Increase limit" })).toBeEnabled();
   });
 
   it("uses the loaded row count as the effective minimum when it exceeds the ceiling", () => {
@@ -64,21 +62,26 @@ describe("RowCeilingDialog", () => {
         <DialogContent>
           <RowCeilingDialog
             confirmRowCeiling={() => {}}
-            dialog={rowCeilingDialog({ loadedCount: 12_000, nextCeiling: 10_000 })}
+            dialog={rowCeilingDialog({
+              ceiling: 250_000,
+              loadedCount: 1_234_567_890,
+              nextCeiling: 1_234_567_889,
+            })}
             onNextCeilingChange={() => {}}
-            onStop={() => {}}
           />
         </DialogContent>
       </Dialog>,
     );
 
-    expect(screen.getByRole("alert")).toHaveTextContent("Enter a finite value of at least 12,000.");
+    expect(screen.getByLabelText("Maximum rows to load")).toHaveAttribute("min", "1234567890");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Enter a number of at least 1,234,567,890.",
+    );
   });
 
-  it("submits valid ceilings and keeps the stop action separate", async () => {
+  it("submits valid ceilings and uses the stock close action for the current limit", async () => {
     const user = userEvent.setup();
     const confirmRowCeiling = vi.fn<() => Promise<void>>(async () => undefined);
-    const onStop = vi.fn<() => void>();
     render(
       <Dialog open>
         <DialogContent>
@@ -86,18 +89,16 @@ describe("RowCeilingDialog", () => {
             confirmRowCeiling={confirmRowCeiling}
             dialog={rowCeilingDialog({ nextCeiling: 20_000 })}
             onNextCeilingChange={() => {}}
-            onStop={onStop}
           />
         </DialogContent>
       </Dialog>,
     );
 
-    await user.click(screen.getByRole("button", { name: "Raise ceiling" }));
-    await user.click(screen.getByRole("button", { name: "Stop" }));
+    await user.click(screen.getByRole("button", { name: "Increase limit" }));
+    await user.click(screen.getByRole("button", { name: "Keep current limit" }));
 
-    expect(screen.getByRole("button", { name: "Raise ceiling" })).toHaveClass("bg-primary");
+    expect(screen.getByRole("button", { name: "Increase limit" })).toHaveClass("bg-primary");
     expect(confirmRowCeiling).toHaveBeenCalledOnce();
-    expect(onStop).toHaveBeenCalledOnce();
   });
 });
 

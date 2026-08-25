@@ -1,3 +1,4 @@
+import { useStore } from "@tanstack/react-form";
 import type { ReactElement } from "react";
 import { formatCount } from "../../../../shared/modelFormatting.js";
 import type { RowCeilingDialogState } from "../../state/dialogState.js";
@@ -18,9 +19,9 @@ const ROW_CEILING_ERROR_ID = "row-soft-ceiling-error";
 
 function rowCeilingErrorMessage(dialog: RowCeilingDialogState): string {
   if (dialog.loadedCount > dialog.ceiling) {
-    return `Enter a finite value of at least ${formatCount(dialog.loadedCount)}.`;
+    return `Enter a number of at least ${formatCount(dialog.loadedCount)}.`;
   }
-  return `Enter a finite value greater than ${formatCount(dialog.ceiling)}.`;
+  return `Enter a number greater than ${formatCount(dialog.ceiling)}.`;
 }
 
 export function RowCeilingDialogField({
@@ -28,6 +29,8 @@ export function RowCeilingDialogField({
   form,
   onNextCeilingChange,
 }: RowCeilingDialogFieldProps): ReactElement {
+  const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
+
   return (
     <form.Field name="nextCeiling">
       {(field) => {
@@ -36,13 +39,14 @@ export function RowCeilingDialogField({
         });
 
         return (
-          <Field data-invalid={!isValid}>
-            <FieldLabel htmlFor="row-soft-ceiling-input">New row ceiling</FieldLabel>
+          <Field data-disabled={isSubmitting} data-invalid={!isValid}>
+            <FieldLabel htmlFor="row-soft-ceiling-input">Maximum rows to load</FieldLabel>
             <Input
               aria-describedby={!isValid ? ROW_CEILING_ERROR_ID : undefined}
               aria-invalid={!isValid}
+              disabled={isSubmitting}
               id="row-soft-ceiling-input"
-              min={dialog.loadedCount}
+              min={Math.max(dialog.loadedCount, dialog.ceiling + 1)}
               name={field.name}
               type="number"
               value={field.state.value}

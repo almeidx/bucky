@@ -1,13 +1,14 @@
 /* @vitest-environment happy-dom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { userEvent, type UserEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
 import {
   installAppTestHooks,
   makeActiveTabSwitchSnapshot,
+  makeSnapshot,
   makeScrollableNearEnd,
   makeState,
   nextTick,
@@ -75,7 +76,7 @@ async function startLoadAllAtCeiling(): Promise<GuardRun> {
 
   await screen.findByText("a.bin");
   await confirmLoadAllRows(user, await openLoadAllRowsDialog(user));
-  await screen.findByText("Row Soft Ceiling");
+  await screen.findByText("Load more rows?");
   return { api, listPrefix, user };
 }
 
@@ -83,11 +84,7 @@ const softCeilingEntryPoints = [
   {
     entryPoint: "direct jump",
     listPrefixCalls: 1,
-    presentTexts: [
-      "2 rows are loaded and more rows are available. Continuing may use substantial memory.",
-      "a.log",
-      "b.log",
-    ],
+    presentTexts: ["2 rows are loaded. Loading more uses additional memory.", "a.log", "b.log"],
     absentTexts: [],
     start: async (): Promise<GuardRun> => {
       const { api } = await renderWithMockApi({
@@ -119,17 +116,14 @@ const softCeilingEntryPoints = [
 
       await screen.findByText("initial.log");
       await user.click(screen.getByRole("button", { name: "Refresh objects" }));
-      await screen.findByText("Row Soft Ceiling");
+      await screen.findByText("Load more rows?");
       return { api, listPrefix, user };
     },
   },
   {
     entryPoint: "next-page prefetch",
     listPrefixCalls: 2,
-    presentTexts: [
-      "second-page.log",
-      "2 rows are loaded and more rows are available. Continuing may use substantial memory.",
-    ],
+    presentTexts: ["second-page.log", "2 rows are loaded. Loading more uses additional memory."],
     absentTexts: [],
     start: async (): Promise<GuardRun> => {
       const nextPage = Promise.withResolvers<ListPrefixResult>();
@@ -166,7 +160,7 @@ const softCeilingEntryPoints = [
         );
         await nextPage.promise;
       });
-      await screen.findByText("Row Soft Ceiling");
+      await screen.findByText("Load more rows?");
       return { api, listPrefix, user };
     },
   },
@@ -178,7 +172,11 @@ describe("object list row soft-ceiling guard", () => {
     async ({ absentTexts, listPrefixCalls, presentTexts, start }) => {
       const { api, listPrefix } = await start();
 
-      expect(screen.getByRole("dialog", { name: "Row Soft Ceiling" })).toBeInTheDocument();
+      const dialog = screen.getByRole("dialog", { name: "Load more rows?" });
+      expect(dialog).toBeInTheDocument();
+      expect(dialog).toHaveAccessibleDescription(
+        "2 rows are loaded. Loading more uses additional memory.",
+      );
       for (const text of presentTexts) {
         expect(screen.getByText(text)).toBeInTheDocument();
       }
@@ -193,14 +191,14 @@ describe("object list row soft-ceiling guard", () => {
   it("stops load-all at the row soft ceiling until the user raises it", async () => {
     const { api, listPrefix, user } = await startLoadAllAtCeiling();
 
-    expect(screen.getByText("Row Soft Ceiling")).toBeInTheDocument();
+    expect(screen.getByText("Load more rows?")).toBeInTheDocument();
     expect(listPrefix).toHaveBeenCalledTimes(2);
     expect(listPrefix).toHaveBeenLastCalledWith(
       expect.objectContaining({ continuationToken: "page-2" }),
     );
 
     await enterRowSoftCeiling(user, "6000");
-    await user.click(screen.getByRole("button", { name: "Raise ceiling" }));
+    await user.click(screen.getByRole("button", { name: "Increase limit" }));
 
     expect(api.setRowSoftCeiling).toHaveBeenCalledWith(6000);
   });
@@ -214,14 +212,14 @@ describe("object list row soft-ceiling guard", () => {
     const user = userEvent.setup();
 
     await screen.findByText("a.log");
-    expect(await screen.findByText("Row Soft Ceiling")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Stop" }));
-    expect(screen.queryByText("Row Soft Ceiling")).not.toBeInTheDocument();
+    expect(await screen.findByText("Load more rows?")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByText("Load more rows?")).not.toBeInTheDocument();
     listPrefix.mockClear();
 
     fireEvent.scroll(makeScrollableNearEnd(screen.getByLabelText("Object list")));
 
-    expect(await screen.findByText("Row Soft Ceiling")).toBeInTheDocument();
+    expect(await screen.findByText("Load more rows?")).toBeInTheDocument();
     expect(listPrefix).not.toHaveBeenCalled();
   });
 
@@ -241,16 +239,16 @@ describe("object list row soft-ceiling guard", () => {
     const user = userEvent.setup();
 
     await screen.findByText("a.bin");
-    expect(await screen.findByText("Row Soft Ceiling")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Stop" }));
+    expect(await screen.findByText("Load more rows?")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Keep current limit" }));
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Row Soft Ceiling" })).not.toBeInTheDocument(),
+      expect(screen.queryByRole("dialog", { name: "Load more rows?" })).not.toBeInTheDocument(),
     );
     listPrefix.mockClear();
 
     await confirmLoadAllRows(user, await openLoadAllRowsDialog(user));
 
-    expect(await screen.findByText("Row Soft Ceiling")).toBeInTheDocument();
+    expect(await screen.findByText("Load more rows?")).toBeInTheDocument();
     expect(listPrefix).not.toHaveBeenCalled();
   });
 });
@@ -264,26 +262,34 @@ describe("object list row soft-ceiling prompt", () => {
     const user = userEvent.setup();
 
     await openLargePartialPrefix(user);
+    const ceilingInput = screen.getByLabelText("Maximum rows to load");
+    expect(ceilingInput).toHaveFocus();
     await enterRowSoftCeiling(user, "2");
 
-    expect(screen.getByRole("button", { name: "Raise ceiling" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Increase limit" })).toBeDisabled();
+    await user.keyboard("{Enter}");
+    expect(ceilingInput).toHaveFocus();
+    expect(api.setRowSoftCeiling).not.toHaveBeenCalled();
 
     await enterRowSoftCeiling(user, "6000");
+    await user.keyboard("{Enter}");
 
-    expect(screen.getByRole("button", { name: "Raise ceiling" })).toBeEnabled();
-    expect(api.setRowSoftCeiling).not.toHaveBeenCalled();
+    await waitFor(() => expect(api.setRowSoftCeiling).toHaveBeenCalledWith(6000));
   });
 });
 
 describe("object list row soft-ceiling persistence", () => {
   it("keeps the row soft-ceiling dialog open when persistence fails", async () => {
+    const savedSnapshot = makeSnapshot(makeState());
+    savedSnapshot.config.rowSoftCeiling = 6000;
     const { api } = await renderWithMockApi({
       config: { rowSoftCeiling: 2 },
       api: {
         directJump: directJumpToLargePartialPrefix(),
-        setRowSoftCeiling: vi.fn<SetRowSoftCeiling>(async () => {
-          throw new Error("Config store unavailable.");
-        }),
+        setRowSoftCeiling: vi
+          .fn<SetRowSoftCeiling>()
+          .mockRejectedValueOnce(new Error("Config store unavailable."))
+          .mockResolvedValueOnce(savedSnapshot),
       },
     });
     const user = userEvent.setup();
@@ -292,21 +298,68 @@ describe("object list row soft-ceiling persistence", () => {
       await openLargePartialPrefix(user);
 
       await enterRowSoftCeiling(user, "6000");
-      await user.click(screen.getByRole("button", { name: "Raise ceiling" }));
+      await user.click(screen.getByRole("button", { name: "Increase limit" }));
 
       await waitFor(() => expect(api.setRowSoftCeiling).toHaveBeenCalledWith(6000));
       await waitFor(() =>
         expect(
-          screen.getAllByText("Row soft ceiling save failed: Config store unavailable.").length,
-        ).toBeGreaterThan(0),
+          screen.getByText("Couldn’t save the row limit: Config store unavailable."),
+        ).toBeInTheDocument(),
       );
-      expect(screen.getByRole("dialog", { name: "Row Soft Ceiling" })).toBeInTheDocument();
-      expect(screen.getByLabelText("New row ceiling")).toHaveValue(6000);
+      expect(
+        screen.getAllByText("Couldn’t save the row limit: Config store unavailable."),
+      ).toHaveLength(1);
+      expect(screen.getByRole("dialog", { name: "Load more rows?" })).toBeInTheDocument();
+      expect(screen.getByLabelText("Maximum rows to load")).toHaveValue(6000);
+
+      await user.click(screen.getByRole("button", { name: "Increase limit" }));
+
+      await waitFor(() => expect(api.setRowSoftCeiling).toHaveBeenCalledTimes(2));
+      expect(screen.queryByRole("dialog", { name: "Load more rows?" })).not.toBeInTheDocument();
       await nextTick();
       expect(rejections.unhandled).toEqual([]);
     } finally {
       rejections.stop();
     }
+  });
+
+  it("keeps the saving decision and value stable until persistence settles", async () => {
+    const pending = Promise.withResolvers<Awaited<ReturnType<SetRowSoftCeiling>>>();
+    const nextSnapshot = makeSnapshot(makeState());
+    nextSnapshot.config.rowSoftCeiling = 6000;
+    const { api } = await renderWithMockApi({
+      config: { rowSoftCeiling: 2 },
+      api: {
+        directJump: directJumpToLargePartialPrefix(),
+        setRowSoftCeiling: vi.fn<SetRowSoftCeiling>(() => pending.promise),
+      },
+    });
+    const user = userEvent.setup();
+
+    await openLargePartialPrefix(user);
+    await enterRowSoftCeiling(user, "6000");
+    await user.keyboard("{Enter}");
+
+    await waitFor(() => expect(api.setRowSoftCeiling).toHaveBeenCalledWith(6000));
+    const savingButton = screen.getByRole("button", { name: "Saving row limit" });
+    expect(savingButton).toBeDisabled();
+    expect(savingButton).toHaveTextContent("Saving limit");
+    expect(within(savingButton).getByRole("status")).toBeInTheDocument();
+    expect(screen.getByLabelText("Maximum rows to load")).toBeDisabled();
+    expect(screen.getByLabelText("Maximum rows to load")).toHaveValue(6000);
+
+    await user.keyboard("{Escape}");
+
+    expect(screen.getByRole("dialog", { name: "Load more rows?" })).toBeInTheDocument();
+
+    await act(async () => {
+      pending.resolve(nextSnapshot);
+      await pending.promise;
+    });
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Load more rows?" })).not.toBeInTheDocument(),
+    );
   });
 
   it("does not restore stale active tabs after row soft-ceiling persistence", async () => {
@@ -324,10 +377,10 @@ describe("object list row soft-ceiling persistence", () => {
     await openLargePartialPrefix(user);
 
     await enterRowSoftCeiling(user, "6000");
-    await user.click(screen.getByRole("button", { name: "Raise ceiling" }));
+    await user.click(screen.getByRole("button", { name: "Increase limit" }));
 
     await waitFor(() => expect(api.setRowSoftCeiling).toHaveBeenCalledWith(6000));
-    expect(screen.queryByRole("dialog", { name: "Row Soft Ceiling" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Load more rows?" })).not.toBeInTheDocument();
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("logs/");
   });
 });
