@@ -28,7 +28,13 @@ export interface BrowserStatusBarModelOptions {
   loadAllRequest?: LoadAllRequestState;
   page: Pick<
     ObjectPageState,
-    "continuationMessage" | "directJumpFeedback" | "isTruncated" | "loading" | "rows" | "status"
+    | "continuationMessage"
+    | "directJumpFeedback"
+    | "isTruncated"
+    | "loading"
+    | "rows"
+    | "status"
+    | "transition"
   >;
   pageListRequest?: PageListRequestState;
   selectedRowCount: number;
@@ -44,6 +50,7 @@ export function buildBrowserStatusBarModel({
 }: BrowserStatusBarModelOptions): BrowserStatusBarModel {
   const resolvingDirectJump = isResolvingFieldDirectJumpObjectPage(page);
   const loadingWithoutRows = page.loading && page.rows.length === 0 && !resolvingDirectJump;
+  const navigating = page.loading && page.transition === "navigation";
   const refreshingExistingRows = pageListRequest?.kind === "refresh" && page.rows.length > 0;
   const prefetching = pageListRequest?.kind === "prefetch";
   const continuationActive = prefetching || page.status === page.continuationMessage;
@@ -54,7 +61,7 @@ export function buildBrowserStatusBarModel({
   return {
     announcement: refreshingExistingRows || activeLoadAllProgress ? page.status : undefined,
     contextItems: [
-      ...(page.rows.length === 0 && !refreshingExistingRows && !resolvingDirectJump
+      ...(page.rows.length === 0 && !refreshingExistingRows && !resolvingDirectJump && !navigating
         ? [
             {
               key: "truncation",
@@ -72,18 +79,20 @@ export function buildBrowserStatusBarModel({
             label: pageListRequest.canceling ? "Canceling" : "Cancel load",
           }
         : undefined,
-    summaryItems: [
-      {
-        key: "items",
-        label: loadingWithoutRows ? "Loading items" : formatItemCount(page.rows.length),
-      },
-      { key: "selection", label: formatSelectionCount(selectedRowCount) },
-      ...(refreshingExistingRows ||
-      continuationActive ||
-      activeLoadAllProgress ||
-      resolvingDirectJump
-        ? []
-        : [{ key: "status", label: page.status }]),
-    ],
+    summaryItems: navigating
+      ? []
+      : [
+          {
+            key: "items",
+            label: loadingWithoutRows ? "Loading items" : formatItemCount(page.rows.length),
+          },
+          { key: "selection", label: formatSelectionCount(selectedRowCount) },
+          ...(refreshingExistingRows ||
+          continuationActive ||
+          activeLoadAllProgress ||
+          resolvingDirectJump
+            ? []
+            : [{ key: "status", label: page.status }]),
+        ],
   };
 }

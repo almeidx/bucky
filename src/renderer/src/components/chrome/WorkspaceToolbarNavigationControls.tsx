@@ -65,7 +65,7 @@ export function WorkspaceToolbarNavigationControls({
           >
             <ChevronLeft data-icon="inline-start" />
           </TooltipTrigger>
-          <TooltipContent>{model.backButton.tooltip}</TooltipContent>
+          <TooltipContent className="break-words">{model.backButton.tooltip}</TooltipContent>
         </Tooltip>
         <Tooltip>
           <TooltipTrigger
@@ -85,7 +85,7 @@ export function WorkspaceToolbarNavigationControls({
           >
             <ChevronRight data-icon="inline-start" />
           </TooltipTrigger>
-          <TooltipContent>{model.forwardButton.tooltip}</TooltipContent>
+          <TooltipContent className="break-words">{model.forwardButton.tooltip}</TooltipContent>
         </Tooltip>
         <Tooltip>
           <TooltipTrigger
@@ -105,7 +105,7 @@ export function WorkspaceToolbarNavigationControls({
           >
             <ArrowUp data-icon="inline-start" />
           </TooltipTrigger>
-          <TooltipContent>{model.upButton.tooltip}</TooltipContent>
+          <TooltipContent className="break-words">{model.upButton.tooltip}</TooltipContent>
         </Tooltip>
       </ButtonGroup>
       <Tooltip>

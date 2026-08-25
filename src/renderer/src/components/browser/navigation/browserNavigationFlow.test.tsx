@@ -9,6 +9,7 @@ import type { AppState } from "../../../../../shared/types.js";
 import {
   connectionId,
   installAppTestHooks,
+  makeState,
   renderWithMockApi,
 } from "../../../test/appTestHarness.js";
 import {
@@ -35,6 +36,28 @@ interface NavigationPersistenceCase {
   visibleRow: string;
 }
 
+interface PrefixActivationCase {
+  label: string;
+  trigger(user: UserEvent, row: HTMLElement, objectList: HTMLElement): Promise<void>;
+}
+
+const prefixActivationCases: PrefixActivationCase[] = [
+  {
+    label: "double-click",
+    async trigger(user, row) {
+      await user.dblClick(row);
+    },
+  },
+  {
+    label: "Enter",
+    async trigger(user, row, objectList) {
+      await user.click(row);
+      await waitFor(() => expect(objectList).toHaveFocus());
+      await user.keyboard("{Enter}");
+    },
+  },
+];
+
 const persistenceFailureCases: NavigationPersistenceCase[] = [
   {
     label: "toolbar Up",
@@ -52,7 +75,7 @@ const persistenceFailureCases: NavigationPersistenceCase[] = [
       return { api, listPrefix };
     },
     async trigger(user) {
-      await user.click(screen.getByLabelText("Up"));
+      await user.click(screen.getByLabelText("Up one level"));
     },
     expectedTab: { prefix: "configs/", sort: undefined, selectedKeys: [] },
     expectedPath: "configs/database/",
@@ -93,7 +116,7 @@ describe("browser navigation flow", () => {
         expect.objectContaining({ prefix: "configs/database/" }),
       ),
     );
-    const upButton = screen.getByLabelText("Up");
+    const upButton = screen.getByLabelText("Up one level");
     expect(upButton).toBeEnabled();
 
     vi.mocked(api.updateTab).mockClear();
@@ -121,8 +144,94 @@ describe("browser navigation flow", () => {
 
     await screen.findByText("manifest.json");
 
-    expect(screen.getByLabelText("Up")).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByLabelText("Up one level")).toHaveAttribute("aria-disabled", "true");
   });
+
+  it("clears the previous prefix rows after Up persists and retains focus when Up becomes unavailable", async () => {
+    const rootPrefix = Promise.withResolvers<ListPrefixResult>();
+    const listPrefix = vi.fn<ListPrefix>((request) =>
+      request.prefix === "" ? rootPrefix.promise : Promise.resolve(parentNavigationResult(request)),
+    );
+    const state = makeState({
+      prefix: "configs/",
+      selectedKeys: ["configs/item.json"],
+      loaded: true,
+    });
+    await renderWithMockApi({ appState: state, api: { listPrefix } });
+    const user = userEvent.setup();
+    const objectList = await screen.findByRole("grid", { name: "Object list" });
+    await within(objectList).findByText("configs/item.json");
+    const upButton = screen.getByLabelText("Up one level");
+
+    await user.click(upButton);
+
+    await waitFor(() => expect(screen.getByLabelText("Path or S3 URI")).toHaveValue(""));
+    expect(upButton).toHaveAttribute("aria-disabled", "true");
+    expect(upButton).toHaveFocus();
+    expect(objectList).toHaveAttribute("aria-busy", "true");
+    expect(within(objectList).queryByText("configs/item.json")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Loading prefix.").length).toBeGreaterThan(0);
+    const statusBar = screen.getByLabelText("Browser status");
+    expect(within(statusBar).queryByText("Loading items")).not.toBeInTheDocument();
+    expect(within(statusBar).queryByText("Loading", { exact: true })).not.toBeInTheDocument();
+
+    await act(async () => {
+      rootPrefix.resolve(
+        parentNavigationResult({
+          bucket: "example-backups",
+          connectionId,
+          prefix: "",
+          requestId: "navigation-root",
+        }),
+      );
+      await rootPrefix.promise;
+    });
+
+    expect(await within(objectList).findByText("root-item.json")).toBeInTheDocument();
+    expect(upButton).toHaveFocus();
+  });
+
+  it.each(prefixActivationCases)(
+    "keeps table focus while a $label destination replaces the previous rows",
+    async ({ trigger }) => {
+      const targetPrefix = Promise.withResolvers<ListPrefixResult>();
+      const { api } = await renderWithMockApi();
+      const user = userEvent.setup();
+      const objectList = await screen.findByRole("grid", { name: "Object list" });
+      await within(objectList).findByText("manifest.json");
+      vi.mocked(api.listPrefix).mockImplementationOnce(() => targetPrefix.promise);
+
+      await trigger(user, within(objectList).getByText("configs"), objectList);
+
+      await waitFor(() => expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("configs/"));
+      expect(objectList).toHaveFocus();
+      expect(objectList).toHaveAttribute("aria-busy", "true");
+      expect(within(objectList).queryByText("manifest.json")).not.toBeInTheDocument();
+
+      await act(async () => {
+        targetPrefix.resolve({
+          bucket: "example-backups",
+          prefix: "configs/",
+          rows: [
+            {
+              id: "object:configs/target-item.json",
+              type: "object",
+              key: "configs/target-item.json",
+              displayName: "target-item.json",
+              size: 128,
+            },
+          ],
+          isTruncated: false,
+          loadedCount: 1,
+          statusMessage: "End of prefix.",
+        });
+        await targetPrefix.promise;
+      });
+
+      expect(await within(objectList).findByText("target-item.json")).toBeInTheDocument();
+      expect(objectList).toHaveFocus();
+    },
+  );
 
   it.each(persistenceFailureCases)(
     "surfaces $label persistence failures without loading the target prefix",
@@ -170,7 +279,7 @@ describe("browser navigation flow", () => {
     );
     const user = userEvent.setup();
 
-    await user.click(screen.getByLabelText("Up"));
+    await user.click(screen.getByLabelText("Up one level"));
 
     await waitFor(() =>
       expect(listPrefix).toHaveBeenLastCalledWith(expect.objectContaining({ prefix: "configs/" })),
@@ -198,8 +307,8 @@ describe("browser navigation flow", () => {
     });
 
     expect(
-      await screen.findByText("Navigation context changed. Repeat the navigation to continue."),
-    ).toBeInTheDocument();
+      await screen.findAllByText("Navigation context changed. Repeat the navigation to continue."),
+    ).not.toHaveLength(0);
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("archive/");
     expect(screen.queryByText("parent-item.json")).not.toBeInTheDocument();
     expect(api.updateTab).not.toHaveBeenCalled();
@@ -217,7 +326,7 @@ describe("browser navigation flow", () => {
     const user = userEvent.setup();
     vi.mocked(api.updateTab).mockImplementationOnce(() => navigationUpdate.promise);
 
-    await user.click(screen.getByLabelText("Up"));
+    await user.click(screen.getByLabelText("Up one level"));
 
     await waitFor(() =>
       expect(api.updateTab).toHaveBeenLastCalledWith(
