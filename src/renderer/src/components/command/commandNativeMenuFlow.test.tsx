@@ -135,7 +135,10 @@ describe("command native menu flow", () => {
         expect.objectContaining({ diagnosticsOpen: true }),
       ),
     );
-    expect(await screen.findByLabelText("Diagnostics")).toBeInTheDocument();
+    const openedDiagnostics = await screen.findByLabelText("Diagnostics");
+    expect(
+      within(openedDiagnostics).getByRole("switch", { name: "Verbose logging" }),
+    ).toHaveFocus();
 
     const layoutCallCount = vi.mocked(api.setLayout).mock.calls.length;
     await emitNativeMenuCommand(api, "toggle-diagnostics");
@@ -151,6 +154,7 @@ describe("command native menu flow", () => {
       const closedDiagnostics = screen.queryByLabelText("Diagnostics");
       expect(closedDiagnostics?.hasAttribute("data-closed") ?? true).toBe(true);
     });
+    expect(screen.getByRole("textbox", { name: "Path or S3 URI" })).toHaveFocus();
 
     await emitNativeMenuCommand(api, "toggle-inspector");
 

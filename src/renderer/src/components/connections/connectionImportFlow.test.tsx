@@ -49,12 +49,12 @@ describe("connection import flow", () => {
     expect(api.setLayout).toHaveBeenLastCalledWith(
       expect.objectContaining({ diagnosticsOpen: true }),
     );
-    expect(await screen.findByText("Only warnings are written.")).toBeInTheDocument();
+    expect(await screen.findByText("File logging includes warnings only.")).toBeInTheDocument();
 
     await user.click(screen.getByLabelText("Verbose logging"));
 
     expect(api.setVerboseLogging).toHaveBeenCalledWith(true);
-    expect(await screen.findByText("Debug log lines are enabled.")).toBeInTheDocument();
+    expect(await screen.findByText("File logging includes debug details.")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Close" }));
 

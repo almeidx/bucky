@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildAppShellProps } from "./appRenderProps.js";
-import type { AppShellProps, DialogProps, WorkspaceProps } from "./appRenderPropsTestTypes.js";
+import type {
+  AppShellProps,
+  DiagnosticsProps,
+  DialogProps,
+  WorkspaceProps,
+} from "./appRenderPropsTestTypes.js";
 import { contextMenuProps, dialogProps } from "./appRenderPropsOverlayTestHelpers.js";
 import { sidebarProps } from "./appRenderPropsSidebarTestHelpers.js";
 import { appRefs } from "./appRenderPropsStateTestFixtures.js";
@@ -26,8 +31,10 @@ describe("app shell prop builder", () => {
         contextMenus: contextMenuProps(),
         dialogs: { ...dialogProps(), copyText },
         diagnostics: {
-          onSetOpen: vi.fn<(open: boolean) => Promise<void>>(async () => undefined),
-          onVerboseLoggingChange: vi.fn<(enabled: boolean) => Promise<void>>(async () => undefined),
+          onSetOpen: vi.fn<DiagnosticsProps["onSetOpen"]>(async () => undefined),
+          onVerboseLoggingChange: vi.fn<DiagnosticsProps["onVerboseLoggingChange"]>(
+            async () => undefined,
+          ),
         },
         palette: {
           setQuery: vi.fn<(value: string) => void>(),

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { ConnectionId, DiagnosticEntry } from "../../../../shared/types.js";
+import type {
+  ConnectionId,
+  DiagnosticEntry,
+  RendererConnectionMetadata,
+} from "../../../../shared/types.js";
 import { buildDiagnosticsPanelModel } from "./diagnosticsPanelModel.js";
 
 const connectionId = "connection-1" as ConnectionId;
@@ -7,30 +11,41 @@ const connectionId = "connection-1" as ConnectionId;
 describe("diagnosticsPanelModel", () => {
   it("maps verbose logging state into status text", () => {
     expect(buildDiagnosticsPanelModel([], true).verboseLoggingStatus).toBe(
-      "Debug log lines are enabled.",
+      "File logging includes debug details.",
     );
     expect(buildDiagnosticsPanelModel([], false).verboseLoggingStatus).toBe(
-      "Only warnings are written.",
+      "File logging includes warnings only.",
     );
   });
 
   it("builds ordered transport detail rows for complete diagnostic entries", () => {
-    expect(buildDiagnosticsPanelModel([diagnosticEntry()], false).entries).toEqual([
+    const entry = buildDiagnosticsPanelModel([diagnosticEntry()], false, [
       {
-        details: [
-          { label: "Endpoint", value: "https://s3.amazonaws.com" },
-          { label: "Region", value: "us-east-1" },
-          { label: "Status", value: "403" },
-          { label: "Request ID", value: "REQ123" },
-          { label: "Duration", value: "184 ms" },
-          { label: "Retries", value: "2" },
-        ],
-        id: "diag_1",
-        message: "The provider denied list prefix.",
-        operation: "list-prefix",
-        raw: '{"Authorization":"[REDACTED]"}',
-      },
-    ]);
+        id: connectionId,
+        displayName: "Production archive",
+      } as RendererConnectionMetadata,
+    ]).entries[0];
+
+    expect(entry).toMatchObject({
+      accessibleName: expect.stringMatching(/^List prefix at .+2026.+UTC, entry 1$/u),
+      at: "2026-06-21T00:00:00.000Z",
+      details: [
+        { label: "Connection", value: "Production archive" },
+        { label: "Bucket", value: "example-backups" },
+        { label: "Endpoint", value: "https://s3.amazonaws.com" },
+        { label: "Region", value: "us-east-1" },
+        { label: "HTTP status", value: "403" },
+        { label: "Request ID", value: "REQ123" },
+        { label: "Duration", value: "184 ms" },
+        { label: "Retries", value: "2" },
+      ],
+      formattedAt: expect.stringMatching(/2026.+UTC/u),
+      id: "diag_1",
+      message: "The provider denied list prefix.",
+      operation: "list-prefix",
+      operationLabel: "List prefix",
+      raw: '{"Authorization":"[REDACTED]"}',
+    });
   });
 
   it("omits absent optional diagnostic details and raw payloads", () => {
@@ -39,6 +54,7 @@ describe("diagnosticsPanelModel", () => {
         [
           diagnosticEntry({
             durationMs: undefined,
+            bucket: undefined,
             endpoint: undefined,
             httpStatus: undefined,
             providerRequestId: undefined,
@@ -51,10 +67,14 @@ describe("diagnosticsPanelModel", () => {
       ).entries,
     ).toEqual([
       {
+        accessibleName: expect.stringMatching(/^List prefix at .+, entry 1$/u),
+        at: "2026-06-21T00:00:00.000Z",
         details: [],
+        formattedAt: expect.stringMatching(/2026.+UTC/u),
         id: "diag_1",
         message: "The provider denied list prefix.",
         operation: "list-prefix",
+        operationLabel: "List prefix",
       },
     ]);
   });
@@ -72,9 +92,10 @@ describe("diagnosticsPanelModel", () => {
         false,
       ).entries[0]?.details,
     ).toEqual([
+      { label: "Bucket", value: "example-backups" },
       { label: "Endpoint", value: "https://s3.amazonaws.com" },
       { label: "Region", value: "us-east-1" },
-      { label: "Status", value: "0" },
+      { label: "HTTP status", value: "0" },
       { label: "Request ID", value: "REQ123" },
       { label: "Duration", value: "0 ms" },
       { label: "Retries", value: "0" },

@@ -2,6 +2,7 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
 import { act, screen, waitFor, within } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { DiagnosticEntry, RendererSnapshot } from "../../../../shared/types.js";
 import {
@@ -38,12 +39,32 @@ describe("diagnostics entries flow", () => {
 
     const panel = await screen.findByRole("dialog", { name: "Diagnostics" });
     const diagnostics = within(panel);
+    const user = userEvent.setup();
     const entries = diagnostics.getByRole("list", { name: "Diagnostic entries" });
-    expect(within(entries).getByRole("listitem", { name: "list-prefix" })).toBeInTheDocument();
-    expect(diagnostics.getByText("list-prefix")).toBeInTheDocument();
+    expect(
+      within(entries).getByRole("listitem", { name: /List prefix.+2026/u }),
+    ).toBeInTheDocument();
+    expect(diagnostics.getByText("List prefix")).toBeInTheDocument();
+    expect(diagnostics.getByText(/2026/u).closest("time")).toHaveAttribute(
+      "datetime",
+      diagnostic.at,
+    );
     expect(diagnostics.getByText("The provider denied list prefix.")).toBeInTheDocument();
+    expect(diagnostics.queryByText("example-backups")).not.toBeInTheDocument();
+    expect(diagnostics.queryByText("HTTP status")).not.toBeInTheDocument();
+    expect(diagnostics.queryByText(/X-Amz-Signature/u)).not.toBeInTheDocument();
+
+    const disclosure = diagnostics.getByRole("button", {
+      name: /Toggle details for List prefix at/u,
+    });
+    disclosure.focus();
+    await user.keyboard("{Enter}");
+
+    expect(disclosure).toHaveAttribute("aria-expanded", "true");
+    expect(diagnostics.getByText("example-backups")).toBeInTheDocument();
     expect(diagnostics.getByText("https://s3.amazonaws.com")).toBeInTheDocument();
     expect(diagnostics.getByText("us-east-1")).toBeInTheDocument();
+    expect(diagnostics.getByText("HTTP status")).toBeInTheDocument();
     expect(diagnostics.getByText("403")).toBeInTheDocument();
     expect(diagnostics.getByText("REQ123")).toBeInTheDocument();
     expect(diagnostics.getByText("184 ms")).toBeInTheDocument();
@@ -94,9 +115,14 @@ describe("diagnostics entries flow", () => {
     const panel = await screen.findByRole("dialog", { name: "Diagnostics" });
     const diagnostics = within(panel);
     const entries = diagnostics.getByRole("list", { name: "Diagnostic entries" });
-    expect(within(entries).getByRole("listitem", { name: "head-object" })).toBeInTheDocument();
-    expect(diagnostics.getByText("head-object")).toBeInTheDocument();
+    expect(
+      within(entries).getByRole("listitem", { name: /Head object.+2026/u }),
+    ).toBeInTheDocument();
+    expect(diagnostics.getByText("Head object")).toBeInTheDocument();
     expect(diagnostics.getByText("Live provider failure.")).toBeInTheDocument();
+    await userEvent
+      .setup()
+      .click(diagnostics.getByRole("button", { name: /Toggle details for Head object at/u }));
     expect(diagnostics.getByText("404")).toBeInTheDocument();
     expect(diagnostics.getByText("REQ456")).toBeInTheDocument();
     expect(diagnostics.getByText("72 ms")).toBeInTheDocument();

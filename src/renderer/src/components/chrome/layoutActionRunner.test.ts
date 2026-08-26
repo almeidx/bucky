@@ -61,16 +61,28 @@ describe("layoutActionRunner", () => {
     expect(captureFocus).not.toHaveBeenCalled();
   });
 
-  it("persists diagnostics updates without same-value suppression", async () => {
+  it("suppresses diagnostics updates when the requested state is already current", async () => {
     const harness = createHarness({ layout: layout({ diagnosticsOpen: true }) });
 
     await harness.actions.setDiagnosticsOpen(true);
 
-    expect(harness.api.setLayout).toHaveBeenCalledWith({
-      diagnosticsOpen: true,
-      inspectorOpen: true,
-      transferDrawerOpen: false,
+    expect(harness.api.setLayout).not.toHaveBeenCalled();
+  });
+
+  it("serializes diagnostics persistence while a write is pending", async () => {
+    const persistence = Promise.withResolvers<ReturnType<typeof appState>>();
+    const harness = createHarness({
+      api: { setLayout: vi.fn<SetLayout>(() => persistence.promise) },
+      layout: layout({ diagnosticsOpen: false }),
     });
+
+    const first = harness.actions.setDiagnosticsOpen(true);
+    const duplicate = harness.actions.setDiagnosticsOpen(true);
+
+    expect(harness.api.setLayout).toHaveBeenCalledOnce();
+    persistence.resolve(appState(layout({ diagnosticsOpen: true })));
+    await Promise.all([first, duplicate]);
+    expect(harness.appliedStates).toHaveLength(1);
   });
 
   it.each<
@@ -100,7 +112,9 @@ describe("layoutActionRunner", () => {
     [
       "diagnostics",
       "Permission denied.",
-      async (actions) => actions.setDiagnosticsOpen(true),
+      async (actions) => {
+        await actions.setDiagnosticsOpen(true);
+      },
       "Open diagnostics failed: Permission denied.",
     ],
     [
@@ -142,18 +156,14 @@ describe("layoutState", () => {
     });
   });
 
-  it("builds diagnostics patches whenever layout state is available", () => {
+  it("builds diagnostics patches only when the value changes", () => {
     expect(diagnosticsLayoutPatch(undefined, true)).toBeUndefined();
     expect(diagnosticsLayoutPatch(layout({ diagnosticsOpen: false }), true)).toEqual({
       diagnosticsOpen: true,
       inspectorOpen: true,
       transferDrawerOpen: false,
     });
-    expect(diagnosticsLayoutPatch(layout({ diagnosticsOpen: true }), true)).toEqual({
-      diagnosticsOpen: true,
-      inspectorOpen: true,
-      transferDrawerOpen: false,
-    });
+    expect(diagnosticsLayoutPatch(layout({ diagnosticsOpen: true }), true)).toBeUndefined();
   });
 
   it("toggles transfer drawer state", () => {

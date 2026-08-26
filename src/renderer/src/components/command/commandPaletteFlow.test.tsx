@@ -120,6 +120,7 @@ describe("command palette flow", () => {
     );
     const diagnostics = await screen.findByRole("dialog", { name: "Diagnostics" });
     expect(diagnostics).toBeInTheDocument();
+    expect(within(diagnostics).getByRole("switch", { name: "Verbose logging" })).toHaveFocus();
     await user.click(within(diagnostics).getByRole("button", { name: "Close" }));
     await waitFor(() =>
       expect(api.setLayout).toHaveBeenLastCalledWith(
@@ -130,6 +131,7 @@ describe("command palette flow", () => {
       const closedDiagnostics = screen.queryByLabelText("Diagnostics");
       expect(closedDiagnostics?.hasAttribute("data-closed") ?? true).toBe(true);
     });
+    expect(screen.getByRole("textbox", { name: "Path or S3 URI" })).toHaveFocus();
 
     vi.mocked(api.updateTab).mockClear();
     await runPaletteCommand(user, "New Tab", "new tab");

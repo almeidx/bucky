@@ -20,7 +20,9 @@ export function diagnosticsLayoutPatch(
   layout: LayoutState | undefined,
   diagnosticsOpen: boolean,
 ): LayoutState | undefined {
-  return layout ? { ...layout, diagnosticsOpen } : undefined;
+  return !layout || layout.diagnosticsOpen === diagnosticsOpen
+    ? undefined
+    : { ...layout, diagnosticsOpen };
 }
 
 export function toggledTransferDrawerLayout(

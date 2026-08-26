@@ -154,8 +154,8 @@ describe("AppDiagnosticsOverlay", () => {
 
     const panel = screen.getByRole("dialog", { name: "Diagnostics" });
     expect(within(panel).getByLabelText("Verbose logging")).toBeChecked();
-    expect(within(panel).getByText("Debug log lines are enabled.")).toBeInTheDocument();
-    expect(within(panel).getByText("list-prefix")).toBeInTheDocument();
+    expect(within(panel).getByText("File logging includes debug details.")).toBeInTheDocument();
+    expect(within(panel).getByText("List prefix")).toBeInTheDocument();
     expect(within(panel).getByText("Provider denied the request.")).toBeInTheDocument();
   });
 

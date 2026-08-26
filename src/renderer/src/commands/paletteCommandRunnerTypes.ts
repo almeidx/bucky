@@ -39,7 +39,7 @@ export interface PaletteCommandRunnerContext extends PaletteCommandTarget {
   requestUpload(): Promise<void>;
   selectAllLoaded(): Promise<void>;
   selectConnection(connectionId: ConnectionId): Promise<void>;
-  setDiagnosticsOpen(open: boolean): Promise<void>;
+  setDiagnosticsOpen(open: boolean): Promise<unknown>;
   testConnectionFromEditor(connection: ConnectionMetadata): Promise<void>;
   toggleInspector(): Promise<void>;
   toggleTransferDrawer(): Promise<void>;
