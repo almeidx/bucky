@@ -101,8 +101,8 @@ function selectionActionSection(downloadPending: boolean): SelectionContextMenuS
       label: "Download Options",
       ...(downloadPending ? { disabled: true } : {}),
     },
-    { id: "rename", label: "Rename or Move" },
-    { id: "copy-remote", label: "Copy to Prefix" },
+    { id: "rename", label: "Move selection" },
+    { id: "copy-remote", label: "Copy selection" },
   ];
 }
 

@@ -191,7 +191,7 @@ describe("command keyboard accelerators flow", () => {
     await user.keyboard("{Control>}a{/Control}");
 
     expect(screen.queryByRole("alertdialog", { name: "Delete" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Rename / Move" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Move objects" })).not.toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "Rename File" })).not.toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "Download" })).not.toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "Upload" })).not.toBeInTheDocument();
@@ -232,7 +232,7 @@ describe("command keyboard accelerators flow", () => {
     expect(api.closeTab).not.toHaveBeenCalled();
     expect(api.startDelete).not.toHaveBeenCalled();
     expect(screen.queryByRole("alertdialog", { name: "Delete" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Rename / Move" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Move objects" })).not.toBeInTheDocument();
     expect(filterInput).toHaveFocus();
   });
 });

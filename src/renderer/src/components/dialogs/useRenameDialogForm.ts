@@ -12,15 +12,15 @@ export interface RenameDialogFormValues {
 }
 
 interface UseRenameDialogFormOptions {
-  confirmRename(): void | Promise<void>;
+  confirmRename(attempt: RenameDialogState): void | Promise<void>;
   dialog: RenameDialogState;
 }
 
 export function useRenameDialogForm({ confirmRename, dialog }: UseRenameDialogFormOptions) {
   const form = useForm({
     defaultValues: renameDialogFormValues(dialog),
-    onSubmit: async () => {
-      await confirmRename();
+    onSubmit: async ({ value }) => {
+      await confirmRename(renameDialogWithFormValues(dialog, value));
     },
   });
 

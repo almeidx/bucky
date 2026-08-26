@@ -45,6 +45,30 @@ export function isSameRenameDialog(
   );
 }
 
+export function isSameRenameDialogAttempt(
+  dialog: DialogState,
+  expected: Extract<DialogState, { kind: "rename" }>,
+): dialog is Extract<DialogState, { kind: "rename" }> {
+  return (
+    dialog.kind === "rename" &&
+    dialog.attemptId === expected.attemptId &&
+    isSameRenameDialog(
+      dialog,
+      expected.source,
+      expected.rows,
+      expected.destinationBucket,
+      expected.destinationPrefix,
+      expected.operation,
+      expected.remoteConflictPolicy,
+      expected.singleObjectName,
+    ) &&
+    dialog.typed === expected.typed &&
+    dialog.typedTarget === expected.typedTarget &&
+    dialog.typedValue === expected.typedValue &&
+    dialog.requestRevision === expected.requestRevision
+  );
+}
+
 export function isSameTagsDialog(
   dialog: DialogState,
   source: DialogSource,

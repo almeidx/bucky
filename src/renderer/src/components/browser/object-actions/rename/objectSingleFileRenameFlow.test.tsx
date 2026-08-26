@@ -272,9 +272,10 @@ describe("single-file object rename flow", () => {
     expect(replacementInput).toHaveValue("replacement.json");
     await waitFor(() => expect(replacementInput).toHaveFocus());
 
-    renameStart.reject(new Error("Older attempt failed."));
-    await screen.findByText(/Older attempt failed\./u);
+    await act(async () => {
+      renameStart.reject(new Error("Older attempt failed."));
+    });
     expect(replacementDialog).toBeInTheDocument();
-    expect(within(replacementDialog).queryByText("Older attempt failed.")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Older attempt failed\./u)).not.toBeInTheDocument();
   });
 });

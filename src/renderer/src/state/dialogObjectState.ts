@@ -46,6 +46,7 @@ export type RenameDialogState = DialogFeedbackState & {
   typed: string;
   typedTarget?: "bucket" | "prefix";
   typedValue?: string;
+  requestRevision?: string;
 };
 
 export type TagsDialogState = DialogFeedbackState & {

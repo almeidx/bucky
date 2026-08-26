@@ -2,9 +2,10 @@ import { Download, Edit3, Trash2 } from "lucide-react";
 import type { ReactElement } from "react";
 import { Button } from "#components/ui/button";
 import { ButtonGroup } from "#components/ui/button-group";
-import { Tooltip, TooltipContent, TooltipTrigger } from "#components/ui/tooltip";
 import { Spinner } from "#components/ui/spinner";
+import { Tooltip, TooltipContent, TooltipTrigger } from "#components/ui/tooltip";
 import { useDownloadAttempt } from "../../../state/requestLifecycleStore.js";
+import { rememberObjectOperationReturnFocus } from "../../dialogs/dialogReturnFocus.js";
 import type { InspectorActions } from "../details/inspectorTypes.js";
 
 interface SelectionInspectorPrimaryActionsProps extends Pick<
@@ -45,9 +46,12 @@ export function SelectionInspectorPrimaryActions({
         <TooltipTrigger
           render={
             <Button
-              aria-label="Rename or move"
+              aria-label="Move selection"
               className="flex-1"
-              onClick={onRename}
+              onClick={(event) => {
+                rememberObjectOperationReturnFocus(event.currentTarget);
+                onRename();
+              }}
               size="icon"
               type="button"
               variant="outline"
@@ -56,7 +60,7 @@ export function SelectionInspectorPrimaryActions({
         >
           <Edit3 data-icon="inline-start" />
         </TooltipTrigger>
-        <TooltipContent>Rename or move</TooltipContent>
+        <TooltipContent>Move selection</TooltipContent>
       </Tooltip>
       <Tooltip>
         <TooltipTrigger

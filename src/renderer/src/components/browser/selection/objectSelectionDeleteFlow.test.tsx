@@ -81,7 +81,7 @@ describe("object selection delete flow", () => {
     expect(api.startRename).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog", { name: "Download" })).not.toBeInTheDocument();
     expect(screen.queryByRole("alertdialog", { name: "Delete" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Rename / Move" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Move objects" })).not.toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "Rename File" })).not.toBeInTheDocument();
     expect(screen.getByLabelText("Browser status")).toHaveTextContent("No selection");
   });

@@ -33,9 +33,9 @@ describe("command palette object actions flow", () => {
     expect(screen.getByText("Download Options")).toBeInTheDocument();
     expect(screen.getByText("Copy Keys")).toBeInTheDocument();
     expect(screen.getByText("Copy S3 URIs")).toBeInTheDocument();
-    expect(screen.getByText("Copy Selection to Prefix")).toBeInTheDocument();
+    expect(screen.getByText("Copy selection")).toBeInTheDocument();
     expect(await screen.findByText("Delete Selection")).toBeInTheDocument();
-    expect(screen.getByText("Rename or Move Selection")).toBeInTheDocument();
+    expect(screen.getByText("Move selection")).toBeInTheDocument();
     expect(screen.getByText("Preview Object")).toBeInTheDocument();
     expect(screen.getByText("Edit Tags")).toBeInTheDocument();
     expect(screen.getByText("Rewrite metadata")).toBeInTheDocument();
@@ -184,17 +184,21 @@ describe("command palette object actions flow", () => {
     const user = userEvent.setup();
 
     await openCommandPaletteForSelectedManifest(user);
-    await user.click(screen.getByRole("option", { name: "Rename or Move Selection" }));
+    await user.click(screen.getByRole("option", { name: "Move selection" }));
 
-    expect(await screen.findByRole("heading", { name: "Rename / Move" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Move objects" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText("Destination prefix")).toHaveFocus());
     expect(screen.getByLabelText("Destination bucket")).toHaveValue("example-backups");
     expect(screen.getByLabelText("Remote conflict policy")).toHaveValue("cancel");
-    expect(screen.getByText(/S3 move is copy followed by delete/u)).toBeInTheDocument();
-    expect(screen.queryByLabelText("Typed rename confirmation")).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/Move copies each object, then deletes its original/u),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Confirmation")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Rename / Move" })).not.toBeInTheDocument(),
+      expect(screen.queryByRole("dialog", { name: "Move objects" })).not.toBeInTheDocument(),
     );
+    await waitFor(() => expect(screen.getByRole("grid", { name: "Object list" })).toHaveFocus());
 
     await openCommandPaletteForSelectedManifest(user);
     await user.click(screen.getByRole("option", { name: "Delete Selection" }));

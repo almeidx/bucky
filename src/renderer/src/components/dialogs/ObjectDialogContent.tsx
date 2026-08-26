@@ -68,7 +68,7 @@ export function ObjectDialogContent({ dialog, props }: ObjectDialogContentProps)
 interface RenameDialogProps {
   dialog: RenameDialogState;
   setDialog(update: DialogStateUpdater): void;
-  confirmRename(): Promise<void>;
+  confirmRename(attempt?: RenameDialogState): Promise<void>;
 }
 
 function RenameDialog({ dialog, setDialog, confirmRename }: RenameDialogProps): ReactElement {

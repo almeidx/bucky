@@ -14,7 +14,7 @@ export function ContextMenuTargetFrame({
   open: boolean;
   trigger: ReactElement;
   onOpenChange(open: boolean): void;
-  onOpenChangeComplete?(open: boolean): void;
+  onOpenChangeComplete?(open: boolean, returnFocusTarget: HTMLElement | null): void;
 }): ReactElement {
   const contentId = useId();
   const focusedBeforeOpenRef = useRef<HTMLElement | null>(null);
@@ -37,7 +37,12 @@ export function ContextMenuTargetFrame({
         }
         onOpenChange(nextOpen);
       }}
-      onOpenChangeComplete={onOpenChangeComplete}
+      onOpenChangeComplete={(open) =>
+        onOpenChangeComplete?.(
+          open,
+          contextMenuReturnFocusTarget(triggerRef.current, focusedBeforeOpenRef.current),
+        )
+      }
     >
       <ContextMenuTrigger
         aria-controls={open ? contentId : undefined}
@@ -77,4 +82,17 @@ export function ContextMenuTargetFrame({
       </ContextMenuContent>
     </ContextMenu>
   );
+}
+
+function contextMenuReturnFocusTarget(
+  triggerElement: HTMLElement | null,
+  focusedBeforeOpen: HTMLElement | null,
+): HTMLElement | null {
+  if (triggerElement?.matches("button, a, input, select, textarea, [tabindex]")) {
+    return triggerElement;
+  }
+  if (focusedBeforeOpen?.isConnected) {
+    return focusedBeforeOpen;
+  }
+  return triggerElement?.closest<HTMLElement>('[role="grid"]') ?? null;
 }

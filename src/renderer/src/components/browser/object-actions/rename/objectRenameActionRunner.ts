@@ -1,13 +1,16 @@
 import type { BuckyApi } from "../../../../../../preload/api.js";
-import { buildRenamePlan } from "../../../../../../shared/modelRenamePlan.js";
 import type { BrowseTabState, ObjectRow, RenamePlan } from "../../../../../../shared/types.js";
+import { isSameRenameDialogAttempt } from "../../../../state/dialogObjectComparisons.js";
 import type {
   DialogState,
   DialogStateUpdater,
   RenameDialogState,
 } from "../../../../state/dialogStore.js";
 import type { ObjectPageUpdater } from "../../../../state/objectPageStore.js";
-import { isRenameDisabled } from "../../../dialogs/renameDialogSubmitState.js";
+import {
+  batchRenamePlanForDialog,
+  isRenameDisabled,
+} from "../../../dialogs/renameDialogSubmitState.js";
 import {
   singleObjectRenamePlan,
   singleObjectRenameRow,
@@ -22,7 +25,7 @@ import type { OptimisticRenameActions } from "./optimisticRenameActionRunner.js"
 export type ObjectRenameApi = Pick<BuckyApi, "startRename">;
 
 export interface ObjectRenameConfirmationActions {
-  confirmRename(): Promise<void>;
+  confirmRename(attempt?: RenameDialogState): Promise<void>;
 }
 
 export interface ObjectRenameActionRunnerOptions {
@@ -44,9 +47,15 @@ export function createObjectRenameActionRunner({
 }: ObjectRenameActionRunnerOptions): ObjectRenameConfirmationActions {
   const pendingDialogs = new WeakSet<RenameDialogState>();
 
-  async function confirmRename(): Promise<void> {
-    const dialog = latestDialog();
-    if (dialog.kind !== "rename" || pendingDialogs.has(dialog)) {
+  async function confirmRename(attempt?: RenameDialogState): Promise<void> {
+    const currentDialog = latestDialog();
+    const dialog = attempt ?? (currentDialog.kind === "rename" ? currentDialog : undefined);
+    if (
+      !dialog ||
+      pendingDialogs.has(dialog) ||
+      (currentDialog.kind === "rename" && pendingDialogs.has(currentDialog)) ||
+      !isSameRenameDialogAttempt(currentDialog, dialog)
+    ) {
       return;
     }
     if (closeStaleRenameDialog({ dialog, latestActiveTab, setDialog, setObjectPage })) {
@@ -55,30 +64,56 @@ export function createObjectRenameActionRunner({
     if (isRenameDisabled(dialog)) {
       return;
     }
-    const { plan, singleObject } = objectRenamePlanForDialog(dialog);
+    const ownedAttempt = { ...dialog, requestRevision: crypto.randomUUID() };
+    setDialog((current) => (isSameRenameDialogAttempt(current, dialog) ? ownedAttempt : current));
+    if (!isSameRenameDialogAttempt(latestDialog(), ownedAttempt)) {
+      return;
+    }
     pendingDialogs.add(dialog);
+    pendingDialogs.add(ownedAttempt);
+    const { plan, singleObject } = objectRenamePlanForDialog(ownedAttempt);
     try {
-      await api.startRename(dialog.source.connectionId, plan);
+      await api.startRename(ownedAttempt.source.connectionId, plan);
       if (singleObject) {
         await applyOptimisticSingleObjectRename(dialog, singleObject, plan);
       }
-      closeMatchingRenameDialog(dialog, setDialog);
+      closeMatchingRenameDialog(ownedAttempt, setDialog);
     } catch (error) {
-      if (closeStaleRenameDialog({ dialog, latestActiveTab, setDialog, setObjectPage })) {
+      if (
+        closeStaleRenameDialog({
+          dialog: ownedAttempt,
+          latestActiveTab,
+          setDialog,
+          setObjectPage,
+        })
+      ) {
         return;
       }
-      const failure = renameStartFailedStatus(dialog.operation, error);
-      setDialog((current) => (current === dialog ? { ...current, error: failure } : current));
+      if (!isSameRenameDialogAttempt(latestDialog(), ownedAttempt)) {
+        return;
+      }
+      const failure = renameStartFailedStatus(ownedAttempt, error);
+      setDialog((current) =>
+        isSameRenameDialogAttempt(current, ownedAttempt)
+          ? renameAttemptFailureState(current, failure)
+          : current,
+      );
       setObjectPage((current) => ({
         ...current,
         status: failure,
       }));
     } finally {
       pendingDialogs.delete(dialog);
+      pendingDialogs.delete(ownedAttempt);
     }
   }
 
   return { confirmRename };
+}
+
+function renameAttemptFailureState(dialog: RenameDialogState, error: string): RenameDialogState {
+  const { requestRevision: _requestRevision, ...rest } = dialog;
+  return { ...rest, error };
 }
 
 export interface ObjectRenamePlanResult {
@@ -92,17 +127,6 @@ export function objectRenamePlanForDialog(dialog: RenameDialogState): ObjectRena
     singleObject,
     plan:
       (singleObject ? singleObjectRenamePlan(dialog, singleObject) : undefined) ??
-      buildRenamePlan({
-        sourceBucket: dialog.source.bucket,
-        destinationBucket: dialog.destinationBucket || dialog.source.bucket,
-        sourcePrefix: dialog.rows.some((row) => row.type === "prefix")
-          ? dialog.rows.find((row) => row.type === "prefix")?.key
-          : undefined,
-        currentPrefix: dialog.source.prefix,
-        destinationPrefix: dialog.destinationPrefix,
-        operation: dialog.operation,
-        remoteConflictPolicy: dialog.remoteConflictPolicy,
-        rows: dialog.rows,
-      }),
+      batchRenamePlanForDialog(dialog),
   };
 }

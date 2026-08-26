@@ -31,11 +31,12 @@ describe("safety-gate field validation", () => {
       />,
     );
 
-    const confirmation = screen.getByRole("textbox", { name: "Typed rename confirmation" });
+    const confirmation = screen.getByRole("textbox", { name: "Confirmation" });
     expectInvalidField(
       confirmation,
       'Type "docs/" to confirm.',
       "batch-rename-typed-confirmation-error",
+      "batch-rename-typed-confirmation-description",
     );
 
     await user.type(confirmation, "wrong/");
@@ -43,11 +44,16 @@ describe("safety-gate field validation", () => {
       confirmation,
       'Confirmation must exactly match "docs/".',
       "batch-rename-typed-confirmation-error",
+      "batch-rename-typed-confirmation-description",
     );
 
     await user.clear(confirmation);
     await user.type(confirmation, "docs/");
-    expectValidField(confirmation, "batch-rename-typed-confirmation-error");
+    expectValidField(
+      confirmation,
+      "batch-rename-typed-confirmation-error",
+      "batch-rename-typed-confirmation-description",
+    );
   });
 
   it("treats an unchanged single rename as guidance and only an empty name as invalid", async () => {

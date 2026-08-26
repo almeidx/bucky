@@ -65,7 +65,7 @@ const ACTION_KEYWORDS: Readonly<Record<string, readonly string[]>> = {
   "presign-object": ["generate", "signed", "url", "share", "link"],
   "preview-object": ["open", "view"],
   refresh: ["reload"],
-  "rename-selection": ["move", "f2"],
+  "rename-selection": ["rename", "move", "f2"],
   "toggle-inspector": ["details", "sidebar"],
   "toggle-transfers": ["activity", "jobs", "queue"],
   upload: ["add", "send"],

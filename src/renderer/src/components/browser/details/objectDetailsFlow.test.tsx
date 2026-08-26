@@ -303,7 +303,7 @@ describe("object details flow", () => {
     inspectorView.getByRole("button", { name: "More object actions" }).focus();
     await user.keyboard("{ArrowDown}");
     for (const action of [
-      "Rename or move",
+      "Move selection",
       "Delete object",
       "Edit tags",
       "Rewrite metadata",
