@@ -48,7 +48,7 @@ export function DialogFrame({ children, dialog, setDialog }: DialogFrameProps): 
 
   return (
     <Dialog
-      key={dialog.kind}
+      key={dialog.kind === "rename" ? dialog.attemptId : dialog.kind}
       open
       onOpenChange={(open, eventDetails) => {
         if (!open && contentRef.current?.querySelector('[aria-busy="true"]')) {

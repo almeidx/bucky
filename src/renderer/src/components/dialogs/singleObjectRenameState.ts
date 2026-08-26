@@ -1,4 +1,5 @@
 import { SINGLE_COPY_LIMIT_BYTES } from "../../../../shared/constants.js";
+import { createObjectNameError } from "../../../../shared/modelCreateObject.js";
 import type { ObjectRow, RenamePlan } from "../../../../shared/types.js";
 import type { DialogState } from "../../state/dialogStore.js";
 
@@ -14,21 +15,22 @@ export function singleObjectRenameRow(
     : undefined;
 }
 
-export function singleObjectRenameDefaultName(row: ObjectRow, currentPrefix: string): string {
-  if (currentPrefix && row.key.startsWith(currentPrefix)) {
-    const relativeName = row.key.slice(currentPrefix.length);
-    if (relativeName) {
-      return relativeName;
-    }
-  }
-  return row.displayName || row.key;
+export function singleObjectRenameDefaultName(row: ObjectRow): string {
+  return row.key.slice(row.key.lastIndexOf("/") + 1);
+}
+
+export function singleObjectRenameNameError(
+  dialog: Extract<DialogState, { kind: "rename" }>,
+  name: string,
+): string | undefined {
+  return createObjectNameError(name, dialog.source.prefix, "text-file");
 }
 
 export function singleObjectRenameDestinationKey(
   dialog: Extract<DialogState, { kind: "rename" }>,
   row: ObjectRow,
 ): string {
-  const name = dialog.singleObjectName ?? singleObjectRenameDefaultName(row, dialog.source.prefix);
+  const name = dialog.singleObjectName ?? singleObjectRenameDefaultName(row);
   return `${dialog.source.prefix}${name}`;
 }
 

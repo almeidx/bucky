@@ -2,8 +2,8 @@ import type { ReactElement } from "react";
 import type { RenameDialogState } from "../../state/dialogStore.js";
 import { Field, FieldDescription, FieldError, FieldLabel } from "../ui/field.js";
 import { Input } from "../ui/input.js";
-import { isDialogSubmitEvent } from "./renameDialogSubmit.js";
 import { isRenameDisabled } from "./renameDialogSubmitState.js";
+import { singleObjectRenameNameError } from "./singleObjectRenameState.js";
 import {
   renameDialogWithFormValues,
   type RenameDialogFormApi,
@@ -14,12 +14,14 @@ const SINGLE_OBJECT_RENAME_DESCRIPTION_ID = "single-object-rename-name-descripti
 const SINGLE_OBJECT_RENAME_ERROR_ID = "single-object-rename-name-error";
 
 interface SingleObjectRenameNameFieldProps {
+  disabled: boolean;
   dialog: RenameDialogState;
   form: RenameDialogFormApi;
   onFieldChange: RenameDialogFormFieldChange;
 }
 
 export function SingleObjectRenameNameField({
+  disabled,
   dialog,
   form,
   onFieldChange,
@@ -27,26 +29,28 @@ export function SingleObjectRenameNameField({
   return (
     <form.Field name="singleObjectName">
       {(field) => {
-        const required = field.state.value.length === 0;
+        const error = singleObjectRenameNameError(dialog, field.state.value);
+        const invalid = error !== undefined;
         const unchanged =
-          !required &&
+          !invalid &&
           isRenameDisabled(
             renameDialogWithFormValues(dialog, {
               ...form.state.values,
               singleObjectName: field.state.value,
             }),
           );
-        const describedBy = required
+        const describedBy = invalid
           ? SINGLE_OBJECT_RENAME_ERROR_ID
           : unchanged
             ? SINGLE_OBJECT_RENAME_DESCRIPTION_ID
             : undefined;
         return (
-          <Field data-invalid={required}>
+          <Field data-disabled={disabled} data-invalid={invalid}>
             <FieldLabel htmlFor="single-object-rename-name">New name</FieldLabel>
             <Input
               aria-describedby={describedBy}
-              aria-invalid={required}
+              aria-invalid={invalid}
+              disabled={disabled}
               id="single-object-rename-name"
               name={field.name}
               value={field.state.value}
@@ -56,19 +60,9 @@ export function SingleObjectRenameNameField({
                 field.handleChange(singleObjectName);
                 onFieldChange("singleObjectName", singleObjectName);
               }}
-              onKeyDown={(event) => {
-                if (
-                  isDialogSubmitEvent(event) &&
-                  !form.state.isSubmitting &&
-                  !isRenameDisabled(renameDialogWithFormValues(dialog, form.state.values))
-                ) {
-                  event.preventDefault();
-                  void form.handleSubmit();
-                }
-              }}
             />
-            {required ? (
-              <FieldError id={SINGLE_OBJECT_RENAME_ERROR_ID}>Enter a file name.</FieldError>
+            {error ? (
+              <FieldError id={SINGLE_OBJECT_RENAME_ERROR_ID}>{error}</FieldError>
             ) : unchanged ? (
               <FieldDescription id={SINGLE_OBJECT_RENAME_DESCRIPTION_ID}>
                 Enter a different file name to make a change.

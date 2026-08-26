@@ -5,6 +5,7 @@ import {
   activeTab,
   connectionId,
   objectRow,
+  operationReport,
   renameDialog,
   source,
 } from "./objectRenameActionRunnerTestFixtures.js";
@@ -146,6 +147,39 @@ describe("objectRenameActionRunner", () => {
       error: "Rename start failed: Queue unavailable.",
     });
     expect(harness.page.status).toBe("Rename start failed: Queue unavailable.");
+  });
+
+  it("deduplicates a pending attempt and never closes a replacement dialog", async () => {
+    const renameStart = Promise.withResolvers<ReturnType<typeof operationReport>>();
+    const startRename = vi.fn<StartRename>(() => renameStart.promise);
+    const original = renameDialog();
+    const replacement = renameDialog();
+    const harness = createHarness({ api: { startRename }, dialog: original });
+
+    const first = harness.actions.confirmRename();
+    const duplicate = harness.actions.confirmRename();
+    expect(startRename).toHaveBeenCalledOnce();
+
+    harness.setDialog(replacement);
+    renameStart.resolve(operationReport());
+    await Promise.all([first, duplicate]);
+
+    expect(harness.dialog).toBe(replacement);
+  });
+
+  it("never writes an older attempt failure into a replacement dialog", async () => {
+    const renameStart = Promise.withResolvers<ReturnType<typeof operationReport>>();
+    const startRename = vi.fn<StartRename>(() => renameStart.promise);
+    const replacement = renameDialog();
+    const harness = createHarness({ api: { startRename }, dialog: renameDialog() });
+
+    const pending = harness.actions.confirmRename();
+    harness.setDialog(replacement);
+    renameStart.reject(new Error("Old request failed."));
+    await pending;
+
+    expect(harness.dialog).toBe(replacement);
+    expect(harness.dialog).not.toHaveProperty("error");
   });
 
   it("closes stale dialogs instead of surfacing failures after start requests reject", async () => {

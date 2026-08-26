@@ -46,6 +46,7 @@ export const destinationRow: ObjectRow = {
 export function renameDialog(overrides: Partial<RenameDialogState> = {}): RenameDialogState {
   return {
     kind: "rename",
+    attemptId: 1,
     rows: [row],
     source,
     operation: "move",

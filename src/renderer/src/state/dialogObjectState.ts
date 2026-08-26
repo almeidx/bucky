@@ -35,6 +35,7 @@ export type ConfirmDeleteDialogState = DialogFeedbackState & {
 
 export type RenameDialogState = DialogFeedbackState & {
   kind: "rename";
+  attemptId: number;
   rows: ObjectRow[];
   source: DialogSource;
   operation: RemoteCopyMode;

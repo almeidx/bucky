@@ -4,31 +4,24 @@ export async function expectRenameFileDialogLayout(dialog: Locator): Promise<voi
   await expect(dialog).toBeVisible();
   const metrics = await dialog.evaluate((element) => {
     const summary = element.querySelector("[role='list']");
-    const conflictPolicy = element.querySelector("select");
-    const conflictPolicyWrapper = conflictPolicy?.parentElement;
-    if (
-      !(summary instanceof HTMLElement) ||
-      !(conflictPolicy instanceof HTMLElement) ||
-      !(conflictPolicyWrapper instanceof HTMLElement)
-    ) {
+    const conflictPolicy = element.querySelector(
+      "[aria-labelledby='single-object-rename-conflict-policy-label']",
+    );
+    if (!(summary instanceof HTMLElement) || !(conflictPolicy instanceof HTMLElement)) {
       throw new Error("Rename dialog should expose summary, input, conflict policy, and action.");
     }
-    const wrapperRect = conflictPolicyWrapper.getBoundingClientRect();
-    const chevronRect = conflictPolicyWrapper.querySelector("svg")?.getBoundingClientRect();
     return {
       clientWidth: element.clientWidth,
-      conflictPolicyTextFits: conflictPolicy.scrollWidth <= conflictPolicy.clientWidth + 1,
+      conflictPolicyScrollWidth: conflictPolicy.scrollWidth,
+      conflictPolicyWidth: conflictPolicy.clientWidth,
       scrollWidth: element.scrollWidth,
-      selectChevronRightGap: chevronRect ? wrapperRect.right - chevronRect.right : 0,
       summaryScrollWidth: summary.scrollWidth,
       summaryWidth: summary.clientWidth,
     };
   });
   expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
   expect(metrics.summaryScrollWidth).toBeLessThanOrEqual(metrics.summaryWidth + 1);
-  // The chevron overlays the select, so the policy label must stop short of it.
-  expect(metrics.conflictPolicyTextFits).toBe(true);
-  expect(metrics.selectChevronRightGap).toBeGreaterThanOrEqual(0);
+  expect(metrics.conflictPolicyScrollWidth).toBeLessThanOrEqual(metrics.conflictPolicyWidth + 1);
 }
 
 export async function expectMetadataRewriteDialogLayout(dialog: Locator): Promise<void> {

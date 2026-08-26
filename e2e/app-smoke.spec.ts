@@ -30,9 +30,9 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await expect(
       renameDialog.getByRole("heading", { exact: true, name: "Rename File" }),
     ).toBeVisible();
-    await expect(renameDialog.getByText("Bucket root")).toBeVisible();
+    await expect(renameDialog.getByText("Current key → new key")).toBeVisible();
     const renameName = renameDialog.getByLabel("New name");
-    const renameCancel = renameDialog.getByRole("button", { name: "Cancel" });
+    const renameCancel = renameDialog.getByRole("button", { exact: true, name: "Cancel" });
     await expect(renameName).toHaveValue("manifest.json");
     await expect(renameName).toBeFocused();
     await page.keyboard.press("Shift+Tab");
@@ -40,10 +40,20 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await page.keyboard.press("Tab");
     await expect(renameName).toBeFocused();
     await expect(renameDialog.getByLabel("Rename file")).toBeDisabled();
-    await renameDialog.getByLabel("Remote conflict policy").selectOption("overwrite");
-    await expect(renameDialog.getByLabel("Remote conflict policy")).toHaveValue("overwrite");
-    await expect(renameDialog.getByText("Overwrite policy may replace this object:")).toBeVisible();
+    await renameName.fill("renamed.json");
+    await renameDialog.getByRole("button", { name: "Replace existing" }).click();
+    await expect(renameDialog.getByRole("button", { name: "Replace existing" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(renameDialog.getByRole("alert")).toContainText(
+      "Overwrite replaces any object already at the new key.",
+    );
+    await expect(renameDialog.getByText("renamed.json", { exact: true })).toBeVisible();
     await expectRenameFileDialogLayout(renameDialog);
+    await page.setViewportSize({ width: 560, height: 760 });
+    await expectRenameFileDialogLayout(renameDialog);
+    await page.setViewportSize({ width: 1580, height: 1045 });
     await page.keyboard.press("Escape");
     await expect(renameDialog).toHaveCount(0);
     await expect(objectList).toBeFocused();
