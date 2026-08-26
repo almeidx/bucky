@@ -18,6 +18,7 @@ export interface ObjectSelectionControllerOptions {
   focusActions: ObjectSelectionFocusActions;
   latestActiveTab(): BrowseTabState | undefined;
   latestFocusedRowId(): string | undefined;
+  latestNavigationRowId(): string | undefined;
   latestRows(): ObjectRow[];
   latestSelectedIndexAnchor(): number | undefined;
   latestVisibleRows(): ObjectRow[];

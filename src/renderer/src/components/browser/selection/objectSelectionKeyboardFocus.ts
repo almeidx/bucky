@@ -2,6 +2,19 @@ import type { BrowseTabState, ObjectRow } from "../../../../../shared/types.js";
 import { selectedRowIdsForTab } from "../../../app/state/appCollectionState.js";
 import { validRowIndex } from "./objectSelectionRowRange.js";
 
+export function objectSelectionNavigationRowId({
+  focusedRowId,
+  visibleRows,
+}: {
+  focusedRowId?: string;
+  visibleRows: ObjectRow[];
+}): string | undefined {
+  if (focusedRowId && visibleRows.some((row) => row.id === focusedRowId)) {
+    return focusedRowId;
+  }
+  return visibleRows[0]?.id;
+}
+
 export function currentKeyboardRowIndex({
   focusedRowId,
   rows,

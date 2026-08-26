@@ -1,7 +1,6 @@
 import type { KeyboardEvent, RefObject } from "react";
 import type { BrowseTabState, ObjectRow } from "../../../../../shared/types.js";
 import { objectRowElementId } from "../object-table/objectTableRowPresentationModel.js";
-import { OBJECT_TABLE_ESTIMATED_ROW_HEIGHT } from "../object-table/objectTableVirtualLayout.js";
 import type { ObjectSelectionCleanupActions } from "./objectSelectionControllerTypes.js";
 import type { ObjectSelectionKeyboardActions } from "./objectSelectionKeyboardActions.js";
 import { objectSelectionKeyboardPlan } from "./objectSelectionKeyboardPlan.js";
@@ -12,6 +11,7 @@ export interface ObjectSelectionKeyboardEventHandlerOptions {
   cleanupActions: ObjectSelectionCleanupActions;
   latestActiveTab(): BrowseTabState | undefined;
   latestFocusedRowId(): string | undefined;
+  latestNavigationRowId(): string | undefined;
   latestRows(): ObjectRow[];
   latestSelectedIndexAnchor(): number | undefined;
   latestVisibleRows(): ObjectRow[];
@@ -23,6 +23,7 @@ export function createObjectSelectionKeyboardEventHandler({
   cleanupActions,
   latestActiveTab,
   latestFocusedRowId,
+  latestNavigationRowId,
   latestRows,
   latestSelectedIndexAnchor,
   latestVisibleRows,
@@ -36,6 +37,7 @@ export function createObjectSelectionKeyboardEventHandler({
       activeTab: latestActiveTab(),
       focusedRowId: latestFocusedRowId(),
       key: event.key,
+      navigationRowId: latestNavigationRowId(),
       pageSize: objectSelectionKeyboardPageSize(tableRef),
       previewOverlayOpen: cleanupActions.isPreviewOverlayOpen(),
       rows: latestRows(),
@@ -68,14 +70,24 @@ export function createObjectSelectionKeyboardEventHandler({
 export function objectSelectionKeyboardPageSize(
   tableRef: RefObject<HTMLDivElement | null>,
 ): number {
-  const viewportHeight = tableRef.current?.clientHeight ?? 0;
-  if (viewportHeight <= 0) {
+  const table = tableRef.current;
+  if (!table || typeof table.querySelector !== "function") {
     return DEFAULT_OBJECT_SELECTION_PAGE_SIZE;
   }
-  const estimatedRowsIncludingHeader = Math.floor(
-    viewportHeight / OBJECT_TABLE_ESTIMATED_ROW_HEIGHT,
+  const sortSurface = table.firstElementChild;
+  const renderedRows = Array.from(
+    table.querySelectorAll<HTMLTableRowElement>(".object-table-grid tbody tr[data-index]"),
   );
-  return Math.max(1, estimatedRowsIncludingHeader - 1);
+  const rowHeights = renderedRows
+    .map((row) => row.getBoundingClientRect().height)
+    .filter((height) => height > 0);
+  const sortSurfaceHeight = sortSurface?.getBoundingClientRect().height ?? 0;
+  const dataViewportHeight = table.clientHeight - sortSurfaceHeight;
+  if (dataViewportHeight <= 0 || rowHeights.length === 0) {
+    return DEFAULT_OBJECT_SELECTION_PAGE_SIZE;
+  }
+  const averageRowHeight = rowHeights.reduce((sum, height) => sum + height, 0) / rowHeights.length;
+  return Math.max(1, Math.floor(dataViewportHeight / averageRowHeight));
 }
 
 export function keyboardContextMenuPosition(tableRef: RefObject<HTMLDivElement | null>): {

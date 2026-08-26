@@ -422,6 +422,7 @@ describe("renderer state stores", () => {
 
     expect(objectListFocusStore.state).toEqual({
       focusedRowId: "object:alpha",
+      navigationRowId: "object:alpha",
       selectedIndexAnchor: 2,
     });
 
@@ -430,6 +431,7 @@ describe("renderer state stores", () => {
 
     expect(objectListFocusStore.state).toEqual({
       focusedRowId: "object:beta",
+      navigationRowId: "object:beta",
       selectedIndexAnchor: 3,
     });
 

@@ -2,6 +2,7 @@ import { createStore, useSelector } from "@tanstack/react-store";
 
 export interface ObjectListFocusState {
   focusedRowId?: string;
+  navigationRowId?: string;
   selectedIndexAnchor?: number;
 }
 
@@ -17,7 +18,16 @@ export const objectListFocusStore = createStore(INITIAL_OBJECT_LIST_FOCUS_STATE,
   setFocusedRowId(update: FocusUpdater<string>): void {
     store.setState((state) => {
       const focusedRowId = resolveFocusUpdate(state.focusedRowId, update);
-      return focusedRowId === state.focusedRowId ? state : { ...state, focusedRowId };
+      const navigationRowId = focusedRowId ?? state.navigationRowId;
+      return focusedRowId === state.focusedRowId && navigationRowId === state.navigationRowId
+        ? state
+        : { ...state, focusedRowId, navigationRowId };
+    });
+  },
+  setNavigationRowId(update: FocusUpdater<string>): void {
+    store.setState((state) => {
+      const navigationRowId = resolveFocusUpdate(state.navigationRowId, update);
+      return navigationRowId === state.navigationRowId ? state : { ...state, navigationRowId };
     });
   },
   setSelectedIndexAnchor(update: FocusUpdater<number>): void {
@@ -44,6 +54,10 @@ export function setFocusedRowId(update: FocusUpdater<string>): void {
   objectListFocusStore.actions.setFocusedRowId(update);
 }
 
+export function setNavigationRowId(update: FocusUpdater<string>): void {
+  objectListFocusStore.actions.setNavigationRowId(update);
+}
+
 export function setSelectedIndexAnchor(update: FocusUpdater<number>): void {
   objectListFocusStore.actions.setSelectedIndexAnchor(update);
 }
@@ -56,12 +70,20 @@ export function getFocusedRowId(): string | undefined {
   return objectListFocusStore.state.focusedRowId;
 }
 
+export function getNavigationRowId(): string | undefined {
+  return objectListFocusStore.state.navigationRowId;
+}
+
 export function getSelectedIndexAnchor(): number | undefined {
   return objectListFocusStore.state.selectedIndexAnchor;
 }
 
 export function useFocusedRowId(): string | undefined {
   return useSelector(objectListFocusStore, (state) => state.focusedRowId);
+}
+
+export function useNavigationRowId(): string | undefined {
+  return useSelector(objectListFocusStore, (state) => state.navigationRowId);
 }
 
 export function useSelectedIndexAnchor(): number | undefined {

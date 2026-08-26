@@ -80,6 +80,7 @@ export function createHarness(
     page = typeof update === "function" ? update(page) : update;
   });
   const setPreview = vi.fn<(update: ObjectDetailsUpdater<PreviewResult>) => void>();
+  const setNavigationRowId = vi.fn<(update: string | undefined) => void>();
   const actionOptions: BucketDeleteActionsOptions = {
     api,
     applyConfigSnapshot,
@@ -89,6 +90,7 @@ export function createHarness(
     latestDialog: () => dialog,
     focusActions: {
       setFocusedRowId,
+      setNavigationRowId,
       setSelectedIndexAnchor,
     },
     invalidateBucketListRequest,

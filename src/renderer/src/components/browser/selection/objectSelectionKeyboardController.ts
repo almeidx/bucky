@@ -16,6 +16,7 @@ export function createObjectSelectionKeyboardController({
   focusActions,
   latestActiveTab,
   latestFocusedRowId,
+  latestNavigationRowId,
   latestRows,
   latestSelectedIndexAnchor,
   latestVisibleRows,
@@ -36,6 +37,7 @@ export function createObjectSelectionKeyboardController({
     cleanupActions,
     latestActiveTab,
     latestFocusedRowId,
+    latestNavigationRowId,
     latestRows,
     latestSelectedIndexAnchor,
     latestVisibleRows,
@@ -68,6 +70,7 @@ export interface ObjectSelectionKeyboardContext {
   focusActions: ObjectSelectionFocusActions;
   latestActiveTab(): BrowseTabState | undefined;
   latestFocusedRowId(): string | undefined;
+  latestNavigationRowId(): string | undefined;
   latestRows(): ObjectRow[];
   latestSelectedIndexAnchor(): number | undefined;
   latestVisibleRows(): ObjectRow[];

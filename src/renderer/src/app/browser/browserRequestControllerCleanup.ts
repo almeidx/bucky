@@ -5,7 +5,11 @@ import {
 import { isCommandPaletteOpen } from "../../state/commandPaletteStore.js";
 import { isBucketContextMenuOpen, isContextMenuOpen } from "../../state/contextMenuStore.js";
 import { isObjectPreviewOpen } from "../../state/objectDetailsStore.js";
-import { setFocusedRowId, setSelectedIndexAnchor } from "../../state/objectListFocusStore.js";
+import {
+  setFocusedRowId,
+  setNavigationRowId,
+  setSelectedIndexAnchor,
+} from "../../state/objectListFocusStore.js";
 import {
   isPreviewRequestOpen,
   setObjectDetailsRequest,
@@ -40,6 +44,7 @@ export function useBrowserRequestControllerCleanup({
     previewOpen: isObjectPreviewOpen,
     previewRequestOpen: isPreviewRequestOpen,
     setFocusedRowId,
+    setNavigationRowId,
     setInspector: controllerOptions.setInspector,
     setObjectDetailsRequest,
     setPreview: controllerOptions.setPreview,

@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { getVisibleObjectRows } from "../../components/browser/shell/useBrowserViewModel.js";
 import { getDialogState } from "../../state/dialogStore.js";
-import { getFocusedRowId, getSelectedIndexAnchor } from "../../state/objectListFocusStore.js";
+import {
+  getFocusedRowId,
+  getNavigationRowId,
+  getSelectedIndexAnchor,
+} from "../../state/objectListFocusStore.js";
 import { getObjectPage, getObjectPageRows } from "../../state/objectPageStore.js";
 import type { LoadAllActions } from "../load-all/useLoadAllActions.js";
 import type { AppBrowserActions, AppBrowserActionsOptions } from "./appBrowserActionTypes.js";
@@ -47,6 +51,7 @@ describe("app browser workspace action input builders", () => {
           focusActions: options.browserRequests.focus,
           latestActiveTab: options.snapshotActions.latestActiveTab,
           latestFocusedRowId: getFocusedRowId,
+          latestNavigationRowId: getNavigationRowId,
           latestRows: getObjectPageRows,
           latestSelectedIndexAnchor: getSelectedIndexAnchor,
           latestVisibleRows: getVisibleObjectRows,

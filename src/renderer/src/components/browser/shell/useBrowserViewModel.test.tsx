@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { useEffect, useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { clearFilterDraft, setFilterDraft } from "../../../state/filterDraftStore.js";
-import { resetObjectListFocus, setFocusedRowId } from "../../../state/objectListFocusStore.js";
+import { resetObjectListFocus } from "../../../state/objectListFocusStore.js";
 import { resetObjectPage, setObjectPage } from "../../../state/objectPageStore.js";
 import {
   resetRendererSnapshot,
@@ -38,15 +38,13 @@ describe("useBrowserViewModel", () => {
     });
     setRendererSnapshot(makeSnapshot(connection, tab));
     setObjectPage(browserObjectPage(browserViewObjectRows()));
-    setFocusedRowId(focusedRowId);
-
     render(<BrowserViewModelProbe />);
 
     expect(readProbe()).toEqual({
       activeConnectionId: connection.id,
       activeRowElementId: objectRowElementId(focusedRowId),
       browserStatusLocation: "AWS · eu-west-1",
-      focusedVisibleRowId: focusedRowId,
+      navigationRowId: focusedRowId,
       selectedRowIds: [focusedRowId],
       selectedRows: [focusedRowId],
       tableSort: { column: "name", direction: "asc" },
@@ -118,7 +116,7 @@ function BrowserViewModelProbe(): React.JSX.Element {
         activeConnectionId: model.activeConnection?.id ?? null,
         activeRowElementId: model.activeRowElementId ?? null,
         browserStatusLocation: model.browserStatusLocation ?? null,
-        focusedVisibleRowId: model.focusedVisibleRowId ?? null,
+        navigationRowId: model.navigationRowId ?? null,
         selectedRowIds: [...model.selectedRowIdSet],
         selectedRows: model.selectedRows.map((row) => row.id),
         tableSort: model.tableSort ?? null,

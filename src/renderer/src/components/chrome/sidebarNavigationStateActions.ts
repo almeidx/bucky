@@ -44,6 +44,7 @@ export function createSidebarNavigationStateActions({
     setPreview(undefined);
     focusActions.setSelectedIndexAnchor(undefined);
     focusActions.setFocusedRowId(undefined);
+    focusActions.setNavigationRowId(undefined);
     closeContextMenus();
   }
 

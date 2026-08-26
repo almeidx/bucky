@@ -34,6 +34,7 @@ export interface SidebarNavigationActionsOptions {
   };
   focusActions: {
     setFocusedRowId(update: FocusUpdater<string>): void;
+    setNavigationRowId(update: FocusUpdater<string>): void;
     setSelectedIndexAnchor(update: FocusUpdater<number>): void;
   };
   invalidateBucketListRequest(): void;

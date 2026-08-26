@@ -483,6 +483,8 @@ function createLifecycleOptions(
     focusActions: {
       setFocusedRowId:
         vi.fn<TabLifecycleActivationRunnerOptions["focusActions"]["setFocusedRowId"]>(),
+      setNavigationRowId:
+        vi.fn<TabLifecycleActivationRunnerOptions["focusActions"]["setNavigationRowId"]>(),
       setSelectedIndexAnchor:
         vi.fn<TabLifecycleActivationRunnerOptions["focusActions"]["setSelectedIndexAnchor"]>(),
     },

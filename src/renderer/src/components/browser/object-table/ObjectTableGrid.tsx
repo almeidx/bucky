@@ -3,14 +3,13 @@ import {
   type ReactElement,
   type ReactNode,
   type RefObject,
-  useEffect,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
 import { ObjectTableGridTable, type ObjectTableGridTableProps } from "./ObjectTableGridTable.js";
 import { ObjectTableSortHeaderTable } from "./ObjectTableSortHeaderTable.js";
-import { objectRowElementId, objectTableCellElementId } from "./objectTableRowPresentationModel.js";
+import { objectTableCellElementId } from "./objectTableRowPresentationModel.js";
 import type { ObjectTableSortColumn } from "./objectTableTypes.js";
 
 interface ObjectTableGridProps extends Omit<
@@ -60,39 +59,17 @@ export function ObjectTableGrid({
   const columnCount = leafColumns.length;
   const gridRef = useRef<HTMLTableElement>(null);
   const [activeColumnIndex, setActiveColumnIndex] = useState(1);
-  const [fallbackActiveRowElementId, setFallbackActiveRowElementId] = useState<string>();
   const [gridFocused, setGridFocused] = useState(false);
-  const renderedRows = virtualizer.virtualRowsToRender.flatMap((virtualRow) => {
-    const row = tableRows[virtualRow.index]?.original;
-    return row ? [row] : [];
-  });
-  const preferredFallbackRow =
-    renderedRows.find((row) => selectedRowIds.has(row.id)) ?? renderedRows[0];
-  const preferredFallbackRowElementId = preferredFallbackRow
-    ? objectRowElementId(preferredFallbackRow.id)
-    : undefined;
-  const renderedRowElementIds = new Set(renderedRows.map((row) => objectRowElementId(row.id)));
-  const validFallbackRowElementId =
-    fallbackActiveRowElementId && renderedRowElementIds.has(fallbackActiveRowElementId)
-      ? fallbackActiveRowElementId
-      : preferredFallbackRowElementId;
-  const activeGridRowElementId = gridFocused
-    ? activeRowElementId
-      ? activeRowRendered
-        ? activeRowElementId
-        : validFallbackRowElementId
-      : validFallbackRowElementId
-    : undefined;
-  const activeCellElementId = activeGridRowElementId
+  const [visibleActiveCellElementId, setVisibleActiveCellElementId] = useState<string>();
+  const activeGridRowElementId =
+    gridFocused && activeRowElementId && activeRowRendered ? activeRowElementId : undefined;
+  const candidateActiveCellElementId = activeGridRowElementId
     ? objectTableCellElementId(activeGridRowElementId, activeColumnIndex)
     : undefined;
-
-  useEffect(() => {
-    if (activeRowElementId && activeRowRendered) {
-      // oxlint-disable-next-line react/set-state-in-effect -- Virtualization reports when the active row becomes rendered; this state preserves that rendered fallback for focus.
-      setFallbackActiveRowElementId(activeRowElementId);
-    }
-  }, [activeRowElementId, activeRowRendered]);
+  const activeCellElementId =
+    candidateActiveCellElementId === visibleActiveCellElementId
+      ? candidateActiveCellElementId
+      : undefined;
 
   useLayoutEffect(() => {
     const grid = gridRef.current;
@@ -116,12 +93,67 @@ export function ObjectTableGrid({
     return () => observer.disconnect();
   }, [focusedTableRef, tableRows, virtualizer.virtualRowsToRender]);
 
+  useLayoutEffect(() => {
+    const grid = gridRef.current;
+    const scrollContainer = focusedTableRef.current;
+    if (!grid || !scrollContainer || !candidateActiveCellElementId) {
+      setVisibleActiveCellElementId(undefined);
+      return;
+    }
+    const updateVisibleActiveCell = (): void => {
+      const candidate = document.getElementById(candidateActiveCellElementId);
+      const sortSurface = scrollContainer.firstElementChild;
+      if (!candidate || !grid.contains(candidate) || !sortSurface) {
+        setVisibleActiveCellElementId(undefined);
+        return;
+      }
+      const cellRect = candidate.getBoundingClientRect();
+      const scrollRect = scrollContainer.getBoundingClientRect();
+      const dataViewportTop = Math.max(scrollRect.top, sortSurface.getBoundingClientRect().bottom);
+      const style = getComputedStyle(candidate);
+      const hasLayoutGeometry = scrollRect.width > 0 || scrollRect.height > 0;
+      const visible =
+        style.display !== "none" &&
+        style.visibility !== "hidden" &&
+        (!hasLayoutGeometry ||
+          (cellRect.top >= dataViewportTop - 1 && cellRect.bottom <= scrollRect.bottom + 1));
+      setVisibleActiveCellElementId(visible ? candidateActiveCellElementId : undefined);
+    };
+    updateVisibleActiveCell();
+    const layoutAnimationFrame = requestAnimationFrame(updateVisibleActiveCell);
+    scrollContainer.addEventListener("scroll", updateVisibleActiveCell);
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", updateVisibleActiveCell);
+      return () => {
+        cancelAnimationFrame(layoutAnimationFrame);
+        scrollContainer.removeEventListener("scroll", updateVisibleActiveCell);
+        window.removeEventListener("resize", updateVisibleActiveCell);
+      };
+    }
+    let resizeAnimationFrame: number | undefined;
+    const updateAfterResize = (): void => {
+      if (resizeAnimationFrame !== undefined) {
+        cancelAnimationFrame(resizeAnimationFrame);
+      }
+      resizeAnimationFrame = requestAnimationFrame(updateVisibleActiveCell);
+    };
+    const observer = new ResizeObserver(updateAfterResize);
+    observer.observe(scrollContainer);
+    return () => {
+      cancelAnimationFrame(layoutAnimationFrame);
+      if (resizeAnimationFrame !== undefined) {
+        cancelAnimationFrame(resizeAnimationFrame);
+      }
+      observer.disconnect();
+      scrollContainer.removeEventListener("scroll", updateVisibleActiveCell);
+    };
+  }, [candidateActiveCellElementId, focusedTableRef, virtualizer.virtualRowsToRender]);
+
   const selectRowAndFocus: ObjectTableGridTableProps["onRowSelect"] = (row, index, event) => {
     const pointerColumnIndex = objectTablePointerColumnIndex(event);
     if (pointerColumnIndex !== undefined) {
       setActiveColumnIndex(pointerColumnIndex);
     }
-    setFallbackActiveRowElementId(objectRowElementId(row.id));
     gridRef.current?.focus({ preventScroll: true });
     onRowSelect(row, index, event);
   };
@@ -133,6 +165,7 @@ export function ObjectTableGrid({
       ref={focusedTableRef}
       onContextMenu={onWorkspaceContextMenu}
       onScroll={onScroll}
+      onWheel={virtualizer.cancelPendingActiveRowReveal}
     >
       <ObjectTableSortHeaderTable
         headerGroups={headerGroups}
@@ -159,7 +192,6 @@ export function ObjectTableGrid({
             const visibleColumnIndices = objectTableVisibleColumnIndices(gridRef.current);
             return visibleColumnIndices.includes(current) ? current : visibleColumnIndices[0]!;
           });
-          setFallbackActiveRowElementId((current) => current ?? preferredFallbackRowElementId);
         }}
         onKeyDown={(event) => {
           if (event.target === event.currentTarget) {

@@ -29,6 +29,7 @@ export interface ObjectSelectionKeyboardPlanOptions {
   activeTab?: BrowseTabState;
   focusedRowId?: string;
   key: string;
+  navigationRowId?: string;
   pageSize: number;
   previewOverlayOpen: boolean;
   rows: ObjectRow[];

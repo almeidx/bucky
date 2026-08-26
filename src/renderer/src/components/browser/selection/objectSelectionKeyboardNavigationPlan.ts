@@ -1,4 +1,4 @@
-import { currentKeyboardRowIndex } from "./objectSelectionKeyboardFocus.js";
+import { objectSelectionNavigationRowId } from "./objectSelectionKeyboardFocus.js";
 import { noopKeyboardPlan } from "./objectSelectionKeyboardPlanTypes.js";
 import { clampedVisibleRowIndex, rowRange, validRowIndex } from "./objectSelectionRowRange.js";
 import type {
@@ -14,8 +14,8 @@ export function objectSelectionNavigationKeyboardPlan({
   activeTab,
   focusedRowId,
   key,
+  navigationRowId,
   pageSize,
-  rows,
   selectedIndexAnchor,
   shiftKey,
   visibleRows,
@@ -23,13 +23,13 @@ export function objectSelectionNavigationKeyboardPlan({
   if (!activeTab || visibleRows.length === 0 || !isKeyboardNavigationKey(key)) {
     return noopKeyboardPlan();
   }
-  const currentIndex = currentKeyboardRowIndex({
-    focusedRowId,
-    rows,
-    selectedIndexAnchor,
-    tab: activeTab,
+  const resolvedNavigationRowId = objectSelectionNavigationRowId({
+    focusedRowId: navigationRowId ?? focusedRowId,
     visibleRows,
   });
+  const currentIndex = resolvedNavigationRowId
+    ? visibleRows.findIndex((row) => row.id === resolvedNavigationRowId)
+    : undefined;
   const nextIndex = keyboardNavigationTargetIndex({
     currentIndex,
     key,

@@ -8,7 +8,11 @@ import type {
   createObjectTableViewStateActions,
 } from "../../components/browser/object-table/objectTableViewStateActions.js";
 import { getVisibleObjectRows } from "../../components/browser/shell/useBrowserViewModel.js";
-import { getFocusedRowId, getSelectedIndexAnchor } from "../../state/objectListFocusStore.js";
+import {
+  getFocusedRowId,
+  getNavigationRowId,
+  getSelectedIndexAnchor,
+} from "../../state/objectListFocusStore.js";
 import { getObjectPageRows } from "../../state/objectPageStore.js";
 import type { AppBrowserActionsOptions } from "./appBrowserActionTypes.js";
 import type { AppBrowserCoreActions } from "./useAppBrowserCoreActions.js";
@@ -27,6 +31,7 @@ export function buildWorkspaceObjectSelectionOptions(
     focusActions: browserRequests.focus,
     latestActiveTab: snapshotActions.latestActiveTab,
     latestFocusedRowId: getFocusedRowId,
+    latestNavigationRowId: getNavigationRowId,
     latestRows: getObjectPageRows,
     latestSelectedIndexAnchor: getSelectedIndexAnchor,
     latestVisibleRows: getVisibleObjectRows,

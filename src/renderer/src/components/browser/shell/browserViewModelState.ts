@@ -12,7 +12,7 @@ import { browserViewRowsStateForTab } from "./browserViewRowsState.js";
 export interface BrowserViewModelOptions {
   activeTab?: BrowseTabState;
   connections: ConnectionMetadata[];
-  focusedRowId?: string;
+  navigationRowId?: string;
   page: ObjectPageState;
 }
 
@@ -23,7 +23,7 @@ export interface BrowserViewModel {
   canRefreshEmptyState: boolean;
   emptyState: BrowserEmptyStateModel;
   emptyRefreshLabel: string;
-  focusedVisibleRowId?: string;
+  navigationRowId?: string;
   selectedRowIdSet: ReadonlySet<string>;
   selectedRows: ObjectRow[];
   tableSort?: ObjectTableSortState;
@@ -33,11 +33,11 @@ export interface BrowserViewModel {
 export function buildBrowserViewModel({
   activeTab,
   connections,
-  focusedRowId,
+  navigationRowId,
   page,
 }: BrowserViewModelOptions): BrowserViewModel {
   const activeConnection = activeConnectionForTab(connections, activeTab);
-  const rowState = browserViewRowsStateForTab(activeTab, focusedRowId, page.rows);
+  const rowState = browserViewRowsStateForTab(activeTab, navigationRowId, page.rows);
   const browserStatusLocation = browserStatusLocationForTab(activeConnection, activeTab);
 
   return {
@@ -47,7 +47,7 @@ export function buildBrowserViewModel({
     canRefreshEmptyState: canRefreshBrowserEmptyState(activeTab, page),
     emptyState: browserEmptyStateModel(activeTab, page, rowState.visibleRows.length),
     emptyRefreshLabel: browserEmptyRefreshLabel(page),
-    focusedVisibleRowId: rowState.focusedVisibleRowId,
+    navigationRowId: rowState.navigationRowId,
     selectedRowIdSet: rowState.selectedRowIdSet,
     selectedRows: rowState.selectedRows,
     tableSort: rowState.tableSort,

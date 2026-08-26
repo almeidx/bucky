@@ -122,7 +122,7 @@ describe("ObjectTableGridTable", () => {
     );
   });
 
-  it("keeps the active descendant on a rendered cell while virtualization catches up", async () => {
+  it("exposes no stale active descendant while virtualization mounts the navigation row", async () => {
     const rows = [
       objectRow({ displayName: "first.log", id: "object:first.log", key: "first.log" }),
       objectRow({ displayName: "last.log", id: "object:last.log", key: "last.log" }),
@@ -138,9 +138,10 @@ describe("ObjectTableGridTable", () => {
     const grid = screen.getByRole("grid", { name: "Object list" });
     grid.focus();
 
-    const firstCellId = objectTableCellElementId(objectRowElementId(rows[0]!.id), 1);
-    await waitFor(() => expect(grid).toHaveAttribute("aria-activedescendant", firstCellId));
-    expect(screen.getByRole("rowheader", { name: "first.log" })).toHaveAttribute("id", firstCellId);
+    expect(grid).not.toHaveAttribute("aria-activedescendant");
+    expect(screen.getByRole("rowheader", { name: "first.log" })).not.toHaveAttribute(
+      "data-active-cell",
+    );
 
     rerender(
       <ObjectTableGridProbe
@@ -237,7 +238,9 @@ function virtualizerModel({
 }: { index?: number; virtualized?: boolean } = {}): ObjectTableVirtualizerModel {
   return {
     bottomPadding: 0,
+    cancelPendingActiveRowReveal: vi.fn<() => void>(),
     measureElement: vi.fn<(element: HTMLTableRowElement | null) => void>(),
+    requestActiveRowReveal: vi.fn<() => void>(),
     topPadding: 0,
     virtualized,
     virtualRowsToRender: [{ index }],

@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import type { BrowserCleanupActions } from "../../components/browser/cleanup/useBrowserCleanupActions.js";
-import { setFocusedRowId, setSelectedIndexAnchor } from "../../state/objectListFocusStore.js";
+import {
+  setFocusedRowId,
+  setNavigationRowId,
+  setSelectedIndexAnchor,
+} from "../../state/objectListFocusStore.js";
 import {
   setLoadAllRequest,
   setObjectDetailsRequest,
@@ -56,6 +60,7 @@ describe("browserRequestControllerSections", () => {
     ]);
     expect(controller.cleanup).toBe(cleanup);
     expect(controller.focus.setFocusedRowId).toBe(setFocusedRowId);
+    expect(controller.focus.setNavigationRowId).toBe(setNavigationRowId);
     expect(controller.focus.setSelectedIndexAnchor).toBe(setSelectedIndexAnchor);
     expect(controller.loadAll.beginLoadAllRequest).toBe(guards.beginLoadAllRequest);
     expect(controller.pageList.beginPageListRequest).toBe(guards.beginPageListRequest);

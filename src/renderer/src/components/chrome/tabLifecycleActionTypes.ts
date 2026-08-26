@@ -37,6 +37,7 @@ export interface TabLifecycleActionsOptions {
   };
   focusActions: {
     setFocusedRowId(update: TabLifecycleFocusUpdater<string>): void;
+    setNavigationRowId(update: TabLifecycleFocusUpdater<string>): void;
     setSelectedIndexAnchor(update: TabLifecycleFocusUpdater<number>): void;
   };
   invalidateBucketListRequest(): void;

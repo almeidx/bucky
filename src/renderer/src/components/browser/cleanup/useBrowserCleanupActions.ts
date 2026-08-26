@@ -24,6 +24,7 @@ interface BrowserCleanupActionsOptions {
   previewOpen(): boolean;
   previewRequestOpen(): boolean;
   setFocusedRowId(rowId: string | undefined): void;
+  setNavigationRowId(rowId: string | undefined): void;
   setInspector(update: ObjectDetailsUpdater<HeadObjectDetails>): void;
   setObjectDetailsRequest(update: RequestUpdater<ObjectDetailsRequestState>): void;
   setPreview(update: ObjectDetailsUpdater<PreviewResult>): void;
@@ -47,6 +48,7 @@ export function useBrowserCleanupActions({
   previewOpen,
   previewRequestOpen,
   setFocusedRowId,
+  setNavigationRowId,
   setInspector,
   setObjectDetailsRequest,
   setPreview,
@@ -68,6 +70,7 @@ export function useBrowserCleanupActions({
     previewPopoverOpen: () => Boolean(document.querySelector("[data-preview-overlay]")),
     previewRequestOpen,
     setFocusedRowId,
+    setNavigationRowId,
     setInspector,
     setObjectDetailsRequest,
     setPreview,
