@@ -73,12 +73,15 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
       .click();
     const presignDialog = page.getByRole("dialog", { name: "Presigned GET" });
     await expect(presignDialog).toBeVisible();
+    await expect(presignDialog.getByText("example-backups", { exact: true })).toBeVisible();
+    await expect(presignDialog.getByText("manifest.json", { exact: true })).toBeVisible();
     await presignDialog.getByLabel("Download filename").fill("manifest.json");
     await presignDialog.getByLabel("Generate presigned URL").click();
-    await expect(presignDialog.getByText("900 seconds")).toBeVisible();
+    await expect(presignDialog.getByText("15 minutes (900 seconds)")).toBeVisible();
     await expect(presignDialog.getByRole("textbox", { name: "Presigned URL" })).toHaveValue(
       "https://signed.example.test/manifest.json",
     );
+    await expect(presignDialog.getByLabel("Regenerate presigned URL")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(presignDialog).toHaveCount(0);
 

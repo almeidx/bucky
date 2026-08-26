@@ -23,14 +23,51 @@ export function PresignDialogAdapter({
 }: PresignDialogAdapterProps): ReactElement {
   return (
     <PresignDialog
+      bucket={dialog.source.bucket}
       expires={dialog.expires}
       error={dialog.error}
       filename={dialog.filename}
+      objectKey={dialog.key}
+      requestRevision={dialog.requestRevision}
       result={dialog.result}
       confirmPresign={confirmPresign}
       copyPresignedUrl={copyPresignedUrl}
-      onExpiresChange={(expires) => setDialog({ ...dialog, error: undefined, expires })}
-      onFilenameChange={(filename) => setDialog({ ...dialog, error: undefined, filename })}
+      onExpiresChange={(expires) =>
+        setDialog((current) =>
+          current.kind === "presign" &&
+          current.source.tabId === dialog.source.tabId &&
+          current.source.connectionId === dialog.source.connectionId &&
+          current.source.bucket === dialog.source.bucket &&
+          current.source.prefix === dialog.source.prefix &&
+          current.key === dialog.key
+            ? {
+                ...current,
+                error: undefined,
+                expires,
+                requestRevision: undefined,
+                result: undefined,
+              }
+            : current,
+        )
+      }
+      onFilenameChange={(filename) =>
+        setDialog((current) =>
+          current.kind === "presign" &&
+          current.source.tabId === dialog.source.tabId &&
+          current.source.connectionId === dialog.source.connectionId &&
+          current.source.bucket === dialog.source.bucket &&
+          current.source.prefix === dialog.source.prefix &&
+          current.key === dialog.key
+            ? {
+                ...current,
+                error: undefined,
+                filename,
+                requestRevision: undefined,
+                result: undefined,
+              }
+            : current,
+        )
+      }
     />
   );
 }

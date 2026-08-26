@@ -95,7 +95,7 @@ describe("presignSubmitActionRunner", () => {
     });
     expect(harness.dialog).toEqual({
       ...harness.initialDialog,
-      expires: MAX_SIGV4_PRESIGN_SECONDS,
+      requestRevision: expect.any(Number),
       result,
     });
   });
@@ -115,26 +115,23 @@ describe("presignSubmitActionRunner", () => {
       name: "normalized",
       dialog: presignDialog({ expires: 0 }),
       error: normalizedError,
-      expires: 1,
       status: "The session token is expired.",
     },
     {
       name: "error",
       dialog: presignDialog(),
       error: new Error("Signer unavailable."),
-      expires: 900,
       status: "Signer unavailable.",
     },
     {
       name: "non-error",
       dialog: presignDialog(),
       error: "signer closed unexpectedly",
-      expires: 900,
       status: "Presigned URL generation failed.",
     },
   ])(
-    "writes back bounded expiry and $name presign failure copy",
-    async ({ dialog, error, expires, status }) => {
+    "keeps the entered expiry and surfaces $name presign failure copy",
+    async ({ dialog, error, status }) => {
       const harness = createPresignHarness({
         api: {
           presign: vi.fn<Presign>(async () => {
@@ -146,10 +143,51 @@ describe("presignSubmitActionRunner", () => {
 
       await harness.actions.confirmPresign();
 
-      expect(harness.dialog).toEqual({ ...harness.initialDialog, expires, error: status });
+      expect(harness.dialog).toEqual({
+        ...harness.initialDialog,
+        error: status,
+        requestRevision: expect.any(Number),
+      });
       expect(harness.page.status).toBe(status);
     },
   );
+
+  it.each([
+    { name: "expiry", change: { expires: 901 } },
+    { name: "filename", change: { filename: "other.json" } },
+  ])("does not apply a late result after the $name identity changes", async ({ change }) => {
+    const pending = Promise.withResolvers<ReturnType<typeof presignResult>>();
+    const harness = createPresignHarness({
+      api: { presign: vi.fn<Presign>(() => pending.promise) },
+      dialog: presignDialog({ result: presignResult() }),
+    });
+
+    const submission = harness.actions.confirmPresign();
+    expect(harness.dialog).toMatchObject({ result: undefined });
+    const changedDialog = { ...harness.dialog, ...change };
+    harness.setDialog(changedDialog);
+    pending.resolve(presignResult());
+    await submission;
+
+    expect(harness.dialog).toEqual(changedDialog);
+  });
+
+  it("does not surface a late failure after the request identity changes", async () => {
+    const pending = Promise.withResolvers<ReturnType<typeof presignResult>>();
+    const harness = createPresignHarness({
+      api: { presign: vi.fn<Presign>(() => pending.promise) },
+    });
+
+    const submission = harness.actions.confirmPresign();
+    harness.setDialog((current) =>
+      current.kind === "presign" ? { ...current, filename: "other.json" } : current,
+    );
+    pending.reject(new Error("Signer unavailable."));
+    await submission;
+
+    expect(harness.dialog).toMatchObject({ error: undefined });
+    expect(harness.page.status).toBe("Ready.");
+  });
 
   it("leaves non-matching presign dialogs untouched when results arrive", () => {
     const other = presignDialog({ key: "docs/other.json" });
@@ -157,7 +195,13 @@ describe("presignSubmitActionRunner", () => {
     expect(
       applyPresignSubmitResult(
         other,
-        { source, key: "docs/report.json", expires: 120 },
+        {
+          source,
+          key: "docs/report.json",
+          expires: 120,
+          filename: "report.json",
+          requestRevision: 1,
+        },
         presignResult(),
       ),
     ).toBe(other);

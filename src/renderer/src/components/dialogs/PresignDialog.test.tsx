@@ -15,12 +15,15 @@ describe("PresignDialog", () => {
     const confirmPresign = vi.fn<() => void>();
     const copyPresignedUrl = vi.fn<(url: string) => void>();
 
-    const resultView = (url?: string) => (
+    const resultView = (url?: string, requestRevision?: number) => (
       <Dialog open>
         <DialogContent>
           <PresignDialog
+            bucket="example-backups"
             expires={120}
             filename="manifest.json"
+            objectKey="reports/manifest.json"
+            requestRevision={requestRevision}
             result={url ? { expiresInSeconds: 120, url, warnings: [] } : undefined}
             confirmPresign={confirmPresign}
             copyPresignedUrl={copyPresignedUrl}
@@ -40,23 +43,24 @@ describe("PresignDialog", () => {
       "for",
       "presign-download-filename",
     );
-    const resultStatus = screen.getByRole("status", { name: "Presigned URL status" });
+    expect(screen.getByText("example-backups")).toBeInTheDocument();
+    expect(screen.getByText("reports/manifest.json")).toBeInTheDocument();
+    let resultStatus = screen.getByRole("status", { name: "Presigned URL status" });
     expect(resultStatus).toBeEmptyDOMElement();
 
-    rerender(resultView("https://signed.example.test/first"));
+    rerender(resultView("https://signed.example.test/first", 1));
+    const initialStatus = resultStatus;
+    resultStatus = screen.getByRole("status", { name: "Presigned URL status" });
+    expect(resultStatus).not.toBe(initialStatus);
     await waitFor(() => expect(resultStatus).toHaveTextContent("Presigned URL generated."));
     expect(resultStatus).not.toHaveTextContent("https://signed.example.test");
-    let mutationCount = 0;
-    const observer = new MutationObserver((mutations) => {
-      mutationCount += mutations.length;
-    });
-    observer.observe(resultStatus, { childList: true, subtree: true });
 
-    rerender(resultView("https://signed.example.test/second"));
-    await waitFor(() => expect(mutationCount).toBeGreaterThan(0));
+    const firstResultStatus = resultStatus;
+    rerender(resultView("https://signed.example.test/second", 2));
+    resultStatus = screen.getByRole("status", { name: "Presigned URL status" });
+    expect(resultStatus).not.toBe(firstResultStatus);
     expect(resultStatus).toHaveTextContent("Presigned URL generated.");
     expect(resultStatus).not.toHaveTextContent("https://signed.example.test");
-    observer.disconnect();
 
     await user.click(screen.getByLabelText("Copy presigned URL"));
 
