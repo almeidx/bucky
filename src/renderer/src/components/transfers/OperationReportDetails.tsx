@@ -5,21 +5,33 @@ import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } f
 import type { OperationReportDetailModel } from "./transferDrawerOperationReportItemModel.js";
 
 interface OperationReportDetailsProps {
+  label: string;
   details: OperationReportDetailModel[];
 }
 
-export function OperationReportDetails({ details }: OperationReportDetailsProps): ReactElement {
+export function OperationReportDetails({
+  details,
+  label,
+}: OperationReportDetailsProps): ReactElement {
   return (
-    <ItemGroup>
+    <ItemGroup aria-label={label}>
       {details.map((detail) => (
-        <Item key={detail.key} role="listitem" size="xs" variant="outline">
+        <Item className="min-w-0" key={detail.key} role="listitem" size="xs" variant="outline">
           <ItemMedia>
             <Badge variant={detail.statusVariant}>{detail.statusLabel}</Badge>
           </ItemMedia>
-          <ItemContent>
-            <ItemTitle>{detail.targetLabel}</ItemTitle>
-            <ItemDescription>{detail.statusLine}</ItemDescription>
-            {detail.hint && <ItemDescription>{detail.hint}</ItemDescription>}
+          <ItemContent className="min-w-0">
+            <ItemTitle className="line-clamp-none w-full min-w-0 break-words">
+              {detail.targetLabel}
+            </ItemTitle>
+            <ItemDescription className="line-clamp-none break-words">
+              {detail.message}
+            </ItemDescription>
+            {detail.hint && (
+              <ItemDescription className="line-clamp-none break-words">
+                {detail.hint}
+              </ItemDescription>
+            )}
           </ItemContent>
         </Item>
       ))}

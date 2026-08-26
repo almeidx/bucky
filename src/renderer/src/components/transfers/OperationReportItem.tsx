@@ -1,7 +1,8 @@
 /* oxlint-disable jsx-a11y/prefer-tag-over-role -- shadcn Card has a fixed div root, so role=article preserves the report's previous landmark semantics. */
 import { ChevronDown, RefreshCw, X } from "lucide-react";
-import type { ReactElement } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import type { OperationReport } from "../../../../shared/types.js";
+import { Alert, AlertDescription } from "../ui/alert.js";
 import { Badge } from "../ui/badge.js";
 import { Button } from "../ui/button.js";
 import { ButtonGroup } from "../ui/button-group.js";
@@ -14,6 +15,7 @@ import {
   CardTitle,
 } from "../ui/card.js";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../ui/collapsible.js";
+import { Spinner } from "../ui/spinner.js";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.js";
 import { OperationReportDetails } from "./OperationReportDetails.js";
 import { buildOperationReportItemModel } from "./transferDrawerOperationReportItemModel.js";
@@ -21,62 +23,181 @@ import type { TransferDrawerOperationActions } from "./transferDrawerTypes.js";
 
 interface OperationReportItemProps extends TransferDrawerOperationActions {
   report: OperationReport;
+  reportCount: number;
+  reportIndex: number;
 }
+
+type OperationReportAction = "cancel" | "retry";
 
 export function OperationReportItem({
   report,
+  reportCount,
+  reportIndex,
   onCancelOperation,
   onRetryOperation,
 }: OperationReportItemProps): ReactElement {
   const model = buildOperationReportItemModel(report);
+  const [detailsOpen, setDetailsOpen] = useState(report.status === "failed");
+  const [pendingAction, setPendingAction] = useState<OperationReportAction>();
+  const [actionFailure, setActionFailure] = useState<{
+    action: OperationReportAction;
+    message: string;
+  }>();
+  const previousStatusRef = useRef(report.status);
+  const openedForFailureRef = useRef(report.status === "failed");
+  const cardRef = useRef<HTMLDivElement>(null);
+  const cancelButtonRef = useRef<HTMLButtonElement>(null);
+  const retryButtonRef = useRef<HTMLButtonElement>(null);
+  const detailsButtonRef = useRef<HTMLButtonElement>(null);
+  const lastFocusedActionRef = useRef<OperationReportAction>(undefined);
+  const lastFocusedElementRef = useRef<HTMLButtonElement>(undefined);
+  const actionFailureId = useId();
   const hasDetails = model.details.length > 0;
-  const hasActions = Boolean(model.cancelAction || model.retryAction || hasDetails);
+  const renderCancelAction = Boolean(model.cancelAction || pendingAction === "cancel");
+  const renderRetryAction = Boolean(model.retryAction || pendingAction === "retry");
+  const renderedActionsRef = useRef({ cancel: renderCancelAction, retry: renderRetryAction });
+  const hasActions = renderCancelAction || renderRetryAction || hasDetails;
+  const reportIdentity = `${model.title} report ${reportIndex + 1} of ${reportCount}`;
+  const reportLabel = `${reportIdentity}, ${model.statusLabel}`;
+  const reportControlTarget = `${model.title.toLowerCase()} report ${reportIndex + 1} of ${reportCount}`;
+
+  useEffect(() => {
+    const previousStatus = previousStatusRef.current;
+    previousStatusRef.current = report.status;
+    if (!openedForFailureRef.current && previousStatus !== "failed" && report.status === "failed") {
+      openedForFailureRef.current = true;
+      setDetailsOpen(true);
+    }
+  }, [report.status]);
+
+  useLayoutEffect(() => {
+    const renderedActions = { cancel: renderCancelAction, retry: renderRetryAction };
+    const focusedAction = lastFocusedActionRef.current;
+    if (
+      focusedAction &&
+      renderedActionsRef.current[focusedAction] &&
+      !renderedActions[focusedAction]
+    ) {
+      const activeElement = document.activeElement;
+      if (
+        activeElement === document.body ||
+        activeElement === lastFocusedElementRef.current ||
+        !activeElement?.isConnected
+      ) {
+        (detailsButtonRef.current ?? cardRef.current)?.focus();
+      }
+      lastFocusedActionRef.current = undefined;
+      lastFocusedElementRef.current = undefined;
+    }
+    renderedActionsRef.current = renderedActions;
+  }, [renderCancelAction, renderRetryAction]);
+
+  async function runOperationAction(action: OperationReportAction): Promise<void> {
+    if (pendingAction) {
+      return;
+    }
+    setActionFailure(undefined);
+    setPendingAction(action);
+    const result =
+      action === "cancel" ? await onCancelOperation(report.id) : await onRetryOperation(report.id);
+    setActionFailure(result.failure ? { action, message: result.failure } : undefined);
+    setPendingAction(undefined);
+  }
 
   return (
-    <Collapsible className="group/report" defaultOpen={report.status === "failed"}>
-      <Card aria-label={model.title} className="min-w-0" role="article" size="sm">
+    <Collapsible className="group/report" open={detailsOpen} onOpenChange={setDetailsOpen}>
+      <Card
+        aria-label={reportLabel}
+        className="min-w-0"
+        ref={cardRef}
+        role="article"
+        size="sm"
+        tabIndex={-1}
+      >
         <CardHeader>
-          <CardTitle className="flex flex-wrap items-center gap-2">
+          <CardTitle className="flex min-w-0 flex-wrap items-center gap-2">
             {model.title}
             <Badge variant={model.statusVariant}>{model.statusLabel}</Badge>
           </CardTitle>
           {hasActions && (
             <CardAction>
-              <ButtonGroup aria-label={`${model.title} report actions`}>
-                {model.cancelAction && (
+              <ButtonGroup aria-label={`${reportIdentity} actions`}>
+                {renderCancelAction && (
                   <Tooltip>
                     <TooltipTrigger
                       render={
                         <Button
-                          aria-label={model.cancelAction.ariaLabel}
-                          onClick={() => onCancelOperation(report.id)}
+                          aria-busy={pendingAction === "cancel" || undefined}
+                          aria-describedby={
+                            actionFailure?.action === "cancel" ? actionFailureId : undefined
+                          }
+                          aria-label={
+                            pendingAction === "cancel"
+                              ? `Canceling ${reportControlTarget}`
+                              : `Cancel ${reportControlTarget}`
+                          }
+                          disabled={pendingAction === "cancel"}
+                          onClick={() => void runOperationAction("cancel")}
+                          onFocus={(event) => {
+                            lastFocusedActionRef.current = "cancel";
+                            lastFocusedElementRef.current = event.currentTarget;
+                          }}
+                          ref={cancelButtonRef}
                           size="icon"
                           type="button"
                           variant="ghost"
                         />
                       }
                     >
-                      <X data-icon="inline-start" />
+                      {pendingAction === "cancel" ? (
+                        <Spinner aria-hidden="true" data-icon="inline-start" />
+                      ) : (
+                        <X data-icon="inline-start" />
+                      )}
                     </TooltipTrigger>
-                    <TooltipContent>{model.cancelAction.title}</TooltipContent>
+                    <TooltipContent>
+                      {pendingAction === "cancel" ? "Canceling operation" : "Cancel operation"}
+                    </TooltipContent>
                   </Tooltip>
                 )}
-                {model.retryAction && (
+                {renderRetryAction && (
                   <Tooltip>
                     <TooltipTrigger
                       render={
                         <Button
-                          aria-label={model.retryAction.ariaLabel}
-                          onClick={() => onRetryOperation(report.id)}
+                          aria-busy={pendingAction === "retry" || undefined}
+                          aria-describedby={
+                            actionFailure?.action === "retry" ? actionFailureId : undefined
+                          }
+                          aria-label={
+                            pendingAction === "retry"
+                              ? `Retrying ${reportControlTarget}`
+                              : `Retry ${reportControlTarget}`
+                          }
+                          disabled={pendingAction === "retry"}
+                          onClick={() => void runOperationAction("retry")}
+                          onFocus={(event) => {
+                            lastFocusedActionRef.current = "retry";
+                            lastFocusedElementRef.current = event.currentTarget;
+                          }}
+                          ref={retryButtonRef}
                           size="icon"
                           type="button"
                           variant="ghost"
                         />
                       }
                     >
-                      <RefreshCw data-icon="inline-start" />
+                      {pendingAction === "retry" ? (
+                        <Spinner aria-hidden="true" data-icon="inline-start" />
+                      ) : (
+                        <RefreshCw data-icon="inline-start" />
+                      )}
                     </TooltipTrigger>
-                    <TooltipContent>{model.retryAction.title}</TooltipContent>
+                    <TooltipContent>
+                      {pendingAction === "retry"
+                        ? "Retrying operation"
+                        : "Retry failed operation items"}
+                    </TooltipContent>
                   </Tooltip>
                 )}
                 {hasDetails && (
@@ -86,7 +207,8 @@ export function OperationReportItem({
                         <CollapsibleTrigger
                           render={
                             <Button
-                              aria-label={`Toggle ${model.title.toLowerCase()} report details`}
+                              aria-label={`Toggle ${reportControlTarget} details`}
+                              ref={detailsButtonRef}
                               size="icon"
                               type="button"
                               variant="ghost"
@@ -106,11 +228,23 @@ export function OperationReportItem({
               </ButtonGroup>
             </CardAction>
           )}
-          <CardDescription className="break-words">{model.summary}</CardDescription>
+          <CardDescription className="flex min-w-0 flex-col gap-0.5 break-words">
+            <span>{model.metadata}</span>
+            {model.summary && <span>{model.summary}</span>}
+          </CardDescription>
         </CardHeader>
+        {actionFailure && (
+          <CardContent>
+            <Alert className="min-w-0" role="none" variant="destructive">
+              <AlertDescription className="min-w-0 break-words" id={actionFailureId}>
+                {actionFailure.message}
+              </AlertDescription>
+            </Alert>
+          </CardContent>
+        )}
         {hasDetails && (
           <CollapsibleContent render={<CardContent />}>
-            <OperationReportDetails details={model.details} />
+            <OperationReportDetails details={model.details} label={`${reportIdentity} results`} />
           </CollapsibleContent>
         )}
       </Card>

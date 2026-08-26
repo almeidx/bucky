@@ -59,6 +59,23 @@ export async function retryOperation(
   if (failedDetails.length === 0) {
     throw new Error("Operation report has no failed items to retry.");
   }
+  host.operationContexts.delete(id);
+  try {
+    const replacement = await launchOperationRetry(host, context, failedDetails);
+    delete report.retryable;
+    host.emit();
+    return replacement;
+  } catch (error) {
+    host.operationContexts.set(id, context);
+    throw error;
+  }
+}
+
+function launchOperationRetry(
+  host: OperationQueueRetryHost,
+  context: OperationRetryContext,
+  failedDetails: OperationReport["details"],
+): Promise<OperationReport> {
   if (context.kind === "upload") {
     return retryUploadOperation(host, context, failedDetails);
   }

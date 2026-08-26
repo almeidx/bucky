@@ -10,8 +10,12 @@ export interface TransferDrawerTransferActions {
 }
 
 export interface TransferDrawerOperationActions {
-  onCancelOperation(id: OperationReport["id"]): void;
-  onRetryOperation(id: OperationReport["id"]): void;
+  onCancelOperation(id: OperationReport["id"]): Promise<OperationReportActionResult>;
+  onRetryOperation(id: OperationReport["id"]): Promise<OperationReportActionResult>;
+}
+
+export interface OperationReportActionResult {
+  failure?: string;
 }
 
 export interface TransferDrawerProps

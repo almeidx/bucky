@@ -9,7 +9,12 @@ import type {
   TransferActivityActions,
 } from "./transferActivityActionTypes.js";
 import { transferRowActionKey } from "./transferActivityActionTypes.js";
-import type { TransferActivityActionLabel } from "./transferActivityActionState.js";
+import {
+  transferActivityActionFailedObjectPage,
+  transferActivityActionFailedStatus,
+  type TransferActivityActionLabel,
+} from "./transferActivityActionState.js";
+import type { OperationReportActionResult } from "./transferDrawerTypes.js";
 
 interface TransferActivityRemoteActionOptions {
   api: TransferActivityActionApi;
@@ -55,12 +60,6 @@ export function createTransferActivityRemoteActions({
     );
   }
 
-  async function cancelOperation(id: OperationReport["id"]): Promise<void> {
-    await runRemoteAction(`operation:${id}:cancel`, "object-page", "Cancel operation", () =>
-      api.cancelOperation(id),
-    );
-  }
-
   async function retryTransfer(id: TransferItem["id"], failureLabel?: string): Promise<void> {
     await runRemoteAction(
       transferRowActionKey(id, "retry"),
@@ -71,16 +70,41 @@ export function createTransferActivityRemoteActions({
     );
   }
 
-  async function retryOperation(id: OperationReport["id"]): Promise<void> {
-    await runRemoteAction(`operation:${id}:retry`, "object-page", "Retry operation", () =>
-      api.retryOperation(id),
-    );
+  async function runOperationRemoteAction(
+    id: OperationReport["id"],
+    actionName: "cancel" | "retry",
+    label: "Cancel operation" | "Retry operation",
+    action: () => Promise<unknown>,
+  ): Promise<OperationReportActionResult> {
+    const actionKey = `operation:${id}:${actionName}`;
+    if (runtime.pendingActionKeys.has(actionKey)) {
+      return {};
+    }
+
+    runtime.pendingActionKeys.add(actionKey);
+    notifyOperationPendingActions();
+    try {
+      await action();
+      return {};
+    } catch (error) {
+      setObjectPage((current) => transferActivityActionFailedObjectPage(current, label, error));
+      return { failure: transferActivityActionFailedStatus(label, error) };
+    } finally {
+      runtime.pendingActionKeys.delete(actionKey);
+      notifyOperationPendingActions();
+    }
+  }
+
+  function notifyOperationPendingActions(): void {
+    runtime.onPendingActionsChange?.(new Set(runtime.pendingActionKeys));
   }
 
   return {
     onCancel: cancelTransfer,
-    onCancelOperation: cancelOperation,
+    onCancelOperation: (id) =>
+      runOperationRemoteAction(id, "cancel", "Cancel operation", () => api.cancelOperation(id)),
     onRetry: retryTransfer,
-    onRetryOperation: retryOperation,
+    onRetryOperation: (id) =>
+      runOperationRemoteAction(id, "retry", "Retry operation", () => api.retryOperation(id)),
   };
 }

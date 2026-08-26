@@ -1,6 +1,7 @@
 import type { BuckyApi } from "../../../../preload/api.js";
 import type { OperationReport, TransferItem } from "../../../../shared/types.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
+import type { OperationReportActionResult } from "./transferDrawerTypes.js";
 
 export type TransferRowActionKind = "cancel" | "copy" | "open" | "retry" | "reveal";
 
@@ -52,10 +53,10 @@ export interface TransferActivityActionsOptions {
 export interface TransferActivityActions {
   readonly pendingActionKeys: ReadonlySet<string>;
   onCancel(id: TransferItem["id"], failureLabel?: string): Promise<void>;
-  onCancelOperation(id: OperationReport["id"]): Promise<void>;
+  onCancelOperation(id: OperationReport["id"]): Promise<OperationReportActionResult>;
   onCopyPath(id: TransferItem["id"], path: string): Promise<void>;
   onOpen(id: TransferItem["id"], path: string): Promise<void>;
   onReveal(id: TransferItem["id"], path: string): Promise<void>;
   onRetry(id: TransferItem["id"], failureLabel?: string): Promise<void>;
-  onRetryOperation(id: OperationReport["id"]): Promise<void>;
+  onRetryOperation(id: OperationReport["id"]): Promise<OperationReportActionResult>;
 }
