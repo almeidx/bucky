@@ -175,7 +175,7 @@ export function CommandPalette({
   const closeAndRestoreFocus = (): void => {
     onClose();
     window.setTimeout(() => {
-      if (document.querySelector("[role='dialog'][data-open]")) {
+      if (document.querySelector("[role='dialog'][data-open], [role='alertdialog'][data-open]")) {
         return;
       }
       restoreCommandPaletteReturnFocus();

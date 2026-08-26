@@ -63,7 +63,7 @@ export async function deleteObjectsOperation(
           : {
               key,
               status: "succeeded",
-              message: "Deleted current version.",
+              message: "Delete request completed.",
             },
       );
     }

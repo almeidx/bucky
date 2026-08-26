@@ -95,8 +95,7 @@ describe("shared model invariants", () => {
     const plan = deleteConfirmationPlan({ bucket: "bucket", keys: [], prefixes: ["logs/"] });
     expect(plan.level).toBe("typed");
     expect(plan.typedValue).toBe("logs/");
-    expect(plan.message).toContain("the total is still being discovered");
-    expect(plan.message).toContain("Type the exact prefix");
+    expect(plan.message).toBe("Review the captured recursive delete request.");
   });
 
   it("keeps versioning and empty-selection delete confirmation wording explicit", () => {
@@ -104,7 +103,7 @@ describe("shared model invariants", () => {
       bucket: "bucket",
       keys: ["archive.bin"],
       prefixes: [],
-      versioned: true,
+      versioningStatus: "versioned",
     });
     const empty = deleteConfirmationPlan({ bucket: "bucket", keys: [], prefixes: [] });
 
@@ -113,8 +112,8 @@ describe("shared model invariants", () => {
     expect(empty).toEqual(
       expect.objectContaining({
         level: "plain",
-        message: "Delete selected object?",
-        examples: [],
+        message: "Review the captured delete request.",
+        preview: [],
       }),
     );
   });
@@ -126,8 +125,11 @@ describe("shared model invariants", () => {
       prefixes: [],
     });
     expect(plan.level).toBe("plain");
-    expect(plan.message).toBe("Delete 2 selected objects?");
-    expect(plan.examples).toEqual(["a", "b"]);
+    expect(plan.message).toBe("Review the captured delete request.");
+    expect(plan.preview).toEqual([
+      { key: "a", type: "Object" },
+      { key: "b", type: "Object" },
+    ]);
   });
 
   it("uses count and bucket-name confirmation for wider delete blast radius", () => {
@@ -137,7 +139,7 @@ describe("shared model invariants", () => {
       prefixes: [],
     });
     expect(countPlan.level).toBe("count");
-    expect(countPlan.message).toBe("Delete 6 selected objects?");
+    expect(countPlan.message).toBe("Review the captured delete request.");
 
     const multiPrefixPlan = deleteConfirmationPlan({
       bucket: "bucket",
@@ -146,7 +148,7 @@ describe("shared model invariants", () => {
     });
     expect(multiPrefixPlan.level).toBe("typed");
     expect(multiPrefixPlan.typedValue).toBe("bucket");
-    expect(multiPrefixPlan.message).toContain("Type the bucket name");
+    expect(multiPrefixPlan.message).toBe("Review the captured recursive delete request.");
   });
 
   it("estimates load-all cost for partial and complete loaded sets", () => {

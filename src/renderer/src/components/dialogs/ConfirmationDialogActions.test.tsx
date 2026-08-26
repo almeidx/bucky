@@ -5,6 +5,7 @@ import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReactElement } from "react";
 import type { BucketSummary } from "../../../../shared/types.js";
+import { deleteConfirmationPlan } from "../../../../shared/modelPlans.js";
 import { AlertDialog, AlertDialogContent } from "#components/ui/alert-dialog";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
 import { makeConnection, makeTab } from "../app/appRenderPropsStateTestFixtures.js";
@@ -138,8 +139,8 @@ describe("confirmation dialog actions", () => {
     {
       initialLabel: "Confirm delete",
       name: "object deletion",
-      pendingLabel: "Deleting objects",
-      pendingText: "Deleting",
+      pendingLabel: "Queueing delete",
+      pendingText: "Queueing…",
       renderScenario: (confirm: () => Promise<void>) =>
         renderConfirmation(
           <ConfirmDeleteDialog
@@ -296,15 +297,16 @@ function deleteObjectDialog(): DeleteObjectDialog {
   const tab = makeTab(connection.id);
 
   return {
+    attemptId: 1,
     keys: [],
     kind: "confirm-delete",
-    plan: {
-      examples: ["logs/"],
-      level: "typed",
-      message: "Delete logs recursively?",
-      typedValue: "logs/",
-    },
+    plan: deleteConfirmationPlan({
+      bucket: "example-backups",
+      keys: [],
+      prefixes: ["logs/"],
+    }),
     prefixes: ["logs/"],
+    rows: [{ id: "prefix:logs/", key: "logs/", type: "prefix", displayName: "logs" }],
     source: {
       bucket: "example-backups",
       connectionId: connection.id,
@@ -312,6 +314,7 @@ function deleteObjectDialog(): DeleteObjectDialog {
       tabId: tab.id,
     },
     typed: "",
+    versioningStatus: "unversioned",
   };
 }
 

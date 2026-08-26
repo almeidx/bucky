@@ -14,6 +14,11 @@ const bucket: BucketSummary = {
 describe("deleteDialogState", () => {
   it("enables plain delete confirmations and gates typed delete confirmations", () => {
     expect(isConfirmDeleteDisabled(confirmDeleteDialog({ level: "plain" }))).toBe(false);
+    expect(
+      isConfirmDeleteDisabled(
+        confirmDeleteDialog({ level: "plain", versioningStatus: "checking" }),
+      ),
+    ).toBe(true);
     expect(isConfirmDeleteDisabled(confirmDeleteDialog({ level: "typed", typed: "wrong/" }))).toBe(
       true,
     );
@@ -31,20 +36,28 @@ describe("deleteDialogState", () => {
 function confirmDeleteDialog({
   level,
   typed = "",
+  versioningStatus = "unversioned",
 }: {
   level: "plain" | "typed";
   typed?: string;
+  versioningStatus?: "checking" | "unversioned";
 }): Extract<DialogState, { kind: "confirm-delete" }> {
   return {
     kind: "confirm-delete",
+    attemptId: 1,
     keys: [],
     plan: {
-      examples: ["logs/"],
       level,
       message: "Delete logs?",
+      objectCount: 0,
+      prefixCount: 1,
+      preview: [{ key: "logs/", type: "Prefix" }],
+      remainingCount: 0,
       typedValue: level === "typed" ? "logs/" : undefined,
+      versioningStatus,
     },
     prefixes: ["logs/"],
+    rows: [{ id: "prefix:logs/", key: "logs/", type: "prefix", displayName: "logs" }],
     source: {
       bucket: "example-backups",
       connectionId,
@@ -52,6 +65,7 @@ function confirmDeleteDialog({
       tabId,
     },
     typed,
+    versioningStatus,
   };
 }
 

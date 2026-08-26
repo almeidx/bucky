@@ -5,22 +5,11 @@ import { isSameDialogSource } from "./dialogSourceBaseComparisons.js";
 import {
   areMetadataDialogValuesEqual,
   areObjectRowsEqual,
-  areStringArraysEqual,
   areStringRecordsEqual,
 } from "./dialogValueComparisons.js";
 
-export function isSameDeleteDialog(
-  dialog: DialogState,
-  source: DialogSource,
-  keys: string[],
-  prefixes: string[],
-): boolean {
-  return (
-    dialog.kind === "confirm-delete" &&
-    isSameDialogSource(dialog.source, source) &&
-    areStringArraysEqual(dialog.keys, keys) &&
-    areStringArraysEqual(dialog.prefixes, prefixes)
-  );
+export function isSameDeleteDialog(dialog: DialogState, attemptId: number): boolean {
+  return dialog.kind === "confirm-delete" && dialog.attemptId === attemptId;
 }
 
 export function isSameRenameDialog(

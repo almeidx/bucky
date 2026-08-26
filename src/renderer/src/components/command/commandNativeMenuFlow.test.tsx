@@ -364,7 +364,9 @@ describe("command native menu flow", () => {
 
     await emitNativeMenuCommand(api, "delete-selection");
     const deleteDialog = await screen.findByRole("alertdialog", { name: "Delete" });
-    expect(within(deleteDialog).getByText("Delete manifest.json?")).toBeInTheDocument();
+    expect(
+      within(deleteDialog).getByText("Review the captured delete request."),
+    ).toBeInTheDocument();
     expect(api.startDelete).not.toHaveBeenCalled();
     await user.click(within(deleteDialog).getByLabelText("Cancel delete"));
     await waitFor(() =>

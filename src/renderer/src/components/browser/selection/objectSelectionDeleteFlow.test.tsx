@@ -31,27 +31,36 @@ describe("object selection delete flow", () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
     await selectManifest(user);
+    const objectList = screen.getByLabelText("Object list");
 
     await chooseInspectorAction(user, "Delete object");
-    expect(await screen.findByText("Delete manifest.json?")).toBeInTheDocument();
+    expect(await screen.findByText("Review the captured delete request.")).toBeInTheDocument();
     await user.click(screen.getByLabelText("Confirm delete"));
 
     await waitFor(() => expect(api.startDelete).toHaveBeenCalledWith(manifestDeleteRequest));
+    await waitFor(() => expect(objectList).toHaveFocus());
   });
 
   it("opens the delete confirmation from the Delete key", async () => {
     const { api } = await renderWithMockApi();
     const user = userEvent.setup();
     await selectManifest(user);
+    const objectList = screen.getByLabelText("Object list");
     vi.mocked(api.startDelete).mockClear();
 
     await user.keyboard("{Delete}");
 
     const dialog = await screen.findByRole("alertdialog", { name: "Delete" });
-    expect(within(dialog).getByText("Delete manifest.json?")).toBeInTheDocument();
+    expect(within(dialog).getByText("Review the captured delete request.")).toBeInTheDocument();
     expect(api.startDelete).not.toHaveBeenCalled();
 
-    await user.click(within(dialog).getByLabelText("Confirm delete"));
+    await user.click(within(dialog).getByLabelText("Cancel delete"));
+    await waitFor(() => expect(objectList).toHaveFocus());
+
+    await user.keyboard("{Delete}");
+    const reopenedDialog = await screen.findByRole("alertdialog", { name: "Delete" });
+
+    await user.click(within(reopenedDialog).getByLabelText("Confirm delete"));
 
     await waitFor(() => expect(api.startDelete).toHaveBeenCalledWith(manifestDeleteRequest));
   });
@@ -91,10 +100,15 @@ describe("object selection delete flow", () => {
     const onUnhandled = (reason: unknown): void => {
       unhandled.push(reason);
     };
+    const retry = Promise.withResolvers<Awaited<ReturnType<BuckyApi["startDelete"]>>>();
+    let attempt = 0;
     const { api } = await renderWithMockApi({
       api: {
-        startDelete: vi.fn(async () => {
-          throw new Error("Delete queue unavailable.");
+        startDelete: vi.fn(() => {
+          attempt += 1;
+          return attempt === 1
+            ? Promise.reject(new Error("Delete queue unavailable."))
+            : retry.promise;
         }),
       },
     });
@@ -104,7 +118,7 @@ describe("object selection delete flow", () => {
       await selectManifest(user);
 
       await chooseInspectorAction(user, "Delete object");
-      expect(await screen.findByText("Delete manifest.json?")).toBeInTheDocument();
+      expect(await screen.findByText("Review the captured delete request.")).toBeInTheDocument();
       const dialog = screen.getByRole("alertdialog", { name: "Delete" });
       await user.click(screen.getByLabelText("Confirm delete"));
 
@@ -113,7 +127,15 @@ describe("object selection delete flow", () => {
         "Delete start failed: Delete queue unavailable.",
       );
       expect(dialog).toBeInTheDocument();
-      expect(screen.getByLabelText("Confirm delete")).toBeEnabled();
+      const retryDelete = screen.getByLabelText("Retry delete");
+      expect(retryDelete).toBeEnabled();
+      await waitFor(() => expect(retryDelete).toHaveFocus());
+      await user.click(retryDelete);
+      expect(within(dialog).queryByRole("alert", { name: "Action failed" })).toBeNull();
+      expect(within(dialog).getByLabelText("Queueing delete")).toBeDisabled();
+      retry.resolve({} as Awaited<ReturnType<BuckyApi["startDelete"]>>);
+      await retry.promise;
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
       await nextTick();
       expect(unhandled).toEqual([]);
     } finally {
@@ -121,7 +143,7 @@ describe("object selection delete flow", () => {
     }
   });
 
-  it("does not open delete confirmations after active tab changes during versioning checks", async () => {
+  it("closes the checking confirmation after its captured location changes", async () => {
     const versioning = Promise.withResolvers<string | undefined>();
     const { api, switchActiveTab, user } = await renderWithTabSwitch({
       bucketVersioning: vi.fn(() => versioning.promise),
@@ -132,6 +154,7 @@ describe("object selection delete flow", () => {
     await waitFor(() =>
       expect(api.bucketVersioning).toHaveBeenCalledWith(connectionId, "example-backups"),
     );
+    expect(screen.getByRole("alertdialog", { name: "Delete" })).toBeInTheDocument();
     await switchActiveTab();
     await act(async () => {
       versioning.resolve(undefined);
@@ -148,10 +171,10 @@ describe("object selection delete flow", () => {
 
     await chooseInspectorAction(user, "Delete object");
     const dialog = await screen.findByRole("alertdialog", { name: "Delete" });
-    expect(within(dialog).getByText("Delete manifest.json?")).toBeInTheDocument();
+    expect(within(dialog).getByText("Review the captured delete request.")).toBeInTheDocument();
 
     await switchActiveTab();
-    await user.click(within(dialog).getByLabelText("Confirm delete"));
+    await user.click(await within(dialog).findByLabelText("Confirm delete"));
 
     await expectStaleDeleteNotice();
     expect(api.startDelete).not.toHaveBeenCalled();
@@ -166,7 +189,7 @@ describe("object selection delete flow", () => {
 
     await chooseInspectorAction(user, "Delete object");
     const dialog = await screen.findByRole("alertdialog", { name: "Delete" });
-    await user.click(within(dialog).getByLabelText("Confirm delete"));
+    await user.click(await within(dialog).findByLabelText("Confirm delete"));
 
     await waitFor(() => expect(api.startDelete).toHaveBeenCalledWith(manifestDeleteRequest));
     await switchActiveTab();
@@ -213,7 +236,9 @@ async function renderWithTabSwitch(apiOverrides: Partial<BuckyApi> = {}): Promis
 
 async function expectStaleDeleteNotice(): Promise<void> {
   expect(
-    await screen.findByText("Delete selection changed. Select the items again to delete."),
+    await screen.findByText(
+      "Delete location changed. Reopen the delete request from the current location.",
+    ),
   ).toBeInTheDocument();
   expect(screen.queryByRole("alertdialog", { name: "Delete" })).toBeNull();
 }

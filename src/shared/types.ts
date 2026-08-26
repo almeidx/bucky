@@ -457,9 +457,20 @@ export interface DeletePlan {
   level: ConfirmationLevel;
   typedValue?: string;
   message: string;
-  examples: string[];
+  objectCount: number;
+  prefixCount: number;
+  preview: DeletePreviewItem[];
+  remainingCount: number;
+  versioningStatus: DeleteVersioningStatus;
   versioningWarning?: string;
 }
+
+export interface DeletePreviewItem {
+  key: string;
+  type: "Folder marker" | "Object" | "Prefix";
+}
+
+export type DeleteVersioningStatus = "checking" | "unknown" | "unversioned" | "versioned";
 
 export interface RenamePlan {
   operation: RemoteCopyMode;

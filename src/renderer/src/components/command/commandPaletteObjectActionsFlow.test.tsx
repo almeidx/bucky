@@ -10,6 +10,7 @@ import {
   installAppTestHooks,
   renderWithMockApi,
   runPaletteCommand,
+  selectManifest,
 } from "../../test/appTestHarness.js";
 import {
   openCommandPalette,
@@ -200,12 +201,37 @@ describe("command palette object actions flow", () => {
     await user.click(screen.getByRole("option", { name: "Delete Selection" }));
 
     const deleteDialog = await screen.findByRole("alertdialog", { name: "Delete" });
-    expect(within(deleteDialog).getByText("Delete manifest.json?")).toBeInTheDocument();
+    expect(
+      within(deleteDialog).getByText("Review the captured delete request."),
+    ).toBeInTheDocument();
     expect(within(deleteDialog).getByText("manifest.json")).toBeInTheDocument();
     expect(within(deleteDialog).getByLabelText("Confirm delete")).toBeEnabled();
     await user.click(within(deleteDialog).getByLabelText("Cancel delete"));
     await waitFor(() =>
       expect(screen.queryByRole("alertdialog", { name: "Delete" })).not.toBeInTheDocument(),
     );
+  });
+
+  it("keeps delete confirmation focus ahead of palette restoration", async () => {
+    const versioning = Promise.withResolvers<string | undefined>();
+    await renderWithMockApi({
+      api: { bucketVersioning: vi.fn(() => versioning.promise) },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+    const objectList = screen.getByLabelText("Object list");
+    objectList.focus();
+
+    await openCommandPalette(user);
+    await user.click(screen.getByRole("option", { name: "Delete Selection" }));
+
+    const deleteDialog = await screen.findByRole("alertdialog", { name: "Delete" });
+    const cancel = within(deleteDialog).getByLabelText("Cancel delete");
+    await waitFor(() => expect(cancel).toHaveFocus());
+
+    await user.click(cancel);
+    await waitFor(() => expect(objectList).toHaveFocus());
+    versioning.resolve(undefined);
+    await versioning.promise;
   });
 });

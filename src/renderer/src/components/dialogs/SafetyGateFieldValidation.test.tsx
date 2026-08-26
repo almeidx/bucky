@@ -86,9 +86,9 @@ describe("safety-gate field validation", () => {
       />,
     );
     const confirmation = screen.getByRole("textbox", { name: "Confirmation" });
-    expectInvalidField(
+    expect(confirmation).toBeRequired();
+    expectValidField(
       confirmation,
-      "Confirmation is required.",
       "typed-delete-confirmation-error",
       "typed-delete-confirmation-description",
     );
@@ -191,12 +191,15 @@ type DeleteBucketState = Extract<DialogState, { kind: "confirm-delete-bucket" }>
 
 function deleteObjectDialog(typed: string): ConfirmDeleteState {
   return {
+    attemptId: 1,
     keys: [],
     kind: "confirm-delete",
     plan: deleteConfirmationPlan({ bucket: "source-bucket", keys: [], prefixes: ["docs/"] }),
     prefixes: ["docs/"],
+    rows: [{ id: "prefix:docs/", key: "docs/", type: "prefix", displayName: "docs" }],
     source: renameDialogSource,
     typed,
+    versioningStatus: "unversioned",
   };
 }
 

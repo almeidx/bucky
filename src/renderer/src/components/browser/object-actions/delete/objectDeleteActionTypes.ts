@@ -1,9 +1,5 @@
 import type { BuckyApi } from "../../../../../../preload/api.js";
-import type {
-  BrowseTabState,
-  HeadObjectDetails,
-  ObjectRow,
-} from "../../../../../../shared/types.js";
+import type { BrowseTabState, ObjectRow } from "../../../../../../shared/types.js";
 import type { DialogSource } from "../../../../state/dialogSources.js";
 import type { DialogState, DialogStateUpdater } from "../../../../state/dialogStore.js";
 import type { ObjectPageUpdater } from "../../../../state/objectPageStore.js";
@@ -20,7 +16,6 @@ export interface ObjectDeleteActions {
 export interface ObjectDeleteActionsOptions {
   api: ObjectDeleteApi;
   latestDialog(): DialogState;
-  latestInspector(): HeadObjectDetails | undefined;
   latestSelection(): ActiveObjectSelection;
   applyOptimisticDelete: OptimisticDeleteActions["applyOptimisticDelete"];
   latestActiveTab(): BrowseTabState | undefined;

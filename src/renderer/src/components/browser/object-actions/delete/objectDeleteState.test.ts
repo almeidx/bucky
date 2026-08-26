@@ -3,13 +3,14 @@ import type { ConnectionId, ObjectRow, TabId } from "../../../../../../shared/ty
 import type { DialogState } from "../../../../state/dialogStore.js";
 import type { ObjectPageState } from "../../../../state/objectPageStore.js";
 import {
-  DELETE_SELECTION_CHANGED_STATUS,
+  DELETE_LOCATION_CHANGED_STATUS,
   closeMatchingDeleteDialog,
   confirmDeleteDialogState,
   deleteStartFailedStatus,
   isConfirmDeleteDialogSubmittable,
   objectDeleteRequestForRows,
-  staleDeleteSelectionObjectPage,
+  staleDeleteLocationObjectPage,
+  updateDeleteDialogVersioning,
 } from "./objectDeleteState.js";
 
 const source = {
@@ -35,8 +36,8 @@ const prefixRow: ObjectRow = {
 };
 
 const folderMarkerRow: ObjectRow = {
-  id: "object:docs/empty-folder/",
-  type: "object",
+  id: "folder-marker:docs/empty-folder/",
+  type: "folder-marker",
   key: "docs/empty-folder/",
   displayName: "empty-folder/",
 };
@@ -54,15 +55,19 @@ describe("objectDeleteState", () => {
     const dialog = confirmDeleteDialogState(
       source,
       { keys: [objectRow.key], prefixes: [prefixRow.key] },
-      true,
+      [objectRow, prefixRow],
+      7,
+      "versioned",
     );
 
     expect(dialog).toMatchObject({
       kind: "confirm-delete",
+      attemptId: 7,
       keys: [objectRow.key],
       prefixes: [prefixRow.key],
       source,
       typed: "",
+      versioningStatus: "versioned",
       plan: {
         level: "typed",
         typedValue: prefixRow.key,
@@ -76,17 +81,23 @@ describe("objectDeleteState", () => {
     const typedDialog = confirmDeleteDialogState(
       source,
       { keys: [], prefixes: [prefixRow.key] },
-      false,
+      [prefixRow],
+      8,
+      "unversioned",
     );
     const multiPrefixDialog = confirmDeleteDialogState(
       source,
       { keys: [], prefixes: [prefixRow.key, "docs/configs/"] },
-      false,
+      [prefixRow, { ...prefixRow, key: "docs/configs/" }],
+      9,
+      "unversioned",
     );
     const plainDialog = confirmDeleteDialogState(
       source,
       { keys: [objectRow.key], prefixes: [] },
-      false,
+      [objectRow],
+      10,
+      "unversioned",
     );
 
     expect(isConfirmDeleteDialogSubmittable(typedDialog)).toBe(false);
@@ -98,31 +109,67 @@ describe("objectDeleteState", () => {
     expect(isConfirmDeleteDialogSubmittable(plainDialog)).toBe(true);
   });
 
-  it("closes only matching delete dialogs", () => {
-    const dialog = confirmDeleteDialogState(source, { keys: [objectRow.key], prefixes: [] }, false);
+  it("closes and updates only the exact delete attempt", () => {
+    const dialog = confirmDeleteDialogState(
+      source,
+      { keys: [objectRow.key], prefixes: [] },
+      [objectRow],
+      11,
+      "checking",
+    );
     const unrelated: DialogState = { kind: "none" };
 
-    expect(
-      closeMatchingDeleteDialog(dialog, source, { keys: [objectRow.key], prefixes: [] }),
-    ).toEqual({
+    expect(closeMatchingDeleteDialog(dialog, 11)).toEqual({
       kind: "none",
     });
-    expect(
-      closeMatchingDeleteDialog(dialog, source, { keys: ["docs/other.txt"], prefixes: [] }),
-    ).toBe(dialog);
-    expect(
-      closeMatchingDeleteDialog(unrelated, source, { keys: [objectRow.key], prefixes: [] }),
-    ).toBe(unrelated);
+    expect(closeMatchingDeleteDialog(dialog, 12)).toBe(dialog);
+    expect(closeMatchingDeleteDialog(unrelated, 11)).toBe(unrelated);
+    expect(updateDeleteDialogVersioning(dialog, 12, "versioned")).toBe(dialog);
+    expect(updateDeleteDialogVersioning(dialog, 11, "unknown")).toMatchObject({
+      attemptId: 11,
+      plan: { versioningWarning: expect.stringContaining("could not be checked") },
+      versioningStatus: "unknown",
+    });
   });
 
-  it("builds stale-selection and start-failure statuses", () => {
-    expect(staleDeleteSelectionObjectPage(objectPage([objectRow]))).toEqual({
+  it("builds stale-location and start-failure statuses", () => {
+    expect(staleDeleteLocationObjectPage(objectPage([objectRow]))).toEqual({
       ...objectPage([objectRow]),
-      status: DELETE_SELECTION_CHANGED_STATUS,
+      status: DELETE_LOCATION_CHANGED_STATUS,
     });
     expect(deleteStartFailedStatus(new Error("Delete queue unavailable."))).toBe(
       "Delete start failed: Delete queue unavailable.",
     );
+  });
+
+  it("preserves ordered row types in a bounded confirmation preview", () => {
+    const rows = [
+      objectRow,
+      prefixRow,
+      folderMarkerRow,
+      { ...objectRow, id: "object:docs/2", key: "docs/2" },
+      { ...objectRow, id: "object:docs/3", key: "docs/3" },
+      { ...objectRow, id: "object:docs/4", key: "docs/4" },
+    ] satisfies ObjectRow[];
+    const request = objectDeleteRequestForRows(rows);
+    if (!request) {
+      throw new Error("Expected a delete request for preview rows.");
+    }
+
+    const dialog = confirmDeleteDialogState(source, request, rows, 12, "unversioned");
+
+    expect(dialog.plan).toMatchObject({
+      objectCount: 5,
+      prefixCount: 1,
+      remainingCount: 1,
+      preview: [
+        { key: objectRow.key, type: "Object" },
+        { key: prefixRow.key, type: "Prefix" },
+        { key: folderMarkerRow.key, type: "Folder marker" },
+        { key: "docs/2", type: "Object" },
+        { key: "docs/3", type: "Object" },
+      ],
+    });
   });
 });
 

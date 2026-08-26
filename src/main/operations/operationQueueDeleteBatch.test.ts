@@ -12,21 +12,21 @@ const connectionId = "conn" as ConnectionId;
 describe("operation queue delete batch", () => {
   it("creates successful fallback outcomes for providers that omit delete details", () => {
     expect(successfulDeleteOutcomes(["a.txt", "b.txt"])).toEqual([
-      { key: "a.txt", status: "succeeded", message: "Deleted current version." },
-      { key: "b.txt", status: "succeeded", message: "Deleted current version." },
+      { key: "a.txt", status: "succeeded", message: "Delete request completed." },
+      { key: "b.txt", status: "succeeded", message: "Delete request completed." },
     ]);
   });
 
   it("maps provider outcomes into operation details", async () => {
     const host = makeHost({
       deleteObjects: vi.fn<S3Adapter["deleteObjects"]>(async () => [
-        { key: "a.txt", status: "succeeded", message: "Deleted current version." },
+        { key: "a.txt", status: "succeeded", message: "Delete request completed." },
         { key: "b.txt", status: "failed", message: "Access denied." },
       ]) as S3Adapter["deleteObjects"],
     });
 
     await expect(deleteBatchDetails(host, makeOptions(["a.txt", "b.txt"]))).resolves.toEqual([
-      { key: "a.txt", status: "succeeded", message: "Deleted current version." },
+      { key: "a.txt", status: "succeeded", message: "Delete request completed." },
       { key: "b.txt", status: "failed", message: "Access denied.", error: undefined },
     ]);
     expect(host.runLimitedCalls).toEqual([connectionId]);
@@ -46,7 +46,7 @@ describe("operation queue delete batch", () => {
     });
 
     await expect(deleteBatchDetails(host, makeOptions(["a.txt"]))).resolves.toEqual([
-      { key: "a.txt", status: "succeeded", message: "Deleted current version.", error: undefined },
+      { key: "a.txt", status: "succeeded", message: "Delete request completed.", error: undefined },
     ]);
   });
 

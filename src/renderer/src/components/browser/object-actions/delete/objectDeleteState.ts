@@ -1,13 +1,13 @@
 import { deleteConfirmationPlan } from "../../../../../../shared/modelPlans.js";
-import type { ObjectRow } from "../../../../../../shared/types.js";
+import type { DeleteVersioningStatus, ObjectRow } from "../../../../../../shared/types.js";
 import { userActionErrorMessage } from "../../../../app/state/appErrorState.js";
 import { isSameDeleteDialog } from "../../../../state/dialogObjectComparisons.js";
 import type { DialogSource } from "../../../../state/dialogSources.js";
 import type { DialogState } from "../../../../state/dialogStore.js";
 import type { ObjectPageState } from "../../../../state/objectPageStore.js";
 
-export const DELETE_SELECTION_CHANGED_STATUS =
-  "Delete selection changed. Select the items again to delete.";
+export const DELETE_LOCATION_CHANGED_STATUS =
+  "Delete location changed. Reopen the delete request from the current location.";
 
 export interface ObjectDeleteRequest {
   keys: string[];
@@ -27,20 +27,26 @@ export function objectDeleteRequestForRows(
 export function confirmDeleteDialogState(
   source: DialogSource,
   request: ObjectDeleteRequest,
-  versioned: boolean,
+  rows: ObjectRow[],
+  attemptId: number,
+  versioningStatus: DeleteVersioningStatus,
 ): ConfirmDeleteDialogState {
   return {
     kind: "confirm-delete",
+    attemptId,
     keys: request.keys,
     prefixes: request.prefixes,
+    rows,
     source,
     plan: deleteConfirmationPlan({
       keys: request.keys,
       prefixes: request.prefixes,
       bucket: source.bucket,
-      versioned,
+      rows,
+      versioningStatus,
     }),
     typed: "",
+    versioningStatus,
   };
 }
 
@@ -48,20 +54,35 @@ export function isConfirmDeleteDialogSubmittable(dialog: ConfirmDeleteDialogStat
   return dialog.plan.level !== "typed" || dialog.typed === dialog.plan.typedValue;
 }
 
-export function closeMatchingDeleteDialog(
-  current: DialogState,
-  source: DialogSource,
-  request: ObjectDeleteRequest,
-): DialogState {
-  return isSameDeleteDialog(current, source, request.keys, request.prefixes)
-    ? { kind: "none" }
-    : current;
+export function closeMatchingDeleteDialog(current: DialogState, attemptId: number): DialogState {
+  return isSameDeleteDialog(current, attemptId) ? { kind: "none" } : current;
 }
 
-export function staleDeleteSelectionObjectPage(current: ObjectPageState): ObjectPageState {
+export function staleDeleteLocationObjectPage(current: ObjectPageState): ObjectPageState {
   return {
     ...current,
-    status: DELETE_SELECTION_CHANGED_STATUS,
+    status: DELETE_LOCATION_CHANGED_STATUS,
+  };
+}
+
+export function updateDeleteDialogVersioning(
+  current: DialogState,
+  attemptId: number,
+  versioningStatus: DeleteVersioningStatus,
+): DialogState {
+  if (current.kind !== "confirm-delete" || current.attemptId !== attemptId) {
+    return current;
+  }
+  return {
+    ...current,
+    plan: deleteConfirmationPlan({
+      bucket: current.source.bucket,
+      keys: current.keys,
+      prefixes: current.prefixes,
+      rows: current.rows,
+      versioningStatus,
+    }),
+    versioningStatus,
   };
 }
 

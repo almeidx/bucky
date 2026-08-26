@@ -17,11 +17,23 @@ const versioningWarning =
   "This bucket appears versioned. Delete creates a delete marker and does not purge previous versions.";
 
 function objectDialog() {
-  return confirmDeleteDialogState(source, { keys: [objectRow.key], prefixes: [] }, false);
+  return confirmDeleteDialogState(
+    source,
+    { keys: [objectRow.key], prefixes: [] },
+    [objectRow],
+    1,
+    "unversioned",
+  );
 }
 
 function prefixDialog() {
-  return confirmDeleteDialogState(source, { keys: [], prefixes: [prefixRow.key] }, false);
+  return confirmDeleteDialogState(
+    source,
+    { keys: [], prefixes: [prefixRow.key] },
+    [prefixRow],
+    2,
+    "unversioned",
+  );
 }
 
 function movedActiveTab() {
@@ -54,59 +66,105 @@ describe("objectDeleteActionRunner request", () => {
     expect(noRows.dialog).toEqual({ kind: "none" });
   });
 
-  it.each([
-    {
-      name: "bucket versioning results",
-      harnessOptions: () => ({
-        api: { bucketVersioning: vi.fn<BucketVersioning>(async () => "Enabled") },
-      }),
-      expectedVersioningCalls: [[connectionId, "example-backups"]],
-      expectedWarning: versioningWarning as string | undefined,
-    },
-    {
-      name: "inspector versioning warnings without querying bucket versioning",
-      harnessOptions: () => ({
-        inspector: {
-          bucket: source.bucket,
-          key: objectRow.key,
-          escapedKey: objectRow.key,
-          s3Uri: `s3://${source.bucket}/${objectRow.key}`,
-          metadata: {},
-          versioningWarning: "Versioning is visible.",
-        },
-      }),
-      expectedVersioningCalls: [] as unknown[][],
-      expectedWarning: versioningWarning as string | undefined,
-    },
-    {
-      name: "a failed bucket versioning lookup",
-      harnessOptions: () => ({
-        api: {
-          bucketVersioning: vi.fn<BucketVersioning>(async () => {
-            throw new Error("Versioning denied.");
-          }),
-        },
-      }),
-      expectedVersioningCalls: [[connectionId, "example-backups"]],
-      expectedWarning: undefined as string | undefined,
-    },
-  ])(
-    "opens a delete confirmation from $name",
-    async ({ harnessOptions, expectedVersioningCalls, expectedWarning }) => {
-      const harness = createHarness(harnessOptions());
+  it("opens immediately, then applies the matching versioning result", async () => {
+    const versioning = Promise.withResolvers<string | undefined>();
+    const harness = createHarness({
+      api: { bucketVersioning: vi.fn<BucketVersioning>(() => versioning.promise) },
+    });
 
-      await harness.actions.requestDelete();
+    const request = harness.actions.requestDelete();
 
-      expect(vi.mocked(harness.api.bucketVersioning).mock.calls).toEqual(expectedVersioningCalls);
-      expect(harness.dialog).toMatchObject({
-        kind: "confirm-delete",
-        keys: [objectRow.key],
-        prefixes: [prefixRow.key],
-        source,
-        plan: { versioningWarning: expectedWarning },
-      });
-    },
-  );
+    expect(harness.dialog).toMatchObject({
+      kind: "confirm-delete",
+      keys: [objectRow.key],
+      prefixes: [prefixRow.key],
+      source,
+      versioningStatus: "checking",
+    });
+    expect(harness.api.bucketVersioning).toHaveBeenCalledWith(connectionId, "example-backups");
+
+    versioning.resolve("Enabled");
+    await request;
+
+    expect(harness.dialog).toMatchObject({
+      kind: "confirm-delete",
+      plan: { versioningWarning },
+      versioningStatus: "versioned",
+    });
+  });
+
+  it("keeps failed versioning checks explicit instead of assuming unversioned", async () => {
+    const harness = createHarness({
+      api: {
+        bucketVersioning: vi.fn<BucketVersioning>(async () => {
+          throw new Error("Versioning denied.");
+        }),
+      },
+    });
+
+    await harness.actions.requestDelete();
+
+    expect(harness.dialog).toMatchObject({
+      kind: "confirm-delete",
+      plan: { versioningWarning: expect.stringContaining("could not be checked") },
+      versioningStatus: "unknown",
+    });
+  });
+
+  it("ignores out-of-order versioning results from older attempts", async () => {
+    const first = Promise.withResolvers<string | undefined>();
+    const second = Promise.withResolvers<string | undefined>();
+    const harness = createHarness({
+      api: {
+        bucketVersioning: vi
+          .fn<BucketVersioning>()
+          .mockImplementationOnce(() => first.promise)
+          .mockImplementationOnce(() => second.promise),
+      },
+    });
+
+    const firstRequest = harness.actions.requestDelete([objectRow], source);
+    const firstAttempt = harness.dialog.kind === "confirm-delete" ? harness.dialog.attemptId : -1;
+    const secondRequest = harness.actions.requestDelete([prefixRow], source);
+    const secondAttempt = harness.dialog.kind === "confirm-delete" ? harness.dialog.attemptId : -1;
+    expect(secondAttempt).toBeGreaterThan(firstAttempt);
+
+    second.resolve(undefined);
+    await secondRequest;
+    expect(harness.dialog).toMatchObject({
+      attemptId: secondAttempt,
+      prefixes: [prefixRow.key],
+      versioningStatus: "unversioned",
+    });
+
+    first.resolve("Enabled");
+    await firstRequest;
+    expect(harness.dialog).toMatchObject({
+      attemptId: secondAttempt,
+      plan: { versioningWarning: undefined },
+      versioningStatus: "unversioned",
+    });
+  });
+
+  it("keeps the captured rows when selection changes during versioning lookup", async () => {
+    const versioning = Promise.withResolvers<string | undefined>();
+    const selectedRows = [objectRow];
+    const harness = createHarness({
+      api: { bucketVersioning: vi.fn<BucketVersioning>(() => versioning.promise) },
+      selectedRows,
+    });
+
+    const request = harness.actions.requestDelete();
+    selectedRows.splice(0, 1, prefixRow);
+    versioning.resolve(undefined);
+    await request;
+
+    expect(harness.dialog).toMatchObject({
+      keys: [objectRow.key],
+      prefixes: [],
+      rows: [objectRow],
+    });
+  });
 
   it("uses explicit rows and source when requesting delete from a context menu", async () => {
     const contextSource = { ...source, bucket: "archive-bucket", prefix: "archive/" };
@@ -126,7 +184,7 @@ describe("objectDeleteActionRunner request", () => {
     });
   });
 
-  it("records stale selection after versioning resolves", async () => {
+  it("closes the matching attempt when its captured location changes", async () => {
     const harness = createHarness({
       latestActiveTab: () => activeTab({ bucket: "other-bucket" }),
     });
@@ -134,12 +192,14 @@ describe("objectDeleteActionRunner request", () => {
     await harness.actions.requestDelete();
 
     expect(harness.api.bucketVersioning).toHaveBeenCalledOnce();
-    expect(harness.setDialog).not.toHaveBeenCalled();
+    expect(harness.setDialog).toHaveBeenCalled();
     expect(vi.mocked(harness.api.bucketVersioning).mock.invocationCallOrder[0]!).toBeLessThan(
       vi.mocked(harness.latestActiveTab).mock.invocationCallOrder[0]!,
     );
     expect(harness.dialog).toEqual({ kind: "none" });
-    expect(harness.page.status).toBe("Delete selection changed. Select the items again to delete.");
+    expect(harness.page.status).toBe(
+      "Delete location changed. Reopen the delete request from the current location.",
+    );
   });
 });
 
@@ -162,7 +222,9 @@ describe("objectDeleteActionRunner confirm", () => {
     const dialog = confirmDeleteDialogState(
       source,
       { keys: [objectRow.key], prefixes: [prefixRow.key] },
-      false,
+      [objectRow, prefixRow],
+      3,
+      "unversioned",
     );
     const harness = createHarness({ dialog: { ...dialog, typed: prefixRow.key } });
 
@@ -195,7 +257,9 @@ describe("objectDeleteActionRunner confirm", () => {
     expect(harness.api.startDelete).not.toHaveBeenCalled();
     expect(harness.applyOptimisticDelete).not.toHaveBeenCalled();
     expect(harness.dialog).toEqual({ kind: "none" });
-    expect(harness.page.status).toBe("Delete selection changed. Select the items again to delete.");
+    expect(harness.page.status).toBe(
+      "Delete location changed. Reopen the delete request from the current location.",
+    );
   });
 
   it("preserves a typed confirmation until it is submittable", async () => {
@@ -218,7 +282,7 @@ describe("objectDeleteActionRunner confirm", () => {
       ...dialog,
       error: "Delete start failed: Queue unavailable.",
     });
-    expect(harness.page.status).toBe("Delete start failed: Queue unavailable.");
+    expect(harness.page.status).toBe("Ready.");
     expect(harness.applyOptimisticDelete).not.toHaveBeenCalled();
   });
 
@@ -235,7 +299,9 @@ describe("objectDeleteActionRunner confirm", () => {
     expect(harness.applyOptimisticDelete).not.toHaveBeenCalled();
     expect(latestActiveTab).toHaveBeenCalledTimes(2);
     expect(harness.dialog).toEqual({ kind: "none" });
-    expect(harness.page.status).toBe("Delete selection changed. Select the items again to delete.");
+    expect(harness.page.status).toBe(
+      "Delete location changed. Reopen the delete request from the current location.",
+    );
   });
 
   it("skips optimistic delete when the source changes after delete starts", async () => {
@@ -269,5 +335,23 @@ describe("objectDeleteActionRunner confirm", () => {
 
     expect(harness.api.startDelete).toHaveBeenCalledOnce();
     expect(harness.dialog).toBe(newerDialog);
+  });
+
+  it("does not attach a queue failure to a newer delete attempt", async () => {
+    const newerDialog = prefixDialog();
+    const harness = createHarness({
+      dialog: objectDialog(),
+      api: {
+        startDelete: vi.fn<StartDelete>(async () => {
+          harness.setDialog(newerDialog);
+          throw new Error("Older queue unavailable.");
+        }),
+      },
+    });
+
+    await harness.actions.confirmDelete();
+
+    expect(harness.dialog).toBe(newerDialog);
+    expect(harness.dialog).not.toHaveProperty("error");
   });
 });

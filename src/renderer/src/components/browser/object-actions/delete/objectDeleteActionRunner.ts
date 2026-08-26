@@ -1,20 +1,25 @@
 import { isBucketVersioningVisible } from "../../../../../../shared/modelIntegrity.js";
 import type { ObjectRow } from "../../../../../../shared/types.js";
 import { isActiveDialogSource } from "../../../../state/dialogSourceActiveGuards.js";
+import { isSameDeleteDialog } from "../../../../state/dialogObjectComparisons.js";
 import type { DialogSource } from "../../../../state/dialogSources.js";
 import { dialogSourceFromTab } from "../../../../state/dialogSourceFactories.js";
 import type { ObjectDeleteActions, ObjectDeleteActionsOptions } from "./objectDeleteActionTypes.js";
 import { createConfirmObjectDeleteAction } from "./objectDeleteConfirmActions.js";
 import {
   confirmDeleteDialogState,
+  closeMatchingDeleteDialog,
   objectDeleteRequestForRows,
-  staleDeleteSelectionObjectPage,
+  staleDeleteLocationObjectPage,
+  updateDeleteDialogVersioning,
 } from "./objectDeleteState.js";
 export type {
   ObjectDeleteActions,
   ObjectDeleteActionsOptions,
   ObjectDeleteApi,
 } from "./objectDeleteActionTypes.js";
+
+let nextDeleteAttemptId = 0;
 
 export function createObjectDeleteActions(
   options: ObjectDeleteActionsOptions,
@@ -28,32 +33,40 @@ export function createObjectDeleteActions(
 export function createRequestObjectDeleteAction({
   api,
   latestActiveTab,
-  latestInspector,
+  latestDialog,
   latestSelection,
   setDialog,
   setObjectPage,
 }: ObjectDeleteActionsOptions): ObjectDeleteActions["requestDelete"] {
   return async function requestDelete(rows?: ObjectRow[], source?: DialogSource): Promise<void> {
     const selection = latestSelection();
-    const deletedRows = rows ?? selection.selectedRows;
-    source ??= dialogSourceFromTab(selection.activeTab);
-    if (!source) {
+    const capturedRows = (rows ?? selection.selectedRows).map((row) => ({ ...row }));
+    const capturedSource = source ? { ...source } : dialogSourceFromTab(selection.activeTab);
+    if (!capturedSource) {
       return;
     }
-    const request = objectDeleteRequestForRows(deletedRows);
+    const request = objectDeleteRequestForRows(capturedRows);
     if (!request) {
       return;
     }
-    const versioned =
-      Boolean(latestInspector()?.versioningWarning) ||
-      (await api
-        .bucketVersioning(source.connectionId, source.bucket)
-        .then(isBucketVersioningVisible)
-        .catch(() => false));
-    if (!isActiveDialogSource(latestActiveTab(), source)) {
-      setObjectPage(staleDeleteSelectionObjectPage);
+    const attemptId = ++nextDeleteAttemptId;
+    setDialog(
+      confirmDeleteDialogState(capturedSource, request, capturedRows, attemptId, "checking"),
+    );
+    let versioningStatus: "unknown" | "unversioned" | "versioned";
+    try {
+      const status = await api.bucketVersioning(capturedSource.connectionId, capturedSource.bucket);
+      versioningStatus = isBucketVersioningVisible(status) ? "versioned" : "unversioned";
+    } catch {
+      versioningStatus = "unknown";
+    }
+    if (!isActiveDialogSource(latestActiveTab(), capturedSource)) {
+      if (isSameDeleteDialog(latestDialog(), attemptId)) {
+        setDialog((current) => closeMatchingDeleteDialog(current, attemptId));
+        setObjectPage(staleDeleteLocationObjectPage);
+      }
       return;
     }
-    setDialog(confirmDeleteDialogState(source, request, versioned));
+    setDialog((current) => updateDeleteDialogVersioning(current, attemptId, versioningStatus));
   };
 }

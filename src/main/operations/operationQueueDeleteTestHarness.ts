@@ -23,7 +23,7 @@ export function makeAdapter(overrides: Partial<S3Adapter> = {}): S3Adapter {
       keys.map((key) => ({
         key,
         status: "succeeded" as const,
-        message: "Deleted current version.",
+        message: "Delete request completed.",
       })),
     ),
     copyObject: vi.fn(async () => undefined),
