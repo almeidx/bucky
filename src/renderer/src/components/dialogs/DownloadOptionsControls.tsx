@@ -6,6 +6,7 @@ import type { DownloadConflictPolicy, DownloadDialogModel } from "./dialogConten
 import type { DownloadDialogFormApi } from "./useDownloadDialogForm.js";
 
 interface DownloadOptionsControlsProps {
+  disabled?: boolean;
   form: DownloadDialogFormApi;
   model: Pick<DownloadDialogModel, "conflictPolicyOptions" | "showRememberDefault">;
   onAlwaysAskChange(alwaysAsk: boolean): void;
@@ -14,6 +15,7 @@ interface DownloadOptionsControlsProps {
 }
 
 export function DownloadOptionsControls({
+  disabled = false,
   form,
   model,
   onAlwaysAskChange,
@@ -23,11 +25,13 @@ export function DownloadOptionsControls({
   return (
     <>
       <DownloadConflictPolicyControl
+        disabled={disabled}
         form={form}
         options={model.conflictPolicyOptions}
         onConflictPolicyChange={onConflictPolicyChange}
       />
       <DownloadPreferenceControls
+        disabled={disabled}
         form={form}
         showRememberDefault={model.showRememberDefault}
         onAlwaysAskChange={onAlwaysAskChange}
@@ -38,12 +42,14 @@ export function DownloadOptionsControls({
 }
 
 interface DownloadConflictPolicyControlProps {
+  disabled?: boolean;
   form: DownloadDialogFormApi;
   options: DownloadDialogModel["conflictPolicyOptions"];
   onConflictPolicyChange(policy: DownloadConflictPolicy): void;
 }
 
 function DownloadConflictPolicyControl({
+  disabled = false,
   form,
   options,
   onConflictPolicyChange,
@@ -51,11 +57,12 @@ function DownloadConflictPolicyControl({
   return (
     <form.Field name="conflictPolicy">
       {(field) => (
-        <Field>
+        <Field data-disabled={disabled || undefined}>
           <FieldLabel htmlFor="download-conflict-policy">Local conflict policy</FieldLabel>
           <NativeSelect
             aria-label="Local conflict policy"
             id="download-conflict-policy"
+            disabled={disabled}
             name={field.name}
             value={field.state.value}
             onBlur={field.handleBlur}

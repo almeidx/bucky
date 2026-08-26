@@ -1,9 +1,17 @@
 import {
   downloadDestinationSelectionFailedStatus,
   downloadFilePickerDefault,
+  failedDownloadDialog,
   selectedDownloadFileDialog,
 } from "./downloadDestinationState.js";
 import type { DownloadDestinationActionsOptions } from "./downloadDestinationActionTypes.js";
+import {
+  beginDownloadAttempt,
+  finishDownloadAttempt,
+  restoreDownloadAttemptFocus,
+} from "./downloadAttemptLifecycle.js";
+
+const DOWNLOAD_FILE_BUTTON_ID = "download-save-as-file";
 
 type DownloadFileDestinationActionOptions = DownloadDestinationActionsOptions;
 
@@ -13,11 +21,14 @@ export function createDownloadFileDestinationAction({
   latestDialog,
   latestSnapshot,
   setDialog,
-  setObjectPage,
 }: DownloadFileDestinationActionOptions): () => Promise<void> {
   return async function chooseDownloadFileDestination(): Promise<void> {
     const dialog = latestDialog();
     if (dialog.kind !== "download" || dialog.keys.length !== 1 || dialog.prefixes.length > 0) {
+      return;
+    }
+    const attempt = beginDownloadAttempt("choosing-file");
+    if (!attempt) {
       return;
     }
     const source = dialog.source;
@@ -29,20 +40,17 @@ export function createDownloadFileDestinationAction({
         return;
       }
       if (destination) {
-        setDialog((current) => selectedDownloadFileDialog(current, source, destination));
+        setDialog((current) => selectedDownloadFileDialog(current, dialog, destination));
       }
     } catch (error) {
       if (closeStaleDownloadDialog(source)) {
         return;
       }
       const failure = downloadDestinationSelectionFailedStatus(error);
-      setDialog((current) =>
-        current.kind === "download" ? { ...current, error: failure } : current,
-      );
-      setObjectPage((current) => ({
-        ...current,
-        status: failure,
-      }));
+      setDialog((current) => failedDownloadDialog(current, dialog, failure));
+    } finally {
+      finishDownloadAttempt(attempt);
+      restoreDownloadAttemptFocus(DOWNLOAD_FILE_BUTTON_ID);
     }
   };
 }

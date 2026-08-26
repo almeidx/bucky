@@ -1,7 +1,8 @@
 import { shell, dialog } from "electron";
-import { access, stat } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import { dirname } from "node:path";
 import type { DesktopIntegrationMode, LocalUploadEntry } from "../../shared/types.js";
+import { lstatIfExists } from "../storage/fsErrors.js";
 import { commandExists, runCommand } from "./platformCommands.js";
 import {
   chooseDirectoryWithPortal,
@@ -44,10 +45,7 @@ export async function openPath(path: string): Promise<void> {
 }
 
 export async function localPathExists(path: string): Promise<boolean> {
-  return access(path).then(
-    () => true,
-    () => false,
-  );
+  return Boolean(await lstatIfExists(path));
 }
 
 export async function chooseDirectory(defaultPath?: string): Promise<string | undefined> {

@@ -11,6 +11,7 @@ import { hasOpenAppTransientSurfaceElement } from "../shortcuts/appKeyboardShort
 export interface NativeMenuStateContext {
   activeConnection?: ConnectionMetadata;
   activeTab?: BrowseTabState;
+  downloadPending: boolean;
   importAvailable: boolean;
   layout?: AppState["layout"];
   loadedRowCount: number;
@@ -42,5 +43,6 @@ export function buildNativeMenuState(
     inspectorOpen: Boolean(layout?.inspectorOpen),
     transferDrawerOpen: Boolean(layout?.transferDrawerOpen),
     diagnosticsOpen: Boolean(layout?.diagnosticsOpen),
+    downloadPending: context.downloadPending,
   };
 }

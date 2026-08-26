@@ -575,6 +575,7 @@ export interface NativeMenuState {
   inspectorOpen: boolean;
   transferDrawerOpen: boolean;
   diagnosticsOpen: boolean;
+  downloadPending: boolean;
 }
 
 export interface IpcEvents {

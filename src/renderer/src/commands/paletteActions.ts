@@ -20,6 +20,7 @@ export type { PaletteAction } from "./paletteActionTypes.js";
 
 export function buildPaletteActions(input: {
   buckets: BucketSummary[];
+  downloadPending?: boolean;
   folderSizePrefixRequests?: readonly FolderSizePrefixRequestState[];
   includeJumpAction: boolean;
   importAvailable: boolean;
@@ -38,6 +39,7 @@ export function buildPaletteActions(input: {
       tab: input.tab,
     }),
     ...buildSelectionPaletteActions(input.selectedRows, {
+      downloadPending: input.downloadPending,
       prefixRequests: input.folderSizePrefixRequests,
       tab: input.tab,
     }),
@@ -62,6 +64,7 @@ function filterPaletteActions(actions: PaletteAction[], query: string): PaletteA
 export function buildSelectionPaletteActions(
   selectedRows: readonly ObjectRow[],
   input: {
+    downloadPending?: boolean;
     prefixRequests?: readonly FolderSizePrefixRequestState[];
     tab?: BrowseTabState;
   } = {},
@@ -76,8 +79,16 @@ export function buildSelectionPaletteActions(
     source: dialogSourceFromTab(input.tab),
   });
   return [
-    { value: "download", label: "Download Selection" },
-    { value: "download-options", label: "Download Options" },
+    {
+      value: "download",
+      label: "Download Selection",
+      ...(input.downloadPending ? { disabledReason: "Preparing download.", pending: true } : {}),
+    },
+    {
+      value: "download-options",
+      label: "Download Options",
+      ...(input.downloadPending ? { disabled: true } : {}),
+    },
     { value: "copy-key", label: availability.copyKeys.label },
     {
       value: "copy-uri",

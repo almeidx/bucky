@@ -3,6 +3,8 @@ import type { ReactElement } from "react";
 import { Button } from "#components/ui/button";
 import { ButtonGroup } from "#components/ui/button-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#components/ui/tooltip";
+import { Spinner } from "#components/ui/spinner";
+import { useDownloadAttempt } from "../../../state/requestLifecycleStore.js";
 import type { InspectorActions } from "../details/inspectorTypes.js";
 
 interface SelectionInspectorPrimaryActionsProps extends Pick<
@@ -15,23 +17,29 @@ export function SelectionInspectorPrimaryActions({
   onDownload,
   onRename,
 }: SelectionInspectorPrimaryActionsProps): ReactElement {
+  const downloadPending = Boolean(useDownloadAttempt());
   return (
     <ButtonGroup aria-label="Selection actions" className="w-full">
       <Tooltip>
         <TooltipTrigger
           render={
             <Button
-              aria-label="Download"
+              aria-label={downloadPending ? "Preparing download" : "Download"}
               className="flex-1"
+              disabled={downloadPending}
               onClick={onDownload}
               size="icon"
               type="button"
             />
           }
         >
-          <Download data-icon="inline-start" />
+          {downloadPending ? (
+            <Spinner aria-hidden="true" data-icon="inline-start" />
+          ) : (
+            <Download data-icon="inline-start" />
+          )}
         </TooltipTrigger>
-        <TooltipContent>Download</TooltipContent>
+        <TooltipContent>{downloadPending ? "Preparing download" : "Download"}</TooltipContent>
       </Tooltip>
       <Tooltip>
         <TooltipTrigger

@@ -46,7 +46,7 @@ const SELECTION_ACTIONS = new Set([
 ]);
 const ACTION_DESCRIPTIONS: Readonly<Partial<Record<string, string>>> = {
   "add-manual-bucket": "Pin a bucket that is not returned by the provider.",
-  download: "Uses saved destination and conflict preferences.",
+  download: "Uses your saved download destination when available.",
   "edit-metadata": "Rewrite metadata for the selected object.",
   "import-connections": "Finds AWS CLI and rclone profiles.",
   "presign-object": "Anyone with the URL can download until it expires.",

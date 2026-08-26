@@ -1,7 +1,10 @@
 import { Fragment, type ReactElement } from "react";
 import type { ObjectRow } from "../../../../shared/types.js";
 import type { DialogSource } from "../../state/dialogSources.js";
-import { useFolderSizeRequestLifecycle } from "../../state/requestLifecycleStore.js";
+import {
+  useDownloadAttempt,
+  useFolderSizeRequestLifecycle,
+} from "../../state/requestLifecycleStore.js";
 import {
   ContextMenuGroup,
   ContextMenuItem,
@@ -47,8 +50,10 @@ export function SelectionContextMenuItems({
   onPresign,
 }: SelectionContextMenuItemsProps): ReactElement {
   const requestLifecycle = useFolderSizeRequestLifecycle();
+  const downloadPending = Boolean(useDownloadAttempt());
   const model = buildSelectionContextMenuModel(selectedRows, {
     bucket: source?.bucket,
+    downloadPending,
     prefixRequests: requestLifecycle.folderSizePrefixRequests,
     source,
   });
@@ -92,7 +97,7 @@ export function SelectionContextMenuItems({
                 key={item.id}
                 {...(dismissBeforeAction ? { closeOnClick: false } : {})}
                 aria-busy={item.pending || undefined}
-                disabled={Boolean(item.disabledReason)}
+                disabled={Boolean(item.disabled || item.disabledReason)}
                 variant={item.id === "delete" ? "destructive" : "default"}
                 onClick={() =>
                   run(

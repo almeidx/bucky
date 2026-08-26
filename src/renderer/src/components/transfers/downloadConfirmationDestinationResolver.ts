@@ -1,12 +1,14 @@
 import type { RendererSnapshot } from "../../../../shared/types.js";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
-import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
+import type { DownloadAttemptState } from "../../state/requestLifecycleStore.js";
 import {
   downloadConfirmationDestinationIntent,
   downloadConfirmationDestinationSelectionFailedStatus,
 } from "./downloadConfirmationState.js";
 import type { DownloadDestinationApi } from "./downloadDestinationRunner.js";
+import { failedDownloadDialog } from "./downloadDestinationState.js";
 import type { DownloadStaleGuards } from "./downloadStaleGuards.js";
+import { advanceDownloadAttempt } from "./downloadAttemptLifecycle.js";
 
 type DownloadDialogState = Extract<DialogState, { kind: "download" }>;
 
@@ -18,20 +20,20 @@ export type DownloadConfirmationDestinationResolution =
 
 interface DownloadConfirmationDestinationOptions {
   api: DownloadConfirmationDestinationApi;
+  attempt: DownloadAttemptState;
   dialog: DownloadDialogState;
   snapshot?: RendererSnapshot;
   staleGuards: DownloadStaleGuards;
   setDialog(update: DialogStateUpdater): void;
-  setObjectPage(update: ObjectPageUpdater): void;
 }
 
 export async function resolveDownloadConfirmationDestination({
   api,
+  attempt,
   dialog,
   snapshot,
   staleGuards,
   setDialog,
-  setObjectPage,
 }: DownloadConfirmationDestinationOptions): Promise<DownloadConfirmationDestinationResolution> {
   const source = dialog.source;
   if (staleGuards.closeStaleDownloadDialog(source)) {
@@ -48,6 +50,10 @@ export async function resolveDownloadConfirmationDestination({
 
   let selected: string | undefined;
   try {
+    advanceDownloadAttempt(
+      attempt,
+      destinationIntent.kind === "choose-file" ? "choosing-file" : "choosing-directory",
+    );
     selected =
       destinationIntent.kind === "choose-file"
         ? await api.chooseSavePath(destinationIntent.defaultPath)
@@ -57,13 +63,7 @@ export async function resolveDownloadConfirmationDestination({
       return { kind: "aborted" };
     }
     const failure = downloadConfirmationDestinationSelectionFailedStatus(error);
-    setDialog((current) =>
-      current.kind === "download" ? { ...current, error: failure } : current,
-    );
-    setObjectPage((current) => ({
-      ...current,
-      status: failure,
-    }));
+    setDialog((current) => failedDownloadDialog(current, dialog, failure));
     return { kind: "aborted" };
   }
 

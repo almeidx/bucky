@@ -36,6 +36,18 @@ export interface PreviewRequestState {
   canceling: boolean;
 }
 
+export type DownloadAttemptPhase =
+  | "checking-target"
+  | "choosing-directory"
+  | "choosing-file"
+  | "saving-preferences"
+  | "starting";
+
+export interface DownloadAttemptState {
+  requestId: number;
+  phase: DownloadAttemptPhase;
+}
+
 interface ObjectDetailsRequestTarget {
   requestId: number;
   connectionId: ConnectionId;
@@ -55,6 +67,7 @@ export type ObjectDetailsRequestState = ObjectDetailsRequestTarget &
   );
 
 export interface RequestLifecycleState {
+  downloadAttempt?: DownloadAttemptState;
   folderSizeBatchRequest?: FolderSizeBatchRequestState;
   folderSizePrefixRequests?: readonly FolderSizePrefixRequestState[];
   loadAllRequest?: LoadAllRequestState;
@@ -77,6 +90,12 @@ export const requestLifecycleStore = createStore(INITIAL_REQUEST_LIFECYCLE_STATE
       return folderSizeBatchRequest === state.folderSizeBatchRequest
         ? state
         : { ...state, folderSizeBatchRequest };
+    });
+  },
+  setDownloadAttempt(update: RequestUpdater<DownloadAttemptState>): void {
+    store.setState((state) => {
+      const downloadAttempt = resolveRequestUpdate(state.downloadAttempt, update);
+      return downloadAttempt === state.downloadAttempt ? state : { ...state, downloadAttempt };
     });
   },
   setFolderSizePrefixRequests(
@@ -126,6 +145,10 @@ export function setFolderSizeBatchRequest(
   requestLifecycleStore.actions.setFolderSizeBatchRequest(update);
 }
 
+export function setDownloadAttempt(update: RequestUpdater<DownloadAttemptState>): void {
+  requestLifecycleStore.actions.setDownloadAttempt(update);
+}
+
 export function setFolderSizePrefixRequests(
   update: RequestUpdater<readonly FolderSizePrefixRequestState[]>,
 ): void {
@@ -161,6 +184,14 @@ function resolveRequestUpdate<T extends object>(
 
 export function useRequestLifecycleState(): RequestLifecycleState {
   return useSelector(requestLifecycleStore);
+}
+
+export function getDownloadAttempt(): DownloadAttemptState | undefined {
+  return requestLifecycleStore.state.downloadAttempt;
+}
+
+export function useDownloadAttempt(): DownloadAttemptState | undefined {
+  return useSelector(requestLifecycleStore, (state) => state.downloadAttempt);
 }
 
 export function getFolderSizeBatchRequest(): FolderSizeBatchRequestState | undefined {

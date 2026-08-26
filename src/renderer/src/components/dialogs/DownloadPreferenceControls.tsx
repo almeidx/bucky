@@ -4,6 +4,7 @@ import { Field, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "../ui/fiel
 import type { DownloadDialogFormApi } from "./useDownloadDialogForm.js";
 
 interface DownloadPreferenceControlsProps {
+  disabled?: boolean;
   form: DownloadDialogFormApi;
   showRememberDefault: boolean;
   onAlwaysAskChange(alwaysAsk: boolean): void;
@@ -11,21 +12,23 @@ interface DownloadPreferenceControlsProps {
 }
 
 export function DownloadPreferenceControls({
+  disabled = false,
   form,
   showRememberDefault,
   onAlwaysAskChange,
   onRememberDefaultChange,
 }: DownloadPreferenceControlsProps): ReactElement {
   return (
-    <FieldSet>
+    <FieldSet data-disabled={disabled || undefined} disabled={disabled}>
       <FieldLegend variant="label">Download preferences</FieldLegend>
       <FieldGroup>
         {showRememberDefault && (
           <form.Field name="rememberDefault">
             {(field) => (
-              <Field orientation="horizontal">
+              <Field data-disabled={disabled || undefined} orientation="horizontal">
                 <Checkbox
                   checked={field.state.value}
+                  disabled={disabled}
                   id="remember-default-download-directory"
                   name={field.name}
                   onBlur={field.handleBlur}
@@ -43,9 +46,10 @@ export function DownloadPreferenceControls({
         )}
         <form.Field name="alwaysAsk">
           {(field) => (
-            <Field orientation="horizontal">
+            <Field data-disabled={disabled || undefined} orientation="horizontal">
               <Checkbox
                 checked={field.state.value}
+                disabled={disabled}
                 id="always-ask-download-destination"
                 name={field.name}
                 onBlur={field.handleBlur}

@@ -26,6 +26,7 @@ describe("native menu state", () => {
       inspectorOpen: true,
       transferDrawerOpen: false,
       diagnosticsOpen: true,
+      downloadPending: false,
     });
   });
 
@@ -53,6 +54,7 @@ describe("native menu state", () => {
 function context(): NativeMenuStateContext {
   return {
     activeConnection,
+    downloadPending: false,
     activeTab: {
       ...activeTab,
       prefix: "configs/",

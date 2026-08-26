@@ -108,14 +108,14 @@ describe("downloadDestinationRunner", () => {
   );
 
   it.each(pickerCases)(
-    "records $picker picker failures on the current object page",
+    "keeps $picker picker failures in the configured dialog",
     async ({ run, failureOptions, failureStatus }) => {
       const harness = createHarness(failureOptions());
 
       await run(harness);
 
       expect(harness.dialog).toEqual(downloadDialog({ error: failureStatus }));
-      expect(harness.page.status).toBe(failureStatus);
+      expect(harness.page).toEqual(objectPage());
     },
   );
 

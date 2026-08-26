@@ -55,7 +55,6 @@ export function useDownloadActions({
       latestDialog,
       latestSnapshot: getRendererSnapshot,
       setDialog,
-      setObjectPage,
     });
   const { confirmDownload } = useDownloadConfirmationActions({
     api,
@@ -64,7 +63,6 @@ export function useDownloadActions({
     latestSnapshot: getRendererSnapshot,
     staleGuards,
     setDialog,
-    setObjectPage,
   });
   const { requestDownload } = createDownloadRequestActions({
     api,
@@ -72,7 +70,6 @@ export function useDownloadActions({
     latestSnapshot: getRendererSnapshot,
     staleGuards,
     setDialog,
-    setObjectPage,
   });
 
   return {

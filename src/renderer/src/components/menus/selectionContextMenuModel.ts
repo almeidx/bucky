@@ -7,6 +7,7 @@ import type { DialogSource } from "../../state/dialogSources.js";
 import type { FolderSizePrefixRequestState } from "../../state/requestLifecycleStore.js";
 
 type SelectionContextMenuItemState = {
+  disabled?: boolean;
   disabledReason?: string;
   label: string;
   pending?: boolean;
@@ -36,17 +37,11 @@ export interface SelectionContextMenuModel {
   singleObject?: ObjectRow;
 }
 
-const selectionActionSection = [
-  { id: "download", label: "Download" },
-  { id: "download-options", label: "Download Options" },
-  { id: "rename", label: "Rename or Move" },
-  { id: "copy-remote", label: "Copy to Prefix" },
-] as const satisfies SelectionContextMenuSection;
-
 export function buildSelectionContextMenuModel(
   selectedRows: readonly ObjectRow[],
   input: {
     bucket?: string;
+    downloadPending?: boolean;
     prefixRequests?: readonly FolderSizePrefixRequestState[];
     source?: DialogSource;
   } = {},
@@ -55,7 +50,10 @@ export function buildSelectionContextMenuModel(
   const copyActionSection = selectionCopyActionSection(availability);
   const objectActionRow = availability.singleObject;
   const prefixActionRow = availability.singlePrefix;
-  const sections: SelectionContextMenuSection[] = [selectionActionSection, copyActionSection];
+  const sections: SelectionContextMenuSection[] = [
+    selectionActionSection(Boolean(input.downloadPending)),
+    copyActionSection,
+  ];
 
   if (prefixActionRow) {
     sections.unshift([
@@ -89,6 +87,23 @@ export function buildSelectionContextMenuModel(
 
   sections.push([{ id: "delete", label: "Delete" }]);
   return { sections };
+}
+
+function selectionActionSection(downloadPending: boolean): SelectionContextMenuSection {
+  return [
+    {
+      id: "download",
+      label: "Download",
+      ...(downloadPending ? { disabledReason: "Preparing…", pending: true } : {}),
+    },
+    {
+      id: "download-options",
+      label: "Download Options",
+      ...(downloadPending ? { disabled: true } : {}),
+    },
+    { id: "rename", label: "Rename or Move" },
+    { id: "copy-remote", label: "Copy to Prefix" },
+  ];
 }
 
 function selectionCopyActionSection(

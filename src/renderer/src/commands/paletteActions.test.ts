@@ -79,6 +79,33 @@ describe("paletteActions", () => {
     expect(actions).toEqual([{ value: "jump:CONFIGS/", label: "Jump to Path: CONFIGS/" }]);
   });
 
+  it("marks download commands unavailable while an attempt is being prepared", () => {
+    const actions = buildPaletteActions({
+      buckets: [],
+      downloadPending: true,
+      includeJumpAction: false,
+      importAvailable: false,
+      query: "download",
+      selectedRows: [objectRow("manifest.json")],
+      snapshot: snapshot(),
+      tab: tab({ bucket: "logs", connectionId: connectionId("aws") }),
+    });
+
+    expect(actions).toEqual([
+      {
+        disabledReason: "Preparing download.",
+        label: "Download Selection",
+        pending: true,
+        value: "download",
+      },
+      {
+        disabled: true,
+        label: "Download Options",
+        value: "download-options",
+      },
+    ]);
+  });
+
   it("matches command vocabulary beyond the visible label", () => {
     const actions = buildPaletteActions({
       buckets: [],
@@ -255,7 +282,7 @@ describe("paletteActionPresentation", () => {
     [{ value: "theme-system", label: "Use System Theme" }, undefined],
     [
       { value: "download", label: "Download Selection" },
-      "Uses saved destination and conflict preferences.",
+      "Uses your saved download destination when available.",
     ],
     [
       { value: "test-active-connection", label: "Test Active Connection" },

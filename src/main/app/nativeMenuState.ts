@@ -17,6 +17,7 @@ export const INITIAL_NATIVE_MENU_STATE: NativeMenuState = {
   inspectorOpen: false,
   transferDrawerOpen: false,
   diagnosticsOpen: false,
+  downloadPending: false,
 };
 
 const BOOLEAN_KEYS = [
@@ -33,6 +34,7 @@ const BOOLEAN_KEYS = [
   "inspectorOpen",
   "transferDrawerOpen",
   "diagnosticsOpen",
+  "downloadPending",
 ] as const satisfies readonly (keyof NativeMenuState)[];
 
 export function parseNativeMenuState(value: unknown): NativeMenuState | undefined {

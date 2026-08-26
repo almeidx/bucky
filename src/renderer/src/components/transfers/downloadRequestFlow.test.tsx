@@ -1,7 +1,7 @@
 /* @vitest-environment happy-dom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { userEvent, type UserEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { connectionId, installAppTestHooks, renderWithMockApi } from "../../test/appTestHarness.js";
@@ -54,7 +54,9 @@ describe("download request flow", () => {
       expect(screen.getByLabelText("Download destination")).toHaveValue(
         "/tmp/bucky-downloads/custom-manifest.json",
       );
-      expect(screen.getByText("Exact file path selected.")).toBeInTheDocument();
+      expect(
+        screen.getByText("This object will be saved to the exact file path shown."),
+      ).toBeInTheDocument();
       expect(
         screen.queryByRole("checkbox", { name: "Remember as default download directory" }),
       ).not.toBeInTheDocument();
@@ -76,6 +78,13 @@ describe("download request flow", () => {
       await openManifestDownloadDialog(user);
       await chooseExactDownloadFile(user);
       await user.clear(screen.getByLabelText("Download destination"));
+      expect(screen.getByLabelText("Download destination")).toHaveAttribute(
+        "placeholder",
+        "Choose an exact file path",
+      );
+      expect(
+        screen.queryByText("This object will be saved to the exact file path shown."),
+      ).not.toBeInTheDocument();
       await submitDownload(user);
 
       await waitFor(() => expect(api.chooseSavePath).toHaveBeenCalledTimes(2));
@@ -130,6 +139,41 @@ describe("download request flow", () => {
   });
 
   describe("directory destinations", () => {
+    it("shows one frozen preparation state and restores Browse focus after picker cancellation", async () => {
+      const directoryPick = Promise.withResolvers<string | undefined>();
+      const { api } = await renderWithMockApi({
+        api: { chooseDirectory: vi.fn(() => directoryPick.promise) },
+      });
+      const user = userEvent.setup();
+
+      const dialog = await openManifestDownloadDialog(user);
+      const browse = within(dialog).getByRole("button", { name: "Browse" });
+      await user.click(browse);
+
+      await waitFor(() => expect(api.chooseDirectory).toHaveBeenCalledWith(undefined));
+      expect(within(dialog).getByRole("button", { name: "Choosing folder" })).toBeDisabled();
+      expect(within(dialog).getByLabelText("Download destination")).toBeDisabled();
+      expect(within(dialog).getByLabelText("Local conflict policy")).toBeDisabled();
+      expect(
+        within(dialog).getByRole("checkbox", { name: "Always ask before downloads" }),
+      ).toHaveAttribute("aria-disabled", "true");
+      expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeDisabled();
+      expect(within(dialog).getByLabelText("Start download")).toBeDisabled();
+      expect(screen.getByRole("status", { name: "Download status" })).toHaveTextContent(
+        "Choosing download folder.",
+      );
+
+      await act(async () => {
+        directoryPick.resolve(undefined);
+        await directoryPick.promise;
+      });
+      const restoredBrowse = within(dialog).getByRole("button", { name: "Browse" });
+      await waitFor(() => expect(restoredBrowse).toHaveFocus());
+      expect(within(dialog).getByLabelText("Download destination")).toHaveValue("");
+      expect(within(dialog).getByLabelText("Local conflict policy")).toHaveValue("rename");
+      expect(api.startDownload).not.toHaveBeenCalled();
+    });
+
     it("surfaces download dialog start failures without closing the dialog", async () => {
       const { api } = await renderWithMockApi({
         api: {
@@ -156,6 +200,7 @@ describe("download request flow", () => {
         expect(screen.getByRole("dialog", { name: downloadDialogName })).toBeInTheDocument();
         expect(screen.getByLabelText("Download destination")).toHaveValue("/tmp/bucky-downloads");
         expect(screen.getByLabelText("Start download")).toBeEnabled();
+        expect(screen.getByLabelText("Start download")).toHaveFocus();
       });
     });
 
@@ -195,6 +240,7 @@ describe("download request flow", () => {
       expect(screen.getByRole("dialog", { name: downloadDialogName })).toBeInTheDocument();
       expect(screen.getByLabelText("Download destination")).toHaveValue("");
       expect(screen.queryByText(/Download destination selection failed/u)).not.toBeInTheDocument();
+      await waitFor(() => expect(screen.getByLabelText("Start download")).toHaveFocus());
       expect(api.setDownloadPreferences).not.toHaveBeenCalled();
       expect(api.startDownload).not.toHaveBeenCalled();
     });
@@ -224,7 +270,13 @@ describe("download request flow", () => {
       { reachedVia: "Start download", openPicker: submitDownload },
     ])(
       "surfaces download directory picker failures reached via $reachedVia without starting a transfer",
-      async ({ openPicker }: { openPicker: (user: UserEvent) => Promise<void> }) => {
+      async ({
+        openPicker,
+        reachedVia,
+      }: {
+        openPicker: (user: UserEvent) => Promise<void>;
+        reachedVia: string;
+      }) => {
         const { api } = await renderWithMockApi({
           api: {
             chooseDirectory: vi.fn(async () => {
@@ -242,6 +294,13 @@ describe("download request flow", () => {
             await within(dialog).findByRole("alert", { name: "Action failed" }),
           ).toHaveTextContent("Download destination selection failed: Portal picker unavailable.");
           expect(screen.getByLabelText("Download destination")).toHaveValue("");
+          await waitFor(() =>
+            expect(
+              reachedVia === "Browse"
+                ? screen.getByRole("button", { name: "Browse" })
+                : screen.getByLabelText("Start download"),
+            ).toHaveFocus(),
+          );
           expect(api.setDownloadPreferences).not.toHaveBeenCalled();
           expect(api.startDownload).not.toHaveBeenCalled();
         });

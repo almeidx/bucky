@@ -13,6 +13,11 @@ import { DownloadDestinationControls } from "./DownloadDestinationControls.js";
 import { DownloadOptionsControls } from "./DownloadOptionsControls.js";
 import type { DownloadConflictPolicy, DownloadDialogModel } from "./dialogContentState.js";
 import { useDownloadDialogForm } from "./useDownloadDialogForm.js";
+import { useDownloadAttempt } from "../../state/requestLifecycleStore.js";
+import {
+  downloadAttemptStatus,
+  DOWNLOAD_START_BUTTON_ID,
+} from "../transfers/downloadAttemptLifecycle.js";
 
 export function DownloadDialog({
   alwaysAsk,
@@ -48,15 +53,29 @@ export function DownloadDialog({
     dialog: { alwaysAsk, conflictPolicy, destination, rememberDefault },
   });
   const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
+  const downloadAttempt = useDownloadAttempt();
+  const isBusy = isSubmitting || Boolean(downloadAttempt);
+  const submitPendingLabel = (() => {
+    switch (downloadAttempt?.phase) {
+      case "choosing-directory":
+        return "Choosing folder";
+      case "choosing-file":
+        return "Choosing file";
+      case "saving-preferences":
+        return "Saving preferences";
+      default:
+        return "Starting";
+    }
+  })();
 
   return (
     <form
-      aria-busy={isSubmitting}
+      aria-busy={isBusy}
       className={DIALOG_FORM_LAYOUT_CLASS_NAME}
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        if (form.state.isSubmitting) {
+        if (form.state.isSubmitting || downloadAttempt) {
           return;
         }
         void form.handleSubmit();
@@ -75,9 +94,10 @@ export function DownloadDialog({
         {([canSubmit, isSubmitting]) => (
           <>
             <DialogScrollableBody>
-              <FieldGroup>
+              <FieldGroup data-disabled={isBusy || undefined}>
                 <DownloadDestinationControls
-                  disabled={isSubmitting}
+                  disabled={isBusy}
+                  pendingPhase={isSubmitting ? undefined : downloadAttempt?.phase}
                   form={form}
                   model={model}
                   chooseDestination={chooseDestination}
@@ -85,6 +105,7 @@ export function DownloadDialog({
                   onDestinationChange={onDestinationChange}
                 />
                 <DownloadOptionsControls
+                  disabled={isBusy}
                   form={form}
                   model={model}
                   onAlwaysAskChange={onAlwaysAskChange}
@@ -94,18 +115,25 @@ export function DownloadDialog({
               </FieldGroup>
             </DialogScrollableBody>
             <DialogFormFooter>
-              <DialogFormCancelButton disabled={isSubmitting} />
+              <DialogFormCancelButton disabled={isBusy} />
               <Button
-                aria-label={isSubmitting ? "Starting download" : model.startButton.ariaLabel}
-                disabled={!canSubmit || isSubmitting}
+                aria-label={
+                  isSubmitting
+                    ? downloadAttempt
+                      ? downloadAttemptStatus(downloadAttempt.phase)
+                      : "Starting download"
+                    : model.startButton.ariaLabel
+                }
+                disabled={!canSubmit || isBusy}
+                id={DOWNLOAD_START_BUTTON_ID}
                 type="submit"
               >
                 {isSubmitting ? (
-                  <Spinner data-icon="inline-start" />
+                  <Spinner aria-hidden="true" data-icon="inline-start" />
                 ) : (
                   <Download data-icon="inline-start" />
                 )}
-                {isSubmitting ? "Starting" : model.startButton.label}
+                {isSubmitting ? submitPendingLabel : model.startButton.label}
               </Button>
             </DialogFormFooter>
           </>

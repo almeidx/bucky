@@ -54,6 +54,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   dbusMock.reset();
   fsMock.directoryPaths.clear();
+  fsMock.lstatFailPaths.clear();
   fsMock.statFailPaths.clear();
 });
 
@@ -108,6 +109,23 @@ describe("platform portal pickers", () => {
       expect(saveOptions.modal).toMatchObject({ signature: "b", value: true });
       expect(saveOptions.current_folder).toBeUndefined();
       expect(saveOptions.current_name).toBeUndefined();
+      expect(electronMock.showSaveDialog).not.toHaveBeenCalled();
+    });
+  });
+
+  it("keeps a relative save suggestion as a name without sending a current folder", async () => {
+    await withCommandScripts({ gdbus: portalIntrospectionScript() }, async () => {
+      dbusMock.queueResponse([pathToFileURL("/tmp/downloads/manifest.json").href]);
+      const { chooseSavePath } = await import("./platform.js");
+
+      await expect(chooseSavePath("manifest.json")).resolves.toBe("/tmp/downloads/manifest.json");
+
+      const saveOptions = portalCallOptions(0);
+      expect(saveOptions.current_folder).toBeUndefined();
+      expect(saveOptions.current_name).toMatchObject({
+        signature: "s",
+        value: "manifest.json",
+      });
       expect(electronMock.showSaveDialog).not.toHaveBeenCalled();
     });
   });

@@ -1,6 +1,5 @@
 import type { RendererSnapshot } from "../../../../shared/types.js";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
-import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
 import {
   completeDownloadConfirmation,
   type DownloadConfirmationCompletionApi,
@@ -10,6 +9,12 @@ import {
   type DownloadConfirmationDestinationApi,
 } from "./downloadConfirmationDestinationResolver.js";
 import type { DownloadStaleGuards } from "./downloadStaleGuards.js";
+import {
+  beginDownloadAttempt,
+  DOWNLOAD_START_BUTTON_ID,
+  finishDownloadAttempt,
+  restoreDownloadAttemptFocus,
+} from "./downloadAttemptLifecycle.js";
 
 export type DownloadConfirmationApi = DownloadConfirmationDestinationApi &
   DownloadConfirmationCompletionApi;
@@ -25,7 +30,6 @@ interface DownloadConfirmationActionsOptions {
   applyDownloadPreferencesSnapshot(next: RendererSnapshot): void;
   staleGuards: DownloadStaleGuards;
   setDialog(update: DialogStateUpdater): void;
-  setObjectPage(update: ObjectPageUpdater): void;
 }
 
 export function createDownloadConfirmationActions({
@@ -35,35 +39,43 @@ export function createDownloadConfirmationActions({
   applyDownloadPreferencesSnapshot,
   staleGuards,
   setDialog,
-  setObjectPage,
 }: DownloadConfirmationActionsOptions): DownloadConfirmationActions {
   async function confirmDownload(): Promise<void> {
     const downloadDialog = latestDialog();
     if (downloadDialog.kind !== "download") {
       return;
     }
-    const snapshot = latestSnapshot();
-    const destinationResolution = await resolveDownloadConfirmationDestination({
-      api,
-      dialog: downloadDialog,
-      setDialog,
-      setObjectPage,
-      snapshot,
-      staleGuards,
-    });
-    if (destinationResolution.kind === "aborted") {
+    const attempt = beginDownloadAttempt("starting");
+    if (!attempt) {
       return;
     }
-    await completeDownloadConfirmation({
-      api,
-      applyDownloadPreferencesSnapshot,
-      destination: destinationResolution.destination,
-      dialog: downloadDialog,
-      setDialog,
-      setObjectPage,
-      snapshot,
-      staleGuards,
-    });
+    const snapshot = latestSnapshot();
+    try {
+      const destinationResolution = await resolveDownloadConfirmationDestination({
+        api,
+        attempt,
+        dialog: downloadDialog,
+        setDialog,
+        snapshot,
+        staleGuards,
+      });
+      if (destinationResolution.kind === "aborted") {
+        return;
+      }
+      await completeDownloadConfirmation({
+        api,
+        applyDownloadPreferencesSnapshot,
+        attempt,
+        destination: destinationResolution.destination,
+        dialog: downloadDialog,
+        setDialog,
+        snapshot,
+        staleGuards,
+      });
+    } finally {
+      finishDownloadAttempt(attempt);
+      restoreDownloadAttemptFocus(DOWNLOAD_START_BUTTON_ID);
+    }
   }
 
   return { confirmDownload };

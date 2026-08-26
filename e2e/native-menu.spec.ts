@@ -47,7 +47,7 @@ test("keeps native menus synchronized with renderer focus and transient surfaces
       .toMatchObject({ enabled: true, label: "Copy Selected Keys" });
     await expect
       .poll(() => nativeMenuItem(app, "native-menu-file-download"))
-      .toMatchObject({ enabled: true, label: "Download Selection…" });
+      .toMatchObject({ enabled: true, label: "Download Selection" });
 
     const pathInput = page.getByRole("textbox", { name: "Path or S3 URI" });
     await pathInput.focus();

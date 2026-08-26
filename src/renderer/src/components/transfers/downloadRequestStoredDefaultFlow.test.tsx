@@ -1,9 +1,10 @@
 /* @vitest-environment happy-dom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import type { BuckyApi } from "../../../../preload/api.js";
 import {
   connectionId,
   installAppTestHooks,
@@ -14,6 +15,51 @@ import { expectNoUnhandledRejection } from "./downloadRequestFlowTestHelpers.js"
 
 describe("download request stored-default flow", () => {
   installAppTestHooks();
+
+  it("coalesces shortcut activation while one saved-default target check is pending", async () => {
+    const targetCheck = Promise.withResolvers<boolean>();
+    const startDownload = Promise.withResolvers<Awaited<ReturnType<BuckyApi["startDownload"]>>>();
+    const { api } = await renderWithMockApi({
+      config: { defaultDownloadDirectory: "/tmp/default-downloads" },
+      api: {
+        localPathExists: vi.fn(() => targetCheck.promise),
+        startDownload: vi.fn(() => startDownload.promise),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await user.click(screen.getByLabelText("Download"));
+    await waitFor(() => expect(api.localPathExists).toHaveBeenCalledOnce());
+    expect(screen.getByRole("button", { name: "Preparing download" })).toBeDisabled();
+    expect(screen.getByRole("status", { name: "Download status" })).toHaveTextContent(
+      "Checking download location.",
+    );
+    await waitFor(() =>
+      expect(api.setNativeMenuState).toHaveBeenLastCalledWith(
+        expect.objectContaining({ downloadPending: true }),
+      ),
+    );
+
+    screen.getByLabelText("Object list").focus();
+    await user.keyboard("{Control>}d{/Control}");
+    expect(api.localPathExists).toHaveBeenCalledOnce();
+    expect(api.startDownload).not.toHaveBeenCalled();
+
+    await act(async () => {
+      targetCheck.resolve(false);
+      await targetCheck.promise;
+    });
+    await waitFor(() => expect(api.startDownload).toHaveBeenCalledOnce());
+    expect(screen.getByRole("status", { name: "Download status" })).toHaveTextContent(
+      "Starting download.",
+    );
+    await act(async () => {
+      startDownload.resolve({} as Awaited<ReturnType<BuckyApi["startDownload"]>>);
+      await startDownload.promise;
+    });
+    await waitFor(() => expect(screen.getByLabelText("Download")).toBeEnabled());
+  });
 
   it.each([
     {
@@ -182,12 +228,13 @@ describe("download request stored-default flow", () => {
       await waitFor(() =>
         expect(api.localPathExists).toHaveBeenCalledWith("/tmp/default-downloads/manifest.json"),
       );
-      expect(
-        await screen.findByText("Download target check failed: Path probe unavailable."),
-      ).toBeInTheDocument();
-      expect(screen.getByRole("dialog", { name: "Download" })).toBeInTheDocument();
+      const dialog = screen.getByRole("dialog", { name: "Download" });
+      expect(await within(dialog).findByRole("alert", { name: "Action failed" })).toHaveTextContent(
+        "Download target check failed: Path probe unavailable.",
+      );
       expect(screen.getByLabelText("Download destination")).toHaveValue("/tmp/default-downloads");
       expect(screen.getByLabelText("Local conflict policy")).toHaveValue("rename");
+      expect(screen.getByLabelText("Download destination")).toHaveFocus();
       expect(api.startDownload).not.toHaveBeenCalled();
     });
   });
@@ -222,10 +269,11 @@ describe("download request stored-default flow", () => {
           conflictPolicy: "ask",
         }),
       );
-      expect(
-        await screen.findByText("Download start failed: Download queue unavailable."),
-      ).toBeInTheDocument();
-      expect(screen.queryByRole("dialog", { name: "Download" })).not.toBeInTheDocument();
+      const dialog = screen.getByRole("dialog", { name: "Download" });
+      expect(await within(dialog).findByRole("alert", { name: "Action failed" })).toHaveTextContent(
+        "Download start failed: Download queue unavailable.",
+      );
+      expect(screen.getByLabelText("Download destination")).toHaveFocus();
     });
   });
 });

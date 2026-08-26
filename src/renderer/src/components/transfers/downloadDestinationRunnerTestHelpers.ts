@@ -55,7 +55,6 @@ export function createHarness(
     latestDialog: () => dialog,
     latestSnapshot: () => options.snapshot,
     setDialog,
-    setObjectPage,
   });
 
   return {

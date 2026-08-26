@@ -24,9 +24,9 @@ test("filters, navigates, and closes a populated selection-context command palet
     await expect(results.getByText("Selection", { exact: true })).toBeVisible();
     await expect(
       results.getByRole("option", { name: "Download Selection" }),
-    ).toHaveAccessibleDescription("Uses saved destination and conflict preferences.");
+    ).toHaveAccessibleDescription("Uses your saved download destination when available.");
     await expect(
-      results.getByText("Uses saved destination and conflict preferences."),
+      results.getByText("Uses your saved download destination when available."),
     ).toBeVisible();
 
     const initialMetrics = await scrollMetrics(results);
