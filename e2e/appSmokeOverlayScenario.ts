@@ -57,12 +57,20 @@ export async function exerciseOverlayScenario(page: Page): Promise<void> {
   await page.getByLabel("Open diagnostics").click();
   const diagnostics = page.getByRole("dialog", { name: "Diagnostics" });
   await expect(diagnostics).toBeVisible();
-  await expect(diagnostics.getByText("list-prefix")).toBeVisible();
+  await expect(diagnostics.getByRole("switch", { name: "Verbose logging" })).toBeFocused();
+  await expect(diagnostics.getByText("List prefix", { exact: true })).toBeVisible();
   await expect(diagnostics.getByText("The provider denied list prefix.")).toBeVisible();
+  await expect(diagnostics.locator("time")).toHaveAttribute("datetime", "2026-06-06T00:00:00.000Z");
+  await expect(diagnostics.getByText("example-backups", { exact: true })).toHaveCount(0);
+  const details = diagnostics.getByRole("button", { name: /Toggle details for List prefix at/u });
+  await details.click();
+  await expect(details).toHaveAttribute("aria-expanded", "true");
+  await expect(diagnostics.getByText("AWS", { exact: true })).toBeVisible();
+  await expect(diagnostics.getByText("example-backups", { exact: true })).toBeVisible();
   await expect(diagnostics.getByText("https://s3.amazonaws.com")).toBeVisible();
   await expect(diagnostics.getByText("us-east-1")).toBeVisible();
   const statusDetail = diagnostics
-    .getByText("Status", { exact: true })
+    .getByText("HTTP status", { exact: true })
     .locator("xpath=ancestor::*[@data-slot='item'][1]");
   await expect(statusDetail).toContainText("403");
   await expect(diagnostics.getByText("REQ-E2E-LIST")).toBeVisible();
@@ -78,8 +86,12 @@ export async function exerciseOverlayScenario(page: Page): Promise<void> {
   await expect(diagnostics.locator("pre")).toContainText("[REDACTED]");
   await expect(diagnostics.locator("pre")).not.toContainText("RAW_E2E_SECRET");
   await expectDiagnosticsPanelLayout(diagnostics);
+  await page.setViewportSize({ width: 960, height: 640 });
+  await expectDiagnosticsPanelLayout(diagnostics);
+  await page.setViewportSize({ width: 1580, height: 1045 });
   await diagnostics.getByRole("switch", { name: "Verbose logging" }).click();
-  await expect(diagnostics.getByText("Debug log lines are enabled.")).toBeVisible();
+  await expect(diagnostics.getByText("File logging includes debug details.")).toBeVisible();
   await diagnostics.getByRole("button", { name: "Close" }).click();
   await expect(diagnostics).toHaveCount(0);
+  await expect(page.getByLabel("Open diagnostics")).toBeFocused();
 }

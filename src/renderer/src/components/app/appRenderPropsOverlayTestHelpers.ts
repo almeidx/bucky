@@ -29,8 +29,10 @@ export function contextMenuProps(): ContextMenuProps {
 
 export function diagnosticsProps(): DiagnosticsProps {
   return {
-    onSetOpen: vi.fn<(open: boolean) => Promise<void>>(async () => undefined),
-    onVerboseLoggingChange: vi.fn<(enabled: boolean) => Promise<void>>(async () => undefined),
+    onSetOpen: vi.fn<DiagnosticsProps["onSetOpen"]>(async () => undefined),
+    onVerboseLoggingChange: vi.fn<DiagnosticsProps["onVerboseLoggingChange"]>(
+      async () => undefined,
+    ),
   };
 }
 

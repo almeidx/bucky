@@ -28,7 +28,7 @@ export interface NativeMenuCommandRunnerContext {
   requestDownload(): Promise<void>;
   requestUpload(): Promise<void>;
   selectAllLoaded(): Promise<void>;
-  setDiagnosticsOpen(open: boolean): Promise<void>;
+  setDiagnosticsOpen(open: boolean): Promise<unknown>;
   toggleInspector(): Promise<void>;
   toggleTransferDrawer(): Promise<void>;
 }

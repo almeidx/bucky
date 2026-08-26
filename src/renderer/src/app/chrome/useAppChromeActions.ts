@@ -31,7 +31,6 @@ export function useAppChromeActions({
   const diagnosticsActions = useDiagnosticsActions({
     api,
     applyVerboseLoggingSnapshot: snapshotActions.applyVerboseLoggingSnapshot,
-    setObjectPage: setters.setObjectPage,
   });
   const bucketActions = useBucketListActions({
     api,
