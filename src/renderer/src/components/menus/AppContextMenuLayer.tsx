@@ -121,6 +121,7 @@ export function AppSelectionContextMenu({
     <SelectionContextMenu
       position={contextMenu}
       selectedRows={contextMenu.rows}
+      source={contextMenu.source}
       onClose={onClose}
       {...bindSelectionContextMenuActions(bindings, contextMenu)}
     />

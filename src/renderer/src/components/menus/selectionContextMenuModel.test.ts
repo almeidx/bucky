@@ -74,6 +74,12 @@ describe("selectionContextMenuModel", () => {
       ["calculate-size"],
       ["delete"],
     ]);
+    expect(itemsFromModel(model).find((item) => item.id === "calculate-size")?.label).toBe(
+      "Calculate Folder Sizes",
+    );
+    expect(itemsFromModel(model).find((item) => item.id === "copy-uris")?.disabledReason).toBe(
+      "Bucket required.",
+    );
   });
 });
 
@@ -122,6 +128,12 @@ function sectionIds(model: ReturnType<typeof buildSelectionContextMenuModel>): s
 
 function items(selectedRows: readonly ObjectRow[]): SelectionContextMenuItem[] {
   return buildSelectionContextMenuModel(selectedRows).sections.flat();
+}
+
+function itemsFromModel(
+  model: ReturnType<typeof buildSelectionContextMenuModel>,
+): SelectionContextMenuItem[] {
+  return model.sections.flat();
 }
 
 function runAll(

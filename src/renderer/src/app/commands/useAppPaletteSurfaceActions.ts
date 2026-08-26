@@ -23,6 +23,7 @@ export function useAppPaletteSurfaceActions({
 }: AppPaletteSurfaceActionsOptions): PaletteCommandActions {
   return usePaletteCommandActions({
     latestPaletteTarget: paletteCommandTarget,
+    calculateFolderSize: objectActions.calculateFolderSize,
     chooseBucket: navigationActions.chooseBucket,
     closeActiveTab: navigationActions.closeActiveTab,
     copySelection: objectActions.copySelection,

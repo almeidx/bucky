@@ -64,6 +64,7 @@ export function Inspector(props: InspectorProps): ReactElement {
         <SelectionInspector
           bucket={props.bucket}
           rows={props.selectedRows}
+          onCalculateSize={props.onCalculateSize}
           onCopyBucket={props.onCopyBucket}
           onCopyKeys={props.onCopyKeys}
           onCopyUris={props.onCopyUris}

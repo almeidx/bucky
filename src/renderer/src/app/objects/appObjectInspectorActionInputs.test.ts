@@ -201,9 +201,10 @@ function inspectorSnapshot(tab: BrowseTabState): RendererSnapshot {
 
 function objectOperationActions(): Pick<
   AppObjectOperationActions,
-  "openRenameDialog" | "requestDelete"
+  "calculateFolderSize" | "openRenameDialog" | "requestDelete"
 > {
   return {
+    calculateFolderSize: asyncMock(),
     openRenameDialog: asyncMock(),
     requestDelete: asyncMock(),
   };

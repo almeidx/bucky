@@ -90,6 +90,7 @@ function inspectorOptions({
 } = {}): InspectorPanelActionsOptions {
   return {
     inspector: () => inspector,
+    calculateFolderSize: vi.fn<InspectorPanelActionsOptions["calculateFolderSize"]>(),
     copyBucketName: vi.fn<() => void>(),
     copyInspectorRawKey: vi.fn<() => void>(),
     copyInspectorS3Uri: vi.fn<() => void>(),

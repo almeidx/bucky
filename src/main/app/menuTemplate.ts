@@ -75,10 +75,11 @@ export function isNativeMenuCommandEnabled(
       return state.activeTab;
     case "download":
     case "copy-key":
-    case "copy-uri":
     case "rename-selection":
     case "delete-selection":
       return state.objectContextFocused && state.selectedRowCount > 0;
+    case "copy-uri":
+      return state.objectContextFocused && state.selectedRowCount > 0 && state.bucketOpen;
     case "upload":
       return state.objectContextFocused && state.bucketOpen;
     case "select-all":

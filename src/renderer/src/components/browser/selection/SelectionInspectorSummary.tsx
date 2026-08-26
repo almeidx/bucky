@@ -33,9 +33,7 @@ export function SelectionInspectorSummary({
       value: pluralize(model.folderMarkerCount, "marker"),
     });
   }
-  if (model.showLoadedSize) {
-    items.push({ label: "Loaded size", value: formatBytes(model.loadedBytes) });
-  }
+  items.push(selectedSizeItem(model));
   if (model.singleRow) {
     items.push(
       { label: "Type", value: formatRowTypeForDisplay(model.singleRow) },
@@ -58,4 +56,20 @@ export function SelectionInspectorSummary({
       <DescriptionList items={items} />
     </>
   );
+}
+
+function selectedSizeItem(model: SelectionInspectorModel): DescriptionListItem {
+  if (model.unresolvedSizeCount === 0) {
+    return { label: "Selected size", value: formatBytes(model.knownBytes) };
+  }
+  if (model.knownSizeCount === 0) {
+    return {
+      label: "Selected size",
+      value: `Unresolved for ${pluralize(model.unresolvedSizeCount, "item")}`,
+    };
+  }
+  return {
+    label: "Selected size",
+    value: `${formatBytes(model.knownBytes)} known · ${model.unresolvedSizeCount} unresolved`,
+  };
 }

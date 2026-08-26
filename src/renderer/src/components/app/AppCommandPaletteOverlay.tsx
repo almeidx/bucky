@@ -15,6 +15,7 @@ import {
   useCommandPaletteQuerySeeded,
 } from "../../state/commandPaletteStore.js";
 import { useSelectedObjectRows } from "../../state/objectSelectionStoreSelectors.js";
+import { useFolderSizeRequestLifecycle } from "../../state/requestLifecycleStore.js";
 import {
   useRendererActiveTab,
   useRendererImportAvailable,
@@ -43,6 +44,7 @@ export function AppCommandPaletteOverlay({
   const snapshot = useRendererSnapshot();
   const switchingConnectionId = useSwitchingConnectionId();
   const openingBucket = useOpeningBucket();
+  const folderSizeLifecycle = useFolderSizeRequestLifecycle();
 
   if (!open || !snapshot) {
     return null;
@@ -50,6 +52,7 @@ export function AppCommandPaletteOverlay({
 
   const actions = buildAppShellPaletteActions({
     buckets,
+    folderSizePrefixRequests: folderSizeLifecycle.folderSizePrefixRequests,
     importAvailable,
     openingBucket:
       openingBucket &&
@@ -79,6 +82,7 @@ export function AppCommandPaletteOverlay({
 
 export interface AppShellPaletteActionsOptions {
   buckets: BucketSummary[];
+  folderSizePrefixRequests?: readonly import("../../state/requestLifecycleStore.js").FolderSizePrefixRequestState[];
   importAvailable: boolean;
   openingBucket?: string;
   query: string;
@@ -91,6 +95,7 @@ export interface AppShellPaletteActionsOptions {
 
 function buildAppShellPaletteActions({
   buckets,
+  folderSizePrefixRequests,
   importAvailable,
   openingBucket,
   query,
@@ -102,6 +107,7 @@ function buildAppShellPaletteActions({
 }: AppShellPaletteActionsOptions): ReturnType<typeof buildPaletteActions> {
   return buildPaletteActions({
     buckets,
+    folderSizePrefixRequests,
     includeJumpAction: !querySeeded,
     importAvailable,
     openingBucket,

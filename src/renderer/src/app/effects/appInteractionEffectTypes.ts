@@ -17,6 +17,7 @@ import type { ConnectionImportActions } from "../connections/useConnectionImport
 import type { TransferActions } from "../../components/transfers/useTransferActions.js";
 import type { DirectJumpActions } from "../direct-jump/useDirectJumpActions.js";
 import type { PrefixPageListActions } from "../prefixes/prefixPageListTypes.js";
+import type { FolderSizeActions } from "../objects/folderSizeActionRunner.js";
 
 export interface AppInteractionEffectsOptions {
   api: BuckyApi;
@@ -53,6 +54,7 @@ export interface AppInteractionEffectsOptions {
     toggleTransferDrawer: LayoutActions["toggleTransferDrawer"];
   };
   objectActions: {
+    calculateFolderSize: FolderSizeActions["calculateFolderSize"];
     copySelection: ClipboardActions["copySelection"];
     openMetadataDialog: ObjectDetailsActions["openMetadataDialog"];
     openPresignDialog: ObjectDetailsActions["openPresignDialog"];

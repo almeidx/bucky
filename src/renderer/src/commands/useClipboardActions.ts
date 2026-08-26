@@ -42,11 +42,11 @@ export function useClipboardActions({
     if (copiedRows.length === 0) {
       return;
     }
-    await copyText(
-      copySelectionLabel(kind),
-      copySelectionText(kind, copiedRows, copiedSource),
-      copiedSource,
-    );
+    const text = copySelectionText(kind, copiedRows, copiedSource);
+    if (text === undefined) {
+      return;
+    }
+    await copyText(copySelectionLabel(kind, copiedRows.length), text, copiedSource);
   }
 
   async function copyBucketName(): Promise<void> {

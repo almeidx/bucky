@@ -125,6 +125,18 @@ describe("application menu", () => {
     expect(menuItems(template).find((item) => item.role === "copy")?.enabled).not.toBe(false);
   });
 
+  it("disables selected S3 URI copy when no bucket is open", async () => {
+    const { createApplicationMenuTemplate, nativeMenuCommandId } =
+      await import("./menuTemplate.js");
+    const template = createApplicationMenuTemplate(vi.fn(), {
+      ...activeMenuState(),
+      bucketOpen: false,
+    });
+
+    expect(menuItemById(template, nativeMenuCommandId("Edit", "copy-key"))?.enabled).toBe(true);
+    expect(menuItemById(template, nativeMenuCommandId("Edit", "copy-uri"))?.enabled).toBe(false);
+  });
+
   it("gives object accelerators precedence only while the object workspace has focus", async () => {
     const { createApplicationMenuTemplate, nativeMenuCommandId } =
       await import("./menuTemplate.js");

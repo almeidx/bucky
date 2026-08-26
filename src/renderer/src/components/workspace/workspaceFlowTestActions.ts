@@ -30,6 +30,7 @@ export function makeWorkspaceActions(): WorkspaceActions {
       onWorkspaceContextMenu: vi.fn<BrowserPanelActions["onWorkspaceContextMenu"]>(),
     },
     inspector: {
+      onCalculateSize: vi.fn<InspectorPanelActions["onCalculateSize"]>(),
       onCopyBucket: vi.fn<InspectorPanelActions["onCopyBucket"]>(),
       onCopyKeys: vi.fn<InspectorPanelActions["onCopyKeys"]>(),
       onCopyRawKey: vi.fn<InspectorPanelActions["onCopyRawKey"]>(),

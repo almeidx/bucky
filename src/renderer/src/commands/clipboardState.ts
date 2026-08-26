@@ -7,18 +7,21 @@ const STALE_COPY_STATUS = "Copy context changed. Repeat the copy action to conti
 
 export type CopySelectionKind = "key" | "uri";
 
-export function copySelectionLabel(kind: CopySelectionKind): string {
-  return kind === "uri" ? "Copy selected S3 URIs" : "Copy selected keys";
+export function copySelectionLabel(kind: CopySelectionKind, count: number): string {
+  if (kind === "uri") {
+    return count === 1 ? "Copy 1 selected S3 URI" : `Copy ${count} selected S3 URIs`;
+  }
+  return count === 1 ? "Copy 1 selected key" : `Copy ${count} selected keys`;
 }
 
 export function copySelectionText(
   kind: CopySelectionKind,
   rows: ObjectRow[],
   source: CopyContextSource | undefined,
-): string {
+): string | undefined {
   const bucket = sourceBucket(source);
-  if (kind === "uri" && bucket) {
-    return rows.map((row) => `s3://${bucket}/${row.key}`).join("\n");
+  if (kind === "uri") {
+    return bucket ? rows.map((row) => `s3://${bucket}/${row.key}`).join("\n") : undefined;
   }
   return rows.map((row) => row.key).join("\n");
 }

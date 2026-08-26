@@ -34,9 +34,10 @@ export function useAppObjectActions(options: AppObjectActionsOptions): AppObject
 export function buildObjectInspectorPanelActionsOptions(
   { clipboardActions, objectDetailsActions, requestDownload }: AppObjectActionsOptions,
   {
+    calculateFolderSize,
     openRenameDialog,
     requestDelete,
-  }: Pick<AppObjectOperationActions, "openRenameDialog" | "requestDelete">,
+  }: Pick<AppObjectOperationActions, "calculateFolderSize" | "openRenameDialog" | "requestDelete">,
 ): InspectorPanelActionsOptions {
   return {
     // Read when the inspector action fires: which object the inspector is
@@ -50,6 +51,7 @@ export function buildObjectInspectorPanelActionsOptions(
         getObjectDetailsRequest(),
       );
     },
+    calculateFolderSize,
     copyBucketName: clipboardActions.copyBucketName,
     copyInspectorRawKey: clipboardActions.copyInspectorRawKey,
     copyInspectorS3Uri: clipboardActions.copyInspectorS3Uri,

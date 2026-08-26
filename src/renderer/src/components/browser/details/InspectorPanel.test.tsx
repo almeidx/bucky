@@ -86,6 +86,7 @@ describe("InspectorPanel", () => {
 function inspectorPanelProps(): ComponentProps<typeof InspectorPanel> {
   return {
     inspectorOpen: true,
+    onCalculateSize: vi.fn<() => void>(),
     selectedRows: [],
     onCopyBucket: vi.fn<() => void>(),
     onCopyKeys: vi.fn<() => void>(),

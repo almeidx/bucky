@@ -1,5 +1,21 @@
 import { createStore, useSelector } from "@tanstack/react-store";
 import type { ConnectionId } from "../../../shared/types.js";
+import type { DialogSource } from "./dialogSources.js";
+
+export interface FolderSizePrefixRequestState {
+  batchId: number;
+  key: string;
+  requestId: number;
+  rowId: string;
+  source: DialogSource;
+}
+
+export interface FolderSizeBatchRequestState {
+  completedCount: number;
+  prefixCount: number;
+  requestId: number;
+  source: DialogSource;
+}
 
 export interface LoadAllRequestState {
   requestId: string;
@@ -39,6 +55,8 @@ export type ObjectDetailsRequestState = ObjectDetailsRequestTarget &
   );
 
 export interface RequestLifecycleState {
+  folderSizeBatchRequest?: FolderSizeBatchRequestState;
+  folderSizePrefixRequests?: readonly FolderSizePrefixRequestState[];
   loadAllRequest?: LoadAllRequestState;
   objectDetailsRequest?: ObjectDetailsRequestState;
   pageListRequest?: PageListRequestState;
@@ -53,6 +71,24 @@ export type RequestUpdater<T extends object> =
 export const INITIAL_REQUEST_LIFECYCLE_STATE: RequestLifecycleState = {};
 
 export const requestLifecycleStore = createStore(INITIAL_REQUEST_LIFECYCLE_STATE, (store) => ({
+  setFolderSizeBatchRequest(update: RequestUpdater<FolderSizeBatchRequestState>): void {
+    store.setState((state) => {
+      const folderSizeBatchRequest = resolveRequestUpdate(state.folderSizeBatchRequest, update);
+      return folderSizeBatchRequest === state.folderSizeBatchRequest
+        ? state
+        : { ...state, folderSizeBatchRequest };
+    });
+  },
+  setFolderSizePrefixRequests(
+    update: RequestUpdater<readonly FolderSizePrefixRequestState[]>,
+  ): void {
+    store.setState((state) => {
+      const folderSizePrefixRequests = resolveRequestUpdate(state.folderSizePrefixRequests, update);
+      return folderSizePrefixRequests === state.folderSizePrefixRequests
+        ? state
+        : { ...state, folderSizePrefixRequests };
+    });
+  },
   setLoadAllRequest(update: RequestUpdater<LoadAllRequestState>): void {
     store.setState((state) => {
       const loadAllRequest = resolveRequestUpdate(state.loadAllRequest, update);
@@ -84,6 +120,18 @@ export const requestLifecycleStore = createStore(INITIAL_REQUEST_LIFECYCLE_STATE
   },
 }));
 
+export function setFolderSizeBatchRequest(
+  update: RequestUpdater<FolderSizeBatchRequestState>,
+): void {
+  requestLifecycleStore.actions.setFolderSizeBatchRequest(update);
+}
+
+export function setFolderSizePrefixRequests(
+  update: RequestUpdater<readonly FolderSizePrefixRequestState[]>,
+): void {
+  requestLifecycleStore.actions.setFolderSizePrefixRequests(update);
+}
+
 export function setLoadAllRequest(update: RequestUpdater<LoadAllRequestState>): void {
   requestLifecycleStore.actions.setLoadAllRequest(update);
 }
@@ -113,6 +161,24 @@ function resolveRequestUpdate<T extends object>(
 
 export function useRequestLifecycleState(): RequestLifecycleState {
   return useSelector(requestLifecycleStore);
+}
+
+export function getFolderSizeBatchRequest(): FolderSizeBatchRequestState | undefined {
+  return requestLifecycleStore.state.folderSizeBatchRequest;
+}
+
+export function getFolderSizePrefixRequests(): readonly FolderSizePrefixRequestState[] {
+  return requestLifecycleStore.state.folderSizePrefixRequests ?? [];
+}
+
+export function useFolderSizeRequestLifecycle(): Pick<
+  RequestLifecycleState,
+  "folderSizeBatchRequest" | "folderSizePrefixRequests"
+> {
+  return useSelector(requestLifecycleStore, (state) => ({
+    folderSizeBatchRequest: state.folderSizeBatchRequest,
+    folderSizePrefixRequests: state.folderSizePrefixRequests,
+  }));
 }
 
 export function useLoadAllRequest(): LoadAllRequestState | undefined {

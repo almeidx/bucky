@@ -12,13 +12,14 @@ describe("selectionInspectorModel", () => {
     expect(buildSelectionInspectorModel([selectedRow])).toEqual({
       folderMarkerCount: 0,
       hiddenRowCount: 0,
-      loadedBytes: 512,
+      knownBytes: 512,
+      knownSizeCount: 1,
       objectCount: 1,
       prefixCount: 0,
       showFolderMarkers: false,
-      showLoadedSize: true,
       singleRow: selectedRow,
       title: "logs/app.log",
+      unresolvedSizeCount: 0,
       visibleRows: [selectedRow],
     });
   });
@@ -34,13 +35,14 @@ describe("selectionInspectorModel", () => {
     expect(buildSelectionInspectorModel(rows)).toMatchObject({
       folderMarkerCount: 1,
       hiddenRowCount: 0,
-      loadedBytes: 512,
+      knownBytes: 512,
+      knownSizeCount: 2,
       objectCount: 2,
       prefixCount: 1,
       showFolderMarkers: true,
-      showLoadedSize: true,
       singleRow: undefined,
       title: "4 selected",
+      unresolvedSizeCount: 2,
       visibleRows: rows,
     });
   });
@@ -52,8 +54,10 @@ describe("selectionInspectorModel", () => {
 
     expect(buildSelectionInspectorModel(rows)).toMatchObject({
       hiddenRowCount: 3,
-      loadedBytes: 55,
+      knownBytes: 55,
+      knownSizeCount: 11,
       title: "11 selected",
+      unresolvedSizeCount: 0,
       visibleRows: rows.slice(0, SELECTION_INSPECTOR_VISIBLE_ROW_LIMIT),
     });
   });

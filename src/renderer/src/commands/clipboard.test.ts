@@ -65,19 +65,19 @@ describe("clipboard selection text", () => {
   const rows = [objectRow("logs/a.txt"), objectRow("logs/b.txt")];
 
   it.each([
-    ["key" as const, "Copy selected keys", "logs/a.txt\nlogs/b.txt"],
+    ["key" as const, "Copy 2 selected keys", "logs/a.txt\nlogs/b.txt"],
     [
       "uri" as const,
-      "Copy selected S3 URIs",
+      "Copy 2 selected S3 URIs",
       "s3://example-backups/logs/a.txt\ns3://example-backups/logs/b.txt",
     ],
   ])("builds the %s selection label and text", (kind, label, text) => {
-    expect(copySelectionLabel(kind)).toBe(label);
+    expect(copySelectionLabel(kind, rows.length)).toBe(label);
     expect(copySelectionText(kind, rows, source("logs/"))).toBe(text);
   });
 
-  it("falls back to keys when URI copy has no bucket source", () => {
-    expect(copySelectionText("uri", [objectRow("a.txt")], undefined)).toBe("a.txt");
+  it("does not produce URI text without a bucket source", () => {
+    expect(copySelectionText("uri", [objectRow("a.txt")], undefined)).toBeUndefined();
   });
 });
 

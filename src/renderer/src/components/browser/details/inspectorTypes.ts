@@ -1,4 +1,5 @@
 export interface InspectorActions {
+  onCalculateSize(): void;
   onPreview(): void;
   onDownload(): void;
   onDelete(): void;

@@ -60,7 +60,9 @@ export async function runNativeMenuCommand(
   } else if (command === "copy-key") {
     await context.copySelection("key", context.selectedRows);
   } else if (command === "copy-uri") {
-    await context.copySelection("uri", context.selectedRows);
+    if (context.activeTab?.bucket) {
+      await context.copySelection("uri", context.selectedRows);
+    }
   } else if (command === "rename-selection") {
     context.openSingleObjectRename();
   } else if (command === "delete-selection") {

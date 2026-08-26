@@ -63,9 +63,8 @@ describe("appContextMenuBindings", () => {
 
     prefixHandlers.onCalculateSize();
     runSelectionAction(bindings, prefixMenu);
-    expect(bindings.calculateFolderSize).toHaveBeenCalledTimes(2);
-    expect(bindings.calculateFolderSize).toHaveBeenNthCalledWith(1, firstPrefixRow);
-    expect(bindings.calculateFolderSize).toHaveBeenNthCalledWith(2, secondPrefixRow);
+    expect(bindings.calculateFolderSize).toHaveBeenCalledOnce();
+    expect(bindings.calculateFolderSize).toHaveBeenCalledWith(prefixMenu.rows, prefixMenu.source);
 
     prefixHandlers.onOpenNewTab("logs/");
     runSelectionAction(bindings, prefixMenu);

@@ -5,8 +5,11 @@ import type {
   ObjectRow,
   RendererSnapshot,
 } from "../../../shared/types.js";
+import { dialogSourceFromTab } from "../state/dialogSourceFactories.js";
+import type { FolderSizePrefixRequestState } from "../state/requestLifecycleStore.js";
 import { paletteActionMatchesQuery } from "./paletteActionPresentation.js";
 import type { PaletteAction } from "./paletteActionTypes.js";
+import { buildSelectionActionAvailability } from "./selectionActionAvailability.js";
 import {
   buildBucketPaletteActions,
   buildConnectionPaletteActions,
@@ -17,6 +20,7 @@ export type { PaletteAction } from "./paletteActionTypes.js";
 
 export function buildPaletteActions(input: {
   buckets: BucketSummary[];
+  folderSizePrefixRequests?: readonly FolderSizePrefixRequestState[];
   includeJumpAction: boolean;
   importAvailable: boolean;
   query: string;
@@ -33,7 +37,10 @@ export function buildPaletteActions(input: {
       snapshot: input.snapshot,
       tab: input.tab,
     }),
-    ...buildSelectionPaletteActions(input.selectedRows),
+    ...buildSelectionPaletteActions(input.selectedRows, {
+      prefixRequests: input.folderSizePrefixRequests,
+      tab: input.tab,
+    }),
     ...buildConnectionPaletteActions(
       input.snapshot.config.connections,
       input.tab?.connectionId,
@@ -52,15 +59,43 @@ function filterPaletteActions(actions: PaletteAction[], query: string): PaletteA
   return actions.filter((action) => paletteActionMatchesQuery(action, query));
 }
 
-export function buildSelectionPaletteActions(selectedRows: readonly ObjectRow[]): PaletteAction[] {
+export function buildSelectionPaletteActions(
+  selectedRows: readonly ObjectRow[],
+  input: {
+    prefixRequests?: readonly FolderSizePrefixRequestState[];
+    tab?: BrowseTabState;
+  } = {},
+): PaletteAction[] {
   if (selectedRows.length === 0) {
     return [];
   }
+  const availability = buildSelectionActionAvailability({
+    bucket: input.tab?.bucket,
+    prefixRequests: input.prefixRequests,
+    rows: selectedRows,
+    source: dialogSourceFromTab(input.tab),
+  });
   return [
     { value: "download", label: "Download Selection" },
     { value: "download-options", label: "Download Options" },
-    { value: "copy-key", label: "Copy Keys" },
-    { value: "copy-uri", label: "Copy S3 URIs" },
+    { value: "copy-key", label: availability.copyKeys.label },
+    {
+      value: "copy-uri",
+      label: availability.copyUris.label,
+      disabledReason: availability.copyUris.disabledReason,
+    },
+    ...(availability.folderSize
+      ? [
+          {
+            value: "calculate-folder-size",
+            label: availability.folderSize.label,
+            ...(availability.folderSize.disabledReason
+              ? { disabledReason: availability.folderSize.disabledReason }
+              : {}),
+            ...(availability.folderSize.pending ? { pending: true } : {}),
+          },
+        ]
+      : []),
     { value: "copy-selection", label: "Copy Selection to Prefix" },
     { value: "delete-selection", label: "Delete Selection" },
     { value: "rename-selection", label: "Rename or Move Selection" },

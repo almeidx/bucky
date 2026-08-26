@@ -36,6 +36,7 @@ const SELECTION_ACTIONS = new Set([
   "copy-key",
   "copy-uri",
   "copy-selection",
+  "calculate-folder-size",
   "delete-selection",
   "rename-selection",
   "preview-object",
@@ -108,7 +109,7 @@ export function paletteActionGroup(value: string): PaletteActionGroup {
 }
 
 export function paletteActionDescription(action: PaletteAction): string | undefined {
-  return action.metadata ?? ACTION_DESCRIPTIONS[action.value];
+  return action.disabledReason ?? action.metadata ?? ACTION_DESCRIPTIONS[action.value];
 }
 
 export function paletteActionThemeMode(value: string): ThemeMode | undefined {
@@ -141,6 +142,7 @@ export function paletteActionMatchesQuery(action: PaletteAction, query: string):
   const searchableText = [
     action.label,
     action.metadata,
+    action.disabledReason,
     ...(action.keywords ?? []),
     ...(ACTION_KEYWORDS[action.value] ?? []),
   ]

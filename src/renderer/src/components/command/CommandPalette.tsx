@@ -82,6 +82,7 @@ function CommandPaletteResult({
   const shortcut = paletteActionShortcut(action.value, navigator.platform);
   const actionThemeMode = paletteActionThemeMode(action.value);
   const current = action.current || actionThemeMode === themeMode;
+  const disabled = Boolean(action.pending || action.disabledReason);
 
   return (
     <CommandItem
@@ -90,10 +91,10 @@ function CommandPaletteResult({
       aria-current={current ? "true" : undefined}
       aria-label={action.label}
       data-checked={current || undefined}
-      disabled={action.pending}
+      disabled={disabled}
       value={action.value}
       onSelect={() => {
-        if (!action.pending) {
+        if (!disabled) {
           void onAction(action.value);
         }
       }}

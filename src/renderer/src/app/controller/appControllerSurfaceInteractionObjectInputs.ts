@@ -12,10 +12,11 @@ export function buildSurfaceObjectInteractionActions({
   const {
     objectDetailsActions: { openMetadataDialog, openPresignDialog, openTagsDialog, previewObject },
   } = browserActions;
-  const { openRenameDialog, requestDelete } = objectActions;
+  const { calculateFolderSize, openRenameDialog, requestDelete } = objectActions;
   const { requestDownload, requestUpload } = transferActions;
 
   return {
+    calculateFolderSize,
     copySelection: clipboardActions.copySelection,
     openMetadataDialog,
     openPresignDialog,

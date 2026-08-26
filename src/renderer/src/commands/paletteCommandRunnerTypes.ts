@@ -5,6 +5,7 @@ import type {
   ObjectRow,
 } from "../../../shared/types.js";
 import type { ManualBucketDialogOrigin } from "../state/dialogConnectionState.js";
+import type { DialogSource } from "../state/dialogSources.js";
 
 export interface PaletteCommandTarget {
   activeConnection?: ConnectionMetadata;
@@ -15,6 +16,7 @@ export interface PaletteCommandTarget {
 
 export interface PaletteCommandRunnerContext extends PaletteCommandTarget {
   chooseBucket(bucket: string): Promise<void>;
+  calculateFolderSize(rows: readonly ObjectRow[], source?: DialogSource): Promise<void>;
   closeActiveTab(): Promise<void>;
   copySelection(kind: "key" | "uri"): Promise<void>;
   focusPathInput(): void;

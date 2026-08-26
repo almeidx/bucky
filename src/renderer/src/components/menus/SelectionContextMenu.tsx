@@ -1,6 +1,14 @@
 import { Fragment, type ReactElement } from "react";
 import type { ObjectRow } from "../../../../shared/types.js";
-import { ContextMenuGroup, ContextMenuItem, ContextMenuSeparator } from "../ui/context-menu.js";
+import type { DialogSource } from "../../state/dialogSources.js";
+import { useFolderSizeRequestLifecycle } from "../../state/requestLifecycleStore.js";
+import {
+  ContextMenuGroup,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuShortcut,
+} from "../ui/context-menu.js";
+import { Spinner } from "../ui/spinner.js";
 import { ContextMenuFrame, type MenuPosition } from "./ContextMenuFrame.js";
 import {
   selectionContextMenuAction,
@@ -16,12 +24,14 @@ interface SelectionContextMenuItemsProps extends SelectionContextMenuActionHandl
   dismissBeforeAction?(): void;
   runAfterDismissal?(action: () => void): void;
   selectedRows: ObjectRow[];
+  source?: DialogSource;
 }
 
 export function SelectionContextMenuItems({
   dismissBeforeAction,
   runAfterDismissal,
   selectedRows,
+  source,
   onDownload,
   onDownloadOptions,
   onRename,
@@ -36,7 +46,12 @@ export function SelectionContextMenuItems({
   onOpenNewTab,
   onPresign,
 }: SelectionContextMenuItemsProps): ReactElement {
-  const model = buildSelectionContextMenuModel(selectedRows);
+  const requestLifecycle = useFolderSizeRequestLifecycle();
+  const model = buildSelectionContextMenuModel(selectedRows, {
+    bucket: source?.bucket,
+    prefixRequests: requestLifecycle.folderSizePrefixRequests,
+    source,
+  });
   const run = (action: () => void, afterDismissal = false) => {
     dismissBeforeAction?.();
     if (afterDismissal) {
@@ -76,6 +91,8 @@ export function SelectionContextMenuItems({
               <ContextMenuItem
                 key={item.id}
                 {...(dismissBeforeAction ? { closeOnClick: false } : {})}
+                aria-busy={item.pending || undefined}
+                disabled={Boolean(item.disabledReason)}
                 variant={item.id === "delete" ? "destructive" : "default"}
                 onClick={() =>
                   run(
@@ -85,8 +102,15 @@ export function SelectionContextMenuItems({
                   )
                 }
               >
-                <SelectionContextMenuItemIcon item={item} />
+                {item.pending ? (
+                  <Spinner aria-hidden="true" />
+                ) : (
+                  <SelectionContextMenuItemIcon item={item} />
+                )}
                 {item.label}
+                {item.disabledReason && (
+                  <ContextMenuShortcut>{item.disabledReason}</ContextMenuShortcut>
+                )}
               </ContextMenuItem>
             ))}
           </ContextMenuGroup>
@@ -111,6 +135,7 @@ function selectionActionOpensOverlay(itemId: SelectionContextMenuItem["id"]): bo
 export function SelectionContextMenu({
   position,
   selectedRows,
+  source,
   onClose,
   onDownload,
   onDownloadOptions,
@@ -128,6 +153,7 @@ export function SelectionContextMenu({
 }: SelectionContextMenuActionHandlers & {
   position: MenuPosition;
   selectedRows: ObjectRow[];
+  source?: DialogSource;
   onClose(): void;
 }): ReactElement {
   return (
@@ -135,6 +161,7 @@ export function SelectionContextMenu({
       <SelectionContextMenuItems
         dismissBeforeAction={onClose}
         selectedRows={selectedRows}
+        source={source}
         onCalculateSize={onCalculateSize}
         onCopyKeys={onCopyKeys}
         onCopyRemote={onCopyRemote}

@@ -321,7 +321,7 @@ describe("object details flow", () => {
     await user.keyboard("{Control>}a{/Control}");
     await user.click(screen.getByRole("button", { name: "Copy selected keys" }));
     expect(
-      await screen.findAllByText("Copy selected keys failed: Action failed."),
+      await screen.findAllByText("Copy 3 selected keys failed: Action failed."),
     ).not.toHaveLength(0);
   });
 
@@ -393,6 +393,7 @@ describe("object details flow", () => {
 
     await user.click(screen.getByRole("button", { name: "Copy selected keys" }));
     expect(writeText).toHaveBeenLastCalledWith("configs/\nmanifest.json\nREADME.md");
+    expect(await screen.findByText("3 selected keys copied")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Copy selected S3 URIs" }));
     expect(writeText).toHaveBeenLastCalledWith(
