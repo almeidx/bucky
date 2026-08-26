@@ -453,6 +453,10 @@ describe("operationQueue delete retry", () => {
       }),
     );
     expect(queue.reports[0]).toEqual(expect.not.objectContaining({ retryable: true }));
+    await expect(queue.retryOperation(report.id)).rejects.toThrow(
+      "Operation report cannot be retried.",
+    );
+    expect(adapter.deleteObjects).toHaveBeenCalledTimes(2);
   });
 
   it.each([

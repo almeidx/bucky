@@ -13,7 +13,7 @@ describe("transfer drawer operation report item model", () => {
           hint: "Check that the credentials allow s3:DeleteObject.",
           key: "operation-1:old/source.txt:new/source.txt",
           statusLabel: "Failed",
-          statusLine: "Failed · Copied destination, but original delete failed.",
+          message: "Copied destination, but original delete failed.",
           statusVariant: "destructive",
           targetLabel: "old/source.txt -> new/source.txt",
         },
@@ -24,7 +24,8 @@ describe("transfer drawer operation report item model", () => {
       },
       statusLabel: "Failed",
       statusVariant: "destructive",
-      summary: "rename finished: 0 succeeded, 1 failed, 0 canceled, 0 skipped.",
+      metadata: "1 item · 1 failed · Updated 2026-06-21 00:00:01 UTC",
+      summary: undefined,
       title: "Rename",
     });
   });
@@ -71,6 +72,56 @@ describe("transfer drawer operation report item model", () => {
     ).toHaveLength(10);
   });
 
+  it("orders failed results before canceled or skipped and keeps stored order intact", () => {
+    const details = [
+      { key: "success-1", status: "succeeded" as const, message: "Done." },
+      { key: "skipped-1", status: "skipped" as const, message: "Skipped." },
+      { key: "failed-1", status: "failed" as const, message: "Failed." },
+      { key: "canceled-1", status: "canceled" as const, message: "Canceled." },
+      { key: "failed-2", status: "failed" as const, message: "Failed again." },
+      { key: "success-2", status: "succeeded" as const, message: "Done again." },
+    ];
+
+    const model = buildOperationReportItemModel(report({ details, itemCount: details.length }));
+
+    expect(model.details.map((detail) => detail.targetLabel)).toEqual([
+      "failed-1",
+      "failed-2",
+      "skipped-1",
+      "canceled-1",
+      "success-1",
+      "success-2",
+    ]);
+    expect(details.map((detail) => detail.key)).toEqual([
+      "success-1",
+      "skipped-1",
+      "failed-1",
+      "canceled-1",
+      "failed-2",
+      "success-2",
+    ]);
+  });
+
+  it.each([
+    { kind: "upload" as const, status: "succeeded" as const, summary: "Upload completed." },
+    { kind: "delete" as const, status: "canceled" as const, summary: "Delete canceled." },
+    {
+      kind: "download" as const,
+      status: "failed" as const,
+      summary: "1 download needs attention.",
+    },
+  ])("omits terse $status $kind summaries that repeat report metadata", (patch) => {
+    expect(buildOperationReportItemModel(report(patch)).summary).toBeUndefined();
+  });
+
+  it("retains stage-specific failure summaries", () => {
+    expect(
+      buildOperationReportItemModel(
+        report({ kind: "delete", status: "failed", summary: "Prefix listing failed." }),
+      ).summary,
+    ).toBe("Prefix listing failed.");
+  });
+
   it.each<{ status: OperationStatus; cancel: boolean; retryable: boolean; retry: boolean }>([
     { status: "queued", cancel: true, retryable: false, retry: false },
     { status: "running", cancel: true, retryable: false, retry: false },
@@ -111,7 +162,7 @@ describe("transfer drawer operation report item model", () => {
           hint: undefined,
           key: "operation-1:manifest.json:",
           statusLabel: "Succeeded",
-          statusLine: "Succeeded · Downloaded.",
+          message: "Downloaded.",
           statusVariant: "default",
           targetLabel: "manifest.json",
         },

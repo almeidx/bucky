@@ -32,16 +32,24 @@ export function operationReport(patch: OperationReportPatch = {}): OperationRepo
 export async function renderLiveOperationReports(
   reports: OperationReport[],
   api: Partial<BuckyApi> = {},
-): Promise<{ api: BuckyApi }> {
-  return renderWithMockApi({
+): Promise<{ api: BuckyApi; pushReports(reports: OperationReport[]): void }> {
+  let reportListener: ((items: OperationReport[]) => void) | undefined;
+  const rendered = await renderWithMockApi({
     api: {
       onReportsChanged: vi.fn<BuckyApi["onReportsChanged"]>((callback) => {
+        reportListener = callback;
         callback(reports);
         return () => undefined;
       }),
       ...api,
     },
   });
+  return {
+    ...rendered,
+    pushReports(nextReports) {
+      reportListener?.(nextReports);
+    },
+  };
 }
 
 export async function renderRestoredOperationReports(

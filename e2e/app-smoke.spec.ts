@@ -135,18 +135,20 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     expect(downloadCheckboxCount).toBeGreaterThanOrEqual(1);
     await downloadDialog.getByLabel("Start download").click();
 
-    const downloadReport = page.getByRole("article", { exact: true, name: "Download" });
+    const downloadReport = page.getByRole("article", {
+      name: "Download report 1 of 1, Queued",
+    });
     await expect(downloadReport).toBeVisible();
-    await expect(downloadReport.getByText("Download queued.")).toBeVisible();
+    await expect(downloadReport).toContainText("1 item");
     const transferHeader = page
       .getByRole("button", { name: "Hide activity panel" })
       .locator("xpath=ancestor::*[@data-slot='card-header'][1]");
     await expect(transferHeader).toContainText("1 in progress");
-    await expect(page.getByRole("article", { name: "Download" })).toContainText("Download queued.");
+    await expect(downloadReport).toContainText("Queued");
     await expectTransferDrawerLayout(page);
     await expect(page.locator("[data-slot='dialog-overlay']")).toHaveCount(0);
 
-    const uploadReports = page.getByRole("article", { exact: true, name: "Upload" });
+    const uploadReports = page.getByRole("article", { name: /^Upload report /u });
     await page.getByLabel("Upload files or folders").click();
     const pickerUploadDialog = page.getByRole("dialog", { name: "Upload" });
     await expect(pickerUploadDialog).toBeVisible();
@@ -158,7 +160,7 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await expect(pickerUploadDialog.getByLabel("Remote conflict policy")).toHaveValue("skip");
     await pickerUploadDialog.getByLabel("Start upload").click();
     await expect(uploadReports).toHaveCount(1);
-    await expect(uploadReports.first().getByText("Upload queued.")).toBeVisible();
+    await expect(uploadReports.first()).toContainText("Queued");
     const pickerFolderRow = objectList
       .getByRole("rowheader", { exact: true, name: "site" })
       .locator("xpath=ancestor::tr[1]");
@@ -205,7 +207,7 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await expect(uploadDialog.getByText("drop-folder", { exact: true })).toBeVisible();
     await uploadDialog.getByLabel("Start upload").click();
     await expect(uploadReports).toHaveCount(2);
-    await expect(uploadReports.first().getByText("Upload queued.")).toBeVisible();
+    await expect(uploadReports.first()).toContainText("Queued");
     const droppedFolderRow = objectList
       .getByRole("rowheader", { exact: true, name: "drop-folder" })
       .locator("xpath=ancestor::tr[1]");
@@ -230,9 +232,9 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     await deleteDialog.getByLabel("Confirm delete").click();
     await expect(deleteDialog).toHaveCount(0);
     await expect(objectList).toBeFocused();
-    await expect(page.getByRole("article", { exact: true, name: "Delete" })).toContainText(
-      "Delete queued.",
-    );
+    await expect(
+      page.getByRole("article", { name: /^Delete report \d+ of \d+, Queued$/u }),
+    ).toContainText("1 item");
   } finally {
     await close();
   }

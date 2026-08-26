@@ -7,16 +7,17 @@ import type { OperationReportDetailModel } from "./transferDrawerOperationReport
 
 describe("OperationReportDetails", () => {
   it("renders operation detail rows with optional hints", () => {
-    render(<OperationReportDetails details={details()} />);
+    render(<OperationReportDetails details={details()} label="Rename report results" />);
 
     expect(screen.getByText("old/source.txt -> new/source.txt")).toBeInTheDocument();
-    expect(
-      screen.getByText("Failed · Copied destination, but original delete failed."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Copied destination, but original delete failed.")).toBeInTheDocument();
     expect(screen.getByText("Check delete permissions.")).toBeInTheDocument();
     expect(screen.getByText("manifest.json")).toBeInTheDocument();
-    expect(screen.getByText("Succeeded · Downloaded.")).toBeInTheDocument();
-    expect(screen.getByRole("list")).toHaveAttribute("data-slot", "item-group");
+    expect(screen.getByText("Downloaded.")).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Rename report results" })).toHaveAttribute(
+      "data-slot",
+      "item-group",
+    );
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
     expect(screen.getAllByRole("listitem")[0]).toHaveAttribute("data-slot", "item");
   });
@@ -28,14 +29,14 @@ function details(): OperationReportDetailModel[] {
       hint: "Check delete permissions.",
       key: "operation-1:old/source.txt:new/source.txt",
       statusLabel: "Failed",
-      statusLine: "Failed · Copied destination, but original delete failed.",
+      message: "Copied destination, but original delete failed.",
       statusVariant: "destructive",
       targetLabel: "old/source.txt -> new/source.txt",
     },
     {
       key: "operation-1:manifest.json:",
       statusLabel: "Succeeded",
-      statusLine: "Succeeded · Downloaded.",
+      message: "Downloaded.",
       statusVariant: "default",
       targetLabel: "manifest.json",
     },

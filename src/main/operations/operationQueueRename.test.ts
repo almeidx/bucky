@@ -650,6 +650,11 @@ describe("operationQueue rename retry operation", () => {
       "Rename report has no failed object moves to retry.",
     );
     expect(adapter.copyObject).toHaveBeenCalledTimes(copyCallCount);
+
+    failed!.details[0]!.targetKey = "new/a.txt";
+    const retryReport = await queue.retryOperation(report.id);
+    await waitForReport(queue, retryReport.id);
+    expect(adapter.copyObject).toHaveBeenCalledTimes(copyCallCount + 1);
   });
 });
 

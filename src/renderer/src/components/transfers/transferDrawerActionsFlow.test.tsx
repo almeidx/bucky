@@ -180,7 +180,7 @@ const operationCancelCases: OperationCancelCase[] = [
     summary: "Delete running: deleting 2 of 10 discovered object(s).",
     itemCount: 2,
     succeeded: 2,
-    label: "Cancel delete operation",
+    label: "Cancel delete report 1 of 1",
   },
   {
     id: "op_cancel_queued",
@@ -189,7 +189,7 @@ const operationCancelCases: OperationCancelCase[] = [
     summary: "Tag edit queued.",
     itemCount: 0,
     succeeded: 0,
-    label: "Cancel tag edit operation",
+    label: "Cancel tag edit report 1 of 1",
   },
 ];
 
@@ -300,17 +300,81 @@ describe("transfer drawer actions flow", () => {
     const user = userEvent.setup();
     process.on("unhandledRejection", onUnhandled);
     try {
-      await user.click(await screen.findByLabelText("Cancel delete operation"));
+      const reportView = within(
+        await screen.findByRole("article", { name: "Delete report 1 of 1, Running" }),
+      );
+      const cancel = await reportView.findByLabelText("Cancel delete report 1 of 1");
+      await user.click(cancel);
 
       expect(api.cancelOperation).toHaveBeenCalledWith("op_cancel_failed");
       expect(
-        await screen.findByText("Cancel operation failed: Cancel request rejected."),
-      ).toBeInTheDocument();
+        await reportView.findByText("Cancel operation failed: Cancel request rejected."),
+      ).toBeVisible();
+      expect(screen.getAllByText("Cancel operation failed: Cancel request rejected.")).toHaveLength(
+        2,
+      );
+      expect(document.activeElement).toBe(cancel);
       await nextTick();
       expect(unhandled).toEqual([]);
     } finally {
       process.off("unhandledRejection", onUnhandled);
     }
+  });
+
+  it("keeps a cancel control pending and restores focus when the report stops being cancelable", async () => {
+    const request = Promise.withResolvers<void>();
+    const report = operationReport({
+      id: "op_cancel_pending",
+      kind: "delete",
+      status: "running",
+      summary: "Delete running: deleting 1 of 2 discovered object(s).",
+      itemCount: 1,
+      succeeded: 1,
+      failed: 0,
+      details: [
+        {
+          key: "deleted.txt",
+          status: "succeeded",
+          message: "Delete request completed.",
+        },
+      ],
+    });
+    const cancelOperation = vi.fn<BuckyApi["cancelOperation"]>(() => request.promise);
+    const { pushReports } = await renderLiveOperationReports([report], { cancelOperation });
+    const user = userEvent.setup();
+    const cancel = await screen.findByRole("button", { name: "Cancel delete report 1 of 1" });
+    cancel.focus();
+
+    await user.keyboard("{Enter}");
+
+    const pending = await screen.findByRole("button", {
+      name: "Canceling delete report 1 of 1",
+    });
+    expect(pending).toBe(cancel);
+    expect(pending).toBeDisabled();
+    expect(pending.querySelector('[data-slot="spinner"]')).toBeInTheDocument();
+    expect(document.activeElement).toBe(pending);
+    await user.keyboard("{Enter}");
+    expect(cancelOperation).toHaveBeenCalledOnce();
+
+    act(() =>
+      pushReports([
+        {
+          ...report,
+          status: "canceling",
+          summary: "Cancel requested.",
+        },
+      ]),
+    );
+    expect(screen.getByRole("button", { name: "Canceling delete report 1 of 1" })).toBeDisabled();
+    await act(async () => request.resolve());
+
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "Toggle delete report 1 of 1 details" }),
+      ),
+    );
+    expect(screen.queryByLabelText("Canceling delete report 1 of 1")).not.toBeInTheDocument();
   });
 
   it("does not offer operation cancellation for canceling or terminal reports", async () => {
@@ -342,8 +406,12 @@ describe("transfer drawer actions flow", () => {
     ];
     const { api } = await renderLiveOperationReports(reports);
 
-    const deleteReport = await screen.findByRole("article", { name: "Delete" });
-    const metadataRewriteReport = screen.getByRole("article", { name: "Metadata Rewrite" });
+    const deleteReport = await screen.findByRole("article", {
+      name: "Delete report 1 of 2, Canceling",
+    });
+    const metadataRewriteReport = screen.getByRole("article", {
+      name: "Metadata Rewrite report 2 of 2, Failed",
+    });
     expect(
       within(deleteReport).getByText("Canceling", {
         selector: '[data-slot="card-title"] [data-slot="badge"]',
@@ -354,18 +422,20 @@ describe("transfer drawer actions flow", () => {
         selector: '[data-slot="card-title"] [data-slot="badge"]',
       }),
     ).toBeVisible();
-    expect(screen.queryByLabelText("Cancel delete operation")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Cancel rename operation")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Cancel metadata rewrite operation")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Cancel delete report/u)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Cancel rename report/u)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Cancel metadata rewrite report/u)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("tab", { name: /History/u }));
-    const renameReport = screen.getByRole("article", { name: "Rename" });
+    const renameReport = screen.getByRole("article", {
+      name: "Rename report 1 of 1, Succeeded",
+    });
     expect(
       within(renameReport).getByText("Succeeded", {
         selector: '[data-slot="card-title"] [data-slot="badge"]',
       }),
     ).toBeVisible();
-    expect(screen.queryByLabelText("Cancel rename operation")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Cancel rename report/u)).not.toBeInTheDocument();
     expect(api.cancelOperation).not.toHaveBeenCalled();
   });
 
@@ -387,7 +457,7 @@ describe("transfer drawer actions flow", () => {
     const { api } = await renderLiveOperationReports([report]);
     const user = userEvent.setup();
 
-    await user.click(await screen.findByLabelText("Retry rename operation"));
+    await user.click(await screen.findByLabelText("Retry rename report 1 of 1"));
 
     expect(api.retryOperation).toHaveBeenCalledWith("op_retryable");
   });
@@ -413,12 +483,63 @@ describe("transfer drawer actions flow", () => {
     });
     const user = userEvent.setup();
 
-    await user.click(await screen.findByLabelText("Retry delete operation"));
+    const reportView = within(
+      await screen.findByRole("article", { name: "Delete report 1 of 1, Failed" }),
+    );
+    const retry = await reportView.findByLabelText("Retry delete report 1 of 1");
+    await user.click(retry);
 
     expect(api.retryOperation).toHaveBeenCalledWith("op_retry_failed");
     expect(
-      await screen.findByText("Retry operation failed: Retry context expired."),
-    ).toBeInTheDocument();
+      await reportView.findByText("Retry operation failed: Retry context expired."),
+    ).toBeVisible();
+    expect(screen.getAllByText("Retry operation failed: Retry context expired.")).toHaveLength(2);
+    expect(document.activeElement).toBe(retry);
+  });
+
+  it("keeps a retry control pending and restores focus when retry is accepted", async () => {
+    const request = Promise.withResolvers<ReturnType<typeof operationReport>>();
+    const report = operationReport({
+      id: "op_retry_pending",
+      kind: "rename",
+      retryable: true,
+      details: [
+        {
+          key: "old/source.txt",
+          targetKey: "new/source.txt",
+          status: "failed",
+          message: "Access denied.",
+        },
+      ],
+    });
+    const retryOperation = vi.fn<BuckyApi["retryOperation"]>(() => request.promise);
+    const { pushReports } = await renderLiveOperationReports([report], { retryOperation });
+    const user = userEvent.setup();
+    const retry = await screen.findByRole("button", { name: "Retry rename report 1 of 1" });
+    retry.focus();
+
+    await user.keyboard(" ");
+
+    const pending = await screen.findByRole("button", {
+      name: "Retrying rename report 1 of 1",
+    });
+    expect(pending).toBe(retry);
+    expect(pending).toBeDisabled();
+    expect(pending.querySelector('[data-slot="spinner"]')).toBeInTheDocument();
+    expect(document.activeElement).toBe(pending);
+    await user.keyboard(" ");
+    expect(retryOperation).toHaveBeenCalledOnce();
+
+    act(() => pushReports([{ ...report, retryable: false }]));
+    expect(screen.getByRole("button", { name: "Retrying rename report 1 of 1" })).toBeDisabled();
+    await act(async () => request.resolve(operationReport({ id: "op_retry_replacement" })));
+
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "Toggle rename report 1 of 1 details" }),
+      ),
+    );
+    expect(screen.queryByLabelText("Retrying rename report 1 of 1")).not.toBeInTheDocument();
   });
 
   it("does not offer operation retry for restored reports without live retry context", async () => {
@@ -438,13 +559,18 @@ describe("transfer drawer actions flow", () => {
 
     await renderRestoredOperationReports([report]);
 
-    const reportView = within(await screen.findByRole("article", { name: "Rename" }));
+    const reportView = within(
+      await screen.findByRole("article", { name: "Rename report 1 of 1, Failed" }),
+    );
     expect(
       reportView.getByText("Failed", {
         selector: '[data-slot="card-title"] [data-slot="badge"]',
       }),
     ).toBeVisible();
-    expect(screen.queryByLabelText("Retry rename operation")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Retry rename report/u)).not.toBeInTheDocument();
+    expect(
+      reportView.getByText("1 item · 1 failed · Updated 2026-06-06 00:00:01 UTC"),
+    ).toBeVisible();
   });
 
   it("offers direct Open and grouped secondary actions for completed downloads", async () => {

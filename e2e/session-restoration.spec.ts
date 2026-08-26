@@ -35,9 +35,9 @@ test("restores a persisted workspace without contradictory loading or stale sele
 
     const transferDrawer = page.getByRole("region", { name: "Activity" });
     await expect(transferDrawer).toContainText("4 in progress · 2 need attention");
-    await expect(transferDrawer.getByRole("article", { name: "Download" })).toContainText(
-      "1 download needs attention.",
-    );
+    await expect(
+      transferDrawer.getByRole("article", { name: /^Download report \d+ of \d+, Failed$/u }),
+    ).toContainText("1 download needs attention.");
 
     const restoredRow = objectList.getByRole("row").filter({ hasText: "README.md" });
     await expect(restoredRow).toBeVisible({ timeout: 12_000 });

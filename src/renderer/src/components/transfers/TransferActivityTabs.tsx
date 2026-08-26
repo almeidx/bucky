@@ -112,6 +112,9 @@ function TransferActivityPanel({
   onRetry,
   onRetryOperation,
 }: TransferActivityPanelProps): ReactElement {
+  const reports = section.groups.flatMap((group) => (group.report ? [group.report] : []));
+  const reportIndexes = new Map(reports.map((report, index) => [report.id, index]));
+
   return (
     <TabsContent className="min-h-0 min-w-0 max-w-full overflow-hidden" value={value}>
       <ScrollArea className="h-full min-h-0 min-w-0 max-w-full">
@@ -128,6 +131,8 @@ function TransferActivityPanel({
                   {group.report && (
                     <OperationReportItem
                       report={group.report}
+                      reportCount={reports.length}
+                      reportIndex={reportIndexes.get(group.report.id) ?? 0}
                       onCancelOperation={onCancelOperation}
                       onRetryOperation={onRetryOperation}
                     />
