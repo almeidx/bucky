@@ -1,7 +1,11 @@
-import type { HeadObjectDetails } from "../../../../../shared/types.js";
+import type { HeadObjectDetails, ObjectRow } from "../../../../../shared/types.js";
+import { dialogSourceFromTab } from "../../../state/dialogSourceFactories.js";
+import type { DialogSource } from "../../../state/dialogSources.js";
+import { getActiveObjectSelection } from "../../../state/objectSelectionStoreSelectors.js";
 
 export interface InspectorPanelActionsOptions {
   inspector(): HeadObjectDetails | undefined;
+  calculateFolderSize(rows: readonly ObjectRow[], source?: DialogSource): void | Promise<void>;
   copyBucketName(): void | Promise<void>;
   copyInspectorRawKey(): void | Promise<void>;
   copyInspectorS3Uri(): void | Promise<void>;
@@ -17,6 +21,7 @@ export interface InspectorPanelActionsOptions {
 }
 
 export interface InspectorPanelActions {
+  onCalculateSize(): void;
   onCopyBucket(): void;
   onCopyKeys(): void;
   onCopyRawKey(): void;
@@ -34,6 +39,7 @@ export interface InspectorPanelActions {
 
 export function useInspectorPanelActions({
   inspector,
+  calculateFolderSize,
   copyBucketName,
   copyInspectorRawKey,
   copyInspectorS3Uri,
@@ -48,6 +54,13 @@ export function useInspectorPanelActions({
   requestDownload,
 }: InspectorPanelActionsOptions): InspectorPanelActions {
   return {
+    onCalculateSize: () => {
+      const { activeTab, selectedRows } = getActiveObjectSelection();
+      const source = dialogSourceFromTab(activeTab);
+      if (source) {
+        void calculateFolderSize(selectedRows, source);
+      }
+    },
     onCopyBucket: () => void copyBucketName(),
     onCopyKeys: () => void copySelection("key"),
     onCopyRawKey: () => {

@@ -104,6 +104,22 @@ describe("useClipboardActions", () => {
 
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith("s3://logs/beta.txt");
   });
+
+  it("does not copy keys when URI context has no bucket", async () => {
+    const rows = browserViewObjectRows();
+    const selectedRow = rows[0]!;
+    const connection = browserConnection();
+    const tab = browserTab({ bucket: undefined, selectedRowIds: [selectedRow.id] });
+    setRendererSnapshot(makeSnapshot(connection, tab));
+    setObjectPage(browserObjectPage(rows));
+    const actions = renderClipboardActions();
+
+    await act(async () => {
+      await actions.copySelection("uri");
+    });
+
+    expect(navigator.clipboard.writeText).not.toHaveBeenCalled();
+  });
 });
 
 function renderClipboardActions(

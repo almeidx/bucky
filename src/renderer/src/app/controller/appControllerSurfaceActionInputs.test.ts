@@ -103,6 +103,7 @@ describe("app controller surface action input builders", () => {
 
   it("builds interaction-effect object inputs from domain action groups", () => {
     expect(Object.keys(interactionInput.objectActions).sort()).toEqual([
+      "calculateFolderSize",
       "copySelection",
       "openMetadataDialog",
       "openPresignDialog",

@@ -41,10 +41,10 @@ describe("object list bulk folder-size flow", () => {
     screen.getByLabelText("Object list").focus();
     await user.keyboard("{Control>}a{/Control}");
     expect(await screen.findByRole("heading", { name: "3 selected" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Calculate Folder Sizes" })).toBeEnabled();
 
-    fireEvent.contextMenu(screen.getByText("large"), { clientX: 96, clientY: 128 });
-    const menu = await screen.findByRole("menu", { name: "Selection actions" });
-    await user.click(within(menu).getByRole("menuitem", { name: "Calculate Folder Size" }));
+    await user.keyboard("{Control>}k{/Control}");
+    await user.click(await screen.findByRole("option", { name: "Calculate Folder Sizes" }));
 
     await waitFor(() => {
       expect(calculateFolderSize.mock.calls.map(([input]) => input.prefix)).toEqual([
@@ -54,6 +54,21 @@ describe("object list bulk folder-size flow", () => {
       expect(within(screen.getByText("large").closest("tr")!).getByText("900 B")).toBeVisible();
       expect(within(screen.getByText("small").closest("tr")!).getByText("100 B")).toBeVisible();
     });
+
+    await user.click(screen.getByRole("button", { name: "Calculate Folder Sizes" }));
+    await waitFor(() =>
+      expect(calculateFolderSize.mock.calls.map(([input]) => input.prefix)).toEqual([
+        "large/",
+        "small/",
+        "large/",
+        "small/",
+      ]),
+    );
+
+    fireEvent.contextMenu(screen.getByText("large"), { clientX: 96, clientY: 128 });
+    const menu = await screen.findByRole("menu", { name: "Selection actions" });
+    expect(within(menu).getByRole("menuitem", { name: "Calculate Folder Sizes" })).toBeEnabled();
+    await user.keyboard("{Escape}");
 
     vi.mocked(api.updateTab).mockClear();
     await user.click(screen.getByRole("button", { name: "Sort by Size, ascending" }));

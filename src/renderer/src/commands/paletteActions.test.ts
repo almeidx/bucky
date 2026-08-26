@@ -209,8 +209,32 @@ describe("paletteActions", () => {
     });
 
     expect(actions.map((action) => action.value)).toContain("rename-selection");
+    expect(actions).toContainEqual({
+      value: "calculate-folder-size",
+      label: "Calculate Folder Size",
+    });
     expect(actions.map((action) => action.value)).not.toContain("preview-object");
     expect(actions.map((action) => action.value)).not.toContain("presign-object");
+  });
+
+  it("keeps URI copy visible but unavailable without a bucket", () => {
+    const actions = buildPaletteActions({
+      buckets: [],
+      includeJumpAction: false,
+      importAvailable: false,
+      query: "copy s3",
+      selectedRows: [objectRow("configs/app.json")],
+      snapshot: snapshot(),
+      tab: tab({ bucket: undefined, connectionId: connectionId("aws") }),
+    });
+
+    expect(actions).toEqual([
+      {
+        disabledReason: "Bucket required.",
+        label: "Copy S3 URIs",
+        value: "copy-uri",
+      },
+    ]);
   });
 });
 

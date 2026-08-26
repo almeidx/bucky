@@ -43,6 +43,7 @@ export function SelectionContextMenuTrigger({
           afterDismissalActionRef.current = action;
         }}
         selectedRows={ownsOpenMenu ? contextMenu.rows : []}
+        source={ownsOpenMenu ? contextMenu.source : undefined}
         {...bindSelectionContextMenuActions(layer, ownsOpenMenu ? contextMenu : undefined)}
       />
     </ContextMenuTargetFrame>

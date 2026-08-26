@@ -16,7 +16,7 @@ export function SelectionInspectorPrimaryActions({
   onRename,
 }: SelectionInspectorPrimaryActionsProps): ReactElement {
   return (
-    <ButtonGroup className="m-4 w-[calc(100%-2rem)]">
+    <ButtonGroup aria-label="Selection actions" className="w-full">
       <Tooltip>
         <TooltipTrigger
           render={

@@ -89,6 +89,7 @@ export function paletteContext(
   return {
     activeConnection,
     activeTab,
+    calculateFolderSize: vi.fn(async () => undefined),
     chooseBucket: vi.fn(async () => undefined),
     closeActiveTab: vi.fn(async () => undefined),
     copySelection: vi.fn(async () => undefined),

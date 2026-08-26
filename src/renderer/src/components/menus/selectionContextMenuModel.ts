@@ -1,19 +1,33 @@
 import type { ObjectRow } from "../../../../shared/types.js";
+import {
+  buildSelectionActionAvailability,
+  type SelectionActionAvailability,
+} from "../../commands/selectionActionAvailability.js";
+import type { DialogSource } from "../../state/dialogSources.js";
+import type { FolderSizePrefixRequestState } from "../../state/requestLifecycleStore.js";
 
-export type SelectionContextMenuItem =
-  | { id: "open-new-tab"; label: "Open in New Tab"; prefix: string }
-  | { id: "download"; label: "Download" }
-  | { id: "download-options"; label: "Download Options" }
-  | { id: "rename"; label: "Rename or Move" }
-  | { id: "copy-remote"; label: "Copy to Prefix" }
-  | { id: "calculate-size"; label: "Calculate Folder Size" }
-  | { id: "delete"; label: "Delete" }
-  | { id: "copy-keys"; label: "Copy Keys" }
-  | { id: "copy-uris"; label: "Copy S3 URIs" }
-  | { id: "preview"; label: "Preview"; objectKey: string }
-  | { id: "tags"; label: "Edit Tags"; objectKey: string }
-  | { id: "metadata"; label: "Edit Metadata"; objectKey: string }
-  | { id: "presign"; label: "Create Presigned URL"; objectKey: string };
+type SelectionContextMenuItemState = {
+  disabledReason?: string;
+  label: string;
+  pending?: boolean;
+};
+
+export type SelectionContextMenuItem = SelectionContextMenuItemState &
+  (
+    | { id: "open-new-tab"; prefix: string }
+    | { id: "download" }
+    | { id: "download-options" }
+    | { id: "rename" }
+    | { id: "copy-remote" }
+    | { id: "calculate-size" }
+    | { id: "delete" }
+    | { id: "copy-keys" }
+    | { id: "copy-uris" }
+    | { id: "preview"; objectKey: string }
+    | { id: "tags"; objectKey: string }
+    | { id: "metadata"; objectKey: string }
+    | { id: "presign"; objectKey: string }
+  );
 
 export type SelectionContextMenuSection = readonly SelectionContextMenuItem[];
 
@@ -29,18 +43,18 @@ const selectionActionSection = [
   { id: "copy-remote", label: "Copy to Prefix" },
 ] as const satisfies SelectionContextMenuSection;
 
-const copyActionSection = [
-  { id: "copy-keys", label: "Copy Keys" },
-  { id: "copy-uris", label: "Copy S3 URIs" },
-] as const satisfies SelectionContextMenuSection;
-
 export function buildSelectionContextMenuModel(
   selectedRows: readonly ObjectRow[],
+  input: {
+    bucket?: string;
+    prefixRequests?: readonly FolderSizePrefixRequestState[];
+    source?: DialogSource;
+  } = {},
 ): SelectionContextMenuModel {
-  const singleObject = selectedRows.length === 1 ? selectedRows[0] : undefined;
-  const objectActionRow = singleObject?.type !== "prefix" ? singleObject : undefined;
-  const prefixActionRow = singleObject?.type === "prefix" ? singleObject : undefined;
-  const hasSelectedPrefixes = selectedRows.some((row) => row.type === "prefix");
+  const availability = buildSelectionActionAvailability({ rows: selectedRows, ...input });
+  const copyActionSection = selectionCopyActionSection(availability);
+  const objectActionRow = availability.singleObject;
+  const prefixActionRow = availability.singlePrefix;
   const sections: SelectionContextMenuSection[] = [selectionActionSection, copyActionSection];
 
   if (prefixActionRow) {
@@ -49,8 +63,17 @@ export function buildSelectionContextMenuModel(
     ]);
   }
 
-  if (hasSelectedPrefixes) {
-    sections.push([{ id: "calculate-size", label: "Calculate Folder Size" }]);
+  if (availability.folderSize) {
+    sections.push([
+      {
+        id: "calculate-size",
+        label: availability.folderSize.label,
+        ...(availability.folderSize.pending ? { pending: true } : {}),
+        ...(availability.folderSize.disabledReason
+          ? { disabledReason: availability.folderSize.disabledReason }
+          : {}),
+      },
+    ]);
   }
 
   if (objectActionRow) {
@@ -66,4 +89,19 @@ export function buildSelectionContextMenuModel(
 
   sections.push([{ id: "delete", label: "Delete" }]);
   return { sections };
+}
+
+function selectionCopyActionSection(
+  availability: SelectionActionAvailability,
+): SelectionContextMenuSection {
+  return [
+    { id: "copy-keys", label: availability.copyKeys.label },
+    {
+      id: "copy-uris",
+      label: availability.copyUris.label,
+      ...(availability.copyUris.disabledReason
+        ? { disabledReason: availability.copyUris.disabledReason }
+        : {}),
+    },
+  ];
 }

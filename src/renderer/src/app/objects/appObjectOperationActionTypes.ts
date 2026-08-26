@@ -15,6 +15,7 @@ import type { TagActions } from "../../components/dialogs/useTagActions.js";
 import type { DialogStateUpdater } from "../../state/dialogStore.js";
 import type { ObjectDetailsUpdater } from "../../state/objectDetailsStore.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
+import type { DialogSource } from "../../state/dialogSources.js";
 
 type FocusUpdater<T extends number | string> =
   | T
@@ -55,6 +56,6 @@ export interface AppObjectOperationActions {
   confirmTags: TagActions["confirmTags"];
   openRenameDialog: ObjectRenameActions["openRenameDialog"];
   openCreateObjectDialog: ObjectCreationActions["openCreateObjectDialog"];
-  calculateFolderSize(row: ObjectRow): Promise<void>;
+  calculateFolderSize(rows: ObjectRow | readonly ObjectRow[], source?: DialogSource): Promise<void>;
   requestDelete: ObjectDeleteActions["requestDelete"];
 }

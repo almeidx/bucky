@@ -14,6 +14,7 @@ interface InspectorPanelProps {
   connectionId?: ConnectionId;
   inspectorOpen: boolean;
   selectedRows: ObjectRow[];
+  onCalculateSize(): void;
   onCopyBucket(): void;
   onCopyKeys(): void;
   onCopyRawKey(): void;
@@ -36,6 +37,7 @@ export function InspectorPanel({
   connectionId,
   inspectorOpen,
   selectedRows,
+  onCalculateSize,
   onCopyBucket,
   onCopyKeys,
   onCopyRawKey,
@@ -69,6 +71,7 @@ export function InspectorPanel({
           previewPending={previewPending}
           request={request}
           selectedRows={selectedRows}
+          onCalculateSize={onCalculateSize}
           onPreview={onPreview}
           onDownload={onDownload}
           onDelete={onDelete}

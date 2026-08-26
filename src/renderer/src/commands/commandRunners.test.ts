@@ -82,6 +82,16 @@ const paletteRoutes: [string, PaletteExpectation][] = [
   ["copy-key", (context) => expect(context.copySelection).toHaveBeenCalledWith("key")],
   ["copy-uri", (context) => expect(context.copySelection).toHaveBeenCalledWith("uri")],
   [
+    "calculate-folder-size",
+    (context) =>
+      expect(context.calculateFolderSize).toHaveBeenCalledWith(selectedRows, {
+        tabId: activeTab.id,
+        connectionId: activeTab.connectionId,
+        bucket: activeTab.bucket,
+        prefix: activeTab.prefix,
+      }),
+  ],
+  [
     "connection:connection-2",
     (context) => expect(context.selectConnection).toHaveBeenCalledWith("connection-2"),
   ],
@@ -109,6 +119,10 @@ const paletteGuards: [string, PaletteExpectation][] = [
   ["presign-object", (context) => expect(context.openPresignDialog).not.toHaveBeenCalled()],
   ["copy-key", (context) => expect(context.copySelection).not.toHaveBeenCalled()],
   ["copy-uri", (context) => expect(context.copySelection).not.toHaveBeenCalled()],
+  [
+    "calculate-folder-size",
+    (context) => expect(context.calculateFolderSize).not.toHaveBeenCalled(),
+  ],
 ];
 
 const nativeRoutes: [NativeMenuCommand, NativeExpectation][] = [
@@ -194,6 +208,14 @@ describe("palette command guards", () => {
     await runPaletteCommandAction(context, "refresh");
 
     expect(context.refreshPrefix).not.toHaveBeenCalled();
+  });
+
+  it("does not copy a native S3 URI without a bucket", async () => {
+    const context = nativeContext({ activeTab: { ...activeTab, bucket: undefined } });
+
+    await runNativeMenuCommand(context, "copy-uri");
+
+    expect(context.copySelection).not.toHaveBeenCalled();
   });
 });
 

@@ -1,4 +1,5 @@
 import type { PaletteCommandRunnerContext } from "./paletteCommandRunnerTypes.js";
+import { dialogSourceFromTab } from "../state/dialogSourceFactories.js";
 
 export async function runPaletteObjectCommand(
   context: PaletteCommandRunnerContext,
@@ -27,6 +28,13 @@ export async function runPaletteObjectCommand(
   }
   if (value === "copy-selection") {
     context.openCopySelectionDialog(context.selectedRows);
+    return true;
+  }
+  if (value === "calculate-folder-size") {
+    const source = dialogSourceFromTab(context.activeTab);
+    if (source) {
+      await context.calculateFolderSize(context.selectedRows, source);
+    }
     return true;
   }
   if (value === "preview-object") {

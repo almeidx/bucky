@@ -30,11 +30,7 @@ export function bindSelectionContextMenuActions(
     onCopyUris: () => run((menu) => void copySelection("uri", menu.rows, menu.source)),
     onCalculateSize: () =>
       run((menu) => {
-        for (const row of menu.rows) {
-          if (row.type === "prefix") {
-            void calculateFolderSize(row);
-          }
-        }
+        void calculateFolderSize(menu.rows, menu.source);
       }),
     onDelete: () => run((menu) => void requestDelete(menu.rows, menu.source)),
     onDownload: () => run((menu) => void requestDownload(false, menu.rows, menu.source)),
