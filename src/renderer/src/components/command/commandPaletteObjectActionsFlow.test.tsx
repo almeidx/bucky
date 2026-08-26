@@ -38,7 +38,7 @@ describe("command palette object actions flow", () => {
     expect(screen.getByText("Rename or Move Selection")).toBeInTheDocument();
     expect(screen.getByText("Preview Object")).toBeInTheDocument();
     expect(screen.getByText("Edit Tags")).toBeInTheDocument();
-    expect(screen.getByText("Edit Metadata")).toBeInTheDocument();
+    expect(screen.getByText("Rewrite metadata")).toBeInTheDocument();
     expect(screen.getByText("Create Presigned URL")).toBeInTheDocument();
 
     await user.click(screen.getByRole("option", { name: "Copy Keys" }));
@@ -126,21 +126,22 @@ describe("command palette object actions flow", () => {
       expect(screen.queryByRole("dialog", { name: "Presigned GET" })).not.toBeInTheDocument(),
     );
 
-    await runPaletteCommand(user, "Edit Metadata", "metadata");
+    await runPaletteCommand(user, "Rewrite metadata", "metadata");
 
-    expect(await screen.findByRole("heading", { name: "Metadata Rewrite" })).toBeInTheDocument();
-    expect(screen.getByText(/CopyObject and MetadataDirective=REPLACE/u)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Rewrite metadata" })).toBeInTheDocument();
+    expect(
+      screen.getByText("Rewrites this object").closest('[data-slot="alert"]'),
+    ).toBeInTheDocument();
     expect(screen.getByLabelText("Content type")).toHaveValue("application/json");
     expect(screen.getByLabelText("User metadata")).toHaveValue("owner=ops");
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Metadata Rewrite" })).not.toBeInTheDocument(),
+      expect(screen.queryByRole("dialog", { name: "Rewrite metadata" })).not.toBeInTheDocument(),
     );
 
     await runPaletteCommand(user, "Edit Tags", "tags");
 
-    expect(await screen.findByText(/Tags are written in place/u)).toBeInTheDocument();
-    expect(screen.getByText(/does not rewrite the object or change the ETag/u)).toBeInTheDocument();
+    expect(await screen.findByText(/without rewriting it/u)).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Tags" })).toHaveValue("env=prod\nteam=platform");
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     const inspectorPane = document.querySelector(".inspector");

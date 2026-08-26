@@ -44,7 +44,7 @@ describe("metadata dialog validation flow", () => {
       expect(userMetadata.closest('[data-slot="field"]')).toHaveAttribute("data-invalid", "true");
       expect(screen.getAllByText(message)).toHaveLength(1);
       expect(
-        screen.getByText(/MetadataDirective=REPLACE/u).closest('[data-slot="alert"]'),
+        screen.getByText("Rewrites this object").closest('[data-slot="alert"]'),
       ).toBeInTheDocument();
 
       fireEvent.change(userMetadata, { target: { value: "owner=ops" } });

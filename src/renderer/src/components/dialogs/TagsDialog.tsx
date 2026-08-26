@@ -2,9 +2,10 @@ import { useForm, useStore } from "@tanstack/react-form";
 import { Check } from "lucide-react";
 import { type ReactElement, useEffect } from "react";
 import type { DialogStateUpdater } from "../../state/dialogStore.js";
+import { DescriptionList } from "../DescriptionList.js";
 import { Button } from "../ui/button.js";
 import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";
-import { Field, FieldError, FieldGroup, FieldLabel } from "../ui/field.js";
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "../ui/field.js";
 import { Spinner } from "../ui/spinner.js";
 import { Textarea } from "../ui/textarea.js";
 import { DialogFormCancelButton } from "./DialogFormCancelButton.js";
@@ -12,9 +13,10 @@ import { DialogFormFooter } from "./DialogFormFooter.js";
 import { DialogFormHeaderGroup } from "./DialogFormHeaderGroup.js";
 import type { ActiveDialogState } from "./DialogRenderer.types.js";
 import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
-import { tagDialogWarnings } from "./tagDialogState.js";
+import { tagDialogHasChanges, tagDialogWarnings } from "./tagDialogState.js";
 
 const TAGS_ERROR_ID = "object-tags-error";
+const TAGS_DESCRIPTION_ID = "object-tags-description";
 
 interface TagsDialogProps {
   dialog: Extract<ActiveDialogState, { kind: "tags" }>;
@@ -41,10 +43,9 @@ export function TagsDialog({ dialog, setDialog, confirmTags }: TagsDialogProps):
     >
       <DialogFormHeaderGroup error={dialog.error}>
         <DialogHeader>
-          <DialogTitle>Tags</DialogTitle>
+          <DialogTitle>Edit tags</DialogTitle>
           <DialogDescription>
-            Tags are written in place with S3 object tagging. This does not rewrite the object or
-            change the ETag.
+            Update this object&apos;s S3 tags without rewriting it.
           </DialogDescription>
         </DialogHeader>
       </DialogFormHeaderGroup>
@@ -52,16 +53,29 @@ export function TagsDialog({ dialog, setDialog, confirmTags }: TagsDialogProps):
         {(field) => {
           const warnings = tagDialogWarnings(field.state.value);
           const blocked = warnings.length > 0;
+          const hasChanges = tagDialogHasChanges(field.state.value, dialog.original);
           return (
             <>
               <DialogScrollableBody>
+                <DescriptionList
+                  emphasis="value"
+                  items={[
+                    {
+                      label: "Object",
+                      value: <span className="min-w-0 max-w-full break-words">{dialog.key}</span>,
+                    },
+                  ]}
+                />
                 <FieldGroup>
-                  <Field data-invalid={blocked}>
+                  <Field data-disabled={isSubmitting || undefined} data-invalid={blocked}>
                     <FieldLabel htmlFor="object-tags">Tags</FieldLabel>
                     <Textarea
-                      aria-describedby={blocked ? TAGS_ERROR_ID : undefined}
+                      aria-describedby={
+                        blocked ? `${TAGS_DESCRIPTION_ID} ${TAGS_ERROR_ID}` : TAGS_DESCRIPTION_ID
+                      }
                       aria-invalid={blocked}
                       aria-label="Tags"
+                      disabled={isSubmitting}
                       id="object-tags"
                       name={field.name}
                       value={field.state.value}
@@ -72,6 +86,9 @@ export function TagsDialog({ dialog, setDialog, confirmTags }: TagsDialogProps):
                         setDialog({ ...dialog, error: undefined, tags });
                       }}
                     />
+                    <FieldDescription id={TAGS_DESCRIPTION_ID}>
+                      One per line as key=value. Empty values are allowed.
+                    </FieldDescription>
                     <FieldError
                       errors={warnings.map((message) => ({ message }))}
                       id={TAGS_ERROR_ID}
@@ -87,7 +104,7 @@ export function TagsDialog({ dialog, setDialog, confirmTags }: TagsDialogProps):
                   {([canSubmit, isSubmitting]) => (
                     <Button
                       aria-label={isSubmitting ? "Saving tags" : "Save Tags"}
-                      disabled={blocked || !canSubmit || isSubmitting}
+                      disabled={blocked || !hasChanges || !canSubmit || isSubmitting}
                       type="submit"
                     >
                       {isSubmitting ? (

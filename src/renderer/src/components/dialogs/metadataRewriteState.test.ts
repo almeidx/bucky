@@ -75,7 +75,7 @@ describe("metadataRewriteValues", () => {
 });
 
 describe("metadataRewriteValidationState", () => {
-  it("detects unchanged metadata and reports no-change warnings", () => {
+  it("detects unchanged metadata without presenting it as a validation warning", () => {
     const dialog = makeMetadataDialog({
       contentType: " application/json ",
       userMetadata: "Owner=ops\nproject=bucky",
@@ -86,10 +86,7 @@ describe("metadataRewriteValidationState", () => {
     });
 
     expect(metadataDialogHasChanges(dialog)).toBe(false);
-    expect(metadataDialogWarnings(dialog)).toEqual([
-      expect.stringContaining("MetadataDirective=REPLACE"),
-      "No metadata changes were provided.",
-    ]);
+    expect(metadataDialogWarnings(dialog)).toEqual([]);
   });
 
   it("allows metadata rewrites that clear existing values", () => {
@@ -101,9 +98,7 @@ describe("metadataRewriteValidationState", () => {
     });
 
     expect(metadataDialogHasChanges(dialog)).toBe(true);
-    expect(metadataDialogWarnings(dialog)).toEqual([
-      expect.stringContaining("MetadataDirective=REPLACE"),
-    ]);
+    expect(metadataDialogWarnings(dialog)).toEqual([]);
   });
 
   it("detects duplicate and invalid metadata keys", () => {
@@ -124,8 +119,6 @@ describe("metadataRewriteValidationState", () => {
     expect(metadataDialogOperationalWarnings(duplicateDialog)).not.toContain(
       "User metadata keys are case-insensitive and must be unique.",
     );
-    expect(metadataDialogOperationalWarnings(duplicateDialog)).toEqual([
-      expect.stringContaining("MetadataDirective=REPLACE"),
-    ]);
+    expect(metadataDialogOperationalWarnings(duplicateDialog)).toEqual([]);
   });
 });

@@ -6,6 +6,7 @@ import {
   areMetadataDialogValuesEqual,
   areObjectRowsEqual,
   areStringArraysEqual,
+  areStringRecordsEqual,
 } from "./dialogValueComparisons.js";
 
 export function isSameDeleteDialog(
@@ -49,12 +50,14 @@ export function isSameTagsDialog(
   source: DialogSource,
   key: string,
   tags: string,
+  original: Record<string, string>,
 ): boolean {
   return (
     dialog.kind === "tags" &&
     isSameDialogSource(dialog.source, source) &&
     dialog.key === key &&
-    dialog.tags === tags
+    dialog.tags === tags &&
+    areStringRecordsEqual(dialog.original, original)
   );
 }
 

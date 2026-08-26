@@ -35,19 +35,28 @@ describe("tagSubmitActionRunner guards", () => {
     );
   });
 
-  it("blocks invalid tag submissions without closing dialogs", async () => {
+  it("blocks invalid or semantically unchanged tag submissions without closing dialogs", async () => {
     const harness = createTagHarness({ dialog: tagDialog({ tags: "Env=prod\nenv=dev" }) });
+    const unchangedHarness = createTagHarness({
+      dialog: tagDialog({
+        tags: " team = platform \n env = prod ",
+        original: { env: "prod", team: "platform" },
+      }),
+    });
 
     await harness.actions.confirmTags();
+    await unchangedHarness.actions.confirmTags();
 
     expect(harness.api.startTagEdit).not.toHaveBeenCalled();
     expect(harness.setDialog).not.toHaveBeenCalled();
     expect(harness.dialog).toBe(harness.initialDialog);
     expect(harness.setObjectPage).not.toHaveBeenCalled();
+    expect(unchangedHarness.api.startTagEdit).not.toHaveBeenCalled();
+    expect(unchangedHarness.dialog).toBe(unchangedHarness.initialDialog);
   });
 
   it("leaves non-matching dialogs untouched when closing stale or completed submissions", () => {
-    const identity = { source, key: "docs/report.json", tags: "env=stage" };
+    const identity = { source, key: "docs/report.json", tags: "env=stage", original: {} };
     const other = tagDialog({ tags: "env=prod" });
 
     expect(closeStaleTagSubmitDialog(other, identity)).toBe(other);

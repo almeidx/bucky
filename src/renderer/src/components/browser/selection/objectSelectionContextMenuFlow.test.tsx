@@ -165,10 +165,12 @@ describe("object selection context-menu flow", () => {
       },
     },
     {
-      menuItem: "Edit Metadata",
-      heading: "Metadata Rewrite",
+      menuItem: "Rewrite metadata",
+      heading: "Rewrite metadata",
       verify: async () => {
-        expect(screen.getByText(/CopyObject and MetadataDirective=REPLACE/u)).toBeInTheDocument();
+        expect(
+          screen.getByText("Rewrites this object").closest('[data-slot="alert"]'),
+        ).toBeInTheDocument();
         expect(screen.getByLabelText("Content type")).toHaveValue("application/json");
         expect(screen.getByLabelText("User metadata")).toHaveValue("owner=ops");
       },

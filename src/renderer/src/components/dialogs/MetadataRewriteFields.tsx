@@ -9,6 +9,7 @@ import type {
 } from "./useMetadataRewriteForm.js";
 
 interface MetadataRewriteFieldsProps {
+  disabled: boolean;
   dialog: MetadataDialogState;
   form: MetadataRewriteFormApi;
   setDialog(value: DialogStateUpdater): void;
@@ -16,6 +17,7 @@ interface MetadataRewriteFieldsProps {
 }
 
 export function MetadataRewriteFields({
+  disabled,
   dialog,
   form,
   setDialog,
@@ -34,8 +36,9 @@ export function MetadataRewriteFields({
 
   return (
     <FieldGroup className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-      <MetadataRewriteTextFields form={form} updateField={updateField} />
+      <MetadataRewriteTextFields disabled={disabled} form={form} updateField={updateField} />
       <MetadataRewriteUserMetadataField
+        disabled={disabled}
         form={form}
         updateUserMetadata={(value) => updateField("userMetadata", value)}
         warnings={userMetadataWarnings}

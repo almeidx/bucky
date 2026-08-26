@@ -90,6 +90,7 @@ function MetadataRewriteFieldsProbe({
   });
   return (
     <MetadataRewriteFields
+      disabled={false}
       dialog={dialog}
       form={form}
       setDialog={setDialog}

@@ -28,11 +28,13 @@ const METADATA_TEXT_FIELDS: ReadonlyArray<{
 ];
 
 interface MetadataRewriteTextFieldsProps {
+  disabled: boolean;
   form: MetadataRewriteFormApi;
   updateField<K extends MetadataTextFieldName>(name: K, value: MetadataRewriteFormValues[K]): void;
 }
 
 export function MetadataRewriteTextFields({
+  disabled,
   form,
   updateField,
 }: MetadataRewriteTextFieldsProps): ReactElement {
@@ -41,10 +43,11 @@ export function MetadataRewriteTextFields({
       {METADATA_TEXT_FIELDS.map(({ id, label, name }) => (
         <form.Field key={name} name={name}>
           {(field) => (
-            <Field>
+            <Field data-disabled={disabled || undefined}>
               <FieldLabel htmlFor={id}>{label}</FieldLabel>
               <Input
                 aria-label={label}
+                disabled={disabled}
                 id={id}
                 name={field.name}
                 type="text"

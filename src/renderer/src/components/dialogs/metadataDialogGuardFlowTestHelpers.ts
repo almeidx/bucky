@@ -56,7 +56,7 @@ export async function renderMetadataSwitchHarness(options: {
 
 export async function openMetadataRewriteDialog(user: UserEvent): Promise<HTMLElement> {
   await chooseInspectorAction(user, "Rewrite metadata");
-  return screen.findByRole("dialog", { name: "Metadata Rewrite" });
+  return screen.findByRole("dialog", { name: "Rewrite metadata" });
 }
 
 export async function editMetadataContentType(
@@ -71,7 +71,7 @@ export async function editMetadataContentType(
 
 export async function submitMetadataRewrite(user: UserEvent, dialog?: HTMLElement): Promise<void> {
   const view = dialog ? within(dialog) : screen;
-  await user.click(view.getByLabelText("Confirm metadata rewrite"));
+  await user.click(view.getByRole("button", { name: "Rewrite metadata" }));
 }
 
 export async function startPendingMetadataPreflight(options: {
@@ -117,5 +117,5 @@ export async function expectStaleMetadataSelectionStatus(): Promise<void> {
 }
 
 export function expectMetadataDialogClosed(): void {
-  expect(screen.queryByRole("dialog", { name: "Metadata Rewrite" })).toBeNull();
+  expect(screen.queryByRole("dialog", { name: "Rewrite metadata" })).toBeNull();
 }

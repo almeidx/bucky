@@ -87,27 +87,37 @@ describe("tag dialog guard flow", () => {
   });
 
   it("surfaces tag edit start failures without closing the dialog", async () => {
+    const tagStart = Promise.withResolvers<StartTagEditResult>();
     const { api } = await renderWithMockApi({
       api: {
-        startTagEdit: vi.fn(async () => {
-          throw new Error("Tag queue unavailable.");
-        }),
+        startTagEdit: vi.fn(() => tagStart.promise),
       },
     });
     const user = userEvent.setup();
     await selectManifest(user);
 
     const dialog = await openTagsDialog(user);
-    expect(await screen.findByText(/Tags are written in place/u)).toBeInTheDocument();
+    expect(await screen.findByText(/without rewriting it/u)).toBeInTheDocument();
     await editTags(user, dialog);
     await submitTags(user, dialog);
 
     await expectStageTagEditStarted(api);
+    const tags = screen.getByRole("textbox", { name: "Tags" });
+    expect(tags).toBeDisabled();
+    expect(tags.closest('[data-slot="field"]')).toHaveAttribute("data-disabled", "true");
+    expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeDisabled();
+    expect(tags).toHaveValue("env=stage");
+    await act(async () => {
+      tagStart.reject(new Error("Tag queue unavailable."));
+      await tagStart.promise.catch(() => undefined);
+    });
     expect(await within(dialog).findByRole("alert", { name: "Action failed" })).toHaveTextContent(
       "Tag edit start failed: Tag queue unavailable.",
     );
     expect(screen.getByRole("dialog", { name: tagsDialogName })).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Tags" })).toHaveValue("env=stage");
+    expect(tags).toBeEnabled();
+    expect(tags.closest('[data-slot="field"]')).not.toHaveAttribute("data-disabled");
+    expect(tags).toHaveValue("env=stage");
     expect(screen.getByLabelText("Save Tags")).toBeEnabled();
     await nextTick();
     expect(unhandled).toEqual([]);

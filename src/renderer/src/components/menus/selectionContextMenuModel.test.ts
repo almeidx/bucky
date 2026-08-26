@@ -33,7 +33,7 @@ describe("selectionContextMenuModel", () => {
     expect(model.sections[2]).toEqual([
       { id: "preview", label: "Preview", objectKey: "manifest.json" },
       { id: "tags", label: "Edit Tags", objectKey: "manifest.json" },
-      { id: "metadata", label: "Edit Metadata", objectKey: "manifest.json" },
+      { id: "metadata", label: "Rewrite metadata", objectKey: "manifest.json" },
       { id: "presign", label: "Create Presigned URL", objectKey: "manifest.json" },
     ]);
   });

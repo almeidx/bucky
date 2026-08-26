@@ -48,7 +48,7 @@ describe("metadata dialog guard flow", () => {
     expect(
       within(await screen.findByRole("alert")).getByText("The provider denied head object."),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Metadata Rewrite" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Rewrite metadata" })).not.toBeInTheDocument();
     expectMetadataDialogClosed();
     expect(api.startMetadataRewrite).not.toHaveBeenCalled();
   });
@@ -76,11 +76,10 @@ describe("metadata dialog guard flow", () => {
     const onUnhandled = (reason: unknown): void => {
       unhandled.push(reason);
     };
+    const metadataStart = Promise.withResolvers<StartMetadataRewriteResult>();
     const { api } = await renderWithMockApi({
       api: {
-        startMetadataRewrite: vi.fn(async () => {
-          throw new Error("Metadata queue unavailable.");
-        }),
+        startMetadataRewrite: vi.fn(() => metadataStart.promise),
       },
     });
     const user = userEvent.setup();
@@ -89,18 +88,33 @@ describe("metadata dialog guard flow", () => {
       await selectManifest(user);
 
       await chooseInspectorAction(user, "Rewrite metadata");
-      expect(await screen.findByText(/no in-place API/u)).toBeInTheDocument();
-      const dialog = screen.getByRole("dialog", { name: "Metadata Rewrite" });
+      expect(await screen.findByText("Rewrites this object")).toBeInTheDocument();
+      const dialog = screen.getByRole("dialog", { name: "Rewrite metadata" });
       await editMetadataContentType(user);
       await submitMetadataRewrite(user);
 
       await expectProblemMetadataRewriteStarted(api);
+      const controls = within(dialog).getAllByRole("textbox");
+      expect(controls).toHaveLength(5);
+      for (const control of controls) {
+        expect(control).toBeDisabled();
+        expect(control.closest('[data-slot="field"]')).toHaveAttribute("data-disabled", "true");
+      }
+      expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeDisabled();
+      await act(async () => {
+        metadataStart.reject(new Error("Metadata queue unavailable."));
+        await metadataStart.promise.catch(() => undefined);
+      });
       expect(await within(dialog).findByRole("alert", { name: "Action failed" })).toHaveTextContent(
         "Metadata rewrite start failed: Metadata queue unavailable.",
       );
-      expect(screen.getByRole("heading", { name: "Metadata Rewrite" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Rewrite metadata" })).toBeInTheDocument();
       expect(screen.getByLabelText("Content type")).toHaveValue("application/problem+json");
-      expect(screen.getByLabelText("Confirm metadata rewrite")).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Rewrite metadata" })).toBeEnabled();
+      for (const control of controls) {
+        expect(control).toBeEnabled();
+        expect(control.closest('[data-slot="field"]')).not.toHaveAttribute("data-disabled");
+      }
       await nextTick();
       expect(unhandled).toEqual([]);
     } finally {
