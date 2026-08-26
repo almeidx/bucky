@@ -1,5 +1,7 @@
 import { useForm } from "@tanstack/react-form";
 import { useEffect } from "react";
+import { MAX_SIGV4_PRESIGN_SECONDS } from "../../../../shared/constants.js";
+import { formatCount } from "../../../../shared/modelFormatting.js";
 
 export interface PresignDialogFormValues {
   expires: number | "";
@@ -20,7 +22,9 @@ export function usePresignDialogForm({
   const form = useForm({
     defaultValues: presignDialogFormValues({ expires, filename }),
     onSubmit: async () => {
-      await confirmPresign();
+      if (presignExpiryErrorMessage(form.state.values.expires) === undefined) {
+        await confirmPresign();
+      }
     },
   });
 
@@ -58,4 +62,19 @@ export function presignExpiryFieldValue(value: string): PresignDialogFormValues[
 
 export function presignExpiryDialogValue(value: PresignDialogFormValues["expires"]): number {
   return value === "" ? Number.NaN : value;
+}
+
+export function presignExpiryErrorMessage(
+  value: PresignDialogFormValues["expires"],
+): string | undefined {
+  if (value === "" || !Number.isFinite(value)) {
+    return "Enter an expiration in whole seconds.";
+  }
+  if (!Number.isInteger(value)) {
+    return "Enter a whole number of seconds.";
+  }
+  if (value < 1 || value > MAX_SIGV4_PRESIGN_SECONDS) {
+    return `Enter a value from 1 to ${formatCount(MAX_SIGV4_PRESIGN_SECONDS)} seconds.`;
+  }
+  return undefined;
 }

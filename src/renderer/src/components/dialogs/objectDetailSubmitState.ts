@@ -3,7 +3,11 @@ import { normalizedProviderError } from "../../app/state/appErrorState.js";
 import type { DialogSource } from "../../state/dialogSources.js";
 import type { DialogState } from "../../state/dialogStore.js";
 import { isSameDialogSource } from "../../state/dialogSourceBaseComparisons.js";
-import type { PresignSubmitContext } from "./presignSubmitPlanning.js";
+import {
+  boundedPresignExpiry,
+  normalizePresignFilename,
+  type PresignSubmitContext,
+} from "./presignSubmitPlanning.js";
 export {
   closeCompletedMetadataSubmitDialog,
   closeStaleMetadataSubmitDialog,
@@ -41,10 +45,8 @@ export function applyPresignSubmitResult(
   context: PresignSubmitContext,
   result: PresignResult,
 ): DialogState {
-  return current.kind === "presign" &&
-    isSameDialogSource(current.source, context.source) &&
-    current.key === context.key
-    ? { ...current, expires: context.expires, result }
+  return presignSubmitContextOwnsDialog(current, context)
+    ? { ...current, error: undefined, result }
     : current;
 }
 
@@ -52,11 +54,41 @@ export function applyPresignSubmitFailure(
   current: DialogState,
   context: PresignSubmitContext,
 ): DialogState {
+  return presignSubmitContextOwnsDialog(current, context)
+    ? { ...current, result: undefined }
+    : current;
+}
+
+export function beginPresignSubmit(
+  current: DialogState,
+  context: PresignSubmitContext,
+): DialogState {
   return current.kind === "presign" &&
     isSameDialogSource(current.source, context.source) &&
-    current.key === context.key
-    ? { ...current, expires: context.expires }
+    current.key === context.key &&
+    boundedPresignExpiry(current.expires) === context.expires &&
+    normalizePresignFilename(current.filename) === context.filename
+    ? {
+        ...current,
+        error: undefined,
+        requestRevision: context.requestRevision,
+        result: undefined,
+      }
     : current;
+}
+
+export function presignSubmitContextOwnsDialog(
+  current: DialogState,
+  context: PresignSubmitContext,
+): current is Extract<DialogState, { kind: "presign" }> {
+  return (
+    current.kind === "presign" &&
+    isSameDialogSource(current.source, context.source) &&
+    current.key === context.key &&
+    boundedPresignExpiry(current.expires) === context.expires &&
+    normalizePresignFilename(current.filename) === context.filename &&
+    current.requestRevision === context.requestRevision
+  );
 }
 
 export function presignSubmitFailureStatus(error: unknown): string {

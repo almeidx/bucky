@@ -15,14 +15,18 @@ export type PresignSubmitRequest = Parameters<BuckyApi["presign"]>[0];
 
 export interface PresignSubmitContext {
   expires: number;
+  filename?: string;
   key: string;
+  requestRevision: number;
   source: DialogSource;
 }
+
+export type PresignSubmitIdentity = Omit<PresignSubmitContext, "requestRevision">;
 
 export type PresignSubmitPlan =
   | { kind: "noop" }
   | { kind: "stale"; source: DialogSource }
-  | { kind: "submit"; context: PresignSubmitContext; request: PresignSubmitRequest };
+  | { kind: "submit"; identity: PresignSubmitIdentity; request: PresignSubmitRequest };
 
 export function planPresignSubmit(
   dialog: DialogState,
@@ -35,20 +39,22 @@ export function planPresignSubmit(
     return { kind: "stale", source: dialog.source };
   }
   const expires = boundedPresignExpiry(dialog.expires);
-  const context: PresignSubmitContext = {
+  const filename = normalizePresignFilename(dialog.filename);
+  const identity: PresignSubmitIdentity = {
     source: dialog.source,
     key: dialog.key,
     expires,
+    filename,
   };
   return {
     kind: "submit",
-    context,
+    identity,
     request: {
-      connectionId: context.source.connectionId,
-      bucket: context.source.bucket,
-      key: context.key,
+      connectionId: identity.source.connectionId,
+      bucket: identity.source.bucket,
+      key: identity.key,
       expiresInSeconds: expires,
-      filename: dialog.filename || undefined,
+      filename,
     },
   };
 }
@@ -65,4 +71,8 @@ export function boundedPresignExpiry(value: number): number {
     return DEFAULT_PRESIGN_SECONDS;
   }
   return Math.max(1, Math.min(Math.floor(value), MAX_SIGV4_PRESIGN_SECONDS));
+}
+
+export function normalizePresignFilename(value: string): string | undefined {
+  return value.trim() || undefined;
 }

@@ -1,5 +1,5 @@
 import { Link } from "lucide-react";
-import { useEffect, useState, type ReactElement } from "react";
+import type { ReactElement } from "react";
 import { DescriptionList } from "#components/DescriptionList";
 import { Alert, AlertDescription } from "#components/ui/alert";
 import { formatCount } from "../../../../shared/modelFormatting.js";
@@ -13,33 +13,26 @@ import {
 } from "../ui/input-group.js";
 
 interface PresignDialogResultProps {
+  announcementKey?: number;
   result?: PresignResult;
   copyPresignedUrl(url: string): void;
 }
 
 export function PresignDialogResult({
+  announcementKey,
   result,
   copyPresignedUrl,
 }: PresignDialogResultProps): ReactElement {
-  const [announcementRevision, setAnnouncementRevision] = useState(0);
-
-  useEffect(() => {
-    if (result) {
-      setAnnouncementRevision((revision) => revision + 1);
-    }
-  }, [result]);
-
   return (
     <>
       <output
+        key={announcementKey}
         aria-atomic="true"
         aria-label="Presigned URL status"
         aria-live="polite"
         className="sr-only"
       >
-        {announcementRevision > 0 && (
-          <span key={announcementRevision}>Presigned URL generated.</span>
-        )}
+        {result && <span>Presigned URL generated.</span>}
       </output>
       {result && (
         <>
@@ -47,7 +40,7 @@ export function PresignDialogResult({
             items={[
               {
                 label: "Effective expiry",
-                value: `${formatCount(result.expiresInSeconds)} seconds`,
+                value: formatEffectivePresignExpiry(result.expiresInSeconds),
               },
             ]}
           />
@@ -83,4 +76,24 @@ export function PresignDialogResult({
       )}
     </>
   );
+}
+
+function formatEffectivePresignExpiry(seconds: number): string {
+  const units = [
+    { label: "day", seconds: 86_400 },
+    { label: "hour", seconds: 3_600 },
+    { label: "minute", seconds: 60 },
+    { label: "second", seconds: 1 },
+  ] as const;
+  let remainder = seconds;
+  const parts: string[] = [];
+  for (const unit of units) {
+    const count = Math.floor(remainder / unit.seconds);
+    if (count > 0) {
+      parts.push(`${formatCount(count)} ${unit.label}${count === 1 ? "" : "s"}`);
+      remainder %= unit.seconds;
+    }
+  }
+  const humanDuration = parts.length > 0 ? parts.join(", ") : "0 seconds";
+  return `${humanDuration} (${formatCount(seconds)} seconds)`;
 }

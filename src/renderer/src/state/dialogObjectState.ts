@@ -74,6 +74,7 @@ export type PresignDialogState = DialogFeedbackState & {
   key: string;
   expires: number;
   filename: string;
+  requestRevision?: number;
   result?: PresignResult;
 };
 

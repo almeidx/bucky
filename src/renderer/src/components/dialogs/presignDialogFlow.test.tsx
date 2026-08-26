@@ -5,7 +5,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { MAX_SIGV4_PRESIGN_SECONDS } from "../../../../shared/constants.js";
-import type { NormalizedError } from "../../../../shared/types.js";
+import type { NormalizedError, PresignResult } from "../../../../shared/types.js";
 import {
   chooseInspectorAction,
   connectionId,
@@ -39,6 +39,9 @@ describe("presign dialog flow", () => {
 
     await chooseInspectorAction(user, "Create presigned URL");
     await waitFor(() => expect(screen.getByLabelText("Expiration seconds")).toHaveFocus());
+    const dialog = screen.getByRole("dialog", { name: "Presigned GET" });
+    expect(within(dialog).getByText("example-backups", { exact: true })).toBeInTheDocument();
+    expect(within(dialog).getByText("manifest.json", { exact: true })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cancel" })).not.toHaveFocus();
     expect(screen.getByLabelText("Expiration seconds")).toHaveAttribute("min", "1");
     expect(screen.getByLabelText("Expiration seconds")).toHaveAttribute(
@@ -63,7 +66,8 @@ describe("presign dialog flow", () => {
       "https://signed.example.test",
     );
     expect(await screen.findByText("Effective expiry")).toBeInTheDocument();
-    expect(screen.getByText("120 seconds")).toBeInTheDocument();
+    expect(screen.getByText("2 minutes (120 seconds)")).toBeInTheDocument();
+    expect(screen.getByLabelText("Regenerate presigned URL")).toHaveFocus();
     expect(
       screen.getByText(
         "This connection uses temporary credentials; the URL expires when the session token expires.",
@@ -78,6 +82,78 @@ describe("presign dialog flow", () => {
     expect(
       await screen.findAllByText("Copy presigned URL failed: Clipboard locked."),
     ).not.toHaveLength(0);
+
+    await user.type(screen.getByLabelText("Download filename"), ".download");
+    expect(screen.queryByLabelText("Presigned URL")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Generate presigned URL")).toBeEnabled();
+  });
+
+  it.each([
+    { case: "blank", value: "", message: "Enter an expiration in whole seconds." },
+    {
+      case: "zero",
+      value: "0",
+      message: "Enter a value from 1 to 604,800 seconds.",
+    },
+    { case: "decimal", value: "1.5", message: "Enter a whole number of seconds." },
+    {
+      case: "oversized",
+      value: "604801",
+      message: "Enter a value from 1 to 604,800 seconds.",
+    },
+  ])("blocks $case expiry input without coercing it", async ({ value, message }) => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+    await chooseInspectorAction(user, "Create presigned URL");
+
+    const expires = screen.getByLabelText("Expiration seconds");
+    await user.clear(expires);
+    if (value) {
+      await user.type(expires, value);
+    }
+
+    expect(expires).toHaveAttribute("aria-invalid", "true");
+    expect(expires).toHaveAttribute(
+      "aria-describedby",
+      "presign-expiration-seconds-description presign-expiration-seconds-error",
+    );
+    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(screen.getByLabelText("Generate presigned URL")).toBeDisabled();
+    await user.keyboard("{Enter}");
+    expect(api.presign).not.toHaveBeenCalled();
+  });
+
+  it("clears the prior URL during regeneration and leaves none after failure", async () => {
+    const pending = Promise.withResolvers<PresignResult>();
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    vi.mocked(api.presign)
+      .mockResolvedValueOnce({
+        url: "https://signed.example.test/first",
+        expiresInSeconds: 900,
+        warnings: [],
+      })
+      .mockImplementationOnce(() => pending.promise);
+    await selectManifest(user);
+    await chooseInspectorAction(user, "Create presigned URL");
+    await user.click(screen.getByLabelText("Generate presigned URL"));
+    await screen.findByLabelText("Presigned URL");
+
+    await user.click(screen.getByLabelText("Regenerate presigned URL"));
+    expect(screen.queryByLabelText("Presigned URL")).not.toBeInTheDocument();
+    for (const label of ["Expiration seconds", "Download filename"]) {
+      const control = screen.getByLabelText(label);
+      expect(control).toBeDisabled();
+      expect(control.closest('[data-slot="field"]')).toHaveAttribute("data-disabled", "true");
+    }
+
+    pending.reject(new Error("Signer unavailable."));
+    expect(await screen.findByRole("alert", { name: "Action failed" })).toHaveTextContent(
+      "Signer unavailable.",
+    );
+    expect(screen.queryByLabelText("Presigned URL")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Generate presigned URL")).toBeEnabled();
   });
 
   it.each([
@@ -108,14 +184,12 @@ describe("presign dialog flow", () => {
       await selectManifest(user);
 
       await chooseInspectorAction(user, "Create presigned URL");
-      await user.clear(screen.getByLabelText("Expiration seconds"));
-      await user.type(screen.getByLabelText("Expiration seconds"), "0");
       await user.click(screen.getByLabelText("Generate presigned URL"));
 
       await waitFor(() =>
         expect(api.presign).toHaveBeenCalledWith(
           expect.objectContaining({
-            expiresInSeconds: 1,
+            expiresInSeconds: 3600,
           }),
         ),
       );
@@ -123,7 +197,7 @@ describe("presign dialog flow", () => {
       const alert = await within(dialog).findByRole("alert", { name: "Action failed" });
       expect(alert).toHaveTextContent(message);
       expect(screen.queryByText(hiddenText)).not.toBeInTheDocument();
-      expect(screen.getByLabelText("Expiration seconds")).toHaveValue(1);
+      expect(screen.getByLabelText("Expiration seconds")).toHaveValue(3600);
       expect(screen.queryByLabelText("Presigned URL")).not.toBeInTheDocument();
     },
   );
