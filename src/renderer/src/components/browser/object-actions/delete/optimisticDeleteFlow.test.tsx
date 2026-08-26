@@ -54,7 +54,7 @@ describe("optimistic delete flow", () => {
     const objectList = await selectTwoObjectRows(user);
 
     await user.click(screen.getByLabelText("Delete"));
-    expect(await screen.findByText("Delete 2 selected objects?")).toBeInTheDocument();
+    expect(await screen.findByText("Review the captured delete request.")).toBeInTheDocument();
     await user.click(screen.getByLabelText("Confirm delete"));
 
     await expectStartedDelete(api, ["manifest.json", "README.md"], []);
@@ -126,7 +126,7 @@ describe("optimistic delete flow", () => {
     expect(
       within(objectList).getByRole("rowheader", { hidden: true, name: "README.md" }),
     ).toBeInTheDocument();
-    expect(within(dialog).getByText("Delete manifest.json?")).toBeInTheDocument();
+    expect(within(dialog).getByText("Review the captured delete request.")).toBeInTheDocument();
     vi.mocked(api.updateTab).mockClear();
 
     await user.click(within(dialog).getByLabelText("Confirm delete"));
@@ -178,7 +178,7 @@ describe("optimistic delete flow", () => {
 
     await user.click(screen.getByLabelText("Delete"));
 
-    expect(await screen.findByText("Delete logs/?")).toBeInTheDocument();
+    expect(await screen.findByText("Review the captured delete request.")).toBeInTheDocument();
     expect(screen.queryByLabelText("Confirmation")).not.toBeInTheDocument();
     await user.click(screen.getByLabelText("Confirm delete"));
 
@@ -212,7 +212,7 @@ describe("optimistic delete flow", () => {
     vi.mocked(api.updateTab).mockClear();
 
     await user.click(screen.getByLabelText("Delete"));
-    expect(await screen.findByText("Delete 2 selected objects?")).toBeInTheDocument();
+    expect(await screen.findByText("Review the captured delete request.")).toBeInTheDocument();
     await user.click(screen.getByLabelText("Confirm delete"));
 
     await expectStartedDelete(api, ["manifest.json", "README.md"], []);
@@ -374,7 +374,7 @@ describe("optimistic delete flow", () => {
     const objectList = await selectTwoObjectRows(user);
 
     await user.click(screen.getByLabelText("Delete"));
-    expect(await screen.findByText("Delete 2 selected objects?")).toBeInTheDocument();
+    expect(await screen.findByText("Review the captured delete request.")).toBeInTheDocument();
     const dialog = await screen.findByRole("alertdialog", { name: "Delete" });
     vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
     await user.click(within(dialog).getByLabelText("Confirm delete"));

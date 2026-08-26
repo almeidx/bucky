@@ -1,11 +1,12 @@
 import { isActiveDialogSource } from "../../../../state/dialogSourceActiveGuards.js";
+import { isSameDeleteDialog } from "../../../../state/dialogObjectComparisons.js";
 import type { DialogSource } from "../../../../state/dialogSources.js";
 import type { ObjectDeleteActions, ObjectDeleteActionsOptions } from "./objectDeleteActionTypes.js";
 import {
   closeMatchingDeleteDialog,
   deleteStartFailedStatus,
   isConfirmDeleteDialogSubmittable,
-  staleDeleteSelectionObjectPage,
+  staleDeleteLocationObjectPage,
 } from "./objectDeleteState.js";
 
 export function createConfirmObjectDeleteAction({
@@ -16,17 +17,14 @@ export function createConfirmObjectDeleteAction({
   setDialog,
   setObjectPage,
 }: ObjectDeleteActionsOptions): ObjectDeleteActions["confirmDelete"] {
-  function closeStaleDeleteDialog(
-    source: DialogSource,
-    keys: string[],
-    prefixes: string[],
-  ): boolean {
-    const request = { keys, prefixes };
+  function closeStaleDeleteDialog(source: DialogSource, attemptId: number): boolean {
     if (isActiveDialogSource(latestActiveTab(), source)) {
       return false;
     }
-    setDialog((current) => closeMatchingDeleteDialog(current, source, request));
-    setObjectPage(staleDeleteSelectionObjectPage);
+    if (isSameDeleteDialog(latestDialog(), attemptId)) {
+      setDialog((current) => closeMatchingDeleteDialog(current, attemptId));
+      setObjectPage(staleDeleteLocationObjectPage);
+    }
     return true;
   }
 
@@ -35,38 +33,50 @@ export function createConfirmObjectDeleteAction({
     if (dialog.kind !== "confirm-delete") {
       return;
     }
-    if (closeStaleDeleteDialog(dialog.source, dialog.keys, dialog.prefixes)) {
+    if (closeStaleDeleteDialog(dialog.source, dialog.attemptId)) {
       return;
     }
     if (!isConfirmDeleteDialogSubmittable(dialog)) {
       return;
     }
     const source = dialog.source;
+    const attemptId = dialog.attemptId;
     const keys = dialog.keys;
     const prefixes = dialog.prefixes;
     const request = { keys, prefixes };
+    setDialog((current) =>
+      isSameDeleteAttempt(current, attemptId) ? { ...current, error: undefined } : current,
+    );
     try {
       await api.startDelete({
         connectionId: source.connectionId,
         bucket: source.bucket,
         ...request,
       });
-      if (isActiveDialogSource(latestActiveTab(), source)) {
-        await applyOptimisticDelete(source, keys, prefixes);
+      if (closeStaleDeleteDialog(source, attemptId)) {
+        return;
       }
-      setDialog((current) => closeMatchingDeleteDialog(current, source, request));
+      const cleanup = applyOptimisticDelete(source, keys, prefixes);
+      setDialog((current) => closeMatchingDeleteDialog(current, attemptId));
+      await cleanup;
     } catch (error) {
-      if (closeStaleDeleteDialog(source, keys, prefixes)) {
+      if (closeStaleDeleteDialog(source, attemptId)) {
         return;
       }
       const failure = deleteStartFailedStatus(error);
       setDialog((current) =>
-        current.kind === "confirm-delete" ? { ...current, error: failure } : current,
+        isSameDeleteAttempt(current, attemptId) ? { ...current, error: failure } : current,
       );
-      setObjectPage((current) => ({
-        ...current,
-        status: failure,
-      }));
     }
   };
+}
+
+function isSameDeleteAttempt(
+  dialog: ReturnType<ObjectDeleteActionsOptions["latestDialog"]>,
+  attemptId: number,
+): dialog is Extract<
+  ReturnType<ObjectDeleteActionsOptions["latestDialog"]>,
+  { kind: "confirm-delete" }
+> {
+  return dialog.kind === "confirm-delete" && dialog.attemptId === attemptId;
 }

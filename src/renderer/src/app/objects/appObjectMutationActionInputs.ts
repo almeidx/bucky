@@ -1,7 +1,6 @@
 import type { useObjectDeleteActions } from "../../components/browser/object-actions/delete/useObjectDeleteActions.js";
 import type { ObjectRenameActionsOptions } from "../../components/browser/object-actions/rename/objectRenameActionTypes.js";
 import { getDialogState } from "../../state/dialogStore.js";
-import { getInspectorDetails } from "../../state/objectDetailsStore.js";
 import { getObjectPage } from "../../state/objectPageStore.js";
 import { getActiveObjectSelection } from "../../state/objectSelectionStoreSelectors.js";
 import type { AppObjectOperationActionsOptions } from "./appObjectOperationActionTypes.js";
@@ -19,7 +18,6 @@ export function buildOperationDeleteOptions({
   return {
     api,
     latestDialog: getDialogState,
-    latestInspector: getInspectorDetails,
     latestPage: getObjectPage,
     latestSelection: getActiveObjectSelection,
     applySnapshot: snapshotActions.applySnapshot,

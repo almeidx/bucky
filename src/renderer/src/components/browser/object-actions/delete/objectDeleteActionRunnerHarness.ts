@@ -1,9 +1,5 @@
 import { vi } from "vitest";
-import type {
-  BrowseTabState,
-  HeadObjectDetails,
-  ObjectRow,
-} from "../../../../../../shared/types.js";
+import type { BrowseTabState, ObjectRow } from "../../../../../../shared/types.js";
 import type { DialogState, DialogStateUpdater } from "../../../../state/dialogStore.js";
 import type { ObjectPageUpdater } from "../../../../state/objectPageStore.js";
 import {
@@ -26,7 +22,6 @@ export function createHarness(
     activeTab?: BrowseTabState;
     api?: Partial<ObjectDeleteApi>;
     dialog?: DialogState;
-    inspector?: HeadObjectDetails;
     latestActiveTab?: () => BrowseTabState | undefined;
     selectedRows?: ObjectRow[];
   } = {},
@@ -54,7 +49,6 @@ export function createHarness(
     applyOptimisticDelete,
     latestActiveTab,
     latestDialog: () => dialog,
-    latestInspector: () => options.inspector,
     latestSelection: () => ({
       activeTab: active,
       selectedRows: options.selectedRows ?? [objectRow, prefixRow],

@@ -90,16 +90,10 @@ const dialogIdentityCases = [
   {
     name: "delete",
     matches: [
-      () => isSameDeleteDialog(deleteDialog(), source, ["logs/manifest.json"], []),
-      () =>
-        isSameDeleteDialog(
-          { ...deleteDialog(), typed: "logs/manifest.json" },
-          source,
-          ["logs/manifest.json"],
-          [],
-        ),
+      () => isSameDeleteDialog(deleteDialog(), 1),
+      () => isSameDeleteDialog({ ...deleteDialog(), typed: "logs/manifest.json" }, 1),
     ],
-    differs: [],
+    differs: [() => isSameDeleteDialog(deleteDialog(), 2)],
   },
   {
     name: "delete bucket",

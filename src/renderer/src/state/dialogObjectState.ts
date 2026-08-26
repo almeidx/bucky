@@ -1,6 +1,7 @@
 import type { deleteConfirmationPlan } from "../../../shared/modelPlans.js";
 import type {
   CreateObjectKind,
+  DeleteVersioningStatus,
   ObjectRow,
   PresignResult,
   RemoteCopyMode,
@@ -26,11 +27,14 @@ export type CreateObjectDialogState = DialogFeedbackState & {
 
 export type ConfirmDeleteDialogState = DialogFeedbackState & {
   kind: "confirm-delete";
+  attemptId: number;
   keys: string[];
   prefixes: string[];
+  rows: ObjectRow[];
   source: DialogSource;
   plan: ReturnType<typeof deleteConfirmationPlan>;
   typed: string;
+  versioningStatus: DeleteVersioningStatus;
 };
 
 export type RenameDialogState = DialogFeedbackState & {

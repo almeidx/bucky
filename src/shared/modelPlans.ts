@@ -1,5 +1,12 @@
 import { formatBytes, formatCount } from "./modelFormatting.js";
-import type { ConfirmationLevel, DeletePlan, LoadAllEstimate } from "./types.js";
+import type {
+  ConfirmationLevel,
+  DeletePlan,
+  DeletePreviewItem,
+  DeleteVersioningStatus,
+  LoadAllEstimate,
+  ObjectRow,
+} from "./types.js";
 
 export { buildRenamePlan, renameDestinationKeyForRow } from "./modelRenamePlan.js";
 
@@ -23,7 +30,8 @@ export function deleteConfirmationPlan(input: {
   keys: string[];
   prefixes: string[];
   bucket: string;
-  versioned?: boolean;
+  rows?: readonly Pick<ObjectRow, "key" | "type">[];
+  versioningStatus?: DeleteVersioningStatus;
 }): DeletePlan {
   const recursive = input.prefixes.length > 0;
   const count = input.keys.length + input.prefixes.length;
@@ -33,10 +41,9 @@ export function deleteConfirmationPlan(input: {
   } else if (count > 5) {
     level = "count";
   }
-  const examples = [...input.keys, ...input.prefixes].slice(0, 5);
-  const versioningWarning = input.versioned
-    ? "This bucket appears versioned. Delete creates a delete marker and does not purge previous versions."
-    : undefined;
+  const preview = deletePreviewItems(input).slice(0, 5);
+  const versioningStatus = input.versioningStatus ?? "unversioned";
+  const versioningWarning = deleteVersioningWarning(versioningStatus);
   const typedValue = recursive
     ? input.prefixes.length === 1
       ? input.prefixes[0]
@@ -45,15 +52,47 @@ export function deleteConfirmationPlan(input: {
   return {
     level,
     typedValue,
-    examples,
+    objectCount: input.keys.length,
+    prefixCount: input.prefixes.length,
+    preview,
+    remainingCount: Math.max(0, count - preview.length),
+    versioningStatus,
     versioningWarning,
     message:
       level === "typed"
-        ? `Recursive delete will enumerate ${input.prefixes.join(", ")} as it runs; the total is still being discovered. Type ${typedValue === input.bucket ? "the bucket name" : "the exact prefix"} before deleting.`
-        : level === "count"
-          ? `Delete ${formatCount(count)} selected objects?`
-          : count > 1
-            ? `Delete ${formatCount(count)} selected objects?`
-            : `Delete ${examples[0] ?? "selected object"}?`,
+        ? "Review the captured recursive delete request."
+        : "Review the captured delete request.",
   };
+}
+
+function deletePreviewItems(input: {
+  keys: string[];
+  prefixes: string[];
+  rows?: readonly Pick<ObjectRow, "key" | "type">[];
+}): DeletePreviewItem[] {
+  if (input.rows) {
+    return input.rows.map((row) => ({
+      key: row.key,
+      type:
+        row.type === "prefix"
+          ? "Prefix"
+          : row.type === "folder-marker"
+            ? "Folder marker"
+            : "Object",
+    }));
+  }
+  return [
+    ...input.keys.map((key) => ({ key, type: "Object" as const })),
+    ...input.prefixes.map((key) => ({ key, type: "Prefix" as const })),
+  ];
+}
+
+function deleteVersioningWarning(status: DeleteVersioningStatus): string | undefined {
+  if (status === "versioned") {
+    return "This bucket appears versioned. Delete creates a delete marker and does not purge previous versions.";
+  }
+  if (status === "unknown") {
+    return "Bucket versioning could not be checked. Delete may create delete markers and will not purge prior versions.";
+  }
+  return undefined;
 }

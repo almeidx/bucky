@@ -77,14 +77,21 @@ export function regionDialog(
 export function deleteDialog() {
   return {
     kind: "confirm-delete" as const,
+    attemptId: 1,
     keys: ["logs/manifest.json"],
     prefixes: [],
+    rows,
     source,
     typed: "",
+    versioningStatus: "unversioned" as const,
     plan: {
       level: "plain" as const,
       message: "Delete one object?",
-      examples: ["logs/manifest.json"],
+      objectCount: 1,
+      prefixCount: 0,
+      preview: [{ key: "logs/manifest.json", type: "Object" as const }],
+      remainingCount: 0,
+      versioningStatus: "unversioned" as const,
     },
   };
 }

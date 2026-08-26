@@ -33,6 +33,28 @@ async function selectTwoObjectRows(user: User): Promise<void> {
 describe("object delete dialog flow", () => {
   installAppTestHooks();
 
+  it("opens a cancellable checking state before versioning resolves", async () => {
+    const versioning = Promise.withResolvers<string | undefined>();
+    const { api } = await renderWithMockApi({
+      api: { bucketVersioning: vi.fn<BucketVersioning>(() => versioning.promise) },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+
+    await chooseInspectorAction(user, "Delete object");
+
+    const dialog = await screen.findByRole("alertdialog", { name: "Delete" });
+    expect(within(dialog).getByText("Checking bucket versioning…")).toBeInTheDocument();
+    expect(within(dialog).getByLabelText("Checking bucket versioning")).toBeDisabled();
+    expect(within(dialog).getByLabelText("Cancel delete")).toBeEnabled();
+    await user.click(within(dialog).getByLabelText("Cancel delete"));
+    versioning.resolve("Enabled");
+    await versioning.promise;
+
+    expect(api.startDelete).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alertdialog", { name: "Delete" })).not.toBeInTheDocument();
+  });
+
   it.each([
     {
       name: "single-object",
@@ -49,7 +71,7 @@ describe("object delete dialog flow", () => {
         await selectTwoObjectRows(user);
         await user.click(screen.getByLabelText("Delete"));
       },
-      dialogTexts: ["Delete 2 selected objects?", "manifest.json", "README.md"],
+      dialogTexts: ["Review the captured delete request.", "manifest.json", "README.md"],
       keys: ["manifest.json", "README.md"],
     },
   ])(
@@ -84,14 +106,23 @@ describe("object delete dialog flow", () => {
 
       expect(api.bucketVersioning).toHaveBeenCalledWith(connectionId, "example-backups");
       expect(await screen.findByText(/Delete creates a delete marker/u)).toBeInTheDocument();
-      expect(screen.getByText(/the total is still being discovered/u)).toBeInTheDocument();
+      expect(
+        screen.getByText("Prefix contents are discovered during execution."),
+      ).toBeInTheDocument();
       expect(screen.getByLabelText("Confirm delete")).toBeDisabled();
-      await user.type(screen.getByLabelText("Confirmation"), "wrong/");
+      const confirmation = screen.getByLabelText("Confirmation");
+      expect(confirmation).toHaveAttribute("aria-invalid", "false");
+      expect(screen.queryByText("Confirmation does not match.")).not.toBeInTheDocument();
+      await user.type(confirmation, "wrong/");
       expect(screen.getByLabelText("Confirm delete")).toBeDisabled();
+      expect(confirmation).toHaveAttribute("aria-invalid", "true");
+      expect(screen.getByText("Confirmation does not match.")).toBeInTheDocument();
       await user.keyboard("{Enter}");
       expect(api.startDelete).not.toHaveBeenCalled();
-      await user.clear(screen.getByLabelText("Confirmation"));
-      await user.type(screen.getByLabelText("Confirmation"), "configs/");
+      await user.clear(confirmation);
+      expect(confirmation).toHaveAttribute("aria-invalid", "false");
+      expect(screen.queryByText("Confirmation does not match.")).not.toBeInTheDocument();
+      await user.type(confirmation, "configs/");
       expect(screen.getByLabelText("Confirm delete")).toBeEnabled();
       await user.click(screen.getByLabelText("Confirm delete"));
 
@@ -113,7 +144,8 @@ describe("object delete dialog flow", () => {
     await user.click(screen.getByLabelText("Delete"));
 
     expect(api.bucketVersioning).toHaveBeenCalledWith(connectionId, "example-backups");
-    expect(await screen.findByText(/Type the exact prefix before deleting/u)).toBeInTheDocument();
+    expect(await screen.findByText(/Type the exact prefix shown above/u)).toBeInTheDocument();
+    expect(screen.getByText(/Bucket versioning could not be checked/u)).toBeInTheDocument();
     expect(screen.queryByText(/Delete creates a delete marker/u)).not.toBeInTheDocument();
     const typedConfirmation = screen.getByLabelText("Confirmation");
     expect(typedConfirmation).toHaveValue("");
@@ -183,7 +215,10 @@ describe("object delete dialog flow", () => {
     await user.click(screen.getByLabelText("Delete"));
 
     expect(api.bucketVersioning).toHaveBeenCalledWith(connectionId, "example-backups");
-    expect(await screen.findByText(/Type the bucket name before deleting/u)).toBeInTheDocument();
+    expect(await screen.findByText(/Type the bucket name shown above/u)).toBeInTheDocument();
+    expect(
+      screen.getByText("Bucket versioning check complete. Delete is available."),
+    ).toBeInTheDocument();
     const typedConfirmation = screen.getByLabelText("Confirmation");
     expect(typedConfirmation).toHaveValue("");
     expect(screen.getByLabelText("Confirm delete")).toBeDisabled();

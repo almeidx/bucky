@@ -93,12 +93,12 @@ describe("S3 object delete operation", () => {
       {
         key: "first.txt",
         status: "succeeded",
-        message: "Deleted current version.",
+        message: "Delete request completed.",
       },
       {
         key: "second.txt",
         status: "succeeded",
-        message: "Deleted current version.",
+        message: "Delete request completed.",
       },
     ]);
   });
@@ -157,12 +157,12 @@ describe("S3 object delete operation", () => {
       {
         key: " a.txt ",
         status: "succeeded",
-        message: "Deleted current version.",
+        message: "Delete request completed.",
       },
       {
         key: "folder/b.txt",
         status: "succeeded",
-        message: "Deleted current version.",
+        message: "Delete request completed.",
       },
     ]);
     expect(commandName(harness)).toBe("DeleteObjectsCommand");

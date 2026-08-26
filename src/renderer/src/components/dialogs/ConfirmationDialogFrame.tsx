@@ -1,6 +1,8 @@
 import { captureActiveElement } from "./dialogReturnFocus.js";
 import { useRef, type ReactElement, type ReactNode } from "react";
+import { cn } from "#lib/utils";
 import type { DialogStateUpdater } from "../../state/dialogStore.js";
+import { takeCommandPaletteReturnFocus } from "../command/commandPaletteFocusTarget.js";
 import { AlertDialog, AlertDialogContent } from "../ui/alert-dialog.js";
 import type { ConfirmationDialogState } from "./DialogRenderer.types.js";
 
@@ -17,10 +19,13 @@ export function ConfirmationDialogFrame({
 }: ConfirmationDialogFrameProps): ReactElement {
   const contentRef = useRef<HTMLDivElement>(null);
   const returnFocusRef = useRef(captureActiveElement());
+  const commandPaletteReturnFocusRef = useRef(
+    dialog.kind === "confirm-delete" ? takeCommandPaletteReturnFocus() : null,
+  );
 
   return (
     <AlertDialog
-      key={dialog.kind}
+      key={dialog.kind === "confirm-delete" ? `${dialog.kind}:${dialog.attemptId}` : dialog.kind}
       open
       onOpenChange={(open, eventDetails) => {
         if (!open && contentRef.current?.querySelector('[aria-busy="true"]')) {
@@ -34,12 +39,22 @@ export function ConfirmationDialogFrame({
     >
       <AlertDialogContent
         ref={contentRef}
+        className={cn(
+          dialog.kind === "confirm-delete" &&
+            "max-h-[calc(100dvh-2rem)] min-h-0 w-[calc(100dvw-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden",
+        )}
         finalFocus={
-          dialog.kind === "confirm-delete-bucket"
-            ? () => resolveBucketDeleteFinalFocus(dialog.bucket.name, returnFocusRef.current)
-            : dialog.kind === "region-mismatch"
-              ? () => resolveRegionAdoptionFinalFocus(dialog.retryPath, returnFocusRef.current)
-              : undefined
+          dialog.kind === "confirm-delete"
+            ? () =>
+                resolveObjectDeleteFinalFocus(
+                  commandPaletteReturnFocusRef.current,
+                  returnFocusRef.current,
+                )
+            : dialog.kind === "confirm-delete-bucket"
+              ? () => resolveBucketDeleteFinalFocus(dialog.bucket.name, returnFocusRef.current)
+              : dialog.kind === "region-mismatch"
+                ? () => resolveRegionAdoptionFinalFocus(dialog.retryPath, returnFocusRef.current)
+                : undefined
         }
         initialFocus={() =>
           contentRef.current?.querySelector<HTMLElement>("[data-slot='alert-dialog-cancel']")
@@ -49,6 +64,19 @@ export function ConfirmationDialogFrame({
       </AlertDialogContent>
     </AlertDialog>
   );
+}
+
+function resolveObjectDeleteFinalFocus(
+  commandPaletteTarget: HTMLElement | null,
+  initialTarget: HTMLElement | null,
+): HTMLElement | null {
+  if (commandPaletteTarget?.isConnected) {
+    return commandPaletteTarget;
+  }
+  if (initialTarget?.isConnected) {
+    return initialTarget;
+  }
+  return document.querySelector<HTMLElement>("[aria-label='Object list']");
 }
 
 function resolveRegionAdoptionFinalFocus(

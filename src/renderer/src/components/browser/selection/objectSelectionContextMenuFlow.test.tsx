@@ -78,7 +78,7 @@ describe("object selection context-menu flow", () => {
 
     menu = await openRowContextMenu(manifestRow(), 140, 150);
     await user.click(within(menu).getByRole("menuitem", { name: "Delete" }));
-    expect(await screen.findByText("Delete manifest.json?")).toBeInTheDocument();
+    expect(await screen.findByText("Review the captured delete request.")).toBeInTheDocument();
     await user.click(screen.getByLabelText("Confirm delete"));
 
     await waitFor(() =>

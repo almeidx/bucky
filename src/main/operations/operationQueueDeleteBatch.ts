@@ -49,7 +49,7 @@ export function successfulDeleteOutcomes(keys: string[]): DeleteObjectOutcome[] 
   return keys.map((key) => ({
     key,
     status: "succeeded",
-    message: "Deleted current version.",
+    message: "Delete request completed.",
   }));
 }
 

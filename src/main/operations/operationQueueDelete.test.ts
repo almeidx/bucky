@@ -29,7 +29,7 @@ const accessDeniedOutcome = (key: string) => ({
 const deletedOutcome = (key: string) => ({
   key,
   status: "succeeded" as const,
-  message: "Deleted current version.",
+  message: "Delete request completed.",
 });
 
 function startDelete(

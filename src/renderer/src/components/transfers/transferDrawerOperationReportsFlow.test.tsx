@@ -212,7 +212,7 @@ describe("transfer drawer operation report flow", () => {
     const details = Array.from({ length: 9 }, (_item, index) => ({
       key: `prefix/item-${index + 1}.txt`,
       status: "succeeded" as const,
-      message: "Deleted current version.",
+      message: "Delete request completed.",
     }));
     await renderLiveOperationReports([
       operationReport({
@@ -253,7 +253,7 @@ describe("transfer drawer operation report flow", () => {
         {
           key: "old/a.txt",
           status: "succeeded",
-          message: "Deleted current version.",
+          message: "Delete request completed.",
         },
       ],
     });

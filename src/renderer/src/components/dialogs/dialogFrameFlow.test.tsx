@@ -22,7 +22,7 @@ describe("dialog frame flow", () => {
     await chooseInspectorAction(user, "Delete object");
 
     const dialog = await screen.findByRole("alertdialog", { name: "Delete" });
-    expect(within(dialog).getByText("Delete manifest.json?")).toBeInTheDocument();
+    expect(within(dialog).getByText("Review the captured delete request.")).toBeInTheDocument();
     expect(within(dialog).getByLabelText("Confirm delete")).toBeInTheDocument();
     await waitFor(() => expect(within(dialog).getByLabelText("Cancel delete")).toHaveFocus());
 

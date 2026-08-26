@@ -211,6 +211,28 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
       .locator("xpath=ancestor::tr[1]");
     await expect(droppedFolderRow).toBeVisible();
     await expect(droppedFolderRow.getByText("Prefix", { exact: true })).toBeVisible();
+
+    await objectList.getByText("configs", { exact: true }).click();
+    await objectList.focus();
+    await page.keyboard.press("Delete");
+    const deleteDialog = page.getByRole("alertdialog", { name: "Delete" });
+    await expect(deleteDialog).toBeVisible();
+    await expect(deleteDialog.getByRole("button", { name: "Cancel delete" })).toBeFocused();
+    await expect(deleteDialog.getByText("example-backups", { exact: true })).toBeVisible();
+    await expect(
+      deleteDialog.getByText("Prefix contents are discovered during execution."),
+    ).toBeVisible();
+    await expect(deleteDialog.getByText("Prefix", { exact: true })).toBeVisible();
+    await expect(deleteDialog.getByText("configs/", { exact: true })).toBeVisible();
+    const deleteConfirmation = deleteDialog.getByLabel("Confirmation");
+    await expect(deleteConfirmation).toHaveAttribute("aria-invalid", "false");
+    await deleteConfirmation.fill("configs/");
+    await deleteDialog.getByLabel("Confirm delete").click();
+    await expect(deleteDialog).toHaveCount(0);
+    await expect(objectList).toBeFocused();
+    await expect(page.getByRole("article", { exact: true, name: "Delete" })).toContainText(
+      "Delete queued.",
+    );
   } finally {
     await close();
   }
