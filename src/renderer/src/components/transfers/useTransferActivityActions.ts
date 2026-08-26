@@ -1,3 +1,4 @@
+import { useReducer, useState } from "react";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
 import {
   createTransferActivityActions,
@@ -16,9 +17,16 @@ export function useTransferActivityActions({
   api,
   setObjectPage,
 }: TransferActivityActionsOptions): TransferActivityActions {
-  return createTransferActivityActions({
-    api,
-    clipboard: navigator.clipboard,
-    setObjectPage,
-  });
+  const [, renderPendingActions] = useReducer((revision: number) => revision + 1, 0);
+  const [clipboard] = useState(() => navigator.clipboard);
+  const [pendingActionKeys] = useState(() => new Set<string>());
+  return createTransferActivityActions(
+    {
+      api,
+      clipboard,
+      onPendingActionsChange: renderPendingActions,
+      setObjectPage,
+    },
+    pendingActionKeys,
+  );
 }

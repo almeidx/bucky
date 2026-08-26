@@ -12,13 +12,16 @@ export type {
   TransferActivityClipboard,
 } from "./transferActivityActionTypes.js";
 
-export function createTransferActivityActions({
-  api,
-  clipboard,
-  setObjectPage,
-}: TransferActivityActionsOptions): TransferActivityActions {
+export function createTransferActivityActions(
+  { api, clipboard, onPendingActionsChange, setObjectPage }: TransferActivityActionsOptions,
+  pendingActionKeys = new Set<string>(),
+): TransferActivityActions {
+  const runtime = { onPendingActionsChange, pendingActionKeys };
   return {
-    ...createTransferActivityRemoteActions({ api, setObjectPage }),
-    ...createTransferActivityLocalPathActions({ api, clipboard, setObjectPage }),
+    get pendingActionKeys() {
+      return runtime.pendingActionKeys;
+    },
+    ...createTransferActivityRemoteActions({ api, runtime, setObjectPage }),
+    ...createTransferActivityLocalPathActions({ api, clipboard, runtime, setObjectPage }),
   };
 }

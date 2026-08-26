@@ -21,11 +21,24 @@ describe("transfer drawer transfer list flow", () => {
           status: "running",
           connectionId,
           bucket: "example-backups",
-          key: "running-object.bin",
+          key: "running\n\u202e-object.bin",
           bytesDone: 1024,
           bytesTotal: 4096,
           attempts: 1,
           message: "Downloading.",
+        },
+        {
+          id: "transfer_canceling" as TransferId,
+          operationId: "op_canceling" as OperationId,
+          kind: "download",
+          status: "canceling",
+          connectionId,
+          bucket: "example-backups",
+          key: "canceling-object.bin",
+          bytesDone: 8192,
+          bytesTotal: 4096,
+          attempts: 1,
+          message: "Cancel requested.",
         },
         {
           id: "transfer_unknown_size" as TransferId,
@@ -94,40 +107,59 @@ describe("transfer drawer transfer list flow", () => {
       ],
     });
 
-    await screen.findByText("running-object.bin");
+    await screen.findByText("running\\n\\u202e-object.bin");
     const transferLists = document.querySelectorAll(".transfer-list");
-    expect(transferLists).toHaveLength(5);
+    expect(transferLists).toHaveLength(6);
     const transferView = within(
       within(screen.getByRole("region", { name: "Activity" })).getByRole("tabpanel"),
     );
 
     expect(transferLists[0]?.querySelector('[data-slot="item-group"]')).toBeInTheDocument();
-    expect(transferView.getAllByRole("listitem")).toHaveLength(5);
-    expect(transferView.getByText(/Running .* Downloading\./u)).toBeInTheDocument();
+    expect(transferView.getAllByRole("listitem")).toHaveLength(6);
+    expect(
+      transferView.getByText("Download · example-backups · 1.00 KiB of 4.00 KiB"),
+    ).toBeInTheDocument();
     expect(
       transferView.getByRole("progressbar", {
-        name: "Transfer progress for running-object.bin",
+        name: "Transfer progress for running\\n\\u202e-object.bin",
       }),
     ).toHaveAttribute("aria-valuenow", "25");
+    expect(
+      transferView.getByRole("progressbar", {
+        name: "Transfer progress for running\\n\\u202e-object.bin",
+      }),
+    ).toHaveAttribute("aria-valuetext", "1.00 KiB of 4.00 KiB, 25%");
+    expect(
+      transferView.getByRole("progressbar", {
+        name: "Transfer progress for canceling-object.bin",
+      }),
+    ).toHaveAttribute("aria-valuetext", "4.00 KiB of 4.00 KiB, 100%");
     expect(
       transferView.queryByRole("progressbar", {
         name: "Transfer progress for unknown-size.bin",
       }),
     ).not.toBeInTheDocument();
     expect(
-      transferView.getByText(/Running .* 512 B downloaded .* Resolving size\./u),
+      transferView.getByText("Download · example-backups · 512 B downloaded · Resolving size."),
     ).toBeInTheDocument();
     expect(
-      transferView.getByText(/Running .* 768 B uploaded .* Streaming upload\./u),
+      transferView.getByText("Upload · example-backups · 768 B uploaded · Streaming upload."),
     ).toBeInTheDocument();
     expect(transferView.queryByText(/512 B \/ -/u)).not.toBeInTheDocument();
-    expect(transferView.getByText(/Failed .* Network dropped\./u)).toBeInTheDocument();
-    expect(transferView.queryByText(/Succeeded .* Download complete\./u)).not.toBeInTheDocument();
-    expect(transferView.getByText("Queued · 0 B downloaded")).toBeInTheDocument();
-    expect(screen.getByText("4 in progress · 1 needs attention")).toBeInTheDocument();
+    expect(
+      transferView.getByText("Download · example-backups · 3 B of 5 B · Network dropped."),
+    ).toBeInTheDocument();
+    expect(transferView.queryByText(/Download complete\./u)).not.toBeInTheDocument();
+    expect(
+      transferView.getByText("Download · example-backups · 0 B downloaded"),
+    ).toBeInTheDocument();
+    expect(transferView.queryByText("running\n\u202e-object.bin")).not.toBeInTheDocument();
+    expect(screen.getByText("5 in progress · 1 needs attention")).toBeInTheDocument();
 
     await user.click(screen.getByRole("tab", { name: /History/u }));
-    expect(screen.getByText(/Succeeded .* Download complete\./u)).toBeInTheDocument();
+    expect(
+      screen.getByText("Download · example-backups · 2.00 KiB of 2.00 KiB"),
+    ).toBeInTheDocument();
   });
 
   it("keeps every queued transfer accessible in the active list", async () => {

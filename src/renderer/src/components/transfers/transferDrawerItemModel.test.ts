@@ -123,76 +123,112 @@ describe("transfer drawer operation report item model", () => {
 });
 
 describe("transfer drawer transfer item model", () => {
-  it("builds succeeded transfer destination actions", () => {
+  it("builds succeeded download destination actions with an escaped target", () => {
     expect(
       buildTransferItemModel(
         transfer({
           destination: "/tmp/default-downloads/manifest.json",
-          key: "manifest.json",
+          key: " manifest\n\u202e.json ",
           status: "succeeded",
         }),
+        "AWS backup",
       ),
     ).toMatchObject({
       cancelAction: undefined,
-      keyLabel: "manifest.json",
+      keyLabel: "\\u0020manifest\\n\\u202e.json\\u0020",
       localActions: [
         {
-          ariaLabel: "Reveal manifest.json",
-          destination: "/tmp/default-downloads/manifest.json",
-          kind: "reveal",
-          label: "Reveal",
-        },
-        {
-          ariaLabel: "Open manifest.json",
+          ariaLabel:
+            "Open downloaded file for s3://example-backups/\\u0020manifest\\n\\u202e.json\\u0020 from AWS backup",
           destination: "/tmp/default-downloads/manifest.json",
           kind: "open",
           label: "Open",
         },
         {
-          ariaLabel: "Copy local path for manifest.json",
+          ariaLabel:
+            "Reveal downloaded file for s3://example-backups/\\u0020manifest\\n\\u202e.json\\u0020 from AWS backup in folder",
+          destination: "/tmp/default-downloads/manifest.json",
+          kind: "reveal",
+          label: "Reveal in folder",
+        },
+        {
+          ariaLabel:
+            "Copy local path for downloaded file s3://example-backups/\\u0020manifest\\n\\u202e.json\\u0020 from AWS backup",
           destination: "/tmp/default-downloads/manifest.json",
           kind: "copy",
-          label: "Copy",
+          label: "Copy local path",
         },
       ],
+      moreActionsLabel:
+        "More actions for downloaded file s3://example-backups/\\u0020manifest\\n\\u202e.json\\u0020 from AWS backup",
       retryAction: undefined,
       statusLabel: "Succeeded",
-      statusVariant: "default",
+      statusVariant: "outline",
     });
   });
 
-  it("builds transfer cancel, retry, and no-message summaries", () => {
+  it("builds target-specific actions and concise transfer summaries", () => {
     expect(
       buildTransferItemModel(
         transfer({ bytesDone: 12, bytesTotal: undefined, kind: "upload", message: "" }),
+        "AWS backup",
       ),
     ).toMatchObject({
-      cancelAction: { ariaLabel: "Cancel transfer manifest.json" },
+      cancelAction: {
+        ariaLabel: "Cancel upload of s3://example-backups/manifest.json to AWS backup",
+        pendingLabel: "Canceling upload of s3://example-backups/manifest.json to AWS backup",
+      },
       localActions: [],
       retryAction: undefined,
-      summary: "Queued · 12 B uploaded",
+      summary: "Upload · example-backups · 12 B uploaded",
     });
     expect(
-      buildTransferItemModel(transfer({ key: "failed.bin", status: "failed" })).retryAction,
-    ).toEqual({
-      ariaLabel: "Retry failed.bin",
+      buildTransferItemModel(
+        transfer({ attempts: 2, key: "failed.bin", message: "Network dropped.", status: "failed" }),
+      ),
+    ).toMatchObject({
+      retryAction: {
+        ariaLabel: "Retry download of s3://example-backups/failed.bin",
+        pendingLabel: "Retrying download of s3://example-backups/failed.bin",
+      },
+      summary: "Download · example-backups · 3.40 KiB of 3.40 KiB · Attempt 2 · Network dropped.",
     });
+    expect(buildTransferItemModel(transfer({ message: "Queued.", status: "queued" })).summary).toBe(
+      "Download · example-backups · 3.40 KiB of 3.40 KiB",
+    );
+    expect(
+      buildTransferItemModel(transfer({ attempts: 2, message: "Retry queued.", status: "queued" }))
+        .summary,
+    ).toBe("Download · example-backups · 3.40 KiB of 3.40 KiB · Attempt 2");
   });
 
   it.each<{ status: TransferStatus; cancel: boolean; retry: boolean }>([
     { status: "queued", cancel: true, retry: false },
     { status: "running", cancel: true, retry: false },
+    { status: "canceling", cancel: false, retry: false },
     { status: "failed", cancel: false, retry: true },
     { status: "succeeded", cancel: false, retry: false },
-    { status: "canceled", cancel: false, retry: false },
+    { status: "canceled", cancel: false, retry: true },
+    { status: "skipped", cancel: false, retry: false },
   ])("builds transfer cancel and retry visibility for $status", ({ cancel, retry, status }) => {
-    const model = buildTransferItemModel(transfer({ status }));
+    for (const kind of ["download", "upload"] as const) {
+      const model = buildTransferItemModel(transfer({ kind, status }));
 
-    expect(Boolean(model.cancelAction)).toBe(cancel);
-    expect(Boolean(model.retryAction)).toBe(retry);
+      expect(Boolean(model.cancelAction)).toBe(cancel);
+      expect(Boolean(model.retryAction)).toBe(retry);
+    }
   });
 
-  it("omits local actions without both success and a destination", () => {
+  it("limits local actions to succeeded downloads with a destination", () => {
+    expect(
+      buildTransferItemModel(
+        transfer({
+          destination: "/tmp/default-downloads/manifest.json",
+          kind: "upload",
+          status: "succeeded",
+        }),
+      ).localActions,
+    ).toEqual([]);
     expect(
       buildTransferItemModel(transfer({ destination: undefined, status: "succeeded" }))
         .localActions,

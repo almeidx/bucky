@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
+import { toast } from "sonner";
 import type {
   TransferActivityActionApi,
   TransferActivityClipboard,
 } from "./transferActivityActionRunner.js";
 import {
   createTransferActivityActionHarness,
-  flushTransferActivityActions,
   objectPage,
   operationId,
   transferId,
@@ -17,7 +17,7 @@ type HarnessOptions = Parameters<typeof createTransferActivityActionHarness>[0];
 const failureCases: {
   action: string;
   options: () => HarnessOptions;
-  dispatch: (harness: Harness) => void;
+  dispatch: (harness: Harness) => Promise<void>;
   status: string;
 }[] = [
   {
@@ -29,7 +29,7 @@ const failureCases: {
         }),
       },
     }),
-    dispatch: (harness) => harness.actions.onCopyPath("/tmp/downloads/manifest.json"),
+    dispatch: (harness) => harness.actions.onCopyPath(transferId, "/tmp/downloads/manifest.json"),
     status: "Copy local path failed: Clipboard denied.",
   },
   {
@@ -50,10 +50,11 @@ describe("transferActivityActionRunner", () => {
   it("dispatches local path copy, open, and reveal actions", async () => {
     const harness = createTransferActivityActionHarness();
 
-    harness.actions.onCopyPath("/tmp/downloads/manifest.json");
-    harness.actions.onOpen("/tmp/downloads/manifest.json");
-    harness.actions.onReveal("/tmp/downloads/manifest.json");
-    await flushTransferActivityActions();
+    await Promise.all([
+      harness.actions.onCopyPath(transferId, "/tmp/downloads/manifest.json"),
+      harness.actions.onOpen(transferId, "/tmp/downloads/manifest.json"),
+      harness.actions.onReveal(transferId, "/tmp/downloads/manifest.json"),
+    ]);
 
     expect(harness.clipboard.writeText).toHaveBeenCalledWith("/tmp/downloads/manifest.json");
     expect(harness.api.openPath).toHaveBeenCalledWith("/tmp/downloads/manifest.json");
@@ -64,11 +65,12 @@ describe("transferActivityActionRunner", () => {
   it("dispatches transfer and operation cancel/retry actions", async () => {
     const harness = createTransferActivityActionHarness();
 
-    harness.actions.onCancel(transferId);
-    harness.actions.onRetry(transferId);
-    harness.actions.onCancelOperation(operationId);
-    harness.actions.onRetryOperation(operationId);
-    await flushTransferActivityActions();
+    await Promise.all([
+      harness.actions.onCancel(transferId),
+      harness.actions.onRetry(transferId),
+      harness.actions.onCancelOperation(operationId),
+      harness.actions.onRetryOperation(operationId),
+    ]);
 
     expect(harness.api.cancelTransfer).toHaveBeenCalledWith(transferId);
     expect(harness.api.retryTransfer).toHaveBeenCalledWith(transferId);
@@ -78,36 +80,54 @@ describe("transferActivityActionRunner", () => {
   });
 
   it.each(failureCases)(
-    "records $action action failures on the current object page",
+    "reports $action failures without changing the current object page",
     async ({ options, dispatch, status }) => {
       const harness = createTransferActivityActionHarness(options());
+      const errorToast = vi.spyOn(toast, "error");
 
-      dispatch(harness);
-      await flushTransferActivityActions();
+      await dispatch(harness);
 
-      expect(harness.page).toEqual({ ...objectPage(), status });
+      expect(errorToast).toHaveBeenCalledWith(status);
+      expect(harness.page).toEqual(objectPage());
     },
   );
 
   it("ignores duplicate remote actions while the first request is pending", async () => {
     let finishCancel: (() => void) | undefined;
-    const cancelTransfer = vi.fn<TransferActivityActionApi["cancelTransfer"]>(
-      () =>
-        new Promise<void>((resolve) => {
-          finishCancel = resolve;
-        }),
-    );
+    const cancelTransfer = vi
+      .fn<TransferActivityActionApi["cancelTransfer"]>()
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            finishCancel = resolve;
+          }),
+      )
+      .mockResolvedValue(undefined);
     const harness = createTransferActivityActionHarness({ api: { cancelTransfer } });
 
-    harness.actions.onCancel(transferId);
-    harness.actions.onCancel(transferId);
+    const firstCancel = harness.actions.onCancel(transferId);
+    const duplicateCancel = harness.actions.onCancel(transferId);
 
     expect(cancelTransfer).toHaveBeenCalledOnce();
+    expect(harness.actions.pendingActionKeys).toContain(`transfer:${transferId}:cancel`);
 
     finishCancel?.();
-    await flushTransferActivityActions();
-    harness.actions.onCancel(transferId);
+    await Promise.all([firstCancel, duplicateCancel]);
+    await harness.actions.onCancel(transferId);
 
     expect(cancelTransfer).toHaveBeenCalledTimes(2);
+    expect(harness.actions.pendingActionKeys).toHaveLength(0);
+  });
+
+  it("confirms copy success without announcing open or reveal success", async () => {
+    const harness = createTransferActivityActionHarness();
+    const successToast = vi.spyOn(toast, "success");
+
+    await harness.actions.onCopyPath(transferId, "/tmp/downloads/manifest.json");
+    await harness.actions.onOpen(transferId, "/tmp/downloads/manifest.json");
+    await harness.actions.onReveal(transferId, "/tmp/downloads/manifest.json");
+
+    expect(successToast).toHaveBeenCalledOnce();
+    expect(successToast).toHaveBeenCalledWith("Local path copied");
   });
 });

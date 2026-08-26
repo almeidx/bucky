@@ -1,7 +1,7 @@
 /* @vitest-environment happy-dom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
@@ -64,6 +64,16 @@ const failedDownload = (id: string): TransferItem =>
     message: "Network dropped.",
   });
 
+const canceledDownload = (id: string): TransferItem =>
+  downloadTransfer({
+    id,
+    status: "canceled",
+    key: "canceled-object.bin",
+    bytesDone: 1024,
+    bytesTotal: 4096,
+    message: "Canceled.",
+  });
+
 const succeededDownload = (): TransferItem =>
   downloadTransfer({
     id: "transfer_done",
@@ -88,15 +98,26 @@ const transferActionCases: TransferActionCase[] = [
     method: "cancelTransfer",
     transfers: () => [queuedDownload("transfer_queued"), runningDownload("transfer_running")],
     clicks: [
-      { label: "Cancel transfer queued-object.bin", id: "transfer_queued" },
-      { label: "Cancel transfer running-object.bin", id: "transfer_running" },
+      {
+        label: "Cancel download of s3://example-backups/queued-object.bin from AWS",
+        id: "transfer_queued",
+      },
+      {
+        label: "Cancel download of s3://example-backups/running-object.bin from AWS",
+        id: "transfer_running",
+      },
     ],
   },
   {
     action: "retry",
     method: "retryTransfer",
     transfers: () => [failedDownload("transfer_failed")],
-    clicks: [{ label: "Retry manifest.json", id: "transfer_failed" }],
+    clicks: [
+      {
+        label: "Retry download of s3://example-backups/manifest.json from AWS",
+        id: "transfer_failed",
+      },
+    ],
   },
 ];
 
@@ -115,8 +136,9 @@ const transferFailureCases: TransferFailureCase[] = [
     action: "cancel",
     method: "cancelTransfer",
     id: "transfer_cancel_failed",
-    label: "Cancel transfer running-object.bin",
-    status: "Cancel transfer failed: Cancel context expired.",
+    label: "Cancel download of s3://example-backups/running-object.bin from AWS",
+    status:
+      "Cancel download of s3://example-backups/running-object.bin from AWS failed: Cancel context expired.",
     transfer: () => runningDownload("transfer_cancel_failed"),
     failingApi: () => ({
       cancelTransfer: vi.fn(async () => {
@@ -128,8 +150,9 @@ const transferFailureCases: TransferFailureCase[] = [
     action: "retry",
     method: "retryTransfer",
     id: "transfer_retry_failed",
-    label: "Retry manifest.json",
-    status: "Retry transfer failed: Partial file missing.",
+    label: "Retry download of s3://example-backups/manifest.json from AWS",
+    status:
+      "Retry download of s3://example-backups/manifest.json from AWS failed: Partial file missing.",
     transfer: () => failedDownload("transfer_retry_failed"),
     failingApi: () => ({
       retryTransfer: vi.fn(async () => {
@@ -191,7 +214,7 @@ describe("transfer drawer actions flow", () => {
   );
 
   it.each(transferFailureCases)(
-    "surfaces failed transfer $action actions in the browser status",
+    "surfaces failed transfer $action actions without overwriting browser status",
     async ({ method, id, label, status, transfer, failingApi }) => {
       const unhandled: unknown[] = [];
       const onUnhandled = (reason: unknown): void => {
@@ -204,10 +227,13 @@ describe("transfer drawer actions flow", () => {
       const user = userEvent.setup();
       process.on("unhandledRejection", onUnhandled);
       try {
-        await user.click(await screen.findByLabelText(label));
+        const action = await screen.findByLabelText(label);
+        const browserStatus = screen.getByLabelText("Browser status").textContent;
+        await user.click(action);
 
         expect(api[method]).toHaveBeenCalledWith(id);
         expect(await screen.findByText(status)).toBeInTheDocument();
+        expect(screen.getByLabelText("Browser status")).toHaveTextContent(browserStatus ?? "");
         await nextTick();
         expect(unhandled).toEqual([]);
       } finally {
@@ -215,6 +241,21 @@ describe("transfer drawer actions flow", () => {
       }
     },
   );
+
+  it("retries a canceled transfer from history", async () => {
+    const { api } = await renderWithMockApi({
+      transfers: [canceledDownload("transfer_canceled")],
+    });
+    const user = userEvent.setup();
+
+    await user.click(
+      await screen.findByLabelText(
+        "Retry download of s3://example-backups/canceled-object.bin from AWS",
+      ),
+    );
+
+    expect(api.retryTransfer).toHaveBeenCalledWith("transfer_canceled");
+  });
 
   it.each(operationCancelCases)(
     "cancels a $status operation from the transfer drawer report",
@@ -406,19 +447,28 @@ describe("transfer drawer actions flow", () => {
     expect(screen.queryByLabelText("Retry rename operation")).not.toBeInTheDocument();
   });
 
-  it("offers completed download open, reveal, and copy path actions", async () => {
+  it("offers direct Open and grouped secondary actions for completed downloads", async () => {
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
     const { api } = await renderWithMockApi({ transfers: [succeededDownload()] });
     const user = userEvent.setup();
-    const writeText = vi.spyOn(navigator.clipboard, "writeText");
 
-    await screen.findByLabelText("Reveal manifest.json");
-    await user.click(screen.getByLabelText("Reveal manifest.json"));
-    await user.click(screen.getByLabelText("Open manifest.json"));
-    await user.click(screen.getByLabelText("Copy local path for manifest.json"));
+    const openLabel = "Open downloaded file for s3://example-backups/manifest.json from AWS";
+    const moreLabel =
+      "More actions for downloaded file s3://example-backups/manifest.json from AWS";
+    const revealLabel =
+      "Reveal downloaded file for s3://example-backups/manifest.json from AWS in folder";
+    const copyLabel =
+      "Copy local path for downloaded file s3://example-backups/manifest.json from AWS";
+    await user.click(await screen.findByLabelText(moreLabel));
+    const copyItem = await screen.findByRole("menuitem", { name: copyLabel });
+    const menuGroup = copyItem.closest('[data-slot="dropdown-menu-group"]');
+    expect(menuGroup).toContainElement(screen.getByRole("menuitem", { name: revealLabel }));
+    await user.click(copyItem);
+    await user.click(screen.getByLabelText(openLabel));
 
-    expect(api.revealPath).toHaveBeenCalledWith("/tmp/default-downloads/manifest.json");
     expect(api.openPath).toHaveBeenCalledWith("/tmp/default-downloads/manifest.json");
     expect(writeText).toHaveBeenCalledWith("/tmp/default-downloads/manifest.json");
+    expect(await screen.findByText("Local path copied")).toBeInTheDocument();
   });
 
   it("surfaces completed download local action failures", async () => {
@@ -441,25 +491,185 @@ describe("transfer drawer actions flow", () => {
       transfers: [succeededDownload()],
     });
     const user = userEvent.setup();
-    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(
-      new Error("Clipboard denied."),
-    );
-
-    await screen.findByLabelText("Reveal manifest.json");
-    await user.click(screen.getByLabelText("Open manifest.json"));
+    const openLabel = "Open downloaded file for s3://example-backups/manifest.json from AWS";
+    const moreLabel =
+      "More actions for downloaded file s3://example-backups/manifest.json from AWS";
+    const revealLabel =
+      "Reveal downloaded file for s3://example-backups/manifest.json from AWS in folder";
+    const openButton = await screen.findByLabelText(openLabel);
+    const browserStatus = screen.getByLabelText("Browser status").textContent;
+    await user.click(openButton);
 
     expect(
       await screen.findByText("Open local path failed: Portal denied local file access."),
     ).toBeInTheDocument();
+    expect(screen.getByLabelText("Browser status")).toHaveTextContent(browserStatus ?? "");
 
-    await user.click(screen.getByLabelText("Reveal manifest.json"));
+    await user.click(screen.getByLabelText(moreLabel));
+    await user.click(await screen.findByRole("menuitem", { name: revealLabel }));
     expect(
       await screen.findByText("Reveal local path failed: Portal request failed."),
     ).toBeInTheDocument();
+  });
 
-    await user.click(screen.getByLabelText("Copy local path for manifest.json"));
+  it("keeps a pending transfer action mounted across byte updates and suppresses repeats", async () => {
+    let finishCancel: (() => void) | undefined;
+    const cancelTransfer = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finishCancel = resolve;
+        }),
+    );
+    const transfer = runningDownload("transfer_pending");
+    const { api } = await renderWithMockApi({ api: { cancelTransfer }, transfers: [transfer] });
+    const user = userEvent.setup();
+    const cancelLabel = "Cancel download of s3://example-backups/running-object.bin from AWS";
+
+    await user.click(await screen.findByLabelText(cancelLabel));
+
+    const pendingButton = screen.getByLabelText(
+      "Canceling download of s3://example-backups/running-object.bin from AWS",
+    );
+    expect(pendingButton).toBeDisabled();
+    expect(pendingButton.querySelector('[data-slot="spinner"]')).toBeInTheDocument();
+    const { setTransfers } = await import("../../state/transferActivityStore.js");
+    act(() =>
+      setTransfers([
+        { ...transfer, bytesDone: 2048, message: "Cancel requested.", status: "canceling" },
+      ]),
+    );
     expect(
-      await screen.findByText("Copy local path failed: Clipboard denied."),
-    ).toBeInTheDocument();
+      screen.getByLabelText(
+        "Canceling download of s3://example-backups/running-object.bin from AWS",
+      ),
+    ).toBe(pendingButton);
+    fireEvent.click(pendingButton);
+    expect(api.cancelTransfer).toHaveBeenCalledOnce();
+
+    finishCancel?.();
+    await waitFor(() =>
+      expect(
+        screen.queryByLabelText(
+          "Canceling download of s3://example-backups/running-object.bin from AWS",
+        ),
+      ).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole("tab", { name: /Active/u })).toHaveFocus();
+  });
+
+  it("keeps Retry mounted through a queued native update, then focuses its replacement", async () => {
+    let finishRetry: (() => void) | undefined;
+    const retryTransfer = vi.fn<BuckyApi["retryTransfer"]>(
+      () =>
+        new Promise((resolve) => {
+          finishRetry = () =>
+            resolve(
+              operationReport({ id: "op_retry_pending", kind: "download", status: "queued" }),
+            );
+        }),
+    );
+    const transfer = failedDownload("transfer_pending_retry");
+    await renderWithMockApi({ api: { retryTransfer }, transfers: [transfer] });
+    const user = userEvent.setup();
+    const retryLabel = "Retry download of s3://example-backups/manifest.json from AWS";
+    const pendingRetryLabel = "Retrying download of s3://example-backups/manifest.json from AWS";
+
+    const retryButton = await screen.findByLabelText(retryLabel);
+    await user.click(retryButton);
+    const pendingButton = screen.getByLabelText(pendingRetryLabel);
+    const { setTransfers } = await import("../../state/transferActivityStore.js");
+    act(() =>
+      setTransfers([{ ...transfer, attempts: 2, message: "Retry queued.", status: "queued" }]),
+    );
+
+    expect(screen.getByLabelText(pendingRetryLabel)).toBe(pendingButton);
+    expect(pendingButton).toBeDisabled();
+    expect(pendingButton.querySelector('[data-slot="spinner"]')).toBeInTheDocument();
+
+    finishRetry?.();
+    await waitFor(() => expect(screen.queryByLabelText(pendingRetryLabel)).not.toBeInTheDocument());
+    expect(
+      screen.getByLabelText("Cancel download of s3://example-backups/manifest.json from AWS"),
+    ).toHaveFocus();
+  });
+
+  it("disables competing completed-download controls while Open is pending", async () => {
+    let finishOpen: (() => void) | undefined;
+    const openPath = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finishOpen = resolve;
+        }),
+    );
+    await renderWithMockApi({ api: { openPath }, transfers: [succeededDownload()] });
+    const user = userEvent.setup();
+
+    await user.click(
+      await screen.findByLabelText(
+        "Open downloaded file for s3://example-backups/manifest.json from AWS",
+      ),
+    );
+
+    expect(
+      screen.getByLabelText(
+        "Opening downloaded file for s3://example-backups/manifest.json from AWS",
+      ),
+    ).toBeDisabled();
+    expect(
+      screen.getByLabelText(
+        "More actions for downloaded file s3://example-backups/manifest.json from AWS",
+      ),
+    ).toBeDisabled();
+
+    finishOpen?.();
+    await waitFor(() =>
+      expect(
+        screen.getByLabelText(
+          "Open downloaded file for s3://example-backups/manifest.json from AWS",
+        ),
+      ).toBeEnabled(),
+    );
+  });
+
+  it("keeps a pending secondary action mounted and restores menu-trigger focus", async () => {
+    let finishCopy: (() => void) | undefined;
+    const writeText = vi.spyOn(navigator.clipboard, "writeText").mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finishCopy = resolve;
+        }),
+    );
+    await renderWithMockApi({ transfers: [succeededDownload()] });
+    const user = userEvent.setup();
+    const moreLabel =
+      "More actions for downloaded file s3://example-backups/manifest.json from AWS";
+    const copyLabel =
+      "Copy local path for downloaded file s3://example-backups/manifest.json from AWS";
+    const pendingCopyLabel =
+      "Copying local path for downloaded file s3://example-backups/manifest.json from AWS";
+
+    const moreButton = await screen.findByLabelText(moreLabel);
+    moreButton.focus();
+    await user.keyboard("{Enter}");
+    await screen.findByRole("menuitem", { name: copyLabel });
+    await user.keyboard("{Escape}");
+    expect(moreButton).toHaveFocus();
+    expect(writeText).not.toHaveBeenCalled();
+
+    await user.keyboard("{Enter}");
+    const copyItem = await screen.findByRole("menuitem", { name: copyLabel });
+    copyItem.focus();
+    await user.keyboard("{Enter}");
+
+    const pendingItem = await screen.findByRole("menuitem", { name: pendingCopyLabel });
+    expect(pendingItem).toHaveAttribute("aria-disabled", "true");
+    expect(pendingItem.querySelector('[data-slot="spinner"]')).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: pendingCopyLabel })).toBeDisabled();
+    fireEvent.click(pendingItem);
+    expect(writeText).toHaveBeenCalledOnce();
+
+    finishCopy?.();
+    await waitFor(() => expect(screen.getByLabelText(moreLabel)).toBeEnabled());
+    expect(moreButton).toHaveFocus();
   });
 });

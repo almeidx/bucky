@@ -1,5 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, type ReactElement } from "react";
-import { useRendererTransferDrawerOpen } from "../../state/rendererSnapshotStore.js";
+import { useEffect, useLayoutEffect, useMemo, useRef, type ReactElement } from "react";
+import {
+  useRendererConnections,
+  useRendererTransferDrawerOpen,
+} from "../../state/rendererSnapshotStore.js";
 import { useTransferReports, useTransfers } from "../../state/transferActivityStore.js";
 import { TransferDrawer } from "../transfers/TransferDrawer.js";
 import { TransferActivityAnnouncer } from "../transfers/TransferActivityAnnouncer.js";
@@ -14,10 +17,15 @@ export function WorkspaceTransferDrawer({
   actions,
 }: WorkspaceTransferDrawerProps): ReactElement | null {
   const open = useRendererTransferDrawerOpen();
+  const connections = useRendererConnections();
   const transfers = useTransfers();
   const reports = useTransferReports();
   const focusWasInDrawerRef = useRef(false);
   const previousOpenRef = useRef(open);
+  const connectionDisplayNames = useMemo(
+    () => new Map(connections.map((connection) => [connection.id, connection.displayName])),
+    [connections],
+  );
 
   useLayoutEffect(() => {
     const wasOpen = previousOpenRef.current;
@@ -48,6 +56,7 @@ export function WorkspaceTransferDrawer({
     <>
       <TransferActivityAnnouncer reports={reports} transfers={transfers} />
       <TransferDrawer
+        connectionDisplayNames={connectionDisplayNames}
         open={open}
         transfers={transfers}
         reports={reports}

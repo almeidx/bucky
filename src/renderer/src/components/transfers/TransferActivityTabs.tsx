@@ -1,4 +1,5 @@
 import { Fragment, type ReactElement } from "react";
+import type { TransferItem } from "../../../../shared/types.js";
 import { Badge } from "../ui/badge.js";
 import { Empty, EmptyHeader, EmptyTitle } from "../ui/empty.js";
 import { ScrollArea } from "../ui/scroll-area.js";
@@ -18,6 +19,7 @@ import type {
 
 interface TransferActivityPanelsProps
   extends TransferDrawerOperationActions, TransferDrawerTransferActions {
+  connectionDisplayNames: ReadonlyMap<TransferItem["connectionId"], string>;
   sections: TransferActivitySections;
 }
 
@@ -47,7 +49,9 @@ export function TransferActivityTabList({
 }
 
 export function TransferActivityPanels({
+  connectionDisplayNames,
   sections,
+  pendingActionKeys,
   onCancel,
   onCancelOperation,
   onCopyPath,
@@ -59,7 +63,9 @@ export function TransferActivityPanels({
   return (
     <>
       <TransferActivityPanel
+        connectionDisplayNames={connectionDisplayNames}
         section={sections.active}
+        pendingActionKeys={pendingActionKeys}
         value="active"
         onCancel={onCancel}
         onCancelOperation={onCancelOperation}
@@ -70,7 +76,9 @@ export function TransferActivityPanels({
         onRetryOperation={onRetryOperation}
       />
       <TransferActivityPanel
+        connectionDisplayNames={connectionDisplayNames}
         section={sections.history}
+        pendingActionKeys={pendingActionKeys}
         value="history"
         onCancel={onCancel}
         onCancelOperation={onCancelOperation}
@@ -86,13 +94,16 @@ export function TransferActivityPanels({
 
 interface TransferActivityPanelProps
   extends TransferDrawerOperationActions, TransferDrawerTransferActions {
+  connectionDisplayNames: TransferActivityPanelsProps["connectionDisplayNames"];
   section: TransferActivitySection;
   value: TransferActivityTab;
 }
 
 function TransferActivityPanel({
+  connectionDisplayNames,
   section,
   value,
+  pendingActionKeys,
   onCancel,
   onCancelOperation,
   onCopyPath,
@@ -122,7 +133,9 @@ function TransferActivityPanel({
                     />
                   )}
                   <TransferList
+                    connectionDisplayNames={connectionDisplayNames}
                     transfers={group.transfers}
+                    pendingActionKeys={pendingActionKeys}
                     onCancel={onCancel}
                     onCopyPath={onCopyPath}
                     onOpen={onOpen}

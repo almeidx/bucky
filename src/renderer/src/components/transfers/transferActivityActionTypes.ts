@@ -2,6 +2,15 @@ import type { BuckyApi } from "../../../../preload/api.js";
 import type { OperationReport, TransferItem } from "../../../../shared/types.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
 
+export type TransferRowActionKind = "cancel" | "copy" | "open" | "retry" | "reveal";
+
+export function transferRowActionKey(
+  id: TransferItem["id"],
+  action: TransferRowActionKind,
+): string {
+  return `transfer:${id}:${action}`;
+}
+
 export type TransferActivityActionApi = Pick<
   BuckyApi,
   | "cancelOperation"
@@ -19,15 +28,17 @@ export interface TransferActivityClipboard {
 export interface TransferActivityActionsOptions {
   api: TransferActivityActionApi;
   clipboard: TransferActivityClipboard;
+  onPendingActionsChange?(pendingActionKeys: ReadonlySet<string>): void;
   setObjectPage(update: ObjectPageUpdater): void;
 }
 
 export interface TransferActivityActions {
-  onCancel(id: TransferItem["id"]): void;
-  onCancelOperation(id: OperationReport["id"]): void;
-  onCopyPath(path: string): void;
-  onOpen(path: string): void;
-  onReveal(path: string): void;
-  onRetry(id: TransferItem["id"]): void;
-  onRetryOperation(id: OperationReport["id"]): void;
+  readonly pendingActionKeys: ReadonlySet<string>;
+  onCancel(id: TransferItem["id"], failureLabel?: string): Promise<void>;
+  onCancelOperation(id: OperationReport["id"]): Promise<void>;
+  onCopyPath(id: TransferItem["id"], path: string): Promise<void>;
+  onOpen(id: TransferItem["id"], path: string): Promise<void>;
+  onReveal(id: TransferItem["id"], path: string): Promise<void>;
+  onRetry(id: TransferItem["id"], failureLabel?: string): Promise<void>;
+  onRetryOperation(id: OperationReport["id"]): Promise<void>;
 }
