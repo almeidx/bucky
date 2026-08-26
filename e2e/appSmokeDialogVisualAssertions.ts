@@ -49,5 +49,5 @@ export async function expectConnectionDialogLayout(dialog: Locator): Promise<voi
 export async function expectUploadDropHint(page: Page): Promise<void> {
   const hint = page.getByRole("status").filter({ hasText: "Drop files or folders to upload" });
   await expect(hint).toContainText("Drop files or folders to upload");
-  await expect(hint.locator("[data-slot='alert']")).toBeVisible();
+  await expect(hint).toBeVisible();
 }

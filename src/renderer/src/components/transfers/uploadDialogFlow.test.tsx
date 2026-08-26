@@ -32,18 +32,29 @@ describe("upload dialog flow", () => {
       },
     });
 
-    await user.click(screen.getByLabelText("Upload files or folders"));
+    const opener = screen.getByLabelText("Upload files or folders");
+    await user.click(opener);
     const dialog = await screen.findByRole("dialog", { name: uploadDialogName });
     expect(within(dialog).getByText(/1 local item/u)).toBeInTheDocument();
     expect(within(dialog).getByText("/tmp/README.md")).toBeInTheDocument();
+    expect(within(dialog).getByText("File → s3://example-backups/README.md")).toBeInTheDocument();
     const conflictPolicy = within(dialog).getByLabelText("Remote conflict policy");
 
     expect(
       within(dialog).getByText("Remote conflict policy", { selector: "label" }),
     ).toHaveAttribute("for", "upload-remote-conflict-policy");
     expect(conflictPolicy).toBeInstanceOf(HTMLSelectElement);
+    expect(conflictPolicy).toHaveFocus();
+    expect(
+      within(dialog).getByText("Existing remote files with the same key are replaced."),
+    ).toBeInTheDocument();
 
     await user.selectOptions(conflictPolicy, "skip");
+    expect(
+      within(dialog).getByText(
+        "Existing remote files are left unchanged; non-conflicting files continue.",
+      ),
+    ).toBeInTheDocument();
     await user.click(within(dialog).getByLabelText("Start upload"));
 
     await waitFor(() =>
@@ -58,6 +69,7 @@ describe("upload dialog flow", () => {
     expect(api.chooseUploadPaths).toHaveBeenCalledOnce();
     expect(screen.queryByRole("dialog", { name: uploadDialogName })).not.toBeInTheDocument();
     expect(screen.getByText("Upload queued.")).toBeInTheDocument();
+    expect(opener).toHaveFocus();
   });
 
   it("adds picker uploads under slash-terminated prefixes optimistically", async () => {
@@ -152,7 +164,8 @@ describe("upload dialog flow", () => {
     expect(within(dialog).getByText(/8 local items/u)).toBeInTheDocument();
     expect(within(dialog).getByText("/tmp/site/root")).toBeInTheDocument();
     expect(within(dialog).getByText("/tmp/site/tests")).toBeInTheDocument();
-    expect(within(dialog).getByText("2 more item(s)")).toBeInTheDocument();
+    expect(within(dialog).getByText(/2 files and 6 folders/u)).toBeInTheDocument();
+    expect(within(dialog).getByText("2 additional items not shown.")).toBeInTheDocument();
     expect(within(dialog).queryByText("/tmp/site/docs")).not.toBeInTheDocument();
     expect(within(dialog).queryByText("/tmp/site/fixtures")).not.toBeInTheDocument();
   });
@@ -175,10 +188,11 @@ describe("upload dialog flow", () => {
     expect(screen.queryByRole("dialog", { name: uploadDialogName })).toBeNull();
   });
 
-  it("surfaces upload start failures without closing the dialog", async () => {
-    const startUpload = vi.fn(async () => {
-      throw new Error("Upload queue unavailable.");
-    });
+  it("keeps the same target and policy available for retry after upload start failure", async () => {
+    const startUpload = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("Upload queue unavailable."))
+      .mockResolvedValueOnce(makeOperationReport("op_upload", "upload"));
     const { api, user } = await renderUploadReady({
       api: {
         chooseUploadPaths: vi.fn(async () => [{ path: "/tmp/site", kind: "directory" as const }]),
@@ -188,6 +202,7 @@ describe("upload dialog flow", () => {
 
     await user.click(screen.getByLabelText("Upload files or folders"));
     const dialog = await screen.findByRole("dialog", { name: uploadDialogName });
+    await user.selectOptions(within(dialog).getByLabelText("Remote conflict policy"), "skip");
     await user.click(within(dialog).getByLabelText("Start upload"));
 
     await waitFor(() =>
@@ -196,13 +211,61 @@ describe("upload dialog flow", () => {
         bucket: "example-backups",
         prefix: "",
         paths: ["/tmp/site"],
-        conflictPolicy: "overwrite",
+        conflictPolicy: "skip",
       }),
     );
     const alert = await within(dialog).findByRole("alert", { name: "Action failed" });
     expect(alert).toHaveTextContent("Upload start failed: Upload queue unavailable.");
     expect(screen.queryByText("Upload queued.")).not.toBeInTheDocument();
     expect(api.chooseUploadPaths).toHaveBeenCalledOnce();
+    expect(within(dialog).getByLabelText("Remote conflict policy")).toHaveValue("skip");
+    expect(within(dialog).getByLabelText("Remote conflict policy")).toBeEnabled();
+    expect(within(dialog).getByLabelText("Start upload")).toHaveFocus();
+
+    await user.click(within(dialog).getByLabelText("Start upload"));
+
+    await waitFor(() => expect(startUpload).toHaveBeenCalledTimes(2));
+    expect(startUpload).toHaveBeenLastCalledWith({
+      connectionId,
+      bucket: "example-backups",
+      prefix: "",
+      paths: ["/tmp/site"],
+      conflictPolicy: "skip",
+    });
+    expect(screen.queryByRole("dialog", { name: uploadDialogName })).not.toBeInTheDocument();
+    expect(api.chooseUploadPaths).toHaveBeenCalledOnce();
+  });
+
+  it("shows and blocks duplicate derived upload destinations", async () => {
+    const startUpload = vi.fn(async () => makeOperationReport("op_upload", "upload"));
+    const { user } = await renderUploadReady({
+      state: { prefix: "reports" },
+      api: {
+        chooseUploadPaths: vi.fn(async () => [
+          { path: "/workspace/alpha/report.csv", kind: "file" as const },
+          { path: "/workspace/beta/report.csv", kind: "file" as const },
+        ]),
+        startUpload,
+      },
+    });
+
+    await user.click(screen.getByLabelText("Upload files or folders"));
+    const dialog = await screen.findByRole("dialog", { name: uploadDialogName });
+    const alert = within(dialog).getByRole("alert", { name: "Duplicate upload destinations" });
+
+    expect(alert).toHaveTextContent("s3://example-backups/reports/report.csv");
+    expect(alert).toHaveTextContent("File: /workspace/alpha/report.csv");
+    expect(alert).toHaveTextContent("File: /workspace/beta/report.csv");
+    expect(alert).toHaveTextContent(
+      "Cancel this review, then select only one local root for each destination.",
+    );
+    expect(within(dialog).getByLabelText("Start upload")).toBeDisabled();
+    expect(within(dialog).getByLabelText("Remote conflict policy")).toBeDisabled();
+    await waitFor(() =>
+      expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveFocus(),
+    );
+    await user.keyboard("{Enter}");
+    expect(startUpload).not.toHaveBeenCalled();
   });
 
   it("opens upload dialogs from keyboard, native menu, and command palette commands", async () => {

@@ -11,7 +11,12 @@ import {
   runUploadRequestAction,
   type UploadRequestActionApi,
 } from "./uploadRequestActionRunner.js";
-import { createUploadStaleGuards } from "./uploadStaleGuards.js";
+import {
+  createUploadRequestSequence,
+  type UploadRequestSequence,
+  type UploadRequestTicket,
+} from "./uploadRequestSequence.js";
+import { createUploadStaleGuards, type UploadStaleGuards } from "./uploadStaleGuards.js";
 
 export type UploadActionRunnerApi = UploadRequestActionApi & UploadConfirmActionApi;
 
@@ -19,19 +24,27 @@ interface UploadActionRunnerOptions {
   api: UploadActionRunnerApi;
   latestActiveTab(): BrowseTabState | undefined;
   latestDialog(): DialogState;
+  requestSequence?: UploadRequestSequence;
   setDialog(update: DialogStateUpdater): void;
   setObjectPage(update: ObjectPageUpdater): void;
 }
 
 export interface UploadActionRunner {
   confirmUpload(): Promise<void>;
-  requestUpload(entries?: LocalUploadEntry[], source?: DialogSource): Promise<void>;
+  requestUpload(
+    entries?: LocalUploadEntry[],
+    source?: DialogSource,
+    request?: UploadRequestTicket,
+  ): Promise<void>;
+  requestSequence: UploadRequestSequence;
+  staleGuards: UploadStaleGuards;
 }
 
 export function createUploadActionRunner({
   api,
   latestActiveTab,
   latestDialog,
+  requestSequence = createUploadRequestSequence(),
   setDialog,
   setObjectPage,
 }: UploadActionRunnerOptions): UploadActionRunner {
@@ -44,13 +57,18 @@ export function createUploadActionRunner({
   async function requestUpload(
     entries?: LocalUploadEntry[],
     source = dialogSourceFromTab(latestActiveTab()),
+    request?: UploadRequestTicket,
   ): Promise<void> {
+    if (!source) {
+      return;
+    }
     await runUploadRequestAction({
       api,
       entries,
+      request: request ?? requestSequence.begin(source),
+      requestSequence,
       setDialog,
       setObjectPage,
-      source,
       staleGuards,
     });
   }
@@ -69,5 +87,7 @@ export function createUploadActionRunner({
   return {
     confirmUpload,
     requestUpload,
+    requestSequence,
+    staleGuards,
   };
 }

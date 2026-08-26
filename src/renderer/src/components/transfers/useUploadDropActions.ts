@@ -5,13 +5,21 @@ import type { DialogSource } from "../../state/dialogSources.js";
 import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
 import { uploadDragLeavePlan, uploadDragOverPlan, uploadDropPlan } from "./uploadDropState.js";
 import { createUploadDropRunner, type UploadDropApi } from "./uploadDropRunner.js";
+import type { UploadRequestSequence, UploadRequestTicket } from "./uploadRequestSequence.js";
+import type { UploadStaleGuards } from "./uploadStaleGuards.js";
 
 interface UploadDropActionsOptions {
   latestActiveTab(): BrowseTabState | undefined;
   api: UploadDropApi;
-  requestUpload(entries?: LocalUploadEntry[], source?: DialogSource): Promise<void>;
+  requestSequence: UploadRequestSequence;
+  requestUpload(
+    entries?: LocalUploadEntry[],
+    source?: DialogSource,
+    request?: UploadRequestTicket,
+  ): Promise<void>;
   setDraggingUpload(update: boolean): void;
   setObjectPage(update: ObjectPageUpdater): void;
+  staleGuards: UploadStaleGuards;
 }
 
 export interface UploadDropActions {
@@ -24,13 +32,17 @@ export function useUploadDropActions({
   latestActiveTab,
   api,
   requestUpload,
+  requestSequence,
   setDraggingUpload,
   setObjectPage,
+  staleGuards,
 }: UploadDropActionsOptions): UploadDropActions {
   const dropRunner = createUploadDropRunner({
     api,
+    requestSequence,
     requestUpload,
     setObjectPage,
+    staleGuards,
   });
 
   function handleUploadDragOver(event: DragEvent<HTMLElement>): void {
@@ -39,6 +51,7 @@ export function useUploadDropActions({
       types: event.dataTransfer.types,
     });
     if (plan.kind !== "show-drag-feedback") {
+      setDraggingUpload(false);
       return;
     }
     event.preventDefault();
@@ -55,6 +68,7 @@ export function useUploadDropActions({
   }
 
   function handleUploadDrop(event: DragEvent<HTMLElement>): void {
+    setDraggingUpload(false);
     const source = dialogSourceFromTab(latestActiveTab());
     const plan = uploadDropPlan({
       dataTransfer: event.dataTransfer,
@@ -64,7 +78,6 @@ export function useUploadDropActions({
       return;
     }
     event.preventDefault();
-    setDraggingUpload(false);
     void dropRunner.inspectDroppedUpload(plan.payload, source);
   }
 

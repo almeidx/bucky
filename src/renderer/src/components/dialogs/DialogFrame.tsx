@@ -42,7 +42,9 @@ export function DialogFrame({ children, dialog, setDialog }: DialogFrameProps): 
             ? "#single-object-rename-name"
             : dialog.kind === "manual-bucket"
               ? "#manual-bucket-name"
-              : undefined;
+              : dialog.kind === "upload"
+                ? "#upload-remote-conflict-policy:not(:disabled), [data-slot='dialog-close']:not(:disabled)"
+                : undefined;
 
   return (
     <Dialog

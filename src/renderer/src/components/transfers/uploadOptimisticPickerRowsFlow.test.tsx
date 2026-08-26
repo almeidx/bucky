@@ -20,7 +20,6 @@ describe("upload optimistic picker rows flow", () => {
       { path: "/tmp/uploads/new-upload.json", kind: "file" as const },
       { path: "/tmp/uploads/second-upload.json", kind: "file" as const },
       { path: "/tmp/README.md", kind: "file" as const },
-      { path: "/tmp/uploads/new-upload.json", kind: "file" as const },
     ]);
     const { user } = await renderUploadReady({
       api: {
@@ -43,7 +42,6 @@ describe("upload optimistic picker rows flow", () => {
           "/tmp/uploads/new-upload.json",
           "/tmp/uploads/second-upload.json",
           "/tmp/README.md",
-          "/tmp/uploads/new-upload.json",
         ],
         conflictPolicy: "overwrite",
       }),

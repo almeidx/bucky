@@ -16,7 +16,9 @@ describe("UploadDropHint", () => {
 
     const hint = screen.getByRole("status");
     expect(hint).toHaveAttribute("aria-live", "polite");
-    expect(hint.querySelector('[data-slot="alert"]')).toBeInTheDocument();
+    expect(hint).toHaveAttribute("aria-atomic", "true");
+    expect(hint).toHaveAttribute("data-slot", "alert");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(hint).toHaveTextContent("Drop files or folders to upload");
 
     act(() => setDraggingUpload(false));

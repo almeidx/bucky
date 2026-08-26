@@ -1,9 +1,10 @@
 /* @vitest-environment happy-dom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import type { LocalUploadEntry } from "../../../../shared/types.js";
 import {
   connectionId,
   installAppTestHooks,
@@ -94,7 +95,9 @@ describe("upload drop flow", () => {
     });
 
     const dialog = await screen.findByRole("dialog", { name: "Upload" });
-    expect(within(dialog).getByText(/under configs/u)).toBeInTheDocument();
+    expect(
+      within(dialog).getByText("File → s3://example-backups/configs/dropped-file.json"),
+    ).toBeInTheDocument();
     await user.click(within(dialog).getByLabelText("Start upload"));
 
     await waitFor(() =>
@@ -209,4 +212,32 @@ describe("upload drop flow", () => {
       expect(screen.queryByRole("dialog", { name: "Upload" })).toBeNull();
     },
   );
+
+  it("keeps a newer drop review when an older same-target picker settles later", async () => {
+    const picker = Promise.withResolvers<LocalUploadEntry[]>();
+    const chooseUploadPaths = vi.fn(() => picker.promise);
+    const droppedFilePaths = vi.fn(async () => [
+      { path: "/tmp/newer-drop.txt", kind: "file" as const },
+    ]);
+    await renderWithMockApi({ api: { chooseUploadPaths, droppedFilePaths } });
+    const user = userEvent.setup();
+    const objectList = await screen.findByRole("grid", { name: "Object list" });
+
+    await user.click(screen.getByLabelText("Upload files or folders"));
+    await waitFor(() => expect(chooseUploadPaths).toHaveBeenCalledOnce());
+    const file = new File(["content"], "newer-drop.txt");
+    fireEvent.drop(objectList, {
+      dataTransfer: { files: [file], types: ["Files"] },
+    });
+
+    const dialog = await screen.findByRole("dialog", { name: "Upload" });
+    expect(within(dialog).getByText("/tmp/newer-drop.txt")).toBeInTheDocument();
+    await act(async () => {
+      picker.resolve([{ path: "/tmp/older-picker.txt", kind: "file" }]);
+      await picker.promise;
+    });
+
+    expect(within(dialog).getByText("/tmp/newer-drop.txt")).toBeInTheDocument();
+    expect(within(dialog).queryByText("/tmp/older-picker.txt")).not.toBeInTheDocument();
+  });
 });

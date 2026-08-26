@@ -1,6 +1,11 @@
 import { makeObjectRow } from "../../../../shared/modelObjectRows.js";
 import type { LocalUploadEntry, ObjectRow } from "../../../../shared/types.js";
 
+export interface UploadDestinationCollision {
+  destinationKey: string;
+  entries: LocalUploadEntry[];
+}
+
 export function optimisticUploadRows(entries: LocalUploadEntry[], prefix: string): ObjectRow[] {
   const rowPrefix = normalizedRemoteUploadPrefix(prefix);
   const byKey = new Map<string, ObjectRow>();
@@ -31,6 +36,25 @@ export function remoteUploadKeyForLocalPath(
   }
   const key = `${normalizedRemoteUploadPrefix(prefix)}${basename}`;
   return entry.kind === "directory" ? `${key}/` : key;
+}
+
+export function uploadDestinationCollisions(
+  entries: LocalUploadEntry[],
+  prefix: string,
+): UploadDestinationCollision[] {
+  const entriesByDestination = new Map<string, LocalUploadEntry[]>();
+  for (const entry of entries) {
+    const destinationKey = remoteUploadKeyForLocalPath(prefix, entry);
+    if (!destinationKey) {
+      continue;
+    }
+    const collidingEntries = entriesByDestination.get(destinationKey) ?? [];
+    collidingEntries.push(entry);
+    entriesByDestination.set(destinationKey, collidingEntries);
+  }
+  return [...entriesByDestination.entries()].flatMap(([destinationKey, collidingEntries]) =>
+    collidingEntries.length > 1 ? [{ destinationKey, entries: collidingEntries }] : [],
+  );
 }
 
 export function normalizedRemoteUploadPrefix(prefix: string): string {

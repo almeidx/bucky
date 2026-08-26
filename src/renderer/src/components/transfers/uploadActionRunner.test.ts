@@ -125,6 +125,28 @@ describe("uploadActionRunner", () => {
       expect(staleFailure.dialog).toEqual({ kind: "none" });
       expect(staleFailure.page.status).toBe(STALE_UPLOAD_TARGET_STATUS);
     });
+
+    it("keeps the newest same-target picker review when an older picker settles later", async () => {
+      const older = Promise.withResolvers<Awaited<ReturnType<ChooseUploadPaths>>>();
+      const newer = Promise.withResolvers<Awaited<ReturnType<ChooseUploadPaths>>>();
+      const chooseUploadPaths = vi
+        .fn<ChooseUploadPaths>()
+        .mockImplementationOnce(() => older.promise)
+        .mockImplementationOnce(() => newer.promise);
+      const harness = createHarness({ api: { chooseUploadPaths } });
+
+      const olderRequest = harness.actions.requestUpload();
+      const newerRequest = harness.actions.requestUpload();
+      newer.resolve([{ path: "/tmp/newer.json", kind: "file" }]);
+      await newerRequest;
+      older.resolve([{ path: "/tmp/older.json", kind: "file" }]);
+      await olderRequest;
+
+      expect(harness.dialog).toEqual(
+        uploadDialog({ entries: [{ path: "/tmp/newer.json", kind: "file" }] }),
+      );
+      expect(harness.setDialog).toHaveBeenCalledOnce();
+    });
   });
 
   describe("confirmUpload", () => {
@@ -151,6 +173,22 @@ describe("uploadActionRunner", () => {
       expect(harness.api.startUpload).not.toHaveBeenCalled();
       expect(harness.dialog).toEqual({ kind: "none" });
       expect(harness.page.status).toBe(STALE_UPLOAD_TARGET_STATUS);
+    });
+
+    it("does not start uploads with duplicate derived destinations", async () => {
+      const dialog = uploadDialog({
+        entries: [
+          { path: "/tmp/alpha/report.json", kind: "file" },
+          { path: "/tmp/beta/report.json", kind: "file" },
+        ],
+      });
+      const harness = createHarness({ dialog });
+
+      await harness.actions.confirmUpload();
+
+      expect(harness.api.startUpload).not.toHaveBeenCalled();
+      expect(harness.dialog).toEqual(dialog);
+      expect(harness.page).toEqual(objectPage());
     });
 
     it("starts uploads, closes the matching dialog, and applies optimistic rows", async () => {
