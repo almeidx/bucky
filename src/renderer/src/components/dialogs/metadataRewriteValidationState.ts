@@ -1,4 +1,5 @@
 import {
+  METADATA_REWRITE_IMPLEMENTATION_NOTICE,
   metadataRewriteRestoreWarning,
   normalizeUserMetadataKey,
   validateMetadataRewrite,
@@ -25,14 +26,16 @@ export function metadataDialogWarnings(dialog: MetadataDialogState): string[] {
     cacheControl: metadata.cacheControl,
     userMetadata: metadata.userMetadata,
   }).filter((warning) => warning !== NO_METADATA_CHANGES_WARNING);
+  const blockingValidationWarnings = validationWarnings.filter(
+    (warning) => warning !== METADATA_REWRITE_IMPLEMENTATION_NOTICE,
+  );
   return uniqueTrimmedStrings(
     [
-      ...validationWarnings,
+      ...blockingValidationWarnings,
       metadataDialogHasDuplicateUserMetadata(dialog)
         ? DUPLICATE_USER_METADATA_KEYS_WARNING
         : undefined,
       metadataRewriteRestoreWarning(dialog.storageClass),
-      metadataDialogHasChanges(dialog) ? undefined : NO_METADATA_CHANGES_WARNING,
     ].filter((warning): warning is string => Boolean(warning)),
   );
 }

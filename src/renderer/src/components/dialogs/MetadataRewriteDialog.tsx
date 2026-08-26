@@ -1,9 +1,10 @@
 import { useStore } from "@tanstack/react-form";
 import { ReactElement } from "react";
 import { Check } from "lucide-react";
-import { Alert, AlertDescription } from "#components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "#components/ui/alert";
 import { Button } from "#components/ui/button";
 import { Spinner } from "#components/ui/spinner";
+import { DescriptionList } from "../DescriptionList.js";
 import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { metadataRewriteRestoreWarning } from "../../../../shared/modelMetadata.js";
 import type { DialogStateUpdater, MetadataDialogState } from "../../state/dialogStore.js";
@@ -50,9 +51,9 @@ export function MetadataRewriteDialog({
     >
       <DialogFormHeaderGroup error={dialog.error}>
         <DialogHeader>
-          <DialogTitle>Metadata Rewrite</DialogTitle>
+          <DialogTitle>Rewrite metadata</DialogTitle>
           <DialogDescription>
-            Saving replaces the object&apos;s current headers and user metadata.
+            Update this object&apos;s headers and user metadata.
           </DialogDescription>
         </DialogHeader>
       </DialogFormHeaderGroup>
@@ -62,22 +63,30 @@ export function MetadataRewriteDialog({
         {([values, canSubmit, isSubmitting]) => {
           const currentDialog = metadataDialogWithFormValues(dialog, values);
           const userMetadataWarnings = metadataDialogUserMetadataWarnings(currentDialog);
-          const [rewriteGuidance, ...blockingWarnings] =
-            metadataDialogOperationalWarnings(currentDialog);
+          const blockingWarnings = metadataDialogOperationalWarnings(currentDialog);
           return (
             <>
               <DialogScrollableBody>
+                <DescriptionList
+                  emphasis="value"
+                  items={[
+                    {
+                      label: "Object",
+                      value: <span className="min-w-0 max-w-full break-words">{dialog.key}</span>,
+                    },
+                  ]}
+                />
+                <Alert>
+                  <AlertTitle>Rewrites this object</AlertTitle>
+                  <AlertDescription>May change the ETag and create a new version.</AlertDescription>
+                </Alert>
                 <MetadataRewriteFields
+                  disabled={isSubmitting}
                   dialog={dialog}
                   form={form}
                   setDialog={setDialog}
                   userMetadataWarnings={userMetadataWarnings}
                 />
-                {rewriteGuidance && (
-                  <Alert>
-                    <AlertDescription>{rewriteGuidance}</AlertDescription>
-                  </Alert>
-                )}
                 {blockingWarnings.map((warning) => (
                   <Alert key={warning} variant="destructive">
                     <AlertDescription>{warning}</AlertDescription>
@@ -87,7 +96,7 @@ export function MetadataRewriteDialog({
               <DialogFormFooter>
                 <DialogFormCancelButton disabled={isSubmitting} />
                 <Button
-                  aria-label={isSubmitting ? "Rewriting metadata" : "Confirm metadata rewrite"}
+                  aria-label={isSubmitting ? "Rewriting metadata" : "Rewrite metadata"}
                   disabled={
                     !canSubmit ||
                     isSubmitting ||

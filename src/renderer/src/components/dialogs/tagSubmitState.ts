@@ -6,13 +6,14 @@ import { isActiveDialogSource } from "../../state/dialogSourceActiveGuards.js";
 import type { DialogSource } from "../../state/dialogSources.js";
 import type { DialogState } from "../../state/dialogStore.js";
 import { parseKeyValueLines } from "./keyValueDialogState.js";
-import { tagDialogWarnings } from "./tagDialogState.js";
+import { tagDialogHasChanges, tagDialogWarnings } from "./tagDialogState.js";
 
 export const TAG_SUBMIT_STALE_STATUS =
   "Tag edit selection changed. Select the object again to edit tags.";
 
 export interface TagSubmitIdentity {
   key: string;
+  original: Record<string, string>;
   source: DialogSource;
   tags: string;
 }
@@ -35,11 +36,15 @@ export function planTagSubmit(
     source: dialog.source,
     key: dialog.key,
     tags: dialog.tags,
+    original: dialog.original,
   };
   if (isTagSubmitStale(identity.source, activeTab)) {
     return { kind: "stale", identity };
   }
-  if (tagDialogWarnings(dialog.tags).length > 0) {
+  if (
+    tagDialogWarnings(dialog.tags).length > 0 ||
+    !tagDialogHasChanges(dialog.tags, dialog.original)
+  ) {
     return { kind: "noop" };
   }
   return {
@@ -65,7 +70,7 @@ export function closeStaleTagSubmitDialog(
   current: DialogState,
   identity: TagSubmitIdentity,
 ): DialogState {
-  return isSameTagsDialog(current, identity.source, identity.key, identity.tags)
+  return isSameTagsDialog(current, identity.source, identity.key, identity.tags, identity.original)
     ? { kind: "none" }
     : current;
 }
@@ -74,7 +79,7 @@ export function closeCompletedTagSubmitDialog(
   current: DialogState,
   identity: TagSubmitIdentity,
 ): DialogState {
-  return isSameTagsDialog(current, identity.source, identity.key, identity.tags)
+  return isSameTagsDialog(current, identity.source, identity.key, identity.tags, identity.original)
     ? { kind: "none" }
     : current;
 }

@@ -1,6 +1,7 @@
 import { validateObjectTags } from "../../../../shared/modelMetadata.js";
 import {
   hasDuplicateKeyValueKeys,
+  keyValueRecordsEqual,
   parseKeyValueLines,
   uniqueTrimmedStrings,
 } from "./keyValueDialogState.js";
@@ -14,4 +15,8 @@ export function tagDialogWarnings(input: string): string[] {
       ? [DUPLICATE_TAG_KEYS_WARNING]
       : []),
   ]);
+}
+
+export function tagDialogHasChanges(input: string, original: Record<string, string>): boolean {
+  return !keyValueRecordsEqual(parseKeyValueLines(input), original);
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { tagDialogWarnings } from "./tagDialogState.js";
+import { tagDialogHasChanges, tagDialogWarnings } from "./tagDialogState.js";
 
 describe("tagDialogWarnings", () => {
   it.each([
@@ -20,5 +20,14 @@ describe("tagDialogWarnings", () => {
     },
   ])("reports $name", ({ input, warnings }) => {
     expect(tagDialogWarnings(input)).toEqual(warnings);
+  });
+});
+
+describe("tagDialogHasChanges", () => {
+  it("compares the parsed tag set without line order or surrounding whitespace", () => {
+    const original = { env: "prod", team: "platform" };
+
+    expect(tagDialogHasChanges(" team = platform \n env = prod ", original)).toBe(false);
+    expect(tagDialogHasChanges("env=stage\nteam=platform", original)).toBe(true);
   });
 });

@@ -80,7 +80,7 @@ export function buildSelectionContextMenuModel(
     sections.push([
       { id: "preview", label: "Preview", objectKey: objectActionRow.key },
       { id: "tags", label: "Edit Tags", objectKey: objectActionRow.key },
-      { id: "metadata", label: "Edit Metadata", objectKey: objectActionRow.key },
+      { id: "metadata", label: "Rewrite metadata", objectKey: objectActionRow.key },
       { id: "presign", label: "Create Presigned URL", objectKey: objectActionRow.key },
     ]);
     sections.push([{ id: "delete", label: "Delete" }]);

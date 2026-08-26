@@ -108,7 +108,7 @@ function singleObjectPaletteActions(selectedRows: readonly ObjectRow[]): Palette
     ? [
         { value: "preview-object", label: "Preview Object" },
         { value: "edit-tags", label: "Edit Tags" },
-        { value: "edit-metadata", label: "Edit Metadata" },
+        { value: "edit-metadata", label: "Rewrite metadata" },
         { value: "presign-object", label: "Create Presigned URL" },
       ]
     : [];

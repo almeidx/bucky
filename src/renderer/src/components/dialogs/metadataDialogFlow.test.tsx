@@ -21,9 +21,12 @@ describe("metadata dialog flow", () => {
     await selectManifest(user);
 
     await chooseInspectorAction(user, "Rewrite metadata");
-    expect(await screen.findByText(/no in-place API/u)).toBeInTheDocument();
-    expect(screen.getByText(/CopyObject and MetadataDirective=REPLACE/u)).toBeInTheDocument();
-    expect(screen.getByText(/creates a new version on versioned buckets/u)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Rewrite metadata" })).toBeInTheDocument();
+    expect(screen.getByText("Object").parentElement).toHaveTextContent("manifest.json");
+    expect(
+      screen.getByText("Rewrites this object").closest('[data-slot="alert"]'),
+    ).toHaveTextContent("May change the ETag and create a new version.");
+    expect(screen.queryByText(/CopyObject|MetadataDirective=REPLACE/u)).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Content type"), {
       target: { value: "application/vnd.bucky+json" },
     });
@@ -39,7 +42,7 @@ describe("metadata dialog flow", () => {
     fireEvent.change(screen.getByLabelText("User metadata"), {
       target: { value: "x-amz-meta-owner=ops" },
     });
-    await user.click(screen.getByLabelText("Confirm metadata rewrite"));
+    await user.click(screen.getByRole("button", { name: "Rewrite metadata" }));
 
     await waitFor(() =>
       expect(api.startMetadataRewrite).toHaveBeenCalledWith({
@@ -80,7 +83,7 @@ describe("metadata dialog flow", () => {
     fireEvent.change(await screen.findByLabelText("Content type"), {
       target: { value: "application/octet-stream" },
     });
-    await user.click(screen.getByLabelText("Confirm metadata rewrite"));
+    await user.click(screen.getByRole("button", { name: "Rewrite metadata" }));
 
     await waitFor(() => expect(api.startMetadataRewrite).toHaveBeenCalledOnce());
     expect(vi.mocked(api.startMetadataRewrite).mock.lastCall?.[0]).toEqual({

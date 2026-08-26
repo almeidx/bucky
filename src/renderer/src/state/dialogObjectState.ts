@@ -52,6 +52,7 @@ export type TagsDialogState = DialogFeedbackState & {
   source: DialogSource;
   key: string;
   tags: string;
+  original: Record<string, string>;
 };
 
 export type MetadataDialogState = DialogFeedbackState & {

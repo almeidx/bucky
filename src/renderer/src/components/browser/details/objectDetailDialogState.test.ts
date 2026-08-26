@@ -21,6 +21,7 @@ describe("objectDetailDialogState", () => {
       source,
       key: "reports/manifest.json",
       tags: "env=prod\nowner=ops",
+      original: { env: "prod", owner: "ops" },
     });
   });
 
@@ -30,6 +31,7 @@ describe("objectDetailDialogState", () => {
       source,
       key: "reports/manifest.json",
       tags: "",
+      original: {},
     });
   });
 

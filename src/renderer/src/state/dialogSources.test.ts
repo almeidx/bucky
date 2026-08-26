@@ -140,19 +140,29 @@ const dialogIdentityCases = [
     matches: [
       () =>
         isSameTagsDialog(
-          { kind: "tags", source, key: "logs/manifest.json", tags: "a=b" },
+          { kind: "tags", source, key: "logs/manifest.json", tags: "a=b", original: {} },
           source,
           "logs/manifest.json",
           "a=b",
+          {},
         ),
     ],
     differs: [
       () =>
         isSameTagsDialog(
-          { kind: "tags", source, key: "logs/manifest.json", tags: "a=b" },
+          { kind: "tags", source, key: "logs/manifest.json", tags: "a=b", original: {} },
           source,
           "logs/manifest.json",
           "owner=ops",
+          {},
+        ),
+      () =>
+        isSameTagsDialog(
+          { kind: "tags", source, key: "logs/manifest.json", tags: "a=b", original: {} },
+          source,
+          "logs/manifest.json",
+          "a=b",
+          { owner: "ops" },
         ),
     ],
   },

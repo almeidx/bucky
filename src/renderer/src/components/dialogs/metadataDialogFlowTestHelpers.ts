@@ -25,9 +25,9 @@ export async function expectMetadataRewriteBlocked(options: {
   warning: RegExp | string;
 }): Promise<void> {
   expect(await screen.findByText(options.warning)).toBeInTheDocument();
-  expect(screen.getByLabelText("Confirm metadata rewrite")).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Rewrite metadata" })).toBeDisabled();
 
-  await options.user.click(screen.getByLabelText("Confirm metadata rewrite"));
+  await options.user.click(screen.getByRole("button", { name: "Rewrite metadata" }));
 
   expect(options.api.startMetadataRewrite).not.toHaveBeenCalled();
 }

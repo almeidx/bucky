@@ -56,6 +56,7 @@ export function buildObjectDetailDialogState(
         source,
         key: details.key,
         tags: formatKeyValueLines(details.tags ?? {}),
+        original: details.tags ?? {},
       };
   }
 }

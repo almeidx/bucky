@@ -26,7 +26,7 @@ describe("tag dialog flow", () => {
     const menu = await screen.findByRole("menu", { name: "Selection actions" });
     await user.click(within(menu).getByRole("menuitem", { name: "Edit Tags" }));
 
-    expect(await screen.findByText(/Tags are written in place/u)).toBeInTheDocument();
+    expect(await screen.findByText(/without rewriting it/u)).toBeInTheDocument();
     await waitFor(() =>
       expect(api.headObject).toHaveBeenCalledWith(
         connectionId,
@@ -36,9 +36,26 @@ describe("tag dialog flow", () => {
       ),
     );
     expect(screen.getByRole("textbox", { name: "Tags" })).toHaveValue("env=prod\nteam=platform");
+    expect(screen.getByRole("heading", { name: "Edit tags" })).toBeInTheDocument();
+    expect(screen.getByText("Object").parentElement).toHaveTextContent("manifest.json");
+    expect(
+      screen.getByText("One per line as key=value. Empty values are allowed."),
+    ).toHaveAttribute("id", "object-tags-description");
+    expect(screen.getByRole("textbox", { name: "Tags" })).toHaveAttribute(
+      "aria-describedby",
+      "object-tags-description",
+    );
+    expect(screen.getByLabelText("Save Tags")).toBeDisabled();
 
-    await user.clear(screen.getByRole("textbox", { name: "Tags" }));
-    await user.type(screen.getByRole("textbox", { name: "Tags" }), "env=dev");
+    fireEvent.change(screen.getByRole("textbox", { name: "Tags" }), {
+      target: { value: " team = platform \n env = prod " },
+    });
+    expect(screen.getByLabelText("Save Tags")).toBeDisabled();
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Tags" }), {
+      target: { value: "env=dev" },
+    });
+    expect(screen.getByLabelText("Save Tags")).toBeEnabled();
     await user.click(screen.getByLabelText("Save Tags"));
 
     await waitFor(() =>
@@ -71,7 +88,7 @@ describe("tag dialog flow", () => {
 
     await chooseInspectorAction(user, "Edit tags");
 
-    expect(await screen.findByText(/Tags are written in place/u)).toBeInTheDocument();
+    expect(await screen.findByText(/without rewriting it/u)).toBeInTheDocument();
     await waitFor(() =>
       expect(api.headObject).toHaveBeenCalledWith(
         connectionId,
@@ -81,6 +98,7 @@ describe("tag dialog flow", () => {
       ),
     );
     expect(screen.getByRole("textbox", { name: "Tags" })).toHaveValue("");
+    expect(screen.getByLabelText("Save Tags")).toBeDisabled();
 
     await user.type(screen.getByRole("textbox", { name: "Tags" }), "team=platform");
     await user.click(screen.getByLabelText("Save Tags"));

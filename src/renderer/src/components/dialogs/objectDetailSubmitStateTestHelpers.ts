@@ -40,6 +40,7 @@ export function tagDialog(
     source,
     key: "docs/report.json",
     tags: "env=stage",
+    original: { env: "prod" },
     ...patch,
   };
 }
