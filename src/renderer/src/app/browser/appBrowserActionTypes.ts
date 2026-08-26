@@ -58,6 +58,7 @@ export interface AppBrowserActionsOptions {
     | "setObjectPage"
     | "setOpeningBucket"
     | "setPreview"
+    | "setPreviewTarget"
     | "setSwitchingConnectionId"
   > & {
     setDialog(update: DialogStateUpdater): void;

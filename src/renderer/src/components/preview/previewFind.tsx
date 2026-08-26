@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { cn } from "#lib/utils";
 
 export function countPreviewTextMatches(text: string | undefined, query: string): number {
   const matcher = previewFindMatcher(query);
@@ -12,7 +13,7 @@ export function countPreviewTextMatches(text: string | undefined, query: string)
   return count;
 }
 
-export function highlightPreviewText(text: string, query: string): ReactNode {
+export function highlightPreviewText(text: string, query: string, activeMatchIndex = 0): ReactNode {
   const matcher = previewFindMatcher(query);
   if (!matcher) {
     return text;
@@ -26,8 +27,16 @@ export function highlightPreviewText(text: string, query: string): ReactNode {
     if (index > lastIndex) {
       parts.push(text.slice(lastIndex, index));
     }
+    const isCurrent = matchIndex === activeMatchIndex;
     parts.push(
-      <mark className="preview-find-match" key={`preview-find-${matchIndex}`}>
+      <mark
+        aria-current={isCurrent ? "true" : undefined}
+        className={cn(
+          "preview-find-match",
+          isCurrent && "rounded-sm ring-2 ring-ring ring-offset-1",
+        )}
+        key={`preview-find-${matchIndex}`}
+      >
         {value}
       </mark>,
     );

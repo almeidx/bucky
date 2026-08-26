@@ -22,11 +22,16 @@ export async function exerciseOverlayScenario(page: Page): Promise<void> {
   const previewFind = previewDialog.getByRole("textbox", { name: "Find in preview" });
   await expect(previewFind).toBeFocused();
   await previewFind.fill("status");
-  await expect(previewDialog.getByText("1 match")).toBeVisible();
+  await expect(previewDialog.getByText("1 of 1")).toBeVisible();
   await expect(previewDialog.locator(".preview-find-match")).toContainText("status");
+  await expect(previewDialog.locator(".preview-find-match")).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
   await expectPreviewPopoverLayout(previewDialog);
   await page.keyboard.press("Escape");
   await expect(previewDialog).toHaveCount(0);
+  await expect(page.getByLabel("Object list")).toBeFocused();
 
   const viewport = page.viewportSize();
   if (!viewport) {
@@ -45,8 +50,9 @@ export async function exerciseOverlayScenario(page: Page): Promise<void> {
   await expectContextMenuFitsItsBox(page);
   await selectionMenu.getByRole("menuitem", { name: "Preview" }).click();
   await expect(previewDialog.locator(".preview-text")).toContainText('"status": "ok"');
-  await page.keyboard.press("Escape");
+  await previewDialog.getByRole("button", { name: "Close preview" }).click();
   await expect(previewDialog).toHaveCount(0);
+  await expect(page.getByLabel("Object list")).toBeFocused();
 
   await page.getByLabel("Open diagnostics").click();
   const diagnostics = page.getByRole("dialog", { name: "Diagnostics" });

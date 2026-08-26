@@ -22,7 +22,7 @@ describe("app overlay prop builder", () => {
       preview: {
         onCancel: vi.fn<() => void>(),
         onClose: vi.fn<() => void>(),
-        requestDownload: vi.fn<() => void>(),
+        requestDownload: vi.fn<NonNullable<OverlayProps["preview"]>["requestDownload"]>(),
       },
     });
     const rows: Parameters<ContextMenuProps["openCopyDialog"]>[0] = [];

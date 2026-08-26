@@ -20,6 +20,7 @@ import {
   resetObjectDetails,
   setInspector as setInspectorState,
   setPreview as setPreviewState,
+  setPreviewTarget as setPreviewTargetState,
 } from "../../state/objectDetailsStore.js";
 import { resetObjectListFocus } from "../../state/objectListFocusStore.js";
 import {
@@ -119,6 +120,7 @@ export function createMountedAppStoreSetters({
     setObjectPage: createMountedStoreSetter(objectPageMountedRef, setObjectPageState),
     setOpeningBucket: createMountedStoreSetter(appUiMountedRef, setOpeningBucketState),
     setPreview: createMountedStoreSetter(objectDetailsMountedRef, setPreviewState),
+    setPreviewTarget: createMountedStoreSetter(objectDetailsMountedRef, setPreviewTargetState),
     setStartupError: createMountedStoreSetter(appUiMountedRef, setStartupErrorState),
     setSwitchingConnectionId: createMountedStoreSetter(
       appUiMountedRef,

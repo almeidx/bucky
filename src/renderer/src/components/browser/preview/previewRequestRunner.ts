@@ -1,7 +1,10 @@
 import type { MutableRefObject } from "react";
 import type { BrowseTabState, PreviewResult } from "../../../../../shared/types.js";
 import type { DialogSource } from "../../../state/dialogSources.js";
-import type { ObjectDetailsUpdater } from "../../../state/objectDetailsStore.js";
+import type {
+  ObjectDetailsUpdater,
+  ObjectPreviewTarget,
+} from "../../../state/objectDetailsStore.js";
 import type {
   PreviewApi,
   PreviewCancelState,
@@ -18,6 +21,7 @@ export interface PreviewRequestRunnerOptions {
   previewCancelRef: MutableRefObject<PreviewCancelState | undefined>;
   previewRequests: PreviewRequests;
   setPreview(update: ObjectDetailsUpdater<PreviewResult>): void;
+  setPreviewTarget(update: ObjectDetailsUpdater<ObjectPreviewTarget>): void;
   setPreviewRequest(update: PreviewRequestUpdater): void;
 }
 
@@ -30,6 +34,7 @@ export async function runPreviewRequest(
     previewCancelRef,
     previewRequests,
     setPreview,
+    setPreviewTarget,
     setPreviewRequest,
   }: PreviewRequestRunnerOptions,
 ): Promise<void> {
@@ -38,7 +43,9 @@ export async function runPreviewRequest(
     previewCancelRef,
     previewRequests,
     setPreview,
+    setPreviewTarget,
     setPreviewRequest,
+    source,
   });
   try {
     const result = await api.preview({

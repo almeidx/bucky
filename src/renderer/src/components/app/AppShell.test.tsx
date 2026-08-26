@@ -167,7 +167,8 @@ function shellProps(contextMenus: Partial<ContextMenuProps> = {}): AppShellProps
       preview: {
         onCancel: vi.fn<() => void>(),
         onClose: vi.fn<() => void>(),
-        requestDownload: vi.fn<() => void>(),
+        requestDownload:
+          vi.fn<NonNullable<AppShellProps["overlays"]["preview"]>["requestDownload"]>(),
       },
     },
     sidebar: sidebarProps(),

@@ -1,7 +1,7 @@
 /* @vitest-environment happy-dom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -50,6 +50,7 @@ describe("object preview flow integration", () => {
     await renderWithMockApi();
     const user = userEvent.setup();
     await selectManifest(user);
+    const objectList = screen.getByRole("grid", { name: "Object list" });
 
     await user.keyboard(" ");
     await waitFor(() =>
@@ -65,22 +66,21 @@ describe("object preview flow integration", () => {
       "aria-selected",
       "true",
     );
+    expect(objectList).toHaveFocus();
     expect(screen.getByRole("heading", { name: "manifest.json" })).toBeInTheDocument();
   });
 
-  it("closes the preview overlay from the backdrop without clearing selection", async () => {
+  it("closes the preview from its singular close action and restores grid focus", async () => {
     await renderWithMockApi();
     const user = userEvent.setup();
     await selectManifest(user);
+    const objectList = screen.getByRole("grid", { name: "Object list" });
 
     await user.keyboard(" ");
     await waitFor(() =>
       expect(screen.getByRole("dialog", { name: "manifest.json" })).toBeInTheDocument(),
     );
-    const backdrop = document.querySelector("[data-slot='dialog-overlay']");
-    expect(backdrop).toBeInstanceOf(HTMLElement);
-
-    fireEvent.click(backdrop as HTMLElement);
+    await user.click(screen.getByRole("button", { name: "Close preview" }));
 
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: "manifest.json" })).not.toBeInTheDocument(),
@@ -89,6 +89,7 @@ describe("object preview flow integration", () => {
       "aria-selected",
       "true",
     );
+    expect(objectList).toHaveFocus();
     expect(screen.getByRole("heading", { name: "manifest.json" })).toBeInTheDocument();
   });
 

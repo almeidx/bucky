@@ -28,6 +28,7 @@ export function useObjectDetailsActions({
   setObjectDetailsRequest,
   setObjectPage,
   setPreview,
+  setPreviewTarget,
   setPreviewRequest,
   updateVisibleBucketStatus,
 }: ObjectDetailsActionsOptions): ObjectDetailsActions {
@@ -54,6 +55,7 @@ export function useObjectDetailsActions({
     previewRequests: objectDetailsRequests,
     setObjectPage,
     setPreview,
+    setPreviewTarget,
     setPreviewRequest,
   });
   const inspectorActions = createObjectDetailsInspectorActions({
