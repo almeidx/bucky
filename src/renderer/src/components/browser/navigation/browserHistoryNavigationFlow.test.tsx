@@ -183,6 +183,55 @@ describe("browser toolbar history navigation flow", () => {
   });
 
   it.each(persistenceFailureCases)(
+    "clears the previous rows while toolbar $direction loads its persisted destination",
+    async ({ direction, state, visibleRow, absentRow }) => {
+      const listPrefix = historyListPrefix();
+      const { api } = await renderWithMockApi({ appState: state(), api: { listPrefix } });
+      const user = userEvent.setup();
+      const objectList = await screen.findByRole("grid", { name: "Object list" });
+      await within(objectList).findByText(visibleRow);
+      const destination = Promise.withResolvers<Awaited<ReturnType<BuckyApi["listPrefix"]>>>();
+      listPrefix.mockImplementationOnce(() => destination.promise);
+      vi.mocked(api.updateTab).mockClear();
+      const button = screen.getByLabelText(direction);
+
+      await user.click(button);
+
+      const targetPrefix = direction === "Back" ? "" : "configs/";
+      await waitFor(() =>
+        expect(screen.getByLabelText("Path or S3 URI")).toHaveValue(targetPrefix),
+      );
+      expect(button).toHaveFocus();
+      expect(button).toHaveAttribute("aria-disabled", "true");
+      expect(objectList).toHaveAttribute("aria-busy", "true");
+      expect(within(objectList).queryByText(visibleRow)).not.toBeInTheDocument();
+
+      await act(async () => {
+        destination.resolve({
+          bucket: "example-backups",
+          prefix: targetPrefix,
+          rows: [
+            {
+              id: `object:${targetPrefix}${absentRow}`,
+              type: "object",
+              key: `${targetPrefix}${absentRow}`,
+              displayName: absentRow,
+              size: 128,
+            },
+          ],
+          isTruncated: false,
+          loadedCount: 1,
+          statusMessage: "End of prefix.",
+        });
+        await destination.promise;
+      });
+
+      expect(await within(objectList).findByText(absentRow)).toBeInTheDocument();
+      expect(button).toHaveFocus();
+    },
+  );
+
+  it.each(persistenceFailureCases)(
     "surfaces toolbar $direction persistence failures without loading the history prefix",
     async ({ direction, state, visibleRow, absentRow, expectedTab, expectedPath }) => {
       const listPrefix = historyListPrefix();

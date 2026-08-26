@@ -1,4 +1,5 @@
-import type { BrowseTabState } from "../../../../shared/types.js";
+import { parentPrefixFor } from "../../../../shared/modelPathHelpers.js";
+import type { BrowseLocation, BrowseTabState } from "../../../../shared/types.js";
 import type { PageListRequestState } from "../../state/requestLifecycleStore.js";
 
 export interface WorkspaceToolbarModel {
@@ -37,6 +38,8 @@ export interface WorkspaceToolbarModelOptions {
   transferDrawerOpen: boolean;
 }
 
+const MAX_NAVIGATION_DESTINATION_LABEL_LENGTH = 64;
+
 export function buildWorkspaceToolbarModel({
   activeTab,
   inspectorOpen,
@@ -51,14 +54,14 @@ export function buildWorkspaceToolbarModel({
   return {
     backButton: {
       ariaLabel: "Back",
-      disabled: !activeTab?.historyBack?.length,
-      tooltip: "Back",
+      disabled: !usableHistoryDestination(activeTab, "back"),
+      tooltip: historyNavigationTooltip(activeTab, "back"),
     },
     filterText: activeTab?.filterText ?? "",
     forwardButton: {
       ariaLabel: "Forward",
-      disabled: !activeTab?.historyForward?.length,
-      tooltip: "Forward",
+      disabled: !usableHistoryDestination(activeTab, "forward"),
+      tooltip: historyNavigationTooltip(activeTab, "forward"),
     },
     inspectorButton: toggleButtonModel(
       inspectorOpen ? "Hide inspector" : "Show inspector",
@@ -88,9 +91,9 @@ export function buildWorkspaceToolbarModel({
     },
     transferButton: toggleButtonModel("Toggle transfers", transferDrawerOpen),
     upButton: {
-      ariaLabel: "Up",
-      disabled: !activeTab?.prefix,
-      tooltip: "Up",
+      ariaLabel: "Up one level",
+      disabled: !activeTab?.connectionId || !activeTab.bucket || !activeTab.prefix,
+      tooltip: upNavigationTooltip(activeTab),
     },
     uploadButton: {
       ariaLabel: "Upload files or folders",
@@ -98,6 +101,69 @@ export function buildWorkspaceToolbarModel({
       tooltip: "Upload files or folders",
     },
   };
+}
+
+function historyNavigationTooltip(
+  activeTab: BrowseTabState | undefined,
+  direction: "back" | "forward",
+): string {
+  const destination = usableHistoryDestination(activeTab, direction);
+  if (!destination) {
+    return direction === "back" ? "No previous location" : "No next location";
+  }
+  return `${direction === "back" ? "Back" : "Forward"} to ${navigationDestinationLabel(
+    activeTab,
+    destination.bucket,
+    destination.prefix,
+  )}`;
+}
+
+function upNavigationTooltip(activeTab: BrowseTabState | undefined): string {
+  if (!activeTab?.connectionId) {
+    return "No location selected";
+  }
+  if (!activeTab.bucket) {
+    return "Choose a bucket first";
+  }
+  if (!activeTab.prefix) {
+    return "At bucket root";
+  }
+  return `Up to ${navigationDestinationLabel(
+    activeTab,
+    activeTab.bucket,
+    parentPrefixFor(activeTab.prefix),
+  )}`;
+}
+
+function navigationDestinationLabel(
+  activeTab: BrowseTabState | undefined,
+  bucket: string | undefined,
+  prefix: string,
+): string {
+  let label: string;
+  if (bucket && bucket !== activeTab?.bucket) {
+    label = `s3://${bucket}/${prefix}`;
+  } else {
+    label = prefix || "bucket root";
+  }
+  if (label.length <= MAX_NAVIGATION_DESTINATION_LABEL_LENGTH) {
+    return label;
+  }
+  const tailLength = Math.floor(MAX_NAVIGATION_DESTINATION_LABEL_LENGTH / 2);
+  const headLength = MAX_NAVIGATION_DESTINATION_LABEL_LENGTH - tailLength - 1;
+  return `${label.slice(0, headLength)}…${label.slice(-tailLength)}`;
+}
+
+function usableHistoryDestination(
+  activeTab: BrowseTabState | undefined,
+  direction: "back" | "forward",
+): BrowseLocation | undefined {
+  if (!activeTab?.connectionId || !activeTab.bucket) {
+    return undefined;
+  }
+  const history = direction === "back" ? activeTab.historyBack : activeTab.historyForward;
+  const destination = history?.at(-1);
+  return destination?.connectionId && destination.bucket ? destination : undefined;
 }
 
 function toggleButtonModel(ariaLabel: string, pressed: boolean): WorkspaceToolbarToggleButtonModel {

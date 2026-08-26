@@ -63,7 +63,7 @@ describe("workspace new tab flow", () => {
     expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("");
     expect(screen.getByLabelText("Back")).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByLabelText("Forward")).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByLabelText("Up")).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByLabelText("Up one level")).toHaveAttribute("aria-disabled", "true");
   });
 
   it("shows immediate pending feedback and coalesces duplicate creation commands", async () => {

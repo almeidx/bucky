@@ -57,6 +57,7 @@ export function createBrowserNavigationStateActions({
       showStalePrefixNavigationStatus();
       return false;
     }
+    setObjectPage(loadingPrefixNavigationObjectPage);
     const currentSnapshot = latestSnapshot();
     if (currentSnapshot) {
       applySnapshot({ ...currentSnapshot, state });
@@ -69,6 +70,17 @@ export function createBrowserNavigationStateActions({
   }
 
   return { updateNavigationState };
+}
+
+function loadingPrefixNavigationObjectPage(): ObjectPageState {
+  return {
+    rows: [],
+    isTruncated: false,
+    loading: true,
+    status: "Loading prefix.",
+    transition: "navigation",
+    fullyLoaded: false,
+  };
 }
 
 export const STALE_PREFIX_NAVIGATION_STATUS =

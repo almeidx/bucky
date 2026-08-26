@@ -15,6 +15,7 @@ export interface ObjectPageState {
   isTruncated: boolean;
   loading: boolean;
   status: string;
+  transition?: "navigation";
   fullyLoaded: boolean;
 }
 

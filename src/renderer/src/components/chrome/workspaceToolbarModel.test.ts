@@ -35,7 +35,7 @@ describe("workspaceToolbarModel", () => {
       backButton: {
         ariaLabel: "Back",
         disabled: false,
-        tooltip: "Back",
+        tooltip: "Back to bucket root",
       },
       createButton: {
         ariaLabel: "Create folder or text file",
@@ -46,7 +46,7 @@ describe("workspaceToolbarModel", () => {
       forwardButton: {
         ariaLabel: "Forward",
         disabled: false,
-        tooltip: "Forward",
+        tooltip: "Forward to archive/",
       },
       inspectorButton: {
         ariaLabel: "Hide inspector",
@@ -70,9 +70,9 @@ describe("workspaceToolbarModel", () => {
         tooltip: "Toggle transfers",
       },
       upButton: {
-        ariaLabel: "Up",
+        ariaLabel: "Up one level",
         disabled: false,
-        tooltip: "Up",
+        tooltip: "Up to bucket root",
       },
       uploadButton: {
         ariaLabel: "Upload files or folders",
@@ -90,10 +90,10 @@ describe("workspaceToolbarModel", () => {
         transferDrawerOpen: true,
       }),
     ).toMatchObject({
-      backButton: { disabled: true },
+      backButton: { disabled: true, tooltip: "No previous location" },
       createButton: { disabled: true },
       filterText: "manifest",
-      forwardButton: { disabled: true },
+      forwardButton: { disabled: true, tooltip: "No next location" },
       inspectorButton: {
         ariaLabel: "Show inspector",
         pressed: false,
@@ -101,9 +101,63 @@ describe("workspaceToolbarModel", () => {
       },
       pathValue: "",
       transferButton: { pressed: true },
-      upButton: { disabled: true },
+      upButton: {
+        ariaLabel: "Up one level",
+        disabled: true,
+        tooltip: "Choose a bucket first",
+      },
       uploadButton: { disabled: true },
     });
+  });
+
+  it("identifies cross-bucket history destinations with an S3 location", () => {
+    const model = buildWorkspaceToolbarModel({
+      activeTab: {
+        ...tab,
+        historyBack: [
+          {
+            bucket: "reports",
+            connectionId: "connection-1" as ConnectionId,
+            prefix: "archive/2025/",
+          },
+        ],
+      },
+      inspectorOpen: false,
+      transferDrawerOpen: false,
+    });
+
+    expect(model.backButton.tooltip).toBe("Back to s3://reports/archive/2025/");
+  });
+
+  it("disables unusable history and keeps long destinations concise", () => {
+    const deepPrefix = `archive/${"segment/".repeat(12)}target/`;
+    const longPrefix = `archive/${"segment-".repeat(12)}target/`;
+    const model = buildWorkspaceToolbarModel({
+      activeTab: {
+        ...tab,
+        historyBack: [{ bucket: "reports", prefix: longPrefix }],
+        historyForward: [
+          {
+            bucket: "reports",
+            connectionId: "connection-1" as ConnectionId,
+            prefix: longPrefix,
+          },
+        ],
+        prefix: deepPrefix,
+      },
+      inspectorOpen: false,
+      transferDrawerOpen: false,
+    });
+
+    expect(model.backButton).toMatchObject({
+      disabled: true,
+      tooltip: "No previous location",
+    });
+    expect(model.forwardButton.tooltip).toMatch(/^Forward to s3:\/\/reports\/archive\/.+…/u);
+    expect(model.forwardButton.tooltip).toMatch(/segment-target\/$/u);
+    expect(model.forwardButton.tooltip.length).toBeLessThanOrEqual(75);
+    expect(model.upButton.tooltip).toMatch(/^Up to archive\/.+…/u);
+    expect(model.upButton.tooltip).toMatch(/segment\/$/u);
   });
 
   it("builds empty toolbar values without an active tab", () => {
@@ -113,12 +167,16 @@ describe("workspaceToolbarModel", () => {
         transferDrawerOpen: false,
       }),
     ).toMatchObject({
-      backButton: { disabled: true },
+      backButton: { disabled: true, tooltip: "No previous location" },
       createButton: { disabled: true },
       filterText: "",
-      forwardButton: { disabled: true },
+      forwardButton: { disabled: true, tooltip: "No next location" },
       pathValue: "",
-      upButton: { disabled: true },
+      upButton: {
+        ariaLabel: "Up one level",
+        disabled: true,
+        tooltip: "No location selected",
+      },
       uploadButton: { disabled: true },
     });
   });
