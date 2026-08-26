@@ -56,7 +56,13 @@ export function TransferListItem({
   const secondaryActions = model.localActions.filter((action) => action.kind !== "open");
   const secondaryPendingAction = secondaryActions.find((action) => action.kind === pendingAction);
   return (
-    <Item data-transfer-id={transfer.id} role="listitem" size="xs" variant="outline">
+    <Item
+      className="max-w-full min-w-0 overflow-hidden"
+      data-transfer-id={transfer.id}
+      role="listitem"
+      size="xs"
+      variant="outline"
+    >
       <ItemContent className="min-w-0">
         <ItemTitle className="w-full min-w-0">
           <span className="min-w-0 flex-1 truncate" title={model.keyLabel}>

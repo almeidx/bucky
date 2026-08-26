@@ -113,8 +113,8 @@ function TransferActivityPanel({
   onRetryOperation,
 }: TransferActivityPanelProps): ReactElement {
   return (
-    <TabsContent className="min-h-0" value={value}>
-      <ScrollArea className="h-full min-h-0">
+    <TabsContent className="min-h-0 min-w-0 max-w-full overflow-hidden" value={value}>
+      <ScrollArea className="h-full min-h-0 min-w-0 max-w-full">
         <div className="flex min-w-0 flex-col gap-2 pb-3">
           {section.groups.length === 0 ? (
             <TransferActivityEmpty
