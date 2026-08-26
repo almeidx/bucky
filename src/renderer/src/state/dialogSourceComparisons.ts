@@ -39,6 +39,7 @@ export function isSameRegionMismatchDialog(
     dialog.bucket === expected.bucket &&
     dialog.currentRegion === expected.currentRegion &&
     dialog.correctRegion === expected.correctRegion &&
+    dialog.feedbackTarget === expected.feedbackTarget &&
     dialog.retryPath === expected.retryPath &&
     areBrowseTabsSameLocation(dialog.retryTab, expected.retryTab)
   );

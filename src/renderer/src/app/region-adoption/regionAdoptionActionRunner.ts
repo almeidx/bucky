@@ -100,7 +100,10 @@ export async function retryAfterRegionAdoption({
   if (!retryTarget) {
     return;
   }
-  const retryOptions = { regionAdoptionAttempted: true };
+  const retryOptions = {
+    feedbackTarget: regionDialog.feedbackTarget,
+    regionAdoptionAttempted: true,
+  };
   if (retryTarget.retryPath !== undefined) {
     await jumpPathFromTab(retryTarget.retryTab, retryTarget.retryPath, retryOptions);
     return;
@@ -131,6 +134,7 @@ export function closeStaleRegionMismatchDialog(
 export type RegionAdoptionApi = Pick<BuckyApi, "rememberBucketRegion">;
 
 export interface RegionAdoptionRetryOptions {
+  feedbackTarget?: "field" | "page";
   regionAdoptionAttempted?: boolean;
 }
 

@@ -1,7 +1,7 @@
 import { formatCount } from "../../../../shared/modelFormatting.js";
 import type { ListPrefixResult } from "../../../../shared/types.js";
 import { userActionErrorMessage } from "../state/appErrorState.js";
-import type { ObjectPageState } from "../../state/objectPageStore.js";
+import { DIRECT_JUMP_RESOLVING_STATUS, type ObjectPageState } from "../../state/objectPageStore.js";
 
 export const STALE_DIRECT_JUMP_STATUS = "Path context changed. Submit the path again to continue.";
 
@@ -24,44 +24,95 @@ export function directJumpObjectPageForRows(
   };
 }
 
-export function resolvingDirectJumpObjectPage(current: ObjectPageState): ObjectPageState {
+export function resolvingDirectJumpObjectPage(
+  current: ObjectPageState,
+  feedbackTarget: "field" | "page" = "page",
+  submittedValue?: string,
+): ObjectPageState {
   return {
     ...current,
     continuationMessage: undefined,
     continuationStatus: undefined,
+    directJumpFeedback: feedbackTarget,
+    directJumpFieldError: undefined,
+    directJumpPreviousStatus: current.directJumpFeedback
+      ? current.directJumpPreviousStatus
+      : current.status,
+    directJumpSubmittedValue: feedbackTarget === "field" ? submittedValue : undefined,
     loading: true,
-    status: "Resolving path.",
+    status: DIRECT_JUMP_RESOLVING_STATUS,
   };
 }
 
 export function resolvedDirectJumpObjectPage(current: ObjectPageState): ObjectPageState {
+  const {
+    directJumpFeedback: _,
+    directJumpFieldError: __,
+    directJumpPreviousStatus,
+    directJumpSubmittedValue: ___,
+    ...page
+  } = current;
   return {
-    ...current,
+    ...page,
     loading: false,
-    status: "Path resolved.",
+    status: directJumpPreviousStatus ?? current.status,
   };
 }
 
 export function failedDirectJumpObjectPage(
   status: string,
+  fieldLocal: boolean,
 ): (current: ObjectPageState) => ObjectPageState {
-  return (current) => ({
-    ...current,
-    loading: false,
-    status,
-  });
+  return (current) => {
+    const page = resolvedDirectJumpObjectPage(current);
+    return fieldLocal
+      ? {
+          ...page,
+          directJumpFeedback: "field",
+          directJumpFieldError: status,
+          directJumpPreviousStatus: current.directJumpPreviousStatus,
+          directJumpSubmittedValue: current.directJumpSubmittedValue,
+        }
+      : { ...page, status };
+  };
 }
 
 export function failedDirectJumpTabUpdateObjectPage(
   error: unknown,
+  fieldLocal: boolean,
 ): (current: ObjectPageState) => ObjectPageState {
-  return failedDirectJumpObjectPage(`Path update failed: ${userActionErrorMessage(error)}`);
+  return failedDirectJumpObjectPage(directJumpTabUpdateFailureMessage(error), fieldLocal);
+}
+
+export function directJumpTabUpdateFailureMessage(error: unknown): string {
+  return `Path update failed: ${userActionErrorMessage(error)}`;
 }
 
 export function staleDirectJumpObjectPage(current: ObjectPageState): ObjectPageState {
+  const {
+    directJumpFeedback: _,
+    directJumpFieldError: __,
+    directJumpPreviousStatus: ___,
+    directJumpSubmittedValue: ____,
+    ...page
+  } = current;
   return {
-    ...current,
+    ...page,
     loading: false,
     status: STALE_DIRECT_JUMP_STATUS,
   };
+}
+
+export function isResolvingDirectJumpObjectPage(
+  page: Pick<ObjectPageState, "directJumpFeedback" | "loading" | "status">,
+): boolean {
+  return Boolean(
+    page.directJumpFeedback && page.loading && page.status === DIRECT_JUMP_RESOLVING_STATUS,
+  );
+}
+
+export function isResolvingFieldDirectJumpObjectPage(
+  page: Pick<ObjectPageState, "directJumpFeedback" | "loading" | "status">,
+): boolean {
+  return page.directJumpFeedback === "field" && isResolvingDirectJumpObjectPage(page);
 }

@@ -16,6 +16,7 @@ export interface RegionAdoptionPromptState {
 
 export interface RegionAdoptionPromptOptions {
   bucket?: string;
+  feedbackTarget?: "field" | "page";
   retryPath?: string;
   regionAdoptionAttempted?: boolean;
 }
@@ -48,6 +49,7 @@ export function regionAdoptionPromptState({
       bucket,
       currentRegion: connection?.bucketRegions[bucket] ?? connection?.region,
       correctRegion: normalized.correctRegion,
+      feedbackTarget: options.feedbackTarget,
       retryTab,
       retryPath: options.retryPath,
     },

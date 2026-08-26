@@ -38,7 +38,7 @@ export function ConfirmationDialogFrame({
           dialog.kind === "confirm-delete-bucket"
             ? () => resolveBucketDeleteFinalFocus(dialog.bucket.name, returnFocusRef.current)
             : dialog.kind === "region-mismatch"
-              ? () => resolveRegionAdoptionFinalFocus(returnFocusRef.current)
+              ? () => resolveRegionAdoptionFinalFocus(dialog.retryPath, returnFocusRef.current)
               : undefined
         }
         initialFocus={() =>
@@ -51,7 +51,13 @@ export function ConfirmationDialogFrame({
   );
 }
 
-function resolveRegionAdoptionFinalFocus(initialTarget: HTMLElement | null): HTMLElement | null {
+function resolveRegionAdoptionFinalFocus(
+  retryPath: string | undefined,
+  initialTarget: HTMLElement | null,
+): HTMLElement | null {
+  if (retryPath !== undefined) {
+    return document.querySelector<HTMLElement>("[aria-label='Path or S3 URI']");
+  }
   if (initialTarget?.isConnected) {
     return initialTarget;
   }

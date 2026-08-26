@@ -105,31 +105,33 @@ describe("bucket region adoption flow", () => {
   it("prompts to adopt a detected bucket region and retries direct S3 URI path jumps", async () => {
     const user = userEvent.setup();
     const regionError = makeRegionMismatchError();
+    const retriedJump = Promise.withResolvers<Awaited<ReturnType<BuckyApi["directJump"]>>>();
     const directJump = vi
       .fn()
       .mockRejectedValueOnce(regionError)
-      .mockResolvedValueOnce({
+      .mockImplementationOnce(() => retriedJump.promise);
+    const retriedResult = {
+      bucket: "reports",
+      prefix: "archive/",
+      selectedKey: "archive/report.csv",
+      treatedAs: "object" as const,
+      rows: {
         bucket: "reports",
         prefix: "archive/",
-        selectedKey: "archive/report.csv",
-        treatedAs: "object" as const,
-        rows: {
-          bucket: "reports",
-          prefix: "archive/",
-          rows: [
-            {
-              id: "object:archive/report.csv",
-              type: "object" as const,
-              key: "archive/report.csv",
-              displayName: "report.csv",
-              size: 256,
-            },
-          ],
-          isTruncated: false,
-          loadedCount: 1,
-          statusMessage: "End of prefix.",
-        },
-      });
+        rows: [
+          {
+            id: "object:archive/report.csv",
+            type: "object" as const,
+            key: "archive/report.csv",
+            displayName: "report.csv",
+            size: 256,
+          },
+        ],
+        isTruncated: false,
+        loadedCount: 1,
+        statusMessage: "End of prefix.",
+      },
+    };
     const listBuckets = vi.fn(async () => [
       { name: "example-backups", status: "verified" as const, manuallyPinned: false },
       { name: "reports", status: "verified" as const, manuallyPinned: true },
@@ -137,10 +139,9 @@ describe("bucket region adoption flow", () => {
     const { api } = await renderWithMockApi({ api: { directJump, listBuckets } });
     await screen.findByText("manifest.json");
 
-    await user.type(
-      screen.getByLabelText("Path or S3 URI"),
-      "s3://reports/archive/report.csv{Enter}",
-    );
+    const pathInput = screen.getByLabelText("Path or S3 URI");
+    await user.type(pathInput, "s3://reports/archive/report.csv");
+    await user.click(screen.getByRole("button", { name: "Go to location" }));
 
     expect(await findRegionAdoptionPrompt()).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: USE_DETECTED_BUCKET_REGION_LABEL }));
@@ -149,11 +150,18 @@ describe("bucket region adoption flow", () => {
       expect(api.rememberBucketRegion).toHaveBeenCalledWith(connectionId, "reports", "eu-west-1"),
     );
     await waitFor(() => expect(directJump).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(pathInput).toHaveFocus());
+    expect(screen.getByRole("button", { name: "Go to location" })).toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
+    expect(screen.getAllByText("Resolving path.")).toHaveLength(1);
     expect(directJump).toHaveBeenLastCalledWith(
       connectionId,
       "example-backups",
       "s3://reports/archive/report.csv",
     );
+    retriedJump.resolve(retriedResult);
     await waitFor(() =>
       expect(api.updateTab).toHaveBeenLastCalledWith(
         expect.objectContaining({

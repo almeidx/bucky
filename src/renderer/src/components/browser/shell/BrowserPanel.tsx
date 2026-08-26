@@ -7,6 +7,7 @@ import {
   useRef,
 } from "react";
 import type { ObjectRow } from "../../../../../shared/types.js";
+import { isResolvingFieldDirectJumpObjectPage } from "../../../app/direct-jump/directJumpState.js";
 import { useObjectPageState } from "../../../state/objectPageStore.js";
 import type { BrowserEmptyStateModel } from "./browserViewEmptyState.js";
 import { BrowserStatusBar } from "./BrowserStatusBar.js";
@@ -66,6 +67,7 @@ export function BrowserPanel({
   onSort,
 }: BrowserPanelProps): ReactElement {
   const page = useObjectPageState();
+  const resolvingDirectJump = isResolvingFieldDirectJumpObjectPage(page);
   const restoreTableFocusRef = useRef(false);
 
   useEffect(() => {
@@ -98,7 +100,7 @@ export function BrowserPanel({
         emptyRefreshLabel={emptyRefreshLabel}
         focusedRowId={focusedRowId}
         focusedTableRef={focusedTableRef}
-        loading={page.loading}
+        loading={page.loading && !resolvingDirectJump}
         rows={rows}
         selectedRowIds={selectedRowIds}
         sort={tableSort}

@@ -34,8 +34,11 @@ export async function runDirectJumpFromTab(
     return;
   }
   const requestId = dependencies.directJumpRequests.beginDirectJumpRequest();
+  const fieldLocal = options.feedbackTarget === "field";
   dependencies.setOpeningBucket(undefined);
-  dependencies.setObjectPage(resolvingDirectJumpObjectPage);
+  dependencies.setObjectPage((current) =>
+    resolvingDirectJumpObjectPage(current, options.feedbackTarget, path),
+  );
   let result: DirectJumpResult;
   try {
     result = await dependencies.api.directJump(connectionId, currentBucket, path);
@@ -69,15 +72,24 @@ export async function runDirectJumpFromTab(
   }
   const resultPlan = await persistDirectJumpTabState({
     dependencies,
+    fieldLocal,
     requestId,
     result,
     source,
     tab,
   });
-  if (!resultPlan) {
+  if (resultPlan.kind === "failed") {
     return;
   }
-  await applyResolvedDirectJumpUi({ connectionId, dependencies, result, resultPlan });
+  if (resultPlan.kind === "stale") {
+    return;
+  }
+  await applyResolvedDirectJumpUi({
+    connectionId,
+    dependencies,
+    result,
+    resultPlan: resultPlan.resultPlan,
+  });
 }
 
 interface DirectJumpFailureHandlerOptions {
@@ -108,6 +120,7 @@ function handleRejectedDirectJump({
   if (
     dependencies.promptForRegionAdoption(error, tab, {
       bucket: failure.regionAdoptionBucket,
+      feedbackTarget: retryOptions.feedbackTarget,
       retryPath: path,
       regionAdoptionAttempted: retryOptions.regionAdoptionAttempted,
     })
@@ -115,41 +128,50 @@ function handleRejectedDirectJump({
     return;
   }
   dependencies.updateVisibleBucketStatus(failure.failedBucket, "error", failure.normalizedError);
-  dependencies.setObjectPage(failedDirectJumpObjectPage(failure.status));
+  const fieldLocal = retryOptions.feedbackTarget === "field";
+  dependencies.setObjectPage(failedDirectJumpObjectPage(failure.status, fieldLocal));
 }
 
 interface DirectJumpTabPersistenceOptions {
   dependencies: DirectJumpRunnerDependencies;
+  fieldLocal: boolean;
   requestId: number;
   result: DirectJumpResult;
   source: DialogSource;
   tab: BrowseTabState;
 }
 
+type DirectJumpTabPersistenceResult =
+  | { kind: "failed" }
+  | { kind: "resolved"; resultPlan: DirectJumpResultPlan }
+  | { kind: "stale" };
+
 async function persistDirectJumpTabState({
   dependencies,
+  fieldLocal,
   requestId,
   result,
   source,
   tab,
-}: DirectJumpTabPersistenceOptions): Promise<DirectJumpResultPlan | undefined> {
+}: DirectJumpTabPersistenceOptions): Promise<DirectJumpTabPersistenceResult> {
   const resultPlan = directJumpResultPlan(tab, source, result);
   let state: AppState;
   try {
     state = await dependencies.api.updateTab(resultPlan.nextTab);
   } catch (error) {
     if (isFreshDirectJump(dependencies, requestId, source)) {
-      dependencies.setObjectPage(failedDirectJumpTabUpdateObjectPage(error));
+      dependencies.setObjectPage(failedDirectJumpTabUpdateObjectPage(error, fieldLocal));
+      return { kind: "failed" };
     }
-    return undefined;
+    return { kind: "stale" };
   }
   if (
     !isFreshReturnedDirectJumpState(dependencies, requestId, source, state, resultPlan.targetSource)
   ) {
-    return undefined;
+    return { kind: "stale" };
   }
   dependencies.applyTabState(state);
-  return resultPlan;
+  return { kind: "resolved", resultPlan };
 }
 
 interface DirectJumpVisibleBucketLoaderOptions {
