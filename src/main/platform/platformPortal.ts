@@ -1,5 +1,5 @@
 import * as dbus from "dbus-next";
-import { basename, dirname } from "node:path";
+import { basename, dirname, isAbsolute } from "node:path";
 import { commandExists, runCommandOutput } from "./platformCommands.js";
 import { portalChooserOptions, type PortalOptions } from "./platformPortalOptions.js";
 import {
@@ -82,7 +82,7 @@ export async function chooseSavePathWithPortal(
         "",
         "Save download",
         portalChooserOptions({
-          currentFolder: defaultPath ? dirname(defaultPath) : undefined,
+          currentFolder: defaultPath && isAbsolute(defaultPath) ? dirname(defaultPath) : undefined,
           currentName: defaultPath ? basename(defaultPath) : undefined,
         }),
       );

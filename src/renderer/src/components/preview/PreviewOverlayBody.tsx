@@ -12,6 +12,7 @@ import { ScrollArea } from "#components/ui/scroll-area";
 import { Spinner } from "#components/ui/spinner";
 import { highlightPreviewText } from "./previewFind.js";
 import type { PreviewOverlayBodyModel } from "./previewOverlayBodyModel.js";
+import { useDownloadAttempt } from "../../state/requestLifecycleStore.js";
 
 interface PreviewOverlayBodyProps {
   activeMatchIndex: number;
@@ -123,6 +124,7 @@ function PreviewMessage({
   model: Extract<PreviewOverlayBodyModel, { kind: "message" }>;
   onDownload(): void;
 }): ReactElement {
+  const downloadPending = Boolean(useDownloadAttempt());
   return (
     <Empty className="h-full min-h-[120px]">
       <EmptyHeader>
@@ -132,13 +134,18 @@ function PreviewMessage({
       </EmptyHeader>
       <EmptyContent>
         <Button
-          aria-label={model.downloadAriaLabel}
+          aria-label={downloadPending ? "Preparing download" : model.downloadAriaLabel}
+          disabled={downloadPending}
           onClick={onDownload}
           type="button"
           variant="outline"
         >
-          <Download data-icon="inline-start" />
-          {model.downloadLabel}
+          {downloadPending ? (
+            <Spinner aria-hidden="true" data-icon="inline-start" />
+          ) : (
+            <Download data-icon="inline-start" />
+          )}
+          {downloadPending ? "Preparing" : model.downloadLabel}
         </Button>
       </EmptyContent>
     </Empty>

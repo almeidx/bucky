@@ -164,7 +164,7 @@ describe("downloadConfirmationRunner", () => {
       },
     );
 
-    it("records destination picker failures on the current object page", async () => {
+    it("keeps destination picker failures in the configured dialog", async () => {
       const previousPage = {
         ...objectPage(),
         continuationToken: "next",
@@ -184,10 +184,7 @@ describe("downloadConfirmationRunner", () => {
 
       await harness.actions.confirmDownload();
 
-      expect(harness.page).toEqual({
-        ...previousPage,
-        status: "Download destination selection failed: Portal picker unavailable.",
-      });
+      expect(harness.page).toEqual(previousPage);
       expect(harness.api.startDownload).not.toHaveBeenCalled();
     });
   });
@@ -256,7 +253,28 @@ describe("downloadConfirmationRunner", () => {
       expect(harness.staleGuards.closeDownloadDialog).not.toHaveBeenCalled();
     });
 
-    it("records start failures unless the download dialog is stale", async () => {
+    it("keeps preference persistence failures in the captured configured dialog", async () => {
+      const dialog = downloadDialog({ rememberDefault: true });
+      const harness = createHarness({
+        api: {
+          setDownloadPreferences: vi.fn<SetDownloadPreferences>(async () => {
+            throw new Error("Settings are read-only.");
+          }),
+        },
+        dialog,
+      });
+
+      await harness.actions.confirmDownload();
+
+      expect(harness.dialog).toEqual({
+        ...dialog,
+        error: "Download preference save failed: Settings are read-only.",
+      });
+      expect(harness.applyDownloadPreferencesSnapshot).not.toHaveBeenCalled();
+      expect(harness.api.startDownload).not.toHaveBeenCalled();
+    });
+
+    it("keeps start failures in the active configured dialog", async () => {
       const previousPage = {
         ...objectPage(),
         continuationToken: "next",
@@ -289,10 +307,7 @@ describe("downloadConfirmationRunner", () => {
       await activeFailure.actions.confirmDownload();
       await staleFailure.actions.confirmDownload();
 
-      expect(activeFailure.page).toEqual({
-        ...previousPage,
-        status: "Download start failed: Download queue unavailable.",
-      });
+      expect(activeFailure.page).toEqual(previousPage);
       expect(staleFailure.page).toEqual(objectPage());
     });
   });

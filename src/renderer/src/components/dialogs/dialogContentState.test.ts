@@ -71,7 +71,8 @@ describe("dialogContentState", () => {
         }),
       ),
     ).toMatchObject({
-      exactFilePathMessage: "Exact file path selected.",
+      destinationPlaceholder: "Choose an exact file path",
+      exactFilePathMessage: "This object will be saved to the exact file path shown.",
       showRememberDefault: false,
     });
   });

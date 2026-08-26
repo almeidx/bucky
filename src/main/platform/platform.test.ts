@@ -37,6 +37,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   dbusMock.reset();
   fsMock.closeFailPaths.clear();
+  fsMock.lstatFailPaths.clear();
   childProcessMock.errorNextPortalCallSpawn = false;
   childProcessMock.throwNextPortalCallSpawn = false;
 });
@@ -194,6 +195,8 @@ describe("platform xdg-open integration", () => {
 
       await expect(localPathExists(existing)).resolves.toBe(true);
       await expect(localPathExists(missing)).resolves.toBe(false);
+      fsMock.lstatFailPaths.add(existing);
+      await expect(localPathExists(existing)).rejects.toMatchObject({ code: "EACCES" });
     });
   });
 });

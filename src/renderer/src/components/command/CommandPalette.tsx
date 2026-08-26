@@ -82,7 +82,7 @@ function CommandPaletteResult({
   const shortcut = paletteActionShortcut(action.value, navigator.platform);
   const actionThemeMode = paletteActionThemeMode(action.value);
   const current = action.current || actionThemeMode === themeMode;
-  const disabled = Boolean(action.pending || action.disabledReason);
+  const disabled = Boolean(action.disabled || action.pending || action.disabledReason);
 
   return (
     <CommandItem

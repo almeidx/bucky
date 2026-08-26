@@ -38,6 +38,17 @@ describe("selectionContextMenuModel", () => {
     ]);
   });
 
+  it("exposes one pending download item and disables both download actions", () => {
+    const model = buildSelectionContextMenuModel([row("object:manifest.json", "object")], {
+      downloadPending: true,
+    });
+
+    expect(model.sections[0]?.slice(0, 2)).toEqual([
+      { id: "download", label: "Download", disabledReason: "Preparing…", pending: true },
+      { id: "download-options", label: "Download Options", disabled: true },
+    ]);
+  });
+
   it("treats single folder markers as object-key actions", () => {
     const model = buildSelectionContextMenuModel([row("folder-marker:logs/", "folder-marker")]);
 

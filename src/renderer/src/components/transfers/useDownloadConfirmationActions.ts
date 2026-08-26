@@ -1,6 +1,5 @@
 import type { RendererSnapshot } from "../../../../shared/types.js";
 import type { DialogState, DialogStateUpdater } from "../../state/dialogStore.js";
-import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
 import {
   createDownloadConfirmationActions,
   type DownloadConfirmationActions,
@@ -17,7 +16,6 @@ interface DownloadConfirmationActionsOptions {
   applyDownloadPreferencesSnapshot(next: RendererSnapshot): void;
   staleGuards: DownloadStaleGuards;
   setDialog(update: DialogStateUpdater): void;
-  setObjectPage(update: ObjectPageUpdater): void;
 }
 
 export function useDownloadConfirmationActions(

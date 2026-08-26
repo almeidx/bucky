@@ -38,9 +38,14 @@ export function downloadDialogModel(dialog: DownloadDialogState): DownloadDialog
       { value: "skip", label: "Skip conflicting files" },
       { value: "cancel", label: "Cancel conflicting files" },
     ],
-    destinationPlaceholder: "Choose a download directory",
+    destinationPlaceholder:
+      dialog.destinationKind === "file"
+        ? "Choose an exact file path"
+        : "Choose a download directory",
     exactFilePathMessage:
-      dialog.destinationKind === "file" ? "Exact file path selected." : undefined,
+      dialog.destinationKind === "file" && dialog.destination.trim()
+        ? "This object will be saved to the exact file path shown."
+        : undefined,
     hasSingleObjectSelection,
     prefixDiscoveryMessage:
       prefixCount > 0

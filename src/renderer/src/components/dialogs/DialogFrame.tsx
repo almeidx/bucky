@@ -34,13 +34,15 @@ export function DialogFrame({ children, dialog, setDialog }: DialogFrameProps): 
     ? connectionImportInitialFocusSelector(dialog)
     : newConnection
       ? "#connection-display-name"
-      : dialog.kind === "create-object"
-        ? "#create-object-name"
-        : dialog.kind === "rename"
-          ? "#single-object-rename-name"
-          : dialog.kind === "manual-bucket"
-            ? "#manual-bucket-name"
-            : undefined;
+      : dialog.kind === "download"
+        ? "#download-destination"
+        : dialog.kind === "create-object"
+          ? "#create-object-name"
+          : dialog.kind === "rename"
+            ? "#single-object-rename-name"
+            : dialog.kind === "manual-bucket"
+              ? "#manual-bucket-name"
+              : undefined;
 
   return (
     <Dialog

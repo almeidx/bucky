@@ -21,12 +21,15 @@ describe("object preview fallback flow", () => {
   installAppTestHooks();
 
   it("downloads the keyboard preview target instead of the full selection", async () => {
+    const targetCheck = Promise.withResolvers<boolean>();
     const { api } = await renderWithMockApi({
+      config: { defaultDownloadDirectory: "/tmp/default-downloads" },
       appState: makeState({
         selectedKeys: ["configs/"],
         selectedRowIds: ["prefix:configs/"],
       }),
       api: {
+        localPathExists: vi.fn<BuckyApi["localPathExists"]>(() => targetCheck.promise),
         headObject: vi.fn<BuckyApi["headObject"]>(async (_connectionId, bucket, key) => ({
           ...makeManifestDetails(),
           bucket,
@@ -75,6 +78,15 @@ describe("object preview fallback flow", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "Find in preview" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Download object" }));
+
+    await waitFor(() =>
+      expect(api.localPathExists).toHaveBeenCalledWith("/tmp/default-downloads/README.md"),
+    );
+    expect(screen.getByRole("button", { name: "Preparing download" })).toBeDisabled();
+    await act(async () => {
+      targetCheck.resolve(true);
+      await targetCheck.promise;
+    });
 
     const destination = await screen.findByLabelText("Download destination");
     expect(screen.getByText(/1 selected item\(s\)/u)).toBeInTheDocument();

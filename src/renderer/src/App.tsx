@@ -5,6 +5,7 @@ import { useAppController } from "./app/controller/useAppController.js";
 import { AppInteractionEffects } from "./app/effects/AppInteractionEffects.js";
 import { AppShell } from "./components/app/AppShell.js";
 import { BootScreen } from "./components/chrome/BootScreen.js";
+import { DownloadAttemptAnnouncer } from "./components/transfers/DownloadAttemptAnnouncer.js";
 import { useThemeMode } from "./state/themeModeStore.js";
 
 export default function App(): ReactElement {
@@ -36,6 +37,7 @@ export default function App(): ReactElement {
   return (
     <TooltipProvider>
       <AppInteractionEffects {...controller.interactionEffects} />
+      <DownloadAttemptAnnouncer />
       {content}
       <Toaster theme={themeMode} />
     </TooltipProvider>

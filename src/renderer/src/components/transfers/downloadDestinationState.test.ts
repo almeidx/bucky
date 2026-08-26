@@ -47,12 +47,13 @@ describe("downloadDestinationState", () => {
   });
 
   it("updates matching download dialogs with selected directory and file destinations", () => {
-    expect(selectedDownloadDirectoryDialog(downloadDialog(), source, "/tmp/downloads")).toEqual({
+    const expected = downloadDialog();
+    expect(selectedDownloadDirectoryDialog(expected, expected, "/tmp/downloads")).toEqual({
       ...downloadDialog(),
       destination: "/tmp/downloads",
       destinationKind: "directory",
     });
-    expect(selectedDownloadFileDialog(downloadDialog(), source, "/tmp/manifest.json")).toEqual({
+    expect(selectedDownloadFileDialog(expected, expected, "/tmp/manifest.json")).toEqual({
       ...downloadDialog(),
       destination: "/tmp/manifest.json",
       destinationKind: "file",
@@ -66,11 +67,16 @@ describe("downloadDestinationState", () => {
       source: { ...source, prefix: "archive/" },
     });
 
-    expect(selectedDownloadDirectoryDialog(noneDialog, source, "/tmp/downloads")).toBe(noneDialog);
-    expect(selectedDownloadDirectoryDialog(staleDialog, source, "/tmp/downloads")).toBe(
+    const expected = downloadDialog();
+    expect(selectedDownloadDirectoryDialog(noneDialog, expected, "/tmp/downloads")).toBe(
+      noneDialog,
+    );
+    expect(selectedDownloadDirectoryDialog(staleDialog, expected, "/tmp/downloads")).toBe(
       staleDialog,
     );
-    expect(selectedDownloadFileDialog(staleDialog, source, "/tmp/manifest.json")).toBe(staleDialog);
+    expect(selectedDownloadFileDialog(staleDialog, expected, "/tmp/manifest.json")).toBe(
+      staleDialog,
+    );
   });
 
   it("builds destination selection failure status", () => {

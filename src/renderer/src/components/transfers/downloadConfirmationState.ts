@@ -52,3 +52,7 @@ export function downloadConfirmationDestinationSelectionFailedStatus(error: unkn
 export function downloadConfirmationStartFailedStatus(error: unknown): string {
   return `Download start failed: ${userActionErrorMessage(error)}`;
 }
+
+export function downloadConfirmationPreferenceSaveFailedStatus(error: unknown): string {
+  return `Download preference save failed: ${userActionErrorMessage(error)}`;
+}

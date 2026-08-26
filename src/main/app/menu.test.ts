@@ -86,7 +86,7 @@ describe("application menu", () => {
       ["Show All Commands…", "CmdOrCtrl+K", "command-palette"],
       ["New Tab", "CmdOrCtrl+T", "new-tab"],
       ["Close Tab", "CmdOrCtrl+W", "close-tab"],
-      ["Download Selection…", "CmdOrCtrl+D", "download"],
+      ["Download Selection", "CmdOrCtrl+D", "download"],
       ["Upload Files or Folders…", "CmdOrCtrl+U", "upload"],
       ["Copy Selected Keys", "CmdOrCtrl+C", "copy-key"],
       ["Copy Selected S3 URIs", "CmdOrCtrl+Shift+C", "copy-uri"],
@@ -123,6 +123,17 @@ describe("application menu", () => {
       menuItemById(template, nativeMenuCommandId("Providers", "new-connection"))?.enabled,
     ).toBe(false);
     expect(menuItems(template).find((item) => item.role === "copy")?.enabled).not.toBe(false);
+  });
+
+  it("disables the native download command while preparation is pending", async () => {
+    const { createApplicationMenuTemplate, nativeMenuCommandId } =
+      await import("./menuTemplate.js");
+    const template = createApplicationMenuTemplate(vi.fn(), {
+      ...activeMenuState(),
+      downloadPending: true,
+    });
+
+    expect(menuItemById(template, nativeMenuCommandId("File", "download"))?.enabled).toBe(false);
   });
 
   it("disables selected S3 URI copy when no bucket is open", async () => {

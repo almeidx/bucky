@@ -28,7 +28,7 @@ describe("command palette object actions flow", () => {
 
     expect(await screen.findByText("Selection")).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Download Selection" })).toHaveAccessibleDescription(
-      "Uses saved destination and conflict preferences.",
+      "Uses your saved download destination when available.",
     );
     expect(screen.getByText("Download Options")).toBeInTheDocument();
     expect(screen.getByText("Copy Keys")).toBeInTheDocument();

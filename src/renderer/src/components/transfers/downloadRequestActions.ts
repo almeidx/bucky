@@ -3,7 +3,6 @@ import { dialogSourceFromTab } from "../../state/dialogSourceFactories.js";
 import type { ActiveObjectSelection } from "../../state/objectSelectionStoreSelectors.js";
 import type { DialogSource } from "../../state/dialogSources.js";
 import type { DialogStateUpdater } from "../../state/dialogStore.js";
-import type { ObjectPageUpdater } from "../../state/objectPageStore.js";
 import { initialDownloadRequestIntent } from "./downloadRequestIntentState.js";
 import { downloadSelectionFromRows } from "./downloadRequestSelectionState.js";
 import {
@@ -11,6 +10,8 @@ import {
   type DownloadRequestApi,
 } from "./downloadRequestTargetRunner.js";
 import type { DownloadStaleGuards } from "./downloadStaleGuards.js";
+import { beginDownloadAttempt } from "./downloadAttemptLifecycle.js";
+import { getDownloadAttempt } from "../../state/requestLifecycleStore.js";
 
 export type { DownloadRequestApi } from "./downloadRequestTargetRunner.js";
 
@@ -24,7 +25,6 @@ interface DownloadRequestActionsOptions {
   latestSnapshot(): RendererSnapshot | undefined;
   staleGuards: Pick<DownloadStaleGuards, "closeStaleDownloadDialog">;
   setDialog(update: DialogStateUpdater): void;
-  setObjectPage(update: ObjectPageUpdater): void;
 }
 
 export function createDownloadRequestActions({
@@ -33,13 +33,15 @@ export function createDownloadRequestActions({
   latestSnapshot,
   staleGuards,
   setDialog,
-  setObjectPage,
 }: DownloadRequestActionsOptions): DownloadRequestActions {
   async function requestDownload(
     forceOptions = false,
     rows?: ObjectRow[],
     source?: DialogSource,
   ): Promise<void> {
+    if (getDownloadAttempt()) {
+      return;
+    }
     const target = latestSelection();
     const requestedRows = rows ?? target.selectedRows;
     const requestedSource = source ?? dialogSourceFromTab(target.activeTab);
@@ -63,13 +65,17 @@ export function createDownloadRequestActions({
       setDialog(intent.dialog);
       return;
     }
+    const attempt = beginDownloadAttempt("checking-target");
+    if (!attempt) {
+      return;
+    }
     await runDownloadRequestTargetCheck({
       api,
+      attempt,
       intent,
       source: requestedSource,
       staleGuards,
       setDialog,
-      setObjectPage,
     });
   }
 

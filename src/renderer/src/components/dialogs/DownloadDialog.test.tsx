@@ -1,6 +1,6 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Dialog, DialogContent } from "../ui/dialog.js";
@@ -120,6 +120,55 @@ describe("DownloadDialog", () => {
     expect(
       screen.getByRole("checkbox", { name: "Always ask before downloads" }),
     ).toBeInTheDocument();
+  });
+
+  it("freezes the complete visible request while configured submission is pending", async () => {
+    const submission = Promise.withResolvers<void>();
+    render(
+      <Dialog open>
+        <DialogContent>
+          <DownloadDialog
+            alwaysAsk={false}
+            conflictPolicy="rename"
+            destination="/tmp/captured-downloads"
+            model={downloadModel()}
+            rememberDefault
+            chooseDestination={() => undefined}
+            chooseFileDestination={() => undefined}
+            confirmDownload={() => submission.promise}
+            onAlwaysAskChange={() => undefined}
+            onConflictPolicyChange={() => undefined}
+            onDestinationChange={() => undefined}
+            onRememberDefaultChange={() => undefined}
+          />
+        </DialogContent>
+      </Dialog>,
+    );
+
+    fireEvent.click(screen.getByLabelText("Start download"));
+    const destination = screen.getByLabelText("Download destination");
+    await waitFor(() => expect(destination.closest("form")).toHaveAttribute("aria-busy", "true"));
+
+    expect(destination).toBeDisabled();
+    expect(destination).toHaveValue("/tmp/captured-downloads");
+    expect(destination.closest('[data-slot="field"]')).toHaveAttribute("data-disabled", "true");
+    expect(screen.getByRole("button", { name: "Browse" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save as file" })).toBeDisabled();
+    expect(screen.getByLabelText("Local conflict policy")).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: "Always ask before downloads" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    expect(
+      screen.getByRole("checkbox", { name: "Remember as default download directory" }),
+    ).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Starting download" })).toBeDisabled();
+
+    await act(async () => {
+      submission.resolve();
+      await submission.promise;
+    });
   });
 });
 

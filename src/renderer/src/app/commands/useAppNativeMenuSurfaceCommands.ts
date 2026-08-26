@@ -21,7 +21,7 @@ import {
   useRendererLayout,
   useRendererSnapshot,
 } from "../../state/rendererSnapshotStore.js";
-import { usePreviewRequest } from "../../state/requestLifecycleStore.js";
+import { useDownloadAttempt, usePreviewRequest } from "../../state/requestLifecycleStore.js";
 import type { AppNativeMenuSurfaceCommandsOptions } from "./appCommandSurfaceActionTypes.js";
 
 export function useAppNativeMenuSurfaceCommands({
@@ -44,6 +44,7 @@ export function useAppNativeMenuSurfaceCommands({
   const paletteOpen = useCommandPaletteOpen();
   const previewOpen = useObjectPreviewOpen();
   const previewRequest = usePreviewRequest();
+  const downloadPending = Boolean(useDownloadAttempt());
   const rows = useObjectPageRows();
   const snapshot = useRendererSnapshot();
   const transientSurfaceOpen = isAppTransientSurfaceOpen({
@@ -59,6 +60,7 @@ export function useAppNativeMenuSurfaceCommands({
     activeConnection,
     activeTab,
     api,
+    downloadPending,
     importAvailable,
     layout,
     loadedRowCount: rows.length,

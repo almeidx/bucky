@@ -74,6 +74,7 @@ export function isNativeMenuCommandEnabled(
     case "close-tab":
       return state.activeTab;
     case "download":
+      return !state.downloadPending && state.objectContextFocused && state.selectedRowCount > 0;
     case "copy-key":
     case "rename-selection":
     case "delete-selection":
@@ -115,7 +116,7 @@ function menuSections(platform: NodeJS.Platform): MenuSectionSpec[] {
         { label: "New Tab", accelerator: "CmdOrCtrl+T", command: "new-tab" },
         { label: "Close Tab", accelerator: "CmdOrCtrl+W", command: "close-tab" },
         { type: "separator" },
-        { label: "Download Selection…", accelerator: "CmdOrCtrl+D", command: "download" },
+        { label: "Download Selection", accelerator: "CmdOrCtrl+D", command: "download" },
         { label: "Upload Files or Folders…", accelerator: "CmdOrCtrl+U", command: "upload" },
         ...(platform === "darwin"
           ? []
