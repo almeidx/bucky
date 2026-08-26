@@ -15,11 +15,13 @@ import {
   TransferActivityTabList,
 } from "./TransferActivityTabs.js";
 import { TransferDrawerHeader } from "./TransferDrawerHeader.js";
+import { pendingTransferRowAction } from "./transferActivityActionTypes.js";
 import {
   defaultTransferActivityTab,
   partitionTransferActivity,
   transferActivityEntryCount,
   transferActivitySummary,
+  type TransferActivitySections,
   type TransferActivityTab,
 } from "./transferDrawerListState.js";
 import { TRANSFER_DRAWER_REGION_ID } from "./transferDrawerSemantics.js";
@@ -40,7 +42,12 @@ export function TransferDrawer({
   onRetryOperation,
   pendingActionKeys,
 }: TransferDrawerProps): ReactElement | null {
-  const sections = partitionTransferActivity(transfers, reports);
+  const [pendingTransferTabs] = useState(() => new Map<TransferItemId, TransferActivityTab>());
+  const sections = pinPendingTransferGroups(
+    partitionTransferActivity(transfers, reports),
+    pendingActionKeys,
+    pendingTransferTabs,
+  );
   const defaultTab = defaultTransferActivityTab(sections);
   const hasActivity =
     transferActivityEntryCount(sections.active) + transferActivityEntryCount(sections.history) > 0;
@@ -162,6 +169,53 @@ export function TransferDrawer({
 interface FocusedTransferAction {
   action: string;
   transferId: string;
+}
+
+type TransferItemId = TransferDrawerProps["transfers"][number]["id"];
+
+function pinPendingTransferGroups(
+  sections: TransferActivitySections,
+  pendingActionKeys: ReadonlySet<string>,
+  pendingTransferTabs: Map<TransferItemId, TransferActivityTab>,
+): TransferActivitySections {
+  const currentTabs = new Map<TransferItemId, TransferActivityTab>();
+  for (const tab of ["active", "history"] as const) {
+    for (const group of sections[tab].groups) {
+      for (const transfer of group.transfers) {
+        currentTabs.set(transfer.id, tab);
+      }
+    }
+  }
+
+  for (const [transferId, tab] of currentTabs) {
+    if (pendingTransferRowAction(transferId, pendingActionKeys)) {
+      if (!pendingTransferTabs.has(transferId)) {
+        pendingTransferTabs.set(transferId, tab);
+      }
+    } else {
+      pendingTransferTabs.delete(transferId);
+    }
+  }
+  for (const transferId of pendingTransferTabs.keys()) {
+    if (!currentTabs.has(transferId)) {
+      pendingTransferTabs.delete(transferId);
+    }
+  }
+
+  const activeGroups: TransferActivitySections["active"]["groups"] = [];
+  const historyGroups: TransferActivitySections["history"]["groups"] = [];
+  for (const tab of ["active", "history"] as const) {
+    for (const group of sections[tab].groups) {
+      const pinnedTab = group.transfers
+        .map((transfer) => pendingTransferTabs.get(transfer.id))
+        .find((pendingTab) => pendingTab !== undefined);
+      (pinnedTab === "active" || (!pinnedTab && tab === "active")
+        ? activeGroups
+        : historyGroups
+      ).push(group);
+    }
+  }
+  return { active: { groups: activeGroups }, history: { groups: historyGroups } };
 }
 
 function restoreVanishedTransferActionFocus(

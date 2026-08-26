@@ -11,6 +11,23 @@ export function transferRowActionKey(
   return `transfer:${id}:${action}`;
 }
 
+const TRANSFER_ROW_ACTIONS: readonly TransferRowActionKind[] = [
+  "cancel",
+  "copy",
+  "open",
+  "retry",
+  "reveal",
+];
+
+export function pendingTransferRowAction(
+  id: TransferItem["id"],
+  pendingActionKeys: ReadonlySet<string>,
+): TransferRowActionKind | undefined {
+  return TRANSFER_ROW_ACTIONS.find((action) =>
+    pendingActionKeys.has(transferRowActionKey(id, action)),
+  );
+}
+
 export type TransferActivityActionApi = Pick<
   BuckyApi,
   | "cancelOperation"

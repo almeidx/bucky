@@ -512,7 +512,7 @@ describe("transfer drawer actions flow", () => {
     ).toBeInTheDocument();
   });
 
-  it("keeps a pending transfer action mounted across byte updates and suppresses repeats", async () => {
+  it("keeps Cancel visible while a native update moves its row to history", async () => {
     let finishCancel: (() => void) | undefined;
     const cancelTransfer = vi.fn(
       () =>
@@ -534,9 +534,7 @@ describe("transfer drawer actions flow", () => {
     expect(pendingButton.querySelector('[data-slot="spinner"]')).toBeInTheDocument();
     const { setTransfers } = await import("../../state/transferActivityStore.js");
     act(() =>
-      setTransfers([
-        { ...transfer, bytesDone: 2048, message: "Cancel requested.", status: "canceling" },
-      ]),
+      setTransfers([{ ...transfer, bytesDone: 2048, message: "Canceled.", status: "canceled" }]),
     );
     expect(
       screen.getByLabelText(
@@ -557,7 +555,7 @@ describe("transfer drawer actions flow", () => {
     expect(screen.getByRole("tab", { name: /Active/u })).toHaveFocus();
   });
 
-  it("keeps Retry mounted through a queued native update, then focuses its replacement", async () => {
+  it("keeps Retry visible while a native update moves its row to active", async () => {
     let finishRetry: (() => void) | undefined;
     const retryTransfer = vi.fn<BuckyApi["retryTransfer"]>(
       () =>
@@ -568,11 +566,12 @@ describe("transfer drawer actions flow", () => {
             );
         }),
     );
-    const transfer = failedDownload("transfer_pending_retry");
+    const transfer = canceledDownload("transfer_pending_retry");
     await renderWithMockApi({ api: { retryTransfer }, transfers: [transfer] });
     const user = userEvent.setup();
-    const retryLabel = "Retry download of s3://example-backups/manifest.json from AWS";
-    const pendingRetryLabel = "Retrying download of s3://example-backups/manifest.json from AWS";
+    const retryLabel = "Retry download of s3://example-backups/canceled-object.bin from AWS";
+    const pendingRetryLabel =
+      "Retrying download of s3://example-backups/canceled-object.bin from AWS";
 
     const retryButton = await screen.findByLabelText(retryLabel);
     await user.click(retryButton);
@@ -588,9 +587,7 @@ describe("transfer drawer actions flow", () => {
 
     finishRetry?.();
     await waitFor(() => expect(screen.queryByLabelText(pendingRetryLabel)).not.toBeInTheDocument());
-    expect(
-      screen.getByLabelText("Cancel download of s3://example-backups/manifest.json from AWS"),
-    ).toHaveFocus();
+    expect(screen.getByRole("tab", { name: /History/u })).toHaveFocus();
   });
 
   it("disables competing completed-download controls while Open is pending", async () => {

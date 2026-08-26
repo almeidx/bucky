@@ -20,7 +20,7 @@ import {
 } from "./transferDrawerTransferItemModel.js";
 import { formatTransferByteProgress } from "./transferDrawerFormatters.js";
 import type { TransferDrawerTransferActions } from "./transferDrawerTypes.js";
-import { transferRowActionKey, type TransferRowActionKind } from "./transferActivityActionTypes.js";
+import { pendingTransferRowAction } from "./transferActivityActionTypes.js";
 
 /* oxlint-disable jsx-a11y/prefer-tag-over-role -- shadcn ItemGroup is a role=list div, so composed Item children need role=listitem rather than invalid li children. */
 
@@ -42,7 +42,7 @@ export function TransferListItem({
   const [secondaryActionsOpen, setSecondaryActionsOpen] = useState(false);
   const model = buildTransferItemModel(transfer, connectionDisplayName);
   const progress = transferProgress(transfer);
-  const pendingAction = pendingTransferAction(transfer.id, pendingActionKeys);
+  const pendingAction = pendingTransferRowAction(transfer.id, pendingActionKeys);
   const rowPending = pendingAction !== undefined;
   const pendingAvailabilityModel =
     pendingAction === "cancel"
@@ -267,21 +267,4 @@ async function handleTransferLocalAction(
       await actions.onReveal(id, destination);
       return;
   }
-}
-
-const TRANSFER_ROW_ACTIONS: readonly TransferRowActionKind[] = [
-  "cancel",
-  "copy",
-  "open",
-  "retry",
-  "reveal",
-];
-
-function pendingTransferAction(
-  id: TransferItem["id"],
-  pendingActionKeys: ReadonlySet<string>,
-): TransferRowActionKind | undefined {
-  return TRANSFER_ROW_ACTIONS.find((action) =>
-    pendingActionKeys.has(transferRowActionKey(id, action)),
-  );
 }
