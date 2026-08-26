@@ -183,7 +183,14 @@ function BatchRenameConfirmationProbe({ dialog }: { dialog: RenameDialogState })
 
 function SingleObjectRenameNameProbe({ dialog }: { dialog: RenameDialogState }): ReactElement {
   const form = useRenameDialogForm({ confirmRename: async () => undefined, dialog });
-  return <SingleObjectRenameNameField dialog={dialog} form={form} onFieldChange={() => {}} />;
+  return (
+    <SingleObjectRenameNameField
+      disabled={false}
+      dialog={dialog}
+      form={form}
+      onFieldChange={() => {}}
+    />
+  );
 }
 
 type ConfirmDeleteState = Extract<DialogState, { kind: "confirm-delete" }>;

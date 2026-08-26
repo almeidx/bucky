@@ -37,6 +37,7 @@ export function isSameRenameDialogScope(
 ): current is RenameDialogState {
   return (
     current.kind === "rename" &&
+    current.attemptId === expected.attemptId &&
     isSameDialogSource(current.source, expected.source) &&
     areObjectRowsEqual(current.rows, expected.rows) &&
     current.operation === expected.operation &&

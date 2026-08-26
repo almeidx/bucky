@@ -24,17 +24,14 @@ const loadedDestinationCases = [
     expectedSourceRows: 1,
     expectedDestinationRows: 1,
     expectedSelection: undefined,
-    expectedStatus: "Rename queued; destination already loaded.",
+    expectedStatus: "Rename queued. Refresh after it finishes to update this list.",
   },
   {
     policy: "overwrite",
-    expectedSourceRows: 0,
+    expectedSourceRows: 1,
     expectedDestinationRows: 1,
-    expectedSelection: expect.objectContaining({
-      selectedKeys: ["api/schema.json"],
-      selectedRowIds: ["object:api/schema.json"],
-    }),
-    expectedStatus: "Rename queued; updated loaded row.",
+    expectedSelection: undefined,
+    expectedStatus: "Rename queued. Refresh after it finishes to update this list.",
   },
 ] as const;
 
@@ -59,7 +56,9 @@ describe("optimistic rename flow", () => {
 
       const dialog = await openRenameFileDialogWithF2(user);
       await typeRenameTarget(user, dialog, "schema.json");
-      await user.selectOptions(within(dialog).getByLabelText("Remote conflict policy"), policy);
+      if (policy === "overwrite") {
+        await user.click(within(dialog).getByRole("button", { name: "Replace existing" }));
+      }
       await submitRenameFile(user, dialog);
 
       await waitFor(() =>
@@ -90,7 +89,7 @@ describe("optimistic rename flow", () => {
     },
   );
 
-  it("updates open inspector details after an optimistic single-file rename", async () => {
+  it("keeps open inspector details on the source while a single-file rename is queued", async () => {
     const { api } = await renderSingleFileRenameRows([sourceObjectRow()], {
       headObject: vi.fn(async (_connectionId, bucket, key) => ({
         bucket,
@@ -140,52 +139,13 @@ describe("optimistic rename flow", () => {
         }),
       ),
     );
-    expect(await inspectorView.findByRole("heading", { name: "schema.json" })).toBeInTheDocument();
-    await user.click(inspectorView.getByRole("button", { name: "Object address" }));
+    expect(await inspectorView.findByRole("heading", { name: "meta.json" })).toBeInTheDocument();
     expect(
-      await inspectorView.findByText("s3://example-backups/api/schema.json"),
-    ).toBeInTheDocument();
-    expect(inspectorView.queryByText("s3://example-backups/api/meta.json")).not.toBeInTheDocument();
-    expect(inspectorView.getByText("api/schema.json")).toBeInTheDocument();
-  });
-
-  it("keeps renamed rows visible when single-file selection cleanup persistence fails", async () => {
-    const { api } = await renderSingleFileRenameRows([sourceObjectRow()]);
-    const user = userEvent.setup();
-
-    const objectList = await findObjectList();
-    await selectSourceRow(user, objectList);
-    clearRenameMocks(api);
-
-    const dialog = await openRenameFileDialogWithF2(user);
-    await typeRenameTarget(user, dialog, "schema.json");
-    vi.mocked(api.updateTab).mockRejectedValueOnce(new Error("State store unavailable."));
-    await submitRenameFile(user, dialog);
-
-    await waitFor(() =>
-      expect(api.startRename).toHaveBeenCalledWith(
-        connectionId,
-        expect.objectContaining({
-          items: [
-            expect.objectContaining({
-              sourceKey: "api/meta.json",
-              destinationKey: "api/schema.json",
-            }),
-          ],
-        }),
-      ),
-    );
-    expect(
-      await within(objectList).findByRole("rowheader", { name: "schema.json" }),
+      await inspectorView.findByText("s3://example-backups/api/meta.json"),
     ).toBeInTheDocument();
     expect(
-      within(objectList).queryByRole("rowheader", { name: "meta.json" }),
+      inspectorView.queryByText("s3://example-backups/api/schema.json"),
     ).not.toBeInTheDocument();
-    expect(
-      await screen.findByText(
-        "Rename queued, but selection cleanup failed: State store unavailable.",
-      ),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: renameFileDialogName })).not.toBeInTheDocument();
+    expect(inspectorView.getByText("api/meta.json")).toBeInTheDocument();
   });
 });

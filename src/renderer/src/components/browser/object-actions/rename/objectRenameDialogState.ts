@@ -12,6 +12,8 @@ export interface ObjectRenameDialogStateOptions {
   source?: DialogSource;
 }
 
+let nextRenameDialogAttemptId = 0;
+
 export function buildObjectRenameDialogState({
   mode = "move-dialog",
   operation = "move",
@@ -31,15 +33,14 @@ export function buildObjectRenameDialogState({
 
   return {
     kind: "rename",
+    attemptId: ++nextRenameDialogAttemptId,
     rows,
     source,
     operation,
     destinationBucket: source.bucket,
     destinationPrefix: source.prefix,
     remoteConflictPolicy: "cancel",
-    singleObjectName: singleObject
-      ? singleObjectRenameDefaultName(singleObject, source.prefix)
-      : undefined,
+    singleObjectName: singleObject ? singleObjectRenameDefaultName(singleObject) : undefined,
     typed: "",
     typedTarget,
     typedValue: objectRenameDialogTypedValue(typedTarget, prefixes, source),

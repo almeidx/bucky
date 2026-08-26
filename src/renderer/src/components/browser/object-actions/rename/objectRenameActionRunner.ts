@@ -42,9 +42,11 @@ export function createObjectRenameActionRunner({
   setDialog,
   setObjectPage,
 }: ObjectRenameActionRunnerOptions): ObjectRenameConfirmationActions {
+  const pendingDialogs = new WeakSet<RenameDialogState>();
+
   async function confirmRename(): Promise<void> {
     const dialog = latestDialog();
-    if (dialog.kind !== "rename") {
+    if (dialog.kind !== "rename" || pendingDialogs.has(dialog)) {
       return;
     }
     if (closeStaleRenameDialog({ dialog, latestActiveTab, setDialog, setObjectPage })) {
@@ -54,6 +56,7 @@ export function createObjectRenameActionRunner({
       return;
     }
     const { plan, singleObject } = objectRenamePlanForDialog(dialog);
+    pendingDialogs.add(dialog);
     try {
       await api.startRename(dialog.source.connectionId, plan);
       if (singleObject) {
@@ -65,13 +68,13 @@ export function createObjectRenameActionRunner({
         return;
       }
       const failure = renameStartFailedStatus(dialog.operation, error);
-      setDialog((current) =>
-        current.kind === "rename" ? { ...current, error: failure } : current,
-      );
+      setDialog((current) => (current === dialog ? { ...current, error: failure } : current));
       setObjectPage((current) => ({
         ...current,
         status: failure,
       }));
+    } finally {
+      pendingDialogs.delete(dialog);
     }
   }
 

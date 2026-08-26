@@ -1,6 +1,5 @@
 import type { BrowseTabState, RemoteCopyMode } from "../../../../../../shared/types.js";
 import { userActionErrorMessage } from "../../../../app/state/appErrorState.js";
-import { isSameRenameDialog } from "../../../../state/dialogObjectComparisons.js";
 import { isActiveDialogSource } from "../../../../state/dialogSourceActiveGuards.js";
 import type { DialogStateUpdater, RenameDialogState } from "../../../../state/dialogStore.js";
 import type { ObjectPageUpdater } from "../../../../state/objectPageStore.js";
@@ -28,20 +27,7 @@ export function closeMatchingRenameDialog(
   dialog: RenameDialogState,
   setDialog: (update: DialogStateUpdater) => void,
 ): void {
-  setDialog((current) =>
-    isSameRenameDialog(
-      current,
-      dialog.source,
-      dialog.rows,
-      dialog.destinationBucket,
-      dialog.destinationPrefix,
-      dialog.operation,
-      dialog.remoteConflictPolicy,
-      dialog.singleObjectName,
-    )
-      ? { kind: "none" }
-      : current,
-  );
+  setDialog((current) => (current === dialog ? { kind: "none" } : current));
 }
 
 export function closeStaleRenameDialog({

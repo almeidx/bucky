@@ -7,13 +7,8 @@ import type {
   OptimisticRenameActions,
   OptimisticRenameActionsOptions,
 } from "./optimisticRenameActionTypes.js";
-import { applyOptimisticRenameLoadedRowActions } from "./optimisticRenameLoadedRowActions.js";
-import { persistOptimisticRenameSelection } from "./optimisticRenameSelectionPersistence.js";
-import { optimisticRenameSelectionPatch } from "./optimisticRenameSelectionState.js";
-import {
-  optimisticRenameTarget,
-  type OptimisticRenameTarget,
-} from "./optimisticRenameTargetState.js";
+import { RENAME_QUEUED_STATUS } from "./optimisticRenameStatusMessages.js";
+import type { OptimisticRenameTarget } from "./optimisticRenameTargetState.js";
 export type {
   OptimisticRenameActions,
   OptimisticRenameActionsOptions,
@@ -21,67 +16,21 @@ export type {
 } from "./optimisticRenameActionTypes.js";
 
 export function createOptimisticRenameActionRunner({
-  api,
   closeContextMenu,
-  focusActions,
-  latestPage,
-  applySnapshot,
   latestActiveTab,
-  latestSnapshot,
-  renamePreviewKey,
-  setInspector,
   setObjectPage,
 }: OptimisticRenameActionsOptions): OptimisticRenameActions {
   async function applyOptimisticSingleObjectRename(
     renameDialog: RenameDialogState,
-    row: ObjectRow,
-    plan: RenamePlan,
+    _row: ObjectRow,
+    _plan: RenamePlan,
   ): Promise<void> {
     const tab = latestActiveTab();
     if (!tab || !isActiveDialogSource(tab, renameDialog.source)) {
       return;
     }
-    const target = optimisticRenameTarget(renameDialog, row, plan);
-    if (!target) {
-      return;
-    }
-    const rowsBeforeRename = latestPage().rows;
-    if (
-      !applyOptimisticRenameLoadedRowActions({
-        closeContextMenu,
-        focusActions,
-        page: latestPage(),
-        remoteConflictPolicy: renameDialog.remoteConflictPolicy,
-        setObjectPage,
-        sourceBucket: renameDialog.source.bucket,
-        target,
-      })
-    ) {
-      return;
-    }
-    const selectionPatch = optimisticRenameSelectionPatch(tab, rowsBeforeRename, target);
-    if (
-      selectionPatch &&
-      !(await persistOptimisticRenameSelection({
-        api,
-        applySnapshot,
-        latestActiveTab,
-        latestSnapshot,
-        renameDialog,
-        selectionPatch,
-        setObjectPage,
-        tab,
-      }))
-    ) {
-      return;
-    }
-    applyOptimisticRenameRetargetEffects({
-      renamePreviewKey,
-      row,
-      setInspector,
-      sourceBucket: renameDialog.source.bucket,
-      target,
-    });
+    setObjectPage((current) => ({ ...current, status: RENAME_QUEUED_STATUS }));
+    closeContextMenu();
   }
 
   return { applyOptimisticSingleObjectRename };

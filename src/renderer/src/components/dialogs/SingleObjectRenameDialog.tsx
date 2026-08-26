@@ -1,16 +1,16 @@
 import { useStore } from "@tanstack/react-form";
 import { Check } from "lucide-react";
-import type { ReactElement } from "react";
+import { useRef, type ReactElement } from "react";
+import { escapeKeyForDisplay } from "../../../../shared/modelObjectRows.js";
 import type { ObjectRow, RemoteConflictPolicy } from "../../../../shared/types.js";
 import type { RenameDialogState } from "../../state/dialogStore.js";
 import { DescriptionList } from "../DescriptionList.js";
-import { PreviewItemList } from "../PreviewItemList.js";
-import { Alert, AlertDescription } from "../ui/alert.js";
+import { Alert, AlertDescription, AlertTitle } from "../ui/alert.js";
 import { Button } from "../ui/button.js";
 import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";
-import { Field, FieldGroup, FieldLabel } from "../ui/field.js";
-import { NativeSelect, NativeSelectOption } from "../ui/native-select.js";
+import { Field, FieldGroup, FieldTitle } from "../ui/field.js";
 import { Spinner } from "../ui/spinner.js";
+import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group.js";
 import { DialogFormCancelButton } from "./DialogFormCancelButton.js";
 import { DialogFormFooter } from "./DialogFormFooter.js";
 import { DialogFormHeaderGroup } from "./DialogFormHeaderGroup.js";
@@ -38,6 +38,7 @@ export function SingleObjectRenameDialog({
   singleObject,
 }: SingleObjectRenameDialogProps): ReactElement {
   const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
+  const pendingFocusRef = useRef<HTMLHeadingElement>(null);
 
   return (
     <form
@@ -49,21 +50,29 @@ export function SingleObjectRenameDialog({
         if (form.state.isSubmitting) {
           return;
         }
+        pendingFocusRef.current?.focus();
         void form.handleSubmit();
       }}
     >
       <DialogFormHeaderGroup error={dialog.error}>
         <DialogHeader>
-          <DialogTitle>Rename File</DialogTitle>
-          <DialogDescription className="sr-only">
-            Choose a new name and how to handle an existing object.
+          <DialogTitle ref={pendingFocusRef} tabIndex={-1}>
+            Rename File
+          </DialogTitle>
+          <DialogDescription>
+            S3 renames copy to the new key, then delete the original.
           </DialogDescription>
         </DialogHeader>
       </DialogFormHeaderGroup>
       <DialogScrollableBody>
         <SingleObjectRenameSummary dialog={dialog} singleObject={singleObject} />
-        <SingleObjectRenameFields dialog={dialog} form={form} onFieldChange={onFieldChange} />
-        <SingleObjectRenameOverwriteWarning dialog={dialog} singleObject={singleObject} />
+        <SingleObjectRenameFields
+          dialog={dialog}
+          disabled={isSubmitting}
+          form={form}
+          onFieldChange={onFieldChange}
+        />
+        <SingleObjectRenameOverwriteWarning dialog={dialog} />
       </DialogScrollableBody>
       <DialogFormFooter>
         <DialogFormCancelButton disabled={isSubmitting} />
@@ -95,56 +104,76 @@ export function SingleObjectRenameDialog({
 }
 
 interface SingleObjectRenameFieldsProps {
+  disabled: boolean;
   dialog: RenameDialogState;
   form: RenameDialogFormApi;
   onFieldChange: RenameDialogFormFieldChange;
 }
 
 function SingleObjectRenameFields({
+  disabled,
   dialog,
   form,
   onFieldChange,
 }: SingleObjectRenameFieldsProps): ReactElement {
   return (
     <FieldGroup>
-      <SingleObjectRenameNameField dialog={dialog} form={form} onFieldChange={onFieldChange} />
-      <SingleObjectRenameConflictPolicyField form={form} onFieldChange={onFieldChange} />
+      <SingleObjectRenameNameField
+        disabled={disabled}
+        dialog={dialog}
+        form={form}
+        onFieldChange={onFieldChange}
+      />
+      <SingleObjectRenameConflictPolicyField
+        disabled={disabled}
+        form={form}
+        onFieldChange={onFieldChange}
+      />
     </FieldGroup>
   );
 }
 
 interface SingleObjectRenameConflictPolicyFieldProps {
+  disabled: boolean;
   form: RenameDialogFormApi;
   onFieldChange: RenameDialogFormFieldChange;
 }
 
 function SingleObjectRenameConflictPolicyField({
+  disabled,
   form,
   onFieldChange,
 }: SingleObjectRenameConflictPolicyFieldProps): ReactElement {
   return (
     <form.Field name="remoteConflictPolicy">
       {(field) => (
-        <Field>
-          <FieldLabel htmlFor="single-object-rename-conflict-policy">
-            Remote conflict policy
-          </FieldLabel>
-          <NativeSelect
-            aria-label="Remote conflict policy"
-            id="single-object-rename-conflict-policy"
-            name={field.name}
-            value={field.state.value}
+        <Field data-disabled={disabled}>
+          <FieldTitle id="single-object-rename-conflict-policy-label">
+            If the new key exists
+          </FieldTitle>
+          <ToggleGroup
+            aria-labelledby="single-object-rename-conflict-policy-label"
+            className="w-full"
+            disabled={disabled}
+            value={[singleObjectConflictChoice(field.state.value)]}
+            variant="outline"
             onBlur={field.handleBlur}
-            onChange={(event) => {
-              const remoteConflictPolicy = event.currentTarget.value as RemoteConflictPolicy;
+            onValueChange={(values) => {
+              const remoteConflictPolicy = values[0];
+              if (remoteConflictPolicy !== "cancel" && remoteConflictPolicy !== "overwrite") {
+                return;
+              }
               field.handleChange(remoteConflictPolicy);
               onFieldChange("remoteConflictPolicy", remoteConflictPolicy);
             }}
           >
-            <NativeSelectOption value="cancel">Cancel if the name exists</NativeSelectOption>
-            <NativeSelectOption value="skip">Skip if the name exists</NativeSelectOption>
-            <NativeSelectOption value="overwrite">Overwrite existing object</NativeSelectOption>
-          </NativeSelect>
+            <ToggleGroupItem className="min-w-0 flex-1" value="cancel">
+              Cancel rename
+            </ToggleGroupItem>
+            <ToggleGroupItem className="min-w-0 flex-1" value="overwrite">
+              Replace existing
+            </ToggleGroupItem>
+          </ToggleGroup>
         </Field>
       )}
     </form.Field>
@@ -153,12 +182,10 @@ function SingleObjectRenameConflictPolicyField({
 
 interface SingleObjectRenameOverwriteWarningProps {
   dialog: RenameDialogState;
-  singleObject: ObjectRow;
 }
 
 function SingleObjectRenameOverwriteWarning({
   dialog,
-  singleObject,
 }: SingleObjectRenameOverwriteWarningProps): ReactElement | null {
   if (dialog.remoteConflictPolicy !== "overwrite") {
     return null;
@@ -166,13 +193,8 @@ function SingleObjectRenameOverwriteWarning({
 
   return (
     <Alert variant="destructive">
-      <AlertDescription>
-        Overwrite policy may replace this object:
-        <PreviewItemList
-          aria-label="Object that may be overwritten"
-          items={[singleObjectRenameDestinationKey(dialog, singleObject)]}
-        />
-      </AlertDescription>
+      <AlertTitle>Existing object may be replaced</AlertTitle>
+      <AlertDescription>Overwrite replaces any object already at the new key.</AlertDescription>
     </Alert>
   );
 }
@@ -188,10 +210,25 @@ function SingleObjectRenameSummary({
 }: SingleObjectRenameSummaryProps): ReactElement {
   return (
     <DescriptionList
+      emphasis="value"
       items={[
-        { label: "Current key", value: singleObject.key },
-        { label: "Folder", value: dialog.source.prefix || "Bucket root" },
+        {
+          label: "Current key → new key",
+          value: (
+            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="break-all">{escapeKeyForDisplay(singleObject.key)}</span>
+              <span aria-hidden="true">→</span>
+              <span className="break-all">
+                {escapeKeyForDisplay(singleObjectRenameDestinationKey(dialog, singleObject))}
+              </span>
+            </span>
+          ),
+        },
       ]}
     />
   );
+}
+
+function singleObjectConflictChoice(policy: RemoteConflictPolicy): "cancel" | "overwrite" {
+  return policy === "overwrite" ? "overwrite" : "cancel";
 }

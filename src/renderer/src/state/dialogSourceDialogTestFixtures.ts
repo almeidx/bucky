@@ -101,6 +101,7 @@ export function deleteBucketDialog(bucket: BucketSummary = bucketSummary()) {
 export function renameDialog() {
   return {
     kind: "rename" as const,
+    attemptId: 1,
     rows,
     source,
     operation: "move" as const,

@@ -16,6 +16,7 @@ import { isRenameDisabled } from "./renameDialogSubmitState.js";
 import {
   singleObjectRenameDefaultName,
   singleObjectRenameDestinationKey,
+  singleObjectRenameNameError,
   singleObjectRenamePlan,
   singleObjectRenameRow,
 } from "./singleObjectRenameState.js";
@@ -72,6 +73,26 @@ describe("renameDialogSubmitState", () => {
         }),
       ),
     ).toBe(false);
+  });
+
+  it("rejects invalid single-object leaf names before plan creation", () => {
+    const dialog = renameDialog();
+    const invalidNames = [
+      " report.txt",
+      "report.txt ",
+      ".",
+      "..",
+      "nested/report.txt",
+      "report.txt/",
+      "report\u0000.txt",
+      "report\u202e.txt",
+      "x".repeat(1_020),
+    ];
+
+    for (const singleObjectName of invalidNames) {
+      expect(singleObjectRenameNameError(dialog, singleObjectName)).toBeDefined();
+      expect(isRenameDisabled(renameDialog({ singleObjectName }))).toBe(true);
+    }
   });
 
   it("uses typed confirmation for multi-row rename dialogs", () => {
@@ -148,10 +169,11 @@ describe("renameDialogFieldState", () => {
     expect(renameDialogWithFieldValue(dialog, "singleObjectName", "ignored.txt")).toBe(dialog);
   });
 
-  it("matches rename scope by source, rows, operation, and typed target", () => {
+  it("matches rename scope by attempt, source, rows, operation, and typed target", () => {
     const dialog = renameDialog({ typedTarget: "prefix", typedValue: "docs/" });
 
     expect(isSameRenameDialogScope(dialog, dialog)).toBe(true);
+    expect(isSameRenameDialogScope(renameDialog({ attemptId: 2 }), dialog)).toBe(false);
     expect(isSameRenameDialogScope(renameDialog({ operation: "copy" }), dialog)).toBe(false);
     expect(isSameRenameDialogScope(renameDialog({ typedTarget: "bucket" }), dialog)).toBe(false);
   });
@@ -186,8 +208,14 @@ describe("singleObjectRenameState", () => {
   });
 
   it("uses the relative row name as the default single-object name", () => {
-    expect(singleObjectRenameDefaultName(renameObjectRow, "docs/")).toBe("report.txt");
-    expect(singleObjectRenameDefaultName(renameObjectRow, "other/")).toBe("report.txt");
+    expect(singleObjectRenameDefaultName(renameObjectRow)).toBe("report.txt");
+    expect(
+      singleObjectRenameDefaultName({
+        ...renameObjectRow,
+        key: "external/raw\u202e.txt",
+        displayName: "raw\\u202e.txt",
+      }),
+    ).toBe("raw\u202e.txt");
   });
 
   it("marks large single-object renames as multipart copy plans", () => {
