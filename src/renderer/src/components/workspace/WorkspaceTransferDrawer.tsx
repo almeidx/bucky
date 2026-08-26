@@ -1,8 +1,9 @@
-import { useLayoutEffect, useRef, type ReactElement } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactElement } from "react";
 import { useRendererTransferDrawerOpen } from "../../state/rendererSnapshotStore.js";
 import { useTransferReports, useTransfers } from "../../state/transferActivityStore.js";
 import { TransferDrawer } from "../transfers/TransferDrawer.js";
 import { TransferActivityAnnouncer } from "../transfers/TransferActivityAnnouncer.js";
+import { TRANSFER_DRAWER_REGION_ID } from "../transfers/transferDrawerSemantics.js";
 import type { WorkspaceProps } from "./workspaceTypes.js";
 
 interface WorkspaceTransferDrawerProps {
@@ -15,22 +16,32 @@ export function WorkspaceTransferDrawer({
   const open = useRendererTransferDrawerOpen();
   const transfers = useTransfers();
   const reports = useTransferReports();
-  const keyboardHideTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const focusWasInDrawerRef = useRef(false);
+  const previousOpenRef = useRef(open);
 
   useLayoutEffect(() => {
-    if (open) {
+    const wasOpen = previousOpenRef.current;
+    previousOpenRef.current = open;
+    if (wasOpen && !open && focusWasInDrawerRef.current) {
+      document.querySelector<HTMLElement>("[data-workspace-activity-control]")?.focus();
+    }
+    if (!open) {
+      focusWasInDrawerRef.current = false;
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) {
       return;
     }
-    const hideTrigger = keyboardHideTriggerRef.current;
-    keyboardHideTriggerRef.current = null;
-    if (!hideTrigger) {
-      return;
-    }
-    const activeElement = document.activeElement;
-    if (activeElement !== hideTrigger && activeElement !== document.body) {
-      return;
-    }
-    document.querySelector<HTMLElement>("[data-workspace-transfer-toggle]")?.focus();
+    const updateFocusLocation = (): void => {
+      focusWasInDrawerRef.current = Boolean(
+        document.getElementById(TRANSFER_DRAWER_REGION_ID)?.contains(document.activeElement),
+      );
+    };
+    updateFocusLocation();
+    document.addEventListener("focusin", updateFocusLocation);
+    return () => document.removeEventListener("focusin", updateFocusLocation);
   }, [open]);
 
   return (
@@ -40,9 +51,6 @@ export function WorkspaceTransferDrawer({
         open={open}
         transfers={transfers}
         reports={reports}
-        onHideActivation={(trigger, keyboard) => {
-          keyboardHideTriggerRef.current = keyboard ? trigger : null;
-        }}
         onToggle={actions.onToggleTransfers}
         {...actions.transferActivity}
       />

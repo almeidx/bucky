@@ -28,15 +28,15 @@ describe("workspace transfer drawer flow", () => {
       layout: { inspectorOpen: false, transferDrawerOpen: true },
     });
 
-    const transferDrawer = screen.getByRole("region", { name: "Transfers" });
+    const transferDrawer = screen.getByRole("region", { name: "Activity" });
     expect(transferDrawer).toHaveAttribute("data-slot", "card");
     expect(transferDrawer).toHaveAttribute("data-size", "sm");
     expect(transferDrawer.querySelector('[data-slot="card-header"]')).toBeInTheDocument();
-    expect(transferDrawer.querySelector('[data-slot="card-title"]')).toHaveTextContent("Transfers");
+    expect(transferDrawer.querySelector('[data-slot="card-title"]')).toHaveTextContent("Activity");
     expect(transferDrawer.querySelector('[data-slot="card-content"]')).toBeInTheDocument();
     expect(screen.getAllByText("Downloading 1 item.").length).toBeGreaterThan(0);
 
-    const hideTransfers = screen.getByRole("button", { name: "Hide transfers" });
+    const hideTransfers = screen.getByRole("button", { name: "Hide activity panel" });
     await user.click(hideTransfers);
 
     expect(actions.onToggleTransfers).toHaveBeenCalledOnce();
@@ -47,16 +47,16 @@ describe("workspace transfer drawer flow", () => {
       layout: { inspectorOpen: true, transferDrawerOpen: false },
     });
 
-    expect(screen.queryByRole("region", { name: "Transfers" })).not.toBeInTheDocument();
-    expect(screen.getByRole("status", { name: "Transfer updates" })).toBeEmptyDOMElement();
+    expect(screen.queryByRole("region", { name: "Activity" })).not.toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Activity updates" })).toBeEmptyDOMElement();
   });
 
   it("announces status transitions without repeating byte-progress updates", async () => {
     renderWorkspace({ layout: { inspectorOpen: true, transferDrawerOpen: false } });
-    const status = screen.getByRole("status", { name: "Transfer updates" });
+    const status = screen.getByRole("status", { name: "Activity updates" });
 
     act(() => setTransfers([transfer]));
-    await waitFor(() => expect(status).toHaveTextContent("Transfer activity updated: 1 running."));
+    await waitFor(() => expect(status).toHaveTextContent("Activity updated: 1 running."));
     let mutationCount = 0;
     const observer = new MutationObserver((mutations) => {
       mutationCount += mutations.length;
@@ -67,13 +67,11 @@ describe("workspace transfer drawer flow", () => {
       setTransfers([{ ...transfer, bytesDone: transfer.bytesDone + 1 }]);
       await Promise.resolve();
     });
-    expect(status).toHaveTextContent("Transfer activity updated: 1 running.");
+    expect(status).toHaveTextContent("Activity updated: 1 running.");
     expect(mutationCount).toBe(0);
 
     act(() => setTransfers([{ ...transfer, status: "succeeded" }]));
-    await waitFor(() =>
-      expect(status).toHaveTextContent("Transfer activity updated: 1 succeeded."),
-    );
+    await waitFor(() => expect(status).toHaveTextContent("Activity updated: 1 succeeded."));
     mutationCount = 0;
     act(() =>
       setTransfers([
@@ -87,7 +85,7 @@ describe("workspace transfer drawer flow", () => {
       ]),
     );
     await waitFor(() => expect(mutationCount).toBeGreaterThan(0));
-    expect(status).toHaveTextContent("Transfer activity updated: 1 succeeded.");
+    expect(status).toHaveTextContent("Activity updated: 1 succeeded.");
     observer.disconnect();
   });
 
@@ -95,15 +93,15 @@ describe("workspace transfer drawer flow", () => {
     setReports([report]);
     setTransfers([transfer]);
     renderWorkspace({ layout: { inspectorOpen: true, transferDrawerOpen: false } });
-    const status = screen.getByRole("status", { name: "Transfer updates" });
+    const status = screen.getByRole("status", { name: "Activity updates" });
     expect(status).toBeEmptyDOMElement();
 
     act(() => setTransfers([{ ...transfer, status: "failed" }]));
 
-    await waitFor(() => expect(status).toHaveTextContent("Transfer activity updated: 1 failed."));
+    await waitFor(() => expect(status).toHaveTextContent("Activity updated: 1 failed."));
   });
 
-  it("summarizes active transfers instead of surfacing a stale history report", () => {
+  it("groups child transfers under the matching report status without duplicating its summary", () => {
     setReports([
       {
         ...report,
@@ -116,8 +114,9 @@ describe("workspace transfer drawer flow", () => {
       layout: { inspectorOpen: false, transferDrawerOpen: true },
     });
 
-    expect(screen.getByText("1 in progress")).toBeInTheDocument();
-    expect(screen.queryByText("An earlier download finished.")).not.toBeInTheDocument();
+    expect(screen.getByText("1 recent activity")).toBeInTheDocument();
+    expect(screen.getAllByText("An earlier download finished.")).toHaveLength(1);
+    expect(screen.getByText("logs/app.log")).toBeInTheDocument();
   });
 
   it("keeps an open drawer compact when there is no activity", () => {
@@ -125,10 +124,11 @@ describe("workspace transfer drawer flow", () => {
       layout: { inspectorOpen: false, transferDrawerOpen: true },
     });
 
-    const transferDrawer = screen.getByRole("region", { name: "Transfers" });
-    expect(screen.getByText("No transfer activity")).toBeInTheDocument();
+    const transferDrawer = screen.getByRole("region", { name: "Activity" });
+    expect(screen.getByText("No activity yet")).toBeInTheDocument();
     expect(within(transferDrawer).queryByRole("tab")).not.toBeInTheDocument();
-    expect(transferDrawer.querySelector('[data-slot="card-content"]')).not.toBeInTheDocument();
+    expect(transferDrawer.querySelector('[data-slot="card-content"]')).toBeInTheDocument();
+    expect(transferDrawer.querySelector('[data-slot="empty"]')).toBeInTheDocument();
     expect(transferDrawer.querySelector('[data-slot="separator"]')).not.toBeInTheDocument();
   });
 });

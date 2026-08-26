@@ -33,7 +33,7 @@ test("restores a persisted workspace without contradictory loading or stale sele
     await expect(browserStatus).not.toContainText("0 items");
     await expect(browserStatus).not.toContainText("Complete");
 
-    const transferDrawer = page.getByRole("region", { name: "Transfers" });
+    const transferDrawer = page.getByRole("region", { name: "Activity" });
     await expect(transferDrawer).toContainText("4 in progress · 2 need attention");
     await expect(transferDrawer.getByRole("article", { name: "Download" })).toContainText(
       "1 download needs attention.",

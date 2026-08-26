@@ -1,4 +1,4 @@
-import { ChevronDown, Download, PanelRight, TerminalSquare } from "lucide-react";
+import { Activity, ChevronDown, PanelRight, TerminalSquare } from "lucide-react";
 import type { ReactElement } from "react";
 import { themeModeLabel, useThemeMode } from "../../state/themeModeStore.js";
 import { ThemeModeIcon } from "../theme/ThemeModeIcon.js";
@@ -13,6 +13,7 @@ import {
 } from "../ui/dropdown-menu.js";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group.js";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.js";
+import { TRANSFER_DRAWER_REGION_ID } from "../transfers/transferDrawerSemantics.js";
 import type { WorkspaceToolbarModel } from "./workspaceToolbarModel.js";
 import type { WorkspaceToolbarProps } from "./workspaceTopBarTypes.js";
 
@@ -70,7 +71,9 @@ export function WorkspaceToolbarViewControls({
           <TooltipTrigger
             render={
               <ToggleGroupItem
+                aria-controls={TRANSFER_DRAWER_REGION_ID}
                 aria-label={model.transferButton.ariaLabel}
+                data-workspace-activity-control=""
                 data-workspace-toolbar-control="transfers"
                 data-workspace-transfer-toggle=""
                 disabled={model.transferButton.disabled}
@@ -78,7 +81,7 @@ export function WorkspaceToolbarViewControls({
               />
             }
           >
-            <Download data-icon="inline-start" />
+            <Activity data-icon="inline-start" />
           </TooltipTrigger>
           <TooltipContent>{model.transferButton.tooltip}</TooltipContent>
         </Tooltip>

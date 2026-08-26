@@ -22,7 +22,10 @@ export function buildStaticPaletteActions({
       value: "toggle-inspector",
       label: snapshot.state.layout.inspectorOpen ? "Hide Inspector" : "Show Inspector",
     },
-    { value: "toggle-transfers", label: "Toggle Transfers" },
+    {
+      value: "toggle-transfers",
+      label: snapshot.state.layout.transferDrawerOpen ? "Hide Activity" : "Show Activity",
+    },
     { value: "theme-system", label: "Use System Theme" },
     { value: "theme-light", label: "Use Light Theme" },
     { value: "theme-dark", label: "Use Dark Theme" },

@@ -95,11 +95,13 @@ describe("transfer drawer transfer list flow", () => {
     });
 
     await screen.findByText("running-object.bin");
-    const transferList = document.querySelector(".transfer-list");
-    expect(transferList).toBeInstanceOf(HTMLElement);
-    const transferView = within(transferList as HTMLElement);
+    const transferLists = document.querySelectorAll(".transfer-list");
+    expect(transferLists).toHaveLength(5);
+    const transferView = within(
+      within(screen.getByRole("region", { name: "Activity" })).getByRole("tabpanel"),
+    );
 
-    expect(transferList?.querySelector('[data-slot="item-group"]')).toBeInTheDocument();
+    expect(transferLists[0]?.querySelector('[data-slot="item-group"]')).toBeInTheDocument();
     expect(transferView.getAllByRole("listitem")).toHaveLength(5);
     expect(transferView.getByText(/Running .* Downloading\./u)).toBeInTheDocument();
     expect(
@@ -125,16 +127,13 @@ describe("transfer drawer transfer list flow", () => {
     expect(screen.getByText("4 in progress · 1 needs attention")).toBeInTheDocument();
 
     await user.click(screen.getByRole("tab", { name: /History/u }));
-    expect(screen.getByText("1 recent entry")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Toggle recent transfers (1)" }));
-
     expect(screen.getByText(/Succeeded .* Download complete\./u)).toBeInTheDocument();
   });
 
   it("keeps every queued transfer accessible in the active list", async () => {
-    const transfers: RendererSnapshot["transfers"] = Array.from({ length: 10 }, (_, index) => ({
+    const transfers: RendererSnapshot["transfers"] = Array.from({ length: 105 }, (_, index) => ({
       id: `transfer_overflow_${index}` as TransferId,
-      operationId: "op_overflow" as OperationId,
+      operationId: `op_overflow_${index}` as OperationId,
       kind: "download",
       status: "queued",
       connectionId,
@@ -147,16 +146,20 @@ describe("transfer drawer transfer list flow", () => {
     await renderWithMockApi({ transfers });
 
     expect(await screen.findByText("queued-object-1.bin")).toBeInTheDocument();
-    const transferList = document.querySelector(".transfer-list");
+    const transferLists = document.querySelectorAll<HTMLElement>(".transfer-list");
+    expect(transferLists).toHaveLength(105);
+    const transferList = transferLists[0];
     expect(transferList).toBeInstanceOf(HTMLElement);
-    const transferView = within(transferList as HTMLElement);
+    const transferView = within(
+      within(screen.getByRole("region", { name: "Activity" })).getByRole("tabpanel"),
+    );
 
     expect(transferView.getByText("queued-object-1.bin")).toBeInTheDocument();
     expect(transferView.getByText("queued-object-8.bin")).toBeInTheDocument();
-    expect(transferView.getByText("queued-object-9.bin")).toBeInTheDocument();
-    expect(transferView.getByText("queued-object-10.bin")).toBeInTheDocument();
-    expect(transferView.getAllByRole("listitem")).toHaveLength(10);
+    expect(transferView.getByText("queued-object-105.bin")).toBeInTheDocument();
+    expect(transferView.getAllByRole("listitem")).toHaveLength(105);
     expect(transferView.queryByText(/more transfer/u)).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Active, 105 activities" })).toContainHTML("99+");
 
     const scrollArea = (transferList as HTMLElement).closest<HTMLElement>(
       '[data-slot="scroll-area"]',
@@ -165,7 +168,7 @@ describe("transfer drawer transfer list flow", () => {
     const viewport = (scrollArea as HTMLElement).querySelector<HTMLElement>(
       '[data-slot="scroll-area-viewport"]',
     );
-    expect(screen.getByRole("region", { name: "Transfers" })).toHaveClass(
+    expect(screen.getByRole("region", { name: "Activity" })).toHaveClass(
       "transfer-drawer",
       "min-h-0",
     );

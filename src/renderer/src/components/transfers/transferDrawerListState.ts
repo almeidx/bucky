@@ -1,4 +1,5 @@
 import type {
+  OperationId,
   OperationReport,
   OperationStatus,
   TransferItem,
@@ -7,9 +8,15 @@ import type {
 
 export type TransferActivityTab = "active" | "history";
 
-export interface TransferActivitySection {
-  reports: OperationReport[];
+export interface TransferActivityGroup {
+  operationId: OperationId;
+  report?: OperationReport;
+  status: OperationStatus | TransferStatus;
   transfers: TransferItem[];
+}
+
+export interface TransferActivitySection {
+  groups: TransferActivityGroup[];
 }
 
 export interface TransferActivitySections {
@@ -21,20 +28,40 @@ export function partitionTransferActivity(
   transfers: TransferItem[],
   reports: OperationReport[],
 ): TransferActivitySections {
+  const transfersByOperationId = Map.groupBy(transfers, (transfer) => transfer.operationId);
+  const reportOperationIds = new Set(reports.map((report) => report.id));
+  const groups: TransferActivityGroup[] = reports.map((report) => ({
+    operationId: report.id,
+    report,
+    status: report.status,
+    transfers: transfersByOperationId.get(report.id) ?? [],
+  }));
+  const orphanOperationIds = new Set<OperationId>();
+
+  for (const transfer of transfers) {
+    if (
+      reportOperationIds.has(transfer.operationId) ||
+      orphanOperationIds.has(transfer.operationId)
+    ) {
+      continue;
+    }
+    orphanOperationIds.add(transfer.operationId);
+    const orphanTransfers = transfersByOperationId.get(transfer.operationId) ?? [transfer];
+    groups.push({
+      operationId: transfer.operationId,
+      status: orphanTransferGroupStatus(orphanTransfers),
+      transfers: orphanTransfers,
+    });
+  }
+
   return {
-    active: {
-      transfers: transfers.filter((transfer) => isActiveActivityStatus(transfer.status)),
-      reports: reports.filter((report) => isActiveActivityStatus(report.status)),
-    },
-    history: {
-      transfers: transfers.filter((transfer) => !isActiveActivityStatus(transfer.status)),
-      reports: reports.filter((report) => !isActiveActivityStatus(report.status)),
-    },
+    active: { groups: groups.filter((group) => isActiveActivityStatus(group.status)) },
+    history: { groups: groups.filter((group) => !isActiveActivityStatus(group.status)) },
   };
 }
 
 export function transferActivityEntryCount(section: TransferActivitySection): number {
-  return section.transfers.length + section.reports.length;
+  return section.groups.length;
 }
 
 export function defaultTransferActivityTab(
@@ -43,20 +70,11 @@ export function defaultTransferActivityTab(
   return transferActivityEntryCount(sections.active) > 0 ? "active" : "history";
 }
 
-export function transferActivityTabHasEntries(
-  sections: TransferActivitySections,
-  tab: TransferActivityTab,
-): boolean {
-  return transferActivityEntryCount(sections[tab]) > 0;
-}
-
 export function transferActivitySummary(sections: TransferActivitySections): string {
-  const inProgressCount =
-    sections.active.transfers.filter((transfer) => transfer.status !== "failed").length +
-    sections.active.reports.filter((report) => report.status !== "failed").length;
-  const attentionCount =
-    sections.active.transfers.filter((transfer) => transfer.status === "failed").length +
-    sections.active.reports.filter((report) => report.status === "failed").length;
+  const inProgressCount = sections.active.groups.filter(
+    (group) => group.status !== "failed",
+  ).length;
+  const attentionCount = sections.active.groups.filter((group) => group.status === "failed").length;
 
   if (inProgressCount > 0 && attentionCount > 0) {
     return `${inProgressCount} in progress · ${attentionCount} ${attentionCount === 1 ? "needs" : "need"} attention`;
@@ -69,28 +87,18 @@ export function transferActivitySummary(sections: TransferActivitySections): str
   }
 
   const historyCount = transferActivityEntryCount(sections.history);
-  if (historyCount > 0) {
-    return `${historyCount} recent ${historyCount === 1 ? "entry" : "entries"}`;
-  }
-  return "No transfer activity";
+  return `${historyCount} recent ${historyCount === 1 ? "activity" : "activities"}`;
 }
 
-export function transferActivityTabSummary(
-  sections: TransferActivitySections,
-  tab: TransferActivityTab,
-): string {
-  if (tab === "active") {
-    return transferActivitySummary(sections);
-  }
-  const latestReport = sections.history.reports[0];
-  if (latestReport) {
-    return latestReport.summary;
-  }
-  const historyCount = transferActivityEntryCount(sections.history);
-  if (historyCount === 0) {
-    return "No transfer activity";
-  }
-  return `${historyCount} recent ${historyCount === 1 ? "entry" : "entries"}`;
+function orphanTransferGroupStatus(transfers: TransferItem[]): TransferStatus {
+  return (
+    transfers.find((transfer) => transfer.status === "failed")?.status ??
+    transfers.find((transfer) => transfer.status === "canceling")?.status ??
+    transfers.find((transfer) => transfer.status === "running")?.status ??
+    transfers.find((transfer) => transfer.status === "queued")?.status ??
+    transfers[0]?.status ??
+    "succeeded"
+  );
 }
 
 function isActiveActivityStatus(status: TransferStatus | OperationStatus): boolean {

@@ -34,7 +34,7 @@ export function makeTransferStressFixtures(): {
 } {
   const transfers = [
     makeTransfer(1, "running", "active/running-01.bin"),
-    makeTransfer(2, "running", "active/running-02.bin"),
+    makeTransfer(2, "running", `active/${"long-unbroken-segment".repeat(16)}.bin`),
     makeTransfer(3, "queued", "active/queued-03.bin"),
     makeTransfer(4, "failed", "active/failed-04.bin"),
     makeTransfer(5, "succeeded", "history/succeeded-05.bin"),

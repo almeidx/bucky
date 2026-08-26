@@ -46,6 +46,7 @@ describe("transfer drawer native updates flow", () => {
     expect(await screen.findByText("event-object.bin")).toBeInTheDocument();
     const { transferActivityStore } = await import("../../state/transferActivityStore.js");
     expect(transferActivityStore.state.transfers).toEqual([transfer]);
+    screen.getByRole("button", { name: "Cancel transfer event-object.bin" }).focus();
 
     await act(async () => {
       pushTransfers?.([
@@ -59,9 +60,12 @@ describe("transfer drawer native updates flow", () => {
       await Promise.resolve();
     });
 
-    expect(screen.getByRole("tab", { name: /History/u })).toHaveAttribute("aria-selected", "true");
+    const activeTab = screen.getByRole("tab", { name: /Active/u });
+    expect(activeTab).toHaveAttribute("aria-selected", "true");
+    expect(activeTab).toHaveFocus();
     expect(screen.queryByText("event-object.bin")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Toggle recent transfers (1)" }));
+    expect(screen.getByText("Nothing active")).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: /History/u }));
     expect(screen.getByText("event-object.bin")).toBeInTheDocument();
 
     await act(async () => {
@@ -75,8 +79,9 @@ describe("transfer drawer native updates flow", () => {
       await Promise.resolve();
     });
 
-    expect(screen.getByRole("tab", { name: /Active/u })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByText("event-object.bin")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /History/u })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByText("event-object.bin")).not.toBeInTheDocument();
+    expect(screen.getByText("No history yet")).toBeInTheDocument();
 
     cleanup();
     expect(unsubscribeTransfers).toHaveBeenCalledOnce();

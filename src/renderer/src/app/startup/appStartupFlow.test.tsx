@@ -64,7 +64,7 @@ describe("Bucky renderer startup flow", () => {
       expect(api.setLayout).not.toHaveBeenCalled();
       expect(alert).toHaveTextContent("Snapshot IPC failed.");
       expect(screen.queryByLabelText("Diagnostics")).not.toBeInTheDocument();
-      expect(screen.queryByRole("region", { name: "Transfers" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "Activity" })).not.toBeInTheDocument();
     });
   });
 

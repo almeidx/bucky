@@ -94,7 +94,7 @@ describe("application menu", () => {
       ["Delete Selection…", "Delete", "delete-selection"],
       ["Select All Loaded Rows", "CmdOrCtrl+A", "select-all"],
       ["Hide Inspector", "CmdOrCtrl+I", "toggle-inspector"],
-      ["Show Transfers", "", "toggle-transfers"],
+      ["Show Activity", "", "toggle-transfers"],
       ["Hide Diagnostics", "", "toggle-diagnostics"],
       ["Back", "Alt+Left", "back"],
       ["Forward", "Alt+Right", "forward"],
