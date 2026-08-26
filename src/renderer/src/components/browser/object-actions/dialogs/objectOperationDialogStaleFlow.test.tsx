@@ -35,8 +35,8 @@ describe("object operation dialog stale flow", () => {
     const user = userEvent.setup();
     await selectManifest(user);
 
-    await chooseInspectorAction(user, "Rename or move");
-    const dialog = await screen.findByRole("dialog", { name: "Rename / Move" });
+    await chooseInspectorAction(user, "Move selection");
+    const dialog = await screen.findByRole("dialog", { name: "Move objects" });
     await user.clear(within(dialog).getByLabelText("Destination prefix"));
     await user.type(within(dialog).getByLabelText("Destination prefix"), "archive/");
 
@@ -44,14 +44,12 @@ describe("object operation dialog stale flow", () => {
     act(() => {
       pushSnapshot?.(switchedSnapshot);
     });
-    await user.click(within(dialog).getByLabelText("Start rename or move"));
+    await user.click(within(dialog).getByLabelText("Move"));
 
     expect(
-      await screen.findByText(
-        "Rename selection changed. Select the items again to rename or move.",
-      ),
+      await screen.findByText("Move selection changed. Select the items again to move."),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Rename / Move" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Move objects" })).toBeNull();
     expect(api.startRename).not.toHaveBeenCalled();
   });
 
@@ -72,8 +70,8 @@ describe("object operation dialog stale flow", () => {
     await selectManifest(user);
 
     await user.keyboard("{Control>}k{/Control}");
-    await user.click(screen.getByRole("option", { name: "Copy Selection to Prefix" }));
-    const dialog = await screen.findByRole("dialog", { name: "Copy" });
+    await user.click(screen.getByRole("option", { name: "Copy selection" }));
+    const dialog = await screen.findByRole("dialog", { name: "Copy objects" });
     await user.clear(within(dialog).getByLabelText("Destination prefix"));
     await user.type(within(dialog).getByLabelText("Destination prefix"), "archive/");
 
@@ -81,12 +79,12 @@ describe("object operation dialog stale flow", () => {
     act(() => {
       pushSnapshot?.(switchedSnapshot);
     });
-    await user.click(within(dialog).getByLabelText("Start copy"));
+    await user.click(within(dialog).getByLabelText("Copy"));
 
     expect(
       await screen.findByText("Copy selection changed. Select the items again to copy."),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Copy" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Copy objects" })).toBeNull();
     expect(api.startRename).not.toHaveBeenCalled();
   });
 
@@ -108,11 +106,19 @@ describe("object operation dialog stale flow", () => {
     const user = userEvent.setup();
     await selectManifest(user);
 
-    await chooseInspectorAction(user, "Rename or move");
-    const dialog = await screen.findByRole("dialog", { name: "Rename / Move" });
+    await chooseInspectorAction(user, "Move selection");
+    const dialog = await screen.findByRole("dialog", { name: "Move objects" });
     await user.clear(within(dialog).getByLabelText("Destination prefix"));
     await user.type(within(dialog).getByLabelText("Destination prefix"), "archive/");
-    await user.click(within(dialog).getByLabelText("Start rename or move"));
+    await user.click(within(dialog).getByLabelText("Move"));
+
+    expect(dialog.querySelector("form")).toHaveAttribute("aria-busy", "true");
+    expect(within(dialog).getByLabelText("Destination bucket")).toBeDisabled();
+    expect(within(dialog).getByLabelText("Destination prefix")).toBeDisabled();
+    expect(within(dialog).getByLabelText("Remote conflict policy")).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Queueing move" })).toBeDisabled();
+    expect(within(dialog).getByText("Queueing move…")).toBeInTheDocument();
 
     await waitFor(() =>
       expect(api.startRename).toHaveBeenCalledWith(
@@ -139,11 +145,9 @@ describe("object operation dialog stale flow", () => {
     });
 
     expect(
-      await screen.findByText(
-        "Rename selection changed. Select the items again to rename or move.",
-      ),
+      await screen.findByText("Move selection changed. Select the items again to move."),
     ).toBeInTheDocument();
-    expect(screen.queryByText("Rename start failed: Rename queue unavailable.")).toBeNull();
-    expect(screen.queryByRole("dialog", { name: "Rename / Move" })).toBeNull();
+    expect(screen.queryByText("Move could not be queued: Rename queue unavailable.")).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Move objects" })).toBeNull();
   });
 });

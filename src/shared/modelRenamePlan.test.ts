@@ -126,4 +126,21 @@ describe("shared rename model planning", () => {
       renameDestinationKeyForRow(makeObjectRow({ key: "/", prefix: "", type: "object" }), ""),
     ).toBe("/");
   });
+
+  it("omits the optional top-level destination prefix for bucket-root plans", () => {
+    const plan = buildRenamePlan({
+      operation: "copy",
+      sourceBucket: "source",
+      destinationBucket: "destination",
+      destinationPrefix: "",
+      rows: [
+        makeObjectRow({ key: "manifest.json", prefix: "", type: "object" }),
+        makeObjectRow({ key: "configs/", prefix: "", type: "prefix" }),
+      ],
+    });
+
+    expect(plan).not.toHaveProperty("destinationPrefix");
+    expect(plan.items[0]?.destinationKey).toBe("manifest.json");
+    expect(plan.prefixItems).toEqual([{ sourcePrefix: "configs/", destinationPrefix: "" }]);
+  });
 });

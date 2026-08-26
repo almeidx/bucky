@@ -1,5 +1,5 @@
-import { captureActiveElement } from "./dialogReturnFocus.js";
-import { useRef, type ReactElement, type ReactNode } from "react";
+import { captureActiveElement, takeObjectOperationReturnFocus } from "./dialogReturnFocus.js";
+import { useRef, useState, type ReactElement, type ReactNode } from "react";
 import { cn } from "#lib/utils";
 import { Dialog, DialogContent } from "../ui/dialog.js";
 import type { StandardDialogState } from "./DialogRenderer.types.js";
@@ -16,14 +16,18 @@ export function DialogFrame({ children, dialog, setDialog }: DialogFrameProps): 
   const contentRef = useRef<HTMLDivElement>(null);
   const newConnection = isNewConnectionDialog(dialog);
   const importMode = dialog.kind === "connection" && dialog.importMode === true;
-  const returnFocusRef = useRef(captureActiveElement());
-  const returnFocusMarkerRef = useRef(
-    returnFocusRef.current?.dataset.connectionDialogOpener ?? null,
+  const [returnFocusTarget] = useState(captureActiveElement);
+  const [returnFocusMarker] = useState(
+    () => returnFocusTarget?.dataset.connectionDialogOpener ?? null,
   );
-  const commandPaletteReturnFocusRef = useRef(
-    dialog.kind === "manual-bucket" && dialog.origin === "command-palette"
+  const [commandPaletteReturnFocusTarget] = useState(() =>
+    (dialog.kind === "manual-bucket" && dialog.origin === "command-palette") ||
+    dialog.kind === "rename"
       ? takeCommandPaletteReturnFocus()
       : null,
+  );
+  const [objectOperationReturnFocusTarget] = useState(() =>
+    dialog.kind === "rename" ? takeObjectOperationReturnFocus() : null,
   );
   const importedDisplayName =
     dialog.kind === "connection" && dialog.importMode && dialog.importingCandidateId
@@ -39,7 +43,9 @@ export function DialogFrame({ children, dialog, setDialog }: DialogFrameProps): 
         : dialog.kind === "create-object"
           ? "#create-object-name"
           : dialog.kind === "rename"
-            ? "#single-object-rename-name"
+            ? dialog.singleObjectName === undefined
+              ? "#batch-rename-destination-prefix:not(:disabled)"
+              : "#single-object-rename-name"
             : dialog.kind === "manual-bucket"
               ? "#manual-bucket-name"
               : dialog.kind === "upload"
@@ -68,21 +74,28 @@ export function DialogFrame({ children, dialog, setDialog }: DialogFrameProps): 
           isCompactFormDialog(dialog.kind) && "sm:max-w-lg",
         )}
         finalFocus={
-          dialog.kind === "manual-bucket"
+          dialog.kind === "rename"
             ? () =>
-                resolveManualBucketDialogFinalFocus(
-                  dialog.origin,
-                  returnFocusRef.current,
-                  commandPaletteReturnFocusRef.current,
+                resolveRenameDialogFinalFocus(
+                  returnFocusTarget,
+                  commandPaletteReturnFocusTarget,
+                  objectOperationReturnFocusTarget,
                 )
-            : returnFocusMarkerRef.current || importedDisplayName
+            : dialog.kind === "manual-bucket"
               ? () =>
-                  resolveConnectionDialogFinalFocus(
-                    returnFocusRef.current,
-                    returnFocusMarkerRef.current,
-                    importedDisplayName,
+                  resolveManualBucketDialogFinalFocus(
+                    dialog.origin,
+                    returnFocusTarget,
+                    commandPaletteReturnFocusTarget,
                   )
-              : undefined
+              : returnFocusMarker || importedDisplayName
+                ? () =>
+                    resolveConnectionDialogFinalFocus(
+                      returnFocusTarget,
+                      returnFocusMarker,
+                      importedDisplayName,
+                    )
+                : undefined
         }
         initialFocus={
           initialFocusSelector
@@ -94,6 +107,26 @@ export function DialogFrame({ children, dialog, setDialog }: DialogFrameProps): 
         {children}
       </DialogContent>
     </Dialog>
+  );
+}
+
+function resolveRenameDialogFinalFocus(
+  initialTarget: HTMLElement | null,
+  commandPaletteTarget: HTMLElement | null,
+  objectOperationTarget: HTMLElement | null,
+): HTMLElement | null {
+  if (commandPaletteTarget?.isConnected) {
+    return commandPaletteTarget;
+  }
+  if (objectOperationTarget?.isConnected) {
+    return objectOperationTarget;
+  }
+  if (initialTarget?.isConnected) {
+    return initialTarget;
+  }
+  return (
+    document.querySelector<HTMLElement>("[data-slot='object-table-scroll']") ??
+    document.querySelector<HTMLElement>("[aria-label='Path or S3 URI']")
   );
 }
 

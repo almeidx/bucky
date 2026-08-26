@@ -45,7 +45,7 @@ describe("object operation dialog preview flow", () => {
     expect(await screen.findByRole("heading", { name: "4 selected" })).toBeInTheDocument();
 
     await user.keyboard("{Control>}k{/Control}");
-    await user.click(screen.getByRole("option", { name: "Rename or Move Selection" }));
+    await user.click(screen.getByRole("option", { name: "Move selection" }));
     await user.clear(screen.getByLabelText("Destination prefix"));
     await user.type(screen.getByLabelText("Destination prefix"), "archive/");
     await user.selectOptions(screen.getByLabelText("Remote conflict policy"), "overwrite");

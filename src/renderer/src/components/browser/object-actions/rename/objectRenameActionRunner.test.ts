@@ -200,4 +200,25 @@ describe("objectRenameActionRunner", () => {
     expect(harness.dialog).toEqual({ kind: "none" });
     expect(harness.page.status).toBe(RENAME_SELECTION_CHANGED_STATUS);
   });
+
+  it("does not apply a failed request to a later dialog attempt", async () => {
+    const renameStart = Promise.withResolvers<Awaited<ReturnType<StartRename>>>();
+    const harness = createHarness({
+      api: { startRename: vi.fn<StartRename>(() => renameStart.promise) },
+      dialog: renameDialog(),
+    });
+
+    const pendingConfirmation = harness.actions.confirmRename();
+    await vi.waitFor(() => expect(harness.api.startRename).toHaveBeenCalledOnce());
+    const laterDialog = renameDialog({
+      destinationPrefix: "later/",
+      singleObjectName: "later.txt",
+    });
+    harness.setDialog(laterDialog);
+    renameStart.reject(new Error("Queue unavailable."));
+    await pendingConfirmation;
+
+    expect(harness.dialog).toBe(laterDialog);
+    expect(harness.page.status).toBe("Ready.");
+  });
 });

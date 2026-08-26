@@ -178,4 +178,89 @@ describe("operation queue rename input normalization", () => {
       }),
     ).toThrow("Rename plan must include at least one object or prefix");
   });
+
+  it.each(["move", "copy"] as const)(
+    "rejects same-bucket identical object destinations for %s",
+    (operation) => {
+      expect(() =>
+        normalizeRenamePlan({
+          operation,
+          sourceBucket: "source",
+          destinationBucket: "source",
+          remoteConflictPolicy: "overwrite",
+          items: [
+            {
+              sourceKey: "manifest.json",
+              destinationKey: "manifest.json",
+              deleteOriginalAfterCopy: operation === "move",
+            },
+          ],
+          requiresMultipartCopy: false,
+          warning: "review",
+        }),
+      ).toThrow(`${operation === "copy" ? "Copy" : "Move"} destination must differ`);
+    },
+  );
+
+  it.each([
+    { destinationPrefix: "configs/", label: "itself" },
+    { destinationPrefix: "configs/archive/", label: "a descendant" },
+  ])("rejects recursive same-bucket destinations into $label", ({ destinationPrefix }) => {
+    expect(() =>
+      normalizeRenamePlan({
+        operation: "copy",
+        sourceBucket: "source",
+        destinationBucket: "source",
+        remoteConflictPolicy: "cancel",
+        items: [],
+        prefixItems: [{ sourcePrefix: "configs/", destinationPrefix }],
+        requiresMultipartCopy: false,
+        warning: "review",
+      }),
+    ).toThrow("Copy destination must be outside every selected source prefix");
+  });
+
+  it("rejects a recursive destination beneath any selected source prefix", () => {
+    expect(() =>
+      normalizeRenamePlan({
+        operation: "move",
+        sourceBucket: "source",
+        destinationBucket: "source",
+        remoteConflictPolicy: "cancel",
+        items: [],
+        prefixItems: [
+          { sourcePrefix: "configs/", destinationPrefix: "archive/" },
+          { sourcePrefix: "database/", destinationPrefix: "database/archive/" },
+        ],
+        requiresMultipartCopy: false,
+        warning: "review",
+      }),
+    ).toThrow("Move destination must be outside every selected source prefix");
+  });
+
+  it.each([
+    {
+      caseName: "an identical-looking prefix in another bucket",
+      destinationBucket: "archive",
+      destinationPrefix: "configs/",
+    },
+    {
+      caseName: "a destination outside the source subtree",
+      destinationBucket: "source",
+      destinationPrefix: "archive/configs/",
+    },
+  ])("accepts $caseName", ({ destinationBucket, destinationPrefix }) => {
+    expect(
+      normalizeRenamePlan({
+        operation: "move",
+        sourceBucket: "source",
+        destinationBucket,
+        remoteConflictPolicy: "cancel",
+        items: [],
+        prefixItems: [{ sourcePrefix: "configs/", destinationPrefix }],
+        requiresMultipartCopy: false,
+        warning: "review",
+      }),
+    ).toMatchObject({ destinationBucket, prefixItems: [{ destinationPrefix }] });
+  });
 });

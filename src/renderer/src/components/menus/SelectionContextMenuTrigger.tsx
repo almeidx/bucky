@@ -2,6 +2,7 @@ import { useRef, type ReactElement } from "react";
 import { useContextMenu } from "../../state/contextMenuStore.js";
 import { useOptionalAppContextMenuLayer } from "./AppContextMenuLayer.js";
 import { bindSelectionContextMenuActions } from "./appContextMenuBindings.js";
+import { rememberObjectOperationReturnFocus } from "../dialogs/dialogReturnFocus.js";
 import { ContextMenuTargetFrame } from "./ContextMenuTargetFrame.js";
 import { SelectionContextMenuItems } from "./SelectionContextMenu.js";
 
@@ -14,7 +15,9 @@ export function SelectionContextMenuTrigger({
 }): ReactElement {
   const contextMenu = useContextMenu();
   const layer = useOptionalAppContextMenuLayer();
-  const afterDismissalActionRef = useRef<(() => void) | undefined>(undefined);
+  const afterDismissalActionRef = useRef<
+    { action: () => void; rememberReturnFocus: boolean } | undefined
+  >(undefined);
   if (!layer) {
     return trigger;
   }
@@ -30,17 +33,20 @@ export function SelectionContextMenuTrigger({
           layer.closeContextMenu();
         }
       }}
-      onOpenChangeComplete={(open) => {
+      onOpenChangeComplete={(open, returnFocusTarget) => {
         if (!open) {
-          const action = afterDismissalActionRef.current;
+          const pending = afterDismissalActionRef.current;
           afterDismissalActionRef.current = undefined;
-          action?.();
+          if (pending?.rememberReturnFocus) {
+            rememberObjectOperationReturnFocus(returnFocusTarget);
+          }
+          pending?.action();
         }
       }}
     >
       <SelectionContextMenuItems
-        runAfterDismissal={(action) => {
-          afterDismissalActionRef.current = action;
+        runAfterDismissal={(action, rememberReturnFocus) => {
+          afterDismissalActionRef.current = { action, rememberReturnFocus };
         }}
         selectedRows={ownsOpenMenu ? contextMenu.rows : []}
         source={ownsOpenMenu ? contextMenu.source : undefined}

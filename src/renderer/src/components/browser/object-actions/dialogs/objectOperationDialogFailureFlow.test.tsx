@@ -33,10 +33,10 @@ describe("object operation dialog failure flow", () => {
     try {
       await selectManifest(user);
 
-      await chooseInspectorAction(user, "Rename or move");
+      await chooseInspectorAction(user, "Move selection");
       await user.clear(screen.getByLabelText("Destination prefix"));
       await user.type(screen.getByLabelText("Destination prefix"), "archive/");
-      await user.click(screen.getByLabelText("Start rename or move"));
+      await user.click(screen.getByLabelText("Move"));
 
       await waitFor(() =>
         expect(api.startRename).toHaveBeenCalledWith(
@@ -53,11 +53,11 @@ describe("object operation dialog failure flow", () => {
           }),
         ),
       );
-      const dialog = screen.getByRole("dialog", { name: "Rename / Move" });
+      const dialog = screen.getByRole("dialog", { name: "Move objects" });
       expect(await within(dialog).findByRole("alert", { name: "Action failed" })).toHaveTextContent(
-        "Rename start failed: Rename queue unavailable.",
+        "Move could not be queued: Rename queue unavailable.",
       );
-      expect(within(dialog).getByLabelText("Start rename or move")).toBeEnabled();
+      expect(within(dialog).getByLabelText("Move")).toBeEnabled();
       await nextTick();
       expect(unhandled).toEqual([]);
     } finally {
@@ -83,10 +83,10 @@ describe("object operation dialog failure flow", () => {
       await selectManifest(user);
 
       await user.keyboard("{Control>}k{/Control}");
-      await user.click(screen.getByRole("option", { name: "Copy Selection to Prefix" }));
+      await user.click(screen.getByRole("option", { name: "Copy selection" }));
       await user.clear(screen.getByLabelText("Destination prefix"));
       await user.type(screen.getByLabelText("Destination prefix"), "archive/");
-      await user.click(screen.getByLabelText("Start copy"));
+      await user.click(screen.getByLabelText("Copy"));
 
       await waitFor(() =>
         expect(api.startRename).toHaveBeenCalledWith(
@@ -105,11 +105,11 @@ describe("object operation dialog failure flow", () => {
           }),
         ),
       );
-      const dialog = screen.getByRole("dialog", { name: "Copy" });
+      const dialog = screen.getByRole("dialog", { name: "Copy objects" });
       expect(await within(dialog).findByRole("alert", { name: "Action failed" })).toHaveTextContent(
-        "Copy start failed: Copy queue unavailable.",
+        "Copy could not be queued: Copy queue unavailable.",
       );
-      expect(within(dialog).getByLabelText("Start copy")).toBeEnabled();
+      expect(within(dialog).getByLabelText("Copy")).toBeEnabled();
       await nextTick();
       expect(unhandled).toEqual([]);
     } finally {

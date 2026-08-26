@@ -1,5 +1,5 @@
 import { Braces, Edit3, Ellipsis, Folder, Link, Tags, Trash2 } from "lucide-react";
-import type { ReactElement } from "react";
+import { useRef, type ReactElement } from "react";
 import { Button } from "#components/ui/button";
 import {
   DropdownMenu,
@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "#components/ui/dropdown-menu";
 import type { InspectorActions } from "./inspectorTypes.js";
+import { rememberObjectOperationReturnFocus } from "../../dialogs/dialogReturnFocus.js";
 
 interface InspectorDetailsSecondaryActionsProps extends Pick<
   InspectorActions,
@@ -25,11 +26,18 @@ export function InspectorDetailsSecondaryActions({
   onRename,
   onTags,
 }: InspectorDetailsSecondaryActionsProps): ReactElement {
+  const moreActionsRef = useRef<HTMLButtonElement>(null);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button aria-label="More object actions" size="sm" type="button" variant="outline" />
+          <Button
+            ref={moreActionsRef}
+            aria-label="More object actions"
+            size="sm"
+            type="button"
+            variant="outline"
+          />
         }
       >
         <Ellipsis data-icon="inline-start" />
@@ -46,9 +54,14 @@ export function InspectorDetailsSecondaryActions({
             <Braces />
             Rewrite metadata
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={onRename}>
+          <DropdownMenuItem
+            onClick={() => {
+              rememberObjectOperationReturnFocus(moreActionsRef.current);
+              onRename();
+            }}
+          >
             <Edit3 />
-            Rename or move
+            Move selection
           </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />

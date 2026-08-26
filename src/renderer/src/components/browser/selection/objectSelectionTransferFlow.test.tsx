@@ -9,6 +9,7 @@ import { makeObjectRow } from "../../../../../shared/modelObjectRows.js";
 import {
   connectionId,
   installAppTestHooks,
+  makeOperationReport,
   renderWithMockApi,
 } from "../../../test/appTestHarness.js";
 
@@ -24,15 +25,17 @@ describe("object selection transfer flow", () => {
     vi.mocked(api.updateTab).mockClear();
     const objectList = screen.getByLabelText("Object list");
 
-    const menu = await openRowContextMenu(within(objectList).getByText("manifest.json"), 140, 150);
+    const rowHeader = within(objectList).getByRole("rowheader", { name: "manifest.json" });
+    const menu = await openRowContextMenu(rowHeader, 140, 150);
     await expectSelectedKeys(api, ["manifest.json"]);
-    await user.click(within(menu).getByRole("menuitem", { name: "Copy to Prefix" }));
+    await user.click(within(menu).getByRole("menuitem", { name: "Copy selection" }));
 
-    expect(await screen.findByRole("heading", { name: "Copy" })).toBeInTheDocument();
-    expect(screen.getByText(/S3 copy leaves originals in place/u)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Copy objects" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText("Destination prefix")).toHaveFocus());
+    expect(screen.queryByText(/not atomic/u)).not.toBeInTheDocument();
     await typeDestinationPrefix(user, "archive/");
     await user.selectOptions(screen.getByLabelText("Remote conflict policy"), "skip");
-    await user.click(screen.getByLabelText("Start copy"));
+    await user.click(screen.getByLabelText("Copy"));
 
     await waitFor(() =>
       expect(api.startRename).toHaveBeenCalledWith(
@@ -54,21 +57,22 @@ describe("object selection transfer flow", () => {
         }),
       ),
     );
+    await waitFor(() => expect(objectList).toHaveFocus());
   });
 
   it.each([
     {
       operation: "copy",
-      menuItem: "Copy to Prefix",
-      startLabel: "Start copy",
-      recursiveNotice: /Recursive prefix copies enumerate objects as the operation runs/u,
+      menuItem: "Copy selection",
+      startLabel: "Copy",
+      recursiveNotice: /Recursive copy discovers objects while it runs/u,
       openDialog: async () => {
-        expect(await screen.findByRole("heading", { name: "Copy" })).toBeInTheDocument();
-        expect(screen.getByText(/S3 copy leaves originals in place/u)).toBeInTheDocument();
+        expect(await screen.findByRole("heading", { name: "Copy objects" })).toBeInTheDocument();
+        expect(screen.queryByText(/not atomic/u)).not.toBeInTheDocument();
       },
       configureDialog: async () => undefined,
       rejectWrongConfirmation: async () => undefined,
-      submit: async (user: User) => user.click(screen.getByLabelText("Start copy")),
+      submit: async (user: User) => user.click(screen.getByLabelText("Copy")),
       expectedPlan: {
         operation: "copy",
         sourceBucket: "example-backups",
@@ -81,21 +85,23 @@ describe("object selection transfer flow", () => {
     },
     {
       operation: "rename",
-      menuItem: "Rename or Move",
-      startLabel: "Start rename or move",
-      recursiveNotice: /Recursive prefix moves enumerate objects as the operation runs/u,
+      menuItem: "Move selection",
+      startLabel: "Move",
+      recursiveNotice: /Recursive move discovers objects while it runs/u,
       openDialog: async () => {
-        const dialog = await screen.findByRole("dialog", { name: "Rename / Move" });
+        const dialog = await screen.findByRole("dialog", { name: "Move objects" });
         expect(dialog).toHaveAccessibleDescription(
-          "Move the selected objects and review conflict handling before starting.",
+          "Review the destination and conflict handling before queueing this move.",
         );
         expect(
           screen.getByText(
-            "Move the selected objects and review conflict handling before starting.",
+            "Review the destination and conflict handling before queueing this move.",
           ),
         ).toHaveClass("sr-only");
         expect(screen.getByText(/not atomic/u)).toBeInTheDocument();
-        expect(screen.getByText(/partial failure may leave data in both/u)).toBeInTheDocument();
+        expect(
+          screen.getByText(/partial failure can leave objects in both locations/u),
+        ).toBeInTheDocument();
       },
       configureDialog: async (user: User) => {
         await user.selectOptions(screen.getByLabelText("Remote conflict policy"), "overwrite");
@@ -105,11 +111,11 @@ describe("object selection transfer flow", () => {
         expect(screen.getByText("prefix archive/")).toBeInTheDocument();
       },
       rejectWrongConfirmation: async (user: User, api: BuckyApi) => {
-        await user.type(screen.getByLabelText("Typed rename confirmation"), "wrong/");
-        expect(screen.getByLabelText("Start rename or move")).toBeDisabled();
+        await user.type(screen.getByLabelText("Confirmation"), "wrong/");
+        expect(screen.getByLabelText("Move")).toBeDisabled();
         await user.keyboard("{Enter}");
         expect(api.startRename).not.toHaveBeenCalled();
-        await user.clear(screen.getByLabelText("Typed rename confirmation"));
+        await user.clear(screen.getByLabelText("Confirmation"));
       },
       submit: async (user: User) => user.keyboard("{Enter}"),
       expectedPlan: {
@@ -125,6 +131,7 @@ describe("object selection transfer flow", () => {
   ])(
     "starts recursive prefix $operation plans from the row context menu",
     async ({
+      operation,
       menuItem,
       startLabel,
       recursiveNotice,
@@ -134,7 +141,10 @@ describe("object selection transfer flow", () => {
       submit,
       expectedPlan,
     }) => {
-      const { api } = await renderWithMockApi();
+      const renameStart = Promise.withResolvers<Awaited<ReturnType<BuckyApi["startRename"]>>>();
+      const { api } = await renderWithMockApi({
+        api: { startRename: vi.fn(() => renameStart.promise) },
+      });
       const user = userEvent.setup();
       await screen.findByText("configs");
       vi.mocked(api.updateTab).mockClear();
@@ -147,10 +157,10 @@ describe("object selection transfer flow", () => {
       await typeDestinationPrefix(user, "archive/");
       await configureDialog(user);
       expect(screen.getByText(recursiveNotice)).toBeInTheDocument();
-      expect(screen.getByLabelText("Typed rename confirmation")).toHaveValue("");
+      expect(screen.getByLabelText("Confirmation")).toHaveValue("");
       expect(screen.getByLabelText(startLabel)).toBeDisabled();
       await rejectWrongConfirmation(user, api);
-      await user.type(screen.getByLabelText("Typed rename confirmation"), "configs/");
+      await user.type(screen.getByLabelText("Confirmation"), "configs/");
       expect(screen.getByLabelText(startLabel)).toBeEnabled();
       await submit(user);
 
@@ -159,6 +169,19 @@ describe("object selection transfer flow", () => {
           connectionId,
           expect.objectContaining(expectedPlan),
         ),
+      );
+      expect(screen.getByLabelText("Destination bucket")).toBeDisabled();
+      expect(screen.getByLabelText("Destination prefix")).toBeDisabled();
+      expect(screen.getByLabelText("Remote conflict policy")).toBeDisabled();
+      expect(screen.getByLabelText("Confirmation")).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+      expect(
+        screen.getByRole("button", { name: `Queueing ${startLabel.toLowerCase()}` }),
+      ).toBeDisabled();
+
+      renameStart.resolve(makeOperationReport(`queued-${operation}`, "rename"));
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog", { name: `${startLabel} objects` })).toBeNull(),
       );
     },
   );
@@ -195,14 +218,14 @@ describe("object selection transfer flow", () => {
         }),
       ),
     );
-    await user.click(within(menu).getByRole("menuitem", { name: "Rename or Move" }));
+    await user.click(within(menu).getByRole("menuitem", { name: "Move selection" }));
 
-    expect(await screen.findByRole("heading", { name: "Rename / Move" })).toBeInTheDocument();
-    expect(screen.queryByLabelText("Typed rename confirmation")).not.toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Move objects" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Confirmation")).not.toBeInTheDocument();
     await typeDestinationPrefix(user, "archive/");
     await user.selectOptions(screen.getByLabelText("Remote conflict policy"), "overwrite");
     expect(screen.getByText("archive/logs/")).toBeInTheDocument();
-    await user.click(screen.getByLabelText("Start rename or move"));
+    await user.click(screen.getByLabelText("Move"));
 
     await waitFor(() =>
       expect(api.startRename).toHaveBeenCalledWith(
@@ -269,21 +292,21 @@ describe("object selection transfer flow", () => {
     await expectSelectedKeys(api, ["configs/", "database/"]);
 
     const menu = await openRowContextMenu(within(objectList).getByText("database"), 96, 128);
-    await user.click(within(menu).getByRole("menuitem", { name: "Rename or Move" }));
+    await user.click(within(menu).getByRole("menuitem", { name: "Move selection" }));
 
-    expect(await screen.findByRole("heading", { name: "Rename / Move" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Move objects" })).toBeInTheDocument();
     await typeDestinationPrefix(user, "archive/");
-    expect(screen.getByText(/Type the bucket name before starting/u)).toBeInTheDocument();
-    const typedConfirmation = screen.getByLabelText("Typed rename confirmation");
+    expect(screen.getByText(/Recursive move discovers objects while it runs/u)).toBeInTheDocument();
+    const typedConfirmation = screen.getByLabelText("Confirmation");
     expect(typedConfirmation).toHaveValue("");
-    expect(screen.getByLabelText("Start rename or move")).toBeDisabled();
+    expect(screen.getByLabelText("Move")).toBeDisabled();
 
     await user.type(typedConfirmation, "configs/");
-    expect(screen.getByLabelText("Start rename or move")).toBeDisabled();
+    expect(screen.getByLabelText("Move")).toBeDisabled();
     await user.clear(typedConfirmation);
     await user.type(typedConfirmation, "example-backups");
-    expect(screen.getByLabelText("Start rename or move")).toBeEnabled();
-    await user.click(screen.getByLabelText("Start rename or move"));
+    expect(screen.getByLabelText("Move")).toBeEnabled();
+    await user.click(screen.getByLabelText("Move"));
 
     await waitFor(() =>
       expect(api.startRename).toHaveBeenCalledWith(

@@ -30,7 +30,7 @@ describe("SelectionInspectorActions", () => {
     );
 
     const download = screen.getByRole("button", { name: "Download" });
-    const rename = screen.getByRole("button", { name: "Rename or move" });
+    const rename = screen.getByRole("button", { name: "Move selection" });
     const deleteButton = screen.getByRole("button", { name: "Delete" });
     for (const button of [download, rename, deleteButton]) {
       expect(button).toHaveAttribute("data-slot", "tooltip-trigger");
@@ -41,7 +41,7 @@ describe("SelectionInspectorActions", () => {
 
     for (const [button, label] of [
       [download, "Download"],
-      [rename, "Rename or move"],
+      [rename, "Move selection"],
       [deleteButton, "Delete"],
     ] as const) {
       await user.hover(button);

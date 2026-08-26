@@ -107,9 +107,9 @@ export function buildSelectionPaletteActions(
           },
         ]
       : []),
-    { value: "copy-selection", label: "Copy Selection to Prefix" },
+    { value: "copy-selection", label: "Copy selection" },
     { value: "delete-selection", label: "Delete Selection" },
-    { value: "rename-selection", label: "Rename or Move Selection" },
+    { value: "rename-selection", label: "Move selection" },
     ...singleObjectPaletteActions(selectedRows),
   ];
 }

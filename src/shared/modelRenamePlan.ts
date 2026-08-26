@@ -18,10 +18,10 @@ export function buildRenamePlan(input: {
   rows: ObjectRow[];
 }): RenamePlan {
   const operation = input.operation ?? "move";
+  const destinationPrefix = input.destinationPrefix ?? "";
   const items: RenamePlanItem[] = input.rows
     .filter((row) => row.type !== "prefix")
     .map((row) => {
-      const destinationPrefix = input.destinationPrefix ?? "";
       return {
         sourceKey: row.key,
         destinationKey: renameDestinationKeyForRow(
@@ -37,14 +37,14 @@ export function buildRenamePlan(input: {
     .filter((row) => row.type === "prefix")
     .map((row) => ({
       sourcePrefix: row.key,
-      destinationPrefix: input.destinationPrefix ?? "",
+      destinationPrefix,
     }));
   return {
     operation,
     sourceBucket: input.sourceBucket,
     destinationBucket: input.destinationBucket,
     sourcePrefix: input.sourcePrefix,
-    destinationPrefix: input.destinationPrefix,
+    ...(destinationPrefix ? { destinationPrefix } : {}),
     remoteConflictPolicy: input.remoteConflictPolicy ?? "cancel",
     items,
     prefixItems,
@@ -54,6 +54,32 @@ export function buildRenamePlan(input: {
         ? "S3 move is copy followed by delete. Originals are deleted only after their copy succeeds; partial failure may leave data in both places."
         : "S3 copy leaves originals in place. Partial failure may leave only some destination objects copied.",
   };
+}
+
+export function renamePlanSafetyError(plan: RenamePlan): string | undefined {
+  if (plan.sourceBucket !== plan.destinationBucket) {
+    return undefined;
+  }
+  const operation = plan.operation === "copy" ? "Copy" : "Move";
+  if (plan.items.some((item) => item.sourceKey === item.destinationKey)) {
+    return `${operation} destination must differ from every selected source object.`;
+  }
+  const sourcePrefixes = plan.prefixItems?.map((item) => item.sourcePrefix) ?? [];
+  if (
+    plan.prefixItems?.some((item) =>
+      sourcePrefixes.some((sourcePrefix) => item.destinationPrefix.startsWith(sourcePrefix)),
+    )
+  ) {
+    return `${operation} destination must be outside every selected source prefix in the same bucket.`;
+  }
+  return undefined;
+}
+
+export function assertRenamePlanSafety(plan: RenamePlan): void {
+  const error = renamePlanSafetyError(plan);
+  if (error) {
+    throw new Error(error);
+  }
 }
 
 export function renameDestinationKeyForRow(

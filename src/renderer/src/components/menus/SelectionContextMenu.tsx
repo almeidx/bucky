@@ -12,6 +12,10 @@ import {
   ContextMenuShortcut,
 } from "../ui/context-menu.js";
 import { Spinner } from "../ui/spinner.js";
+import {
+  captureActiveElement,
+  rememberObjectOperationReturnFocus,
+} from "../dialogs/dialogReturnFocus.js";
 import { ContextMenuFrame, type MenuPosition } from "./ContextMenuFrame.js";
 import {
   selectionContextMenuAction,
@@ -25,7 +29,7 @@ import {
 
 interface SelectionContextMenuItemsProps extends SelectionContextMenuActionHandlers {
   dismissBeforeAction?(): void;
-  runAfterDismissal?(action: () => void): void;
+  runAfterDismissal?(action: () => void, rememberReturnFocus: boolean): void;
   selectedRows: ObjectRow[];
   source?: DialogSource;
 }
@@ -57,17 +61,23 @@ export function SelectionContextMenuItems({
     prefixRequests: requestLifecycle.folderSizePrefixRequests,
     source,
   });
-  const run = (action: () => void, afterDismissal = false) => {
+  const run = (action: () => void, afterDismissal = false, rememberReturnFocus = false) => {
     dismissBeforeAction?.();
+    const runAction = () => {
+      if (rememberReturnFocus) {
+        rememberObjectOperationReturnFocus(captureActiveElement());
+      }
+      action();
+    };
     if (afterDismissal) {
       if (runAfterDismissal) {
-        runAfterDismissal(action);
+        runAfterDismissal(action, rememberReturnFocus);
       } else {
         // Let Base UI release the menu's modal listeners before opening the preview dialog.
-        window.setTimeout(action, 0);
+        window.setTimeout(runAction, 0);
       }
     } else {
-      action();
+      runAction();
     }
   };
   const actions = {
@@ -104,6 +114,7 @@ export function SelectionContextMenuItems({
                     selectionContextMenuAction(item, actions),
                     item.id === "preview" ||
                       (Boolean(runAfterDismissal) && selectionActionOpensOverlay(item.id)),
+                    item.id === "copy-remote" || item.id === "rename",
                   )
                 }
               >

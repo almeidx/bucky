@@ -88,16 +88,26 @@ describe("objectRenameDialogState", () => {
 
 describe("object rename dialog lifecycle helpers", () => {
   it("formats rename status messages consistently", () => {
-    expect(renameSelectionChangedStatus("copy")).toBe(
+    const copyDialog = renameDialog({ operation: "copy", singleObjectName: undefined });
+    const moveDialog = renameDialog({ singleObjectName: undefined });
+    const singleObjectDialog = renameDialog();
+
+    expect(renameSelectionChangedStatus(copyDialog)).toBe(
       "Copy selection changed. Select the items again to copy.",
     );
-    expect(renameSelectionChangedStatus("move")).toBe(
+    expect(renameSelectionChangedStatus(moveDialog)).toBe(
+      "Move selection changed. Select the items again to move.",
+    );
+    expect(renameSelectionChangedStatus(singleObjectDialog)).toBe(
       "Rename selection changed. Select the items again to rename or move.",
     );
-    expect(renameStartFailedStatus("copy", new Error("access denied"))).toBe(
-      "Copy start failed: access denied",
+    expect(renameStartFailedStatus(copyDialog, new Error("access denied"))).toBe(
+      "Copy could not be queued: access denied",
     );
-    expect(renameStartFailedStatus("move", new Error("access denied"))).toBe(
+    expect(renameStartFailedStatus(moveDialog, new Error("access denied"))).toBe(
+      "Move could not be queued: access denied",
+    );
+    expect(renameStartFailedStatus(singleObjectDialog, new Error("access denied"))).toBe(
       "Rename start failed: access denied",
     );
   });

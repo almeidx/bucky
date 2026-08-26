@@ -105,6 +105,7 @@ describe("renameDialogSubmitState", () => {
       isRenameDisabled(
         renameDialog({
           rows,
+          destinationPrefix: "archive/",
           singleObjectName: undefined,
           typedTarget: "bucket",
           typedValue: "source-bucket",
@@ -116,10 +117,77 @@ describe("renameDialogSubmitState", () => {
       isRenameDisabled(
         renameDialog({
           rows,
+          destinationPrefix: "archive/",
           singleObjectName: undefined,
           typedTarget: "bucket",
           typedValue: "source-bucket",
           typed: "source-bucket",
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it("blocks unsafe batch destinations and whitespace-only buckets", () => {
+    for (const operation of ["move", "copy"] as const) {
+      expect(isRenameDisabled(renameDialog({ operation, singleObjectName: undefined }))).toBe(true);
+    }
+    expect(
+      isRenameDisabled(
+        renameDialog({
+          destinationBucket: "archive-bucket",
+          singleObjectName: undefined,
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      isRenameDisabled(
+        renameDialog({
+          destinationBucket: "   ",
+          destinationPrefix: "archive/",
+          singleObjectName: undefined,
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  it("blocks recursive self-destinations only within the source bucket", () => {
+    const prefixRow = {
+      ...renameObjectRow,
+      id: "prefix:docs/",
+      key: "docs/",
+      type: "prefix" as const,
+    };
+
+    for (const operation of ["move", "copy"] as const) {
+      for (const destinationPrefix of ["docs/", "docs/archive/"]) {
+        expect(
+          isRenameDisabled(
+            renameDialog({
+              rows: [prefixRow],
+              destinationPrefix,
+              operation,
+              singleObjectName: undefined,
+            }),
+          ),
+        ).toBe(true);
+      }
+    }
+    expect(
+      isRenameDisabled(
+        renameDialog({
+          rows: [prefixRow],
+          destinationBucket: "archive-bucket",
+          destinationPrefix: "docs/",
+          singleObjectName: undefined,
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      isRenameDisabled(
+        renameDialog({
+          rows: [prefixRow],
+          destinationPrefix: "archive/docs/",
+          singleObjectName: undefined,
         }),
       ),
     ).toBe(false);

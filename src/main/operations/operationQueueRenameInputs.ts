@@ -1,4 +1,5 @@
 import { isRecord } from "../../shared/guards.js";
+import { assertRenamePlanSafety } from "../../shared/modelRenamePlan.js";
 import type { RenamePlan, RenamePlanItem, RenamePrefixPlanItem } from "../../shared/types.js";
 import {
   normalizeNonEmptyString,
@@ -50,6 +51,7 @@ export function normalizeRenamePlan(input: unknown): RenamePlan {
   if (plan.items.length === 0 && (plan.prefixItems?.length ?? 0) === 0) {
     throw new Error("Rename plan must include at least one object or prefix.");
   }
+  assertRenamePlanSafety(plan);
   return plan;
 }
 

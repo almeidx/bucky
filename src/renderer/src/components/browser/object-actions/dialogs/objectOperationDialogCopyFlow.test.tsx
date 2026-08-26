@@ -12,13 +12,14 @@ describe("object operation dialog copy flow", () => {
     const { api, user } = await renderSelectedManifest();
 
     await user.keyboard("{Control>}k{/Control}");
-    await user.click(screen.getByRole("option", { name: "Copy Selection to Prefix" }));
-    expect(await screen.findByRole("heading", { name: "Copy" })).toBeInTheDocument();
-    expect(screen.getByText(/S3 copy leaves originals in place/u)).toBeInTheDocument();
+    await user.click(screen.getByRole("option", { name: "Copy selection" }));
+    expect(await screen.findByRole("heading", { name: "Copy objects" })).toBeInTheDocument();
+    expect(screen.queryByText(/not atomic/u)).not.toBeInTheDocument();
+    expect(screen.getByText("manifest.json → manifest.json")).toBeInTheDocument();
     await user.clear(screen.getByLabelText("Destination prefix"));
     await user.type(screen.getByLabelText("Destination prefix"), "archive/");
     await user.selectOptions(screen.getByLabelText("Remote conflict policy"), "skip");
-    await user.click(screen.getByLabelText("Start copy"));
+    await user.click(screen.getByLabelText("Copy"));
 
     await waitFor(() =>
       expect(api.startRename).toHaveBeenCalledWith(
