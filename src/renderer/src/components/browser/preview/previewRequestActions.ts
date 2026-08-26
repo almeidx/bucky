@@ -2,7 +2,10 @@ import type { MutableRefObject } from "react";
 import type { BrowseTabState, PreviewResult } from "../../../../../shared/types.js";
 import { isActiveDialogSource } from "../../../state/dialogSourceActiveGuards.js";
 import { dialogSourceFromTab } from "../../../state/dialogSourceFactories.js";
-import type { ObjectDetailsUpdater } from "../../../state/objectDetailsStore.js";
+import type {
+  ObjectDetailsUpdater,
+  ObjectPreviewTarget,
+} from "../../../state/objectDetailsStore.js";
 import type { ObjectPageUpdater } from "../../../state/objectPageStore.js";
 import type { LoadObjectDetailsForLocation } from "../details/objectDetailsTypes.js";
 import type {
@@ -22,6 +25,7 @@ interface PreviewRequestActionsOptions {
   previewRequests: PreviewRequests;
   setObjectPage(update: ObjectPageUpdater): void;
   setPreview(update: ObjectDetailsUpdater<PreviewResult>): void;
+  setPreviewTarget(update: ObjectDetailsUpdater<ObjectPreviewTarget>): void;
   setPreviewRequest(update: PreviewRequestUpdater): void;
 }
 
@@ -37,6 +41,7 @@ export function createPreviewRequestActions({
   previewRequests,
   setObjectPage,
   setPreview,
+  setPreviewTarget,
   setPreviewRequest,
 }: PreviewRequestActionsOptions): PreviewRequestActions {
   async function previewObject(key: string): Promise<void> {
@@ -63,6 +68,7 @@ export function createPreviewRequestActions({
       previewCancelRef,
       previewRequests,
       setPreview,
+      setPreviewTarget,
       setPreviewRequest,
     });
   }

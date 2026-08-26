@@ -7,7 +7,10 @@ import type {
   PreviewResult,
 } from "../../../../../shared/types.js";
 import type { DialogStateUpdater } from "../../../state/dialogStore.js";
-import type { ObjectDetailsUpdater } from "../../../state/objectDetailsStore.js";
+import type {
+  ObjectDetailsUpdater,
+  ObjectPreviewTarget,
+} from "../../../state/objectDetailsStore.js";
 import type { ObjectPageUpdater } from "../../../state/objectPageStore.js";
 import type {
   ObjectDetailsRequestState,
@@ -32,6 +35,7 @@ export interface ObjectDetailsActionsOptions {
   setObjectDetailsRequest(update: RequestUpdater<ObjectDetailsRequestState>): void;
   setObjectPage(update: ObjectPageUpdater): void;
   setPreview(update: ObjectDetailsUpdater<PreviewResult>): void;
+  setPreviewTarget(update: ObjectDetailsUpdater<ObjectPreviewTarget>): void;
   setPreviewRequest(update: PreviewRequestUpdater): void;
   updateVisibleBucketStatus(
     bucketName: string,

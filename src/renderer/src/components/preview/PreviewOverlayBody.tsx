@@ -1,5 +1,5 @@
 import { Download } from "lucide-react";
-import type { ReactElement, RefObject } from "react";
+import { type ReactElement, type RefObject, useState } from "react";
 import { Button } from "#components/ui/button";
 import {
   Empty,
@@ -14,6 +14,7 @@ import { highlightPreviewText } from "./previewFind.js";
 import type { PreviewOverlayBodyModel } from "./previewOverlayBodyModel.js";
 
 interface PreviewOverlayBodyProps {
+  activeMatchIndex: number;
   bodyRef: RefObject<HTMLDivElement | null>;
   findQuery: string;
   model: PreviewOverlayBodyModel;
@@ -21,16 +22,25 @@ interface PreviewOverlayBodyProps {
 }
 
 export function PreviewOverlayBody({
+  activeMatchIndex,
   bodyRef,
   findQuery,
   model,
   onDownload,
 }: PreviewOverlayBodyProps): ReactElement {
   return (
-    <ScrollArea className="min-h-0">
-      <div className="h-full" data-preview-body="" ref={bodyRef}>
+    <ScrollArea className="min-h-0 min-w-0">
+      <div className="h-full min-w-0" data-preview-body="" ref={bodyRef}>
+        <output aria-atomic="true" aria-live="polite" className="sr-only">
+          {model.kind === "message" ? model.message : ""}
+        </output>
         {model.kind !== "loading" ? (
-          <PreviewPane findQuery={findQuery} model={model} onDownload={onDownload} />
+          <PreviewPane
+            activeMatchIndex={activeMatchIndex}
+            findQuery={findQuery}
+            model={model}
+            onDownload={onDownload}
+          />
         ) : (
           <Empty className="h-full min-h-[120px]">
             <EmptyHeader>
@@ -47,34 +57,78 @@ export function PreviewOverlayBody({
 }
 
 function PreviewPane({
+  activeMatchIndex,
   findQuery,
   model,
   onDownload,
 }: {
+  activeMatchIndex: number;
   findQuery: string;
   model: Exclude<PreviewOverlayBodyModel, { kind: "loading" }>;
   onDownload(): void;
 }): ReactElement {
   if (model.kind === "image") {
-    return (
-      <img
-        className="mx-auto max-h-full max-w-full object-contain"
-        src={model.dataUrl}
-        alt={model.alt}
-      />
-    );
+    return <PreviewImage key={model.dataUrl} model={model} onDownload={onDownload} />;
   }
   if (model.kind === "text") {
     return (
-      <pre className="preview-text whitespace-pre-wrap">
-        {highlightPreviewText(model.text, findQuery)}
+      <pre className="preview-text min-w-0 max-w-full whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+        {highlightPreviewText(model.text, findQuery, activeMatchIndex)}
       </pre>
     );
   }
+  return <PreviewMessage model={model} onDownload={onDownload} />;
+}
+
+function PreviewImage({
+  model,
+  onDownload,
+}: {
+  model: Extract<PreviewOverlayBodyModel, { kind: "image" }>;
+  onDownload(): void;
+}): ReactElement {
+  const [loadFailed, setLoadFailed] = useState(false);
+
+  return (
+    <>
+      <output aria-atomic="true" aria-live="polite" className="sr-only">
+        {loadFailed ? "Preview unavailable." : ""}
+      </output>
+      {loadFailed ? (
+        <PreviewMessage
+          model={{
+            downloadAriaLabel: "Download object",
+            downloadLabel: "Download",
+            kind: "message",
+            message: "Preview unavailable.",
+          }}
+          onDownload={onDownload}
+        />
+      ) : (
+        <img
+          className="mx-auto block max-h-full max-w-full object-contain"
+          src={model.dataUrl}
+          alt={model.alt}
+          onError={() => setLoadFailed(true)}
+        />
+      )}
+    </>
+  );
+}
+
+function PreviewMessage({
+  model,
+  onDownload,
+}: {
+  model: Extract<PreviewOverlayBodyModel, { kind: "message" }>;
+  onDownload(): void;
+}): ReactElement {
   return (
     <Empty className="h-full min-h-[120px]">
       <EmptyHeader>
-        <EmptyDescription>{model.message}</EmptyDescription>
+        <EmptyDescription className="break-words [overflow-wrap:anywhere]">
+          {model.message}
+        </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
         <Button

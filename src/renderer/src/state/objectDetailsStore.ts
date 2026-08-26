@@ -1,9 +1,16 @@
 import { createStore, useSelector } from "@tanstack/react-store";
 import type { HeadObjectDetails, PreviewResult } from "../../../shared/types.js";
+import type { DialogSource } from "./dialogSources.js";
+
+export interface ObjectPreviewTarget {
+  key: string;
+  source: DialogSource;
+}
 
 export interface ObjectDetailsState {
   inspector?: HeadObjectDetails;
   preview?: PreviewResult;
+  previewTarget?: ObjectPreviewTarget;
 }
 
 export type ObjectDetailsUpdater<T extends object> =
@@ -25,8 +32,22 @@ export const objectDetailsStore = createStore(INITIAL_OBJECT_DETAILS_STATE, (sto
   },
   setPreview(update: ObjectDetailsUpdater<PreviewResult>): void {
     store.setState((state) => {
+      if (update === undefined) {
+        return state.preview === undefined && state.previewTarget === undefined
+          ? state
+          : { ...state, preview: undefined, previewTarget: undefined };
+      }
       const preview = resolveObjectDetailsUpdate(state.preview, update);
-      return preview === state.preview ? state : { ...state, preview };
+      if (preview === state.preview) {
+        return state;
+      }
+      return { ...state, preview };
+    });
+  },
+  setPreviewTarget(update: ObjectDetailsUpdater<ObjectPreviewTarget>): void {
+    store.setState((state) => {
+      const previewTarget = resolveObjectDetailsUpdate(state.previewTarget, update);
+      return previewTarget === state.previewTarget ? state : { ...state, previewTarget };
     });
   },
 }));
@@ -50,6 +71,10 @@ export function setPreview(update: ObjectDetailsUpdater<PreviewResult>): void {
   objectDetailsStore.actions.setPreview(update);
 }
 
+export function setPreviewTarget(update: ObjectDetailsUpdater<ObjectPreviewTarget>): void {
+  objectDetailsStore.actions.setPreviewTarget(update);
+}
+
 export function useObjectDetailsState(): ObjectDetailsState {
   return useSelector(objectDetailsStore);
 }
@@ -64,6 +89,10 @@ export function useInspectorDetails(): HeadObjectDetails | undefined {
 
 export function useObjectPreview(): PreviewResult | undefined {
   return useSelector(objectDetailsStore, (state) => state.preview);
+}
+
+export function useObjectPreviewTarget(): ObjectPreviewTarget | undefined {
+  return useSelector(objectDetailsStore, (state) => state.previewTarget);
 }
 
 export function isObjectPreviewOpen(): boolean {

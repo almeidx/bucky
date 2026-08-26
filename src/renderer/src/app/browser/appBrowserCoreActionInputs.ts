@@ -88,6 +88,7 @@ export function buildCoreObjectDetailsOptions({
     setObjectDetailsRequest: browserRequests.objectDetails.setObjectDetailsRequest,
     setObjectPage: setters.setObjectPage,
     setPreview: setters.setPreview,
+    setPreviewTarget: setters.setPreviewTarget,
     setPreviewRequest: setters.setPreviewRequest,
     updateVisibleBucketStatus: bucketActions.updateVisibleBucketStatus,
   };

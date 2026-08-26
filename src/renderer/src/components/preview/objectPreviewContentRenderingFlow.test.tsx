@@ -1,6 +1,6 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
@@ -58,11 +58,20 @@ describe("object preview content rendering flow", () => {
 
     await user.click(screen.getByRole("button", { name: "Preview object" }));
 
-    expect(await screen.findByRole("img", { name: "diagram.png" })).toHaveAttribute(
-      "src",
-      expect.stringContaining("data:image/png;base64,"),
-    );
+    const image = await screen.findByRole("img", { name: "diagram.png" });
+    expect(image).toHaveAttribute("src", expect.stringContaining("data:image/png;base64,"));
     expect(api.preview).toHaveBeenCalled();
+    expect(screen.queryByRole("textbox", { name: "Find in preview" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Download object" })).not.toBeInTheDocument();
+
+    fireEvent.error(image);
+
+    expect(screen.queryByRole("img", { name: "diagram.png" })).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Preview unavailable.", {
+        selector: "[data-slot='empty-description']",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Download object" })).toBeInTheDocument();
   });
 });

@@ -1,6 +1,9 @@
 import { useRef } from "react";
 import type { BrowseTabState, PreviewResult } from "../../../../../shared/types.js";
-import type { ObjectDetailsUpdater } from "../../../state/objectDetailsStore.js";
+import type {
+  ObjectDetailsUpdater,
+  ObjectPreviewTarget,
+} from "../../../state/objectDetailsStore.js";
 import type { ObjectPageUpdater } from "../../../state/objectPageStore.js";
 import type { PreviewRequestState } from "../../../state/requestLifecycleStore.js";
 import type { LoadObjectDetailsForLocation } from "../details/objectDetailsTypes.js";
@@ -21,6 +24,7 @@ interface PreviewActionsOptions {
   previewRequests: PreviewRequests;
   setObjectPage(update: ObjectPageUpdater): void;
   setPreview(update: ObjectDetailsUpdater<PreviewResult>): void;
+  setPreviewTarget(update: ObjectDetailsUpdater<ObjectPreviewTarget>): void;
   setPreviewRequest(update: PreviewRequestUpdater): void;
 }
 
@@ -39,6 +43,7 @@ export function usePreviewActions({
   previewRequests,
   setObjectPage,
   setPreview,
+  setPreviewTarget,
   setPreviewRequest,
 }: PreviewActionsOptions): PreviewActions {
   const previewCancelRef = useRef<PreviewCancelState | undefined>(undefined);
@@ -57,12 +62,14 @@ export function usePreviewActions({
     previewRequests,
     setObjectPage,
     setPreview,
+    setPreviewTarget,
     setPreviewRequest,
   });
   const { clearDeletedPreviewState, renamePreviewKey } = createPreviewStateActions({
     cancelPreviewRequest,
     previewCancelRef,
     setPreview,
+    setPreviewTarget,
     setPreviewRequest,
   });
 

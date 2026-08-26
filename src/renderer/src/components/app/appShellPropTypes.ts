@@ -55,7 +55,7 @@ export interface AppShellActions {
   preview: {
     onCancel: NonNullable<AppShellOverlayProps["preview"]>["onCancel"];
     onClose: NonNullable<AppShellOverlayProps["preview"]>["onClose"];
-    requestDownload(): void | Promise<void>;
+    requestDownload: NonNullable<AppShellOverlayProps["preview"]>["requestDownload"];
   };
   setDialog(update: DialogStateUpdater): void;
   sidebar: AppShellProps["sidebar"];

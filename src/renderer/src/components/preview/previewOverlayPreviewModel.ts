@@ -9,10 +9,10 @@ export function previewOverlayTitle(
   return preview?.title ?? previewRequest?.key ?? "Preview";
 }
 
-export function previewOverlaySubtitle(preview: PreviewResult | undefined): string {
+export function previewOverlaySubtitle(preview: PreviewResult | undefined): string | undefined {
   return preview
     ? `${formatPreviewKind(preview)} · ${formatBytes(preview.bytesFetched)} read`
-    : "Loading preview";
+    : undefined;
 }
 
 export function formatPreviewKind(preview: PreviewResult): string {

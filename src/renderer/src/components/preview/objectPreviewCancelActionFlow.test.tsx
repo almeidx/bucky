@@ -14,11 +14,20 @@ describe("object preview cancel action flow", () => {
 
   it("cancels an in-progress object preview", async () => {
     const { api, previewResult, requestId, user } = await renderInProgressPreview();
+    expect(
+      screen.getByText("Loading preview", { selector: "[data-slot='empty-description']" }),
+    ).toBeVisible();
 
     await user.click(await screen.findByRole("button", { name: "Cancel preview" }));
 
     expect(api.cancelPreviewRequest).toHaveBeenCalledWith(requestId);
-    expect(await screen.findByText("Preview canceled.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Preview canceled.", {
+        selector: "[data-slot='empty-description']",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancel preview" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Canceling")).not.toBeInTheDocument();
 
     previewResult.resolve(textPreview("late preview"));
 
@@ -43,7 +52,11 @@ describe("object preview cancel action flow", () => {
       expect(
         (await screen.findAllByText("Cancel preview failed: Preview cancel unavailable.")).length,
       ).toBeGreaterThan(0);
-      expect(screen.getByText("Preview canceled.")).toBeInTheDocument();
+      expect(
+        screen.getByText("Preview canceled.", {
+          selector: "[data-slot='empty-description']",
+        }),
+      ).toBeInTheDocument();
       await nextTick();
       expect(unhandled).toEqual([]);
 
@@ -61,7 +74,11 @@ describe("object preview cancel action flow", () => {
     await user.click(await screen.findByRole("button", { name: "Cancel preview" }));
 
     expect(api.cancelPreviewRequest).toHaveBeenCalledWith(requestId);
-    expect(await screen.findByText("Preview canceled.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Preview canceled.", {
+        selector: "[data-slot='empty-description']",
+      }),
+    ).toBeInTheDocument();
 
     await act(async () => {
       previewResult.reject(new Error("Late preview failure."));

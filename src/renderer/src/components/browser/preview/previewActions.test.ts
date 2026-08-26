@@ -7,7 +7,10 @@ import type {
   TabId,
 } from "../../../../../shared/types.js";
 import type { DialogSource } from "../../../state/dialogSources.js";
-import type { ObjectDetailsUpdater } from "../../../state/objectDetailsStore.js";
+import type {
+  ObjectDetailsUpdater,
+  ObjectPreviewTarget,
+} from "../../../state/objectDetailsStore.js";
 import type { ObjectPageState } from "../../../state/objectPageStore.js";
 import type { PreviewRequestState } from "../../../state/requestLifecycleStore.js";
 import type { PreviewCancelState, PreviewRequestUpdater } from "./previewActionTypes.js";
@@ -26,23 +29,27 @@ describe("previewStateActions", () => {
     const scenario = stateActionsScenario({
       cancelState: previewCancelState(),
       previewRequest: previewRequest(),
+      previewTarget: previewTarget(),
     });
 
     scenario.actions.clearDeletedPreviewState(new Set(["manifest.json"]), []);
 
     expect(scenario.previewCancelRef.current).toBeUndefined();
     expect(scenario.state.previewRequest).toBeUndefined();
+    expect(scenario.state.previewTarget).toBeUndefined();
     expect(scenario.cancelPreviewRequest).toHaveBeenCalledWith("preview-1");
   });
 
   it("clears a completed preview removed by optimistic delete cleanup", () => {
     const scenario = stateActionsScenario({
       preview: textPreview({ title: "logs/manifest.json", text: "deleted preview" }),
+      previewTarget: previewTarget({ key: "logs/manifest.json" }),
     });
 
     scenario.actions.clearDeletedPreviewState(new Set(), ["logs/"]);
 
     expect(scenario.state.preview).toBeUndefined();
+    expect(scenario.state.previewTarget).toBeUndefined();
   });
 
   it("keeps unrelated preview state", () => {
@@ -54,11 +61,13 @@ describe("previewStateActions", () => {
     const scenario = stateActionsScenario({
       cancelState: previewCancelState({ requestId: "preview-2", key: "README.md" }),
       preview: currentPreview,
+      previewTarget: previewTarget({ key: "README.md" }),
     });
 
     scenario.actions.clearDeletedPreviewState(new Set(["manifest.json"]), ["logs/"]);
 
     expect(scenario.state.preview).toBe(currentPreview);
+    expect(scenario.state.previewTarget?.key).toBe("README.md");
     expect(scenario.previewCancelRef.current).toEqual({
       requestId: "preview-2",
       key: "README.md",
@@ -72,12 +81,14 @@ describe("previewStateActions", () => {
       cancelState: previewCancelState({ requestId: "preview-3" }),
       preview: textPreview(),
       previewRequest: previewRequest({ requestId: "preview-3" }),
+      previewTarget: previewTarget(),
     });
 
     scenario.actions.renamePreviewKey("manifest.json", "renamed.json");
 
     expect(scenario.state.preview?.title).toBe("renamed.json");
     expect(scenario.state.previewRequest?.key).toBe("renamed.json");
+    expect(scenario.state.previewTarget?.key).toBe("renamed.json");
     expect(scenario.previewCancelRef.current?.key).toBe("renamed.json");
   });
 });
@@ -158,15 +169,18 @@ function stateActionsScenario({
   cancelState,
   preview,
   previewRequest: request,
+  previewTarget: target,
 }: {
   cancelState?: PreviewCancelState;
   preview?: PreviewResult;
   previewRequest?: PreviewRequestState;
+  previewTarget?: ObjectPreviewTarget;
 } = {}) {
   const state: {
     preview: PreviewResult | undefined;
     previewRequest: PreviewRequestState | undefined;
-  } = { preview, previewRequest: request };
+    previewTarget: ObjectPreviewTarget | undefined;
+  } = { preview, previewRequest: request, previewTarget: target };
   const previewCancelRef: { current: PreviewCancelState | undefined } = { current: cancelState };
   const cancelPreviewRequest = vi.fn<CancelPreviewRequest>(async () => undefined);
   const actions = createPreviewStateActions({
@@ -174,6 +188,9 @@ function stateActionsScenario({
     previewCancelRef,
     setPreview(update: ObjectDetailsUpdater<PreviewResult>) {
       state.preview = resolveUpdate(state.preview, update);
+    },
+    setPreviewTarget(update: ObjectDetailsUpdater<ObjectPreviewTarget>) {
+      state.previewTarget = resolveUpdate(state.previewTarget, update);
     },
     setPreviewRequest(update: PreviewRequestUpdater) {
       state.previewRequest = resolveUpdate(state.previewRequest, update);
@@ -205,6 +222,14 @@ function previewRequest(patch: Partial<PreviewRequestState> = {}): PreviewReques
     requestId: "preview-1",
     key: "manifest.json",
     canceling: false,
+    ...patch,
+  };
+}
+
+function previewTarget(patch: Partial<ObjectPreviewTarget> = {}): ObjectPreviewTarget {
+  return {
+    key: "manifest.json",
+    source: dialogSource(),
     ...patch,
   };
 }

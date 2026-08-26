@@ -5,7 +5,6 @@ describe("previewOverlayFooterModel", () => {
   it("builds footer cancel and close button state", () => {
     expect(buildPreviewOverlayFooterModel(undefined)).toEqual({
       cancelButton: undefined,
-      closeButton: { ariaLabel: "Close preview", label: "Close" },
     });
     expect(buildPreviewOverlayFooterModel({ canceling: true, key: "manifest.json" })).toEqual({
       cancelButton: {
@@ -13,7 +12,6 @@ describe("previewOverlayFooterModel", () => {
         disabled: true,
         label: "Canceling",
       },
-      closeButton: { ariaLabel: "Close preview", label: "Close" },
     });
   });
 });

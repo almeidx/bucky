@@ -22,18 +22,21 @@ export async function expectPreviewPopoverLayout(popover: Locator): Promise<void
     const popoverRect = element.getBoundingClientRect();
     const closeRect = close.getBoundingClientRect();
     return {
-      bodyBottom: body.getBoundingClientRect().bottom,
       bodyClientWidth: body.clientWidth,
       bodyScrollWidth: body.scrollWidth,
       bodyTop: body.getBoundingClientRect().top,
-      closeBottomGap: popoverRect.bottom - closeRect.bottom,
+      closeBottom: closeRect.bottom,
       closeRightGap: popoverRect.right - closeRect.right,
-      closeTop: closeRect.top,
+      closeTopGap: closeRect.top - popoverRect.top,
       findTopGap: find.getBoundingClientRect().top - title.getBoundingClientRect().bottom,
       headerBottom: header.getBoundingClientRect().bottom,
+      headerTop: header.getBoundingClientRect().top,
       popoverClientHeight: element.clientHeight,
       popoverClientWidth: element.clientWidth,
       popoverScrollWidth: element.scrollWidth,
+      resolvedFooterCount: element.querySelectorAll("[data-slot='dialog-footer']").length,
+      titleClientWidth: title.clientWidth,
+      titleScrollWidth: title.scrollWidth,
       viewportHeight: window.innerHeight,
       viewportWidth: window.innerWidth,
     };
@@ -43,12 +46,15 @@ export async function expectPreviewPopoverLayout(popover: Locator): Promise<void
   expect(metrics.popoverClientHeight).toBeLessThanOrEqual(metrics.viewportHeight - 60);
   expect(metrics.popoverScrollWidth).toBeLessThanOrEqual(metrics.popoverClientWidth + 1);
   expect(metrics.bodyScrollWidth).toBeLessThanOrEqual(metrics.bodyClientWidth + 1);
-  // Header, body and footer action must stack without overlapping.
+  // Header and body must stack, while the singular close action remains in the reserved corner.
   expect(metrics.bodyTop).toBeGreaterThanOrEqual(metrics.headerBottom - 1);
-  expect(metrics.closeTop).toBeGreaterThanOrEqual(metrics.bodyBottom - 1);
-  expect(metrics.closeBottomGap).toBeGreaterThanOrEqual(0);
+  expect(metrics.closeBottom).toBeLessThanOrEqual(metrics.headerBottom + 1);
+  expect(metrics.closeTopGap).toBeGreaterThanOrEqual(0);
   expect(metrics.closeRightGap).toBeGreaterThanOrEqual(0);
   expect(metrics.findTopGap).toBeGreaterThanOrEqual(0);
+  expect(metrics.headerTop).toBeGreaterThanOrEqual(0);
+  expect(metrics.resolvedFooterCount).toBe(0);
+  expect(metrics.titleScrollWidth).toBeLessThanOrEqual(metrics.titleClientWidth + 1);
 }
 
 export async function expectDiagnosticsPanelLayout(panel: Locator): Promise<void> {

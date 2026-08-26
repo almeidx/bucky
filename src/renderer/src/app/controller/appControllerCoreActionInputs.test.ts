@@ -60,6 +60,7 @@ describe("app controller core action input builders", () => {
       "setObjectPage",
       "setOpeningBucket",
       "setPreview",
+      "setPreviewTarget",
       "setPreviewRequest",
       "setSwitchingConnectionId",
     ]);

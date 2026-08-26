@@ -1,9 +1,10 @@
 /* @vitest-environment happy-dom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { setPreview } from "../../state/objectDetailsStore.js";
 import {
   expectPreviewOverlay,
   installAppTestHooks,
@@ -32,7 +33,7 @@ describe("object preview find flow", () => {
 
     await user.type(findInput, "ok");
 
-    expect(within(dialog).getByText("1 match")).toBeInTheDocument();
+    expect(within(dialog).getByText("1 of 1")).toBeInTheDocument();
     expect(dialog.querySelector(".preview-find-match")).toHaveTextContent("ok");
 
     await user.clear(findInput);
@@ -94,12 +95,12 @@ describe("object preview find flow", () => {
     const dialog = expectPreviewOverlay("ok");
     await user.type(within(dialog).getByRole("textbox", { name: "Find in preview" }), "ok");
 
-    expect(within(dialog).getByText("1 match")).toBeInTheDocument();
+    expect(within(dialog).getByText("1 of 1")).toBeInTheDocument();
     expect(dialog.querySelector(".preview-text")).toHaveTextContent("ok");
     expect(dialog.querySelector(".preview-find-match")).toHaveTextContent("ok");
   });
 
-  it("counts and highlights multiple preview find matches", async () => {
+  it("navigates preview find matches with buttons and Enter, wrapping at both ends", async () => {
     await renderWithMockApi({
       api: {
         preview: vi.fn(async () => ({
@@ -116,33 +117,107 @@ describe("object preview find flow", () => {
 
     await user.keyboard(" ");
     const dialog = expectPreviewOverlay("ok not ok OK");
-    await user.type(within(dialog).getByRole("textbox", { name: "Find in preview" }), "ok");
+    const findInput = within(dialog).getByRole("textbox", { name: "Find in preview" });
+    await user.type(findInput, "ok");
 
-    expect(within(dialog).getByText("3 matches")).toBeInTheDocument();
-    expect(dialog.querySelectorAll(".preview-find-match")).toHaveLength(3);
+    const matches = dialog.querySelectorAll(".preview-find-match");
+    expect(matches).toHaveLength(3);
+    expect(within(dialog).getByText("1 of 3")).toBeInTheDocument();
+    expect(matches[0]).toHaveAttribute("aria-current", "true");
+
+    await user.type(findInput, "{Enter}");
+    expect(within(dialog).getByText("2 of 3")).toBeInTheDocument();
+    expect(matches[1]).toHaveAttribute("aria-current", "true");
+
+    await user.type(findInput, "{Shift>}{Enter}{/Shift}");
+    expect(within(dialog).getByText("1 of 3")).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("button", { name: "Previous match" }));
+    expect(within(dialog).getByText("3 of 3")).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("button", { name: "Next match" }));
+    expect(within(dialog).getByText("1 of 3")).toBeInTheDocument();
+
+    await user.clear(findInput);
+    await user.type(findInput, "not");
+    expect(within(dialog).getByText("1 of 1")).toBeInTheDocument();
+    expect(dialog.querySelector('.preview-find-match[aria-current="true"]')).toHaveTextContent(
+      "not",
+    );
   });
 
-  it("scrolls the first preview search match into view", async () => {
+  it("resets the current match when preview text changes", async () => {
+    await renderWithMockApi({
+      api: {
+        preview: vi.fn(async () => ({
+          kind: "text" as const,
+          title: "manifest.json",
+          contentType: "text/plain",
+          bytesFetched: 14,
+          text: "ok ok ok ok ok",
+        })),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+    await user.keyboard(" ");
+    const dialog = expectPreviewOverlay("ok ok ok ok ok");
+    const findInput = within(dialog).getByRole("textbox", { name: "Find in preview" });
+    await user.type(findInput, "ok{Enter}{Enter}{Enter}{Enter}");
+    expect(within(dialog).getByText("5 of 5")).toBeInTheDocument();
+
+    act(() =>
+      setPreview({
+        kind: "text",
+        title: "manifest.json",
+        contentType: "text/plain",
+        bytesFetched: 5,
+        text: "ok ok",
+      }),
+    );
+
+    expect(within(dialog).getByText("1 of 2")).toBeInTheDocument();
+    await user.type(findInput, "{Enter}");
+    expect(within(dialog).getByText("2 of 2")).toBeInTheDocument();
+  });
+
+  it("scrolls the current preview search match into view", async () => {
     const originalScrollIntoView = Object.getOwnPropertyDescriptor(
       HTMLElement.prototype,
       "scrollIntoView",
     );
-    const scrollIntoView = vi.fn();
+    const scrolledElements: HTMLElement[] = [];
+    const scrollIntoView = vi.fn(function (this: HTMLElement) {
+      scrolledElements.push(this);
+    });
     Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
       configurable: true,
       value: scrollIntoView,
     });
     try {
-      await renderWithMockApi();
+      await renderWithMockApi({
+        api: {
+          preview: vi.fn(async () => ({
+            kind: "text" as const,
+            title: "manifest.json",
+            contentType: "application/json",
+            bytesFetched: 18,
+            text: "ok\nnot ok\nOK",
+          })),
+        },
+      });
       const user = userEvent.setup();
       await selectManifest(user);
 
       await user.keyboard(" ");
-      const dialog = expectPreviewOverlay();
+      const dialog = expectPreviewOverlay("ok not ok OK");
       const findInput = within(dialog).getByRole("textbox", { name: "Find in preview" });
       await user.type(findInput, "ok");
 
       await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ block: "center" }));
+      const matches = dialog.querySelectorAll(".preview-find-match");
+      await user.click(within(dialog).getByRole("button", { name: "Next match" }));
+      await waitFor(() => expect(scrolledElements.at(-1)).toBe(matches[1]));
     } finally {
       if (originalScrollIntoView) {
         Object.defineProperty(HTMLElement.prototype, "scrollIntoView", originalScrollIntoView);

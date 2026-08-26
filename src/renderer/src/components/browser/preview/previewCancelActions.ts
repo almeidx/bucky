@@ -37,7 +37,7 @@ export function createPreviewCancelActions({
     }
     cancelState.canceled = true;
     void cancelPreviewRequest(cancelState.requestId);
-    setPreviewRequest((current) => (current ? { ...current, canceling: true } : current));
+    setPreviewRequest(undefined);
     setPreview({
       kind: "error",
       title: cancelState.key,

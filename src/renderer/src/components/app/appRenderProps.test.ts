@@ -9,7 +9,9 @@ describe("app shell prop builder", () => {
   it("builds AppShell props from post-boot renderer state", () => {
     const refs = appRefs();
     const copyText = vi.fn<(label: string, value: string) => void>();
-    const requestDownload = vi.fn<() => Promise<void>>(async () => undefined);
+    const requestDownload = vi.fn<
+      NonNullable<AppShellProps["overlays"]["preview"]>["requestDownload"]
+    >(async () => undefined);
     const toggleTransferDrawer = vi.fn<() => Promise<void>>(async () => undefined);
     const uploadHandlers = {
       onDragLeave: vi.fn<NonNullable<AppShellProps["uploadHandlers"]["onDragLeave"]>>(),

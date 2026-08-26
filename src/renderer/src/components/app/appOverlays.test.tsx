@@ -9,7 +9,11 @@ import type { PaletteAction } from "../../commands/paletteActions.js";
 import { resetAppUi, setOpeningBucket } from "../../state/appUiStore.js";
 import { resetBucketList, setBuckets } from "../../state/bucketListStore.js";
 import { openCommandPalette, resetCommandPalette } from "../../state/commandPaletteStore.js";
-import { resetObjectDetails, setPreview } from "../../state/objectDetailsStore.js";
+import {
+  resetObjectDetails,
+  setPreview,
+  setPreviewTarget,
+} from "../../state/objectDetailsStore.js";
 import { resetObjectListFocus } from "../../state/objectListFocusStore.js";
 import { resetObjectPage } from "../../state/objectPageStore.js";
 import { resetRendererSnapshot, setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
@@ -172,7 +176,17 @@ describe("AppPreviewOverlay", () => {
 
   it("subscribes to object preview state and wraps download actions", () => {
     const actions = previewActions();
+    const connection = makeConnection();
+    const tab = makeTab(connection.id);
+    const source = {
+      tabId: tab.id,
+      connectionId: connection.id,
+      bucket: tab.bucket!,
+      prefix: tab.prefix,
+    };
+    setRendererSnapshot(makeSnapshot(connection, tab));
     setPreview(previewResult({ kind: "unsupported", text: undefined, title: "archive.bin" }));
+    setPreviewTarget({ key: "archive.bin", source });
 
     render(<AppPreviewOverlay {...actions} />);
 
@@ -181,7 +195,18 @@ describe("AppPreviewOverlay", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Download object" }));
 
-    expect(actions.requestDownload).toHaveBeenCalledOnce();
+    expect(actions.requestDownload).toHaveBeenCalledWith(
+      false,
+      [
+        {
+          id: "object:archive.bin",
+          type: "object",
+          key: "archive.bin",
+          displayName: "archive.bin",
+        },
+      ],
+      source,
+    );
   });
 
   it("subscribes to pending preview request state", () => {
@@ -207,6 +232,6 @@ function previewActions(): ComponentProps<typeof AppPreviewOverlay> {
   return {
     onCancel: vi.fn<() => void>(),
     onClose: vi.fn<() => void>(),
-    requestDownload: vi.fn<() => void>(),
+    requestDownload: vi.fn<ComponentProps<typeof AppPreviewOverlay>["requestDownload"]>(),
   };
 }
