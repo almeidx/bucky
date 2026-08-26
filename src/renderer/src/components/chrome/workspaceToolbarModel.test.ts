@@ -64,10 +64,10 @@ describe("workspaceToolbarModel", () => {
         tooltip: "Refresh objects",
       },
       transferButton: {
-        ariaLabel: "Toggle transfers",
+        ariaLabel: "Show activity",
         disabled: false,
         pressed: false,
-        tooltip: "Toggle transfers",
+        tooltip: "Show activity",
       },
       upButton: {
         ariaLabel: "Up one level",
@@ -100,7 +100,11 @@ describe("workspaceToolbarModel", () => {
         tooltip: "Show inspector",
       },
       pathValue: "",
-      transferButton: { pressed: true },
+      transferButton: {
+        ariaLabel: "Hide activity",
+        pressed: true,
+        tooltip: "Hide activity",
+      },
       upButton: {
         ariaLabel: "Up one level",
         disabled: true,

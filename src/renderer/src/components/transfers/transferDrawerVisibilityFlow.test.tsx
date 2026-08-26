@@ -34,7 +34,7 @@ const clickToolbarToggle = async (user: User): Promise<void> => {
 };
 
 const clickHeaderHide = async (user: User): Promise<void> => {
-  await user.click(screen.getByRole("button", { name: "Hide transfers" }));
+  await user.click(screen.getByRole("button", { name: "Hide activity panel" }));
 };
 
 const emitViewMenuToggle = async (_user: User, api: BuckyApi): Promise<void> => {
@@ -95,7 +95,7 @@ describe("transfer drawer visibility flow", () => {
     const user = userEvent.setup();
 
     await expectTransferDrawerVisible();
-    const hideTransfers = screen.getByRole("button", { name: "Hide transfers" });
+    const hideTransfers = screen.getByRole("button", { name: "Hide activity panel" });
     hideTransfers.focus();
     await user.keyboard("{Enter}");
 
@@ -103,15 +103,40 @@ describe("transfer drawer visibility flow", () => {
     expect(screen.getByRole("button", { name: toggleTransfersButtonName })).toHaveFocus();
   });
 
-  it("does not move focus to the toolbar transfer toggle after a pointer hide", async () => {
+  it("restores focus after a pointer hide because focus was inside the closing panel", async () => {
     await renderWithMockApi({ transfers: [runningTransfer()] });
     const user = userEvent.setup();
 
     await expectTransferDrawerVisible();
-    await user.click(screen.getByRole("button", { name: "Hide transfers" }));
+    await user.click(screen.getByRole("button", { name: "Hide activity panel" }));
 
     await waitFor(expectTransferDrawerHidden);
-    expect(screen.getByRole("button", { name: toggleTransfersButtonName })).not.toHaveFocus();
+    expect(screen.getByRole("button", { name: toggleTransfersButtonName })).toHaveFocus();
+  });
+
+  it("keeps focus outside the drawer across native close and open commands", async () => {
+    const { api } = await renderWithMockApi({ transfers: [runningTransfer()] });
+    const objectList = await screen.findByRole("grid", { name: "Object list" });
+    objectList.focus();
+
+    await emitNativeMenuCommand(api, "toggle-transfers");
+    await waitFor(expectTransferDrawerHidden);
+    expect(objectList).toHaveFocus();
+
+    await emitNativeMenuCommand(api, "toggle-transfers");
+    await expectTransferDrawerVisible();
+    expect(objectList).toHaveFocus();
+  });
+
+  it("restores focus after a native close when focus was inside the drawer", async () => {
+    const { api } = await renderWithMockApi({ transfers: [runningTransfer()] });
+    const activeTab = await screen.findByRole("tab", { name: /Active/u });
+    activeTab.focus();
+
+    await emitNativeMenuCommand(api, "toggle-transfers");
+
+    await waitFor(expectTransferDrawerHidden);
+    expect(screen.getByRole("button", { name: toggleTransfersButtonName })).toHaveFocus();
   });
 
   it("restores the transfer drawer collapsed state", async () => {
@@ -123,6 +148,21 @@ describe("transfer drawer visibility flow", () => {
     await expectTogglePressed(false);
     expectTransferDrawerHidden();
     expect(api.setLayout).not.toHaveBeenCalled();
+  });
+
+  it("opens the inline drawer without moving focus from its toolbar control", async () => {
+    await renderWithMockApi({
+      appState: makeState({}, { transferDrawerOpen: false }),
+      transfers: [runningTransfer()],
+    });
+    const user = userEvent.setup();
+    const showActivity = await screen.findByRole("button", { name: "Show activity" });
+    showActivity.focus();
+
+    await user.keyboard("{Enter}");
+
+    await expectTransferDrawerVisible();
+    expect(screen.getByRole("button", { name: "Hide activity" })).toHaveFocus();
   });
 
   it("surfaces transfer drawer toggle failures without unhandled rejection", async () => {

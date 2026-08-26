@@ -9,7 +9,7 @@ test("keeps dense transfer activity bounded and reachable in a compact workspace
     await expect(page).toHaveTitle("Bucky");
     await expect(page.getByText("manifest.json").first()).toBeVisible();
 
-    const drawer = page.getByRole("region", { name: "Transfers" });
+    const drawer = page.getByRole("region", { name: "Activity" });
     for (const width of [960, 1280, 1360, 1580]) {
       await page.setViewportSize({ width, height: 640 });
       await expect(page.locator(".content-grid")).toHaveCSS(
@@ -23,17 +23,32 @@ test("keeps dense transfer activity bounded and reachable in a compact workspace
       const activeViewportBox = await drawer
         .locator("[data-slot='scroll-area-viewport']:visible")
         .boundingBox();
-      const firstTransferBox = await drawer
-        .getByText("active/running-01.bin")
-        .locator("xpath=ancestor::*[@data-slot='item'][1]")
+      const firstActivitySummaryBox = await drawer
+        .getByText("2 downloads are still running.")
         .boundingBox();
-      expect(firstTransferBox?.y ?? 0).toBeGreaterThanOrEqual((activeViewportBox?.y ?? 0) - 1);
-      expect(
-        firstTransferBox ? firstTransferBox.y + firstTransferBox.height : Number.POSITIVE_INFINITY,
-      ).toBeLessThanOrEqual(
-        activeViewportBox ? activeViewportBox.y + activeViewportBox.height + 1 : 0,
+      expect(firstActivitySummaryBox?.y ?? 0).toBeGreaterThanOrEqual(
+        (activeViewportBox?.y ?? 0) - 1,
       );
+      expect(firstActivitySummaryBox?.y ?? Number.POSITIVE_INFINITY).toBeLessThan(
+        activeViewportBox ? activeViewportBox.y + activeViewportBox.height : 0,
+      );
+      for (const surface of [
+        drawer,
+        drawer.locator(":scope > [data-slot='card-header']"),
+        drawer.locator("[data-slot='scroll-area-viewport']:visible"),
+      ]) {
+        const metrics = await surface.evaluate((element) => ({
+          clientWidth: element.clientWidth,
+          scrollWidth: element.scrollWidth,
+        }));
+        expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
+      }
     }
+    await expect(drawer.getByText(/long-unbroken-segment/u)).toBeAttached();
+    await page.setViewportSize({ width: 1580, height: 1045 });
+    const tallDrawerBox = await drawer.boundingBox();
+    expect(tallDrawerBox?.height).toBeLessThanOrEqual(384);
+    await expect(page.getByRole("grid", { name: "Object list" })).toBeVisible();
     const diagnosticsBox = await page
       .getByRole("button", { name: "Open diagnostics" })
       .boundingBox();
@@ -41,7 +56,7 @@ test("keeps dense transfer activity bounded and reachable in a compact workspace
     expect(
       diagnosticsBox ? diagnosticsBox.y + diagnosticsBox.height : Number.POSITIVE_INFINITY,
     ).toBeLessThan(wideDrawerBox?.y ?? 0);
-    const activityTabs = drawer.getByRole("tablist", { name: "Transfer activity" });
+    const activityTabs = drawer.getByRole("tablist", { name: "Activity views" });
     const activeTab = activityTabs.getByRole("tab", { name: /Active/u });
     const historyTab = activityTabs.getByRole("tab", { name: /History/u });
     await expect(activeTab).toContainText("6");
@@ -52,14 +67,10 @@ test("keeps dense transfer activity bounded and reachable in a compact workspace
       clientHeight: element.clientHeight,
       scrollHeight: element.scrollHeight,
     }));
-    expect(activeMetrics.clientHeight).toBeLessThanOrEqual(256);
+    expect(activeMetrics.clientHeight).toBeLessThanOrEqual(320);
     expect(activeMetrics.scrollHeight).toBeGreaterThan(activeMetrics.clientHeight);
 
     await historyTab.click();
-    const recentTransfers = drawer.getByRole("button", {
-      name: "Toggle recent transfers (8)",
-    });
-    await recentTransfers.click();
     const lastTransfer = drawer.getByText("history/last-succeeded-12.bin");
     await lastTransfer.scrollIntoViewIfNeeded();
     await expect(lastTransfer).toBeVisible();
@@ -69,7 +80,7 @@ test("keeps dense transfer activity bounded and reachable in a compact workspace
       clientHeight: element.clientHeight,
       scrollHeight: element.scrollHeight,
     }));
-    expect(historyMetrics.clientHeight).toBeLessThanOrEqual(256);
+    expect(historyMetrics.clientHeight).toBeLessThanOrEqual(320);
     expect(historyMetrics.scrollHeight).toBeGreaterThan(historyMetrics.clientHeight);
     await expect(page.getByRole("grid", { name: "Object list" })).toBeVisible();
   } finally {

@@ -1,5 +1,5 @@
 import {
-  Download,
+  Activity,
   Ellipsis,
   FilePlus2,
   FolderPlus,
@@ -25,6 +25,7 @@ import {
 } from "../ui/dropdown-menu.js";
 import { ThemeModeIcon } from "../theme/ThemeModeIcon.js";
 import { ThemeModeMenuItems } from "../theme/ThemeModeMenuItems.js";
+import { TRANSFER_DRAWER_REGION_ID } from "../transfers/transferDrawerSemantics.js";
 import type { WorkspaceToolbarModel } from "./workspaceToolbarModel.js";
 import type { WorkspaceToolbarProps } from "./workspaceTopBarTypes.js";
 
@@ -58,6 +59,7 @@ export function WorkspaceToolbarActionsMenu({
         render={
           <Button
             aria-label="More workspace actions"
+            data-workspace-activity-control=""
             data-workspace-toolbar-control="actions-menu"
             data-workspace-transfer-toggle=""
             size="icon-lg"
@@ -114,14 +116,15 @@ export function WorkspaceToolbarActionsMenu({
             Inspector
           </DropdownMenuCheckboxItem>
           <DropdownMenuCheckboxItem
+            aria-controls={TRANSFER_DRAWER_REGION_ID}
             checked={model.transferButton.pressed}
             closeOnClick
             data-workspace-toolbar-control="transfers"
             disabled={model.transferButton.disabled}
             onCheckedChange={onToggleTransfers}
           >
-            <Download />
-            Transfers
+            <Activity />
+            Activity
           </DropdownMenuCheckboxItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />

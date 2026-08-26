@@ -28,7 +28,7 @@ describe("workspace chrome status flow", () => {
     });
 
     const inspectorToggle = screen.getByRole("button", { name: "Show inspector" });
-    const transferToggle = screen.getByRole("button", { name: "Toggle transfers" });
+    const transferToggle = screen.getByRole("button", { name: "Hide activity" });
     const viewControls = screen.getByRole("group", { name: "Workspace views" });
     expect(inspectorToggle).toHaveAttribute("aria-pressed", "false");
     expect(transferToggle).toHaveAttribute("aria-pressed", "true");

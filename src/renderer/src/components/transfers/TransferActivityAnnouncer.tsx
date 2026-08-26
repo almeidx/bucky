@@ -50,7 +50,7 @@ export function TransferActivityAnnouncer({
   }, [reports, transfers]);
 
   return (
-    <output aria-atomic="true" aria-label="Transfer updates" aria-live="polite" className="sr-only">
+    <output aria-atomic="true" aria-label="Activity updates" aria-live="polite" className="sr-only">
       {announcement && <span key={announcement.revision}>{announcement.message}</span>}
     </output>
   );
@@ -91,5 +91,5 @@ function transferActivityAnnouncement(statuses: readonly ActivityStatus[]): stri
     const count = counts.get(status);
     return count ? [`${count} ${status}`] : [];
   }).join(", ");
-  return `Transfer activity updated: ${summary}.`;
+  return `Activity updated: ${summary}.`;
 }

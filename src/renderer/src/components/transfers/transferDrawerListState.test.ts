@@ -13,14 +13,12 @@ import {
   partitionTransferActivity,
   transferActivityEntryCount,
   transferActivitySummary,
-  transferActivityTabSummary,
-  transferActivityTabHasEntries,
 } from "./transferDrawerListState.js";
 
 const connectionId = "connection-1" as ConnectionId;
 
 describe("transferDrawerListState", () => {
-  it("keeps queued, running, canceling, and failed activity visible together", () => {
+  it("keeps queued, running, canceling, and failed logical operations active", () => {
     const statuses: TransferStatus[] = [
       "queued",
       "running",
@@ -30,82 +28,92 @@ describe("transferDrawerListState", () => {
       "canceled",
       "skipped",
     ];
-    const transfers = statuses.map((status, index) => transfer(index, status));
+    const transfers = statuses.map((status, index) =>
+      transfer(index, status, `transfer-operation-${index}` as OperationId),
+    );
     const reports = statuses.map((status, index) => report(index, status));
 
     const sections = partitionTransferActivity(transfers, reports);
 
-    expect(sections.active.transfers.map(({ status }) => status)).toEqual([
+    expect(sections.active.groups.map(({ status }) => status)).toEqual([
+      "queued",
+      "running",
+      "canceling",
+      "failed",
       "queued",
       "running",
       "canceling",
       "failed",
     ]);
-    expect(sections.active.reports.map(({ status }) => status)).toEqual([
-      "queued",
-      "running",
-      "canceling",
-      "failed",
-    ]);
-    expect(sections.history.transfers.map(({ status }) => status)).toEqual([
+    expect(sections.history.groups.map(({ status }) => status)).toEqual([
       "succeeded",
       "canceled",
       "skipped",
-    ]);
-    expect(sections.history.reports.map(({ status }) => status)).toEqual([
       "succeeded",
       "canceled",
       "skipped",
     ]);
   });
 
-  it("defaults to active work and falls back to history when work is complete", () => {
-    const active = partitionTransferActivity([transfer(1, "running")], [report(1, "succeeded")]);
-    const history = partitionTransferActivity([transfer(1, "succeeded")], [report(1, "canceled")]);
+  it("lets a matching report classify and count the whole operation without losing children", () => {
+    const operationId = "operation-1" as OperationId;
+    const sections = partitionTransferActivity(
+      [transfer(1, "running", operationId), transfer(2, "succeeded", operationId)],
+      [report(1, "succeeded")],
+    );
+
+    expect(sections.active.groups).toEqual([]);
+    expect(sections.history.groups).toHaveLength(1);
+    expect(sections.history.groups[0]).toMatchObject({
+      operationId,
+      status: "succeeded",
+    });
+    expect(sections.history.groups[0]?.transfers.map(({ id }) => id)).toEqual([
+      "transfer-1",
+      "transfer-2",
+    ]);
+    expect(transferActivityEntryCount(sections.history)).toBe(1);
+  });
+
+  it("defaults once to active work and falls back to history when work is complete", () => {
+    const active = partitionTransferActivity([transfer(1, "running")], []);
+    const history = partitionTransferActivity([transfer(1, "succeeded")], []);
 
     expect(defaultTransferActivityTab(active)).toBe("active");
-    expect(transferActivityTabHasEntries(active, "active")).toBe(true);
-    expect(transferActivityTabHasEntries(active, "history")).toBe(true);
     expect(defaultTransferActivityTab(history)).toBe("history");
-    expect(transferActivityTabHasEntries(history, "active")).toBe(false);
-    expect(transferActivityEntryCount(history.history)).toBe(2);
+    expect(transferActivityEntryCount(history.history)).toBe(1);
   });
 
   it("summarizes progress, attention, history, and empty activity", () => {
     expect(
       transferActivitySummary(
         partitionTransferActivity(
-          [transfer(1, "running"), transfer(2, "failed")],
-          [report(1, "failed")],
+          [
+            transfer(1, "running", "operation-running" as OperationId),
+            transfer(2, "failed", "operation-failed" as OperationId),
+          ],
+          [],
         ),
       ),
-    ).toBe("1 in progress · 2 need attention");
+    ).toBe("1 in progress · 1 needs attention");
     expect(transferActivitySummary(partitionTransferActivity([], [report(1, "failed")]))).toBe(
       "1 needs attention",
     );
     expect(transferActivitySummary(partitionTransferActivity([], [report(1, "succeeded")]))).toBe(
-      "1 recent entry",
+      "1 recent activity",
     );
-    expect(transferActivitySummary(partitionTransferActivity([], []))).toBe("No transfer activity");
-  });
-
-  it("summarizes the selected activity tab", () => {
-    const sections = partitionTransferActivity(
-      [transfer(1, "running"), transfer(2, "succeeded")],
-      [],
-    );
-    expect(transferActivityTabSummary(sections, "active")).toBe("1 in progress");
-    expect(transferActivityTabSummary(sections, "history")).toBe("1 recent entry");
-
-    const reports = partitionTransferActivity([], [report(1, "succeeded")]);
-    expect(transferActivityTabSummary(reports, "history")).toBe("Download update.");
+    expect(transferActivitySummary(partitionTransferActivity([], []))).toBe("0 recent activities");
   });
 });
 
-function transfer(index: number, status: TransferStatus): TransferItem {
+function transfer(
+  index: number,
+  status: TransferStatus,
+  operationId = "orphan-operation-1" as OperationId,
+): TransferItem {
   return {
     id: `transfer-${index}` as TransferId,
-    operationId: "operation-1" as OperationId,
+    operationId,
     kind: "download",
     status,
     connectionId,

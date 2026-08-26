@@ -4,8 +4,8 @@ import type { OperationId, RendererSnapshot, TransferId } from "../../../../shar
 import { connectionId } from "../../test/appTestHarness.js";
 
 const visibleTransferKey = "manual.json";
-export const transfersRegionName = "Transfers";
-export const toggleTransfersButtonName = "Toggle transfers";
+export const transfersRegionName = "Activity";
+export const toggleTransfersButtonName = /^(?:Hide|Show) activity$/u;
 
 export function runningTransfer(
   overrides: Partial<RendererSnapshot["transfers"][number]> = {},

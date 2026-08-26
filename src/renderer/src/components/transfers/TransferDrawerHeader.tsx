@@ -3,44 +3,41 @@ import type { ReactElement, ReactNode } from "react";
 import { Button } from "../ui/button.js";
 import { CardAction, CardDescription, CardHeader, CardTitle } from "../ui/card.js";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.js";
+import { TRANSFER_DRAWER_REGION_ID } from "./transferDrawerSemantics.js";
 
 interface TransferDrawerHeaderProps {
-  summary: string;
+  summary?: string;
   tabList?: ReactNode;
-  onHideActivation(trigger: HTMLButtonElement, keyboard: boolean): void;
   onToggle(): void;
 }
 
 export function TransferDrawerHeader({
   summary,
   tabList,
-  onHideActivation,
   onToggle,
 }: TransferDrawerHeaderProps): ReactElement {
   return (
     <CardHeader className="min-w-0">
-      <CardTitle>Transfers</CardTitle>
-      <CardDescription className="min-w-0 truncate">{summary}</CardDescription>
+      <CardTitle>Activity</CardTitle>
+      {summary && <CardDescription className="min-w-0 truncate">{summary}</CardDescription>}
       <CardAction className="flex items-center gap-2">
         {tabList}
         <Tooltip>
           <TooltipTrigger
             render={
               <Button
-                aria-label="Hide transfers"
+                aria-controls={TRANSFER_DRAWER_REGION_ID}
+                aria-label="Hide activity panel"
                 size="icon"
                 type="button"
                 variant="ghost"
-                onClick={(event) => {
-                  onHideActivation(event.currentTarget, event.detail === 0);
-                  onToggle();
-                }}
+                onClick={onToggle}
               />
             }
           >
             <ChevronUp data-icon="inline-start" />
           </TooltipTrigger>
-          <TooltipContent>Hide transfers</TooltipContent>
+          <TooltipContent>Hide activity panel</TooltipContent>
         </Tooltip>
       </CardAction>
     </CardHeader>

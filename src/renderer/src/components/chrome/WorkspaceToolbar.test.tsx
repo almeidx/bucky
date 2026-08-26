@@ -98,7 +98,7 @@ describe("WorkspaceToolbar responsive focus", () => {
 
   it("hands direct-control focus to the compact menu anchor and back to a visible action", async () => {
     renderToolbar();
-    const transferToggle = screen.getByRole("button", { name: "Toggle transfers" });
+    const transferToggle = screen.getByRole("button", { name: "Show activity" });
     transferToggle.focus();
 
     resizeToolbar(WORKSPACE_TOOLBAR_COMPACT_MAX_WIDTH - 20);
@@ -112,7 +112,7 @@ describe("WorkspaceToolbar responsive focus", () => {
     expect(compactTrigger).toHaveAttribute("data-workspace-transfer-toggle");
     expect(screen.queryByRole("button", { name: "New Folder" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "New Text File" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Toggle transfers" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show activity" })).not.toBeInTheDocument();
 
     resizeToolbar(WORKSPACE_TOOLBAR_COMPACT_MAX_WIDTH + 20);
 
@@ -135,14 +135,14 @@ describe("WorkspaceToolbar responsive focus", () => {
     const compactTrigger = screen.getByRole("button", { name: "More workspace actions" });
     compactTrigger.focus();
     await user.keyboard("{ArrowDown}");
-    const transfers = await screen.findByRole("menuitemcheckbox", { name: "Transfers" });
+    const transfers = await screen.findByRole("menuitemcheckbox", { name: "Activity" });
     transfers.focus();
     expect(transfers).toHaveFocus();
 
     resizeToolbar(WORKSPACE_TOOLBAR_COMPACT_MAX_WIDTH + 20);
 
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Toggle transfers" })).toHaveFocus(),
+      expect(screen.getByRole("button", { name: "Show activity" })).toHaveFocus(),
     );
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
@@ -227,13 +227,14 @@ describe("WorkspaceToolbarViewControls", () => {
 
     const group = screen.getByRole("group", { name: "Workspace views" });
     const inspector = screen.getByRole("button", { name: "Toggle inspector" });
-    const transfers = screen.getByRole("button", { name: "Toggle transfers" });
+    const transfers = screen.getByRole("button", { name: "Show activity" });
     const diagnostics = screen.getByRole("button", { name: "Open diagnostics" });
     expect(group).toContainElement(inspector);
     expect(group).toContainElement(transfers);
     expect(group).not.toContainElement(diagnostics);
     expect(inspector).toHaveAttribute("aria-pressed", "true");
     expect(transfers).toHaveAttribute("aria-pressed", "false");
+    expect(transfers).toHaveAttribute("aria-controls", "workspace-activity");
 
     await user.click(inspector);
     await user.click(transfers);
@@ -253,7 +254,7 @@ describe("WorkspaceToolbarViewControls", () => {
     });
 
     const inspector = screen.getByRole("button", { name: "Toggle inspector" });
-    const transfers = screen.getByRole("button", { name: "Toggle transfers" });
+    const transfers = screen.getByRole("button", { name: "Show activity" });
     expect(inspector).toBeDisabled();
     expect(transfers).toBeEnabled();
 
@@ -298,6 +299,7 @@ describe("WorkspaceToolbarActionsMenu", () => {
     renderActionsMenu(handlers, { inspectorButton: menuButton(true) });
 
     const trigger = screen.getByRole("button", { name: "More workspace actions" });
+    expect(trigger).toHaveAttribute("data-workspace-activity-control");
     expect(trigger).toHaveAttribute("data-workspace-transfer-toggle");
     await openActionsMenu(user, trigger);
 
@@ -306,13 +308,13 @@ describe("WorkspaceToolbarActionsMenu", () => {
       "aria-checked",
       "true",
     );
-    expect(screen.getByRole("menuitemcheckbox", { name: "Transfers" })).toHaveAttribute(
+    expect(screen.getByRole("menuitemcheckbox", { name: "Activity" })).toHaveAttribute(
       "aria-checked",
       "false",
     );
     expect(screen.getByRole("menuitem", { name: "Theme: System" })).toBeInTheDocument();
 
-    await user.click(screen.getByRole("menuitemcheckbox", { name: "Transfers" }));
+    await user.click(screen.getByRole("menuitemcheckbox", { name: "Activity" }));
     expect(handlers.onToggleTransfers).toHaveBeenCalledOnce();
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
 
@@ -447,7 +449,7 @@ function renderViewControls(
       <WorkspaceToolbarViewControls
         model={{
           inspectorButton: toggleButton("Toggle inspector", false),
-          transferButton: toggleButton("Toggle transfers", false),
+          transferButton: toggleButton("Show activity", false),
           ...model,
         }}
         onOpenDiagnostics={handlers.onOpenDiagnostics}

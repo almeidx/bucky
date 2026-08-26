@@ -89,7 +89,10 @@ export function buildWorkspaceToolbarModel({
           ? "Cancel refresh"
           : "Refresh objects",
     },
-    transferButton: toggleButtonModel("Toggle transfers", transferDrawerOpen),
+    transferButton: toggleButtonModel(
+      transferDrawerOpen ? "Hide activity" : "Show activity",
+      transferDrawerOpen,
+    ),
     upButton: {
       ariaLabel: "Up one level",
       disabled: !activeTab?.connectionId || !activeTab.bucket || !activeTab.prefix,

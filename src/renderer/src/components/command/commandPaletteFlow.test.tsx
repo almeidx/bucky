@@ -96,15 +96,21 @@ describe("command palette flow", () => {
       ),
     );
 
-    await runPaletteCommand(user, "Toggle Transfers", "transfers");
+    await runPaletteCommand(user, "Hide Activity", "activity");
     await waitFor(() =>
       expect(api.setLayout).toHaveBeenLastCalledWith(
         expect.objectContaining({ transferDrawerOpen: false }),
       ),
     );
     await waitFor(() =>
-      expect(screen.queryByRole("region", { name: "Transfers" })).not.toBeInTheDocument(),
+      expect(screen.queryByRole("region", { name: "Activity" })).not.toBeInTheDocument(),
     );
+
+    const pathInput = screen.getByRole("textbox", { name: "Path or S3 URI" });
+    pathInput.focus();
+    await runPaletteCommand(user, "Show Activity", "activity");
+    await waitFor(() => expect(screen.getByRole("region", { name: "Activity" })).toBeVisible());
+    expect(pathInput).toHaveFocus();
 
     await runPaletteCommand(user, "Open Diagnostics", "diagnostics");
     await waitFor(() =>

@@ -159,7 +159,7 @@ function menuSections(platform: NodeJS.Platform): MenuSectionSpec[] {
           command: "toggle-inspector",
         },
         {
-          label: (state) => `${state.transferDrawerOpen ? "Hide" : "Show"} Transfers`,
+          label: (state) => `${state.transferDrawerOpen ? "Hide" : "Show"} Activity`,
           command: "toggle-transfers",
         },
         {
