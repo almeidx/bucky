@@ -42,7 +42,9 @@ export function isCancelableTransfer(transfer: TransferItem): boolean {
 export function formatTransferByteProgress(transfer: TransferItem): string {
   if (transfer.bytesTotal === undefined) {
     const verb = transfer.kind === "upload" ? "uploaded" : "downloaded";
-    return `${formatBytes(transfer.bytesDone)} ${verb}`;
+    return `${formatBytes(Math.max(0, transfer.bytesDone))} ${verb}`;
   }
-  return `${formatBytes(transfer.bytesDone)} / ${formatBytes(transfer.bytesTotal)}`;
+  const total = Math.max(0, transfer.bytesTotal);
+  const completed = Math.min(total, Math.max(0, transfer.bytesDone));
+  return `${formatBytes(completed)} of ${formatBytes(total)}`;
 }

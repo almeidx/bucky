@@ -1,11 +1,12 @@
 import type { OperationReport, TransferItem } from "../../../../shared/types.js";
 
 export interface TransferDrawerTransferActions {
-  onCancel(id: TransferItem["id"]): void;
-  onCopyPath(path: string): void;
-  onOpen(path: string): void;
-  onReveal(path: string): void;
-  onRetry(id: TransferItem["id"]): void;
+  readonly pendingActionKeys: ReadonlySet<string>;
+  onCancel(id: TransferItem["id"], failureLabel?: string): Promise<void>;
+  onCopyPath(id: TransferItem["id"], path: string): Promise<void>;
+  onOpen(id: TransferItem["id"], path: string): Promise<void>;
+  onReveal(id: TransferItem["id"], path: string): Promise<void>;
+  onRetry(id: TransferItem["id"], failureLabel?: string): Promise<void>;
 }
 
 export interface TransferDrawerOperationActions {
@@ -15,6 +16,7 @@ export interface TransferDrawerOperationActions {
 
 export interface TransferDrawerProps
   extends TransferDrawerTransferActions, TransferDrawerOperationActions {
+  connectionDisplayNames: ReadonlyMap<TransferItem["connectionId"], string>;
   open: boolean;
   transfers: TransferItem[];
   reports: OperationReport[];

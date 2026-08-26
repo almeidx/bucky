@@ -54,11 +54,6 @@ export function createTransferActivityActionHarness(
   };
 }
 
-export async function flushTransferActivityActions(): Promise<void> {
-  await Promise.resolve();
-  await Promise.resolve();
-}
-
 export function objectPage(): ObjectPageState {
   return {
     rows: [

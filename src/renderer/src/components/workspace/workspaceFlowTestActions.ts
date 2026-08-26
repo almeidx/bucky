@@ -68,6 +68,7 @@ export function makeWorkspaceActions(): WorkspaceActions {
       onUpload: vi.fn<WorkspaceTopBarActions["onUpload"]>(),
     },
     transferActivity: {
+      pendingActionKeys: new Set(),
       onCancel: vi.fn<TransferActivityActions["onCancel"]>(),
       onCancelOperation: vi.fn<TransferActivityActions["onCancelOperation"]>(),
       onCopyPath: vi.fn<TransferActivityActions["onCopyPath"]>(),

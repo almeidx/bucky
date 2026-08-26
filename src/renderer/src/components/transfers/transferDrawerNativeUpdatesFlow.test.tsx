@@ -46,7 +46,11 @@ describe("transfer drawer native updates flow", () => {
     expect(await screen.findByText("event-object.bin")).toBeInTheDocument();
     const { transferActivityStore } = await import("../../state/transferActivityStore.js");
     expect(transferActivityStore.state.transfers).toEqual([transfer]);
-    screen.getByRole("button", { name: "Cancel transfer event-object.bin" }).focus();
+    const cancelButton = screen.getByLabelText(
+      "Cancel download of s3://example-backups/event-object.bin from AWS",
+    );
+    cancelButton.focus();
+    expect(cancelButton).toHaveFocus();
 
     await act(async () => {
       pushTransfers?.([

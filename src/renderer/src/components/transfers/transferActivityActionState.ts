@@ -10,10 +10,7 @@ export type TransferActivityActionLabel =
   | "Retry transfer"
   | "Reveal local path";
 
-export function transferActivityActionFailedStatus(
-  label: TransferActivityActionLabel,
-  error: unknown,
-): string {
+export function transferActivityActionFailedStatus(label: string, error: unknown): string {
   return `${label} failed: ${userActionErrorMessage(error)}`;
 }
 
