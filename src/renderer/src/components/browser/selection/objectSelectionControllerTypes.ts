@@ -1,6 +1,7 @@
 import type { KeyboardEvent, MouseEvent, RefObject } from "react";
 import type { BrowseTabState, ObjectRow } from "../../../../../shared/types.js";
 import type { ContextMenuState } from "../../../state/contextMenuStore.js";
+import type { ObjectSelectionMutationCoordinator } from "./objectSelectionMutationCoordinator.js";
 
 export interface ObjectSelectionCleanupActions {
   clearInspectorDetails(): void;
@@ -10,7 +11,7 @@ export interface ObjectSelectionCleanupActions {
 
 export interface ObjectSelectionFocusActions {
   setFocusedRowId(rowId: string | undefined): void;
-  setSelectedIndexAnchor(index: number | undefined): void;
+  setSelectionAnchorRowId(rowId: string | undefined): void;
 }
 
 export interface ObjectSelectionControllerOptions {
@@ -20,11 +21,12 @@ export interface ObjectSelectionControllerOptions {
   latestFocusedRowId(): string | undefined;
   latestNavigationRowId(): string | undefined;
   latestRows(): ObjectRow[];
-  latestSelectedIndexAnchor(): number | undefined;
+  latestSelectionAnchorRowId(): string | undefined;
   latestVisibleRows(): ObjectRow[];
   tableRef: RefObject<HTMLDivElement | null>;
   closeContextMenus(): void;
   loadInspector(key: string): Promise<void>;
+  mutationCoordinator?: ObjectSelectionMutationCoordinator;
   openRow(row: ObjectRow): Promise<void>;
   showContextMenu(menu: ContextMenuState): void;
   updateViewState(patch: Partial<BrowseTabState>, failureLabel: string): Promise<boolean>;

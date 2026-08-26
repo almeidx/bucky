@@ -13,7 +13,7 @@ export interface ObjectSelectionKeyboardEventHandlerOptions {
   latestFocusedRowId(): string | undefined;
   latestNavigationRowId(): string | undefined;
   latestRows(): ObjectRow[];
-  latestSelectedIndexAnchor(): number | undefined;
+  latestSelectionAnchorRowId(): string | undefined;
   latestVisibleRows(): ObjectRow[];
   tableRef: RefObject<HTMLDivElement | null>;
   executeKeyboardPlan: ObjectSelectionKeyboardActions["executeKeyboardPlan"];
@@ -25,7 +25,7 @@ export function createObjectSelectionKeyboardEventHandler({
   latestFocusedRowId,
   latestNavigationRowId,
   latestRows,
-  latestSelectedIndexAnchor,
+  latestSelectionAnchorRowId,
   latestVisibleRows,
   tableRef,
   executeKeyboardPlan,
@@ -41,7 +41,7 @@ export function createObjectSelectionKeyboardEventHandler({
       pageSize: objectSelectionKeyboardPageSize(tableRef),
       previewOverlayOpen: cleanupActions.isPreviewOverlayOpen(),
       rows: latestRows(),
-      selectedIndexAnchor: latestSelectedIndexAnchor(),
+      selectionAnchorRowId: latestSelectionAnchorRowId(),
       shiftKey: event.shiftKey,
       visibleRows: latestVisibleRows(),
     });

@@ -21,7 +21,7 @@ export function objectSelectionKeyboardPlan({
   pageSize,
   previewOverlayOpen,
   rows,
-  selectedIndexAnchor,
+  selectionAnchorRowId,
   shiftKey,
   visibleRows,
 }: ObjectSelectionKeyboardPlanOptions): ObjectSelectionKeyboardPlan {
@@ -39,7 +39,7 @@ export function objectSelectionKeyboardPlan({
     pageSize,
     previewOverlayOpen,
     rows,
-    selectedIndexAnchor,
+    selectionAnchorRowId,
     shiftKey,
     visibleRows,
   };
@@ -63,7 +63,7 @@ export function objectSelectionContextMenuKeyboardPlan({
   activeTab,
   focusedRowId,
   rows,
-  selectedIndexAnchor,
+  selectionAnchorRowId,
   visibleRows,
 }: ObjectSelectionKeyboardPlanOptions): ObjectSelectionKeyboardPlan {
   if (!activeTab || visibleRows.length === 0) {
@@ -73,7 +73,7 @@ export function objectSelectionContextMenuKeyboardPlan({
     currentKeyboardRowIndex({
       focusedRowId,
       rows,
-      selectedIndexAnchor,
+      selectionAnchorRowId,
       tab: activeTab,
       visibleRows,
     }) ?? 0;
@@ -87,7 +87,7 @@ export function objectSelectionRowOpenKeyboardPlan({
   activeTab,
   focusedRowId,
   rows,
-  selectedIndexAnchor,
+  selectionAnchorRowId,
   visibleRows,
 }: ObjectSelectionKeyboardPlanOptions): ObjectSelectionKeyboardPlan {
   if (!activeTab || visibleRows.length === 0) {
@@ -96,7 +96,7 @@ export function objectSelectionRowOpenKeyboardPlan({
   const row = rowAtKeyboardFocus({
     focusedRowId,
     rows,
-    selectedIndexAnchor,
+    selectionAnchorRowId,
     tab: activeTab,
     visibleRows,
   });

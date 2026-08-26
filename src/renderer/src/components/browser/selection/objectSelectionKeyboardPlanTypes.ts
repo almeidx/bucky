@@ -14,7 +14,7 @@ export type ObjectSelectionKeyboardPlan =
       focusedRow: ObjectRow;
       kind: "select-rows";
       preventDefault: true;
-      selectedIndexAnchor: number;
+      selectionAnchorRowId: string;
       selectedRows: ObjectRow[];
       stopPropagation: false;
     }
@@ -33,7 +33,7 @@ export interface ObjectSelectionKeyboardPlanOptions {
   pageSize: number;
   previewOverlayOpen: boolean;
   rows: ObjectRow[];
-  selectedIndexAnchor?: number;
+  selectionAnchorRowId?: string;
   shiftKey: boolean;
   visibleRows: ObjectRow[];
 }

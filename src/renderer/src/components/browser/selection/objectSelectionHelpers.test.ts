@@ -6,7 +6,7 @@ import type {
   TabId,
 } from "../../../../../shared/types.js";
 import { currentKeyboardRowIndex, rowAtKeyboardFocus } from "./objectSelectionKeyboardFocus.js";
-import { pointerSelectionRowIds } from "./objectSelectionPointerActions.js";
+import { pointerSelectionPlan } from "./objectSelectionPointerActions.js";
 import { clampedVisibleRowIndex } from "./objectSelectionRowRange.js";
 import { selectionPatchForRowIds, tabHasSelection } from "./objectSelectionState.js";
 
@@ -45,56 +45,47 @@ describe("objectSelectionHelpers", () => {
     });
   });
 
-  it("preserves selected row id fallbacks for pointer range selection", () => {
-    const selectedTab = {
-      ...tab,
-      selectedKeys: ["manifest.json"],
-      selectedRowIds: ["object:manifest.json"],
-    };
-
+  it("replaces pointer range selection from a stable row anchor", () => {
     expect(
-      pointerSelectionRowIds({
+      pointerSelectionPlan({
+        currentRowIds: ["prefix:configs/"],
         index: 2,
-        rows,
         row: rows[2]!,
-        selectedIndexAnchor: 0,
+        selectionAnchorRowId: "object:manifest.json",
         shiftKey: true,
         toggleKey: false,
-        tab: selectedTab,
         visibleRows: rows,
       }),
-    ).toEqual(["object:manifest.json", "prefix:configs/", "object:README.md"]);
+    ).toEqual({
+      rowIds: ["object:manifest.json", "object:README.md"],
+      selectionAnchorRowId: "object:manifest.json",
+    });
   });
 
   it("toggles pointer selections and replaces ordinary clicks", () => {
-    const selectedTab = {
-      ...tab,
-      selectedKeys: ["manifest.json"],
-      selectedRowIds: ["object:manifest.json"],
-    };
-
     expect(
-      pointerSelectionRowIds({
+      pointerSelectionPlan({
+        currentRowIds: ["object:manifest.json"],
         index: 1,
-        rows,
         row: rows[1]!,
         shiftKey: false,
         toggleKey: true,
-        tab: selectedTab,
         visibleRows: rows,
       }),
-    ).toEqual([]);
+    ).toEqual({ rowIds: [], selectionAnchorRowId: "object:manifest.json" });
     expect(
-      pointerSelectionRowIds({
+      pointerSelectionPlan({
+        currentRowIds: ["object:manifest.json"],
         index: 2,
-        rows,
         row: rows[2]!,
         shiftKey: false,
         toggleKey: false,
-        tab: selectedTab,
         visibleRows: rows,
       }),
-    ).toEqual(["object:README.md"]);
+    ).toEqual({
+      rowIds: ["object:README.md"],
+      selectionAnchorRowId: "object:README.md",
+    });
   });
 
   it("prefers focused row, then anchor, then restored selection for keyboard focus", () => {
@@ -108,7 +99,7 @@ describe("objectSelectionHelpers", () => {
       currentKeyboardRowIndex({
         focusedRowId: "object:manifest.json",
         rows,
-        selectedIndexAnchor: 2,
+        selectionAnchorRowId: "object:README.md",
         tab: selectedTab,
         visibleRows: rows,
       }),
@@ -116,7 +107,7 @@ describe("objectSelectionHelpers", () => {
     expect(
       currentKeyboardRowIndex({
         rows,
-        selectedIndexAnchor: 1,
+        selectionAnchorRowId: "object:manifest.json",
         tab: selectedTab,
         visibleRows: rows,
       }),

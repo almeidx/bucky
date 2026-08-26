@@ -16,7 +16,7 @@ export function objectSelectionNavigationKeyboardPlan({
   key,
   navigationRowId,
   pageSize,
-  selectedIndexAnchor,
+  selectionAnchorRowId,
   shiftKey,
   visibleRows,
 }: ObjectSelectionKeyboardPlanOptions): ObjectSelectionKeyboardPlan {
@@ -40,16 +40,22 @@ export function objectSelectionNavigationKeyboardPlan({
   if (!nextRow) {
     return noopKeyboardPlan();
   }
-  const anchor = shiftKey
-    ? validRowIndex(selectedIndexAnchor, visibleRows)
-      ? selectedIndexAnchor
-      : (currentIndex ?? nextIndex)
-    : nextIndex;
+  const storedAnchorIndex = selectionAnchorRowId
+    ? visibleRows.findIndex((row) => row.id === selectionAnchorRowId)
+    : -1;
+  const anchor =
+    shiftKey && validRowIndex(storedAnchorIndex, visibleRows)
+      ? storedAnchorIndex
+      : (currentIndex ?? nextIndex);
+  const anchorRow = visibleRows[shiftKey ? anchor : nextIndex];
+  if (!anchorRow) {
+    return noopKeyboardPlan();
+  }
   return {
     focusedRow: nextRow,
     kind: "select-rows",
     preventDefault: true,
-    selectedIndexAnchor: anchor,
+    selectionAnchorRowId: anchorRow.id,
     selectedRows: shiftKey ? rowRange(visibleRows, anchor, nextIndex) : [nextRow],
     stopPropagation: false,
   };

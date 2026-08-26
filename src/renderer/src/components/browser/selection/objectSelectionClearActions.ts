@@ -1,3 +1,4 @@
+import type { BrowseTabState, ObjectRow } from "../../../../../shared/types.js";
 import { tabHasSelection } from "./objectSelectionState.js";
 import type {
   ObjectSelectionActions,
@@ -10,7 +11,12 @@ export interface ObjectSelectionClearActionOptions {
   focusActions: ObjectSelectionActionRunnerOptions["focusActions"];
   latestActiveTab: ObjectSelectionActionRunnerOptions["latestActiveTab"];
   latestFocusedRowId: ObjectSelectionActionRunnerOptions["latestFocusedRowId"];
-  updateViewState: ObjectSelectionActionRunnerOptions["updateViewState"];
+  currentSelectionRowIds(tab: BrowseTabState, rows: ObjectRow[]): string[];
+  latestRows: ObjectSelectionActionRunnerOptions["latestRows"];
+  persistSelectedRowIds(
+    rowIds: string[],
+    failureLabel: string,
+  ): Promise<{ isLatest: boolean; updated: boolean }>;
 }
 
 export function createObjectSelectionClearAction({
@@ -19,29 +25,32 @@ export function createObjectSelectionClearAction({
   focusActions,
   latestActiveTab,
   latestFocusedRowId,
-  updateViewState,
+  currentSelectionRowIds,
+  latestRows,
+  persistSelectedRowIds,
 }: ObjectSelectionClearActionOptions): ObjectSelectionActions["clearSelectedRows"] {
   return async function clearSelectedRows(): Promise<void> {
     const tab = latestActiveTab();
     if (!tab) {
       return;
     }
-    if (!tabHasSelection(tab) && !latestFocusedRowId()) {
+    const hasSelectionIntent = currentSelectionRowIds(tab, latestRows()).length > 0;
+    if (!tabHasSelection(tab) && !hasSelectionIntent && !latestFocusedRowId()) {
       return;
     }
-    if (tabHasSelection(tab)) {
-      const updated = await updateViewState(
-        { selectedKeys: [], selectedRowIds: [] },
-        "Selection clear failed",
-      );
-      if (!updated) {
+    const persistedClear = tabHasSelection(tab) || hasSelectionIntent;
+    if (persistedClear) {
+      const result = await persistSelectedRowIds([], "Selection clear failed");
+      if (!result.updated || !result.isLatest) {
         return;
       }
     }
-    focusActions.setSelectedIndexAnchor(undefined);
+    focusActions.setSelectionAnchorRowId(undefined);
     focusActions.setFocusedRowId(undefined);
     closeContextMenus();
-    cleanupActions.clearInspectorDetails();
-    cleanupActions.clearPreview();
+    if (!persistedClear) {
+      cleanupActions.clearInspectorDetails();
+      cleanupActions.clearPreview();
+    }
   };
 }

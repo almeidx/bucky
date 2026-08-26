@@ -1,8 +1,13 @@
+import { useState } from "react";
 import type { ObjectTableViewStateActions } from "../../components/browser/object-table/objectTableViewStateActions.js";
 import {
   type ObjectSelectionController,
   createObjectSelectionController,
 } from "../../components/browser/selection/objectSelectionController.js";
+import {
+  createObjectSelectionMutationCoordinator,
+  type ObjectSelectionMutationCoordinator,
+} from "../../components/browser/selection/objectSelectionMutationCoordinator.js";
 import type { BrowserPanelActions } from "../../components/browser/shell/useBrowserPanelActions.js";
 import {
   type SidebarNavigationActions,
@@ -30,7 +35,14 @@ export function useAppBrowserWorkspaceActions(
   options: AppBrowserActionsOptions,
   coreActions: AppBrowserCoreActions,
 ): AppBrowserWorkspaceActions {
-  const objectSelection = buildSelectionWorkspaceActions(options, coreActions);
+  const [selectionMutationCoordinator] = useState<ObjectSelectionMutationCoordinator>(
+    createObjectSelectionMutationCoordinator,
+  );
+  const objectSelection = buildSelectionWorkspaceActions(
+    options,
+    coreActions,
+    selectionMutationCoordinator,
+  );
   const loadAllActions = useLoadAllActions(buildWorkspaceLoadAllOptions(options, coreActions));
   const { browserPanelActions, tableViewStateActions } = useAppBrowserPanelWorkspaceActions(
     options,
@@ -51,10 +63,12 @@ export function useAppBrowserWorkspaceActions(
 function buildSelectionWorkspaceActions(
   options: AppBrowserActionsOptions,
   coreActions: AppBrowserCoreActions,
+  mutationCoordinator: ObjectSelectionMutationCoordinator,
 ): ObjectSelectionController {
-  return createObjectSelectionController(
-    buildWorkspaceObjectSelectionOptions(options, coreActions),
-  );
+  return createObjectSelectionController({
+    ...buildWorkspaceObjectSelectionOptions(options, coreActions),
+    mutationCoordinator,
+  });
 }
 
 function useAppBrowserSidebarWorkspaceActions(

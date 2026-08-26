@@ -161,6 +161,36 @@ describe("object list keyboard row navigation", () => {
     );
   });
 
+  it("keeps the range anchor on the same row after sorting", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    const objectList = await screen.findByRole("grid", { name: "Object list" });
+
+    await user.click(within(objectList).getByRole("rowheader", { name: "manifest.json" }));
+    await user.click(screen.getByRole("button", { name: "Sort by Name, ascending" }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Sort by Name, descending" })).toBeInTheDocument(),
+    );
+    await user.click(screen.getByRole("button", { name: "Sort by Name, descending" }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Sort by Name, ascending" })).toBeInTheDocument(),
+    );
+    vi.mocked(api.updateTab).mockClear();
+    objectList.focus();
+
+    await user.keyboard("{Shift>}{ArrowUp}{/Shift}");
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          selectedKeys: ["README.md", "manifest.json"],
+          selectedRowIds: ["object:README.md", "object:manifest.json"],
+        }),
+      ),
+    );
+    expect(objectListRow(objectList, "configs")).toHaveAttribute("aria-selected", "false");
+  });
+
   it("supports first, last, and viewport-page keyboard jumps", async () => {
     const { objectList, user } = await renderFocusedObjectList();
     const configsRow = objectListRow(objectList, "configs");
@@ -371,7 +401,7 @@ describe("object list keyboard preview", () => {
     expectPreviewOverlay();
   });
 
-  it("uses the prior keyboard anchor after filtering hides the focused row", async () => {
+  it("starts a new keyboard range when filtering hides the anchor", async () => {
     const { api, objectList, user } = await renderFocusedObjectList();
 
     await user.keyboard("{Home}");
@@ -393,27 +423,19 @@ describe("object list keyboard preview", () => {
       ),
     );
     vi.mocked(api.updateTab).mockClear();
-    vi.mocked(api.headObject).mockClear();
-    vi.mocked(api.preview).mockClear();
-
     objectList.focus();
-    await user.keyboard(" ");
+    await user.keyboard("{Shift>}{ArrowDown}{/Shift}");
 
     await waitFor(() =>
-      expect(api.preview).toHaveBeenCalledWith(
+      expect(api.updateTab).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          connectionId,
-          bucket: "example-backups",
-          key: "manifest.json",
-          requestId: expect.stringMatching(/^preview-/u),
+          selectedKeys: ["manifest.json"],
+          selectedRowIds: ["object:manifest.json"],
         }),
       ),
     );
-    const manifestRow = within(objectList)
-      .getByRole("rowheader", { hidden: true, name: "manifest.json" })
-      .closest("tr");
-    expect(manifestRow).toHaveAttribute("aria-selected", "false");
-    expect(api.updateTab).not.toHaveBeenCalled();
-    expectPreviewOverlay();
+    const manifestRow = objectListRow(objectList, "manifest.json");
+    expect(manifestRow).toHaveAttribute("aria-selected", "true");
+    expect(objectList).toHaveAttribute("aria-activedescendant", objectListCell(manifestRow).id);
   });
 });

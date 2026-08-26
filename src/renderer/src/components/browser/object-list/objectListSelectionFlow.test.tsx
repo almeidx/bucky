@@ -6,6 +6,7 @@ import { userEvent, type UserEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
 import type { AppState } from "../../../../../shared/types.js";
+import { setThemeMode } from "../../../state/themeModeStore.js";
 import {
   installAppTestHooks,
   makeState,
@@ -49,7 +50,7 @@ const selectionPersistenceFailureCases = [
 ] as const;
 
 describe("object list pointer selection", () => {
-  it("supports pointer range and toggle selection in the object list", async () => {
+  it("replaces and contracts pointer ranges while preserving toggle selection", async () => {
     const { api } = await renderWithMockApi();
     await screen.findByText("manifest.json");
     vi.mocked(api.updateTab).mockClear();
@@ -67,21 +68,7 @@ describe("object list pointer selection", () => {
       ),
     );
 
-    fireEvent.click(within(objectList).getByText("README.md"), { shiftKey: true });
-
-    await waitFor(() =>
-      expect(api.updateTab).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          selectedKeys: ["configs/", "manifest.json", "README.md"],
-          selectedRowIds: ["prefix:configs/", "object:manifest.json", "object:README.md"],
-        }),
-      ),
-    );
-    expect(await screen.findByRole("heading", { name: "3 selected" })).toBeInTheDocument();
-    expect(screen.getByText("2 objects")).toBeInTheDocument();
-    expect(screen.getByText("1 prefix")).toBeInTheDocument();
-
-    fireEvent.click(within(objectList).getByText("manifest.json"), { ctrlKey: true });
+    fireEvent.click(within(objectList).getByText("README.md"), { ctrlKey: true });
 
     await waitFor(() =>
       expect(api.updateTab).toHaveBeenLastCalledWith(
@@ -91,21 +78,118 @@ describe("object list pointer selection", () => {
         }),
       ),
     );
-    expect(objectTableRow("manifest.json")).toHaveAttribute("aria-selected", "false");
 
-    fireEvent.click(within(objectList).getByText("manifest.json"), { ctrlKey: true });
+    fireEvent.click(within(objectList).getByText("manifest.json"), { shiftKey: true });
 
     await waitFor(() =>
       expect(api.updateTab).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          selectedKeys: ["configs/", "README.md", "manifest.json"],
-          selectedRowIds: ["prefix:configs/", "object:README.md", "object:manifest.json"],
+          selectedKeys: ["manifest.json", "README.md"],
+          selectedRowIds: ["object:manifest.json", "object:README.md"],
+        }),
+      ),
+    );
+    expect(await screen.findByRole("heading", { name: "2 selected" })).toBeInTheDocument();
+    expect(objectTableRow("configs")).toHaveAttribute("aria-selected", "false");
+    expect(screen.getByText("2 objects")).toBeInTheDocument();
+
+    fireEvent.click(within(objectList).getByText("README.md"), { shiftKey: true });
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          selectedKeys: ["README.md"],
+          selectedRowIds: ["object:README.md"],
         }),
       ),
     );
     expect(api.updateTab).toHaveBeenCalledTimes(4);
-    expect(objectTableRow("manifest.json")).toHaveAttribute("aria-selected", "true");
+    expect(objectTableRow("manifest.json")).toHaveAttribute("aria-selected", "false");
+    await waitFor(() =>
+      expect(api.headObject).toHaveBeenCalledWith(
+        expect.anything(),
+        "example-backups",
+        "README.md",
+        false,
+      ),
+    );
+  });
+
+  it("serializes rapid toggles and keeps the latest intent after an earlier rejection", async () => {
+    const firstUpdate = Promise.withResolvers<AppState>();
+    const { api } = await renderWithMockApi();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.updateTab).mockImplementationOnce(() => firstUpdate.promise);
+    const objectList = screen.getByLabelText("Object list");
+
+    fireEvent.click(within(objectList).getByText("configs"));
+    fireEvent.click(within(objectList).getByText("manifest.json"), { ctrlKey: true });
+
+    await waitFor(() => expect(api.updateTab).toHaveBeenCalledOnce());
+    expect(api.updateTab).toHaveBeenLastCalledWith(
+      expect.objectContaining({ selectedRowIds: ["prefix:configs/"] }),
+    );
+
+    await act(async () => {
+      firstUpdate.reject(new Error(stateStoreUnavailableMessage));
+      await firstUpdate.promise.catch(() => undefined);
+    });
+
+    await waitFor(() =>
+      expect(api.updateTab).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          selectedKeys: ["configs/", "manifest.json"],
+          selectedRowIds: ["prefix:configs/", "object:manifest.json"],
+        }),
+      ),
+    );
+    expect(api.updateTab).toHaveBeenCalledTimes(2);
+    expect(await screen.findByRole("heading", { name: "2 selected" })).toBeInTheDocument();
+  });
+
+  it("restores committed inspector state when a later selection intent fails", async () => {
+    const firstUpdate = Promise.withResolvers<AppState>();
+    const secondUpdate = Promise.withResolvers<AppState>();
+    const { api } = await renderWithMockApi();
+    await screen.findByText("manifest.json");
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.headObject).mockClear();
+    vi.mocked(api.updateTab)
+      .mockImplementationOnce(() => firstUpdate.promise)
+      .mockImplementationOnce(() => secondUpdate.promise);
+    const objectList = screen.getByLabelText("Object list");
+
+    fireEvent.click(within(objectList).getByText("manifest.json"));
+    fireEvent.click(within(objectList).getByText("README.md"), { ctrlKey: true });
+
+    await waitFor(() => expect(api.updateTab).toHaveBeenCalledOnce());
+    await act(async () => {
+      firstUpdate.resolve(
+        makeState({
+          selectedKeys: ["manifest.json"],
+          selectedRowIds: ["object:manifest.json"],
+        }),
+      );
+      await firstUpdate.promise;
+    });
+    await waitFor(() => expect(api.updateTab).toHaveBeenCalledTimes(2));
     expect(api.headObject).not.toHaveBeenCalled();
+
+    await act(async () => {
+      secondUpdate.reject(new Error(stateStoreUnavailableMessage));
+      await secondUpdate.promise.catch(() => undefined);
+    });
+
+    expect(await screen.findByRole("heading", { name: "manifest.json" })).toBeInTheDocument();
+    expect(manifestTableRow()).toHaveAttribute("aria-selected", "true");
+    expect(objectTableRow("README.md")).toHaveAttribute("aria-selected", "false");
+    expect(api.headObject).toHaveBeenCalledWith(
+      expect.anything(),
+      "example-backups",
+      "manifest.json",
+      false,
+    );
   });
 
   it("drops stale restored row ids when pointer selection is updated", async () => {
@@ -245,6 +329,36 @@ describe("object list Escape selection clearing", () => {
     expect(screen.getByRole("heading", { name: "manifest.json" })).toBeInTheDocument();
     expect(manifestTableRow()).toHaveAttribute("aria-selected", "true");
     expect(api.headObject).not.toHaveBeenCalled();
+  });
+
+  it("preserves a newer row focus when the app rerenders during a pending Escape clear", async () => {
+    const clearUpdate = Promise.withResolvers<AppState>();
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    await selectManifest(user);
+    vi.mocked(api.updateTab).mockClear();
+    vi.mocked(api.updateTab).mockImplementationOnce(() => clearUpdate.promise);
+    const objectList = screen.getByLabelText("Object list");
+
+    fireEvent.keyDown(objectList, { key: "Escape" });
+    await waitFor(() => expect(api.updateTab).toHaveBeenCalledOnce());
+    act(() => setThemeMode("dark"));
+    await waitFor(() => expect(document.documentElement).toHaveAttribute("data-theme", "dark"));
+    fireEvent.click(within(objectList).getByText("README.md"));
+
+    await act(async () => {
+      clearUpdate.resolve(makeState({ selectedKeys: [], selectedRowIds: [] }));
+      await clearUpdate.promise;
+    });
+
+    await waitFor(() => expect(api.updateTab).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(objectTableRow("README.md")).toHaveAttribute("aria-selected", "true"),
+    );
+    const readmeCell = objectTableRow("README.md").querySelector('[aria-colindex="1"]');
+    expect(readmeCell).toBeInstanceOf(HTMLTableCellElement);
+    expect(objectList).toHaveAttribute("aria-activedescendant", readmeCell?.id);
+    expect(readmeCell).toHaveAttribute("data-active-cell", "true");
   });
 
   it("clears a focused-but-unselected row with Escape after selection persistence fails", async () => {

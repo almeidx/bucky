@@ -68,7 +68,7 @@ import {
   objectListFocusStore,
   resetObjectListFocus,
   setFocusedRowId,
-  setSelectedIndexAnchor,
+  setSelectionAnchorRowId,
 } from "./objectListFocusStore.js";
 import {
   INITIAL_OBJECT_PAGE_STATE,
@@ -209,7 +209,7 @@ function seedObjectDetails(): void {
 
 function seedObjectListFocus(): void {
   setFocusedRowId("object:alpha");
-  setSelectedIndexAnchor(2);
+  setSelectionAnchorRowId("object:alpha");
 }
 
 function seedObjectPage(): void {
@@ -281,7 +281,7 @@ const noOpUpdateCases = [
     seed: seedObjectListFocus,
     noOp: () => {
       setFocusedRowId((current) => current);
-      setSelectedIndexAnchor((current) => current);
+      setSelectionAnchorRowId((current) => current);
     },
   },
   {
@@ -423,16 +423,16 @@ describe("renderer state stores", () => {
     expect(objectListFocusStore.state).toEqual({
       focusedRowId: "object:alpha",
       navigationRowId: "object:alpha",
-      selectedIndexAnchor: 2,
+      selectionAnchorRowId: "object:alpha",
     });
 
     setFocusedRowId((current) => (current === "object:alpha" ? "object:beta" : current));
-    setSelectedIndexAnchor((current) => (current === undefined ? 0 : current + 1));
+    setSelectionAnchorRowId((current) => (current === "object:alpha" ? "object:beta" : current));
 
     expect(objectListFocusStore.state).toEqual({
       focusedRowId: "object:beta",
       navigationRowId: "object:beta",
-      selectedIndexAnchor: 3,
+      selectionAnchorRowId: "object:beta",
     });
 
     resetObjectListFocus();

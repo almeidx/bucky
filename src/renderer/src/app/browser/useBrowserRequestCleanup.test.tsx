@@ -31,7 +31,7 @@ describe("useBrowserRequestController cleanup actions", () => {
       loadAll = result.current.loadAll.beginLoadAllRequest(1);
       objectDetails = result.current.objectDetails.beginObjectDetailsLoad();
       result.current.focus.setFocusedRowId("row-1");
-      result.current.focus.setSelectedIndexAnchor(2);
+      result.current.focus.setSelectionAnchorRowId("row-1");
       result.current.loadAll.setLoadAllPageRequest(loadAll, "load-all-1", 1);
     });
     setInspector.mockClear();
@@ -43,7 +43,7 @@ describe("useBrowserRequestController cleanup actions", () => {
 
     expect(objectListFocusStore.state.focusedRowId).toBeUndefined();
     expect(objectListFocusStore.state.navigationRowId).toBeUndefined();
-    expect(objectListFocusStore.state.selectedIndexAnchor).toBeUndefined();
+    expect(objectListFocusStore.state.selectionAnchorRowId).toBeUndefined();
     expect(requestLifecycleStore.state.pageListRequest).toBeUndefined();
     expect(requestLifecycleStore.state.loadAllRequest).toBeUndefined();
     expect(result.current.pageList.isCurrentPageListRequest(pageList!)).toBe(false);

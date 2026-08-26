@@ -18,13 +18,13 @@ export function objectSelectionNavigationRowId({
 export function currentKeyboardRowIndex({
   focusedRowId,
   rows,
-  selectedIndexAnchor,
+  selectionAnchorRowId,
   tab,
   visibleRows,
 }: {
   focusedRowId?: string;
   rows: ObjectRow[];
-  selectedIndexAnchor?: number;
+  selectionAnchorRowId?: string;
   tab: BrowseTabState;
   visibleRows: ObjectRow[];
 }): number | undefined {
@@ -32,8 +32,11 @@ export function currentKeyboardRowIndex({
   if (focusedIndex >= 0) {
     return focusedIndex;
   }
-  if (validRowIndex(selectedIndexAnchor, visibleRows)) {
-    return selectedIndexAnchor;
+  const anchorIndex = selectionAnchorRowId
+    ? visibleRows.findIndex((row) => row.id === selectionAnchorRowId)
+    : -1;
+  if (validRowIndex(anchorIndex, visibleRows)) {
+    return anchorIndex;
   }
   const selected = new Set(selectedRowIdsForTab(tab, rows));
   const selectedIndex = visibleRows.findIndex((row) => selected.has(row.id));
@@ -43,20 +46,20 @@ export function currentKeyboardRowIndex({
 export function rowAtKeyboardFocus({
   focusedRowId,
   rows,
-  selectedIndexAnchor,
+  selectionAnchorRowId,
   tab,
   visibleRows,
 }: {
   focusedRowId?: string;
   rows: ObjectRow[];
-  selectedIndexAnchor?: number;
+  selectionAnchorRowId?: string;
   tab: BrowseTabState;
   visibleRows: ObjectRow[];
 }): ObjectRow | undefined {
   const index = currentKeyboardRowIndex({
     focusedRowId,
     rows,
-    selectedIndexAnchor,
+    selectionAnchorRowId,
     tab,
     visibleRows,
   });
