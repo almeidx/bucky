@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ConnectionId, TabId } from "../../../../shared/types.js";
+import type { BrowseTabState, ConnectionId, TabId } from "../../../../shared/types.js";
 import type { DialogSource } from "../../state/dialogSources.js";
 import type { ObjectPageState, ObjectPageUpdater } from "../../state/objectPageStore.js";
 import { createUploadDropRunner, type UploadDropApi } from "./uploadDropRunner.js";
 import type { UploadDropPayload } from "./uploadDropState.js";
 import { DROPPED_UPLOAD_NO_PATHS_STATUS } from "./uploadRequestState.js";
+import { createUploadRequestSequence } from "./uploadRequestSequence.js";
+import { createUploadStaleGuards, STALE_UPLOAD_TARGET_STATUS } from "./uploadStaleGuards.js";
 
 const tabId = "tab-1" as TabId;
 const connectionId = "connection-1" as ConnectionId;
@@ -32,6 +34,7 @@ describe("uploadDropRunner", () => {
     expect(harness.requestUpload).toHaveBeenCalledWith(
       [{ path: "/tmp/app.json", kind: "file" }],
       source,
+      expect.any(Object),
     );
     expect(harness.page.status).toBe("Ready.");
   });
@@ -59,9 +62,56 @@ describe("uploadDropRunner", () => {
     expect(harness.requestUpload).not.toHaveBeenCalled();
     expect(harness.page.status).toBe(DROPPED_UPLOAD_NO_PATHS_STATUS);
   });
+
+  it("ignores older same-target drop inspection after a newer review opens", async () => {
+    const older = Promise.withResolvers<Awaited<ReturnType<DroppedFilePaths>>>();
+    const droppedFilePaths = vi
+      .fn<DroppedFilePaths>()
+      .mockImplementationOnce(() => older.promise)
+      .mockResolvedValueOnce([{ path: "/tmp/newer.json", kind: "file" }]);
+    const harness = createHarness({ droppedFilePaths });
+
+    const olderInspection = harness.runner.inspectDroppedUpload(uploadDropPayload(), source);
+    await harness.runner.inspectDroppedUpload(uploadDropPayload(), source);
+    older.resolve([{ path: "/tmp/older.json", kind: "file" }]);
+    await olderInspection;
+
+    expect(harness.requestUpload).toHaveBeenCalledOnce();
+    expect(harness.requestUpload).toHaveBeenCalledWith(
+      [{ path: "/tmp/newer.json", kind: "file" }],
+      source,
+      expect.any(Object),
+    );
+  });
+
+  it.each([
+    {
+      name: "empty",
+      droppedFilePaths: () => vi.fn<DroppedFilePaths>(async () => []),
+    },
+    {
+      name: "failed",
+      droppedFilePaths: () =>
+        vi.fn<DroppedFilePaths>(async () => {
+          throw new Error("Local file access denied.");
+        }),
+    },
+  ])(
+    "guards $name inspection settlements after the destination changes",
+    async ({ droppedFilePaths }) => {
+      const harness = createHarness({ activeTab: null, droppedFilePaths: droppedFilePaths() });
+
+      await harness.runner.inspectDroppedUpload(uploadDropPayload(), source);
+
+      expect(harness.requestUpload).not.toHaveBeenCalled();
+      expect(harness.page.status).toBe(STALE_UPLOAD_TARGET_STATUS);
+    },
+  );
 });
 
-function createHarness(options: { droppedFilePaths?: DroppedFilePaths } = {}) {
+function createHarness(
+  options: { activeTab?: BrowseTabState | null; droppedFilePaths?: DroppedFilePaths } = {},
+) {
   let page = objectPage();
   const droppedFilePaths =
     options.droppedFilePaths ??
@@ -72,10 +122,19 @@ function createHarness(options: { droppedFilePaths?: DroppedFilePaths } = {}) {
   const setObjectPage = vi.fn<(update: ObjectPageUpdater) => void>((update) => {
     page = typeof update === "function" ? update(page) : update;
   });
+  const requestSequence = createUploadRequestSequence();
+  const staleGuards = createUploadStaleGuards({
+    latestActiveTab: () =>
+      options.activeTab === undefined ? tab() : (options.activeTab ?? undefined),
+    setDialog: () => undefined,
+    setObjectPage,
+  });
   const runner = createUploadDropRunner({
     api: { droppedFilePaths },
+    requestSequence,
     requestUpload,
     setObjectPage,
+    staleGuards,
   });
 
   return {
@@ -85,6 +144,19 @@ function createHarness(options: { droppedFilePaths?: DroppedFilePaths } = {}) {
     },
     requestUpload,
     runner,
+  };
+}
+
+function tab(): BrowseTabState {
+  return {
+    id: tabId,
+    connectionId,
+    bucket: "example-backups",
+    prefix: "configs/",
+    filterText: "",
+    selectedKeys: [],
+    selectedRowIds: [],
+    loaded: true,
   };
 }
 

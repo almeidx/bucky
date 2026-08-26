@@ -4,6 +4,7 @@ import {
   normalizedRemoteUploadPrefix,
   optimisticUploadRows,
   remoteUploadKeyForLocalPath,
+  uploadDestinationCollisions,
 } from "./uploadPathHelpers.js";
 
 describe("uploadPathHelpers", () => {
@@ -112,6 +113,36 @@ describe("uploadPathHelpers", () => {
         key: "reports/tmp",
         displayName: "tmp",
         type: "object",
+      },
+    ]);
+  });
+
+  it("finds local roots that map to the same remote destination", () => {
+    expect(
+      uploadDestinationCollisions(
+        [
+          { path: "/workspace/alpha/report.csv", kind: "file" },
+          { path: "/workspace/beta/report.csv", kind: "file" },
+          { path: "/workspace/alpha/site", kind: "directory" },
+          { path: "C:\\workspace\\beta\\site\\", kind: "directory" },
+          { path: "/workspace/unique.json", kind: "file" },
+        ],
+        "reports",
+      ),
+    ).toEqual([
+      {
+        destinationKey: "reports/report.csv",
+        entries: [
+          { path: "/workspace/alpha/report.csv", kind: "file" },
+          { path: "/workspace/beta/report.csv", kind: "file" },
+        ],
+      },
+      {
+        destinationKey: "reports/site/",
+        entries: [
+          { path: "/workspace/alpha/site", kind: "directory" },
+          { path: "C:\\workspace\\beta\\site\\", kind: "directory" },
+        ],
       },
     ]);
   });

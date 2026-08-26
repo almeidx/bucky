@@ -24,6 +24,10 @@ const existingRow: ObjectRow = {
   key: "configs/app.json",
   displayName: "app.json",
   size: 128,
+  lastModified: "2026-08-25T12:00:00.000Z",
+  etag: '"loaded-etag"',
+  storageClass: "STANDARD",
+  contentType: "application/json",
 };
 
 describe("uploadOptimisticState", () => {
@@ -127,7 +131,7 @@ describe("uploadOptimisticState", () => {
     });
   });
 
-  it("keeps queued status when all optimistic rows already exist", () => {
+  it("preserves loaded row details when an optimistic upload targets the same row", () => {
     expect(
       optimisticUploadObjectPage(
         objectPage(),
@@ -135,14 +139,7 @@ describe("uploadOptimisticState", () => {
       ),
     ).toEqual({
       ...objectPage(),
-      rows: [
-        {
-          id: "object:configs/app.json",
-          type: "object",
-          key: "configs/app.json",
-          displayName: "app.json",
-        },
-      ],
+      rows: [existingRow],
       status: "Upload queued.",
     });
   });

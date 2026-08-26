@@ -191,8 +191,8 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
     });
     const uploadDialog = page.getByRole("dialog", { name: "Upload" });
     await expect(uploadDialog).toBeVisible();
-    await expect(uploadDialog.getByText("drop-upload.txt")).toBeVisible();
-    await expect(uploadDialog.getByText("drop-folder")).toBeVisible();
+    await expect(uploadDialog.getByText("drop-upload.txt", { exact: true })).toBeVisible();
+    await expect(uploadDialog.getByText("drop-folder", { exact: true })).toBeVisible();
     await uploadDialog.getByLabel("Start upload").click();
     await expect(uploadReports).toHaveCount(2);
     await expect(uploadReports.first().getByText("Upload queued.")).toBeVisible();

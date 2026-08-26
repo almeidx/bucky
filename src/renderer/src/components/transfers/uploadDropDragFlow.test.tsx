@@ -90,6 +90,35 @@ describe("upload drop drag flow", () => {
     expect(droppedFilePaths).not.toHaveBeenCalled();
   });
 
+  it("clears upload drag feedback when drag-over or drop becomes ineligible", async () => {
+    const droppedFilePaths = vi.fn(async (files: File[]) =>
+      files.map((file) => ({ path: file.name, kind: "file" as const })),
+    );
+    await renderWithMockApi({ api: { droppedFilePaths } });
+    const objectList = await screen.findByRole("grid", { name: "Object list" });
+    const file = new File(["content"], "upload.txt");
+
+    fireEvent.dragOver(objectList, {
+      dataTransfer: { dropEffect: "none", files: [file], types: ["Files"] },
+    });
+    expect(screen.getByText("Drop files or folders to upload")).toBeInTheDocument();
+
+    fireEvent.dragOver(objectList, {
+      dataTransfer: { dropEffect: "none", files: [], types: ["text/plain"] },
+    });
+    expect(screen.queryByText("Drop files or folders to upload")).not.toBeInTheDocument();
+
+    fireEvent.dragOver(objectList, {
+      dataTransfer: { dropEffect: "none", files: [file], types: ["Files"] },
+    });
+    fireEvent.drop(objectList, {
+      dataTransfer: { files: [], types: ["text/plain"] },
+    });
+
+    expect(screen.queryByText("Drop files or folders to upload")).not.toBeInTheDocument();
+    expect(droppedFilePaths).not.toHaveBeenCalled();
+  });
+
   it("ignores upload drops when the active tab has no bucket target", async () => {
     const droppedFilePaths = vi.fn(async (files: File[]) =>
       files.map((file) => ({ path: file.name, kind: "file" as const })),

@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import type { DialogStateUpdater } from "../../state/dialogStore.js";
+import { isSameUploadDialog } from "../../state/dialogSourceComparisons.js";
 import type { ActiveDialogState, DialogRendererProps } from "./DialogRenderer.types.js";
 import { PresignDialog } from "./PresignDialog.js";
 import { RowCeilingDialog } from "./RowCeilingDialog.js";
@@ -119,19 +120,13 @@ export function UploadDialogAdapter({
     <UploadDialog
       bucket={dialog.source.bucket}
       conflictPolicy={dialog.conflictPolicy}
+      entries={dialog.entries}
       error={dialog.error}
-      paths={dialog.entries.map((entry) => entry.path)}
       prefix={dialog.prefix}
       confirmUpload={confirmUpload}
       onConflictPolicyChange={(conflictPolicy) =>
         setDialog((current) =>
-          current.kind === "upload" &&
-          current.source.tabId === dialog.source.tabId &&
-          current.source.connectionId === dialog.source.connectionId &&
-          current.source.bucket === dialog.source.bucket &&
-          current.source.prefix === dialog.source.prefix
-            ? { ...current, conflictPolicy }
-            : current,
+          isSameUploadDialog(current, dialog) ? { ...current, conflictPolicy } : current,
         )
       }
     />

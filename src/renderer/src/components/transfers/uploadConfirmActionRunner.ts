@@ -1,7 +1,6 @@
 import type { BuckyApi } from "../../../../preload/api.js";
 import { formatCount } from "../../../../shared/modelFormatting.js";
 import type { BrowseTabState } from "../../../../shared/types.js";
-import { mergeRows } from "../../app/state/appCollectionState.js";
 import type {
   DialogState,
   DialogStateUpdater,
@@ -11,7 +10,7 @@ import type { ObjectPageState, ObjectPageUpdater } from "../../state/objectPageS
 import { userActionErrorMessage } from "../../app/state/appErrorState.js";
 import { isActiveDialogSource } from "../../state/dialogSourceActiveGuards.js";
 import { isSameUploadDialog } from "../../state/dialogSourceComparisons.js";
-import { optimisticUploadRows } from "./uploadPathHelpers.js";
+import { optimisticUploadRows, uploadDestinationCollisions } from "./uploadPathHelpers.js";
 import { uploadStartFailedObjectPage, uploadStartRequest } from "./uploadRequestState.js";
 import type { UploadStaleGuards } from "./uploadStaleGuards.js";
 
@@ -38,6 +37,9 @@ export async function runUploadConfirmAction({
     return;
   }
   if (staleGuards.closeStaleUploadDialog(dialog.source)) {
+    return;
+  }
+  if (uploadDestinationCollisions(dialog.entries, dialog.prefix).length > 0) {
     return;
   }
   const uploadDialog = dialog;
@@ -105,11 +107,11 @@ export function optimisticUploadObjectPage(
     return uploadQueuedObjectPage(current);
   }
   const existingIds = new Set(current.rows.map((row) => row.id));
-  const rows = mergeRows(current.rows, uploadedRows);
-  const addedCount = uploadedRows.filter((row) => !existingIds.has(row.id)).length;
+  const newRows = uploadedRows.filter((row) => !existingIds.has(row.id));
+  const addedCount = newRows.length;
   return {
     ...current,
-    rows,
+    rows: [...current.rows, ...newRows],
     status: optimisticUploadLoadedRowsStatus(addedCount),
   };
 }

@@ -25,7 +25,7 @@ describe("async form submit feedback", () => {
         <UploadDialog
           bucket="example-backups"
           conflictPolicy="overwrite"
-          paths={["/tmp/manifest.json"]}
+          entries={[{ path: "/tmp/manifest.json", kind: "file" }]}
           prefix=""
           confirmUpload={confirmUpload}
           onConflictPolicyChange={() => undefined}
@@ -37,10 +37,17 @@ describe("async form submit feedback", () => {
     await user.click(screen.getByRole("button", { name: "Start upload" }));
 
     const pendingButton = screen.getByRole("button", { name: "Starting upload" });
+    const dialog = screen.getByRole("dialog", { name: "Upload" });
     expect(pendingButton).toBeDisabled();
     expect(pendingButton).toHaveTextContent("Starting");
+    await waitFor(() => expect(dialog).toHaveFocus());
     expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
     expect(screen.getByRole("status", { name: "Loading" })).toHaveAttribute("data-slot", "spinner");
+    const conflictPolicy = screen.getByLabelText("Remote conflict policy");
+    expect(conflictPolicy).toBeDisabled();
+    expect(conflictPolicy.closest("[data-slot='field']")).toHaveAttribute("data-disabled", "true");
+    await user.selectOptions(conflictPolicy, "skip");
+    expect(conflictPolicy).toHaveValue("overwrite");
 
     const form = pendingButton.closest("form");
     expect(form).toBeInstanceOf(HTMLFormElement);
@@ -58,6 +65,8 @@ describe("async form submit feedback", () => {
 
     await act(async () => pending.resolve());
     await waitFor(() => expect(form).toHaveAttribute("aria-busy", "false"));
+    expect(conflictPolicy).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Start upload" })).toHaveFocus();
 
     await user.keyboard("{Escape}");
     expect(setDialog).toHaveBeenCalledWith({ kind: "none" });
