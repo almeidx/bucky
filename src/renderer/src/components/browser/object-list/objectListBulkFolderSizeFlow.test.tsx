@@ -56,7 +56,7 @@ describe("object list bulk folder-size flow", () => {
     });
 
     vi.mocked(api.updateTab).mockClear();
-    await user.click(screen.getByRole("button", { name: "Sort by size" }));
+    await user.click(screen.getByRole("button", { name: "Sort by Size, ascending" }));
 
     await waitFor(() =>
       expect(api.updateTab).toHaveBeenLastCalledWith(

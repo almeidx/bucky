@@ -237,7 +237,7 @@ describe("object list keyboard row navigation", () => {
 
   it("keeps arrow keys on sort controls outside the row-navigation grid", async () => {
     const { api, objectList, user } = await renderFocusedObjectList();
-    const sortButton = screen.getByRole("button", { name: "Sort by name" });
+    const sortButton = screen.getByRole("button", { name: "Sort by Name, ascending" });
     expect(objectList).not.toContainElement(sortButton);
     sortButton.focus();
     expect(sortButton).toHaveFocus();

@@ -25,14 +25,14 @@ export function buildObjectTableSortHeaderModel(
   const active = sort?.column === column;
   const nextDirection = active && sort.direction === "asc" ? "descending" : "ascending";
   return {
-    ariaLabel: `Sort by ${label.toLowerCase()}`,
+    ariaLabel: `Sort by ${label}, ${nextDirection}`,
     ariaSort: active ? (sort.direction === "desc" ? "descending" : "ascending") : undefined,
     buttonVariant: active ? "secondary" : "ghost",
     column,
     columnIndex,
     description: active
-      ? `Currently sorted by ${label.toLowerCase()}, ${sort.direction === "asc" ? "ascending" : "descending"}. Activating reverses to ${nextDirection}.`
-      : `Not currently sorted by ${label.toLowerCase()}. Activating sorts ascending.`,
+      ? `Currently sorted ${sort.direction === "asc" ? "ascending" : "descending"}.`
+      : "Not currently sorted.",
     icon: !active ? ChevronsUpDown : sort.direction === "desc" ? ArrowDown : ArrowUp,
     label,
   };

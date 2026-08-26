@@ -151,8 +151,8 @@ function cssDurationMilliseconds(duration: string): number {
 async function verifyBrowserWidthAcrossLayoutTransitions(page: Page): Promise<void> {
   const contentGrid = page.locator(".content-grid");
   const browser = page.locator(".browser-panel");
-  const compactSort = page.getByRole("button", { name: /Sort objects\. Current sort:/u });
-  const wideSort = page.getByRole("button", { name: "Sort by size" });
+  const compactSort = page.getByRole("button", { name: /Sort objects\./u });
+  const wideSort = page.getByRole("button", { name: "Sort by Size, ascending" });
 
   await page.setViewportSize({ width: 1280, height: 640 });
   await expect(contentGrid).toHaveCSS("flex-direction", "column");

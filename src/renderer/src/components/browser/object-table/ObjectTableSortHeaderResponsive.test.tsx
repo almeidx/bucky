@@ -15,6 +15,8 @@ const NativeResizeObserver = globalThis.ResizeObserver;
 
 let objectTableWidth = 1_000;
 let resizeObservers: TestResizeObserver[] = [];
+const sizeAscendingTriggerName =
+  "Sort objects. Currently sorted by Size, ascending. Open sort menu.";
 
 beforeEach(() => {
   objectTableWidth = 1_000;
@@ -51,7 +53,7 @@ describe("ObjectTableSortHeader responsive controls", () => {
     objectTableWidth = 700;
     const { container } = render(<ObjectTableSortHeaderProbe />);
     const compactTrigger = screen.getByRole("button", {
-      name: "Sort objects. Current sort: Size, ascending. Open sort actions.",
+      name: sizeAscendingTriggerName,
     });
 
     expect(compactTrigger).toBeInTheDocument();
@@ -60,8 +62,8 @@ describe("ObjectTableSortHeader responsive controls", () => {
 
     resizeObjectTable(1_000);
 
-    expect(screen.queryByRole("button", { name: /Open sort actions/u })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Sort by size" })).toHaveFocus();
+    expect(screen.queryByRole("button", { name: /Open sort menu/u })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sort by Size, descending" })).toHaveFocus();
     expect(container.querySelectorAll('[data-object-table-sort-control="wide"]')).toHaveLength(4);
     expect(container.querySelector("[data-object-table-sort-header]")).toBeInTheDocument();
     expect(container.querySelector("[data-object-table-sort-header]")?.parentElement).toHaveClass(
@@ -70,28 +72,30 @@ describe("ObjectTableSortHeader responsive controls", () => {
     );
     expect(
       screen.getByRole("button", {
-        description: "Currently sorted by size, ascending. Activating reverses to descending.",
-        name: "Sort by size",
+        description: "Currently sorted ascending.",
+        name: "Sort by Size, descending",
       }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", {
-        description: "Not currently sorted by name. Activating sorts ascending.",
-        name: "Sort by name",
+        description: "Not currently sorted.",
+        name: "Sort by Name, ascending",
       }),
     ).toBeInTheDocument();
   });
 
   it("hands focused wide-header focus to the sole compact trigger on shrink", () => {
     const { container } = render(<ObjectTableSortHeaderProbe />);
-    const modifiedSort = screen.getByRole("button", { name: "Sort by last modified" });
+    const modifiedSort = screen.getByRole("button", {
+      name: "Sort by Last modified, ascending",
+    });
     modifiedSort.focus();
 
     resizeObjectTable(700);
 
     expect(
       screen.getByRole("button", {
-        name: "Sort objects. Current sort: Size, ascending. Open sort actions.",
+        name: sizeAscendingTriggerName,
       }),
     ).toHaveFocus();
     expect(container.querySelectorAll('[data-object-table-sort-control="wide"]')).toHaveLength(0);
@@ -100,22 +104,22 @@ describe("ObjectTableSortHeader responsive controls", () => {
 
   it("restores the same wide sort control after a compact round trip", () => {
     render(<ObjectTableSortHeaderProbe />);
-    screen.getByRole("button", { name: "Sort by last modified" }).focus();
+    screen.getByRole("button", { name: "Sort by Last modified, ascending" }).focus();
 
     resizeObjectTable(700);
     expect(
       screen.getByRole("button", {
-        name: "Sort objects. Current sort: Size, ascending. Open sort actions.",
+        name: sizeAscendingTriggerName,
       }),
     ).toHaveFocus();
 
     resizeObjectTable(1_000);
-    expect(screen.getByRole("button", { name: "Sort by last modified" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Sort by Last modified, ascending" })).toHaveFocus();
   });
 
   it("restores the focused sort control when window-resize teardown temporarily drops focus", () => {
     render(<ObjectTableSortHeaderProbe />);
-    const sizeSort = screen.getByRole("button", { name: "Sort by size" });
+    const sizeSort = screen.getByRole("button", { name: "Sort by Size, descending" });
     sizeSort.focus();
     window.dispatchEvent(new Event("resize"));
     sizeSort.blur();
@@ -125,14 +129,14 @@ describe("ObjectTableSortHeader responsive controls", () => {
 
     expect(
       screen.getByRole("button", {
-        name: "Sort objects. Current sort: Size, ascending. Open sort actions.",
+        name: sizeAscendingTriggerName,
       }),
     ).toHaveFocus();
   });
 
   it("does not restore a sort control that was intentionally blurred before resize", () => {
     render(<ObjectTableSortHeaderProbe />);
-    const sizeSort = screen.getByRole("button", { name: "Sort by size" });
+    const sizeSort = screen.getByRole("button", { name: "Sort by Size, descending" });
     sizeSort.focus();
     sizeSort.blur();
     expect(document.activeElement).toBe(document.body);
@@ -142,7 +146,7 @@ describe("ObjectTableSortHeader responsive controls", () => {
     expect(document.activeElement).toBe(document.body);
     expect(
       screen.getByRole("button", {
-        name: "Sort objects. Current sort: Size, ascending. Open sort actions.",
+        name: sizeAscendingTriggerName,
       }),
     ).not.toHaveFocus();
   });
@@ -152,7 +156,7 @@ describe("ObjectTableSortHeader responsive controls", () => {
     const user = userEvent.setup();
     render(<ObjectTableSortHeaderProbe />);
     const compactTrigger = screen.getByRole("button", {
-      name: "Sort objects. Current sort: Size, ascending. Open sort actions.",
+      name: sizeAscendingTriggerName,
     });
 
     compactTrigger.focus();
@@ -164,8 +168,8 @@ describe("ObjectTableSortHeader responsive controls", () => {
     resizeObjectTable(1_000);
 
     await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
-    expect(screen.queryByRole("button", { name: /Open sort actions/u })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Sort by size" })).toHaveFocus();
+    expect(screen.queryByRole("button", { name: /Open sort menu/u })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sort by Size, descending" })).toHaveFocus();
   });
 
   it("describes the current sort and every exact next action", () => {
@@ -174,20 +178,45 @@ describe("ObjectTableSortHeader responsive controls", () => {
       direction: "asc",
     });
 
-    expect(model.summary).toBe("Sort: Size, ascending");
-    expect(model.triggerLabel).toBe(
-      "Sort objects. Current sort: Size, ascending. Open sort actions.",
-    );
+    expect(model.summary).toBe("Size");
+    expect(model.menuLabel).toBe("Sort by");
+    expect(model.triggerLabel).toBe(sizeAscendingTriggerName);
     expect(
-      model.actions.map(({ column, direction, label }) => ({ column, direction, label })),
+      model.actions.map(({ ariaLabel, column, direction, directionLabel, label }) => ({
+        ariaLabel,
+        column,
+        direction,
+        directionLabel,
+        label,
+      })),
     ).toEqual([
-      { column: "name", direction: "asc", label: "Sort Name ascending" },
-      { column: "type", direction: "asc", label: "Sort Type ascending" },
-      { column: "size", direction: "desc", label: "Reverse Size to descending" },
       {
+        ariaLabel: "Sort by Name, ascending",
+        column: "name",
+        direction: "asc",
+        directionLabel: "Ascending",
+        label: "Name",
+      },
+      {
+        ariaLabel: "Sort by Type, ascending",
+        column: "type",
+        direction: "asc",
+        directionLabel: "Ascending",
+        label: "Type",
+      },
+      {
+        ariaLabel: "Sort by Size, descending",
+        column: "size",
+        direction: "desc",
+        directionLabel: "Descending",
+        label: "Size",
+      },
+      {
+        ariaLabel: "Sort by Last modified, ascending",
         column: "lastModified",
         direction: "asc",
-        label: "Sort Last modified ascending",
+        directionLabel: "Ascending",
+        label: "Last modified",
       },
     ]);
   });
@@ -204,15 +233,15 @@ describe("ObjectTableSortHeader responsive controls", () => {
     );
 
     const trigger = screen.getByRole("button", {
-      name: "Sort objects. Current sort: Last modified, descending. Open sort actions.",
+      name: "Sort objects. Currently sorted by Last modified, descending. Open sort menu.",
     });
-    expect(trigger).toHaveTextContent("Sort: Last modified, descending");
+    expect(trigger).toHaveTextContent("Last modified");
 
     trigger.focus();
     await user.keyboard("{ArrowDown}");
 
     expect(screen.getByRole("menu")).toBeInTheDocument();
-    await user.click(screen.getByRole("menuitem", { name: "Sort Type ascending" }));
+    await user.click(screen.getByRole("menuitem", { name: "Sort by Type, ascending" }));
     expect(onSort).toHaveBeenCalledWith("type");
   });
 
@@ -225,9 +254,9 @@ describe("ObjectTableSortHeader responsive controls", () => {
 
     expect(
       screen.getByRole("button", {
-        name: "Sort objects. Current sort: Default order. Open sort actions.",
+        name: "Sort objects. Open sort menu.",
       }),
-    ).toHaveTextContent("Sort: Default order");
+    ).toHaveTextContent("Sort");
   });
 });
 

@@ -665,16 +665,16 @@ async function verifySidebarAwareInspectorLayout(page: Page): Promise<void> {
 async function expectWideWorkspaceBoundary(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1280, height: 900 });
   await expect(page.locator(".content-grid")).toHaveCSS("flex-direction", "column");
-  await expect(page.getByRole("button", { name: "Sort by type" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Sort by size" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sort by Type, ascending" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sort by Size, ascending" })).toBeVisible();
 
-  const sizeSort = page.getByRole("button", { name: "Sort by size" });
+  const sizeSort = page.getByRole("button", { name: "Sort by Size, ascending" });
   await sizeSort.focus();
   await page.setViewportSize({ width: 1101, height: 640 });
-  await expect(page.getByRole("button", { name: /Sort objects\. Current sort:/u })).toBeFocused();
+  await expect(page.getByRole("button", { name: /Sort objects\./u })).toBeFocused();
 
   await page.setViewportSize({ width: 1580, height: 1045 });
-  await expect(page.getByRole("button", { name: "Sort by size" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Sort by Size, ascending" })).toBeFocused();
   const browserBox = await visibleBox(page.locator(".browser-panel"), "1580px browser panel");
   const pathBox = await visibleBox(
     page.getByRole("textbox", { name: "Path or S3 URI" }),
