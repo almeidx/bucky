@@ -11,7 +11,7 @@ import { getVisibleObjectRows } from "../../components/browser/shell/useBrowserV
 import {
   getFocusedRowId,
   getNavigationRowId,
-  getSelectedIndexAnchor,
+  getSelectionAnchorRowId,
 } from "../../state/objectListFocusStore.js";
 import { getObjectPageRows } from "../../state/objectPageStore.js";
 import type { AppBrowserActionsOptions } from "./appBrowserActionTypes.js";
@@ -33,7 +33,7 @@ export function buildWorkspaceObjectSelectionOptions(
     latestFocusedRowId: getFocusedRowId,
     latestNavigationRowId: getNavigationRowId,
     latestRows: getObjectPageRows,
-    latestSelectedIndexAnchor: getSelectedIndexAnchor,
+    latestSelectionAnchorRowId: getSelectionAnchorRowId,
     latestVisibleRows: getVisibleObjectRows,
     tableRef: refs.tableRef,
     closeContextMenus: contextMenuActions.closeContextMenus,

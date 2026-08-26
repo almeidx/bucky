@@ -172,13 +172,13 @@ describe("objectSelectionKeyboardActions", () => {
       focusedRow: objectRow("b"),
       kind: "select-rows",
       preventDefault: true,
-      selectedIndexAnchor: 1,
+      selectionAnchorRowId: objectRow("a").id,
       selectedRows: [objectRow("a"), objectRow("b")],
       stopPropagation: false,
     });
 
     expect(harness.focusActions.setFocusedRowId).toHaveBeenCalledWith(objectRow("b").id);
-    expect(harness.focusActions.setSelectedIndexAnchor).toHaveBeenCalledWith(1);
+    expect(harness.focusActions.setSelectionAnchorRowId).toHaveBeenCalledWith(objectRow("a").id);
     expect(harness.applySelectedRows).toHaveBeenCalledWith([objectRow("a"), objectRow("b")]);
   });
 
@@ -260,7 +260,7 @@ function handlerOptions(): Omit<
     latestFocusedRowId: () => undefined,
     latestNavigationRowId: () => undefined,
     latestRows: () => rows,
-    latestSelectedIndexAnchor: () => undefined,
+    latestSelectionAnchorRowId: () => undefined,
     latestVisibleRows: () => rows,
     tableRef: tableRefWithBounds({ left: 0, top: 0 }),
   };
@@ -318,7 +318,7 @@ function createKeyboardControllerHarness(
     latestFocusedRowId: () => options.focusedRowId,
     latestNavigationRowId: () => options.focusedRowId,
     latestRows: () => rows,
-    latestSelectedIndexAnchor: () => undefined,
+    latestSelectionAnchorRowId: () => undefined,
     latestVisibleRows: () => rows,
     tableRef: options.tableRef ?? tableRefWithBounds({ left: 0, top: 0 }),
     applySelectedRows,
@@ -349,7 +349,7 @@ function cleanupActions(): ObjectSelectionCleanupActions {
 function keyboardFocusActions(): ObjectSelectionFocusActions {
   return {
     setFocusedRowId: vi.fn<(rowId: string | undefined) => void>(),
-    setSelectedIndexAnchor: vi.fn<(index: number | undefined) => void>(),
+    setSelectionAnchorRowId: vi.fn<(rowId: string | undefined) => void>(),
   };
 }
 

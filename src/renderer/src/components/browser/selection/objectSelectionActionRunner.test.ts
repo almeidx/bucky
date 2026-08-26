@@ -76,7 +76,7 @@ describe("objectSelectionActionRunner", () => {
       { selectedKeys: [], selectedRowIds: [] },
       "Selection clear failed",
     );
-    expect(harness.focusActions.setSelectedIndexAnchor).toHaveBeenCalledWith(undefined);
+    expect(harness.focusActions.setSelectionAnchorRowId).toHaveBeenCalledWith(undefined);
     expect(harness.focusActions.setFocusedRowId).toHaveBeenCalledWith(undefined);
     expect(harness.closeContextMenus).toHaveBeenCalledOnce();
     expect(harness.cleanupActions.clearInspectorDetails).toHaveBeenCalledOnce();
@@ -91,7 +91,7 @@ describe("objectSelectionActionRunner", () => {
     await harness.actions.clearSelectedRows();
 
     expect(harness.updateViewState).not.toHaveBeenCalled();
-    expect(harness.focusActions.setSelectedIndexAnchor).toHaveBeenCalledWith(undefined);
+    expect(harness.focusActions.setSelectionAnchorRowId).toHaveBeenCalledWith(undefined);
     expect(harness.focusActions.setFocusedRowId).toHaveBeenCalledWith(undefined);
     expect(harness.closeContextMenus).toHaveBeenCalledOnce();
     expect(harness.cleanupActions.clearInspectorDetails).toHaveBeenCalledOnce();
@@ -110,7 +110,7 @@ describe("objectSelectionActionRunner", () => {
 
     await harness.actions.clearSelectedRows();
 
-    expect(harness.focusActions.setSelectedIndexAnchor).not.toHaveBeenCalled();
+    expect(harness.focusActions.setSelectionAnchorRowId).not.toHaveBeenCalled();
     expect(harness.focusActions.setFocusedRowId).not.toHaveBeenCalled();
     expect(harness.closeContextMenus).not.toHaveBeenCalled();
     expect(harness.cleanupActions.clearInspectorDetails).not.toHaveBeenCalled();
@@ -123,7 +123,7 @@ describe("objectSelectionActionRunner", () => {
     await harness.actions.selectRow(objectRow("b"), 2, pointerModifiers());
 
     expect(harness.focusActions.setFocusedRowId).toHaveBeenCalledWith(objectRow("b").id);
-    expect(harness.focusActions.setSelectedIndexAnchor).toHaveBeenCalledWith(2);
+    expect(harness.focusActions.setSelectionAnchorRowId).toHaveBeenCalledWith(objectRow("b").id);
     expect(harness.updateViewState).toHaveBeenCalledWith(
       {
         selectedKeys: ["reports/b.txt"],
@@ -134,12 +134,12 @@ describe("objectSelectionActionRunner", () => {
   });
 
   it("keeps the existing anchor for shifted pointer selections", async () => {
-    const harness = createHarness({ selectedIndexAnchor: 0 });
+    const harness = createHarness({ selectionAnchorRowId: objectRow("a").id });
 
     await harness.actions.selectRow(objectRow("b"), 2, pointerModifiers({ shiftKey: true }));
 
     expect(harness.focusActions.setFocusedRowId).toHaveBeenCalledWith(objectRow("b").id);
-    expect(harness.focusActions.setSelectedIndexAnchor).not.toHaveBeenCalled();
+    expect(harness.focusActions.setSelectionAnchorRowId).toHaveBeenCalledWith(objectRow("a").id);
     expect(harness.updateViewState).toHaveBeenCalledWith(
       {
         selectedKeys: ["reports/a.txt", "reports/", "reports/b.txt"],
@@ -157,7 +157,7 @@ describe("objectSelectionActionRunner", () => {
     await harness.actions.selectRow(objectRow("b"), 2, pointerModifiers());
 
     expect(harness.focusActions.setFocusedRowId).toHaveBeenCalledWith(objectRow("b").id);
-    expect(harness.focusActions.setSelectedIndexAnchor).toHaveBeenCalledWith(2);
+    expect(harness.focusActions.setSelectionAnchorRowId).toHaveBeenCalledWith(objectRow("b").id);
     expect(harness.loadInspector).not.toHaveBeenCalled();
     expect(harness.cleanupActions.clearInspectorDetails).not.toHaveBeenCalled();
     expect(harness.cleanupActions.clearPreview).not.toHaveBeenCalled();
@@ -168,7 +168,7 @@ describe("objectSelectionActionRunner", () => {
 
     await harness.actions.selectAllLoaded();
 
-    expect(harness.focusActions.setSelectedIndexAnchor).toHaveBeenCalledWith(0);
+    expect(harness.focusActions.setSelectionAnchorRowId).toHaveBeenCalledWith(objectRow("a").id);
     expect(harness.focusActions.setFocusedRowId).toHaveBeenCalledWith(objectRow("a").id);
     expect(harness.updateViewState).toHaveBeenCalledWith(
       {
@@ -197,7 +197,7 @@ describe("objectSelectionActionRunner", () => {
     await run(harness.actions);
 
     expect(harness.focusActions.setFocusedRowId).not.toHaveBeenCalled();
-    expect(harness.focusActions.setSelectedIndexAnchor).not.toHaveBeenCalled();
+    expect(harness.focusActions.setSelectionAnchorRowId).not.toHaveBeenCalled();
     expect(harness.updateViewState).not.toHaveBeenCalled();
   });
 });

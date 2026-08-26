@@ -4,7 +4,7 @@ import { getDialogState } from "../../state/dialogStore.js";
 import {
   getFocusedRowId,
   getNavigationRowId,
-  getSelectedIndexAnchor,
+  getSelectionAnchorRowId,
 } from "../../state/objectListFocusStore.js";
 import { getObjectPage, getObjectPageRows } from "../../state/objectPageStore.js";
 import type { LoadAllActions } from "../load-all/useLoadAllActions.js";
@@ -53,7 +53,7 @@ describe("app browser workspace action input builders", () => {
           latestFocusedRowId: getFocusedRowId,
           latestNavigationRowId: getNavigationRowId,
           latestRows: getObjectPageRows,
-          latestSelectedIndexAnchor: getSelectedIndexAnchor,
+          latestSelectionAnchorRowId: getSelectionAnchorRowId,
           latestVisibleRows: getVisibleObjectRows,
           tableRef: options.refs.tableRef,
           closeContextMenus: options.contextMenuActions.closeContextMenus,

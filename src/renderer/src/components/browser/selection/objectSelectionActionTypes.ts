@@ -3,6 +3,7 @@ import type {
   ObjectSelectionCleanupActions,
   ObjectSelectionFocusActions,
 } from "./objectSelectionControllerTypes.js";
+import type { ObjectSelectionMutationCoordinator } from "./objectSelectionMutationCoordinator.js";
 
 export interface PointerSelectionModifiers {
   shiftKey: boolean;
@@ -16,9 +17,10 @@ export interface ObjectSelectionActionRunnerOptions {
   latestActiveTab(): BrowseTabState | undefined;
   latestFocusedRowId(): string | undefined;
   latestRows(): ObjectRow[];
-  latestSelectedIndexAnchor(): number | undefined;
+  latestSelectionAnchorRowId(): string | undefined;
   latestVisibleRows(): ObjectRow[];
   loadInspector(key: string): Promise<void>;
+  mutationCoordinator?: ObjectSelectionMutationCoordinator;
   updateViewState(patch: Partial<BrowseTabState>, failureLabel: string): Promise<boolean>;
 }
 

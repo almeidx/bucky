@@ -46,7 +46,7 @@ export function createObjectSelectionKeyboardActions({
     }
     if (plan.kind === "select-rows") {
       focusActions.setFocusedRowId(plan.focusedRow.id);
-      focusActions.setSelectedIndexAnchor(plan.selectedIndexAnchor);
+      focusActions.setSelectionAnchorRowId(plan.selectionAnchorRowId);
       await applySelectedRows(plan.selectedRows);
       return;
     }

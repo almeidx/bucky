@@ -32,7 +32,7 @@ export function createContextMenuActionsHarness(options: ContextMenuActionsHarne
   const visibleRows = options.visibleRows ?? rows;
   const focusActions: ObjectSelectionFocusActions = {
     setFocusedRowId: vi.fn<(rowId: string | undefined) => void>(),
-    setSelectedIndexAnchor: vi.fn<(index: number | undefined) => void>(),
+    setSelectionAnchorRowId: vi.fn<(rowId: string | undefined) => void>(),
   };
   const applySelectedRows = vi.fn<ApplySelectedRows>(
     options.applySelectedRows ?? (async () => true),
@@ -60,7 +60,7 @@ export function createContextMenuControllerHarness(options: ContextMenuActionsHa
   const visibleRows = options.visibleRows ?? rows;
   const focusActions: ObjectSelectionFocusActions = {
     setFocusedRowId: vi.fn<(rowId: string | undefined) => void>(),
-    setSelectedIndexAnchor: vi.fn<(index: number | undefined) => void>(),
+    setSelectionAnchorRowId: vi.fn<(rowId: string | undefined) => void>(),
   };
   const showContextMenu = vi.fn<(menu: ContextMenuState) => void>();
   const controller = createObjectSelectionContextMenuController({

@@ -5,6 +5,7 @@ import type {
   ObjectSelectionActionRunnerOptions,
   ObjectSelectionActions,
 } from "./objectSelectionActionTypes.js";
+import { createObjectSelectionMutationCoordinator } from "./objectSelectionMutationCoordinator.js";
 
 export type {
   ObjectSelectionActionRunnerOptions,
@@ -18,15 +19,18 @@ export function createObjectSelectionActions({
   latestActiveTab,
   latestFocusedRowId,
   latestRows,
-  latestSelectedIndexAnchor,
+  latestSelectionAnchorRowId,
   latestVisibleRows,
   loadInspector,
+  mutationCoordinator = createObjectSelectionMutationCoordinator(),
   updateViewState,
 }: ObjectSelectionActionRunnerOptions): ObjectSelectionActions {
   const applyActions = createObjectSelectionApplyActions({
     cleanupActions,
+    latestActiveTab,
     latestRows,
     loadInspector,
+    mutationCoordinator,
     updateViewState,
   });
   const pointerActions = createObjectSelectionPointerActions({
@@ -34,20 +38,25 @@ export function createObjectSelectionActions({
     applySelectedRowsByIds: applyActions.applySelectedRowsByIds,
     focusActions,
     latestActiveTab,
+    latestFocusedRowId,
     latestRows,
-    latestSelectedIndexAnchor,
+    latestSelectionAnchorRowId,
     latestVisibleRows,
+    currentSelectionRowIds: applyActions.currentSelectionRowIds,
   });
 
   return {
-    ...applyActions,
+    applySelectedRows: applyActions.applySelectedRows,
+    applySelectedRowsByIds: applyActions.applySelectedRowsByIds,
     clearSelectedRows: createObjectSelectionClearAction({
       cleanupActions,
       closeContextMenus,
       focusActions,
       latestActiveTab,
       latestFocusedRowId,
-      updateViewState,
+      currentSelectionRowIds: applyActions.currentSelectionRowIds,
+      latestRows,
+      persistSelectedRowIds: applyActions.persistSelectedRowIds,
     }),
     ...pointerActions,
   };

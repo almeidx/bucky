@@ -44,7 +44,7 @@ export function createObjectSelectionContextMenuActions({
     }
     const rows = latestRows();
     focusActions.setFocusedRowId(row.id);
-    focusActions.setSelectedIndexAnchor(index);
+    focusActions.setSelectionAnchorRowId(row.id);
     const selectedRowIds = selectedRowIdsForTab(tab, rows);
     if (!selectedRowIds.includes(row.id)) {
       const updated = await applySelectedRows([row]);

@@ -25,7 +25,9 @@ describe("objectSelectionContextMenuActions", () => {
     await harness.actions.openContextMenuForRow(contextMenuObjectRow("a"), 1, 120, 240);
 
     expect(harness.focusActions.setFocusedRowId).toHaveBeenCalledWith(contextMenuObjectRow("a").id);
-    expect(harness.focusActions.setSelectedIndexAnchor).toHaveBeenCalledWith(1);
+    expect(harness.focusActions.setSelectionAnchorRowId).toHaveBeenCalledWith(
+      contextMenuObjectRow("a").id,
+    );
     expect(harness.applySelectedRows).not.toHaveBeenCalled();
     expect(harness.showContextMenu).toHaveBeenCalledWith({
       x: 120,
@@ -51,7 +53,9 @@ describe("objectSelectionContextMenuActions", () => {
     await harness.actions.openContextMenuForRow(contextMenuObjectRow("b"), 2, 64, 96);
 
     expect(harness.focusActions.setFocusedRowId).toHaveBeenCalledWith(contextMenuObjectRow("b").id);
-    expect(harness.focusActions.setSelectedIndexAnchor).toHaveBeenCalledWith(2);
+    expect(harness.focusActions.setSelectionAnchorRowId).toHaveBeenCalledWith(
+      contextMenuObjectRow("b").id,
+    );
     expect(harness.applySelectedRows).toHaveBeenCalledWith([contextMenuObjectRow("b")]);
     expect(harness.showContextMenu).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -79,7 +83,7 @@ describe("objectSelectionContextMenuActions", () => {
     await harness.actions.openContextMenuForRow(contextMenuObjectRow("a"), 0, 24, 24);
 
     expect(harness.focusActions.setFocusedRowId).not.toHaveBeenCalled();
-    expect(harness.focusActions.setSelectedIndexAnchor).not.toHaveBeenCalled();
+    expect(harness.focusActions.setSelectionAnchorRowId).not.toHaveBeenCalled();
     expect(harness.applySelectedRows).not.toHaveBeenCalled();
     expect(harness.showContextMenu).not.toHaveBeenCalled();
   });
@@ -92,7 +96,9 @@ describe("objectSelectionContextMenuActions", () => {
     await harness.actions.openContextMenuForRow(contextMenuObjectRow("a"), 0, 24, 24);
 
     expect(harness.focusActions.setFocusedRowId).toHaveBeenCalledWith(contextMenuObjectRow("a").id);
-    expect(harness.focusActions.setSelectedIndexAnchor).toHaveBeenCalledWith(0);
+    expect(harness.focusActions.setSelectionAnchorRowId).toHaveBeenCalledWith(
+      contextMenuObjectRow("a").id,
+    );
     expect(harness.applySelectedRows).toHaveBeenCalledWith([contextMenuObjectRow("a")]);
     expect(harness.showContextMenu).not.toHaveBeenCalled();
   });

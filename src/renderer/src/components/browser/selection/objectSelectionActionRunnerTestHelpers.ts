@@ -24,7 +24,7 @@ export function createHarness(
   options: {
     activeTab?: BrowseTabState;
     focusedRowId?: string;
-    selectedIndexAnchor?: number;
+    selectionAnchorRowId?: string;
     updateViewState?: UpdateViewState;
     visibleRows?: ObjectRow[];
   } = {},
@@ -38,7 +38,7 @@ export function createHarness(
   };
   const focusActions: ObjectSelectionFocusActions = {
     setFocusedRowId: vi.fn<(rowId: string | undefined) => void>(),
-    setSelectedIndexAnchor: vi.fn<(index: number | undefined) => void>(),
+    setSelectionAnchorRowId: vi.fn<(rowId: string | undefined) => void>(),
   };
   const updateViewState = vi.fn<UpdateViewState>(options.updateViewState ?? (async () => true));
   const closeContextMenus = vi.fn<() => void>();
@@ -50,7 +50,7 @@ export function createHarness(
     latestActiveTab: () => ("activeTab" in options ? options.activeTab : activeTab()),
     latestFocusedRowId: () => options.focusedRowId,
     latestRows: () => rows,
-    latestSelectedIndexAnchor: () => options.selectedIndexAnchor,
+    latestSelectionAnchorRowId: () => options.selectionAnchorRowId,
     latestVisibleRows: () => visibleRows,
     loadInspector,
     updateViewState,

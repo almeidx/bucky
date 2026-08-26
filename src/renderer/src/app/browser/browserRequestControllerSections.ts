@@ -3,6 +3,7 @@ import {
   setFocusedRowId,
   setNavigationRowId,
   setSelectedIndexAnchor,
+  setSelectionAnchorRowId,
 } from "../../state/objectListFocusStore.js";
 import { setObjectDetailsRequest } from "../../state/requestLifecycleStore.js";
 import type { RequestGuards } from "../request-guards/requestGuardRunner.js";
@@ -32,6 +33,7 @@ export function buildBrowserRequestControllerSections({
       setFocusedRowId,
       setNavigationRowId,
       setSelectedIndexAnchor,
+      setSelectionAnchorRowId,
     },
     loadAll: {
       beginLoadAllRequest: guards.beginLoadAllRequest,

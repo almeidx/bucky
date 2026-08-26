@@ -4,6 +4,7 @@ import {
   setFocusedRowId,
   setNavigationRowId,
   setSelectedIndexAnchor,
+  setSelectionAnchorRowId,
 } from "../../state/objectListFocusStore.js";
 import {
   setLoadAllRequest,
@@ -62,6 +63,7 @@ describe("browserRequestControllerSections", () => {
     expect(controller.focus.setFocusedRowId).toBe(setFocusedRowId);
     expect(controller.focus.setNavigationRowId).toBe(setNavigationRowId);
     expect(controller.focus.setSelectedIndexAnchor).toBe(setSelectedIndexAnchor);
+    expect(controller.focus.setSelectionAnchorRowId).toBe(setSelectionAnchorRowId);
     expect(controller.loadAll.beginLoadAllRequest).toBe(guards.beginLoadAllRequest);
     expect(controller.pageList.beginPageListRequest).toBe(guards.beginPageListRequest);
     expect(controller.objectDetails.beginObjectDetailsLoad).toBe(cleanup.beginObjectDetailsLoad);

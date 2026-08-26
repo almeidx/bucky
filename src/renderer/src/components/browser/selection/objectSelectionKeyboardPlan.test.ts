@@ -94,7 +94,7 @@ describe("objectSelectionRowOpenKeyboardPlan", () => {
   it("opens the keyboard-focused row with Enter", () => {
     expect(
       objectSelectionRowOpenKeyboardPlan(
-        keyboardPlanOptions({ key: "Enter", selectedIndexAnchor: 1 }),
+        keyboardPlanOptions({ key: "Enter", selectionAnchorRowId: keyboardPlanRows[1]!.id }),
       ),
     ).toMatchObject({
       kind: "open-row",
@@ -122,7 +122,7 @@ describe("objectSelectionNavigationKeyboardPlan", () => {
     ).toMatchObject({
       focusedRow: keyboardPlanRows[1],
       kind: "select-rows",
-      selectedIndexAnchor: 1,
+      selectionAnchorRowId: keyboardPlanRows[1]!.id,
       selectedRows: [keyboardPlanRows[1]],
     });
     expect(
@@ -130,7 +130,7 @@ describe("objectSelectionNavigationKeyboardPlan", () => {
     ).toMatchObject({
       focusedRow: keyboardPlanRows[0],
       kind: "select-rows",
-      selectedIndexAnchor: 0,
+      selectionAnchorRowId: keyboardPlanRows[0]!.id,
       selectedRows: [keyboardPlanRows[0]],
     });
   });
@@ -141,14 +141,14 @@ describe("objectSelectionNavigationKeyboardPlan", () => {
         keyboardPlanOptions({
           focusedRowId: "object:manifest.json",
           key: "ArrowDown",
-          selectedIndexAnchor: 0,
+          selectionAnchorRowId: keyboardPlanRows[0]!.id,
           shiftKey: true,
         }),
       ),
     ).toMatchObject({
       focusedRow: keyboardPlanRows[2],
       kind: "select-rows",
-      selectedIndexAnchor: 0,
+      selectionAnchorRowId: keyboardPlanRows[0]!.id,
       selectedRows: keyboardPlanRows,
     });
   });
@@ -159,13 +159,13 @@ describe("objectSelectionNavigationKeyboardPlan", () => {
         keyboardPlanOptions({
           focusedRowId: "object:manifest.json",
           key: "Home",
-          selectedIndexAnchor: 1,
+          selectionAnchorRowId: keyboardPlanRows[1]!.id,
           shiftKey: true,
         }),
       ),
     ).toMatchObject({
       focusedRow: keyboardPlanRows[0],
-      selectedIndexAnchor: 1,
+      selectionAnchorRowId: keyboardPlanRows[1]!.id,
       selectedRows: keyboardPlanRows.slice(0, 2),
     });
     expect(
@@ -174,13 +174,13 @@ describe("objectSelectionNavigationKeyboardPlan", () => {
           focusedRowId: "object:manifest.json",
           key: "PageDown",
           pageSize: 1,
-          selectedIndexAnchor: 1,
+          selectionAnchorRowId: keyboardPlanRows[1]!.id,
           shiftKey: true,
         }),
       ),
     ).toMatchObject({
       focusedRow: keyboardPlanRows[2],
-      selectedIndexAnchor: 1,
+      selectionAnchorRowId: keyboardPlanRows[1]!.id,
       selectedRows: keyboardPlanRows.slice(1),
     });
   });
@@ -197,7 +197,7 @@ describe("objectSelectionNavigationKeyboardPlan", () => {
         objectSelectionNavigationKeyboardPlan(keyboardPlanOptions({ focusedRowId, key, pageSize })),
       ).toMatchObject({
         focusedRow: keyboardPlanRows[expectedIndex],
-        selectedIndexAnchor: expectedIndex,
+        selectionAnchorRowId: keyboardPlanRows[expectedIndex]!.id,
         selectedRows: [keyboardPlanRows[expectedIndex]],
       });
     },
@@ -230,13 +230,12 @@ describe("objectSelectionNavigationKeyboardPlan", () => {
             selectedRowIds: ["object:manifest.json"],
           },
           key: "ArrowDown",
-          selectedIndexAnchor: 0,
           visibleRows: reorderedRows,
         }),
       ),
     ).toMatchObject({
       focusedRow: keyboardPlanRows[1],
-      selectedIndexAnchor: 1,
+      selectionAnchorRowId: keyboardPlanRows[1]!.id,
       selectedRows: [keyboardPlanRows[1]],
     });
   });
@@ -247,14 +246,14 @@ describe("objectSelectionNavigationKeyboardPlan", () => {
         keyboardPlanOptions({
           focusedRowId: "object:manifest.json",
           key: "ArrowDown",
-          selectedIndexAnchor: 99,
+          selectionAnchorRowId: "object:hidden.json",
           shiftKey: true,
         }),
       ),
     ).toMatchObject({
       focusedRow: keyboardPlanRows[2],
       kind: "select-rows",
-      selectedIndexAnchor: 1,
+      selectionAnchorRowId: keyboardPlanRows[1]!.id,
       selectedRows: keyboardPlanRows.slice(1),
     });
   });

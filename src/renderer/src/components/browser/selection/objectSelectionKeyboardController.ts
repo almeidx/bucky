@@ -18,7 +18,7 @@ export function createObjectSelectionKeyboardController({
   latestFocusedRowId,
   latestNavigationRowId,
   latestRows,
-  latestSelectedIndexAnchor,
+  latestSelectionAnchorRowId,
   latestVisibleRows,
   tableRef,
   applySelectedRows,
@@ -39,7 +39,7 @@ export function createObjectSelectionKeyboardController({
     latestFocusedRowId,
     latestNavigationRowId,
     latestRows,
-    latestSelectedIndexAnchor,
+    latestSelectionAnchorRowId,
     latestVisibleRows,
     tableRef,
     executeKeyboardPlan,
@@ -49,7 +49,7 @@ export function createObjectSelectionKeyboardController({
     return {
       focusedRowId: latestFocusedRowId(),
       rows: latestRows(),
-      selectedIndexAnchor: latestSelectedIndexAnchor(),
+      selectionAnchorRowId: latestSelectionAnchorRowId(),
       visibleRows: latestVisibleRows(),
     };
   }
@@ -72,7 +72,7 @@ export interface ObjectSelectionKeyboardContext {
   latestFocusedRowId(): string | undefined;
   latestNavigationRowId(): string | undefined;
   latestRows(): ObjectRow[];
-  latestSelectedIndexAnchor(): number | undefined;
+  latestSelectionAnchorRowId(): string | undefined;
   latestVisibleRows(): ObjectRow[];
   tableRef: RefObject<HTMLDivElement | null>;
   applySelectedRows(selectedRows: ObjectRow[]): Promise<boolean>;
