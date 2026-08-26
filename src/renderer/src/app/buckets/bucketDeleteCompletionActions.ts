@@ -98,6 +98,7 @@ export async function completeBucketDeleteOperation(
     setPreview(undefined);
     focusActions.setSelectedIndexAnchor(undefined);
     focusActions.setFocusedRowId(undefined);
+    focusActions.setNavigationRowId(undefined);
     closeContextMenus();
     setObjectPage(
       failures.length

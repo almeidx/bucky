@@ -117,6 +117,7 @@ export async function completeActiveTabClose(
   setPreview(undefined);
   focusActions.setSelectedIndexAnchor(undefined);
   focusActions.setFocusedRowId(undefined);
+  focusActions.setNavigationRowId(undefined);
   if (next?.connectionId) {
     void loadBuckets(next.connectionId, { source: connectionDialogSourceFromTab(next) });
   } else {

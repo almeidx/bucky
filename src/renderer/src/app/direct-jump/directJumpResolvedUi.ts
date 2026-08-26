@@ -31,6 +31,7 @@ export async function applyResolvedDirectJumpUi({
   }
   if (result.selectedKey) {
     dependencies.focusActions.setFocusedRowId(resultPlan.selectedRow?.id);
+    dependencies.focusActions.setNavigationRowId(resultPlan.selectedRow?.id);
     dependencies.setPreview(undefined);
     await dependencies.loadObjectDetailsForLocation(
       connectionId,
@@ -41,6 +42,7 @@ export async function applyResolvedDirectJumpUi({
     );
   } else {
     dependencies.focusActions.setFocusedRowId(undefined);
+    dependencies.focusActions.setNavigationRowId(undefined);
     dependencies.cleanupActions.clearInspectorDetails();
     dependencies.setPreview(undefined);
   }

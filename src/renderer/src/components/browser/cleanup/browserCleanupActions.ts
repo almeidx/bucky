@@ -22,6 +22,7 @@ export interface BrowserCleanupActionsOptions {
   previewPopoverOpen(): boolean;
   previewRequestOpen(): boolean;
   setFocusedRowId(rowId: string | undefined): void;
+  setNavigationRowId(rowId: string | undefined): void;
   setInspector(update: ObjectDetailsUpdater<HeadObjectDetails>): void;
   setObjectDetailsRequest(update: RequestUpdater<ObjectDetailsRequestState>): void;
   setPreview(update: ObjectDetailsUpdater<PreviewResult>): void;
@@ -54,6 +55,7 @@ export function createBrowserCleanupActions({
   previewPopoverOpen,
   previewRequestOpen,
   setFocusedRowId,
+  setNavigationRowId,
   setInspector,
   setObjectDetailsRequest,
   setPreview,
@@ -75,6 +77,7 @@ export function createBrowserCleanupActions({
     invalidateLoadAllRequest,
     invalidatePageListRequest,
     setFocusedRowId,
+    setNavigationRowId,
     setSelectedIndexAnchor,
   });
   const overlayGuards = createBrowserOverlayCleanupGuards({
@@ -147,6 +150,7 @@ export interface BrowserSelectionCleanupActionsOptions {
   invalidateLoadAllRequest(): void;
   invalidatePageListRequest(): void;
   setFocusedRowId(rowId: string | undefined): void;
+  setNavigationRowId(rowId: string | undefined): void;
   setSelectedIndexAnchor(index: number | undefined): void;
 }
 
@@ -162,6 +166,7 @@ export function createBrowserSelectionCleanupActions({
   invalidateLoadAllRequest,
   invalidatePageListRequest,
   setFocusedRowId,
+  setNavigationRowId,
   setSelectedIndexAnchor,
 }: BrowserSelectionCleanupActionsOptions): BrowserSelectionCleanupActions {
   function clearBrowserSelection(): void {
@@ -172,6 +177,7 @@ export function createBrowserSelectionCleanupActions({
     clearPreview();
     setSelectedIndexAnchor(undefined);
     setFocusedRowId(undefined);
+    setNavigationRowId(undefined);
     closeContextMenus();
   }
 

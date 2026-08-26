@@ -41,6 +41,7 @@ export async function completeTabActivation(
   setPreview(undefined);
   focusActions.setSelectedIndexAnchor(undefined);
   focusActions.setFocusedRowId(undefined);
+  focusActions.setNavigationRowId(undefined);
   closeContextMenus();
   if (tab.connectionId) {
     void loadBuckets(tab.connectionId, {

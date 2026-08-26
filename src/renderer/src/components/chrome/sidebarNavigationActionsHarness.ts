@@ -32,6 +32,7 @@ export function createHarness(
     { name: "example-backups", status: "verified", manuallyPinned: false },
   ];
   let focusedRowId: string | undefined = "object:api/schema.json";
+  let navigationRowId: string | undefined = focusedRowId;
   let openingBucket: OpeningBucketTarget | undefined;
   let selectedIndexAnchor: number | undefined = 1;
   let switchingConnectionId: BrowseTabState["connectionId"];
@@ -60,6 +61,9 @@ export function createHarness(
   const focusActions = {
     setFocusedRowId: vi.fn<(update: FocusUpdater<string>) => void>((update) => {
       focusedRowId = typeof update === "function" ? update(focusedRowId) : update;
+    }),
+    setNavigationRowId: vi.fn<(update: FocusUpdater<string>) => void>((update) => {
+      navigationRowId = typeof update === "function" ? update(navigationRowId) : update;
     }),
     setSelectedIndexAnchor: vi.fn<(update: FocusUpdater<number>) => void>((update) => {
       selectedIndexAnchor = typeof update === "function" ? update(selectedIndexAnchor) : update;

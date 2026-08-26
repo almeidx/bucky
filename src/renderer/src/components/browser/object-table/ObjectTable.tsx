@@ -47,9 +47,9 @@ export interface ObjectTableProps {
   canRefreshEmptyState: boolean;
   emptyState: BrowserEmptyStateModel;
   emptyRefreshLabel: string;
-  focusedRowId?: string;
   focusedTableRef: RefObject<HTMLDivElement | null>;
   loading: boolean;
+  navigationRowId?: string;
   rows: ObjectRow[];
   selectedRowIds: ReadonlySet<string>;
   sort?: ObjectTableSortState;
@@ -69,9 +69,9 @@ export function ObjectTable({
   canRefreshEmptyState,
   emptyState,
   emptyRefreshLabel,
-  focusedRowId,
   focusedTableRef,
   loading,
+  navigationRowId,
   rows,
   selectedRowIds,
   sort,
@@ -86,8 +86,8 @@ export function ObjectTable({
   onSort,
 }: ObjectTableProps): ReactElement {
   const { headerGroups, leafColumns, tableRows, virtualizer } = useObjectTableRenderModel({
-    focusedRowId,
     focusedTableRef,
+    navigationRowId,
     rows,
   });
 
@@ -114,7 +114,12 @@ export function ObjectTable({
       sort={sort}
       tableRows={tableRows}
       virtualizer={virtualizer}
-      onKeyDown={onKeyDown}
+      onKeyDown={(event) => {
+        onKeyDown(event);
+        if (event.defaultPrevented && isVerticalNavigationKey(event.key)) {
+          virtualizer.requestActiveRowReveal();
+        }
+      }}
       onOpenRow={onOpenRow}
       onRowAuxClick={onRowAuxClick}
       onRowContextMenu={onRowContextMenu}
@@ -126,9 +131,20 @@ export function ObjectTable({
   );
 }
 
+function isVerticalNavigationKey(key: string): boolean {
+  return (
+    key === "ArrowDown" ||
+    key === "ArrowUp" ||
+    key === "End" ||
+    key === "Home" ||
+    key === "PageDown" ||
+    key === "PageUp"
+  );
+}
+
 interface ObjectTableRenderModelOptions {
-  focusedRowId?: string;
   focusedTableRef: RefObject<HTMLDivElement | null>;
+  navigationRowId?: string;
   rows: ObjectRow[];
 }
 
@@ -137,14 +153,14 @@ export interface ObjectTableRenderModel extends ObjectTableModel {
 }
 
 export function useObjectTableRenderModel({
-  focusedRowId,
   focusedTableRef,
+  navigationRowId,
   rows,
 }: ObjectTableRenderModelOptions): ObjectTableRenderModel {
   const tableModel = useObjectTableModel({ rows });
   const activeRowIndex = useMemo(
-    () => (focusedRowId ? indexOfTableRow(tableModel.tableRows, focusedRowId) : undefined),
-    [tableModel.tableRows, focusedRowId],
+    () => (navigationRowId ? indexOfTableRow(tableModel.tableRows, navigationRowId) : undefined),
+    [tableModel.tableRows, navigationRowId],
   );
   const virtualizer = useObjectTableVirtualizer({
     activeRowIndex,
@@ -158,8 +174,11 @@ export function useObjectTableRenderModel({
   };
 }
 
-function indexOfTableRow(tableRows: ObjectTableModel["tableRows"], focusedRowId: string): number {
-  return tableRows.findIndex((tableRow) => tableRow.original.id === focusedRowId);
+function indexOfTableRow(
+  tableRows: ObjectTableModel["tableRows"],
+  navigationRowId: string,
+): number {
+  return tableRows.findIndex((tableRow) => tableRow.original.id === navigationRowId);
 }
 
 interface ObjectTableModelOptions {

@@ -11,6 +11,7 @@ describe("sidebarNavigationStateActions", () => {
     expect(harness.cleanupActions.clearInspectorDetails).toHaveBeenCalledOnce();
     expect(harness.preview).toBeUndefined();
     expect(harness.focusedRowId).toBeUndefined();
+    expect(harness.navigationRowId).toBeUndefined();
     expect(harness.selectedIndexAnchor).toBeUndefined();
     expect(harness.closeContextMenus).toHaveBeenCalledOnce();
   });
@@ -19,6 +20,7 @@ describe("sidebarNavigationStateActions", () => {
 function createStateHarness() {
   let preview: unknown = { bytes: 12 };
   let focusedRowId: string | undefined = "object:api/schema.json";
+  let navigationRowId: string | undefined = focusedRowId;
   let selectedIndexAnchor: number | undefined = 1;
   const cleanupActions = {
     clearInspectorDetails: vi.fn<() => void>(),
@@ -26,6 +28,9 @@ function createStateHarness() {
   const focusActions = {
     setFocusedRowId: vi.fn<(update: FocusUpdater<string>) => void>((update) => {
       focusedRowId = typeof update === "function" ? update(focusedRowId) : update;
+    }),
+    setNavigationRowId: vi.fn<(update: FocusUpdater<string>) => void>((update) => {
+      navigationRowId = typeof update === "function" ? update(navigationRowId) : update;
     }),
     setSelectedIndexAnchor: vi.fn<(update: FocusUpdater<number>) => void>((update) => {
       selectedIndexAnchor = typeof update === "function" ? update(selectedIndexAnchor) : update;
@@ -52,6 +57,9 @@ function createStateHarness() {
     closeContextMenus,
     get focusedRowId() {
       return focusedRowId;
+    },
+    get navigationRowId() {
+      return navigationRowId;
     },
     get preview() {
       return preview;

@@ -42,12 +42,14 @@ describe("browserCleanupActions", () => {
       "setPreview",
       "setSelectedIndexAnchor",
       "setFocusedRowId",
+      "setNavigationRowId",
       "closeContextMenus",
     ]);
     expect(harness.setInspector).toHaveBeenCalledWith(undefined);
     expect(harness.setPreview).toHaveBeenCalledWith(undefined);
     expect(harness.setSelectedIndexAnchor).toHaveBeenCalledWith(undefined);
     expect(harness.setFocusedRowId).toHaveBeenCalledWith(undefined);
+    expect(harness.setNavigationRowId).toHaveBeenCalledWith(undefined);
   });
 });
 
@@ -73,6 +75,9 @@ function createHarness(options: Partial<BrowserCleanupActionsOptions> & { order?
   });
   const setFocusedRowId = vi.fn<(rowId: string | undefined) => void>(() => {
     order.push("setFocusedRowId");
+  });
+  const setNavigationRowId = vi.fn<(rowId: string | undefined) => void>(() => {
+    order.push("setNavigationRowId");
   });
   const beginObjectDetailsRequest = vi.fn<() => number>(
     options.beginObjectDetailsRequest ?? (() => 1),
@@ -105,6 +110,7 @@ function createHarness(options: Partial<BrowserCleanupActionsOptions> & { order?
     previewPopoverOpen: options.previewPopoverOpen ?? (() => false),
     previewRequestOpen: options.previewRequestOpen ?? (() => false),
     setFocusedRowId: options.setFocusedRowId ?? setFocusedRowId,
+    setNavigationRowId: options.setNavigationRowId ?? setNavigationRowId,
     setInspector: options.setInspector ?? setInspector,
     setObjectDetailsRequest: options.setObjectDetailsRequest ?? setObjectDetailsRequest,
     setPreview: options.setPreview ?? setPreview,
@@ -119,6 +125,7 @@ function createHarness(options: Partial<BrowserCleanupActionsOptions> & { order?
     invalidateObjectDetailsRequest,
     invalidatePageListRequest,
     setFocusedRowId,
+    setNavigationRowId,
     setInspector,
     setObjectDetailsRequest,
     setPreview,

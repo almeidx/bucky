@@ -38,31 +38,18 @@ describe("object list keyboard row navigation", () => {
     await waitFor(() =>
       expect(api.updateTab).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          selectedKeys: ["configs/"],
-          selectedRowIds: ["prefix:configs/"],
-        }),
-      ),
-    );
-    expect(configsRow).toHaveAttribute("aria-rowindex", "2");
-    expect(configsRow).toHaveAttribute("aria-selected", "true");
-    expect(within(configsRow).getByRole("gridcell", { name: "Prefix" })).toHaveAttribute(
-      "aria-colindex",
-      "2",
-    );
-    expect(objectList).toHaveAttribute("aria-activedescendant", objectListCell(configsRow).id);
-    expect(await screen.findByRole("heading", { name: "configs/" })).toBeInTheDocument();
-
-    await user.keyboard("{ArrowDown}");
-
-    await waitFor(() =>
-      expect(api.updateTab).toHaveBeenLastCalledWith(
-        expect.objectContaining({
           selectedKeys: ["manifest.json"],
           selectedRowIds: ["object:manifest.json"],
         }),
       ),
     );
     const manifestRow = objectListRow(objectList, "manifest.json");
+    expect(configsRow).toHaveAttribute("aria-rowindex", "2");
+    expect(configsRow).toHaveAttribute("aria-selected", "false");
+    expect(within(configsRow).getByRole("gridcell", { name: "Prefix" })).toHaveAttribute(
+      "aria-colindex",
+      "2",
+    );
     expect(manifestRow).toHaveAttribute("aria-rowindex", "3");
     expect(manifestRow).toHaveAttribute("aria-selected", "true");
     expect(objectList).toHaveAttribute("aria-activedescendant", objectListCell(manifestRow).id);
@@ -99,18 +86,19 @@ describe("object list keyboard row navigation", () => {
   it("supports reverse row navigation, enter, and keyboard context menu", async () => {
     const { api, objectList, user } = await renderFocusedObjectList();
 
+    await user.keyboard("{End}");
     await user.keyboard("{ArrowUp}");
 
     await waitFor(() =>
       expect(api.updateTab).toHaveBeenLastCalledWith(
-        expect.objectContaining({ selectedKeys: ["README.md"] }),
+        expect.objectContaining({ selectedKeys: ["manifest.json"] }),
       ),
     );
     await waitFor(() =>
       expect(api.headObject).toHaveBeenCalledWith(
         connectionId,
         "example-backups",
-        "README.md",
+        "manifest.json",
         false,
       ),
     );
@@ -122,7 +110,7 @@ describe("object list keyboard row navigation", () => {
       expect(api.headObject).toHaveBeenCalledWith(
         connectionId,
         "example-backups",
-        "README.md",
+        "manifest.json",
         true,
       ),
     );
@@ -134,7 +122,7 @@ describe("object list keyboard row navigation", () => {
     expect(screen.getByRole("menuitem", { name: "Preview" })).toBeInTheDocument();
   });
 
-  it("starts keyboard range selection from the first row when Shift-arrow has no anchor", async () => {
+  it("starts keyboard range selection from the initial first-row anchor", async () => {
     const { api, objectList, user } = await renderFocusedObjectList();
 
     await user.keyboard("{Shift>}{ArrowDown}{/Shift}");
@@ -142,15 +130,16 @@ describe("object list keyboard row navigation", () => {
     await waitFor(() =>
       expect(api.updateTab).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          selectedKeys: ["configs/"],
-          selectedRowIds: ["prefix:configs/"],
+          selectedKeys: ["configs/", "manifest.json"],
+          selectedRowIds: ["prefix:configs/", "object:manifest.json"],
         }),
       ),
     );
     const configsRow = objectListRow(objectList, "configs");
-    expect(objectList).toHaveAttribute("aria-activedescendant", objectListCell(configsRow).id);
+    const manifestRow = objectListRow(objectList, "manifest.json");
+    expect(objectList).toHaveAttribute("aria-activedescendant", objectListCell(manifestRow).id);
     expect(configsRow).toHaveAttribute("aria-selected", "true");
-    expect(api.headObject).not.toHaveBeenCalled();
+    expect(manifestRow).toHaveAttribute("aria-selected", "true");
   });
 
   it("continues keyboard navigation after a pointer selects a row", async () => {
@@ -216,17 +205,12 @@ describe("object list keyboard row navigation", () => {
 
     await user.keyboard("{ArrowDown}");
     await waitFor(() =>
-      expect(objectList).toHaveAttribute("aria-activedescendant", configsTypeCell.id),
-    );
-    await user.keyboard("{ArrowDown}");
-
-    const manifestRow = objectListRow(objectList, "manifest.json");
-    await waitFor(() =>
       expect(objectList).toHaveAttribute(
         "aria-activedescendant",
-        objectListCell(manifestRow, 2).id,
+        objectListCell(objectListRow(objectList, "manifest.json"), 2).id,
       ),
     );
+    const manifestRow = objectListRow(objectList, "manifest.json");
 
     await user.keyboard("{ArrowRight}{ArrowRight}{ArrowRight}");
     expect(objectList).toHaveAttribute("aria-activedescendant", objectListCell(manifestRow, 4).id);
@@ -390,7 +374,7 @@ describe("object list keyboard preview", () => {
   it("uses the prior keyboard anchor after filtering hides the focused row", async () => {
     const { api, objectList, user } = await renderFocusedObjectList();
 
-    await user.keyboard("{ArrowDown}");
+    await user.keyboard("{Home}");
 
     await waitFor(() =>
       expect(api.updateTab).toHaveBeenLastCalledWith(

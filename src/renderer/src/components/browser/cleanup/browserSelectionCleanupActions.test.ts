@@ -14,6 +14,9 @@ describe("browserSelectionCleanupActions", () => {
     const setFocusedRowId = vi.fn<(rowId: string | undefined) => void>(() => {
       order.push("setFocusedRowId");
     });
+    const setNavigationRowId = vi.fn<(rowId: string | undefined) => void>(() => {
+      order.push("setNavigationRowId");
+    });
 
     createBrowserSelectionCleanupActions({
       clearInspectorDetails: ordered("clearInspectorDetails"),
@@ -23,6 +26,7 @@ describe("browserSelectionCleanupActions", () => {
       invalidateLoadAllRequest: ordered("invalidateLoadAllRequest"),
       invalidatePageListRequest: ordered("invalidatePageListRequest"),
       setFocusedRowId,
+      setNavigationRowId,
       setSelectedIndexAnchor,
     }).clearBrowserSelection();
 
@@ -34,9 +38,11 @@ describe("browserSelectionCleanupActions", () => {
       "clearPreview",
       "setSelectedIndexAnchor",
       "setFocusedRowId",
+      "setNavigationRowId",
       "closeContextMenus",
     ]);
     expect(setSelectedIndexAnchor).toHaveBeenCalledWith(undefined);
     expect(setFocusedRowId).toHaveBeenCalledWith(undefined);
+    expect(setNavigationRowId).toHaveBeenCalledWith(undefined);
   });
 });

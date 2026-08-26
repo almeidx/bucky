@@ -94,9 +94,9 @@ describe("objectSelectionKeyboardEventHandler", () => {
   });
 
   it("derives page movement from the visible data-row capacity", () => {
-    const table = { clientHeight: 340 } as HTMLDivElement;
+    const table = tableWithRenderedGeometry({ clientHeight: 340, rowHeight: 40, sortHeight: 50 });
 
-    expect(objectSelectionKeyboardPageSize({ current: table })).toBe(9);
+    expect(objectSelectionKeyboardPageSize({ current: table })).toBe(7);
     expect(objectSelectionKeyboardPageSize({ current: null })).toBe(10);
   });
 
@@ -258,6 +258,7 @@ function handlerOptions(): Omit<
     cleanupActions: cleanupActions(),
     latestActiveTab: activeTab,
     latestFocusedRowId: () => undefined,
+    latestNavigationRowId: () => undefined,
     latestRows: () => rows,
     latestSelectedIndexAnchor: () => undefined,
     latestVisibleRows: () => rows,
@@ -315,6 +316,7 @@ function createKeyboardControllerHarness(
     focusActions,
     latestActiveTab: activeTab,
     latestFocusedRowId: () => options.focusedRowId,
+    latestNavigationRowId: () => options.focusedRowId,
     latestRows: () => rows,
     latestSelectedIndexAnchor: () => undefined,
     latestVisibleRows: () => rows,
@@ -378,6 +380,32 @@ function tableRefWithBounds({
       getBoundingClientRect: () => ({ left, top }),
     } as HTMLDivElement,
   };
+}
+
+function tableWithRenderedGeometry({
+  clientHeight,
+  rowHeight,
+  sortHeight,
+}: {
+  clientHeight: number;
+  rowHeight: number;
+  sortHeight: number;
+}): HTMLDivElement {
+  const table = document.createElement("div");
+  Object.defineProperty(table, "clientHeight", { value: clientHeight });
+  const sortSurface = document.createElement("div");
+  sortSurface.getBoundingClientRect = () => ({ height: sortHeight }) as DOMRect;
+  table.append(sortSurface);
+  const grid = document.createElement("table");
+  grid.className = "object-table-grid";
+  const body = grid.createTBody();
+  for (let index = 0; index < 3; index += 1) {
+    const row = body.insertRow();
+    row.dataset.index = String(index);
+    row.getBoundingClientRect = () => ({ height: rowHeight }) as DOMRect;
+  }
+  table.append(grid);
+  return table;
 }
 
 function activeTab(overrides: Partial<BrowseTabState> = {}): BrowseTabState {

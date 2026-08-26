@@ -116,22 +116,22 @@ describe("objectSelectionNavigationKeyboardPlan", () => {
     );
   });
 
-  it("selects the next row and clamps keyboard movement", () => {
+  it("moves from the initial first-row anchor and clamps reverse movement", () => {
     expect(
       objectSelectionNavigationKeyboardPlan(keyboardPlanOptions({ key: "ArrowDown" })),
+    ).toMatchObject({
+      focusedRow: keyboardPlanRows[1],
+      kind: "select-rows",
+      selectedIndexAnchor: 1,
+      selectedRows: [keyboardPlanRows[1]],
+    });
+    expect(
+      objectSelectionNavigationKeyboardPlan(keyboardPlanOptions({ key: "ArrowUp" })),
     ).toMatchObject({
       focusedRow: keyboardPlanRows[0],
       kind: "select-rows",
       selectedIndexAnchor: 0,
       selectedRows: [keyboardPlanRows[0]],
-    });
-    expect(
-      objectSelectionNavigationKeyboardPlan(keyboardPlanOptions({ key: "ArrowUp" })),
-    ).toMatchObject({
-      focusedRow: keyboardPlanRows[2],
-      kind: "select-rows",
-      selectedIndexAnchor: 2,
-      selectedRows: [keyboardPlanRows[2]],
     });
   });
 
@@ -203,18 +203,41 @@ describe("objectSelectionNavigationKeyboardPlan", () => {
     },
   );
 
-  it("enters an unfocused grid at the directional page edge", () => {
+  it("pages from the initial first-row anchor", () => {
     expect(
       objectSelectionNavigationKeyboardPlan(keyboardPlanOptions({ key: "PageDown", pageSize: 2 })),
     ).toMatchObject({
-      focusedRow: keyboardPlanRows[0],
-      selectedRows: [keyboardPlanRows[0]],
+      focusedRow: keyboardPlanRows[2],
+      selectedRows: [keyboardPlanRows[2]],
     });
     expect(
       objectSelectionNavigationKeyboardPlan(keyboardPlanOptions({ key: "PageUp", pageSize: 2 })),
     ).toMatchObject({
-      focusedRow: keyboardPlanRows[2],
-      selectedRows: [keyboardPlanRows[2]],
+      focusedRow: keyboardPlanRows[0],
+      selectedRows: [keyboardPlanRows[0]],
+    });
+  });
+
+  it("does not let persisted selection bypass the shared navigation row anchor", () => {
+    const reorderedRows = [keyboardPlanRows[2]!, keyboardPlanRows[1]!, keyboardPlanRows[0]!];
+
+    expect(
+      objectSelectionNavigationKeyboardPlan(
+        keyboardPlanOptions({
+          activeTab: {
+            ...keyboardPlanOptions().activeTab!,
+            selectedKeys: ["manifest.json"],
+            selectedRowIds: ["object:manifest.json"],
+          },
+          key: "ArrowDown",
+          selectedIndexAnchor: 0,
+          visibleRows: reorderedRows,
+        }),
+      ),
+    ).toMatchObject({
+      focusedRow: keyboardPlanRows[1],
+      selectedIndexAnchor: 1,
+      selectedRows: [keyboardPlanRows[1]],
     });
   });
 

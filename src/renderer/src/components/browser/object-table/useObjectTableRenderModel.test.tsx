@@ -48,8 +48,8 @@ describe("useObjectTableRenderModel", () => {
 
     render(
       <ObjectTableRenderModelProbe
-        focusedRowId="prefix:logs/"
         focusedTableRef={{ current: scrollElement }}
+        navigationRowId="prefix:logs/"
         rows={[objectRow("object:logs/app.log", "app.log"), objectRow("prefix:logs/", "logs/")]}
         onModel={(nextModel) => {
           model = nextModel;
@@ -102,8 +102,8 @@ describe("useObjectTableRenderModel", () => {
 
     render(
       <ObjectTableRenderModelProbe
-        focusedRowId="object:logs/missing.log"
         focusedTableRef={{ current: document.createElement("div") }}
+        navigationRowId="object:logs/missing.log"
         rows={[objectRow("object:logs/app.log", "app.log")]}
         onModel={(nextModel) => {
           model = nextModel;
@@ -117,17 +117,17 @@ describe("useObjectTableRenderModel", () => {
 });
 
 function ObjectTableRenderModelProbe({
-  focusedRowId,
   focusedTableRef,
+  navigationRowId,
   onModel,
   rows,
 }: {
-  focusedRowId?: string;
   focusedTableRef: RefObject<HTMLDivElement | null>;
+  navigationRowId?: string;
   onModel(model: ReturnType<typeof useObjectTableRenderModel>): void;
   rows: ObjectRow[];
 }): ReactElement | null {
-  onModel(useObjectTableRenderModel({ focusedRowId, focusedTableRef, rows }));
+  onModel(useObjectTableRenderModel({ focusedTableRef, navigationRowId, rows }));
   return null;
 }
 

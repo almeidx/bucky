@@ -47,8 +47,8 @@ export function WorkspaceContentGrid({ actions, refs }: WorkspaceContentGridProp
           canRefreshEmptyState={browser.canRefreshEmptyState}
           emptyState={browser.emptyState}
           emptyRefreshLabel={browser.emptyRefreshLabel}
-          focusedRowId={browser.focusedVisibleRowId}
           focusedTableRef={refs.tableRef}
+          navigationRowId={browser.navigationRowId}
           rows={browser.visibleRows}
           selectedRowCount={browser.selectedRows.length}
           selectedRowIds={browser.selectedRowIdSet}

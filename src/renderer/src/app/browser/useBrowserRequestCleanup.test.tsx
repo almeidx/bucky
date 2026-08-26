@@ -42,6 +42,7 @@ describe("useBrowserRequestController cleanup actions", () => {
     });
 
     expect(objectListFocusStore.state.focusedRowId).toBeUndefined();
+    expect(objectListFocusStore.state.navigationRowId).toBeUndefined();
     expect(objectListFocusStore.state.selectedIndexAnchor).toBeUndefined();
     expect(requestLifecycleStore.state.pageListRequest).toBeUndefined();
     expect(requestLifecycleStore.state.loadAllRequest).toBeUndefined();

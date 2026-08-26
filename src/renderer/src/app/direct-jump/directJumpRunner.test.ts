@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { BrowseTabState } from "../../../../shared/types.js";
-import { connectionId, tab, tabId } from "./directJumpRunnerTestFixtures.js";
+import { bucketSwitchResult, connectionId, tab, tabId } from "./directJumpRunnerTestFixtures.js";
 import { createHarness } from "./directJumpRunnerTestHarness.js";
 import type { DirectJump } from "./directJumpRunnerTestTypes.js";
 import { STALE_DIRECT_JUMP_STATUS } from "./directJumpState.js";
@@ -78,6 +78,22 @@ describe("directJumpRunner", () => {
   });
 
   describe("row results", () => {
+    it("clears the navigation anchor when the selected direct-jump key has no returned row", async () => {
+      const harness = createHarness({
+        api: {
+          directJump: vi.fn<DirectJump>(async () => ({
+            ...bucketSwitchResult(),
+            selectedKey: "missing.json",
+          })),
+        },
+      });
+
+      await harness.run();
+
+      expect(harness.setFocusedRowId).toHaveBeenCalledWith(undefined);
+      expect(harness.setNavigationRowId).toHaveBeenCalledWith(undefined);
+    });
+
     it("opens the row soft-ceiling dialog when direct jump rows reach the configured ceiling", async () => {
       const harness = createHarness({
         isRowSoftCeilingReached: vi.fn<(loadedCount: number, isTruncated: boolean) => boolean>(

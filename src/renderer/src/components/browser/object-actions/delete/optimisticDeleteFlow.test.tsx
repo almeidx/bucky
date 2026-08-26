@@ -33,7 +33,6 @@ async function selectTwoObjectRows(user: User): Promise<HTMLElement> {
   const objectList = screen.getByLabelText("Object list");
   objectList.focus();
   await user.keyboard("{ArrowDown}");
-  await user.keyboard("{ArrowDown}");
   await user.keyboard("{Shift>}{ArrowDown}{/Shift}");
   await screen.findByRole("heading", { name: "2 selected" });
   return objectList;

@@ -38,6 +38,7 @@ export interface DirectJumpRunnerDependencies {
   };
   focusActions: {
     setFocusedRowId(rowId: string | undefined): void;
+    setNavigationRowId(rowId: string | undefined): void;
   };
   isRowSoftCeilingReached(loadedCount: number, isTruncated: boolean): boolean;
   latestActiveTab(): BrowseTabState | undefined;

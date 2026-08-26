@@ -1,5 +1,9 @@
 import type { BrowserCleanupActions } from "../../components/browser/cleanup/useBrowserCleanupActions.js";
-import { setFocusedRowId, setSelectedIndexAnchor } from "../../state/objectListFocusStore.js";
+import {
+  setFocusedRowId,
+  setNavigationRowId,
+  setSelectedIndexAnchor,
+} from "../../state/objectListFocusStore.js";
 import { setObjectDetailsRequest } from "../../state/requestLifecycleStore.js";
 import type { RequestGuards } from "../request-guards/requestGuardRunner.js";
 
@@ -26,6 +30,7 @@ export function buildBrowserRequestControllerSections({
     },
     focus: {
       setFocusedRowId,
+      setNavigationRowId,
       setSelectedIndexAnchor,
     },
     loadAll: {

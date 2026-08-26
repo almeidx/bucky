@@ -1,8 +1,8 @@
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo } from "react";
 import type { ObjectRow } from "../../../../../shared/types.js";
 import { buildBrowserViewModel, type BrowserViewModel } from "./browserViewModelState.js";
 import { getFilterDraftValue, useFilterDraftValue } from "../../../state/filterDraftStore.js";
-import { useFocusedRowId } from "../../../state/objectListFocusStore.js";
+import { setNavigationRowId, useNavigationRowId } from "../../../state/objectListFocusStore.js";
 import { getObjectPage, useObjectPageState } from "../../../state/objectPageStore.js";
 import {
   getRendererActiveTab,
@@ -17,19 +17,33 @@ export function useBrowserViewModel(): BrowserViewModel {
   const activeTab = useRendererActiveTab();
   const draftValue = useFilterDraftValue(activeTab?.id);
   const connections = useRendererConnections();
-  const focusedRowId = useFocusedRowId();
+  const navigationRowId = useNavigationRowId();
   const page = useObjectPageState();
 
-  return useMemo(() => {
+  const model = useMemo(() => {
     const activeTabWithDraft =
       activeTab && draftValue !== undefined ? { ...activeTab, filterText: draftValue } : activeTab;
     return buildBrowserViewModel({
       activeTab: activeTabWithDraft,
       connections,
-      focusedRowId,
+      navigationRowId,
       page,
     });
-  }, [activeTab, connections, draftValue, focusedRowId, page]);
+  }, [activeTab, connections, draftValue, navigationRowId, page]);
+
+  useLayoutEffect(() => {
+    if (navigationRowId !== undefined) {
+      return;
+    }
+    const restoredSelectionRow = model.visibleRows.find((row) =>
+      model.selectedRowIdSet.has(row.id),
+    );
+    if (restoredSelectionRow) {
+      setNavigationRowId(restoredSelectionRow.id);
+    }
+  }, [model.selectedRowIdSet, model.visibleRows, navigationRowId]);
+
+  return model;
 }
 
 // The selection actions need the same rows the table shows, but they need them

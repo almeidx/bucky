@@ -44,6 +44,8 @@ export function createHarness(
   const setOpeningBucket = vi.fn<DirectJumpRunnerDependencies["setOpeningBucket"]>();
   const updateVisibleBucketStatus =
     vi.fn<DirectJumpRunnerDependencies["updateVisibleBucketStatus"]>();
+  const setFocusedRowId = vi.fn<(rowId: string | undefined) => void>();
+  const setNavigationRowId = vi.fn<(rowId: string | undefined) => void>();
 
   async function run(path = "s3://logs/"): Promise<void> {
     await runDirectJumpFromTab(tab(), path, {}, {
@@ -57,7 +59,8 @@ export function createHarness(
         isCurrentDirectJumpRequest,
       },
       focusActions: {
-        setFocusedRowId: vi.fn<(rowId: string | undefined) => void>(),
+        setFocusedRowId,
+        setNavigationRowId,
       },
       isRowSoftCeilingReached,
       latestActiveTab,
@@ -87,6 +90,8 @@ export function createHarness(
     openRowSoftCeilingDialog,
     promptForRegionAdoption,
     run,
+    setFocusedRowId,
+    setNavigationRowId,
     setOpeningBucket,
     updateVisibleBucketStatus,
   };

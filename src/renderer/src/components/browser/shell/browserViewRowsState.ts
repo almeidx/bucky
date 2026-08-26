@@ -2,6 +2,7 @@ import type { BrowseTabState, ObjectRow } from "../../../../../shared/types.js";
 import { selectedRowsForTab } from "../../../app/state/appCollectionState.js";
 import { objectRowElementId } from "../object-table/objectTableRowPresentationModel.js";
 import type { ObjectTableSortState } from "../object-table/objectTableTypes.js";
+import { objectSelectionNavigationRowId } from "../selection/objectSelectionKeyboardFocus.js";
 import {
   objectTableSortStateForView,
   visibleObjectTableRows,
@@ -9,7 +10,7 @@ import {
 
 export interface BrowserViewRowsState {
   activeRowElementId?: string;
-  focusedVisibleRowId?: string;
+  navigationRowId?: string;
   selectedRowIdSet: ReadonlySet<string>;
   selectedRows: ObjectRow[];
   tableSort?: ObjectTableSortState;
@@ -18,7 +19,7 @@ export interface BrowserViewRowsState {
 
 export function browserViewRowsStateForTab(
   activeTab: BrowseTabState | undefined,
-  focusedRowId: string | undefined,
+  navigationRowId: string | undefined,
   rows: ObjectRow[],
 ): BrowserViewRowsState {
   const selectedRows = selectedRowsForTab(activeTab, rows);
@@ -27,21 +28,21 @@ export function browserViewRowsStateForTab(
     ? { filterText: activeTab.filterText, sort: activeTab.sort }
     : undefined;
   const visibleRows = visibleObjectTableRows(rows, tableState);
-  const focusedVisibleRowId = focusedVisibleRowIdForRows(focusedRowId, visibleRows);
+  const resolvedNavigationRowId = activeTab
+    ? objectSelectionNavigationRowId({
+        focusedRowId: navigationRowId,
+        visibleRows,
+      })
+    : undefined;
 
   return {
-    activeRowElementId: focusedVisibleRowId ? objectRowElementId(focusedVisibleRowId) : undefined,
-    focusedVisibleRowId,
+    activeRowElementId: resolvedNavigationRowId
+      ? objectRowElementId(resolvedNavigationRowId)
+      : undefined,
+    navigationRowId: resolvedNavigationRowId,
     selectedRowIdSet,
     selectedRows,
     tableSort: objectTableSortStateForView(tableState),
     visibleRows,
   };
-}
-
-function focusedVisibleRowIdForRows(
-  focusedRowId: string | undefined,
-  rows: readonly Pick<ObjectRow, "id">[],
-): string | undefined {
-  return focusedRowId && rows.some((row) => row.id === focusedRowId) ? focusedRowId : undefined;
 }
