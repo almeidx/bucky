@@ -7,9 +7,9 @@ import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../../preload/api.js";
 import { makeObjectRow } from "../../../../../shared/modelObjectRows.js";
 import type { NormalizedError, RendererSnapshot } from "../../../../../shared/types.js";
+import { setInspector } from "../../../state/objectDetailsStore.js";
 import { getInspectorView } from "./objectDetailsFlowTestHelpers.js";
 import {
-  chooseInspectorAction,
   connectionId,
   installAppTestHooks,
   makeActiveTabSwitchSnapshot,
@@ -44,6 +44,7 @@ describe("object details flow", () => {
   installAppTestHooks();
 
   it("clears stale inspector details when row detail loading fails", async () => {
+    const retryRequest = Promise.withResolvers<HeadObjectDetails>();
     const detailsError: NormalizedError = {
       category: "access-denied",
       title: "Permission denied",
@@ -54,7 +55,7 @@ describe("object details flow", () => {
       .fn()
       .mockResolvedValueOnce(manifestDetails)
       .mockRejectedValueOnce(detailsError)
-      .mockResolvedValueOnce(readmeDetails);
+      .mockReturnValueOnce(retryRequest.promise);
     await renderWithMockApi({ api: { headObject } });
     const user = userEvent.setup();
 
@@ -72,15 +73,20 @@ describe("object details flow", () => {
     ).not.toBeInTheDocument();
     const inspectorView = getInspectorView();
     expect(inspectorView.getByText("Object details unavailable")).toBeInTheDocument();
+    const retry = inspectorView.getByRole("button", {
+      name: "Retry loading details for README.md",
+    });
+    retry.focus();
+    await user.keyboard("{Enter}");
     expect(
-      inspectorView.getByRole("button", { name: "Retry loading details for README.md" }),
-    ).toBeInTheDocument();
-    await user.click(
-      inspectorView.getByRole("button", { name: "Retry loading details for README.md" }),
-    );
-    expect(
-      await getInspectorView().findByRole("heading", { name: "README.md" }),
-    ).toBeInTheDocument();
+      getInspectorView().getByRole("status", { name: "Loading details for README.md" }),
+    ).toHaveFocus();
+    const objectList = screen.getByLabelText("Object list");
+    objectList.focus();
+    act(() => setInspector(manifestDetails));
+    expect(objectList).toHaveFocus();
+    retryRequest.resolve(readmeDetails);
+    expect(await getInspectorView().findByRole("heading", { name: "README.md" })).toHaveFocus();
   });
 
   it("marks the active bucket erroring when object detail loading fails from provider reachability", async () => {
@@ -202,9 +208,17 @@ describe("object details flow", () => {
     });
     expect(primaryActions).toHaveAttribute("data-slot", "button-group");
     expect(footer).toContainElement(primaryActions);
+    const moreActions = inspectorView.getByRole("button", { name: "More object actions" });
+    expect(footer).toContainElement(moreActions);
     expect(footer).toContainElement(
-      inspectorView.getByRole("button", { name: "More object actions" }),
+      inspectorView.getByRole("group", { name: "Copy object identity" }),
     );
+    expect(inspectorView.getByRole("button", { name: "Copy key" })).toBeVisible();
+    expect(inspectorView.getByRole("button", { name: "Copy S3 URI" })).toBeVisible();
+    await user.click(moreActions);
+    expect(screen.queryByRole("menuitem", { name: "Copy raw key" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Copy S3 URI" })).not.toBeInTheDocument();
+    await user.keyboard("{Escape}");
 
     const overviewTrigger = inspectorView.getByRole("button", { name: "Overview" });
     expect(overviewTrigger.closest('[data-slot="accordion"]')).toHaveAttribute(
@@ -244,6 +258,8 @@ describe("object details flow", () => {
         /Deletes create delete markers and metadata rewrites create new versions/u,
       ),
     ).toBeInTheDocument();
+    const overviewTrigger = inspectorView.getByRole("button", { name: "Overview" });
+    expect(alert.compareDocumentPosition(overviewTrigger)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 
     await user.click(inspectorView.getByRole("button", { name: "HTTP metadata" }));
     expect(inspectorView.getByText("Content disposition")).toBeInTheDocument();
@@ -306,13 +322,13 @@ describe("object details flow", () => {
     expect(await screen.findByRole("heading", { name: "manifest.json" })).toBeInTheDocument();
 
     writeText.mockRejectedValueOnce(new Error("Clipboard denied."));
-    await chooseInspectorAction(user, "Copy raw key");
+    await user.click(getInspectorView().getByRole("button", { name: "Copy key" }));
     expect(await screen.findAllByText("Copy raw key failed: Clipboard denied.")).not.toHaveLength(
       0,
     );
 
     writeText.mockRejectedValueOnce("Clipboard service unavailable.");
-    await chooseInspectorAction(user, "Copy S3 URI");
+    await user.click(getInspectorView().getByRole("button", { name: "Copy S3 URI" }));
     expect(
       await screen.findAllByText("Copy S3 URI failed: Clipboard service unavailable."),
     ).not.toHaveLength(0);
@@ -347,7 +363,7 @@ describe("object details flow", () => {
     await user.click(await screen.findByText("manifest.json"));
     expect(await screen.findByRole("heading", { name: "manifest.json" })).toBeInTheDocument();
 
-    await chooseInspectorAction(user, "Copy raw key");
+    await user.click(getInspectorView().getByRole("button", { name: "Copy key" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("manifest.json"));
     await waitFor(() => expect(pushSnapshot).toBeDefined());
     act(() => {

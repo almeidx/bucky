@@ -146,7 +146,7 @@ describe("optimistic rename flow", () => {
       await inspectorView.findByText("s3://example-backups/api/schema.json"),
     ).toBeInTheDocument();
     expect(inspectorView.queryByText("s3://example-backups/api/meta.json")).not.toBeInTheDocument();
-    expect(inspectorView.getAllByText("api/schema.json").length).toBeGreaterThan(1);
+    expect(inspectorView.getByText("api/schema.json")).toBeInTheDocument();
   });
 
   it("keeps renamed rows visible when single-file selection cleanup persistence fails", async () => {

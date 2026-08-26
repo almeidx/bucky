@@ -61,7 +61,9 @@ export function InspectorDetails({
             </ItemMedia>
             <ItemContent className="min-w-0">
               <ItemTitle className="max-w-full">
-                <h2 className="truncate">{model.title}</h2>
+                <h2 className="truncate" data-inspector-retry-focus tabIndex={-1}>
+                  {model.title}
+                </h2>
               </ItemTitle>
               <ItemDescription className="line-clamp-1">{model.subtitle}</ItemDescription>
             </ItemContent>
@@ -86,7 +88,6 @@ export function InspectorDetails({
           </ItemFooter>
         </Item>
       </div>
-      <InspectorDetailsFieldList sections={model.sections} />
       {model.versioningWarning && (
         <div className="px-2 pb-2">
           <Alert>
@@ -96,6 +97,7 @@ export function InspectorDetails({
           </Alert>
         </div>
       )}
+      <InspectorDetailsFieldList sections={model.sections} />
     </>
   );
 }

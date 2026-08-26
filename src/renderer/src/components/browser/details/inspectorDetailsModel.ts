@@ -36,57 +36,62 @@ export function buildInspectorDetailsModel(details: HeadObjectDetails): Inspecto
     fields: sections.flatMap((section) => section.fields),
     kindLabel: formatObjectKindLabel(details.key, details.contentType),
     sections,
-    subtitle: objectParentLabel(details.bucket, details.key),
-    title: objectBasename(details.key),
+    subtitle: objectParentLabel(details.bucket, details.escapedKey),
+    title: objectBasename(details.escapedKey),
     versioningWarning: details.versioningWarning,
   };
 }
 
 function detailsSections(details: HeadObjectDetails): InspectorDetailsSection[] {
   const httpFields = optionalDetailsFields(details);
+  const overviewFields: InspectorDetailsField[] = [
+    { label: "Bucket", value: details.bucket },
+    ...optionalField("Size", details.size === undefined ? undefined : formatBytes(details.size)),
+    ...optionalField("Last modified", formatTimestamp(details.lastModified)),
+    ...optionalField("Content type", details.contentType),
+    ...optionalField("Storage class", details.storageClass),
+  ];
+  const checksum = formatChecksums(details.checksum);
+  const integrityFields: InspectorDetailsField[] = [
+    ...optionalField("ETag", details.etag),
+    ...etagNoteField(details),
+    ...optionalField("Checksums", checksum),
+  ];
+  const metadata = formatMetadata(details.metadata);
+  const providerFields: InspectorDetailsField[] = [
+    ...optionalField("Bucket region", details.detectedRegion),
+    ...optionalField("User metadata", metadata),
+    ...tagsField(details),
+  ];
+
   return [
     {
       id: "overview",
       title: "Overview",
-      fields: [
-        { label: "Bucket", value: details.bucket },
-        { label: "Size", value: formatBytes(details.size) },
-        { label: "Last modified", value: formatTimestamp(details.lastModified) },
-        { label: "Content type", value: optionalValue(details.contentType) },
-        { label: "Storage class", value: optionalValue(details.storageClass) },
-      ],
+      fields: overviewFields,
     },
     {
       id: "address",
       title: "Object address",
       fields: [
-        { label: "Raw key", value: details.key },
+        { label: "Key", value: details.escapedKey },
         { label: "S3 URI", value: formatS3UriForDisplay(details.bucket, details.key) },
-        { label: "Escaped key", value: details.escapedKey },
       ],
     },
     ...(httpFields.length > 0
       ? [{ id: "http" as const, title: "HTTP metadata", fields: httpFields }]
       : []),
-    {
-      id: "integrity",
-      title: "Integrity",
-      fields: [
-        { label: "ETag", value: optionalValue(details.etag) },
-        ...etagNoteField(details),
-        { label: "Checksums", value: optionalValue(formatChecksums(details.checksum)) },
-      ],
-    },
-    {
-      id: "provider",
-      title: "Provider data",
-      fields: [
-        { label: "Bucket region", value: optionalValue(details.detectedRegion) },
-        { label: "User metadata", value: optionalValue(formatMetadata(details.metadata)) },
-        ...tagsField(details),
-      ],
-    },
+    ...(integrityFields.length > 0
+      ? [{ id: "integrity" as const, title: "Integrity", fields: integrityFields }]
+      : []),
+    ...(providerFields.length > 0
+      ? [{ id: "provider" as const, title: "Provider data", fields: providerFields }]
+      : []),
   ];
+}
+
+function optionalField(label: string, value: string | undefined): InspectorDetailsField[] {
+  return value ? [{ label, value }] : [];
 }
 
 function optionalDetailsFields(details: HeadObjectDetails): InspectorDetailsField[] {
@@ -124,8 +129,4 @@ function objectParentLabel(bucket: string, key: string): string {
   const separatorIndex = key.lastIndexOf("/");
   const parent = separatorIndex >= 0 ? key.slice(0, separatorIndex + 1) : "Bucket root";
   return `${bucket} · ${parent}`;
-}
-
-function optionalValue(value: string | undefined): string {
-  return value || "Not set";
 }

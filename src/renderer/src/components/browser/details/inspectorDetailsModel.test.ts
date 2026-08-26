@@ -29,9 +29,8 @@ describe("inspectorDetailsModel", () => {
       { label: "Last modified", value: "2026-06-21 12:34:56" },
       { label: "Content type", value: "application/json" },
       { label: "Storage class", value: "STANDARD" },
-      { label: "Raw key", value: "manifest.json" },
+      { label: "Key", value: "manifest.json" },
       { label: "S3 URI", value: "s3://example-backups/manifest.json" },
-      { label: "Escaped key", value: "manifest.json" },
       { label: "Content disposition", value: "attachment" },
       { label: "Content encoding", value: "gzip" },
       { label: "Cache control", value: "max-age=3600" },
@@ -51,25 +50,30 @@ describe("inspectorDetailsModel", () => {
     ]);
   });
 
-  it("omits optional fields and tag rows when absent", () => {
+  it("omits optional fields and empty integrity or provider sections", () => {
     const model = buildInspectorDetailsModel(
       headDetails({
+        size: undefined,
+        lastModified: undefined,
+        contentType: undefined,
+        storageClass: undefined,
         contentDisposition: undefined,
         contentEncoding: undefined,
         cacheControl: undefined,
         etag: undefined,
+        checksum: undefined,
+        metadata: {},
+        detectedRegion: undefined,
         tags: undefined,
       }),
     );
 
-    expect(model.fields.map((field) => field.label)).not.toContain("Content disposition");
-    expect(model.fields.map((field) => field.label)).not.toContain("Content encoding");
-    expect(model.fields.map((field) => field.label)).not.toContain("Cache control");
-    expect(model.fields.map((field) => field.label)).not.toContain("ETag note");
-    expect(model.fields.map((field) => field.label)).not.toContain("Tags");
-    expect(fieldValue(model, "ETag")).toBe("Not set");
-    expect(fieldValue(model, "Storage class")).toBe("Not set");
-    expect(fieldValue(model, "Checksums")).toBe("Not set");
+    expect(model.fields).toEqual([
+      { label: "Bucket", value: "example-backups" },
+      { label: "Key", value: "manifest.json" },
+      { label: "S3 URI", value: "s3://example-backups/manifest.json" },
+    ]);
+    expect(model.sections.map((section) => section.title)).toEqual(["Overview", "Object address"]);
   });
 
   it("shows empty tag objects as None", () => {
@@ -88,6 +92,19 @@ describe("inspectorDetailsModel", () => {
 
     expect(model.title).toBe("manifest.json");
     expect(model.subtitle).toBe("example-backups · backups/database/");
+  });
+
+  it("uses escaped display text without adding a redundant escaped-key row", () => {
+    const model = buildInspectorDetailsModel(
+      headDetails({
+        key: " \u001b[31m\nreport.txt ",
+        escapedKey: "\\u0020\\u001b[31m\\nreport.txt\\u0020",
+      }),
+    );
+
+    expect(model.title).toBe("\\u0020\\u001b[31m\\nreport.txt\\u0020");
+    expect(fieldValue(model, "Key")).toBe("\\u0020\\u001b[31m\\nreport.txt\\u0020");
+    expect(model.fields.map((field) => field.label)).not.toContain("Escaped key");
   });
 });
 

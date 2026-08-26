@@ -1,4 +1,4 @@
-import { Braces, Edit3, Ellipsis, Folder, KeyRound, Link, Tags, Trash2 } from "lucide-react";
+import { Braces, Edit3, Ellipsis, Folder, Link, Tags, Trash2 } from "lucide-react";
 import type { ReactElement } from "react";
 import { Button } from "#components/ui/button";
 import {
@@ -14,20 +14,11 @@ import type { InspectorActions } from "./inspectorTypes.js";
 
 interface InspectorDetailsSecondaryActionsProps extends Pick<
   InspectorActions,
-  | "onCopyBucket"
-  | "onCopyRawKey"
-  | "onCopyS3Uri"
-  | "onDelete"
-  | "onMetadata"
-  | "onPresign"
-  | "onRename"
-  | "onTags"
+  "onCopyBucket" | "onDelete" | "onMetadata" | "onPresign" | "onRename" | "onTags"
 > {}
 
 export function InspectorDetailsSecondaryActions({
   onCopyBucket,
-  onCopyRawKey,
-  onCopyS3Uri,
   onDelete,
   onMetadata,
   onPresign,
@@ -67,17 +58,9 @@ export function InspectorDetailsSecondaryActions({
             <Link />
             Create presigned URL
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={onCopyS3Uri}>
-            <Link />
-            Copy S3 URI
-          </DropdownMenuItem>
           <DropdownMenuItem onClick={onCopyBucket}>
             <Folder />
             Copy bucket name
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={onCopyRawKey}>
-            <KeyRound />
-            Copy raw key
           </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
