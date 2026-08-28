@@ -108,12 +108,12 @@ const refreshStaleCases = [
 describe("bucket list flow", () => {
   installAppTestHooks();
 
-  it("shows visible bucket discovery loading state", async () => {
+  it("shows bucket skeletons with a screen-reader-only loading status", async () => {
     const bucketList = Promise.withResolvers<BucketListResult>();
     const listBuckets = vi.fn(() => bucketList.promise);
     await renderWithMockApi({ api: { listBuckets } });
 
-    expect(await screen.findByText("Loading buckets.")).toBeInTheDocument();
+    expect(await screen.findByText("Loading buckets.")).toHaveClass("sr-only");
     expect(screen.queryByLabelText("Bucket count: 0")).not.toBeInTheDocument();
     expect(document.querySelectorAll('[data-slot="sidebar-menu-skeleton"]')).toHaveLength(3);
 

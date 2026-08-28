@@ -12,7 +12,7 @@ afterEach(() => {
 });
 
 describe("SidebarBucketNotice", () => {
-  it("renders a polite shimmer loading status", () => {
+  it("announces initial loading without duplicating the visible skeletons", () => {
     render(
       <SidebarBucketNotice
         notice={{
@@ -28,7 +28,8 @@ describe("SidebarBucketNotice", () => {
     );
 
     const notice = screen.getByRole("status");
-    expect(within(notice).getByText("Loading buckets.")).toHaveClass("shimmer");
+    expect(notice).toHaveTextContent("Loading buckets.");
+    expect(notice).toHaveClass("sr-only");
     expect(notice).not.toHaveAttribute("data-slot", "alert");
     expect(notice.querySelector('[data-slot="spinner"]')).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Retry bucket refresh" })).not.toBeInTheDocument();
@@ -50,7 +51,8 @@ describe("SidebarBucketNotice", () => {
     );
 
     const notice = screen.getByRole("status");
-    expect(within(notice).getByText(/Refreshing buckets/u)).not.toHaveClass("shimmer");
+    expect(within(notice).getByText(/Refreshing buckets/u)).toBeInTheDocument();
+    expect(notice).not.toHaveClass("sr-only");
     expect(notice.querySelector('[data-slot="spinner"]')).toBeInTheDocument();
   });
 

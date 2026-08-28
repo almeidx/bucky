@@ -28,10 +28,14 @@ export function SidebarBucketNotice({
   }
 
   if (notice.kind === "loading") {
+    if (!notice.refreshing) {
+      return <output className="sr-only">{notice.message}</output>;
+    }
+
     return (
       <output className="flex items-center gap-1.5 px-2 py-1">
-        {notice.refreshing && <Spinner aria-hidden="true" />}
-        <span className={notice.refreshing ? undefined : "shimmer"}>{notice.message}</span>
+        <Spinner aria-hidden="true" />
+        <span>{notice.message}</span>
       </output>
     );
   }
