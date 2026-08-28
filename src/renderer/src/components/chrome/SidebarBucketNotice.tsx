@@ -1,4 +1,4 @@
-import { AlertTriangle, Plus, RefreshCw } from "lucide-react";
+import { AlertTriangle, Pencil, Plus, RefreshCw } from "lucide-react";
 import type { ReactElement } from "react";
 import type { ConnectionMetadata } from "../../../../shared/types.js";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert.js";
@@ -6,12 +6,12 @@ import { Button } from "../ui/button.js";
 import { Spinner } from "../ui/spinner.js";
 import { focusBucketActionsTrigger } from "./sidebarBucketFocus.js";
 import type { SidebarBucketNoticeModel } from "./sidebarBucketNoticeModel.js";
-import type { SidebarBucketActions } from "./sidebarTypes.js";
+import type { SidebarBucketActions, SidebarConnectionActions } from "./sidebarTypes.js";
 
-interface SidebarBucketNoticeProps extends Pick<
-  SidebarBucketActions,
-  "onAddManualBucket" | "onRefreshBuckets"
-> {
+interface SidebarBucketNoticeProps
+  extends
+    Pick<SidebarBucketActions, "onAddManualBucket" | "onRefreshBuckets">,
+    Pick<SidebarConnectionActions, "onEditConnection"> {
   activeConnection?: ConnectionMetadata;
   notice?: SidebarBucketNoticeModel;
 }
@@ -20,6 +20,7 @@ export function SidebarBucketNotice({
   activeConnection,
   notice,
   onAddManualBucket,
+  onEditConnection,
   onRefreshBuckets,
 }: SidebarBucketNoticeProps): ReactElement | null {
   if (!notice) {
@@ -39,12 +40,21 @@ export function SidebarBucketNotice({
     <Alert variant="destructive">
       <AlertTriangle aria-hidden="true" />
       {notice.title && <AlertTitle>{notice.title}</AlertTitle>}
-      <AlertDescription>
+      <AlertDescription className="min-w-0 break-words [overflow-wrap:anywhere]">
         <span className="block">{notice.message}</span>
         {notice.recovery && <span className="block">{notice.recovery}</span>}
       </AlertDescription>
       {notice.showRetry && activeConnection && (
         <div className="col-span-full mt-1 flex flex-wrap gap-1">
+          <Button
+            onClick={() => onEditConnection(activeConnection)}
+            size="sm"
+            type="button"
+            variant="secondary"
+          >
+            <Pencil data-icon="inline-start" />
+            Edit connection
+          </Button>
           <Button
             aria-label="Retry bucket refresh"
             onClick={() => {
@@ -53,7 +63,7 @@ export function SidebarBucketNotice({
             }}
             size="sm"
             type="button"
-            variant="secondary"
+            variant="outline"
           >
             <RefreshCw data-icon="inline-start" />
             Retry

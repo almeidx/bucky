@@ -12,11 +12,12 @@ import { SidebarBucketNotice } from "./SidebarBucketNotice.js";
 import { SidebarBucketSectionHeader } from "./SidebarBucketSectionHeader.js";
 import { focusBucketListFallback } from "./sidebarBucketFocus.js";
 import { buildSidebarBucketSectionModel } from "./sidebarBucketSectionModel.js";
-import type { SidebarBucketActions } from "./sidebarTypes.js";
+import type { SidebarBucketActions, SidebarConnectionActions } from "./sidebarTypes.js";
 import { AlertTriangle } from "lucide-react";
 import { Alert, AlertDescription } from "../ui/alert.js";
 
-interface SidebarBucketSectionProps extends SidebarBucketActions {
+interface SidebarBucketSectionProps
+  extends SidebarBucketActions, Pick<SidebarConnectionActions, "onEditConnection"> {
   activeConnection?: ConnectionMetadata;
   activeTab?: BrowseTabState;
   announceStatus?: boolean;
@@ -38,6 +39,7 @@ export function SidebarBucketSection({
   onBucketAuxClick,
   onBucketContextMenu,
   onChooseBucket,
+  onEditConnection,
   onRefreshBuckets,
 }: SidebarBucketSectionProps): ReactElement {
   const focusedBucketRef = useRef<string | undefined>(undefined);
@@ -76,6 +78,7 @@ export function SidebarBucketSection({
           activeConnection={activeConnection}
           notice={model.notice}
           onAddManualBucket={onAddManualBucket}
+          onEditConnection={onEditConnection}
           onRefreshBuckets={onRefreshBuckets}
         />
         {bucketSelectionStatus && (

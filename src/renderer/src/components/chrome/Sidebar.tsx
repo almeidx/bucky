@@ -103,6 +103,12 @@ export function Sidebar({
         onChooseBucket={(bucket) =>
           onChooseBucket(bucket, overlay ? { onAccepted: () => setOpen(false) } : undefined)
         }
+        onEditConnection={(connection) => {
+          if (overlay) {
+            setOpen(false);
+          }
+          onEditConnection(connection);
+        }}
         onRefreshBuckets={onRefreshBuckets}
       />
     </SidebarContent>

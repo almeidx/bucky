@@ -9,11 +9,13 @@ type PreviewResult = { kind: "text"; title: string; bytesFetched: number };
 
 function makeBrowserHarness(
   overrides: {
+    listBuckets?: ReturnType<typeof vi.fn>;
     listPrefix?: ReturnType<typeof vi.fn>;
     preview?: ReturnType<typeof vi.fn>;
     presign?: ReturnType<typeof vi.fn>;
   } = {},
 ) {
+  const listBuckets = overrides.listBuckets ?? vi.fn(async () => []);
   const listPrefix = overrides.listPrefix ?? vi.fn(async () => ({ rows: [] }));
   const preview =
     overrides.preview ??
@@ -26,9 +28,9 @@ function makeBrowserHarness(
       warnings: [],
     }));
   const context = {
-    s3: { listPrefix, preview, presign },
+    s3: { listBuckets, listPrefix, preview, presign },
   } as unknown as IpcContext;
-  return { context, listPrefix, preview, presign };
+  return { context, listBuckets, listPrefix, preview, presign };
 }
 
 async function register(context: IpcContext): Promise<void> {
@@ -257,6 +259,33 @@ describe("IPC browser handlers", () => {
   });
 
   describe("failure serialization", () => {
+    it("serializes normalized bucket list failures for Electron IPC", async () => {
+      const normalized: NormalizedError = {
+        category: "region-mismatch",
+        title: "Bucket region mismatch",
+        message: "The configured region is incorrect.",
+        hint: "Use the detected region and retry.",
+        correctRegion: "eu-central-1",
+      };
+      const { context } = makeBrowserHarness({
+        listBuckets: vi.fn(async () => {
+          throw normalized;
+        }),
+      });
+
+      await register(context);
+
+      const thrown = await call("bucket:list", "conn").catch((error: unknown) => error);
+
+      expect(thrown).toBeInstanceOf(Error);
+      const message = (thrown as Error).message;
+      const prefixIndex = message.indexOf(NORMALIZED_IPC_ERROR_PREFIX);
+      expect(prefixIndex).toBeGreaterThanOrEqual(0);
+      expect(JSON.parse(message.slice(prefixIndex + NORMALIZED_IPC_ERROR_PREFIX.length))).toEqual(
+        normalized,
+      );
+    });
+
     it("serializes normalized prefix list failures for Electron IPC", async () => {
       const normalized: NormalizedError = {
         category: "network",

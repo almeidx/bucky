@@ -22,6 +22,7 @@ describe("SidebarBucketNotice", () => {
           showRetry: false,
         }}
         onAddManualBucket={vi.fn<() => void>()}
+        onEditConnection={vi.fn<(connection: ConnectionMetadata) => void>()}
         onRefreshBuckets={vi.fn<(connection: ConnectionMetadata) => void>()}
       />,
     );
@@ -43,6 +44,7 @@ describe("SidebarBucketNotice", () => {
           showRetry: false,
         }}
         onAddManualBucket={vi.fn<() => void>()}
+        onEditConnection={vi.fn<(connection: ConnectionMetadata) => void>()}
         onRefreshBuckets={vi.fn<(connection: ConnectionMetadata) => void>()}
       />,
     );
@@ -55,6 +57,7 @@ describe("SidebarBucketNotice", () => {
   it("renders an assertive failure alert and retries the active connection", async () => {
     const activeConnection = makeConnection();
     const onAddManualBucket = vi.fn<() => void>();
+    const onEditConnection = vi.fn<(connection: ConnectionMetadata) => void>();
     const onRefreshBuckets = vi.fn<(connection: ConnectionMetadata) => void>();
     const user = userEvent.setup();
 
@@ -74,6 +77,7 @@ describe("SidebarBucketNotice", () => {
             title: "Bucket discovery failed",
           }}
           onAddManualBucket={onAddManualBucket}
+          onEditConnection={onEditConnection}
           onRefreshBuckets={onRefreshBuckets}
         />
       </>,
@@ -89,6 +93,13 @@ describe("SidebarBucketNotice", () => {
       "alert-description",
     );
     expect(within(notice).getByText(/ListBuckets is unavailable/u)).toBeInTheDocument();
+    expect(within(notice).getByText("Bucket discovery denied.").parentElement).toHaveClass(
+      "break-words",
+      "[overflow-wrap:anywhere]",
+    );
+
+    await user.click(within(notice).getByRole("button", { name: "Edit connection" }));
+    expect(onEditConnection).toHaveBeenCalledWith(activeConnection);
 
     const retry = within(notice).getByRole("button", { name: "Retry bucket refresh" });
     expect(retry).toHaveAttribute("data-slot", "button");

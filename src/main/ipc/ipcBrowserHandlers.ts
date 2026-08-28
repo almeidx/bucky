@@ -40,9 +40,13 @@ export function registerBrowserIpc(host: BrowserIpcHost): void {
   const prefixListRequests = createIpcCancellableRequestRegistry();
   const previewRequests = createIpcCancellableRequestRegistry();
 
-  ipcMain.handle("bucket:list", async (_event, id: unknown) =>
-    host.s3.listBuckets(normalizeConnectionId(id)),
-  );
+  ipcMain.handle("bucket:list", async (_event, id: unknown) => {
+    try {
+      return await host.s3.listBuckets(normalizeConnectionId(id));
+    } catch (error) {
+      throwNormalizedIpcError(error, "list buckets");
+    }
+  });
   ipcMain.handle("bucket:delete", async (_event, connectionId: unknown, bucket: unknown) => {
     try {
       await host.s3.deleteBucket(normalizeConnectionId(connectionId), normalizeBucketName(bucket));
