@@ -375,7 +375,7 @@ describe("direct jump flow", () => {
       expect(pathInput).toHaveValue("restricted/");
       expect(pathInput.closest('[data-slot="field"]')).toHaveAttribute("data-invalid", "true");
       let bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
-      expect(bucketButton).toHaveTextContent("The provider denied direct jump.");
+      expect(bucketButton).not.toHaveTextContent("The provider denied direct jump.");
       expectBucketStatus(bucketButton, "error");
       expect(screen.getByText("manifest.json")).toBeInTheDocument();
       expect(api.updateTab).not.toHaveBeenCalled();

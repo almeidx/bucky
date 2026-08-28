@@ -108,7 +108,7 @@ describe("object details flow", () => {
 
     expect(await screen.findAllByText("The provider is offline.")).not.toHaveLength(0);
     let bucketButton = screen.getByRole("button", { name: "Open bucket example-backups" });
-    expect(bucketButton).toHaveTextContent("The provider is offline.");
+    expect(bucketButton).not.toHaveTextContent("The provider is offline.");
 
     await user.click(screen.getByText("README.md"));
 

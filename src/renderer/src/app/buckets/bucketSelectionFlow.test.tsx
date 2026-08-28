@@ -244,7 +244,9 @@ describe("bucket selection flow", () => {
     expect(navigation).toBeInTheDocument();
     expect(logs).toHaveAttribute("aria-busy", "true");
     expect(logs).toHaveAttribute("aria-disabled", "true");
-    expect(within(navigation).getByText("Opening")).toBeInTheDocument();
+    expect(
+      within(navigation).getByRole("status", { name: "Bucket status: opening" }),
+    ).toHaveAttribute("data-bucket-status", "opening");
     expect(
       within(navigation).getByRole("status", { name: "Bucket status: opening" }),
     ).toHaveAttribute("aria-live", "polite");
@@ -349,7 +351,7 @@ describe("bucket selection flow", () => {
 
     const openingStatus = screen.getByLabelText("Bucket status: opening");
     expect(openingStatus).not.toHaveAttribute("aria-live");
-    expect(openingStatus).not.toHaveAttribute("role");
+    expect(openingStatus).toHaveAttribute("role", "img");
     expect(
       within(screen.getByLabelText("Browser status")).getByText("Opening bucket."),
     ).toHaveAttribute("aria-live", "polite");

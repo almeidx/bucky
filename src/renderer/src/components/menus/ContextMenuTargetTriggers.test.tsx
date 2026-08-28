@@ -71,10 +71,10 @@ describe("real context menu triggers", () => {
     const trigger = screen.getByRole("button", { name: `Open bucket ${pendingBucket.name}` });
     expect(trigger).toHaveAttribute("aria-busy", "true");
     expect(trigger).toHaveAttribute("aria-disabled", "true");
-    expect(trigger).toHaveAccessibleDescription("Opening");
+    expect(trigger).toHaveAccessibleDescription("opening");
     expect(trigger.querySelector("[data-slot='spinner']")).toHaveAttribute("aria-hidden", "true");
     const status = screen.getByLabelText("Bucket status: opening");
-    expect(status).toHaveTextContent("Opening");
+    expect(status).toHaveTextContent("opening");
     expect(status).toHaveAttribute("aria-live", "polite");
     expect(status).toHaveAttribute("role", "status");
 
