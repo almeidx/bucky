@@ -173,7 +173,7 @@ describe("AppImage smoke launch", () => {
     try {
       await writeFile(
         join(root, "package.json"),
-        JSON.stringify({ name: "bucky-electron", version: "0.1.0" }),
+        JSON.stringify({ name: "bucky", version: "0.1.0" }),
       );
 
       await smoke.smokeTestAppImage(
@@ -192,7 +192,7 @@ describe("AppImage smoke launch", () => {
     }
 
     expect(resolvePackagedPaths).toHaveBeenCalledWith(root, {
-      name: "bucky-electron",
+      name: "bucky",
       version: "0.1.0",
     });
   });
@@ -209,7 +209,7 @@ describe("AppImage smoke launch", () => {
           build: {
             productName: "Bucky",
           },
-          name: "bucky-electron",
+          name: "bucky",
           version: "0.1.0",
         }),
       );

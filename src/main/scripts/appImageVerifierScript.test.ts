@@ -135,7 +135,7 @@ describe("AppImage verifier artifact paths", () => {
     {
       expected: expectedPackagedPaths("Bucky-2.3.4-x86_64.AppImage"),
       metadata: {
-        name: "bucky-electron",
+        name: "bucky",
         version: "2.3.4",
         build: {
           artifactName: "${productName}-${version}-${arch}.${ext}",
@@ -153,9 +153,9 @@ describe("AppImage verifier artifact paths", () => {
       scenario: "derives artifact names from package metadata",
     },
     {
-      expected: expectedPackagedPaths("bucky-electron-3.0.0.AppImage"),
+      expected: expectedPackagedPaths("bucky-3.0.0.AppImage"),
       metadata: {
-        name: "bucky-electron",
+        name: "bucky",
         version: "3.0.0",
       },
       scenario: "falls back to the package name when no build config exists",
@@ -178,9 +178,9 @@ describe("AppImage verifier artifact paths", () => {
       scenario: "uses the product name when package metadata is unnamed",
     },
     {
-      expected: expectedPackagedPaths("bucky-electron-4.0.0-x86_64.AppImage"),
+      expected: expectedPackagedPaths("bucky-4.0.0-x86_64.AppImage"),
       metadata: {
-        name: "bucky-electron",
+        name: "bucky",
         version: "4.0.0",
         build: {
           artifactName: "${name}-${version}-${arch}.${ext}",
@@ -203,9 +203,9 @@ describe("AppImage verifier artifact paths", () => {
       scenario: "falls back to the environment architecture when no target arch is configured",
     },
     {
-      expected: expectedPackagedPaths(`bucky-electron-4.1.0-${processArtifactArch}.AppImage`),
+      expected: expectedPackagedPaths(`bucky-4.1.0-${processArtifactArch}.AppImage`),
       metadata: {
-        name: "bucky-electron",
+        name: "bucky",
         version: "4.1.0",
         build: {
           artifactName: "${name}-${version}-${arch}.${ext}",
@@ -221,7 +221,7 @@ describe("AppImage verifier artifact paths", () => {
     {
       expected: expectedPackagedPaths("Bucky-5.0.0-arm64.AppImage"),
       metadata: {
-        name: "bucky-electron",
+        name: "bucky",
         version: "5.0.0",
         build: {
           artifactName: "${productName}-${version}-${arch}.${ext}",
@@ -239,7 +239,7 @@ describe("AppImage verifier artifact paths", () => {
     {
       expected: expectedPackagedPaths("Bucky-5.0.0-x86_64.AppImage"),
       metadata: {
-        name: "bucky-electron",
+        name: "bucky",
         version: "5.0.0",
         build: {
           artifactName: "${productName}-${version}-${arch}.${ext}",
@@ -270,7 +270,7 @@ describe("AppImage verifier artifact paths", () => {
   it.each([
     {
       message: "package.json must define a version.",
-      metadata: { name: "bucky-electron" },
+      metadata: { name: "bucky" },
       scenario: "a missing version",
     },
     {

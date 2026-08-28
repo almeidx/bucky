@@ -17,7 +17,7 @@ async function createReleaseFixture(version = "0.1.0") {
   await mkdir(join(root, "src/shared"), { recursive: true });
   await writeFile(
     join(root, "package.json"),
-    JSON.stringify({ name: "bucky-electron", version }, null, 2) + "\n",
+    JSON.stringify({ name: "bucky", version }, null, 2) + "\n",
   );
   await writeFile(
     join(root, "src/shared/constants.ts"),

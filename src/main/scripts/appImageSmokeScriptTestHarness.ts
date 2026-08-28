@@ -63,7 +63,7 @@ export function defaultSmokeOptions(
     log: vi.fn<(message: string) => void>(),
     mkdtemp: async () => "/tmp/bucky-smoke",
     platform: "linux",
-    readPackageJson: () => ({ name: "bucky-electron", version: "0.1.0" }),
+    readPackageJson: () => ({ name: "bucky", version: "0.1.0" }),
     resolvePackagedPaths: () => ({ appImagePath: "/repo/release/Bucky.AppImage" }),
     rm: async () => undefined,
     spawn: () => child,
