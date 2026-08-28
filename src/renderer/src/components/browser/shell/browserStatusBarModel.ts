@@ -59,7 +59,10 @@ export function buildBrowserStatusBarModel({
     (page.status === "Canceling load all." || page.status.startsWith("Loading all rows")),
   );
   return {
-    announcement: refreshingExistingRows || activeLoadAllProgress ? page.status : undefined,
+    announcement:
+      page.rows.length === 0 || refreshingExistingRows || activeLoadAllProgress
+        ? page.status
+        : undefined,
     contextItems: [
       ...(page.rows.length === 0 && !refreshingExistingRows && !resolvingDirectJump && !navigating
         ? [
@@ -87,7 +90,8 @@ export function buildBrowserStatusBarModel({
             label: loadingWithoutRows ? "Loading items" : formatItemCount(page.rows.length),
           },
           { key: "selection", label: formatSelectionCount(selectedRowCount) },
-          ...(refreshingExistingRows ||
+          ...(page.rows.length === 0 ||
+          refreshingExistingRows ||
           continuationActive ||
           activeLoadAllProgress ||
           resolvingDirectJump

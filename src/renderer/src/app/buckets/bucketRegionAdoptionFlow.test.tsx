@@ -402,6 +402,10 @@ describe("bucket region adoption flow", () => {
       await waitFor(() => expect(failing).toHaveBeenCalledTimes(2));
       expect(api.rememberBucketRegion).toHaveBeenCalledTimes(1);
       expectNoRegionAdoptionPrompt("ap-southeast-2");
+      const messages = await screen.findAllByText(
+        "The bucket appears to live in a different region.",
+      );
+      expect(messages.filter((message) => !message.closest(".sr-only"))).toHaveLength(1);
     },
   );
 
@@ -474,7 +478,7 @@ describe("bucket region adoption flow", () => {
 
     expect(
       await screen.findAllByText("The bucket appears to live in a different region."),
-    ).not.toHaveLength(0);
+    ).toHaveLength(1);
     expectNoRegionAdoptionPrompt("us-east-1");
     expect(api.rememberBucketRegion).not.toHaveBeenCalled();
     expect(directJump).toHaveBeenCalledOnce();
@@ -522,7 +526,7 @@ describe("bucket region adoption flow", () => {
 
     expect(
       await screen.findAllByText("The bucket appears to live in a different region."),
-    ).not.toHaveLength(0);
+    ).toHaveLength(1);
     expectNoRegionAdoptionPrompt();
     expect(api.rememberBucketRegion).not.toHaveBeenCalled();
     expect(listPrefix).toHaveBeenCalledTimes(2);

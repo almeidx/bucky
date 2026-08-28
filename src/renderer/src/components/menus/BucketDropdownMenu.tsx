@@ -38,7 +38,7 @@ export function BucketDropdownMenu({ bucket }: { bucket: BucketSummary }): React
         render={
           <SidebarMenuAction
             aria-label={`Actions for bucket ${bucket.name}`}
-            className="right-14"
+            className="right-7"
             data-bucket-action-name={bucket.name}
             type="button"
           />

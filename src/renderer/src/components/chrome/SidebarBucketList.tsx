@@ -1,6 +1,7 @@
-import { Folder } from "lucide-react";
+import { CircleCheck, CircleHelp, CircleX, Folder } from "lucide-react";
 import type { KeyboardEvent, ReactElement } from "react";
 import type { BucketSummary } from "../../../../shared/types.js";
+import { cn } from "../../lib/utils.js";
 import { BucketContextMenuTrigger } from "../menus/BucketContextMenuTrigger.js";
 import { BucketDropdownMenu } from "../menus/BucketDropdownMenu.js";
 import {
@@ -56,8 +57,10 @@ export function SidebarBucketList({
         const sourceBucket = buckets.find((item) => item.name === bucket.name);
         const description = buildSidebarRowDescriptionModel("bucket", bucket.name, [
           bucket.statusSummary,
-          bucket.errorDetail,
         ]);
+        const renderedStatus: RenderedBucketStatus = bucket.opening
+          ? "opening"
+          : (sourceBucket?.status ?? "unverified");
         return sourceBucket ? (
           <SidebarMenuItem key={bucket.name}>
             <BucketContextMenuTrigger
@@ -75,7 +78,7 @@ export function SidebarBucketList({
                   aria-keyshortcuts="Shift+F10"
                   aria-disabled={bucket.opening || undefined}
                   aria-label={`Open bucket ${bucket.name}`}
-                  className="pr-20"
+                  className="pr-14!"
                   data-bucket-name={bucket.name}
                   isActive={bucket.active || menuOpen}
                   onAuxClick={(event) => onBucketAuxClick(bucket.name, event)}
@@ -96,7 +99,9 @@ export function SidebarBucketList({
                     <Folder />
                   )}
                   <span className="flex min-w-0 flex-1 flex-col items-start">
-                    <span className="w-full truncate">{bucket.name}</span>
+                    <span className="w-full truncate" data-bucket-label={bucket.name}>
+                      {bucket.name}
+                    </span>
                     {description.summary && (
                       <span className="w-full truncate" id={description.summary.id}>
                         {description.summary.text}
@@ -109,17 +114,47 @@ export function SidebarBucketList({
             <BucketDropdownMenu bucket={sourceBucket} />
             <SidebarMenuBadge
               aria-live={announceStatus && bucket.opening ? "polite" : undefined}
-              aria-label={`Bucket status: ${bucket.opening ? "opening" : sourceBucket.status}`}
+              aria-label={`Bucket status: ${bucketStatusLabel(renderedStatus)}`}
+              className={bucketStatusClassName(renderedStatus)}
+              data-bucket-status={renderedStatus}
               id={description.statusId}
-              role={announceStatus && bucket.opening ? "status" : undefined}
+              role={announceStatus && bucket.opening ? "status" : "img"}
             >
-              {bucket.opening ? "Opening" : sourceBucket.status}
+              {bucketStatusIcon(renderedStatus)}
+              <span className="sr-only">{bucketStatusLabel(renderedStatus)}</span>
             </SidebarMenuBadge>
           </SidebarMenuItem>
         ) : undefined;
       })}
     </SidebarMenu>
   );
+}
+
+type RenderedBucketStatus = BucketSummary["status"] | "opening";
+
+function bucketStatusLabel(status: RenderedBucketStatus): string {
+  return status === "unverified" ? "not verified" : status;
+}
+
+function bucketStatusClassName(status: RenderedBucketStatus): string {
+  return cn("size-5 px-0 [&>svg]:size-3.5", {
+    "text-destructive": status === "error",
+    "text-muted-foreground": status !== "error" && status !== "verified",
+    "text-primary": status === "verified",
+  });
+}
+
+function bucketStatusIcon(status: RenderedBucketStatus): ReactElement {
+  if (status === "verified") {
+    return <CircleCheck aria-hidden="true" data-bucket-status-icon="verified" />;
+  }
+  if (status === "error") {
+    return <CircleX aria-hidden="true" data-bucket-status-icon="error" />;
+  }
+  if (status === "loading" || status === "opening") {
+    return <Spinner aria-hidden="true" data-bucket-status-icon={status} />;
+  }
+  return <CircleHelp aria-hidden="true" data-bucket-status-icon="unverified" />;
 }
 
 export function openSidebarBucketContextMenuFromKeyboard(

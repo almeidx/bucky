@@ -201,7 +201,7 @@ describe("object list refresh persistence flow", () => {
         within(
           bucketButton.closest('[data-slot="sidebar-menu-item"]') as HTMLElement,
         ).getByLabelText("Bucket status: verified"),
-      ).toHaveTextContent("verified");
+      ).toHaveAttribute("data-bucket-status", "verified");
       expect(within(bucketButton).queryByText("State store unavailable.")).not.toBeInTheDocument();
       await nextTick();
       expect(rejections.unhandled).toEqual([]);

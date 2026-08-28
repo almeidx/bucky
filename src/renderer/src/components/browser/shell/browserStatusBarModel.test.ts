@@ -62,11 +62,29 @@ describe("browserStatusBarModel", () => {
         selectedRowCount: 0,
       }),
     ).toMatchObject({
+      announcement: "Loading prefix.",
       contextItems: [{ key: "truncation", label: "Loading" }],
       summaryItems: [
         { key: "items", label: "Loading items" },
         { key: "selection", label: "No selection" },
-        { key: "status", label: "Loading prefix." },
+      ],
+    });
+  });
+
+  it("leaves empty-state failures visible only in the file tree while announcing them", () => {
+    expect(
+      buildBrowserStatusBarModel({
+        page: page({
+          rows: [],
+          status: "The bucket appears to live in a different region.",
+        }),
+        selectedRowCount: 0,
+      }),
+    ).toMatchObject({
+      announcement: "The bucket appears to live in a different region.",
+      summaryItems: [
+        { key: "items", label: "0 items" },
+        { key: "selection", label: "No selection" },
       ],
     });
   });

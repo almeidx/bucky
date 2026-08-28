@@ -48,9 +48,9 @@ function bucketMenuItem(): HTMLElement {
 }
 
 function expectBucketStatus(status: "verified" | "error"): void {
-  expect(within(bucketMenuItem()).getByLabelText(`Bucket status: ${status}`)).toHaveTextContent(
-    status,
-  );
+  const indicator = within(bucketMenuItem()).getByLabelText(`Bucket status: ${status}`);
+  expect(indicator).toHaveTextContent(status);
+  expect(indicator.querySelector(`[data-bucket-status-icon="${status}"]`)).toBeVisible();
 }
 
 function failingContinuationListPrefix() {
@@ -75,6 +75,7 @@ type BucketHealthScenario = {
 const bucketHealthOperations = [
   {
     operation: "prefix refresh",
+    providerMessageVisible: true,
     initialRow: "manifest.json",
     recoveredRow: "manifest.json",
     continuationToken: undefined,
@@ -96,6 +97,7 @@ const bucketHealthOperations = [
   },
   {
     operation: "next-page prefetch",
+    providerMessageVisible: false,
     initialRow: "first-page.log",
     recoveredRow: "next-page.log",
     continuationToken: "page-2",
@@ -120,6 +122,7 @@ const bucketHealthOperations = [
   },
   {
     operation: "load all rows",
+    providerMessageVisible: true,
     initialRow: "first-page.log",
     recoveredRow: "next-page.log",
     continuationToken: "page-2",
@@ -142,7 +145,7 @@ const bucketHealthOperations = [
 describe("object list bucket health flow", () => {
   it.each(bucketHealthOperations)(
     "marks the active bucket erroring when $operation fails and clears it on recovery",
-    async ({ continuationToken, initialRow, recoveredRow, start }) => {
+    async ({ continuationToken, initialRow, providerMessageVisible, recoveredRow, start }) => {
       const { listPrefix, triggerLoad } = await start();
 
       expect(screen.getByText(initialRow)).toBeInTheDocument();
@@ -150,11 +153,13 @@ describe("object list bucket health flow", () => {
 
       await triggerLoad();
 
-      expect(await screen.findAllByText("The provider is offline.")).not.toHaveLength(0);
-      expect(screen.getByRole("button", { name: "Open bucket example-backups" })).toHaveTextContent(
-        "The provider is offline.",
+      await waitFor(() => expectBucketStatus("error"));
+      expect(screen.queryAllByText("The provider is offline.").length > 0).toBe(
+        providerMessageVisible,
       );
-      expectBucketStatus("error");
+      expect(
+        screen.getByRole("button", { name: "Open bucket example-backups" }),
+      ).not.toHaveTextContent("The provider is offline.");
       expect(screen.getByText(initialRow)).toBeInTheDocument();
       expect(listPrefix.mock.calls[1]?.[0].continuationToken).toBe(continuationToken);
 
@@ -194,9 +199,9 @@ describe("object list bucket health flow", () => {
     expect(await screen.findAllByText("The provider is slowing requests down.")).not.toHaveLength(
       0,
     );
-    expect(screen.getByRole("button", { name: "Open bucket example-backups" })).toHaveTextContent(
-      "The provider is slowing requests down.",
-    );
+    expect(
+      screen.getByRole("button", { name: "Open bucket example-backups" }),
+    ).not.toHaveTextContent("The provider is slowing requests down.");
     expectBucketStatus("error");
     expect(screen.getByText("manifest.json")).toBeInTheDocument();
   });

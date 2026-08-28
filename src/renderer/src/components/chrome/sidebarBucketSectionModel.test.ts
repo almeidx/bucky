@@ -70,42 +70,24 @@ describe("sidebarBucketSectionModel", () => {
     ).toBe("pinned · us-west-2");
   });
 
-  it("selects error detail only for error buckets", () => {
-    expect(
-      buildSidebarBucketSectionModel({
-        buckets: [
-          bucket("blocked-data", {
-            error: {
-              category: "access-denied",
-              hint: "Check bucket permissions.",
-              message: "Access denied while validating bucket.",
-              title: "Access denied",
-            },
-            status: "error",
-          }),
-        ],
-        canRetryNotice: false,
-      }).rows[0],
-    ).toMatchObject({
-      errorDetail: "Access denied while validating bucket.",
-      statusSummary: "",
-    });
-    expect(
-      buildSidebarBucketSectionModel({
-        buckets: [
-          bucket("manual-archive", {
-            error: {
-              category: "access-denied",
-              hint: "Check bucket permissions.",
-              message: "Hidden while not error.",
-              title: "Access denied",
-            },
-            status: "unverified",
-          }),
-        ],
-        canRetryNotice: false,
-      }).rows[0]?.errorDetail,
-    ).toBeUndefined();
+  it("keeps provider error text out of bucket row summaries", () => {
+    const row = buildSidebarBucketSectionModel({
+      buckets: [
+        bucket("blocked-data", {
+          error: {
+            category: "access-denied",
+            hint: "Check bucket permissions.",
+            message: "Access denied while validating bucket.",
+            title: "Access denied",
+          },
+          status: "error",
+        }),
+      ],
+      canRetryNotice: false,
+    }).rows[0];
+
+    expect(row).not.toHaveProperty("errorDetail");
+    expect(row?.statusSummary).toBe("");
   });
 
   it("builds loading and error notice presentation state", () => {

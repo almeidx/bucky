@@ -31,7 +31,6 @@ const rows: SidebarBucketRowModel[] = [
   { active: false, name: "manual-archive", statusSummary: "pinned" },
   {
     active: false,
-    errorDetail: "Access denied while validating bucket.",
     name: "blocked-data",
     statusSummary: "",
   },
@@ -44,20 +43,22 @@ describe("sidebar bucket health descriptions", () => {
 
     const pinnedBucket = screen.getByRole("button", { name: "Open bucket manual-archive" });
     expect(pinnedBucket).toHaveTextContent("pinned");
-    expect(pinnedBucket).toHaveAccessibleDescription("pinned unverified");
+    expect(pinnedBucket).toHaveAccessibleDescription("pinned not verified");
     const pinnedDescriptionIds = pinnedBucket.getAttribute("aria-describedby")?.split(" ") ?? [];
     expect(pinnedDescriptionIds).toHaveLength(2);
     expect(document.getElementById(pinnedDescriptionIds[0] ?? "")).toHaveTextContent("pinned");
-    expect(
-      within(menuItemOf(pinnedBucket)).getByLabelText("Bucket status: unverified"),
-    ).toHaveTextContent("unverified");
+    const unverifiedStatus = within(menuItemOf(pinnedBucket)).getByLabelText(
+      "Bucket status: not verified",
+    );
+    expect(unverifiedStatus).toHaveTextContent("not verified");
+    expect(unverifiedStatus.querySelector('[data-bucket-status-icon="unverified"]')).toBeVisible();
 
     const errorBucket = screen.getByRole("button", { name: "Open bucket blocked-data" });
-    expect(errorBucket).toHaveTextContent("Access denied while validating bucket.");
-    expect(errorBucket).toHaveAccessibleDescription("Access denied while validating bucket. error");
-    expect(
-      within(menuItemOf(errorBucket)).getByLabelText("Bucket status: error"),
-    ).toHaveTextContent("error");
+    expect(errorBucket).not.toHaveTextContent("Access denied while validating bucket.");
+    expect(errorBucket).toHaveAccessibleDescription("error");
+    const errorStatus = within(menuItemOf(errorBucket)).getByLabelText("Bucket status: error");
+    expect(errorStatus).toHaveTextContent("error");
+    expect(errorStatus.querySelector('[data-bucket-status-icon="error"]')).toBeVisible();
   });
 
   it("describes a bucket with no supporting summary by status alone", () => {
@@ -66,6 +67,11 @@ describe("sidebar bucket health descriptions", () => {
     const bucketRow = screen.getByRole("button", { name: "Open bucket plain-data" });
     expect(bucketRow).toHaveAccessibleDescription("verified");
     expect(bucketRow.getAttribute("aria-describedby")?.split(" ")).toHaveLength(1);
+    expect(
+      within(menuItemOf(bucketRow))
+        .getByLabelText("Bucket status: verified")
+        .querySelector('[data-bucket-status-icon="verified"]'),
+    ).toBeVisible();
   });
 });
 

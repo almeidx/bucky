@@ -375,9 +375,9 @@ describe("bucket list flow", () => {
     expect(within(bucketButton).getByText("pinned")).toBeInTheDocument();
     expect(
       within(bucketButton.closest('[data-slot="sidebar-menu-item"]') as HTMLElement).getByLabelText(
-        "Bucket status: unverified",
+        "Bucket status: not verified",
       ),
-    ).toHaveTextContent("unverified");
+    ).toHaveAttribute("data-bucket-status", "unverified");
     expect(screen.getByText("Bucket discovery denied.")).toBeInTheDocument();
   });
 
