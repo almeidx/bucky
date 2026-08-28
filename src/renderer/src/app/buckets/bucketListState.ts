@@ -48,6 +48,31 @@ export function bucketListWithVisibleBucket(
   return upsertVisibleBucket(buckets, bucketName, status);
 }
 
+export function retainDiscoveredBucketHealth(
+  discovered: BucketSummary[],
+  current: BucketSummary[],
+): BucketSummary[] {
+  const currentByName = new Map(current.map((bucket) => [bucket.name, bucket]));
+  let changed = false;
+  const next = discovered.map((bucket) => {
+    if (bucket.manuallyPinned || bucket.status !== "unverified") {
+      return bucket;
+    }
+    const previous = currentByName.get(bucket.name);
+    if (!previous || (previous.status !== "verified" && previous.status !== "error")) {
+      return bucket;
+    }
+    changed = true;
+    return {
+      ...bucket,
+      ...(previous.status === "error" && previous.error ? { error: previous.error } : {}),
+      ...(previous.region ? { region: previous.region } : {}),
+      status: previous.status,
+    };
+  });
+  return changed ? next : discovered;
+}
+
 export function bucketStatusBuckets(
   current: BucketSummary[],
   bucketName: string,

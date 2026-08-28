@@ -31,7 +31,7 @@ describe("S3 bucket discovery operations", () => {
     await expect(listBucketsOperation(host, connectionId)).resolves.toEqual([
       {
         name: "visible",
-        status: "verified",
+        status: "unverified",
         creationDate: "2026-07-01T00:00:00.000Z",
         manuallyPinned: false,
       },

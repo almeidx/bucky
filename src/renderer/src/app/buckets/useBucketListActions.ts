@@ -14,6 +14,7 @@ import {
   bucketListWithVisibleBucket,
   bucketStatusBuckets,
   loadingBucketListNotice,
+  retainDiscoveredBucketHealth,
   visibleBucketDiscoveryFailedNotice,
 } from "./bucketListState.js";
 
@@ -106,7 +107,7 @@ export function createLoadBucketsAction(
       if (!isCurrentBucketListLoad(options, requestId, loadOptions.source)) {
         return;
       }
-      setBuckets(nextBuckets);
+      setBuckets((current) => retainDiscoveredBucketHealth(nextBuckets, current));
       setBucketListNotice(undefined);
     } catch (error) {
       if (!isCurrentBucketListLoad(options, requestId, loadOptions.source)) {
@@ -131,15 +132,17 @@ export function createLoadBucketsWithVisibleBucketAction(
   ): Promise<void> {
     const requestId = beginBucketListLoad(options);
     try {
-      const nextBuckets = bucketListWithVisibleBucket(
-        await api.listBuckets(connectionId),
-        bucket,
-        status,
-      );
+      const discovered = await api.listBuckets(connectionId);
       if (!isCurrentBucketListLoad(options, requestId, loadOptions.source)) {
         return;
       }
-      setBuckets(nextBuckets);
+      setBuckets((current) => {
+        const retained = retainDiscoveredBucketHealth(discovered, current);
+        const currentStatus = current.find((candidate) => candidate.name === bucket)?.status;
+        const visibleStatus =
+          currentStatus === "verified" || currentStatus === "error" ? currentStatus : status;
+        return bucketListWithVisibleBucket(retained, bucket, visibleStatus);
+      });
       setBucketListNotice(undefined);
     } catch (error) {
       if (!isCurrentBucketListLoad(options, requestId, loadOptions.source)) {

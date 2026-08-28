@@ -12,6 +12,7 @@ import {
 import {
   bucketListWithVisibleBucket,
   bucketStatusBuckets,
+  retainDiscoveredBucketHealth,
   visibleBucketDiscoveryFailedNotice,
 } from "./bucketListState.js";
 
@@ -47,6 +48,33 @@ describe("bucketListLoadActions", () => {
     expect(harness.buckets).toBe(nextBuckets);
     expect(harness.notice).toBeUndefined();
     expect(harness.noticeUpdates).toEqual([loadingNotice, undefined]);
+  });
+
+  it("retains known discovered-bucket health across bucket refreshes", async () => {
+    const providerOffline: NormalizedError = {
+      category: "network",
+      hint: "Check the network connection.",
+      message: "The provider is offline.",
+      title: "Provider offline",
+    };
+    const harness = createHarness({
+      buckets: [bucket("healthy"), bucket("offline", { error: providerOffline, status: "error" })],
+      listBuckets: vi.fn<ListBuckets>(async () => [
+        bucket("healthy", { status: "unverified" }),
+        bucket("offline", { status: "unverified" }),
+        bucket("new", { status: "unverified" }),
+        bucket("manual", { manuallyPinned: true, status: "verified" }),
+      ]),
+    });
+
+    await harness.actions.loadBuckets(connectionId, { preserveOnError: true });
+
+    expect(harness.buckets).toEqual([
+      bucket("healthy"),
+      bucket("offline", { error: providerOffline, status: "error" }),
+      bucket("new", { status: "unverified" }),
+      bucket("manual", { manuallyPinned: true, status: "verified" }),
+    ]);
   });
 
   it("clears discovered buckets after ordinary discovery failures", async () => {
@@ -173,6 +201,23 @@ describe("bucketListLoadActions", () => {
     expect(harness.notice).toBeUndefined();
   });
 
+  it("does not downgrade a visible bucket verified while discovery is pending", async () => {
+    const harness = createHarness({
+      buckets: [bucket("example-backups")],
+      listBuckets: vi.fn<ListBuckets>(async () => [
+        bucket("example-backups", { status: "unverified" }),
+      ]),
+    });
+
+    await harness.actions.loadBucketsWithVisibleBucket(
+      connectionId,
+      "example-backups",
+      "unverified",
+    );
+
+    expect(harness.buckets).toEqual([bucket("example-backups")]);
+  });
+
   it("falls back to the visible bucket when visible-bucket discovery fails", async () => {
     const harness = createHarness({
       buckets: [bucket("existing")],
@@ -260,5 +305,14 @@ describe("bucketListState", () => {
         status: "verified",
       },
     ]);
+  });
+
+  it("keeps fresh discovery identity when there is no bucket-scoped health to retain", () => {
+    const discovered = [bucket("new", { status: "unverified" })];
+
+    expect(retainDiscoveredBucketHealth(discovered, [])).toBe(discovered);
+    expect(
+      retainDiscoveredBucketHealth(discovered, [bucket("new", { status: "unverified" })]),
+    ).toBe(discovered);
   });
 });

@@ -34,7 +34,7 @@ export async function listBucketsOperation(
   const discovered =
     response?.Buckets?.map((bucket) => ({
       name: providerString(bucket.Name) ?? "",
-      status: "verified" as const,
+      status: "unverified" as const,
       creationDate: dateToIsoString(bucket.CreationDate),
       manuallyPinned: false,
     })).filter((bucket) => bucket.name.length > 0) ?? [];

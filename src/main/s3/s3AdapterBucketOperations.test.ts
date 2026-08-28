@@ -68,7 +68,7 @@ describe("S3Adapter bucket operations", () => {
       expect(result).toEqual([
         {
           name: "visible",
-          status: "verified",
+          status: "unverified",
           creationDate: undefined,
           manuallyPinned: false,
         },
