@@ -24,7 +24,7 @@ export async function createS3ClientBundle(input: {
       ? input.connection.bucketRegions[input.bucket]
       : input.connection.region;
   const client = new S3Client({
-    endpoint: input.connection.endpoint || undefined,
+    endpoint: s3ClientEndpoint(input.connection.endpoint),
     region,
     forcePathStyle: input.connection.addressing === "path",
     credentials: {
@@ -38,6 +38,28 @@ export async function createS3ClientBundle(input: {
     }`,
   });
   return { client, connection: input.connection, secret: input.secret };
+}
+
+function s3ClientEndpoint(endpoint: string): string | undefined {
+  const value = endpoint.trim();
+  if (!value) {
+    return undefined;
+  }
+  try {
+    const parsed = new URL(value);
+    if (
+      parsed.protocol === "https:" &&
+      parsed.hostname.toLowerCase() === "s3.amazonaws.com" &&
+      parsed.pathname === "/" &&
+      !parsed.search &&
+      !parsed.hash
+    ) {
+      return undefined;
+    }
+  } catch {
+    // Preserve invalid endpoint text for the SDK's existing validation path.
+  }
+  return value;
 }
 
 async function createRequestHandler(connection: ConnectionMetadata): Promise<NodeHttpHandler> {
