@@ -1,6 +1,5 @@
 import { ipcMain } from "electron";
-import { NORMALIZED_IPC_ERROR_PREFIX } from "../../shared/constants.js";
-import type { RendererSnapshot } from "../../shared/types.js";
+import type { NormalizedIpcResult, RendererSnapshot } from "../../shared/types.js";
 import { normalizeError } from "../errors/errors.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 import {
@@ -40,19 +39,16 @@ export function registerBrowserIpc(host: BrowserIpcHost): void {
   const prefixListRequests = createIpcCancellableRequestRegistry();
   const previewRequests = createIpcCancellableRequestRegistry();
 
-  ipcMain.handle("bucket:list", async (_event, id: unknown) => {
-    try {
-      return await host.s3.listBuckets(normalizeConnectionId(id));
-    } catch (error) {
-      throwNormalizedIpcError(error, "list buckets");
-    }
+  ipcMain.handle("bucket:list", (_event, id: unknown) => {
+    const connectionId = normalizeConnectionId(id);
+    return normalizedIpcResult("list buckets", () => host.s3.listBuckets(connectionId));
   });
-  ipcMain.handle("bucket:delete", async (_event, connectionId: unknown, bucket: unknown) => {
-    try {
-      await host.s3.deleteBucket(normalizeConnectionId(connectionId), normalizeBucketName(bucket));
-    } catch (error) {
-      throwNormalizedIpcError(error, "delete bucket");
-    }
+  ipcMain.handle("bucket:delete", (_event, connectionId: unknown, bucket: unknown) => {
+    const normalizedConnectionId = normalizeConnectionId(connectionId);
+    const normalizedBucket = normalizeBucketName(bucket);
+    return normalizedIpcResult("delete bucket", () =>
+      host.s3.deleteBucket(normalizedConnectionId, normalizedBucket),
+    );
   });
   ipcMain.handle(
     "bucket:remember-region",
@@ -69,33 +65,29 @@ export function registerBrowserIpc(host: BrowserIpcHost): void {
   ipcMain.handle("bucket:versioning", async (_event, connectionId: unknown, bucket: unknown) =>
     host.s3.bucketVersioning(normalizeConnectionId(connectionId), normalizeBucketName(bucket)),
   );
-  ipcMain.handle("prefix:list", async (_event, input: unknown) => {
+  ipcMain.handle("prefix:list", (_event, input: unknown) => {
     const normalizedInput = normalizeListPrefixInput(input);
-    const request = prefixListRequests.start(normalizedInput.requestId);
-    try {
-      return await host.s3.listPrefix(normalizedInput, { abortSignal: request.abortSignal });
-    } catch (error) {
-      throwNormalizedIpcError(error, "list prefix");
-    } finally {
-      request.complete();
-    }
+    return normalizedIpcResult("list prefix", async () => {
+      const request = prefixListRequests.start(normalizedInput.requestId);
+      try {
+        return await host.s3.listPrefix(normalizedInput, { abortSignal: request.abortSignal });
+      } finally {
+        request.complete();
+      }
+    });
   });
   ipcMain.handle("prefix:list:cancel", async (_event, requestId: unknown) => {
     prefixListRequests.cancel(normalizeRequiredRequestId(requestId));
   });
-  ipcMain.handle("prefix:size", async (_event, input: unknown) => {
-    try {
-      return await host.s3.calculateFolderSize(normalizeFolderSizeInput(input));
-    } catch (error) {
-      throwNormalizedIpcError(error, "calculate folder size");
-    }
+  ipcMain.handle("prefix:size", (_event, input: unknown) => {
+    const normalizedInput = normalizeFolderSizeInput(input);
+    return normalizedIpcResult("calculate folder size", () =>
+      host.s3.calculateFolderSize(normalizedInput),
+    );
   });
-  ipcMain.handle("object:create", async (_event, input: unknown) => {
-    try {
-      return await host.s3.createObject(normalizeCreateObjectRequest(input));
-    } catch (error) {
-      throwNormalizedIpcError(error, "create object");
-    }
+  ipcMain.handle("object:create", (_event, input: unknown) => {
+    const normalizedInput = normalizeCreateObjectRequest(input);
+    return normalizedIpcResult("create object", () => host.s3.createObject(normalizedInput));
   });
   ipcMain.handle(
     "path:jump",
@@ -133,10 +125,15 @@ export function registerBrowserIpc(host: BrowserIpcHost): void {
   );
 }
 
-function throwNormalizedIpcError(error: unknown, operation: string): never {
-  throw new Error(
-    `${NORMALIZED_IPC_ERROR_PREFIX}${JSON.stringify(normalizeError(error, operation))}`,
-  );
+async function normalizedIpcResult<T>(
+  operation: string,
+  action: () => Promise<T>,
+): Promise<NormalizedIpcResult<T>> {
+  try {
+    return { ok: true, value: await action() };
+  } catch (error) {
+    return { ok: false, error: normalizeError(error, operation) };
+  }
 }
 
 export interface TrackedIpcCancellableRequest {

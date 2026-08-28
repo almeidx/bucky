@@ -1,6 +1,5 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { NORMALIZED_IPC_ERROR_PREFIX } from "../../shared/constants.js";
 import type { ConnectionId, NormalizedError, PresignRequest } from "../../shared/types.js";
 import type { IpcContext } from "./ipc.js";
 import { electronMock, getIpcHandler, resetIpcTestHarnessMocks } from "./ipcTestHarness.js";
@@ -259,7 +258,7 @@ describe("IPC browser handlers", () => {
   });
 
   describe("failure serialization", () => {
-    it("serializes normalized bucket list failures for Electron IPC", async () => {
+    it("returns normalized bucket list failures without rejecting Electron IPC", async () => {
       const normalized: NormalizedError = {
         category: "region-mismatch",
         title: "Bucket region mismatch",
@@ -275,18 +274,13 @@ describe("IPC browser handlers", () => {
 
       await register(context);
 
-      const thrown = await call("bucket:list", "conn").catch((error: unknown) => error);
-
-      expect(thrown).toBeInstanceOf(Error);
-      const message = (thrown as Error).message;
-      const prefixIndex = message.indexOf(NORMALIZED_IPC_ERROR_PREFIX);
-      expect(prefixIndex).toBeGreaterThanOrEqual(0);
-      expect(JSON.parse(message.slice(prefixIndex + NORMALIZED_IPC_ERROR_PREFIX.length))).toEqual(
-        normalized,
-      );
+      await expect(call("bucket:list", "conn")).resolves.toEqual({
+        ok: false,
+        error: normalized,
+      });
     });
 
-    it("serializes normalized prefix list failures for Electron IPC", async () => {
+    it("returns normalized prefix list failures without rejecting Electron IPC", async () => {
       const normalized: NormalizedError = {
         category: "network",
         title: "Network error",
@@ -301,19 +295,13 @@ describe("IPC browser handlers", () => {
 
       await register(context);
 
-      const thrown = await call("prefix:list", {
-        connectionId: "conn",
-        bucket: "bucket",
-        prefix: "",
-      }).catch((error: unknown) => error);
-
-      expect(thrown).toBeInstanceOf(Error);
-      const message = (thrown as Error).message;
-      const prefixIndex = message.indexOf(NORMALIZED_IPC_ERROR_PREFIX);
-      expect(prefixIndex).toBeGreaterThanOrEqual(0);
-      expect(JSON.parse(message.slice(prefixIndex + NORMALIZED_IPC_ERROR_PREFIX.length))).toEqual(
-        normalized,
-      );
+      await expect(
+        call("prefix:list", {
+          connectionId: "conn",
+          bucket: "bucket",
+          prefix: "",
+        }),
+      ).resolves.toEqual({ ok: false, error: normalized });
     });
   });
 });

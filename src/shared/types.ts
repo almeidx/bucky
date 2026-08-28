@@ -125,6 +125,8 @@ export interface NormalizedError {
   correctRegion?: string;
 }
 
+export type NormalizedIpcResult<T> = { ok: true; value: T } | { ok: false; error: NormalizedError };
+
 // ---------------------------------------------------------------------------
 // Browser
 // ---------------------------------------------------------------------------

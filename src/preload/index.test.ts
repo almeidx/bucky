@@ -324,7 +324,7 @@ describe("preload bridge", () => {
   });
 
   describe("IPC errors", () => {
-    it("deserializes structured normalized IPC errors", async () => {
+    it("rethrows structured normalized IPC results without rejecting Electron IPC", async () => {
       const api = await loadPreloadApi();
       const normalized: NormalizedError = {
         category: "network",
@@ -332,15 +332,17 @@ describe("preload bridge", () => {
         message: "Provider offline.",
         hint: "Check the endpoint and network connection.",
       };
-      electronMock.ipcRenderer.invoke.mockRejectedValueOnce(
-        new Error(
-          `Error invoking remote method 'prefix:list': ${NORMALIZED_IPC_ERROR_PREFIX}${JSON.stringify(
-            normalized,
-          )}`,
-        ),
-      );
+      electronMock.ipcRenderer.invoke.mockResolvedValueOnce({ ok: false, error: normalized });
 
       await expect(api.listPrefix(listPrefixRequest)).rejects.toEqual(normalized);
+    });
+
+    it("unwraps successful structured IPC results", async () => {
+      const api = await loadPreloadApi();
+      const result = { bucket: "bucket", prefix: "", rows: [] };
+      electronMock.ipcRenderer.invoke.mockResolvedValueOnce({ ok: true, value: result });
+
+      await expect(api.listPrefix(listPrefixRequest)).resolves.toEqual(result);
     });
 
     it.each([

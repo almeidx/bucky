@@ -1,7 +1,12 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type { BuckyApi } from "./api.js";
 import { E2E_BOOT_RELEASE_CHANNEL, NORMALIZED_IPC_ERROR_PREFIX } from "../shared/constants.js";
-import type { IpcEvents, NativeMenuState, NormalizedError } from "../shared/types.js";
+import type {
+  IpcEvents,
+  NativeMenuState,
+  NormalizedError,
+  NormalizedIpcResult,
+} from "../shared/types.js";
 import { droppedFilePaths } from "./droppedFilePaths.js";
 import { createE2eMockApi } from "./e2eMock.js";
 
@@ -21,6 +26,27 @@ async function invokeIpc<T>(channel: string, ...args: unknown[]): Promise<T> {
   } catch (error) {
     throw deserializeIpcError(error);
   }
+}
+
+async function invokeNormalizedIpc<T>(channel: string, ...args: unknown[]): Promise<T> {
+  const result = await invokeIpc<T | NormalizedIpcResult<T>>(channel, ...args);
+  if (!isNormalizedIpcResult<T>(result)) {
+    return result;
+  }
+  if (result.ok) {
+    return result.value;
+  }
+  throw result.error;
+}
+
+function isNormalizedIpcResult<T>(value: unknown): value is NormalizedIpcResult<T> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "ok" in value &&
+    typeof value.ok === "boolean" &&
+    (value.ok ? "value" in value : "error" in value)
+  );
 }
 
 function deserializeIpcError(error: unknown): unknown {
@@ -49,16 +75,17 @@ function createIpcApi(): BuckyApi {
     importConnection: (candidateId, acceptedHttpWarning, acceptPlaintextStorage) =>
       invokeIpc("import:connection", candidateId, acceptedHttpWarning, acceptPlaintextStorage),
     testConnection: (id) => invokeIpc("connection:test", id),
-    listBuckets: (id) => invokeIpc("bucket:list", id),
-    deleteBucket: (connectionId, bucket) => invokeIpc("bucket:delete", connectionId, bucket),
+    listBuckets: (id) => invokeNormalizedIpc("bucket:list", id),
+    deleteBucket: (connectionId, bucket) =>
+      invokeNormalizedIpc("bucket:delete", connectionId, bucket),
     rememberBucketRegion: (connectionId, bucket, region) =>
       invokeIpc("bucket:remember-region", connectionId, bucket, region),
     bucketVersioning: (connectionId, bucket) =>
       invokeIpc("bucket:versioning", connectionId, bucket),
-    listPrefix: (input) => invokeIpc("prefix:list", input),
-    createObject: (request) => invokeIpc("object:create", request),
+    listPrefix: (input) => invokeNormalizedIpc("prefix:list", input),
+    createObject: (request) => invokeNormalizedIpc("object:create", request),
     cancelListPrefixRequest: (requestId) => invokeIpc("prefix:list:cancel", requestId),
-    calculateFolderSize: (input) => invokeIpc("prefix:size", input),
+    calculateFolderSize: (input) => invokeNormalizedIpc("prefix:size", input),
     directJump: (connectionId, bucket, path) => invokeIpc("path:jump", connectionId, bucket, path),
     headObject: (connectionId, bucket, key, includeTags) =>
       invokeIpc("object:head", connectionId, bucket, key, includeTags),
