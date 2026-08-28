@@ -212,6 +212,58 @@ describe("bucket region adoption flow", () => {
     expect(await screen.findByText("manifest.json")).toBeInTheDocument();
   });
 
+  it("recovers a newly selected bucket after adopting its detected region", async () => {
+    const user = userEvent.setup();
+    const regionError = makeRegionMismatchError({ correctRegion: "eu-central-1" });
+    let reportsAttempts = 0;
+    const listPrefix = vi.fn<BuckyApi["listPrefix"]>(async (input) => {
+      if (input.bucket === "reports") {
+        reportsAttempts += 1;
+        if (reportsAttempts === 1) {
+          throw regionError;
+        }
+      }
+      const displayName = input.bucket === "reports" ? "report.csv" : "manifest.json";
+      return {
+        bucket: input.bucket,
+        prefix: input.prefix,
+        rows: [
+          {
+            id: `object:${displayName}`,
+            type: "object",
+            key: displayName,
+            displayName,
+            size: 256,
+          },
+        ],
+        isTruncated: false,
+        loadedCount: 1,
+        statusMessage: "End of prefix.",
+      };
+    });
+    const listBuckets = vi.fn<BuckyApi["listBuckets"]>(async () => [
+      { name: "example-backups", status: "unverified", manuallyPinned: false },
+      { name: "reports", status: "unverified", manuallyPinned: false },
+    ]);
+    const { api } = await renderWithMockApi({ api: { listBuckets, listPrefix } });
+    expect(await screen.findByText("manifest.json")).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Open bucket reports" }));
+
+    expect(await findRegionAdoptionPrompt("eu-central-1")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: USE_DETECTED_BUCKET_REGION_LABEL }));
+
+    await waitFor(() =>
+      expect(api.rememberBucketRegion).toHaveBeenCalledWith(
+        connectionId,
+        "reports",
+        "eu-central-1",
+      ),
+    );
+    expect(await screen.findByText("report.csv")).toBeInTheDocument();
+    expect(reportsAttempts).toBe(2);
+    expect(screen.queryByText("manifest.json")).not.toBeInTheDocument();
+  });
+
   it("returns focus to refresh when a prefix region adoption is canceled", async () => {
     const user = userEvent.setup();
     const listPrefix = vi

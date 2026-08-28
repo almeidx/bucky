@@ -64,6 +64,7 @@ test("keeps pending adoption modal and makes a save failure retryable", async ()
     await retry.click();
 
     await expect(dialog).toHaveCount(0);
+    await expect(page.getByText("manifest.json")).toBeVisible();
     await expect(page.getByLabel("Path or S3 URI")).toBeFocused();
   } finally {
     await close();
