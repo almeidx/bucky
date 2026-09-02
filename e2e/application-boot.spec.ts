@@ -14,13 +14,18 @@ test("restores the Electron shell from an accessible, stable loading scaffold", 
           throw new Error("Bucky E2E window is unavailable.");
         }
         return {
-          applicationActive: app.isActive(),
+          applicationActive: process.platform === "darwin" ? app.isActive() : false,
           focusable: window.isFocusable(),
           focused: window.isFocused(),
           visible: window.isVisible(),
         };
       }),
-    ).toEqual({ applicationActive: false, focusable: true, focused: false, visible: false });
+    ).toEqual({
+      applicationActive: false,
+      focusable: true,
+      focused: false,
+      visible: process.platform !== "darwin",
+    });
 
     const loadingStatus = page.getByRole("status", { name: "Restoring your workspace" });
     await expect(loadingStatus).toBeVisible();

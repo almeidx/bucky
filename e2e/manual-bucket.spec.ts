@@ -38,7 +38,7 @@ test("polishes manual bucket entry across wide and narrow desktop flows", async 
     await page.setViewportSize({ width: 960, height: 640 });
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
-    const sidebarTrigger = page.getByRole("button", { name: "Toggle Sidebar" });
+    const sidebarTrigger = page.locator("[data-slot='sidebar-trigger']");
     await expect(sidebarTrigger).toBeFocused();
 
     await sidebarTrigger.click();
