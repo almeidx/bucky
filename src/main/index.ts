@@ -139,6 +139,12 @@ async function createAndShowMainWindow(): Promise<void> {
       background: e2eBackgroundMode,
     }),
   );
+  if (e2eBackgroundMode && process.platform !== "darwin") {
+    // Only macOS keeps rendering a window that was never shown. Elsewhere a
+    // hidden window gets about one animation frame per second, which stalls
+    // every Playwright actionability check.
+    mainWindow.showInactive();
+  }
   enforceMainWindowMinimumContentSize(mainWindow);
   installPermissionPolicy(mainWindow.webContents.session);
   if (process.env.VITE_DEV_SERVER_URL) {
