@@ -19,6 +19,9 @@ export function createMainWindowOptions(
       sandbox: true,
       webSecurity: true,
       allowRunningInsecureContent: false,
+      // A window that is never shown counts as background, and Chromium would
+      // throttle its timers and animation frames.
+      ...(background ? { backgroundThrottling: false } : {}),
     },
   };
 }

@@ -29,10 +29,15 @@ describe("main window options", () => {
   });
 
   it("hides only windows explicitly created in background mode", () => {
-    expect(createMainWindowOptions("/opt/bucky/preload/index.cjs")).not.toHaveProperty("show");
-    expect(
-      createMainWindowOptions("/opt/bucky/preload/index.cjs", { background: true }),
-    ).toHaveProperty("show", false);
+    const foreground = createMainWindowOptions("/opt/bucky/preload/index.cjs");
+    const background = createMainWindowOptions("/opt/bucky/preload/index.cjs", {
+      background: true,
+    });
+
+    expect(foreground).not.toHaveProperty("show");
+    expect(foreground.webPreferences).not.toHaveProperty("backgroundThrottling");
+    expect(background).toHaveProperty("show", false);
+    expect(background.webPreferences).toHaveProperty("backgroundThrottling", false);
   });
 
   it.each([

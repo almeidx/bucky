@@ -367,6 +367,14 @@ async function verifyBrowserChrome(page: Page): Promise<void> {
 }
 
 export async function verifyResponsiveShellLayout(page: Page): Promise<void> {
+  await expect(page.locator(".content-grid")).toHaveCSS("flex-direction", "row");
+  await expect
+    .poll(async () => {
+      const browser = await page.locator(".browser-panel").boundingBox();
+      const inspector = await page.locator("aside.inspector").boundingBox();
+      return browser && inspector ? browser.x + browser.width <= inspector.x + 2 : false;
+    })
+    .toBe(true);
   const sidebarBox = await visibleBox(page.locator(".sidebar"), "sidebar");
   const workspaceBox = await visibleBox(page.locator(".workspace"), "workspace");
   const topbarBox = await visibleBox(
