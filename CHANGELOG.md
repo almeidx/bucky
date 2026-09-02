@@ -2,6 +2,90 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.0-alpha.14] - 2026-09-02
+
+- deps: Update patch/minor dependencies (#176)
+- fix: download to selection-relative paths by default (#178)
+- test: expect discovered buckets to start unverified (#177)
+- chore: satisfy the React ref and effect lint rules
+- fix: stop a queued selection write from undoing folder navigation
+- deps: Lock file maintenance (#175)
+- deps: Update dependency electron to v44 (#174)
+- deps: Update patch/minor dependencies (#173)
+- deps: Update Node.js to v26.8.1 (#172)
+- fix: prevent AWS browse failures from crashing
+- chore: bucky-electron -> bucky
+- fix: hide redundant bucket loading text
+- test: align compact bucket health assertions
+- test: cover selected bucket region recovery
+- fix: verify buckets only after scoped access
+- fix: compact bucket health feedback
+- fix: make bucket refresh failures actionable
+- fix: load AWS buckets from their detected region
+- feat: polish diagnostics feedback (#167)
+- feat: polish operation report feedback (#168)
+- feat: polish transfer row actions (#166)
+- feat: polish activity drawer navigation (#165)
+- feat: make object deletion confirmation race-safe (#163)
+- feat: make batch move and copy safe (#162)
+- feat: polish single-object rename flow (#164)
+- feat: polish upload picker and drop review (#160)
+- feat: stabilize the download preparation journey (#161)
+- feat: polish presigned URL generation (#159)
+- feat: polish object preview flow (#158)
+- feat: polish object tags and metadata forms (#157)
+- feat: polish single-object inspection (#156)
+- fix: stabilize object selection ranges (#153)
+- feat: polish multi-selection actions (#154)
+- feat: stabilize virtual table keyboard navigation (#155)
+- feat: clarify browser navigation transitions (#150)
+- feat: polish inline path navigation (#152)
+- feat: streamline object sorting controls (#151)
+- fix: keep Electron E2E in the background (#149)
+- feat: streamline loaded-row filtering (#146)
+- feat: clarify row loading limit decisions (#147)
+- feat: streamline load all feedback (#148)
+- feat: quiet large-list continuation paging (#144)
+- feat: streamline object list refresh controls (#145)
+- feat: polish detected bucket region adoption (#143)
+- refactor(main): declare the duplicated normalizers once (#142)
+- deps: Lock file maintenance (#141)
+- deps: Update patch/minor dependencies (#140)
+- chore: update skills
+- refactor: unify the helpers #138 left duplicated (#139)
+- refactor: replace hand-rolled code with platform built-ins (#138)
+- build: point the compiler and preload targets at what actually runs the code (#137)
+- refactor(shared): make types.ts declare the domain types instead of forwarding them (#136)
+- refactor(renderer): take the context menu from the component that rendered it (#135)
+- refactor(renderer): stop the app root re-rendering for state only its actions read (#134)
+- refactor(renderer): read dialog state when the action runs, not when it is built (#133)
+- refactor(renderer): stop the controller subscribing to state it never renders (#132)
+- refactor(renderer): let workspace components subscribe to the stores they render (#131)
+- refactor(renderer): finish the module collapse — fold 11 single-consumer modules (#130)
+- chore: hygiene pass — remove dead code, collapse module sprawl, unify duplicated logic (#129)
+- test: consolidate the test suite (1082 → 416 files, coverage flat) (#128)
+- feat: polish bucket actions flow (#124)
+- feat: polish remote bucket deletion flow (#127)
+- feat: polish current-tab bucket opening (#126)
+- feat: polish bucket new-tab flow (#125)
+- feat: polish manual bucket flow (#123)
+- feat: polish bucket discovery flow (#121)
+- fix: keep connection switches current and recoverable (#122)
+- Revert "chore: release v0.1.0-alpha.14 (#119)" (#120)
+- feat: polish connection import flow (#118)
+- feat: streamline interface guidance
+- feat: polish connection testing feedback (#114)
+- feat: polish new connection entry flow (#113)
+- feat: clarify connection security gates (#112)
+- feat: clarify provider template application (#110)
+- feat: polish connection details form (#111)
+- feat: add safe object creation (#109)
+- fix: render dropped folders before refresh (#108)
+- feat: refresh object list with F5 (#106)
+- fix: animate refresh icon during file refresh (#107)
+- fix: preview signature-detected generic binary images (#105)
+- fix: remove runtime status from main UI (#104)
+
 ## [0.1.0-alpha.13] - 2026-08-18
 
 - deps: Lock file maintenance (#96)
