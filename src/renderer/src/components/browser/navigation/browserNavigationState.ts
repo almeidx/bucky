@@ -6,6 +6,7 @@ import { userActionErrorMessage } from "../../../app/state/appErrorState.js";
 import { isActiveDialogSource } from "../../../state/dialogSourceActiveGuards.js";
 import { dialogSourceFromTab } from "../../../state/dialogSourceFactories.js";
 import { isActiveDialogSourceInState } from "../../../state/dialogSourceStateGuards.js";
+import { createTabWriteQueue, type TabWriteQueue } from "../view-state/tabWriteQueue.js";
 
 interface BrowserNavigationStateActionsOptions {
   api: Pick<BuckyApi, "updateTab">;
@@ -13,6 +14,7 @@ interface BrowserNavigationStateActionsOptions {
   latestActiveTab(): BrowseTabState | undefined;
   latestSnapshot(): RendererSnapshot | undefined;
   setObjectPage(update: ObjectPageUpdater): void;
+  tabWriteQueue?: TabWriteQueue;
 }
 
 export interface BrowserNavigationStateActions {
@@ -29,40 +31,47 @@ export function createBrowserNavigationStateActions({
   latestActiveTab,
   latestSnapshot,
   setObjectPage,
+  tabWriteQueue = createTabWriteQueue(),
 }: BrowserNavigationStateActionsOptions): BrowserNavigationStateActions {
-  async function updateNavigationState(
+  function updateNavigationState(
     source: DialogSource,
     target: BrowseTabState,
     failureLabel: string,
   ): Promise<boolean> {
     const targetSource = dialogSourceFromTab(target);
     if (!targetSource) {
-      return false;
+      return Promise.resolve(false);
     }
-    let state: AppState;
-    try {
-      state = await api.updateTab(target);
-    } catch (error) {
+    return tabWriteQueue.enqueue(async () => {
       if (!isActiveDialogSource(latestActiveTab(), source)) {
         showStalePrefixNavigationStatus();
         return false;
       }
-      setObjectPage((current) => failedPrefixNavigationObjectPage(current, failureLabel, error));
-      return false;
-    }
-    if (
-      !isActiveDialogSource(latestActiveTab(), source) ||
-      !isActiveDialogSourceInState(state, targetSource)
-    ) {
-      showStalePrefixNavigationStatus();
-      return false;
-    }
-    setObjectPage(loadingPrefixNavigationObjectPage);
-    const currentSnapshot = latestSnapshot();
-    if (currentSnapshot) {
-      applySnapshot({ ...currentSnapshot, state });
-    }
-    return true;
+      let state: AppState;
+      try {
+        state = await api.updateTab(target);
+      } catch (error) {
+        if (!isActiveDialogSource(latestActiveTab(), source)) {
+          showStalePrefixNavigationStatus();
+          return false;
+        }
+        setObjectPage((current) => failedPrefixNavigationObjectPage(current, failureLabel, error));
+        return false;
+      }
+      if (
+        !isActiveDialogSource(latestActiveTab(), source) ||
+        !isActiveDialogSourceInState(state, targetSource)
+      ) {
+        showStalePrefixNavigationStatus();
+        return false;
+      }
+      setObjectPage(loadingPrefixNavigationObjectPage);
+      const currentSnapshot = latestSnapshot();
+      if (currentSnapshot) {
+        applySnapshot({ ...currentSnapshot, state });
+      }
+      return true;
+    });
   }
 
   function showStalePrefixNavigationStatus(): void {

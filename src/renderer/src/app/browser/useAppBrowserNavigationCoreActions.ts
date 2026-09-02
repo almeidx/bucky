@@ -1,7 +1,9 @@
+import { useState } from "react";
 import {
   type BrowserNavigationActions,
   useBrowserNavigationActions,
 } from "../../components/browser/navigation/useBrowserNavigationActions.js";
+import { createTabWriteQueue } from "../../components/browser/view-state/tabWriteQueue.js";
 import type { ObjectDetailsActions } from "../../components/browser/details/useObjectDetailsActions.js";
 import {
   type ViewStateActions,
@@ -43,9 +45,17 @@ export function useAppBrowserNavigationCoreActions(
   const regionAdoptionActions = useRegionAdoptionConfirmationActions(
     buildCoreRegionAdoptionOptions(coreOptions, prefixPageListActions, directJumpActions),
   );
-  const viewStateActions = useViewStateActions(buildCoreViewStateOptions(coreOptions));
+  const [tabWriteQueue] = useState(createTabWriteQueue);
+  const viewStateActions = useViewStateActions(
+    buildCoreViewStateOptions(coreOptions, tabWriteQueue),
+  );
   const browserNavigationActions = useBrowserNavigationActions(
-    buildCoreBrowserNavigationOptions(coreOptions, prefixPageListActions, objectDetailsActions),
+    buildCoreBrowserNavigationOptions(
+      coreOptions,
+      prefixPageListActions,
+      objectDetailsActions,
+      tabWriteQueue,
+    ),
   );
 
   return { browserNavigationActions, regionAdoptionActions, viewStateActions };

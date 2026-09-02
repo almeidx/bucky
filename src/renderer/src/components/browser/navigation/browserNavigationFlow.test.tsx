@@ -233,6 +233,34 @@ describe("browser navigation flow", () => {
     },
   );
 
+  it("enters a prefix on the first double-click while the selection write is still in flight", async () => {
+    const { api } = await renderWithMockApi();
+    const user = userEvent.setup();
+    const objectList = await screen.findByRole("grid", { name: "Object list" });
+    await within(objectList).findByText("configs");
+    await waitFor(() => expect(api.updateTab).toHaveBeenCalled());
+    const applyTab = vi.mocked(api.updateTab).getMockImplementation()!;
+    vi.mocked(api.updateTab).mockImplementation(async (tab) => {
+      await applyTab(tab);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return (await api.snapshot()).state;
+    });
+
+    await user.dblClick(within(objectList).getByText("configs"));
+
+    await waitFor(() => expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("configs/"));
+    await waitFor(async () =>
+      expect((await api.snapshot()).state.tabs[0]).toMatchObject({
+        prefix: "configs/",
+        loaded: true,
+      }),
+    );
+    expect(
+      screen.queryByText("Navigation context changed. Repeat the navigation to continue."),
+    ).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Path or S3 URI")).toHaveValue("configs/");
+  });
+
   it.each(persistenceFailureCases)(
     "surfaces $label persistence failures without loading the target prefix",
     async ({ prepare, trigger, expectedTab, expectedPath, visibleRow }) => {

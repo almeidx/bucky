@@ -103,7 +103,7 @@ describe("object list filter loaded rows flow", () => {
 
       expect(api.updateTab).not.toHaveBeenCalled();
 
-      act(() => cleanup());
+      await act(async () => cleanup());
 
       expect(api.updateTab).toHaveBeenCalledTimes(1);
       expect(api.updateTab).toHaveBeenCalledWith(

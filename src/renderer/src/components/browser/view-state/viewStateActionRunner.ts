@@ -7,6 +7,7 @@ import { userActionErrorMessage } from "../../../app/state/appErrorState.js";
 import { isActiveConnectionSelectionSource } from "../../../state/dialogSourceActiveGuards.js";
 import { connectionSelectionSourceFromTab } from "../../../state/dialogSourceFactories.js";
 import { isTabActivationTargetInState } from "../../../state/dialogSourceStateGuards.js";
+import { createTabWriteQueue, type TabWriteQueue } from "./tabWriteQueue.js";
 
 export type ViewStateApi = Pick<BuckyApi, "updateTab">;
 
@@ -23,6 +24,7 @@ export interface ViewStateActionRunnerOptions {
   applyTabState(state: AppState): void;
   latestActiveTab(): BrowseTabState | undefined;
   setObjectPage(update: ObjectPageUpdater): void;
+  tabWriteQueue?: TabWriteQueue;
 }
 
 export function createViewStateActions({
@@ -30,24 +32,30 @@ export function createViewStateActions({
   applyTabState,
   latestActiveTab,
   setObjectPage,
+  tabWriteQueue = createTabWriteQueue(),
 }: ViewStateActionRunnerOptions): ViewStateActions {
-  async function updateActiveTab(
+  function updateActiveTab(
     patch: Partial<BrowseTabState>,
     options: { source?: ConnectionSelectionSource; staleStatus?: string } = {},
   ): Promise<boolean> {
-    const current = latestActiveTab() ?? createDefaultTab();
-    const next = { ...current, ...patch };
-    const state = await api.updateTab(next);
-    if (
-      options.source &&
-      (!isActiveConnectionSelectionSource(latestActiveTab(), options.source) ||
-        !isTabActivationTargetInState(state, next))
-    ) {
-      setObjectPage((current) => staleViewStateObjectPage(current, options.staleStatus));
-      return false;
-    }
-    applyTabState(state);
-    return true;
+    return tabWriteQueue.enqueue(async () => {
+      const current = latestActiveTab();
+      if (options.source && !isActiveConnectionSelectionSource(current, options.source)) {
+        return false;
+      }
+      const next = { ...(current ?? createDefaultTab()), ...patch };
+      const state = await api.updateTab(next);
+      if (
+        options.source &&
+        (!isActiveConnectionSelectionSource(latestActiveTab(), options.source) ||
+          !isTabActivationTargetInState(state, next))
+      ) {
+        setObjectPage((current) => staleViewStateObjectPage(current, options.staleStatus));
+        return false;
+      }
+      applyTabState(state);
+      return true;
+    });
   }
 
   async function updateViewState(

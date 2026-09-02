@@ -3,6 +3,7 @@ import type {
   useObjectDetailsActions,
 } from "../../components/browser/details/useObjectDetailsActions.js";
 import type { useBrowserNavigationActions } from "../../components/browser/navigation/useBrowserNavigationActions.js";
+import type { TabWriteQueue } from "../../components/browser/view-state/tabWriteQueue.js";
 import type { useViewStateActions } from "../../components/browser/view-state/useViewStateActions.js";
 import { getDialogState } from "../../state/dialogStore.js";
 import type {
@@ -23,6 +24,7 @@ export function buildCoreBrowserNavigationOptions(
   { api, browserRequests, bucketActions, setters, snapshotActions }: AppBrowserActionsOptions,
   { refreshPrefix }: Pick<PrefixPageListActions, "refreshPrefix">,
   { loadInspector }: Pick<ObjectDetailsActions, "loadInspector">,
+  tabWriteQueue: TabWriteQueue,
 ): BrowserNavigationOptions {
   return {
     api,
@@ -34,6 +36,7 @@ export function buildCoreBrowserNavigationOptions(
     loadInspector,
     refreshPrefix,
     setObjectPage: setters.setObjectPage,
+    tabWriteQueue,
   };
 }
 
@@ -115,15 +118,15 @@ export function buildCoreRegionAdoptionOptions(
 
 type ViewStateOptions = Parameters<typeof useViewStateActions>[0];
 
-export function buildCoreViewStateOptions({
-  api,
-  setters,
-  snapshotActions,
-}: AppBrowserActionsOptions): ViewStateOptions {
+export function buildCoreViewStateOptions(
+  { api, setters, snapshotActions }: AppBrowserActionsOptions,
+  tabWriteQueue: TabWriteQueue,
+): ViewStateOptions {
   return {
     api,
     applyTabState: snapshotActions.applyTabState,
     latestActiveTab: snapshotActions.latestActiveTab,
     setObjectPage: setters.setObjectPage,
+    tabWriteQueue,
   };
 }

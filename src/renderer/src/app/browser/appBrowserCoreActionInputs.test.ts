@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { ObjectDetailsActions } from "../../components/browser/details/useObjectDetailsActions.js";
 import { getDialogState } from "../../state/dialogStore.js";
 import { getObjectPage } from "../../state/objectPageStore.js";
+import { createTabWriteQueue } from "../../components/browser/view-state/tabWriteQueue.js";
 import type { DirectJumpActions } from "../direct-jump/useDirectJumpActions.js";
 import type { PrefixPageListActions } from "../prefixes/prefixPageListTypes.js";
 import type { AppBrowserActionsOptions } from "./appBrowserActionTypes.js";
@@ -33,6 +34,7 @@ describe("app browser core action input builders", () => {
   let prefixPageListActions: PrefixPageListActions;
   let detailsActions: ObjectDetailsActions;
   let jumpActions: DirectJumpActions;
+  const tabWriteQueue = createTabWriteQueue();
 
   beforeEach(() => {
     options = browserOptions();
@@ -95,18 +97,24 @@ describe("app browser core action input builders", () => {
     {
       name: "view-state",
       project: () =>
-        projection(buildCoreViewStateOptions(options), {
+        projection(buildCoreViewStateOptions(options, tabWriteQueue), {
           api: options.api,
           applyTabState: options.snapshotActions.applyTabState,
           latestActiveTab: options.snapshotActions.latestActiveTab,
           setObjectPage: options.setters.setObjectPage,
+          tabWriteQueue,
         }),
     },
     {
       name: "browser-navigation",
       project: () =>
         projection(
-          buildCoreBrowserNavigationOptions(options, prefixPageListActions, detailsActions),
+          buildCoreBrowserNavigationOptions(
+            options,
+            prefixPageListActions,
+            detailsActions,
+            tabWriteQueue,
+          ),
           {
             api: options.api,
             applySnapshot: options.snapshotActions.applySnapshot,
@@ -117,6 +125,7 @@ describe("app browser core action input builders", () => {
             loadInspector: detailsActions.loadInspector,
             refreshPrefix: prefixPageListActions.refreshPrefix,
             setObjectPage: options.setters.setObjectPage,
+            tabWriteQueue,
           },
         ),
     },

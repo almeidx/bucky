@@ -12,6 +12,7 @@ import {
   type BrowserNavigationActions,
 } from "./browserNavigationActions.js";
 import { createBrowserNavigationStateActions } from "./browserNavigationState.js";
+import type { TabWriteQueue } from "../view-state/tabWriteQueue.js";
 
 interface UseBrowserNavigationActionsOptions {
   api: Pick<BuckyApi, "updateTab">;
@@ -33,6 +34,7 @@ interface UseBrowserNavigationActionsOptions {
     options?: { source?: DialogSource; staleStatus?: string },
   ): Promise<void>;
   setObjectPage(update: ObjectPageUpdater): void;
+  tabWriteQueue: TabWriteQueue;
 }
 
 export type { BrowserNavigationActions };
@@ -47,6 +49,7 @@ export function useBrowserNavigationActions({
   loadInspector,
   refreshPrefix,
   setObjectPage,
+  tabWriteQueue,
 }: UseBrowserNavigationActionsOptions): BrowserNavigationActions {
   const navigationStateActions = createBrowserNavigationStateActions({
     api,
@@ -54,6 +57,7 @@ export function useBrowserNavigationActions({
     latestActiveTab,
     latestSnapshot,
     setObjectPage,
+    tabWriteQueue,
   });
   return createBrowserNavigationActions({
     cleanupActions,

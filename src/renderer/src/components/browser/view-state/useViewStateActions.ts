@@ -5,12 +5,14 @@ import {
   type ViewStateActions as ViewStateActionsContract,
   type ViewStateApi,
 } from "./viewStateActionRunner.js";
+import type { TabWriteQueue } from "./tabWriteQueue.js";
 
 interface ViewStateActionsOptions {
   api: ViewStateApi;
   applyTabState(state: AppState): void;
   latestActiveTab(): BrowseTabState | undefined;
   setObjectPage(update: ObjectPageUpdater): void;
+  tabWriteQueue: TabWriteQueue;
 }
 
 export type { ViewStateActions } from "./viewStateActionRunner.js";
@@ -20,11 +22,13 @@ export function useViewStateActions({
   applyTabState,
   latestActiveTab,
   setObjectPage,
+  tabWriteQueue,
 }: ViewStateActionsOptions): ViewStateActionsContract {
   return createViewStateActions({
     api,
     applyTabState,
     latestActiveTab,
     setObjectPage,
+    tabWriteQueue,
   });
 }
