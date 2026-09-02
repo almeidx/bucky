@@ -1,7 +1,6 @@
-import { useHotkeys } from "@tanstack/react-hotkeys";
 import { useEffect } from "react";
 import { createInputFocusActions } from "../../shortcuts/appKeyboardShortcutFocusActions.js";
-import { controlOrMetaHotkeys } from "../../shortcuts/appKeyboardShortcutHelpers.js";
+import { useControlOrMetaHotkeys } from "./useControlOrMetaHotkeys.js";
 import { createAppKeyboardShortcutListener } from "../../shortcuts/appKeyboardShortcutListener.js";
 import {
   hasOpenAppTransientSurfaceElement,
@@ -27,15 +26,16 @@ export function useAppKeyboardShortcuts(options: UseAppKeyboardShortcutsOptions)
     previewOverlayOpen: Boolean(options.previewOpen || options.previewRequest),
   });
 
-  useHotkeys(
-    controlOrMetaHotkeys("K", () => {
+  useControlOrMetaHotkeys(
+    "K",
+    () => {
       if (
         !transientSurfaceOpen &&
         !hasOpenAppTransientSurfaceElement(typeof document === "undefined" ? null : document)
       ) {
         options.openCommandPalette();
       }
-    }),
+    },
     {
       enabled: !transientSurfaceOpen,
       stopPropagation: false,

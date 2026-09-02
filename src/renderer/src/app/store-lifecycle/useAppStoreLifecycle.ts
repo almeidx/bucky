@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import type { AppState, RendererSnapshot } from "../../../../shared/types.js";
 import {
   resetAppUi,
@@ -56,40 +56,56 @@ export type {
 export type { AppStoreSnapshotActionOptions } from "./appStoreLifecycleSnapshotTypes.js";
 
 export function useAppStoreLifecycle(): AppStoreLifecycle {
-  const appUiMountedRef = useRef(true);
-  const bucketListMountedRef = useRef(true);
-  const objectDetailsMountedRef = useRef(true);
-  const objectPageMountedRef = useRef(true);
-  const rendererSnapshotMountedRef = useRef(true);
+  const [{ lifecycle, mounted }] = useState(createAppStoreLifecycle);
 
   useEffect(() => {
-    appUiMountedRef.current = true;
-    bucketListMountedRef.current = true;
-    objectDetailsMountedRef.current = true;
-    objectPageMountedRef.current = true;
-    rendererSnapshotMountedRef.current = true;
+    setAppStoresMounted(mounted, true);
     return () => {
-      appUiMountedRef.current = false;
-      bucketListMountedRef.current = false;
-      objectDetailsMountedRef.current = false;
-      objectPageMountedRef.current = false;
-      rendererSnapshotMountedRef.current = false;
+      setAppStoresMounted(mounted, false);
       resetAppStoresOnUnmount();
     };
-  }, []);
+  }, [mounted]);
 
-  const snapshotActions = createAppStoreSnapshotActions({ rendererSnapshotMountedRef });
-  const setters = createMountedAppStoreSetters({
-    appUiMountedRef,
-    bucketListMountedRef,
-    objectDetailsMountedRef,
-    objectPageMountedRef,
-  });
+  return lifecycle;
+}
 
-  return {
-    ...snapshotActions,
-    ...setters,
+interface AppStoreMountedFlags {
+  appUi: MutableValueRef<boolean>;
+  bucketList: MutableValueRef<boolean>;
+  objectDetails: MutableValueRef<boolean>;
+  objectPage: MutableValueRef<boolean>;
+  rendererSnapshot: MutableValueRef<boolean>;
+}
+
+function createAppStoreLifecycle(): {
+  lifecycle: AppStoreLifecycle;
+  mounted: AppStoreMountedFlags;
+} {
+  const mounted: AppStoreMountedFlags = {
+    appUi: { current: true },
+    bucketList: { current: true },
+    objectDetails: { current: true },
+    objectPage: { current: true },
+    rendererSnapshot: { current: true },
   };
+  return {
+    lifecycle: {
+      ...createAppStoreSnapshotActions({ rendererSnapshotMountedRef: mounted.rendererSnapshot }),
+      ...createMountedAppStoreSetters({
+        appUiMountedRef: mounted.appUi,
+        bucketListMountedRef: mounted.bucketList,
+        objectDetailsMountedRef: mounted.objectDetails,
+        objectPageMountedRef: mounted.objectPage,
+      }),
+    },
+    mounted,
+  };
+}
+
+function setAppStoresMounted(mounted: AppStoreMountedFlags, value: boolean): void {
+  for (const flag of Object.values(mounted)) {
+    flag.current = value;
+  }
 }
 
 export function resetAppStoresOnUnmount(): void {

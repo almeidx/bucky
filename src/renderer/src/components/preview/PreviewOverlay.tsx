@@ -1,7 +1,6 @@
-import { useHotkeys } from "@tanstack/react-hotkeys";
 import { X } from "lucide-react";
 import { type ReactElement, type RefObject, useEffect, useRef, useState } from "react";
-import { controlOrMetaHotkeys } from "../../shortcuts/appKeyboardShortcutHelpers.js";
+import { useControlOrMetaHotkeys } from "../../hooks/shortcuts/useControlOrMetaHotkeys.js";
 import { Button } from "../ui/button.js";
 import { Dialog, DialogClose, DialogContent, DialogFooter } from "../ui/dialog.js";
 import { Spinner } from "../ui/spinner.js";
@@ -141,11 +140,12 @@ function usePreviewFind(previewText: string | undefined): PreviewFindState {
     activeMatchState.previewText === previewText ? activeMatchState.index : 0;
   const activeMatchIndex = matchCount === 0 ? 0 : Math.min(storedActiveMatchIndex, matchCount - 1);
 
-  useHotkeys(
-    controlOrMetaHotkeys("F", () => {
+  useControlOrMetaHotkeys(
+    "F",
+    () => {
       findInputRef.current?.focus();
       findInputRef.current?.select();
-    }),
+    },
     {
       enabled: previewText !== undefined,
       ignoreInputs: false,

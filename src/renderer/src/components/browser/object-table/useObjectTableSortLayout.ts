@@ -21,7 +21,7 @@ export interface ObjectTableSortLayout {
   controlOwnerId: string;
   menuOpen: boolean;
   setMenuOpen(open: boolean): void;
-  surfaceRef(element: HTMLDivElement | null): void;
+  attachSurface(element: HTMLDivElement | null): void;
 }
 
 export function useObjectTableSortLayout(
@@ -38,23 +38,23 @@ export function useObjectTableSortLayout(
   const previousSortColumnRef = useRef(currentSortColumn);
   const menuOpenRef = useRef(menuOpen);
   const pendingFocusRef = useRef<PendingObjectTableSortFocus | undefined>(undefined);
-  if (
-    compactRef.current &&
-    currentSortColumn !== undefined &&
-    currentSortColumn !== previousSortColumnRef.current
-  ) {
-    preservedFocusColumnRef.current = currentSortColumn;
-  }
-  previousSortColumnRef.current = currentSortColumn;
-  currentSortColumnRef.current = currentSortColumn;
+
+  useLayoutEffect(() => {
+    if (
+      compactRef.current &&
+      currentSortColumn !== undefined &&
+      currentSortColumn !== previousSortColumnRef.current
+    ) {
+      preservedFocusColumnRef.current = currentSortColumn;
+    }
+    previousSortColumnRef.current = currentSortColumn;
+    currentSortColumnRef.current = currentSortColumn;
+  }, [currentSortColumn]);
 
   const setMenuOpen = useCallback((open: boolean): void => {
     const nextOpen = compactRef.current && open;
     menuOpenRef.current = nextOpen;
     setMenuOpenState(nextOpen);
-  }, []);
-  const surfaceRef = useCallback((element: HTMLDivElement | null): void => {
-    setSurface(element);
   }, []);
 
   useLayoutEffect(() => {
@@ -174,11 +174,11 @@ export function useObjectTableSortLayout(
   }, [compact, controlOwnerId, surface]);
 
   return {
+    attachSurface: setSurface,
     compact,
     controlOwnerId,
     menuOpen,
     setMenuOpen,
-    surfaceRef,
   };
 }
 

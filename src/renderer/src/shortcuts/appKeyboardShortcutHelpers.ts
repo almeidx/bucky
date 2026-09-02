@@ -1,4 +1,3 @@
-import type { UseHotkeyDefinition } from "@tanstack/react-hotkeys";
 export { isPreviewableObjectRow } from "../app/state/appCollectionState.js";
 
 export function isEditableTarget(target: EventTarget | null): boolean {
@@ -11,11 +10,4 @@ export function isEditableTarget(target: EventTarget | null): boolean {
 
 export function isPreviewShortcutKey(key: string): boolean {
   return key === " " || key === "Spacebar";
-}
-
-export function controlOrMetaHotkeys(key: string, callback: () => void): UseHotkeyDefinition[] {
-  return [
-    { hotkey: `Control+${key}` as UseHotkeyDefinition["hotkey"], callback: () => callback() },
-    { hotkey: `Meta+${key}` as UseHotkeyDefinition["hotkey"], callback: () => callback() },
-  ];
 }

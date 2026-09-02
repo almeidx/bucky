@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import type { BuckyApi } from "../../../preload/api.js";
 import { buildNativeMenuState, type NativeMenuStateContext } from "./nativeMenuState.js";
 
@@ -9,7 +9,9 @@ interface NativeMenuStateOptions extends NativeMenuStateContext {
 export function useNativeMenuState(options: NativeMenuStateOptions): void {
   const optionsRef = useRef(options);
   const lastStateKeyRef = useRef("");
-  optionsRef.current = options;
+  useLayoutEffect(() => {
+    optionsRef.current = options;
+  });
 
   const syncState = useCallback((): void => {
     const current = optionsRef.current;

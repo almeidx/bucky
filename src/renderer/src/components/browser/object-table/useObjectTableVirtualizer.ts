@@ -54,7 +54,9 @@ export function useObjectTableVirtualizer({
   const navigationAnimationFrameRef = useRef<number | undefined>(undefined);
   const resizeRestorePendingRef = useRef(false);
   const resizeAnimationFrameRef = useRef<number | undefined>(undefined);
-  activeRowIndexRef.current = activeRowIndex;
+  useLayoutEffect(() => {
+    activeRowIndexRef.current = activeRowIndex;
+  }, [activeRowIndex]);
   const cancelPendingActiveRowReveal = useCallback((): void => {
     pendingActiveRowRevealRef.current = undefined;
     resizeRestorePendingRef.current = false;

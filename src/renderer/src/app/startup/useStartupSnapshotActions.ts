@@ -1,5 +1,6 @@
-import { useRef } from "react";
+import { useState } from "react";
 import type { BrowseTabState, RendererSnapshot } from "../../../../shared/types.js";
+import { createCounterRequestGuards } from "../request-guards/requestGuardRunner.js";
 import { createStartupInitialSnapshotLoader } from "./startupInitialSnapshotLoader.js";
 import {
   runStartupPrefixLoad,
@@ -30,7 +31,7 @@ export function useStartupSnapshotActions({
   setStartupError,
   setTransfers,
 }: StartupSnapshotActionsOptions): StartupSnapshotActions {
-  const startupSnapshotRequestRef = useRef(0);
+  const [startupSnapshotRequests] = useState(() => createCounterRequestGuards({ current: 0 }));
   const { loadStartupPrefix } = useStartupPrefixLoader({
     api,
     applyTabState,
@@ -43,23 +44,14 @@ export function useStartupSnapshotActions({
     setObjectPage,
   });
 
-  function beginStartupSnapshotRequest(): number {
-    startupSnapshotRequestRef.current += 1;
-    return startupSnapshotRequestRef.current;
-  }
-
-  function invalidateStartupSnapshotRequest(): void {
-    startupSnapshotRequestRef.current += 1;
-  }
-
   function isCurrentStartupSnapshotRequest(requestId: number): boolean {
-    return isAppMounted() && startupSnapshotRequestRef.current === requestId;
+    return isAppMounted() && startupSnapshotRequests.isCurrentRequest(requestId);
   }
 
   const loadInitialSnapshot = createStartupInitialSnapshotLoader({
     api,
     applySnapshot,
-    beginStartupSnapshotRequest,
+    beginStartupSnapshotRequest: startupSnapshotRequests.beginRequest,
     isCurrentStartupSnapshotRequest,
     loadBuckets,
     loadBucketsWithVisibleBucket,
@@ -73,7 +65,7 @@ export function useStartupSnapshotActions({
   useStartupSnapshotListeners({
     api,
     applySnapshot,
-    invalidateStartupSnapshotRequest,
+    invalidateStartupSnapshotRequest: startupSnapshotRequests.invalidateRequest,
     isAppMounted,
     loadInitialSnapshot,
     setReports,

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import type { RendererSnapshot, TransferItem } from "../../../../shared/types.js";
 import type { ReportsUpdater, StartupSnapshotApi } from "./startupSnapshotTypes.js";
 
@@ -35,15 +35,17 @@ export function useStartupSnapshotListeners({
   const lifecycleGenerationRef = useRef(0);
   const loadInitialSnapshotRef = useRef<(() => Promise<void>) | undefined>(undefined);
 
-  effectInputsRef.current = {
-    api,
-    applySnapshot,
-    isAppMounted,
-    setReports,
-    setTransfers,
-  };
-  invalidateStartupSnapshotRequestRef.current = invalidateStartupSnapshotRequest;
-  loadInitialSnapshotRef.current = loadInitialSnapshot;
+  useLayoutEffect(() => {
+    effectInputsRef.current = {
+      api,
+      applySnapshot,
+      isAppMounted,
+      setReports,
+      setTransfers,
+    };
+    invalidateStartupSnapshotRequestRef.current = invalidateStartupSnapshotRequest;
+    loadInitialSnapshotRef.current = loadInitialSnapshot;
+  });
 
   useEffect(() => {
     const lifecycleGeneration = lifecycleGenerationRef.current;

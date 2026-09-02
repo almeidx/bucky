@@ -1,5 +1,6 @@
-import { useRef } from "react";
+import { useState } from "react";
 import type { BrowseTabState, PreviewResult } from "../../../../../shared/types.js";
+import type { CurrentRef } from "../../../app/request-guards/requestGuardTypes.js";
 import type {
   ObjectDetailsUpdater,
   ObjectPreviewTarget,
@@ -46,10 +47,12 @@ export function usePreviewActions({
   setPreviewTarget,
   setPreviewRequest,
 }: PreviewActionsOptions): PreviewActions {
-  const previewCancelRef = useRef<PreviewCancelState | undefined>(undefined);
+  const [previewCancel] = useState<CurrentRef<PreviewCancelState | undefined>>(() => ({
+    current: undefined,
+  }));
   const { cancelPreview, cancelPreviewRequest, closePreviewOverlay } = createPreviewCancelActions({
     api,
-    previewCancelRef,
+    previewCancelRef: previewCancel,
     setObjectPage,
     setPreview,
     setPreviewRequest,
@@ -58,7 +61,7 @@ export function usePreviewActions({
     api,
     latestActiveTab,
     loadObjectDetailsForLocation,
-    previewCancelRef,
+    previewCancelRef: previewCancel,
     previewRequests,
     setObjectPage,
     setPreview,
@@ -67,7 +70,7 @@ export function usePreviewActions({
   });
   const { clearDeletedPreviewState, renamePreviewKey } = createPreviewStateActions({
     cancelPreviewRequest,
-    previewCancelRef,
+    previewCancelRef: previewCancel,
     setPreview,
     setPreviewTarget,
     setPreviewRequest,

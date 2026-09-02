@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import type { BuckyApi } from "../../../../preload/api.js";
 import {
   type NativeMenuCommandRunnerContext,
@@ -106,7 +106,9 @@ interface NativeMenuCommandOptions extends NativeMenuCommandRunnerContext {
 
 function useNativeMenuCommands(options: NativeMenuCommandOptions): void {
   const optionsRef = useRef(options);
-  optionsRef.current = options;
+  useLayoutEffect(() => {
+    optionsRef.current = options;
+  });
 
   useEffect(() => {
     return options.api.onNativeMenuCommand((command) => {

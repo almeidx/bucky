@@ -15,8 +15,8 @@ export {
 } from "./tabLifecycleActionTypes.js";
 
 export function useTabLifecycleActions(options: TabLifecycleActionsOptions): TabLifecycleActions {
-  const pendingCloseRequests = useRef(new Map<BrowseTabState["id"], Promise<void>>());
-  const actions = createTabLifecycleActions(options, pendingCloseRequests.current);
+  const [pendingCloseRequests] = useState(() => new Map<BrowseTabState["id"], Promise<void>>());
+  const actions = createTabLifecycleActions(options, pendingCloseRequests);
   const mountedRef = useRef(true);
   const newTabRequestRef = useRef<Promise<void> | undefined>(undefined);
   const [creatingNewTab, setCreatingNewTab] = useState(false);

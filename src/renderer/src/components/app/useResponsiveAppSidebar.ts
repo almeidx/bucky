@@ -21,7 +21,10 @@ export function useResponsiveAppSidebar(): ResponsiveAppSidebarLayout {
   const overlayRef = useRef(overlay);
   const bucketContextMenuOpenRef = useRef(bucketContextMenuOpen);
   const focusTriggerAfterTransitionRef = useRef(false);
-  bucketContextMenuOpenRef.current = bucketContextMenuOpen;
+
+  useLayoutEffect(() => {
+    bucketContextMenuOpenRef.current = bucketContextMenuOpen;
+  }, [bucketContextMenuOpen]);
 
   useLayoutEffect(() => {
     if (typeof window.matchMedia !== "function") {

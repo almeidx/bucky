@@ -21,16 +21,17 @@ export function ObjectTableSortHeaderTable({
   sort,
   onSort,
 }: ObjectTableSortHeaderTableProps): ReactElement {
-  const layout = useObjectTableSortLayout(sort?.column);
+  const { attachSurface, compact, controlOwnerId, menuOpen, setMenuOpen } =
+    useObjectTableSortLayout(sort?.column);
 
   return (
-    <div className="sticky top-0 z-1 bg-background" ref={layout.surfaceRef}>
-      {layout.compact ? (
+    <div className="sticky top-0 z-1 bg-background" ref={attachSurface}>
+      {compact ? (
         <ObjectTableResponsiveSortMenu
-          controlOwnerId={layout.controlOwnerId}
-          open={layout.menuOpen}
+          controlOwnerId={controlOwnerId}
+          open={menuOpen}
           sort={sort}
-          onOpenChange={layout.setMenuOpen}
+          onOpenChange={setMenuOpen}
           onSort={onSort}
         />
       ) : (
@@ -41,7 +42,7 @@ export function ObjectTableSortHeaderTable({
         >
           <ObjectTableColGroup leafColumns={leafColumns} />
           <ObjectTableHeader
-            controlOwnerId={layout.controlOwnerId}
+            controlOwnerId={controlOwnerId}
             headerGroups={headerGroups}
             sort={sort}
             onSort={onSort}
