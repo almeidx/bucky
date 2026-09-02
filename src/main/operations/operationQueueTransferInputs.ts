@@ -2,6 +2,7 @@ import { isRecord } from "../../shared/guards.js";
 import type {
   ConnectionId,
   ConflictPolicy,
+  DownloadPathLayout,
   DownloadRequest,
   UploadRequest,
 } from "../../shared/types.js";
@@ -30,6 +31,10 @@ export function normalizeDownloadInput(input: unknown): DownloadRequest {
   const destinationKind = normalizeDownloadDestinationKind(input.destinationKind);
   if (destinationKind) {
     request.destinationKind = destinationKind;
+  }
+  const pathLayout = normalizeDownloadPathLayout(input.pathLayout);
+  if (pathLayout) {
+    request.pathLayout = pathLayout;
   }
   if (request.keys.length === 0 && request.prefixes.length === 0) {
     throw new Error("Download request must include at least one key or prefix.");
@@ -108,6 +113,16 @@ function normalizeDownloadDestinationKind(value: unknown): DownloadRequest["dest
   }
   if (value !== "directory" && value !== "file") {
     throw new Error("Download destination kind is invalid.");
+  }
+  return value;
+}
+
+function normalizeDownloadPathLayout(value: unknown): DownloadPathLayout | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (value !== "selection" && value !== "bucket") {
+    throw new Error("Download path layout is invalid.");
   }
   return value;
 }

@@ -14,10 +14,10 @@ export function suggestedDownloadFilePath(
   return directory ? `${directory}/${filename}` : filename;
 }
 
-export function localDownloadPath(destination: string, key: string): string {
+export function localDownloadPath(destination: string, key: string, stripPrefix: string): string {
   const trimmed = destination.trim();
   const root = trimmed === "/" ? "/" : trimmed.replace(/\/+$/u, "");
-  const relative = localRelativePathForKey(key).join("/");
+  const relative = localRelativePathForKey(key, stripPrefix).join("/");
   if (root === "/") {
     return `/${relative}`;
   }

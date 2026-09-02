@@ -4,35 +4,67 @@ import type { DownloadDialogState } from "../../state/dialogStore.js";
 import { downloadDialogModel } from "./dialogContentState.js";
 
 describe("dialogContentState", () => {
-  it("builds download dialog counts and single-object affordance state", () => {
-    expect(
-      downloadDialogModel(
-        downloadDialog({
-          keys: ["logs/app.log"],
-          prefixes: [],
-        }),
-      ),
-    ).toEqual({
+  it("builds the single-object download model with a selection-relative preview", () => {
+    expect(downloadDialogModel(downloadDialog({ keys: ["logs/app.log"], prefixes: [] }))).toEqual({
       conflictPolicyOptions: [
-        { value: "rename", label: "Rename conflicting files" },
-        { value: "overwrite", label: "Overwrite conflicting files" },
-        { value: "skip", label: "Skip conflicting files" },
-        { value: "cancel", label: "Cancel conflicting files" },
+        { value: "rename", label: "Keep both" },
+        { value: "overwrite", label: "Overwrite" },
+        { value: "skip", label: "Skip" },
       ],
-      destinationPlaceholder: "Choose a download directory",
-      exactFilePathMessage: undefined,
-      hasSingleObjectSelection: true,
-      prefixDiscoveryMessage: undefined,
-      prefixCount: 0,
+      destinationDescription: "Saves as /tmp/downloads/app.log",
+      destinationPlaceholder: "Choose a download folder",
+      pathLayoutOption: {
+        description: "Recreates logs/ inside the destination.",
+        label: "Keep the full path from the bucket root",
+      },
       showRememberDefault: true,
       showSaveAsFileButton: true,
       startButton: {
         ariaLabel: "Start download",
         label: "Start",
       },
-      summary:
-        "1 selected item(s). Prefix downloads preserve the directory tree under the destination.",
-      selectedItemCount: 1,
+      summary: "1 file",
+    });
+  });
+
+  it("previews the bucket layout when the dialog keeps full paths", () => {
+    expect(
+      downloadDialogModel(downloadDialog({ keys: ["logs/app.log"], pathLayout: "bucket" })),
+    ).toMatchObject({
+      destinationDescription: "Saves as /tmp/downloads/logs/app.log",
+    });
+    expect(
+      downloadDialogModel(
+        downloadDialog({ keys: [], prefixes: ["logs/archive/"], pathLayout: "bucket" }),
+      ),
+    ).toMatchObject({
+      destinationDescription: "Saves into /tmp/downloads/logs/archive/",
+      pathLayoutOption: {
+        description: "Recreates logs/ inside the destination.",
+        label: "Keep the full path from the bucket root",
+      },
+      summary: "1 folder",
+    });
+    expect(
+      downloadDialogModel(
+        downloadDialog({
+          keys: ["logs/app.log"],
+          prefixes: ["logs/archive/"],
+          pathLayout: "bucket",
+        }),
+      ),
+    ).toMatchObject({
+      destinationDescription: "Recreates each item's full bucket path inside this folder.",
+    });
+  });
+
+  it("describes folder and batch selections without a per-item preview", () => {
+    expect(
+      downloadDialogModel(downloadDialog({ keys: [], prefixes: ["logs/archive/"] })),
+    ).toMatchObject({
+      destinationDescription: "Saves into /tmp/downloads/archive/",
+      showSaveAsFileButton: false,
+      summary: "1 folder",
     });
     expect(
       downloadDialogModel(
@@ -42,37 +74,28 @@ describe("dialogContentState", () => {
         }),
       ),
     ).toMatchObject({
-      hasSingleObjectSelection: false,
-      prefixDiscoveryMessage:
-        "Prefix objects are discovered as the download runs; the total is still being discovered until enumeration finishes.",
-      prefixCount: 1,
+      destinationDescription: "Files are saved into this folder; folders keep their contents.",
       showSaveAsFileButton: false,
-      selectedItemCount: 3,
-    });
-    expect(
-      downloadDialogModel(
-        downloadDialog({
-          keys: [],
-          prefixes: ["logs/archive/"],
-        }),
-      ),
-    ).toMatchObject({
-      hasSingleObjectSelection: false,
-      prefixCount: 1,
-      selectedItemCount: 1,
+      summary: "2 files and 1 folder",
     });
   });
 
-  it("builds download dialog file-destination affordance state", () => {
+  it("hides the path layout option when nothing would be stripped or an exact file is chosen", () => {
+    expect(downloadDialogModel(downloadDialog({ keys: ["manifest.json"] }))).toMatchObject({
+      destinationDescription: "Saves as /tmp/downloads/manifest.json",
+      pathLayoutOption: undefined,
+    });
+    expect(downloadDialogModel(downloadDialog({ destination: "  " }))).toMatchObject({
+      destinationDescription: undefined,
+    });
     expect(
       downloadDialogModel(
-        downloadDialog({
-          destinationKind: "file",
-        }),
+        downloadDialog({ destination: "/tmp/custom.log", destinationKind: "file" }),
       ),
     ).toMatchObject({
+      destinationDescription: "This object will be saved to the exact file path shown.",
       destinationPlaceholder: "Choose an exact file path",
-      exactFilePathMessage: "This object will be saved to the exact file path shown.",
+      pathLayoutOption: undefined,
       showRememberDefault: false,
     });
   });
@@ -91,6 +114,7 @@ function downloadDialog(overrides: Partial<DownloadDialogState> = {}): DownloadD
     },
     destination: "/tmp/downloads",
     destinationKind: "directory",
+    pathLayout: "selection",
     conflictPolicy: "rename",
     rememberDefault: false,
     alwaysAsk: false,

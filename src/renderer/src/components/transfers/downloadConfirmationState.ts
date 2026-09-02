@@ -41,6 +41,7 @@ export function downloadConfirmationStartRequest(
     prefixes: dialog.prefixes,
     destination,
     destinationKind: dialog.destinationKind,
+    pathLayout: dialog.pathLayout,
     conflictPolicy: dialog.conflictPolicy,
   };
 }

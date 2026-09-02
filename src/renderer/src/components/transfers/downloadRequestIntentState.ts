@@ -1,3 +1,4 @@
+import { downloadSelectionRoot } from "../../../../shared/modelLocalPaths.js";
 import type { DownloadRequest } from "../../../../shared/types.js";
 import type { DialogSource } from "../../state/dialogSources.js";
 import type { DownloadDialogState } from "../../state/dialogState.js";
@@ -38,7 +39,11 @@ export function initialDownloadRequestIntent({
       kind: "check-target",
       optionsDialog,
       startRequest: defaultDownloadStartRequest(selection, source, defaultDestination),
-      targetPath: localDownloadPath(defaultDestination, singleKey!),
+      targetPath: localDownloadPath(
+        defaultDestination,
+        singleKey!,
+        downloadSelectionRoot(selection.keys, selection.prefixes),
+      ),
     };
   }
   return {
@@ -64,6 +69,7 @@ export function defaultDownloadStartRequest(
     prefixes: selection.prefixes,
     destination: defaultDestination,
     destinationKind: "directory",
+    pathLayout: "selection",
     conflictPolicy: "ask",
   };
 }
@@ -86,6 +92,7 @@ export function downloadDialogState({
     source,
     destination: defaultDestination,
     destinationKind: "directory",
+    pathLayout: "selection",
     conflictPolicy: "rename",
     rememberDefault: !defaultDestination,
     alwaysAsk,

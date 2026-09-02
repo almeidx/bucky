@@ -153,7 +153,7 @@ describe("download request flow", () => {
       await waitFor(() => expect(api.chooseDirectory).toHaveBeenCalledWith(undefined));
       expect(within(dialog).getByRole("button", { name: "Choosing folder" })).toBeDisabled();
       expect(within(dialog).getByLabelText("Download destination")).toBeDisabled();
-      expect(within(dialog).getByLabelText("Local conflict policy")).toBeDisabled();
+      expect(within(dialog).getByLabelText("If a file already exists")).toBeDisabled();
       expect(
         within(dialog).getByRole("checkbox", { name: "Always ask before downloads" }),
       ).toHaveAttribute("aria-disabled", "true");
@@ -170,7 +170,7 @@ describe("download request flow", () => {
       const restoredBrowse = within(dialog).getByRole("button", { name: "Browse" });
       await waitFor(() => expect(restoredBrowse).toHaveFocus());
       expect(within(dialog).getByLabelText("Download destination")).toHaveValue("");
-      expect(within(dialog).getByLabelText("Local conflict policy")).toHaveValue("rename");
+      expect(within(dialog).getByLabelText("If a file already exists")).toHaveValue("rename");
       expect(api.startDownload).not.toHaveBeenCalled();
     });
 
@@ -187,7 +187,7 @@ describe("download request flow", () => {
       await expectNoUnhandledRejection(async () => {
         const dialog = await openManifestDownloadDialog(user);
         await chooseDownloadDestination(user);
-        await user.selectOptions(screen.getByLabelText("Local conflict policy"), "overwrite");
+        await user.selectOptions(screen.getByLabelText("If a file already exists"), "overwrite");
         await submitDownload(user);
 
         await expectManifestDownloadStarted(api, {
@@ -214,7 +214,7 @@ describe("download request flow", () => {
       await user.click(
         screen.getByRole("checkbox", { name: "Remember as default download directory" }),
       );
-      await user.selectOptions(screen.getByLabelText("Local conflict policy"), "overwrite");
+      await user.selectOptions(screen.getByLabelText("If a file already exists"), "overwrite");
       await submitDownload(user);
 
       await expectManifestDownloadStarted(api, {
@@ -326,9 +326,7 @@ describe("download request flow", () => {
         ),
       );
       await user.click(screen.getByLabelText("Download"));
-      expect(
-        await screen.findByText(/the total is still being discovered until enumeration finishes/u),
-      ).toBeInTheDocument();
+      expect(await screen.findByText("2 files and 1 folder")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Save as file" })).not.toBeInTheDocument();
       await user.click(await screen.findByRole("button", { name: "Browse" }));
       await user.click(screen.getByLabelText("Start download"));
@@ -341,6 +339,7 @@ describe("download request flow", () => {
           prefixes: ["configs/"],
           destination: "/tmp/bucky-downloads",
           destinationKind: "directory",
+          pathLayout: "selection",
           conflictPolicy: "rename",
         }),
       );

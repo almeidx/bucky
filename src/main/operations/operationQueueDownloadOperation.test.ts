@@ -125,6 +125,80 @@ describe("operationQueue download operation", () => {
     );
   });
 
+  it("drops the parent path of a single nested object", async () => {
+    const root = await makeRoot();
+    const adapter = makeAdapter(bundling(helloSend()));
+    const queue = new OperationQueue(adapter, makeLogger());
+
+    const report = await queue.startDownload({
+      connectionId,
+      bucket: "bucket",
+      keys: ["configs/nested/hello.txt"],
+      prefixes: [],
+      destination: root,
+      conflictPolicy: "overwrite",
+    });
+
+    await waitForReport(queue, report.id);
+
+    expect(await readFile(join(root, "hello.txt"), "utf8")).toBe("hello");
+    expect(queue.transfers[0]).toEqual(
+      expect.objectContaining({ destination: join(root, "hello.txt"), status: "succeeded" }),
+    );
+  });
+
+  it("keeps a nested prefix folder while dropping its ancestors", async () => {
+    const root = await makeRoot();
+    const adapter = makeAdapter({
+      ...bundling(helloSend()),
+      listObjectsRecursive: vi.fn(async function* () {
+        yield { key: "backups/configs/nested/hello.txt" };
+      }),
+    });
+    const queue = new OperationQueue(adapter, makeLogger());
+
+    const report = await queue.startDownload({
+      connectionId,
+      bucket: "bucket",
+      keys: [],
+      prefixes: ["backups/configs/"],
+      destination: root,
+      conflictPolicy: "overwrite",
+    });
+
+    await waitForReport(queue, report.id);
+
+    expect(await readFile(join(root, "configs", "nested", "hello.txt"), "utf8")).toBe("hello");
+    await expect(readFile(join(root, "backups"), "utf8")).rejects.toThrow("ENOENT");
+  });
+
+  it("recreates the full bucket path when the request asks for the bucket layout", async () => {
+    const root = await makeRoot();
+    const adapter = makeAdapter({
+      ...bundling(helloSend()),
+      listObjectsRecursive: vi.fn(async function* () {
+        yield { key: "backups/configs/nested/hello.txt" };
+      }),
+    });
+    const queue = new OperationQueue(adapter, makeLogger());
+
+    const report = await queue.startDownload({
+      connectionId,
+      bucket: "bucket",
+      keys: [],
+      prefixes: ["backups/configs/"],
+      destination: root,
+      pathLayout: "bucket",
+      conflictPolicy: "overwrite",
+    });
+
+    await waitForReport(queue, report.id);
+
+    expect(await readFile(join(root, "backups", "configs", "nested", "hello.txt"), "utf8")).toBe(
+      "hello",
+    );
+  });
+
   it("skips recursive download rows outside the requested prefix", async () => {
     const root = await makeRoot();
     const send = helloSend();

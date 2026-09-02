@@ -57,6 +57,7 @@ function downloadDialog(overrides: Partial<DownloadDialogState> = {}): DownloadD
     prefixes: [],
     destination: "",
     destinationKind: "directory",
+    pathLayout: "selection",
     conflictPolicy: "rename",
     rememberDefault: true,
     alwaysAsk: false,

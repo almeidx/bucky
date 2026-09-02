@@ -116,6 +116,7 @@ describe("downloadConfirmationState", () => {
       destination: "/tmp/manifest.json",
       destinationKind: "file",
       keys: ["manifest.json"],
+      pathLayout: "selection",
       prefixes: ["configs/"],
     });
   });
@@ -138,6 +139,7 @@ function downloadDialog(overrides: Partial<DownloadDialogState> = {}): DownloadD
     destinationKind: "directory",
     keys: ["manifest.json"],
     kind: "download",
+    pathLayout: "selection",
     prefixes: [],
     rememberDefault: false,
     source,

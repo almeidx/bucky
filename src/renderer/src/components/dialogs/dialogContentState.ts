@@ -1,21 +1,27 @@
-import type { ConflictPolicy, DownloadRequest } from "../../../../shared/types.js";
+import { downloadSelectionRoot } from "../../../../shared/modelLocalPaths.js";
+import type { DownloadRequest } from "../../../../shared/types.js";
+import { pluralize } from "../../formatters.js";
 import type { DownloadDialogState } from "../../state/dialogStore.js";
+import { localDownloadPath } from "../transfers/downloadPathHelpers.js";
 
 export type DownloadDestinationKind = NonNullable<DownloadRequest["destinationKind"]>;
-export type DownloadConflictPolicy = Exclude<ConflictPolicy, "ask">;
+export type DownloadConflictPolicy = DownloadDialogState["conflictPolicy"];
 
 export interface DownloadConflictPolicyOption {
   label: string;
   value: DownloadConflictPolicy;
 }
 
+export interface DownloadPathLayoutOption {
+  description: string;
+  label: string;
+}
+
 export interface DownloadDialogModel {
   conflictPolicyOptions: DownloadConflictPolicyOption[];
+  destinationDescription?: string;
   destinationPlaceholder: string;
-  exactFilePathMessage?: string;
-  hasSingleObjectSelection: boolean;
-  prefixDiscoveryMessage?: string;
-  prefixCount: number;
+  pathLayoutOption?: DownloadPathLayoutOption;
   showRememberDefault: boolean;
   showSaveAsFileButton: boolean;
   startButton: {
@@ -23,42 +29,72 @@ export interface DownloadDialogModel {
     label: string;
   };
   summary: string;
-  selectedItemCount: number;
 }
 
 export function downloadDialogModel(dialog: DownloadDialogState): DownloadDialogModel {
-  const selectedItemCount = dialog.keys.length + dialog.prefixes.length;
-  const prefixCount = dialog.prefixes.length;
-  const hasSingleObjectSelection = dialog.keys.length === 1 && prefixCount === 0;
+  const hasSingleObjectSelection = dialog.keys.length === 1 && dialog.prefixes.length === 0;
+  const isDirectoryDestination = dialog.destinationKind === "directory";
+  const selectionRoot = downloadSelectionRoot(dialog.keys, dialog.prefixes);
 
   return {
     conflictPolicyOptions: [
-      { value: "rename", label: "Rename conflicting files" },
-      { value: "overwrite", label: "Overwrite conflicting files" },
-      { value: "skip", label: "Skip conflicting files" },
-      { value: "cancel", label: "Cancel conflicting files" },
+      { value: "rename", label: "Keep both" },
+      { value: "overwrite", label: "Overwrite" },
+      { value: "skip", label: "Skip" },
     ],
-    destinationPlaceholder:
-      dialog.destinationKind === "file"
-        ? "Choose an exact file path"
-        : "Choose a download directory",
-    exactFilePathMessage:
-      dialog.destinationKind === "file" && dialog.destination.trim()
-        ? "This object will be saved to the exact file path shown."
+    destinationDescription: downloadDestinationDescription(dialog, selectionRoot),
+    destinationPlaceholder: isDirectoryDestination
+      ? "Choose a download folder"
+      : "Choose an exact file path",
+    pathLayoutOption:
+      isDirectoryDestination && selectionRoot
+        ? {
+            description: `Recreates ${selectionRoot} inside the destination.`,
+            label: "Keep the full path from the bucket root",
+          }
         : undefined,
-    hasSingleObjectSelection,
-    prefixDiscoveryMessage:
-      prefixCount > 0
-        ? "Prefix objects are discovered as the download runs; the total is still being discovered until enumeration finishes."
-        : undefined,
-    prefixCount,
-    showRememberDefault: dialog.destinationKind === "directory",
+    showRememberDefault: isDirectoryDestination,
     showSaveAsFileButton: hasSingleObjectSelection,
     startButton: {
       ariaLabel: "Start download",
       label: "Start",
     },
-    summary: `${selectedItemCount} selected item(s). Prefix downloads preserve the directory tree under the destination.`,
-    selectedItemCount,
+    summary: downloadSelectionSummary(dialog.keys.length, dialog.prefixes.length),
   };
+}
+
+function downloadSelectionSummary(fileCount: number, folderCount: number): string {
+  const parts: string[] = [];
+  if (fileCount > 0) {
+    parts.push(pluralize(fileCount, "file"));
+  }
+  if (folderCount > 0) {
+    parts.push(pluralize(folderCount, "folder"));
+  }
+  return parts.join(" and ");
+}
+
+function downloadDestinationDescription(
+  dialog: DownloadDialogState,
+  selectionRoot: string,
+): string | undefined {
+  const destination = dialog.destination.trim();
+  if (!destination) {
+    return undefined;
+  }
+  if (dialog.destinationKind === "file") {
+    return "This object will be saved to the exact file path shown.";
+  }
+  const stripPrefix = dialog.pathLayout === "bucket" ? "" : selectionRoot;
+  const [singleKey] = dialog.keys;
+  if (singleKey !== undefined && dialog.keys.length === 1 && dialog.prefixes.length === 0) {
+    return `Saves as ${localDownloadPath(destination, singleKey, stripPrefix)}`;
+  }
+  const [singlePrefix] = dialog.prefixes;
+  if (singlePrefix !== undefined && dialog.prefixes.length === 1 && dialog.keys.length === 0) {
+    return `Saves into ${localDownloadPath(destination, singlePrefix, stripPrefix)}/`;
+  }
+  return dialog.pathLayout === "bucket"
+    ? "Recreates each item's full bucket path inside this folder."
+    : "Files are saved into this folder; folders keep their contents.";
 }

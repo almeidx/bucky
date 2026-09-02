@@ -1,6 +1,7 @@
 import type { estimateLoadAll } from "../../../shared/modelPlans.js";
 import type {
   ConflictPolicy,
+  DownloadPathLayout,
   DownloadRequest,
   LocalUploadEntry,
   SortColumn,
@@ -70,7 +71,8 @@ export type DownloadDialogState = DialogFeedbackState & {
   source: DialogSource;
   destination: string;
   destinationKind: NonNullable<DownloadRequest["destinationKind"]>;
-  conflictPolicy: Exclude<ConflictPolicy, "ask">;
+  pathLayout: DownloadPathLayout;
+  conflictPolicy: Exclude<ConflictPolicy, "ask" | "cancel">;
   rememberDefault: boolean;
   alwaysAsk: boolean;
 };

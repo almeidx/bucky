@@ -89,7 +89,7 @@ describe("object preview fallback flow", () => {
     });
 
     const destination = await screen.findByLabelText("Download destination");
-    expect(screen.getByText(/1 selected item\(s\)/u)).toBeInTheDocument();
+    expect(screen.getByText("1 file")).toBeInTheDocument();
     expect(api.startDownload).not.toHaveBeenCalled();
     await user.clear(destination);
     await user.type(destination, "/tmp/preview-target");

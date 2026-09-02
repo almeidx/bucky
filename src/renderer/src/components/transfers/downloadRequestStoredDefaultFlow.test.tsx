@@ -90,6 +90,7 @@ describe("download request stored-default flow", () => {
         prefixes: [],
         destination: defaultDownloadDirectory,
         destinationKind: "directory",
+        pathLayout: "selection",
         conflictPolicy: "ask",
       }),
     );
@@ -109,10 +110,10 @@ describe("download request stored-default flow", () => {
     expect(await screen.findByLabelText("Download destination")).toHaveValue(
       "/tmp/default-downloads",
     );
-    expect(screen.getByLabelText("Local conflict policy")).toHaveValue("rename");
+    expect(screen.getByLabelText("If a file already exists")).toHaveValue("rename");
     expect(api.startDownload).not.toHaveBeenCalled();
 
-    await user.selectOptions(screen.getByLabelText("Local conflict policy"), "skip");
+    await user.selectOptions(screen.getByLabelText("If a file already exists"), "skip");
     await user.click(screen.getByLabelText("Start download"));
 
     await waitFor(() =>
@@ -123,6 +124,7 @@ describe("download request stored-default flow", () => {
         prefixes: [],
         destination: "/tmp/default-downloads",
         destinationKind: "directory",
+        pathLayout: "selection",
         conflictPolicy: "skip",
       }),
     );
@@ -149,13 +151,11 @@ describe("download request stored-default flow", () => {
     expect(await screen.findByLabelText("Download destination")).toHaveValue(
       "/tmp/default-downloads",
     );
-    expect(
-      screen.getByText(/the total is still being discovered until enumeration finishes/u),
-    ).toBeInTheDocument();
+    expect(screen.getByText("2 files and 1 folder")).toBeInTheDocument();
     expect(api.localPathExists).not.toHaveBeenCalled();
     expect(api.startDownload).not.toHaveBeenCalled();
 
-    await user.selectOptions(screen.getByLabelText("Local conflict policy"), "skip");
+    await user.selectOptions(screen.getByLabelText("If a file already exists"), "skip");
     await user.click(screen.getByLabelText("Start download"));
 
     await waitFor(() =>
@@ -166,6 +166,7 @@ describe("download request stored-default flow", () => {
         prefixes: ["configs/"],
         destination: "/tmp/default-downloads",
         destinationKind: "directory",
+        pathLayout: "selection",
         conflictPolicy: "skip",
       }),
     );
@@ -190,7 +191,7 @@ describe("download request stored-default flow", () => {
     expect(api.startDownload).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("checkbox", { name: "Always ask before downloads" }));
-    await user.selectOptions(screen.getByLabelText("Local conflict policy"), "skip");
+    await user.selectOptions(screen.getByLabelText("If a file already exists"), "skip");
     await user.click(screen.getByLabelText("Start download"));
 
     await waitFor(() =>
@@ -204,6 +205,7 @@ describe("download request stored-default flow", () => {
         prefixes: [],
         destination: "/tmp/default-downloads",
         destinationKind: "directory",
+        pathLayout: "selection",
         conflictPolicy: "skip",
       }),
     );
@@ -233,7 +235,7 @@ describe("download request stored-default flow", () => {
         "Download target check failed: Path probe unavailable.",
       );
       expect(screen.getByLabelText("Download destination")).toHaveValue("/tmp/default-downloads");
-      expect(screen.getByLabelText("Local conflict policy")).toHaveValue("rename");
+      expect(screen.getByLabelText("If a file already exists")).toHaveValue("rename");
       expect(screen.getByLabelText("Download destination")).toHaveFocus();
       expect(api.startDownload).not.toHaveBeenCalled();
     });
@@ -266,6 +268,7 @@ describe("download request stored-default flow", () => {
           prefixes: [],
           destination: "/tmp/default-downloads",
           destinationKind: "directory",
+          pathLayout: "selection",
           conflictPolicy: "ask",
         }),
       );

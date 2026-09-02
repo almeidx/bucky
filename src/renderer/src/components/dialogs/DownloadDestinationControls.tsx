@@ -19,7 +19,7 @@ interface DownloadDestinationControlsProps {
   form: DownloadDialogFormApi;
   model: Pick<
     DownloadDialogModel,
-    "destinationPlaceholder" | "exactFilePathMessage" | "showSaveAsFileButton"
+    "destinationDescription" | "destinationPlaceholder" | "showSaveAsFileButton"
   >;
   chooseDestination(): void | Promise<void>;
   chooseFileDestination(): void | Promise<void>;
@@ -43,7 +43,7 @@ export function DownloadDestinationControls({
           <InputGroup data-disabled={disabled || undefined}>
             <InputGroupInput
               aria-describedby={
-                model.exactFilePathMessage ? DOWNLOAD_DESTINATION_DESCRIPTION_ID : undefined
+                model.destinationDescription ? DOWNLOAD_DESTINATION_DESCRIPTION_ID : undefined
               }
               id="download-destination"
               disabled={disabled}
@@ -84,9 +84,9 @@ export function DownloadDestinationControls({
               )}
             </InputGroupAddon>
           </InputGroup>
-          {model.exactFilePathMessage && (
+          {model.destinationDescription && (
             <FieldDescription id={DOWNLOAD_DESTINATION_DESCRIPTION_ID}>
-              {model.exactFilePathMessage}
+              {model.destinationDescription}
             </FieldDescription>
           )}
         </Field>

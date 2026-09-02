@@ -11,6 +11,7 @@ import { DialogFormFooter } from "./DialogFormFooter.js";
 import { DialogFormHeaderGroup } from "./DialogFormHeaderGroup.js";
 import { DownloadDestinationControls } from "./DownloadDestinationControls.js";
 import { DownloadOptionsControls } from "./DownloadOptionsControls.js";
+import type { DownloadPathLayout } from "../../../../shared/types.js";
 import type { DownloadConflictPolicy, DownloadDialogModel } from "./dialogContentState.js";
 import { useDownloadDialogForm } from "./useDownloadDialogForm.js";
 import { useDownloadAttempt } from "../../state/requestLifecycleStore.js";
@@ -25,6 +26,7 @@ export function DownloadDialog({
   destination,
   error,
   model,
+  pathLayout,
   rememberDefault,
   chooseDestination,
   chooseFileDestination,
@@ -32,6 +34,7 @@ export function DownloadDialog({
   onAlwaysAskChange,
   onConflictPolicyChange,
   onDestinationChange,
+  onPathLayoutChange,
   onRememberDefaultChange,
 }: {
   alwaysAsk: boolean;
@@ -39,6 +42,7 @@ export function DownloadDialog({
   destination: string;
   error?: string;
   model: DownloadDialogModel;
+  pathLayout: DownloadPathLayout;
   rememberDefault: boolean;
   chooseDestination(): void | Promise<void>;
   chooseFileDestination(): void | Promise<void>;
@@ -46,11 +50,12 @@ export function DownloadDialog({
   onAlwaysAskChange(alwaysAsk: boolean): void;
   onConflictPolicyChange(policy: DownloadConflictPolicy): void;
   onDestinationChange(destination: string): void;
+  onPathLayoutChange(pathLayout: DownloadPathLayout): void;
   onRememberDefaultChange(rememberDefault: boolean): void;
 }): ReactElement {
   const form = useDownloadDialogForm({
     confirmDownload,
-    dialog: { alwaysAsk, conflictPolicy, destination, rememberDefault },
+    dialog: { alwaysAsk, conflictPolicy, destination, pathLayout, rememberDefault },
   });
   const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
   const downloadAttempt = useDownloadAttempt();
@@ -84,10 +89,7 @@ export function DownloadDialog({
       <DialogFormHeaderGroup error={error}>
         <DialogHeader>
           <DialogTitle>Download</DialogTitle>
-          <DialogDescription>
-            {model.summary}
-            {model.prefixDiscoveryMessage && ` ${model.prefixDiscoveryMessage}`}
-          </DialogDescription>
+          <DialogDescription>{model.summary}</DialogDescription>
         </DialogHeader>
       </DialogFormHeaderGroup>
       <form.Subscribe selector={(state) => [state.canSubmit, state.isSubmitting] as const}>
@@ -110,6 +112,7 @@ export function DownloadDialog({
                   model={model}
                   onAlwaysAskChange={onAlwaysAskChange}
                   onConflictPolicyChange={onConflictPolicyChange}
+                  onPathLayoutChange={onPathLayoutChange}
                   onRememberDefaultChange={onRememberDefaultChange}
                 />
               </FieldGroup>

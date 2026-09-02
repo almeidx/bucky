@@ -60,6 +60,7 @@ describe("download request dialog state", () => {
       source,
       destination: "",
       destinationKind: "directory",
+      pathLayout: "selection",
       conflictPolicy: "rename",
       rememberDefault: true,
       alwaysAsk: true,
@@ -74,6 +75,7 @@ describe("download request dialog state", () => {
       source,
       destination: defaultDestination,
       destinationKind: "directory",
+      pathLayout: "selection",
       conflictPolicy: "rename",
       rememberDefault: false,
       alwaysAsk: false,
@@ -165,7 +167,7 @@ describe("download request intent state", () => {
       kind: "check-target",
       optionsDialog: downloadOptionsDialogState(selection, source, defaultDestinationWithSlash),
       startRequest: defaultDownloadStartRequest(selection, source, defaultDestinationWithSlash),
-      targetPath: "/tmp/default-downloads/logs/app.log",
+      targetPath: "/tmp/default-downloads/app.log",
     });
     expect(defaultDownloadStartRequest(selection, source, defaultDestinationWithSlash)).toEqual({
       connectionId,
@@ -174,6 +176,7 @@ describe("download request intent state", () => {
       prefixes: [],
       destination: defaultDestinationWithSlash,
       destinationKind: "directory",
+      pathLayout: "selection",
       conflictPolicy: "ask",
     });
   });

@@ -16,7 +16,7 @@ describe("object operation dialog download flow", () => {
     await waitFor(() => expect(screen.getByLabelText("Download destination")).toHaveFocus());
     expect(screen.getByRole("button", { name: "Cancel" })).not.toHaveFocus();
     await user.click(screen.getByRole("button", { name: "Browse" }));
-    await user.selectOptions(screen.getByLabelText("Local conflict policy"), "overwrite");
+    await user.selectOptions(screen.getByLabelText("If a file already exists"), "overwrite");
     await user.click(screen.getByLabelText("Start download"));
 
     await waitFor(() =>
@@ -30,6 +30,7 @@ describe("object operation dialog download flow", () => {
         prefixes: [],
         destination: "/tmp/bucky-downloads",
         destinationKind: "directory",
+        pathLayout: "selection",
         conflictPolicy: "overwrite",
       }),
     );

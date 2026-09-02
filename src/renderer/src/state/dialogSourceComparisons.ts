@@ -53,6 +53,7 @@ export function isSameDownloadDialog(dialog: DialogState, expected: DownloadDial
     areStringArraysEqual(dialog.prefixes, expected.prefixes) &&
     dialog.destination === expected.destination &&
     dialog.destinationKind === expected.destinationKind &&
+    dialog.pathLayout === expected.pathLayout &&
     dialog.conflictPolicy === expected.conflictPolicy &&
     dialog.rememberDefault === expected.rememberDefault &&
     dialog.alwaysAsk === expected.alwaysAsk

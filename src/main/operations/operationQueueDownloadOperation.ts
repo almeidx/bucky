@@ -1,3 +1,4 @@
+import { downloadSelectionRoot } from "../../shared/modelLocalPaths.js";
 import type { DownloadRequest, OperationReport } from "../../shared/types.js";
 import {
   createDownloadOperationProgressState,
@@ -34,6 +35,8 @@ export async function runDownloadOperation(
     ) {
       throw new Error("Exact file destinations are only valid for a single object download.");
     }
+    const stripPrefix =
+      request.pathLayout === "bucket" ? "" : downloadSelectionRoot(request.keys, request.prefixes);
     const progress = createDownloadOperationProgressState(request);
     const updateProgress = () => {
       updateDownloadOperationProgress(host, report, progress);
@@ -51,7 +54,7 @@ export async function runDownloadOperation(
           request,
           key,
           destination,
-          "",
+          stripPrefix,
           signal,
           updateProgress,
         ),
@@ -89,7 +92,7 @@ export async function runDownloadOperation(
             request,
             object.key,
             destination,
-            "",
+            stripPrefix,
             signal,
             updateProgress,
           ),
