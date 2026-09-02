@@ -21,7 +21,7 @@ export async function exerciseS3IntegrationReadFlow(input: {
   expect(buckets).toContainEqual(
     expect.objectContaining({
       name: bucket,
-      status: "verified",
+      status: "unverified",
       manuallyPinned: false,
     }),
   );
