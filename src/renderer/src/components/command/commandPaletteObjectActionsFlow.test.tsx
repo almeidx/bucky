@@ -79,6 +79,7 @@ describe("command palette object actions flow", () => {
         prefixes: [],
         destination: "/tmp/default-downloads",
         destinationKind: "directory",
+        pathLayout: "selection",
         conflictPolicy: "ask",
       }),
     );

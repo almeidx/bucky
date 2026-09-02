@@ -44,6 +44,7 @@ describe("downloadConfirmationRunner", () => {
       prefixes: [],
       destination: "/tmp/downloads",
       destinationKind: "directory",
+      pathLayout: "selection",
       conflictPolicy: "rename",
     });
     expect(harness.staleGuards.closeStaleDownloadDialog).toHaveBeenCalledWith(dialog.source);
@@ -224,6 +225,7 @@ describe("downloadConfirmationRunner", () => {
         prefixes: [],
         destination: "/tmp/picked-directory",
         destinationKind: "directory",
+        pathLayout: "selection",
         conflictPolicy: "rename",
       });
     });

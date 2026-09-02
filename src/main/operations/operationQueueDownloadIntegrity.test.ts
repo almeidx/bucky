@@ -1,7 +1,7 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { Readable } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
 import { OperationQueue } from "./operationQueue.js";
@@ -104,8 +104,8 @@ async function runDownload(
     await assert({
       root,
       key,
-      destination: join(root, key),
-      partPath: join(root, `${key}.part`),
+      destination: join(root, basename(key)),
+      partPath: join(root, `${basename(key)}.part`),
       queue,
       registry,
       send,

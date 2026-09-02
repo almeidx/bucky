@@ -432,6 +432,8 @@ export interface CreateObjectRequest {
   conflictPolicy: "cancel";
 }
 
+export type DownloadPathLayout = "selection" | "bucket";
+
 export interface DownloadRequest {
   connectionId: ConnectionId;
   bucket: string;
@@ -439,6 +441,7 @@ export interface DownloadRequest {
   prefixes: string[];
   destination?: string;
   destinationKind?: "directory" | "file";
+  pathLayout?: DownloadPathLayout;
   conflictPolicy: ConflictPolicy;
 }
 

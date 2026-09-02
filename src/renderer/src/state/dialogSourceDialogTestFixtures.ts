@@ -22,6 +22,7 @@ export function downloadDialog(patch: Partial<DownloadDialogState> = {}): Downlo
     source,
     destination: "/tmp/downloads",
     destinationKind: "directory",
+    pathLayout: "selection",
     conflictPolicy: "rename",
     rememberDefault: false,
     alwaysAsk: false,

@@ -237,7 +237,10 @@ describe("download request stale guard flow", () => {
       await user.click(screen.getByLabelText("Download"));
       const dialog = await screen.findByRole("dialog", { name: "Download" });
       await user.click(within(dialog).getByRole("button", { name: "Browse" }));
-      await user.selectOptions(within(dialog).getByLabelText("Local conflict policy"), "overwrite");
+      await user.selectOptions(
+        within(dialog).getByLabelText("If a file already exists"),
+        "overwrite",
+      );
       await user.click(within(dialog).getByLabelText("Start download"));
 
       await waitFor(() =>
@@ -248,6 +251,7 @@ describe("download request stale guard flow", () => {
           prefixes: [],
           destination: "/tmp/bucky-downloads",
           destinationKind: "directory",
+          pathLayout: "selection",
           conflictPolicy: "overwrite",
         }),
       );

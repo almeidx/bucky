@@ -222,8 +222,14 @@ describe("operationQueue download local targets operation", () => {
   it.each([
     {
       key: "prefix/NUL.txt",
-      localPath: ["prefix", "_"],
-      name: "sanitizes reserved local path names while preserving the prefix tree",
+      localPath: ["_"],
+      name: "sanitizes reserved local path names after dropping the parent path",
+    },
+    {
+      key: "prefix/nested/NUL.txt",
+      localPath: ["prefix", "nested", "_"],
+      name: "sanitizes reserved local path names while keeping the bucket layout",
+      pathLayout: "bucket" as const,
     },
     {
       key: "/",
@@ -239,6 +245,7 @@ describe("operationQueue download local targets operation", () => {
       keys: [row.key],
       prefixes: [],
       destination: root,
+      pathLayout: row.pathLayout,
       conflictPolicy: "overwrite",
     });
     await waitForReport(queue, report.id);

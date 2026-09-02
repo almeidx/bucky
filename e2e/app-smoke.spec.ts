@@ -113,8 +113,8 @@ test("boots the Electron explorer shell with the preload bridge and renderer", a
       downloadDialog.getByRole("heading", { exact: true, name: "Download" }),
     ).toBeVisible();
     await expect(downloadDialog.getByLabel("Start download")).toBeVisible();
-    await downloadDialog.getByLabel("Local conflict policy").selectOption("overwrite");
-    await expect(downloadDialog.getByLabel("Local conflict policy")).toHaveValue("overwrite");
+    await downloadDialog.getByLabel("If a file already exists").selectOption("overwrite");
+    await expect(downloadDialog.getByLabel("If a file already exists")).toHaveValue("overwrite");
     const alwaysAskBeforeDownloads = downloadDialog.getByRole("checkbox", {
       name: "Always ask before downloads",
     });

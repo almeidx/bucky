@@ -352,6 +352,7 @@ describe("object selection transfer flow", () => {
         prefixes: [],
         destination: "/tmp/default-downloads",
         destinationKind: "directory",
+        pathLayout: "selection",
         conflictPolicy: "ask",
       }),
     );
@@ -368,7 +369,7 @@ describe("object selection transfer flow", () => {
     expect(await screen.findByLabelText("Download destination")).toHaveValue(
       "/tmp/default-downloads",
     );
-    expect(screen.getByLabelText("Local conflict policy")).toHaveValue("rename");
+    expect(screen.getByLabelText("If a file already exists")).toHaveValue("rename");
     expect(api.localPathExists).not.toHaveBeenCalled();
     expect(api.startDownload).not.toHaveBeenCalled();
   });

@@ -219,6 +219,16 @@ describe("operation queue transfer input normalization", () => {
     });
   });
 
+  it("normalizes explicit download path layouts", () => {
+    expect(normalizeDownloadInput({ ...validDownload, pathLayout: "bucket" })).toEqual(
+      expect.objectContaining({ pathLayout: "bucket" }),
+    );
+    expect(normalizeDownloadInput({ ...validDownload, pathLayout: "selection" })).toEqual(
+      expect.objectContaining({ pathLayout: "selection" }),
+    );
+    expect(normalizeDownloadInput(validDownload)).not.toHaveProperty("pathLayout");
+  });
+
   it.each([
     { input: undefined, message: "Download input must be an object" },
     { input: { ...validDownload, connectionId: 123 }, message: "Connection id must be a string" },
@@ -251,6 +261,10 @@ describe("operation queue transfer input normalization", () => {
     {
       input: { ...validDownload, destinationKind: "archive" },
       message: "Download destination kind is invalid",
+    },
+    {
+      input: { ...validDownload, pathLayout: "flat" },
+      message: "Download path layout is invalid",
     },
     {
       input: { ...validDownload, conflictPolicy: "replace" },

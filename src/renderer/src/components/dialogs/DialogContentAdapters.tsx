@@ -126,7 +126,9 @@ export function UploadDialogAdapter({
       confirmUpload={confirmUpload}
       onConflictPolicyChange={(conflictPolicy) =>
         setDialog((current) =>
-          isSameUploadDialog(current, dialog) ? { ...current, conflictPolicy } : current,
+          current.kind === "upload" && isSameUploadDialog(current, dialog)
+            ? { ...current, conflictPolicy }
+            : current,
         )
       }
     />

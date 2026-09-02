@@ -28,6 +28,7 @@ export function downloadDialog(overrides: Partial<DownloadDialogState> = {}): Do
     source,
     destination: "",
     destinationKind: "directory",
+    pathLayout: "selection",
     conflictPolicy: "rename",
     rememberDefault: false,
     alwaysAsk: false,

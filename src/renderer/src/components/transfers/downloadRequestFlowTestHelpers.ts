@@ -58,6 +58,7 @@ export async function expectManifestDownloadStarted(
       prefixes: [],
       destination,
       destinationKind: "directory",
+      pathLayout: "selection",
       conflictPolicy,
     }),
   );
@@ -75,6 +76,7 @@ export async function expectManifestFileDownloadStarted(
       prefixes: [],
       destination,
       destinationKind: "file",
+      pathLayout: "selection",
       conflictPolicy: "rename",
     }),
   );

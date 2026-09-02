@@ -7,7 +7,11 @@ import {
   isMultipartEtag,
   isSinglePartMd5Etag,
 } from "./modelIntegrity.js";
-import { localRelativePathForKey, sanitizeLocalPathSegment } from "./modelLocalPaths.js";
+import {
+  downloadSelectionRoot,
+  localRelativePathForKey,
+  sanitizeLocalPathSegment,
+} from "./modelLocalPaths.js";
 import { escapeKeyForDisplay } from "./modelObjectRows.js";
 import { parentPrefixFor } from "./modelPathHelpers.js";
 import { deleteConfirmationPlan, estimateLoadAll } from "./modelPlans.js";
@@ -60,6 +64,18 @@ describe("shared model invariants", () => {
     expect(sanitizeLocalPathSegment(" ..\\nested/path\t ")).toBe("__nested_path_");
     expect(localRelativePathForKey("/")).toEqual(["_"]);
     expect(localRelativePathForKey("prefix/", "prefix/")).toEqual(["_"]);
+  });
+
+  it("roots download selections at the common parent of the selected items", () => {
+    expect(downloadSelectionRoot([], [])).toBe("");
+    expect(downloadSelectionRoot(["manifest.json"], [])).toBe("");
+    expect(downloadSelectionRoot(["logs/2026/app.log"], [])).toBe("logs/2026/");
+    expect(downloadSelectionRoot([], ["logs/2026/"])).toBe("logs/");
+    expect(downloadSelectionRoot(["logs/app.log"], ["logs/2026/"])).toBe("logs/");
+    expect(downloadSelectionRoot(["logs/a.log", "logs/2026/b.log"], [])).toBe("logs/");
+    expect(downloadSelectionRoot(["logs-a/x.log", "logs-b/x.log"], [])).toBe("");
+    expect(downloadSelectionRoot(["a/b/x.log", "a/bc/x.log"], [])).toBe("a/");
+    expect(downloadSelectionRoot(["/"], [])).toBe("");
   });
 
   it("calculates parent prefixes for explorer navigation", () => {

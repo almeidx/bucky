@@ -23,7 +23,7 @@ describe.skipIf(reportIntegrationSkip("MinIO/S3 integration", required))(
       const environment = readS3IntegrationEnvironment();
       const { bucket, customCaBundlePath, multipartCopyThresholdBytes } = environment;
       const scenario = createS3IntegrationScenario();
-      const { prefix, key, crossBucket, uploadPrefix, uploadFileKey, uploadNestedKey } = scenario;
+      const { key, crossBucket, uploadPrefix, uploadFileKey, uploadNestedKey } = scenario;
       const seedClient = await createS3IntegrationSeedClient(environment);
       let root: string | undefined;
       let crossBucketCreated = false;
@@ -61,7 +61,7 @@ describe.skipIf(reportIntegrationSkip("MinIO/S3 integration", required))(
         expect(queue.reports.find((report) => report.id === downloadReport.id)?.status).toBe(
           "succeeded",
         );
-        await expect(readFile(join(downloadRoot, prefix, "manifest.json"), "utf8")).resolves.toBe(
+        await expect(readFile(join(downloadRoot, "manifest.json"), "utf8")).resolves.toBe(
           JSON.stringify({ ok: true }),
         );
 

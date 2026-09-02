@@ -18,7 +18,7 @@ export async function exerciseS3IntegrationResumeFlow(input: {
   scenario: S3IntegrationScenario;
 }): Promise<void> {
   const { adapter, bucket, connectionId, downloadRoot, logger, scenario } = input;
-  const { prefix, resumeDownloadBody, resumeDownloadKey, resumeDownloadPrefix } = scenario;
+  const { resumeDownloadBody, resumeDownloadKey, resumeDownloadPrefix } = scenario;
   const observedDownloadRanges: Array<string | undefined> = [];
   const observedDownloadIfMatches: Array<string | undefined> = [];
   let injectedDownloadFailure = false;
@@ -67,7 +67,7 @@ export async function exerciseS3IntegrationResumeFlow(input: {
   await waitForReport(resumeQueue, failedResumeReport.id);
   const failedResumeTransfer = resumeQueue.transfers[0]!;
   expect(failedResumeTransfer.status).toBe("failed");
-  const resumeFinalPath = join(downloadRoot, prefix, "range-resume.txt");
+  const resumeFinalPath = join(downloadRoot, "range-resume.txt");
   const resumePartPath = `${resumeFinalPath}.part`;
   const failedPart = await readFile(resumePartPath, "utf8");
   expect(["", resumeDownloadPrefix]).toContain(failedPart);

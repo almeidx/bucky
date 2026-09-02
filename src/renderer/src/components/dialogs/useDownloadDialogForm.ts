@@ -6,12 +6,13 @@ export interface DownloadDialogFormValues {
   alwaysAsk: boolean;
   conflictPolicy: DownloadDialogState["conflictPolicy"];
   destination: string;
+  pathLayout: DownloadDialogState["pathLayout"];
   rememberDefault: boolean;
 }
 
 type DownloadDialogFormSource = Pick<
   DownloadDialogState,
-  "alwaysAsk" | "conflictPolicy" | "destination" | "rememberDefault"
+  "alwaysAsk" | "conflictPolicy" | "destination" | "pathLayout" | "rememberDefault"
 >;
 
 interface UseDownloadDialogFormOptions {
@@ -38,6 +39,9 @@ export function useDownloadDialogForm({ confirmDownload, dialog }: UseDownloadDi
     if (form.state.values.destination !== nextValues.destination) {
       form.setFieldValue("destination", nextValues.destination);
     }
+    if (form.state.values.pathLayout !== nextValues.pathLayout) {
+      form.setFieldValue("pathLayout", nextValues.pathLayout);
+    }
     if (form.state.values.rememberDefault !== nextValues.rememberDefault) {
       form.setFieldValue("rememberDefault", nextValues.rememberDefault);
     }
@@ -55,6 +59,7 @@ export function downloadDialogFormValues(
     alwaysAsk: dialog.alwaysAsk,
     conflictPolicy: dialog.conflictPolicy,
     destination: dialog.destination,
+    pathLayout: dialog.pathLayout,
     rememberDefault: dialog.rememberDefault,
   };
 }

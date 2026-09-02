@@ -32,6 +32,7 @@ export function DownloadDialogAdapter({
       destination={dialog.destination}
       error={dialog.error}
       model={model}
+      pathLayout={dialog.pathLayout}
       rememberDefault={dialog.rememberDefault}
       chooseDestination={chooseDownloadDestination}
       chooseFileDestination={chooseDownloadFileDestination}
@@ -45,6 +46,9 @@ export function DownloadDialogAdapter({
       onDestinationChange={(destination) =>
         updateDownloadDialogField(setDialog, dialog, "destination", destination)
       }
+      onPathLayoutChange={(pathLayout) =>
+        updateDownloadDialogField(setDialog, dialog, "pathLayout", pathLayout)
+      }
       onRememberDefaultChange={(rememberDefault) =>
         updateDownloadDialogField(setDialog, dialog, "rememberDefault", rememberDefault)
       }
@@ -54,7 +58,7 @@ export function DownloadDialogAdapter({
 
 export type DownloadDialogFormField = keyof Pick<
   DownloadDialogState,
-  "alwaysAsk" | "conflictPolicy" | "destination" | "rememberDefault"
+  "alwaysAsk" | "conflictPolicy" | "destination" | "pathLayout" | "rememberDefault"
 >;
 
 export function updateDownloadDialogField<K extends DownloadDialogFormField>(
