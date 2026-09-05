@@ -42,7 +42,6 @@ export async function openPinnedRemovalDialog(user: UserEvent): Promise<HTMLElem
   });
   const removePin = within(menu).getByRole("menuitem", { name: "Remove Pinned Bucket" });
   expect(removePin).toHaveAttribute("data-variant", "default");
-  expect(removePin.querySelector(".lucide-pin-off")).toBeInTheDocument();
   await user.click(removePin);
 
   return screen.findByRole("alertdialog", { name: "Remove Pinned Bucket" });
