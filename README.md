@@ -87,6 +87,31 @@ Running a packaged AppImage needs the same `libfuse2`/`libfuse2t64` package note
 | `pnpm run package:appimage`              | Full build + AppImage packaging                                           | `libfuse2`/`libfuse2t64` to run the result      |
 | `pnpm run fmt`                           | `oxfmt --write` + `oxlint --fix` (also formats Markdown/JSON/YAML)        | —                                               |
 
+For a targeted flaky-test investigation, repeat the selected tests without changing CI defaults:
+
+```bash
+pnpm test --project=renderer-mocked src/renderer/src/components/app/AppShell.test.tsx --repeats=20
+# Optionally narrow further with -t 'part of the test name'.
+```
+
+Vitest's `--repeats=20` runs each test once plus 20 repetitions, even when it passes; any failed
+repetition fails the test. A per-test `repeats` option takes precedence. Keep a file filter so this does not repeat
+the entire suite. Repetitions exercise the test hooks, but do not restart the process or replace
+running related files together when investigating shared module state. Preserve the projects'
+isolation settings and fix the cause of a flake instead of hiding it with retries.
+
+For local performance experiments, use a bounded selection with
+`pnpm exec vitest doctor src/shared/ src/renderer/src/components/app/`. Doctor runs multiple
+alternative configurations; its recommendations still need validation against the full suite
+and the renderer isolation rules in [AGENTS.md](AGENTS.md).
+
+Compare repeated local runs with `pnpm test <file-filter> --fsModuleCache` and
+`pnpm test <file-filter> --fsModuleCache=false`, including an untimed cache-priming run.
+The optional filesystem cache lives under `node_modules`; `pnpm exec vitest --clearCache`
+clears it. Vitest invalidates cached transforms for source and lockfile changes, but external
+transform inputs (for example, TypeScript or plugin settings) may need an explicit cache clear.
+Clear it after changing those inputs and when investigating unexpected cached behavior.
+
 `pnpm run test:integration` talks to a real S3-compatible endpoint you point it at:
 
 | Variable                   | Required |
