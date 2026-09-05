@@ -95,7 +95,10 @@ describe("ObjectTableEmptyState", () => {
       "data-variant",
       "icon",
     );
-    expect(emptyState?.querySelector(".lucide-database")).toHaveAttribute("aria-hidden", "true");
+    expect(emptyState?.querySelector('[data-slot="empty-icon"] svg')).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
     expect(screen.queryByRole("button", { name: "Retry refresh" })).not.toBeInTheDocument();
   });
 });

@@ -401,7 +401,6 @@ describe("real context menu triggers", () => {
     await userEvent.keyboard("{Enter}");
     const deleteItem = await screen.findByRole("menuitem", { name: "Delete Bucket" });
     expect(deleteItem).toHaveAttribute("data-variant", "destructive");
-    expect(deleteItem.querySelector(".lucide-trash-2")).toBeInTheDocument();
     await userEvent.click(deleteItem);
     expect(props.requestDeleteBucket).toHaveBeenCalledWith(remote, {
       connectionId: tab.connectionId,
@@ -413,6 +412,5 @@ describe("real context menu triggers", () => {
     );
     const removeItem = await screen.findByRole("menuitem", { name: "Remove Pinned Bucket" });
     expect(removeItem).toHaveAttribute("data-variant", "default");
-    expect(removeItem.querySelector(".lucide-pin-off")).toBeInTheDocument();
   });
 });

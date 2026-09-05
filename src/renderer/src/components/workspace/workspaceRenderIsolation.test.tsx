@@ -1,10 +1,12 @@
 /* @vitest-environment happy-dom */
+// Count committed renders: React may invoke a component and discard its result
+// when bailing out of a state update, without rendering its children.
 // Pins the re-render isolation the workspace gets from subscribing to stores in
 // the components that render them. Before that change every one of these
 // updates went through a single props object at the top of the workspace, so
 // each of them re-rendered every counter below.
 import { act, cleanup, screen } from "@testing-library/react";
-import type { ComponentProps } from "react";
+import { useLayoutEffect, type ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setDialog } from "../../state/dialogStore.js";
 import { setInspector } from "../../state/objectDetailsStore.js";
@@ -41,7 +43,9 @@ vi.mock("./Workspace.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./Workspace.js")>();
   return {
     Workspace: (props: ComponentProps<typeof actual.Workspace>) => {
-      counts.workspace += 1;
+      useLayoutEffect(() => {
+        counts.workspace += 1;
+      });
       return actual.Workspace(props);
     },
   };
@@ -50,7 +54,9 @@ vi.mock("./WorkspaceTopBarSection.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./WorkspaceTopBarSection.js")>();
   return {
     WorkspaceTopBarSection: (props: ComponentProps<typeof actual.WorkspaceTopBarSection>) => {
-      counts.topBar += 1;
+      useLayoutEffect(() => {
+        counts.topBar += 1;
+      });
       return actual.WorkspaceTopBarSection(props);
     },
   };
@@ -59,7 +65,9 @@ vi.mock("./WorkspaceContentGrid.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./WorkspaceContentGrid.js")>();
   return {
     WorkspaceContentGrid: (props: ComponentProps<typeof actual.WorkspaceContentGrid>) => {
-      counts.contentGrid += 1;
+      useLayoutEffect(() => {
+        counts.contentGrid += 1;
+      });
       return actual.WorkspaceContentGrid(props);
     },
   };
@@ -68,7 +76,9 @@ vi.mock("./WorkspaceTransferDrawer.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./WorkspaceTransferDrawer.js")>();
   return {
     WorkspaceTransferDrawer: (props: ComponentProps<typeof actual.WorkspaceTransferDrawer>) => {
-      counts.transferDrawer += 1;
+      useLayoutEffect(() => {
+        counts.transferDrawer += 1;
+      });
       return actual.WorkspaceTransferDrawer(props);
     },
   };
@@ -78,7 +88,9 @@ vi.mock("../chrome/StatusWarningStack.js", async (importOriginal) => {
   return {
     ...actual,
     StatusWarningStack: (props: ComponentProps<typeof actual.StatusWarningStack>) => {
-      counts.statusWarnings += 1;
+      useLayoutEffect(() => {
+        counts.statusWarnings += 1;
+      });
       return actual.StatusWarningStack(props);
     },
   };
@@ -87,7 +99,9 @@ vi.mock("../browser/shell/BrowserPanel.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../browser/shell/BrowserPanel.js")>();
   return {
     BrowserPanel: (props: ComponentProps<typeof actual.BrowserPanel>) => {
-      counts.browserPanel += 1;
+      useLayoutEffect(() => {
+        counts.browserPanel += 1;
+      });
       return actual.BrowserPanel(props);
     },
   };
@@ -96,7 +110,9 @@ vi.mock("../browser/shell/BrowserStatusBar.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../browser/shell/BrowserStatusBar.js")>();
   return {
     BrowserStatusBar: (props: ComponentProps<typeof actual.BrowserStatusBar>) => {
-      counts.statusBar += 1;
+      useLayoutEffect(() => {
+        counts.statusBar += 1;
+      });
       return actual.BrowserStatusBar(props);
     },
   };
@@ -105,7 +121,9 @@ vi.mock("../browser/details/InspectorPanel.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../browser/details/InspectorPanel.js")>();
   return {
     InspectorPanel: (props: ComponentProps<typeof actual.InspectorPanel>) => {
-      counts.inspectorPanel += 1;
+      useLayoutEffect(() => {
+        counts.inspectorPanel += 1;
+      });
       return actual.InspectorPanel(props);
     },
   };
