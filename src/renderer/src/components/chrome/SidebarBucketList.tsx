@@ -44,7 +44,7 @@ export function SidebarBucketList({
       <SidebarMenu aria-hidden="true">
         {["first", "second", "third"].map((key) => (
           <SidebarMenuItem key={key}>
-            <SidebarMenuSkeleton className="h-12" showIcon />
+            <SidebarMenuSkeleton className="h-8" showIcon />
           </SidebarMenuItem>
         ))}
       </SidebarMenu>
@@ -90,7 +90,8 @@ export function SidebarBucketList({
                   onContextMenu={(event) => onBucketContextMenu(sourceBucket, event)}
                   onFocus={() => onBucketFocus(bucket.name)}
                   onKeyDown={openSidebarBucketContextMenuFromKeyboard}
-                  size="lg"
+                  size="default"
+                  title={[bucket.name, description.summary?.text].filter(Boolean).join(" · ")}
                   type="button"
                 >
                   {bucket.opening ? (
@@ -98,16 +99,14 @@ export function SidebarBucketList({
                   ) : (
                     <Folder />
                   )}
-                  <span className="flex min-w-0 flex-1 flex-col items-start">
-                    <span className="w-full truncate" data-bucket-label={bucket.name}>
-                      {bucket.name}
-                    </span>
-                    {description.summary && (
-                      <span className="w-full truncate" id={description.summary.id}>
-                        {description.summary.text}
-                      </span>
-                    )}
+                  <span className="min-w-0 flex-1 truncate" data-bucket-label={bucket.name}>
+                    {bucket.name}
                   </span>
+                  {description.summary && (
+                    <span className="sr-only" id={description.summary.id}>
+                      {description.summary.text}
+                    </span>
+                  )}
                 </SidebarMenuButton>
               )}
             />
