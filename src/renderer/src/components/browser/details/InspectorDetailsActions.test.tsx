@@ -10,6 +10,12 @@ afterEach(() => {
 });
 
 describe("InspectorDetailsActions", () => {
+  it("copies the public URL from the inspector button", async () => {
+    const actions = actionCallbacks();
+    render(<InspectorDetailsActions previewPending={false} {...actions} />);
+    await userEvent.click(screen.getByRole("button", { name: "Copy public URL" }));
+    expect(actions.onCopyPublicUrl).toHaveBeenCalledOnce();
+  });
   it("disables preview while a preview request is pending", async () => {
     const actions = actionCallbacks();
     const user = userEvent.setup();
@@ -30,6 +36,7 @@ function actionCallbacks(): Omit<Parameters<typeof InspectorDetailsActions>[0], 
   return {
     onCopyBucket: vi.fn<() => void>(),
     onCopyRawKey: vi.fn<() => void>(),
+    onCopyPublicUrl: vi.fn<() => void>(),
     onCopyS3Uri: vi.fn<() => void>(),
     onDelete: vi.fn<() => void>(),
     onDownload: vi.fn<() => void>(),

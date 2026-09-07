@@ -1,11 +1,16 @@
 import type { BrowseTabState, ObjectRow } from "../../../shared/types.js";
 import { dialogSourceFromTab } from "../state/dialogSourceFactories.js";
-import { getRendererActiveTab } from "../state/rendererSnapshotStore.js";
+import { getRendererActiveTab, getRendererSnapshot } from "../state/rendererSnapshotStore.js";
 import type { CopyContextSource, DialogSource } from "../state/dialogSources.js";
 import { getInspectorDetails } from "../state/objectDetailsStore.js";
 import type { ObjectPageUpdater } from "../state/objectPageStore.js";
 import { getActiveObjectSelection } from "../state/objectSelectionStoreSelectors.js";
-import { copySelectionLabel, copySelectionText, type CopySelectionKind } from "./clipboardState.js";
+import {
+  copyFailedObjectPage,
+  copySelectionLabel,
+  copySelectionText,
+  type CopySelectionKind,
+} from "./clipboardState.js";
 import { createClipboardWriteAction } from "./clipboardWriteAction.js";
 
 interface ClipboardActionsOptions {
@@ -42,7 +47,18 @@ export function useClipboardActions({
     if (copiedRows.length === 0) {
       return;
     }
-    const text = copySelectionText(kind, copiedRows, copiedSource);
+    const connection = getRendererSnapshot()?.config.connections.find(
+      (candidate) => candidate.id === copiedSource?.connectionId,
+    );
+    let text: string | undefined;
+    try {
+      text = copySelectionText(kind, copiedRows, copiedSource, connection);
+    } catch (error) {
+      setObjectPage((current) =>
+        copyFailedObjectPage(current, copySelectionLabel(kind, copiedRows.length), error),
+      );
+      return;
+    }
     if (text === undefined) {
       return;
     }

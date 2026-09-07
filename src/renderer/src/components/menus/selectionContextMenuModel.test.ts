@@ -26,7 +26,7 @@ describe("selectionContextMenuModel", () => {
     expect(model.singleObject?.key).toBe("manifest.json");
     expect(sectionIds(model)).toEqual([
       ["download", "download-options", "rename", "copy-remote"],
-      ["copy-keys", "copy-uris"],
+      ["copy-keys", "copy-uris", "copy-public-url"],
       ["preview", "tags", "metadata", "presign"],
       ["delete"],
     ]);
@@ -161,6 +161,7 @@ function createHandlers(): SelectionContextMenuActionHandlers {
     onCalculateSize: vi.fn<() => void>(),
     onCopyKeys: vi.fn<() => void>(),
     onCopyRemote: vi.fn<() => void>(),
+    onCopyPublicUrl: vi.fn<() => void>(),
     onCopyUris: vi.fn<() => void>(),
     onDelete: vi.fn<() => void>(),
     onDownload: vi.fn<() => void>(),

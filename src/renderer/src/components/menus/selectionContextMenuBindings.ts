@@ -27,6 +27,7 @@ export function bindSelectionContextMenuActions(
   return {
     onCopyKeys: () => run((menu) => void copySelection("key", menu.rows, menu.source)),
     onCopyRemote: () => run((menu) => openCopyDialog(menu.rows, menu.source)),
+    onCopyPublicUrl: () => run((menu) => void copySelection("public-url", menu.rows, menu.source)),
     onCopyUris: () => run((menu) => void copySelection("uri", menu.rows, menu.source)),
     onCalculateSize: () =>
       run((menu) => {

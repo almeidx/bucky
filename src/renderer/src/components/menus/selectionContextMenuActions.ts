@@ -4,6 +4,7 @@ export interface SelectionContextMenuActionHandlers {
   onCopyKeys(): void;
   onCopyRemote(): void;
   onCopyUris(): void;
+  onCopyPublicUrl(): void;
   onCalculateSize(): void;
   onDelete(): void;
   onDownload(): void;
@@ -37,6 +38,8 @@ export function selectionContextMenuAction(
       return actions.onDelete;
     case "copy-keys":
       return actions.onCopyKeys;
+    case "copy-public-url":
+      return actions.onCopyPublicUrl;
     case "copy-uris":
       return actions.onCopyUris;
     case "preview":

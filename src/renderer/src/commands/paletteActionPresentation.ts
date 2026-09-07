@@ -35,6 +35,7 @@ const SELECTION_ACTIONS = new Set([
   "download-options",
   "copy-key",
   "copy-uri",
+  "copy-public-url",
   "copy-selection",
   "calculate-folder-size",
   "delete-selection",
@@ -49,12 +50,14 @@ const ACTION_DESCRIPTIONS: Readonly<Partial<Record<string, string>>> = {
   download: "Uses your saved download destination when available.",
   "edit-metadata": "Rewrite metadata for the selected object.",
   "import-connections": "Finds AWS CLI and rclone profiles.",
+  "copy-public-url": "Copy a browser URL. The object must allow public access.",
   "presign-object": "Anyone with the URL can download until it expires.",
   "test-active-connection": "Tests saved settings; unsaved edits are excluded.",
 };
 const ACTION_KEYWORDS: Readonly<Record<string, readonly string[]>> = {
   "close-diagnostics": ["logs", "troubleshooting"],
   "copy-key": ["clipboard", "name"],
+  "copy-public-url": ["clipboard", "browser", "link", "share"],
   "copy-uri": ["clipboard", "address"],
   "theme-dark": ["appearance", "mode"],
   "theme-light": ["appearance", "mode"],

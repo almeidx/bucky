@@ -5,7 +5,7 @@ import type { BucketContextMenuState, ContextMenuState } from "../../state/conte
 export interface AppContextMenuBindings {
   calculateFolderSize(rows: readonly ObjectRow[], source?: DialogSource): void | Promise<void>;
   copySelection(
-    format: "key" | "uri",
+    format: "key" | "uri" | "public-url",
     rows?: ObjectRow[],
     source?: DialogSource,
   ): void | Promise<void>;

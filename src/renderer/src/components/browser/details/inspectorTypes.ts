@@ -9,6 +9,7 @@ export interface InspectorActions {
   onPresign(): void;
   onCopyBucket(): void;
   onCopyRawKey(): void;
+  onCopyPublicUrl(): void;
   onCopyS3Uri(): void;
   onCopyKeys(): void;
   onCopyUris(): void;

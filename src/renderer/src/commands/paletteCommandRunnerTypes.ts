@@ -18,7 +18,7 @@ export interface PaletteCommandRunnerContext extends PaletteCommandTarget {
   chooseBucket(bucket: string): Promise<void>;
   calculateFolderSize(rows: readonly ObjectRow[], source?: DialogSource): Promise<void>;
   closeActiveTab(): Promise<void>;
-  copySelection(kind: "key" | "uri"): Promise<void>;
+  copySelection(kind: "key" | "uri" | "public-url"): Promise<void>;
   focusPathInput(): void;
   jumpPath(path: string): Promise<void>;
   loadImportCandidates(): Promise<void>;

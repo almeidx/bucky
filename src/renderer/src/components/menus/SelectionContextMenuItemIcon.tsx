@@ -2,6 +2,7 @@ import {
   Braces,
   Calculator,
   Copy,
+  Globe,
   Download,
   Edit3,
   File,
@@ -35,6 +36,8 @@ export function SelectionContextMenuItemIcon({
       return <Trash2 />;
     case "copy-keys":
       return <KeyRound />;
+    case "copy-public-url":
+      return <Globe />;
     case "copy-uris":
     case "presign":
       return <Link />;

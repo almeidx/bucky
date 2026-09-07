@@ -68,6 +68,20 @@ describe("SelectionContextMenu", () => {
     expect(order).toEqual(["close", "presign:manifest.json"]);
   });
 
+  it("copies the public URL from the file context menu", async () => {
+    const actions = actionHandlers();
+    render(
+      <SelectionContextMenu
+        position={{ x: 24, y: 32 }}
+        selectedRows={[row("object:manifest.json", "object")]}
+        onClose={vi.fn<() => void>()}
+        {...actions}
+      />,
+    );
+    await userEvent.click(screen.getByRole("menuitem", { name: "Copy public URL" }));
+    expect(actions.onCopyPublicUrl).toHaveBeenCalledOnce();
+  });
+
   it("requests dismissal from Escape", async () => {
     const onClose = vi.fn<() => void>();
     render(
@@ -120,6 +134,7 @@ function actionHandlers(
     onCalculateSize: vi.fn<() => void>(),
     onCopyKeys: vi.fn<() => void>(),
     onCopyRemote: vi.fn<() => void>(),
+    onCopyPublicUrl: vi.fn<() => void>(),
     onCopyUris: vi.fn<() => void>(),
     onDelete: vi.fn<() => void>(),
     onDownload: vi.fn<() => void>(),

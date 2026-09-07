@@ -22,6 +22,7 @@ interface InspectorDetailsProps extends Pick<
   InspectorActions,
   | "onCopyBucket"
   | "onCopyRawKey"
+  | "onCopyPublicUrl"
   | "onCopyS3Uri"
   | "onDelete"
   | "onDownload"
@@ -40,6 +41,7 @@ export function InspectorDetails({
   previewPending,
   onCopyBucket,
   onCopyRawKey,
+  onCopyPublicUrl,
   onCopyS3Uri,
   onDelete,
   onDownload,
@@ -76,6 +78,7 @@ export function InspectorDetails({
               previewPending={previewPending}
               onCopyBucket={onCopyBucket}
               onCopyRawKey={onCopyRawKey}
+              onCopyPublicUrl={onCopyPublicUrl}
               onCopyS3Uri={onCopyS3Uri}
               onDelete={onDelete}
               onDownload={onDownload}

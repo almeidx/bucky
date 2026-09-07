@@ -34,6 +34,7 @@ export function makeWorkspaceActions(): WorkspaceActions {
       onCopyBucket: vi.fn<InspectorPanelActions["onCopyBucket"]>(),
       onCopyKeys: vi.fn<InspectorPanelActions["onCopyKeys"]>(),
       onCopyRawKey: vi.fn<InspectorPanelActions["onCopyRawKey"]>(),
+      onCopyPublicUrl: vi.fn<InspectorPanelActions["onCopyPublicUrl"]>(),
       onCopyS3Uri: vi.fn<InspectorPanelActions["onCopyS3Uri"]>(),
       onCopyUris: vi.fn<InspectorPanelActions["onCopyUris"]>(),
       onDelete: vi.fn<InspectorPanelActions["onDelete"]>(),

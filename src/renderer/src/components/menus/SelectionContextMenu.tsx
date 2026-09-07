@@ -45,6 +45,7 @@ export function SelectionContextMenuItems({
   onCopyRemote,
   onDelete,
   onCopyKeys,
+  onCopyPublicUrl,
   onCopyUris,
   onCalculateSize,
   onPreview,
@@ -84,6 +85,7 @@ export function SelectionContextMenuItems({
     onCalculateSize,
     onCopyKeys,
     onCopyRemote,
+    onCopyPublicUrl,
     onCopyUris,
     onDelete,
     onDownload,
@@ -159,6 +161,7 @@ export function SelectionContextMenu({
   onCopyRemote,
   onDelete,
   onCopyKeys,
+  onCopyPublicUrl,
   onCopyUris,
   onCalculateSize,
   onPreview,
@@ -181,6 +184,7 @@ export function SelectionContextMenu({
         onCalculateSize={onCalculateSize}
         onCopyKeys={onCopyKeys}
         onCopyRemote={onCopyRemote}
+        onCopyPublicUrl={onCopyPublicUrl}
         onCopyUris={onCopyUris}
         onDelete={onDelete}
         onDownload={onDownload}

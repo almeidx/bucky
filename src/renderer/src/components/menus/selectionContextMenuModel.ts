@@ -24,6 +24,7 @@ export type SelectionContextMenuItem = SelectionContextMenuItemState &
     | { id: "delete" }
     | { id: "copy-keys" }
     | { id: "copy-uris" }
+    | { id: "copy-public-url" }
     | { id: "preview"; objectKey: string }
     | { id: "tags"; objectKey: string }
     | { id: "metadata"; objectKey: string }
@@ -75,6 +76,7 @@ export function buildSelectionContextMenuModel(
   }
 
   if (objectActionRow) {
+    sections[1] = [...copyActionSection, { id: "copy-public-url", label: "Copy public URL" }];
     sections.push([
       { id: "preview", label: "Preview", objectKey: objectActionRow.key },
       { id: "tags", label: "Edit Tags", objectKey: objectActionRow.key },

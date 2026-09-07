@@ -9,7 +9,7 @@ export interface InspectorPanelActionsOptions {
   copyBucketName(): void | Promise<void>;
   copyInspectorRawKey(): void | Promise<void>;
   copyInspectorS3Uri(): void | Promise<void>;
-  copySelection(kind: "key" | "uri"): void | Promise<void>;
+  copySelection(kind: "key" | "uri" | "public-url"): void | Promise<void>;
   loadInspector(key: string): void | Promise<void>;
   openMetadataDialog(key: string): void | Promise<void>;
   openPresignDialog(key: string): void | Promise<void>;
@@ -25,6 +25,7 @@ export interface InspectorPanelActions {
   onCopyBucket(): void;
   onCopyKeys(): void;
   onCopyRawKey(): void;
+  onCopyPublicUrl(): void;
   onCopyS3Uri(): void;
   onCopyUris(): void;
   onDelete(): void;
@@ -66,6 +67,18 @@ export function useInspectorPanelActions({
     onCopyRawKey: () => {
       if (inspector()) {
         void copyInspectorRawKey();
+      }
+    },
+    onCopyPublicUrl: () => {
+      const details = inspector();
+      const { activeTab, selectedRows } = getActiveObjectSelection();
+      if (
+        details &&
+        activeTab?.bucket === details.bucket &&
+        selectedRows.length === 1 &&
+        selectedRows[0]?.key === details.key
+      ) {
+        void copySelection("public-url");
       }
     },
     onCopyS3Uri: () => {

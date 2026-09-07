@@ -71,6 +71,16 @@ export async function runPaletteObjectCommand(
     }
     return true;
   }
+  if (value === "copy-public-url") {
+    if (
+      context.activeTab?.bucket &&
+      context.selectedRows.length === 1 &&
+      context.selectedRows[0]?.type !== "prefix"
+    ) {
+      await context.copySelection("public-url");
+    }
+    return true;
+  }
   if (value === "copy-uri") {
     if (context.activeTab?.bucket) {
       await context.copySelection("uri");

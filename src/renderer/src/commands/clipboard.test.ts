@@ -4,6 +4,7 @@ import type { BrowseTabState, ConnectionId, ObjectRow, TabId } from "../../../sh
 import type { CopyContextSource } from "../state/dialogSources.js";
 import type { ObjectPageState, ObjectPageUpdater } from "../state/objectPageStore.js";
 import {
+  publicObjectUrl,
   copyFailedObjectPage,
   copySelectionLabel,
   copySelectionText,
@@ -152,5 +153,60 @@ describe("clipboard write action", () => {
       status: "Copy selected keys failed: Denied",
     });
     expect(toastError).not.toHaveBeenCalled();
+  });
+});
+
+describe("public object URLs", () => {
+  const connection = {
+    endpoint: "https://objects.example.test/base/",
+    region: "eu-west-1",
+    addressing: "path" as const,
+    bucketRegions: {},
+  };
+  it("encodes object keys without losing prefix separators or literal percent signs", () => {
+    expect(publicObjectUrl(connection, "photos", "a folder/猫 #?%+.png")).toBe(
+      "https://objects.example.test/base/photos/a%20folder/%E7%8C%AB%20%23%3F%25%2B.png",
+    );
+  });
+  it("supports virtual hosting, ports and endpoint paths", () => {
+    expect(
+      publicObjectUrl(
+        {
+          ...connection,
+          endpoint: "https://objects.example.test:9443/base/",
+          addressing: "virtual",
+        },
+        "photos",
+        "a//b.txt",
+      ),
+    ).toBe("https://photos.objects.example.test:9443/base/a//b.txt");
+  });
+  it("uses the bucket region for the default AWS endpoint", () => {
+    expect(
+      publicObjectUrl(
+        {
+          ...connection,
+          endpoint: "https://s3.amazonaws.com",
+          addressing: "virtual",
+          bucketRegions: { photos: "eu-west-2" },
+        },
+        "photos",
+        "a.txt",
+      ),
+    ).toBe("https://photos.s3.eu-west-2.amazonaws.com/a.txt");
+  });
+  it("does not copy endpoint credentials, queries or fragments", () => {
+    expect(
+      publicObjectUrl(
+        { ...connection, endpoint: "https://user:secret@example.test/?token=secret#hash" },
+        "photos",
+        "a.txt",
+      ),
+    ).toBe("https://example.test/photos/a.txt");
+  });
+  it("rejects non-web endpoints", () => {
+    expect(() =>
+      publicObjectUrl({ ...connection, endpoint: "file:///tmp/" }, "photos", "a.txt"),
+    ).toThrow("HTTP or HTTPS");
   });
 });

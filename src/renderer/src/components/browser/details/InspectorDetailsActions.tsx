@@ -1,4 +1,4 @@
-import { KeyRound, Link } from "lucide-react";
+import { Globe, KeyRound, Link } from "lucide-react";
 import type { ReactElement } from "react";
 import { Button } from "#components/ui/button";
 import { ButtonGroup } from "#components/ui/button-group";
@@ -10,6 +10,7 @@ import type { InspectorActions } from "./inspectorTypes.js";
 
 interface InspectorDetailsActionsProps extends Pick<
   InspectorActions,
+  | "onCopyPublicUrl"
   | "onCopyS3Uri"
   | "onCopyBucket"
   | "onCopyRawKey"
@@ -28,6 +29,7 @@ export function InspectorDetailsActions({
   previewPending,
   onCopyBucket,
   onCopyRawKey,
+  onCopyPublicUrl,
   onCopyS3Uri,
   onDelete,
   onDownload,
@@ -71,6 +73,23 @@ export function InspectorDetailsActions({
             <KeyRound data-icon="inline-start" />
           </TooltipTrigger>
           <TooltipContent>Copy key</TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                aria-label="Copy public URL"
+                className="flex-1"
+                onClick={onCopyPublicUrl}
+                size="icon-sm"
+                type="button"
+                variant="outline"
+              />
+            }
+          >
+            <Globe data-icon="inline-start" />
+          </TooltipTrigger>
+          <TooltipContent>Copy public URL</TooltipContent>
         </Tooltip>
         <Tooltip>
           <TooltipTrigger

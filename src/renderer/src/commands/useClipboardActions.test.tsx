@@ -57,6 +57,23 @@ describe("useClipboardActions", () => {
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith("s3://example-backups/alpha.txt");
   });
 
+  it("copies an unsigned URL using the selected file and connection endpoint", async () => {
+    const rows = browserViewObjectRows();
+    const selectedRow = rows.find((row) => row.id === "object:alpha.txt")!;
+    const connection = browserConnection();
+    connection.endpoint = "https://objects.example.test";
+    connection.addressing = "path";
+    setRendererSnapshot(makeSnapshot(connection, browserTab({ selectedRowIds: [selectedRow.id] })));
+    setObjectPage(browserObjectPage(rows));
+    const actions = renderClipboardActions();
+    await act(async () => {
+      await actions.copySelection("public-url");
+    });
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
+      "https://objects.example.test/example-backups/alpha.txt",
+    );
+  });
+
   it("copies inspector identity fields from the object-details store", async () => {
     const details: HeadObjectDetails = {
       bucket: "example-backups",

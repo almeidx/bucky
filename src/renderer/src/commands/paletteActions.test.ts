@@ -53,6 +53,7 @@ describe("paletteActions", () => {
       "preview-object",
       "edit-tags",
       "edit-metadata",
+      "copy-public-url",
       "presign-object",
       "connection:aws",
       "connection:r2",

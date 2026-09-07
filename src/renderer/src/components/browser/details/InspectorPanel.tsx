@@ -18,6 +18,7 @@ interface InspectorPanelProps {
   onCopyBucket(): void;
   onCopyKeys(): void;
   onCopyRawKey(): void;
+  onCopyPublicUrl(): void;
   onCopyS3Uri(): void;
   onCopyUris(): void;
   onDelete(): void;
@@ -41,6 +42,7 @@ export function InspectorPanel({
   onCopyBucket,
   onCopyKeys,
   onCopyRawKey,
+  onCopyPublicUrl,
   onCopyS3Uri,
   onCopyUris,
   onDelete,
@@ -82,6 +84,7 @@ export function InspectorPanel({
           onPresign={onPresign}
           onCopyBucket={onCopyBucket}
           onCopyRawKey={onCopyRawKey}
+          onCopyPublicUrl={onCopyPublicUrl}
           onCopyS3Uri={onCopyS3Uri}
           onCopyKeys={onCopyKeys}
           onCopyUris={onCopyUris}

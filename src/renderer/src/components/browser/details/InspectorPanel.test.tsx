@@ -91,6 +91,7 @@ function inspectorPanelProps(): ComponentProps<typeof InspectorPanel> {
     onCopyBucket: vi.fn<() => void>(),
     onCopyKeys: vi.fn<() => void>(),
     onCopyRawKey: vi.fn<() => void>(),
+    onCopyPublicUrl: vi.fn<() => void>(),
     onCopyS3Uri: vi.fn<() => void>(),
     onCopyUris: vi.fn<() => void>(),
     onDelete: vi.fn<() => void>(),
