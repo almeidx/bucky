@@ -33,9 +33,7 @@ export function createHarness(
   const activeTab = "activeTab" in options ? options.activeTab : tab();
   const clearBrowserSelection = vi.fn<() => void>();
   const loadBucketsWithVisibleBucket = vi.fn<LoadBucketsWithVisibleBucket>(async () => undefined);
-  const loadInspector = vi.fn<(key: string, includeTags?: boolean) => Promise<void>>(
-    async () => undefined,
-  );
+  const previewObject = vi.fn<(key: string) => Promise<void>>(async () => undefined);
   const refreshPrefix = vi.fn<RefreshPrefix>(async () => undefined);
   const updateNavigationState = vi.fn<BrowserNavigationStateActions["updateNavigationState"]>(
     options.updateNavigationState ?? (async () => true),
@@ -44,7 +42,7 @@ export function createHarness(
     cleanupActions: { clearBrowserSelection },
     latestActiveTab: () => activeTab,
     loadBucketsWithVisibleBucket,
-    loadInspector,
+    previewObject,
     navigationStateActions: { updateNavigationState },
     refreshPrefix,
   });
@@ -53,7 +51,7 @@ export function createHarness(
     actions,
     clearBrowserSelection,
     loadBucketsWithVisibleBucket,
-    loadInspector,
+    previewObject,
     refreshPrefix,
     updateNavigationState,
   };

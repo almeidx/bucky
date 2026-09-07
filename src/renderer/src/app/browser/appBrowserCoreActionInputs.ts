@@ -23,7 +23,7 @@ type BrowserNavigationOptions = Parameters<typeof useBrowserNavigationActions>[0
 export function buildCoreBrowserNavigationOptions(
   { api, browserRequests, bucketActions, setters, snapshotActions }: AppBrowserActionsOptions,
   { refreshPrefix }: Pick<PrefixPageListActions, "refreshPrefix">,
-  { loadInspector }: Pick<ObjectDetailsActions, "loadInspector">,
+  { previewObject }: Pick<ObjectDetailsActions, "previewObject">,
   tabWriteQueue: TabWriteQueue,
 ): BrowserNavigationOptions {
   return {
@@ -33,7 +33,7 @@ export function buildCoreBrowserNavigationOptions(
     latestActiveTab: snapshotActions.latestActiveTab,
     latestSnapshot: snapshotActions.latestSnapshot,
     loadBucketsWithVisibleBucket: bucketActions.loadBucketsWithVisibleBucket,
-    loadInspector,
+    previewObject,
     refreshPrefix,
     setObjectPage: setters.setObjectPage,
     tabWriteQueue,

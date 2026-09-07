@@ -122,7 +122,7 @@ describe("app browser core action input builders", () => {
             latestActiveTab: options.snapshotActions.latestActiveTab,
             latestSnapshot: options.snapshotActions.latestSnapshot,
             loadBucketsWithVisibleBucket: options.bucketActions.loadBucketsWithVisibleBucket,
-            loadInspector: detailsActions.loadInspector,
+            previewObject: detailsActions.previewObject,
             refreshPrefix: prefixPageListActions.refreshPrefix,
             setObjectPage: options.setters.setObjectPage,
             tabWriteQueue,

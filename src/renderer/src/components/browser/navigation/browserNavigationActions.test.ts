@@ -28,7 +28,7 @@ interface NavigationGuardCase {
   harness: HarnessOptions;
   act(actions: BrowserNavigationActions): Promise<void>;
   neverCalled: NeverCalledMock[];
-  loadInspectorCalls: [string, boolean][];
+  previewObjectCalls: [string][];
 }
 
 const guardCases: NavigationGuardCase[] = [
@@ -46,7 +46,7 @@ const guardCases: NavigationGuardCase[] = [
       "loadBucketsWithVisibleBucket",
       "refreshPrefix",
     ],
-    loadInspectorCalls: [],
+    previewObjectCalls: [],
   },
   {
     label: "when no history target or parent prefix is available",
@@ -57,7 +57,7 @@ const guardCases: NavigationGuardCase[] = [
       await actions.navigateUp();
     },
     neverCalled: ["updateNavigationState", "clearBrowserSelection", "refreshPrefix"],
-    loadInspectorCalls: [],
+    previewObjectCalls: [],
   },
   {
     label: "when a bucket source cannot be built",
@@ -78,7 +78,7 @@ const guardCases: NavigationGuardCase[] = [
       "loadBucketsWithVisibleBucket",
       "refreshPrefix",
     ],
-    loadInspectorCalls: [["configs/manifest.json", true]],
+    previewObjectCalls: [["configs/manifest.json"]],
   },
   {
     label: "when navigation persistence is not current",
@@ -90,14 +90,14 @@ const guardCases: NavigationGuardCase[] = [
       await actions.navigateUp();
     },
     neverCalled: ["clearBrowserSelection", "loadBucketsWithVisibleBucket", "refreshPrefix"],
-    loadInspectorCalls: [],
+    previewObjectCalls: [],
   },
 ];
 
 describe("browserNavigationActions guards", () => {
   it.each(guardCases)(
     "does not navigate $label",
-    async ({ harness: harnessOptions, act, neverCalled, loadInspectorCalls }) => {
+    async ({ harness: harnessOptions, act, neverCalled, previewObjectCalls }) => {
       const harness = createHarness(harnessOptions);
 
       await act(harness.actions);
@@ -105,7 +105,7 @@ describe("browserNavigationActions guards", () => {
       for (const name of neverCalled) {
         expect(harness[name]).not.toHaveBeenCalled();
       }
-      expect(harness.loadInspector.mock.calls).toEqual(loadInspectorCalls);
+      expect(harness.previewObject.mock.calls).toEqual(previewObjectCalls);
     },
   );
 });
@@ -180,7 +180,7 @@ describe("browserNavigationActions history", () => {
 });
 
 describe("browserNavigationActions row opening", () => {
-  it("opens prefix rows through navigation and object rows through inspector loading", async () => {
+  it("opens prefix rows through navigation and object rows through preview loading", async () => {
     const harness = createHarness({
       activeTab: tab({ prefix: "" }),
     });
@@ -202,7 +202,7 @@ describe("browserNavigationActions row opening", () => {
       },
     );
     expect(harness.clearBrowserSelection).toHaveBeenCalledOnce();
-    expect(harness.loadInspector).toHaveBeenCalledWith("configs/manifest.json", true);
+    expect(harness.previewObject).toHaveBeenCalledWith("configs/manifest.json");
   });
 
   it("opens prefix rows in fresh tabs without carrying the source view state", async () => {

@@ -73,5 +73,5 @@ export async function openBrowserRow(
     await openBrowserPrefixRow(options, row);
     return;
   }
-  await options.loadInspector(row.key, true);
+  await options.previewObject(row.key);
 }

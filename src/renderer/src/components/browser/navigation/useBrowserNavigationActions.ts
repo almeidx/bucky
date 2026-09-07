@@ -28,7 +28,7 @@ interface UseBrowserNavigationActionsOptions {
     status?: BucketSummary["status"],
     options?: { showErrorNotice?: boolean; source?: ConnectionDialogSource },
   ): Promise<void>;
-  loadInspector(key: string, includeTags?: boolean): Promise<void>;
+  previewObject(key: string): Promise<void>;
   refreshPrefix(
     tab: BrowseTabState,
     options?: { source?: DialogSource; staleStatus?: string },
@@ -46,7 +46,7 @@ export function useBrowserNavigationActions({
   latestActiveTab,
   latestSnapshot,
   loadBucketsWithVisibleBucket,
-  loadInspector,
+  previewObject,
   refreshPrefix,
   setObjectPage,
   tabWriteQueue,
@@ -63,7 +63,7 @@ export function useBrowserNavigationActions({
     cleanupActions,
     latestActiveTab,
     loadBucketsWithVisibleBucket,
-    loadInspector,
+    previewObject,
     navigationStateActions,
     refreshPrefix,
   });

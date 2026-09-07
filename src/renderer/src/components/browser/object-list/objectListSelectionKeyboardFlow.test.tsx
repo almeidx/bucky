@@ -106,14 +106,8 @@ describe("object list keyboard row navigation", () => {
     vi.mocked(api.headObject).mockClear();
     await user.keyboard("{Enter}");
 
-    await waitFor(() =>
-      expect(api.headObject).toHaveBeenCalledWith(
-        connectionId,
-        "example-backups",
-        "manifest.json",
-        true,
-      ),
-    );
+    expect(await screen.findByRole("dialog", { name: "manifest.json" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Close preview" }));
 
     objectList.focus();
     fireEvent.keyDown(objectList, { key: "ContextMenu" });

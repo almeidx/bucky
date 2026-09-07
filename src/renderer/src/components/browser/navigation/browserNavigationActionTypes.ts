@@ -26,7 +26,7 @@ export interface BrowserNavigationActionsOptions {
     status?: BucketSummary["status"],
     options?: { showErrorNotice?: boolean; source?: ConnectionDialogSource },
   ): Promise<void>;
-  loadInspector(key: string, includeTags?: boolean): Promise<void>;
+  previewObject(key: string): Promise<void>;
   navigationStateActions: BrowserNavigationStateActions;
   refreshPrefix(
     tab: BrowseTabState,
