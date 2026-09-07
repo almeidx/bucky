@@ -1,11 +1,24 @@
 # AGENTS.md
 
-Instructions for coding agents working in this repository. Humans should start with
-[README.md](README.md); this file is about the codebase's shape and its sharp edges.
+Instructions for coding agents working in this repository.
+
+- [README.md](README.md): product overview and getting started.
+- [Development](docs/development.md): build, test, and debugging commands.
+- [Local data and credentials](docs/local-data.md): storage behavior and file locations.
+- [Troubleshooting](docs/troubleshooting.md): common user problems.
+
+## Product documentation
+
+Describe Bucky as a **browser for S3-compatible object storage**. Lead with what users can
+do: browse, preview, transfer, organize, inspect, and share objects. Keep alpha status and
+current Linux support brief. Put Electron, build, packaging, and platform internals in
+technical documentation when relevant. Keep the README concise and link to detailed guides.
+Verify feature claims against the implementation; provider templates do not guarantee every
+provider supports every operation.
 
 ## Build layout
 
-Three separate compile targets, not one:
+Three separate compile targets:
 
 - **Main** — `tsc -p tsconfig.main.json` → `dist/main`
 - **Preload** — Vite, `vite.preload.config.ts` → `dist/preload`
@@ -13,21 +26,23 @@ Three separate compile targets, not one:
 
 `pnpm run build:main` runs the main `tsc` build, then the preload Vite build. The preload bundle
 is built directly from `src/preload/index.ts` and does not depend on the main build's output.
-`pnpm dev` runs `build:main` once — it is not watched — then starts the Vite dev server and
-Electron together.
+`pnpm dev` runs `build:main` once, then starts the renderer dev server, main TypeScript watch,
+preload Vite watch, and Electron together. Nodemon restarts Electron when the compiled main
+or preload output changes.
 
 ## Verification
 
 `pnpm run check` (lint + typecheck + typecheck:e2e + unit tests) is the merge gate. Know what it
 does **not** cover:
 
-- MinIO/S3 integration tests (`src/test/integration.s3.test.ts`) skip themselves via
-  `describe.skipIf(...)` whenever the `BUCKY_TEST_S3_*` env vars aren't set. A green
-  `pnpm run check` does not mean the integration suite actually ran.
+- `vitest.config.ts` excludes `src/test/**`. Run `pnpm run test:integration` separately
+  with all four required `BUCKY_TEST_S3_*` variables, or use `pnpm run test:minio` /
+  `pnpm run test:minio:tls`. The integration suite skips when its required variables are
+  missing; a green unit-test run does not validate S3 integration.
 - Electron e2e (`pnpm run test:e2e`) and AppImage packaging verification
   (`pnpm run verify:appimage`) are separate commands, not part of `check` or `check:static`.
 
-## The packaging-pins landmine
+## Packaging dependencies
 
 `package.json`'s `dependencies` includes packages that nothing in `src/`, `scripts/`, or `e2e/`
 imports: `wrappy`, `util-deprecate`, `string_decoder`, `smart-buffer`, `strnum`, `socks`,
@@ -35,8 +50,8 @@ imports: `wrappy`, `util-deprecate`, `string_decoder`, `smart-buffer`, `strnum`,
 `path-expression-matcher`, `@aws/lambda-invoke-store`, `@aws-sdk/token-providers`,
 `@aws-sdk/xml-builder`, and `fast-glob`. These are deliberate — they pin transitive dependencies so
 electron-builder packages them into the AppImage's `app.asar`. `scripts/verify-appimage.mjs`
-asserts several of them are actually present in the packaged output (for example, line 19 asserts
-`/node_modules/@aws/lambda-invoke-store/dist-cjs/invoke-store.js` exists in the asar).
+checks packaged files and dependencies; its `requiredAsarEntries` list includes
+`/node_modules/@aws/lambda-invoke-store/dist-cjs/invoke-store.js`.
 
 **Never remove a `dependencies` entry because it looks unused without running a packaged-AppImage
 verify first**: `pnpm run package:appimage` then `pnpm run verify:appimage`. `pnpm run
@@ -71,11 +86,9 @@ nothing in the fast test loop touches.
   file of its own. Split one out when a second consumer appears, not before.
 - Re-export barrels are not the way modules are reached here: import from the module that
   declares the symbol, and do not add a module whose whole content is `export … from`.
-  One aggregate survives by decision rather than accident: `test/appTestHarness.tsx`
-  (test scaffolding). `shared/types.ts` is no longer one — it declares all 73 domain types
-  directly, in dependency order, and imports nothing. The
-  `state/*Store.ts` modules are not barrels; each one now declares its store, actions and
-  selectors directly.
+  `src/renderer/src/test/appTestHarness.tsx` is an intentional aggregate for test scaffolding.
+  `src/shared/types.ts` declares domain types directly and imports nothing.
+  Renderer `state/*Store.ts` modules declare their stores, actions, and selectors directly.
 - Cross-cutting primitives live in one place: `shared/guards.ts` (`isRecord`),
   `main/normalization.ts` (the scalar value normalizers shared by `ipc`, `operations`, `s3`,
   `storage`, `errors`, `logging` and `security`), `main/security/redaction.ts` (`redact`, `redactText`,
@@ -85,7 +98,7 @@ nothing in the fast test loop touches.
   `main/ipc/ipcInputPrimitives.ts` (the IPC-only input normalizers, which bind labels onto
   `main/normalization.ts`), `main/operations/operationQueueTestUtils.ts` (operation-queue test
   scaffolding), `renderer/src/test/appTestActionMocks.ts` (`mockFn`, `mockAsyncFn`). Reach for
-  those before writing a local copy — several were previously duplicated up to nine times.
+  those before writing a local copy.
   Watch the names: `configStoreNormalizationPrimitives.normalizeOptionalString` returns the
   value **untrimmed** and is deliberately not the same function as
   `normalization.normalizeOptionalTrimmedString`.
@@ -106,6 +119,9 @@ nothing in the fast test loop touches.
 
 ## Environment variables
 
+Common variables are listed below. For additional E2E fixtures, search `BUCKY_E2E_` in
+`src/preload/e2eMock*.ts` and the corresponding tests in `e2e/`.
+
 | Variable                                                                                                                  | Consumer                                                          | Purpose                                          |
 | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------ |
 | `BUCKY_TEST_S3_ENDPOINT` / `_ACCESS_KEY` / `_SECRET_KEY` / `_BUCKET`                                                      | `src/test/integrationS3Runtime.ts`, `integrationS3TestHarness.ts` | integration-test target; all four required       |
@@ -116,10 +132,10 @@ nothing in the fast test loop touches.
 | `BUCKY_E2E_READY_FILE`, `_QUIT_AFTER_READY`                                                                               | `src/main/app/e2eReady.ts`                                        | e2e readiness handshake                          |
 | `BUCKY_E2E_LARGE_LIST`                                                                                                    | `src/preload/e2eMockObjectFixtures.ts`                            | mock fixture scaling                             |
 | `BUCKY_E2E_EMPTY_SHELL`                                                                                                   | `src/preload/e2eMockStore.ts`                                     | deterministic zero-connection fixture            |
-| `BUCKY_E2E_TRANSFER_STRESS`                                                                                               | `src/preload/e2eMockStore.ts:62`                                  | mock fixture scaling                             |
+| `BUCKY_E2E_TRANSFER_STRESS`                                                                                               | `src/preload/e2eMockStore.ts`                                     | mock fixture scaling                             |
 | `BUCKY_E2E_STARTUP_FAILURE_ONCE`                                                                                          | `src/preload/e2eMockStartup.ts`                                   | deterministic startup retry fixture              |
 | `BUCKY_E2E_HOLD_BOOT`                                                                                                     | `src/preload/index.ts`                                            | deterministic boot-loading handshake             |
 | `BUCKY_E2E_SKIP_BUILD`                                                                                                    | `scripts/electron-e2e.sh`                                         | reuse existing `dist/` in e2e                    |
-| `BUCKY_PORTAL_RESPONSE_TIMEOUT_MS`                                                                                        | `src/main/platform/platformPortalRequest.ts:71`                   | XDG portal response timeout (runtime debug knob) |
+| `BUCKY_PORTAL_RESPONSE_TIMEOUT_MS`                                                                                        | `src/main/platform/platformPortalRequest.ts`                      | XDG portal response timeout (runtime debug knob) |
 | `BUCKY_PLATFORM_LOG`                                                                                                      | platform test harness only                                        | test-harness log path                            |
 | `BUCKY_APPIMAGE_READY_TIMEOUT_MS`                                                                                         | `scripts/appimage-smoke.mjs`                                      | AppImage smoke-test timeout                      |

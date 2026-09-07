@@ -1,0 +1,69 @@
+# Development
+
+[Back to Bucky](../README.md)
+
+## Build from source
+
+Use the Node version in [`.node-version`](../.node-version) and the pnpm version in
+[`package.json`](../package.json)'s `packageManager` field.
+
+```sh
+pnpm install
+pnpm dev                    # Vite dev server + Electron, with renderer reload
+pnpm run package:appimage   # full build -> release/*.AppImage
+```
+
+For AppImage launch requirements, see [Troubleshooting](troubleshooting.md).
+
+## Testing matrix
+
+| Command                                  | What it runs                                                              | Needs                                           |
+| ---------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------- |
+| `pnpm test`                              | Unit tests (`vitest run`)                                                 | —                                               |
+| `pnpm run coverage`                      | Unit tests with coverage                                                  | —                                               |
+| `pnpm run check`                         | lint + typecheck + typecheck:e2e + unit tests (the merge gate)            | —                                               |
+| `pnpm run check:static`                  | lint + both typechecks, no tests                                          | —                                               |
+| `pnpm run test:minio` / `test:minio:tls` | MinIO in Podman + the integration suite against it (TLS variant included) | `podman`; `openssl` for the TLS variant         |
+| `pnpm run test:e2e`                      | Playwright-driven Electron e2e smoke tests                                | built `dist/` bundles; `xvfb` on headless Linux |
+| `pnpm run test:integration`              | Integration suite against an S3 endpoint you provide                      | `BUCKY_TEST_S3_*` env vars, below               |
+| `pnpm run package:appimage`              | Full build + AppImage packaging                                           | `libfuse2`/`libfuse2t64` to run the result      |
+| `pnpm run fmt`                           | `oxfmt --write` + `oxlint --fix` (also formats Markdown/JSON/YAML)        | —                                               |
+
+For a targeted flaky-test investigation, repeat the selected tests without changing CI defaults:
+
+```bash
+pnpm test --project=renderer-mocked src/renderer/src/components/app/AppShell.test.tsx --repeats=20
+# Optionally narrow further with -t 'part of the test name'.
+```
+
+Vitest's `--repeats=20` runs each test once plus 20 repetitions, even when it passes; any failed
+repetition fails the test. A per-test `repeats` option takes precedence. Keep a file filter so this does not repeat
+the entire suite. Repetitions exercise the test hooks, but do not restart the process or replace
+running related files together when investigating shared module state. Preserve the projects'
+isolation settings and fix the cause of a flake instead of hiding it with retries.
+
+For local performance experiments, use a bounded selection with
+`pnpm exec vitest doctor src/shared/ src/renderer/src/components/app/`. Doctor runs multiple
+alternative configurations; its recommendations still need validation against the full suite
+and the renderer isolation rules in [AGENTS.md](../AGENTS.md).
+
+Compare repeated local runs with `pnpm test <file-filter> --fsModuleCache` and
+`pnpm test <file-filter> --fsModuleCache=false`, including an untimed cache-priming run.
+The optional filesystem cache lives under `node_modules`; `pnpm exec vitest --clearCache`
+clears it. Vitest invalidates cached transforms for source and lockfile changes, but external
+transform inputs (for example, TypeScript or plugin settings) may need an explicit cache clear.
+Clear it after changing those inputs and when investigating unexpected cached behavior.
+
+`pnpm run test:integration` talks to a real S3-compatible endpoint you point it at:
+
+| Variable                   | Required |
+| -------------------------- | -------- |
+| `BUCKY_TEST_S3_ENDPOINT`   | yes      |
+| `BUCKY_TEST_S3_ACCESS_KEY` | yes      |
+| `BUCKY_TEST_S3_SECRET_KEY` | yes      |
+| `BUCKY_TEST_S3_BUCKET`     | yes      |
+
+`pnpm run test:minio` / `test:minio:tls` set these for you against a local Podman container, so
+you don't need to provide them yourself for that path. See [AGENTS.md](../AGENTS.md) for the full
+environment variable reference, including optional integration knobs, e2e mock switches, and
+packaging/debug knobs.
