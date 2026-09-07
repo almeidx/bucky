@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.0-alpha.15] - 2026-09-07
+
+- feat: add public URL copying for S3 objects
+- perf: migrate to cn package
+- chore(agents): update skills
+- docs: streamline README and agent guidance
+- chore: simplify package description
+- fix: preview objects from browser navigation
+- fix: improve sidebar bucket readability and accessibility
+- chore: simplify vitest project configuration (#183)
+- deps: Lock file maintenance (#182)
+- deps: Update patch/minor dependencies (#180)
+- deps: Update vitest monorepo to v5 (#181)
+
 ## [0.1.0-alpha.14] - 2026-09-02
 
 - deps: Update patch/minor dependencies (#176)
