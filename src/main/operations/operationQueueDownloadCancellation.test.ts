@@ -1,5 +1,15 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
-import { mkdir, mkdtemp, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  realpath,
+  readFile,
+  readdir,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
@@ -35,7 +45,7 @@ afterEach(async () => {
 });
 
 async function makeRoot(): Promise<string> {
-  const root = await mkdtemp(join(tmpdir(), "bucky-download-cancel-"));
+  const root = await realpath(await mkdtemp(join(tmpdir(), "bucky-download-cancel-")));
   roots.push(root);
   return root;
 }

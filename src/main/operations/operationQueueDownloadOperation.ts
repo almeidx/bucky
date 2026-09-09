@@ -9,6 +9,7 @@ import {
 } from "./operationQueueDownloadProgressState.js";
 import type { DownloadOperationHost } from "./operationQueueDownloadOperationTypes.js";
 import { enqueueDownloadTransfer } from "./operationQueueDownloadTransferExecution.js";
+import { DownloadDirectory } from "./operationQueueDownloadDirectory.js";
 
 export type {
   ByteProgress,
@@ -37,6 +38,9 @@ export async function runDownloadOperation(
     }
     const stripPrefix =
       request.pathLayout === "bucket" ? "" : downloadSelectionRoot(request.keys, request.prefixes);
+    const directory =
+      request.destinationKind === "file" ? undefined : new DownloadDirectory(destination);
+    await directory?.resolveRoot();
     const progress = createDownloadOperationProgressState(request);
     const updateProgress = () => {
       updateDownloadOperationProgress(host, report, progress);
@@ -57,6 +61,7 @@ export async function runDownloadOperation(
           stripPrefix,
           signal,
           updateProgress,
+          directory,
         ),
       );
       updateProgress();
@@ -95,6 +100,7 @@ export async function runDownloadOperation(
             stripPrefix,
             signal,
             updateProgress,
+            directory,
           ),
         );
         updateProgress();

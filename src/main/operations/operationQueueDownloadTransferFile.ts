@@ -20,12 +20,14 @@ import {
   type DownloadObjectHead,
 } from "./operationQueueDownloadProviderRequests.js";
 import { bodyToReadable, progressTransform } from "./operationQueueTransferBodyStreams.js";
+import type { DownloadDirectoryGuard } from "./operationQueueDownloadDirectory.js";
 
 export async function writeDownloadTransferFile(input: {
   client: Pick<S3Client, "send">;
   request: DownloadRequest;
   transfer: TransferItem;
   finalPath: string;
+  directoryGuard?: DownloadDirectoryGuard;
   previousResumeIdentity?: DownloadResumeIdentity;
   ownedPart?: OwnedPartialFile;
   onPartFileAccepted(file: OwnedPartialFile): void;
@@ -36,7 +38,13 @@ export async function writeDownloadTransferFile(input: {
   onProgress?: () => void;
   onWriteProgress?: () => void;
 }): Promise<void> {
-  await mkdir(dirname(input.finalPath), { recursive: true });
+  if (input.directoryGuard) {
+    if (input.ownedPart) await input.directoryGuard.validate(input.ownedPart.path);
+    await input.directoryGuard.validate(input.finalPath, true);
+    await input.directoryGuard.revalidate();
+  } else {
+    await mkdir(dirname(input.finalPath), { recursive: true });
+  }
   const partFile = await prepareDownloadPartFile({
     finalPath: input.finalPath,
     ownedPart: input.ownedPart,
@@ -50,6 +58,8 @@ export async function writeDownloadTransferFile(input: {
     input.transfer.bytesDone = partFile.bytesDone;
     input.onProgress?.();
     input.signal.throwIfAborted();
+    await input.directoryGuard?.validate(partFile.partPath);
+    await input.directoryGuard?.revalidate();
     const response = await input.client.send(
       buildDownloadGetCommand(
         input.request,
@@ -59,19 +69,27 @@ export async function writeDownloadTransferFile(input: {
       ),
       { abortSignal: input.signal },
     );
+    const body = await bodyToReadable(response.Body);
+    try {
+      input.signal.throwIfAborted();
+      await input.directoryGuard?.revalidate();
+      await writeDownloadBodyToPart({
+        body,
+        handle: partFile.handle,
+        offset: partFile.bytesDone,
+        signal: input.signal,
+        onProgress: (bytes) => {
+          input.transfer.bytesDone += bytes;
+          input.onProgress?.();
+          input.onWriteProgress?.();
+        },
+      });
+    } finally {
+      // Validation can fail after GET but before pipeline takes ownership of the body.
+      body.destroy();
+    }
     input.signal.throwIfAborted();
-    await writeDownloadBodyToPart({
-      body: response.Body,
-      handle: partFile.handle,
-      offset: partFile.bytesDone,
-      signal: input.signal,
-      onProgress: (bytes) => {
-        input.transfer.bytesDone += bytes;
-        input.onProgress?.();
-        input.onWriteProgress?.();
-      },
-    });
-    input.signal.throwIfAborted();
+    await input.directoryGuard?.revalidate();
     await partFile.handle.sync();
     await verifyDownload(
       partFile.handle,
@@ -79,6 +97,7 @@ export async function writeDownloadTransferFile(input: {
       input.head.contentLength,
       input.head.checksum,
       async () => {
+        await input.directoryGuard?.revalidate();
         await removeOwnedPartialFile(partFile.ownedPart);
       },
     );
@@ -86,6 +105,8 @@ export async function writeDownloadTransferFile(input: {
     if (!(await ownsPartialFile(partFile.ownedPart))) {
       throw new Error("Download staging file was replaced or removed.");
     }
+    input.signal.throwIfAborted();
+    await input.directoryGuard?.revalidate();
     input.signal.throwIfAborted();
     await rename(partFile.partPath, input.finalPath);
     await fsyncDirectory(dirname(input.finalPath));
@@ -96,7 +117,7 @@ export async function writeDownloadTransferFile(input: {
 }
 
 async function writeDownloadBodyToPart(input: {
-  body: unknown;
+  body: NodeJS.ReadableStream;
   handle: FileHandle;
   offset: number;
   signal: AbortSignal;
@@ -124,7 +145,7 @@ async function writeDownloadBodyToPart(input: {
       void write().then(() => callback(), callback);
     },
   });
-  await pipeline(await bodyToReadable(input.body), progressTransform(input.onProgress), output, {
+  await pipeline(input.body, progressTransform(input.onProgress), output, {
     signal: input.signal,
   });
 }

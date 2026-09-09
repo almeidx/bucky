@@ -67,3 +67,16 @@ Clear it after changing those inputs and when investigating unexpected cached be
 you don't need to provide them yourself for that path. See [AGENTS.md](../AGENTS.md) for the full
 environment variable reference, including optional integration knobs, e2e mock switches, and
 packaging/debug knobs.
+
+## Download directory containment
+
+Directory downloads resolve the selected root once and retain that location across retries.
+Selecting a root that is itself a symlink is supported. Below that root, Bucky rejects symlink
+directories, checks directory identities at transfer boundaries, and creates missing directories
+one component at a time. These checks run before staging or reading an object body and again
+before finalization and transfer cancellation cleanup.
+
+These checks detect existing symlink traversal and directory replacements observed at those
+boundaries. Node's path-based filesystem APIs still leave check-to-use windows when another
+local process concurrently replaces directories; they do not provide the guarantees of native
+directory-relative operations. Remote S3 keys cannot create local symlinks themselves.
