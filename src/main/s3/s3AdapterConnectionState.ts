@@ -4,6 +4,7 @@ import type {
   ConnectionMetadata,
   ValidationResult,
 } from "../../shared/types.js";
+import type { ConfigStore } from "../config/configStore.js";
 import { normalizeError } from "../errors/errors.js";
 import { normalizeRequiredString } from "../normalization.js";
 import type { Logger } from "../logging/logger.js";
@@ -11,10 +12,10 @@ import { normalizeAdapterConnectionId } from "./s3AdapterIdentityInputs.js";
 import type { S3ClientBundle } from "./s3ClientFactory.js";
 
 export interface S3AdapterConnectionStateHost {
-  configStore: {
-    findConnection(id: ConnectionId): ConnectionMetadata | undefined;
-    patchConnection(connection: ConnectionMetadata): Promise<void>;
-  };
+  configStore: Pick<
+    ConfigStore,
+    "findConnection" | "patchConnection" | "patchConnectionValidation"
+  >;
   logger: Pick<Logger, "addDiagnostic">;
   bundle(connectionId: ConnectionId): Promise<S3ClientBundle>;
   listBuckets(connectionId: ConnectionId): Promise<BucketSummary[]>;
@@ -26,8 +27,14 @@ export async function testConnectionOperation(
 ): Promise<ValidationResult> {
   const started = performance.now();
   let normalizedConnectionId: ConnectionId | undefined;
+  let connection: ConnectionMetadata | undefined;
   try {
     normalizedConnectionId = normalizeAdapterConnectionId(connectionId);
+    // Capture before bundle creation: loading credentials can also fail or replace the record.
+    connection = host.configStore.findConnection(normalizedConnectionId);
+    if (!connection) {
+      throw new Error("Connection not found.");
+    }
     const bundle = await host.bundle(normalizedConnectionId);
     const buckets = await host.listBuckets(normalizedConnectionId);
     const result: ValidationResult = {
@@ -36,7 +43,7 @@ export async function testConnectionOperation(
       message: `Connected. ${buckets.length} bucket(s) visible or pinned.`,
       buckets,
     };
-    await markConnectionValidation(host, bundle.connection, result);
+    await host.configStore.patchConnectionValidation(connection, result);
     host.logger.addDiagnostic({
       connectionId: normalizedConnectionId,
       operation: "test-connection",
@@ -48,11 +55,8 @@ export async function testConnectionOperation(
     return result;
   } catch (error) {
     const normalized = normalizeError(error, "test connection");
-    const connection = normalizedConnectionId
-      ? host.configStore.findConnection(normalizedConnectionId)
-      : undefined;
     if (connection) {
-      await markConnectionValidation(host, connection, {
+      await host.configStore.patchConnectionValidation(connection, {
         ok: false,
         checkedAt: new Date().toISOString(),
         message: normalized.message,
@@ -113,22 +117,9 @@ export async function markSuccessfulOperation(
   if (connection.status === "verified") {
     return;
   }
-  await markConnectionValidation(host, connection, {
+  await host.configStore.patchConnectionValidation(connection, {
     ok: true,
     checkedAt: new Date().toISOString(),
     message,
-  });
-}
-
-async function markConnectionValidation(
-  host: S3AdapterConnectionStateHost,
-  connection: ConnectionMetadata,
-  result: ValidationResult,
-): Promise<void> {
-  await host.configStore.patchConnection({
-    ...connection,
-    status: result.ok ? "verified" : "error",
-    lastValidation: result,
-    updatedAt: new Date().toISOString(),
   });
 }

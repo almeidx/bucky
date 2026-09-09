@@ -27,6 +27,7 @@ export async function createAdapter(
     configStoreMock: {
       findConnection: MockFn<(id: ConnectionId) => ConnectionMetadata>;
       patchConnection: MockFn<(...args: unknown[]) => unknown>;
+      patchConnectionValidation: MockFn<ConfigStore["patchConnectionValidation"]>;
     };
     loggerMock: Logger;
     secretStoreMock: SecretStore;
@@ -55,6 +56,7 @@ export async function createAdapter(
   const configStore = {
     findConnection: vi.fn(() => connection),
     patchConnection: vi.fn(),
+    patchConnectionValidation: vi.fn<ConfigStore["patchConnectionValidation"]>(),
   };
   const secretStore = {
     loadSecret: vi.fn(
