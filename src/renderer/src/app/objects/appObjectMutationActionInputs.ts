@@ -35,24 +35,16 @@ export function buildOperationDeleteOptions({
 export function buildOperationRenameOptions({
   api,
   contextMenuActions,
-  focusActions,
-  objectDetailsActions,
   setters,
   snapshotActions,
 }: AppObjectOperationActionsOptions): ObjectRenameActionsOptions {
   return {
     api,
-    focusActions,
     latestDialog: getDialogState,
-    latestPage: getObjectPage,
     latestSelection: getActiveObjectSelection,
-    applySnapshot: snapshotActions.applySnapshot,
     closeContextMenu: contextMenuActions.closeContextMenu,
     latestActiveTab: snapshotActions.latestActiveTab,
-    latestSnapshot: snapshotActions.latestSnapshot,
-    renamePreviewKey: objectDetailsActions.renamePreviewKey,
     setDialog: setters.setDialog,
-    setInspector: setters.setInspector,
     setObjectPage: setters.setObjectPage,
   };
 }

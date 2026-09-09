@@ -17,7 +17,6 @@ interface PreviewStateActionsOptions {
 
 export interface PreviewStateActions {
   clearDeletedPreviewState(keys: ReadonlySet<string>, prefixes: readonly string[]): void;
-  renamePreviewKey(sourceKey: string, destinationKey: string): void;
 }
 
 export function createPreviewStateActions({
@@ -48,23 +47,7 @@ export function createPreviewStateActions({
     }
   }
 
-  function renamePreviewKey(sourceKey: string, destinationKey: string): void {
-    setPreview((current) =>
-      current?.title === sourceKey ? { ...current, title: destinationKey } : current,
-    );
-    setPreviewRequest((current) =>
-      current?.key === sourceKey ? { ...current, key: destinationKey } : current,
-    );
-    setPreviewTarget((current) =>
-      current?.key === sourceKey ? { ...current, key: destinationKey } : current,
-    );
-    if (previewCancelRef.current?.key === sourceKey) {
-      previewCancelRef.current.key = destinationKey;
-    }
-  }
-
   return {
     clearDeletedPreviewState,
-    renamePreviewKey,
   };
 }

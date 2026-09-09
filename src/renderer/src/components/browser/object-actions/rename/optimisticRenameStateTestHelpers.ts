@@ -1,10 +1,7 @@
 import type {
-  AppState,
   BrowseTabState,
   ConnectionId,
-  HeadObjectDetails,
   ObjectRow,
-  RenamePlan,
   TabId,
 } from "../../../../../../shared/types.js";
 import type { RenameDialogState } from "../../../../state/dialogStore.js";
@@ -59,27 +56,6 @@ export function renameDialog(overrides: Partial<RenameDialogState> = {}): Rename
   };
 }
 
-export function renamePlan(overrides: Partial<RenamePlan> = {}): RenamePlan {
-  return {
-    operation: "move",
-    sourceBucket: source.bucket,
-    destinationBucket: source.bucket,
-    destinationPrefix: source.prefix,
-    remoteConflictPolicy: "overwrite",
-    requiresMultipartCopy: false,
-    warning: "",
-    items: [
-      {
-        sourceKey: row.key,
-        destinationKey: "api/renamed.json",
-        deleteOriginalAfterCopy: true,
-      },
-    ],
-    prefixItems: [],
-    ...overrides,
-  };
-}
-
 export function objectPage(rows: ObjectRow[]): ObjectPageState {
   return {
     rows,
@@ -103,32 +79,5 @@ export function browseTab(overrides: Partial<BrowseTabState> = {}): BrowseTabSta
     historyBack: [],
     historyForward: [],
     ...overrides,
-  };
-}
-
-export function appState(tabs: BrowseTabState[]): AppState {
-  return {
-    schemaVersion: 1,
-    activeTabId: tabs[0]!.id,
-    tabs,
-    layout: {
-      diagnosticsOpen: false,
-      inspectorOpen: true,
-      transferDrawerOpen: true,
-    },
-    recentReports: [],
-  };
-}
-
-export function headDetails(key: string): HeadObjectDetails {
-  return {
-    bucket: source.bucket,
-    key,
-    escapedKey: key,
-    s3Uri: `s3://${source.bucket}/${key}`,
-    contentType: "application/json",
-    etag: "etag",
-    metadata: {},
-    tags: {},
   };
 }

@@ -1,13 +1,8 @@
-import {
-  createOptimisticRenameActionRunner,
-  type OptimisticRenameActions,
-  type OptimisticRenameActionsOptions,
-} from "./optimisticRenameActionRunner.js";
-
-export type {
+import { createOptimisticRenameActionRunner } from "./optimisticRenameActionRunner.js";
+import type {
   OptimisticRenameActions,
-  OptimisticRenameApi,
-} from "./optimisticRenameActionRunner.js";
+  OptimisticRenameActionsOptions,
+} from "./optimisticRenameActionTypes.js";
 
 export function useOptimisticRenameActions(
   options: OptimisticRenameActionsOptions,

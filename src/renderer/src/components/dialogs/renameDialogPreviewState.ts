@@ -1,27 +1,6 @@
 import { formatCount } from "../../../../shared/modelFormatting.js";
-import { makeObjectRow } from "../../../../shared/modelObjectRows.js";
 import { renameDestinationKeyForRow } from "../../../../shared/modelRenamePlan.js";
 import type { ObjectRow } from "../../../../shared/types.js";
-
-export function renamedObjectRow(
-  row: ObjectRow,
-  destinationKey: string,
-  prefix: string,
-): ObjectRow {
-  return {
-    ...makeObjectRow({
-      key: destinationKey,
-      prefix,
-      type: row.type,
-      size: row.size,
-      lastModified: row.lastModified,
-      etag: row.etag,
-      storageClass: row.storageClass,
-      contentType: row.contentType,
-    }),
-    selected: row.selected,
-  };
-}
 
 export function renameOverwriteExamples(
   rows: ObjectRow[],

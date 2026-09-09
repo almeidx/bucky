@@ -34,7 +34,7 @@ export interface AppObjectOperationActionsOptions {
     closeContextMenus(): void;
   };
   focusActions: ObjectListFocusActions;
-  objectDetailsActions: Pick<ObjectDetailsActions, "clearDeletedPreviewState" | "renamePreviewKey">;
+  objectDetailsActions: Pick<ObjectDetailsActions, "clearDeletedPreviewState">;
   setters: {
     setDialog(update: DialogStateUpdater): void;
     setInspector(update: ObjectDetailsUpdater<HeadObjectDetails>): void;

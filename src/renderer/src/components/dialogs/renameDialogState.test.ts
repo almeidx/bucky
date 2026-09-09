@@ -6,7 +6,7 @@ import {
   renameDialogWithFieldValue,
   updateRenameDialogField,
 } from "./renameDialogFieldState.js";
-import { renamedObjectRow, renameOverwriteExamples } from "./renameDialogPreviewState.js";
+import { renameOverwriteExamples } from "./renameDialogPreviewState.js";
 import {
   renameDialog,
   renameDialogSource,
@@ -22,13 +22,7 @@ import {
 } from "./singleObjectRenameState.js";
 
 describe("renameDialogPreviewState", () => {
-  it("builds optimistic renamed rows and overwrite examples", () => {
-    expect(renamedObjectRow(renameObjectRow, "docs/archive.txt", "docs/")).toMatchObject({
-      key: "docs/archive.txt",
-      displayName: "archive.txt",
-      selected: true,
-    });
-
+  it("builds overwrite examples", () => {
     expect(
       renameOverwriteExamples(
         [

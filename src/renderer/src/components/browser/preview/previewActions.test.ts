@@ -75,22 +75,6 @@ describe("previewStateActions", () => {
     });
     expect(scenario.cancelPreviewRequest).not.toHaveBeenCalled();
   });
-
-  it("retargets completed and in-flight previews after an optimistic rename", () => {
-    const scenario = stateActionsScenario({
-      cancelState: previewCancelState({ requestId: "preview-3" }),
-      preview: textPreview(),
-      previewRequest: previewRequest({ requestId: "preview-3" }),
-      previewTarget: previewTarget(),
-    });
-
-    scenario.actions.renamePreviewKey("manifest.json", "renamed.json");
-
-    expect(scenario.state.preview?.title).toBe("renamed.json");
-    expect(scenario.state.previewRequest?.key).toBe("renamed.json");
-    expect(scenario.state.previewTarget?.key).toBe("renamed.json");
-    expect(scenario.previewCancelRef.current?.key).toBe("renamed.json");
-  });
 });
 
 describe("preview request guards", () => {

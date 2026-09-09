@@ -54,5 +54,4 @@ export interface ObjectDetailsActions {
   openPresignDialog(key: string): Promise<void>;
   openTagsDialog(key: string): Promise<void>;
   previewObject(key: string): Promise<void>;
-  renamePreviewKey(sourceKey: string, destinationKey: string): void;
 }

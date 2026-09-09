@@ -223,7 +223,6 @@ function operationOptions(): AppObjectOperationActionsOptions {
     },
     objectDetailsActions: {
       clearDeletedPreviewState: vi.fn<() => void>(),
-      renamePreviewKey: vi.fn<() => void>(),
     },
     setters: {
       setDialog: vi.fn<(update: DialogStateUpdater) => void>(),
