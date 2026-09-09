@@ -25,7 +25,7 @@ export type RenameItemResult = "continue" | "stop";
 export interface RenameItemRunnerHost {
   runLimited<T>(connectionId: ConnectionId, fn: () => Promise<T>): Promise<T>;
   addReportDetail(report: OperationReport, detail: OperationDetail): void;
-  adapter: Pick<S3Adapter, "copyObject" | "deleteObjects" | "headObject">;
+  adapter: Pick<S3Adapter, "copyObject" | "deleteCopiedSource" | "headObject">;
 }
 
 export async function runRenameItem(input: {

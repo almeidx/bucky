@@ -6,6 +6,7 @@ import { OperationQueue } from "./operationQueue.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 import {
   connectionId,
+  copiedSourceIdentity,
   makeAdapter,
   makeLogger,
   waitForCondition,
@@ -74,7 +75,7 @@ describe("operationQueue rename cancellation", () => {
     await waitForReport(queue, report.id);
 
     expect(adapter.copyObject).not.toHaveBeenCalled();
-    expect(adapter.deleteObjects).not.toHaveBeenCalled();
+    expect(adapter.deleteCopiedSource).not.toHaveBeenCalled();
     expect(queue.reports[0]).toEqual(
       expect.objectContaining({
         status: "canceled",
@@ -122,7 +123,7 @@ describe("operationQueue rename cancellation", () => {
       expect.objectContaining({ abortSignal: expect.any(AbortSignal) }),
     );
     expect(adapter.copyObject).not.toHaveBeenCalled();
-    expect(adapter.deleteObjects).not.toHaveBeenCalled();
+    expect(adapter.deleteCopiedSource).not.toHaveBeenCalled();
     expect(queue.reports[0]).toEqual(
       expect.objectContaining({
         status: "canceled",
@@ -155,6 +156,7 @@ describe("operationQueue rename cancellation", () => {
         if (abortInCopy && copySignal?.aborted) {
           throw new DOMException("The operation was aborted.", "AbortError");
         }
+        return { sourceIdentity: copiedSourceIdentity };
       }),
     });
     const queue = new OperationQueue(adapter, makeLogger());
@@ -166,7 +168,7 @@ describe("operationQueue rename cancellation", () => {
     copyGate.resolve();
     await waitForReport(queue, report.id);
 
-    expect(adapter.deleteObjects).not.toHaveBeenCalled();
+    expect(adapter.deleteCopiedSource).not.toHaveBeenCalled();
     expect(queue.reports[0]).toEqual(
       expect.objectContaining({
         status: "canceled",
@@ -201,7 +203,7 @@ describe("operationQueue rename cancellation", () => {
 
     expect(adapter.headObject).not.toHaveBeenCalled();
     expect(adapter.copyObject).not.toHaveBeenCalled();
-    expect(adapter.deleteObjects).not.toHaveBeenCalled();
+    expect(adapter.deleteCopiedSource).not.toHaveBeenCalled();
     expect(queue.reports[0]).toEqual(
       expect.objectContaining({
         status: "canceled",
@@ -228,7 +230,7 @@ describe("operationQueue rename cancellation", () => {
       prefixItems: [{ sourcePrefix: "old/", destinationPrefix: "new/" }],
     });
 
-    await waitForCondition(() => vi.mocked(adapter.deleteObjects).mock.calls.length === 1);
+    await waitForCondition(() => vi.mocked(adapter.deleteCopiedSource).mock.calls.length === 1);
     queue.cancelOperation(report.id);
     continueListing.resolve();
     await waitForReport(queue, report.id);
@@ -241,11 +243,12 @@ describe("operationQueue rename cancellation", () => {
         size: 100,
       }),
     );
-    expect(adapter.deleteObjects).toHaveBeenCalledTimes(1);
-    expect(adapter.deleteObjects).toHaveBeenCalledWith(
+    expect(adapter.deleteCopiedSource).toHaveBeenCalledTimes(1);
+    expect(adapter.deleteCopiedSource).toHaveBeenCalledWith(
       connectionId,
       "source",
-      ["old/a.txt"],
+      "old/a.txt",
+      copiedSourceIdentity,
       expect.objectContaining({ abortSignal: expect.any(AbortSignal) }),
     );
     expect(queue.reports[0]).toEqual(
@@ -293,7 +296,7 @@ describe("operationQueue rename cancellation", () => {
       expect.objectContaining({ abortSignal: expect.any(AbortSignal) }),
     );
     expect(adapter.copyObject).toHaveBeenCalledTimes(1);
-    expect(adapter.deleteObjects).toHaveBeenCalledTimes(1);
+    expect(adapter.deleteCopiedSource).toHaveBeenCalledTimes(1);
     expect(queue.reports.find((item) => item.id === report.id)).toEqual(
       expect.objectContaining({
         status: "canceled",
@@ -340,7 +343,7 @@ describe("operationQueue rename cancellation", () => {
       }),
     );
     expect(adapter.copyObject).not.toHaveBeenCalled();
-    expect(adapter.deleteObjects).not.toHaveBeenCalled();
+    expect(adapter.deleteCopiedSource).not.toHaveBeenCalled();
     expect(warn).not.toHaveBeenCalled();
   });
 });

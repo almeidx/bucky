@@ -1,9 +1,11 @@
 import { GetObjectCommand, PutObjectCommand, type PutObjectCommandInput } from "@aws-sdk/client-s3";
+import { copiedSourceIdentity } from "./s3MultipartCopySourceMetadata.js";
 import { sdkStorageClass } from "./s3CopyEncoding.js";
 import type {
   ClientSideCopyOptions,
   CopyObjectClients,
   CopyObjectIdentity,
+  CopyObjectResult,
 } from "./s3CopyOperationTypes.js";
 import { normalizeOptionalTrimmedString } from "../normalization.js";
 import { providerNonNegativeNumber, providerStringRecord } from "./s3ProviderValues.js";
@@ -12,7 +14,7 @@ export async function clientSideCopyObject(
   clients: CopyObjectClients,
   input: CopyObjectIdentity,
   options: ClientSideCopyOptions,
-): Promise<void> {
+): Promise<CopyObjectResult> {
   const source = await options.runSdk(() =>
     clients.sourceClient.send(
       new GetObjectCommand({ Bucket: input.sourceBucket, Key: input.sourceKey }),
@@ -54,4 +56,5 @@ export async function clientSideCopyObject(
       abortSignal: options.abortSignal,
     }),
   );
+  return { sourceIdentity: copiedSourceIdentity(source) };
 }

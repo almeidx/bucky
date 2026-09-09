@@ -3,6 +3,12 @@ import { vi } from "vitest";
 import type { RenamePlan } from "../../shared/types.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 
+export const copiedSourceIdentity = {
+  etag: '"source-etag"',
+  versionId: "source-version",
+  size: 5,
+};
+
 export {
   connectionId,
   makeLogger,
@@ -21,7 +27,14 @@ export function makeAdapter(overrides: Partial<S3Adapter> = {}): S3Adapter {
       };
     }),
     deleteObjects: vi.fn(async () => []),
-    copyObject: vi.fn(async () => undefined),
+    deleteCopiedSource: vi.fn<S3Adapter["deleteCopiedSource"]>(
+      async (_connectionId, _bucket, key) => ({
+        key,
+        status: "succeeded",
+        message: "Deleted current version.",
+      }),
+    ),
+    copyObject: vi.fn(async () => ({ sourceIdentity: copiedSourceIdentity })),
     putObject: vi.fn(async () => undefined),
     putTags: vi.fn(async () => undefined),
     rewriteMetadata: vi.fn(async () => undefined),

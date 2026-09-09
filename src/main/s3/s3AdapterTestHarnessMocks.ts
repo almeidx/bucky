@@ -72,6 +72,7 @@ vi.doMock("@aws-sdk/client-s3", () => {
   class PutObjectTaggingCommand extends Command {}
   class DeleteObjectTaggingCommand extends Command {}
   class GetObjectCommand extends Command {}
+  class DeleteObjectCommand extends Command {}
   class DeleteObjectsCommand extends Command {}
   class CopyObjectCommand extends Command {}
   class PutObjectCommand extends Command {}
@@ -106,6 +107,7 @@ vi.doMock("@aws-sdk/client-s3", () => {
     PutObjectTaggingCommand,
     DeleteObjectTaggingCommand,
     GetObjectCommand,
+    DeleteObjectCommand,
     DeleteObjectsCommand,
     CopyObjectCommand,
     PutObjectCommand,

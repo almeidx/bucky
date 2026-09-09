@@ -41,6 +41,8 @@ describe("S3Adapter multipart copy", () => {
     );
     awsMock.send
       .mockResolvedValueOnce({
+        ContentLength: MULTIPART_SIZE,
+        ETag: '"source-etag"',
         ContentType: " application/octet-stream ",
         ContentDisposition: " \t ",
         ContentEncoding: "\tgzip\t",
@@ -136,6 +138,8 @@ describe("S3Adapter multipart copy", () => {
     );
     awsMock.send
       .mockResolvedValueOnce({
+        ContentLength: MULTIPART_SIZE,
+        ETag: '"source-etag"',
         ContentType: "application/octet-stream",
         Metadata: { env: "prod" },
       })
@@ -175,6 +179,8 @@ describe("S3Adapter multipart copy", () => {
     const adapter = await createAdapter({}, {}, undefined, { multipartCopyThresholdBytes: 1 });
     awsMock.send
       .mockResolvedValueOnce({
+        ContentLength: 2,
+        ETag: '"source-etag"',
         ContentType: "text/plain",
         Metadata: {},
       })
@@ -205,6 +211,8 @@ describe("S3Adapter multipart copy", () => {
     const adapter = await createAdapter();
     awsMock.send
       .mockResolvedValueOnce({
+        ContentLength: MULTIPART_SIZE,
+        ETag: '"source-etag"',
         ContentType: "application/octet-stream",
         Metadata: { env: "prod" },
       })
@@ -238,7 +246,7 @@ describe("S3Adapter multipart copy", () => {
     const adapter = await createAdapter();
     const controller = new AbortController();
     awsMock.send
-      .mockResolvedValueOnce({})
+      .mockResolvedValueOnce({ ContentLength: MULTIPART_SIZE, ETag: '"source-etag"' })
       .mockResolvedValueOnce({ TagSet: [] })
       .mockResolvedValueOnce({ UploadId: "upload-1" })
       .mockResolvedValueOnce({ CopyPartResult: { ETag: '"part-1"' } })
@@ -260,7 +268,7 @@ describe("S3Adapter multipart copy", () => {
   it("falls back to client-side copy when multipart part copy is unsupported", async () => {
     const adapter = await createAdapter(
       {},
-      { provider: "custom", endpoint: "https://objects.example" },
+      { provider: "minio", endpoint: "https://objects.example" },
       undefined,
       { multipartCopyThresholdBytes: 1 },
     );
@@ -270,6 +278,8 @@ describe("S3Adapter multipart copy", () => {
     });
     awsMock.send
       .mockResolvedValueOnce({
+        ContentLength: 2,
+        ETag: '"source-etag"',
         ContentType: "application/json",
         Metadata: { owner: "ops" },
       })
@@ -321,12 +331,14 @@ describe("S3Adapter multipart copy", () => {
   it("does not fall back to client-side copy for unrelated multipart copy failures", async () => {
     const adapter = await createAdapter(
       {},
-      { provider: "custom", endpoint: "https://objects.example" },
+      { provider: "minio", endpoint: "https://objects.example" },
       undefined,
       { multipartCopyThresholdBytes: 1 },
     );
     awsMock.send
       .mockResolvedValueOnce({
+        ContentLength: 2,
+        ETag: '"source-etag"',
         ContentType: "application/json",
         Metadata: { owner: "ops" },
       })
@@ -359,7 +371,7 @@ describe("S3Adapter multipart copy", () => {
       label: "the provider omits the upload id",
       mockProvider: () => {
         awsMock.send
-          .mockResolvedValueOnce({})
+          .mockResolvedValueOnce({ ContentLength: MULTIPART_SIZE, ETag: '"source-etag"' })
           .mockResolvedValueOnce({ TagSet: [] })
           .mockResolvedValueOnce({});
       },
@@ -371,7 +383,7 @@ describe("S3Adapter multipart copy", () => {
       label: "the provider returns a malformed upload id",
       mockProvider: () => {
         awsMock.send
-          .mockResolvedValueOnce({})
+          .mockResolvedValueOnce({ ContentLength: MULTIPART_SIZE, ETag: '"source-etag"' })
           .mockResolvedValueOnce({ TagSet: [] })
           .mockResolvedValueOnce({ UploadId: 123 as unknown as string });
       },
@@ -383,7 +395,7 @@ describe("S3Adapter multipart copy", () => {
       label: "a part copy fails",
       mockProvider: () => {
         awsMock.send
-          .mockResolvedValueOnce({})
+          .mockResolvedValueOnce({ ContentLength: MULTIPART_SIZE, ETag: '"source-etag"' })
           .mockResolvedValueOnce({ TagSet: [] })
           .mockResolvedValueOnce({ UploadId: "upload-1" })
           .mockRejectedValueOnce(new Error("part failed"))
@@ -403,7 +415,7 @@ describe("S3Adapter multipart copy", () => {
       label: "a copied part has no ETag and the abort itself fails",
       mockProvider: () => {
         awsMock.send
-          .mockResolvedValueOnce({})
+          .mockResolvedValueOnce({ ContentLength: MULTIPART_SIZE, ETag: '"source-etag"' })
           .mockResolvedValueOnce({ TagSet: [] })
           .mockResolvedValueOnce({ UploadId: "upload-1" })
           .mockResolvedValueOnce({ CopyPartResult: {} })
@@ -423,7 +435,7 @@ describe("S3Adapter multipart copy", () => {
       label: "a copied part ETag is malformed",
       mockProvider: () => {
         awsMock.send
-          .mockResolvedValueOnce({})
+          .mockResolvedValueOnce({ ContentLength: MULTIPART_SIZE, ETag: '"source-etag"' })
           .mockResolvedValueOnce({ TagSet: [] })
           .mockResolvedValueOnce({ UploadId: "upload-1" })
           .mockResolvedValueOnce({ CopyPartResult: { ETag: 123 as unknown as string } })

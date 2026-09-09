@@ -1,9 +1,13 @@
-import { DeleteObjectsCommand } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, DeleteObjectsCommand } from "@aws-sdk/client-s3";
 import type { ConnectionId, DeleteObjectOutcome } from "../../shared/types.js";
 import { normalizeError } from "../errors/errors.js";
 import type { S3OperationOptions } from "./s3AdapterIdentityInputs.js";
 import { normalizeAdapterDeleteInput } from "./s3AdapterMutationInputs.js";
 import type { S3ObjectDataHost } from "./s3ObjectDataOperationTypes.js";
+import { copiedSourceIdentity } from "./s3MultipartCopySourceMetadata.js";
+import type { CopiedSourceIdentity } from "./s3CopyOperationTypes.js";
+import { providerCapabilitiesForClient } from "./s3CopyCapabilities.js";
+import { normalizeAdapterObjectIdentity } from "./s3AdapterIdentityInputs.js";
 import { providerString } from "./s3ProviderValues.js";
 
 export async function deleteObjectsOperation(
@@ -69,4 +73,63 @@ export async function deleteObjectsOperation(
     }
   }
   return outcomes;
+}
+
+// Move cleanup is separate from explicit user deletion. Never retry this request
+// without its condition or delete a specific version (which would expose history).
+export async function deleteCopiedSourceOperation(
+  host: S3ObjectDataHost,
+  connectionId: ConnectionId,
+  bucket: string,
+  key: string,
+  sourceIdentity: CopiedSourceIdentity,
+  options: S3OperationOptions = {},
+): Promise<DeleteObjectOutcome> {
+  const normalized = normalizeAdapterObjectIdentity({ connectionId, bucket, key });
+  try {
+    const identity =
+      sourceIdentity &&
+      copiedSourceIdentity({
+        ETag: sourceIdentity.etag,
+        ContentLength: sourceIdentity.size,
+        VersionId: sourceIdentity.versionId,
+      });
+    if (!identity) {
+      throw new Error("The copy did not identify its source; original was retained.");
+    }
+    // IfMatch compares content ETags, not VersionIds. A current-key delete could
+    // otherwise hide a newer revision with the same bytes. Even a null version
+    // may belong to a suspended versioned bucket, so retain those sources too.
+    if (sourceIdentity.versionId !== undefined) {
+      throw new Error("Safe removal of a versioned source is unavailable; original was retained.");
+    }
+    const { client, connection } = await host.bundle(normalized.connectionId, normalized.bucket);
+    if (!(await providerCapabilitiesForClient(connection, client)).conditionalSourceDelete) {
+      throw new Error(
+        "This provider does not have verified conditional delete support; original was retained.",
+      );
+    }
+    await host.runSdk(normalized.connectionId, () =>
+      client.send(
+        new DeleteObjectCommand({
+          Bucket: normalized.bucket,
+          Key: normalized.key,
+          IfMatch: identity.etag,
+        }),
+        { abortSignal: options.abortSignal },
+      ),
+    );
+    return { key: normalized.key, status: "succeeded", message: "Deleted the copied source." };
+  } catch (cause) {
+    const error = normalizeError(cause, "delete original after rename");
+    return {
+      key: normalized.key,
+      status: "failed",
+      message:
+        error.category === "precondition-failed"
+          ? `The source changed after copy; original was retained: ${error.message}`
+          : `Original deletion could not be confirmed: ${error.message}`,
+      error,
+    };
+  }
 }

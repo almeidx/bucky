@@ -16,8 +16,9 @@ export function sdkStorageClass(value: string | undefined): S3StorageClass | und
   );
 }
 
-export function encodeCopySource(bucket: string, key: string): string {
-  return `${bucket}/${key.split("/").map(encodeURIComponent).join("/")}`;
+export function encodeCopySource(bucket: string, key: string, versionId?: string): string {
+  const source = `${bucket}/${key.split("/").map(encodeURIComponent).join("/")}`;
+  return versionId ? `${source}?versionId=${encodeURIComponent(versionId)}` : source;
 }
 
 export function encodeTagging(tags: readonly { Key: string; Value: string }[]): string | undefined {

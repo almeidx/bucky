@@ -6,19 +6,19 @@ import type {
   MultipartCopyOptions,
 } from "./s3CopyOperationTypes.js";
 import { copyMultipartUploadParts } from "./s3MultipartCopyParts.js";
-import { loadMultipartCopySourceMetadata } from "./s3MultipartCopySourceMetadata.js";
+import type { MultipartCopySourceMetadata } from "./s3MultipartCopySourceMetadata.js";
 import { normalizeOptionalTrimmedString } from "../normalization.js";
 import { providerString, providerStringRecord } from "./s3ProviderValues.js";
 
 export async function multipartCopyObject(
   clients: CopyObjectClients,
   input: CopyObjectIdentity,
-  size: number,
+  source: MultipartCopySourceMetadata,
   options: MultipartCopyOptions,
 ): Promise<void> {
   const runSdk = options.runSdk;
   const shouldPreserveTags = options.capabilities.objectTagging;
-  const { head, tags } = await loadMultipartCopySourceMetadata(clients, input, options);
+  const { head, tags, identity } = source;
   const created = await runSdk(() =>
     clients.destinationClient.send(
       new CreateMultipartUploadCommand({
@@ -39,7 +39,7 @@ export async function multipartCopyObject(
     throw new Error("Provider did not return a multipart upload id.");
   }
   try {
-    await copyMultipartUploadParts(clients, input, uploadId, size, options);
+    await copyMultipartUploadParts(clients, input, uploadId, identity, options);
   } catch (error) {
     await runSdk(() =>
       clients.destinationClient.send(
