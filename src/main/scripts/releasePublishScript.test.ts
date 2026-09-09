@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { devNull, tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import process from "node:process";
 import { promisify } from "node:util";
@@ -47,7 +47,7 @@ async function git(root: string, args: string[]): Promise<string> {
     env: {
       ...process.env,
       GIT_CONFIG_NOSYSTEM: "1",
-      GIT_CONFIG_GLOBAL: "/dev/null",
+      GIT_CONFIG_GLOBAL: devNull,
     },
   });
   return result.stdout.trim();
@@ -82,6 +82,7 @@ async function createFixture(releaseTag = tag) {
     failUploadOnce: false,
     failApi: false,
     failRemoteLookup: false,
+    afterReleaseLookup: undefined as (() => Promise<void>) | undefined,
     afterUpload: undefined as (() => Promise<void>) | undefined,
   };
   const run: RunCommand = async (command, args, options) => {
@@ -99,6 +100,7 @@ async function createFixture(releaseTag = tag) {
       assert(args.includes("--slurp"));
       assert(args.includes("repos/{owner}/{repo}/releases?per_page=100"));
       if (state.failApi) throw new Error("GitHub authentication failed");
+      await state.afterReleaseLookup?.();
       return JSON.stringify(state.pages);
     }
     assert.equal(args[0], "release");
@@ -337,6 +339,38 @@ describe("release publication script", () => {
     );
     expect(fixture.state.pages[1]![0]!.draft).toBe(false);
   });
+
+  it.each([
+    { change: "deleted", existingDraft: false },
+    { change: "moved", existingDraft: false },
+    { change: "deleted", existingDraft: true },
+    { change: "moved", existingDraft: true },
+  ])(
+    "rejects a tag $change before release mutation (existing draft: $existingDraft)",
+    async ({ change, existingDraft }) => {
+      const fixture = await createFixture();
+      await fixture.createTag();
+      await fixture.pushTag();
+      fixture.state.pages = [
+        existingDraft ? [{ id: 1, tag_name: tag, draft: true, prerelease: true }] : [],
+      ];
+      const originalReleases = structuredClone(fixture.state.pages);
+      fixture.state.afterReleaseLookup = async () => {
+        await git(
+          fixture.origin,
+          change === "deleted"
+            ? ["update-ref", "-d", `refs/tags/${tag}`]
+            : ["update-ref", `refs/tags/${tag}`, fixture.previousCommit],
+        );
+      };
+
+      await expect(fixture.publish()).rejects.toThrow(/tag|commit/iu);
+
+      expect(fixture.mutations()).toEqual([]);
+      expect(fixture.state.pages).toEqual(originalReleases);
+      expect(fixture.state.uploaded.size).toBe(0);
+    },
+  );
 
   it.each(["deleted", "moved"])(
     "keeps the draft unpublished when its remote tag is %s during upload",

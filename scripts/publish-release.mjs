@@ -119,6 +119,9 @@ export async function publishRelease({
     notesPath,
     `--prerelease=${prerelease}`,
   ];
+  if ((await readRemoteCommit()) !== commit) {
+    throw new Error(`Remote tag ${tag} disappeared before release mutation.`);
+  }
   if (existingRelease) {
     console.log(`Resuming draft release ${tag}.`);
     await gh("release", "edit", tag, ...metadataArgs);
