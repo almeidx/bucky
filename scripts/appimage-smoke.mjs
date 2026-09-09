@@ -78,13 +78,16 @@ export function waitForReadyMarker(path, child, timeoutMs) {
         reject(error);
       }
     };
+    const failWithOutput = (error) => {
+      fail(new Error(`${error.message}\n${output}`, { cause: error }));
+    };
     const readMarker = () =>
       readFile(path, "utf8")
         .then((content) => {
           if (!settled) {
             const failure = exitFailure(lifecycle.result);
             if (failure) {
-              fail(failure);
+              failWithOutput(failure);
               return;
             }
             cleanup();
@@ -94,7 +97,7 @@ export function waitForReadyMarker(path, child, timeoutMs) {
         .catch((error) => {
           const failure = exitFailure(lifecycle.result);
           if (failure) {
-            fail(failure);
+            failWithOutput(failure);
           } else if (lifecycle.result) {
             fail(
               new Error(
@@ -115,7 +118,7 @@ export function waitForReadyMarker(path, child, timeoutMs) {
       }
       const failure = exitFailure(result);
       if (failure) {
-        fail(new Error(`${failure.message}\n${output}`, { cause: failure }));
+        failWithOutput(failure);
       } else {
         void readMarker();
       }

@@ -1,5 +1,6 @@
 import { EventEmitter } from "node:events";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import fsPromises, { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -614,6 +615,45 @@ describe("AppImage smoke readiness", () => {
 });
 
 describe("AppImage smoke readiness failures", () => {
+  it.each(["resolves", "rejects"])(
+    "preserves diagnostics when a marker read %s before the lifecycle callback runs",
+    async (readOutcome) => {
+      const smoke = await loadSmokeScript();
+      const child = createSmokeChild();
+      const markerRead = Promise.withResolvers<string>();
+      const readFile = vi.spyOn(fsPromises, "readFile").mockReturnValue(markerRead.promise);
+      syncBuiltinESMExports();
+      vi.useFakeTimers();
+      try {
+        const markerPromise = smoke.waitForReadyMarker("/unused/ready.json", child, 1_000);
+        child.stdout?.emit("data", "renderer started\n");
+        child.stderr?.emit("data", "renderer crashed\n");
+        vi.advanceTimersByTime(100);
+
+        if (readOutcome === "resolves") {
+          markerRead.resolve(readyMarker);
+          child.emit("exit", 1, null);
+        } else {
+          markerRead.reject(new Error("read failed"));
+          // Let rejection propagate through then() first, so catch() is queued
+          // before the exit event queues the lifecycle completion callback.
+          queueMicrotask(() => child.emit("exit", 1, null));
+        }
+
+        await expect(markerPromise).rejects.toMatchObject({
+          cause: { message: "AppImage exited unsuccessfully (code 1, signal null)." },
+          message:
+            "AppImage exited unsuccessfully (code 1, signal null).\nrenderer started\nrenderer crashed\n",
+        });
+      } finally {
+        readFile.mockRestore();
+        syncBuiltinESMExports();
+        vi.clearAllTimers();
+        vi.useRealTimers();
+      }
+    },
+  );
+
   it.each([
     { code: 1, signal: null },
     { code: null, signal: "SIGSEGV" },
