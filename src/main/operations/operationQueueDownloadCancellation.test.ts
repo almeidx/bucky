@@ -1,6 +1,5 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
-import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
@@ -126,7 +125,7 @@ describe("operationQueue download cancellation", () => {
       }),
     );
     await expect(stat(join(root, "file.txt"))).rejects.toThrow("ENOENT");
-    await expect(stat(join(root, "file.txt.part"))).rejects.toThrow("ENOENT");
+    expect(await readdir(root)).toEqual([]);
   });
 
   it("cancels direct downloads from running notification before queueing keys", async () => {
@@ -363,18 +362,45 @@ describe("operationQueue download cancellation", () => {
       .fn()
       .mockResolvedValueOnce({ ContentLength: 5 })
       .mockResolvedValueOnce({ Body: hangingReadable() });
-    const registry = makeRegistry();
+    const registry: ReturnType<typeof makePartialRegistry> = makeRegistry();
     const queue = new OperationQueue(makeAdapter(bundling(send)), makeLogger(), registry);
     const report = await startDownload(queue, root, { keys: ["file.txt"] });
 
     await waitForCondition(() => (queue.transfers[0]?.bytesDone ?? 0) >= 3);
     const transfer = queue.transfers[0]!;
+    const partPath = vi.mocked(registry.register).mock.calls[0]![0].path;
+    await writeFile(join(root, "file.txt.part"), "unrelated");
     queue.cancelTransfer(transfer.id);
     await waitForReport(queue, report.id);
 
     expect(transfer.status).toBe("canceled");
-    expect(registry.unregister).toHaveBeenCalledWith(join(root, "file.txt.part"));
-    await expect(stat(join(root, "file.txt.part"))).rejects.toThrow("ENOENT");
+    expect(registry.unregister).toHaveBeenCalledWith(expect.objectContaining({ path: partPath }));
+    await expect(stat(partPath)).rejects.toThrow("ENOENT");
+    expect(await readFile(join(root, "file.txt.part"), "utf8")).toBe("unrelated");
+  });
+
+  it("preserves a replacement staging file when its running transfer is canceled", async () => {
+    const root = await makeRoot();
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce({ ContentLength: 5 })
+      .mockResolvedValueOnce({ Body: hangingReadable() });
+    const registry = makePartialRegistry();
+    const queue = new OperationQueue(makeAdapter(bundling(send)), makeLogger(), registry);
+    const report = await startDownload(queue, root, { keys: ["file.txt"] });
+    await waitForCondition(() => (queue.transfers[0]?.bytesDone ?? 0) >= 3);
+    const partPath = vi.mocked(registry.register).mock.calls[0]![0].path;
+    await rename(partPath, join(root, "original"));
+    await writeFile(partPath, "unrelated");
+
+    queue.cancelTransfer(queue.transfers[0]!.id);
+    await waitForReport(queue, report.id);
+    await queue.shutdown();
+
+    expect(queue.transfers[0]?.status).toBe("canceled");
+    expect(await readFile(partPath, "utf8")).toBe("unrelated");
+    expect(await readFile(join(root, "original"), "utf8")).toBe("hel");
+    await expect(stat(join(root, "file.txt"))).rejects.toMatchObject({ code: "ENOENT" });
   });
 
   it("cleans active running download part files on shutdown", async () => {
@@ -387,15 +413,14 @@ describe("operationQueue download cancellation", () => {
     const queue = new OperationQueue(makeAdapter(bundling(send)), makeLogger(), registry);
     await startDownload(queue, root, { keys: ["file.txt"] });
 
-    await waitForCondition(
-      () => (queue.transfers[0]?.bytesDone ?? 0) >= 3 && existsSync(join(root, "file.txt.part")),
-    );
-    await expect(stat(join(root, "file.txt.part"))).resolves.toBeDefined();
+    await waitForCondition(() => (queue.transfers[0]?.bytesDone ?? 0) >= 3);
+    const partPath = vi.mocked(registry.register).mock.calls[0]![0].path;
+    await expect(stat(partPath)).resolves.toBeDefined();
 
     await queue.shutdown();
 
-    await expect(stat(join(root, "file.txt.part"))).rejects.toThrow("ENOENT");
-    expect(registry.unregister).toHaveBeenCalledWith(join(root, "file.txt.part"));
+    await expect(stat(partPath)).rejects.toThrow("ENOENT");
+    expect(registry.unregister).toHaveBeenCalledWith(expect.objectContaining({ path: partPath }));
   });
 
   it("cleans failed download part files on shutdown", async () => {
@@ -404,8 +429,8 @@ describe("operationQueue download cancellation", () => {
       .fn()
       .mockResolvedValueOnce({ ContentLength: 5 })
       .mockResolvedValueOnce({ Body: failingReadable() });
-    const registry = {
-      register: vi.fn(async (_path: string) => undefined),
+    const registry: ReturnType<typeof makePartialRegistry> = {
+      register: vi.fn(async () => undefined),
       unregister: vi.fn(async () => {
         throw new Error("registry cleanup failed");
       }),
@@ -416,16 +441,17 @@ describe("operationQueue download cancellation", () => {
     await waitForReport(queue, report.id);
 
     expect(queue.transfers[0]?.status).toBe("failed");
-    await expect(stat(join(root, "file.txt.part"))).resolves.toBeDefined();
+    const partPath = vi.mocked(registry.register).mock.calls[0]![0].path;
+    await expect(stat(partPath)).resolves.toBeDefined();
 
     expect(await queue.cleanupIncompletePartFiles()).toBe(1);
 
-    await expect(stat(join(root, "file.txt.part"))).rejects.toThrow("ENOENT");
-    expect(registry.unregister).toHaveBeenCalledWith(join(root, "file.txt.part"));
+    await expect(stat(partPath)).rejects.toThrow("ENOENT");
+    expect(registry.unregister).toHaveBeenCalledWith(expect.objectContaining({ path: partPath }));
     expect(logger.warn).not.toHaveBeenCalled();
   });
 
-  it("unregisters stale missing part paths without counting them as removed", async () => {
+  it("does not derive staging ownership from a restored transfer destination", async () => {
     const root = await makeRoot();
     const registry = makePartialRegistry();
     vi.mocked(registry.unregister).mockRejectedValueOnce(new Error("registry cleanup failed"));
@@ -448,58 +474,58 @@ describe("operationQueue download cancellation", () => {
 
     expect(await queue.cleanupIncompletePartFiles()).toBe(0);
 
-    expect(registry.unregister).toHaveBeenCalledWith(`${finalPath}.part`);
+    expect(registry.unregister).not.toHaveBeenCalled();
     expect(logger.warn).not.toHaveBeenCalled();
   });
 
-  it("continues shutdown partial cleanup when one path cannot be removed", async () => {
+  it("preserves unowned legacy parts even when matching failed transfers exist", async () => {
     const root = await makeRoot();
-    const logger = makeLogger();
-    vi.mocked(logger.warn).mockRejectedValueOnce(new Error("log write failed"));
     const registry = makePartialRegistry();
-    const queue = new OperationQueue(makeAdapter(), logger, registry);
-    const blockedFinal = join(root, "blocked.txt");
-    const removableFinal = join(root, "removable.txt");
-    await mkdir(`${blockedFinal}.part`);
-    await writeFile(`${removableFinal}.part`, "partial");
-    queue.transfers.push(
-      {
-        id: "transfer_blocked" as TransferId,
-        operationId: "operation_blocked" as OperationId,
+    const queue = new OperationQueue(makeAdapter(), makeLogger(), registry);
+    await mkdir(join(root, "blocked.txt.part"));
+    await writeFile(join(root, "regular.txt.part"), "unrelated");
+    for (const key of ["blocked.txt", "regular.txt"]) {
+      queue.transfers.push({
+        id: `transfer_${key}` as TransferId,
+        operationId: "operation_legacy" as OperationId,
         kind: "download",
         status: "failed",
         connectionId,
         bucket: "bucket",
-        key: "blocked.txt",
-        destination: blockedFinal,
+        key,
+        destination: join(root, key),
         bytesDone: 0,
         attempts: 1,
         message: "Failed.",
-      },
-      {
-        id: "transfer_removable" as TransferId,
-        operationId: "operation_blocked" as OperationId,
-        kind: "download",
-        status: "failed",
-        connectionId,
-        bucket: "bucket",
-        key: "removable.txt",
-        destination: removableFinal,
-        bytesDone: 0,
-        attempts: 1,
-        message: "Failed.",
-      },
+      });
+    }
+
+    expect(await queue.cleanupIncompletePartFiles()).toBe(0);
+    expect((await stat(join(root, "blocked.txt.part"))).isDirectory()).toBe(true);
+    expect(await readFile(join(root, "regular.txt.part"), "utf8")).toBe("unrelated");
+    expect(registry.unregister).not.toHaveBeenCalled();
+  });
+
+  it("preserves replacement files while cleaning other owned failed downloads", async () => {
+    const root = await makeRoot();
+    const send = vi.fn(async (command: { constructor: { name: string } }) =>
+      command.constructor.name === "GetObjectCommand"
+        ? { Body: failingReadable() }
+        : { ContentLength: 5 },
     );
+    const registry = makePartialRegistry();
+    const queue = new OperationQueue(makeAdapter(bundling(send)), makeLogger(), registry);
+    const report = await startDownload(queue, root, { keys: ["first.txt", "second.txt"] });
+    await waitForReport(queue, report.id);
+    const [replaced, retained] = vi.mocked(registry.register).mock.calls.map(([part]) => part.path);
+    expect(replaced).toBeDefined();
+    expect(retained).toBeDefined();
+    await rename(replaced!, join(root, "original"));
+    await writeFile(replaced!, "unrelated");
 
     expect(await queue.cleanupIncompletePartFiles()).toBe(1);
-
-    await expect(stat(`${blockedFinal}.part`)).resolves.toBeDefined();
-    await expect(stat(`${removableFinal}.part`)).rejects.toThrow("ENOENT");
-    expect(registry.unregister).toHaveBeenCalledWith(`${removableFinal}.part`);
-    expect(registry.unregister).not.toHaveBeenCalledWith(`${blockedFinal}.part`);
-    expect(logger.warn).toHaveBeenCalledWith(
-      "Failed to clean incomplete download part file",
-      expect.objectContaining({ path: `${blockedFinal}.part` }),
-    );
+    expect(await readFile(replaced!, "utf8")).toBe("unrelated");
+    await expect(stat(retained!)).rejects.toThrow("ENOENT");
+    expect(registry.unregister).toHaveBeenCalledWith(expect.objectContaining({ path: retained }));
   });
 });

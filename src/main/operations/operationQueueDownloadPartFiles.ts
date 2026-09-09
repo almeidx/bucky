@@ -1,10 +1,18 @@
-import { lstat, rm } from "node:fs/promises";
-import type { TransferItem } from "../../shared/types.js";
-import { isMissingFileError, lstatIfExists } from "../storage/fsErrors.js";
+import { randomUUID } from "node:crypto";
+import { constants } from "node:fs";
+import { open, type FileHandle } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import {
+  openOwnedPartialFile,
+  ownsPartialFile,
+  partialFileIdentity,
+  removeOwnedPartialFile,
+  type OwnedPartialFile,
+} from "../storage/ownedPartialFile.js";
 
 export interface DownloadPartialRegistry {
-  register(path: string): Promise<void>;
-  unregister(path: string): Promise<void>;
+  register(file: OwnedPartialFile): Promise<void>;
+  unregister(file: OwnedPartialFile): Promise<void>;
 }
 
 export interface DownloadResumeIdentity {
@@ -14,74 +22,81 @@ export interface DownloadResumeIdentity {
 
 export async function prepareDownloadPartFile(input: {
   finalPath: string;
+  ownedPart?: OwnedPartialFile;
   previousResumeIdentity?: DownloadResumeIdentity;
   currentResumeIdentity: DownloadResumeIdentity;
   partialRegistry?: DownloadPartialRegistry;
-}): Promise<{ partPath: string; bytesDone: number }> {
-  const partPath = partPathForDestination(input.finalPath);
-  const partEntry = await lstatIfExists(partPath);
-  if (partEntry && !partEntry.isFile()) {
-    throw new Error("Download part file already exists and is not a regular file.");
+}): Promise<{
+  partPath: string;
+  ownedPart: OwnedPartialFile;
+  handle: FileHandle;
+  bytesDone: number;
+}> {
+  let ownedPart = input.ownedPart;
+  let handle = ownedPart ? await openOwnedPartialFile(ownedPart) : undefined;
+  if (!handle) {
+    if (ownedPart) await input.partialRegistry?.unregister(ownedPart).catch(() => undefined);
+    const path = join(dirname(resolve(input.finalPath)), `.bucky-download-${randomUUID()}.part`);
+    handle = await open(
+      path,
+      constants.O_CREAT | constants.O_EXCL | constants.O_RDWR | constants.O_NOFOLLOW,
+      0o600,
+    );
+    ownedPart = undefined;
+    try {
+      ownedPart = partialFileIdentity(path, await handle.stat({ bigint: true }));
+      await input.partialRegistry?.register(ownedPart);
+    } catch (error) {
+      await handle.close();
+      if (ownedPart) await removeOwnedPartialFile(ownedPart);
+      throw error;
+    }
   }
-  await input.partialRegistry?.register(partPath).catch(() => undefined);
-  let bytesDone = partEntry?.size ?? 0;
-  const partCoversKnownObject =
-    input.currentResumeIdentity.contentLength !== undefined &&
-    bytesDone >= input.currentResumeIdentity.contentLength;
-  if (
-    bytesDone > 0 &&
-    (partCoversKnownObject ||
-      !input.previousResumeIdentity ||
-      downloadResumeIdentityChanged(input.previousResumeIdentity, input.currentResumeIdentity))
-  ) {
-    await rm(partPath, { force: true });
-    bytesDone = 0;
+  try {
+    let bytesDone = (await handle.stat()).size;
+    const partCoversKnownObject =
+      input.currentResumeIdentity.contentLength !== undefined &&
+      bytesDone >= input.currentResumeIdentity.contentLength;
+    if (
+      bytesDone > 0 &&
+      (partCoversKnownObject ||
+        !input.previousResumeIdentity ||
+        downloadResumeIdentityChanged(input.previousResumeIdentity, input.currentResumeIdentity))
+    ) {
+      await handle.truncate(0);
+      bytesDone = 0;
+    }
+    return { partPath: ownedPart!.path, ownedPart: ownedPart!, handle, bytesDone };
+  } catch (error) {
+    await handle.close();
+    throw error;
   }
-  return { partPath, bytesDone };
 }
 
 export async function cleanupTransferPartFile(
   partialRegistry: DownloadPartialRegistry | undefined,
-  transfer: TransferItem,
-): Promise<void> {
-  if (transfer.destination) {
-    const partPath = partPathForDestination(transfer.destination);
-    await rm(partPath, { force: true });
-    await partialRegistry?.unregister(partPath).catch(() => undefined);
-  }
+  ownedPart?: OwnedPartialFile,
+): Promise<boolean> {
+  if (!ownedPart) return false;
+  const removed = await removeOwnedPartialFile(ownedPart);
+  await partialRegistry?.unregister(ownedPart).catch(() => undefined);
+  return removed;
 }
 
 export async function unregisterMissingTransferPartFile(
   partialRegistry: DownloadPartialRegistry | undefined,
-  transfer: TransferItem,
+  ownedPart?: OwnedPartialFile,
 ): Promise<void> {
-  if (!transfer.destination) {
-    return;
+  if (ownedPart && !(await ownsPartialFile(ownedPart))) {
+    await partialRegistry?.unregister(ownedPart).catch(() => undefined);
   }
-  const partPath = partPathForDestination(transfer.destination);
-  const exists = await lstat(partPath).then(
-    () => true,
-    (error) => !isMissingFileError(error),
-  );
-  if (!exists) {
-    await partialRegistry?.unregister(partPath).catch(() => undefined);
-  }
-}
-
-export function partPathForDestination(destination: string): string {
-  return destination + ".part";
 }
 
 function downloadResumeIdentityChanged(
   previous: DownloadResumeIdentity,
   current: DownloadResumeIdentity,
 ): boolean {
-  if (!previous.etag || !current.etag) {
-    return true;
-  }
-  if (previous.etag !== current.etag) {
-    return true;
-  }
+  if (!previous.etag || !current.etag || previous.etag !== current.etag) return true;
   return (
     previous.contentLength !== undefined &&
     current.contentLength !== undefined &&

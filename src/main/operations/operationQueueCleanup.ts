@@ -1,46 +1,39 @@
-import { lstat, rm } from "node:fs/promises";
-import type { TransferItem } from "../../shared/types.js";
+import type { TransferId, TransferItem } from "../../shared/types.js";
 import type { Logger } from "../logging/logger.js";
-import { isMissingFileError } from "../storage/fsErrors.js";
-import type { DownloadPartialRegistry } from "./operationQueueDownloadRunner.js";
-import { partPathForDestination } from "./operationQueueDownloadPartFiles.js";
+import type { DownloadTransferContext } from "./operationQueueDownloadRunner.js";
+import {
+  cleanupTransferPartFile,
+  type DownloadPartialRegistry,
+} from "./operationQueueDownloadPartFiles.js";
 
 interface CleanupIncompleteDownloadPartFilesInput {
   transfers: readonly TransferItem[];
+  downloadContexts: ReadonlyMap<TransferId, DownloadTransferContext>;
   partialRegistry?: DownloadPartialRegistry;
   logger: Logger;
 }
 
 export async function cleanupIncompleteDownloadPartFiles({
   transfers,
+  downloadContexts,
   partialRegistry,
   logger,
 }: CleanupIncompleteDownloadPartFilesInput): Promise<number> {
-  const paths = new Set(
-    transfers
-      .filter((transfer) => transfer.kind === "download")
-      .filter((transfer) => transfer.status !== "succeeded" && transfer.status !== "skipped")
-      .map((transfer) => transfer.destination)
-      .filter((destination): destination is string => Boolean(destination))
-      .map(partPathForDestination),
-  );
   let removed = 0;
-  for (const path of paths) {
+  for (const transfer of transfers) {
+    if (
+      transfer.kind !== "download" ||
+      transfer.status === "succeeded" ||
+      transfer.status === "skipped"
+    )
+      continue;
+    const ownedPart = downloadContexts.get(transfer.id)?.ownedPart;
+    if (!ownedPart) continue;
     try {
-      const exists = await lstat(path).then(
-        () => true,
-        (error) => !isMissingFileError(error),
-      );
-      if (!exists) {
-        await partialRegistry?.unregister(path).catch(() => undefined);
-        continue;
-      }
-      await rm(path, { force: true });
-      await partialRegistry?.unregister(path).catch(() => undefined);
-      removed += 1;
+      if (await cleanupTransferPartFile(partialRegistry, ownedPart)) removed += 1;
     } catch (error) {
       await logger
-        .warn("Failed to clean incomplete download part file", { path, error })
+        .warn("Failed to clean incomplete download part file", { path: ownedPart.path, error })
         .catch(() => undefined);
     }
   }

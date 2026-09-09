@@ -56,7 +56,7 @@ function rejectUnregisterOnceRegistry(): Registry {
 }
 
 function unregisteredPaths(registry: Registry): unknown[] {
-  return vi.mocked(registry.unregister).mock.calls.map((call) => call[0]);
+  return vi.mocked(registry.unregister).mock.calls.map((call) => call[0].path);
 }
 
 async function pathExists(path: string): Promise<boolean> {
@@ -105,7 +105,7 @@ async function runDownload(
       root,
       key,
       destination: join(root, basename(key)),
-      partPath: join(root, `${basename(key)}.part`),
+      partPath: vi.mocked(registry.register).mock.calls[0]![0].path,
       queue,
       registry,
       send,
@@ -161,13 +161,6 @@ const successCases: SuccessCase[] = [
     head: { ContentLength: 5, ETag: MD5_HELLO, ChecksumSHA256: " \t " },
     transfer: { bytesDone: 5, bytesTotal: 5 },
   },
-  {
-    name: "does not fail successful downloads when partial registry writes fail",
-    key: "folder/hello.txt",
-    head: { ContentLength: 5, ETag: MD5_HELLO },
-    registry: failingRegistry,
-    transfer: { bytesDone: 5, bytesTotal: 5 },
-  },
 ];
 
 interface FailureCase extends DownloadCase {
@@ -218,8 +211,8 @@ const failureCases: FailureCase[] = [
     head: { ContentLength: 1 },
     body: () => [{ unexpected: true }],
     transfer: { message: "Provider returned unsupported object body chunk." },
-    partRetained: true,
-    unregistered: false,
+    partRetained: false,
+    unregistered: true,
   },
   {
     name: "unregisters missing failed-download part paths when cleanup registry rejects",
@@ -234,12 +227,30 @@ const failureCases: FailureCase[] = [
 ];
 
 describe("operationQueue download integrity", () => {
+  it("removes a newly allocated stage and stops before provider GET when ownership cannot be persisted", async () => {
+    await runDownload(
+      { head: { ContentLength: 5, ETag: MD5_HELLO }, registry: failingRegistry },
+      async (context) => {
+        expect(context.queue.transfers[0]).toEqual(
+          expect.objectContaining({ status: "failed", message: "registry write failed" }),
+        );
+        expect(context.send).toHaveBeenCalledTimes(1);
+        expect(await pathExists(context.destination)).toBe(false);
+        expect(await pathExists(context.partPath)).toBe(false);
+      },
+    );
+  });
+
   it.each(successCases)("$name", async (scenario) => {
     await runDownload(scenario, async (context) => {
       expect(await readFile(context.destination, "utf8")).toBe("hello");
       expect(context.send.mock.calls[0]?.[0]?.input.ChecksumMode).toBe("ENABLED");
-      expect(context.registry.register).toHaveBeenCalledWith(context.partPath);
-      expect(context.registry.unregister).toHaveBeenCalledWith(context.partPath);
+      expect(context.registry.register).toHaveBeenCalledWith(
+        expect.objectContaining({ path: context.partPath }),
+      );
+      expect(context.registry.unregister).toHaveBeenCalledWith(
+        expect.objectContaining({ path: context.partPath }),
+      );
       expect(context.queue.transfers[0]).toEqual(
         expect.objectContaining({
           status: "succeeded",
@@ -268,7 +279,9 @@ describe("operationQueue download integrity", () => {
       );
       expect(await pathExists(context.destination)).toBe(false);
       expect(await pathExists(context.partPath)).toBe(scenario.partRetained);
-      expect(context.registry.register).toHaveBeenCalledWith(context.partPath);
+      expect(context.registry.register).toHaveBeenCalledWith(
+        expect.objectContaining({ path: context.partPath }),
+      );
       expect(unregisteredPaths(context.registry)).toEqual(
         scenario.unregistered ? [context.partPath] : [],
       );

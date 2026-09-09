@@ -2,12 +2,16 @@ import { nowIso } from "../../shared/modelDefaults.js";
 import type { OperationId, OperationReport, TransferId, TransferItem } from "../../shared/types.js";
 import type { Logger } from "../logging/logger.js";
 import { cleanupIncompleteDownloadPartFiles } from "./operationQueueCleanup.js";
-import type { DownloadPartialRegistry } from "./operationQueueDownloadRunner.js";
+import type {
+  DownloadPartialRegistry,
+  DownloadTransferContext,
+} from "./operationQueueDownloadRunner.js";
 import { isTerminalOperationStatus } from "./operationQueueReportState.js";
 import { markTransferCanceled, queuedCancelMessage } from "./operationQueueTransferState.js";
 
 export interface OperationQueueRuntimeLifecycleState {
   transfers: TransferItem[];
+  downloadContexts: Map<TransferId, DownloadTransferContext>;
   reports: OperationReport[];
   operationControllers: Map<OperationId, AbortController>;
   abortControllers: Map<TransferId, AbortController>;
@@ -66,6 +70,7 @@ export async function cleanupRuntimeIncompletePartFiles(
 ): Promise<number> {
   return cleanupIncompleteDownloadPartFiles({
     transfers: state.transfers,
+    downloadContexts: state.downloadContexts,
     partialRegistry: state.partialRegistry,
     logger: state.logger,
   });

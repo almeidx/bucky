@@ -9,7 +9,7 @@ import {
   buildDownloadHeadCommand,
   normalizeDownloadObjectHead,
 } from "./operationQueueDownloadProviderRequests.js";
-import { resolveDownloadTarget } from "./operationQueueDownloadTargets.js";
+import { reserveDownloadTarget } from "./operationQueueDownloadTargets.js";
 import {
   completeCanceledTransfer,
   completeSkippedTransfer,
@@ -22,6 +22,7 @@ import {
   startDownloadTransfer,
 } from "./operationQueueDownloadTransferState.js";
 import { writeDownloadTransferFile } from "./operationQueueDownloadTransferFile.js";
+import type { OwnedPartialFile } from "../storage/ownedPartialFile.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 
 export interface DownloadTransferContext {
@@ -29,6 +30,7 @@ export interface DownloadTransferContext {
   destinationRoot: string;
   stripPrefix: string;
   resumeIdentity?: DownloadResumeIdentity;
+  ownedPart?: OwnedPartialFile;
 }
 
 export type { DownloadPartialRegistry, DownloadResumeIdentity };
@@ -54,6 +56,8 @@ export async function runDownloadTransfer(
   const { request, destinationRoot, stripPrefix } = context;
   const controller = new AbortController();
   host.setAbortController(transfer.id, controller);
+  let releaseTarget: (() => void) | undefined;
+  let acceptedPartFile = false;
   try {
     startDownloadTransfer(transfer);
     host.emit();
@@ -65,21 +69,25 @@ export async function runDownloadTransfer(
     recordDownloadTransferHead(transfer, head.contentLength);
     onProgress?.();
     controller.signal.throwIfAborted();
-    const target = await resolveDownloadTarget(
+    const target = await reserveDownloadTarget({
       destinationRoot,
-      transfer.key,
+      key: transfer.key,
       stripPrefix,
-      request.conflictPolicy,
-      request.destinationKind ?? "directory",
-      preferredDestination,
-    );
+      policy: request.conflictPolicy,
+      destinationKind: request.destinationKind ?? "directory",
+      preferredPath: preferredDestination,
+      signal: controller.signal,
+    });
+    if (target.status === "download") releaseTarget = target.release;
     controller.signal.throwIfAborted();
     if (target.status === "skip") {
+      await cleanupTransferPartFile(host.partialRegistry, context.ownedPart);
       completeSkippedTransfer(transfer, target.message);
       host.emit();
       return;
     }
     if (target.status === "cancel") {
+      await cleanupTransferPartFile(host.partialRegistry, context.ownedPart);
       completeCanceledTransfer(transfer, target.message);
       host.emit();
       return;
@@ -92,6 +100,11 @@ export async function runDownloadTransfer(
       transfer,
       finalPath,
       previousResumeIdentity: context.resumeIdentity,
+      ownedPart: context.ownedPart,
+      onPartFileAccepted: (ownedPart) => {
+        context.ownedPart = ownedPart;
+        acceptedPartFile = true;
+      },
       head,
       partialRegistry: host.partialRegistry,
       signal: controller.signal,
@@ -106,13 +119,18 @@ export async function runDownloadTransfer(
   } catch (error) {
     if (controller.signal.aborted) {
       completeCanceledTransfer(transfer);
-      await cleanupTransferPartFile(host.partialRegistry, transfer);
+      await cleanupTransferPartFile(host.partialRegistry, context.ownedPart);
     } else {
       failDownloadTransfer(transfer, error);
-      await unregisterMissingTransferPartFile(host.partialRegistry, transfer);
+      if (acceptedPartFile && transfer.bytesDone === 0) {
+        await cleanupTransferPartFile(host.partialRegistry, context.ownedPart);
+      } else {
+        await unregisterMissingTransferPartFile(host.partialRegistry, context.ownedPart);
+      }
     }
     host.emit();
   } finally {
+    releaseTarget?.();
     host.deleteAbortController(transfer.id);
   }
 }

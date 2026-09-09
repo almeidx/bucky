@@ -51,6 +51,7 @@ export class OperationQueueRuntime {
     this.listeners = new OperationQueueRuntimeListeners(options.logger);
     this.lifecycle = {
       transfers: this.transfers,
+      downloadContexts: this.downloadContexts,
       reports: this.reports,
       operationControllers: this.operationControllers,
       abortControllers: this.abortControllers,

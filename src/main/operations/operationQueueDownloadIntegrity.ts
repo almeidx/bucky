@@ -1,17 +1,16 @@
-import { createReadStream } from "node:fs";
 import { createHash } from "node:crypto";
-import { rm, stat } from "node:fs/promises";
-import { pipeline } from "node:stream/promises";
+import type { FileHandle } from "node:fs/promises";
 import { integrityDecision, isSinglePartMd5Etag } from "../../shared/modelIntegrity.js";
 import { normalizeOptionalTrimmedString } from "../normalization.js";
 
 export async function verifyDownload(
-  path: string,
+  file: FileHandle,
   etag: string | undefined,
   expectedLength: number | undefined,
-  checksum?: Record<string, string | undefined>,
+  checksum: Record<string, string | undefined> | undefined,
+  discard: () => Promise<void>,
 ): Promise<void> {
-  const actual = await stat(path);
+  const actual = await file.stat();
   if (expectedLength !== undefined && actual.size !== expectedLength) {
     throw new Error(
       "Downloaded byte count " + actual.size + " did not match expected " + expectedLength + ".",
@@ -19,9 +18,9 @@ export async function verifyDownload(
   }
   const decision = integrityDecision({ etag, checksum });
   if (decision === "checksum") {
-    const result = await verifyAdditionalChecksum(path, checksum!);
+    const result = await verifyAdditionalChecksum(file, checksum!);
     if (!result.ok) {
-      await rm(path, { force: true });
+      await discard();
       throw new Error("Downloaded file failed " + result.algorithm + " checksum verification.");
     }
     return;
@@ -29,16 +28,16 @@ export async function verifyDownload(
   if (decision !== "single-part-md5" || !isSinglePartMd5Etag(etag)) {
     return;
   }
-  const digest = await hashFile(path, "md5", "hex");
+  const digest = await hashFile(file, "md5", "hex");
   const expected = etag?.replaceAll('"', "").toLowerCase();
   if (digest !== expected) {
-    await rm(path, { force: true });
+    await discard();
     throw new Error("Downloaded file failed single-part MD5 ETag verification.");
   }
 }
 
 async function verifyAdditionalChecksum(
-  path: string,
+  file: FileHandle,
   checksum: Record<string, string | undefined>,
 ): Promise<{ ok: true } | { ok: false; algorithm: string }> {
   const checks = [
@@ -48,7 +47,7 @@ async function verifyAdditionalChecksum(
     ["crc32", checksum.crc32] as const,
   ].filter((entry): entry is [DownloadChecksumAlgorithm, string] => Boolean(entry[1]));
   for (const [algorithm, expected] of checks) {
-    const actual = await checksumFile(path, algorithm);
+    const actual = await checksumFile(file, algorithm);
     if (actual !== expected) {
       return { ok: false, algorithm };
     }
@@ -58,13 +57,16 @@ async function verifyAdditionalChecksum(
 
 type DownloadChecksumAlgorithm = "sha256" | "sha1" | "crc32c" | "crc32";
 
-async function checksumFile(path: string, algorithm: DownloadChecksumAlgorithm): Promise<string> {
+async function checksumFile(
+  file: FileHandle,
+  algorithm: DownloadChecksumAlgorithm,
+): Promise<string> {
   if (algorithm === "sha256" || algorithm === "sha1") {
-    return hashFile(path, algorithm, "base64");
+    return hashFile(file, algorithm, "base64");
   }
   const table = algorithm === "crc32c" ? CRC32C_TABLE : CRC32_TABLE;
   let crc = 0xffffffff;
-  for await (const chunk of createReadStream(path)) {
+  for await (const chunk of readFileChunks(file)) {
     const buffer = chunk as Buffer;
     for (const byte of buffer) {
       crc = (crc >>> 8) ^ table[(crc ^ byte) & 0xff]!;
@@ -76,13 +78,24 @@ async function checksumFile(path: string, algorithm: DownloadChecksumAlgorithm):
 }
 
 async function hashFile(
-  path: string,
+  file: FileHandle,
   algorithm: "md5" | "sha1" | "sha256",
   encoding: "hex" | "base64",
 ): Promise<string> {
   const hash = createHash(algorithm);
-  await pipeline(createReadStream(path), hash);
+  for await (const chunk of readFileChunks(file)) hash.update(chunk);
   return hash.digest(encoding);
+}
+
+async function* readFileChunks(file: FileHandle): AsyncGenerator<Buffer> {
+  let position = 0;
+  while (true) {
+    const buffer = Buffer.allocUnsafe(64 * 1024);
+    const { bytesRead } = await file.read(buffer, 0, buffer.length, position);
+    if (bytesRead === 0) return;
+    position += bytesRead;
+    yield buffer.subarray(0, bytesRead);
+  }
 }
 
 export function definedDownloadChecksum(

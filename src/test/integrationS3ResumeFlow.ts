@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { expect } from "vitest";
 import type { Logger } from "../main/logging/logger.js";
 import { OperationQueue } from "../main/operations/operationQueue.js";
+import type { OwnedPartialFile } from "../main/storage/ownedPartialFile.js";
 import type { S3Adapter } from "../main/s3/s3Adapter.js";
 import type { ConnectionId } from "../shared/types.js";
 import type { S3IntegrationScenario } from "./integrationS3ScenarioModel.js";
@@ -55,7 +56,13 @@ export async function exerciseS3IntegrationResumeFlow(input: {
       };
     },
   } as S3Adapter;
-  const resumeQueue = new OperationQueue(resumeAdapter, logger);
+  let ownedPart: OwnedPartialFile | undefined;
+  const resumeQueue = new OperationQueue(resumeAdapter, logger, {
+    register: async (file) => {
+      ownedPart = file;
+    },
+    unregister: async () => undefined,
+  });
   const failedResumeReport = await resumeQueue.startDownload({
     connectionId,
     bucket,
@@ -68,7 +75,7 @@ export async function exerciseS3IntegrationResumeFlow(input: {
   const failedResumeTransfer = resumeQueue.transfers[0]!;
   expect(failedResumeTransfer.status).toBe("failed");
   const resumeFinalPath = join(downloadRoot, "range-resume.txt");
-  const resumePartPath = `${resumeFinalPath}.part`;
+  const resumePartPath = ownedPart!.path;
   const failedPart = await readFile(resumePartPath, "utf8");
   expect(["", resumeDownloadPrefix]).toContain(failedPart);
   if (failedPart !== resumeDownloadPrefix) {
