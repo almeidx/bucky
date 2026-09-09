@@ -84,6 +84,14 @@ async function createRequestHandler(connection: ConnectionMetadata): Promise<Nod
     }),
     getProxyForUrl,
   });
+  // Request options reach the endpoint TLS handshake, including inside a tunnel.
+  // Keep them out of ProxyAgent's constructor options: those configure the proxy
+  // connection itself and must retain its independent certificate verification.
+  httpsAgent.options = {
+    ...httpsAgent.options,
+    ca,
+    rejectUnauthorized: !connection.skipTlsVerify,
+  };
   return new NodeHttpHandler({ httpAgent, httpsAgent });
 }
 
