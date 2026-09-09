@@ -123,30 +123,11 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
-      - name: Create tag
-        run: |
-          TAG="${{ needs.version.outputs.tag }}"
-          git tag -a "$TAG" -m "Release $TAG"
-          git push origin "$TAG"
-
-      - name: Create Draft Release
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: ${{ needs.version.outputs.tag }}
-          name: Bucky ${{ needs.version.outputs.tag }}
-          body_path: release_notes.txt
-          draft: true
-          prerelease: ${{ needs.version.outputs.prerelease }}
-          fail_on_unmatched_files: true
-          files: |
-            release/*.AppImage
-            release/SHA256SUMS
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-
-      - name: Publish Release
+      - name: Publish or resume release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.version.outputs.tag }}
-        run: gh release edit "$TAG" --draft=false
+          RELEASE_COMMIT: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+        run: node scripts/publish-release.mjs
