@@ -78,7 +78,9 @@ export async function runDeleteOperation(
         updateProgress();
       }
     }
-    await flushPending();
+    while (pendingKeys.length > 0 && !signal.aborted) {
+      await flushPending();
+    }
     host.finishReport(report, { canceled: signal.aborted });
   } catch (error) {
     if (signal.aborted) {
