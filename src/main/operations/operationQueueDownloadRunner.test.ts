@@ -1,6 +1,6 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { GetObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
-import { mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, realpath, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
@@ -15,7 +15,7 @@ import {
 
 describe("operationQueueDownloadRunner", () => {
   it("downloads through a part file and completes the transfer", async () => {
-    const root = await mkdtemp(join(tmpdir(), "bucky-download-runner-"));
+    const root = await realpath(await mkdtemp(join(tmpdir(), "bucky-download-runner-")));
     try {
       const send = vi.fn(async (command: unknown) => {
         if (command instanceof HeadObjectCommand) {
@@ -107,7 +107,7 @@ describe("operationQueueDownloadRunner", () => {
   });
 
   it("skips an existing local target before object body reads", async () => {
-    const root = await mkdtemp(join(tmpdir(), "bucky-download-runner-skip-"));
+    const root = await realpath(await mkdtemp(join(tmpdir(), "bucky-download-runner-skip-")));
     try {
       await writeFile(join(root, "file.txt"), "existing");
       const send = vi.fn(async (command: unknown) => {
@@ -141,7 +141,7 @@ describe("operationQueueDownloadRunner", () => {
   });
 
   it("records provider body failures and unregisters missing part files", async () => {
-    const root = await mkdtemp(join(tmpdir(), "bucky-download-runner-fail-"));
+    const root = await realpath(await mkdtemp(join(tmpdir(), "bucky-download-runner-fail-")));
     try {
       const send = vi.fn(async (command: unknown) => {
         if (command instanceof HeadObjectCommand) {

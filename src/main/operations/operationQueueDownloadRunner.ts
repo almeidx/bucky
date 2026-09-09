@@ -24,6 +24,7 @@ import {
 import { writeDownloadTransferFile } from "./operationQueueDownloadTransferFile.js";
 import type { OwnedPartialFile } from "../storage/ownedPartialFile.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
+import { DownloadDirectory, DownloadDirectoryGuard } from "./operationQueueDownloadDirectory.js";
 
 export interface DownloadTransferContext {
   request: DownloadRequest;
@@ -31,6 +32,7 @@ export interface DownloadTransferContext {
   stripPrefix: string;
   resumeIdentity?: DownloadResumeIdentity;
   ownedPart?: OwnedPartialFile;
+  directory?: DownloadDirectory;
 }
 
 export type { DownloadPartialRegistry, DownloadResumeIdentity };
@@ -58,9 +60,14 @@ export async function runDownloadTransfer(
   host.setAbortController(transfer.id, controller);
   let releaseTarget: (() => void) | undefined;
   let acceptedPartFile = false;
+  const directoryGuard =
+    request.destinationKind === "file"
+      ? undefined
+      : new DownloadDirectoryGuard((context.directory ??= new DownloadDirectory(destinationRoot)));
   try {
     startDownloadTransfer(transfer);
     host.emit();
+    await context.directory?.resolveRoot();
     const { client } = await host.adapter.bundle(request.connectionId, request.bucket);
     const headOutput = await client.send(buildDownloadHeadCommand(request, transfer.key), {
       abortSignal: controller.signal,
@@ -77,16 +84,21 @@ export async function runDownloadTransfer(
       destinationKind: request.destinationKind ?? "directory",
       preferredPath: preferredDestination,
       signal: controller.signal,
+      directoryGuard,
     });
     if (target.status === "download") releaseTarget = target.release;
     controller.signal.throwIfAborted();
     if (target.status === "skip") {
+      if (context.ownedPart) await directoryGuard?.validate(context.ownedPart.path);
+      await directoryGuard?.revalidate();
       await cleanupTransferPartFile(host.partialRegistry, context.ownedPart);
       completeSkippedTransfer(transfer, target.message);
       host.emit();
       return;
     }
     if (target.status === "cancel") {
+      if (context.ownedPart) await directoryGuard?.validate(context.ownedPart.path);
+      await directoryGuard?.revalidate();
       await cleanupTransferPartFile(host.partialRegistry, context.ownedPart);
       completeCanceledTransfer(transfer, target.message);
       host.emit();
@@ -99,6 +111,7 @@ export async function runDownloadTransfer(
       request,
       transfer,
       finalPath,
+      directoryGuard,
       previousResumeIdentity: context.resumeIdentity,
       ownedPart: context.ownedPart,
       onPartFileAccepted: (ownedPart) => {
@@ -117,15 +130,29 @@ export async function runDownloadTransfer(
     completeSucceededDownloadTransfer(transfer);
     host.emit();
   } catch (error) {
+    let canAccessPart = true;
+    if (directoryGuard) {
+      try {
+        await directoryGuard.revalidate();
+        if (context.ownedPart) {
+          await directoryGuard.validate(context.ownedPart.path);
+        }
+      } catch {
+        // A changed ancestor must not redirect cancellation cleanup either.
+        canAccessPart = false;
+      }
+    }
     if (controller.signal.aborted) {
       completeCanceledTransfer(transfer);
-      await cleanupTransferPartFile(host.partialRegistry, context.ownedPart);
+      if (canAccessPart) await cleanupTransferPartFile(host.partialRegistry, context.ownedPart);
     } else {
       failDownloadTransfer(transfer, error);
-      if (acceptedPartFile && transfer.bytesDone === 0) {
-        await cleanupTransferPartFile(host.partialRegistry, context.ownedPart);
-      } else {
-        await unregisterMissingTransferPartFile(host.partialRegistry, context.ownedPart);
+      if (canAccessPart) {
+        if (acceptedPartFile && transfer.bytesDone === 0) {
+          await cleanupTransferPartFile(host.partialRegistry, context.ownedPart);
+        } else {
+          await unregisterMissingTransferPartFile(host.partialRegistry, context.ownedPart);
+        }
       }
     }
     host.emit();

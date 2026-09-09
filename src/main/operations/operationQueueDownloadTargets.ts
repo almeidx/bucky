@@ -1,7 +1,9 @@
 import { basename, dirname, extname, join, resolve } from "node:path";
+import { realpath } from "node:fs/promises";
 import { localRelativePathForKey } from "../../shared/modelLocalPaths.js";
 import type { DownloadRequest } from "../../shared/types.js";
-import { lstatIfExists } from "../storage/fsErrors.js";
+import { isMissingFileError, lstatIfExists } from "../storage/fsErrors.js";
+import { DownloadDirectory, DownloadDirectoryGuard } from "./operationQueueDownloadDirectory.js";
 
 export type DownloadTargetResolution =
   | { status: "download"; path: string }
@@ -19,6 +21,7 @@ interface DownloadTargetInput {
   policy: DownloadRequest["conflictPolicy"];
   destinationKind: NonNullable<DownloadRequest["destinationKind"]>;
   preferredPath?: string;
+  directoryGuard?: DownloadDirectoryGuard;
 }
 
 // All queue hosts in this process share target ownership, including while no
@@ -38,12 +41,15 @@ export async function reserveDownloadTarget(
     try {
       await previousResolution;
       input.signal.throwIfAborted();
-      const target = await resolveTarget(input, (path) => reservations.has(resolve(path)));
+      const target = await resolveTarget(input, async (path) =>
+        reservations.has(await canonicalReservationPath(path)),
+      );
       input.signal.throwIfAborted();
       if (target.status !== "download") {
         return target;
       }
-      const reservationPath = resolve(target.path);
+      const reservationPath = await canonicalReservationPath(target.path);
+      input.signal.throwIfAborted();
       owner = reservations.get(reservationPath);
       if (!owner) {
         const released = Promise.withResolvers<void>();
@@ -73,6 +79,7 @@ export async function resolveDownloadTarget(
   policy: DownloadRequest["conflictPolicy"],
   destinationKind: NonNullable<DownloadRequest["destinationKind"]>,
   preferredPath?: string,
+  directoryGuard?: DownloadDirectoryGuard,
 ): Promise<DownloadTargetResolution> {
   return resolveTarget({
     destinationRoot,
@@ -81,6 +88,7 @@ export async function resolveDownloadTarget(
     policy,
     destinationKind,
     preferredPath,
+    directoryGuard,
   });
 }
 
@@ -92,16 +100,29 @@ async function resolveTarget(
     policy,
     destinationKind,
     preferredPath,
+    directoryGuard,
   }: DownloadTargetInput,
-  isReserved: (path: string) => boolean = () => false,
+  isReserved: (path: string) => Promise<boolean> = async () => false,
 ): Promise<DownloadTargetResolution> {
   const parts = localRelativePathForKey(key, stripPrefix);
-  const basePath = destinationKind === "file" ? destinationRoot : join(destinationRoot, ...parts);
-  if (preferredPath && !isReserved(preferredPath) && !(await pathExists(preferredPath))) {
+  const guard =
+    destinationKind === "file"
+      ? undefined
+      : (directoryGuard ?? new DownloadDirectoryGuard(new DownloadDirectory(destinationRoot)));
+  let basePath = destinationKind === "file" ? destinationRoot : join(destinationRoot, ...parts);
+  if (guard) {
+    basePath = await guard.resolvePath(basePath);
+    await guard.validate(basePath);
+    if (preferredPath) {
+      preferredPath = await guard.resolvePath(preferredPath, true);
+      await guard.validate(preferredPath);
+    }
+  }
+  if (preferredPath && !(await isReserved(preferredPath)) && !(await pathExists(preferredPath))) {
     return { status: "download", path: preferredPath };
   }
   const existing = await lstatIfExists(basePath);
-  if (!existing && !isReserved(basePath)) {
+  if (!existing && !(await isReserved(basePath))) {
     return { status: "download", path: basePath };
   }
   if (policy === "overwrite") {
@@ -121,11 +142,29 @@ async function resolveTarget(
   }
   for (let index = 1; index < 10_000; index += 1) {
     const renamed = localConflictRenamePath(basePath, index);
-    if (!isReserved(renamed) && !(await pathExists(renamed))) {
+    if (!(await isReserved(renamed)) && !(await pathExists(renamed))) {
       return { status: "download", path: renamed };
     }
   }
   throw new Error("Could not find a non-conflicting local file name.");
+}
+
+async function canonicalReservationPath(path: string): Promise<string> {
+  let parent = dirname(resolve(path));
+  const segments = [basename(path)];
+  while (true) {
+    try {
+      // Resolve parent aliases, including explicitly selected file parents. Do
+      // not follow a final-entry symlink or create directories while reserving.
+      return join(await realpath(parent), ...segments);
+    } catch (error) {
+      if (!isMissingFileError(error) || parent === dirname(parent)) {
+        throw error;
+      }
+      segments.unshift(basename(parent));
+      parent = dirname(parent);
+    }
+  }
 }
 
 async function waitForOwner(owner: Promise<void>, signal: AbortSignal): Promise<void> {

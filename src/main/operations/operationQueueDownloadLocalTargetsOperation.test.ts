@@ -1,10 +1,12 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import {
+  chmod,
   lstat,
   mkdir,
   mkdtemp,
   readFile,
   readdir,
+  realpath,
   rm,
   stat,
   symlink,
@@ -32,7 +34,7 @@ const helloEtag = '"5d41402abc4b2a76b9719d911017c592"';
 let root: string;
 
 beforeEach(async () => {
-  root = await mkdtemp(join(tmpdir(), "bucky-download-local-targets-"));
+  root = await realpath(await mkdtemp(join(tmpdir(), "bucky-download-local-targets-")));
 });
 
 afterEach(async () => {
@@ -459,6 +461,144 @@ describe("operationQueue download local targets operation", () => {
     );
   });
 
+  it("rejects descendant directory symlinks before requesting the object body", async () => {
+    const destination = join(root, "downloads");
+    const outside = join(root, "outside");
+    await mkdir(destination);
+    await mkdir(outside);
+    await symlink(outside, join(destination, "linked"), "dir");
+    const readBody = vi.fn(function (this: Readable) {
+      this.push("hello");
+      this.push(null);
+    });
+    const { queue, send } = makeQueue([headResponse(), { Body: new Readable({ read: readBody }) }]);
+
+    const report = await queue.startDownload({
+      connectionId,
+      bucket: "bucket",
+      keys: ["linked/file.txt"],
+      prefixes: [],
+      destination,
+      pathLayout: "bucket",
+      conflictPolicy: "overwrite",
+    });
+    await waitForReport(queue, report.id);
+
+    expect(await readdir(outside)).toEqual([]);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(readBody).not.toHaveBeenCalled();
+    expect(queue.transfers[0]).toEqual(expect.objectContaining({ status: "failed" }));
+    expect((await lstat(join(destination, "linked"))).isSymbolicLink()).toBe(true);
+  });
+
+  it("does not create missing descendants through an outside symlink when the remote body would fail", async () => {
+    const destination = join(root, "downloads");
+    const outside = join(root, "outside");
+    await mkdir(destination);
+    await mkdir(outside);
+    await chmod(outside, 0o751);
+    const outsideMode = (await stat(outside)).mode;
+    await symlink(outside, join(destination, "linked"), "dir");
+    const { queue, send } = makeQueue([headResponse()]);
+    send.mockRejectedValueOnce(new Error("remote body unavailable"));
+
+    const report = await queue.startDownload({
+      connectionId,
+      bucket: "bucket",
+      keys: ["linked/missing/nested/file.txt"],
+      prefixes: [],
+      destination,
+      pathLayout: "bucket",
+      conflictPolicy: "overwrite",
+    });
+    await waitForReport(queue, report.id);
+
+    expect(await readdir(outside)).toEqual([]);
+    expect((await stat(outside)).mode).toBe(outsideMode);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(queue.transfers[0]).toEqual(expect.objectContaining({ status: "failed" }));
+  });
+
+  it("preserves outside file content and permissions under overwrite through an ancestor symlink", async () => {
+    const destination = join(root, "downloads");
+    const outside = join(root, "outside");
+    const outsideFile = join(outside, "file.txt");
+    await mkdir(destination);
+    await mkdir(outside);
+    await writeFile(outsideFile, "keep this outside file");
+    await chmod(outsideFile, 0o640);
+    const outsideMode = (await stat(outside)).mode;
+    const outsideFileMode = (await stat(outsideFile)).mode;
+    await symlink(outside, join(destination, "linked"), "dir");
+    const { queue, send } = makeQueue([headResponse(), bodyResponse()]);
+
+    const report = await queue.startDownload({
+      connectionId,
+      bucket: "bucket",
+      keys: ["linked/file.txt"],
+      prefixes: [],
+      destination,
+      pathLayout: "bucket",
+      conflictPolicy: "overwrite",
+    });
+    await waitForReport(queue, report.id);
+
+    expect(await readFile(outsideFile, "utf8")).toBe("keep this outside file");
+    expect((await stat(outsideFile)).mode).toBe(outsideFileMode);
+    expect((await stat(outside)).mode).toBe(outsideMode);
+    expect(await readdir(outside)).toEqual(["file.txt"]);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(queue.transfers[0]).toEqual(expect.objectContaining({ status: "failed" }));
+  });
+
+  it("downloads through a deliberately selected root symlink and creates normal descendants", async () => {
+    const selectedRoot = join(root, "selected");
+    const actualRoot = join(root, "actual");
+    await mkdir(actualRoot);
+    await symlink(actualRoot, selectedRoot, "dir");
+    const { queue } = makeQueue([headResponse(), bodyResponse()]);
+
+    const report = await queue.startDownload({
+      connectionId,
+      bucket: "bucket",
+      keys: ["new/nested/file.txt"],
+      prefixes: [],
+      destination: selectedRoot,
+      pathLayout: "bucket",
+      conflictPolicy: "overwrite",
+    });
+    await waitForReport(queue, report.id);
+
+    expect(await readFile(join(actualRoot, "new", "nested", "file.txt"), "utf8")).toBe("hello");
+    expect((await lstat(selectedRoot)).isSymbolicLink()).toBe(true);
+    expect(queue.transfers[0]).toEqual(expect.objectContaining({ status: "succeeded" }));
+  });
+
+  it("preserves an explicitly selected file path through a parent directory symlink", async () => {
+    const selectedRoot = join(root, "selected");
+    const actualRoot = join(root, "actual");
+    await mkdir(actualRoot);
+    await symlink(actualRoot, selectedRoot, "dir");
+    const finalPath = join(selectedRoot, "custom-name.txt");
+    const { queue } = makeQueue([headResponse(), bodyResponse()]);
+
+    const report = await queue.startDownload({
+      connectionId,
+      bucket: "bucket",
+      keys: ["remote/file.txt"],
+      prefixes: [],
+      destination: finalPath,
+      destinationKind: "file",
+      conflictPolicy: "overwrite",
+    });
+    await waitForReport(queue, report.id);
+
+    expect(await readFile(join(actualRoot, "custom-name.txt"), "utf8")).toBe("hello");
+    expect(queue.transfers[0]).toEqual(
+      expect.objectContaining({ destination: finalPath, status: "succeeded" }),
+    );
+  });
+
   it("treats dangling symlink download targets as existing local conflicts", async () => {
     await symlink("missing-target.txt", join(root, "file.txt"));
     const { queue, send } = makeQueue([headResponse(), bodyResponse()]);
@@ -483,6 +623,40 @@ describe("operationQueue download local targets operation", () => {
     const entry = await lstat(join(root, "file.txt"));
     expect(entry.isSymbolicLink()).toBe(true);
     await expect(stat(join(root, "file.txt.part"))).rejects.toThrow("ENOENT");
+  });
+
+  it("preserves an outside file when the final destination is a symlink under overwrite", async () => {
+    const destination = join(root, "downloads");
+    const outsideFile = join(root, "outside.txt");
+    await mkdir(destination);
+    await writeFile(outsideFile, "keep this outside file");
+    await chmod(outsideFile, 0o640);
+    const outsideFileMode = (await stat(outsideFile)).mode;
+    const finalPath = join(destination, "file.txt");
+    await symlink(outsideFile, finalPath);
+    const { queue, send } = makeQueue([headResponse(), bodyResponse()]);
+
+    const report = await queue.startDownload({
+      connectionId,
+      bucket: "bucket",
+      keys: ["file.txt"],
+      prefixes: [],
+      destination,
+      conflictPolicy: "overwrite",
+    });
+    await waitForReport(queue, report.id);
+
+    expect(await readFile(outsideFile, "utf8")).toBe("keep this outside file");
+    expect((await stat(outsideFile)).mode).toBe(outsideFileMode);
+    expect((await lstat(finalPath)).isSymbolicLink()).toBe(true);
+    expect(await readdir(destination)).toEqual(["file.txt"]);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(queue.transfers[0]).toEqual(
+      expect.objectContaining({
+        status: "failed",
+        message: "Local destination already exists and is not a regular file.",
+      }),
+    );
   });
 
   it("preserves an unrelated symlink at the legacy part path", async () => {

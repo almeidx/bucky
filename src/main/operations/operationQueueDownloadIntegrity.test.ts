@@ -1,5 +1,5 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
-import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import { mkdtemp, realpath, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { Readable } from "node:stream";
@@ -70,7 +70,7 @@ async function runDownload(
   scenario: DownloadCase,
   assert: (context: DownloadContext) => Promise<void>,
 ): Promise<void> {
-  const root = await mkdtemp(join(tmpdir(), "bucky-download-integrity-"));
+  const root = await realpath(await mkdtemp(join(tmpdir(), "bucky-download-integrity-")));
   const key = scenario.key ?? "hello.txt";
   const send = vi.fn().mockResolvedValueOnce(scenario.head);
   if (scenario.getError) {

@@ -1,5 +1,5 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, realpath, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
@@ -29,7 +29,7 @@ afterEach(async () => {
 });
 
 async function makeRoot(): Promise<string> {
-  const root = await mkdtemp(join(tmpdir(), "bucky-download-operation-"));
+  const root = await realpath(await mkdtemp(join(tmpdir(), "bucky-download-operation-")));
   roots.push(root);
   return root;
 }
@@ -57,6 +57,7 @@ async function nextTick(): Promise<void> {
 
 describe("operationQueue download operation", () => {
   it("normalizes download requests before recursive listing", async () => {
+    const root = await makeRoot();
     const adapter = makeAdapter({
       listObjectsRecursive: vi.fn(async function* () {}),
     });
@@ -67,7 +68,7 @@ describe("operationQueue download operation", () => {
       bucket: " bucket ",
       keys: [],
       prefixes: [" prefix/ "],
-      destination: " /tmp/download-root ",
+      destination: root,
       destinationKind: "directory",
       conflictPolicy: "overwrite",
     });

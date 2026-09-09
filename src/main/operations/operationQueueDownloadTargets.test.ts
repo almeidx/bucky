@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,7 +6,7 @@ import { reserveDownloadTarget, resolveDownloadTarget } from "./operationQueueDo
 
 describe("operationQueueDownloadTargets", () => {
   it("projects object keys into local paths while stripping the requested prefix", async () => {
-    const root = await mkdtemp(join(tmpdir(), "bucky-target-strip-"));
+    const root = await realpath(await mkdtemp(join(tmpdir(), "bucky-target-strip-")));
     try {
       await expect(
         resolveDownloadTarget(
@@ -26,7 +26,7 @@ describe("operationQueueDownloadTargets", () => {
   });
 
   it("preserves a preferred retry destination when it remains available", async () => {
-    const root = await mkdtemp(join(tmpdir(), "bucky-target-preferred-"));
+    const root = await realpath(await mkdtemp(join(tmpdir(), "bucky-target-preferred-")));
     try {
       const preferred = join(root, "file (1).txt");
       await expect(
@@ -38,7 +38,7 @@ describe("operationQueueDownloadTargets", () => {
   });
 
   it("resolves local conflict policies without reading provider bodies", async () => {
-    const root = await mkdtemp(join(tmpdir(), "bucky-target-conflict-"));
+    const root = await realpath(await mkdtemp(join(tmpdir(), "bucky-target-conflict-")));
     try {
       await writeFile(join(root, "file.txt"), "local");
       await expect(
@@ -62,7 +62,7 @@ describe("operationQueueDownloadTargets", () => {
   });
 
   it("rejects overwrite when the target path is a directory", async () => {
-    const root = await mkdtemp(join(tmpdir(), "bucky-target-directory-"));
+    const root = await realpath(await mkdtemp(join(tmpdir(), "bucky-target-directory-")));
     try {
       await mkdir(join(root, "file.txt"));
       await expect(
@@ -74,7 +74,7 @@ describe("operationQueueDownloadTargets", () => {
   });
 
   it("chooses the first available local rename target", async () => {
-    const root = await mkdtemp(join(tmpdir(), "bucky-target-rename-"));
+    const root = await realpath(await mkdtemp(join(tmpdir(), "bucky-target-rename-")));
     try {
       await writeFile(join(root, "file.txt"), "local");
       await writeFile(join(root, "file (1).txt"), "existing");
@@ -97,7 +97,7 @@ describe("operationQueueDownloadTargets", () => {
   });
 
   it("fails safely when local conflict rename cannot find a free path", async () => {
-    const root = await mkdtemp(join(tmpdir(), "bucky-target-rename-full-"));
+    const root = await realpath(await mkdtemp(join(tmpdir(), "bucky-target-rename-full-")));
     try {
       await writeFile(join(root, "file.txt"), "local");
       const occupied = Array.from({ length: 9_999 }, (_item, index) =>
@@ -122,7 +122,7 @@ describe("download target reservations", () => {
   let releases: Array<() => void>;
 
   beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), "bucky-target-reservation-"));
+    root = await realpath(await mkdtemp(join(tmpdir(), "bucky-target-reservation-")));
     controller = new AbortController();
     releases = [];
   });
@@ -253,6 +253,26 @@ describe("download target reservations", () => {
       }),
     ).resolves.toMatchObject({ status: "download", path: join(root, "file (1).txt") });
   });
+
+  it.each(["", "new/nested"])(
+    "coordinates explicit file aliases without creating missing parents (%s)",
+    async (prefix) => {
+      const alias = join(root, "alias");
+      await symlink(root, alias, "dir");
+      const key = prefix ? `${prefix}/file.txt` : "file.txt";
+      await reserve("rename", { key });
+      await expect(
+        reserve("rename", {
+          destinationKind: "file",
+          destinationRoot: join(alias, key),
+        }),
+      ).resolves.toMatchObject({
+        status: "download",
+        path: join(alias, prefix, "file (1).txt"),
+      });
+      expect(await readdir(root)).toEqual(["alias"]);
+    },
+  );
 
   it("does not reserve a destination for an already canceled transfer", async () => {
     const canceled = new AbortController();

@@ -1,5 +1,14 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
-import { mkdtemp, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
+import {
+  mkdtemp,
+  realpath,
+  readFile,
+  readdir,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
@@ -25,7 +34,7 @@ const helloEtag = '"5d41402abc4b2a76b9719d911017c592"';
 let root: string;
 
 beforeEach(async () => {
-  root = await mkdtemp(join(tmpdir(), "bucky-download-retry-"));
+  root = await realpath(await mkdtemp(join(tmpdir(), "bucky-download-retry-")));
 });
 
 afterEach(async () => {

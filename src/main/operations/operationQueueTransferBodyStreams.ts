@@ -2,7 +2,7 @@ import { isAsyncIterable, isIterable, isWebReadableStream } from "../s3/s3Respon
 import { Readable, Transform } from "node:stream";
 import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 
-export async function bodyToReadable(body: unknown): Promise<NodeJS.ReadableStream> {
+export async function bodyToReadable(body: unknown): Promise<Readable> {
   if (body instanceof Readable) {
     return body;
   }

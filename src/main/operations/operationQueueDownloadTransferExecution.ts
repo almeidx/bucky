@@ -4,6 +4,7 @@ import {
   type DownloadTransferContext,
 } from "./operationQueueDownloadRunner.js";
 import type { DownloadOperationHost } from "./operationQueueDownloadOperationTypes.js";
+import type { DownloadDirectory } from "./operationQueueDownloadDirectory.js";
 
 export async function runDownloadTransferRetry(
   host: DownloadOperationHost,
@@ -42,6 +43,7 @@ export async function enqueueDownloadTransfer(
   stripPrefix: string,
   operationSignal: AbortSignal,
   onProgress?: () => void,
+  directory?: DownloadDirectory,
 ): Promise<void> {
   const transfer = host.createTransfer(
     report.id,
@@ -50,7 +52,7 @@ export async function enqueueDownloadTransfer(
     request.bucket,
     key,
   );
-  host.setDownloadContext(transfer.id, { request, destinationRoot, stripPrefix });
+  host.setDownloadContext(transfer.id, { request, destinationRoot, stripPrefix, directory });
   await host.runLimited(request.connectionId, async () => {
     if (operationSignal.aborted || transfer.status === "canceled") {
       host.markTransferCanceled(transfer, "Canceled before download started.");
