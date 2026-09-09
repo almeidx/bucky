@@ -19,6 +19,7 @@ import {
   normalizeUpdateConnectionInput,
 } from "./ipcConnectionInputs.js";
 import { registerConnectionImportIpc } from "./ipcConnectionImportHandlers.js";
+import { createConnectionWithSecret } from "./ipcConnectionCreation.js";
 import { normalizeConnectionId } from "./ipcInputPrimitives.js";
 
 export interface ConnectionIpcHost {
@@ -51,10 +52,7 @@ export function registerConnectionIpc(host: ConnectionIpcHost): void {
     const normalizedInput = normalizeCreateConnectionInput(input);
     assertAcceptedHttpWarningForCreate(normalizedInput);
     assertAcceptedTlsWarningForCreate(normalizedInput);
-    const connection = await host.configStore.upsertConnection(normalizedInput);
-    await host.secretStore.saveSecret(connection, normalizedInput.secret, {
-      allowPlaintextFallback: normalizedInput.acceptPlaintextStorage === true,
-    });
+    const connection = await createConnectionWithSecret(host, normalizedInput);
     host.s3.invalidateClientCache(connection.id);
     await host.broadcast();
     return host.snapshot();

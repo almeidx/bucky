@@ -13,6 +13,7 @@ import {
   importRequiresAcceptedHttpWarning,
 } from "./ipcConnectionHttpWarnings.js";
 import { normalizeSecretPayload } from "./ipcConnectionInputs.js";
+import { createConnectionWithSecret } from "./ipcConnectionCreation.js";
 
 export interface ConnectionImportIpcHost {
   configStore: {
@@ -60,7 +61,7 @@ export function registerConnectionImportIpc(host: ConnectionImportIpcHost): void
         requiresHttpWarning: material.candidate.requiresHttpWarning,
       });
       const template = getProviderTemplate(provider);
-      const connection = await host.configStore.upsertConnection({
+      const connection = await createConnectionWithSecret(host, {
         displayName: material.candidate.displayName,
         provider,
         endpoint: endpoint || template.endpointHint,
@@ -71,15 +72,8 @@ export function registerConnectionImportIpc(host: ConnectionImportIpcHost): void
         acceptedTlsWarning: false,
         pinnedBuckets: [],
         secret,
+        acceptPlaintextStorage: acceptPlaintextStorage === true,
       });
-      try {
-        await host.secretStore.saveSecret(connection, secret, {
-          allowPlaintextFallback: acceptPlaintextStorage === true,
-        });
-      } catch (error) {
-        await host.configStore.removeConnection(connection.id).catch(() => undefined);
-        throw error;
-      }
       host.s3.invalidateClientCache(connection.id);
       await host.broadcast();
       return host.snapshot();

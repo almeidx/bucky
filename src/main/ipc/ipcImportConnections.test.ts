@@ -267,6 +267,7 @@ describe("IPC imported connection registration", () => {
       acceptedTlsWarning: false,
       pinnedBuckets: [],
       secret: normalizedSecret,
+      acceptPlaintextStorage: false,
     });
     expect(secretStore.saveSecret).toHaveBeenCalledWith(connection, normalizedSecret, {
       allowPlaintextFallback: false,

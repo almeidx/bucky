@@ -5,6 +5,10 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import { userEvent, type UserEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
+import {
+  CONNECTION_CREATION_ROLLBACK_FAILED_ERROR,
+  PLAINTEXT_CONSENT_REQUIRED_ERROR,
+} from "../../../../shared/constants.js";
 import type { ConnectionId, NormalizedError, RendererSnapshot } from "../../../../shared/types.js";
 import {
   connectionId,
@@ -21,6 +25,11 @@ import {
   openActiveConnectionEditor,
   saveConnection,
 } from "./connectionEditorFlowTestHelpers.js";
+import {
+  fillNewConnectionForm,
+  openNewConnectionForm,
+  saveNewConnectionForm,
+} from "./connectionFormCreateSaveFlowTestHelpers.js";
 
 type StoredConnection = RendererSnapshot["config"]["connections"][number];
 
@@ -138,6 +147,129 @@ const pendingDismissalCases: PendingDismissalCase[] = [
 
 describe("connection editor flow", () => {
   installAppTestHooks();
+
+  it("retries new connection creation with the same credentials after reactive plaintext consent", async () => {
+    const { api } = await renderWithMockApi({ capabilities: { keyringAvailable: true } });
+    vi.mocked(api.createConnection).mockRejectedValueOnce(
+      new Error(`Error invoking remote method: ${PLAINTEXT_CONSENT_REQUIRED_ERROR}`),
+    );
+    const user = userEvent.setup();
+
+    await openNewConnectionForm(user);
+    await fillNewConnectionForm(user, {
+      displayName: "Reactive consent retry",
+      endpoint: "https://objects.example.test",
+      region: "us-east-1",
+      accessKeyId: "AKIA_RETRY",
+      secretAccessKey: "retry-secret",
+      sessionToken: "retry-session-token",
+    });
+    expect(
+      screen.queryByRole("checkbox", {
+        name: "I understand and accept plaintext credential storage",
+      }),
+    ).not.toBeInTheDocument();
+    await saveNewConnectionForm(user);
+
+    const acceptance = await screen.findByRole("checkbox", {
+      name: "I understand and accept plaintext credential storage",
+    });
+    expect(api.createConnection).toHaveBeenCalledOnce();
+    const initialInput = vi.mocked(api.createConnection).mock.calls[0]![0];
+    expect(initialInput).toEqual(
+      expect.objectContaining({
+        acceptPlaintextStorage: false,
+        secret: {
+          accessKeyId: "AKIA_RETRY",
+          secretAccessKey: "retry-secret",
+          sessionToken: "retry-session-token",
+          sessionExpiresAt: undefined,
+        },
+      }),
+    );
+    expect(initialInput).not.toHaveProperty("id");
+    expect(screen.getByRole("dialog", { name: "New Connection" })).toBeInTheDocument();
+    expect(acceptance).not.toBeChecked();
+
+    await saveNewConnectionForm(user);
+    expect(api.createConnection).toHaveBeenCalledOnce();
+    await user.click(acceptance);
+    await saveNewConnectionForm(user);
+
+    await waitFor(() => expect(api.createConnection).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(api.createConnection).mock.calls[1]![0]).toEqual({
+      ...initialInput,
+      acceptPlaintextStorage: true,
+    });
+    expect(api.updateConnection).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "New Connection" })).not.toBeInTheDocument(),
+    );
+    expect(
+      screen.getAllByRole("button", { name: "Select connection Reactive consent retry" }),
+    ).toHaveLength(1);
+  });
+
+  it.each([
+    { name: "initial save", retryAfterConsent: false },
+    { name: "consented retry", retryAfterConsent: true },
+  ])(
+    "reports failed creation cleanup without claiming nothing was stored on $name",
+    async ({ retryAfterConsent }) => {
+      const { api } = await renderWithMockApi({ capabilities: { keyringAvailable: true } });
+      const saveFailure = retryAfterConsent
+        ? "Credential write failed."
+        : PLAINTEXT_CONSENT_REQUIRED_ERROR;
+      if (retryAfterConsent) {
+        vi.mocked(api.createConnection).mockRejectedValueOnce(
+          new Error(`Error invoking remote method: ${PLAINTEXT_CONSENT_REQUIRED_ERROR}`),
+        );
+      }
+      vi.mocked(api.createConnection).mockRejectedValueOnce(
+        new Error(
+          `Error invoking remote method: ${saveFailure} ${CONNECTION_CREATION_ROLLBACK_FAILED_ERROR} Config directory is read-only.`,
+        ),
+      );
+      const user = userEvent.setup();
+
+      await openNewConnectionForm(user);
+      await fillNewConnectionForm(user, {
+        displayName: "Cleanup failed",
+        endpoint: "https://objects.example.test",
+        region: "us-east-1",
+        accessKeyId: "AKIA_CLEANUP",
+        secretAccessKey: "cleanup-secret",
+      });
+      await saveNewConnectionForm(user);
+      if (retryAfterConsent) {
+        const acceptance = await screen.findByRole("checkbox", {
+          name: "I understand and accept plaintext credential storage",
+        });
+        await user.click(acceptance);
+        await saveNewConnectionForm(user);
+      }
+
+      const dialog = screen.getByRole("dialog", { name: "New Connection" });
+      const failure = await within(dialog).findByRole("alert", { name: "Action failed" });
+      expect(failure).toHaveTextContent(saveFailure);
+      expect(failure).toHaveTextContent(CONNECTION_CREATION_ROLLBACK_FAILED_ERROR);
+      expect(failure).toHaveTextContent("Config directory is read-only.");
+      expect(failure).toHaveTextContent("Connection save failed:");
+      expect(dialog).not.toHaveTextContent("Nothing was stored");
+      expect(
+        within(dialog).queryByRole("alert", { name: "Plaintext credential storage required" }),
+      ).not.toBeInTheDocument();
+      expect(
+        within(dialog).queryByRole("checkbox", {
+          name: "I understand and accept plaintext credential storage",
+        }),
+      ).not.toBeInTheDocument();
+      expect(within(dialog).getByLabelText("Access key ID")).toHaveValue("AKIA_CLEANUP");
+      expect(within(dialog).getByLabelText("Secret access key")).toHaveValue("cleanup-secret");
+      expect(api.createConnection).toHaveBeenCalledTimes(retryAfterConsent ? 2 : 1);
+      expect(api.updateConnection).not.toHaveBeenCalled();
+    },
+  );
 
   it("tests an existing connection from the connection editor", async () => {
     const { api } = await renderWithMockApi();

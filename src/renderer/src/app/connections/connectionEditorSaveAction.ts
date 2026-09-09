@@ -8,6 +8,7 @@ import type {
 } from "./connectionEditorActionTypes.js";
 import {
   connectionSaveFailedStatus,
+  isConnectionCreationRollbackFailedError,
   isPlaintextConsentRequiredError,
 } from "./connectionEditorFailureState.js";
 import { connectionSaveRequest } from "./connectionEditorInputState.js";
@@ -52,6 +53,9 @@ export function createConnectionEditorSaveAction({
               ...current,
               error: plaintextConsentRequired ? undefined : failure,
               ...(plaintextConsentRequired ? { plaintextConsentRequired: true } : {}),
+              ...(isConnectionCreationRollbackFailedError(error)
+                ? { plaintextConsentRequired: false }
+                : {}),
             }
           : current,
       );

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { PLAINTEXT_CONSENT_REQUIRED_ERROR } from "../../../../shared/constants.js";
+import {
+  CONNECTION_CREATION_ROLLBACK_FAILED_ERROR,
+  PLAINTEXT_CONSENT_REQUIRED_ERROR,
+} from "../../../../shared/constants.js";
 import type { ConnectionMetadata, NormalizedError } from "../../../../shared/types.js";
 import type { ConnectionFormValues } from "../../components/connections/connectionFormTypes.js";
 import type { DialogState } from "../../state/dialogStore.js";
@@ -205,6 +208,13 @@ describe("connection editor failure state", () => {
       name: "unwraps remote-method plaintext consent rejections",
       error: new Error(`Error invoking remote method: ${PLAINTEXT_CONSENT_REQUIRED_ERROR}`),
       expected: true,
+    },
+    {
+      name: "does not request consent when the rejected creation also failed to roll back",
+      error: new Error(
+        `Error invoking remote method: ${PLAINTEXT_CONSENT_REQUIRED_ERROR} ${CONNECTION_CREATION_ROLLBACK_FAILED_ERROR} Config directory is read-only.`,
+      ),
+      expected: false,
     },
     {
       name: "ignores unrelated keyring failures",
