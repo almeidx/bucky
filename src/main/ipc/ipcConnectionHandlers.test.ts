@@ -235,7 +235,7 @@ describe("IPC connection handlers", () => {
       );
     });
 
-    it("leaves created metadata in place when saving secrets requires plaintext consent", async () => {
+    it("removes created metadata when saving secrets requires plaintext consent", async () => {
       const connection = makeConnection();
       const { configStore, context, secretStore } = makeIpcConnectionInputHarness({ connection });
       secretStore.saveSecret.mockRejectedValueOnce(new Error(PLAINTEXT_CONSENT_REQUIRED_ERROR));
@@ -252,8 +252,30 @@ describe("IPC connection handlers", () => {
       expect(secretStore.saveSecret).toHaveBeenCalledWith(connection, validCreateInput.secret, {
         allowPlaintextFallback: false,
       });
+      expect(configStore.removeConnection).toHaveBeenCalledExactlyOnceWith(connection.id);
       expect(context.broadcast).not.toHaveBeenCalled();
     });
+  });
+
+  describe("existing connection credential failures", () => {
+    it.each([PLAINTEXT_CONSENT_REQUIRED_ERROR, "Credential write failed"])(
+      "does not remove an existing connection when its credential update fails: %s",
+      async (message) => {
+        const { configStore, context, secretStore } = makeIpcConnectionInputHarness();
+        const error = new Error(message);
+        secretStore.saveSecret.mockRejectedValueOnce(error);
+        await register(context);
+
+        await expect(
+          call("connection:update", { id: "conn", secret: validCreateInput.secret }),
+        ).rejects.toBe(error);
+
+        expect(configStore.upsertConnection).toHaveBeenCalledOnce();
+        expect(configStore.removeConnection).not.toHaveBeenCalled();
+        expect(secretStore.deleteSecret).not.toHaveBeenCalled();
+        expect(context.broadcast).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe("input validation", () => {
