@@ -9,6 +9,7 @@ import type {
   ConnectionMetadata,
   CreateConnectionInput,
   UpdateConnectionInput,
+  ValidationResult,
 } from "../../shared/types.js";
 import type { AppPaths } from "../app/paths.js";
 import { warnBestEffort, type WarningLogger } from "../logging/logger.js";
@@ -30,10 +31,12 @@ export {
   normalizePositiveInteger,
 } from "./configStoreNormalizationPrimitives.js";
 import { repairFileMode } from "../storage/filePermissions.js";
+import { normalizeValidationResult } from "./configStoreValidationNormalization.js";
 
 const noopWarningLogger: WarningLogger = { warn: () => undefined };
 
 export class ConfigStore {
+  // Connection records are replaced on every mutation; their identity is the in-memory revision.
   private config: AppConfig = defaultConfig();
   private saveQueue: Promise<void> = Promise.resolve();
   private corruptBackupPending = false;
@@ -151,6 +154,30 @@ export class ConfigStore {
     await this.save();
   }
 
+  /**
+   * Apply feedback only to the exact record captured before the asynchronous operation.
+   * Pass the record from findConnection, not a cloned snapshot or an upsert return value.
+   * Check and replace synchronously so edits, credential updates, and removal cannot race the save.
+   */
+  async patchConnectionValidation(
+    expected: ConnectionMetadata,
+    result: ValidationResult,
+  ): Promise<void> {
+    const index = this.config.connections.findIndex((connection) => connection.id === expected.id);
+    const current = this.config.connections[index];
+    if (!current || current !== expected) {
+      return;
+    }
+    this.config.connections[index] = {
+      ...current,
+      status: result.ok ? "verified" : "error",
+      lastValidation: normalizeValidationResult(result),
+      updatedAt: nowIso(),
+    };
+    await this.save();
+  }
+
+  /** Returns the store-owned revision. Callers must not mutate it. */
   findConnection(id: ConnectionId): ConnectionMetadata | undefined {
     return this.config.connections.find((connection) => connection.id === id);
   }

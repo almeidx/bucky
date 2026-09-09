@@ -1,10 +1,14 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { APP_VERSION } from "../../shared/constants.js";
 import { connectionConcurrency } from "../../shared/modelDefaults.js";
 import type { ConnectionId, ConnectionMetadata } from "../../shared/types.js";
+import { ConfigStore } from "../config/configStore.js";
+import { createConnectionInput, useTempConfigDir } from "../config/configStoreTestHarness.js";
+import type { Logger } from "../logging/logger.js";
+import { SecretStore } from "../security/secretStore.js";
 import {
   awsMock,
   createAdapter,
@@ -32,13 +36,11 @@ describe("S3Adapter connection", () => {
         prefix: "",
       });
 
-      expect(adapter.configStoreMock.patchConnection).toHaveBeenCalledWith(
+      expect(adapter.configStoreMock.patchConnectionValidation).toHaveBeenCalledWith(
+        adapter.configStoreMock.findConnection("conn" as ConnectionId),
         expect.objectContaining({
-          status: "verified",
-          lastValidation: expect.objectContaining({
-            ok: true,
-            message: "Successfully listed bucket/",
-          }),
+          ok: true,
+          message: "Successfully listed bucket/",
         }),
       );
     });
@@ -56,7 +58,7 @@ describe("S3Adapter connection", () => {
         prefix: "",
       });
 
-      expect(adapter.configStoreMock.patchConnection).not.toHaveBeenCalled();
+      expect(adapter.configStoreMock.patchConnectionValidation).not.toHaveBeenCalled();
     });
 
     it("validates connections and pinned buckets", async () => {
@@ -118,17 +120,16 @@ describe("S3Adapter connection", () => {
         "HeadBucketCommand",
         "ListObjectsV2Command",
       ]);
-      expect(adapter.configStoreMock.patchConnection).toHaveBeenCalledWith(
+      expect(adapter.configStoreMock.patchConnectionValidation).toHaveBeenCalledWith(
+        adapter.configStoreMock.findConnection("conn" as ConnectionId),
         expect.objectContaining({
-          lastValidation: expect.objectContaining({
-            ok: true,
-            buckets: [
-              expect.objectContaining({
-                name: "manual",
-                status: "verified",
-              }),
-            ],
-          }),
+          ok: true,
+          buckets: [
+            expect.objectContaining({
+              name: "manual",
+              status: "verified",
+            }),
+          ],
         }),
       );
     });
@@ -178,13 +179,11 @@ describe("S3Adapter connection", () => {
           }),
         }),
       );
-      expect(adapter.configStoreMock.patchConnection).toHaveBeenCalledWith(
+      expect(adapter.configStoreMock.patchConnectionValidation).toHaveBeenCalledWith(
+        adapter.configStoreMock.findConnection("conn" as ConnectionId),
         expect.objectContaining({
-          status: "error",
-          lastValidation: expect.objectContaining({
-            ok: false,
-            error: expect.objectContaining({ category: "signature" }),
-          }),
+          ok: false,
+          error: expect.objectContaining({ category: "signature" }),
         }),
       );
       expect(awsMock.send.mock.calls.map((call) => call[0]?.constructor.name)).toEqual([
@@ -209,13 +208,11 @@ describe("S3Adapter connection", () => {
           }),
         }),
       );
-      expect(adapter.configStoreMock.patchConnection).toHaveBeenCalledWith(
+      expect(adapter.configStoreMock.patchConnectionValidation).toHaveBeenCalledWith(
+        adapter.configStoreMock.findConnection("conn" as ConnectionId),
         expect.objectContaining({
-          status: "error",
-          lastValidation: expect.objectContaining({
-            ok: false,
-            error: expect.objectContaining({ category: "credentials-unavailable" }),
-          }),
+          ok: false,
+          error: expect.objectContaining({ category: "credentials-unavailable" }),
         }),
       );
       expect(adapter.loggerMock.addDiagnostic).toHaveBeenCalledWith(
@@ -242,7 +239,7 @@ describe("S3Adapter connection", () => {
           error: expect.objectContaining({ category: "unknown" }),
         }),
       );
-      expect(adapter.configStoreMock.patchConnection).not.toHaveBeenCalled();
+      expect(adapter.configStoreMock.patchConnectionValidation).not.toHaveBeenCalled();
       expect(adapter.secretStoreMock.loadSecret).not.toHaveBeenCalled();
       expect(awsMock.clientConfigs).toEqual([]);
       expect(awsMock.send).not.toHaveBeenCalled();
@@ -255,6 +252,155 @@ describe("S3Adapter connection", () => {
           message: "Connection not found.",
         }),
       );
+    });
+  });
+
+  describe("validation races", () => {
+    const temp = useTempConfigDir();
+
+    async function createStoredAdapter() {
+      const { S3Adapter } = await import("./s3Adapter.js");
+      const store = new ConfigStore(temp.paths);
+      await store.load();
+      const created = await store.upsertConnection(createConnectionInput());
+      await store.patchConnection({
+        ...created,
+        secretStorage: "plaintext",
+        plaintextSecret: {
+          accessKeyId: "original-key",
+          secretAccessKey: "original-secret",
+          disclosureAcceptedAt: created.createdAt,
+        },
+      });
+      const secretStore = new SecretStore(store);
+      const logger = {
+        addDiagnostic: vi.fn<Logger["addDiagnostic"]>(),
+        warn: vi.fn<Logger["warn"]>(),
+      } as unknown as Logger;
+      return {
+        adapter: new S3Adapter(store, secretStore, logger),
+        store,
+        secretStore,
+        id: created.id,
+      };
+    }
+
+    for (const operation of ["discovery success", "discovery failure", "prefix listing"] as const) {
+      it.each(["edit", "remove"] as const)(
+        `preserves a connection %s while ${operation} is pending`,
+        async (mutation) => {
+          const { adapter, store, id } = await createStoredAdapter();
+          const started = Promise.withResolvers<void>();
+          const gate = Promise.withResolvers<void>();
+          awsMock.send.mockImplementationOnce(async () => {
+            started.resolve();
+            await gate.promise;
+            if (operation === "discovery failure") {
+              throw { name: "SignatureDoesNotMatch", message: "Old credentials rejected." };
+            }
+            return { Buckets: [], Contents: [], IsTruncated: false };
+          });
+          const pending =
+            operation === "prefix listing"
+              ? adapter.listPrefix({ connectionId: id, bucket: "bucket", prefix: "" })
+              : adapter.testConnection(id);
+
+          try {
+            await started.promise;
+            if (mutation === "remove") {
+              await store.removeConnection(id);
+            } else {
+              const edited = await store.upsertConnection({
+                id,
+                displayName: "Edited connection",
+                endpoint: "https://edited.example.test",
+                region: "eu-west-1",
+                pinnedBuckets: ["new-bucket"],
+                secret: { accessKeyId: "edited-key", secretAccessKey: "edited-secret" },
+              });
+              await store.patchConnection({
+                ...edited,
+                secretStorage: "safe-storage",
+                safeStorageSecret: {
+                  version: 1,
+                  ciphertext: Buffer.from("new-encrypted-secret").toString("base64"),
+                },
+                plaintextSecret: undefined,
+              });
+            }
+            const expected = store.snapshot;
+            gate.resolve();
+            await pending;
+
+            expect(store.snapshot).toEqual(expected);
+            expect(await new ConfigStore(temp.paths).load()).toEqual(expected);
+          } finally {
+            gate.resolve();
+            await pending;
+          }
+        },
+      );
+    }
+
+    it("does not mark edited credentials failed when an old credential load rejects", async () => {
+      const { adapter, store, secretStore, id } = await createStoredAdapter();
+      const started = Promise.withResolvers<void>();
+      const gate = Promise.withResolvers<void>();
+      vi.spyOn(secretStore, "loadSecret").mockImplementationOnce(async () => {
+        started.resolve();
+        await gate.promise;
+        throw new Error("No stored credentials for this connection.");
+      });
+      const pending = adapter.testConnection(id);
+
+      try {
+        await started.promise;
+        await store.upsertConnection({ id, displayName: "Edited during credential load" });
+        const expected = store.snapshot;
+        gate.resolve();
+
+        expect((await pending).ok).toBe(false);
+        expect(store.snapshot).toEqual(expected);
+        expect(await new ConfigStore(temp.paths).load()).toEqual(expected);
+      } finally {
+        gate.resolve();
+        await pending;
+      }
+    });
+
+    it("preserves credential metadata refreshed while building the tested client", async () => {
+      const { adapter, store, secretStore, id } = await createStoredAdapter();
+      const started = Promise.withResolvers<void>();
+      const gate = Promise.withResolvers<void>();
+      vi.spyOn(secretStore, "loadSecret").mockImplementationOnce(async () => {
+        started.resolve();
+        await gate.promise;
+        return { accessKeyId: "original-key", secretAccessKey: "original-secret" };
+      });
+      awsMock.send.mockResolvedValueOnce({ Buckets: [] });
+      const pending = adapter.testConnection(id);
+
+      try {
+        await started.promise;
+        await store.patchConnection({
+          ...store.findConnection(id)!,
+          secretStorage: "safe-storage",
+          safeStorageSecret: {
+            version: 1,
+            ciphertext: Buffer.from("refreshed-secret").toString("base64"),
+          },
+          plaintextSecret: undefined,
+        });
+        const expected = store.snapshot;
+        gate.resolve();
+
+        expect((await pending).ok).toBe(true);
+        expect(store.snapshot).toEqual(expected);
+        expect(await new ConfigStore(temp.paths).load()).toEqual(expected);
+      } finally {
+        gate.resolve();
+        await pending;
+      }
     });
   });
 
@@ -374,13 +520,11 @@ describe("S3Adapter connection", () => {
         }),
       );
       expect(awsMock.send).not.toHaveBeenCalled();
-      expect(adapter.configStoreMock.patchConnection).toHaveBeenCalledWith(
+      expect(adapter.configStoreMock.patchConnectionValidation).toHaveBeenCalledWith(
+        adapter.configStoreMock.findConnection("conn" as ConnectionId),
         expect.objectContaining({
-          status: "error",
-          lastValidation: expect.objectContaining({
-            ok: false,
-            error: expect.objectContaining({ category: "tls" }),
-          }),
+          ok: false,
+          error: expect.objectContaining({ category: "tls" }),
         }),
       );
       expect(adapter.loggerMock.addDiagnostic).toHaveBeenCalledWith(
