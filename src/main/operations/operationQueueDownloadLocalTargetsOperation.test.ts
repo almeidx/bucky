@@ -21,6 +21,7 @@ import {
   makeAdapter,
   makeLogger,
   makePartialRegistry,
+  waitForCondition,
   waitForReport,
 } from "./operationQueueDownloadTestHarness.js";
 
@@ -65,6 +66,166 @@ function makeQueue(
 }
 
 describe("operationQueue download local targets operation", () => {
+  it.each(["skip", "rename", "overwrite"] as const)(
+    "preserves an unrelated part sibling under %s policy",
+    async (conflictPolicy) => {
+      await writeFile(join(root, "file.txt.part"), "unrelated");
+      const { queue } = makeQueue([headResponse(), bodyResponse()]);
+      const report = await queue.startDownload({
+        connectionId,
+        bucket: "bucket",
+        keys: ["file.txt"],
+        prefixes: [],
+        destination: root,
+        conflictPolicy,
+      });
+      await waitForReport(queue, report.id);
+
+      expect(queue.transfers[0]?.status).toBe("succeeded");
+      expect(await readFile(join(root, "file.txt"), "utf8")).toBe("hello");
+      expect(await readFile(join(root, "file.txt.part"), "utf8")).toBe("unrelated");
+    },
+  );
+
+  it("downloads an object and its part-named sibling concurrently without sharing staging files", async () => {
+    const send = vi.fn(
+      async (command: { constructor: { name: string }; input: { Key: string } }) => {
+        const contents = command.input.Key === "file.txt" ? "hello" : "other";
+        return command.constructor.name === "HeadObjectCommand"
+          ? headResponse()
+          : bodyResponse(contents);
+      },
+    );
+    const adapter = makeAdapter({
+      bundle: vi.fn(async () => ({
+        client: { send },
+        connection: {},
+        secret: {},
+      })) as unknown as S3Adapter["bundle"],
+    });
+    const queue = new OperationQueue(adapter, makeLogger());
+    const report = await queue.startDownload({
+      connectionId,
+      bucket: "bucket",
+      keys: ["file.txt", "file.txt.part"],
+      prefixes: [],
+      destination: root,
+      conflictPolicy: "overwrite",
+    });
+    await waitForReport(queue, report.id);
+
+    expect(queue.transfers.map((transfer) => transfer.status)).toEqual(["succeeded", "succeeded"]);
+    expect(await readFile(join(root, "file.txt"), "utf8")).toBe("hello");
+    expect(await readFile(join(root, "file.txt.part"), "utf8")).toBe("other");
+    expect((await readdir(root)).sort()).toEqual(["file.txt", "file.txt.part"]);
+  });
+
+  it.each([
+    {
+      conflictPolicy: "overwrite" as const,
+      expectedStatus: "succeeded",
+      expectedContent: "later",
+      expectedGets: 2,
+    },
+    {
+      conflictPolicy: "rename" as const,
+      expectedStatus: "succeeded",
+      expectedContent: "first",
+      expectedGets: 2,
+    },
+    {
+      conflictPolicy: "skip" as const,
+      expectedStatus: "skipped",
+      expectedContent: "first",
+      expectedGets: 1,
+    },
+    {
+      conflictPolicy: "cancel" as const,
+      expectedStatus: "canceled",
+      expectedContent: "first",
+      expectedGets: 1,
+    },
+    {
+      conflictPolicy: "ask" as const,
+      expectedStatus: "failed",
+      expectedContent: "first",
+      expectedGets: 1,
+    },
+  ])(
+    "coordinates overlapping downloads under $conflictPolicy policy",
+    async ({ conflictPolicy, expectedStatus, expectedContent, expectedGets }) => {
+      const release = Promise.withResolvers<void>();
+      const destination = join(root, "shared.txt");
+      const getKeys: string[] = [];
+      const send = vi.fn(
+        async (command: { constructor: { name: string }; input: { Key: string } }) => {
+          if (command.constructor.name === "HeadObjectCommand") return headResponse();
+          getKeys.push(command.input.Key);
+          if (command.input.Key === "first.txt") await release.promise;
+          return bodyResponse(command.input.Key === "first.txt" ? "first" : "later");
+        },
+      );
+      const adapter = makeAdapter({
+        bundle: vi.fn(async () => ({
+          client: { send },
+          connection: {},
+          secret: {},
+        })) as unknown as S3Adapter["bundle"],
+      });
+      const queue = new OperationQueue(adapter, makeLogger());
+      try {
+        const first = await queue.startDownload({
+          connectionId,
+          bucket: "bucket",
+          keys: ["first.txt"],
+          prefixes: [],
+          destination,
+          destinationKind: "file",
+          conflictPolicy: "overwrite",
+        });
+        await waitForCondition(() => getKeys.length === 1);
+        const second = await queue.startDownload({
+          connectionId,
+          bucket: "bucket",
+          keys: ["second.txt"],
+          prefixes: [],
+          destination,
+          destinationKind: "file",
+          conflictPolicy,
+        });
+        await waitForCondition(
+          () =>
+            send.mock.calls.filter(([command]) => command.constructor.name === "HeadObjectCommand")
+              .length === 2,
+        );
+        if (conflictPolicy !== "overwrite") await waitForReport(queue, second.id);
+        expect(getKeys).toHaveLength(conflictPolicy === "rename" ? 2 : 1);
+        release.resolve();
+        await Promise.all([waitForReport(queue, first.id), waitForReport(queue, second.id)]);
+
+        expect(queue.transfers.find((transfer) => transfer.key === "first.txt")?.status).toBe(
+          "succeeded",
+        );
+        expect(queue.transfers.find((transfer) => transfer.key === "second.txt")?.status).toBe(
+          expectedStatus,
+        );
+        expect(getKeys).toHaveLength(expectedGets);
+        expect(await readFile(destination, "utf8")).toBe(expectedContent);
+        const renamedContents =
+          conflictPolicy === "rename"
+            ? await readFile(join(root, "shared (1).txt"), "utf8")
+            : undefined;
+        expect(renamedContents).toBe(conflictPolicy === "rename" ? "later" : undefined);
+        expect((await readdir(root)).sort()).toEqual(
+          conflictPolicy === "rename" ? ["shared (1).txt", "shared.txt"] : ["shared.txt"],
+        );
+      } finally {
+        release.resolve();
+        await queue.shutdown();
+      }
+    },
+  );
+
   it("preserves exact download destination paths with edge spaces", async () => {
     const destination = join(root, " downloads ");
     const { queue } = makeQueue([headResponse(), bodyResponse()]);
@@ -106,7 +267,9 @@ describe("operationQueue download local targets operation", () => {
     await waitForReport(queue, report.id);
 
     expect(await readFile(finalPath, "utf8")).toBe("hello");
-    expect(registry.register).toHaveBeenCalledWith(`${finalPath}.part`);
+    expect(registry.register).toHaveBeenCalledWith(
+      expect.objectContaining({ path: expect.any(String), ino: expect.any(String) }),
+    );
     expect(queue.transfers[0]).toEqual(
       expect.objectContaining({
         destination: finalPath,
@@ -322,7 +485,7 @@ describe("operationQueue download local targets operation", () => {
     await expect(stat(join(root, "file.txt.part"))).rejects.toThrow("ENOENT");
   });
 
-  it("rejects existing symlink part files before reading the body", async () => {
+  it("preserves an unrelated symlink at the legacy part path", async () => {
     await symlink("outside.txt", join(root, "file.txt.part"));
     const { queue, send } = makeQueue([headResponse(), bodyResponse()]);
 
@@ -336,17 +499,16 @@ describe("operationQueue download local targets operation", () => {
     });
     await waitForReport(queue, report.id);
 
-    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledTimes(2);
     expect(queue.transfers[0]).toEqual(
       expect.objectContaining({
-        status: "failed",
-        message: "Download part file already exists and is not a regular file.",
+        status: "succeeded",
       }),
     );
     const partEntry = await lstat(join(root, "file.txt.part"));
     expect(partEntry.isSymbolicLink()).toBe(true);
     await expect(stat(join(root, "outside.txt"))).rejects.toThrow("ENOENT");
-    await expect(stat(join(root, "file.txt"))).rejects.toThrow("ENOENT");
+    expect(await readFile(join(root, "file.txt"), "utf8")).toBe("hello");
   });
 
   it("fails closed on local path probe errors before reading the body", async () => {

@@ -1,6 +1,7 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { Readable } from "node:stream";
 import { vi } from "vitest";
+import type { DownloadPartialRegistry } from "./operationQueueDownloadPartFiles.js";
 
 export {
   connectionId,
@@ -41,12 +42,9 @@ export function hangingReadable(): Readable {
   });
 }
 
-export function makePartialRegistry(): {
-  register: (path: string) => Promise<void>;
-  unregister: (path: string) => Promise<void>;
-} {
+export function makePartialRegistry(): DownloadPartialRegistry {
   return {
-    register: vi.fn(async (_path: string) => undefined),
-    unregister: vi.fn(async (_path: string) => undefined),
+    register: vi.fn<DownloadPartialRegistry["register"]>(async () => undefined),
+    unregister: vi.fn<DownloadPartialRegistry["unregister"]>(async () => undefined),
   };
 }

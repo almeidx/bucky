@@ -1,8 +1,8 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
-import { resolveDownloadTarget } from "./operationQueueDownloadTargets.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { reserveDownloadTarget, resolveDownloadTarget } from "./operationQueueDownloadTargets.js";
 
 describe("operationQueueDownloadTargets", () => {
   it("projects object keys into local paths while stripping the requested prefix", async () => {
@@ -113,5 +113,156 @@ describe("operationQueueDownloadTargets", () => {
     } finally {
       await rm(root, { recursive: true, force: true });
     }
+  });
+});
+
+describe("download target reservations", () => {
+  let root: string;
+  let controller: AbortController;
+  let releases: Array<() => void>;
+
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), "bucky-target-reservation-"));
+    controller = new AbortController();
+    releases = [];
+  });
+
+  afterEach(async () => {
+    controller.abort();
+    for (const release of releases) release();
+    await rm(root, { recursive: true, force: true });
+  });
+
+  async function reserve(
+    policy: Parameters<typeof reserveDownloadTarget>[0]["policy"],
+    overrides: Partial<Parameters<typeof reserveDownloadTarget>[0]> = {},
+  ) {
+    const result = await reserveDownloadTarget({
+      destinationRoot: root,
+      key: "file.txt",
+      stripPrefix: "",
+      destinationKind: "directory",
+      policy,
+      signal: controller.signal,
+      ...overrides,
+    });
+    if (result.status === "download") releases.push(result.release);
+    return result;
+  }
+
+  it("gives concurrent rename transfers distinct destinations before their files exist", async () => {
+    const targets = await Promise.all([reserve("rename"), reserve("rename"), reserve("rename")]);
+    expect(
+      targets.map((target) => (target.status === "download" ? target.path : target.status)),
+    ).toEqual([join(root, "file.txt"), join(root, "file (1).txt"), join(root, "file (2).txt")]);
+  });
+
+  it("applies skip, cancel, and ask to a reserved destination", async () => {
+    await reserve("overwrite");
+    await expect(reserve("skip")).resolves.toEqual({
+      status: "skip",
+      message: "Skipped existing local file.",
+    });
+    await expect(reserve("cancel")).resolves.toEqual({
+      status: "cancel",
+      message: "Canceled because the local file already exists.",
+    });
+    await expect(reserve("ask")).rejects.toThrow(
+      "Local file already exists and no conflict policy was selected.",
+    );
+  });
+
+  it("keeps overwrite waiting without blocking unrelated destinations", async () => {
+    const first = await reserve("overwrite");
+    if (first.status !== "download") throw new Error("Expected a download target.");
+    const ready = vi.fn<() => void>();
+    const second = reserve("overwrite").then((target) => {
+      ready();
+      return target;
+    });
+    await reserve("overwrite", { key: "unrelated.txt" });
+    expect(ready).not.toHaveBeenCalled();
+
+    await writeFile(first.path, "first transfer");
+    first.release();
+    await expect(second).resolves.toMatchObject({ status: "download", path: first.path });
+    expect(ready).toHaveBeenCalledOnce();
+  });
+
+  it("rechecks the destination after its previous owner releases it", async () => {
+    const first = await reserve("overwrite");
+    if (first.status !== "download") throw new Error("Expected a download target.");
+    const pending = reserve("overwrite");
+    await reserve("overwrite", { key: "unrelated.txt" });
+    await mkdir(first.path);
+    first.release();
+    await expect(pending).rejects.toThrow(
+      "Local destination already exists and is not a regular file.",
+    );
+  });
+
+  it("cancels an overwrite waiter without releasing another transfer's destination", async () => {
+    const first = await reserve("overwrite");
+    if (first.status !== "download") throw new Error("Expected a download target.");
+    const canceled = new AbortController();
+    const pending = reserve("overwrite", { signal: canceled.signal });
+    const nextReady = vi.fn<() => void>();
+    const next = reserve("overwrite").then((target) => {
+      nextReady();
+      return target;
+    });
+    await reserve("overwrite", { key: "unrelated.txt" });
+    canceled.abort();
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+    expect(nextReady).not.toHaveBeenCalled();
+    await expect(reserve("skip")).resolves.toMatchObject({ status: "skip" });
+    first.release();
+    await expect(next).resolves.toMatchObject({ status: "download", path: first.path });
+  });
+
+  it("allows another attempt after release and makes repeated release harmless", async () => {
+    const first = await reserve("rename");
+    if (first.status !== "download") throw new Error("Expected a download target.");
+    first.release();
+    const second = await reserve("rename");
+    expect(second).toMatchObject({ status: "download", path: first.path });
+    first.release();
+    await expect(reserve("skip")).resolves.toMatchObject({ status: "skip" });
+  });
+
+  it("preserves a free preferred destination and skips reserved retry candidates", async () => {
+    const preferredPath = join(root, "file (1).txt");
+    await expect(reserve("rename", { preferredPath })).resolves.toMatchObject({
+      status: "download",
+      path: preferredPath,
+    });
+    await reserve("rename");
+    await expect(reserve("rename", { preferredPath })).resolves.toMatchObject({
+      status: "download",
+      path: join(root, "file (2).txt"),
+    });
+  });
+
+  it("coordinates directory and explicit file requests for the same destination", async () => {
+    await reserve("rename");
+    await expect(
+      reserve("rename", {
+        destinationKind: "file",
+        destinationRoot: join(root, "file.txt"),
+        key: "different-object.txt",
+      }),
+    ).resolves.toMatchObject({ status: "download", path: join(root, "file (1).txt") });
+  });
+
+  it("does not reserve a destination for an already canceled transfer", async () => {
+    const canceled = new AbortController();
+    canceled.abort();
+    await expect(reserve("rename", { signal: canceled.signal })).rejects.toMatchObject({
+      name: "AbortError",
+    });
+    await expect(reserve("skip")).resolves.toMatchObject({
+      status: "download",
+      path: join(root, "file.txt"),
+    });
   });
 });

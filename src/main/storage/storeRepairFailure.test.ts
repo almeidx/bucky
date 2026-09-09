@@ -62,7 +62,7 @@ rowSoftCeiling = 9000
       const futurePart = join(root, "future.part");
       const futureRegistry = JSON.stringify(
         {
-          schemaVersion: 2,
+          schemaVersion: 3,
           partPaths: [futurePart],
         },
         null,

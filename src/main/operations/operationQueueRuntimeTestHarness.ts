@@ -24,6 +24,7 @@ export function makeLifecycleState(
   return {
     transfers: [],
     reports: [],
+    downloadContexts: new Map(),
     operationControllers: new Map(),
     abortControllers: new Map(),
     logger: makeLogger(),

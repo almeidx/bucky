@@ -1,6 +1,6 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { GetObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
@@ -39,13 +39,23 @@ describe("operationQueueDownloadRunner", () => {
 
       const finalPath = join(root, "file.txt");
       await expect(readFile(finalPath, "utf8")).resolves.toBe("hello");
-      await expect(stat(`${finalPath}.part`)).rejects.toMatchObject({ code: "ENOENT" });
+      const partPath = vi.mocked(partialRegistry.register).mock.calls[0]![0].path;
+      await expect(stat(partPath)).rejects.toMatchObject({ code: "ENOENT" });
       expect(send.mock.calls.map((call) => call[0])).toEqual([
         expect.any(HeadObjectCommand),
         expect.any(GetObjectCommand),
       ]);
-      expect(partialRegistry.register).toHaveBeenCalledWith(`${finalPath}.part`);
-      expect(partialRegistry.unregister).toHaveBeenCalledWith(`${finalPath}.part`);
+      expect(partialRegistry.register).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: expect.any(String),
+          dev: expect.any(String),
+          ino: expect.any(String),
+          birthtimeNs: expect.any(String),
+        }),
+      );
+      expect(partialRegistry.unregister).toHaveBeenCalledWith(
+        vi.mocked(partialRegistry.register).mock.calls[0]![0],
+      );
       expect(transfer).toEqual(
         expect.objectContaining({
           status: "succeeded",
@@ -58,6 +68,39 @@ describe("operationQueueDownloadRunner", () => {
       );
       expect(onProgress).toHaveBeenCalled();
       expect(host.deleteAbortController).toHaveBeenCalledWith(transfer.id);
+    } finally {
+      await rm(root, { force: true, recursive: true });
+    }
+  });
+
+  it("writes through its owned handle and refuses to finalize a replacement staging path", async () => {
+    const root = await mkdtemp(join(tmpdir(), "bucky-download-runner-replaced-"));
+    try {
+      const registry = makePartialRegistry();
+      const originalPath = join(root, "original");
+      const send = vi.fn(async (command: unknown) => {
+        if (command instanceof HeadObjectCommand) return { ContentLength: 5 };
+        const partPath = vi.mocked(registry.register).mock.calls[0]![0].path;
+        await rename(partPath, originalPath);
+        await writeFile(partPath, "unrelated");
+        return { Body: Readable.from(["hello"]) };
+      });
+      const transfer = makeTransfer("file.txt");
+      await runDownloadTransfer(makeHost({ send, partialRegistry: registry }), {
+        transfer,
+        context: makeContext(root),
+      });
+      const partPath = vi.mocked(registry.register).mock.calls[0]![0].path;
+
+      expect(transfer).toEqual(
+        expect.objectContaining({
+          status: "failed",
+          message: "Download staging file was replaced or removed.",
+        }),
+      );
+      expect(await readFile(partPath, "utf8")).toBe("unrelated");
+      expect(await readFile(originalPath, "utf8")).toBe("hello");
+      await expect(stat(join(root, "file.txt"))).rejects.toMatchObject({ code: "ENOENT" });
     } finally {
       await rm(root, { force: true, recursive: true });
     }
@@ -124,8 +167,17 @@ describe("operationQueueDownloadRunner", () => {
         }),
       );
       expect(transfer.error).toEqual(expect.objectContaining({ message: "provider denied" }));
-      expect(partialRegistry.register).toHaveBeenCalledWith(`${finalPath}.part`);
-      expect(partialRegistry.unregister).toHaveBeenCalledWith(`${finalPath}.part`);
+      expect(partialRegistry.register).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: expect.any(String),
+          dev: expect.any(String),
+          ino: expect.any(String),
+          birthtimeNs: expect.any(String),
+        }),
+      );
+      expect(partialRegistry.unregister).toHaveBeenCalledWith(
+        vi.mocked(partialRegistry.register).mock.calls[0]![0],
+      );
       expect(host.deleteAbortController).toHaveBeenCalledWith(transfer.id);
     } finally {
       await rm(root, { force: true, recursive: true });

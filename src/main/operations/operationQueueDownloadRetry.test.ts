@@ -1,5 +1,5 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
@@ -54,6 +54,12 @@ function retrySend(input: {
     .mockResolvedValueOnce({ Body: failingReadable() })
     .mockResolvedValueOnce(input.retriedHead)
     .mockResolvedValueOnce({ Body: Readable.from([input.retriedBody]) });
+}
+
+async function ownedPartPath(): Promise<string> {
+  const names = (await readdir(root)).filter((name) => name.startsWith(".bucky-download-"));
+  expect(names).toHaveLength(1);
+  return join(root, names[0]!);
 }
 
 async function startDownload(queue: OperationQueue, conflictPolicy: "overwrite" | "rename") {
@@ -152,7 +158,8 @@ describe("operationQueue download retry", () => {
     await waitForReport(queue, failedReport.id);
     const transfer = queue.transfers[0]!;
     expect(transfer.status).toBe("failed");
-    await writeFile(join(root, "file.txt.part"), row.partial);
+    const partPath = await ownedPartPath();
+    await writeFile(partPath, row.partial);
 
     const retryReport = await queue.retryTransfer(transfer.id);
     await waitForReport(queue, retryReport.id);
@@ -160,11 +167,11 @@ describe("operationQueue download retry", () => {
     expect(await readFile(join(root, "file.txt"), "utf8")).toBe(row.expectedFile);
     expect(send.mock.calls[3]?.[0]?.input.Range).toBe(row.expectedRange);
     expect(send.mock.calls[3]?.[0]?.input.IfMatch).toBe(row.expectedIfMatch);
-    await expect(stat(join(root, "file.txt.part"))).rejects.toThrow("ENOENT");
+    await expect(stat(partPath)).rejects.toThrow("ENOENT");
     expect(queue.transfers[0]).toEqual(expect.objectContaining(row.expectedTransfer));
   });
 
-  it("restarts fresh downloads when a stale part file exists without retry identity", async () => {
+  it("preserves unrelated part siblings on fresh downloads without retry identity", async () => {
     const send = vi
       .fn()
       .mockResolvedValueOnce({ ContentLength: 5 })
@@ -178,7 +185,7 @@ describe("operationQueue download retry", () => {
     expect(await readFile(join(root, "file.txt"), "utf8")).toBe("hello");
     expect(send.mock.calls[1]?.[0]?.input.Range).toBeUndefined();
     expect(send.mock.calls[1]?.[0]?.input.IfMatch).toBeUndefined();
-    await expect(stat(join(root, "file.txt.part"))).rejects.toThrow("ENOENT");
+    expect(await readFile(join(root, "file.txt.part"), "utf8")).toBe("stale");
     expect(queue.transfers[0]).toEqual(
       expect.objectContaining({
         status: "succeeded",
@@ -187,6 +194,61 @@ describe("operationQueue download retry", () => {
         message: "Download complete.",
       }),
     );
+  });
+
+  it("preserves its owned partial when a retry HEAD fails and resumes on the next attempt", async () => {
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce({ ContentLength: 5, ETag: helloEtag })
+      .mockResolvedValueOnce({ Body: failingReadable() })
+      .mockRejectedValueOnce(new Error("temporary HEAD failure"))
+      .mockResolvedValueOnce({ ContentLength: 5, ETag: helloEtag })
+      .mockResolvedValueOnce({ Body: Readable.from(["lo"]) });
+    const queue = makeQueue(send);
+    const initial = await startDownload(queue, "overwrite");
+    await waitForReport(queue, initial.id);
+    const transfer = queue.transfers[0]!;
+    const partPath = await ownedPartPath();
+    expect(await readFile(partPath, "utf8")).toBe("hel");
+
+    const headFailure = await queue.retryTransfer(transfer.id);
+    await waitForReport(queue, headFailure.id);
+    expect(transfer).toEqual(
+      expect.objectContaining({ status: "failed", message: "temporary HEAD failure" }),
+    );
+    expect(await readFile(partPath, "utf8")).toBe("hel");
+
+    const successfulRetry = await queue.retryTransfer(transfer.id);
+    await waitForReport(queue, successfulRetry.id);
+    expect(transfer).toEqual(expect.objectContaining({ status: "succeeded", attempts: 3 }));
+    expect(send.mock.calls[4]?.[0]?.input.Range).toBe("bytes=3-");
+    expect(send.mock.calls[4]?.[0]?.input.IfMatch).toBe(helloEtag);
+    expect(await readFile(join(root, "file.txt"), "utf8")).toBe("hello");
+    await expect(stat(partPath)).rejects.toThrow("ENOENT");
+  });
+
+  it("starts a new staging file when another file replaces the failed transfer part", async () => {
+    const send = retrySend({
+      failedHead: { ContentLength: 5, ETag: helloEtag },
+      retriedHead: { ContentLength: 5, ETag: helloEtag },
+      retriedBody: "hello",
+    });
+    const queue = makeQueue(send);
+    const failedReport = await startDownload(queue, "overwrite");
+    await waitForReport(queue, failedReport.id);
+    const partPath = await ownedPartPath();
+    await rename(partPath, join(root, "original-part"));
+    await writeFile(partPath, "unrelated");
+
+    const retryReport = await queue.retryTransfer(queue.transfers[0]!.id);
+    await waitForReport(queue, retryReport.id);
+
+    expect(queue.transfers[0]?.status).toBe("succeeded");
+    expect(send.mock.calls[3]?.[0]?.input.Range).toBeUndefined();
+    expect(await readFile(join(root, "file.txt"), "utf8")).toBe("hello");
+    expect(await readFile(partPath, "utf8")).toBe("unrelated");
+    await queue.shutdown();
+    expect(await readFile(partPath, "utf8")).toBe("unrelated");
   });
 
   it("retries canceled transfers after the local conflict is cleared", async () => {
@@ -233,8 +295,8 @@ describe("operationQueue download retry", () => {
       expectedRange: "bytes=3-",
       name: "retries renamed local conflicts against the originally resolved target",
       retriedBody: "lo",
-      async prepareRetry(): Promise<void> {
-        await writeFile(join(root, "file (1).txt.part"), "hel");
+      async prepareRetry(partPath: string): Promise<void> {
+        await writeFile(partPath, "hel");
         await rm(join(root, "file.txt"));
       },
     },
@@ -246,9 +308,9 @@ describe("operationQueue download retry", () => {
         ["file (2).txt", "hello"],
       ],
       expectedMissing: [],
-      expectedRange: undefined,
+      expectedRange: "bytes=3-",
       name: "retries renamed local conflicts with a new target when the previous target is occupied",
-      retriedBody: "hello",
+      retriedBody: "lo",
       async prepareRetry(): Promise<void> {
         await writeFile(join(root, "file (1).txt"), "occupied");
       },
@@ -272,8 +334,9 @@ describe("operationQueue download retry", () => {
         destination: join(root, "file (1).txt"),
       }),
     );
-    await expect(stat(join(root, "file (1).txt.part"))).resolves.toBeDefined();
-    await row.prepareRetry();
+    const partPath = await ownedPartPath();
+    await expect(stat(partPath)).resolves.toBeDefined();
+    await row.prepareRetry(partPath);
 
     const retryReport = await queue.retryTransfer(transfer.id);
     await waitForReport(queue, retryReport.id);
