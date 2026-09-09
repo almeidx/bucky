@@ -3,7 +3,10 @@ import type { BrowseTabState, ObjectRow } from "../../../../../shared/types.js";
 import { objectRowElementId } from "../object-table/objectTableRowPresentationModel.js";
 import type { ObjectSelectionCleanupActions } from "./objectSelectionControllerTypes.js";
 import type { ObjectSelectionKeyboardActions } from "./objectSelectionKeyboardActions.js";
-import { objectSelectionKeyboardPlan } from "./objectSelectionKeyboardPlan.js";
+import {
+  isObjectSelectionKeyboardKey,
+  objectSelectionKeyboardPlan,
+} from "./objectSelectionKeyboardPlan.js";
 
 const DEFAULT_OBJECT_SELECTION_PAGE_SIZE = 10;
 
@@ -33,13 +36,22 @@ export function createObjectSelectionKeyboardEventHandler({
   handleTableKeyDown(event: KeyboardEvent<HTMLElement>): Promise<void>;
 } {
   async function handleTableKeyDown(event: KeyboardEvent<HTMLElement>): Promise<void> {
+    if (
+      !isObjectSelectionKeyboardKey(event.key, event.shiftKey) ||
+      cleanupActions.isPreviewOverlayOpen()
+    ) {
+      return;
+    }
     const plan = objectSelectionKeyboardPlan({
       activeTab: latestActiveTab(),
       focusedRowId: latestFocusedRowId(),
       key: event.key,
       navigationRowId: latestNavigationRowId(),
-      pageSize: objectSelectionKeyboardPageSize(tableRef),
-      previewOverlayOpen: cleanupActions.isPreviewOverlayOpen(),
+      pageSize:
+        event.key === "PageDown" || event.key === "PageUp"
+          ? objectSelectionKeyboardPageSize(tableRef)
+          : DEFAULT_OBJECT_SELECTION_PAGE_SIZE,
+      previewOverlayOpen: false,
       rows: latestRows(),
       selectionAnchorRowId: latestSelectionAnchorRowId(),
       shiftKey: event.shiftKey,

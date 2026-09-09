@@ -10,6 +10,10 @@ import {
   useRendererConnections,
 } from "../../../state/rendererSnapshotStore.js";
 import { visibleObjectTableRows } from "../object-table/objectTableViewModel.js";
+import {
+  browserViewRowsStateForTab,
+  browserViewSelectionStateForTab,
+} from "./browserViewRowsState.js";
 
 export type { BrowserViewModel, BrowserViewModelOptions } from "./browserViewModelState.js";
 
@@ -20,16 +24,23 @@ export function useBrowserViewModel(): BrowserViewModel {
   const navigationRowId = useNavigationRowId();
   const page = useObjectPageState();
 
-  const model = useMemo(() => {
-    const activeTabWithDraft =
-      activeTab && draftValue !== undefined ? { ...activeTab, filterText: draftValue } : activeTab;
-    return buildBrowserViewModel({
-      activeTab: activeTabWithDraft,
-      connections,
-      navigationRowId,
-      page,
-    });
-  }, [activeTab, connections, draftValue, navigationRowId, page]);
+  const activeTabWithDraft = useMemo(
+    () =>
+      activeTab && draftValue !== undefined ? { ...activeTab, filterText: draftValue } : activeTab,
+    [activeTab, draftValue],
+  );
+  const selection = useMemo(
+    () => browserViewSelectionStateForTab(activeTab, page.rows),
+    [activeTab, page.rows],
+  );
+  const rowState = useMemo(
+    () => browserViewRowsStateForTab(activeTabWithDraft, navigationRowId, page.rows, selection),
+    [activeTabWithDraft, navigationRowId, page.rows, selection],
+  );
+  const model = useMemo(
+    () => buildBrowserViewModel({ activeTab: activeTabWithDraft, connections, page }, rowState),
+    [activeTabWithDraft, connections, page, rowState],
+  );
 
   useLayoutEffect(() => {
     if (navigationRowId !== undefined) {
@@ -49,8 +60,8 @@ export function useBrowserViewModel(): BrowserViewModel {
 // The selection actions need the same rows the table shows, but they need them
 // when the user acts rather than when their closures are built. Subscribing
 // through `useBrowserViewModel` for that would re-render the caller on every
-// listing, filter, focus and connection change; this recomputes the one field
-// they read, from the same stores. The draft filter wins over the persisted one
+// listing, filter, focus and connection change; this reads the same bounded
+// derivation using current store inputs. The draft filter wins over the persisted one
 // exactly as it does above, so acting on a pending filter edit selects what is
 // on screen rather than what was last saved.
 export function getVisibleObjectRows(): ObjectRow[] {

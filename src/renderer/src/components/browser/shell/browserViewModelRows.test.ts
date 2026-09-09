@@ -72,4 +72,62 @@ describe("browser view model row state", () => {
     expect(model.activeRowElementId).toBe(objectRowElementId("object:beta.txt"));
     expect(model.navigationRowId).toBe("object:beta.txt");
   });
+
+  it("reuses visible rows for equivalent scalar inputs and invalidates changed listing inputs", () => {
+    const rows = browserViewObjectRows();
+    const options = {
+      activeTab: browserTab({
+        filterText: "text",
+        sort: { column: "name", direction: "asc", complete: true },
+      }),
+      connections: [browserConnection()],
+      page: browserObjectPage(rows),
+    };
+    const initial = buildBrowserViewModel(options);
+    const equivalent = buildBrowserViewModel({
+      ...options,
+      activeTab: {
+        ...options.activeTab,
+        selectedRowIds: ["object:beta.txt"],
+        sort: { column: "name", direction: "asc", complete: false },
+      },
+      navigationRowId: "object:beta.txt",
+      page: { ...options.page, status: "Loading more objects.", loading: true },
+    });
+    expect(equivalent.visibleRows).toBe(initial.visibleRows);
+    expect(equivalent.selectedRows.map((row) => row.id)).toEqual(["object:beta.txt"]);
+    expect(equivalent.navigationRowId).toBe("object:beta.txt");
+
+    const descending = buildBrowserViewModel({
+      ...options,
+      activeTab: {
+        ...options.activeTab,
+        sort: { column: "name", direction: "desc", complete: true },
+      },
+    });
+    expect(descending.visibleRows.map((row) => row.id)).toEqual([
+      "object:beta.txt",
+      "object:alpha.txt",
+    ]);
+    expect(descending.visibleRows).not.toBe(initial.visibleRows);
+    const bySize = buildBrowserViewModel({
+      ...options,
+      activeTab: {
+        ...options.activeTab,
+        sort: { column: "size", direction: "asc", complete: true },
+      },
+    });
+    expect(bySize.visibleRows).toEqual(initial.visibleRows);
+    expect(bySize.visibleRows).not.toBe(initial.visibleRows);
+    const filtered = buildBrowserViewModel({
+      ...options,
+      activeTab: { ...options.activeTab, filterText: "gamma" },
+    });
+    expect(filtered.visibleRows.map((row) => row.id)).toEqual(["object:gamma.json"]);
+
+    const replacement = rows.map((row) => ({ ...row, size: 999 }));
+    const refreshed = buildBrowserViewModel({ ...options, page: browserObjectPage(replacement) });
+    expect(refreshed.visibleRows).not.toBe(initial.visibleRows);
+    expect(refreshed.visibleRows.every((row) => row.size === 999)).toBe(true);
+  });
 });

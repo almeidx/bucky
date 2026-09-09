@@ -13,6 +13,15 @@ export type {
   ObjectSelectionKeyboardPlanOptions,
 } from "./objectSelectionKeyboardPlanTypes.js";
 
+export function isObjectSelectionKeyboardKey(key: string, shiftKey: boolean): boolean {
+  return (
+    key === "Escape" ||
+    key === "Enter" ||
+    isKeyboardContextMenuKey(key, shiftKey) ||
+    isKeyboardNavigationKey(key)
+  );
+}
+
 export function objectSelectionKeyboardPlan({
   activeTab,
   focusedRowId,

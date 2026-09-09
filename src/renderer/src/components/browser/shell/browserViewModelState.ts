@@ -7,7 +7,7 @@ import {
   type BrowserEmptyStateModel,
   canRefreshBrowserEmptyState,
 } from "./browserViewEmptyState.js";
-import { browserViewRowsStateForTab } from "./browserViewRowsState.js";
+import { browserViewRowsStateForTab, type BrowserViewRowsState } from "./browserViewRowsState.js";
 
 export interface BrowserViewModelOptions {
   activeTab?: BrowseTabState;
@@ -30,14 +30,15 @@ export interface BrowserViewModel {
   visibleRows: ObjectRow[];
 }
 
-export function buildBrowserViewModel({
-  activeTab,
-  connections,
-  navigationRowId,
-  page,
-}: BrowserViewModelOptions): BrowserViewModel {
+export function buildBrowserViewModel(
+  { activeTab, connections, navigationRowId, page }: BrowserViewModelOptions,
+  rowState: BrowserViewRowsState = browserViewRowsStateForTab(
+    activeTab,
+    navigationRowId,
+    page.rows,
+  ),
+): BrowserViewModel {
   const activeConnection = activeConnectionForTab(connections, activeTab);
-  const rowState = browserViewRowsStateForTab(activeTab, navigationRowId, page.rows);
   const browserStatusLocation = browserStatusLocationForTab(activeConnection, activeTab);
 
   return {

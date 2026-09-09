@@ -91,6 +91,39 @@ describe("shared model row display names", () => {
 });
 
 describe("shared model row sorting and filtering", () => {
+  it.each([
+    { direction: "asc", names: ["part2", "part10"] },
+    { direction: "desc", names: ["part10", "part2"] },
+  ] as const)(
+    "sorts names naturally in $direction order within each row type",
+    ({ direction, names }) => {
+      const rows = (["object", "folder-marker", "prefix"] as const).flatMap((type) =>
+        ["part10", "part2"].map((name) =>
+          makeObjectRow({ key: type === "object" ? name : `${name}/`, prefix: "", type }),
+        ),
+      );
+      const originalRows = [...rows];
+
+      expect(sortRows(rows, "name", direction).map((row) => row.id)).toEqual(
+        ["prefix", "folder-marker", "object"].flatMap((type) =>
+          names.map((name) => `${type}:${name}${type === "object" ? "" : "/"}`),
+        ),
+      );
+      expect(rows).toEqual(originalRows);
+    },
+  );
+
+  it.each(["asc", "desc"] as const)(
+    "preserves input order for case, accent, and numeric name ties in %s order",
+    (direction) => {
+      const names = ["résumé2.txt", "RESUME02.txt", "resume2.txt", "Résumé2.txt"];
+      const rows = names.map((key) => makeObjectRow({ key, prefix: "", type: "object" }));
+
+      expect(sortRows(rows, "name", direction)).toEqual(rows);
+      expect(sortRows(rows.toReversed(), "name", direction)).toEqual(rows.toReversed());
+    },
+  );
+
   it("sorts prefixes above objects and filters loaded rows", () => {
     const rows = [
       makeObjectRow({
