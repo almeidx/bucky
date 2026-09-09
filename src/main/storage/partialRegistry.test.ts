@@ -1,6 +1,6 @@
 import { chmod, lstat, mkdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppPaths } from "../app/paths.js";
 import { PartialFileRegistry } from "./partialRegistry.js";
 import { tempPartialRegistryPaths } from "./partialRegistryTestHarness.js";
@@ -13,6 +13,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   await rm(root, { recursive: true, force: true });
 });
 
@@ -23,6 +24,167 @@ async function writeRegistry(partPaths: unknown[]): Promise<void> {
 async function readRegistry(): Promise<unknown> {
   return JSON.parse(await readFile(paths.partialRegistryFile, "utf8"));
 }
+
+function holdNextSave(registry: PartialFileRegistry, failure?: Error) {
+  const storage = registry as unknown as {
+    load(): Promise<unknown>;
+    save(partPaths: Set<string>): Promise<void>;
+  };
+  const save = storage.save.bind(storage);
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  vi.spyOn(storage, "save").mockImplementationOnce(async (partPaths) => {
+    started.resolve();
+    await release.promise;
+    if (failure) {
+      throw failure;
+    }
+    await save(partPaths);
+  });
+  return {
+    started: started.promise,
+    release: () => release.resolve(),
+    load: vi.spyOn(storage, "load"),
+  };
+}
+
+async function expectCommittedPaths(partPaths: string[]): Promise<void> {
+  expect(await readRegistry()).toEqual({ schemaVersion: 1, partPaths: [...partPaths].sort() });
+  expect((await stat(paths.partialRegistryFile)).mode & 0o777).toBe(0o600);
+  await expect(lstat(`${paths.partialRegistryFile}.tmp`)).rejects.toMatchObject({ code: "ENOENT" });
+}
+
+describe("PartialFileRegistry transactions", () => {
+  it.each(["register", "unregister"] as const)(
+    "preserves committed entries when register overlaps %s",
+    async (operation) => {
+      const existing = join(root, "existing.part");
+      const added = join(root, "added.part");
+      const other = join(root, "other.part");
+      await writeRegistry(operation === "register" ? [existing] : [existing, other]);
+      const registry = new PartialFileRegistry(paths);
+      const barrier = holdNextSave(registry);
+
+      const first = registry.register(added);
+      await barrier.started;
+      const second = registry[operation](other);
+      const results = Promise.allSettled([first, second]);
+      try {
+        // The next transaction must not read a snapshot that predates this save.
+        expect(barrier.load).toHaveBeenCalledTimes(1);
+      } finally {
+        barrier.release();
+        await results;
+      }
+
+      expect(await results).toEqual([
+        { status: "fulfilled", value: undefined },
+        { status: "fulfilled", value: undefined },
+      ]);
+      await expectCommittedPaths(
+        operation === "register" ? [existing, added, other] : [existing, added],
+      );
+    },
+  );
+
+  it("preserves registrations queued during a startup sweep", async () => {
+    const stale = join(root, "stale.part");
+    const added = join(root, "added.part");
+    await writeFile(stale, "stale");
+    await writeFile(added, "new download");
+    await writeRegistry([stale]);
+    const registry = new PartialFileRegistry(paths);
+    const barrier = holdNextSave(registry);
+
+    const sweep = registry.sweep();
+    await barrier.started;
+    const registration = registry.register(added);
+    const results = Promise.allSettled([sweep, registration]);
+    try {
+      expect(barrier.load).toHaveBeenCalledTimes(1);
+    } finally {
+      barrier.release();
+      await results;
+    }
+
+    expect(await results).toEqual([
+      { status: "fulfilled", value: 1 },
+      { status: "fulfilled", value: undefined },
+    ]);
+    await expect(stat(stale)).rejects.toMatchObject({ code: "ENOENT" });
+    expect(await readFile(added, "utf8")).toBe("new download");
+    await expectCommittedPaths([added]);
+  });
+
+  it("rejects a failed transaction without poisoning an already queued registration", async () => {
+    const existing = join(root, "existing.part");
+    const failed = join(root, "failed.part");
+    const added = join(root, "added.part");
+    await writeRegistry([existing]);
+    const registry = new PartialFileRegistry(paths);
+    const failure = new Error("Registry write failed");
+    const barrier = holdNextSave(registry, failure);
+
+    const first = registry.register(failed);
+    await barrier.started;
+    const second = registry.register(added);
+    const results = Promise.allSettled([first, second]);
+    barrier.release();
+
+    expect(await results).toEqual([
+      { status: "rejected", reason: failure },
+      { status: "fulfilled", value: undefined },
+    ]);
+    await expectCommittedPaths([existing, added]);
+  });
+
+  it("preserves an unregistered file when its transaction overlaps a sweep", async () => {
+    const keep = join(root, "keep.part");
+    const stale = join(root, "stale.part");
+    await writeFile(keep, "keep");
+    await writeFile(stale, "stale");
+    await writeRegistry([keep, stale]);
+    const registry = new PartialFileRegistry(paths);
+    const barrier = holdNextSave(registry);
+
+    const unregistration = registry.unregister(keep);
+    await barrier.started;
+    const sweep = registry.sweep();
+    const results = Promise.allSettled([unregistration, sweep]);
+    try {
+      expect(barrier.load).toHaveBeenCalledTimes(1);
+    } finally {
+      barrier.release();
+      await results;
+    }
+
+    expect(await results).toEqual([
+      { status: "fulfilled", value: undefined },
+      { status: "fulfilled", value: 1 },
+    ]);
+    expect(await readFile(keep, "utf8")).toBe("keep");
+    await expect(stat(stale)).rejects.toMatchObject({ code: "ENOENT" });
+    await expectCommittedPaths([]);
+  });
+
+  it("recovers after a filesystem write failure without committing the failed entry", async () => {
+    const existing = join(root, "existing.part");
+    const failed = join(root, "failed.part");
+    const added = join(root, "added.part");
+    await writeRegistry([existing]);
+    const registry = new PartialFileRegistry(paths);
+    const tmp = `${paths.partialRegistryFile}.tmp`;
+    await mkdir(tmp);
+
+    await expect(registry.register(failed)).rejects.toMatchObject({ code: "EISDIR" });
+    expect(await readRegistry()).toEqual({ schemaVersion: 1, partPaths: [existing] });
+
+    await rm(tmp, { recursive: true });
+    await registry.register(added);
+
+    await expectCommittedPaths([existing, added]);
+  });
+});
 
 describe("PartialFileRegistry registration", () => {
   it("persists registered part paths and sweeps them on startup", async () => {

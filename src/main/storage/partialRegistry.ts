@@ -17,58 +17,76 @@ interface PartialRegistryLoadResult {
 }
 
 export class PartialFileRegistry {
+  private transactionQueue: Promise<void> = Promise.resolve();
+
   constructor(private readonly paths: AppPaths) {}
 
   async register(path: string): Promise<void> {
     if (!isPartialPath(path)) {
       return;
     }
-    const result = await this.load();
-    if (!result.supported) {
-      return;
-    }
-    result.paths.add(path);
-    await this.save(result.paths);
+    return this.runTransaction(async () => {
+      const result = await this.load();
+      if (!result.supported) {
+        return;
+      }
+      result.paths.add(path);
+      await this.save(result.paths);
+    });
   }
 
   async unregister(path: string): Promise<void> {
     if (!isPartialPath(path)) {
       return;
     }
-    const result = await this.load();
-    if (!result.supported) {
-      return;
-    }
-    result.paths.delete(path);
-    await this.save(result.paths);
+    return this.runTransaction(async () => {
+      const result = await this.load();
+      if (!result.supported) {
+        return;
+      }
+      result.paths.delete(path);
+      await this.save(result.paths);
+    });
   }
 
   async sweep(): Promise<number> {
-    const result = await this.load();
-    if (!result.supported) {
-      return 0;
-    }
-    const paths = result.paths;
-    const remaining = new Set<string>();
-    let removed = 0;
-    for (const path of paths) {
-      try {
-        const exists = await lstat(path).then(
-          () => true,
-          (error) => !isMissingFileError(error),
-        );
-        if (!exists) {
-          continue;
-        }
-        await rm(path, { force: true });
-        removed += 1;
-      } catch {
-        // Cleanup failures should not block startup, but the next startup can retry them.
-        remaining.add(path);
+    return this.runTransaction(async () => {
+      const result = await this.load();
+      if (!result.supported) {
+        return 0;
       }
-    }
-    await this.save(remaining);
-    return removed;
+      const paths = result.paths;
+      const remaining = new Set<string>();
+      let removed = 0;
+      for (const path of paths) {
+        try {
+          const exists = await lstat(path).then(
+            () => true,
+            (error) => !isMissingFileError(error),
+          );
+          if (!exists) {
+            continue;
+          }
+          await rm(path, { force: true });
+          removed += 1;
+        } catch {
+          // Cleanup failures should not block startup, but the next startup can retry them.
+          remaining.add(path);
+        }
+      }
+      await this.save(remaining);
+      return removed;
+    });
+  }
+
+  private runTransaction<T>(transaction: () => Promise<T>): Promise<T> {
+    const pending = this.transactionQueue.then(transaction);
+    // Keep failures visible to callers while allowing the next transaction to run.
+    this.transactionQueue = pending.then(
+      () => undefined,
+      () => undefined,
+    );
+    return pending;
   }
 
   private async load(): Promise<PartialRegistryLoadResult> {
