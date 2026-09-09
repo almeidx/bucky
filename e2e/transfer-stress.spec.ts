@@ -87,3 +87,35 @@ test("keeps dense transfer activity bounded and reachable in a compact workspace
     await close();
   }
 });
+
+test("virtualizes 1,200 transfers and exposes the final retry after scrolling", async () => {
+  const { app, close } = await launchBuckyE2eApp({ BUCKY_E2E_TRANSFER_STRESS: "large" });
+  try {
+    const page = await app.firstWindow();
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await expect(page.getByText("manifest.json").first()).toBeVisible();
+    const drawer = page.getByRole("region", { name: "Activity" });
+    await expect(drawer.getByRole("tab", { name: /Active/u })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    const panel = drawer.getByRole("tabpanel", { name: /Active/u });
+    const rows = panel.locator("[data-activity-index]");
+    await expect.poll(() => rows.count()).toBeGreaterThan(0);
+    expect(await rows.count()).toBeLessThanOrEqual(20);
+    const viewport = panel.locator("[data-slot='scroll-area-viewport']");
+    await viewport.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    await expect(drawer.getByText("large/transfer-1200.bin")).toBeVisible();
+    expect(await rows.count()).toBeLessThanOrEqual(20);
+    const lastRow = drawer
+      .locator("[data-activity-index]")
+      .filter({ hasText: "large/transfer-1200.bin" });
+    await expect(lastRow.getByRole("button", { name: /Retry/u })).toBeEnabled();
+    await lastRow.getByRole("button", { name: /Retry/u }).focus();
+    await expect(lastRow.getByRole("button", { name: /Retry/u })).toBeFocused();
+  } finally {
+    await close();
+  }
+});

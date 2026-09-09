@@ -3,7 +3,7 @@
 import "@testing-library/jest-dom/vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { OperationId, RendererSnapshot, TransferId } from "../../../../shared/types.js";
 import { connectionId, installAppTestHooks, renderWithMockApi } from "../../test/appTestHarness.js";
 
@@ -162,64 +162,82 @@ describe("transfer drawer transfer list flow", () => {
     ).toBeInTheDocument();
   });
 
-  it("keeps every queued transfer accessible in the active list", async () => {
-    const transfers: RendererSnapshot["transfers"] = Array.from({ length: 105 }, (_, index) => ({
-      id: `transfer_overflow_${index}` as TransferId,
-      operationId: `op_overflow_${index}` as OperationId,
-      kind: "download",
-      status: "queued",
-      connectionId,
-      bucket: "example-backups",
-      key: `queued-object-${index + 1}.bin`,
-      bytesDone: 0,
-      attempts: 0,
-      message: "Queued.",
-    }));
-    await renderWithMockApi({ transfers });
-
-    expect(await screen.findByText("queued-object-1.bin")).toBeInTheDocument();
-    const transferLists = document.querySelectorAll<HTMLElement>(".transfer-list");
-    expect(transferLists).toHaveLength(105);
-    const transferList = transferLists[0];
-    expect(transferList).toBeInstanceOf(HTMLElement);
-    const transferView = within(
-      within(screen.getByRole("region", { name: "Activity" })).getByRole("tabpanel"),
-    );
-
-    expect(transferView.getByText("queued-object-1.bin")).toBeInTheDocument();
-    expect(transferView.getByText("queued-object-8.bin")).toBeInTheDocument();
-    expect(transferView.getByText("queued-object-105.bin")).toBeInTheDocument();
-    expect(transferView.getAllByRole("listitem")).toHaveLength(105);
-    expect(transferView.queryByText(/more transfer/u)).not.toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Active, 105 activities" })).toContainHTML("99+");
-
-    const scrollArea = (transferList as HTMLElement).closest<HTMLElement>(
-      '[data-slot="scroll-area"]',
-    );
-    expect(scrollArea).toBeInTheDocument();
-    const viewport = (scrollArea as HTMLElement).querySelector<HTMLElement>(
-      '[data-slot="scroll-area-viewport"]',
-    );
-    expect(screen.getByRole("region", { name: "Activity" })).toHaveClass(
-      "transfer-drawer",
-      "min-h-0",
-    );
-    expect(viewport).toContainElement(transferList as HTMLElement);
-    expect(viewport).toBeInstanceOf(HTMLElement);
-    Object.defineProperties(viewport as HTMLElement, {
-      clientHeight: { configurable: true, value: 200 },
-      clientWidth: { configurable: true, value: 400 },
-      scrollHeight: { configurable: true, value: 800 },
-      scrollWidth: { configurable: true, value: 400 },
-    });
-    fireEvent.scroll(viewport as HTMLElement);
-    await waitFor(() => {
-      const verticalScrollbar = (scrollArea as HTMLElement).querySelector<HTMLElement>(
-        '[data-slot="scroll-area-scrollbar"]',
+  it.each(["separate operations", "one recursive operation"])(
+    "bounds mounted transfer rows for 1,200 transfers in %s and reaches the last action",
+    async (grouping) => {
+      const nativeOffsetHeight = Object.getOwnPropertyDescriptor(
+        HTMLElement.prototype,
+        "offsetHeight",
       );
-      expect(verticalScrollbar).toHaveAttribute("data-orientation", "vertical");
-      expect(scrollArea).toContainElement(verticalScrollbar);
-      expect(viewport).not.toContainElement(verticalScrollbar);
-    });
-  });
+      vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(
+        function (this: HTMLElement) {
+          return this.dataset.slot === "scroll-area-viewport" ? 240 : 80;
+        },
+      );
+      const transfers: RendererSnapshot["transfers"] = Array.from(
+        { length: 1_200 },
+        (_, index) => ({
+          id: `transfer_overflow_${index}` as TransferId,
+          operationId:
+            `op_overflow_${grouping === "one recursive operation" ? 0 : index}` as OperationId,
+          kind: index % 2 === 0 ? "download" : "upload",
+          status: index === 1_199 ? "failed" : "queued",
+          connectionId,
+          bucket: "example-backups",
+          key: `queued-object-${index + 1}.bin`,
+          bytesDone: 0,
+          attempts: 0,
+          message: "Queued.",
+        }),
+      );
+      try {
+        const { api } = await renderWithMockApi({ transfers });
+        expect(await screen.findByText("queued-object-1.bin")).toBeInTheDocument();
+        const panel = within(screen.getByRole("region", { name: "Activity" })).getByRole(
+          "tabpanel",
+        );
+        const transferView = within(panel);
+        expect(transferView.getAllByRole("listitem").length).toBeLessThanOrEqual(20);
+        expect(transferView.queryByText("queued-object-1200.bin")).not.toBeInTheDocument();
+        const viewport = panel.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]')!;
+        Object.defineProperties(viewport, {
+          clientHeight: { configurable: true, value: 240 },
+          clientWidth: { configurable: true, value: 400 },
+          scrollHeight: { configurable: true, value: 96_000 },
+          scrollWidth: { configurable: true, value: 400 },
+        });
+        const firstCancel = transferView.getByRole("button", {
+          name: /Cancel download of.*queued-object-1.bin/u,
+        });
+        firstCancel.focus();
+        const user = userEvent.setup();
+        for (let index = 1; index <= 12; index++) {
+          await user.tab();
+          await waitFor(() =>
+            expect(document.activeElement).toHaveAttribute(
+              "data-transfer-id",
+              `transfer_overflow_${index}`,
+            ),
+          );
+        }
+        const focusedAction = document.activeElement;
+        viewport.scrollTop = 95_760;
+        fireEvent.scroll(viewport);
+        const lastTransfer = await transferView.findByText("queued-object-1200.bin");
+        expect(lastTransfer).toBeInTheDocument();
+        expect(document.activeElement).toBe(focusedAction);
+        expect(focusedAction).toBeInTheDocument();
+        expect(transferView.getAllByRole("listitem").length).toBeLessThanOrEqual(20);
+        const retry = transferView.getByRole("button", {
+          name: /Retry upload of.*queued-object-1200.bin/u,
+        });
+        await userEvent.setup().click(retry);
+        expect(api.retryTransfer).toHaveBeenCalledWith("transfer_overflow_1199");
+      } finally {
+        if (nativeOffsetHeight) {
+          Object.defineProperty(HTMLElement.prototype, "offsetHeight", nativeOffsetHeight);
+        }
+      }
+    },
+  );
 });

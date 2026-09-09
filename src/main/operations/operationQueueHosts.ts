@@ -22,6 +22,8 @@ export function createRetryHost(ctx: OperationQueueHostContext): OperationQueueR
     downloadContexts: ctx.downloadContexts,
     uploadContexts: ctx.uploadContexts,
     operationContexts: ctx.operationContexts,
+    uploadRetryContext: ctx.uploadRetryContext,
+    failedReportDetails: ctx.failedReportDetails,
     createReport: ctx.createReport,
     emit: ctx.emit,
     downloadOperationHost: () => createDownloadOperationHost(ctx),

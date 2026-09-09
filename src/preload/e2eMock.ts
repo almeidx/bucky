@@ -171,6 +171,7 @@ export function createE2eMockApi(snapshotReady: Promise<void> = Promise.resolve(
     retryTransfer: async () => store.pushReport("download", "Retry queued."),
     cancelOperation: async () => undefined,
     retryOperation: async () => store.pushReport("rename", "Retry queued."),
+    exportOperationReport: async () => undefined,
     setDownloadPreferences: async (directory, alwaysAsk) =>
       store.setDownloadPreferences(directory, alwaysAsk),
     setRowSoftCeiling: async (ceiling) => store.setRowSoftCeiling(ceiling),

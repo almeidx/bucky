@@ -1,3 +1,4 @@
+import type { OperationQueueChange } from "./operationQueueRuntime.js";
 import type {
   ConnectionId,
   OperationDetail,
@@ -5,6 +6,7 @@ import type {
   OperationReport,
   TransferId,
   TransferItem,
+  UploadRequest,
 } from "../../shared/types.js";
 import type {
   DownloadPartialRegistry,
@@ -23,8 +25,13 @@ export interface OperationQueueHostContext {
   downloadContexts: Map<TransferId, DownloadTransferContext>;
   uploadContexts: Map<TransferId, UploadRetryContext>;
   operationContexts: Map<OperationId, OperationRetryContext>;
+  uploadRetryContext?(
+    id: OperationId,
+    input: UploadRequest,
+  ): Extract<OperationRetryContext, { kind: "upload" }>;
+  failedReportDetails?(id: OperationId): AsyncIterable<OperationDetail>;
   createReport(kind: OperationReport["kind"], summary: string): OperationReport;
-  emit(): void;
+  emit(change?: OperationQueueChange): void;
   operationSignal(report: OperationReport): AbortSignal;
   markReportRunning(report: OperationReport): void;
   updateReportSummary(report: OperationReport, summary: string): void;

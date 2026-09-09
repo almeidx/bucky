@@ -1,7 +1,9 @@
+import type { OperationQueueChange } from "./operationQueueRuntime.js";
 import type {
   ConnectionId,
   MetadataRewriteInput,
   OperationId,
+  OperationDetail,
   OperationReport,
   RenamePlan,
   RenamePlanItem,
@@ -14,12 +16,12 @@ import type { DownloadTransferContext } from "./operationQueueDownloadRunner.js"
 import type { DeleteInput, TagEditInput } from "./operationQueueMutationInputs.js";
 import type {
   UploadOperationHost,
+  UploadOperationRetryContext,
   UploadRetryContext,
 } from "./operationQueueUploadOperationTypes.js";
-import type { UploadPlanItem } from "./operationQueueUploadDiscovery.js";
 
 export type OperationRetryContext =
-  | { kind: "upload"; input: UploadRequest; attemptedItems: UploadPlanItem[] }
+  | ({ kind: "upload"; input: UploadRequest } & UploadOperationRetryContext)
   | { kind: "delete"; input: DeleteInput }
   | {
       kind: "rename";
@@ -36,8 +38,13 @@ export interface OperationQueueRetryHost {
   downloadContexts: Map<TransferId, DownloadTransferContext>;
   uploadContexts: Map<TransferId, UploadRetryContext>;
   operationContexts: Map<OperationId, OperationRetryContext>;
+  uploadRetryContext?(
+    id: OperationId,
+    input: UploadRequest,
+  ): Extract<OperationRetryContext, { kind: "upload" }>;
+  failedReportDetails?(id: OperationId): AsyncIterable<OperationDetail>;
   createReport(kind: OperationReport["kind"], summary: string): OperationReport;
-  emit(): void;
+  emit(change?: OperationQueueChange): void;
   downloadOperationHost(): DownloadOperationHost;
   uploadOperationHost(): UploadOperationHost;
   startDelete(input: unknown): Promise<OperationReport>;

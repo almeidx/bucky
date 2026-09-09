@@ -1,7 +1,8 @@
 import type { OperationId, OperationReport, TransferId, TransferItem } from "../../shared/types.js";
+import type { OperationReportArchive } from "../reports/operationReportArchive.js";
 import type { Logger } from "../logging/logger.js";
 import type { DownloadPartialRegistry } from "./operationQueueDownloadRunner.js";
-import { OperationQueueRuntime } from "./operationQueueRuntime.js";
+import { OperationQueueRuntime, type OperationQueueChange } from "./operationQueueRuntime.js";
 import {
   startDeleteOperation,
   startDownloadOperation,
@@ -12,18 +13,26 @@ import {
 } from "./operationQueueStarters.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 
-type ChangeListener = () => void;
+type ChangeListener = (change?: OperationQueueChange) => void;
 
 export class OperationQueue {
   readonly transfers: TransferItem[];
   readonly reports: OperationReport[];
   private readonly runtime: OperationQueueRuntime;
 
-  constructor(adapter: S3Adapter, logger: Logger, partialRegistry?: DownloadPartialRegistry) {
+  constructor(
+    adapter: S3Adapter,
+    logger: Logger,
+    partialRegistry?: DownloadPartialRegistry,
+    reportArchive?: OperationReportArchive,
+    historyDirectory?: string,
+  ) {
     this.runtime = new OperationQueueRuntime({
       adapter,
       logger,
       partialRegistry,
+      reportArchive,
+      historyDirectory,
       retryStarters: {
         startDelete: (input) => this.startDelete(input),
         startRename: (connectionId, plan) => this.startRename(connectionId, plan),
@@ -85,6 +94,14 @@ export class OperationQueue {
 
   async retryOperation(id: OperationId): Promise<OperationReport> {
     return this.runtime.retryOperation(id);
+  }
+
+  reportDetails(id: OperationId) {
+    return this.runtime.reportDetails(id);
+  }
+
+  pruneReportArchives(ids: ReadonlySet<OperationId>): void {
+    this.runtime.pruneReportArchives(ids);
   }
 
   updateReportSummary(report: OperationReport, summary: string): void {

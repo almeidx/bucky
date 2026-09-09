@@ -1,3 +1,4 @@
+import { REPORT_DETAIL_PREVIEW_LIMIT } from "../../shared/constants.js";
 import type {
   OperationId,
   OperationKind,
@@ -20,7 +21,11 @@ export function normalizeOperationReport(
   if (!id || !isOperationKind(report.kind) || !isOperationStatus(report.status)) {
     return undefined;
   }
-  const details = normalizeOperationDetails(report.details);
+  const details = normalizeOperationDetails(
+    report.detailsArchived === true && Array.isArray(report.details)
+      ? report.details.slice(0, REPORT_DETAIL_PREVIEW_LIMIT)
+      : report.details,
+  );
   const aggregateCounts = {
     itemCount: normalizeCount(report.itemCount),
     succeeded: normalizeCount(report.succeeded),
@@ -28,9 +33,11 @@ export function normalizeOperationReport(
     canceled: normalizeCount(report.canceled),
   };
   const detailCounts =
-    details.length > 0 ? detailBackedCounts(details, aggregateCounts) : aggregateCounts;
+    details.length > 0 && report.detailsArchived !== true
+      ? detailBackedCounts(details, aggregateCounts)
+      : aggregateCounts;
   const status =
-    details.length > 0
+    details.length > 0 && report.detailsArchived !== true
       ? statusForDetails(report.status, details, detailCounts, aggregateCounts)
       : report.status;
   const normalized: OperationReport = {
@@ -43,11 +50,12 @@ export function normalizeOperationReport(
     ...detailCounts,
     details,
   };
+  if (report.detailsArchived === true) normalized.detailsArchived = true;
   if (
     options.preserveRetryable &&
     report.retryable === true &&
     normalized.status === "failed" &&
-    normalized.details.some((detail) => detail.status === "failed")
+    normalized.failed > 0
   ) {
     normalized.retryable = true;
   }

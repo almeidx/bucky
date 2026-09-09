@@ -92,6 +92,7 @@ export interface BuckyApi {
   retryTransfer(id: TransferId): Promise<OperationReport>;
   cancelOperation(id: OperationId): Promise<void>;
   retryOperation(id: OperationId): Promise<OperationReport>;
+  exportOperationReport(id: OperationId): Promise<void>;
   setDownloadPreferences(
     directory: string | undefined,
     alwaysAsk: boolean,

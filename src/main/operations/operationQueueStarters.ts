@@ -35,7 +35,7 @@ export async function startUploadOperation(
 ): Promise<OperationReport> {
   const normalized = normalizeUploadInput(request);
   const report = ctx.createReport("upload", "Upload queued.");
-  const context: OperationRetryContext = {
+  const context: OperationRetryContext = ctx.uploadRetryContext?.(report.id, normalized) ?? {
     kind: "upload",
     input: normalized,
     attemptedItems: [],

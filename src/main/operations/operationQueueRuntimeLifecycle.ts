@@ -1,3 +1,4 @@
+import type { OperationQueueChange } from "./operationQueueRuntime.js";
 import { nowIso } from "../../shared/modelDefaults.js";
 import type { OperationId, OperationReport, TransferId, TransferItem } from "../../shared/types.js";
 import type { Logger } from "../logging/logger.js";
@@ -17,7 +18,7 @@ export interface OperationQueueRuntimeLifecycleState {
   abortControllers: Map<TransferId, AbortController>;
   partialRegistry?: DownloadPartialRegistry;
   logger: Logger;
-  emit(): void;
+  emit(change?: OperationQueueChange): void;
 }
 
 export function cancelRuntimeTransfer(

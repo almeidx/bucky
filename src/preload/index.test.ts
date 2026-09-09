@@ -92,6 +92,9 @@ describe("preload bridge", () => {
     await api.retryTransfer("transfer-2" as Parameters<BuckyApi["retryTransfer"]>[0]);
     await api.cancelOperation("operation-1" as Parameters<BuckyApi["cancelOperation"]>[0]);
     await api.retryOperation("operation-2" as Parameters<BuckyApi["retryOperation"]>[0]);
+    await api.exportOperationReport(
+      "operation-3" as Parameters<BuckyApi["exportOperationReport"]>[0],
+    );
     await api.setDownloadPreferences("/tmp/downloads", false);
     await api.setRowSoftCeiling(500_000);
     await api.setVerboseLogging(true);
@@ -145,6 +148,7 @@ describe("preload bridge", () => {
       "transfer:retry",
       "operation:cancel",
       "operation:retry",
+      "operation:export-report",
       "config:set-download-preferences",
       "config:set-row-soft-ceiling",
       "config:set-verbose-logging",

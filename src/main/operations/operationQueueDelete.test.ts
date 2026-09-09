@@ -1,6 +1,6 @@
 /* oxlint-disable vitest/require-mock-type-parameters */
 import { describe, expect, it, vi } from "vitest";
-import type { ConnectionId, OperationId } from "../../shared/types.js";
+import type { ConnectionId, OperationId, OperationReport } from "../../shared/types.js";
 import type { Logger } from "../logging/logger.js";
 import type { S3Adapter } from "../s3/s3Adapter.js";
 import { OperationQueue } from "./operationQueue.js";
@@ -90,7 +90,7 @@ describe("operationQueue delete operation", () => {
       const batches = vi.mocked(adapter.deleteObjects).mock.calls.map((call) => call[2]);
       expect(batches.map((batch) => batch.length)).toEqual(batchSizes);
       expect(batches.flat()).toEqual(allKeys);
-      expect(queue.reports[0]).toEqual(
+      expect(await completeReport(queue)).toEqual(
         expect.objectContaining({
           status: "succeeded",
           itemCount: allKeys.length,
@@ -247,7 +247,7 @@ describe("operationQueue delete cancellation", () => {
       keys.slice(0, 1000),
       abortOptions,
     );
-    expect(queue.reports[0]).toEqual(
+    expect(await completeReport(queue)).toEqual(
       expect.objectContaining({
         status: "canceled",
         itemCount: 1000,
@@ -426,7 +426,7 @@ describe("operationQueue delete failure", () => {
     const batches = vi.mocked(adapter.deleteObjects).mock.calls.map((call) => call[2]);
     expect(batches.map((batch) => batch.length)).toEqual([1000, 1000, 501]);
     expect(batches.flat()).toEqual(keys);
-    expect(queue.reports[0]).toEqual(
+    expect(await completeReport(queue)).toEqual(
       expect.objectContaining({
         status: "failed",
         itemCount: 2501,
@@ -657,4 +657,11 @@ async function startFailedDeleteReport(queue: OperationQueue) {
   const failed = queue.reports.find((item) => item.id === report.id);
   expect(failed).toEqual(expect.objectContaining({ status: "failed", retryable: true }));
   return failed!;
+}
+
+async function completeReport(queue: OperationQueue): Promise<OperationReport> {
+  const report = queue.reports[0]!;
+  const details: OperationReport["details"] = [];
+  for await (const detail of queue.reportDetails(report.id)) details.push(detail);
+  return { ...report, details };
 }

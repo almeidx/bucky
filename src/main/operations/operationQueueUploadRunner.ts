@@ -1,3 +1,4 @@
+import type { OperationQueueChange } from "./operationQueueRuntime.js";
 import { createReadStream } from "node:fs";
 import { pipeline } from "node:stream/promises";
 import type { TransferId, TransferItem, UploadRequest } from "../../shared/types.js";
@@ -20,7 +21,7 @@ export interface UploadTransferHost {
   adapter: Pick<S3Adapter, "headObject" | "putObject">;
   setAbortController(id: TransferId, controller: AbortController): void;
   deleteAbortController(id: TransferId): void;
-  emit(): void;
+  emit(change?: OperationQueueChange): void;
 }
 
 export async function runUploadTransfer(
@@ -72,7 +73,7 @@ export async function runUploadTransfer(
     const body = progressTransform((bytes) => {
       addUploadTransferProgress(transfer, bytes);
       onProgress?.();
-      host.emit();
+      host.emit("progress");
     });
     // A pipeline can observe a stream error before its close handlers let it reject.
     source.on("error", recordFailure);

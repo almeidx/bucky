@@ -35,3 +35,6 @@ The older shared fallback location, `<system temporary directory>/bucky/tmp/`, i
 untouched; Bucky does not migrate or clean it automatically.
 
 Directories use permissions `0700`; `config.toml` uses `0600`.
+
+Activity keeps bounded previews and stores complete retained report results locally. See
+[Transfer resources and history](transfer-resources.md) for retention, retry, and export behavior.

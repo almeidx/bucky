@@ -16,6 +16,8 @@ export interface UploadRetryContext {
 
 export interface UploadOperationRetryContext {
   attemptedItems: UploadPlanItem[];
+  rememberFailedItem?(item: UploadPlanItem): void;
+  failedItems?(): AsyncIterable<UploadPlanItem>;
 }
 
 export interface ByteProgress {

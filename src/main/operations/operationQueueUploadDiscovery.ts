@@ -1,4 +1,4 @@
-import { lstat, readdir } from "node:fs/promises";
+import { lstat, opendir } from "node:fs/promises";
 import { basename, dirname, join, relative, sep } from "node:path";
 import type { UploadRequest } from "../../shared/types.js";
 
@@ -8,20 +8,16 @@ export interface UploadPlanItem {
   size: number;
 }
 
-export async function discoverUploadItems(
+export async function* discoverUploadItems(
   request: UploadRequest,
   signal: AbortSignal,
-): Promise<UploadPlanItem[]> {
-  const items: UploadPlanItem[] = [];
+): AsyncGenerator<UploadPlanItem> {
   for (const path of request.paths) {
     if (signal.aborted) {
       break;
     }
-    for await (const item of uploadItemsForPath(path, request.prefix, signal)) {
-      items.push(item);
-    }
+    yield* uploadItemsForPath(path, request.prefix, signal);
   }
-  return items;
 }
 
 async function* uploadItemsForPath(
@@ -53,10 +49,10 @@ async function* walkUploadDirectory(
   if (signal.aborted) {
     return;
   }
-  const entries = (await readdir(directory, { withFileTypes: true })).sort((left, right) =>
-    left.name.localeCompare(right.name),
-  );
-  for (const entry of entries) {
+  // Iterate in filesystem order so a single wide directory cannot materialize
+  // its complete entry list before the transfer producer applies backpressure.
+  const entries = await opendir(directory);
+  for await (const entry of entries) {
     if (signal.aborted) {
       return;
     }

@@ -2,6 +2,8 @@ import { createId, nowIso } from "../../shared/modelDefaults.js";
 import type { NormalizedError, OperationDetail, OperationReport } from "../../shared/types.js";
 import { normalizeError } from "../errors/errors.js";
 
+const reportDetailCounts = new WeakMap<OperationReport, { failed: number; skipped: number }>();
+
 export function createQueuedOperationReport(
   kind: OperationReport["kind"],
   summary: string,
@@ -41,11 +43,15 @@ export function addOperationReportDetail(
   detail: OperationDetail,
   hasRetryContext: boolean,
 ): void {
+  const counts = reportDetailCounts.get(report) ?? { failed: 0, skipped: 0 };
+  if (detail.status === "failed") counts.failed += 1;
+  if (detail.status === "skipped") counts.skipped += 1;
+  reportDetailCounts.set(report, counts);
   report.details.push(detail);
-  report.itemCount = report.details.length;
-  report.succeeded = report.details.filter((item) => item.status === "succeeded").length;
-  report.failed = report.details.filter((item) => item.status === "failed").length;
-  report.canceled = report.details.filter((item) => item.status === "canceled").length;
+  report.itemCount += 1;
+  if (detail.status === "succeeded") report.succeeded += 1;
+  if (detail.status === "failed") report.failed += 1;
+  if (detail.status === "canceled") report.canceled += 1;
   updateRetryableState(report, hasRetryContext);
   report.updatedAt = nowIso();
 }
@@ -64,7 +70,7 @@ export function finishOperationReport(
   hasRetryContext: boolean,
   options: { canceled?: boolean } = {},
 ): void {
-  const skipped = report.details.filter((item) => item.status === "skipped").length;
+  const skipped = reportDetailCounts.get(report)?.skipped ?? 0;
   report.status =
     report.failed > 0
       ? "failed"
@@ -100,7 +106,7 @@ function updateRetryableState(report: OperationReport, hasRetryContext: boolean)
   if (
     report.status === "failed" &&
     hasRetryContext &&
-    report.details.some((detail) => detail.status === "failed")
+    (reportDetailCounts.get(report)?.failed ?? 0) > 0
   ) {
     report.retryable = true;
     return;

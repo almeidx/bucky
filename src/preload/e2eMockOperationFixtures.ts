@@ -28,10 +28,18 @@ export function makeReport(
   };
 }
 
-export function makeTransferStressFixtures(): {
+export function makeTransferStressFixtures(large = false): {
   reports: OperationReport[];
   transfers: TransferItem[];
 } {
+  if (large) {
+    return {
+      reports: [],
+      transfers: Array.from({ length: 1_200 }, (_, index) =>
+        makeTransfer(index + 1, "failed", `large/transfer-${index + 1}.bin`),
+      ),
+    };
+  }
   const transfers = [
     makeTransfer(1, "running", "active/running-01.bin"),
     makeTransfer(2, "running", `active/${"long-unbroken-segment".repeat(16)}.bin`),

@@ -1,5 +1,5 @@
 /* oxlint-disable jsx-a11y/prefer-tag-over-role -- shadcn Card has a fixed div root, so role=article preserves the report's previous landmark semantics. */
-import { ChevronDown, RefreshCw, X } from "lucide-react";
+import { ChevronDown, Download, RefreshCw, X } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import type { OperationReport } from "../../../../shared/types.js";
 import { Alert, AlertDescription } from "../ui/alert.js";
@@ -34,13 +34,14 @@ export function OperationReportItem({
   reportCount,
   reportIndex,
   onCancelOperation,
+  onExportOperation,
   onRetryOperation,
 }: OperationReportItemProps): ReactElement {
   const model = buildOperationReportItemModel(report);
   const [detailsOpen, setDetailsOpen] = useState(report.status === "failed");
-  const [pendingAction, setPendingAction] = useState<OperationReportAction>();
+  const [pendingAction, setPendingAction] = useState<OperationReportAction | "export">();
   const [actionFailure, setActionFailure] = useState<{
-    action: OperationReportAction;
+    action: OperationReportAction | "export";
     message: string;
   }>();
   const previousStatusRef = useRef(report.status);
@@ -56,7 +57,12 @@ export function OperationReportItem({
   const renderCancelAction = Boolean(model.cancelAction || pendingAction === "cancel");
   const renderRetryAction = Boolean(model.retryAction || pendingAction === "retry");
   const renderedActionsRef = useRef({ cancel: renderCancelAction, retry: renderRetryAction });
-  const hasActions = renderCancelAction || renderRetryAction || hasDetails;
+  const canExport =
+    report.status === "succeeded" ||
+    report.status === "failed" ||
+    report.status === "canceled" ||
+    report.status === "skipped";
+  const hasActions = renderCancelAction || renderRetryAction || hasDetails || canExport;
   const reportIdentity = `${model.title} report ${reportIndex + 1} of ${reportCount}`;
   const reportLabel = `${reportIdentity}, ${model.statusLabel}`;
   const reportControlTarget = `${model.title.toLowerCase()} report ${reportIndex + 1} of ${reportCount}`;
@@ -92,14 +98,18 @@ export function OperationReportItem({
     renderedActionsRef.current = renderedActions;
   }, [renderCancelAction, renderRetryAction]);
 
-  async function runOperationAction(action: OperationReportAction): Promise<void> {
+  async function runOperationAction(action: OperationReportAction | "export"): Promise<void> {
     if (pendingAction) {
       return;
     }
     setActionFailure(undefined);
     setPendingAction(action);
     const result =
-      action === "cancel" ? await onCancelOperation(report.id) : await onRetryOperation(report.id);
+      action === "cancel"
+        ? await onCancelOperation(report.id)
+        : action === "retry"
+          ? await onRetryOperation(report.id)
+          : await onExportOperation(report.id);
     setActionFailure(result.failure ? { action, message: result.failure } : undefined);
     setPendingAction(undefined);
   }
@@ -200,6 +210,33 @@ export function OperationReportItem({
                     </TooltipContent>
                   </Tooltip>
                 )}
+                {canExport && (
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <Button
+                          aria-busy={pendingAction === "export" || undefined}
+                          aria-describedby={
+                            actionFailure?.action === "export" ? actionFailureId : undefined
+                          }
+                          aria-label={`${pendingAction === "export" ? "Exporting" : "Export"} ${reportControlTarget}`}
+                          disabled={pendingAction !== undefined}
+                          onClick={() => void runOperationAction("export")}
+                          size="icon"
+                          type="button"
+                          variant="ghost"
+                        />
+                      }
+                    >
+                      {pendingAction === "export" ? (
+                        <Spinner aria-hidden="true" data-icon="inline-start" />
+                      ) : (
+                        <Download data-icon="inline-start" />
+                      )}
+                    </TooltipTrigger>
+                    <TooltipContent>Export complete report</TooltipContent>
+                  </Tooltip>
+                )}
                 {hasDetails && (
                   <Tooltip>
                     <TooltipTrigger
@@ -231,6 +268,12 @@ export function OperationReportItem({
           <CardDescription className="flex min-w-0 flex-col gap-0.5 break-words">
             <span>{model.metadata}</span>
             {model.summary && <span>{model.summary}</span>}
+            {report.detailsArchived && (
+              <span>
+                Showing first {model.details.length} of {report.itemCount} results. Export for
+                complete details.
+              </span>
+            )}
           </CardDescription>
         </CardHeader>
         {actionFailure && (

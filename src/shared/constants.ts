@@ -20,3 +20,8 @@ export const CONNECTION_CREATION_ROLLBACK_FAILED_ERROR =
   "Failed to remove the new connection after credential saving failed.";
 export const NORMALIZED_IPC_ERROR_PREFIX = "BUCKY_NORMALIZED_ERROR:";
 export const E2E_BOOT_RELEASE_CHANNEL = "bucky:e2e:release-boot";
+
+/** Activity history excludes active work; complete report results stay on disk. */
+export const TERMINAL_TRANSFER_LIMIT = 200;
+export const TERMINAL_REPORT_LIMIT = 20;
+export const REPORT_DETAIL_PREVIEW_LIMIT = 20;
