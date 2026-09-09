@@ -45,6 +45,64 @@ function startDelete(
 }
 
 describe("operationQueue delete operation", () => {
+  it.each([
+    { name: "1,001 explicit keys", keyCount: 1001, prefixKeys: [], batchSizes: [1000, 1] },
+    { name: "2,501 explicit keys", keyCount: 2501, prefixKeys: [], batchSizes: [1000, 1000, 501] },
+    {
+      name: "2,501 explicit keys and a prefix",
+      keyCount: 2501,
+      prefixKeys: ["prefix/a.txt"],
+      batchSizes: [1000, 1000, 502],
+    },
+  ])(
+    "drains every bounded delete batch for $name",
+    async ({ keyCount, prefixKeys, batchSizes }) => {
+      const keys = Array.from({ length: keyCount }, (_, index) => `item-${index}.txt`);
+      const allKeys = [...keys, ...prefixKeys];
+      const deleteStarted = Promise.withResolvers<void>();
+      const deleteGate = Promise.withResolvers<void>();
+      const adapter = makeAdapter({
+        listObjectsRecursive: vi.fn(async function* () {
+          for (const key of prefixKeys) {
+            yield { key };
+          }
+        }),
+        deleteObjects: vi.fn(async (_connectionId, _bucket, batch: string[]) => {
+          deleteStarted.resolve();
+          await deleteGate.promise;
+          return batch.map(deletedOutcome);
+        }),
+      });
+      const queue = new OperationQueue(adapter, makeLogger());
+
+      const report = await startDelete(queue, {
+        keys,
+        prefixes: prefixKeys.length > 0 ? ["prefix/"] : [],
+      });
+      await deleteStarted.promise;
+
+      expect(adapter.deleteObjects).toHaveBeenCalledTimes(1);
+      expect(queue.reports[0]?.status).toBe("running");
+
+      deleteGate.resolve();
+      await waitForReport(queue, report.id);
+
+      const batches = vi.mocked(adapter.deleteObjects).mock.calls.map((call) => call[2]);
+      expect(batches.map((batch) => batch.length)).toEqual(batchSizes);
+      expect(batches.flat()).toEqual(allKeys);
+      expect(queue.reports[0]).toEqual(
+        expect.objectContaining({
+          status: "succeeded",
+          itemCount: allKeys.length,
+          succeeded: allKeys.length,
+          failed: 0,
+          canceled: 0,
+          details: allKeys.map((key) => expect.objectContaining(deletedOutcome(key))),
+        }),
+      );
+    },
+  );
+
   it("expands prefixes lazily and deletes in batches", async () => {
     const listObjectsRecursive = vi.fn(async function* (
       _connectionId: ConnectionId,
@@ -157,6 +215,50 @@ describe("operationQueue delete operation", () => {
 });
 
 describe("operationQueue delete cancellation", () => {
+  it("stops draining explicit keys when canceled after the first completed batch", async () => {
+    const keys = Array.from({ length: 2501 }, (_, index) => `item-${index}.txt`);
+    const deleteStarted = Promise.withResolvers<void>();
+    const deleteGate = Promise.withResolvers<void>();
+    const adapter = makeAdapter({
+      deleteObjects: vi.fn(async (_connectionId, _bucket, batch: string[]) => {
+        deleteStarted.resolve();
+        await deleteGate.promise;
+        return batch.map(deletedOutcome);
+      }),
+    });
+    const queue = new OperationQueue(adapter, makeLogger());
+
+    const report = await startDelete(queue, { keys });
+    await deleteStarted.promise;
+    const unsubscribe = queue.onChange(() => {
+      if (queue.reports[0]?.succeeded === 1000) {
+        unsubscribe();
+        queue.cancelOperation(report.id);
+      }
+    });
+
+    deleteGate.resolve();
+    await waitForReport(queue, report.id);
+    unsubscribe();
+
+    expect(adapter.deleteObjects).toHaveBeenCalledExactlyOnceWith(
+      connectionId,
+      "bucket",
+      keys.slice(0, 1000),
+      abortOptions,
+    );
+    expect(queue.reports[0]).toEqual(
+      expect.objectContaining({
+        status: "canceled",
+        itemCount: 1000,
+        succeeded: 1000,
+        failed: 0,
+        canceled: 0,
+        details: keys.slice(0, 1000).map((key) => expect.objectContaining(deletedOutcome(key))),
+      }),
+    );
+  });
+
   it("does not flush discovered recursive delete keys after cancellation", async () => {
     const firstKeyProcessed = Promise.withResolvers<void>();
     const continueListing = Promise.withResolvers<void>();
@@ -308,6 +410,35 @@ describe("operationQueue delete cancellation", () => {
 });
 
 describe("operationQueue delete failure", () => {
+  it("preserves per-key failures while draining later explicit delete batches", async () => {
+    const keys = Array.from({ length: 2501 }, (_, index) => `item-${index}.txt`);
+    const blockedKeys = new Set(["item-0.txt", "item-1000.txt", "item-2500.txt"]);
+    const outcome = (key: string) =>
+      blockedKeys.has(key) ? accessDeniedOutcome(key) : deletedOutcome(key);
+    const adapter = makeAdapter({
+      deleteObjects: vi.fn(async (_connectionId, _bucket, batch: string[]) => batch.map(outcome)),
+    });
+    const queue = new OperationQueue(adapter, makeLogger());
+
+    const report = await startDelete(queue, { keys });
+    await waitForReport(queue, report.id);
+
+    const batches = vi.mocked(adapter.deleteObjects).mock.calls.map((call) => call[2]);
+    expect(batches.map((batch) => batch.length)).toEqual([1000, 1000, 501]);
+    expect(batches.flat()).toEqual(keys);
+    expect(queue.reports[0]).toEqual(
+      expect.objectContaining({
+        status: "failed",
+        itemCount: 2501,
+        succeeded: 2498,
+        failed: 3,
+        canceled: 0,
+        retryable: true,
+        details: keys.map((key) => expect.objectContaining(outcome(key))),
+      }),
+    );
+  });
+
   it("fails recursive delete listing errors without flushing pending keys", async () => {
     const warn = vi.fn(async () => undefined);
     const adapter = makeAdapter({
