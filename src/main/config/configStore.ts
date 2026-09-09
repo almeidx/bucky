@@ -164,8 +164,11 @@ export class ConfigStore {
     result: ValidationResult,
   ): Promise<void> {
     const index = this.config.connections.findIndex((connection) => connection.id === expected.id);
+    if (index === -1) {
+      return;
+    }
     const current = this.config.connections[index];
-    if (!current || current !== expected) {
+    if (current !== expected) {
       return;
     }
     this.config.connections[index] = {

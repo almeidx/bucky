@@ -37,7 +37,7 @@ describe("S3Adapter connection", () => {
       });
 
       expect(adapter.configStoreMock.patchConnectionValidation).toHaveBeenCalledWith(
-        adapter.configStoreMock.findConnection("conn" as ConnectionId),
+        adapter.configStoreMock.findConnection.mock.results[0]!.value,
         expect.objectContaining({
           ok: true,
           message: "Successfully listed bucket/",
