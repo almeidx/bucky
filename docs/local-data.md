@@ -25,7 +25,13 @@ Bucky stores connection settings, session state, and logs locally:
 | Temporary files           | `$XDG_RUNTIME_DIR/bucky/tmp/`         |
 
 When an XDG variable is unset or isn't an absolute path, Bucky uses the app's user-data
-directory for configuration and state, or the system temporary directory for temporary
-files. A `bucky/` subdirectory is added in either case.
+directory with a `bucky/` subdirectory for configuration and state. Temporary files fall
+back to `bucky-<uid>/tmp/` beneath the system temporary directory, where `<uid>` is your
+user ID. On systems without Unix user IDs, Bucky allocates a unique `bucky-*/tmp/` directory.
+
+Bucky checks temporary-directory ownership and ancestry before changing permissions or
+clearing files at startup and shutdown. Unsafe directories cause setup or cleanup to fail.
+The older shared fallback location, `<system temporary directory>/bucky/tmp/`, is left
+untouched; Bucky does not migrate or clean it automatically.
 
 Directories use permissions `0700`; `config.toml` uses `0600`.
