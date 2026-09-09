@@ -1,12 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createObjectKey, createObjectNameError } from "./modelCreateObject.js";
 import { createId } from "./modelDefaults.js";
-import {
-  integrityDecision,
-  isBucketVersioningVisible,
-  isMultipartEtag,
-  isSinglePartMd5Etag,
-} from "./modelIntegrity.js";
+import { integrityDecision, isBucketVersioningVisible } from "./modelIntegrity.js";
 import {
   downloadSelectionRoot,
   localRelativePathForKey,
@@ -86,17 +81,15 @@ describe("shared model invariants", () => {
     expect(parentPrefixFor("configs//nested/")).toBe("configs//");
   });
 
-  it("detects integrity modes without treating multipart ETags as MD5", () => {
-    expect(isSinglePartMd5Etag('"d41d8cd98f00b204e9800998ecf8427e"')).toBe(true);
-    expect(isMultipartEtag('"abc-4"')).toBe(true);
-    expect(isMultipartEtag("")).toBe(false);
-    expect(isMultipartEtag()).toBe(false);
-    expect(isSinglePartMd5Etag('"abc-4"')).toBe(false);
-    expect(isSinglePartMd5Etag("")).toBe(false);
-    expect(isSinglePartMd5Etag()).toBe(false);
-    expect(integrityDecision({})).toBe("length-only");
-    expect(integrityDecision({ etag: '"abc-4"' })).toBe("length-only");
-    expect(integrityDecision({ checksum: { sha256: "abc" } })).toBe("checksum");
+  it("selects supported full-object integrity modes", () => {
+    expect(integrityDecision({})).toEqual({ type: "length-only" });
+    expect(integrityDecision({ checksum: { sha256: "abc" } })).toEqual({ type: "length-only" });
+    expect(
+      integrityDecision({ checksumType: "FULL_OBJECT", checksum: { crc32: "NhCmhg==" } }),
+    ).toEqual({
+      type: "checksum",
+      checksums: [{ algorithm: "crc32", expected: "NhCmhg==" }],
+    });
   });
 
   it("treats enabled and suspended bucket versioning as visible", () => {

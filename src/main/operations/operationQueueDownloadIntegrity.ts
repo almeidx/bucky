@@ -1,68 +1,44 @@
 import { createHash } from "node:crypto";
 import type { FileHandle } from "node:fs/promises";
-import { integrityDecision, isSinglePartMd5Etag } from "../../shared/modelIntegrity.js";
+import {
+  integrityDecision,
+  type DownloadChecksumAlgorithm,
+  type DownloadIntegrityMetadata,
+} from "../../shared/modelIntegrity.js";
 import { normalizeOptionalTrimmedString } from "../normalization.js";
 
 export async function verifyDownload(
   file: FileHandle,
-  etag: string | undefined,
   expectedLength: number | undefined,
-  checksum: Record<string, string | undefined> | undefined,
+  metadata: DownloadIntegrityMetadata,
   discard: () => Promise<void>,
-): Promise<void> {
+): Promise<"checksum" | "length-only"> {
   const actual = await file.stat();
   if (expectedLength !== undefined && actual.size !== expectedLength) {
     throw new Error(
       "Downloaded byte count " + actual.size + " did not match expected " + expectedLength + ".",
     );
   }
-  const decision = integrityDecision({ etag, checksum });
-  if (decision === "checksum") {
-    const result = await verifyAdditionalChecksum(file, checksum!);
-    if (!result.ok) {
-      await discard();
-      throw new Error("Downloaded file failed " + result.algorithm + " checksum verification.");
-    }
-    return;
+  const decision = integrityDecision(metadata);
+  if (decision.type === "length-only") {
+    return decision.type;
   }
-  if (decision !== "single-part-md5" || !isSinglePartMd5Etag(etag)) {
-    return;
-  }
-  const digest = await hashFile(file, "md5", "hex");
-  const expected = etag?.replaceAll('"', "").toLowerCase();
-  if (digest !== expected) {
-    await discard();
-    throw new Error("Downloaded file failed single-part MD5 ETag verification.");
-  }
-}
-
-async function verifyAdditionalChecksum(
-  file: FileHandle,
-  checksum: Record<string, string | undefined>,
-): Promise<{ ok: true } | { ok: false; algorithm: string }> {
-  const checks = [
-    ["sha256", checksum.sha256] as const,
-    ["sha1", checksum.sha1] as const,
-    ["crc32c", checksum.crc32c] as const,
-    ["crc32", checksum.crc32] as const,
-  ].filter((entry): entry is [DownloadChecksumAlgorithm, string] => Boolean(entry[1]));
-  for (const [algorithm, expected] of checks) {
+  for (const { algorithm, expected } of decision.checksums) {
     const actual = await checksumFile(file, algorithm);
     if (actual !== expected) {
-      return { ok: false, algorithm };
+      await discard();
+      throw new Error("Downloaded file failed " + algorithm + " checksum verification.");
     }
   }
-  return { ok: true };
+  return decision.type;
 }
-
-type DownloadChecksumAlgorithm = "sha256" | "sha1" | "crc32c" | "crc32";
 
 async function checksumFile(
   file: FileHandle,
   algorithm: DownloadChecksumAlgorithm,
 ): Promise<string> {
   if (algorithm === "sha256" || algorithm === "sha1") {
-    return hashFile(file, algorithm, "base64");
+    return hashFile(file, algorithm);
   }
   const table = algorithm === "crc32c" ? CRC32C_TABLE : CRC32_TABLE;
   let crc = 0xffffffff;
@@ -77,14 +53,10 @@ async function checksumFile(
   return result.toString("base64");
 }
 
-async function hashFile(
-  file: FileHandle,
-  algorithm: "md5" | "sha1" | "sha256",
-  encoding: "hex" | "base64",
-): Promise<string> {
+async function hashFile(file: FileHandle, algorithm: "sha1" | "sha256"): Promise<string> {
   const hash = createHash(algorithm);
   for await (const chunk of readFileChunks(file)) hash.update(chunk);
-  return hash.digest(encoding);
+  return hash.digest("base64");
 }
 
 async function* readFileChunks(file: FileHandle): AsyncGenerator<Buffer> {

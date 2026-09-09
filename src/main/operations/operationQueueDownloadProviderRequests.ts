@@ -11,6 +11,7 @@ import { providerNonNegativeNumber } from "../s3/s3ProviderValues.js";
 
 export interface DownloadObjectHead {
   checksum?: Record<string, string>;
+  checksumType?: string;
   contentLength?: number;
   etag?: string;
   resumeIdentity: DownloadResumeIdentity;
@@ -18,8 +19,19 @@ export interface DownloadObjectHead {
 
 type DownloadObjectHeadOutput = Pick<
   HeadObjectCommandOutput,
-  "ChecksumCRC32" | "ChecksumCRC32C" | "ChecksumSHA1" | "ChecksumSHA256" | "ContentLength" | "ETag"
->;
+  | "ChecksumCRC32"
+  | "ChecksumCRC32C"
+  | "ChecksumCRC64NVME"
+  | "ChecksumSHA1"
+  | "ChecksumSHA256"
+  | "ChecksumSHA512"
+  | "ChecksumMD5"
+  | "ChecksumXXHASH64"
+  | "ChecksumXXHASH3"
+  | "ChecksumXXHASH128"
+  | "ContentLength"
+  | "ETag"
+> & { ChecksumType?: string };
 
 export function buildDownloadHeadCommand(request: DownloadRequest, key: string): HeadObjectCommand {
   return new HeadObjectCommand({
@@ -40,9 +52,16 @@ export function normalizeDownloadObjectHead(head: DownloadObjectHeadOutput): Dow
     checksum: definedDownloadChecksum({
       crc32: head.ChecksumCRC32,
       crc32c: head.ChecksumCRC32C,
+      crc64nvme: head.ChecksumCRC64NVME,
       sha1: head.ChecksumSHA1,
       sha256: head.ChecksumSHA256,
+      sha512: head.ChecksumSHA512,
+      md5: head.ChecksumMD5,
+      xxhash64: head.ChecksumXXHASH64,
+      xxhash3: head.ChecksumXXHASH3,
+      xxhash128: head.ChecksumXXHASH128,
     }),
+    checksumType: normalizeOptionalTrimmedString(head.ChecksumType),
     contentLength,
     etag,
     resumeIdentity,
@@ -55,10 +74,25 @@ export function buildDownloadGetCommand(
   bytesDone: number,
   etag: string | undefined,
 ): GetObjectCommand {
-  return new GetObjectCommand({
+  const command = new GetObjectCommand({
     Bucket: request.bucket,
     Key: key,
     Range: bytesDone > 0 ? `bytes=${bytesDone}-` : undefined,
     IfMatch: bytesDone > 0 ? etag : undefined,
   });
+  // Verify the completed staging file against HEAD metadata. The SDK otherwise
+  // infers checksum validation for GET, including ranges and unsupported values.
+  command.middlewareStack.addRelativeTo(
+    (next: ReturnType<GetObjectCommand["resolveMiddleware"]>) =>
+      async (args: Parameters<typeof next>[0]) => {
+        delete args.input.ChecksumMode;
+        return next(args);
+      },
+    {
+      name: "downloadWholeObjectChecksumPolicy",
+      relation: "after",
+      toMiddleware: "flexibleChecksumsInputMiddleware",
+    },
+  );
+  return command;
 }

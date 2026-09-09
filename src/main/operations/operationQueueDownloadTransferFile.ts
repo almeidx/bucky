@@ -91,16 +91,10 @@ export async function writeDownloadTransferFile(input: {
     input.signal.throwIfAborted();
     await input.directoryGuard?.revalidate();
     await partFile.handle.sync();
-    await verifyDownload(
-      partFile.handle,
-      input.head.etag,
-      input.head.contentLength,
-      input.head.checksum,
-      async () => {
-        await input.directoryGuard?.revalidate();
-        await removeOwnedPartialFile(partFile.ownedPart);
-      },
-    );
+    await verifyDownload(partFile.handle, input.head.contentLength, input.head, async () => {
+      await input.directoryGuard?.revalidate();
+      await removeOwnedPartialFile(partFile.ownedPart);
+    });
     input.signal.throwIfAborted();
     if (!(await ownsPartialFile(partFile.ownedPart))) {
       throw new Error("Download staging file was replaced or removed.");
