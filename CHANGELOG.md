@@ -2,6 +2,32 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.0-alpha.16] - 2026-09-09
+
+- test: verify rename sources are retained when deletion is unverified
+- deps: Lock file maintenance (#206)
+- Make release publication resumable and commit-safe (#200)
+- Bound transfer work and improve operation reporting (#198)
+- deps: Update patch/minor dependencies (#205)
+- fix: bound preview find highlighting (#197)
+- Validate AppImage smoke process exit failures (#203)
+- Rollback connection metadata when credential persistence fails (#196)
+- deps: Update pnpm to v12 (#204)
+- fix: verify ownership of application temporary directories (#199)
+- fix: stop stale manual bucket focus restoration (#202)
+- refactor: remove disconnected optimistic rename helpers (#201)
+- fix: distinguish full-object download checksums (#194)
+- fix: contain directory downloads within the selected root (#193)
+- fix: give download staging files explicit ownership (#191)
+- fix: honor endpoint TLS settings through proxies (#190)
+- perf: reuse visible object rows across browser updates (#192)
+- fix: preserve upload failures during cancellation cleanup (#195)
+- fix: serialize partial registry transactions (#189)
+- fix: reject stale connection validation results (#188)
+- fix: propagate upload source stream failures (#187)
+- fix: guard copies and moves against source changes (#185)
+- fix: preserve every explicitly selected delete (#186)
+
 ## [0.1.0-alpha.15] - 2026-09-07
 
 - feat: add public URL copying for S3 objects
