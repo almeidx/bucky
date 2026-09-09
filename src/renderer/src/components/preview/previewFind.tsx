@@ -1,59 +1,108 @@
-import type { ReactNode } from "react";
-import { cn } from "#lib/utils";
+import { type ReactElement, type ReactNode, useLayoutEffect, useMemo, useRef } from "react";
 
-export function countPreviewTextMatches(text: string | undefined, query: string): number {
-  const matcher = previewFindMatcher(query);
-  if (!text || !matcher) {
-    return 0;
-  }
-  let count = 0;
-  for (const _match of text.matchAll(matcher)) {
-    count += 1;
-  }
-  return count;
+// Only this many matches become DOM elements. All remaining preview text stays selectable.
+export const PREVIEW_FIND_HIGHLIGHT_LIMIT = 256;
+
+export interface PreviewFindMatches {
+  // UTF-16 start/end pairs preserve the original text, including Unicode case-insensitive matches.
+  ranges: Uint32Array;
+  count: number;
 }
 
-export function highlightPreviewText(text: string, query: string, activeMatchIndex = 0): ReactNode {
-  const matcher = previewFindMatcher(query);
-  if (!matcher) {
+export function indexPreviewTextMatches(
+  text: string | undefined,
+  query: string,
+): PreviewFindMatches {
+  if (!text || !query) {
+    return { ranges: new Uint32Array(0), count: 0 };
+  }
+  const matcher = new RegExp(escapeRegExp(query), "giu");
+  let ranges = new Uint32Array(1024);
+  let count = 0;
+  for (const match of text.matchAll(matcher)) {
+    if (count * 2 === ranges.length) {
+      const expanded = new Uint32Array(ranges.length * 2);
+      expanded.set(ranges);
+      ranges = expanded;
+    }
+    ranges[count * 2] = match.index;
+    ranges[count * 2 + 1] = match.index + match[0].length;
+    count += 1;
+  }
+  return { ranges: ranges.subarray(0, count * 2), count };
+}
+
+export function PreviewFindText({
+  text,
+  matches,
+  activeMatchIndex,
+}: {
+  text: string;
+  matches: PreviewFindMatches;
+  activeMatchIndex: number;
+}): ReactElement {
+  const textRef = useRef<HTMLPreElement>(null);
+  const firstMatchIndex =
+    Math.floor(activeMatchIndex / PREVIEW_FIND_HIGHLIGHT_LIMIT) * PREVIEW_FIND_HIGHLIGHT_LIMIT;
+  const parts = useMemo(
+    () => highlightPreviewText(text, matches, firstMatchIndex),
+    [text, matches, firstMatchIndex],
+  );
+
+  useLayoutEffect(() => {
+    // React owns the cached text/marks; this effect owns only the current-match attribute.
+    // Moving within a window never replaces text nodes or rebuilds the highlight elements.
+    const previous = textRef.current?.querySelector('[aria-current="true"]');
+    previous?.removeAttribute("aria-current");
+    const current = textRef.current?.querySelector<HTMLElement>(
+      `[data-preview-match-index="${activeMatchIndex}"]`,
+    );
+    current?.setAttribute("aria-current", "true");
+    current?.scrollIntoView?.({ block: "center" });
+  }, [activeMatchIndex, matches]);
+
+  return (
+    <pre
+      className="preview-text min-w-0 max-w-full whitespace-pre-wrap break-words [overflow-wrap:anywhere]"
+      ref={textRef}
+    >
+      {parts}
+    </pre>
+  );
+}
+
+function highlightPreviewText(
+  text: string,
+  matches: PreviewFindMatches,
+  firstMatchIndex: number,
+): ReactNode {
+  if (matches.count === 0) {
     return text;
   }
   const parts: ReactNode[] = [];
   let lastIndex = 0;
-  let matchIndex = 0;
-  for (const match of text.matchAll(matcher)) {
-    const value = match[0];
-    const index = match.index ?? lastIndex;
-    if (index > lastIndex) {
-      parts.push(text.slice(lastIndex, index));
+  const endMatchIndex = Math.min(matches.count, firstMatchIndex + PREVIEW_FIND_HIGHLIGHT_LIMIT);
+  for (let matchIndex = firstMatchIndex; matchIndex < endMatchIndex; matchIndex += 1) {
+    const start = matches.ranges[matchIndex * 2]!;
+    const end = matches.ranges[matchIndex * 2 + 1]!;
+    if (start > lastIndex) {
+      parts.push(text.slice(lastIndex, start));
     }
-    const isCurrent = matchIndex === activeMatchIndex;
     parts.push(
       <mark
-        aria-current={isCurrent ? "true" : undefined}
-        className={cn(
-          "preview-find-match",
-          isCurrent && "rounded-sm ring-2 ring-ring ring-offset-1",
-        )}
+        className="preview-find-match aria-[current=true]:rounded-sm aria-[current=true]:ring-2 aria-[current=true]:ring-ring aria-[current=true]:ring-offset-1"
+        data-preview-match-index={matchIndex}
         key={`preview-find-${matchIndex}`}
       >
-        {value}
+        {text.slice(start, end)}
       </mark>,
     );
-    lastIndex = index + value.length;
-    matchIndex += 1;
-  }
-  if (matchIndex === 0) {
-    return text;
+    lastIndex = end;
   }
   if (lastIndex < text.length) {
     parts.push(text.slice(lastIndex));
   }
   return parts;
-}
-
-function previewFindMatcher(query: string): RegExp | undefined {
-  return query ? new RegExp(escapeRegExp(query), "giu") : undefined;
 }
 
 function escapeRegExp(value: string): string {

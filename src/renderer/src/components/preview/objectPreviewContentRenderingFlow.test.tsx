@@ -1,6 +1,6 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { BuckyApi } from "../../../../preload/api.js";
@@ -9,6 +9,7 @@ import {
   renderWithMockApi,
   selectManifest,
 } from "../../test/appTestHarness.js";
+import { PREVIEW_FIND_HIGHLIGHT_LIMIT } from "./previewFind.js";
 
 type Preview = BuckyApi["preview"];
 
@@ -73,5 +74,53 @@ describe("object preview content rendering flow", () => {
       }),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Download object" })).toBeInTheDocument();
+  });
+
+  it("preserves selectable text across bounded highlight windows", async () => {
+    const text = `before\n${"[match]\t😀\n".repeat(300)}after\n`;
+    await renderWithMockApi({
+      api: {
+        preview: vi.fn<Preview>(async () => ({
+          kind: "text",
+          title: "manifest.json",
+          contentType: "text/plain",
+          bytesFetched: new TextEncoder().encode(text).byteLength,
+          text,
+        })),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+    await user.click(screen.getByRole("button", { name: "Preview object" }));
+    const dialog = screen.getByRole("dialog", { name: "manifest.json" });
+    const previewText = dialog.querySelector<HTMLElement>(".preview-text");
+    expect(previewText).toBeInstanceOf(HTMLElement);
+    if (!previewText) {
+      throw new Error("Missing text preview");
+    }
+    const findInput = within(dialog).getByRole("textbox", { name: "Find in preview" });
+    fireEvent.change(findInput, { target: { value: "[match]" } });
+
+    for (const index of [0, 299]) {
+      expect(within(dialog).getByText(`${index + 1} of 300`)).toBeInTheDocument();
+      expect(previewText.querySelector('[aria-current="true"]')).toHaveAttribute(
+        "data-preview-match-index",
+        String(index),
+      );
+      expect(previewText.querySelectorAll(".preview-find-match").length).toBeLessThanOrEqual(
+        PREVIEW_FIND_HIGHLIGHT_LIMIT,
+      );
+      expect(previewText.textContent).toBe(text);
+      const selection = document.createRange();
+      selection.selectNodeContents(previewText);
+      expect(selection.toString()).toBe(text);
+      if (index === 0) {
+        await user.click(within(dialog).getByRole("button", { name: "Previous match" }));
+      }
+    }
+
+    fireEvent.change(findInput, { target: { value: "" } });
+    expect(previewText.querySelector("mark")).toBeNull();
+    expect(previewText.textContent).toBe(text);
   });
 });

@@ -1,12 +1,12 @@
 import { X } from "lucide-react";
-import { type ReactElement, type RefObject, useEffect, useRef, useState } from "react";
+import { type ReactElement, type RefObject, useMemo, useRef, useState } from "react";
 import { useControlOrMetaHotkeys } from "../../hooks/shortcuts/useControlOrMetaHotkeys.js";
 import { Button } from "../ui/button.js";
 import { Dialog, DialogClose, DialogContent, DialogFooter } from "../ui/dialog.js";
 import { Spinner } from "../ui/spinner.js";
 import { PreviewOverlayBody } from "./PreviewOverlayBody.js";
 import { PreviewOverlayHeader } from "./PreviewOverlayHeader.js";
-import { countPreviewTextMatches } from "./previewFind.js";
+import { indexPreviewTextMatches, type PreviewFindMatches } from "./previewFind.js";
 import { buildPreviewOverlayBodyModel } from "./previewOverlayBodyModel.js";
 import { buildPreviewOverlayHeaderModel } from "./previewOverlayHeaderModel.js";
 import type { PreviewOverlayProps, PreviewRequestView } from "./previewOverlayTypes.js";
@@ -21,9 +21,9 @@ export function PreviewOverlay({
   const dialogRef = useRef<HTMLDivElement>(null);
   const {
     activeMatchIndex,
-    bodyRef,
     findInputRef,
     findQuery,
+    matches,
     matchCount,
     moveToNextMatch,
     moveToPreviousMatch,
@@ -65,8 +65,7 @@ export function PreviewOverlay({
         />
         <PreviewOverlayBody
           activeMatchIndex={activeMatchIndex}
-          bodyRef={bodyRef}
-          findQuery={findQuery}
+          matches={matches}
           model={bodyModel}
           onDownload={onDownload}
         />
@@ -121,9 +120,9 @@ function PreviewOverlayFooter({ model, onCancel }: PreviewOverlayFooterProps): R
 
 interface PreviewFindState {
   activeMatchIndex: number;
-  bodyRef: RefObject<HTMLDivElement | null>;
   findInputRef: RefObject<HTMLInputElement | null>;
   findQuery: string;
+  matches: PreviewFindMatches;
   matchCount: number;
   moveToNextMatch(): void;
   moveToPreviousMatch(): void;
@@ -133,9 +132,12 @@ interface PreviewFindState {
 function usePreviewFind(previewText: string | undefined): PreviewFindState {
   const [findQuery, setFindQuery] = useState("");
   const [activeMatchState, setActiveMatchState] = useState({ index: 0, previewText });
-  const bodyRef = useRef<HTMLDivElement>(null);
   const findInputRef = useRef<HTMLInputElement>(null);
-  const matchCount = countPreviewTextMatches(previewText, findQuery);
+  const matches = useMemo(
+    () => indexPreviewTextMatches(previewText, findQuery),
+    [previewText, findQuery],
+  );
+  const matchCount = matches.count;
   const storedActiveMatchIndex =
     activeMatchState.previewText === previewText ? activeMatchState.index : 0;
   const activeMatchIndex = matchCount === 0 ? 0 : Math.min(storedActiveMatchIndex, matchCount - 1);
@@ -155,13 +157,6 @@ function usePreviewFind(previewText: string | undefined): PreviewFindState {
     },
   );
 
-  useEffect(() => {
-    const currentMatch = bodyRef.current?.querySelector('.preview-find-match[aria-current="true"]');
-    if (currentMatch instanceof HTMLElement && typeof currentMatch.scrollIntoView === "function") {
-      currentMatch.scrollIntoView({ block: "center" });
-    }
-  }, [activeMatchIndex, findQuery, previewText]);
-
   function moveMatch(offset: number): void {
     setActiveMatchState({
       index: matchCount === 0 ? 0 : (activeMatchIndex + offset + matchCount) % matchCount,
@@ -171,9 +166,9 @@ function usePreviewFind(previewText: string | undefined): PreviewFindState {
 
   return {
     activeMatchIndex,
-    bodyRef,
     findInputRef,
     findQuery,
+    matches,
     matchCount,
     moveToNextMatch: () => moveMatch(1),
     moveToPreviousMatch: () => moveMatch(-1),

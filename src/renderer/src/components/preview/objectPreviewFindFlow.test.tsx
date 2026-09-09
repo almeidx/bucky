@@ -1,9 +1,10 @@
 /* @vitest-environment happy-dom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { DEFAULT_PREVIEW_BYTE_LIMIT } from "../../../../shared/constants.js";
 import { setPreview } from "../../state/objectDetailsStore.js";
 import {
   expectPreviewOverlay,
@@ -11,6 +12,7 @@ import {
   renderWithMockApi,
   selectManifest,
 } from "../../test/appTestHarness.js";
+import { PREVIEW_FIND_HIGHLIGHT_LIMIT } from "./previewFind.js";
 
 describe("object preview find flow", () => {
   installAppTestHooks();
@@ -224,6 +226,152 @@ describe("object preview find flow", () => {
       } else {
         Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
       }
+    }
+  });
+
+  it("bounds near-limit highlighting while counting and navigating every match", async () => {
+    const text = `${"a".repeat(DEFAULT_PREVIEW_BYTE_LIMIT - 2)}\na`;
+    const matchCount = DEFAULT_PREVIEW_BYTE_LIMIT - 1;
+    const originalScrollIntoView = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      "scrollIntoView",
+    );
+    const scrolledElements: HTMLElement[] = [];
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+      configurable: true,
+      value: vi.fn(function (this: HTMLElement) {
+        scrolledElements.push(this);
+      }),
+    });
+    try {
+      await renderWithMockApi({
+        api: {
+          preview: vi.fn(async () => ({
+            kind: "text" as const,
+            title: "manifest.json",
+            contentType: "text/plain",
+            bytesFetched: DEFAULT_PREVIEW_BYTE_LIMIT,
+            text,
+          })),
+        },
+      });
+      const user = userEvent.setup();
+      await selectManifest(user);
+      await user.keyboard(" ");
+      const dialog = screen.getByRole("dialog", { name: "manifest.json" });
+      const textElement = dialog.querySelector<HTMLElement>(".preview-text");
+      expect(textElement).toBeInstanceOf(HTMLElement);
+      if (!textElement) {
+        throw new Error("Missing text preview");
+      }
+      const previewText = textElement;
+      const findInput = within(dialog).getByRole("textbox", { name: "Find in preview" });
+
+      function expectBoundedMatch(index: number, count: number): void {
+        expect(within(dialog).getByText(`${index + 1} of ${count}`)).toBeInTheDocument();
+        expect(previewText.querySelectorAll(".preview-find-match").length).toBeLessThanOrEqual(
+          PREVIEW_FIND_HIGHLIGHT_LIMIT,
+        );
+        expect(previewText.querySelectorAll("*").length).toBeLessThanOrEqual(
+          PREVIEW_FIND_HIGHLIGHT_LIMIT,
+        );
+        expect(previewText.childNodes.length).toBeLessThanOrEqual(
+          PREVIEW_FIND_HIGHLIGHT_LIMIT * 2 + 1,
+        );
+        const currentMatches = previewText.querySelectorAll('[aria-current="true"]');
+        expect(currentMatches).toHaveLength(1);
+        expect(currentMatches[0]).toHaveAttribute("data-preview-match-index", String(index));
+        expect(scrolledElements.at(-1)).toBe(currentMatches[0]);
+        expect(previewText.textContent).toBe(text);
+      }
+
+      await user.type(findInput, "a");
+      expectBoundedMatch(0, matchCount);
+
+      await user.click(within(dialog).getByRole("button", { name: "Previous match" }));
+      expectBoundedMatch(matchCount - 1, matchCount);
+      const selection = document.createRange();
+      selection.selectNodeContents(previewText);
+      expect(selection.toString()).toBe(text);
+
+      await user.click(within(dialog).getByRole("button", { name: "Next match" }));
+      expectBoundedMatch(0, matchCount);
+
+      await user.click(within(dialog).getByRole("button", { name: "Previous match" }));
+      fireEvent.change(findInput, { target: { value: "aa" } });
+      expectBoundedMatch(0, (DEFAULT_PREVIEW_BYTE_LIMIT - 2) / 2);
+
+      fireEvent.change(findInput, { target: { value: "missing" } });
+      expect(within(dialog).getByText("0 matches")).toBeInTheDocument();
+      expect(previewText.querySelector(".preview-find-match")).toBeNull();
+      expect(previewText.textContent).toBe(text);
+      expect(within(dialog).getByRole("button", { name: "Next match" })).toBeDisabled();
+      expect(within(dialog).getByRole("button", { name: "Previous match" })).toBeDisabled();
+    } finally {
+      if (originalScrollIntoView) {
+        Object.defineProperty(HTMLElement.prototype, "scrollIntoView", originalScrollIntoView);
+      } else {
+        Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+      }
+    }
+  });
+
+  it("reuses the match index while navigating and refreshes it for query or text changes", async () => {
+    const text = "cacheprobe\n".repeat(300);
+    await renderWithMockApi({
+      api: {
+        preview: vi.fn(async () => ({
+          kind: "text" as const,
+          title: "manifest.json",
+          contentType: "text/plain",
+          bytesFetched: text.length,
+          text,
+        })),
+      },
+    });
+    const user = userEvent.setup();
+    await selectManifest(user);
+    await user.keyboard(" ");
+    const dialog = screen.getByRole("dialog", { name: "manifest.json" });
+    const findInput = within(dialog).getByRole("textbox", { name: "Find in preview" });
+    const matchAll = vi.spyOn(RegExp.prototype, Symbol.matchAll);
+    function scanCount(query: string): number {
+      return matchAll.mock.contexts.filter(
+        (matcher) =>
+          matcher instanceof RegExp && matcher.source === query && matcher.flags === "giu",
+      ).length;
+    }
+    try {
+      fireEvent.change(findInput, { target: { value: "cacheprobe" } });
+      const firstScanCount = scanCount("cacheprobe");
+      expect(firstScanCount).toBeGreaterThan(0);
+      expect(within(dialog).getByText("1 of 300")).toBeInTheDocument();
+
+      await user.click(within(dialog).getByRole("button", { name: "Next match" }));
+      expect(within(dialog).getByText("2 of 300")).toBeInTheDocument();
+      await user.click(within(dialog).getByRole("button", { name: "Previous match" }));
+      await user.click(within(dialog).getByRole("button", { name: "Previous match" }));
+      expect(within(dialog).getByText("300 of 300")).toBeInTheDocument();
+      expect(scanCount("cacheprobe")).toBe(firstScanCount);
+
+      fireEvent.change(findInput, { target: { value: "probe" } });
+      expect(within(dialog).getByText("1 of 300")).toBeInTheDocument();
+      const changedQueryScanCount = scanCount("probe");
+      expect(changedQueryScanCount).toBeGreaterThan(0);
+
+      act(() =>
+        setPreview({
+          kind: "text",
+          title: "manifest.json",
+          contentType: "text/plain",
+          bytesFetched: 5,
+          text: "probe",
+        }),
+      );
+      expect(within(dialog).getByText("1 of 1")).toBeInTheDocument();
+      expect(scanCount("probe")).toBeGreaterThan(changedQueryScanCount);
+    } finally {
+      matchAll.mockRestore();
     }
   });
 });
