@@ -122,25 +122,27 @@ async function exportOperationReport(
     const temporary = join(dirname(destination), `.${basename(destination)}.${randomUUID()}.tmp`);
     const output = await open(temporary, "wx", 0o600);
     try {
-      await output.writeFile(`${JSON.stringify(header).slice(0, -1)},"details":[`);
-      let separator = "";
-      let count = 0;
-      while (!next.done) {
-        const detail = normalizeOperationDetails([next.value])[0];
-        if (!detail) throw new Error("The operation report contains an invalid detail.");
-        await output.writeFile(`${separator}${JSON.stringify(detail)}`);
-        separator = ",";
-        count += 1;
-        next = await iterator.next();
+      try {
+        await output.writeFile(`${JSON.stringify(header).slice(0, -1)},"details":[`);
+        let separator = "";
+        let count = 0;
+        while (!next.done) {
+          const detail = normalizeOperationDetails([next.value])[0];
+          if (!detail) throw new Error("The operation report contains an invalid detail.");
+          await output.writeFile(`${separator}${JSON.stringify(detail)}`);
+          separator = ",";
+          count += 1;
+          next = await iterator.next();
+        }
+        if (report.detailsArchived && count !== report.itemCount) {
+          throw new Error("The operation report archive is incomplete.");
+        }
+        await output.writeFile("]}\n");
+      } finally {
+        await output.close();
       }
-      if (report.detailsArchived && count !== report.itemCount) {
-        throw new Error("The operation report archive is incomplete.");
-      }
-      await output.writeFile("]}\n");
-      await output.close();
       await rename(temporary, destination);
     } finally {
-      await output.close();
       await rm(temporary, { force: true });
     }
   } finally {

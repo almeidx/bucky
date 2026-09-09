@@ -1,16 +1,24 @@
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OperationId, OperationReport } from "../../shared/types.js";
 import { OperationReportArchive } from "../reports/operationReportArchive.js";
 import { setupCoreDelegationHarness } from "./ipcCoreDelegationTestHarness.js";
 import { electronMock, getIpcHandler, resetIpcTestHarnessMocks } from "./ipcTestHarness.js";
 
+const openMock = vi.fn<typeof import("node:fs/promises").open>();
+vi.doMock("node:fs/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs/promises")>();
+  return { ...actual, open: openMock };
+});
+
 const roots: string[] = [];
 const originalPath = process.env.PATH;
-beforeEach(() => {
+beforeEach(async () => {
   resetIpcTestHarnessMocks();
+  const actual = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
+  openMock.mockReset().mockImplementation(actual.open);
   process.env.PATH = "";
 });
 afterEach(async () => {
@@ -84,6 +92,31 @@ describe("operation report export", () => {
     await writeFile(join(root, "archive", file!), `${JSON.stringify(report.details[0])}\n`);
     await writeFile(destination, "Previous export");
     await expect(harness.call("operation:export-report", report.id)).rejects.toThrow("incomplete");
+    expect(await readFile(destination, "utf8")).toBe("Previous export");
+    expect((await readdir(root)).filter((name) => name.endsWith(".tmp"))).toHaveLength(0);
+  });
+
+  it("removes the temporary export and preserves the destination when closing fails", async () => {
+    const { root, destination, harness, report } = await fixture();
+    const actual = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
+    const failClose = vi.fn<() => Promise<void>>().mockRejectedValue(new Error("close failed"));
+    openMock.mockImplementation(async (...args) => {
+      const handle = await actual.open(...args);
+      if (args[1] !== "wx" || !String(args[0]).endsWith(".tmp")) return handle;
+      const close = handle.close.bind(handle);
+      vi.spyOn(handle, "close").mockImplementation(async () => {
+        await close();
+        await failClose();
+      });
+      return handle;
+    });
+    await writeFile(destination, "Previous export");
+
+    await expect(harness.call("operation:export-report", report.id)).rejects.toThrow(
+      "close failed",
+    );
+
+    expect(failClose).toHaveBeenCalledTimes(1);
     expect(await readFile(destination, "utf8")).toBe("Previous export");
     expect((await readdir(root)).filter((name) => name.endsWith(".tmp"))).toHaveLength(0);
   });

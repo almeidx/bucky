@@ -310,6 +310,29 @@ describe("transfer drawer operation report flow", () => {
     expect(reportView.queryByText(/more report item/u)).not.toBeInTheDocument();
   });
 
+  it("exports skipped operation reports", async () => {
+    const report = operationReport({
+      id: "op_skipped",
+      kind: "upload",
+      status: "skipped",
+      itemCount: 1,
+      succeeded: 0,
+      failed: 0,
+      canceled: 0,
+      details: [
+        { key: "existing.txt", status: "skipped", message: "Skipped existing destination." },
+      ],
+    });
+    const { api } = await renderLiveOperationReports([report]);
+    const reportView = within(
+      await screen.findByRole("article", { name: "Upload report 1 of 1, Skipped" }),
+    );
+    const exportButton = reportView.getByRole("button", { name: "Export upload report 1 of 1" });
+    expect(exportButton).toBeEnabled();
+    await userEvent.setup().click(exportButton);
+    expect(api.exportOperationReport).toHaveBeenCalledExactlyOnceWith(report.id);
+  });
+
   it("exports all archived results with pending and failure feedback", async () => {
     let rejectExport: ((error: Error) => void) | undefined;
     const exportOperationReport = vi.fn(

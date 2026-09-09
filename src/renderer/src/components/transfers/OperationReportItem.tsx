@@ -58,7 +58,10 @@ export function OperationReportItem({
   const renderRetryAction = Boolean(model.retryAction || pendingAction === "retry");
   const renderedActionsRef = useRef({ cancel: renderCancelAction, retry: renderRetryAction });
   const canExport =
-    report.status === "succeeded" || report.status === "failed" || report.status === "canceled";
+    report.status === "succeeded" ||
+    report.status === "failed" ||
+    report.status === "canceled" ||
+    report.status === "skipped";
   const hasActions = renderCancelAction || renderRetryAction || hasDetails || canExport;
   const reportIdentity = `${model.title} report ${reportIndex + 1} of ${reportCount}`;
   const reportLabel = `${reportIdentity}, ${model.statusLabel}`;
