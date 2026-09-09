@@ -2,6 +2,8 @@ import { EventEmitter } from "node:events";
 import { vi } from "vitest";
 
 export type SmokeChild = EventEmitter & {
+  exitCode?: number | null;
+  signalCode?: NodeJS.Signals | null;
   kill?: ReturnType<typeof vi.fn<(signal?: string) => void>>;
   stderr?: EventEmitter;
   stdout?: EventEmitter;
@@ -67,7 +69,9 @@ export function defaultSmokeOptions(
     resolvePackagedPaths: () => ({ appImagePath: "/repo/release/Bucky.AppImage" }),
     rm: async () => undefined,
     spawn: () => child,
-    waitForExit: async () => undefined,
+    waitForExit: async () => {
+      child.emit("exit", 0, null);
+    },
     waitForReadyMarker: async () => JSON.stringify({ title: "Bucky" }),
     ...overrides,
   };

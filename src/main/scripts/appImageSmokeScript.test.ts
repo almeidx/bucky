@@ -243,6 +243,72 @@ describe("AppImage smoke launch", () => {
 });
 
 describe("AppImage smoke lifecycle", () => {
+  it.each([
+    { code: 1, signal: null },
+    { code: null, signal: "SIGSEGV" },
+  ])(
+    "rejects an early exit with code $code and signal $signal despite readiness",
+    async ({ code, signal }) => {
+      const smoke = await loadSmokeScript();
+      const child = createSmokeChild();
+      const log = vi.fn<(message: string) => void>();
+
+      await expect(
+        smoke.smokeTestAppImage(
+          "/repo",
+          defaultSmokeOptions(child, {
+            log,
+            waitForReadyMarker: async () => {
+              child.emit("exit", code, signal);
+              return readyMarker;
+            },
+          }),
+        ),
+      ).rejects.toThrow(
+        `AppImage exited unsuccessfully (code ${String(code)}, signal ${String(signal)}).`,
+      );
+
+      expect(log).not.toHaveBeenCalled();
+      expect(child.kill).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    { code: 1, signal: null },
+    { code: null, signal: "SIGSEGV" },
+  ])(
+    "rejects exit with code $code and signal $signal after readiness polling",
+    async ({ code, signal }) => {
+      const smoke = await loadSmokeScript();
+      const child = createSmokeChild();
+      const log = vi.fn<(message: string) => void>();
+
+      await withTempDir(async (tempDir) => {
+        const readyFile = join(tempDir, "ready.json");
+        await writeFile(readyFile, readyMarker);
+        await expect(
+          smoke.smokeTestAppImage(
+            "/repo",
+            defaultSmokeOptions(child, {
+              log,
+              waitForExit: undefined,
+              waitForReadyMarker: async () => {
+                const marker = await smoke.waitForReadyMarker(readyFile, child, 1_000);
+                setImmediate(() => child.emit("exit", code, signal));
+                return marker;
+              },
+            }),
+          ),
+        ).rejects.toThrow(
+          `AppImage exited unsuccessfully (code ${String(code)}, signal ${String(signal)}).`,
+        );
+      });
+
+      expect(log).not.toHaveBeenCalled();
+      expect(child.kill).not.toHaveBeenCalled();
+    },
+  );
+
   it("does not wait again when the smoke process exits before readiness returns", async () => {
     const smoke = await loadSmokeScript();
     const child = createSmokeChild();
@@ -263,6 +329,127 @@ describe("AppImage smoke lifecycle", () => {
 
     expect(waitForProcessExit).not.toHaveBeenCalled();
     expect(child.kill).not.toHaveBeenCalled();
+  });
+
+  it.each(["exit", "error"])(
+    "retains a spawn-time %s before readiness starts waiting",
+    async (event) => {
+      const smoke = await loadSmokeScript();
+      const child = createSmokeChild();
+      const log = vi.fn<(message: string) => void>();
+
+      await withTempDir(async (tempDir) => {
+        await expect(
+          smoke.smokeTestAppImage(
+            "/repo",
+            defaultSmokeOptions(child, {
+              log,
+              spawn: () => {
+                queueMicrotask(() => {
+                  if (event === "error") {
+                    child.emit("error", new Error("spawn ENOENT"));
+                  } else {
+                    child.emit("exit", 1, null);
+                  }
+                });
+                return child;
+              },
+              waitForReadyMarker: async () => {
+                await Promise.resolve();
+                return smoke.waitForReadyMarker(join(tempDir, "ready.json"), child, 20);
+              },
+            }),
+          ),
+        ).rejects.toThrow(
+          event === "error"
+            ? "spawn ENOENT"
+            : "AppImage exited unsuccessfully (code 1, signal null).",
+        );
+      });
+
+      expect(log).not.toHaveBeenCalled();
+      expect(child.kill).not.toHaveBeenCalled();
+    },
+  );
+
+  it("preserves abnormal exit when removing the temporary directory fails", async () => {
+    const smoke = await loadSmokeScript();
+    const child = createSmokeChild();
+    const removeTempDir = vi.fn<NonNullable<SmokeTestOptions["rm"]>>(async () => {
+      throw new Error("cleanup failed");
+    });
+
+    await expect(
+      smoke.smokeTestAppImage(
+        "/repo",
+        defaultSmokeOptions(child, {
+          rm: removeTempDir,
+          waitForReadyMarker: async () => {
+            child.emit("exit", null, "SIGSEGV");
+            return readyMarker;
+          },
+        }),
+      ),
+    ).rejects.toThrow("AppImage exited unsuccessfully (code null, signal SIGSEGV).");
+    expect(removeTempDir).toHaveBeenCalledOnce();
+  });
+
+  it("reports cleanup failure after an otherwise successful smoke test", async () => {
+    const smoke = await loadSmokeScript();
+    const child = createSmokeChild();
+    await expect(
+      smoke.smokeTestAppImage(
+        "/repo",
+        defaultSmokeOptions(child, {
+          rm: async () => {
+            throw new Error("cleanup failed");
+          },
+        }),
+      ),
+    ).rejects.toThrow("cleanup failed");
+  });
+
+  it("preserves the exit timeout when process termination and directory cleanup fail", async () => {
+    const smoke = await loadSmokeScript();
+    const child = createSmokeChild();
+    child.kill?.mockImplementation(() => {
+      throw new Error("kill failed");
+    });
+    const removeTempDir = vi.fn<NonNullable<SmokeTestOptions["rm"]>>(async () => {
+      throw new Error("cleanup failed");
+    });
+    await expect(
+      smoke.smokeTestAppImage(
+        "/repo",
+        defaultSmokeOptions(child, {
+          rm: removeTempDir,
+          waitForExit: () => smoke.waitForExit(child, 20),
+        }),
+      ),
+    ).rejects.toThrow("Timed out waiting for AppImage process to exit.");
+    expect(removeTempDir).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the readiness timeout when cleanup exits on SIGTERM before waiting", async () => {
+    const smoke = await loadSmokeScript();
+    const child = createSmokeChild();
+    child.kill?.mockImplementation((signal) => {
+      child.emit("exit", null, signal);
+    });
+
+    await withTempDir(async (tempDir) => {
+      await expect(
+        smoke.smokeTestAppImage(
+          "/repo",
+          defaultSmokeOptions(child, {
+            waitForExit: undefined,
+            waitForReadyMarker: () =>
+              smoke.waitForReadyMarker(join(tempDir, "ready.json"), child, 20),
+          }),
+        ),
+      ).rejects.toThrow("Timed out waiting for AppImage renderer readiness.");
+    });
+    expect(child.kill).toHaveBeenCalledExactlyOnceWith("SIGTERM");
   });
 
   it("terminates the smoke process and cleans up when the renderer marker is invalid", async () => {
@@ -414,7 +601,7 @@ describe("AppImage smoke readiness", () => {
         child.emit("exit", 1, null);
         expect(() => child.emit("exit", 1, null)).not.toThrow();
         await expect(markerPromise).rejects.toThrow(
-          "AppImage exited before renderer readiness (code 1, signal null).",
+          "AppImage exited unsuccessfully (code 1, signal null).",
         );
         expect(() => child.emit("exit", 1, null)).not.toThrow();
         await vi.advanceTimersByTimeAsync(1_000);
@@ -427,6 +614,48 @@ describe("AppImage smoke readiness", () => {
 });
 
 describe("AppImage smoke readiness failures", () => {
+  it.each([
+    { code: 1, signal: null },
+    { code: null, signal: "SIGSEGV" },
+  ])(
+    "rejects an existing marker when exit is abnormal ($code, $signal)",
+    async ({ code, signal }) => {
+      const smoke = await loadSmokeScript();
+      const child = createSmokeChild();
+      await withTempDir(async (tempDir) => {
+        const readyFile = join(tempDir, "ready.json");
+        await writeFile(readyFile, readyMarker);
+        const markerPromise = smoke.waitForReadyMarker(readyFile, child, 1_000);
+        child.emit("exit", code, signal);
+        await expect(markerPromise).rejects.toThrow(
+          `AppImage exited unsuccessfully (code ${String(code)}, signal ${String(signal)}).`,
+        );
+      });
+    },
+  );
+
+  it("rejects a spawn error while waiting for readiness", async () => {
+    const smoke = await loadSmokeScript();
+    const child = createSmokeChild();
+    await withTempDir(async (tempDir) => {
+      const markerPromise = smoke.waitForReadyMarker(join(tempDir, "ready.json"), child, 1_000);
+      child.emit("error", new Error("spawn EACCES"));
+      await expect(markerPromise).rejects.toThrow("spawn EACCES");
+    });
+  });
+
+  it("rejects a successful exit that did not produce readiness", async () => {
+    const smoke = await loadSmokeScript();
+    const child = createSmokeChild();
+    await withTempDir(async (tempDir) => {
+      const markerPromise = smoke.waitForReadyMarker(join(tempDir, "ready.json"), child, 1_000);
+      child.emit("exit", 0, null);
+      await expect(markerPromise).rejects.toThrow(
+        "AppImage exited before renderer readiness (code 0, signal null).",
+      );
+    });
+  });
+
   it("reports captured output when readiness times out", async () => {
     const smoke = await loadSmokeScript();
     const child = createSmokeChild();
@@ -473,7 +702,7 @@ describe("AppImage smoke readiness failures", () => {
       child.emit("exit", 1, null);
 
       await expect(markerPromise).rejects.toThrow(
-        "AppImage exited before renderer readiness (code 1, signal null).\nstartup failed",
+        "AppImage exited unsuccessfully (code 1, signal null).\nstartup failed",
       );
     });
   });
@@ -491,5 +720,39 @@ describe("AppImage smoke readiness failures", () => {
     await expect(smoke.waitForExit(hangingChild, 20)).rejects.toThrow(
       "Timed out waiting for AppImage process to exit.",
     );
+  });
+
+  it("accepts a successful exit that happened before waiting", async () => {
+    const smoke = await loadSmokeScript();
+    const child = createSmokeChild();
+    child.exitCode = 0;
+    child.signalCode = null;
+    await expect(smoke.waitForExit(child, 20)).resolves.toBeUndefined();
+  });
+
+  it.each([
+    { exitCode: 1, signalCode: null },
+    { exitCode: null, signalCode: "SIGSEGV" as const },
+  ])(
+    "checks an already-exited child's code $exitCode and signal $signalCode",
+    async ({ exitCode, signalCode }) => {
+      const smoke = await loadSmokeScript();
+      const child = createSmokeChild();
+      child.exitCode = exitCode;
+      child.signalCode = signalCode;
+      const exitPromise = smoke.waitForExit(child, 20);
+      await expect(exitPromise).rejects.toThrow(
+        `AppImage exited unsuccessfully (code ${String(exitCode)}, signal ${String(signalCode)}).`,
+      );
+    },
+  );
+
+  it("rejects spawn errors while waiting for exit", async () => {
+    const smoke = await loadSmokeScript();
+    const child = createSmokeChild();
+    const exitPromise = smoke.waitForExit(child, 1_000);
+    const error = new Error("spawn ENOENT");
+    child.emit("error", error);
+    await expect(exitPromise).rejects.toBe(error);
   });
 });
