@@ -12,6 +12,7 @@ import {
   renderWithMockApi,
   selectManifest,
 } from "../../test/appTestHarness.js";
+import { PREVIEW_FIND_HIGHLIGHT_LIMIT } from "./previewFind.js";
 
 describe("object preview find flow", () => {
   installAppTestHooks();
@@ -268,9 +269,15 @@ describe("object preview find flow", () => {
 
       function expectBoundedMatch(index: number, count: number): void {
         expect(within(dialog).getByText(`${index + 1} of ${count}`)).toBeInTheDocument();
-        expect(previewText.querySelectorAll(".preview-find-match").length).toBeLessThanOrEqual(256);
-        expect(previewText.querySelectorAll("*").length).toBeLessThanOrEqual(256);
-        expect(previewText.childNodes.length).toBeLessThanOrEqual(513);
+        expect(previewText.querySelectorAll(".preview-find-match").length).toBeLessThanOrEqual(
+          PREVIEW_FIND_HIGHLIGHT_LIMIT,
+        );
+        expect(previewText.querySelectorAll("*").length).toBeLessThanOrEqual(
+          PREVIEW_FIND_HIGHLIGHT_LIMIT,
+        );
+        expect(previewText.childNodes.length).toBeLessThanOrEqual(
+          PREVIEW_FIND_HIGHLIGHT_LIMIT * 2 + 1,
+        );
         const currentMatches = previewText.querySelectorAll('[aria-current="true"]');
         expect(currentMatches).toHaveLength(1);
         expect(currentMatches[0]).toHaveAttribute("data-preview-match-index", String(index));

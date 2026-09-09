@@ -9,6 +9,7 @@ import {
   renderWithMockApi,
   selectManifest,
 } from "../../test/appTestHarness.js";
+import { PREVIEW_FIND_HIGHLIGHT_LIMIT } from "./previewFind.js";
 
 type Preview = BuckyApi["preview"];
 
@@ -106,7 +107,9 @@ describe("object preview content rendering flow", () => {
         "data-preview-match-index",
         String(index),
       );
-      expect(previewText.querySelectorAll(".preview-find-match").length).toBeLessThanOrEqual(256);
+      expect(previewText.querySelectorAll(".preview-find-match").length).toBeLessThanOrEqual(
+        PREVIEW_FIND_HIGHLIGHT_LIMIT,
+      );
       expect(previewText.textContent).toBe(text);
       const selection = document.createRange();
       selection.selectNodeContents(previewText);

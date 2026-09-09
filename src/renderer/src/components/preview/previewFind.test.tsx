@@ -50,7 +50,8 @@ describe("preview find highlight rendering", () => {
       );
       const pre = container.querySelector("pre")!;
       expect(pre.textContent).toBe(text);
-      expect(pre.querySelectorAll("mark").length).toBeLessThanOrEqual(PREVIEW_FIND_HIGHLIGHT_LIMIT);
+      // Keep an independent resource ceiling so raising the implementation limit cannot weaken it.
+      expect(pre.querySelectorAll("mark").length).toBeLessThanOrEqual(256);
       expect(pre.childNodes.length).toBeLessThanOrEqual(PREVIEW_FIND_HIGHLIGHT_LIMIT * 2 + 1);
       expect(pre.querySelectorAll('[aria-current="true"]')).toHaveLength(1);
       expect(pre.querySelector('[aria-current="true"]')).toHaveAttribute(
