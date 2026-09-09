@@ -7,6 +7,25 @@ import type {
   ObjectRow,
   TabId,
 } from "../../../../../shared/types.js";
+import { clearFilterDraft, setFilterDraft } from "../../../state/filterDraftStore.js";
+import {
+  getObjectPageRows,
+  resetObjectPage,
+  setObjectPage,
+} from "../../../state/objectPageStore.js";
+import {
+  getRendererActiveTab,
+  resetRendererSnapshot,
+  setRendererSnapshot,
+} from "../../../state/rendererSnapshotStore.js";
+import { makeSnapshot } from "../../app/appRenderPropsStateTestFixtures.js";
+import {
+  browserConnection,
+  browserObjectPage,
+  browserTab,
+  browserViewObjectRows,
+} from "../shell/browserViewModelStateTestHelpers.js";
+import { getVisibleObjectRows } from "../shell/useBrowserViewModel.js";
 import type {
   ObjectSelectionCleanupActions,
   ObjectSelectionFocusActions,
@@ -32,9 +51,191 @@ const rows = [objectRow("a"), objectRow("b")];
 
 afterEach(() => {
   document.body.replaceChildren();
+  clearFilterDraft();
+  resetObjectPage();
+  resetRendererSnapshot();
 });
 
 describe("objectSelectionKeyboardEventHandler", () => {
+  it.each(["a", "Tab", "ArrowLeft", "F10"])(
+    "ignores %s without reading listing state or measuring the table",
+    async (key) => {
+      const options = handlerOptions();
+      const latestActiveTab = vi.fn<typeof options.latestActiveTab>(options.latestActiveTab);
+      const latestFocusedRowId = vi.fn<typeof options.latestFocusedRowId>(
+        options.latestFocusedRowId,
+      );
+      const latestNavigationRowId = vi.fn<typeof options.latestNavigationRowId>(
+        options.latestNavigationRowId,
+      );
+      const latestRows = vi.fn<typeof options.latestRows>(options.latestRows);
+      const latestSelectionAnchorRowId = vi.fn<typeof options.latestSelectionAnchorRowId>(
+        options.latestSelectionAnchorRowId,
+      );
+      const latestVisibleRows = vi.fn<typeof options.latestVisibleRows>(options.latestVisibleRows);
+      const table = tableWithRenderedGeometry({ clientHeight: 340, rowHeight: 40, sortHeight: 50 });
+      const measureRows = vi.spyOn(table, "querySelectorAll");
+      const executeKeyboardPlan = executeKeyboardPlanMock();
+      const event = keyEvent({ key });
+      const handler = createObjectSelectionKeyboardEventHandler({
+        ...options,
+        latestActiveTab,
+        latestFocusedRowId,
+        latestNavigationRowId,
+        latestRows,
+        latestSelectionAnchorRowId,
+        latestVisibleRows,
+        tableRef: { current: table },
+        executeKeyboardPlan,
+      });
+
+      await handler.handleTableKeyDown(event);
+
+      for (const reader of [
+        latestActiveTab,
+        latestFocusedRowId,
+        latestNavigationRowId,
+        latestRows,
+        latestSelectionAnchorRowId,
+        latestVisibleRows,
+      ]) {
+        expect(reader).not.toHaveBeenCalled();
+      }
+      expect(measureRows).not.toHaveBeenCalled();
+      expect(executeKeyboardPlan).not.toHaveBeenCalled();
+      expect(event.preventDefault).not.toHaveBeenCalled();
+      expect(event.stopPropagation).not.toHaveBeenCalled();
+    },
+  );
+
+  it("ignores table keys while a preview is open without reading rows", async () => {
+    const options = handlerOptions();
+    const latestRows = vi.fn<typeof options.latestRows>(options.latestRows);
+    const latestVisibleRows = vi.fn<typeof options.latestVisibleRows>(options.latestVisibleRows);
+    const executeKeyboardPlan = executeKeyboardPlanMock();
+    const handler = createObjectSelectionKeyboardEventHandler({
+      ...options,
+      cleanupActions: { ...options.cleanupActions, isPreviewOverlayOpen: () => true },
+      latestRows,
+      latestVisibleRows,
+      executeKeyboardPlan,
+    });
+    const event = keyEvent({ key: "Escape" });
+
+    await handler.handleTableKeyDown(event);
+
+    expect(latestRows).not.toHaveBeenCalled();
+    expect(latestVisibleRows).not.toHaveBeenCalled();
+    expect(executeKeyboardPlan).not.toHaveBeenCalled();
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    expect(event.stopPropagation).not.toHaveBeenCalled();
+  });
+
+  it("reads the current visible rows and focus for each keyboard action", async () => {
+    let currentTab: BrowseTabState | undefined;
+    let currentRows: ObjectRow[] = [];
+    let currentVisibleRows: ObjectRow[] = [];
+    let focusedRowId: string | undefined;
+    const executeKeyboardPlan = executeKeyboardPlanMock();
+    const handler = createObjectSelectionKeyboardEventHandler({
+      ...handlerOptions(),
+      latestActiveTab: () => currentTab,
+      latestFocusedRowId: () => focusedRowId,
+      latestRows: () => currentRows,
+      latestVisibleRows: () => currentVisibleRows,
+      executeKeyboardPlan,
+    });
+
+    currentTab = activeTab();
+    currentRows = rows;
+    currentVisibleRows = [rows[1]!];
+    focusedRowId = rows[1]!.id;
+    await handler.handleTableKeyDown(keyEvent({ key: "Enter" }));
+
+    const refreshedRow = { ...rows[0]!, size: 123 };
+    currentTab = activeTab({ id: "tab-2" as TabId });
+    currentRows = [refreshedRow];
+    currentVisibleRows = currentRows;
+    focusedRowId = refreshedRow.id;
+    await handler.handleTableKeyDown(keyEvent({ key: "Enter" }));
+
+    expect(executeKeyboardPlan).toHaveBeenNthCalledWith(1, {
+      kind: "open-row",
+      preventDefault: true,
+      row: rows[1],
+      stopPropagation: false,
+    });
+    expect(executeKeyboardPlan).toHaveBeenNthCalledWith(2, {
+      kind: "open-row",
+      preventDefault: true,
+      row: refreshedRow,
+      stopPropagation: false,
+    });
+  });
+
+  it("selects the current draft-filtered rows before a render updates the handler", async () => {
+    const executeKeyboardPlan = executeKeyboardPlanMock();
+    const handler = createObjectSelectionKeyboardEventHandler({
+      ...handlerOptions(),
+      latestActiveTab: getRendererActiveTab,
+      latestRows: getObjectPageRows,
+      latestVisibleRows: getVisibleObjectRows,
+      executeKeyboardPlan,
+    });
+    const tab = browserTab({
+      filterText: "gamma",
+      sort: { column: "name", direction: "asc", complete: true },
+    });
+    const listing = browserViewObjectRows();
+    const [beta, gamma, alpha] = listing;
+    setRendererSnapshot(makeSnapshot(browserConnection(), tab));
+    setObjectPage(browserObjectPage(listing));
+    expect(getVisibleObjectRows()).toEqual([gamma]);
+
+    setFilterDraft(tab.id, "text");
+    await handler.handleTableKeyDown(keyEvent({ key: "ArrowDown", shiftKey: true }));
+
+    expect(executeKeyboardPlan).toHaveBeenNthCalledWith(1, {
+      focusedRow: beta,
+      kind: "select-rows",
+      preventDefault: true,
+      selectionAnchorRowId: alpha!.id,
+      selectedRows: [alpha, beta],
+      stopPropagation: false,
+    });
+
+    clearFilterDraft();
+    await handler.handleTableKeyDown(keyEvent({ key: "ArrowDown", shiftKey: true }));
+
+    expect(executeKeyboardPlan).toHaveBeenNthCalledWith(2, {
+      focusedRow: gamma,
+      kind: "select-rows",
+      preventDefault: true,
+      selectionAnchorRowId: gamma!.id,
+      selectedRows: [gamma],
+      stopPropagation: false,
+    });
+  });
+
+  it("measures row capacity only for page movement", async () => {
+    const table = tableWithRenderedGeometry({ clientHeight: 340, rowHeight: 40, sortHeight: 50 });
+    const measureRows = vi.spyOn(table, "querySelectorAll");
+    const handler = createObjectSelectionKeyboardEventHandler({
+      ...handlerOptions(),
+      tableRef: { current: table },
+      executeKeyboardPlan: executeKeyboardPlanMock(),
+    });
+
+    for (const key of ["ArrowDown", "ArrowUp", "Home", "End", "Enter", "Escape"]) {
+      await handler.handleTableKeyDown(keyEvent({ key }));
+    }
+    expect(measureRows).not.toHaveBeenCalled();
+
+    await handler.handleTableKeyDown(keyEvent({ key: "PageDown" }));
+    await handler.handleTableKeyDown(keyEvent({ key: "PageUp" }));
+    expect(measureRows).toHaveBeenCalledTimes(2);
+  });
+
   it("applies event disposition and table-bound context menu coordinates", async () => {
     const executeKeyboardPlan = executeKeyboardPlanMock();
     const event = keyEvent({ key: "ContextMenu" });

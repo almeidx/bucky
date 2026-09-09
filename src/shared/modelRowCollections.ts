@@ -1,5 +1,7 @@
 import type { ObjectRow, RowType, SortColumn, SortDirection } from "./types.js";
 
+const nameCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+
 export function sortRows(
   rows: ObjectRow[],
   column: SortColumn,
@@ -50,8 +52,5 @@ function compareByColumn(left: ObjectRow, right: ObjectRow, column: SortColumn):
   if (column === "storageClass") {
     return (left.storageClass ?? "").localeCompare(right.storageClass ?? "");
   }
-  return left.displayName.localeCompare(right.displayName, undefined, {
-    numeric: true,
-    sensitivity: "base",
-  });
+  return nameCollator.compare(left.displayName, right.displayName);
 }

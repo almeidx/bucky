@@ -8,13 +8,41 @@ import {
   type ObjectTableViewState,
 } from "./objectTableTypes.js";
 
+interface VisibleRowsCacheEntry {
+  filterText: string;
+  sortColumn?: ObjectTableSortColumn;
+  sortDirection?: ObjectTableSortState["direction"];
+  visibleRows: ObjectRow[];
+}
+
+// Keep only the latest view per immutable listing, shared by render and event
+// readers. Weak keys let discarded listings go without retaining filter history.
+const visibleRowsCache = new WeakMap<ObjectRow[], VisibleRowsCacheEntry>();
+
 export function visibleObjectTableRows(
   rows: ObjectRow[],
   state?: ObjectTableViewState,
 ): ObjectRow[] {
-  const filtered = filterRows(rows, state?.filterText ?? "");
+  const filterText = state?.filterText ?? "";
   const sort = objectTableSortStateForView(state);
-  return sort ? sortRows(filtered, sort.column, sort.direction) : filtered;
+  const cached = visibleRowsCache.get(rows);
+  if (
+    cached &&
+    cached.filterText === filterText &&
+    cached.sortColumn === sort?.column &&
+    cached.sortDirection === sort?.direction
+  ) {
+    return cached.visibleRows;
+  }
+  const filtered = filterRows(rows, filterText);
+  const visibleRows = sort ? sortRows(filtered, sort.column, sort.direction) : filtered;
+  visibleRowsCache.set(rows, {
+    filterText,
+    sortColumn: sort?.column,
+    sortDirection: sort?.direction,
+    visibleRows,
+  });
+  return visibleRows;
 }
 
 // Sorting reorders the filtered rows but cannot change how many survive the
