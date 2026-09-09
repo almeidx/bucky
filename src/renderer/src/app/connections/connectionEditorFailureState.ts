@@ -36,7 +36,7 @@ export function connectionSaveFailedStatus(error: unknown): string {
 export function isPlaintextConsentRequiredError(error: unknown): boolean {
   const message = userActionErrorMessage(error);
   return (
-    !isConnectionCreationRollbackFailedError(error) &&
+    !message.includes(CONNECTION_CREATION_ROLLBACK_FAILED_ERROR) &&
     message.includes(PLAINTEXT_CONSENT_REQUIRED_ERROR)
   );
 }
