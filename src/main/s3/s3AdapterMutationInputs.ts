@@ -15,6 +15,7 @@ export interface AdapterCopyInput {
   destinationBucket: string;
   destinationKey: string;
   size?: number;
+  captureSourceIdentity?: boolean;
   abortSignal?: AbortSignal;
 }
 
@@ -71,6 +72,7 @@ export function normalizeAdapterCopyInput(input: AdapterCopyInput): AdapterCopyI
     destinationBucket: destination.bucket,
     destinationKey: destination.key,
     size: input.size,
+    ...(input.captureSourceIdentity ? { captureSourceIdentity: true } : {}),
     abortSignal: input.abortSignal,
   };
 }

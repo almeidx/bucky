@@ -7,6 +7,16 @@ export interface CopyObjectClients {
   destinationClient: S3Client;
 }
 
+export interface CopiedSourceIdentity {
+  etag: string;
+  size: number;
+  versionId?: string;
+}
+
+export interface CopyObjectResult {
+  sourceIdentity?: CopiedSourceIdentity;
+}
+
 export interface CopyObjectIdentity {
   sourceBucket: string;
   sourceKey: string;

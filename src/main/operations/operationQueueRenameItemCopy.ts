@@ -4,7 +4,6 @@ import type {
   RenamePlan,
   RenamePlanItem,
 } from "../../shared/types.js";
-import { successfulDeleteOutcomes } from "./operationQueueDeleteRunner.js";
 import type { RenameItemRunnerHost } from "./operationQueueRenameItemRunner.js";
 
 export interface RenameItemCopyState {
@@ -30,13 +29,14 @@ export async function copyRenameItemDestination(input: {
 }): Promise<void> {
   const { host, connectionId, plan, item, signal, state } = input;
   await host.runLimited(connectionId, async () => {
-    await host.adapter.copyObject({
+    const result = await host.adapter.copyObject({
       connectionId,
       sourceBucket: plan.sourceBucket,
       sourceKey: item.sourceKey,
       destinationBucket: plan.destinationBucket,
       destinationKey: item.destinationKey,
       ...(item.size === undefined ? {} : { size: item.size }),
+      ...(item.deleteOriginalAfterCopy ? { captureSourceIdentity: true } : {}),
       abortSignal: signal,
     });
     state.copiedDestination = true;
@@ -45,34 +45,16 @@ export async function copyRenameItemDestination(input: {
         state.canceledAfterCopy = true;
         return;
       }
-      state.deleteOutcome = await deleteOriginalAfterRename({
-        bucket: plan.sourceBucket,
+      if (!result?.sourceIdentity) {
+        throw new Error("The copy did not identify its source revision; original was retained.");
+      }
+      state.deleteOutcome = await host.adapter.deleteCopiedSource(
         connectionId,
-        host,
-        key: item.sourceKey,
-        signal,
-      });
+        plan.sourceBucket,
+        item.sourceKey,
+        result.sourceIdentity,
+        { abortSignal: signal },
+      );
     }
   });
-}
-
-async function deleteOriginalAfterRename(input: {
-  host: RenameItemRunnerHost;
-  connectionId: ConnectionId;
-  bucket: string;
-  key: string;
-  signal: AbortSignal;
-}): Promise<DeleteObjectOutcome> {
-  const { host, connectionId, bucket, key, signal } = input;
-  const outcomes =
-    (await host.adapter.deleteObjects(connectionId, bucket, [key], {
-      abortSignal: signal,
-    })) ?? successfulDeleteOutcomes([key]);
-  return (
-    outcomes[0] ?? {
-      key,
-      status: "succeeded",
-      message: "Deleted current version.",
-    }
-  );
 }

@@ -2,6 +2,7 @@ import { CompleteMultipartUploadCommand, UploadPartCopyCommand } from "@aws-sdk/
 import { SINGLE_COPY_LIMIT_BYTES } from "../../shared/constants.js";
 import { encodeCopySource } from "./s3CopyEncoding.js";
 import type {
+  CopiedSourceIdentity,
   CopyObjectClients,
   CopyObjectIdentity,
   MultipartCopyOptions,
@@ -12,11 +13,12 @@ export async function copyMultipartUploadParts(
   clients: CopyObjectClients,
   input: CopyObjectIdentity,
   uploadId: string,
-  size: number,
+  identity: CopiedSourceIdentity,
   options: MultipartCopyOptions,
 ): Promise<void> {
   const runSdk = options.runSdk;
-  const source = encodeCopySource(input.sourceBucket, input.sourceKey);
+  const { size, etag: sourceEtag, versionId } = identity;
+  const source = encodeCopySource(input.sourceBucket, input.sourceKey, versionId);
   const partSize = multipartCopyPartSize(size);
   const parts: Array<{ ETag: string; PartNumber: number }> = [];
   for (let start = 0, partNumber = 1; start < size; start += partSize, partNumber += 1) {
@@ -29,6 +31,7 @@ export async function copyMultipartUploadParts(
           UploadId: uploadId,
           PartNumber: partNumber,
           CopySource: source,
+          CopySourceIfMatch: sourceEtag,
           CopySourceRange: `bytes=${start}-${end}`,
         }),
         { abortSignal: options.abortSignal },

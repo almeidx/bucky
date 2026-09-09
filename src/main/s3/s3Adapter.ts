@@ -57,6 +57,8 @@ import {
   type S3AdapterRuntimeOptions,
 } from "./s3AdapterRuntime.js";
 import type { S3ClientBundle } from "./s3ClientFactory.js";
+import type { CopiedSourceIdentity, CopyObjectResult } from "./s3CopyOperationTypes.js";
+import { deleteCopiedSourceOperation } from "./s3ObjectDeleteOperations.js";
 import { createObjectOperation } from "./s3CreateObjectOperations.js";
 import { copyObjectOperation } from "./s3ObjectCopyOperations.js";
 import type { RecursiveObjectSummary } from "./s3ObjectDataOperationTypes.js";
@@ -140,6 +142,23 @@ export class S3Adapter {
     return deleteObjectsFacade(this.runtime, this, connectionId, bucket, keys, options);
   }
 
+  async deleteCopiedSource(
+    connectionId: ConnectionId,
+    bucket: string,
+    key: string,
+    sourceIdentity: CopiedSourceIdentity,
+    options: S3OperationOptions = {},
+  ): Promise<DeleteObjectOutcome> {
+    return deleteCopiedSourceOperation(
+      this.runtime.hosts.objectDataHost(this),
+      connectionId,
+      bucket,
+      key,
+      sourceIdentity,
+      options,
+    );
+  }
+
   async *listObjectsRecursive(
     connectionId: ConnectionId,
     bucket: string,
@@ -149,7 +168,7 @@ export class S3Adapter {
     yield* listObjectsRecursiveFacade(this.runtime, this, connectionId, bucket, prefix, options);
   }
 
-  async copyObject(input: AdapterCopyInput): Promise<void> {
+  async copyObject(input: AdapterCopyInput): Promise<CopyObjectResult> {
     return copyObjectFacade(this.runtime, this, input);
   }
 
@@ -283,7 +302,7 @@ function copyObjectFacade(
   runtime: S3AdapterRuntime,
   facade: S3AdapterFacadeBoundary,
   input: AdapterCopyInput,
-): Promise<void> {
+): Promise<CopyObjectResult> {
   return copyObjectOperation(runtime.hosts.objectCopyHost(facade), input);
 }
 

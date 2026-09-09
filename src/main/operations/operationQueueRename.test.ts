@@ -6,6 +6,7 @@ import type { S3Adapter } from "../s3/s3Adapter.js";
 import { OperationQueue } from "./operationQueue.js";
 import {
   connectionId,
+  copiedSourceIdentity,
   makeAdapter,
   makeLogger,
   minimalRenamePlan,
@@ -55,6 +56,7 @@ function failFirstCopyFor(sourceKey: string) {
         $metadata: { httpStatusCode: 403 },
       };
     }
+    return { sourceIdentity: copiedSourceIdentity };
   });
 }
 
@@ -128,11 +130,12 @@ describe("operationQueue rename operation", () => {
         size: 7,
       }),
     );
-    expect(adapter.deleteObjects).toHaveBeenNthCalledWith(
+    expect(adapter.deleteCopiedSource).toHaveBeenNthCalledWith(
       1,
       "conn",
       "source",
-      [" old/a.txt "],
+      " old/a.txt ",
+      copiedSourceIdentity,
       abortOptions,
     );
   });
@@ -152,7 +155,7 @@ describe("operationQueue rename operation", () => {
     expect(queue.reports).toHaveLength(0);
     expect(adapter.headObject).not.toHaveBeenCalled();
     expect(adapter.copyObject).not.toHaveBeenCalled();
-    expect(adapter.deleteObjects).not.toHaveBeenCalled();
+    expect(adapter.deleteCopiedSource).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -169,7 +172,9 @@ describe("operationQueue rename operation", () => {
       warning:
         "S3 rename is copy followed by delete. The original is deleted only after its copy succeeds; partial failure may leave data in both places.",
       expectedHeadCalls: [[connectionId, "source", "api/schema.json", false, abortOptions]],
-      expectedDeleteCalls: [[connectionId, "source", ["api/meta.json"], abortOptions]],
+      expectedDeleteCalls: [
+        [connectionId, "source", "api/meta.json", copiedSourceIdentity, abortOptions],
+      ],
       expectedKind: "rename",
       expectedDetailMessage: "Copied destination, then deleted original.",
     },
@@ -230,7 +235,11 @@ describe("operationQueue rename operation", () => {
           abortSignal: expect.any(AbortSignal),
         }),
       );
-      expect(vi.mocked(adapter.deleteObjects).mock.calls).toEqual(expectedDeleteCalls);
+      expect(vi.mocked(adapter.deleteCopiedSource).mock.calls).toEqual(expectedDeleteCalls);
+      expect(vi.mocked(adapter.copyObject).mock.calls[0]?.[0].captureSourceIdentity).toBe(
+        operation === "move" ? true : undefined,
+      );
+      expect(adapter.deleteObjects).not.toHaveBeenCalled();
       expect(queue.reports[0]).toEqual(
         expect.objectContaining({
           kind: expectedKind,
@@ -241,6 +250,116 @@ describe("operationQueue rename operation", () => {
       );
       expect(queue.reports[0]?.details[0]).toEqual(
         expect.objectContaining({ message: expectedDetailMessage, status: "succeeded" }),
+      );
+    },
+  );
+
+  it("uses the copied revision and fresh size when deleting a moved source", async () => {
+    const sourceIdentity = {
+      etag: '"fresh-etag"',
+      size: 10 * 1024 * 1024 * 1024,
+    };
+    const adapter = makeAdapter({ copyObject: vi.fn(async () => ({ sourceIdentity })) });
+    const queue = new OperationQueue(adapter, makeLogger());
+
+    const report = await queue.startRename(
+      connectionId,
+      renamePlan({
+        items: [
+          {
+            sourceKey: "old/a.txt",
+            destinationKey: "new/a.txt",
+            size: 6 * 1024 * 1024 * 1024,
+            deleteOriginalAfterCopy: true,
+          },
+        ],
+      }),
+    );
+    await waitForReport(queue, report.id);
+
+    expect(adapter.copyObject).toHaveBeenCalledWith(
+      expect.objectContaining({ captureSourceIdentity: true }),
+    );
+    expect(adapter.deleteCopiedSource).toHaveBeenCalledWith(
+      connectionId,
+      "source",
+      "old/a.txt",
+      sourceIdentity,
+      abortOptions,
+    );
+    expect(adapter.deleteObjects).not.toHaveBeenCalled();
+    expect(queue.reports[0]).toEqual(expect.objectContaining({ status: "succeeded" }));
+  });
+
+  it("retains the original and reports a failed move when copy returns no source identity", async () => {
+    const adapter = makeAdapter({ copyObject: vi.fn(async () => ({})) });
+    const queue = new OperationQueue(adapter, makeLogger());
+
+    const report = await queue.startRename(connectionId, renamePlan());
+    await waitForReport(queue, report.id);
+
+    expect(adapter.deleteCopiedSource).not.toHaveBeenCalled();
+    expect(adapter.deleteObjects).not.toHaveBeenCalled();
+    expect(queue.reports[0]).toEqual(
+      expect.objectContaining({ status: "failed", succeeded: 0, failed: 1 }),
+    );
+    expect(queue.reports[0]?.details[0]).toEqual(
+      expect.objectContaining({
+        key: "old/a.txt",
+        targetKey: "new/a.txt",
+        status: "failed",
+        message:
+          "Copied destination, but original delete failed: The copy did not identify its source revision; original was retained.",
+      }),
+    );
+  });
+
+  it.each([
+    {
+      reason: "the source changes before deletion",
+      category: "precondition-failed" as const,
+      message: "The source changed after copying; original was retained.",
+    },
+    {
+      reason: "the provider cannot safely condition deletion",
+      category: "unknown" as const,
+      message: "This provider does not support safe conditional deletion; original was retained.",
+    },
+  ])(
+    "reports the completed copy and retained source when $reason",
+    async ({ category, message }) => {
+      const adapter = makeAdapter({
+        deleteCopiedSource: vi.fn(async (_connectionId, _bucket, key: string) => ({
+          key,
+          status: "failed" as const,
+          message,
+          error: {
+            category,
+            title: "Source retained",
+            message,
+            hint: "Inspect both objects before deciding whether to remove the original.",
+          },
+        })),
+      });
+      const queue = new OperationQueue(adapter, makeLogger());
+
+      const report = await queue.startRename(connectionId, renamePlan());
+      await waitForReport(queue, report.id);
+
+      expect(adapter.copyObject).toHaveBeenCalledTimes(1);
+      expect(adapter.deleteCopiedSource).toHaveBeenCalledTimes(1);
+      expect(adapter.deleteObjects).not.toHaveBeenCalled();
+      expect(queue.reports[0]).toEqual(
+        expect.objectContaining({ status: "failed", succeeded: 0, failed: 1 }),
+      );
+      expect(queue.reports[0]?.details[0]).toEqual(
+        expect.objectContaining({
+          key: "old/a.txt",
+          targetKey: "new/a.txt",
+          status: "failed",
+          message: `Copied destination, but original delete failed: ${message}`,
+          error: expect.objectContaining({ category, message }),
+        }),
       );
     },
   );
@@ -262,7 +381,7 @@ describe("operationQueue rename operation", () => {
     await waitForReport(queue, report.id);
 
     expect(adapter.copyObject).toHaveBeenCalled();
-    expect(adapter.deleteObjects).not.toHaveBeenCalled();
+    expect(adapter.deleteCopiedSource).not.toHaveBeenCalled();
     expect(queue.reports[0]).toEqual(
       expect.objectContaining({
         status: "failed",
@@ -286,19 +405,17 @@ describe("operationQueue rename operation", () => {
 
   it("reports rename failures when destination copy succeeds but original delete fails", async () => {
     const adapter = makeAdapter({
-      deleteObjects: vi.fn(async (_connectionId, _bucket, keys: string[]) =>
-        keys.map((key) => ({
-          key,
-          status: "failed" as const,
+      deleteCopiedSource: vi.fn(async (_connectionId, _bucket, key: string) => ({
+        key,
+        status: "failed" as const,
+        message: "The provider denied delete.",
+        error: {
+          category: "access-denied" as const,
+          title: "Permission denied",
           message: "The provider denied delete.",
-          error: {
-            category: "access-denied" as const,
-            title: "Permission denied",
-            message: "The provider denied delete.",
-            hint: "Check that the credentials allow s3:DeleteObject for the selected key or prefix.",
-          },
-        })),
-      ),
+          hint: "Check that the credentials allow s3:DeleteObject for the selected key or prefix.",
+        },
+      })),
     });
     const queue = new OperationQueue(adapter, makeLogger());
 
@@ -328,7 +445,7 @@ describe("operationQueue rename operation", () => {
   it("retries rename items whose original delete threw after copy", async () => {
     let firstDeleteFailure = true;
     const adapter = makeAdapter({
-      deleteObjects: vi.fn(async () => {
+      deleteCopiedSource: vi.fn(async (_connectionId, _bucket, key: string) => {
         if (firstDeleteFailure) {
           firstDeleteFailure = false;
           throw {
@@ -337,7 +454,7 @@ describe("operationQueue rename operation", () => {
             $metadata: { httpStatusCode: 403, requestId: "REQ-DELETE" },
           };
         }
-        return [];
+        return { key, status: "succeeded" as const, message: "Deleted current version." };
       }),
     });
     const queue = new OperationQueue(adapter, makeLogger());
@@ -373,7 +490,7 @@ describe("operationQueue rename operation", () => {
     await waitForReport(queue, retryReport.id);
 
     expect(adapter.copyObject).toHaveBeenCalledTimes(2);
-    expect(adapter.deleteObjects).toHaveBeenCalledTimes(2);
+    expect(adapter.deleteCopiedSource).toHaveBeenCalledTimes(2);
     expect(queue.reports.find((item) => item.id === retryReport.id)).toEqual(
       expect.objectContaining({
         kind: "rename",
@@ -410,7 +527,7 @@ describe("operationQueue rename conflict operation", () => {
       await waitForReport(queue, report.id);
 
       expect(adapter.copyObject).not.toHaveBeenCalled();
-      expect(adapter.deleteObjects).not.toHaveBeenCalled();
+      expect(adapter.deleteCopiedSource).not.toHaveBeenCalled();
       expect(queue.reports[0]).toEqual(expectedReport);
       expect(queue.reports[0]?.details[0]).toEqual(expectedDetail);
     },
@@ -427,10 +544,11 @@ describe("operationQueue rename conflict operation", () => {
     await waitForReport(queue, report.id);
 
     expect(adapter.copyObject).toHaveBeenCalled();
-    expect(adapter.deleteObjects).toHaveBeenCalledWith(
+    expect(adapter.deleteCopiedSource).toHaveBeenCalledWith(
       connectionId,
       "source",
-      ["old/a.txt"],
+      "old/a.txt",
+      copiedSourceIdentity,
       abortOptions,
     );
     expect(queue.reports[0]?.details[0]?.status).toBe("succeeded");
@@ -452,7 +570,7 @@ describe("operationQueue rename conflict operation", () => {
     await waitForReport(queue, report.id);
 
     expect(adapter.copyObject).not.toHaveBeenCalled();
-    expect(adapter.deleteObjects).not.toHaveBeenCalled();
+    expect(adapter.deleteCopiedSource).not.toHaveBeenCalled();
     expect(queue.reports[0]).toEqual(
       expect.objectContaining({
         status: "failed",
@@ -563,10 +681,11 @@ describe("operationQueue rename retry operation", () => {
             .length,
         ]),
       ).toEqual(expectedCopyCountsBySource);
-      expect(adapter.deleteObjects).toHaveBeenLastCalledWith(
+      expect(adapter.deleteCopiedSource).toHaveBeenLastCalledWith(
         connectionId,
         "source",
-        [failingKey],
+        failingKey,
+        copiedSourceIdentity,
         abortOptions,
       );
       expect(queue.reports[0]).toEqual(
@@ -616,10 +735,11 @@ describe("operationQueue rename retry operation", () => {
         destinationKey: "new/stale-retry.txt",
       }),
     );
-    expect(adapter.deleteObjects).toHaveBeenLastCalledWith(
+    expect(adapter.deleteCopiedSource).toHaveBeenLastCalledWith(
       connectionId,
       "source",
-      ["old/stale.txt"],
+      "old/stale.txt",
+      copiedSourceIdentity,
       abortOptions,
     );
   });
@@ -634,6 +754,7 @@ describe("operationQueue rename retry operation", () => {
             $metadata: { httpStatusCode: 403 },
           };
         }
+        return { sourceIdentity: copiedSourceIdentity };
       }),
     });
     const queue = new OperationQueue(adapter, makeLogger());
@@ -681,7 +802,7 @@ describe("operationQueue recursive prefix rename", () => {
 
     expect(yielded).toBe(1);
     expect(adapter.copyObject).not.toHaveBeenCalled();
-    expect(adapter.deleteObjects).not.toHaveBeenCalled();
+    expect(adapter.deleteCopiedSource).not.toHaveBeenCalled();
     expect(queue.reports[0]).toEqual(
       expect.objectContaining({
         status: "canceled",
@@ -723,11 +844,12 @@ describe("operationQueue recursive prefix rename", () => {
     expect(adapter.copyObject).not.toHaveBeenCalledWith(
       expect.objectContaining({ sourceKey: "outside/b.txt" }),
     );
-    expect(adapter.deleteObjects).toHaveBeenCalledTimes(1);
-    expect(adapter.deleteObjects).toHaveBeenCalledWith(
+    expect(adapter.deleteCopiedSource).toHaveBeenCalledTimes(1);
+    expect(adapter.deleteCopiedSource).toHaveBeenCalledWith(
       connectionId,
       "source",
-      ["old/a.txt"],
+      "old/a.txt",
+      copiedSourceIdentity,
       abortOptions,
     );
     expect(queue.reports[0]).toEqual(
@@ -758,8 +880,8 @@ describe("operationQueue recursive prefix rename", () => {
       remoteConflictPolicy: "cancel" as const,
       warning: "copy then delete",
       expectedDeleteCalls: [
-        [connectionId, "source", ["old/a.txt"], abortOptions],
-        [connectionId, "source", ["old/nested/b.txt"], abortOptions],
+        [connectionId, "source", "old/a.txt", copiedSourceIdentity, abortOptions],
+        [connectionId, "source", "old/nested/b.txt", copiedSourceIdentity, abortOptions],
       ],
       expectedKind: "rename",
     },
@@ -806,7 +928,7 @@ describe("operationQueue recursive prefix rename", () => {
           size: 200,
         }),
       );
-      expect(vi.mocked(adapter.deleteObjects).mock.calls).toEqual(expectedDeleteCalls);
+      expect(vi.mocked(adapter.deleteCopiedSource).mock.calls).toEqual(expectedDeleteCalls);
       expect(queue.reports.find((item) => item.id === report.id)).toEqual(
         expect.objectContaining({
           kind: expectedKind,
@@ -843,7 +965,7 @@ describe("operationQueue recursive prefix rename", () => {
     await waitForReport(queue, report.id);
 
     expect(adapter.copyObject).not.toHaveBeenCalled();
-    expect(adapter.deleteObjects).not.toHaveBeenCalled();
+    expect(adapter.deleteCopiedSource).not.toHaveBeenCalled();
     expect(queue.reports.find((item) => item.id === report.id)).toEqual(
       expect.objectContaining({
         status: "failed",
@@ -871,6 +993,7 @@ describe("operationQueue recursive prefix rename", () => {
             $metadata: { httpStatusCode: 403 },
           };
         }
+        return { sourceIdentity: copiedSourceIdentity };
       }),
     });
     const queue = new OperationQueue(adapter, makeLogger());
@@ -881,11 +1004,12 @@ describe("operationQueue recursive prefix rename", () => {
     );
     await waitForReport(queue, report.id);
 
-    expect(adapter.deleteObjects).toHaveBeenCalledTimes(1);
-    expect(adapter.deleteObjects).toHaveBeenCalledWith(
+    expect(adapter.deleteCopiedSource).toHaveBeenCalledTimes(1);
+    expect(adapter.deleteCopiedSource).toHaveBeenCalledWith(
       connectionId,
       "source",
-      ["old/b.txt"],
+      "old/b.txt",
+      copiedSourceIdentity,
       abortOptions,
     );
     expect(queue.reports[0]).toEqual(
