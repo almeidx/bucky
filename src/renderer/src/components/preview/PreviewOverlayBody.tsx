@@ -1,5 +1,5 @@
 import { Download } from "lucide-react";
-import { type ReactElement, type RefObject, useState } from "react";
+import { type ReactElement, useState } from "react";
 import { Button } from "#components/ui/button";
 import {
   Empty,
@@ -10,35 +10,33 @@ import {
 } from "#components/ui/empty";
 import { ScrollArea } from "#components/ui/scroll-area";
 import { Spinner } from "#components/ui/spinner";
-import { highlightPreviewText } from "./previewFind.js";
+import { PreviewFindText, type PreviewFindMatches } from "./previewFind.js";
 import type { PreviewOverlayBodyModel } from "./previewOverlayBodyModel.js";
 import { useDownloadAttempt } from "../../state/requestLifecycleStore.js";
 
 interface PreviewOverlayBodyProps {
   activeMatchIndex: number;
-  bodyRef: RefObject<HTMLDivElement | null>;
-  findQuery: string;
+  matches: PreviewFindMatches;
   model: PreviewOverlayBodyModel;
   onDownload(): void;
 }
 
 export function PreviewOverlayBody({
   activeMatchIndex,
-  bodyRef,
-  findQuery,
+  matches,
   model,
   onDownload,
 }: PreviewOverlayBodyProps): ReactElement {
   return (
     <ScrollArea className="min-h-0 min-w-0">
-      <div className="h-full min-w-0" data-preview-body="" ref={bodyRef}>
+      <div className="h-full min-w-0" data-preview-body="">
         <output aria-atomic="true" aria-live="polite" className="sr-only">
           {model.kind === "message" ? model.message : ""}
         </output>
         {model.kind !== "loading" ? (
           <PreviewPane
             activeMatchIndex={activeMatchIndex}
-            findQuery={findQuery}
+            matches={matches}
             model={model}
             onDownload={onDownload}
           />
@@ -59,12 +57,12 @@ export function PreviewOverlayBody({
 
 function PreviewPane({
   activeMatchIndex,
-  findQuery,
+  matches,
   model,
   onDownload,
 }: {
   activeMatchIndex: number;
-  findQuery: string;
+  matches: PreviewFindMatches;
   model: Exclude<PreviewOverlayBodyModel, { kind: "loading" }>;
   onDownload(): void;
 }): ReactElement {
@@ -73,9 +71,7 @@ function PreviewPane({
   }
   if (model.kind === "text") {
     return (
-      <pre className="preview-text min-w-0 max-w-full whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
-        {highlightPreviewText(model.text, findQuery, activeMatchIndex)}
-      </pre>
+      <PreviewFindText text={model.text} matches={matches} activeMatchIndex={activeMatchIndex} />
     );
   }
   return <PreviewMessage model={model} onDownload={onDownload} />;
