@@ -82,7 +82,7 @@ describe("operation report persistence helpers", () => {
       ]);
     });
 
-    it("enforces the drawer limit", () => {
+    it("enforces terminal history limits without hiding active reports", () => {
       const running = makeReport("op_running_limited", "running");
       const liveFinished = makeReport("op_live_limited", "succeeded");
       const restored = makeReport("op_restored_limited", "failed");
@@ -90,6 +90,7 @@ describe("operation report persistence helpers", () => {
       expect(reportIds(reportDrawerItems([running, liveFinished], [restored], 2))).toEqual([
         "op_running_limited",
         "op_live_limited",
+        "op_restored_limited",
       ]);
     });
 

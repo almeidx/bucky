@@ -388,6 +388,8 @@ export interface TransferItem {
 }
 
 export interface OperationReport {
+  /** Details are a preview; the complete results are in the local report archive. */
+  detailsArchived?: boolean;
   id: OperationId;
   kind: OperationKind;
   status: OperationStatus;

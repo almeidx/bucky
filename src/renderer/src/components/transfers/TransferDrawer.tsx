@@ -35,6 +35,7 @@ export function TransferDrawer({
   onToggle,
   onCancel,
   onCancelOperation,
+  onExportOperation,
   onCopyPath,
   onOpen,
   onReveal,
@@ -140,6 +141,7 @@ export function TransferDrawer({
             pendingActionKeys={pendingActionKeys}
             onCancel={onCancel}
             onCancelOperation={onCancelOperation}
+            onExportOperation={onExportOperation}
             onCopyPath={onCopyPath}
             onOpen={onOpen}
             onReveal={onReveal}

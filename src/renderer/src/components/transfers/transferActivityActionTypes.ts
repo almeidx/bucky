@@ -31,6 +31,7 @@ export function pendingTransferRowAction(
 
 export type TransferActivityActionApi = Pick<
   BuckyApi,
+  | "exportOperationReport"
   | "cancelOperation"
   | "cancelTransfer"
   | "openPath"
@@ -53,6 +54,7 @@ export interface TransferActivityActionsOptions {
 export interface TransferActivityActions {
   readonly pendingActionKeys: ReadonlySet<string>;
   onCancel(id: TransferItem["id"], failureLabel?: string): Promise<void>;
+  onExportOperation(id: OperationReport["id"]): Promise<OperationReportActionResult>;
   onCancelOperation(id: OperationReport["id"]): Promise<OperationReportActionResult>;
   onCopyPath(id: TransferItem["id"], path: string): Promise<void>;
   onOpen(id: TransferItem["id"], path: string): Promise<void>;

@@ -2,6 +2,7 @@ import { userActionErrorMessage } from "../../app/state/appErrorState.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
 
 export type TransferActivityActionLabel =
+  | "Export report"
   | "Cancel operation"
   | "Cancel transfer"
   | "Copy local path"

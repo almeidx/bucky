@@ -12,6 +12,7 @@ export function makeOperationApiMocks(): Pick<
   | "startMetadataRewrite"
   | "cancelTransfer"
   | "retryTransfer"
+  | "exportOperationReport"
   | "cancelOperation"
   | "retryOperation"
   | "chooseDirectory"
@@ -43,6 +44,7 @@ export function makeOperationApiMocks(): Pick<
       canceled: 0,
       details: [],
     })),
+    exportOperationReport: vi.fn<BuckyApi["exportOperationReport"]>(async () => undefined),
     cancelOperation: vi.fn<BuckyApi["cancelOperation"]>(),
     retryOperation: vi.fn<BuckyApi["retryOperation"]>(async () => ({
       id: "op_retry_operation" as OperationId,

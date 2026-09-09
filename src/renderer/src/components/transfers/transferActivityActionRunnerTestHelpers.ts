@@ -18,6 +18,9 @@ export function createTransferActivityActionHarness(
   } = {},
 ) {
   const api = {
+    exportOperationReport: vi.fn<TransferActivityActionApi["exportOperationReport"]>(
+      async () => undefined,
+    ),
     cancelOperation: vi.fn<TransferActivityActionApi["cancelOperation"]>(async () => undefined),
     cancelTransfer: vi.fn<TransferActivityActionApi["cancelTransfer"]>(async () => undefined),
     openPath: vi.fn<TransferActivityActionApi["openPath"]>(async () => undefined),

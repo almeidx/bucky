@@ -1,3 +1,4 @@
+import type { OperationQueueChange } from "./operationQueueRuntime.js";
 import type { DownloadRequest, TransferId, TransferItem } from "../../shared/types.js";
 import {
   cleanupTransferPartFile,
@@ -42,7 +43,7 @@ export interface DownloadTransferHost {
   partialRegistry?: DownloadPartialRegistry;
   setAbortController(id: TransferId, controller: AbortController): void;
   deleteAbortController(id: TransferId): void;
-  emit(): void;
+  emit(change?: OperationQueueChange): void;
 }
 
 export async function runDownloadTransfer(
@@ -125,7 +126,7 @@ export async function runDownloadTransfer(
         context.resumeIdentity = identity;
       },
       onProgress,
-      onWriteProgress: () => host.emit(),
+      onWriteProgress: () => host.emit("progress"),
     });
     completeSucceededDownloadTransfer(transfer);
     host.emit();

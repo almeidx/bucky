@@ -9,6 +9,7 @@ import { detectDesktopIntegration } from "./platform/platform.js";
 import { S3Adapter } from "./s3/s3Adapter.js";
 import { SecretStore } from "./security/secretStore.js";
 import { StateStore } from "./storage/stateStore.js";
+import { OperationReportArchive } from "./reports/operationReportArchive.js";
 import { OperationQueue } from "./operations/operationQueue.js";
 import { registerIpc, snapshot } from "./ipc/ipc.js";
 import { discoverImportCandidates } from "./importers/importers.js";
@@ -85,7 +86,13 @@ async function boot(): Promise<void> {
     s3.invalidateClientCache();
     await sweepTemp(paths);
   };
-  const queue = new OperationQueue(s3, logger, partialRegistry);
+  const reportArchive = new OperationReportArchive(join(paths.stateDir, "reports"));
+  const compactReports = reportArchive.compactLegacyReports(stateStore.snapshot.recentReports);
+  if (compactReports.some((report, index) => report !== stateStore.snapshot.recentReports[index])) {
+    await stateStore.setRecentReports(compactReports);
+  }
+  reportArchive.prune(new Set(stateStore.snapshot.recentReports.map((report) => report.id)));
+  const queue = new OperationQueue(s3, logger, partialRegistry, reportArchive, paths.tempDir);
   appQueue = queue;
   const capabilityCache = createCapabilityCache(
     createMainCapabilities({

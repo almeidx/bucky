@@ -56,6 +56,52 @@ async function nextTick(): Promise<void> {
 }
 
 describe("operationQueue download operation", () => {
+  it("bounds recursive discovery and queued work while downloads are blocked", async () => {
+    const root = await makeRoot();
+    const held = Promise.withResolvers<void>();
+    let discovered = 0;
+    let listingClosed = false;
+    const send = vi.fn(async () => {
+      await held.promise;
+      throw new Error("Canceled blocked download");
+    });
+    const adapter = makeAdapter({
+      ...bundling(send),
+      listObjectsRecursive: vi.fn(async function* () {
+        try {
+          for (let index = 0; index < 2_000; index += 1) {
+            discovered += 1;
+            yield { key: `prefix/${index}.txt` };
+          }
+        } finally {
+          listingClosed = true;
+        }
+      }),
+    });
+    const queue = new OperationQueue(adapter, makeLogger());
+    const report = await queue.startDownload({
+      connectionId,
+      bucket: "bucket",
+      keys: [],
+      prefixes: ["prefix/"],
+      destination: root,
+      conflictPolicy: "overwrite",
+    });
+    try {
+      await waitForCondition(() => send.mock.calls.length === connectionConcurrency());
+      await nextTick();
+      expect(discovered).toBeLessThanOrEqual(connectionConcurrency() * 2);
+      expect(queue.transfers).toHaveLength(connectionConcurrency() * 2);
+    } finally {
+      queue.cancelOperation(report.id);
+      held.resolve();
+      await waitForReport(queue, report.id);
+    }
+    expect(listingClosed).toBe(true);
+    expect(discovered).toBe(connectionConcurrency() * 2);
+    expect(queue.reports.find((item) => item.id === report.id)?.canceled).toBe(discovered);
+  });
+
   it("normalizes download requests before recursive listing", async () => {
     const root = await makeRoot();
     const adapter = makeAdapter({

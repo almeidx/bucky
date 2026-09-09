@@ -42,6 +42,7 @@ export async function enqueueUploadTransfer(
   item: UploadPlanItem,
   operationSignal: AbortSignal,
   onProgress?: () => void,
+  onSettled?: (transfer: TransferItem) => void,
 ): Promise<void> {
   const transfer = host.createTransfer(
     report.id,
@@ -64,6 +65,7 @@ export async function enqueueUploadTransfer(
         onProgress,
       });
     }
+    onSettled?.(transfer);
     host.addReportDetail(report, {
       key: item.key,
       status: host.transferDetailStatus(transfer),

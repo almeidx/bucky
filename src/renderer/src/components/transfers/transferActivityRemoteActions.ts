@@ -24,7 +24,7 @@ interface TransferActivityRemoteActionOptions {
 
 type TransferActivityRemoteActions = Pick<
   TransferActivityActions,
-  "onCancel" | "onCancelOperation" | "onRetry" | "onRetryOperation"
+  "onCancel" | "onCancelOperation" | "onExportOperation" | "onRetry" | "onRetryOperation"
 >;
 
 export function createTransferActivityRemoteActions({
@@ -72,8 +72,8 @@ export function createTransferActivityRemoteActions({
 
   async function runOperationRemoteAction(
     id: OperationReport["id"],
-    actionName: "cancel" | "retry",
-    label: "Cancel operation" | "Retry operation",
+    actionName: "cancel" | "retry" | "export",
+    label: "Cancel operation" | "Retry operation" | "Export report",
     action: () => Promise<unknown>,
   ): Promise<OperationReportActionResult> {
     const actionKey = `operation:${id}:${actionName}`;
@@ -103,6 +103,8 @@ export function createTransferActivityRemoteActions({
     onCancel: cancelTransfer,
     onCancelOperation: (id) =>
       runOperationRemoteAction(id, "cancel", "Cancel operation", () => api.cancelOperation(id)),
+    onExportOperation: (id) =>
+      runOperationRemoteAction(id, "export", "Export report", () => api.exportOperationReport(id)),
     onRetry: retryTransfer,
     onRetryOperation: (id) =>
       runOperationRemoteAction(id, "retry", "Retry operation", () => api.retryOperation(id)),

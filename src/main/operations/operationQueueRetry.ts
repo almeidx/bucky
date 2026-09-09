@@ -10,6 +10,7 @@ import type {
 import { runDownloadTransferRetry } from "./operationQueueDownloadOperation.js";
 import type { OperationQueueRetryHost, OperationRetryContext } from "./operationQueueRetryTypes.js";
 import { runUploadOperation, runUploadTransferRetry } from "./operationQueueUploadOperation.js";
+import type { UploadPlanItem } from "./operationQueueUploadDiscovery.js";
 import { uploadRetryItemsFromFailedDetails } from "./operationQueueUploadRetryItems.js";
 
 export async function retryTransfer(
@@ -46,21 +47,36 @@ export async function retryOperation(
 ): Promise<OperationReport> {
   const report = host.reports.find((item) => item.id === id);
   const context = host.operationContexts.get(id);
-  if (!report || !context) {
+  if (!report) {
     throw new Error("Operation report cannot be retried.");
   }
   if (report.status !== "failed") {
     throw new Error("Only failed operation reports can be retried.");
   }
+  if (!context) {
+    throw new Error("Operation report cannot be retried.");
+  }
   if (report.retryable !== true) {
     throw new Error("Operation report is no longer retryable.");
   }
-  const failedDetails = report.details.filter((detail) => detail.status === "failed");
-  if (failedDetails.length === 0) {
-    throw new Error("Operation report has no failed items to retry.");
-  }
+  // Claim the action before any archive I/O so concurrent clicks cannot launch duplicates.
   host.operationContexts.delete(id);
   try {
+    // Upload retries stream their private failed-item spool directly. Other operation retries
+    // preserve exact keys from private context rather than using redacted export details.
+    const streamedUpload =
+      report.detailsArchived && context.kind === "upload" && context.failedItems;
+    const failedDetails: OperationReport["details"] = [];
+    if (!streamedUpload) {
+      if (report.detailsArchived && host.failedReportDetails) {
+        for await (const detail of host.failedReportDetails(id)) failedDetails.push(detail);
+      } else {
+        failedDetails.push(...report.details.filter((detail) => detail.status === "failed"));
+      }
+    }
+    if (!streamedUpload && failedDetails.length === 0) {
+      throw new Error("Operation report has no failed items to retry.");
+    }
     const replacement = await launchOperationRetry(host, context, failedDetails);
     delete report.retryable;
     host.emit();
@@ -100,15 +116,28 @@ async function retryUploadOperation(
   context: Extract<OperationRetryContext, { kind: "upload" }>,
   failedDetails: OperationReport["details"],
 ): Promise<OperationReport> {
-  const items = uploadRetryItemsFromFailedDetails(context.attemptedItems, failedDetails);
-  if (items.length === 0) {
+  let items: AsyncIterable<UploadPlanItem> | UploadPlanItem[];
+  if (context.failedItems && failedDetails.length === 0) {
+    items = context.failedItems();
+  } else if (context.failedItems) {
+    const keys = new Set(failedDetails.map((detail) => detail.key));
+    const matching = [];
+    for await (const item of context.failedItems()) if (keys.has(item.key)) matching.push(item);
+    items = uploadRetryItemsFromFailedDetails(matching, failedDetails);
+  } else {
+    items = uploadRetryItemsFromFailedDetails(context.attemptedItems, failedDetails);
+  }
+  if (Array.isArray(items) && items.length === 0) {
     throw new Error("Upload report has no failed file uploads to retry.");
   }
   const retryReport = host.createReport("upload", "Upload retry queued.");
-  const retryContext: OperationRetryContext = {
+  const retryContext: OperationRetryContext = host.uploadRetryContext?.(
+    retryReport.id,
+    context.input,
+  ) ?? {
     kind: "upload",
     input: context.input,
-    attemptedItems: [...items],
+    attemptedItems: [],
   };
   host.operationContexts.set(retryReport.id, retryContext);
   void runUploadOperation(

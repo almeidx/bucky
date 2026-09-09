@@ -18,3 +18,8 @@ export const PLAINTEXT_CONSENT_REQUIRED_ERROR =
   "Secure credential storage is unavailable or encryption failed. Saving requires explicit acceptance of plaintext credential storage.";
 export const NORMALIZED_IPC_ERROR_PREFIX = "BUCKY_NORMALIZED_ERROR:";
 export const E2E_BOOT_RELEASE_CHANNEL = "bucky:e2e:release-boot";
+
+/** Activity history excludes active work; complete report results stay on disk. */
+export const TERMINAL_TRANSFER_LIMIT = 200;
+export const TERMINAL_REPORT_LIMIT = 20;
+export const REPORT_DETAIL_PREVIEW_LIMIT = 20;

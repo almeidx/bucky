@@ -102,6 +102,7 @@ function createIpcApi(): BuckyApi {
     retryTransfer: (id) => invokeIpc("transfer:retry", id),
     cancelOperation: (id) => invokeIpc("operation:cancel", id),
     retryOperation: (id) => invokeIpc("operation:retry", id),
+    exportOperationReport: (id) => invokeIpc("operation:export-report", id),
     setDownloadPreferences: (directory, alwaysAsk) =>
       invokeIpc("config:set-download-preferences", directory, alwaysAsk),
     setRowSoftCeiling: (ceiling) => invokeIpc("config:set-row-soft-ceiling", ceiling),

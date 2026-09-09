@@ -1,10 +1,26 @@
 import { ipcMain } from "electron";
-import type { ConnectionId, OperationId, TransferId } from "../../shared/types.js";
+import { randomUUID } from "node:crypto";
+import { open, rename, rm } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
+import type {
+  AppState,
+  ConnectionId,
+  OperationDetail,
+  OperationId,
+  OperationReport,
+  TransferId,
+} from "../../shared/types.js";
 import { isRecord } from "../../shared/guards.js";
+import { isTerminalOperationStatus } from "../operations/operationQueueReportState.js";
+import { chooseSavePath } from "../platform/platform.js";
+import { normalizeOperationReport } from "../reports/reportPersistenceNormalization.js";
+import { normalizeOperationDetails } from "../reports/reportPersistenceRestoredDetails.js";
 import { normalizeConnectionId, normalizeRequiredId } from "./ipcInputPrimitives.js";
 
 export interface OperationIpcHost {
   queue: {
+    readonly reports: OperationReport[];
+    reportDetails(id: OperationId): AsyncIterable<OperationDetail>;
     startDownload(request: Record<string, unknown>): Promise<unknown>;
     startUpload(request: Record<string, unknown>): Promise<unknown>;
     startDelete(plan: Record<string, unknown>): Promise<unknown>;
@@ -16,6 +32,8 @@ export interface OperationIpcHost {
     cancelOperation(id: OperationId): Promise<unknown> | unknown;
     retryOperation(id: OperationId): Promise<unknown>;
   };
+  stateStore: { readonly snapshot: Pick<AppState, "recentReports"> };
+  getMainWindow(): { webContents: unknown } | undefined;
 }
 
 export function registerOperationIpc(host: OperationIpcHost): void {
@@ -62,6 +80,72 @@ export function registerOperationIpc(host: OperationIpcHost): void {
   ipcMain.handle("operation:retry", async (_event, id: unknown) =>
     host.queue.retryOperation(normalizeRequiredOperationId(id)),
   );
+  ipcMain.handle("operation:export-report", async (event, id: unknown) => {
+    if (event.sender !== host.getMainWindow()?.webContents) {
+      throw new Error("Report exports are only accepted from the main window.");
+    }
+    const operationId = normalizeRequiredOperationId(id);
+    const report =
+      host.queue.reports.find((item) => item.id === operationId) ??
+      host.stateStore.snapshot.recentReports.find((item) => item.id === operationId);
+    if (!report) throw new Error("The operation report is no longer retained.");
+    if (!isTerminalOperationStatus(report.status)) {
+      throw new Error("Wait for the operation to finish before exporting its report.");
+    }
+    await exportOperationReport(host, report);
+  });
+}
+
+async function exportOperationReport(
+  host: OperationIpcHost,
+  report: OperationReport,
+): Promise<void> {
+  const normalized = normalizeOperationReport(report);
+  if (!normalized) throw new Error("The operation report is invalid.");
+  const {
+    details: _details,
+    detailsArchived: _detailsArchived,
+    retryable: _retryable,
+    ...header
+  } = normalized;
+  const details = report.detailsArchived
+    ? host.queue.reportDetails(report.id)
+    : (async function* () {
+        yield* normalized.details;
+      })();
+  const iterator = details[Symbol.asyncIterator]();
+  try {
+    // Open the source before the dialog so retention cannot remove an export in progress.
+    let next = await iterator.next();
+    const destination = await chooseSavePath(`bucky-${report.kind}-report.json`);
+    if (!destination) return;
+    const temporary = join(dirname(destination), `.${basename(destination)}.${randomUUID()}.tmp`);
+    const output = await open(temporary, "wx", 0o600);
+    try {
+      await output.writeFile(`${JSON.stringify(header).slice(0, -1)},"details":[`);
+      let separator = "";
+      let count = 0;
+      while (!next.done) {
+        const detail = normalizeOperationDetails([next.value])[0];
+        if (!detail) throw new Error("The operation report contains an invalid detail.");
+        await output.writeFile(`${separator}${JSON.stringify(detail)}`);
+        separator = ",";
+        count += 1;
+        next = await iterator.next();
+      }
+      if (report.detailsArchived && count !== report.itemCount) {
+        throw new Error("The operation report archive is incomplete.");
+      }
+      await output.writeFile("]}\n");
+      await output.close();
+      await rename(temporary, destination);
+    } finally {
+      await output.close();
+      await rm(temporary, { force: true });
+    }
+  } finally {
+    await iterator.return?.();
+  }
 }
 
 const INVALID_TRANSFER_ID_ERROR = "Transfer id must be a non-empty string.";

@@ -1,7 +1,7 @@
 import type { OperationReport } from "../../shared/types.js";
 import { normalizeOperationReport } from "./reportPersistenceNormalization.js";
 
-const RECENT_REPORT_LIMIT = 20;
+import { TERMINAL_REPORT_LIMIT } from "../../shared/constants.js";
 
 function isTerminalOperationReport(report: OperationReport): boolean {
   return (
@@ -15,7 +15,7 @@ function isTerminalOperationReport(report: OperationReport): boolean {
 export function mergeRecentReports(
   liveReports: readonly unknown[],
   persistedReports: readonly unknown[],
-  limit = RECENT_REPORT_LIMIT,
+  limit = TERMINAL_REPORT_LIMIT,
 ): OperationReport[] {
   const reportsById = new Map<string, OperationReport>();
   for (const report of [...liveReports, ...persistedReports]) {
@@ -30,7 +30,7 @@ export function mergeRecentReports(
 export function reportDrawerItems(
   liveReports: readonly unknown[],
   persistedReports: readonly unknown[],
-  limit = RECENT_REPORT_LIMIT,
+  limit = TERMINAL_REPORT_LIMIT,
 ): OperationReport[] {
   const reportsById = new Map<string, OperationReport>();
   for (const report of liveReports) {
@@ -45,7 +45,10 @@ export function reportDrawerItems(
       reportsById.set(normalized.id, normalized);
     }
   }
-  return [...reportsById.values()].slice(0, limit);
+  let terminalCount = 0;
+  return [...reportsById.values()].filter(
+    (report) => !isTerminalOperationReport(report) || ++terminalCount <= limit,
+  );
 }
 
 export function operationReportsEqual(left: OperationReport[], right: OperationReport[]): boolean {

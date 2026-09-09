@@ -23,6 +23,9 @@ export function operationReport(patch: OperationReportPatch = {}): OperationRepo
     canceled: patch.canceled ?? 0,
     details: patch.details ?? [],
   };
+  if (patch.detailsArchived !== undefined) {
+    report.detailsArchived = patch.detailsArchived;
+  }
   if (patch.retryable !== undefined) {
     report.retryable = patch.retryable;
   }

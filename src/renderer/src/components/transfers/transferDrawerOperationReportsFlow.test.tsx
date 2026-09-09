@@ -1,9 +1,9 @@
 /* @vitest-environment happy-dom */
 /* oxlint-disable vitest/require-mock-type-parameters */
 import "@testing-library/jest-dom/vitest";
-import { act, screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { installAppTestHooks } from "../../test/appTestHarness.js";
 import {
   operationReport,
@@ -308,6 +308,60 @@ describe("transfer drawer operation report flow", () => {
     expect(reportView.getByText(longMessage)).toBeInTheDocument();
     expect(reportView.getByText(longHint)).toBeInTheDocument();
     expect(reportView.queryByText(/more report item/u)).not.toBeInTheDocument();
+  });
+
+  it("exports all archived results with pending and failure feedback", async () => {
+    let rejectExport: ((error: Error) => void) | undefined;
+    const exportOperationReport = vi.fn(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectExport = reject;
+        }),
+    );
+    const report = operationReport({
+      id: "op_archived",
+      status: "failed",
+      itemCount: 1_200,
+      succeeded: 1_199,
+      failed: 1,
+      detailsArchived: true,
+      details: Array.from({ length: 20 }, (_, index) => ({
+        key: `file-${index}.txt`,
+        status: "succeeded",
+        message: "Downloaded.",
+      })),
+    });
+    await renderLiveOperationReports([report], { exportOperationReport });
+    const reportView = within(
+      await screen.findByRole("article", { name: "Delete report 1 of 1, Failed" }),
+    );
+    expect(
+      reportView.getByText("Showing first 20 of 1200 results. Export for complete details."),
+    ).toBeVisible();
+    expect(reportView.getAllByRole("listitem")).toHaveLength(20);
+    expect(reportView.getByText(/1200 items · 1199 succeeded · 1 failed/u)).toBeVisible();
+    const user = userEvent.setup();
+    await user.click(reportView.getByRole("button", { name: "Export delete report 1 of 1" }));
+    const pendingButton = reportView.getByRole("button", {
+      name: "Exporting delete report 1 of 1",
+    });
+    expect(pendingButton).toBeDisabled();
+    expect(pendingButton).toHaveAttribute("aria-busy", "true");
+    await user.click(pendingButton);
+    expect(exportOperationReport).toHaveBeenCalledExactlyOnceWith("op_archived");
+    await act(async () => {
+      rejectExport?.(new Error("Archive could not be read."));
+    });
+    const retryExport = reportView.getByRole("button", { name: "Export delete report 1 of 1" });
+    expect(retryExport).toBeEnabled();
+    expect(retryExport).toHaveAccessibleDescription(
+      /Export report failed: Archive could not be read/u,
+    );
+    exportOperationReport.mockResolvedValueOnce(undefined);
+    await user.click(retryExport);
+    await waitFor(() => expect(retryExport).toBeEnabled());
+    expect(reportView.queryByText(/Export report failed/u)).not.toBeInTheDocument();
+    expect(exportOperationReport).toHaveBeenCalledTimes(2);
   });
 
   it("restores recent operation reports from persisted state", async () => {

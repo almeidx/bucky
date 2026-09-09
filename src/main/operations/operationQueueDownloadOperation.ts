@@ -10,6 +10,7 @@ import {
 import type { DownloadOperationHost } from "./operationQueueDownloadOperationTypes.js";
 import { enqueueDownloadTransfer } from "./operationQueueDownloadTransferExecution.js";
 import { DownloadDirectory } from "./operationQueueDownloadDirectory.js";
+import { OperationQueueTransferWork } from "./operationQueueTransferWork.js";
 
 export type {
   ByteProgress,
@@ -23,7 +24,7 @@ export async function runDownloadOperation(
   request: DownloadRequest,
 ): Promise<void> {
   const signal = host.operationSignal(report);
-  const tasks: Promise<void>[] = [];
+  const work = new OperationQueueTransferWork();
   try {
     host.markReportRunning(report);
     const destination = request.destination;
@@ -51,7 +52,7 @@ export async function runDownloadOperation(
         break;
       }
       queueDirectDownload(progress);
-      tasks.push(
+      work.add(
         enqueueDownloadTransfer(
           host,
           report,
@@ -65,6 +66,10 @@ export async function runDownloadOperation(
         ),
       );
       updateProgress();
+      await work.waitForCapacity();
+      if (signal.aborted) {
+        break;
+      }
     }
     for (const prefix of request.prefixes) {
       if (signal.aborted) {
@@ -90,7 +95,7 @@ export async function runDownloadOperation(
           continue;
         }
         queuePrefixDownload(progress);
-        tasks.push(
+        work.add(
           enqueueDownloadTransfer(
             host,
             report,
@@ -104,12 +109,16 @@ export async function runDownloadOperation(
           ),
         );
         updateProgress();
+        await work.waitForCapacity();
+        if (signal.aborted) {
+          break;
+        }
       }
     }
-    await Promise.all(tasks);
+    await work.finish();
     host.finishReport(report, { canceled: signal.aborted });
   } catch (error) {
-    await Promise.allSettled(tasks);
+    await work.drain();
     if (signal.aborted) {
       host.finishReport(report, { canceled: true });
     } else {

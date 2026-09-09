@@ -1,3 +1,4 @@
+import type { OperationQueueChange } from "./operationQueueRuntime.js";
 import type { ConnectionId, OperationReport, TransferId } from "../../shared/types.js";
 import type { DownloadPartialRegistry } from "./operationQueueDownloadRunner.js";
 import type { OperationQueueHostContext } from "./operationQueueHostContext.js";
@@ -21,11 +22,15 @@ export interface OperationQueueRuntimeHostContextOptions extends Pick<
 > {
   adapter: S3Adapter;
   abortControllers: Map<TransferId, AbortController>;
-  emit(): void;
+  emit(change?: OperationQueueChange): void;
   limiter: OperationQueueRuntimeLimiter;
   partialRegistry?: DownloadPartialRegistry;
   records: OperationQueueRuntimeRecords;
   retryStarters: OperationQueueRetryStarters;
+  trackTransfer?(id: TransferId): void;
+  settleTransfer?(id: TransferId): void;
+  uploadRetryContext?: OperationQueueHostContext["uploadRetryContext"];
+  failedReportDetails?: OperationQueueHostContext["failedReportDetails"];
 }
 
 export function createOperationQueueRuntimeHostContext({
@@ -41,6 +46,10 @@ export function createOperationQueueRuntimeHostContext({
   retryStarters,
   transfers,
   uploadContexts,
+  trackTransfer,
+  settleTransfer,
+  uploadRetryContext,
+  failedReportDetails,
 }: OperationQueueRuntimeHostContextOptions): OperationQueueHostContext {
   return {
     adapter,
@@ -50,6 +59,8 @@ export function createOperationQueueRuntimeHostContext({
     downloadContexts,
     uploadContexts,
     operationContexts,
+    uploadRetryContext,
+    failedReportDetails,
     createReport: (kind, summary) => records.createReport(kind, summary),
     emit,
     operationSignal: (report) => records.operationSignal(report),
@@ -65,9 +76,11 @@ export function createOperationQueueRuntimeHostContext({
     transferByteProgress: (operationId, kind) => records.transferByteProgress(operationId, kind),
     setAbortController: (id, controller) => {
       abortControllers.set(id, controller);
+      trackTransfer?.(id);
     },
     deleteAbortController: (id) => {
       abortControllers.delete(id);
+      settleTransfer?.(id);
     },
     startDelete: retryStarters.startDelete,
     startRename: retryStarters.startRename,
