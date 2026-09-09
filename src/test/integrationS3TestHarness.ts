@@ -7,7 +7,7 @@ import type { OperationQueue } from "../main/operations/operationQueue.js";
 import type { AppPaths } from "../main/app/paths.js";
 import { waitForReport } from "../main/operations/operationQueueTestUtils.js";
 import type { S3Adapter } from "../main/s3/s3Adapter.js";
-import type { ConnectionId } from "../shared/types.js";
+import type { ConnectionId, OperationReport } from "../shared/types.js";
 
 export { waitForReport };
 
@@ -62,6 +62,33 @@ export function optionalBoundedPositiveIntegerEnv(name: string, max: number): nu
   return parsed;
 }
 
+export function expectRetainedSourceReport(
+  report: OperationReport | undefined,
+  sourceKey: string,
+  destinationKey: string,
+): void {
+  // The integration runtime uses the MinIO provider, whose conditional source
+  // deletion is unverified. A move must copy the destination and retain the source.
+  expect(report).toMatchObject({
+    kind: "rename",
+    status: "failed",
+    succeeded: 0,
+    failed: 1,
+    details: [
+      {
+        key: sourceKey,
+        targetKey: destinationKey,
+        status: "failed",
+        message: expect.stringContaining("Copied destination, but original delete failed:"),
+        error: {
+          message:
+            "This provider does not have verified conditional delete support; original was retained.",
+        },
+      },
+    ],
+  });
+}
+
 export async function exerciseOptionalMultipartRename(input: {
   thresholdBytes?: number;
   queue: OperationQueue;
@@ -91,8 +118,10 @@ export async function exerciseOptionalMultipartRename(input: {
     warning: "copy then delete",
   });
   await waitForReport(input.queue, multipartRenameReport.id);
-  expect(input.queue.reports.find((report) => report.id === multipartRenameReport.id)?.status).toBe(
-    "succeeded",
+  expectRetainedSourceReport(
+    input.queue.reports.find((report) => report.id === multipartRenameReport.id),
+    input.sourceKey,
+    input.destinationKey,
   );
   const multipartRenamed = await input.adapter.headObject(
     input.connectionId,
@@ -100,13 +129,16 @@ export async function exerciseOptionalMultipartRename(input: {
     input.destinationKey,
   );
   expect(multipartRenamed.size).toBe(input.thresholdBytes + 1);
+  await expect(
+    input.adapter.headObject(input.connectionId, input.bucket, input.sourceKey),
+  ).resolves.toMatchObject({ size: input.thresholdBytes + 1 });
   const rootListingAfterMultipartRename = await input.adapter.listPrefix({
     connectionId: input.connectionId,
     bucket: input.bucket,
     prefix: input.prefix,
   });
   expect(rootListingAfterMultipartRename.rows.some((row) => row.key === input.sourceKey)).toBe(
-    false,
+    true,
   );
 }
 

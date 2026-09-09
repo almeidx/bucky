@@ -1,6 +1,10 @@
 import { expect } from "vitest";
 import type { S3IntegrationMutationFlowInput } from "./integrationS3MutationFlow.js";
-import { exerciseOptionalMultipartRename, waitForReport } from "./integrationS3TestHarness.js";
+import {
+  exerciseOptionalMultipartRename,
+  expectRetainedSourceReport,
+  waitForReport,
+} from "./integrationS3TestHarness.js";
 
 export async function exerciseS3IntegrationRenameFlow(
   input: S3IntegrationMutationFlowInput,
@@ -22,7 +26,17 @@ export async function exerciseS3IntegrationRenameFlow(
     warning: "copy then delete",
   });
   await waitForReport(queue, renameReport.id);
-  expect(queue.reports.find((report) => report.id === renameReport.id)?.status).toBe("succeeded");
+  expectRetainedSourceReport(
+    queue.reports.find((report) => report.id === renameReport.id),
+    scenario.renameSourceKey,
+    scenario.renameDestinationKey,
+  );
+  for (const key of [scenario.renameSourceKey, scenario.renameDestinationKey]) {
+    await expect(adapter.headObject(connectionId, bucket, key)).resolves.toMatchObject({
+      contentType: expect.stringContaining("text"),
+      size: "rename me".length,
+    });
+  }
   const renamedListing = await adapter.listPrefix({
     connectionId,
     bucket,
@@ -35,7 +49,7 @@ export async function exerciseS3IntegrationRenameFlow(
     prefix: scenario.prefix,
   });
   expect(rootListingAfterRename.rows.some((row) => row.key === scenario.renameSourceKey)).toBe(
-    false,
+    true,
   );
 
   await exerciseOptionalMultipartRename({
@@ -64,8 +78,10 @@ export async function exerciseS3IntegrationRenameFlow(
     warning: "copy then delete",
   });
   await waitForReport(queue, crossBucketRenameReport.id);
-  expect(queue.reports.find((report) => report.id === crossBucketRenameReport.id)?.status).toBe(
-    "succeeded",
+  expectRetainedSourceReport(
+    queue.reports.find((report) => report.id === crossBucketRenameReport.id),
+    scenario.crossBucketSourceKey,
+    scenario.crossBucketDestinationKey,
   );
   const crossBucketListing = await adapter.listPrefix({
     connectionId,
@@ -81,6 +97,10 @@ export async function exerciseS3IntegrationRenameFlow(
     scenario.crossBucketDestinationKey,
   );
   expect(crossBucketHead.contentType).toContain("text");
+  expect(crossBucketHead.size).toBe("move across buckets".length);
+  await expect(
+    adapter.headObject(connectionId, bucket, scenario.crossBucketSourceKey),
+  ).resolves.toMatchObject({ size: "move across buckets".length });
   const sourceListingAfterCrossBucketRename = await adapter.listPrefix({
     connectionId,
     bucket,
@@ -90,5 +110,5 @@ export async function exerciseS3IntegrationRenameFlow(
     sourceListingAfterCrossBucketRename.rows.some(
       (row) => row.key === scenario.crossBucketSourceKey,
     ),
-  ).toBe(false);
+  ).toBe(true);
 }
