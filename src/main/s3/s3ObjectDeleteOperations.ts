@@ -97,9 +97,10 @@ export async function deleteCopiedSourceOperation(
     if (!identity) {
       throw new Error("The copy did not identify its source; original was retained.");
     }
-    // IfMatch compares content ETags, not VersionIds. A current-key delete could
-    // otherwise hide a newer revision with the same bytes. Even a null version
-    // may belong to a suspended versioned bucket, so retain those sources too.
+    // IfMatch only compares ETags: identical-content overwrites and metadata-only
+    // changes can still match. It cannot pin a revision, so retain versioned sources
+    // rather than risk hiding a newer revision with a current-key delete. Even a null
+    // version may belong to a suspended versioned bucket, so retain those sources too.
     if (sourceIdentity.versionId !== undefined) {
       throw new Error("Safe removal of a versioned source is unavailable; original was retained.");
     }
@@ -121,7 +122,7 @@ export async function deleteCopiedSourceOperation(
     );
     return { key: normalized.key, status: "succeeded", message: "Deleted the copied source." };
   } catch (cause) {
-    const error = normalizeError(cause, "delete original after rename");
+    const error = normalizeError(cause, "delete copied source");
     return {
       key: normalized.key,
       status: "failed",
