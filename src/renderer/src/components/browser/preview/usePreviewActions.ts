@@ -34,7 +34,6 @@ export interface PreviewActions {
   clearDeletedPreviewState(keys: ReadonlySet<string>, prefixes: readonly string[]): void;
   closePreviewOverlay(): void;
   previewObject(key: string): Promise<void>;
-  renamePreviewKey(sourceKey: string, destinationKey: string): void;
 }
 
 export function usePreviewActions({
@@ -68,7 +67,7 @@ export function usePreviewActions({
     setPreviewTarget,
     setPreviewRequest,
   });
-  const { clearDeletedPreviewState, renamePreviewKey } = createPreviewStateActions({
+  const { clearDeletedPreviewState } = createPreviewStateActions({
     cancelPreviewRequest,
     previewCancelRef: previewCancel,
     setPreview,
@@ -81,6 +80,5 @@ export function usePreviewActions({
     clearDeletedPreviewState,
     closePreviewOverlay,
     previewObject,
-    renamePreviewKey,
   };
 }

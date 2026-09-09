@@ -21,7 +21,7 @@ function rejectingStartRename() {
 }
 
 describe("objectRenameActionRunner", () => {
-  it("starts single-object renames, applies optimistic state, and closes matching dialogs", async () => {
+  it("starts single-object renames, applies queued status, and closes matching dialogs", async () => {
     const dialog = renameDialog({ remoteConflictPolicy: "overwrite" });
     const harness = createHarness({ dialog });
 
@@ -46,18 +46,12 @@ describe("objectRenameActionRunner", () => {
         prefixItems: [],
       }),
     );
-    expect(harness.applyOptimisticSingleObjectRename).toHaveBeenCalledWith(
-      dialog,
-      objectRow,
-      expect.objectContaining({
-        items: [expect.objectContaining({ destinationKey: "docs/archive.txt" })],
-      }),
-    );
+    expect(harness.applyOptimisticSingleObjectRename).toHaveBeenCalledWith(dialog);
     expect(harness.applyOptimisticSingleObjectRename).toHaveBeenCalledOnce();
     expect(harness.dialog).toEqual({ kind: "none" });
   });
 
-  it("starts non-single renames without applying single-object optimistic state", async () => {
+  it("starts non-single renames without applying single-object queued status", async () => {
     const secondRow = {
       ...objectRow,
       id: "object:docs/notes.txt",

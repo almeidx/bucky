@@ -94,7 +94,6 @@ export function buildObjectDetailsActions({
     openPresignDialog: dialogActions.openPresignDialog,
     openTagsDialog: dialogActions.openTagsDialog,
     previewObject: previewActions.previewObject,
-    renamePreviewKey: previewActions.renamePreviewKey,
   };
 }
 

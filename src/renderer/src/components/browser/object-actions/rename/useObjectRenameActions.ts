@@ -14,28 +14,15 @@ import { useOptimisticRenameActions } from "./useOptimisticRenameActions.js";
 export function useObjectRenameActions({
   api,
   latestDialog,
-  latestPage,
   latestSelection,
-  focusActions,
-  applySnapshot,
   closeContextMenu,
   latestActiveTab,
-  latestSnapshot,
-  renamePreviewKey,
   setDialog,
-  setInspector,
   setObjectPage,
 }: ObjectRenameActionsOptions): ObjectRenameActions {
   const { applyOptimisticSingleObjectRename } = useOptimisticRenameActions({
-    api,
     closeContextMenu,
-    focusActions,
-    latestPage,
-    applySnapshot,
     latestActiveTab,
-    latestSnapshot,
-    renamePreviewKey,
-    setInspector,
     setObjectPage,
   });
   const { openRenameDialog } = useObjectRenameDialogActions({

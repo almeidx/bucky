@@ -20,7 +20,7 @@ import {
   closeStaleRenameDialog,
   renameStartFailedStatus,
 } from "./objectRenameDialogLifecycleState.js";
-import type { OptimisticRenameActions } from "./optimisticRenameActionRunner.js";
+import type { OptimisticRenameActions } from "./optimisticRenameActionTypes.js";
 
 export type ObjectRenameApi = Pick<BuckyApi, "startRename">;
 
@@ -75,7 +75,7 @@ export function createObjectRenameActionRunner({
     try {
       await api.startRename(ownedAttempt.source.connectionId, plan);
       if (singleObject) {
-        await applyOptimisticSingleObjectRename(dialog, singleObject, plan);
+        await applyOptimisticSingleObjectRename(dialog);
       }
       closeMatchingRenameDialog(ownedAttempt, setDialog);
     } catch (error) {
