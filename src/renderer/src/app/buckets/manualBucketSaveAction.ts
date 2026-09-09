@@ -92,34 +92,43 @@ type ManualBucketCloseFocusTarget = "opener" | "workspace";
 const MANUAL_BUCKET_FOCUS_MAX_FRAMES = 120;
 const MANUAL_BUCKET_FOCUS_SETTLED_FRAMES = 8;
 
-function focusAfterManualBucketDialogClose(
-  target: ManualBucketCloseFocusTarget,
-  attempt = 0,
-  settledFrames = 0,
-): void {
+function focusAfterManualBucketDialogClose(target: ManualBucketCloseFocusTarget): void {
   if (typeof document === "undefined" || typeof window === "undefined") {
     return;
   }
-  window.requestAnimationFrame(() => {
-    const dialogOpen = document.querySelector("[data-slot='dialog-content']");
-    const focusTarget = resolveManualBucketCloseFocusTarget(target);
-    if (!dialogOpen && focusTarget) {
-      if (document.activeElement !== focusTarget) {
-        focusTarget.focus({ preventScroll: true });
+  const focusTarget = resolveManualBucketCloseFocusTarget(target);
+  if (!focusTarget) {
+    return;
+  }
+
+  const restoreFocus = (attempt = 0, settledFrames = 0): void => {
+    window.requestAnimationFrame(() => {
+      // A pending restoration belongs to this workspace, even if another one
+      // mounts before the dialog's focus handoff has settled.
+      if (!focusTarget.isConnected) {
+        return;
       }
-      const nextSettledFrames = document.activeElement === focusTarget ? settledFrames + 1 : 0;
-      if (nextSettledFrames >= MANUAL_BUCKET_FOCUS_SETTLED_FRAMES) {
+      const dialogOpen = document.querySelector("[data-slot='dialog-content']");
+      if (!dialogOpen) {
+        if (document.activeElement !== focusTarget) {
+          focusTarget.focus({ preventScroll: true });
+        }
+        const nextSettledFrames = document.activeElement === focusTarget ? settledFrames + 1 : 0;
+        if (nextSettledFrames >= MANUAL_BUCKET_FOCUS_SETTLED_FRAMES) {
+          return;
+        }
+        if (attempt < MANUAL_BUCKET_FOCUS_MAX_FRAMES) {
+          restoreFocus(attempt + 1, nextSettledFrames);
+        }
         return;
       }
       if (attempt < MANUAL_BUCKET_FOCUS_MAX_FRAMES) {
-        focusAfterManualBucketDialogClose(target, attempt + 1, nextSettledFrames);
+        restoreFocus(attempt + 1);
       }
-      return;
-    }
-    if (attempt < MANUAL_BUCKET_FOCUS_MAX_FRAMES) {
-      focusAfterManualBucketDialogClose(target, attempt + 1);
-    }
-  });
+    });
+  };
+
+  restoreFocus();
 }
 
 function resolveManualBucketCloseFocusTarget(
