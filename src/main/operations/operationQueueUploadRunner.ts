@@ -1,4 +1,5 @@
 import { createReadStream } from "node:fs";
+import { pipeline } from "node:stream/promises";
 import type { TransferId, TransferItem, UploadRequest } from "../../shared/types.js";
 import { resolveRemoteUploadTarget } from "./operationQueueRemoteTargets.js";
 import { progressTransform } from "./operationQueueTransferBodyStreams.js";
@@ -34,17 +35,14 @@ export async function runUploadTransfer(
 ): Promise<void> {
   const { transfer, request, item, operationSignal, onProgress } = input;
   const controller = new AbortController();
+  const signal = AbortSignal.any([controller.signal, operationSignal]);
   host.setAbortController(transfer.id, controller);
   try {
-    operationSignal.throwIfAborted();
+    signal.throwIfAborted();
     startUploadTransfer(transfer, item.size);
     host.emit();
-    const conflict = await resolveRemoteUploadTarget(
-      host.adapter,
-      request,
-      item.key,
-      controller.signal,
-    );
+    const conflict = await resolveRemoteUploadTarget(host.adapter, request, item.key, signal);
+    signal.throwIfAborted();
     if (conflict.status === "skip") {
       completeSkippedTransfer(transfer, conflict.message);
       host.emit();
@@ -55,22 +53,38 @@ export async function runUploadTransfer(
       host.emit();
       return;
     }
-    operationSignal.throwIfAborted();
-    await host.adapter.putObject({
-      connectionId: request.connectionId,
-      bucket: request.bucket,
-      key: item.key,
-      body: createReadStream(item.path).pipe(
-        progressTransform((bytes) => {
-          addUploadTransferProgress(transfer, bytes);
-          onProgress?.();
-          host.emit();
-        }),
-      ),
-      size: item.size,
-      abortSignal: controller.signal,
+    // Cleanup aborts must not turn a source/provider failure into user cancellation.
+    const cleanupController = new AbortController();
+    const uploadSignal = AbortSignal.any([signal, cleanupController.signal]);
+    const source = createReadStream(item.path);
+    const body = progressTransform((bytes) => {
+      addUploadTransferProgress(transfer, bytes);
+      onProgress?.();
+      host.emit();
     });
-    operationSignal.throwIfAborted();
+    const streaming = pipeline(source, body, { signal: uploadSignal });
+    const uploading = Promise.resolve().then(() =>
+      host.adapter.putObject({
+        connectionId: request.connectionId,
+        bucket: request.bucket,
+        key: item.key,
+        body,
+        size: item.size,
+        abortSignal: uploadSignal,
+      }),
+    );
+    try {
+      await Promise.all([streaming, uploading]);
+    } catch (error) {
+      cleanupController.abort(error);
+      // Keep the initiating error, and wait for both the file and request to close.
+      await Promise.allSettled([streaming, uploading]);
+      throw error;
+    } finally {
+      source.destroy();
+      body.destroy();
+    }
+    signal.throwIfAborted();
     completeSucceededUploadTransfer(transfer, item.size);
     host.emit();
   } catch (error) {
