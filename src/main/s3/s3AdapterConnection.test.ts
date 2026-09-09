@@ -439,6 +439,13 @@ describe("S3Adapter connection", () => {
 
         expect(httpHandlerMock.configs).toHaveLength(1);
         expect(proxyAgentMock.configs).toHaveLength(2);
+        const handlerConfig = httpHandlerMock.configs[0] as {
+          httpsAgent: { options: { ca?: Buffer; rejectUnauthorized?: boolean } };
+        };
+        expect(handlerConfig.httpsAgent.options.ca?.toString("utf8")).toContain(
+          "BEGIN CERTIFICATE",
+        );
+        expect(handlerConfig.httpsAgent.options.rejectUnauthorized).toBe(false);
         for (const config of proxyAgentMock.configs as Array<{
           httpAgent: { options: Record<string, unknown> };
           httpsAgent: {
@@ -451,6 +458,8 @@ describe("S3Adapter connection", () => {
           expect(config.httpsAgent.options.ca?.toString("utf8")).toContain("BEGIN CERTIFICATE");
           expect(config.httpsAgent.options.rejectUnauthorized).toBe(false);
           expect(config.getProxyForUrl).toBeTypeOf("function");
+          expect(config).not.toHaveProperty("ca");
+          expect(config).not.toHaveProperty("rejectUnauthorized");
         }
         const proxyResolver = (
           proxyAgentMock.configs[0] as {
