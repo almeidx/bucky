@@ -169,11 +169,11 @@ describe("transfer drawer transfer list flow", () => {
         HTMLElement.prototype,
         "offsetHeight",
       );
-      vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(
-        function (this: HTMLElement) {
-          return this.dataset.slot === "scroll-area-viewport" ? 240 : 80;
-        },
-      );
+      vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return this.dataset.slot === "scroll-area-viewport" ? 240 : 80;
+      });
       const transfers: RendererSnapshot["transfers"] = Array.from(
         { length: 1_200 },
         (_, index) => ({
