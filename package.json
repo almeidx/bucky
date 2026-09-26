@@ -133,7 +133,7 @@
     ],
     "*.{css,html,json,jsonc,md,yaml,yml}": "oxfmt --write"
   },
-  "packageManager": "pnpm@12.6.0",
+  "packageManager": "pnpm@12.7.0",
   "build": {
     "appId": "dev.almeidx.bucky",
     "productName": "Bucky",
