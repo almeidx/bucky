@@ -3,22 +3,22 @@ set -euo pipefail
 
 command_name="${1:-up}"
 tls_enabled=0
-if [[ "${command_name}" == "test-tls" || "${BUCKY_MINIO_TLS:-0}" == "1" ]]; then
+if [[ "${command_name}" == "test-tls" || "${BUCKY_SILO_TLS:-0}" == "1" ]]; then
   tls_enabled=1
 fi
-default_container="bucky-test-minio"
+default_container="bucky-test-silo"
 if [[ "${tls_enabled}" == "1" ]]; then
-  default_container="bucky-test-minio-tls"
+  default_container="bucky-test-silo-tls"
 fi
-container="${BUCKY_MINIO_CONTAINER:-${default_container}}"
-image="${BUCKY_MINIO_IMAGE:-quay.io/minio/minio:latest}"
-mc_image="${BUCKY_MINIO_MC_IMAGE:-quay.io/minio/mc:latest}"
-port="${BUCKY_MINIO_PORT:-9000}"
-console_port="${BUCKY_MINIO_CONSOLE_PORT:-9001}"
+container="${BUCKY_SILO_CONTAINER:-${default_container}}"
+image="${BUCKY_SILO_IMAGE:-docker.io/pgsty/silo:latest}"
+mc_image="${BUCKY_SILO_MC_IMAGE:-docker.io/pgsty/silo:latest}"
+port="${BUCKY_SILO_PORT:-9000}"
+console_port="${BUCKY_SILO_CONSOLE_PORT:-9001}"
 access_key="${BUCKY_TEST_S3_ACCESS_KEY:-minioadmin}"
 secret_key="${BUCKY_TEST_S3_SECRET_KEY:-minioadmin}"
 bucket="${BUCKY_TEST_S3_BUCKET:-bucky-test}"
-readiness_attempts="${BUCKY_MINIO_READY_ATTEMPTS:-60}"
+readiness_attempts="${BUCKY_SILO_READY_ATTEMPTS:-60}"
 multipart_copy_threshold="${BUCKY_TEST_S3_MULTIPART_COPY_THRESHOLD_BYTES:-1}"
 scheme="http"
 if [[ "${tls_enabled}" == "1" ]]; then
@@ -26,13 +26,13 @@ if [[ "${tls_enabled}" == "1" ]]; then
 fi
 endpoint="${scheme}://127.0.0.1:${port}"
 cleanup_cert_dir=0
-cert_dir="${BUCKY_MINIO_CERT_DIR:-}"
+cert_dir="${BUCKY_SILO_CERT_DIR:-}"
 default_cert_dir="${XDG_RUNTIME_DIR:-/tmp}/${container}-certs"
 cleanup_test_container=0
 foreground_log_pid=""
 
 if ! [[ "${readiness_attempts}" =~ ^[1-9][0-9]*$ ]]; then
-  echo "BUCKY_MINIO_READY_ATTEMPTS must be a positive integer." >&2
+  echo "BUCKY_SILO_READY_ATTEMPTS must be a positive integer." >&2
   exit 2
 fi
 if ! [[ "${multipart_copy_threshold}" =~ ^[1-9][0-9]*$ ]]; then
@@ -42,7 +42,7 @@ fi
 
 require_openssl() {
   if ! command -v openssl >/dev/null 2>&1; then
-    echo "openssl is required for TLS MinIO tests." >&2
+    echo "openssl is required for TLS Silo tests." >&2
     exit 1
   fi
 }
@@ -54,7 +54,7 @@ prepare_tls_cert_dir() {
   require_openssl
   if [[ -z "${cert_dir}" ]]; then
     if [[ "${command_name}" == "test-tls" ]]; then
-      cert_dir="$(mktemp -d -t bucky-minio-certs.XXXXXX)"
+      cert_dir="$(mktemp -d -t bucky-silo-certs.XXXXXX)"
       cleanup_cert_dir=1
     else
       cert_dir="${default_cert_dir}"
@@ -71,7 +71,7 @@ prepare_tls_cert_dir() {
     -key "${cert_dir}/ca.key" \
     -sha256 \
     -days 7 \
-    -subj "/CN=Bucky MinIO Test CA" \
+    -subj "/CN=Bucky Silo Test CA" \
     -out "${cert_dir}/ca.pem" >/dev/null 2>&1
   openssl genrsa -out "${cert_dir}/private.key" 2048 >/dev/null 2>&1
   openssl req -new \
@@ -103,7 +103,7 @@ require_podman() {
   fi
 }
 
-start_minio() {
+start_silo() {
   require_podman
   prepare_tls_cert_dir
   if podman container exists "${container}"; then
@@ -117,10 +117,12 @@ start_minio() {
       -e "MINIO_ROOT_USER=${access_key}"
       -e "MINIO_ROOT_PASSWORD=${secret_key}"
     )
+    local server_cmd=(server /data --console-address ":9001")
     if [[ "${tls_enabled}" == "1" ]]; then
-      run_args+=(-v "${cert_dir}:/root/.minio/certs:ro,Z")
+      run_args+=(-v "${cert_dir}:/certs:ro,Z")
+      server_cmd+=(--certs-dir /certs)
     fi
-    run_args+=("${image}" server /data --console-address ":9001")
+    run_args+=("${image}" "${server_cmd[@]}")
     podman "${run_args[@]}" >/dev/null
   fi
 
@@ -146,7 +148,7 @@ start_minio() {
     attempt=1
     until mc "$@" alias set local "${MC_SCHEME}://127.0.0.1:9000" "${MC_ACCESS_KEY}" "${MC_SECRET_KEY}" >/dev/null 2>&1; do
       if [ "${attempt}" -ge "${MC_READY_ATTEMPTS}" ]; then
-        echo "MinIO did not become ready after ${MC_READY_ATTEMPTS} attempts." >&2
+        echo "Silo did not become ready after ${MC_READY_ATTEMPTS} attempts." >&2
         exit 1
       fi
       attempt=$((attempt + 1))
@@ -160,14 +162,14 @@ start_minio() {
       printf "%s\n" "bucket=generic-backups" "region=us-east-1" >"${seed_dir}/configs/app.conf"
       printf "%s\n" "created_at,kind" "2026-06-06T00:00:00Z,snapshot" >"${seed_dir}/database/snapshot.csv"
       printf "%s\n" "volume_id,size_bytes" "vol-001,1024" >"${seed_dir}/volumes/index.csv"
-      printf "%s\n" "Bucky MinIO test bucket" >"${seed_dir}/README.md"
+      printf "%s\n" "Bucky Silo test bucket" >"${seed_dir}/README.md"
       printf "%s\n" "{" "  \"name\": \"bucky-test-fixtures\"," "  \"version\": 1" "}" >"${seed_dir}/manifest.json"
       mc "$@" cp --recursive "${seed_dir}/" "local/${MC_BUCKET}/" >/dev/null
     fi
   '
 
   cat <<EOF
-MinIO is ready.
+Silo is ready.
 export BUCKY_TEST_S3_ENDPOINT=${endpoint}
 export BUCKY_TEST_S3_ACCESS_KEY=${access_key}
 export BUCKY_TEST_S3_SECRET_KEY=${secret_key}
@@ -182,20 +184,20 @@ EOF
   fi
 }
 
-stop_minio() {
+stop_silo() {
   require_podman
   podman rm -f "${container}" >/dev/null 2>&1 || true
-  if [[ "${tls_enabled}" == "1" && -z "${BUCKY_MINIO_CERT_DIR:-}" ]]; then
+  if [[ "${tls_enabled}" == "1" && -z "${BUCKY_SILO_CERT_DIR:-}" ]]; then
     rm -rf "${default_cert_dir}"
   fi
 }
 
 cleanup_after_test() {
   local status=$?
-  if [[ "${cleanup_test_container}" == "1" && "${BUCKY_MINIO_KEEP:-0}" != "1" ]]; then
-    stop_minio
+  if [[ "${cleanup_test_container}" == "1" && "${BUCKY_SILO_KEEP:-0}" != "1" ]]; then
+    stop_silo
   fi
-  if [[ "${cleanup_cert_dir}" == "1" && "${BUCKY_MINIO_KEEP:-0}" != "1" ]]; then
+  if [[ "${cleanup_cert_dir}" == "1" && "${BUCKY_SILO_KEEP:-0}" != "1" ]]; then
     rm -rf "${cert_dir}"
   fi
   exit "${status}"
@@ -208,14 +210,14 @@ cleanup_foreground_session() {
     kill "${foreground_log_pid}" >/dev/null 2>&1 || true
     wait "${foreground_log_pid}" >/dev/null 2>&1 || true
   fi
-  stop_minio
+  stop_silo
   exit "${status}"
 }
 
 run_foreground() {
   trap cleanup_foreground_session EXIT INT TERM
-  start_minio
-  echo "MinIO is running. Press Ctrl-C to stop and remove the container."
+  start_silo
+  echo "Silo is running. Press Ctrl-C to stop and remove the container."
   podman logs -f "${container}" &
   foreground_log_pid=$!
   wait "${foreground_log_pid}"
@@ -227,7 +229,7 @@ run_tests() {
     cleanup_test_container=1
   fi
   trap cleanup_after_test EXIT
-  start_minio
+  start_silo
   local env_args=(
     "BUCKY_TEST_S3_ENDPOINT=${endpoint}"
     "BUCKY_TEST_S3_ACCESS_KEY=${access_key}"
@@ -249,7 +251,7 @@ case "${command_name}" in
     run_foreground
     ;;
   down)
-    stop_minio
+    stop_silo
     ;;
   test)
     run_tests

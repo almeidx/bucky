@@ -86,7 +86,7 @@ export async function createBuckyS3IntegrationRuntime(
   const configStore = new ConfigStore(paths);
   await configStore.load();
   const connection = await configStore.upsertConnection({
-    displayName: "Local MinIO",
+    displayName: "Local Silo",
     provider: "minio",
     endpoint,
     region,

@@ -81,10 +81,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y xvfb podman openssl
       - run: pnpm install --frozen-lockfile
-      - name: Podman MinIO integration tests
-        run: pnpm run test:minio
-      - name: Podman MinIO TLS integration tests
-        run: pnpm run test:minio:tls
+      - name: Podman Silo integration tests
+        run: pnpm run test:silo
+      - name: Podman Silo TLS integration tests
+        run: pnpm run test:silo:tls
       - name: Build Electron bundles
         run: pnpm run build:main && pnpm run build:renderer
       - name: Electron e2e smoke tests

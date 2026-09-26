@@ -16,8 +16,8 @@ import { exerciseS3IntegrationMutationFlow } from "./integrationS3MutationFlow.j
 import { exerciseS3IntegrationReadFlow } from "./integrationS3ReadFlow.js";
 import { exerciseS3IntegrationResumeFlow } from "./integrationS3ResumeFlow.js";
 
-describe.skipIf(reportIntegrationSkip("MinIO/S3 integration", required))(
-  "MinIO/S3 integration",
+describe.skipIf(reportIntegrationSkip("Silo/S3 integration", required))(
+  "Silo/S3 integration",
   () => {
     it("exercises read, download, write, and destructive flows through Bucky", async () => {
       const environment = readS3IntegrationEnvironment();

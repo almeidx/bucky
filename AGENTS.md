@@ -36,8 +36,8 @@ or preload output changes.
 does **not** cover:
 
 - `vitest.config.ts` excludes `src/test/**`. Run `pnpm run test:integration` separately
-  with all four required `BUCKY_TEST_S3_*` variables, or use `pnpm run test:minio` /
-  `pnpm run test:minio:tls`. The integration suite skips when its required variables are
+  with all four required `BUCKY_TEST_S3_*` variables, or use `pnpm run test:silo` /
+  `pnpm run test:silo:tls`. The integration suite skips when its required variables are
   missing; a green unit-test run does not validate S3 integration.
 - Electron e2e (`pnpm run test:e2e`) and AppImage packaging verification
   (`pnpm run verify:appimage`) are separate commands, not part of `check` or `check:static`.
@@ -122,20 +122,20 @@ nothing in the fast test loop touches.
 Common variables are listed below. For additional E2E fixtures, search `BUCKY_E2E_` in
 `src/preload/e2eMock*.ts` and the corresponding tests in `e2e/`.
 
-| Variable                                                                                                                  | Consumer                                                          | Purpose                                          |
-| ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------ |
-| `BUCKY_TEST_S3_ENDPOINT` / `_ACCESS_KEY` / `_SECRET_KEY` / `_BUCKET`                                                      | `src/test/integrationS3Runtime.ts`, `integrationS3TestHarness.ts` | integration-test target; all four required       |
-| `BUCKY_TEST_S3_REGION` / `_CUSTOM_CA_BUNDLE` / `_MULTIPART_COPY_THRESHOLD_BYTES`                                          | `src/test/integrationS3Runtime.ts`                                | optional integration knobs                       |
-| `BUCKY_MINIO_TLS`, `_PORT`, `_CONSOLE_PORT`, `_CONTAINER`, `_IMAGE`, `_MC_IMAGE`, `_CERT_DIR`, `_KEEP`, `_READY_ATTEMPTS` | `scripts/minio-podman.sh`                                         | podman MinIO harness tuning                      |
-| `BUCKY_E2E_MOCK`                                                                                                          | `src/preload/index.ts` (with `NODE_ENV=test`)                     | swap preload bridge for the e2e mock             |
-| `BUCKY_E2E_BACKGROUND`                                                                                                    | `src/main/index.ts` (with `NODE_ENV=test`, `BUCKY_E2E_MOCK=1`)    | keep E2E windows unfocused; hidden on macOS      |
-| `BUCKY_E2E_READY_FILE`, `_QUIT_AFTER_READY`                                                                               | `src/main/app/e2eReady.ts`                                        | e2e readiness handshake                          |
-| `BUCKY_E2E_LARGE_LIST`                                                                                                    | `src/preload/e2eMockObjectFixtures.ts`                            | mock fixture scaling                             |
-| `BUCKY_E2E_EMPTY_SHELL`                                                                                                   | `src/preload/e2eMockStore.ts`                                     | deterministic zero-connection fixture            |
-| `BUCKY_E2E_TRANSFER_STRESS`                                                                                               | `src/preload/e2eMockStore.ts`                                     | mock fixture scaling                             |
-| `BUCKY_E2E_STARTUP_FAILURE_ONCE`                                                                                          | `src/preload/e2eMockStartup.ts`                                   | deterministic startup retry fixture              |
-| `BUCKY_E2E_HOLD_BOOT`                                                                                                     | `src/preload/index.ts`                                            | deterministic boot-loading handshake             |
-| `BUCKY_E2E_SKIP_BUILD`                                                                                                    | `scripts/electron-e2e.sh`                                         | reuse existing `dist/` in e2e                    |
-| `BUCKY_PORTAL_RESPONSE_TIMEOUT_MS`                                                                                        | `src/main/platform/platformPortalRequest.ts`                      | XDG portal response timeout (runtime debug knob) |
-| `BUCKY_PLATFORM_LOG`                                                                                                      | platform test harness only                                        | test-harness log path                            |
-| `BUCKY_APPIMAGE_READY_TIMEOUT_MS`                                                                                         | `scripts/appimage-smoke.mjs`                                      | AppImage smoke-test timeout                      |
+| Variable                                                                                                                 | Consumer                                                          | Purpose                                          |
+| ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- | ------------------------------------------------ |
+| `BUCKY_TEST_S3_ENDPOINT` / `_ACCESS_KEY` / `_SECRET_KEY` / `_BUCKET`                                                     | `src/test/integrationS3Runtime.ts`, `integrationS3TestHarness.ts` | integration-test target; all four required       |
+| `BUCKY_TEST_S3_REGION` / `_CUSTOM_CA_BUNDLE` / `_MULTIPART_COPY_THRESHOLD_BYTES`                                         | `src/test/integrationS3Runtime.ts`                                | optional integration knobs                       |
+| `BUCKY_SILO_TLS`, `_PORT`, `_CONSOLE_PORT`, `_CONTAINER`, `_IMAGE`, `_MC_IMAGE`, `_CERT_DIR`, `_KEEP`, `_READY_ATTEMPTS` | `scripts/silo-podman.sh`                                          | podman Silo harness tuning                       |
+| `BUCKY_E2E_MOCK`                                                                                                         | `src/preload/index.ts` (with `NODE_ENV=test`)                     | swap preload bridge for the e2e mock             |
+| `BUCKY_E2E_BACKGROUND`                                                                                                   | `src/main/index.ts` (with `NODE_ENV=test`, `BUCKY_E2E_MOCK=1`)    | keep E2E windows unfocused; hidden on macOS      |
+| `BUCKY_E2E_READY_FILE`, `_QUIT_AFTER_READY`                                                                              | `src/main/app/e2eReady.ts`                                        | e2e readiness handshake                          |
+| `BUCKY_E2E_LARGE_LIST`                                                                                                   | `src/preload/e2eMockObjectFixtures.ts`                            | mock fixture scaling                             |
+| `BUCKY_E2E_EMPTY_SHELL`                                                                                                  | `src/preload/e2eMockStore.ts`                                     | deterministic zero-connection fixture            |
+| `BUCKY_E2E_TRANSFER_STRESS`                                                                                              | `src/preload/e2eMockStore.ts`                                     | mock fixture scaling                             |
+| `BUCKY_E2E_STARTUP_FAILURE_ONCE`                                                                                         | `src/preload/e2eMockStartup.ts`                                   | deterministic startup retry fixture              |
+| `BUCKY_E2E_HOLD_BOOT`                                                                                                    | `src/preload/index.ts`                                            | deterministic boot-loading handshake             |
+| `BUCKY_E2E_SKIP_BUILD`                                                                                                   | `scripts/electron-e2e.sh`                                         | reuse existing `dist/` in e2e                    |
+| `BUCKY_PORTAL_RESPONSE_TIMEOUT_MS`                                                                                       | `src/main/platform/platformPortalRequest.ts`                      | XDG portal response timeout (runtime debug knob) |
+| `BUCKY_PLATFORM_LOG`                                                                                                     | platform test harness only                                        | test-harness log path                            |
+| `BUCKY_APPIMAGE_READY_TIMEOUT_MS`                                                                                        | `scripts/appimage-smoke.mjs`                                      | AppImage smoke-test timeout                      |

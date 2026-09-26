@@ -12,8 +12,8 @@ import {
   tlsRequired,
 } from "./integrationS3TestHarness.js";
 
-describe.skipIf(reportIntegrationSkip("MinIO/S3 TLS integration", tlsRequired))(
-  "MinIO/S3 TLS integration",
+describe.skipIf(reportIntegrationSkip("Silo/S3 TLS integration", tlsRequired))(
+  "Silo/S3 TLS integration",
   () => {
     it("validates self-signed HTTPS with a custom CA and explicit skip-TLS fallback", async () => {
       const endpoint = process.env.BUCKY_TEST_S3_ENDPOINT!;
@@ -29,7 +29,7 @@ describe.skipIf(reportIntegrationSkip("MinIO/S3 TLS integration", tlsRequired))(
         const configStore = new ConfigStore(paths);
         await configStore.load();
         const customCaConnection = await configStore.upsertConnection({
-          displayName: "Local MinIO TLS CA",
+          displayName: "Local Silo TLS CA",
           provider: "minio",
           endpoint,
           region,
@@ -51,7 +51,7 @@ describe.skipIf(reportIntegrationSkip("MinIO/S3 TLS integration", tlsRequired))(
           },
         });
         const skipTlsConnection = await configStore.upsertConnection({
-          displayName: "Local MinIO TLS Skip",
+          displayName: "Local Silo TLS Skip",
           provider: "minio",
           endpoint,
           region,
