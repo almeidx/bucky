@@ -579,17 +579,39 @@ async function verifyInspectorResize(page: Page): Promise<void> {
   const browserBefore = await visibleBox(browser, "browser before inspector resize");
   const inspectorBefore = await visibleBox(inspector, "inspector before resize");
 
+  // Orientation transitions can leave the browser panel clamped at its minSize,
+  // resting the separator on that boundary; a shrinking drag then has no room
+  // to move. Grow the browser first so the shrink phase below has slack.
   await page.mouse.move(handleBox.x + handleBox.width / 2, handleBox.y + handleBox.height / 2);
   await page.mouse.down();
-  await page.mouse.move(handleBox.x - 32, handleBox.y + handleBox.height / 2, { steps: 5 });
+  await page.mouse.move(handleBox.x + 40, handleBox.y + handleBox.height / 2, { steps: 5 });
+  await page.mouse.up();
+
+  const browserGrown = await visibleBox(browser, "browser after inspector grow");
+  const inspectorGrown = await visibleBox(inspector, "inspector after grow");
+  expect(browserGrown.width).toBeGreaterThan(browserBefore.width + 20);
+  expect(inspectorGrown.width).toBeLessThan(inspectorBefore.width - 20);
+  expect(browserGrown.width + inspectorGrown.width).toBeGreaterThan(
+    browserBefore.width + inspectorBefore.width - 4,
+  );
+
+  const grownHandleBox = await visibleBox(handle, "inspector resize handle after grow");
+  await page.mouse.move(
+    grownHandleBox.x + grownHandleBox.width / 2,
+    grownHandleBox.y + grownHandleBox.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(grownHandleBox.x - 40, grownHandleBox.y + grownHandleBox.height / 2, {
+    steps: 5,
+  });
   await page.mouse.up();
 
   const browserAfter = await visibleBox(browser, "browser after inspector resize");
   const inspectorAfter = await visibleBox(inspector, "inspector after resize");
-  expect(browserAfter.width).toBeLessThan(browserBefore.width - 20);
-  expect(inspectorAfter.width).toBeGreaterThan(inspectorBefore.width + 20);
+  expect(browserAfter.width).toBeLessThan(browserGrown.width - 20);
+  expect(inspectorAfter.width).toBeGreaterThan(inspectorGrown.width + 20);
   expect(browserAfter.width + inspectorAfter.width).toBeGreaterThan(
-    browserBefore.width + inspectorBefore.width - 4,
+    browserGrown.width + inspectorGrown.width - 4,
   );
 }
 
