@@ -12,83 +12,81 @@ export const exactObjectPrefix = "archive/";
 
 type DirectJump = Pick<BuckyApi, "directJump">["directJump"];
 type HeadObject = Pick<BuckyApi, "headObject">["headObject"];
-type ExactObjectJumpApiOverrides = Partial<
-  Pick<BuckyApi, "directJump" | "headObject" | "listBuckets">
->;
+type ExactObjectJumpApiOverrides = Partial<Pick<BuckyApi, "directJump" | "headObject" | "listBuckets">>;
 
 export async function renderExactObjectJump(options: { api?: ExactObjectJumpApiOverrides } = {}) {
-  const { api } = await renderWithMockApi({
-    api: {
-      directJump: exactObjectDirectJump(),
-      headObject: exactObjectHeadObject(),
-      ...options.api,
-    },
-  });
-  const user = userEvent.setup();
+	const { api } = await renderWithMockApi({
+		api: {
+			directJump: exactObjectDirectJump(),
+			headObject: exactObjectHeadObject(),
+			...options.api,
+		},
+	});
+	const user = userEvent.setup();
 
-  await screen.findByText("manifest.json");
+	await screen.findByText("manifest.json");
 
-  return { api, user };
+	return { api, user };
 }
 
 export async function submitExactObjectJump(user: UserEvent): Promise<void> {
-  await user.type(screen.getByLabelText("Path or S3 URI"), `${exactObjectPath}{Enter}`);
+	await user.type(screen.getByLabelText("Path or S3 URI"), `${exactObjectPath}{Enter}`);
 }
 
 export async function expectReportsBucketActiveAndVerified(): Promise<void> {
-  const reportsBucket = await screen.findByRole("button", { name: "Open bucket reports" });
+	const reportsBucket = await screen.findByRole("button", { name: "Open bucket reports" });
 
-  expect(reportsBucket).toHaveAttribute("aria-current", "page");
-  expect(within(reportsBucket).getByText("pinned")).toBeInTheDocument();
-  expect(
-    within(reportsBucket.closest('[data-slot="sidebar-menu-item"]') as HTMLElement).getByLabelText(
-      "Bucket status: verified",
-    ),
-  ).toHaveTextContent("verified");
+	expect(reportsBucket).toHaveAttribute("aria-current", "page");
+	expect(within(reportsBucket).getByText("pinned")).toBeInTheDocument();
+	expect(
+		within(reportsBucket.closest('[data-slot="sidebar-menu-item"]') as HTMLElement).getByLabelText(
+			"Bucket status: verified",
+		),
+	).toHaveTextContent("verified");
 }
 
 export function exactObjectDirectJump() {
-  return vi.fn<DirectJump>(async () => exactObjectDirectJumpResult());
+	return vi.fn<DirectJump>(async () => exactObjectDirectJumpResult());
 }
 
 function exactObjectHeadObject() {
-  return vi.fn<HeadObject>(async () => exactObjectDetails());
+	return vi.fn<HeadObject>(async () => exactObjectDetails());
 }
 
 function exactObjectDirectJumpResult(): DirectJumpResult {
-  return {
-    bucket: exactObjectBucket,
-    prefix: exactObjectPrefix,
-    selectedKey: exactObjectKey,
-    treatedAs: "object",
-    rows: {
-      bucket: exactObjectBucket,
-      prefix: exactObjectPrefix,
-      rows: [
-        {
-          id: `object:${exactObjectKey}`,
-          type: "object",
-          key: exactObjectKey,
-          displayName: "report.csv",
-          size: 256,
-        },
-      ],
-      isTruncated: false,
-      loadedCount: 1,
-      statusMessage: "End of prefix.",
-    },
-  };
+	return {
+		bucket: exactObjectBucket,
+		prefix: exactObjectPrefix,
+		selectedKey: exactObjectKey,
+		treatedAs: "object",
+		rows: {
+			bucket: exactObjectBucket,
+			prefix: exactObjectPrefix,
+			rows: [
+				{
+					id: `object:${exactObjectKey}`,
+					type: "object",
+					key: exactObjectKey,
+					displayName: "report.csv",
+					size: 256,
+				},
+			],
+			isTruncated: false,
+			loadedCount: 1,
+			statusMessage: "End of prefix.",
+		},
+	};
 }
 
 function exactObjectDetails(patch: Partial<HeadObjectDetails> = {}): HeadObjectDetails {
-  return {
-    bucket: exactObjectBucket,
-    key: exactObjectKey,
-    escapedKey: exactObjectKey,
-    s3Uri: exactObjectPath,
-    size: 256,
-    contentType: "text/csv",
-    metadata: {},
-    ...patch,
-  };
+	return {
+		bucket: exactObjectBucket,
+		key: exactObjectKey,
+		escapedKey: exactObjectKey,
+		s3Uri: exactObjectPath,
+		size: 256,
+		contentType: "text/csv",
+		metadata: {},
+		...patch,
+	};
 }

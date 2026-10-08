@@ -2,24 +2,24 @@ import type { AppInteractionEffectsOptions } from "../effects/appInteractionEffe
 import type { AppControllerSurfaceActionsOptions } from "./appControllerSurfaceActionTypes.js";
 
 export function buildSurfaceNavigationActions({
-  browserActions,
+	browserActions,
 }: AppControllerSurfaceActionsOptions): AppInteractionEffectsOptions["navigationActions"] {
-  const {
-    browserNavigationActions: { navigateHistory, navigateUp },
-    directJumpActions: { jumpPath },
-    prefixPageListActions: { refreshPrefix },
-    sidebarNavigationActions: { chooseBucket, selectConnection },
-    tabLifecycleActions: { closeActiveTab, openNewTab },
-  } = browserActions;
+	const {
+		browserNavigationActions: { navigateHistory, navigateUp },
+		directJumpActions: { jumpPath },
+		prefixPageListActions: { refreshPrefix },
+		sidebarNavigationActions: { chooseBucket, selectConnection },
+		tabLifecycleActions: { closeActiveTab, openNewTab },
+	} = browserActions;
 
-  return {
-    chooseBucket,
-    closeActiveTab,
-    jumpPath,
-    navigateHistory,
-    navigateUp,
-    openNewTab,
-    refreshPrefix,
-    selectConnection,
-  };
+	return {
+		chooseBucket,
+		closeActiveTab,
+		jumpPath,
+		navigateHistory,
+		navigateUp,
+		openNewTab,
+		refreshPrefix,
+		selectConnection,
+	};
 }

@@ -7,100 +7,93 @@ import { useAppPaletteSurfaceActions } from "../commands/useAppPaletteSurfaceAct
 import type { AppInteractionEffectsOptions } from "./appInteractionEffectTypes.js";
 
 export function useAppInteractionEffects({
-  cleanupActions,
-  objectSelection,
-  refs,
-  navigationActions,
-  commandActions,
-  objectActions,
+	cleanupActions,
+	objectSelection,
+	refs,
+	navigationActions,
+	commandActions,
+	objectActions,
 }: AppInteractionEffectsOptions): PaletteCommandActions {
-  useAppHistoryInteractionEffects({
-    cleanupActions,
-    navigationActions,
-  });
+	useAppHistoryInteractionEffects({
+		cleanupActions,
+		navigationActions,
+	});
 
-  const paletteActions = useAppCommandInteractionActions({
-    commandActions,
-    navigationActions,
-    objectActions,
-    objectSelection,
-    refs,
-  });
+	const paletteActions = useAppCommandInteractionActions({
+		commandActions,
+		navigationActions,
+		objectActions,
+		objectSelection,
+		refs,
+	});
 
-  return paletteActions;
+	return paletteActions;
 }
 
 type AppCommandInteractionActionsOptions = Pick<
-  AppInteractionEffectsOptions,
-  "commandActions" | "navigationActions" | "objectActions" | "objectSelection" | "refs"
+	AppInteractionEffectsOptions,
+	"commandActions" | "navigationActions" | "objectActions" | "objectSelection" | "refs"
 >;
 
 function useAppCommandInteractionActions({
-  commandActions,
-  navigationActions,
-  objectActions,
-  objectSelection,
-  refs,
+	commandActions,
+	navigationActions,
+	objectActions,
+	objectSelection,
+	refs,
 }: AppCommandInteractionActionsOptions): PaletteCommandActions {
-  const { focusPathInput } = useInputFocusActions({
-    filterInputRef: refs.filterInputRef,
-    pathInputRef: refs.pathInputRef,
-  });
+	const { focusPathInput } = useInputFocusActions({
+		filterInputRef: refs.filterInputRef,
+		pathInputRef: refs.pathInputRef,
+	});
 
-  return useAppPaletteSurfaceActions({
-    commandActions,
-    focusPathInput,
-    navigationActions,
-    objectActions,
-    objectSelection,
-  });
+	return useAppPaletteSurfaceActions({
+		commandActions,
+		focusPathInput,
+		navigationActions,
+		objectActions,
+		objectSelection,
+	});
 }
 
-type AppHistoryInteractionEffectsOptions = Pick<
-  AppInteractionEffectsOptions,
-  "cleanupActions" | "navigationActions"
->;
+type AppHistoryInteractionEffectsOptions = Pick<AppInteractionEffectsOptions, "cleanupActions" | "navigationActions">;
 
 function useAppHistoryInteractionEffects({
-  cleanupActions,
-  navigationActions,
+	cleanupActions,
+	navigationActions,
 }: AppHistoryInteractionEffectsOptions): void {
-  useBrowserHistoryNavigation({
-    cleanupActions,
-    navigateHistory: navigationActions.navigateHistory,
-  });
+	useBrowserHistoryNavigation({
+		cleanupActions,
+		navigateHistory: navigationActions.navigateHistory,
+	});
 }
 
 interface BrowserHistoryNavigationOptions {
-  cleanupActions: {
-    shouldIgnoreHistoryMouseNavigation(): boolean;
-  };
-  navigateHistory(direction: "back" | "forward"): void | Promise<void>;
+	cleanupActions: {
+		shouldIgnoreHistoryMouseNavigation: () => boolean;
+	};
+	navigateHistory: (direction: "back" | "forward") => void | Promise<void>;
 }
 
-function useBrowserHistoryNavigation({
-  cleanupActions,
-  navigateHistory,
-}: BrowserHistoryNavigationOptions): void {
-  const historyMouseStateRef = useRef<BrowserHistoryMouseState>({});
+function useBrowserHistoryNavigation({ cleanupActions, navigateHistory }: BrowserHistoryNavigationOptions): void {
+	const historyMouseStateRef = useRef<BrowserHistoryMouseState>({});
 
-  useEffect(() => {
-    const { navigateFromMouseButton, suppressNativeHistoryNavigation } =
-      createBrowserHistoryNavigationActions({
-        cleanupActions,
-        getHistoryMouseState: () => historyMouseStateRef.current,
-        navigateHistory,
-        setHistoryMouseState: (state) => {
-          historyMouseStateRef.current = state;
-        },
-      });
-    window.addEventListener("mousedown", suppressNativeHistoryNavigation, { capture: true });
-    window.addEventListener("mouseup", navigateFromMouseButton, { capture: true });
-    window.addEventListener("auxclick", navigateFromMouseButton, { capture: true });
-    return () => {
-      window.removeEventListener("mousedown", suppressNativeHistoryNavigation, { capture: true });
-      window.removeEventListener("mouseup", navigateFromMouseButton, { capture: true });
-      window.removeEventListener("auxclick", navigateFromMouseButton, { capture: true });
-    };
-  }, [cleanupActions, navigateHistory]);
+	useEffect(() => {
+		const { navigateFromMouseButton, suppressNativeHistoryNavigation } = createBrowserHistoryNavigationActions({
+			cleanupActions,
+			getHistoryMouseState: () => historyMouseStateRef.current,
+			navigateHistory,
+			setHistoryMouseState: (state) => {
+				historyMouseStateRef.current = state;
+			},
+		});
+		window.addEventListener("mousedown", suppressNativeHistoryNavigation, { capture: true });
+		window.addEventListener("mouseup", navigateFromMouseButton, { capture: true });
+		window.addEventListener("auxclick", navigateFromMouseButton, { capture: true });
+		return () => {
+			window.removeEventListener("mousedown", suppressNativeHistoryNavigation, { capture: true });
+			window.removeEventListener("mouseup", navigateFromMouseButton, { capture: true });
+			window.removeEventListener("auxclick", navigateFromMouseButton, { capture: true });
+		};
+	}, [cleanupActions, navigateHistory]);
 }

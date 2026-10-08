@@ -9,16 +9,16 @@ import type { OptimisticDeleteActions } from "./optimisticDeleteActionRunner.js"
 export type ObjectDeleteApi = Pick<BuckyApi, "bucketVersioning" | "startDelete">;
 
 export interface ObjectDeleteActions {
-  confirmDelete(): Promise<void>;
-  requestDelete(rows?: ObjectRow[], source?: DialogSource): Promise<void>;
+	confirmDelete: () => Promise<void>;
+	requestDelete: (rows?: ObjectRow[], source?: DialogSource) => Promise<void>;
 }
 
 export interface ObjectDeleteActionsOptions {
-  api: ObjectDeleteApi;
-  latestDialog(): DialogState;
-  latestSelection(): ActiveObjectSelection;
-  applyOptimisticDelete: OptimisticDeleteActions["applyOptimisticDelete"];
-  latestActiveTab(): BrowseTabState | undefined;
-  setDialog(update: DialogStateUpdater): void;
-  setObjectPage(update: ObjectPageUpdater): void;
+	api: ObjectDeleteApi;
+	latestDialog: () => DialogState;
+	latestSelection: () => ActiveObjectSelection;
+	applyOptimisticDelete: OptimisticDeleteActions["applyOptimisticDelete"];
+	latestActiveTab: () => BrowseTabState | undefined;
+	setDialog: (update: DialogStateUpdater) => void;
+	setObjectPage: (update: ObjectPageUpdater) => void;
 }

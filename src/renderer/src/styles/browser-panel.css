@@ -1,7 +1,7 @@
 .browser-panel {
-  display: grid;
-  height: 100%;
-  min-width: 0;
-  min-height: 0;
-  grid-template-rows: minmax(0, 1fr);
+	display: grid;
+	height: 100%;
+	min-width: 0;
+	min-height: 0;
+	grid-template-rows: minmax(0, 1fr);
 }

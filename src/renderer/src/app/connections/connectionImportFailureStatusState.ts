@@ -1,20 +1,17 @@
-import { userActionErrorMessage } from "../state/appErrorState.js";
 import type { ObjectPageState } from "../../state/objectPageStore.js";
+import { userActionErrorMessage } from "../state/appErrorState.js";
 
 export function connectionImportFailedStatus(error: unknown): string {
-  return `Import failed: ${userActionErrorMessage(error)}`;
+	return `Import failed: ${userActionErrorMessage(error)}`;
 }
 
 export function connectionImportDiscoveryFailedStatus(error: unknown): string {
-  return `Import discovery failed: ${userActionErrorMessage(error)}`;
+	return `Import discovery failed: ${userActionErrorMessage(error)}`;
 }
 
-export function connectionImportStatusObjectPage(
-  current: ObjectPageState,
-  status: string,
-): ObjectPageState {
-  return {
-    ...current,
-    status,
-  };
+export function connectionImportStatusObjectPage(current: ObjectPageState, status: string): ObjectPageState {
+	return {
+		...current,
+		status,
+	};
 }

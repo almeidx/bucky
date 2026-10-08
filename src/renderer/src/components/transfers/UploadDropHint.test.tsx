@@ -7,22 +7,22 @@ import { setDraggingUpload } from "../../state/appUiStore.js";
 import { UploadDropHint } from "./UploadDropHint.js";
 
 describe("UploadDropHint", () => {
-  it("uses the alert primitive as a polite live status while a drag is in flight", () => {
-    render(<UploadDropHint />);
+	it("uses the alert primitive as a polite live status while a drag is in flight", () => {
+		render(<UploadDropHint />);
 
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+		expect(screen.queryByRole("status")).not.toBeInTheDocument();
 
-    act(() => setDraggingUpload(true));
+		act(() => setDraggingUpload(true));
 
-    const hint = screen.getByRole("status");
-    expect(hint).toHaveAttribute("aria-live", "polite");
-    expect(hint).toHaveAttribute("aria-atomic", "true");
-    expect(hint).toHaveAttribute("data-slot", "alert");
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(hint).toHaveTextContent("Drop files or folders to upload");
+		const hint = screen.getByRole("status");
+		expect(hint).toHaveAttribute("aria-live", "polite");
+		expect(hint).toHaveAttribute("aria-atomic", "true");
+		expect(hint).toHaveAttribute("data-slot", "alert");
+		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+		expect(hint).toHaveTextContent("Drop files or folders to upload");
 
-    act(() => setDraggingUpload(false));
+		act(() => setDraggingUpload(false));
 
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
-  });
+		expect(screen.queryByRole("status")).not.toBeInTheDocument();
+	});
 });

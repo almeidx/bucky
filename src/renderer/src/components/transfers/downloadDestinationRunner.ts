@@ -1,7 +1,7 @@
 import type {
-  DownloadDestinationActions,
-  DownloadDestinationActionsOptions,
-  DownloadDestinationApi,
+	DownloadDestinationActions,
+	DownloadDestinationActionsOptions,
+	DownloadDestinationApi,
 } from "./downloadDestinationActionTypes.js";
 import { createDownloadDirectoryDestinationAction } from "./downloadDirectoryDestinationAction.js";
 import { createDownloadFileDestinationAction } from "./downloadFileDestinationAction.js";
@@ -9,10 +9,10 @@ import { createDownloadFileDestinationAction } from "./downloadFileDestinationAc
 export type { DownloadDestinationActions, DownloadDestinationApi };
 
 export function createDownloadDestinationActions(
-  options: DownloadDestinationActionsOptions,
+	options: DownloadDestinationActionsOptions,
 ): DownloadDestinationActions {
-  return {
-    chooseDownloadDestination: createDownloadDirectoryDestinationAction(options),
-    chooseDownloadFileDestination: createDownloadFileDestinationAction(options),
-  };
+	return {
+		chooseDownloadDestination: createDownloadDirectoryDestinationAction(options),
+		chooseDownloadFileDestination: createDownloadFileDestinationAction(options),
+	};
 }

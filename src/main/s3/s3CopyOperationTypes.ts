@@ -3,41 +3,41 @@ import type { S3OperationOptions } from "./s3AdapterIdentityInputs.js";
 import type { ProviderCapabilities } from "./s3CopyCapabilities.js";
 
 export interface CopyObjectClients {
-  sourceClient: S3Client;
-  destinationClient: S3Client;
+	sourceClient: S3Client;
+	destinationClient: S3Client;
 }
 
 export interface CopiedSourceIdentity {
-  etag: string;
-  size: number;
-  versionId?: string;
+	etag: string;
+	size: number;
+	versionId?: string;
 }
 
 export interface CopyObjectResult {
-  sourceIdentity?: CopiedSourceIdentity;
+	sourceIdentity?: CopiedSourceIdentity;
 }
 
 export interface CopyObjectIdentity {
-  sourceBucket: string;
-  sourceKey: string;
-  destinationBucket: string;
-  destinationKey: string;
+	sourceBucket: string;
+	sourceKey: string;
+	destinationBucket: string;
+	destinationKey: string;
 }
 
 export interface CopySdkRunner {
-  runSdk<T>(fn: () => Promise<T>): Promise<T>;
+	runSdk: <T>(fn: () => Promise<T>) => Promise<T>;
 }
 
 export interface ClientSideCopyOptions extends S3OperationOptions, CopySdkRunner {
-  preserveSourceHeaders?: boolean;
-  contentType?: string;
-  contentDisposition?: string;
-  contentEncoding?: string;
-  cacheControl?: string;
-  metadata?: Record<string, string>;
-  storageClass?: S3StorageClass;
+	preserveSourceHeaders?: boolean;
+	contentType?: string;
+	contentDisposition?: string;
+	contentEncoding?: string;
+	cacheControl?: string;
+	metadata?: Record<string, string>;
+	storageClass?: S3StorageClass;
 }
 
 export interface MultipartCopyOptions extends S3OperationOptions, CopySdkRunner {
-  capabilities: ProviderCapabilities;
+	capabilities: ProviderCapabilities;
 }

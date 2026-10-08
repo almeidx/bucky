@@ -7,21 +7,21 @@ import type { ObjectRenameApi } from "./objectRenameActionRunner.js";
 import type { RenameDialogOpenMode } from "./objectRenameDialogState.js";
 
 export interface ObjectRenameActionsOptions {
-  api: ObjectRenameApi;
-  latestDialog(): DialogState;
-  latestSelection(): ActiveObjectSelection;
-  closeContextMenu(): void;
-  latestActiveTab(): BrowseTabState | undefined;
-  setDialog(update: DialogStateUpdater): void;
-  setObjectPage(update: ObjectPageUpdater): void;
+	api: ObjectRenameApi;
+	latestDialog: () => DialogState;
+	latestSelection: () => ActiveObjectSelection;
+	closeContextMenu: () => void;
+	latestActiveTab: () => BrowseTabState | undefined;
+	setDialog: (update: DialogStateUpdater) => void;
+	setObjectPage: (update: ObjectPageUpdater) => void;
 }
 
 export interface ObjectRenameActions {
-  confirmRename(): Promise<void>;
-  openRenameDialog(
-    rows?: ObjectRow[],
-    source?: DialogSource,
-    operation?: RemoteCopyMode,
-    mode?: RenameDialogOpenMode,
-  ): void;
+	confirmRename: () => Promise<void>;
+	openRenameDialog: (
+		rows?: ObjectRow[],
+		source?: DialogSource,
+		operation?: RemoteCopyMode,
+		mode?: RenameDialogOpenMode,
+	) => void;
 }

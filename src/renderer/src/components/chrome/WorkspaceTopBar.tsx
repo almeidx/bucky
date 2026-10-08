@@ -6,72 +6,72 @@ import { WorkspaceToolbar } from "./WorkspaceToolbar.js";
 import type { WorkspaceTopBarProps } from "./workspaceTopBarTypes.js";
 
 export function WorkspaceTopBar({
-  activeTab,
-  activatingTabId,
-  creatingNewTab,
-  filterInputRef,
-  inspectorOpen,
-  page,
-  pageListRequest,
-  pathInputRef,
-  tabs,
-  transferDrawerOpen,
-  onCloseTab,
-  onCloseTabAuxClick,
-  onFilterTextChange,
-  onNavigateHistory,
-  onNavigateUp,
-  onNewFolder,
-  onNewTextFile,
-  onNewTab,
-  onOpenDiagnostics,
-  onPathSubmit,
-  onRefresh,
-  onCancelLoadAll,
-  onRequestLoadAll,
-  onToggleInspector,
-  onToggleTransfers,
-  onUpload,
+	activeTab,
+	activatingTabId,
+	creatingNewTab,
+	filterInputRef,
+	inspectorOpen,
+	page,
+	pageListRequest,
+	pathInputRef,
+	tabs,
+	transferDrawerOpen,
+	onCloseTab,
+	onCloseTabAuxClick,
+	onFilterTextChange,
+	onNavigateHistory,
+	onNavigateUp,
+	onNewFolder,
+	onNewTextFile,
+	onNewTab,
+	onOpenDiagnostics,
+	onPathSubmit,
+	onRefresh,
+	onCancelLoadAll,
+	onRequestLoadAll,
+	onToggleInspector,
+	onToggleTransfers,
+	onUpload,
 }: WorkspaceTopBarProps): ReactElement {
-  return (
-    <div className="row-start-1">
-      <header aria-label="Workspace controls" className="grid gap-2 px-3.5 py-2.5">
-        <div className="flex min-w-0 items-center gap-2">
-          <SidebarTrigger className="shrink-0" />
-          <WorkspaceTabStrip
-            activeTab={activeTab}
-            activatingTabId={activatingTabId}
-            creatingNewTab={creatingNewTab}
-            tabs={tabs}
-            onCloseTab={onCloseTab}
-            onCloseTabAuxClick={onCloseTabAuxClick}
-            onNewTab={onNewTab}
-          />
-        </div>
-        <WorkspaceToolbar
-          activeTab={activeTab}
-          filterInputRef={filterInputRef}
-          inspectorOpen={inspectorOpen}
-          page={page}
-          pageListRequest={pageListRequest}
-          pathInputRef={pathInputRef}
-          transferDrawerOpen={transferDrawerOpen}
-          onFilterTextChange={onFilterTextChange}
-          onNavigateHistory={onNavigateHistory}
-          onNavigateUp={onNavigateUp}
-          onNewFolder={onNewFolder}
-          onNewTextFile={onNewTextFile}
-          onOpenDiagnostics={onOpenDiagnostics}
-          onPathSubmit={onPathSubmit}
-          onRefresh={onRefresh}
-          onCancelLoadAll={onCancelLoadAll}
-          onRequestLoadAll={onRequestLoadAll}
-          onToggleInspector={onToggleInspector}
-          onToggleTransfers={onToggleTransfers}
-          onUpload={onUpload}
-        />
-      </header>
-      <Separator />
-    </div>
-  );
+	return (
+		<div className="row-start-1">
+			<header aria-label="Workspace controls" className="grid gap-2 px-3.5 py-2.5">
+				<div className="flex min-w-0 items-center gap-2">
+					<SidebarTrigger className="shrink-0" />
+					<WorkspaceTabStrip
+						activeTab={activeTab}
+						activatingTabId={activatingTabId}
+						creatingNewTab={creatingNewTab}
+						tabs={tabs}
+						onCloseTab={onCloseTab}
+						onCloseTabAuxClick={onCloseTabAuxClick}
+						onNewTab={onNewTab}
+					/>
+				</div>
+				<WorkspaceToolbar
+					activeTab={activeTab}
+					filterInputRef={filterInputRef}
+					inspectorOpen={inspectorOpen}
+					page={page}
+					pageListRequest={pageListRequest}
+					pathInputRef={pathInputRef}
+					transferDrawerOpen={transferDrawerOpen}
+					onFilterTextChange={onFilterTextChange}
+					onNavigateHistory={onNavigateHistory}
+					onNavigateUp={onNavigateUp}
+					onNewFolder={onNewFolder}
+					onNewTextFile={onNewTextFile}
+					onOpenDiagnostics={onOpenDiagnostics}
+					onPathSubmit={onPathSubmit}
+					onRefresh={onRefresh}
+					onCancelLoadAll={onCancelLoadAll}
+					onRequestLoadAll={onRequestLoadAll}
+					onToggleInspector={onToggleInspector}
+					onToggleTransfers={onToggleTransfers}
+					onUpload={onUpload}
+				/>
+			</header>
+			<Separator />
+		</div>
+	);
 }

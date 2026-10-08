@@ -2,41 +2,29 @@ import { nowIso } from "../../shared/modelDefaults.js";
 import type { TransferItem } from "../../shared/types.js";
 import { normalizeError } from "../errors/errors.js";
 
-export function startUploadTransfer(
-  transfer: TransferItem,
-  bytesTotal: number,
-  timestamp = nowIso(),
-): void {
-  transfer.status = "running";
-  transfer.startedAt = timestamp;
-  transfer.attempts += 1;
-  transfer.bytesDone = 0;
-  transfer.bytesTotal = bytesTotal;
-  transfer.message = "Uploading.";
+export function startUploadTransfer(transfer: TransferItem, bytesTotal: number, timestamp = nowIso()): void {
+	transfer.status = "running";
+	transfer.startedAt = timestamp;
+	transfer.attempts += 1;
+	transfer.bytesDone = 0;
+	transfer.bytesTotal = bytesTotal;
+	transfer.message = "Uploading.";
 }
 
 export function addUploadTransferProgress(transfer: TransferItem, bytes: number): void {
-  transfer.bytesDone += bytes;
+	transfer.bytesDone += bytes;
 }
 
-export function completeSucceededUploadTransfer(
-  transfer: TransferItem,
-  bytesDone: number,
-  timestamp = nowIso(),
-): void {
-  transfer.status = "succeeded";
-  transfer.bytesDone = bytesDone;
-  transfer.message = "Upload complete.";
-  transfer.completedAt = timestamp;
+export function completeSucceededUploadTransfer(transfer: TransferItem, bytesDone: number, timestamp = nowIso()): void {
+	transfer.status = "succeeded";
+	transfer.bytesDone = bytesDone;
+	transfer.message = "Upload complete.";
+	transfer.completedAt = timestamp;
 }
 
-export function failUploadTransfer(
-  transfer: TransferItem,
-  error: unknown,
-  timestamp = nowIso(),
-): void {
-  transfer.status = "failed";
-  transfer.error = normalizeError(error, "upload object");
-  transfer.message = transfer.error.message;
-  transfer.completedAt = timestamp;
+export function failUploadTransfer(transfer: TransferItem, error: unknown, timestamp = nowIso()): void {
+	transfer.status = "failed";
+	transfer.error = normalizeError(error, "upload object");
+	transfer.message = transfer.error.message;
+	transfer.completedAt = timestamp;
 }

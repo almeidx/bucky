@@ -12,13 +12,13 @@ applyInitialThemeMode();
 
 const root = document.getElementById("root");
 if (!root) {
-  throw new Error("Missing root element.");
+	throw new Error("Missing root element.");
 }
 
 createRoot(root).render(
-  <React.StrictMode>
-    <HotkeysProvider>
-      <App />
-    </HotkeysProvider>
-  </React.StrictMode>,
+	<React.StrictMode>
+		<HotkeysProvider>
+			<App />
+		</HotkeysProvider>
+	</React.StrictMode>,
 );

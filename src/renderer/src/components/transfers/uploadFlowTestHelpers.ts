@@ -5,18 +5,18 @@ import { renderWithMockApi } from "../../test/appTestHarness.js";
 export const uploadDialogName = "Upload";
 
 export async function renderUploadReady(options: Parameters<typeof renderWithMockApi>[0] = {}) {
-  const result = await renderWithMockApi(options);
-  const user = userEvent.setup();
-  await screen.findByRole("grid", { name: "Object list" });
+	const result = await renderWithMockApi(options);
+	const user = userEvent.setup();
+	await screen.findByRole("grid", { name: "Object list" });
 
-  return { ...result, user };
+	return { ...result, user };
 }
 
 export async function openUploadDialog(user: UserEvent): Promise<HTMLElement> {
-  await user.click(screen.getByLabelText("Upload files or folders"));
-  return screen.findByRole("dialog", { name: uploadDialogName });
+	await user.click(screen.getByLabelText("Upload files or folders"));
+	return screen.findByRole("dialog", { name: uploadDialogName });
 }
 
 export async function startUploadFromDialog(user: UserEvent, dialog: HTMLElement): Promise<void> {
-  await user.click(within(dialog).getByLabelText("Start upload"));
+	await user.click(within(dialog).getByLabelText("Start upload"));
 }

@@ -1,20 +1,20 @@
 .inspector {
-  min-width: 0;
-  min-height: 0;
-  height: 100%;
-  overflow: hidden;
+	min-width: 0;
+	min-height: 0;
+	height: 100%;
+	overflow: hidden;
 }
 
 .inspector.collapsed {
-  display: none;
+	display: none;
 }
 
 .inspector-scroll-area {
-  height: 100%;
+	height: 100%;
 }
 
 .inspector-body {
-  display: grid;
-  min-width: 0;
-  gap: 0;
+	display: grid;
+	min-width: 0;
+	gap: 0;
 }

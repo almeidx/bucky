@@ -5,21 +5,21 @@ import { Alert, AlertDescription } from "#components/ui/alert";
 import { useDraggingUpload } from "../../state/appUiStore.js";
 
 export function UploadDropHint(): ReactElement | null {
-  const visible = useDraggingUpload();
+	const visible = useDraggingUpload();
 
-  if (!visible) {
-    return null;
-  }
+	if (!visible) {
+		return null;
+	}
 
-  return (
-    <Alert
-      aria-atomic="true"
-      aria-live="polite"
-      className="pointer-events-none absolute top-3 left-1/2 z-30 w-fit -translate-x-1/2"
-      role="status"
-    >
-      <Upload />
-      <AlertDescription>Drop files or folders to upload</AlertDescription>
-    </Alert>
-  );
+	return (
+		<Alert
+			aria-atomic="true"
+			aria-live="polite"
+			className="pointer-events-none absolute top-3 left-1/2 z-30 w-fit -translate-x-1/2"
+			role="status"
+		>
+			<Upload />
+			<AlertDescription>Drop files or folders to upload</AlertDescription>
+		</Alert>
+	);
 }

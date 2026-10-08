@@ -3,59 +3,52 @@ import { PROVIDER_TEMPLATES, getProviderTemplate } from "../../../../shared/prov
 import { Field, FieldDescription, FieldLabel } from "../ui/field.js";
 import { NativeSelect, NativeSelectOption } from "../ui/native-select.js";
 import type { ProviderTemplateFieldUpdates } from "./connectionFormInitialState.js";
-import { ConnectionProviderTemplateFeedback } from "./ConnectionProviderTemplateFeedback.js";
 import type { ConnectionFormValues } from "./connectionFormTypes.js";
+import { ConnectionProviderTemplateFeedback } from "./ConnectionProviderTemplateFeedback.js";
 import type { ConnectionFormApi } from "./useConnectionForm.js";
 
 interface ConnectionProviderFieldProps {
-  form: ConnectionFormApi;
-  applyProviderTemplate(provider: ConnectionFormValues["provider"]): ProviderTemplateFieldUpdates;
+	form: ConnectionFormApi;
+	applyProviderTemplate: (provider: ConnectionFormValues["provider"]) => ProviderTemplateFieldUpdates;
 }
 
-export function ConnectionProviderField({
-  form,
-  applyProviderTemplate,
-}: ConnectionProviderFieldProps): ReactElement {
-  const [templateUpdates, setTemplateUpdates] = useState<ProviderTemplateFieldUpdates>();
+export function ConnectionProviderField({ form, applyProviderTemplate }: ConnectionProviderFieldProps): ReactElement {
+	const [templateUpdates, setTemplateUpdates] = useState<ProviderTemplateFieldUpdates>();
 
-  return (
-    <form.Field name="provider">
-      {(field) => {
-        const template = getProviderTemplate(field.state.value);
-        return (
-          <>
-            <Field>
-              <FieldLabel htmlFor="connection-provider">Provider</FieldLabel>
-              <NativeSelect
-                aria-describedby="connection-provider-description"
-                className="w-full"
-                id="connection-provider"
-                name={field.name}
-                value={field.state.value}
-                onChange={(event) => {
-                  const nextProvider = event.currentTarget
-                    .value as ConnectionFormValues["provider"];
-                  field.handleChange(nextProvider);
-                  setTemplateUpdates(applyProviderTemplate(nextProvider));
-                }}
-              >
-                {PROVIDER_TEMPLATES.map((providerTemplate) => (
-                  <NativeSelectOption key={providerTemplate.id} value={providerTemplate.id}>
-                    {providerTemplate.name}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-              <FieldDescription id="connection-provider-description">
-                {template.notes} Switching updates only untouched endpoint fields.
-              </FieldDescription>
-            </Field>
-            <ConnectionProviderTemplateFeedback
-              provider={field.state.value}
-              updates={templateUpdates}
-            />
-          </>
-        );
-      }}
-    </form.Field>
-  );
+	return (
+		<form.Field name="provider">
+			{(field) => {
+				const template = getProviderTemplate(field.state.value);
+				return (
+					<>
+						<Field>
+							<FieldLabel htmlFor="connection-provider">Provider</FieldLabel>
+							<NativeSelect
+								aria-describedby="connection-provider-description"
+								className="w-full"
+								id="connection-provider"
+								name={field.name}
+								value={field.state.value}
+								onChange={(event) => {
+									const nextProvider = event.currentTarget.value as ConnectionFormValues["provider"];
+									field.handleChange(nextProvider);
+									setTemplateUpdates(applyProviderTemplate(nextProvider));
+								}}
+							>
+								{PROVIDER_TEMPLATES.map((providerTemplate) => (
+									<NativeSelectOption key={providerTemplate.id} value={providerTemplate.id}>
+										{providerTemplate.name}
+									</NativeSelectOption>
+								))}
+							</NativeSelect>
+							<FieldDescription id="connection-provider-description">
+								{template.notes} Switching updates only untouched endpoint fields.
+							</FieldDescription>
+						</Field>
+						<ConnectionProviderTemplateFeedback provider={field.state.value} updates={templateUpdates} />
+					</>
+				);
+			}}
+		</form.Field>
+	);
 }

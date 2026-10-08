@@ -8,53 +8,53 @@ import type { S3PresignHost } from "./s3PresignOperations.js";
 import type { S3PreviewOperationsHost } from "./s3PreviewOperations.js";
 
 export function createHeadObjectHost(ctx: S3AdapterHostContext): S3HeadObjectHost {
-  return {
-    bundle: ctx.bundle,
-    runSdk: ctx.runSdk,
-    bucketVersioning: ctx.bucketVersioning,
-    getTags: ctx.getTags,
-  };
+	return {
+		bundle: ctx.bundle,
+		runSdk: ctx.runSdk,
+		bucketVersioning: ctx.bucketVersioning,
+		getTags: ctx.getTags,
+	};
 }
 
 export function createPreviewOperationsHost(ctx: S3AdapterHostContext): S3PreviewOperationsHost {
-  return {
-    bundle: ctx.bundle,
-    runSdk: ctx.runSdk,
-    headObject: ctx.headObject,
-  };
+	return {
+		bundle: ctx.bundle,
+		runSdk: ctx.runSdk,
+		headObject: ctx.headObject,
+	};
 }
 
 export function createDirectJumpHost(ctx: S3AdapterHostContext): S3DirectJumpHost {
-  return {
-    listPrefix: ctx.listPrefix,
-    headObject: ctx.headObject,
-  };
+	return {
+		listPrefix: ctx.listPrefix,
+		headObject: ctx.headObject,
+	};
 }
 
 export function createPresignHost(ctx: S3AdapterHostContext): S3PresignHost {
-  return {
-    bundle: ctx.bundle,
-  };
+	return {
+		bundle: ctx.bundle,
+	};
 }
 
 export function createObjectDataHost(ctx: S3AdapterHostContext): S3ObjectDataHost {
-  return {
-    bundle: ctx.bundle,
-    runSdk: ctx.runSdk,
-  };
+	return {
+		bundle: ctx.bundle,
+		runSdk: ctx.runSdk,
+	};
 }
 
 export function createObjectCopyHost(ctx: S3AdapterHostContext): S3ObjectCopyHost {
-  return {
-    bundle: ctx.bundle,
-    runSdk: ctx.runSdk,
-    multipartCopyThresholdBytes: ctx.multipartCopyThresholdBytes,
-  };
+	return {
+		bundle: ctx.bundle,
+		runSdk: ctx.runSdk,
+		multipartCopyThresholdBytes: ctx.multipartCopyThresholdBytes,
+	};
 }
 
 export function createObjectMetadataHost(ctx: S3AdapterHostContext): S3ObjectMetadataHost {
-  return {
-    bundle: ctx.bundle,
-    runSdk: ctx.runSdk,
-  };
+	return {
+		bundle: ctx.bundle,
+		runSdk: ctx.runSdk,
+	};
 }

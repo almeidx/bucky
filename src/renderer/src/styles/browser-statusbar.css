@@ -1,16 +1,16 @@
 .statusbar {
-  min-width: 0;
+	min-width: 0;
 }
 
 .statusbar-content {
-  min-width: 0;
-  justify-content: space-between;
+	min-width: 0;
+	justify-content: space-between;
 }
 
 .statusbar-group {
-  flex: 1 1 auto;
+	flex: 1 1 auto;
 }
 
 .statusbar-context {
-  flex: 0 1 auto;
+	flex: 0 1 auto;
 }

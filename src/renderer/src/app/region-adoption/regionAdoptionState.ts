@@ -1,60 +1,48 @@
 import type { AppState, BrowseTabState } from "../../../../shared/types.js";
-import type { DialogSource } from "../../state/dialogSources.js";
-import type { DialogState } from "../../state/dialogStore.js";
-import type { ObjectPageState } from "../../state/objectPageStore.js";
 import { isActiveDialogSource } from "../../state/dialogSourceActiveGuards.js";
 import { dialogSourceFromTab } from "../../state/dialogSourceFactories.js";
+import type { DialogSource } from "../../state/dialogSources.js";
 import { isActiveDialogSourceInState } from "../../state/dialogSourceStateGuards.js";
-export {
-  type RegionAdoptionPromptOptions,
-  regionAdoptionPromptState,
-} from "./regionAdoptionPromptState.js";
+import type { DialogState } from "../../state/dialogStore.js";
+import type { ObjectPageState } from "../../state/objectPageStore.js";
+export { type RegionAdoptionPromptOptions, regionAdoptionPromptState } from "./regionAdoptionPromptState.js";
 
 export interface RegionAdoptionRetryTarget {
-  retryPath?: string;
-  retryTab: BrowseTabState;
-  source: DialogSource;
+	retryPath?: string;
+	retryTab: BrowseTabState;
+	source: DialogSource;
 }
 
 export function isStaleRegionAdoptionDialog(
-  regionDialog: Extract<DialogState, { kind: "region-mismatch" }>,
-  activeTab?: BrowseTabState,
+	regionDialog: Extract<DialogState, { kind: "region-mismatch" }>,
+	activeTab?: BrowseTabState,
 ): boolean {
-  const retrySource = dialogSourceFromTab(regionDialog.retryTab);
-  return Boolean(retrySource && !isActiveDialogSource(activeTab, retrySource));
+	const retrySource = dialogSourceFromTab(regionDialog.retryTab);
+	return Boolean(retrySource && !isActiveDialogSource(activeTab, retrySource));
 }
 
 export function regionAdoptionRetryTarget(
-  regionDialog: Extract<DialogState, { kind: "region-mismatch" }>,
-  activeTab: BrowseTabState | undefined,
-  state: AppState,
+	regionDialog: Extract<DialogState, { kind: "region-mismatch" }>,
+	activeTab: BrowseTabState | undefined,
+	state: AppState,
 ): RegionAdoptionRetryTarget | undefined {
-  const retryTab = regionDialog.retryTab;
-  const source = dialogSourceFromTab(retryTab);
-  if (
-    !retryTab ||
-    !source ||
-    !isActiveDialogSource(activeTab, source) ||
-    !isActiveDialogSourceInState(state, source)
-  ) {
-    return undefined;
-  }
-  return { retryPath: regionDialog.retryPath, retryTab, source };
+	const retryTab = regionDialog.retryTab;
+	const source = dialogSourceFromTab(retryTab);
+	if (!retryTab || !source || !isActiveDialogSource(activeTab, source) || !isActiveDialogSourceInState(state, source)) {
+		return undefined;
+	}
+	return { retryPath: regionDialog.retryPath, retryTab, source };
 }
 
-export const STALE_REGION_ADOPTION_STATUS =
-  "The original location changed, so the request was not retried.";
+export const STALE_REGION_ADOPTION_STATUS = "The original location changed, so the request was not retried.";
 
-export function regionAdoptionSaveFailureObjectPage(
-  current: ObjectPageState,
-  message: string,
-): ObjectPageState {
-  return {
-    ...current,
-    status: `Bucket region save failed: ${message}`,
-  };
+export function regionAdoptionSaveFailureObjectPage(current: ObjectPageState, message: string): ObjectPageState {
+	return {
+		...current,
+		status: `Bucket region save failed: ${message}`,
+	};
 }
 
 export function staleRegionAdoptionObjectPage(current: ObjectPageState): ObjectPageState {
-  return { ...current, status: STALE_REGION_ADOPTION_STATUS };
+	return { ...current, status: STALE_REGION_ADOPTION_STATUS };
 }

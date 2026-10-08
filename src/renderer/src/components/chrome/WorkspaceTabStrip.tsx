@@ -2,8 +2,8 @@ import { Plus, X } from "lucide-react";
 import { type MouseEvent, type ReactElement, useLayoutEffect, useRef, useState } from "react";
 import type { BrowseTabState } from "../../../../shared/types.js";
 import { paletteActionShortcut } from "../../commands/paletteActionPresentation.js";
-import { Button } from "../ui/button.js";
 import { ButtonGroup } from "../ui/button-group.js";
+import { Button } from "../ui/button.js";
 import { ScrollArea } from "../ui/scroll-area.js";
 import { Spinner } from "../ui/spinner.js";
 import { TabsList, TabsTrigger } from "../ui/tabs.js";
@@ -17,264 +17,252 @@ import type { WorkspaceTabStripProps } from "./workspaceTopBarTypes.js";
 // highlight and swallows the next arrow-key press. Deferring one microtask
 // lands the focus after the index commit but still before paint.
 function scheduleTriggerFocusTask(task: () => void): () => void {
-  let cancelled = false;
-  queueMicrotask(() => {
-    if (!cancelled) {
-      task();
-    }
-  });
-  return () => {
-    cancelled = true;
-  };
+	let cancelled = false;
+	queueMicrotask(() => {
+		if (!cancelled) {
+			task();
+		}
+	});
+	return () => {
+		cancelled = true;
+	};
 }
 
 export function WorkspaceTabStrip({
-  activeTab,
-  activatingTabId,
-  creatingNewTab,
-  tabs,
-  onCloseTab,
-  onCloseTabAuxClick,
-  onNewTab,
+	activeTab,
+	activatingTabId,
+	creatingNewTab,
+	tabs,
+	onCloseTab,
+	onCloseTabAuxClick,
+	onNewTab,
 }: WorkspaceTabStripProps): ReactElement {
-  const tabItems = buildWorkspaceTabStripModel(tabs);
-  const newTabShortcut = paletteActionShortcut("new-tab", navigator.platform);
-  const newTabAriaShortcut = /Mac|iPhone|iPad/u.test(navigator.platform) ? "Meta+T" : "Control+T";
-  const [pendingCloseTabIds, setPendingCloseTabIds] = useState<ReadonlySet<BrowseTabState["id"]>>(
-    () => new Set(),
-  );
-  const newTabButtonRef = useRef<HTMLButtonElement>(null);
-  const previousActiveTabIdRef = useRef(activeTab?.id);
-  const initialFocusRestoredRef = useRef(false);
-  const previousTabIdsRef = useRef(new Set(tabs.map((tab) => tab.id)));
-  const tabTriggerRefs = useRef(new Map<BrowseTabState["id"], HTMLButtonElement>());
-  const pendingCloseFocusRef = useRef<
-    { button: HTMLButtonElement; tabId: BrowseTabState["id"] } | undefined
-  >(undefined);
+	const tabItems = buildWorkspaceTabStripModel(tabs);
+	const newTabShortcut = paletteActionShortcut("new-tab", navigator.platform);
+	const newTabAriaShortcut = /Mac|iPhone|iPad/u.test(navigator.platform) ? "Meta+T" : "Control+T";
+	const [pendingCloseTabIds, setPendingCloseTabIds] = useState<ReadonlySet<BrowseTabState["id"]>>(() => new Set());
+	const newTabButtonRef = useRef<HTMLButtonElement>(null);
+	const previousActiveTabIdRef = useRef(activeTab?.id);
+	const initialFocusRestoredRef = useRef(false);
+	const previousTabIdsRef = useRef(new Set(tabs.map((tab) => tab.id)));
+	const tabTriggerRefs = useRef(new Map<BrowseTabState["id"], HTMLButtonElement>());
+	const pendingCloseFocusRef = useRef<{ button: HTMLButtonElement; tabId: BrowseTabState["id"] } | undefined>(
+		undefined,
+	);
 
-  useLayoutEffect(() => {
-    const previousActiveTabId = previousActiveTabIdRef.current;
-    previousActiveTabIdRef.current = activeTab?.id;
-    if (!previousActiveTabId || tabs.some((tab) => tab.id === previousActiveTabId)) {
-      return;
-    }
-    if (activeTab) {
-      tabTriggerRefs.current.get(activeTab.id)?.scrollIntoView({
-        block: "nearest",
-        inline: "nearest",
-      });
-    }
-  }, [activeTab, tabs]);
+	useLayoutEffect(() => {
+		const previousActiveTabId = previousActiveTabIdRef.current;
+		previousActiveTabIdRef.current = activeTab?.id;
+		if (!previousActiveTabId || tabs.some((tab) => tab.id === previousActiveTabId)) {
+			return;
+		}
+		if (activeTab) {
+			tabTriggerRefs.current.get(activeTab.id)?.scrollIntoView({
+				block: "nearest",
+				inline: "nearest",
+			});
+		}
+	}, [activeTab, tabs]);
 
-  useLayoutEffect(() => {
-    if (initialFocusRestoredRef.current || !activeTab) {
-      return;
-    }
-    const hasRestoredSelection =
-      activeTab.selectedKeys.length > 0 || (activeTab.selectedRowIds?.length ?? 0) > 0;
-    if (activeTab.loaded || !activeTab.connectionId || !activeTab.bucket || !hasRestoredSelection) {
-      initialFocusRestoredRef.current = true;
-      return;
-    }
-    const activeTrigger = tabTriggerRefs.current.get(activeTab.id);
-    if (!activeTrigger) {
-      return;
-    }
-    initialFocusRestoredRef.current = true;
-    return scheduleTriggerFocusTask(() => {
-      if (activeTrigger.isConnected && document.activeElement === document.body) {
-        activeTrigger.focus();
-      }
-    });
-  }, [activeTab, tabs]);
+	useLayoutEffect(() => {
+		if (initialFocusRestoredRef.current || !activeTab) {
+			return;
+		}
+		const hasRestoredSelection = activeTab.selectedKeys.length > 0 || (activeTab.selectedRowIds?.length ?? 0) > 0;
+		if (activeTab.loaded || !activeTab.connectionId || !activeTab.bucket || !hasRestoredSelection) {
+			initialFocusRestoredRef.current = true;
+			return;
+		}
+		const activeTrigger = tabTriggerRefs.current.get(activeTab.id);
+		if (!activeTrigger) {
+			return;
+		}
+		initialFocusRestoredRef.current = true;
+		return scheduleTriggerFocusTask(() => {
+			if (activeTrigger.isConnected && document.activeElement === document.body) {
+				activeTrigger.focus();
+			}
+		});
+	}, [activeTab, tabs]);
 
-  useLayoutEffect(() => {
-    const previousTabIds = previousTabIdsRef.current;
-    previousTabIdsRef.current = new Set(tabs.map((tab) => tab.id));
-    if (!activeTab || previousTabIds.has(activeTab.id)) {
-      return;
-    }
+	useLayoutEffect(() => {
+		const previousTabIds = previousTabIdsRef.current;
+		previousTabIdsRef.current = new Set(tabs.map((tab) => tab.id));
+		if (!activeTab || previousTabIds.has(activeTab.id)) {
+			return;
+		}
 
-    const activeTrigger = tabTriggerRefs.current.get(activeTab.id);
-    if (!activeTrigger) {
-      return;
-    }
-    activeTrigger.scrollIntoView({ block: "nearest", inline: "nearest" });
-    if (activeTab.connectionId || activeTab.bucket) {
-      return;
-    }
-    const focusAndReveal = (): void => {
-      if (!activeTrigger.isConnected) {
-        return;
-      }
-      activeTrigger.focus();
-      activeTrigger.scrollIntoView({ block: "nearest", inline: "nearest" });
-    };
+		const activeTrigger = tabTriggerRefs.current.get(activeTab.id);
+		if (!activeTrigger) {
+			return;
+		}
+		activeTrigger.scrollIntoView({ block: "nearest", inline: "nearest" });
+		if (activeTab.connectionId || activeTab.bucket) {
+			return;
+		}
+		const focusAndReveal = (): void => {
+			if (!activeTrigger.isConnected) {
+				return;
+			}
+			activeTrigger.focus();
+			activeTrigger.scrollIntoView({ block: "nearest", inline: "nearest" });
+		};
 
-    const cancelFocusTask = scheduleTriggerFocusTask(focusAndReveal);
-    const animationFrame = window.requestAnimationFrame(() => {
-      focusAndReveal();
-    });
-    return () => {
-      cancelFocusTask();
-      window.cancelAnimationFrame(animationFrame);
-    };
-  }, [activeTab, tabs]);
+		const cancelFocusTask = scheduleTriggerFocusTask(focusAndReveal);
+		const animationFrame = window.requestAnimationFrame(() => {
+			focusAndReveal();
+		});
+		return () => {
+			cancelFocusTask();
+			window.cancelAnimationFrame(animationFrame);
+		};
+	}, [activeTab, tabs]);
 
-  useLayoutEffect(() => {
-    const pending = pendingCloseFocusRef.current;
-    if (!pending || tabs.some((tab) => tab.id === pending.tabId)) {
-      return;
-    }
+	useLayoutEffect(() => {
+		const pending = pendingCloseFocusRef.current;
+		if (!pending || tabs.some((tab) => tab.id === pending.tabId)) {
+			return;
+		}
 
-    const activeTrigger = activeTab ? tabTriggerRefs.current.get(activeTab.id) : undefined;
-    const focusTarget = activeTrigger ?? (tabs.length === 0 ? newTabButtonRef.current : undefined);
-    if (!focusTarget) {
-      return;
-    }
+		const activeTrigger = activeTab ? tabTriggerRefs.current.get(activeTab.id) : undefined;
+		const focusTarget = activeTrigger ?? (tabs.length === 0 ? newTabButtonRef.current : undefined);
+		if (!focusTarget) {
+			return;
+		}
 
-    pendingCloseFocusRef.current = undefined;
-    return scheduleTriggerFocusTask(() => {
-      if (!focusTarget.isConnected) {
-        return;
-      }
-      if (document.activeElement === pending.button || document.activeElement === document.body) {
-        focusTarget.focus();
-      }
-    });
-  }, [activeTab, tabs]);
+		pendingCloseFocusRef.current = undefined;
+		return scheduleTriggerFocusTask(() => {
+			if (!focusTarget.isConnected) {
+				return;
+			}
+			if (document.activeElement === pending.button || document.activeElement === document.body) {
+				focusTarget.focus();
+			}
+		});
+	}, [activeTab, tabs]);
 
-  function closeTab(tab: BrowseTabState, event: MouseEvent<HTMLButtonElement>): void {
-    if (pendingCloseTabIds.has(tab.id)) {
-      return;
-    }
-    const button = event.currentTarget;
-    const restoreFocus = document.activeElement === button;
-    if (restoreFocus) {
-      pendingCloseFocusRef.current = { button, tabId: tab.id };
-    }
-    setPendingCloseTabIds((current) => new Set(current).add(tab.id));
+	function closeTab(tab: BrowseTabState, event: MouseEvent<HTMLButtonElement>): void {
+		if (pendingCloseTabIds.has(tab.id)) {
+			return;
+		}
+		const button = event.currentTarget;
+		const restoreFocus = document.activeElement === button;
+		if (restoreFocus) {
+			pendingCloseFocusRef.current = { button, tabId: tab.id };
+		}
+		setPendingCloseTabIds((current) => new Set(current).add(tab.id));
 
-    void onCloseTab(tab).finally(() => {
-      setPendingCloseTabIds((current) => {
-        const next = new Set(current);
-        next.delete(tab.id);
-        return next;
-      });
-      if (!restoreFocus) {
-        return;
-      }
-      window.setTimeout(() => {
-        const pending = pendingCloseFocusRef.current;
-        if (pending?.tabId === tab.id && button.isConnected) {
-          pendingCloseFocusRef.current = undefined;
-          if (document.activeElement === button || document.activeElement === document.body) {
-            button.focus();
-          }
-        }
-      }, 0);
-    });
-  }
+		void onCloseTab(tab).finally(() => {
+			setPendingCloseTabIds((current) => {
+				const next = new Set(current);
+				next.delete(tab.id);
+				return next;
+			});
+			if (!restoreFocus) {
+				return;
+			}
+			window.setTimeout(() => {
+				const pending = pendingCloseFocusRef.current;
+				if (pending?.tabId === tab.id && button.isConnected) {
+					pendingCloseFocusRef.current = undefined;
+					if (document.activeElement === button || document.activeElement === document.body) {
+						button.focus();
+					}
+				}
+			}, 0);
+		});
+	}
 
-  return (
-    <div className="flex min-w-0 flex-1 items-center gap-1">
-      <ScrollArea className="min-w-0 shrink whitespace-nowrap" orientation="horizontal">
-        <TabsList activateOnFocus={false} className="min-w-max justify-start" variant="line">
-          {tabItems.map(({ accessibleIdentity, label, tab, tooltip }) => {
-            const activating = tab.id === activatingTabId;
-            const closePending = pendingCloseTabIds.has(tab.id);
-            return (
-              <ButtonGroup
-                aria-label={`${accessibleIdentity} tab controls`}
-                className="min-w-[118px] max-w-[220px] flex-none"
-                key={tab.id}
-                onAuxClick={(event) => onCloseTabAuxClick(tab, event)}
-              >
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <TabsTrigger
-                        aria-busy={activating || undefined}
-                        aria-label={`Activate tab ${accessibleIdentity}`}
-                        className="min-w-0 flex-1 overflow-hidden"
-                        ref={(element) => {
-                          if (element) {
-                            tabTriggerRefs.current.set(tab.id, element);
-                          } else {
-                            tabTriggerRefs.current.delete(tab.id);
-                          }
-                        }}
-                        value={tab.id}
-                      />
-                    }
-                  >
-                    {activating && (
-                      <Spinner
-                        aria-label={`Activating tab ${accessibleIdentity}`}
-                        data-icon="inline-start"
-                      />
-                    )}
-                    <span className="truncate">{label}</span>
-                  </TooltipTrigger>
-                  <TooltipContent>{activating ? `Activating ${tooltip}` : tooltip}</TooltipContent>
-                </Tooltip>
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Button
-                        aria-busy={closePending || undefined}
-                        aria-label={`${closePending ? "Closing" : "Close"} tab ${accessibleIdentity}`}
-                        disabled={closePending}
-                        onClick={(event) => closeTab(tab, event)}
-                        size="icon-sm"
-                        tabIndex={tab.id === activeTab?.id ? 0 : -1}
-                        type="button"
-                        variant="ghost"
-                      />
-                    }
-                  >
-                    {closePending ? (
-                      <Spinner data-icon="inline-start" />
-                    ) : (
-                      <X data-icon="inline-start" />
-                    )}
-                  </TooltipTrigger>
-                  <TooltipContent>{closePending ? "Closing tab…" : "Close tab"}</TooltipContent>
-                </Tooltip>
-              </ButtonGroup>
-            );
-          })}
-        </TabsList>
-      </ScrollArea>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              aria-label="New tab"
-              aria-busy={creatingNewTab || undefined}
-              aria-description="Creates and activates an empty workspace tab."
-              aria-keyshortcuts={newTabAriaShortcut}
-              className="flex-none"
-              disabled={creatingNewTab}
-              onClick={onNewTab}
-              ref={newTabButtonRef}
-              size="sm"
-              type="button"
-              variant="outline"
-            />
-          }
-        >
-          {creatingNewTab ? (
-            <Spinner aria-label="Creating new tab" data-icon="inline-start" />
-          ) : (
-            <Plus data-icon="inline-start" />
-          )}
-          <span className="hidden xl:inline">{creatingNewTab ? "Creating…" : "New tab"}</span>
-        </TooltipTrigger>
-        <TooltipContent>
-          {creatingNewTab ? "Creating new tab…" : `New tab · ${newTabShortcut}`}
-        </TooltipContent>
-      </Tooltip>
-    </div>
-  );
+	return (
+		<div className="flex min-w-0 flex-1 items-center gap-1">
+			<ScrollArea className="min-w-0 shrink whitespace-nowrap" orientation="horizontal">
+				<TabsList activateOnFocus={false} className="min-w-max justify-start" variant="line">
+					{tabItems.map(({ accessibleIdentity, label, tab, tooltip }) => {
+						const activating = tab.id === activatingTabId;
+						const closePending = pendingCloseTabIds.has(tab.id);
+						return (
+							<ButtonGroup
+								aria-label={`${accessibleIdentity} tab controls`}
+								className="min-w-[118px] max-w-[220px] flex-none"
+								key={tab.id}
+								onAuxClick={(event) => onCloseTabAuxClick(tab, event)}
+							>
+								<Tooltip>
+									<TooltipTrigger
+										render={
+											<TabsTrigger
+												aria-busy={activating || undefined}
+												aria-label={`Activate tab ${accessibleIdentity}`}
+												className="min-w-0 flex-1 overflow-hidden"
+												ref={(element) => {
+													if (element) {
+														tabTriggerRefs.current.set(tab.id, element);
+													} else {
+														tabTriggerRefs.current.delete(tab.id);
+													}
+												}}
+												value={tab.id}
+											/>
+										}
+									>
+										{activating && (
+											<Spinner aria-label={`Activating tab ${accessibleIdentity}`} data-icon="inline-start" />
+										)}
+										<span className="truncate">{label}</span>
+									</TooltipTrigger>
+									<TooltipContent>{activating ? `Activating ${tooltip}` : tooltip}</TooltipContent>
+								</Tooltip>
+								<Tooltip>
+									<TooltipTrigger
+										render={
+											<Button
+												aria-busy={closePending || undefined}
+												aria-label={`${closePending ? "Closing" : "Close"} tab ${accessibleIdentity}`}
+												disabled={closePending}
+												onClick={(event) => closeTab(tab, event)}
+												size="icon-sm"
+												tabIndex={tab.id === activeTab?.id ? 0 : -1}
+												type="button"
+												variant="ghost"
+											/>
+										}
+									>
+										{closePending ? <Spinner data-icon="inline-start" /> : <X data-icon="inline-start" />}
+									</TooltipTrigger>
+									<TooltipContent>{closePending ? "Closing tab…" : "Close tab"}</TooltipContent>
+								</Tooltip>
+							</ButtonGroup>
+						);
+					})}
+				</TabsList>
+			</ScrollArea>
+			<Tooltip>
+				<TooltipTrigger
+					render={
+						<Button
+							aria-label="New tab"
+							aria-busy={creatingNewTab || undefined}
+							aria-description="Creates and activates an empty workspace tab."
+							aria-keyshortcuts={newTabAriaShortcut}
+							className="flex-none"
+							disabled={creatingNewTab}
+							onClick={onNewTab}
+							ref={newTabButtonRef}
+							size="sm"
+							type="button"
+							variant="outline"
+						/>
+					}
+				>
+					{creatingNewTab ? (
+						<Spinner aria-label="Creating new tab" data-icon="inline-start" />
+					) : (
+						<Plus data-icon="inline-start" />
+					)}
+					<span className="hidden xl:inline">{creatingNewTab ? "Creating…" : "New tab"}</span>
+				</TooltipTrigger>
+				<TooltipContent>{creatingNewTab ? "Creating new tab…" : `New tab · ${newTabShortcut}`}</TooltipContent>
+			</Tooltip>
+		</div>
+	);
 }

@@ -1,20 +1,14 @@
 import { type ComponentProps, useRef, useState } from "react";
 import type { BuckyApi } from "../../../../preload/api.js";
-import type { AppShell } from "../../components/app/AppShell.js";
 import { buildAppShellProps } from "../../components/app/appRenderProps.js";
+import type { AppShell } from "../../components/app/AppShell.js";
 import { closeContextMenus } from "../../state/contextMenuStore.js";
 import { isDialogOpen } from "../../state/dialogStore.js";
 import { useRendererSnapshotReady } from "../../state/rendererSnapshotStore.js";
 import { useThemeModeSync } from "../../state/themeModeStore.js";
-import {
-  type BrowserRequestController,
-  useBrowserRequestController,
-} from "../browser/useBrowserRequestController.js";
-import {
-  type AppStoreLifecycle,
-  useAppStoreLifecycle,
-} from "../store-lifecycle/useAppStoreLifecycle.js";
+import { type BrowserRequestController, useBrowserRequestController } from "../browser/useBrowserRequestController.js";
 import type { AppInteractionEffectsOptions } from "../effects/appInteractionEffectTypes.js";
+import { type AppStoreLifecycle, useAppStoreLifecycle } from "../store-lifecycle/useAppStoreLifecycle.js";
 import type { AppControllerActionRefs } from "./appControllerActionTypes.js";
 import { useAppControllerActions } from "./useAppControllerActions.js";
 
@@ -24,93 +18,93 @@ type AppShellProps = ComponentProps<typeof AppShell>;
 // to be registered while the boot screen is up so snapshot-bound commands are
 // received and ignored rather than missed.
 type AppController = { interactionEffects: AppInteractionEffectsOptions } & (
-  | {
-      kind: "boot";
-      isRetrying: boolean;
-      onRetry(): void;
-    }
-  | {
-      kind: "ready";
-      shellProps: AppShellProps;
-    }
+	| {
+			kind: "boot";
+			isRetrying: boolean;
+			onRetry: () => void;
+	  }
+	| {
+			kind: "ready";
+			shellProps: AppShellProps;
+	  }
 );
 
 export function useAppController(): AppController {
-  const api = getBuckyApi();
-  useThemeModeSync();
-  const controllerState = useAppControllerState();
-  const { interactionEffects, loadInitialSnapshot, shellActions } = useAppControllerActions({
-    api,
-    browserRequests: controllerState.browserRequests,
-    refs: controllerState.refs,
-    store: controllerState.store,
-  });
-  const retryInFlightRef = useRef(false);
-  const [isRetrying, setIsRetrying] = useState(false);
+	const api = getBuckyApi();
+	useThemeModeSync();
+	const controllerState = useAppControllerState();
+	const { interactionEffects, loadInitialSnapshot, shellActions } = useAppControllerActions({
+		api,
+		browserRequests: controllerState.browserRequests,
+		refs: controllerState.refs,
+		store: controllerState.store,
+	});
+	const retryInFlightRef = useRef(false);
+	const [isRetrying, setIsRetrying] = useState(false);
 
-  function retryStartup(): void {
-    if (retryInFlightRef.current) {
-      return;
-    }
-    retryInFlightRef.current = true;
-    setIsRetrying(true);
-    void loadInitialSnapshot().finally(() => {
-      retryInFlightRef.current = false;
-      setIsRetrying(false);
-    });
-  }
+	function retryStartup(): void {
+		if (retryInFlightRef.current) {
+			return;
+		}
+		retryInFlightRef.current = true;
+		setIsRetrying(true);
+		void loadInitialSnapshot().finally(() => {
+			retryInFlightRef.current = false;
+			setIsRetrying(false);
+		});
+	}
 
-  if (!controllerState.ready) {
-    return { kind: "boot", interactionEffects, isRetrying, onRetry: retryStartup };
-  }
+	if (!controllerState.ready) {
+		return { kind: "boot", interactionEffects, isRetrying, onRetry: retryStartup };
+	}
 
-  return {
-    kind: "ready",
-    interactionEffects,
-    shellProps: buildAppShellProps({
-      refs: controllerState.refs,
-      actions: shellActions,
-    }),
-  };
+	return {
+		kind: "ready",
+		interactionEffects,
+		shellProps: buildAppShellProps({
+			refs: controllerState.refs,
+			actions: shellActions,
+		}),
+	};
 }
 
 interface AppControllerState {
-  browserRequests: BrowserRequestController;
-  ready: boolean;
-  refs: AppControllerActionRefs;
-  store: AppStoreLifecycle;
+	browserRequests: BrowserRequestController;
+	ready: boolean;
+	refs: AppControllerActionRefs;
+	store: AppStoreLifecycle;
 }
 
 export function useAppControllerState(): AppControllerState {
-  const ready = useRendererSnapshotReady();
-  const refs = useAppControllerRefs();
-  const store = useAppStoreLifecycle();
-  const browserRequests = useBrowserRequestController({
-    closeContextMenus,
-    dialogOpen: isDialogOpen,
-    setInspector: store.setInspector,
-    setPreview: store.setPreview,
-  });
-  return {
-    browserRequests,
-    ready,
-    refs,
-    store,
-  };
+	const ready = useRendererSnapshotReady();
+	const refs = useAppControllerRefs();
+	const store = useAppStoreLifecycle();
+	const browserRequests = useBrowserRequestController({
+		closeContextMenus,
+		dialogOpen: isDialogOpen,
+		setInspector: store.setInspector,
+		setPreview: store.setPreview,
+	});
+	return {
+		browserRequests,
+		ready,
+		refs,
+		store,
+	};
 }
 
 export function useAppControllerRefs(): AppControllerActionRefs {
-  const tableRef = useRef<HTMLDivElement>(null);
-  const pathInputRef = useRef<HTMLInputElement>(null);
-  const filterInputRef = useRef<HTMLInputElement>(null);
+	const tableRef = useRef<HTMLDivElement>(null);
+	const pathInputRef = useRef<HTMLInputElement>(null);
+	const filterInputRef = useRef<HTMLInputElement>(null);
 
-  return { filterInputRef, pathInputRef, tableRef };
+	return { filterInputRef, pathInputRef, tableRef };
 }
 
 export function getBuckyApi(): BuckyApi {
-  const api = window.bucky;
-  if (!api) {
-    throw new Error("Missing Bucky preload API.");
-  }
-  return api;
+	const api = window.bucky;
+	if (!api) {
+		throw new Error("Missing Bucky preload API.");
+	}
+	return api;
 }

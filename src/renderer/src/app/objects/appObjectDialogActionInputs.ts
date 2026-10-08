@@ -9,43 +9,43 @@ type TagActionsOptions = Parameters<typeof useTagActions>[0];
 type MetadataActionsOptions = Parameters<typeof useMetadataActions>[0];
 
 export function buildOperationPresignOptions({
-  api,
-  setters,
-  snapshotActions,
+	api,
+	setters,
+	snapshotActions,
 }: AppObjectOperationActionsOptions): PresignActionsOptions {
-  return {
-    api,
-    latestActiveTab: snapshotActions.latestActiveTab,
-    latestDialog: getDialogState,
-    setDialog: setters.setDialog,
-    setObjectPage: setters.setObjectPage,
-  };
+	return {
+		api,
+		latestActiveTab: snapshotActions.latestActiveTab,
+		latestDialog: getDialogState,
+		setDialog: setters.setDialog,
+		setObjectPage: setters.setObjectPage,
+	};
 }
 
 export function buildOperationTagOptions({
-  api,
-  setters,
-  snapshotActions,
+	api,
+	setters,
+	snapshotActions,
 }: AppObjectOperationActionsOptions): TagActionsOptions {
-  return {
-    api,
-    latestActiveTab: snapshotActions.latestActiveTab,
-    latestDialog: getDialogState,
-    setDialog: setters.setDialog,
-    setObjectPage: setters.setObjectPage,
-  };
+	return {
+		api,
+		latestActiveTab: snapshotActions.latestActiveTab,
+		latestDialog: getDialogState,
+		setDialog: setters.setDialog,
+		setObjectPage: setters.setObjectPage,
+	};
 }
 
 export function buildOperationMetadataOptions({
-  api,
-  setters,
-  snapshotActions,
+	api,
+	setters,
+	snapshotActions,
 }: AppObjectOperationActionsOptions): MetadataActionsOptions {
-  return {
-    api,
-    latestActiveTab: snapshotActions.latestActiveTab,
-    latestDialog: getDialogState,
-    setDialog: setters.setDialog,
-    setObjectPage: setters.setObjectPage,
-  };
+	return {
+		api,
+		latestActiveTab: snapshotActions.latestActiveTab,
+		latestDialog: getDialogState,
+		setDialog: setters.setDialog,
+		setObjectPage: setters.setObjectPage,
+	};
 }

@@ -4,116 +4,116 @@ import type { DialogSource } from "../../../state/dialogSources.js";
 import { getActiveObjectSelection } from "../../../state/objectSelectionStoreSelectors.js";
 
 export interface InspectorPanelActionsOptions {
-  inspector(): HeadObjectDetails | undefined;
-  calculateFolderSize(rows: readonly ObjectRow[], source?: DialogSource): void | Promise<void>;
-  copyBucketName(): void | Promise<void>;
-  copyInspectorRawKey(): void | Promise<void>;
-  copyInspectorS3Uri(): void | Promise<void>;
-  copySelection(kind: "key" | "uri" | "public-url"): void | Promise<void>;
-  loadInspector(key: string): void | Promise<void>;
-  openMetadataDialog(key: string): void | Promise<void>;
-  openPresignDialog(key: string): void | Promise<void>;
-  openRenameDialog(): void;
-  openTagsDialog(key: string): void | Promise<void>;
-  previewObject(key: string): void | Promise<void>;
-  requestDelete(): void | Promise<void>;
-  requestDownload(): void | Promise<void>;
+	inspector: () => HeadObjectDetails | undefined;
+	calculateFolderSize: (rows: readonly ObjectRow[], source?: DialogSource) => void | Promise<void>;
+	copyBucketName: () => void | Promise<void>;
+	copyInspectorRawKey: () => void | Promise<void>;
+	copyInspectorS3Uri: () => void | Promise<void>;
+	copySelection: (kind: "key" | "uri" | "public-url") => void | Promise<void>;
+	loadInspector: (key: string) => void | Promise<void>;
+	openMetadataDialog: (key: string) => void | Promise<void>;
+	openPresignDialog: (key: string) => void | Promise<void>;
+	openRenameDialog: () => void;
+	openTagsDialog: (key: string) => void | Promise<void>;
+	previewObject: (key: string) => void | Promise<void>;
+	requestDelete: () => void | Promise<void>;
+	requestDownload: () => void | Promise<void>;
 }
 
 export interface InspectorPanelActions {
-  onCalculateSize(): void;
-  onCopyBucket(): void;
-  onCopyKeys(): void;
-  onCopyRawKey(): void;
-  onCopyPublicUrl(): void;
-  onCopyS3Uri(): void;
-  onCopyUris(): void;
-  onDelete(): void;
-  onDownload(): void;
-  onMetadata(): void;
-  onPresign(): void;
-  onPreview(): void;
-  onRename(): void;
-  onRetryDetails(key: string): void;
-  onTags(): void;
+	onCalculateSize: () => void;
+	onCopyBucket: () => void;
+	onCopyKeys: () => void;
+	onCopyRawKey: () => void;
+	onCopyPublicUrl: () => void;
+	onCopyS3Uri: () => void;
+	onCopyUris: () => void;
+	onDelete: () => void;
+	onDownload: () => void;
+	onMetadata: () => void;
+	onPresign: () => void;
+	onPreview: () => void;
+	onRename: () => void;
+	onRetryDetails: (key: string) => void;
+	onTags: () => void;
 }
 
 export function useInspectorPanelActions({
-  inspector,
-  calculateFolderSize,
-  copyBucketName,
-  copyInspectorRawKey,
-  copyInspectorS3Uri,
-  copySelection,
-  loadInspector,
-  openMetadataDialog,
-  openPresignDialog,
-  openRenameDialog,
-  openTagsDialog,
-  previewObject,
-  requestDelete,
-  requestDownload,
+	inspector,
+	calculateFolderSize,
+	copyBucketName,
+	copyInspectorRawKey,
+	copyInspectorS3Uri,
+	copySelection,
+	loadInspector,
+	openMetadataDialog,
+	openPresignDialog,
+	openRenameDialog,
+	openTagsDialog,
+	previewObject,
+	requestDelete,
+	requestDownload,
 }: InspectorPanelActionsOptions): InspectorPanelActions {
-  return {
-    onCalculateSize: () => {
-      const { activeTab, selectedRows } = getActiveObjectSelection();
-      const source = dialogSourceFromTab(activeTab);
-      if (source) {
-        void calculateFolderSize(selectedRows, source);
-      }
-    },
-    onCopyBucket: () => void copyBucketName(),
-    onCopyKeys: () => void copySelection("key"),
-    onCopyRawKey: () => {
-      if (inspector()) {
-        void copyInspectorRawKey();
-      }
-    },
-    onCopyPublicUrl: () => {
-      const details = inspector();
-      const { activeTab, selectedRows } = getActiveObjectSelection();
-      if (
-        details &&
-        activeTab?.bucket === details.bucket &&
-        selectedRows.length === 1 &&
-        selectedRows[0]?.key === details.key
-      ) {
-        void copySelection("public-url");
-      }
-    },
-    onCopyS3Uri: () => {
-      if (inspector()) {
-        void copyInspectorS3Uri();
-      }
-    },
-    onCopyUris: () => void copySelection("uri"),
-    onDelete: () => void requestDelete(),
-    onDownload: () => void requestDownload(),
-    onMetadata: () => {
-      const details = inspector();
-      if (details) {
-        void openMetadataDialog(details.key);
-      }
-    },
-    onPresign: () => {
-      const details = inspector();
-      if (details) {
-        void openPresignDialog(details.key);
-      }
-    },
-    onPreview: () => {
-      const details = inspector();
-      if (details) {
-        void previewObject(details.key);
-      }
-    },
-    onRename: () => openRenameDialog(),
-    onRetryDetails: (key) => void loadInspector(key),
-    onTags: () => {
-      const details = inspector();
-      if (details) {
-        void openTagsDialog(details.key);
-      }
-    },
-  };
+	return {
+		onCalculateSize: () => {
+			const { activeTab, selectedRows } = getActiveObjectSelection();
+			const source = dialogSourceFromTab(activeTab);
+			if (source) {
+				void calculateFolderSize(selectedRows, source);
+			}
+		},
+		onCopyBucket: () => void copyBucketName(),
+		onCopyKeys: () => void copySelection("key"),
+		onCopyRawKey: () => {
+			if (inspector()) {
+				void copyInspectorRawKey();
+			}
+		},
+		onCopyPublicUrl: () => {
+			const details = inspector();
+			const { activeTab, selectedRows } = getActiveObjectSelection();
+			if (
+				details &&
+				activeTab?.bucket === details.bucket &&
+				selectedRows.length === 1 &&
+				selectedRows[0]?.key === details.key
+			) {
+				void copySelection("public-url");
+			}
+		},
+		onCopyS3Uri: () => {
+			if (inspector()) {
+				void copyInspectorS3Uri();
+			}
+		},
+		onCopyUris: () => void copySelection("uri"),
+		onDelete: () => void requestDelete(),
+		onDownload: () => void requestDownload(),
+		onMetadata: () => {
+			const details = inspector();
+			if (details) {
+				void openMetadataDialog(details.key);
+			}
+		},
+		onPresign: () => {
+			const details = inspector();
+			if (details) {
+				void openPresignDialog(details.key);
+			}
+		},
+		onPreview: () => {
+			const details = inspector();
+			if (details) {
+				void previewObject(details.key);
+			}
+		},
+		onRename: () => openRenameDialog(),
+		onRetryDetails: (key) => void loadInspector(key),
+		onTags: () => {
+			const details = inspector();
+			if (details) {
+				void openTagsDialog(details.key);
+			}
+		},
+	};
 }

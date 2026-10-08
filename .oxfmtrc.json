@@ -1,5 +1,8 @@
 {
-  "$schema": "./node_modules/oxfmt/configuration_schema.json",
-  "lineWidth": 100,
-  "ignorePatterns": ["dist", "release", "node_modules", "coverage", ".agents"]
+	"$schema": "./node_modules/oxfmt/configuration_schema.json",
+	"useTabs": true,
+	"printWidth": 120,
+	"sortImports": { "newlinesBetween": false },
+	"sortPackageJson": { "sortScripts": true },
+	"ignorePatterns": ["dist", "release", "node_modules", "coverage", ".agents"]
 }

@@ -1,105 +1,95 @@
 import type { ReactElement } from "react";
 import type { LoadDialogState, TransferDialogState } from "../../state/dialogState.js";
 import { ConnectionScopedDialogContent } from "./ConnectionScopedDialogContent.js";
-import {
-  DownloadDialogAdapter,
-  RowCeilingDialogAdapter,
-  UploadDialogAdapter,
-} from "./DialogContentAdapters.js";
+import { DownloadDialogAdapter, RowCeilingDialogAdapter, UploadDialogAdapter } from "./DialogContentAdapters.js";
+import { assertNever } from "./dialogContentExhaustive.js";
 import type {
-  ActiveDialogState,
-  DialogRendererContentProps,
-  LoadDialogContentProps as LoadDialogActions,
-  TransferDialogContentProps as TransferDialogActions,
+	ActiveDialogState,
+	DialogRendererContentProps,
+	LoadDialogContentProps as LoadDialogActions,
+	TransferDialogContentProps as TransferDialogActions,
 } from "./DialogRenderer.types.js";
 import { LoadAllDialog } from "./LoadAllDialog.js";
 import { ObjectDialogContent } from "./ObjectDialogContent.js";
-import { assertNever } from "./dialogContentExhaustive.js";
 
 interface DialogContentProps {
-  dialog: ActiveDialogState;
-  props: DialogRendererContentProps;
+	dialog: ActiveDialogState;
+	props: DialogRendererContentProps;
 }
 
 export function DialogContent({ dialog, props }: DialogContentProps): ReactElement {
-  switch (dialog.kind) {
-    case "connection":
-    case "confirm-remove-connection":
-    case "confirm-delete-bucket":
-    case "manual-bucket":
-    case "region-mismatch":
-      return <ConnectionScopedDialogContent dialog={dialog} props={props} />;
-    case "download":
-    case "upload":
-      return <TransferDialogContent dialog={dialog} props={props} />;
-    case "load-all":
-    case "row-ceiling":
-      return <LoadDialogContent dialog={dialog} props={props} />;
-    case "confirm-delete":
-    case "create-object":
-    case "rename":
-    case "tags":
-    case "metadata":
-    case "presign":
-      return <ObjectDialogContent dialog={dialog} props={props} />;
-  }
-  return assertNever(dialog);
+	switch (dialog.kind) {
+		case "connection":
+		case "confirm-remove-connection":
+		case "confirm-delete-bucket":
+		case "manual-bucket":
+		case "region-mismatch":
+			return <ConnectionScopedDialogContent dialog={dialog} props={props} />;
+		case "download":
+		case "upload":
+			return <TransferDialogContent dialog={dialog} props={props} />;
+		case "load-all":
+		case "row-ceiling":
+			return <LoadDialogContent dialog={dialog} props={props} />;
+		case "confirm-delete":
+		case "create-object":
+		case "rename":
+		case "tags":
+		case "metadata":
+		case "presign":
+			return <ObjectDialogContent dialog={dialog} props={props} />;
+	}
+	return assertNever(dialog);
 }
 
 interface LoadDialogContentProps {
-  dialog: LoadDialogState;
-  props: LoadDialogActions;
+	dialog: LoadDialogState;
+	props: LoadDialogActions;
 }
 
 function LoadDialogContent({ dialog, props }: LoadDialogContentProps): ReactElement {
-  switch (dialog.kind) {
-    case "load-all":
-      return (
-        <LoadAllDialog
-          estimateMessage={dialog.estimate.message}
-          filterText={dialog.filterText}
-          reason={dialog.reason}
-          confirmLoadAll={props.confirmLoadAll}
-        />
-      );
-    case "row-ceiling":
-      return (
-        <RowCeilingDialogAdapter
-          dialog={dialog}
-          setDialog={props.setDialog}
-          confirmRowSoftCeiling={props.confirmRowSoftCeiling}
-        />
-      );
-  }
-  return assertNever(dialog);
+	switch (dialog.kind) {
+		case "load-all":
+			return (
+				<LoadAllDialog
+					estimateMessage={dialog.estimate.message}
+					filterText={dialog.filterText}
+					reason={dialog.reason}
+					confirmLoadAll={props.confirmLoadAll}
+				/>
+			);
+		case "row-ceiling":
+			return (
+				<RowCeilingDialogAdapter
+					dialog={dialog}
+					setDialog={props.setDialog}
+					confirmRowSoftCeiling={props.confirmRowSoftCeiling}
+				/>
+			);
+	}
+	return assertNever(dialog);
 }
 
 interface TransferDialogContentProps {
-  dialog: TransferDialogState;
-  props: TransferDialogActions;
+	dialog: TransferDialogState;
+	props: TransferDialogActions;
 }
 
 function TransferDialogContent({ dialog, props }: TransferDialogContentProps): ReactElement {
-  const { setDialog } = props;
-  switch (dialog.kind) {
-    case "download":
-      return (
-        <DownloadDialogAdapter
-          dialog={dialog}
-          setDialog={setDialog}
-          chooseDownloadDestination={props.chooseDownloadDestination}
-          chooseDownloadFileDestination={props.chooseDownloadFileDestination}
-          confirmDownload={props.confirmDownload}
-        />
-      );
-    case "upload":
-      return (
-        <UploadDialogAdapter
-          dialog={dialog}
-          setDialog={setDialog}
-          confirmUpload={props.confirmUpload}
-        />
-      );
-  }
-  return assertNever(dialog);
+	const { setDialog } = props;
+	switch (dialog.kind) {
+		case "download":
+			return (
+				<DownloadDialogAdapter
+					dialog={dialog}
+					setDialog={setDialog}
+					chooseDownloadDestination={props.chooseDownloadDestination}
+					chooseDownloadFileDestination={props.chooseDownloadFileDestination}
+					confirmDownload={props.confirmDownload}
+				/>
+			);
+		case "upload":
+			return <UploadDialogAdapter dialog={dialog} setDialog={setDialog} confirmUpload={props.confirmUpload} />;
+	}
+	return assertNever(dialog);
 }

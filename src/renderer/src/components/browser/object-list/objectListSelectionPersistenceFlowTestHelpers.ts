@@ -3,14 +3,14 @@ export { manifestTableRow, objectTableRow } from "./objectListSelectionFlowTestH
 export const stateStoreUnavailableMessage = "State store unavailable.";
 
 export function captureUnhandledRejections() {
-  const unhandled: unknown[] = [];
-  const onUnhandled = (reason: unknown): void => {
-    unhandled.push(reason);
-  };
-  process.on("unhandledRejection", onUnhandled);
+	const unhandled: unknown[] = [];
+	const onUnhandled = (reason: unknown): void => {
+		unhandled.push(reason);
+	};
+	process.on("unhandledRejection", onUnhandled);
 
-  return {
-    stop: () => process.off("unhandledRejection", onUnhandled),
-    unhandled,
-  };
+	return {
+		stop: () => process.off("unhandledRejection", onUnhandled),
+		unhandled,
+	};
 }

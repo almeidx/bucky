@@ -3,245 +3,243 @@ import type { BrowseTabState, ConnectionId, TabId } from "../../../../shared/typ
 import { buildWorkspaceToolbarModel } from "./workspaceToolbarModel.js";
 
 const tab: BrowseTabState = {
-  bucket: "example-backups",
-  connectionId: "connection-1" as ConnectionId,
-  filterText: "manifest",
-  historyBack: [
-    { bucket: "example-backups", connectionId: "connection-1" as ConnectionId, prefix: "" },
-  ],
-  historyForward: [
-    {
-      bucket: "example-backups",
-      connectionId: "connection-1" as ConnectionId,
-      prefix: "archive/",
-    },
-  ],
-  id: "tab-1" as TabId,
-  loaded: true,
-  prefix: "logs/",
-  selectedKeys: [],
-  selectedRowIds: [],
+	bucket: "example-backups",
+	connectionId: "connection-1" as ConnectionId,
+	filterText: "manifest",
+	historyBack: [{ bucket: "example-backups", connectionId: "connection-1" as ConnectionId, prefix: "" }],
+	historyForward: [
+		{
+			bucket: "example-backups",
+			connectionId: "connection-1" as ConnectionId,
+			prefix: "archive/",
+		},
+	],
+	id: "tab-1" as TabId,
+	loaded: true,
+	prefix: "logs/",
+	selectedKeys: [],
+	selectedRowIds: [],
 };
 
 describe("workspaceToolbarModel", () => {
-  it("builds enabled toolbar controls from a loaded active tab", () => {
-    expect(
-      buildWorkspaceToolbarModel({
-        activeTab: tab,
-        inspectorOpen: true,
-        transferDrawerOpen: false,
-      }),
-    ).toEqual({
-      backButton: {
-        ariaLabel: "Back",
-        disabled: false,
-        tooltip: "Back to bucket root",
-      },
-      createButton: {
-        ariaLabel: "Create folder or text file",
-        disabled: false,
-        tooltip: "Create folder or text file",
-      },
-      filterText: "manifest",
-      forwardButton: {
-        ariaLabel: "Forward",
-        disabled: false,
-        tooltip: "Forward to archive/",
-      },
-      inspectorButton: {
-        ariaLabel: "Hide inspector",
-        disabled: false,
-        pressed: true,
-        tooltip: "Hide inspector",
-      },
-      pathContextKey: tab.id,
-      pathValue: "logs/",
-      refreshButton: {
-        ariaLabel: "Refresh objects",
-        busy: false,
-        cancelable: false,
-        disabled: false,
-        tooltip: "Refresh objects",
-      },
-      transferButton: {
-        ariaLabel: "Show activity",
-        disabled: false,
-        pressed: false,
-        tooltip: "Show activity",
-      },
-      upButton: {
-        ariaLabel: "Up one level",
-        disabled: false,
-        tooltip: "Up to bucket root",
-      },
-      uploadButton: {
-        ariaLabel: "Upload files or folders",
-        disabled: false,
-        tooltip: "Upload files or folders",
-      },
-    });
-  });
+	it("builds enabled toolbar controls from a loaded active tab", () => {
+		expect(
+			buildWorkspaceToolbarModel({
+				activeTab: tab,
+				inspectorOpen: true,
+				transferDrawerOpen: false,
+			}),
+		).toEqual({
+			backButton: {
+				ariaLabel: "Back",
+				disabled: false,
+				tooltip: "Back to bucket root",
+			},
+			createButton: {
+				ariaLabel: "Create folder or text file",
+				disabled: false,
+				tooltip: "Create folder or text file",
+			},
+			filterText: "manifest",
+			forwardButton: {
+				ariaLabel: "Forward",
+				disabled: false,
+				tooltip: "Forward to archive/",
+			},
+			inspectorButton: {
+				ariaLabel: "Hide inspector",
+				disabled: false,
+				pressed: true,
+				tooltip: "Hide inspector",
+			},
+			pathContextKey: tab.id,
+			pathValue: "logs/",
+			refreshButton: {
+				ariaLabel: "Refresh objects",
+				busy: false,
+				cancelable: false,
+				disabled: false,
+				tooltip: "Refresh objects",
+			},
+			transferButton: {
+				ariaLabel: "Show activity",
+				disabled: false,
+				pressed: false,
+				tooltip: "Show activity",
+			},
+			upButton: {
+				ariaLabel: "Up one level",
+				disabled: false,
+				tooltip: "Up to bucket root",
+			},
+			uploadButton: {
+				ariaLabel: "Upload files or folders",
+				disabled: false,
+				tooltip: "Upload files or folders",
+			},
+		});
+	});
 
-  it("builds disabled navigation and upload controls without a usable location", () => {
-    expect(
-      buildWorkspaceToolbarModel({
-        activeTab: { ...tab, bucket: undefined, historyBack: [], historyForward: [], prefix: "" },
-        inspectorOpen: false,
-        transferDrawerOpen: true,
-      }),
-    ).toMatchObject({
-      backButton: { disabled: true, tooltip: "No previous location" },
-      createButton: { disabled: true },
-      filterText: "manifest",
-      forwardButton: { disabled: true, tooltip: "No next location" },
-      inspectorButton: {
-        ariaLabel: "Show inspector",
-        pressed: false,
-        tooltip: "Show inspector",
-      },
-      pathValue: "",
-      transferButton: {
-        ariaLabel: "Hide activity",
-        pressed: true,
-        tooltip: "Hide activity",
-      },
-      upButton: {
-        ariaLabel: "Up one level",
-        disabled: true,
-        tooltip: "Choose a bucket first",
-      },
-      uploadButton: { disabled: true },
-    });
-  });
+	it("builds disabled navigation and upload controls without a usable location", () => {
+		expect(
+			buildWorkspaceToolbarModel({
+				activeTab: { ...tab, bucket: undefined, historyBack: [], historyForward: [], prefix: "" },
+				inspectorOpen: false,
+				transferDrawerOpen: true,
+			}),
+		).toMatchObject({
+			backButton: { disabled: true, tooltip: "No previous location" },
+			createButton: { disabled: true },
+			filterText: "manifest",
+			forwardButton: { disabled: true, tooltip: "No next location" },
+			inspectorButton: {
+				ariaLabel: "Show inspector",
+				pressed: false,
+				tooltip: "Show inspector",
+			},
+			pathValue: "",
+			transferButton: {
+				ariaLabel: "Hide activity",
+				pressed: true,
+				tooltip: "Hide activity",
+			},
+			upButton: {
+				ariaLabel: "Up one level",
+				disabled: true,
+				tooltip: "Choose a bucket first",
+			},
+			uploadButton: { disabled: true },
+		});
+	});
 
-  it("identifies cross-bucket history destinations with an S3 location", () => {
-    const model = buildWorkspaceToolbarModel({
-      activeTab: {
-        ...tab,
-        historyBack: [
-          {
-            bucket: "reports",
-            connectionId: "connection-1" as ConnectionId,
-            prefix: "archive/2025/",
-          },
-        ],
-      },
-      inspectorOpen: false,
-      transferDrawerOpen: false,
-    });
+	it("identifies cross-bucket history destinations with an S3 location", () => {
+		const model = buildWorkspaceToolbarModel({
+			activeTab: {
+				...tab,
+				historyBack: [
+					{
+						bucket: "reports",
+						connectionId: "connection-1" as ConnectionId,
+						prefix: "archive/2025/",
+					},
+				],
+			},
+			inspectorOpen: false,
+			transferDrawerOpen: false,
+		});
 
-    expect(model.backButton.tooltip).toBe("Back to s3://reports/archive/2025/");
-  });
+		expect(model.backButton.tooltip).toBe("Back to s3://reports/archive/2025/");
+	});
 
-  it("disables unusable history and keeps long destinations concise", () => {
-    const deepPrefix = `archive/${"segment/".repeat(12)}target/`;
-    const longPrefix = `archive/${"segment-".repeat(12)}target/`;
-    const model = buildWorkspaceToolbarModel({
-      activeTab: {
-        ...tab,
-        historyBack: [{ bucket: "reports", prefix: longPrefix }],
-        historyForward: [
-          {
-            bucket: "reports",
-            connectionId: "connection-1" as ConnectionId,
-            prefix: longPrefix,
-          },
-        ],
-        prefix: deepPrefix,
-      },
-      inspectorOpen: false,
-      transferDrawerOpen: false,
-    });
+	it("disables unusable history and keeps long destinations concise", () => {
+		const deepPrefix = `archive/${"segment/".repeat(12)}target/`;
+		const longPrefix = `archive/${"segment-".repeat(12)}target/`;
+		const model = buildWorkspaceToolbarModel({
+			activeTab: {
+				...tab,
+				historyBack: [{ bucket: "reports", prefix: longPrefix }],
+				historyForward: [
+					{
+						bucket: "reports",
+						connectionId: "connection-1" as ConnectionId,
+						prefix: longPrefix,
+					},
+				],
+				prefix: deepPrefix,
+			},
+			inspectorOpen: false,
+			transferDrawerOpen: false,
+		});
 
-    expect(model.backButton).toMatchObject({
-      disabled: true,
-      tooltip: "No previous location",
-    });
-    expect(model.forwardButton.tooltip).toMatch(/^Forward to s3:\/\/reports\/archive\/.+…/u);
-    expect(model.forwardButton.tooltip).toMatch(/segment-target\/$/u);
-    expect(model.forwardButton.tooltip.length).toBeLessThanOrEqual(75);
-    expect(model.upButton.tooltip).toMatch(/^Up to archive\/.+…/u);
-    expect(model.upButton.tooltip).toMatch(/segment\/$/u);
-  });
+		expect(model.backButton).toMatchObject({
+			disabled: true,
+			tooltip: "No previous location",
+		});
+		expect(model.forwardButton.tooltip).toMatch(/^Forward to s3:\/\/reports\/archive\/.+…/u);
+		expect(model.forwardButton.tooltip).toMatch(/segment-target\/$/u);
+		expect(model.forwardButton.tooltip.length).toBeLessThanOrEqual(75);
+		expect(model.upButton.tooltip).toMatch(/^Up to archive\/.+…/u);
+		expect(model.upButton.tooltip).toMatch(/segment\/$/u);
+	});
 
-  it("builds empty toolbar values without an active tab", () => {
-    expect(
-      buildWorkspaceToolbarModel({
-        inspectorOpen: false,
-        transferDrawerOpen: false,
-      }),
-    ).toMatchObject({
-      backButton: { disabled: true, tooltip: "No previous location" },
-      createButton: { disabled: true },
-      filterText: "",
-      forwardButton: { disabled: true, tooltip: "No next location" },
-      pathValue: "",
-      upButton: {
-        ariaLabel: "Up one level",
-        disabled: true,
-        tooltip: "No location selected",
-      },
-      uploadButton: { disabled: true },
-    });
-  });
+	it("builds empty toolbar values without an active tab", () => {
+		expect(
+			buildWorkspaceToolbarModel({
+				inspectorOpen: false,
+				transferDrawerOpen: false,
+			}),
+		).toMatchObject({
+			backButton: { disabled: true, tooltip: "No previous location" },
+			createButton: { disabled: true },
+			filterText: "",
+			forwardButton: { disabled: true, tooltip: "No next location" },
+			pathValue: "",
+			upButton: {
+				ariaLabel: "Up one level",
+				disabled: true,
+				tooltip: "No location selected",
+			},
+			uploadButton: { disabled: true },
+		});
+	});
 
-  it("derives refresh progress from the active page-list request kind", () => {
-    expect(
-      buildWorkspaceToolbarModel({
-        activeTab: tab,
-        inspectorOpen: false,
-        pageListRequest: { canceling: false, kind: "refresh", requestId: "prefix-1" },
-        transferDrawerOpen: false,
-      }).refreshButton,
-    ).toEqual({
-      ariaLabel: "Cancel refresh",
-      busy: true,
-      cancelable: true,
-      disabled: false,
-      tooltip: "Cancel refresh",
-    });
+	it("derives refresh progress from the active page-list request kind", () => {
+		expect(
+			buildWorkspaceToolbarModel({
+				activeTab: tab,
+				inspectorOpen: false,
+				pageListRequest: { canceling: false, kind: "refresh", requestId: "prefix-1" },
+				transferDrawerOpen: false,
+			}).refreshButton,
+		).toEqual({
+			ariaLabel: "Cancel refresh",
+			busy: true,
+			cancelable: true,
+			disabled: false,
+			tooltip: "Cancel refresh",
+		});
 
-    expect(
-      buildWorkspaceToolbarModel({
-        activeTab: tab,
-        inspectorOpen: false,
-        pageListRequest: { canceling: true, kind: "refresh", requestId: "prefix-1" },
-        transferDrawerOpen: false,
-      }).refreshButton,
-    ).toMatchObject({
-      ariaLabel: "Canceling refresh",
-      busy: true,
-      cancelable: false,
-      disabled: true,
-      tooltip: "Canceling refresh",
-    });
+		expect(
+			buildWorkspaceToolbarModel({
+				activeTab: tab,
+				inspectorOpen: false,
+				pageListRequest: { canceling: true, kind: "refresh", requestId: "prefix-1" },
+				transferDrawerOpen: false,
+			}).refreshButton,
+		).toMatchObject({
+			ariaLabel: "Canceling refresh",
+			busy: true,
+			cancelable: false,
+			disabled: true,
+			tooltip: "Canceling refresh",
+		});
 
-    expect(
-      buildWorkspaceToolbarModel({
-        activeTab: tab,
-        inspectorOpen: false,
-        pageListRequest: {
-          allowRefreshSupersession: true,
-          canceling: false,
-          kind: "refresh",
-          requestId: "startup-1",
-        },
-        transferDrawerOpen: false,
-      }).refreshButton,
-    ).toMatchObject({
-      ariaLabel: "Refresh objects",
-      busy: true,
-      cancelable: false,
-      disabled: false,
-    });
+		expect(
+			buildWorkspaceToolbarModel({
+				activeTab: tab,
+				inspectorOpen: false,
+				pageListRequest: {
+					allowRefreshSupersession: true,
+					canceling: false,
+					kind: "refresh",
+					requestId: "startup-1",
+				},
+				transferDrawerOpen: false,
+			}).refreshButton,
+		).toMatchObject({
+			ariaLabel: "Refresh objects",
+			busy: true,
+			cancelable: false,
+			disabled: false,
+		});
 
-    expect(
-      buildWorkspaceToolbarModel({
-        activeTab: tab,
-        inspectorOpen: false,
-        pageListRequest: { canceling: false, kind: "prefetch", requestId: "prefetch-2" },
-        transferDrawerOpen: false,
-      }).refreshButton,
-    ).toMatchObject({ busy: false, cancelable: false, disabled: false });
-  });
+		expect(
+			buildWorkspaceToolbarModel({
+				activeTab: tab,
+				inspectorOpen: false,
+				pageListRequest: { canceling: false, kind: "prefetch", requestId: "prefetch-2" },
+				transferDrawerOpen: false,
+			}).refreshButton,
+		).toMatchObject({ busy: false, cancelable: false, disabled: false });
+	});
 });

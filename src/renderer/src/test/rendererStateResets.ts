@@ -17,27 +17,27 @@ import { setThemeMode } from "../state/themeModeStore.js";
 import { resetTransferActivity } from "../state/transferActivityStore.js";
 
 export function resetRendererStores(): void {
-  resetAppUi();
-  resetBucketList();
-  resetCommandPalette();
-  resetCommandPaletteReturnFocus();
-  resetObjectOperationReturnFocus();
-  closeContextMenus();
-  resetDialog();
-  clearFilterDraft();
-  resetObjectDetails();
-  resetObjectListFocus();
-  resetObjectPage();
-  resetRendererSnapshot();
-  resetRequestLifecycle();
-  resetTransferActivity();
+	resetAppUi();
+	resetBucketList();
+	resetCommandPalette();
+	resetCommandPaletteReturnFocus();
+	resetObjectOperationReturnFocus();
+	closeContextMenus();
+	resetDialog();
+	clearFilterDraft();
+	resetObjectDetails();
+	resetObjectListFocus();
+	resetObjectPage();
+	resetRendererSnapshot();
+	resetRequestLifecycle();
+	resetTransferActivity();
 }
 
 export function resetRendererSingletons(): void {
-  resetRendererStores();
-  setThemeMode("system");
-  toast.dismiss();
-  HotkeyManager.resetInstance();
-  KeyStateTracker.resetInstance();
-  SequenceManager.resetInstance();
+	resetRendererStores();
+	setThemeMode("system");
+	toast.dismiss();
+	HotkeyManager.resetInstance();
+	KeyStateTracker.resetInstance();
+	SequenceManager.resetInstance();
 }

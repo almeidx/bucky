@@ -8,43 +8,43 @@ import type { AppObjectOperationActionsOptions } from "./appObjectOperationActio
 type ObjectDeleteActionsOptions = Parameters<typeof useObjectDeleteActions>[0];
 
 export function buildOperationDeleteOptions({
-  api,
-  contextMenuActions,
-  focusActions,
-  objectDetailsActions,
-  setters,
-  snapshotActions,
+	api,
+	contextMenuActions,
+	focusActions,
+	objectDetailsActions,
+	setters,
+	snapshotActions,
 }: AppObjectOperationActionsOptions): ObjectDeleteActionsOptions {
-  return {
-    api,
-    latestDialog: getDialogState,
-    latestPage: getObjectPage,
-    latestSelection: getActiveObjectSelection,
-    applySnapshot: snapshotActions.applySnapshot,
-    clearDeletedPreviewState: objectDetailsActions.clearDeletedPreviewState,
-    closeContextMenus: contextMenuActions.closeContextMenus,
-    focusActions,
-    latestActiveTab: snapshotActions.latestActiveTab,
-    latestSnapshot: snapshotActions.latestSnapshot,
-    setDialog: setters.setDialog,
-    setInspector: setters.setInspector,
-    setObjectPage: setters.setObjectPage,
-  };
+	return {
+		api,
+		latestDialog: getDialogState,
+		latestPage: getObjectPage,
+		latestSelection: getActiveObjectSelection,
+		applySnapshot: snapshotActions.applySnapshot,
+		clearDeletedPreviewState: objectDetailsActions.clearDeletedPreviewState,
+		closeContextMenus: contextMenuActions.closeContextMenus,
+		focusActions,
+		latestActiveTab: snapshotActions.latestActiveTab,
+		latestSnapshot: snapshotActions.latestSnapshot,
+		setDialog: setters.setDialog,
+		setInspector: setters.setInspector,
+		setObjectPage: setters.setObjectPage,
+	};
 }
 
 export function buildOperationRenameOptions({
-  api,
-  contextMenuActions,
-  setters,
-  snapshotActions,
+	api,
+	contextMenuActions,
+	setters,
+	snapshotActions,
 }: AppObjectOperationActionsOptions): ObjectRenameActionsOptions {
-  return {
-    api,
-    latestDialog: getDialogState,
-    latestSelection: getActiveObjectSelection,
-    closeContextMenu: contextMenuActions.closeContextMenu,
-    latestActiveTab: snapshotActions.latestActiveTab,
-    setDialog: setters.setDialog,
-    setObjectPage: setters.setObjectPage,
-  };
+	return {
+		api,
+		latestDialog: getDialogState,
+		latestSelection: getActiveObjectSelection,
+		closeContextMenu: contextMenuActions.closeContextMenu,
+		latestActiveTab: snapshotActions.latestActiveTab,
+		setDialog: setters.setDialog,
+		setObjectPage: setters.setObjectPage,
+	};
 }

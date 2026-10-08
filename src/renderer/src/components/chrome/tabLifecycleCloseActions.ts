@@ -3,74 +3,71 @@ import type { BrowseTabState } from "../../../../shared/types.js";
 import type { TabLifecycleActions, TabLifecycleActionsOptions } from "./tabLifecycleActionTypes.js";
 import { runTabClose } from "./tabLifecycleCloseRunner.js";
 
-type TabLifecycleCloseActions = Pick<
-  TabLifecycleActions,
-  "closeActiveTab" | "closeTab" | "closeTabFromAuxClick"
->;
+type TabLifecycleCloseActions = Pick<TabLifecycleActions, "closeActiveTab" | "closeTab" | "closeTabFromAuxClick">;
 
 export function createTabLifecycleCloseActions(
-  {
-    api,
-    applySnapshot,
-    closeContextMenus,
-    cleanupActions,
-    focusActions,
-    invalidateBucketListRequest,
-    latestActiveTab,
-    latestSnapshot,
-    loadBuckets,
-    refreshPrefix,
-    setBuckets,
-    setObjectPage,
-    setPreview,
-  }: TabLifecycleActionsOptions,
-  pendingCloseRequests = new Map<BrowseTabState["id"], Promise<void>>(),
+	{
+		api,
+		applySnapshot,
+		closeContextMenus,
+		cleanupActions,
+		focusActions,
+		invalidateBucketListRequest,
+		latestActiveTab,
+		latestSnapshot,
+		loadBuckets,
+		refreshPrefix,
+		setBuckets,
+		setObjectPage,
+		setPreview,
+	}: TabLifecycleActionsOptions,
+	pendingCloseRequests = new Map<BrowseTabState["id"], Promise<void>>(),
 ): TabLifecycleCloseActions {
-  function closeTab(tabToClose: BrowseTabState): Promise<void> {
-    const pendingRequest = pendingCloseRequests.get(tabToClose.id);
-    if (pendingRequest) {
-      return pendingRequest;
-    }
+	function closeTab(tabToClose: BrowseTabState): Promise<void> {
+		const pendingRequest = pendingCloseRequests.get(tabToClose.id);
+		if (pendingRequest) {
+			return pendingRequest;
+		}
 
-    const request = runTabClose(tabToClose, {
-      api,
-      applySnapshot,
-      closeContextMenus,
-      cleanupActions,
-      focusActions,
-      invalidateBucketListRequest,
-      latestActiveTab,
-      latestSnapshot,
-      loadBuckets,
-      refreshPrefix,
-      setBuckets,
-      setObjectPage,
-      setPreview,
-    }).finally(() => {
-      if (pendingCloseRequests.get(tabToClose.id) === request) {
-        pendingCloseRequests.delete(tabToClose.id);
-      }
-    });
-    pendingCloseRequests.set(tabToClose.id, request);
-    return request;
-  }
+		const request = runTabClose(tabToClose, {
+			api,
+			applySnapshot,
+			closeContextMenus,
+			cleanupActions,
+			focusActions,
+			invalidateBucketListRequest,
+			latestActiveTab,
+			latestSnapshot,
+			loadBuckets,
+			refreshPrefix,
+			setBuckets,
+			setObjectPage,
+			setPreview,
+		}).finally(() => {
+			if (pendingCloseRequests.get(tabToClose.id) === request) {
+				pendingCloseRequests.delete(tabToClose.id);
+			}
+		});
+		pendingCloseRequests.set(tabToClose.id, request);
+		return request;
+	}
 
-  async function closeActiveTab(): Promise<void> {
-    const tab = latestActiveTab();
-    if (!tab) {
-      return;
-    }
-    await closeTab(tab);
-  }
+	async function closeActiveTab(): Promise<void> {
+		const tab = latestActiveTab();
+		if (!tab) {
+			return;
+		}
+		await closeTab(tab);
+	}
 
-  function closeTabFromAuxClick(tabToClose: BrowseTabState, event: MouseEvent): void {
-    if (event.button !== 1) {
-      return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    void closeTab(tabToClose);
-  }
+	function closeTabFromAuxClick(tabToClose: BrowseTabState, event: MouseEvent): void {
+		if (event.button !== 1) {
+			return;
+		}
+		event.preventDefault();
+		event.stopPropagation();
+		void closeTab(tabToClose);
+	}
 
-  return { closeActiveTab, closeTab, closeTabFromAuxClick };
+	return { closeActiveTab, closeTab, closeTabFromAuxClick };
 }

@@ -1,3 +1,3 @@
 export interface DialogFeedbackState {
-  error?: string;
+	error?: string;
 }

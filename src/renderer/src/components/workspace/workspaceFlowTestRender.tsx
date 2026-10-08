@@ -7,124 +7,123 @@ import { setObjectPage, type ObjectPageState } from "../../state/objectPageStore
 import { setRendererSnapshot } from "../../state/rendererSnapshotStore.js";
 import { setLoadAllRequest } from "../../state/requestLifecycleStore.js";
 import { SidebarProvider } from "../ui/sidebar.js";
+import { Workspace } from "./Workspace.js";
 import { makeWorkspaceActions, type WorkspaceActions } from "./workspaceFlowTestActions.js";
 import {
-  connection as defaultConnection,
-  details,
-  makeWorkspaceSnapshot,
-  page,
-  tab as defaultTab,
+	connection as defaultConnection,
+	details,
+	makeWorkspaceSnapshot,
+	page,
+	tab as defaultTab,
 } from "./workspaceFlowTestFixtures.js";
-import { Workspace } from "./Workspace.js";
 
 export function renderWorkspace({
-  actions = makeWorkspaceActions(),
-  connection = {},
-  layout = { inspectorOpen: true, transferDrawerOpen: true },
-  page: pageOverride = page,
-  sidebarDefaultOpen = true,
-  tab = defaultTab,
-  viewportWidth = 1440,
+	actions = makeWorkspaceActions(),
+	connection = {},
+	layout = { inspectorOpen: true, transferDrawerOpen: true },
+	page: pageOverride = page,
+	sidebarDefaultOpen = true,
+	tab = defaultTab,
+	viewportWidth = 1440,
 }: {
-  actions?: WorkspaceActions;
-  connection?: Partial<ConnectionMetadata>;
-  layout?: { inspectorOpen: boolean; transferDrawerOpen: boolean };
-  page?: ObjectPageState;
-  sidebarDefaultOpen?: boolean;
-  tab?: BrowseTabState;
-  viewportWidth?: number;
+	actions?: WorkspaceActions;
+	connection?: Partial<ConnectionMetadata>;
+	layout?: { inspectorOpen: boolean; transferDrawerOpen: boolean };
+	page?: ObjectPageState;
+	sidebarDefaultOpen?: boolean;
+	tab?: BrowseTabState;
+	viewportWidth?: number;
 } = {}): void {
-  setRendererSnapshot(
-    makeWorkspaceSnapshot({
-      connection: { ...defaultConnection, ...connection },
-      layout,
-      tab,
-    }),
-  );
-  setObjectPage(pageOverride);
-  setInspector(details);
-  setLoadAllRequest({ requestId: "load-all", loadedCount: 2, canceling: false });
-  installMatchMedia(viewportWidth);
-  Object.defineProperty(window, "innerWidth", {
-    configurable: true,
-    value: viewportWidth,
-  });
-  const workspaceWidth =
-    viewportWidth < 768 || !sidebarDefaultOpen ? viewportWidth : viewportWidth - 256;
-  Object.defineProperty(globalThis, "ResizeObserver", {
-    configurable: true,
-    value: class ResizeObserver {
-      readonly #callback: ResizeObserverCallback;
+	setRendererSnapshot(
+		makeWorkspaceSnapshot({
+			connection: { ...defaultConnection, ...connection },
+			layout,
+			tab,
+		}),
+	);
+	setObjectPage(pageOverride);
+	setInspector(details);
+	setLoadAllRequest({ requestId: "load-all", loadedCount: 2, canceling: false });
+	installMatchMedia(viewportWidth);
+	Object.defineProperty(window, "innerWidth", {
+		configurable: true,
+		value: viewportWidth,
+	});
+	const workspaceWidth = viewportWidth < 768 || !sidebarDefaultOpen ? viewportWidth : viewportWidth - 256;
+	Object.defineProperty(globalThis, "ResizeObserver", {
+		configurable: true,
+		value: class ResizeObserver {
+			readonly #callback: ResizeObserverCallback;
 
-      constructor(callback: ResizeObserverCallback) {
-        this.#callback = callback;
-      }
+			constructor(callback: ResizeObserverCallback) {
+				this.#callback = callback;
+			}
 
-      disconnect(): void {}
-      observe(target: Element): void {
-        this.#callback(
-          [
-            {
-              borderBoxSize: [],
-              contentBoxSize: [],
-              contentRect: {
-                bottom: 0,
-                height: 0,
-                left: 0,
-                right: workspaceWidth,
-                toJSON: () => ({}),
-                top: 0,
-                width: workspaceWidth,
-                x: 0,
-                y: 0,
-              },
-              devicePixelContentBoxSize: [],
-              target,
-            },
-          ],
-          this,
-        );
-      }
-      unobserve(): void {}
-    },
-  });
-  Object.defineProperty(Element.prototype, "getAnimations", {
-    configurable: true,
-    value: () => [],
-  });
-  render(
-    <SidebarProvider defaultOpen={sidebarDefaultOpen}>
-      <Workspace
-        actions={actions}
-        refs={{
-          filterInputRef: { current: null },
-          pathInputRef: { current: null },
-          tableRef: { current: null },
-        }}
-      />
-    </SidebarProvider>,
-  );
+			disconnect(): void {}
+			observe(target: Element): void {
+				this.#callback(
+					[
+						{
+							borderBoxSize: [],
+							contentBoxSize: [],
+							contentRect: {
+								bottom: 0,
+								height: 0,
+								left: 0,
+								right: workspaceWidth,
+								toJSON: () => ({}),
+								top: 0,
+								width: workspaceWidth,
+								x: 0,
+								y: 0,
+							},
+							devicePixelContentBoxSize: [],
+							target,
+						},
+					],
+					this,
+				);
+			}
+			unobserve(): void {}
+		},
+	});
+	Object.defineProperty(Element.prototype, "getAnimations", {
+		configurable: true,
+		value: () => [],
+	});
+	render(
+		<SidebarProvider defaultOpen={sidebarDefaultOpen}>
+			<Workspace
+				actions={actions}
+				refs={{
+					filterInputRef: { current: null },
+					pathInputRef: { current: null },
+					tableRef: { current: null },
+				}}
+			/>
+		</SidebarProvider>,
+	);
 }
 
 function installMatchMedia(viewportWidth: number): void {
-  Object.defineProperty(window, "matchMedia", {
-    configurable: true,
-    value: vi.fn<(query: string) => MediaQueryList>((query) => {
-      const minWidth = Number.parseInt(query.match(/min-width:\s*(\d+)px/u)?.[1] ?? "0", 10);
-      const maxWidth = Number.parseInt(
-        query.match(/max-width:\s*(\d+)px/u)?.[1] ?? String(Number.MAX_SAFE_INTEGER),
-        10,
-      );
-      return {
-        addEventListener: vi.fn<MediaQueryList["addEventListener"]>(),
-        addListener: vi.fn<MediaQueryList["addListener"]>(),
-        dispatchEvent: vi.fn<MediaQueryList["dispatchEvent"]>(() => true),
-        matches: viewportWidth >= minWidth && viewportWidth <= maxWidth,
-        media: query,
-        onchange: null,
-        removeEventListener: vi.fn<MediaQueryList["removeEventListener"]>(),
-        removeListener: vi.fn<MediaQueryList["removeListener"]>(),
-      };
-    }),
-  });
+	Object.defineProperty(window, "matchMedia", {
+		configurable: true,
+		value: vi.fn<(query: string) => MediaQueryList>((query) => {
+			const minWidth = Number.parseInt(query.match(/min-width:\s*(\d+)px/u)?.[1] ?? "0", 10);
+			const maxWidth = Number.parseInt(
+				query.match(/max-width:\s*(\d+)px/u)?.[1] ?? String(Number.MAX_SAFE_INTEGER),
+				10,
+			);
+			return {
+				addEventListener: vi.fn<MediaQueryList["addEventListener"]>(),
+				addListener: vi.fn<MediaQueryList["addListener"]>(),
+				dispatchEvent: vi.fn<MediaQueryList["dispatchEvent"]>(() => true),
+				matches: viewportWidth >= minWidth && viewportWidth <= maxWidth,
+				media: query,
+				onchange: null,
+				removeEventListener: vi.fn<MediaQueryList["removeEventListener"]>(),
+				removeListener: vi.fn<MediaQueryList["removeListener"]>(),
+			};
+		}),
+	});
 }

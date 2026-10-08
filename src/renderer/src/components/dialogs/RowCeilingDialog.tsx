@@ -4,62 +4,55 @@ import { formatCount } from "../../../../shared/modelFormatting.js";
 import type { RowCeilingDialogState } from "../../state/dialogState.js";
 import { DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog.js";
 import { FieldGroup } from "../ui/field.js";
+import { DialogFormHeaderGroup } from "./DialogFormHeaderGroup.js";
 import { DIALOG_FORM_LAYOUT_CLASS_NAME, DialogScrollableBody } from "./DialogScrollableBody.js";
 import { RowCeilingDialogActions } from "./RowCeilingDialogActions.js";
 import { RowCeilingDialogField } from "./RowCeilingDialogField.js";
-import { DialogFormHeaderGroup } from "./DialogFormHeaderGroup.js";
-import {
-  isValidRowCeilingDialogFormValues,
-  useRowCeilingDialogForm,
-} from "./useRowCeilingDialogForm.js";
+import { isValidRowCeilingDialogFormValues, useRowCeilingDialogForm } from "./useRowCeilingDialogForm.js";
 
 export function RowCeilingDialog({
-  dialog,
-  confirmRowCeiling,
-  onNextCeilingChange,
+	dialog,
+	confirmRowCeiling,
+	onNextCeilingChange,
 }: {
-  dialog: RowCeilingDialogState;
-  confirmRowCeiling(): void | Promise<void>;
-  onNextCeilingChange(nextCeiling: number): void;
+	dialog: RowCeilingDialogState;
+	confirmRowCeiling: () => void | Promise<void>;
+	onNextCeilingChange: (nextCeiling: number) => void;
 }): ReactElement {
-  const form = useRowCeilingDialogForm({ confirmRowCeiling, dialog });
-  const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
+	const form = useRowCeilingDialogForm({ confirmRowCeiling, dialog });
+	const isSubmitting = useStore(form.store, (state) => state.isSubmitting);
 
-  return (
-    <form
-      aria-busy={isSubmitting}
-      className={DIALOG_FORM_LAYOUT_CLASS_NAME}
-      noValidate
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (form.state.isSubmitting) {
-          return;
-        }
-        if (!isValidRowCeilingDialogFormValues(dialog, form.state.values)) {
-          event.currentTarget.querySelector<HTMLInputElement>("#row-soft-ceiling-input")?.focus();
-          return;
-        }
-        void form.handleSubmit();
-      }}
-    >
-      <DialogFormHeaderGroup error={dialog.error}>
-        <DialogHeader>
-          <DialogTitle>Load more rows?</DialogTitle>
-          <DialogDescription>
-            {formatCount(dialog.loadedCount)} rows are loaded. Loading more uses additional memory.
-          </DialogDescription>
-        </DialogHeader>
-      </DialogFormHeaderGroup>
-      <DialogScrollableBody>
-        <FieldGroup>
-          <RowCeilingDialogField
-            dialog={dialog}
-            form={form}
-            onNextCeilingChange={onNextCeilingChange}
-          />
-        </FieldGroup>
-      </DialogScrollableBody>
-      <RowCeilingDialogActions dialog={dialog} form={form} />
-    </form>
-  );
+	return (
+		<form
+			aria-busy={isSubmitting}
+			className={DIALOG_FORM_LAYOUT_CLASS_NAME}
+			noValidate
+			onSubmit={(event) => {
+				event.preventDefault();
+				if (form.state.isSubmitting) {
+					return;
+				}
+				if (!isValidRowCeilingDialogFormValues(dialog, form.state.values)) {
+					event.currentTarget.querySelector<HTMLInputElement>("#row-soft-ceiling-input")?.focus();
+					return;
+				}
+				void form.handleSubmit();
+			}}
+		>
+			<DialogFormHeaderGroup error={dialog.error}>
+				<DialogHeader>
+					<DialogTitle>Load more rows?</DialogTitle>
+					<DialogDescription>
+						{formatCount(dialog.loadedCount)} rows are loaded. Loading more uses additional memory.
+					</DialogDescription>
+				</DialogHeader>
+			</DialogFormHeaderGroup>
+			<DialogScrollableBody>
+				<FieldGroup>
+					<RowCeilingDialogField dialog={dialog} form={form} onNextCeilingChange={onNextCeilingChange} />
+				</FieldGroup>
+			</DialogScrollableBody>
+			<RowCeilingDialogActions dialog={dialog} form={form} />
+		</form>
+	);
 }

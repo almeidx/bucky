@@ -6,14 +6,14 @@ import type { DownloadStaleGuards } from "./downloadStaleGuards.js";
 export type DownloadDestinationApi = Pick<BuckyApi, "chooseDirectory" | "chooseSavePath">;
 
 export interface DownloadDestinationActions {
-  chooseDownloadDestination(): Promise<void>;
-  chooseDownloadFileDestination(): Promise<void>;
+	chooseDownloadDestination: () => Promise<void>;
+	chooseDownloadFileDestination: () => Promise<void>;
 }
 
 export interface DownloadDestinationActionsOptions {
-  api: DownloadDestinationApi;
-  closeStaleDownloadDialog: DownloadStaleGuards["closeStaleDownloadDialog"];
-  latestDialog(): DialogState;
-  latestSnapshot(): RendererSnapshot | undefined;
-  setDialog(update: DialogStateUpdater): void;
+	api: DownloadDestinationApi;
+	closeStaleDownloadDialog: DownloadStaleGuards["closeStaleDownloadDialog"];
+	latestDialog: () => DialogState;
+	latestSnapshot: () => RendererSnapshot | undefined;
+	setDialog: (update: DialogStateUpdater) => void;
 }

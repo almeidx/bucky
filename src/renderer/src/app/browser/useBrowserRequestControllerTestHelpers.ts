@@ -10,25 +10,25 @@ import { useBrowserRequestController } from "./useBrowserRequestController.js";
 export type ControllerOptions = Parameters<typeof useBrowserRequestController>[0];
 
 export function resetControllerStores(): void {
-  cleanup();
-  closeContextMenus();
-  resetCommandPalette();
-  resetObjectDetails();
-  resetRequestLifecycle();
-  resetObjectListFocus();
+	cleanup();
+	closeContextMenus();
+	resetCommandPalette();
+	resetObjectDetails();
+	resetRequestLifecycle();
+	resetObjectListFocus();
 }
 
 export function renderController(overrides: Partial<ControllerOptions> = {}) {
-  return renderHook((options: ControllerOptions) => useBrowserRequestController(options), {
-    initialProps: { ...defaultOptions(), ...overrides },
-  });
+	return renderHook((options: ControllerOptions) => useBrowserRequestController(options), {
+		initialProps: { ...defaultOptions(), ...overrides },
+	});
 }
 
 export function defaultOptions(): ControllerOptions {
-  return {
-    closeContextMenus: vi.fn<() => void>(),
-    dialogOpen: () => false,
-    setInspector: vi.fn<ControllerOptions["setInspector"]>(),
-    setPreview: vi.fn<ControllerOptions["setPreview"]>(),
-  };
+	return {
+		closeContextMenus: vi.fn<() => void>(),
+		dialogOpen: () => false,
+		setInspector: vi.fn<ControllerOptions["setInspector"]>(),
+		setPreview: vi.fn<ControllerOptions["setPreview"]>(),
+	};
 }

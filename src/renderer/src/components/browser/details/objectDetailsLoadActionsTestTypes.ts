@@ -4,7 +4,7 @@ import type { BucketSummary, NormalizedError } from "../../../../../shared/types
 export type HeadObject = Pick<BuckyApi, "headObject">["headObject"];
 
 export type UpdateVisibleBucketStatus = (
-  bucketName: string,
-  status: BucketSummary["status"],
-  error?: NormalizedError,
+	bucketName: string,
+	status: BucketSummary["status"],
+	error?: NormalizedError,
 ) => void;

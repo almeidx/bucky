@@ -10,195 +10,177 @@ import { Skeleton } from "../ui/skeleton.js";
 import { Spinner } from "../ui/spinner.js";
 import { ConnectionImportCandidateList } from "./ConnectionImportCandidateList.js";
 import type {
-  ConnectionImportHttpWarningModel,
-  ConnectionImportScanButtonModel,
-  ConnectionImportSectionModel,
+	ConnectionImportHttpWarningModel,
+	ConnectionImportScanButtonModel,
+	ConnectionImportSectionModel,
 } from "./connectionImportSectionModel.js";
 
 interface ConnectionImportPanelProps {
-  importAwsReadable: boolean;
-  importHttpWarningCandidate?: ImportCandidate;
-  importLoading: boolean;
-  importPending: boolean;
-  importPlaintextCandidate?: ImportCandidate;
-  importRcloneReadable: boolean;
-  model: ConnectionImportSectionModel;
-  selectedCandidateId?: string;
-  selectedCandidateRef?: Ref<HTMLButtonElement>;
-  onLoadImports(): Promise<void>;
-  onSelectCandidate(candidateId: string): void;
+	importAwsReadable: boolean;
+	importHttpWarningCandidate?: ImportCandidate;
+	importLoading: boolean;
+	importPending: boolean;
+	importPlaintextCandidate?: ImportCandidate;
+	importRcloneReadable: boolean;
+	model: ConnectionImportSectionModel;
+	selectedCandidateId?: string;
+	selectedCandidateRef?: Ref<HTMLButtonElement>;
+	onLoadImports: () => Promise<void>;
+	onSelectCandidate: (candidateId: string) => void;
 }
 
 export function ConnectionImportPanel({
-  importAwsReadable,
-  importHttpWarningCandidate,
-  importLoading,
-  importPending,
-  importPlaintextCandidate,
-  importRcloneReadable,
-  model,
-  selectedCandidateId,
-  selectedCandidateRef,
-  onLoadImports,
-  onSelectCandidate,
+	importAwsReadable,
+	importHttpWarningCandidate,
+	importLoading,
+	importPending,
+	importPlaintextCandidate,
+	importRcloneReadable,
+	model,
+	selectedCandidateId,
+	selectedCandidateRef,
+	onLoadImports,
+	onSelectCandidate,
 }: ConnectionImportPanelProps): ReactElement {
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div aria-label="Profile source availability" className="flex flex-wrap gap-1">
-          <Badge variant={importAwsReadable ? "secondary" : "outline"}>
-            AWS CLI {importAwsReadable ? "available" : "unavailable"}
-          </Badge>
-          <Badge variant={importRcloneReadable ? "secondary" : "outline"}>
-            rclone {importRcloneReadable ? "available" : "unavailable"}
-          </Badge>
-        </div>
-        <ConnectionImportScanButton scanButton={model.scanButton} onLoadImports={onLoadImports} />
-      </div>
+	return (
+		<div className="flex flex-col gap-3">
+			<div className="flex flex-wrap items-center justify-between gap-2">
+				<div aria-label="Profile source availability" className="flex flex-wrap gap-1">
+					<Badge variant={importAwsReadable ? "secondary" : "outline"}>
+						AWS CLI {importAwsReadable ? "available" : "unavailable"}
+					</Badge>
+					<Badge variant={importRcloneReadable ? "secondary" : "outline"}>
+						rclone {importRcloneReadable ? "available" : "unavailable"}
+					</Badge>
+				</div>
+				<ConnectionImportScanButton scanButton={model.scanButton} onLoadImports={onLoadImports} />
+			</div>
 
-      {model.statusMessage && (
-        <output aria-live="polite" className="text-muted-foreground">
-          {model.statusMessage}
-        </output>
-      )}
-      {importLoading && <ConnectionImportLoadingRows />}
-      {model.errorMessage && <ConnectionImportErrorAlert message={model.errorMessage} />}
-      {model.emptyMessage && (
-        <Empty className="border py-6">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <Archive aria-hidden="true" />
-            </EmptyMedia>
-            <output aria-live="polite">
-              <EmptyTitle>{model.emptyMessage}</EmptyTitle>
-            </output>
-            <EmptyDescription>
-              Add an S3 profile to AWS CLI or rclone, then scan again.
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      )}
-      <ConnectionImportCandidateList
-        disabled={importPending || importLoading}
-        rows={model.candidateRows}
-        selectedCandidateId={selectedCandidateId}
-        selectedCandidateRef={selectedCandidateRef}
-        onSelectCandidate={onSelectCandidate}
-      />
-      <ConnectionImportHttpWarning
-        candidate={importHttpWarningCandidate}
-        warning={model.httpWarning}
-      />
-      <ConnectionImportPlaintextWarning candidate={importPlaintextCandidate} />
-    </div>
-  );
+			{model.statusMessage && (
+				<output aria-live="polite" className="text-muted-foreground">
+					{model.statusMessage}
+				</output>
+			)}
+			{importLoading && <ConnectionImportLoadingRows />}
+			{model.errorMessage && <ConnectionImportErrorAlert message={model.errorMessage} />}
+			{model.emptyMessage && (
+				<Empty className="border py-6">
+					<EmptyHeader>
+						<EmptyMedia variant="icon">
+							<Archive aria-hidden="true" />
+						</EmptyMedia>
+						<output aria-live="polite">
+							<EmptyTitle>{model.emptyMessage}</EmptyTitle>
+						</output>
+						<EmptyDescription>Add an S3 profile to AWS CLI or rclone, then scan again.</EmptyDescription>
+					</EmptyHeader>
+				</Empty>
+			)}
+			<ConnectionImportCandidateList
+				disabled={importPending || importLoading}
+				rows={model.candidateRows}
+				selectedCandidateId={selectedCandidateId}
+				selectedCandidateRef={selectedCandidateRef}
+				onSelectCandidate={onSelectCandidate}
+			/>
+			<ConnectionImportHttpWarning candidate={importHttpWarningCandidate} warning={model.httpWarning} />
+			<ConnectionImportPlaintextWarning candidate={importPlaintextCandidate} />
+		</div>
+	);
 }
 
 function ConnectionImportLoadingRows(): ReactElement {
-  return (
-    <div aria-hidden="true" className="flex flex-col gap-2">
-      <Skeleton className="h-16 w-full" />
-      <Skeleton className="h-16 w-full" />
-    </div>
-  );
+	return (
+		<div aria-hidden="true" className="flex flex-col gap-2">
+			<Skeleton className="h-16 w-full" />
+			<Skeleton className="h-16 w-full" />
+		</div>
+	);
 }
 
 function ConnectionImportErrorAlert({ message }: { message: string }): ReactElement {
-  const discoveryFailure = message.startsWith("Import discovery failed:");
-  const detail = message.replace(/^Import (?:discovery )?failed:\s*/u, "");
-  return (
-    <Alert variant="destructive">
-      <AlertCircle aria-hidden="true" />
-      <AlertTitle>{discoveryFailure ? "Couldn’t scan profiles" : "Import failed"}</AlertTitle>
-      <AlertDescription>
-        {detail}{" "}
-        {discoveryFailure ? "Check the profile files, then retry." : "Retry the selected profile."}
-      </AlertDescription>
-    </Alert>
-  );
+	const discoveryFailure = message.startsWith("Import discovery failed:");
+	const detail = message.replace(/^Import (?:discovery )?failed:\s*/u, "");
+	return (
+		<Alert variant="destructive">
+			<AlertCircle aria-hidden="true" />
+			<AlertTitle>{discoveryFailure ? "Couldn’t scan profiles" : "Import failed"}</AlertTitle>
+			<AlertDescription>
+				{detail} {discoveryFailure ? "Check the profile files, then retry." : "Retry the selected profile."}
+			</AlertDescription>
+		</Alert>
+	);
 }
 
 interface ConnectionImportHttpWarningProps {
-  candidate?: ImportCandidate;
-  warning?: ConnectionImportHttpWarningModel;
+	candidate?: ImportCandidate;
+	warning?: ConnectionImportHttpWarningModel;
 }
 
-function ConnectionImportHttpWarning({
-  candidate,
-  warning,
-}: ConnectionImportHttpWarningProps): ReactElement | null {
-  if (!candidate || !warning) {
-    return null;
-  }
+function ConnectionImportHttpWarning({ candidate, warning }: ConnectionImportHttpWarningProps): ReactElement | null {
+	if (!candidate || !warning) {
+		return null;
+	}
 
-  return (
-    <Alert id="connection-import-http-warning">
-      <ShieldAlert aria-hidden="true" />
-      <AlertTitle>Unencrypted HTTP connection</AlertTitle>
-      <AlertDescription className="grid gap-2">
-        <span>{warning.message}</span>
-        <DescriptionList items={[{ label: "Endpoint", value: warning.endpointPreview }]} />
-      </AlertDescription>
-    </Alert>
-  );
+	return (
+		<Alert id="connection-import-http-warning">
+			<ShieldAlert aria-hidden="true" />
+			<AlertTitle>Unencrypted HTTP connection</AlertTitle>
+			<AlertDescription className="grid gap-2">
+				<span>{warning.message}</span>
+				<DescriptionList items={[{ label: "Endpoint", value: warning.endpointPreview }]} />
+			</AlertDescription>
+		</Alert>
+	);
 }
 
 interface ConnectionImportPlaintextWarningProps {
-  candidate?: ImportCandidate;
+	candidate?: ImportCandidate;
 }
 
-function ConnectionImportPlaintextWarning({
-  candidate,
-}: ConnectionImportPlaintextWarningProps): ReactElement | null {
-  if (!candidate) {
-    return null;
-  }
-  return (
-    <Alert id="connection-import-plaintext-warning">
-      <ShieldAlert aria-hidden="true" />
-      <AlertTitle>Plaintext credential storage</AlertTitle>
-      <AlertDescription>
-        {candidate.displayName} credentials cannot be stored in the OS keyring. Importing stores
-        them in the plaintext config file.
-      </AlertDescription>
-    </Alert>
-  );
+function ConnectionImportPlaintextWarning({ candidate }: ConnectionImportPlaintextWarningProps): ReactElement | null {
+	if (!candidate) {
+		return null;
+	}
+	return (
+		<Alert id="connection-import-plaintext-warning">
+			<ShieldAlert aria-hidden="true" />
+			<AlertTitle>Plaintext credential storage</AlertTitle>
+			<AlertDescription>
+				{candidate.displayName} credentials cannot be stored in the OS keyring. Importing stores them in the plaintext
+				config file.
+			</AlertDescription>
+		</Alert>
+	);
 }
 
 interface ConnectionImportScanButtonProps {
-  scanButton: ConnectionImportScanButtonModel;
-  onLoadImports(): Promise<void>;
+	scanButton: ConnectionImportScanButtonModel;
+	onLoadImports: () => Promise<void>;
 }
 
-function ConnectionImportScanButton({
-  scanButton,
-  onLoadImports,
-}: ConnectionImportScanButtonProps): ReactElement {
-  return (
-    <Button
-      aria-label={scanButton.ariaLabel}
-      className="w-fit"
-      disabled={scanButton.disabled}
-      id="connection-import-scan"
-      onClick={() => void onLoadImports()}
-      size="sm"
-      type="button"
-      variant="secondary"
-    >
-      <ScanButtonIcon scanButton={scanButton} />
-      {scanButton.label}
-    </Button>
-  );
+function ConnectionImportScanButton({ scanButton, onLoadImports }: ConnectionImportScanButtonProps): ReactElement {
+	return (
+		<Button
+			aria-label={scanButton.ariaLabel}
+			className="w-fit"
+			disabled={scanButton.disabled}
+			id="connection-import-scan"
+			onClick={() => void onLoadImports()}
+			size="sm"
+			type="button"
+			variant="secondary"
+		>
+			<ScanButtonIcon scanButton={scanButton} />
+			{scanButton.label}
+		</Button>
+	);
 }
 
-function ScanButtonIcon({
-  scanButton,
-}: {
-  scanButton: ConnectionImportScanButtonModel;
-}): ReactElement {
-  return scanButton.loading ? (
-    <Spinner aria-hidden="true" data-icon="inline-start" />
-  ) : (
-    <RefreshCw aria-hidden="true" data-icon="inline-start" />
-  );
+function ScanButtonIcon({ scanButton }: { scanButton: ConnectionImportScanButtonModel }): ReactElement {
+	return scanButton.loading ? (
+		<Spinner aria-hidden="true" data-icon="inline-start" />
+	) : (
+		<RefreshCw aria-hidden="true" data-icon="inline-start" />
+	);
 }

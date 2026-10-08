@@ -12,32 +12,32 @@ import { useAppKeyboardInteractionEffects } from "./useAppKeyboardInteractionEff
 // would re-render the entire shell every time a dialog, palette or context menu
 // opened. The component renders nothing; only its subscriptions matter.
 export function AppInteractionEffects(options: AppInteractionEffectsOptions): null {
-  const { api, commandActions, navigationActions, objectActions, objectSelection, refs } = options;
-  const activeTab = useRendererActiveTab();
-  const selectedRows = useSelectedObjectRows();
-  const { focusPathInput } = useInputFocusActions({
-    filterInputRef: refs.filterInputRef,
-    pathInputRef: refs.pathInputRef,
-  });
+	const { api, commandActions, navigationActions, objectActions, objectSelection, refs } = options;
+	const activeTab = useRendererActiveTab();
+	const selectedRows = useSelectedObjectRows();
+	const { focusPathInput } = useInputFocusActions({
+		filterInputRef: refs.filterInputRef,
+		pathInputRef: refs.pathInputRef,
+	});
 
-  useAppKeyboardInteractionEffects({
-    commandActions,
-    navigationActions,
-    objectActions,
-    objectSelection,
-    refs,
-  });
+	useAppKeyboardInteractionEffects({
+		commandActions,
+		navigationActions,
+		objectActions,
+		objectSelection,
+		refs,
+	});
 
-  useAppNativeMenuSurfaceCommands({
-    api,
-    activeTab,
-    commandActions,
-    focusPathInput,
-    navigationActions,
-    objectActions,
-    objectSelection,
-    selectedRows,
-  });
+	useAppNativeMenuSurfaceCommands({
+		api,
+		activeTab,
+		commandActions,
+		focusPathInput,
+		navigationActions,
+		objectActions,
+		objectSelection,
+		selectedRows,
+	});
 
-  return null;
+	return null;
 }

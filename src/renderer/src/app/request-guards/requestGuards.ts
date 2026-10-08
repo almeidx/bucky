@@ -5,9 +5,9 @@ import type { RequestGuardsOptions } from "./requestGuardTypes.js";
 export type { LoadAllCancelState, PageListCancelState } from "./requestGuardTypes.js";
 
 export function useRequestGuards({ setLoadAllRequest, setPageListRequest }: RequestGuardsOptions) {
-  const [guards] = useState(() => createRequestGuards({ setLoadAllRequest, setPageListRequest }));
+	const [guards] = useState(() => createRequestGuards({ setLoadAllRequest, setPageListRequest }));
 
-  useEffect(() => guards.resetRequestGuards, [guards]);
+	useEffect(() => guards.resetRequestGuards, [guards]);
 
-  return guards;
+	return guards;
 }

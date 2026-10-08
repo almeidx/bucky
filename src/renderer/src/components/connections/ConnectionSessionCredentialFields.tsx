@@ -5,55 +5,49 @@ import { ConnectionSensitiveInput } from "./ConnectionSensitiveInput.js";
 import type { ConnectionFormApi } from "./useConnectionForm.js";
 
 interface ConnectionSessionCredentialFieldsProps {
-  form: ConnectionFormApi;
+	form: ConnectionFormApi;
 }
 
-export function ConnectionSessionCredentialFields({
-  form,
-}: ConnectionSessionCredentialFieldsProps): ReactElement {
-  return (
-    <FieldGroup className="grid grid-cols-1 gap-4 @xl/field-group:grid-cols-2">
-      <form.Field name="sessionToken">
-        {(field) => (
-          <Field>
-            <FieldLabel htmlFor="connection-session-token">Session token</FieldLabel>
-            <ConnectionSensitiveInput
-              aria-describedby="connection-session-token-description"
-              autoComplete="off"
-              id="connection-session-token"
-              name={field.name}
-              placeholder="Session token"
-              value={field.state.value}
-              visibilityLabel="session token"
-              onChange={(event) => field.handleChange(event.currentTarget.value)}
-            />
-            <FieldDescription id="connection-session-token-description">
-              Temporary credentials only.
-            </FieldDescription>
-          </Field>
-        )}
-      </form.Field>
-      <form.Field name="sessionExpiresAt">
-        {(field) => (
-          <Field>
-            <FieldLabel htmlFor="connection-session-expires-at">Session expires at</FieldLabel>
-            <Input
-              aria-describedby="connection-session-expires-at-description"
-              autoCapitalize="none"
-              autoCorrect="off"
-              id="connection-session-expires-at"
-              name={field.name}
-              placeholder="ISO 8601 timestamp"
-              spellCheck={false}
-              value={field.state.value}
-              onChange={(event) => field.handleChange(event.currentTarget.value)}
-            />
-            <FieldDescription id="connection-session-expires-at-description">
-              ISO 8601.
-            </FieldDescription>
-          </Field>
-        )}
-      </form.Field>
-    </FieldGroup>
-  );
+export function ConnectionSessionCredentialFields({ form }: ConnectionSessionCredentialFieldsProps): ReactElement {
+	return (
+		<FieldGroup className="grid grid-cols-1 gap-4 @xl/field-group:grid-cols-2">
+			<form.Field name="sessionToken">
+				{(field) => (
+					<Field>
+						<FieldLabel htmlFor="connection-session-token">Session token</FieldLabel>
+						<ConnectionSensitiveInput
+							aria-describedby="connection-session-token-description"
+							autoComplete="off"
+							id="connection-session-token"
+							name={field.name}
+							placeholder="Session token"
+							value={field.state.value}
+							visibilityLabel="session token"
+							onChange={(event) => field.handleChange(event.currentTarget.value)}
+						/>
+						<FieldDescription id="connection-session-token-description">Temporary credentials only.</FieldDescription>
+					</Field>
+				)}
+			</form.Field>
+			<form.Field name="sessionExpiresAt">
+				{(field) => (
+					<Field>
+						<FieldLabel htmlFor="connection-session-expires-at">Session expires at</FieldLabel>
+						<Input
+							aria-describedby="connection-session-expires-at-description"
+							autoCapitalize="none"
+							autoCorrect="off"
+							id="connection-session-expires-at"
+							name={field.name}
+							placeholder="ISO 8601 timestamp"
+							spellCheck={false}
+							value={field.state.value}
+							onChange={(event) => field.handleChange(event.currentTarget.value)}
+						/>
+						<FieldDescription id="connection-session-expires-at-description">ISO 8601.</FieldDescription>
+					</Field>
+				)}
+			</form.Field>
+		</FieldGroup>
+	);
 }

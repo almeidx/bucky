@@ -15,9 +15,9 @@ export const MAX_SIGV4_PRESIGN_SECONDS = 7 * 24 * 60 * 60;
 export const SINGLE_COPY_LIMIT_BYTES = 5 * 1024 * 1024 * 1024;
 export const SERVICE_NAME = "Bucky S3 Browser";
 export const PLAINTEXT_CONSENT_REQUIRED_ERROR =
-  "Secure credential storage is unavailable or encryption failed. Saving requires explicit acceptance of plaintext credential storage.";
+	"Secure credential storage is unavailable or encryption failed. Saving requires explicit acceptance of plaintext credential storage.";
 export const CONNECTION_CREATION_ROLLBACK_FAILED_ERROR =
-  "Failed to remove the new connection after credential saving failed.";
+	"Failed to remove the new connection after credential saving failed.";
 export const NORMALIZED_IPC_ERROR_PREFIX = "BUCKY_NORMALIZED_ERROR:";
 export const E2E_BOOT_RELEASE_CHANNEL = "bucky:e2e:release-boot";
 

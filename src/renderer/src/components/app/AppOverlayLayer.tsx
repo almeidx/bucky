@@ -6,25 +6,20 @@ import { AppDiagnosticsOverlay } from "./AppDiagnosticsOverlay.js";
 import { AppPreviewOverlay } from "./AppPreviewOverlay.js";
 
 interface AppOverlayLayerProps {
-  contextMenus: ComponentProps<typeof AppContextMenuLayer>;
-  diagnostics: ComponentProps<typeof AppDiagnosticsOverlay>;
-  dialogs: ComponentProps<typeof DialogRenderer>;
-  palette: ComponentProps<typeof AppCommandPaletteOverlay>;
-  preview: ComponentProps<typeof AppPreviewOverlay>;
+	contextMenus: ComponentProps<typeof AppContextMenuLayer>;
+	diagnostics: ComponentProps<typeof AppDiagnosticsOverlay>;
+	dialogs: ComponentProps<typeof DialogRenderer>;
+	palette: ComponentProps<typeof AppCommandPaletteOverlay>;
+	preview: ComponentProps<typeof AppPreviewOverlay>;
 }
 
-export function AppOverlayLayer({
-  diagnostics,
-  dialogs,
-  palette,
-  preview,
-}: AppOverlayLayerProps): ReactElement {
-  return (
-    <>
-      <AppDiagnosticsOverlay {...diagnostics} />
-      <AppCommandPaletteOverlay {...palette} />
-      <AppPreviewOverlay {...preview} />
-      <DialogRenderer {...dialogs} />
-    </>
-  );
+export function AppOverlayLayer({ diagnostics, dialogs, palette, preview }: AppOverlayLayerProps): ReactElement {
+	return (
+		<>
+			<AppDiagnosticsOverlay {...diagnostics} />
+			<AppCommandPaletteOverlay {...palette} />
+			<AppPreviewOverlay {...preview} />
+			<DialogRenderer {...dialogs} />
+		</>
+	);
 }

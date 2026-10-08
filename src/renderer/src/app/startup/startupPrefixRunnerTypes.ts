@@ -8,13 +8,13 @@ import type { StartupPageListRequests } from "./startupSnapshotTypes.js";
 export type StartupPrefixApi = Pick<BuckyApi, "listPrefix" | "updateTab">;
 
 export interface StartupPrefixRunnerDependencies {
-  api: StartupPrefixApi;
-  applyTabState(state: AppState): void;
-  isRowSoftCeilingReached(loadedCount: number, isTruncated: boolean, ceiling?: number): boolean;
-  latestActiveTab(): BrowseTabState | undefined;
-  openRowSoftCeilingDialog(loadedCount: number, ceiling?: number): void;
-  pageListRequests: StartupPageListRequests;
-  setCanceledPageList(cancelState: PageListCancelState): void;
-  setDialog(update: DialogStateUpdater): void;
-  setObjectPage(update: ObjectPageUpdater): void;
+	api: StartupPrefixApi;
+	applyTabState: (state: AppState) => void;
+	isRowSoftCeilingReached: (loadedCount: number, isTruncated: boolean, ceiling?: number) => boolean;
+	latestActiveTab: () => BrowseTabState | undefined;
+	openRowSoftCeilingDialog: (loadedCount: number, ceiling?: number) => void;
+	pageListRequests: StartupPageListRequests;
+	setCanceledPageList: (cancelState: PageListCancelState) => void;
+	setDialog: (update: DialogStateUpdater) => void;
+	setObjectPage: (update: ObjectPageUpdater) => void;
 }

@@ -1,15 +1,15 @@
 import type { ObjectRow } from "../../../../shared/types.js";
 
 export interface LoadAllPageSnapshot {
-  continuationToken: string | undefined;
-  isTruncated: boolean;
-  rows: ObjectRow[];
+	continuationToken: string | undefined;
+	isTruncated: boolean;
+	rows: ObjectRow[];
 }
 
 export interface LoadAllProgressSnapshot extends LoadAllPageSnapshot {
-  statusMessage: string;
+	statusMessage: string;
 }
 
 export interface LoadAllFailureSnapshot extends LoadAllPageSnapshot {
-  status?: string;
+	status?: string;
 }

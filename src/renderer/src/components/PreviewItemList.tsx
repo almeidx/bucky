@@ -3,23 +3,20 @@ import type { ReactElement } from "react";
 import { Item, ItemContent, ItemGroup, ItemTitle } from "#components/ui/item";
 
 interface PreviewItemListProps {
-  "aria-label": string;
-  items: readonly string[];
+	"aria-label": string;
+	items: readonly string[];
 }
 
-export function PreviewItemList({
-  "aria-label": ariaLabel,
-  items,
-}: PreviewItemListProps): ReactElement {
-  return (
-    <ItemGroup aria-label={ariaLabel}>
-      {items.map((item, index) => (
-        <Item key={`${index}:${item}`} role="listitem" size="xs">
-          <ItemContent>
-            <ItemTitle className="line-clamp-none break-all">{item}</ItemTitle>
-          </ItemContent>
-        </Item>
-      ))}
-    </ItemGroup>
-  );
+export function PreviewItemList({ "aria-label": ariaLabel, items }: PreviewItemListProps): ReactElement {
+	return (
+		<ItemGroup aria-label={ariaLabel}>
+			{items.map((item, index) => (
+				<Item key={`${index}:${item}`} role="listitem" size="xs">
+					<ItemContent>
+						<ItemTitle className="line-clamp-none break-all">{item}</ItemTitle>
+					</ItemContent>
+				</Item>
+			))}
+		</ItemGroup>
+	);
 }
