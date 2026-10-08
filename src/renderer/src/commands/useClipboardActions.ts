@@ -20,6 +20,7 @@ interface ClipboardActionsOptions {
 
 export interface ClipboardActions {
 	copyBucketName: () => Promise<void>;
+	copyInspectorField: (label: string, value: string) => Promise<void>;
 	copyInspectorRawKey: () => Promise<void>;
 	copyInspectorS3Uri: () => Promise<void>;
 	copySelection: (kind: CopySelectionKind, rows?: ObjectRow[], source?: DialogSource) => Promise<void>;
@@ -64,6 +65,11 @@ export function useClipboardActions({ latestActiveTab, setObjectPage }: Clipboar
 		}
 	}
 
+	async function copyInspectorField(label: string, value: string): Promise<void> {
+		const source = dialogSourceFromTab(getRendererActiveTab());
+		await copyText(`Copy ${label}`, value, source);
+	}
+
 	async function copyInspectorRawKey(): Promise<void> {
 		const source = dialogSourceFromTab(getRendererActiveTab());
 		const inspector = getInspectorDetails();
@@ -82,6 +88,7 @@ export function useClipboardActions({ latestActiveTab, setObjectPage }: Clipboar
 
 	return {
 		copyBucketName,
+		copyInspectorField,
 		copyInspectorRawKey,
 		copyInspectorS3Uri,
 		copySelection,

@@ -155,7 +155,11 @@ describe("object list inspector formatting", () => {
 		await user.click(inspectorView.getByRole("button", { name: "Copy key" }));
 		expect(writeText).toHaveBeenLastCalledWith(rawKey);
 
-		await user.click(inspectorView.getByRole("button", { name: "Copy S3 URI" }));
+		await user.click(
+			within(inspectorView.getByRole("group", { name: "Copy object identity" })).getByRole("button", {
+				name: "Copy S3 URI",
+			}),
+		);
 		expect(writeText).toHaveBeenLastCalledWith(`s3://example-backups/${rawKey}`);
 	});
 

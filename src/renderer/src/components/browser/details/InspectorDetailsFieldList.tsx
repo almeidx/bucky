@@ -1,13 +1,14 @@
 import type { ReactElement } from "react";
-import { DescriptionList } from "#components/DescriptionList";
+import { DescriptionList, type DescriptionListItem } from "#components/DescriptionList";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "#components/ui/accordion";
-import type { InspectorDetailsSection } from "./inspectorDetailsModel.js";
+import type { InspectorDetailsField, InspectorDetailsSection } from "./inspectorDetailsModel.js";
 
 interface InspectorDetailsFieldListProps {
+	onCopyField: (field: InspectorDetailsField) => void;
 	sections: InspectorDetailsSection[];
 }
 
-export function InspectorDetailsFieldList({ sections }: InspectorDetailsFieldListProps): ReactElement {
+export function InspectorDetailsFieldList({ onCopyField, sections }: InspectorDetailsFieldListProps): ReactElement {
 	return (
 		<Accordion className="mx-2 mb-2 w-[calc(100%-1rem)]" defaultValue={["overview"]}>
 			{sections.map((section) => (
@@ -16,7 +17,11 @@ export function InspectorDetailsFieldList({ sections }: InspectorDetailsFieldLis
 					<AccordionContent>
 						<DescriptionList
 							emphasis="value"
-							items={section.fields}
+							items={section.fields.map((field): DescriptionListItem => ({
+								label: field.label,
+								onCopy: field.copyable === false ? undefined : () => onCopyField(field),
+								value: field.value,
+							}))}
 							presentation={section.id === "overview" || section.id === "http" ? "table" : "items"}
 						/>
 					</AccordionContent>

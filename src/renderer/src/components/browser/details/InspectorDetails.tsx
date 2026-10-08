@@ -21,6 +21,7 @@ import type { InspectorActions } from "./inspectorTypes.js";
 interface InspectorDetailsProps extends Pick<
 	InspectorActions,
 	| "onCopyBucket"
+	| "onCopyField"
 	| "onCopyRawKey"
 	| "onCopyPublicUrl"
 	| "onCopyS3Uri"
@@ -40,6 +41,7 @@ export function InspectorDetails({
 	details,
 	previewPending,
 	onCopyBucket,
+	onCopyField,
 	onCopyRawKey,
 	onCopyPublicUrl,
 	onCopyS3Uri,
@@ -100,7 +102,10 @@ export function InspectorDetails({
 					</Alert>
 				</div>
 			)}
-			<InspectorDetailsFieldList sections={model.sections} />
+			<InspectorDetailsFieldList
+				onCopyField={(field) => onCopyField(field.label, field.value)}
+				sections={model.sections}
+			/>
 		</>
 	);
 }

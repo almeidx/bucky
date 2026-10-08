@@ -1,7 +1,7 @@
 /* @vitest-environment happy-dom */
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { InspectorDetailsFieldList } from "./InspectorDetailsFieldList.js";
 
 afterEach(() => {
@@ -10,8 +10,10 @@ afterEach(() => {
 
 describe("InspectorDetailsFieldList", () => {
 	it("renders scalar inspector fields as compact table rows", () => {
+		const onCopyField = vi.fn<(field: { label: string; value: string }) => void>();
 		const { container, getByRole } = render(
 			<InspectorDetailsFieldList
+				onCopyField={onCopyField}
 				sections={[
 					{
 						id: "overview",
@@ -46,8 +48,10 @@ describe("InspectorDetailsFieldList", () => {
 	});
 
 	it("keeps addresses, integrity values, and provider data in the breakable item presentation", () => {
+		const onCopyField = vi.fn<(field: { label: string; value: string }) => void>();
 		const { container, getByRole } = render(
 			<InspectorDetailsFieldList
+				onCopyField={onCopyField}
 				sections={[
 					{
 						id: "address",
@@ -92,6 +96,35 @@ describe("InspectorDetailsFieldList", () => {
 		expect(container.querySelector('[data-slot="table"]')).not.toBeInTheDocument();
 		expect(textFor(container, '[data-slot="item-title"]')).toEqual(["owner=ops", "environment=production"]);
 		expect(textFor(container, '[data-slot="item-description"]')).toEqual(["User metadata", "Tags"]);
+	});
+
+	it("copies copyable field values and skips non-copyable prose rows", () => {
+		const onCopyField = vi.fn<(field: { label: string; value: string }) => void>();
+		const { getByRole, queryByRole } = render(
+			<InspectorDetailsFieldList
+				onCopyField={onCopyField}
+				sections={[
+					{
+						id: "integrity",
+						title: "Integrity",
+						fields: [
+							{ label: "ETag", value: '"d41d8cd98f00b204e9800998ecf8427e"' },
+							{
+								copyable: false,
+								label: "ETag note",
+								value: "Multipart ETag; not a whole-file MD5 checksum.",
+							},
+						],
+					},
+				]}
+			/>,
+		);
+
+		fireEvent.click(getByRole("button", { name: "Integrity" }));
+		fireEvent.click(getByRole("button", { name: "Copy ETag" }));
+
+		expect(onCopyField).toHaveBeenCalledWith({ label: "ETag", value: '"d41d8cd98f00b204e9800998ecf8427e"' });
+		expect(queryByRole("button", { name: "Copy ETag note" })).not.toBeInTheDocument();
 	});
 });
 

@@ -47,6 +47,7 @@ export function buildObjectInspectorPanelActionsOptions(
 		},
 		calculateFolderSize,
 		copyBucketName: clipboardActions.copyBucketName,
+		copyInspectorField: clipboardActions.copyInspectorField,
 		copyInspectorRawKey: clipboardActions.copyInspectorRawKey,
 		copyInspectorS3Uri: clipboardActions.copyInspectorS3Uri,
 		copySelection: clipboardActions.copySelection,

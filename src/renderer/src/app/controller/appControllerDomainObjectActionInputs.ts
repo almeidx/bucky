@@ -8,13 +8,20 @@ type ObjectActionsOptions = AppObjectActionsOptions;
 
 export function buildDomainObjectActionsOptions(
 	{ api, browserActions: { objectDetailsActions }, browserRequests, store }: AppControllerDomainActionsOptions,
-	{ copyBucketName, copyInspectorRawKey, copyInspectorS3Uri, copySelection }: ObjectActionsOptions["clipboardActions"],
+	{
+		copyBucketName,
+		copyInspectorField,
+		copyInspectorRawKey,
+		copyInspectorS3Uri,
+		copySelection,
+	}: ObjectActionsOptions["clipboardActions"],
 	{ requestDownload }: Pick<AppTransferActions, "requestDownload">,
 ): ObjectActionsOptions {
 	return {
 		api,
 		clipboardActions: {
 			copyBucketName,
+			copyInspectorField,
 			copyInspectorRawKey,
 			copyInspectorS3Uri,
 			copySelection,

@@ -88,6 +88,7 @@ describe("app controller domain action input builders", () => {
 
 		expect(input.api).toBe(options.api);
 		expect(input.clipboardActions.copyBucketName).toBe(clipboard.copyBucketName);
+		expect(input.clipboardActions.copyInspectorField).toBe(clipboard.copyInspectorField);
 		expect(input.clipboardActions.copyInspectorRawKey).toBe(clipboard.copyInspectorRawKey);
 		expect(input.clipboardActions.copyInspectorS3Uri).toBe(clipboard.copyInspectorS3Uri);
 		expect(input.clipboardActions.copySelection).toBe(clipboard.copySelection);

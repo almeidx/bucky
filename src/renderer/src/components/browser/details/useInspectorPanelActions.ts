@@ -7,6 +7,7 @@ export interface InspectorPanelActionsOptions {
 	inspector: () => HeadObjectDetails | undefined;
 	calculateFolderSize: (rows: readonly ObjectRow[], source?: DialogSource) => void | Promise<void>;
 	copyBucketName: () => void | Promise<void>;
+	copyInspectorField: (label: string, value: string) => void | Promise<void>;
 	copyInspectorRawKey: () => void | Promise<void>;
 	copyInspectorS3Uri: () => void | Promise<void>;
 	copySelection: (kind: "key" | "uri" | "public-url") => void | Promise<void>;
@@ -23,9 +24,10 @@ export interface InspectorPanelActionsOptions {
 export interface InspectorPanelActions {
 	onCalculateSize: () => void;
 	onCopyBucket: () => void;
+	onCopyField: (label: string, value: string) => void;
 	onCopyKeys: () => void;
-	onCopyRawKey: () => void;
 	onCopyPublicUrl: () => void;
+	onCopyRawKey: () => void;
 	onCopyS3Uri: () => void;
 	onCopyUris: () => void;
 	onDelete: () => void;
@@ -42,6 +44,7 @@ export function useInspectorPanelActions({
 	inspector,
 	calculateFolderSize,
 	copyBucketName,
+	copyInspectorField,
 	copyInspectorRawKey,
 	copyInspectorS3Uri,
 	copySelection,
@@ -63,6 +66,7 @@ export function useInspectorPanelActions({
 			}
 		},
 		onCopyBucket: () => void copyBucketName(),
+		onCopyField: (label, value) => void copyInspectorField(label, value),
 		onCopyKeys: () => void copySelection("key"),
 		onCopyRawKey: () => {
 			if (inspector()) {

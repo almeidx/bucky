@@ -181,9 +181,10 @@ describe("object details flow", () => {
 		expect(footer).toContainElement(primaryActions);
 		const moreActions = inspectorView.getByRole("button", { name: "More object actions" });
 		expect(footer).toContainElement(moreActions);
-		expect(footer).toContainElement(inspectorView.getByRole("group", { name: "Copy object identity" }));
-		expect(inspectorView.getByRole("button", { name: "Copy key" })).toBeVisible();
-		expect(inspectorView.getByRole("button", { name: "Copy S3 URI" })).toBeVisible();
+		const identityActions = inspectorView.getByRole("group", { name: "Copy object identity" });
+		expect(footer).toContainElement(identityActions);
+		expect(within(identityActions).getByRole("button", { name: "Copy key" })).toBeVisible();
+		expect(within(identityActions).getByRole("button", { name: "Copy S3 URI" })).toBeVisible();
 		await user.click(moreActions);
 		expect(screen.queryByRole("menuitem", { name: "Copy raw key" })).not.toBeInTheDocument();
 		expect(screen.queryByRole("menuitem", { name: "Copy S3 URI" })).not.toBeInTheDocument();
@@ -284,7 +285,11 @@ describe("object details flow", () => {
 		expect(await screen.findAllByText("Copy raw key failed: Clipboard denied.")).not.toHaveLength(0);
 
 		writeText.mockRejectedValueOnce("Clipboard service unavailable.");
-		await user.click(getInspectorView().getByRole("button", { name: "Copy S3 URI" }));
+		await user.click(
+			within(getInspectorView().getByRole("group", { name: "Copy object identity" })).getByRole("button", {
+				name: "Copy S3 URI",
+			}),
+		);
 		expect(await screen.findAllByText("Copy S3 URI failed: Clipboard service unavailable.")).not.toHaveLength(0);
 
 		writeText.mockRejectedValueOnce(new Error());
@@ -363,6 +368,28 @@ describe("object details flow", () => {
 		expect(writeText).toHaveBeenLastCalledWith(
 			"s3://example-backups/configs/\ns3://example-backups/manifest.json\ns3://example-backups/README.md",
 		);
+	});
+
+	it("copies inspector metadata fields such as the ETag through the field copy buttons", async () => {
+		await renderWithMockApi({
+			api: {
+				headObject: vi.fn(async () => ({
+					...manifestDetails,
+					etag: '"d41d8cd98f00b204e9800998ecf8427e"',
+				})),
+			},
+		});
+		const user = userEvent.setup();
+		const writeText = vi.spyOn(navigator.clipboard, "writeText");
+		await user.click(await screen.findByText("manifest.json"));
+		const inspectorView = getInspectorView();
+		await inspectorView.findByRole("heading", { name: "manifest.json" });
+
+		await user.click(inspectorView.getByRole("button", { name: "Integrity" }));
+		await user.click(inspectorView.getByRole("button", { name: "Copy ETag" }));
+
+		await waitFor(() => expect(writeText).toHaveBeenCalledWith('"d41d8cd98f00b204e9800998ecf8427e"'));
+		expect(await screen.findByText("ETag copied")).toBeInTheDocument();
 	});
 
 	it("summarizes folder markers separately from object counts", async () => {

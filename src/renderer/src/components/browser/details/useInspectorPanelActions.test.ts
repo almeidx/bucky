@@ -78,6 +78,14 @@ describe("useInspectorPanelActions", () => {
 
 		expect(options.loadInspector).toHaveBeenCalledWith(objectDetails.key);
 	});
+
+	it("copies inspector fields with the label and value bound at dispatch", () => {
+		const options = inspectorOptions();
+
+		useInspectorPanelActions(options).onCopyField("ETag", '"d41d8cd98f00b204e9800998ecf8427e"');
+
+		expect(options.copyInspectorField).toHaveBeenCalledWith("ETag", '"d41d8cd98f00b204e9800998ecf8427e"');
+	});
 });
 
 function inspectorOptions({
@@ -89,6 +97,7 @@ function inspectorOptions({
 		inspector: () => inspector,
 		calculateFolderSize: vi.fn<InspectorPanelActionsOptions["calculateFolderSize"]>(),
 		copyBucketName: vi.fn<() => void>(),
+		copyInspectorField: vi.fn<InspectorPanelActionsOptions["copyInspectorField"]>(),
 		copyInspectorRawKey: vi.fn<() => void>(),
 		copyInspectorS3Uri: vi.fn<() => void>(),
 		copySelection: vi.fn<InspectorPanelActionsOptions["copySelection"]>(),

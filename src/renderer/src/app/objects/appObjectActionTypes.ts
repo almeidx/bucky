@@ -10,7 +10,7 @@ export interface AppObjectActionsOptions extends Omit<
 > {
 	clipboardActions: Pick<
 		ClipboardActions,
-		"copyBucketName" | "copyInspectorRawKey" | "copyInspectorS3Uri" | "copySelection"
+		"copyBucketName" | "copyInspectorField" | "copyInspectorRawKey" | "copyInspectorS3Uri" | "copySelection"
 	>;
 	objectDetailsActions: AppObjectOperationActionsOptions["objectDetailsActions"] &
 		Pick<

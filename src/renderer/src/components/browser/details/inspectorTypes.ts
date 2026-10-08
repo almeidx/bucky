@@ -8,6 +8,7 @@ export interface InspectorActions {
 	onMetadata: () => void;
 	onPresign: () => void;
 	onCopyBucket: () => void;
+	onCopyField: (label: string, value: string) => void;
 	onCopyRawKey: () => void;
 	onCopyPublicUrl: () => void;
 	onCopyS3Uri: () => void;

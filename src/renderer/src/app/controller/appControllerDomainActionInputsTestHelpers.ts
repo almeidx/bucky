@@ -45,6 +45,7 @@ export function domainOptions(): AppControllerDomainActionsOptions {
 export function clipboardActions() {
 	return {
 		copyBucketName: mockAsyncFn(),
+		copyInspectorField: mockAsyncFn(),
 		copyInspectorRawKey: mockAsyncFn(),
 		copyInspectorS3Uri: mockAsyncFn(),
 		copySelection: mockAsyncFn(),

@@ -80,6 +80,7 @@ function inspectorPanelProps(): ComponentProps<typeof InspectorPanel> {
 		onCalculateSize: vi.fn<() => void>(),
 		selectedRows: [],
 		onCopyBucket: vi.fn<() => void>(),
+		onCopyField: vi.fn<(label: string, value: string) => void>(),
 		onCopyKeys: vi.fn<() => void>(),
 		onCopyRawKey: vi.fn<() => void>(),
 		onCopyPublicUrl: vi.fn<() => void>(),

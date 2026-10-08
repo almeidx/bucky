@@ -25,6 +25,7 @@ export interface InspectorDetailsSection {
 }
 
 export interface InspectorDetailsField {
+	copyable?: boolean;
 	label: string;
 	value: string;
 }
@@ -104,7 +105,7 @@ function optionalDetailsFields(details: HeadObjectDetails): InspectorDetailsFiel
 
 function etagNoteField(details: Pick<HeadObjectDetails, "etag">): InspectorDetailsField[] {
 	return isMultipartEtag(details.etag)
-		? [{ label: "ETag note", value: "Multipart ETag; not a whole-file MD5 checksum." }]
+		? [{ copyable: false, label: "ETag note", value: "Multipart ETag; not a whole-file MD5 checksum." }]
 		: [];
 }
 

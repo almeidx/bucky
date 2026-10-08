@@ -219,6 +219,7 @@ function objectOptions(): AppObjectActionsOptions {
 		api: operation.api,
 		clipboardActions: {
 			copyBucketName: asyncMock(),
+			copyInspectorField: asyncMock(),
 			copyInspectorRawKey: asyncMock(),
 			copyInspectorS3Uri: asyncMock(),
 			copySelection: asyncMock(),

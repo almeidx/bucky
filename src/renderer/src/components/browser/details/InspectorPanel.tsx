@@ -13,6 +13,7 @@ interface InspectorPanelProps {
 	selectedRows: ObjectRow[];
 	onCalculateSize: () => void;
 	onCopyBucket: () => void;
+	onCopyField: (label: string, value: string) => void;
 	onCopyKeys: () => void;
 	onCopyRawKey: () => void;
 	onCopyPublicUrl: () => void;
@@ -37,6 +38,7 @@ export function InspectorPanel({
 	selectedRows,
 	onCalculateSize,
 	onCopyBucket,
+	onCopyField,
 	onCopyKeys,
 	onCopyRawKey,
 	onCopyPublicUrl,
@@ -80,6 +82,7 @@ export function InspectorPanel({
 					onMetadata={onMetadata}
 					onPresign={onPresign}
 					onCopyBucket={onCopyBucket}
+					onCopyField={onCopyField}
 					onCopyRawKey={onCopyRawKey}
 					onCopyPublicUrl={onCopyPublicUrl}
 					onCopyS3Uri={onCopyS3Uri}

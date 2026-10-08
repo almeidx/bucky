@@ -35,7 +35,7 @@ describe("inspectorDetailsModel", () => {
 			{ label: "Content encoding", value: "gzip" },
 			{ label: "Cache control", value: "max-age=3600" },
 			{ label: "ETag", value: '"abc-2"' },
-			{ label: "ETag note", value: "Multipart ETag; not a whole-file MD5 checksum." },
+			{ copyable: false, label: "ETag note", value: "Multipart ETag; not a whole-file MD5 checksum." },
 			{ label: "Checksums", value: "SHA256=abc123" },
 			{ label: "Bucket region", value: "us-east-1" },
 			{ label: "User metadata", value: "owner=ops" },
@@ -105,6 +105,19 @@ describe("inspectorDetailsModel", () => {
 		expect(model.title).toBe("\\u0020\\u001b[31m\\nreport.txt\\u0020");
 		expect(fieldValue(model, "Key")).toBe("\\u0020\\u001b[31m\\nreport.txt\\u0020");
 		expect(model.fields.map((field) => field.label)).not.toContain("Escaped key");
+	});
+
+	it("keeps data fields copyable and excludes the multipart ETag note", () => {
+		const multipart = buildInspectorDetailsModel(headDetails({ etag: '"3fb17d47-1"' }));
+		const note = multipart.fields.find((field) => field.label === "ETag note");
+		expect(note?.copyable).toBe(false);
+		for (const field of multipart.fields.filter((candidate) => candidate !== note)) {
+			expect(field.copyable ?? true).toBe(true);
+		}
+
+		const singlePart = buildInspectorDetailsModel(headDetails({ etag: '"d41d8cd98f00b204e9800998ecf8427e"' }));
+		expect(singlePart.fields.find((field) => field.label === "ETag note")).toBeUndefined();
+		expect(singlePart.fields.find((field) => field.label === "ETag")?.copyable ?? true).toBe(true);
 	});
 });
 

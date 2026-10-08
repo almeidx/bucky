@@ -32,6 +32,7 @@ export function makeWorkspaceActions(): WorkspaceActions {
 		inspector: {
 			onCalculateSize: vi.fn<InspectorPanelActions["onCalculateSize"]>(),
 			onCopyBucket: vi.fn<InspectorPanelActions["onCopyBucket"]>(),
+			onCopyField: vi.fn<InspectorPanelActions["onCopyField"]>(),
 			onCopyKeys: vi.fn<InspectorPanelActions["onCopyKeys"]>(),
 			onCopyRawKey: vi.fn<InspectorPanelActions["onCopyRawKey"]>(),
 			onCopyPublicUrl: vi.fn<InspectorPanelActions["onCopyPublicUrl"]>(),

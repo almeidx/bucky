@@ -91,6 +91,17 @@ describe("useClipboardActions", () => {
 		expect(navigator.clipboard.writeText).toHaveBeenNthCalledWith(2, "s3://example-backups/docs/report.txt");
 	});
 
+	it("copies inspector field values with their display label", async () => {
+		setRendererSnapshot(makeSnapshot(browserConnection(), browserTab()));
+		const actions = renderClipboardActions();
+
+		await act(async () => {
+			await actions.copyInspectorField("ETag", '"d41d8cd98f00b204e9800998ecf8427e"');
+		});
+
+		expect(navigator.clipboard.writeText).toHaveBeenCalledWith('"d41d8cd98f00b204e9800998ecf8427e"');
+	});
+
 	it("uses explicit context-menu rows and source over store defaults", async () => {
 		const rows = browserViewObjectRows();
 		const row = rows[0];

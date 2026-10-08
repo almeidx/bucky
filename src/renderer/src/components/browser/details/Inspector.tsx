@@ -82,6 +82,7 @@ export function Inspector(props: InspectorProps): ReactElement {
 					details={model.details}
 					previewPending={props.previewPending}
 					onCopyBucket={props.onCopyBucket}
+					onCopyField={props.onCopyField}
 					onCopyRawKey={props.onCopyRawKey}
 					onCopyPublicUrl={props.onCopyPublicUrl}
 					onCopyS3Uri={props.onCopyS3Uri}
