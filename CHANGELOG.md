@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.0-alpha.17] - 2026-10-09
+
+- deps: Lock file maintenance (#222)
+- deps: Update patch/minor dependencies (#221)
+- deps: Update Node.js to v26.11.1 (#220)
+- feat: make inspector metadata fields copyable (#208)
+- chore: update oxc config
+- deps: Lock file maintenance (#219)
+- deps: Update patch/minor dependencies (#218)
+- deps: Lock file maintenance (#217)
+- feat: renamed MinIO podman harness to Silo
+- deps: Update patch/minor dependencies (#216)
+- deps: Update Node.js to v26.10.0 (#215)
+- chore: delete CLAUDE.md symlink
+- deps: Lock file maintenance (#214)
+- deps: Update patch/minor dependencies (#213)
+- deps: Update Node.js to v26.9.0 (#212)
+- deps: Lock file maintenance (#211)
+- deps: Update patch/minor dependencies (#210)
+- deps: Update Node.js to v26.8.2 (#209)
+
 ## [0.1.0-alpha.16] - 2026-09-09
 
 - test: verify rename sources are retained when deletion is unverified
