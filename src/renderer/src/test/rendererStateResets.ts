@@ -1,4 +1,4 @@
-import { HotkeyManager, KeyStateTracker, SequenceManager } from "@tanstack/react-hotkeys";
+import { HotkeyManager, KeyStateTracker } from "@tanstack/react-hotkeys";
 import { toast } from "sonner";
 import { resetCommandPaletteReturnFocus } from "../components/command/commandPaletteFocusTarget.js";
 import { resetObjectOperationReturnFocus } from "../components/dialogs/dialogReturnFocus.js";
@@ -39,5 +39,4 @@ export function resetRendererSingletons(): void {
 	toast.dismiss();
 	HotkeyManager.resetInstance();
 	KeyStateTracker.resetInstance();
-	SequenceManager.resetInstance();
 }
