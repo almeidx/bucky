@@ -153,10 +153,21 @@ describe("transfer drawer transfer list flow", () => {
 	it.each(["separate operations", "one recursive operation"])(
 		"bounds mounted transfer rows for 1,200 transfers in %s and reaches the last action",
 		async (grouping) => {
-			const nativeOffsetHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight");
-			vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
-				return this.dataset.slot === "scroll-area-viewport" ? 240 : 80;
-			});
+			// virtual-core 3.19.6 measures the scroll element via content-box
+			// (clientHeight) instead of border-box (offsetHeight); happy-dom does no
+			// layout, so both must be mocked for the virtualizer to see a viewport.
+			const nativeHeightDescriptors: Array<{
+				key: "offsetHeight" | "clientHeight";
+				descriptor: PropertyDescriptor | undefined;
+			}> = [];
+			for (const key of ["offsetHeight", "clientHeight"] as const) {
+				nativeHeightDescriptors.push({ key, descriptor: Object.getOwnPropertyDescriptor(HTMLElement.prototype, key) });
+			}
+			for (const { key } of nativeHeightDescriptors) {
+				vi.spyOn(HTMLElement.prototype, key, "get").mockImplementation(function (this: HTMLElement) {
+					return this.dataset.slot === "scroll-area-viewport" ? 240 : 80;
+				});
+			}
 			const transfers: RendererSnapshot["transfers"] = Array.from({ length: 1_200 }, (_, index) => ({
 				id: `transfer_overflow_${index}` as TransferId,
 				operationId: `op_overflow_${grouping === "one recursive operation" ? 0 : index}` as OperationId,
@@ -208,8 +219,10 @@ describe("transfer drawer transfer list flow", () => {
 				await userEvent.setup().click(retry);
 				expect(api.retryTransfer).toHaveBeenCalledWith("transfer_overflow_1199");
 			} finally {
-				if (nativeOffsetHeight) {
-					Object.defineProperty(HTMLElement.prototype, "offsetHeight", nativeOffsetHeight);
+				for (const { key, descriptor } of nativeHeightDescriptors) {
+					if (descriptor) {
+						Object.defineProperty(HTMLElement.prototype, key, descriptor);
+					}
 				}
 			}
 		},

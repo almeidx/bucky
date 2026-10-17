@@ -1,3 +1,4 @@
+import { HotkeyManager, KeyStateTracker } from "@tanstack/react-hotkeys";
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { StrictMode } from "react";
 import { toast } from "sonner";
@@ -18,9 +19,9 @@ import { resetRendererStores } from "./rendererStateResets.js";
 const nativeGetBoundingClientRect = Element.prototype.getBoundingClientRect;
 
 export function installAppTestHooks(): void {
-	beforeEach(async () => {
+	beforeEach(() => {
 		resetRendererStores();
-		await resetTanStackHotkeyManagers();
+		resetTanStackHotkeyManagers();
 		Object.defineProperty(window, "localStorage", {
 			configurable: true,
 			value: makeLocalStorage(),
@@ -75,7 +76,7 @@ export function installAppTestHooks(): void {
 		});
 	});
 
-	afterEach(async () => {
+	afterEach(() => {
 		cleanup();
 		toast.dismiss();
 		resetRendererStores();
@@ -83,15 +84,13 @@ export function installAppTestHooks(): void {
 			configurable: true,
 			value: nativeGetBoundingClientRect,
 		});
-		await resetTanStackHotkeyManagers();
+		resetTanStackHotkeyManagers();
 	});
 }
 
-async function resetTanStackHotkeyManagers(): Promise<void> {
-	const { HotkeyManager, KeyStateTracker, SequenceManager } = await import("@tanstack/react-hotkeys");
+function resetTanStackHotkeyManagers(): void {
 	HotkeyManager.resetInstance();
 	KeyStateTracker.resetInstance();
-	SequenceManager.resetInstance();
 }
 
 export async function renderWithMockApi(
