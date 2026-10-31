@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.0-alpha.18] - 2026-10-31
+
+- deps: Lock file maintenance (#237)
+- deps: Update patch/minor dependencies (#235)
+- deps: Update dependency @types/node to v26 (#236)
+- deps: Update Node.js to v26.13.0 (#234)
+- deps: Lock file maintenance (#233)
+- deps: Update dependency electron to v45 (#232)
+- deps: Update patch/minor dependencies (#231)
+- deps: Update Node.js to v26.12.1 (#230)
+- deps: Lock file maintenance (#229)
+- deps: Update dependency happy-dom to v21 (#228)
+- deps: Update Node.js to v26.12.0 (#226)
+- deps: Update patch/minor dependencies (#227)
+- deps: Lock file maintenance (#225)
+- deps: Update patch/minor dependencies (#224)
+
 ## [0.1.0-alpha.17] - 2026-10-09
 
 - deps: Lock file maintenance (#222)
