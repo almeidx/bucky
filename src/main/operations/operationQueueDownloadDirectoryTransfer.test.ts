@@ -167,7 +167,9 @@ describe("directory download traversal during transfers", () => {
 							yield "hello";
 							// Wait for the actual write, then replace the parent before EOF.
 							await vi.waitFor(async () => {
-								expect(await readFile(staging.partPath(), "utf8")).toBe("hello");
+								if ((await readFile(staging.partPath(), "utf8")) !== "hello") {
+									throw new Error("Partial file has not received the first chunk yet.");
+								}
 							});
 							await replaceParentWithOutsideSymlink();
 							if (ending === "cancel") {
