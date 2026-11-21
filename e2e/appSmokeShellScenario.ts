@@ -522,39 +522,47 @@ async function expectRuntimeStatusAbsent(sidebar: Locator): Promise<void> {
 
 async function verifyInspectorResize(page: Page): Promise<void> {
 	const handle = page.getByRole("separator", { name: "Resize inspector" });
+	// Orientation transitions can leave either panel clamped at its minSize, resting
+	// the separator on that bound so a drag toward it has no room to move. Drag toward
+	// the side with more slack first; dragging back then has the room that drag freed.
+	const ariaValue = async (name: string): Promise<number> => {
+		const value = await handle.getAttribute(name);
+		if (value === null) {
+			throw new Error(`Inspector resize handle should expose ${name}.`);
+		}
+		return Number(value);
+	};
+	const [valueMin, valueNow, valueMax] = await Promise.all([
+		ariaValue("aria-valuemin"),
+		ariaValue("aria-valuenow"),
+		ariaValue("aria-valuemax"),
+	]);
+	const growBrowserFirst = valueMax - valueNow >= valueNow - valueMin;
+	await dragInspectorHandle(page, growBrowserFirst ? 40 : -40);
+	await dragInspectorHandle(page, growBrowserFirst ? -40 : 40);
+}
+
+async function dragInspectorHandle(page: Page, deltaX: number): Promise<void> {
+	const handle = page.getByRole("separator", { name: "Resize inspector" });
 	const browser = page.locator(".browser-panel");
 	const inspector = page.locator("#workspace-inspector");
 	const handleBox = await visibleBox(handle, "inspector resize handle");
 	const browserBefore = await visibleBox(browser, "browser before inspector resize");
 	const inspectorBefore = await visibleBox(inspector, "inspector before resize");
+	const handleX = handleBox.x + handleBox.width / 2;
+	const handleY = handleBox.y + handleBox.height / 2;
 
-	// Orientation transitions can leave the browser panel clamped at its minSize,
-	// resting the separator on that boundary; a shrinking drag then has no room
-	// to move. Grow the browser first so the shrink phase below has slack.
-	await page.mouse.move(handleBox.x + handleBox.width / 2, handleBox.y + handleBox.height / 2);
+	await page.mouse.move(handleX, handleY);
 	await page.mouse.down();
-	await page.mouse.move(handleBox.x + 40, handleBox.y + handleBox.height / 2, { steps: 5 });
-	await page.mouse.up();
-
-	const browserGrown = await visibleBox(browser, "browser after inspector grow");
-	const inspectorGrown = await visibleBox(inspector, "inspector after grow");
-	expect(browserGrown.width).toBeGreaterThan(browserBefore.width + 20);
-	expect(inspectorGrown.width).toBeLessThan(inspectorBefore.width - 20);
-	expect(browserGrown.width + inspectorGrown.width).toBeGreaterThan(browserBefore.width + inspectorBefore.width - 4);
-
-	const grownHandleBox = await visibleBox(handle, "inspector resize handle after grow");
-	await page.mouse.move(grownHandleBox.x + grownHandleBox.width / 2, grownHandleBox.y + grownHandleBox.height / 2);
-	await page.mouse.down();
-	await page.mouse.move(grownHandleBox.x - 40, grownHandleBox.y + grownHandleBox.height / 2, {
-		steps: 5,
-	});
+	await page.mouse.move(handleX + deltaX, handleY, { steps: 5 });
 	await page.mouse.up();
 
 	const browserAfter = await visibleBox(browser, "browser after inspector resize");
 	const inspectorAfter = await visibleBox(inspector, "inspector after resize");
-	expect(browserAfter.width).toBeLessThan(browserGrown.width - 20);
-	expect(inspectorAfter.width).toBeGreaterThan(inspectorGrown.width + 20);
-	expect(browserAfter.width + inspectorAfter.width).toBeGreaterThan(browserGrown.width + inspectorGrown.width - 4);
+	const direction = Math.sign(deltaX);
+	expect((browserAfter.width - browserBefore.width) * direction).toBeGreaterThan(20);
+	expect((inspectorBefore.width - inspectorAfter.width) * direction).toBeGreaterThan(20);
+	expect(browserAfter.width + inspectorAfter.width).toBeGreaterThan(browserBefore.width + inspectorBefore.width - 4);
 }
 
 async function verifyCompactInspectorInteraction(page: Page): Promise<void> {
