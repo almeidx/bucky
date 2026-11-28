@@ -29,12 +29,7 @@ interface CommandPaletteProps {
 	onAction: (value: string) => Promise<void>;
 }
 
-const commandPaletteMock = vi.hoisted(() =>
-	vi.fn((props: CommandPaletteProps) => {
-		void props;
-		return null;
-	}),
-);
+const commandPaletteMock = vi.hoisted(() => vi.fn((_props: CommandPaletteProps) => null));
 
 vi.mock("../command/CommandPalette.js", () => ({
 	CommandPalette: commandPaletteMock,
