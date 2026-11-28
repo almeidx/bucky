@@ -8,18 +8,8 @@ import { resetRendererSnapshot, setRendererSnapshot } from "../../state/renderer
 import { makeConnection, makeSnapshot, makeTab, objectPage } from "./appRenderPropsStateTestFixtures.js";
 import { AppWorkspace } from "./AppWorkspace.js";
 
-const workspaceMock = vi.hoisted(() =>
-	vi.fn((props: unknown) => {
-		void props;
-		return null;
-	}),
-);
-const firstRunWorkspaceMock = vi.hoisted(() =>
-	vi.fn((props: unknown) => {
-		void props;
-		return null;
-	}),
-);
+const workspaceMock = vi.hoisted(() => vi.fn((_props: unknown) => null));
+const firstRunWorkspaceMock = vi.hoisted(() => vi.fn((_props: unknown) => null));
 
 vi.mock("../workspace/Workspace.js", () => ({
 	Workspace: workspaceMock,

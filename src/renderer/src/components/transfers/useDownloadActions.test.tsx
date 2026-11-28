@@ -12,29 +12,20 @@ interface SnapshotInput {
 }
 
 const destinationActionsMock = vi.hoisted(() =>
-	vi.fn((options: SnapshotInput) => {
-		void options;
-		return {
-			chooseDownloadDestination: vi.fn(),
-			chooseDownloadFileDestination: vi.fn(),
-		};
-	}),
+	vi.fn((_options: SnapshotInput) => ({
+		chooseDownloadDestination: vi.fn(),
+		chooseDownloadFileDestination: vi.fn(),
+	})),
 );
 const confirmationActionsMock = vi.hoisted(() =>
-	vi.fn((options: SnapshotInput) => {
-		void options;
-		return {
-			confirmDownload: vi.fn(),
-		};
-	}),
+	vi.fn((_options: SnapshotInput) => ({
+		confirmDownload: vi.fn(),
+	})),
 );
 const requestActionsMock = vi.hoisted(() =>
-	vi.fn((options: SnapshotInput) => {
-		void options;
-		return {
-			requestDownload: vi.fn(),
-		};
-	}),
+	vi.fn((_options: SnapshotInput) => ({
+		requestDownload: vi.fn(),
+	})),
 );
 
 vi.mock("./useDownloadDestinationActions.js", () => ({
