@@ -1,6 +1,6 @@
 {
 	"name": "bucky",
-	"version": "0.1.0-alpha.18",
+	"version": "0.1.0-alpha.19",
 	"description": "Browser for S3-compatible object storage",
 	"license": "GPL-3.0-only",
 	"author": "",

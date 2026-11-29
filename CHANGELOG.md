@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.0-alpha.19] - 2026-11-29
+
+- chore(renovate): run on fridays and tidy config
+- deps: Lock file maintenance (#250)
+- deps: Update patch/minor dependencies (#249)
+- deps: Lock file maintenance (#248)
+- deps: Update patch/minor dependencies (#246)
+- deps: Update dependency @testing-library/jest-dom to v8 (#247)
+- deps: Lock file maintenance (#245)
+- deps: Update patch/minor dependencies (#244)
+- deps: Update Node.js to v26.13.1 (#243)
+- deps: Lock file maintenance (#242)
+- deps: Update patch/minor dependencies (#240)
+- deps: Update dependency jsdom to v31 (#241)
+- deps: Lock file maintenance (#239)
+
 ## [0.1.0-alpha.18] - 2026-10-31
 
 - deps: Lock file maintenance (#237)
