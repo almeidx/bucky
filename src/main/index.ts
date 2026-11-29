@@ -11,7 +11,6 @@ import { createMainCapabilities } from "./app/mainCapabilities.js";
 import { installQueueBroadcast } from "./app/mainQueueBroadcast.js";
 import { installApplicationMenu, type ApplicationMenuController } from "./app/menu.js";
 import { createAppPaths, sweepTemp } from "./app/paths.js";
-import { enforceMainWindowMinimumContentSize } from "./app/windowMinimumContentSize.js";
 import { createMainWindowOptions } from "./app/windowOptions.js";
 import { installPermissionPolicy } from "./app/windowPermissions.js";
 import { installWindowSecurity } from "./app/windowSecurity.js";
@@ -146,15 +145,12 @@ async function createAndShowMainWindow(): Promise<void> {
 		// every Playwright actionability check.
 		mainWindow.showInactive();
 	}
-	enforceMainWindowMinimumContentSize(mainWindow);
 	installPermissionPolicy(mainWindow.webContents.session);
 	if (process.env.VITE_DEV_SERVER_URL) {
 		await mainWindow.loadURL(rendererUrl);
 	} else {
 		await mainWindow.loadFile(rendererEntry);
 	}
-	// Linux reports the native frame height only after the window is mapped.
-	enforceMainWindowMinimumContentSize(mainWindow);
 	await markE2eRendererReady({ app, window: mainWindow });
 	mainWindow.on("closed", () => {
 		mainWindow = undefined;

@@ -9,6 +9,9 @@ export function createMainWindowOptions(
 		height: 860,
 		minWidth: 960,
 		minHeight: 640,
+		// Makes the sizes above describe the renderer area, so Electron adds the
+		// native frame and menu bar itself whenever it applies the minimum.
+		useContentSize: true,
 		title: "Bucky",
 		backgroundColor: "#f4f7fb",
 		...(background ? { show: false } : {}),
